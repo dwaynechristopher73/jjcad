@@ -34,26 +34,42 @@ def _parent(session: Session):
     return ui if hasattr(ui, "isVisible") else None
 
 
-def _confirm_discard(session: Session) -> bool:
+UNSAVED_TITLE = "Unsaved changes"
+
+
+def confirm_close(session: Session) -> bool:
+    """Before New, Open or closing the window: with unsaved changes, ask
+    "Save changes to name.jjcad?" with Save, Don't Save and Cancel. Save
+    saves (Save As for a document without a file); a cancelled or failed
+    save keeps the document. Returns True when the caller may go ahead."""
     if not session.dirty:
         return True
-    answer = QMessageBox.question(
-        _parent(session),
-        "Unsaved changes",
-        f"{session.title.rstrip('*')} has unsaved changes. Discard them?",
-        QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-        QMessageBox.StandardButton.Cancel,
+    name = session.title.rstrip("*")
+    box = QMessageBox(_parent(session))
+    box.setObjectName("unsaved_changes")
+    box.setIcon(QMessageBox.Icon.Warning)
+    box.setWindowTitle(UNSAVED_TITLE)
+    box.setText(f"Save changes to {name}?")
+    box.setInformativeText("Your changes will be lost if you don't save them.")
+    box.setStandardButtons(
+        QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
     )
+    box.button(QMessageBox.StandardButton.Discard).setText("Don't Save")
+    box.setDefaultButton(QMessageBox.StandardButton.Save)
+    box.setEscapeButton(QMessageBox.StandardButton.Cancel)
+    answer = box.exec()
+    if answer == QMessageBox.StandardButton.Save:
+        return save_document(session)
     return answer == QMessageBox.StandardButton.Discard
 
 
 def new_document(session: Session) -> None:
-    if _confirm_discard(session):
+    if confirm_close(session):
         session.new_document()
 
 
 def open_document(session: Session, path: str | None = None) -> None:
-    if not _confirm_discard(session):
+    if not confirm_close(session):
         return
     if path is None:
         path, _ = QFileDialog.getOpenFileName(_parent(session), "Open", "", OPEN_FILTER)

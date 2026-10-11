@@ -85,6 +85,7 @@ class ShellPlugin(Plugin):
         )
         ctx.register_command_dialog("help.shortcuts", ShortcutList)
         ctx.add_to_panel("app.help", "help.shortcuts", 0)
+        ctx.register_close_check(file_commands.confirm_close)
 
         ctx.register_region("app_bar", "app_bar", AppBar, "Application bar", order=0)
         ctx.register_region("workspace_selector", "workspace_selector", WorkspaceSelector, "Workspace", order=0)

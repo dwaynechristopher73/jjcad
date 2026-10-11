@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QLabel
 
 from jjcad.ui.main_window import STATUS_LABEL_MARGIN, MainWindow
 from jjcad.ui.app import apply_theme
-from tests.ui.conftest import add_box, require_scene, simulated_screen
+from tests.ui.conftest import add_box, discard_changes, require_scene, simulated_screen
 
 LONG_HOVER_ID = "V:Box1:front|Box1:left|Box1:top"
 PERMANENT = ("status:selection", "status:fps", "status:renderer")
@@ -19,7 +19,7 @@ PERMANENT = ("status:selection", "status:fps", "status:renderer")
 def test_status_bar_labels_fit_without_overlap_at_1366_by_768(qtbot, qapp, session, tmp_path):
     apply_theme(qapp)
     window = MainWindow(session, available_geometry=simulated_screen(1366, 768))
-    qtbot.addWidget(window)
+    qtbot.addWidget(window, before_close_func=discard_changes)
     window.show()
     qtbot.waitExposed(window)
     qapp.processEvents()

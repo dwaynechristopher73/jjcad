@@ -19,7 +19,7 @@ from jjcad.core.commands import AddFeature
 from jjcad.plugins.solid.features import BoxFeature, FilletFeature
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
-from tests.ui.conftest import simulated_screen
+from tests.ui.conftest import discard_changes, simulated_screen
 
 SHELL_REGIONS = {"app_bar", "workspace_selector", "toolbar", "browser", "timeline", "command_dialogs"}
 VIEWER_REGIONS = {"canvas", "navbar"}
@@ -302,7 +302,7 @@ def laptop_1366() -> QRect:
 def _shown(qtbot, qapp, session, available=None):
     apply_theme(qapp)
     window = MainWindow(session, available_geometry=available)
-    qtbot.addWidget(window)
+    qtbot.addWidget(window, before_close_func=discard_changes)
     window.show()
     qtbot.waitExposed(window)
     qapp.processEvents()  # lets the deferred frame-aware refit run

@@ -420,7 +420,20 @@ class MainWindow(QMainWindow):
         if shiboken6.isValid(self) and self.isVisible() and not self.isMaximized():
             self.fit_to_screen()
 
+    def may_close(self) -> bool:
+        """Ask every registered close check (the unsaved-changes prompt)."""
+        for spec in self.registry.close_checks():
+            try:
+                if not spec.callback(self.session):
+                    return False
+            except Exception:  # noqa: BLE001 - a broken check must not trap the user in the app
+                log.exception("Close check of %s failed; closing anyway", spec.owner)
+        return True
+
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if not self.may_close():
+            event.ignore()
+            return
         # Regions release what they hold (the viewer its OpenGL view) while
         # the native windows still exist; letting Qt destroy them later
         # leaves GL contexts bound to dead windows.
