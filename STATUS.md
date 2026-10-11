@@ -8,11 +8,12 @@
 
 ### Chunk 1 complete: shell host and UI registration API
 
-- Tests: **106 passed**. Green on the Windows GitHub Actions runner on the native `windows` Qt platform (run 7, commit `06a544c`) and on the Linux dev container (offscreen). pytest-qt fails any test that emits a Qt warning.
+- Tests: **109 passed** (Linux dev container, offscreen). 106 were green on the Windows GitHub Actions runner on the native `windows` Qt platform (run 7, commit `06a544c`); the three screen-fit tests were added after that run. pytest-qt fails any test that emits a Qt warning.
 - Hands-on check passed by Dwayne on Windows (100 tests at the time, all eight checks OK), then three fixes applied and pushed:
   1. App bar and toolbar span the full width above the docks; timeline spans the full width below the side docks (Fusion 360 arrangement), with geometry tests.
   2. Timeline dock has a visible default height when empty, with a test.
-  3. `QFont::setPointSize: Point size <= 0 (-1)` at launch: caused by `font-size: 12px` in the stylesheet (a pixel-size font reports `pointSize()` -1, which the Windows style uses for dock titles, QTBUG-3555). Fonts are now point-sized; a launch test asserts zero Qt warnings. Dwayne's first Windows run of that test failed on the *offscreen* platform's own font-database message, so the suite now runs on the native `windows` platform on win32 (real dock title painting) and passes there in CI. Dwayne has not yet reported whether `python -m jjcad` still prints the warning on his machine.
+  4. On Dwayne's 1366 x 768 display the fixed 1440 x 900 window overflowed the screen and hid the timeline strip and status bar. The window now sizes itself to the available screen area (screen minus taskbar) and re-fits once the real frame is known after the first show. Tests check the frame stays inside a simulated 1366 x 768 screen and inside the real screen, and that the timeline strip has at least 40 px visible with the status bar fully inside the window.
+  3. `QFont::setPointSize: Point size <= 0 (-1)` at launch: caused by `font-size: 12px` in the stylesheet (a pixel-size font reports `pointSize()` -1, which the Windows style uses for dock titles, QTBUG-3555). Fonts are now point-sized; a launch test asserts zero Qt warnings. Dwayne's first Windows run of that test failed on the *offscreen* platform's own font-database message, so the suite now runs on the native `windows` platform on win32 (real dock title painting) and passes there in CI. Confirmed by Dwayne on Windows: 106 passed, no QFont warning, toolbar layout correct.
 
 ### Approved Phase 1 plan
 
@@ -44,6 +45,7 @@ Dwayne's answers to the plan's open questions:
 - **Main window is a host of slots** (`app_bar`, `workspace_selector`, `toolbar`, `left_dock`, `center`, `overlay_top_right`, `overlay_bottom`, `bottom_dock`, `right_dock`) and rebuilds from the registry when a plugin loads or unloads. Region factories are `factory(session, parent) -> QWidget`.
 - **App bar buttons are panels** under the pseudo-tab `app_bar` (workspace `""`), so any plugin can add a button there with `add_to_panel`.
 - **Panels with no items are hidden**; an empty tab shows "No tools in this tab yet".
+- **Window size on launch:** `MainWindow.fit_to_screen()` prefers 1440 x 900, bounded to the available screen area less an 8 px margin, centred. `MainWindow(session, available_geometry=QRect)` lets tests simulate a display; the shared UI fixture uses 1600 x 1000 so layout tests see the same size on the 800 x 600 offscreen screen and on Windows.
 - **Theme:** colours in `jjcad/ui/theme.py`; font sizes in points only (see fix 3). Tabler Icons v3.31.0 subset in `jjcad/ui/assets/tabler`, MIT licence alongside.
 - **Qt test platform per OS** (`tests/conftest.py`): native `windows` on win32 so tests exercise the real window system and style; `offscreen` elsewhere. `QT_QPA_PLATFORM` overrides. CI no longer forces offscreen.
 - **Platform noise is scoped**: the offscreen plugin's own messages (`propagateSizeHints`, `raise`, `QFontDatabase: Cannot find font directory`) are ignored only when offscreen is in use, through a per-test `qt_log_ignore` marker. Nothing is ignored on Windows; font warnings are never blanket-ignored.
@@ -55,7 +57,7 @@ Dwayne's answers to the plan's open questions:
 - Toolbar tabs Solid, Surface, Mesh, Sheet Metal, Utilities exist but are empty until later phases register commands.
 - Timeline transport buttons (first, previous, play, next, last) are present but disabled; rollback is Phase 4.
 - Keyboard shortcuts are declared on commands but not yet bound to the window (chunk 4).
-- Dock layout is not saved between runs yet (chunk 4).
+- Dock layout and window size are not saved between runs yet (chunk 4); every launch fits the window to the screen afresh.
 - Thumbnail in `.jjcad` is still the placeholder PNG until chunk 3.
 - On the native `windows` platform in CI, test windows open briefly on the runner's desktop session; harmless, but the run is not headless there.
 - Phase 0 items still open: `load(path, regenerate=False)` bodies have no element names; fillet on a tangent edge reports OCCT's own error text.
