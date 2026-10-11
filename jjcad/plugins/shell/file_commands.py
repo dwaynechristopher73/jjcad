@@ -44,10 +44,16 @@ def open_document(session: Session, path: str | None = None) -> None:
         session.open(path)
 
 
+def _thumbnail(session: Session) -> bytes | None:
+    """The viewer's render of the model for the file's thumbnail, if a viewer is up."""
+    render = getattr(session.view, "thumbnail", None)
+    return render() if callable(render) else None
+
+
 def save_document(session: Session, path: str | None = None) -> None:
     if path is None and session.document.path is None:
         return save_document_as(session)
-    session.save(path)
+    session.save(path, thumbnail=_thumbnail(session))
 
 
 def save_document_as(session: Session, path: str | None = None) -> None:
@@ -56,7 +62,7 @@ def save_document_as(session: Session, path: str | None = None) -> None:
     if path:
         if not path.endswith(FILE_EXTENSION):
             path = str(Path(path).with_suffix(FILE_EXTENSION))
-        session.save(path)
+        session.save(path, thumbnail=_thumbnail(session))
 
 
 def undo(session: Session) -> None:

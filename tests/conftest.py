@@ -35,7 +35,7 @@ QT_PLATFORM = os.environ["QT_QPA_PLATFORM"]
 
 # Test modules that need a real OpenGL view. They may skip on a platform
 # without one, never on Windows.
-GL_TEST_MODULES = ("test_viewer", "test_picking", "test_picking_scale", "test_screenshot", "test_e2e_window", "test_selection")
+GL_TEST_MODULES = ("test_viewer", "test_picking", "test_picking_scale", "test_screenshot", "test_e2e_window", "test_selection", "test_thumbnail")
 
 
 @pytest.fixture(scope="session")

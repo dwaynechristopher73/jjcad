@@ -1,13 +1,17 @@
-"""Thumbnail helpers. The real render comes from the viewer (Phase 1); until
-then, and whenever no viewer is available, a flat placeholder PNG is written
-so the file layout is complete."""
+"""Thumbnail helpers.
+
+The viewer renders the real thumbnail (``THUMBNAIL_SIZE`` square, the
+current view fitted, no ViewCube) when a document is saved from the app.
+Whenever no viewer is available (headless save, tests) a flat placeholder
+PNG is written so the file layout is complete."""
 
 from __future__ import annotations
 
 import struct
 import zlib
 
-SIZE = 64
+THUMBNAIL_SIZE = 256  # pixels, square; what the viewer renders on save
+SIZE = 64  # placeholder size
 _COLOUR = (43, 43, 43)  # same dark grey as the UI background
 
 
@@ -27,3 +31,14 @@ def placeholder_png(size: int = SIZE, colour: tuple[int, int, int] = _COLOUR) ->
             _chunk(b"IEND", b""),
         ]
     )
+
+
+def is_placeholder(png: bytes) -> bool:
+    """True when ``png`` is the placeholder this module writes (any size)."""
+    try:
+        import struct as _struct
+
+        width, height = _struct.unpack(">II", png[16:24])
+    except (ValueError, _struct.error):
+        return False
+    return png == placeholder_png(width) if width == height else False

@@ -35,6 +35,7 @@ and 150 percent display scale.
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QPointF, Qt
@@ -44,6 +45,7 @@ from PySide6.QtWidgets import QLabel, QMainWindow, QVBoxLayout, QWidget
 
 from jjcad.core import selection
 from jjcad.core.session import Session
+from jjcad.core.thumbnail import THUMBNAIL_SIZE
 from jjcad.ui.viewer.scene import PICK_TOLERANCE, WHEEL_ZOOM_STEP, Scene, SceneError
 
 log = logging.getLogger(__name__)
@@ -72,6 +74,7 @@ class ViewerWidget(QOpenGLWidget):
         self._drag: tuple[str, int, int] | None = None  # kind, last px, last py
         self._press: tuple[QPointF, bool] | None = None  # pending left click: logical position, Ctrl held
         self._syncing_selection = False
+        self._shown: Any = None  # the document the scene currently shows
         self.setMinimumSize(120, 90)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -104,6 +107,7 @@ class ViewerWidget(QOpenGLWidget):
             except Exception:  # noqa: BLE001 - one bad decoration must not take the view down
                 log.exception("Could not build view decoration %s", spec.id)
         self.scene.show_document(self.session.document, fit=False)
+        self._shown = self.session.document
         self.scene.set_selection(self.session.selection)
         self.scene.home(self._reserve_px())
         renderer = self.scene.renderer
@@ -159,10 +163,12 @@ class ViewerWidget(QOpenGLWidget):
     def on_session_event(self, event: str) -> None:
         if event in ("document", "history") and self._live():
             was_empty = self.scene.body_count() == 0
+            new_document = self.session.document is not self._shown
             self.scene.show_document(self.session.document, fit=False)
+            self._shown = self.session.document
             self.scene.set_selection(self.session.selection)
-            if event == "document" or was_empty:
-                self.scene.fit(self._reserve_px())
+            if new_document or was_empty:
+                self.scene.fit(self._reserve_px())  # a different document, or the first body: frame it
         elif event == "selection":
             if self._live() and not self._syncing_selection:
                 self.scene.set_selection(self.session.selection)
@@ -330,3 +336,16 @@ class ViewerWidget(QOpenGLWidget):
 
     def renderer_info(self) -> dict[str, str]:
         return dict(self.scene.renderer) if self.scene is not None else {}
+
+    def thumbnail(self) -> bytes | None:
+        """A ``THUMBNAIL_SIZE`` square PNG of the model in the current
+        orientation, fitted, without the ViewCube; None when the view is
+        down. Rendered offscreen: the camera and the frame on screen are
+        unchanged afterwards (see ``Scene.dump``)."""
+        if not self._live() or self.scene.body_count() == 0:
+            return None
+        try:
+            return self.scene.dump(THUMBNAIL_SIZE, THUMBNAIL_SIZE, decorations=False, fit=True)
+        except SceneError:
+            log.exception("Thumbnail render failed; the placeholder is saved instead")
+            return None

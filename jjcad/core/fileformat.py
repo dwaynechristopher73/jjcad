@@ -161,3 +161,12 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
                     continue
                 document.bodies[body_id] = Body(body_id, shape)
     return document
+
+
+def read_thumbnail(path: str | os.PathLike[str]) -> bytes | None:
+    """The ``thumbnail.png`` stored in a ``.jjcad`` file, or None when absent."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            return zf.read("thumbnail.png")
+    except (zipfile.BadZipFile, KeyError, OSError):
+        return None

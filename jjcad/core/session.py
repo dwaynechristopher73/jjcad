@@ -7,7 +7,7 @@ touch Qt to act on the document.
 
 Events (passed to subscribers as a string):
 
-    "document"   a different document is now open
+    "document"   a different document is now open (not sent on save)
     "history"    the feature list or parameters changed (undo, redo, add...)
     "selection"  the selection changed
     "dirty"      the dirty flag changed
@@ -132,8 +132,10 @@ class Session:
         saved = fileformat.save(self.document, target, thumbnail)
         logging_setup.current_document_path = str(saved)
         self.dirty = False
+        # Only "dirty": the title and path listeners refresh on it, and the
+        # same document stays open, so the viewer must not refit (a save
+        # must not move or flicker the view).
         self.notify("dirty")
-        self.notify("document")  # title and path may have changed
         return saved
 
     def _set_document(self, document: Document) -> None:
