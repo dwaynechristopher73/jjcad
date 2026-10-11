@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QMenu, QMessageBox, QStyle, QStyleOptionToolButton, QToolButton, QWidget
 
 from jjcad.core.registry import CommandSpec
@@ -19,9 +19,24 @@ from jjcad.ui import theme
 from jjcad.ui.icons import icon, pixmap
 from jjcad.ui.region import Region
 
-__all__ = ["Region", "CommandButton", "icon", "pixmap", "theme", "run_safely"]
+__all__ = ["Region", "CommandButton", "icon", "pixmap", "theme", "run_safely", "set_check_mark"]
 
 log = logging.getLogger(__name__)
+
+CHECK_ICON = "check"
+
+
+def set_check_mark(action: QAction, checked: bool) -> None:
+    """Show a tick before a checkable menu entry, or nothing.
+
+    Qt's stylesheet renderer draws a menu entry's icon in the indicator
+    column and then never draws the check mark, so an entry that carried
+    its command's icon looked unchecked whatever its state (the chunk 4
+    hands-on check). The tick is therefore the entry's icon: the bundled
+    check glyph when checked, no icon when not.
+    """
+    action.setChecked(checked)
+    action.setIcon(icon(CHECK_ICON) if checked else QIcon())
 
 
 def run_safely(session: Session, command_id: str, parent: QWidget | None = None) -> None:
@@ -74,7 +89,8 @@ class CommandButton(QToolButton):
             menu = QMenu(self)
             menu.setObjectName(f"menu:{spec.id}")
             for item in dropdown:
-                action = menu.addAction(icon(item.icon or "square-rotated"), item.label)
+                # A checkable entry shows a tick instead of its icon (see set_check_mark).
+                action = menu.addAction(item.label) if item.checked is not None else menu.addAction(icon(item.icon or "square-rotated"), item.label)
                 action.setObjectName(f"action:{item.id}")
                 action.setToolTip(item.tooltip or item.label)
                 if item.shortcut:
@@ -96,7 +112,7 @@ class CommandButton(QToolButton):
         """Re-read every toggle entry's state (``CommandSpec.checked``)."""
         for action, item in self._checked_items:
             try:
-                action.setChecked(bool(item.checked(self.session)))
+                set_check_mark(action, bool(item.checked(self.session)))
             except Exception:  # noqa: BLE001 - a broken toggle must not break the menu
                 log.exception("checked() of %s failed", item.id)
 

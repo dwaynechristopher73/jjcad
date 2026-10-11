@@ -65,7 +65,8 @@
 - **Box selection (carried-over item a): not in this chunk**; it is chunk 5 with the marking menu and S-key search (Dwayne's answer 3).
 - **Real quit and relaunch** (`tests/ui/test_relaunch.py`): two processes on the real launch path (`jjcad.ui.app.build`, which is `run` without the event loop). The first drags the Browser to the right side by its title bar, closes the Command panel with the x, resizes the window and quits; the second launches from the same app data folder and reports the same geometry, dock side, dock width and hidden panel, with the frame inside the screen and no Qt warning.
 - **API 1.4.0** (minor bump): `register_command(..., checked=)` for a toggle's check mark in menus; `add_to_panel(..., menu_only=True)` for a button that only opens its menu; `register_close_check(callback)`; `Registry.commands(registration_order=True)`. Tabler icons `keyboard`, `layout-sidebar`, `help`, `refresh` added to the bundle.
-- Hands-on check of chunk 4: pending.
+- **Hands-on check** by Dwayne on Windows at `bae1a14`: pytest 267 passed, no skips, benchmark **55 to 58 fps** on the RTX 3060 Ti. Shortcuts, text-field protection, layout restore on the second monitor, maximized restore, floating Browser restore, Reset layout and STEP open all passed. **One failure:** the View menu showed no tick marks (Browser shown, Command panel hidden, nothing to tell them apart) although `isChecked()` was right. Two items could not be exercised by hand: the unsaved-changes prompt (the sample document counts as unchanged and there are no modelling tools yet; it is covered by real-input tests and goes on the Phase 2 hands-on checklist) and STEP Cancel (the 410-face file loads before the message can be seen; it stays covered by the slow-worker test).
+- **Tick mark fix** (`set_check_mark` in `jjcad.api.ui`). Cause: Qt's stylesheet renderer draws a menu entry's icon in the indicator column and then never draws the check mark, and every dropdown entry carried its command's icon, so the state was right and invisible. Now a checkable entry's icon *is* the tick: the bundled check glyph when checked, no icon when not; the workspace menu uses the same helper. Frame rate (`view.fps`) joined the View menu as its third toggle, so the readout has a visible switch. `tests/ui/test_menu_ticks.py` opens the View and workspace menus with real clicks and counts drawn pixels in the indicator column from a screen grab of the open menu (`test-output/menu_*.png` in the CI artifact): a shown panel, the Frame rate toggle when on and the active workspace have a tick; a hidden panel, Frame rate off and the other workspaces have none. The test fails against the old code. Windows run: TICK_RUN.
 
 ### Approved Phase 1 plan
 
@@ -74,7 +75,7 @@
 | 1 | Plugin API 1.1 (UI registrations) + shell host window with six regions: app bar, workspace selector, toolbar tabs and panels, browser, timeline, command dialogs | **Done** |
 | 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | **Done** |
 | 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | **Done** |
-| 4 | Shortcuts from `CommandSpec` bound window-wide with a visible list, window and dock layout saved and restored with Reset layout, closable panels with a View menu, unsaved-changes prompt, STEP cancel, STATUS update | **Done** (hands-on pending) |
+| 4 | Shortcuts from `CommandSpec` bound window-wide with a visible list, window and dock layout saved and restored with Reset layout, closable panels with a View menu, unsaved-changes prompt, STEP cancel, STATUS update | **Done** (hands-on passed with one fix, the menu tick marks; re-check of that fix pending) |
 | 5 | Marking menu (right-click radial), S-key command search, box selection by left drag | Pending (before the Phase 1 merge; Dwayne's answer 3) |
 
 The ROADMAP's "smooth navigation on a one-million-triangle model" criterion is chunk 3 (benchmark scene, FPS readout, timed test, hands-on step).
@@ -158,6 +159,8 @@ Chunk 4 answers:
 - Thumbnail in `.jjcad` is the placeholder PNG only when saved headless (no viewer).
 - Box (window) selection by left drag is chunk 5; a selection-filter toolbar control is later.
 - The only text field in the app is the shortcut list's filter; Phase 2's dimension and parameter fields must re-run the text-entry check (chunk 4 addition D).
+- **Phase 2 hands-on checklist must include** the unsaved-changes prompt (Ctrl+N, Ctrl+O and closing the window after a real edit, with Save, Don't Save and Cancel), which Phase 1 cannot trigger by hand because the sample document counts as unchanged and there are no modelling tools yet. STEP Cancel is covered by the slow-worker test only; a hand check needs a file that reads for more than a second or two.
+- Menu check marks are drawn as the entry's icon (a tick or nothing), because the stylesheet renderer never draws Qt's own check mark next to an icon; a checkable menu entry must not carry another icon.
 - A view-only STEP document cannot be saved; importing STEP into the history is Phase 4.
 - Imported bodies have ordinal element names (`F:part:f3`) that are not stable across re-imports; Phase 4 decides naming for imports.
 - OCCT occasionally prints `TKOpenGl ... glBufferData ... GL_INVALID_VALUE` / `VBO creation ... failed` to the console in one particular test ordering in the Linux container; it is not a Qt warning, fails nothing and does not appear in the full suite run. Watch for it on Windows.
@@ -168,4 +171,4 @@ Chunk 4 answers:
 
 ## Next step
 
-Wait for Dwayne's hands-on check of chunk 4 (shortcuts, saved layout across a close and relaunch including the second monitor, closable panels and the View menu, the unsaved-changes prompt, STEP cancel). Then **Phase 1 chunk 5**: marking menu (right-click radial, Dwayne's answer 5), S-key command search, box selection by left drag. State the plan and wait for approval. The merge of PR #1 to `main` happens after the hands-on checks of chunks 4 and 5 pass; it stays a draft until then.
+Wait for Dwayne's re-check of the View menu tick marks on Windows. Then **Phase 1 chunk 5**: marking menu (right-click radial, Dwayne's answer 5), S-key command search, box selection by left drag. State the plan and wait for approval. The merge of PR #1 to `main` happens after the hands-on checks of chunks 4 and 5 pass; it stays a draft until then.
