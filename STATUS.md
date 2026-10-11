@@ -26,14 +26,14 @@
 - Second hands-on check (Dwayne, commit `5416f7f`): 10 of 11 passed. Failed: a floated Timeline would not re-dock by drag (only double-click re-docked it). Cosmetic: renderer text touched the window edge; floating docks had a white native title bar.
 - Third round fixes: the Timeline is **locked** (no move, float or close, as in Fusion 360); every dock has a dark Qt-drawn title bar, which also removes the native frame and makes floating-dock drags and drops go through Qt's own logic; the renderer label keeps a margin. Tests now drag docks with real press, move and release on the title bars.
 - Tests: **160 passed** on the Windows GitHub Actions runner (run 19, commit `9fba21a`, `160 passed in 87.60s`, zero skips; screenshot artifact https://github.com/dwaynechristopher73/jjcad/actions/runs/38159579708/artifacts/11709334979). Linux dev container under Xvfb: 160 passed; offscreen: 116 passed, 44 viewer tests skipped (never on win32).
-- Hands-on check: pending (third checklist).
+- Third hands-on check **passed** by Dwayne on Windows at commit `f2c9dd8` (160 passed). Chunk 2 is done.
 
 ### Approved Phase 1 plan
 
 | # | Chunk | Status |
 |---|---|---|
 | 1 | Plugin API 1.1 (UI registrations) + shell host window with six regions: app bar, workspace selector, toolbar tabs and panels, browser, timeline, command dialogs | **Done** |
-| 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | **Done** (hands-on pending) |
+| 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | **Done** |
 | 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | Next |
 | 4 | Marking menu (right-click radial), S-key command search, shortcuts from `CommandSpec`, dock layout save and restore, STATUS update | Pending |
 
@@ -109,4 +109,4 @@ Chunk 2 answers:
 
 ## Next step
 
-Wait for Dwayne's third chunk 2 hands-on check (locked Timeline, dock float and re-dock by drag, dark floating title bars, renderer label margin). Then **Phase 1 chunk 3**: face/edge/vertex selection with highlighting, real thumbnail on save, view-only STEP open validated in a subprocess, the one-million-triangle benchmark scene with FPS readout and a timed navigation test. State the plan and wait for approval.
+**Phase 1 chunk 3** (branch `claude/exciting-hamilton-xadj63`, from `f2c9dd8`): face/edge/vertex selection with highlighting, real thumbnail on save, view-only STEP open validated in a subprocess, the one-million-triangle benchmark scene with FPS readout and a timed navigation test. State the plan and wait for approval.
