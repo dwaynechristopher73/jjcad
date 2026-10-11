@@ -1,35 +1,63 @@
 # JJ CAD status
 
-## Phase completed
+## Phases completed
 
-**Phase 0: Foundations** — merged to `main` 2026-10-11.
+**Phase 0: Foundations** — merged to `main` 2026-10-11. 78 tests, green in GitHub Actions on `windows-latest`, Python 3.12. Hands-on check passed by Dwayne on Windows.
 
-- Tests: **78 passed** (pytest), green in GitHub Actions on `windows-latest`, Python 3.12.
-- Hands-on check passed by Dwayne on Windows: clean clone, `pip install -e ".[dev]"`, 78 tests pass, app window opens showing "Plugins loaded: solid".
+## Phase 1: Shell and viewer (in progress, branch `claude/peaceful-pasteur-95iikw`)
 
-## Known issues and shortcuts taken
+### Chunk 1 complete: shell host and UI registration API
 
-- `cadquery-ocp` has no `7.8.1.2` release on PyPI; the dependency is pinned `>=7.8.1,<7.9` and resolves to `7.8.1.1.post1`.
-- The thumbnail in a `.jjcad` file is a flat 64x64 placeholder PNG until the viewer exists (Phase 1).
-- `load(path, regenerate=False)` reads the BREP cache but produces bodies without element names; naming only exists after a regeneration.
-- Element naming fallback: a face no history rule explains gets an ordinal tag (`F:<feature>:f1`) and a warning is logged. No Phase 0 test hits this path; it exists so later features fail loudly rather than silently.
-- Two edges that share the same pair of faces (seam edges on a cylinder, for example) are disambiguated by a `#2` suffix ordered by centroid. Fine for Phase 0 geometry; revisit when revolve and cylinder primitives land in Phase 4.
-- Feature parameters are a number or the name of a document parameter. No expressions yet (Phase 2 and 4).
-- A fillet on a tangent edge (plane meeting a fillet cylinder) is refused by OCCT ("no suitable edges"). This is correct kernel behaviour, not a bug, but the error text is OCCT's and will need a friendlier message when fillets get a dialog.
-- Crash dialog and log directory fall back to `~/.local/share/JJCAD` on non-Windows so CI and the Linux dev container work. Windows uses `%LOCALAPPDATA%\JJCAD`.
+- Tests: **105 passed** (`pytest`, Linux dev container and Windows). pytest-qt now fails any test that emits a Qt warning.
+- Hands-on check passed by Dwayne on Windows (100 tests at the time, all eight checks OK), then three fixes applied and pushed:
+  1. App bar and toolbar span the full width above the docks; timeline spans the full width below the side docks (Fusion 360 arrangement), with geometry tests.
+  2. Timeline dock has a visible default height when empty, with a test.
+  3. `QFont::setPointSize: Point size <= 0 (-1)` at launch: caused by `font-size: 12px` in the stylesheet (a pixel-size font reports `pointSize()` -1, which the Windows style uses for dock titles, QTBUG-3555). Fonts are now point-sized; a launch test asserts zero Qt warnings. **Still to confirm on Windows**: the warning does not reproduce on Linux, so Dwayne's next launch is the proof.
 
-## Decisions made that are not in CLAUDE.md
+### Approved Phase 1 plan
 
-- **Element ID scheme.** `F:<feature>:<tag>` for faces, `E:<stemA>|<stemB>` for edges and `V:<stem>|<stem>|<stem>` for vertices, where a stem is a face ID without its `F:` prefix. Edges and vertices are named by the faces that meet at them. A face generated from a consumed element is tagged with that element, with `|` turned into `+` (`F:Fillet1:Box1:front+Box1:top`).
-- **Box face roles** follow OCCT's `BRepPrimAPI_MakeBox`: top +Z, bottom −Z, front +X, back −X, left −Y, right +Y.
-- **Naming carries through `BRepBuilderAPI_MakeShape` history** (`Modified`, `Generated`, `IsDeleted`) rather than a separate `BRepTools_History` object; sub-shapes are canonicalised to the orientation they have inside the result solid before being stored.
-- **Validation retry** uses `ShapeFix_Shape` at tolerances 1e-6, 1e-5, 1e-4 before raising `InvalidGeometryError`.
-- **`.jjcad` writing is deterministic** (fixed ZIP timestamps, sorted JSON keys) so an unchanged document saves byte-identically. Writes go to a `.tmp` file then `os.replace`.
-- **Plugin discovery order:** built-in packages in `jjcad/plugins`, then `<app data>/plugins/<name>/__init__.py`, then pip entry points in the `jjcad.plugins` group. A plugin is a `Plugin` subclass or a module-level `PLUGIN` instance; the loader refuses a plugin whose `api_major` differs from the build's.
-- **Registry ownership.** Every feature type and command is registered with the owning plugin's name; unloading a plugin removes exactly its registrations.
-- **Phase 0 app shell** is a blank dark Qt window reporting version and loaded plugins. CI runs on Windows only. Crash reports are local files only; `ui` shows a dialog with the path.
-- **`JJCAD_DATA_DIR`** environment variable overrides the app data directory (used by tests).
+| # | Chunk | Status |
+|---|---|---|
+| 1 | Plugin API 1.1 (UI registrations) + shell host window with six regions: app bar, workspace selector, toolbar tabs and panels, browser, timeline, command dialogs | **Done** |
+| 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | Next |
+| 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout | Pending |
+| 4 | Marking menu (right-click radial), S-key command search, shortcuts from `CommandSpec`, dock layout save and restore, STATUS update | Pending |
+
+Viewer embedding: a plain `QWidget` with `WA_NativeWindow`, `WA_PaintOnScreen`, `WA_NoSystemBackground`; `winId()` wrapped in `WNT_Window` and handed to a `V3d_View` on an `OpenGl_GraphicDriver`. Canvas is the central widget and never docks. Event positions are multiplied by `devicePixelRatio`.
+
+Dwayne's answers to the plan's open questions:
+
+1. **Branch:** use the assigned branch `claude/peaceful-pasteur-95iikw`, no `phase-1-shell-viewer` branch.
+2. **STEP in Phase 1:** view-only open (bodies shown, not in history, not saved). Still run the validity check on the loaded shape. Write the loader so Phase 4 can reuse it.
+3. **Workspaces:** Design, plus greyed placeholders for Leather, Manufacture, Drawing, Simulate, all registered through the plugin API.
+4. **Icons:** bundle Tabler Icons, tinted for the dark theme, licence file included.
+5. **Marking menu:** Fit, Home, Look At, Isolate, Undo, Redo, Repeat Last, Delete. Grey out items that do not apply to the current selection.
+6. **Display scale:** Dwayne's monitor is at 100 percent. Test picking at 100, 125 and 150 percent regardless.
+7. **Mesa in CI:** approved for CI only. Pin a specific Mesa release and verify its checksum.
+
+### Decisions made in Phase 1 so far
+
+- **Plugin API 1.1.0** (minor bump, no deprecations): `Session`; `icon`, `tooltip`, `shortcut` on `CommandSpec`; `register_workspace`, `register_toolbar_tab`, `register_panel`, `add_to_panel`, `register_region`, `register_command_dialog`. All owner-tracked; `unregister_owner` strips them.
+- **`jjcad.api.ui`** is the Qt-facing half of the API (`Region`, `CommandButton`, `icon`, `theme`). Headless plugins never import Qt. UI plugins import only `jjcad.api` and `jjcad.api.ui`.
+- **UI-invoked commands take the `Session`** as their only positional argument. `Session.invoke()` opens the command's registered dialog if it has one, otherwise calls the callback. Phase 0's `solid.box` and `solid.fillet` keep their programmatic signatures and are not placed on the toolbar until Phase 4 gives them dialogs.
+- **Session events** (`document`, `history`, `selection`, `dirty`, `workspace`) are how regions refresh; `core` never imports Qt.
+- **Main window is a host of slots** (`app_bar`, `workspace_selector`, `toolbar`, `left_dock`, `center`, `overlay_top_right`, `overlay_bottom`, `bottom_dock`, `right_dock`) and rebuilds from the registry when a plugin loads or unloads. Region factories are `factory(session, parent) -> QWidget`.
+- **App bar buttons are panels** under the pseudo-tab `app_bar` (workspace `""`), so any plugin can add a button there with `add_to_panel`.
+- **Panels with no items are hidden**; an empty tab shows "No tools in this tab yet".
+- **Theme:** colours in `jjcad/ui/theme.py`; font sizes in points only (see fix 3). Tabler Icons v3.31.0 subset in `jjcad/ui/assets/tabler`, MIT licence alongside.
+- **Linux dev container** can run the whole suite (Python 3.12 venv, `cadquery-ocp` Linux wheel, offscreen Qt). Windows remains the target; CI runs on Windows only.
+
+### Known issues and shortcuts
+
+- The canvas slot shows "No canvas region registered" until chunk 2. Three of the nine regions (canvas, ViewCube, navigation bar) do not exist yet.
+- Toolbar tabs Solid, Surface, Mesh, Sheet Metal, Utilities exist but are empty until later phases register commands.
+- Timeline transport buttons (first, previous, play, next, last) are present but disabled; rollback is Phase 4.
+- Keyboard shortcuts are declared on commands but not yet bound to the window (chunk 4).
+- Dock layout is not saved between runs yet (chunk 4).
+- Thumbnail in `.jjcad` is still the placeholder PNG until chunk 3.
+- The zero-warnings launch test ignores two messages that the offscreen platform plugin prints (`propagateSizeHints`, `raise`); they are not emitted on Windows with a real window.
+- Phase 0 items still open: `load(path, regenerate=False)` bodies have no element names; fillet on a tangent edge reports OCCT's own error text.
 
 ## Next step
 
-**Phase 1: Shell and viewer.** Before any code: state the Phase 1 plan (Fusion-style layout regions, marking menu, S-key search, dark theme, OCCT viewer with navigation and picking, the pytest-qt smoke, picking and screenshot tests) and wait for Dwayne's approval.
+**Phase 1 chunk 2: OCCT viewer.** Add `jjcad/ui/viewer/` (native-window `ViewerWidget`, Qt-free `Scene` wrapper over V3d/AIS), a built-in `viewer` plugin registering the `canvas`, `viewcube` and `navbar` regions and the view commands (fit, home, six standard views, orbit/pan/zoom modes); CI step that downloads a pinned Mesa `opengl32.dll` with checksum verification and runs with `QT_QPA_PLATFORM=windows`; tests: viewer opens with a box and renders a non-blank frame, picking at a known pixel returns `F:Box1:top` at 100, 125 and 150 percent scale, screenshot of the reference scene matches `tests/golden/viewer/reference_scene.png` within tolerance. Show pytest output, then stop for Dwayne's hands-on check (orbit, pan, zoom, fit, ViewCube, navigation bar, resize without flicker).
