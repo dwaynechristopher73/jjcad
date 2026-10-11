@@ -13,8 +13,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import shutil
+
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QFileDialog, QLabel
+from PySide6.QtWidgets import QFileDialog, QLabel, QToolButton
 
 from jjcad.plugins.shell import file_commands
 from tests.ui.conftest import logical_point, move_mouse
@@ -106,6 +108,54 @@ def test_worker_crash_leaves_the_app_running(canvas, window, session, qtbot, mon
     _wait_import(session, qtbot)
     assert shown and "reader crashed" in shown[0]
     assert window.isVisible() and canvas.scene.is_attached
+
+
+def test_cancel_button_stops_a_long_read(canvas, window, session, qtbot, monkeypatch):
+    """A Cancel button sits in the status bar while a file is read; a real
+    click on it kills the worker, keeps the document and says so."""
+    from tests.ui.conftest import add_box
+
+    add_box(session)
+    session.dirty = False
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")  # a read that would never end
+    shown: list[str] = []
+    monkeypatch.setattr(file_commands.QMessageBox, "warning", lambda *args: shown.append(args[2]))
+    session.run("file.open", str(INCH_BOX))
+    job = file_commands._jobs[id(session)][0]
+    button = window.findChild(QToolButton, "status_button:import_cancel")
+    assert button is not None and button.isVisible() and button.text() == "Cancel"
+    assert window.statusBar().currentMessage() == "Reading inch_box.step..."
+    qtbot.waitUntil(lambda: job.process is not None, timeout=20000)
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+    _wait_import(session, qtbot)
+    assert job.cancelled and job.process.poll() is not None  # the worker is gone
+    assert window.statusBar().currentMessage() == "Import of inch_box.step cancelled"
+    assert window.findChild(QToolButton, "status_button:import_cancel") is None
+    assert shown == []  # no error box for a cancel
+    assert not session.document.view_only and canvas.scene.body_count() == 1  # the document is untouched
+    # a normal read still works afterwards
+    monkeypatch.delenv("JJCAD_STEP_WORKER_FAULT")
+    session.run("file.open", str(INCH_BOX))
+    _wait_import(session, qtbot)
+    assert session.document.view_only and canvas.scene.body_count() == 1
+
+
+def test_capital_step_extension_opens_like_lowercase(canvas, window, session, qtbot, tmp_path):
+    """Chunk 4 carried-over item d: BOX.STEP and box.STP open the same way as .step."""
+    from jjcad.ui.app import open_path
+
+    upper = tmp_path / "BOX.STEP"
+    shutil.copy(INCH_BOX, upper)
+    session.run("file.open", str(upper))
+    _wait_import(session, qtbot)
+    assert session.document.view_only and canvas.scene.body_count() == 1
+    assert window.windowTitle().startswith("BOX.STEP (view only)")
+    stp = tmp_path / "box.STP"
+    shutil.copy(INCH_BOX, stp)
+    session.run("file.new")
+    open_path(session, str(stp))  # the launch path: python -m jjcad box.STP
+    assert session.document.view_only and session.document.source == str(stp)
+    assert "*.STEP" in file_commands.OPEN_FILTER and "*.STP" in file_commands.OPEN_FILTER
 
 
 def test_open_button_uses_the_combined_filter(window, session, qtbot, monkeypatch):

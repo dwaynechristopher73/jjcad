@@ -17,11 +17,13 @@ Input, as in Fusion 360: middle drag pans, Shift + middle drag orbits, the
 wheel zooms about the cursor. A left click selects the face, edge or vertex
 under the cursor (the most specific one within ``PICK_TOLERANCE``), Ctrl +
 click adds it to or removes it from the selection, a click on empty space
-clears it, and Esc clears it. Selection happens on release, and only when
-the pointer moved less than ``CLICK_SLOP`` since the press, so a drag with
-the left button selects nothing (box selection is chunk 4). A click on the
-ViewCube goes to the ViewCube. The navigation bar can arm an orbit, pan or
-zoom *mode* that the left button then performs; Esc clears it first.
+clears it. Selection happens on release, and only when the pointer moved
+less than ``CLICK_SLOP`` since the press, so a drag with the left button
+selects nothing (box selection is chunk 5). A click on the ViewCube goes to
+the ViewCube. The navigation bar can arm an orbit, pan or zoom *mode* that
+the left button then performs. Esc is the ``select.clear`` command's
+window-wide shortcut (it disarms a mode first, then clears the selection),
+so the canvas has no key handling of its own.
 
 The view's selection and ``Session.selection`` stay in step both ways: a
 pick writes stable element IDs to the session, and a selection made
@@ -41,7 +43,7 @@ from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QKeyEvent, QMouseEvent, QWheelEvent
+from PySide6.QtGui import QMouseEvent, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QLabel, QMainWindow, QVBoxLayout, QWidget
 
@@ -385,16 +387,6 @@ class ViewerWidget(QOpenGLWidget):
             px, py = self.to_device(event.position())
             self.scene.zoom_at(px, py, WHEEL_ZOOM_STEP**notches)
         event.accept()
-
-    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
-        if event.key() == Qt.Key.Key_Escape:
-            if self.mode is not None:
-                self.set_mode(None)
-            elif self.session.selection:
-                self.session.set_selection([])
-            event.accept()
-            return
-        super().keyPressEvent(event)
 
     # -- commands (used by the viewer plugin through session.view) ----------
     def set_mode(self, mode: str | None) -> None:

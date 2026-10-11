@@ -19,7 +19,7 @@ from jjcad.core.commands import AddFeature
 from jjcad.plugins.solid.features import BoxFeature, FilletFeature
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
-from tests.ui.conftest import simulated_screen
+from tests.ui.conftest import discard_changes, simulated_screen
 
 SHELL_REGIONS = {"app_bar", "workspace_selector", "toolbar", "browser", "timeline", "command_dialogs"}
 VIEWER_REGIONS = {"canvas", "navbar"}
@@ -43,14 +43,17 @@ def test_window_builds_every_registered_region(window, session):
 
 
 def test_docked_regions_are_dockable(window, qtbot):
-    """Side docks move and float; the timeline is locked (Fusion keeps it
-    fixed at the bottom); every dock has the theme's own title bar."""
+    """Side docks move, float and close (an x on the title bar, the View
+    menu brings them back); the timeline is locked (Fusion keeps it fixed at
+    the bottom); every dock has the theme's own title bar."""
     for region_id in DOCKED:
         dock = window.docks[region_id]
         assert isinstance(dock, QDockWidget)
         title = dock.titleBarWidget()
         assert title is not None and title.objectName() == "dock_title" and title.label.text() == dock.windowTitle()
-        assert not (dock.features() & QDockWidget.DockWidgetFeature.DockWidgetClosable)
+        closable = bool(dock.features() & QDockWidget.DockWidgetFeature.DockWidgetClosable)
+        assert closable == (region_id != "timeline"), region_id
+        assert (title.close_button is not None) == closable, region_id
     for region_id in ("browser", "command_dialogs"):
         dock = window.docks[region_id]
         features = dock.features()
@@ -302,7 +305,7 @@ def laptop_1366() -> QRect:
 def _shown(qtbot, qapp, session, available=None):
     apply_theme(qapp)
     window = MainWindow(session, available_geometry=available)
-    qtbot.addWidget(window)
+    qtbot.addWidget(window, before_close_func=discard_changes)
     window.show()
     qtbot.waitExposed(window)
     qapp.processEvents()  # lets the deferred frame-aware refit run

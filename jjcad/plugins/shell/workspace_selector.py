@@ -11,7 +11,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton, QWidget
 
 from jjcad.api import Session
-from jjcad.api.ui import Region, icon
+from jjcad.api.ui import Region, icon, set_check_mark
 
 
 class WorkspaceSelector(Region):
@@ -53,6 +53,6 @@ class WorkspaceSelector(Region):
     def _refresh(self) -> None:
         current = self.session.workspace
         for wid, action in self.actions.items():
-            action.setChecked(wid == current)
+            set_check_mark(action, wid == current)
         label = self.session.registry.workspace(current).label if current else "Workspace"
         self.button.setText(label.upper())

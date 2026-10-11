@@ -57,11 +57,26 @@ def window(qtbot, qapp, session):
     so layout tests never depend on a display size the machine lacks."""
     apply_theme(qapp)
     window = MainWindow(session)
-    qtbot.addWidget(window)
+    qtbot.addWidget(window, before_close_func=discard_changes)
     window.show()
     qtbot.waitExposed(window)
     qapp.processEvents()  # deferred frame-aware refit
+    activate(window, qtbot)
     return window
+
+
+def discard_changes(window) -> None:
+    """Before pytest-qt closes a test window: a dirty document would raise
+    the unsaved-changes prompt and block the teardown."""
+    window.session.dirty = False
+
+
+def activate(window, qtbot) -> None:
+    """Make ``window`` the active window. Qt delivers window-wide shortcuts
+    (Esc, Ctrl+S...) only to the active window, as for the user."""
+    window.activateWindow()
+    window.raise_()
+    qtbot.waitUntil(lambda: window.isActiveWindow(), timeout=5000)
 
 
 def require_scene(window):

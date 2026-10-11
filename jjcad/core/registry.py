@@ -29,7 +29,10 @@ class CommandSpec:
     owner: str = ""
     icon: str = ""  # icon name, resolved by the UI (bundled Tabler icon name)
     tooltip: str = ""
-    shortcut: str = ""  # Qt key sequence text, e.g. "Ctrl+S"
+    shortcut: str = ""  # Qt key sequence text, e.g. "Ctrl+S"; bound window-wide by the UI
+    # ``checked(session) -> bool`` for a toggle (Show Browser, Frame rate):
+    # a menu entry for the command shows a check mark from it (API 1.4).
+    checked: Callable[..., bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -63,13 +66,16 @@ class PanelSpec:
 class PanelItemSpec:
     """A command button in a panel. ``dropdown`` lists command IDs shown in
     a menu under an arrow beside the button (Save / Save As, as in Fusion);
-    the button itself still runs ``command_id``."""
+    the button itself still runs ``command_id``. With ``menu_only`` the
+    whole button opens the menu and ``command_id`` only lends its label
+    and icon (the View menu; API 1.4)."""
 
     panel: str
     command_id: str
     owner: str = ""
     order: int = 0
     dropdown: tuple[str, ...] = ()
+    menu_only: bool = False
 
 
 # Slots the main window offers. A region is placed in exactly one slot.
@@ -120,6 +126,15 @@ class ViewDecorationSpec:
     order: int = 0
 
 
+@dataclass(frozen=True)
+class CloseCheckSpec:
+    """Asked before the main window closes: ``callback(session) -> bool``;
+    False keeps the window open (the unsaved-changes prompt; API 1.4)."""
+
+    callback: Callable[..., bool]
+    owner: str = ""
+
+
 class RegistryError(KeyError):
     pass
 
@@ -135,6 +150,7 @@ class Registry:
         self._regions: dict[str, RegionSpec] = {}
         self._dialogs: dict[str, CommandDialogSpec] = {}
         self._decorations: dict[str, ViewDecorationSpec] = {}
+        self._close_checks: list[CloseCheckSpec] = []
         self._listeners: list[Callable[[], None]] = []
 
     # -- change notification ---------------------------------------------
@@ -192,8 +208,13 @@ class Registry:
     def has_command(self, command_id: str) -> bool:
         return command_id in self._commands
 
-    def commands(self, category: str | None = None) -> list[CommandSpec]:
-        specs = sorted(self._commands.values(), key=lambda s: s.id)
+    def commands(self, category: str | None = None, *, registration_order: bool = False) -> list[CommandSpec]:
+        """Commands sorted by ID, or in the order they were registered
+        (the UI binds shortcuts in that order, so the first registration of
+        a key wins)."""
+        specs = list(self._commands.values())
+        if not registration_order:
+            specs.sort(key=lambda s: s.id)
         return [s for s in specs if category is None or s.category == category]
 
     def run_command(self, command_id: str, *args: Any, **kwargs: Any) -> Any:
@@ -278,6 +299,14 @@ class Registry:
     def view_decorations(self) -> list[ViewDecorationSpec]:
         return sorted(self._decorations.values(), key=lambda s: (s.order, s.id))
 
+    # -- close checks (API 1.4) ---------------------------------------------
+    def register_close_check(self, spec: CloseCheckSpec) -> None:
+        self._close_checks.append(spec)
+        self._notify()
+
+    def close_checks(self) -> list[CloseCheckSpec]:
+        return list(self._close_checks)
+
     # -- ownership --------------------------------------------------------
     def unregister_owner(self, owner: str) -> None:
         self._features = {k: v for k, v in self._features.items() if v[1] != owner}
@@ -285,6 +314,7 @@ class Registry:
             for key in [k for k, v in table.items() if v.owner == owner]:
                 del table[key]
         self._panel_items = [i for i in self._panel_items if i.owner != owner]
+        self._close_checks = [c for c in self._close_checks if c.owner != owner]
         self._notify()
 
     def owners(self) -> set[str]:
@@ -292,6 +322,7 @@ class Registry:
         for table in self._owned_tables():
             owners |= {v.owner for v in table.values()}
         owners |= {i.owner for i in self._panel_items}
+        owners |= {c.owner for c in self._close_checks}
         return owners
 
     def _owned_tables(self) -> tuple[dict[str, Any], ...]:
@@ -303,6 +334,7 @@ class Registry:
     def clear(self) -> None:
         self._features.clear()
         self._panel_items.clear()
+        self._close_checks.clear()
         for table in self._owned_tables():
             table.clear()
         self._notify()

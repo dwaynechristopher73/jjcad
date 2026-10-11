@@ -23,7 +23,9 @@ from jjcad.kernel.step import is_step_path
 log = logging.getLogger(__name__)
 
 FILTER = f"JJ CAD project (*{FILE_EXTENSION})"
-OPEN_FILTER = f"All supported files (*{FILE_EXTENSION} *.step *.stp);;{FILTER};;STEP (*.step *.stp)"
+STEP_PATTERNS = "*.step *.stp *.STEP *.STP"  # the suffix check is case-insensitive; the dialog lists both spellings
+OPEN_FILTER = f"All supported files (*{FILE_EXTENSION} {STEP_PATTERNS});;{FILTER};;STEP ({STEP_PATTERNS})"
+CANCEL_BUTTON = "import_cancel"
 POLL_MS = 50
 SAVED_MESSAGE_MS = 4000  # "Saved name.jjcad" stays in the status bar this long
 _jobs: dict[int, tuple[StepImportJob, QTimer]] = {}  # keeps running imports alive, keyed by session id
@@ -34,26 +36,42 @@ def _parent(session: Session):
     return ui if hasattr(ui, "isVisible") else None
 
 
-def _confirm_discard(session: Session) -> bool:
+UNSAVED_TITLE = "Unsaved changes"
+
+
+def confirm_close(session: Session) -> bool:
+    """Before New, Open or closing the window: with unsaved changes, ask
+    "Save changes to name.jjcad?" with Save, Don't Save and Cancel. Save
+    saves (Save As for a document without a file); a cancelled or failed
+    save keeps the document. Returns True when the caller may go ahead."""
     if not session.dirty:
         return True
-    answer = QMessageBox.question(
-        _parent(session),
-        "Unsaved changes",
-        f"{session.title.rstrip('*')} has unsaved changes. Discard them?",
-        QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-        QMessageBox.StandardButton.Cancel,
+    name = session.title.rstrip("*")
+    box = QMessageBox(_parent(session))
+    box.setObjectName("unsaved_changes")
+    box.setIcon(QMessageBox.Icon.Warning)
+    box.setWindowTitle(UNSAVED_TITLE)
+    box.setText(f"Save changes to {name}?")
+    box.setInformativeText("Your changes will be lost if you don't save them.")
+    box.setStandardButtons(
+        QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
     )
+    box.button(QMessageBox.StandardButton.Discard).setText("Don't Save")
+    box.setDefaultButton(QMessageBox.StandardButton.Save)
+    box.setEscapeButton(QMessageBox.StandardButton.Cancel)
+    answer = box.exec()
+    if answer == QMessageBox.StandardButton.Save:
+        return save_document(session)
     return answer == QMessageBox.StandardButton.Discard
 
 
 def new_document(session: Session) -> None:
-    if _confirm_discard(session):
+    if confirm_close(session):
         session.new_document()
 
 
 def open_document(session: Session, path: str | None = None) -> None:
-    if not _confirm_discard(session):
+    if not confirm_close(session):
         return
     if path is None:
         path, _ = QFileDialog.getOpenFileName(_parent(session), "Open", "", OPEN_FILTER)
@@ -76,9 +94,30 @@ def import_running(session: Session) -> bool:
     return id(session) in _jobs
 
 
+def _status_button(session: Session, key: str, text: str | None, callback=None) -> None:
+    """Add (text given) or remove (None) a button in the status bar."""
+    ui = session.ui
+    if text is None:
+        remover = getattr(ui, "remove_status_button", None)
+        if callable(remover):
+            remover(key)
+    else:
+        adder = getattr(ui, "add_status_button", None)
+        if callable(adder):
+            adder(key, text, callback)
+
+
+def cancel_import(session: Session) -> None:
+    """Stop a running STEP read (the Cancel button in the status bar)."""
+    entry = _jobs.get(id(session))
+    if entry is not None:
+        entry[0].cancel()
+
+
 def open_step(session: Session, path: str) -> StepImportJob:
-    """Start reading ``path`` in the worker; the UI stays live. When the
-    worker is done the bodies appear in a new view-only document."""
+    """Start reading ``path`` in the worker; the UI stays live. A Cancel
+    button sits in the status bar while it runs. When the worker is done
+    the bodies appear in a new view-only document."""
     if import_running(session):
         QMessageBox.information(_parent(session), "Import running", "Another file is still being read.")
         return _jobs[id(session)][0]
@@ -88,12 +127,18 @@ def open_step(session: Session, path: str) -> StepImportJob:
     timer = QTimer()
     timer.setInterval(POLL_MS)
     _jobs[id(session)] = (job, timer)
+    _status_button(session, CANCEL_BUTTON, "Cancel", lambda: cancel_import(session))
 
     def poll() -> None:
         if not job.done:
             return
         timer.stop()
         _jobs.pop(id(session), None)
+        _status_button(session, CANCEL_BUTTON, None)
+        if job.cancelled:
+            _status(session, f"Import of {name} cancelled", SAVED_MESSAGE_MS)
+            log.info("STEP import of %s cancelled by the user", name)
+            return
         if job.error is not None:
             _status(session, "")
             log.warning("STEP import failed: %s", job.error)
@@ -179,6 +224,16 @@ def save_document_as(session: Session, path: str | None = None) -> bool:
     if not path.endswith(FILE_EXTENSION):
         path = str(Path(path).with_suffix(FILE_EXTENSION))
     return _save_to(session, path)
+
+
+def show_shortcuts(session: Session) -> None:
+    """Fallback when no window hosts the dialog (the command has a dialog, so
+    ``Session.invoke`` normally opens it in the Command panel)."""
+    binder = getattr(session.ui, "shortcuts", None)
+    if binder is None:
+        raise RuntimeError("No window to show the shortcut list in")
+    for binding in binder.bindings():
+        log.info("%s: %s", binding.spec.id, binding.key)
 
 
 def undo(session: Session) -> None:
