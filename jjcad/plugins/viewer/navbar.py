@@ -1,9 +1,8 @@
 """Navigation bar: the strip at the bottom centre of the canvas with orbit,
 pan and zoom modes, fit, home and the standard views.
 
-The canvas is a native window, so this overlay is one too (Qt would make it
-native anyway, to keep the stacking order). A native child window cannot be
-translucent on Windows, hence the opaque panel background.
+An ordinary child widget over the canvas (the canvas is a QOpenGLWidget
+that Qt composites), so it can be translucent and rounded.
 """
 
 from __future__ import annotations
@@ -27,10 +26,10 @@ class NavBar(Region):
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(session, parent)
         self.setObjectName(self.region_id)  # the stylesheet selector below needs it now
-        self.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
-        self.setAutoFillBackground(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setStyleSheet(
-            f"QWidget#navbar {{ background-color: {theme.BG_PANEL}; border: 1px solid {theme.BORDER}; }}"
+            f"QWidget#navbar {{ background-color: rgba(51, 51, 51, 225); border: 1px solid {theme.BORDER};"
+            f" border-radius: 6px; }}"
         )
         row = QHBoxLayout(self)
         row.setContentsMargins(4, 2, 4, 2)

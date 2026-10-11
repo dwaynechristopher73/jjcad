@@ -35,14 +35,27 @@ QT_PLATFORM = os.environ["QT_QPA_PLATFORM"]
 
 # Test modules that need a real OpenGL view. They may skip on a platform
 # without one, never on Windows.
-GL_TEST_MODULES = ("test_viewer", "test_picking", "test_picking_scale", "test_screenshot")
+GL_TEST_MODULES = ("test_viewer", "test_picking", "test_picking_scale", "test_screenshot", "test_e2e_window")
+
+
+@pytest.fixture(scope="session")
+def qapp_args():
+    """Runs before pytest-qt creates the QApplication: the viewer needs
+    depth and stencil buffers on the default surface format."""
+    from jjcad.ui.viewer import configure_surface_format
+
+    configure_surface_format()
+    return []
 
 # Messages the platform plugin prints that are not the app's doing.
 PLATFORM_NOISE: dict[str, list[str]] = {
     "offscreen": [
         "This plugin does not support propagateSizeHints",
         "This plugin does not support raise",
-        "This plugin does not support setParent",  # native overlay widgets (navigation bar)
+        # The offscreen plugin has no OpenGL: the canvas (a QOpenGLWidget)
+        # cannot start there and the viewer tests skip (see the guard below).
+        "QOpenGLWidget is not supported on this platform",
+        "QOpenGLWidget: Failed to create context",
         # The offscreen plugin ships its own font database and expects a
         # fonts directory PySide6 does not bundle.
         "QFontDatabase: Cannot find font directory",

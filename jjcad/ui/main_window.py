@@ -54,6 +54,14 @@ DOCK_AREAS = {
     "right_dock": Qt.DockWidgetArea.RightDockWidgetArea,
     "bottom_dock": Qt.DockWidgetArea.BottomDockWidgetArea,
 }
+# Where a dock may be dropped. Side docks swap sides; the timeline stays a
+# full-width strip at the bottom (dropping it under the browser broke the
+# Fusion layout in the chunk 2 hands-on check).
+DOCK_ALLOWED = {
+    "left_dock": Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
+    "right_dock": Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
+    "bottom_dock": Qt.DockWidgetArea.BottomDockWidgetArea,
+}
 OVERLAY_SLOTS = ("overlay_top_right", "overlay_bottom")
 OVERLAY_MARGIN = 12
 DOCK_WIDTH = 280
@@ -228,6 +236,7 @@ class MainWindow(QMainWindow):
                 | QDockWidget.DockWidgetFeature.DockWidgetFloatable
                 | QDockWidget.DockWidgetFeature.DockWidgetClosable
             )
+            dock.setAllowedAreas(DOCK_ALLOWED[spec.slot])
             dock.setWidget(widget)
             self.addDockWidget(DOCK_AREAS[spec.slot], dock)
             self.docks[spec.id] = dock
@@ -266,11 +275,18 @@ class MainWindow(QMainWindow):
             size = widget.sizeHint()
             widget.resize(size)
             widget.move(host.width() - size.width() - OVERLAY_MARGIN, OVERLAY_MARGIN)
+        reserve = 0
         for region_id in self._slots.get("overlay_bottom", []):
             widget = self.regions[region_id]
             size = widget.sizeHint()
             widget.resize(size)
             widget.move((host.width() - size.width()) // 2, host.height() - size.height() - OVERLAY_MARGIN)
+            reserve = max(reserve, size.height() + 2 * OVERLAY_MARGIN)
+        # The canvas keeps the bottom strip under the overlay clear when it fits.
+        for region_id in self._slots.get("center", []):
+            setter = getattr(self.regions[region_id], "set_reserved_bottom", None)
+            if callable(setter):
+                setter(reserve)
 
     # -- session hooks ------------------------------------------------------
     def region(self, region_id: str) -> QWidget:

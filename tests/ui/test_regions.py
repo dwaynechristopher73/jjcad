@@ -59,6 +59,20 @@ def test_docked_regions_are_dockable(window, qtbot):
     assert window.dockWidgetArea(window.docks["command_dialogs"]) == Qt.DockWidgetArea.RightDockWidgetArea
 
 
+def test_timeline_can_only_dock_at_the_bottom(window):
+    """Dragging the timeline under the browser broke the layout in the chunk 2
+    hands-on check; side docks may swap sides, the timeline stays a bottom strip."""
+    timeline = window.docks["timeline"]
+    assert timeline.isAreaAllowed(Qt.DockWidgetArea.BottomDockWidgetArea)
+    for area in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea, Qt.DockWidgetArea.TopDockWidgetArea):
+        assert not timeline.isAreaAllowed(area), area
+    for region_id in ("browser", "command_dialogs"):
+        dock = window.docks[region_id]
+        assert dock.isAreaAllowed(Qt.DockWidgetArea.LeftDockWidgetArea)
+        assert dock.isAreaAllowed(Qt.DockWidgetArea.RightDockWidgetArea)
+        assert not dock.isAreaAllowed(Qt.DockWidgetArea.BottomDockWidgetArea)
+
+
 def test_canvas_fills_the_center_slot(window, session):
     assert window.canvas_host().findChild(QLabel, "canvas_placeholder") is None
     canvas = window.region("canvas")

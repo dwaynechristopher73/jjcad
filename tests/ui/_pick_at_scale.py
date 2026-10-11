@@ -23,6 +23,7 @@ from jjcad.core.session import Session
 from jjcad.plugins.solid.features import BoxFeature
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
+from jjcad.ui.viewer import configure_surface_format
 
 L, W, H = 40, 20, 10
 
@@ -31,6 +32,7 @@ def main() -> int:
     expected_scale = float(os.environ.get("QT_SCALE_FACTOR", "1"))
     warnings: list[str] = []
     qInstallMessageHandler(lambda _mode, _ctx, message: warnings.append(message))
+    configure_surface_format()
     app = QApplication(sys.argv)
     apply_theme(app)
     manager = PluginManager(registry)

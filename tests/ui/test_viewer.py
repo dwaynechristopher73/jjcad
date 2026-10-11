@@ -110,10 +110,16 @@ def test_fit_frames_the_model(canvas, session):
     session.run("view.fit")
     after = canvas.scene.camera_scale()
     assert after > before  # zoomed back out to the model
-    # the model centre projects to the view centre after a fit in top view
+    # the model centre projects to the centre of the area above the
+    # navigation bar (the host reserves that strip), and the whole box
+    # stays clear of it
     w, h = canvas.scene.size()
+    reserve = canvas._reserve_px()
+    assert reserve > 0
     px, py = canvas.scene.project(20, 10, 10)
-    assert abs(px - w / 2) <= 2 and abs(py - h / 2) <= 2
+    assert abs(px - w / 2) <= 2 and abs(py - (h - reserve) / 2) <= 2
+    corners = [canvas.scene.project(x, y, z) for x in (0, 40) for y in (0, 20) for z in (0, 10)]
+    assert all(0 < cx < w and 0 < cy < h - reserve for cx, cy in corners), corners
 
 
 # -- mouse navigation -------------------------------------------------------
@@ -125,6 +131,7 @@ def test_middle_drag_pans(canvas, session, qtbot):
     direction = _direction(canvas)
     eye = canvas.scene.camera_eye()
     start, end = QPoint(100, 100), QPoint(160, 130)
+    px0, py0 = canvas.scene.project(20, 10, 10)
     qtbot.mousePress(canvas, Qt.MouseButton.MiddleButton, pos=start)
     move_mouse(canvas, end, Qt.MouseButton.MiddleButton)
     qtbot.mouseRelease(canvas, Qt.MouseButton.MiddleButton, pos=end)
@@ -133,8 +140,7 @@ def test_middle_drag_pans(canvas, session, qtbot):
     # a model point moves on screen by the dragged pixel distance
     ratio = canvas.devicePixelRatioF()
     px, py = canvas.scene.project(20, 10, 10)
-    w, h = canvas.scene.size()
-    assert px - w / 2 == pytest.approx(60 * ratio, abs=2) and py - h / 2 == pytest.approx(30 * ratio, abs=2)
+    assert px - px0 == pytest.approx(60 * ratio, abs=2) and py - py0 == pytest.approx(30 * ratio, abs=2)
 
 
 def test_shift_middle_drag_orbits(canvas, session, qtbot):
@@ -244,7 +250,9 @@ def test_viewcube_is_drawn_top_right_and_click_changes_the_view(canvas, session,
     assert pixel is not None, "ViewCube not detected in the top-right quarter"
     w, h = canvas.scene.size()
     assert pixel[0] > w * 0.6 and pixel[1] < h * 0.45
+    canvas.repaint()  # a painted frame between hover and click, as in use
     qtbot.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=logical_point(canvas, *pixel))
+    qtbot.waitUntil(lambda: not cube.animating())  # frames advance the animation
     after = _direction(canvas)
     assert after != pytest.approx(before)
     # a ViewCube click lands on a side, edge or corner: a direction built from 0, ±1 components, normalised

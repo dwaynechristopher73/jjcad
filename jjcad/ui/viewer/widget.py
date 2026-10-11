@@ -1,11 +1,17 @@
-"""``ViewerWidget``: the canvas region. A native child window that OCCT
-draws into directly; Qt never paints it.
+"""``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders
+into.
 
-Embedding: ``WA_NativeWindow`` gives the widget its own HWND, ``WA_PaintOnScreen``
-and ``WA_NoSystemBackground`` keep Qt's backing store away from it, and
-``paintEngine()`` returns None so Qt does not try to paint it either. The
-HWND is handed to the ``Scene`` once the widget is shown. Sibling overlay
-widgets (the navigation bar) become native windows too and stack above.
+Embedding: Qt owns the OpenGL context and a framebuffer object for the
+widget; OCCT's view is bound to that context (``Scene.attach_external``)
+and draws into whatever framebuffer Qt has bound when ``paintGL`` runs.
+Qt then composites the result with every other widget. Nothing here is a
+native child window, so overlays (the navigation bar), docks and the status
+bar repaint like ordinary widgets and may be translucent.
+
+Why not a native child window: the first build gave OCCT its own HWND. On
+Windows the Qt overlay above it had to be a native sibling too, and Qt does
+not reliably repaint native children over a surface it does not own; after
+a dock drag the navigation bar smeared and the status bar vanished.
 
 Input, as in Fusion 360: middle drag pans, Shift + middle drag orbits, the
 wheel zooms about the cursor, a left click goes to the ViewCube when it is
@@ -22,12 +28,13 @@ from __future__ import annotations
 
 import logging
 
+import shiboken6
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent, QWheelEvent
+from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QLabel, QMainWindow, QVBoxLayout, QWidget
 
 from jjcad.core.session import Session
-from jjcad.ui.region import Region
 from jjcad.ui.viewer.scene import WHEEL_ZOOM_STEP, Scene, SceneError
 
 log = logging.getLogger(__name__)
@@ -41,17 +48,18 @@ MODE_CURSORS = {
 }
 
 
-class ViewerWidget(Region):
+class ViewerWidget(QOpenGLWidget):
     region_id = "canvas"
 
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
-        super().__init__(session, parent)
+        super().__init__(parent)
+        self.session = session
         self.scene: Scene | None = None
         self.error: str = ""
         self.mode: str | None = None
         self.hovered: str | None = None
+        self.reserved_bottom: int = 0  # logical pixels kept clear by fit (the navigation bar)
         self._drag: tuple[str, int, int] | None = None  # kind, last px, last py
-        self._decorations_built = False
         self.setMinimumSize(120, 90)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -60,37 +68,19 @@ class ViewerWidget(Region):
         except SceneError as exc:
             self._fail(str(exc))
         else:
-            self.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
-            self.setAttribute(Qt.WidgetAttribute.WA_PaintOnScreen)
-            self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
-            self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
+            self.scene.request_redraw = self._request_redraw
+            self.scene.make_current = self._make_current
+            self.scene.done_current = self._done_current
+        session.subscribe(self.on_session_event)
         session.view = self
 
-    # -- Qt plumbing --------------------------------------------------------
-    def paintEngine(self):  # noqa: N802 - Qt override; OCCT paints, not Qt
-        return None if self.scene is not None else super().paintEngine()
-
-    def showEvent(self, event) -> None:  # noqa: N802
-        super().showEvent(event)
-        if self.scene is not None and not self.scene.is_attached:
-            self._attach()
-
-    def resizeEvent(self, event) -> None:  # noqa: N802
-        super().resizeEvent(event)
-        if self.scene is not None and self.scene.is_attached:
-            self.scene.resized()
-            self.scene.redraw()
-
-    def paintEvent(self, event) -> None:  # noqa: N802
-        if self.scene is not None and self.scene.is_attached:
-            self.scene.redraw()
-        else:
-            super().paintEvent(event)
-
-    def _attach(self) -> None:
-        assert self.scene is not None
+    # -- GL plumbing (Qt calls these with the context current) --------------
+    def initializeGL(self) -> None:  # noqa: N802 - Qt override
+        if self.scene is None or self.scene.is_attached:
+            return
+        ratio = self.devicePixelRatioF()
         try:
-            self.scene.attach(int(self.winId()))
+            self.scene.attach_external(int(self.window().winId()), round(self.width() * ratio), round(self.height() * ratio))
         except SceneError as exc:
             self.scene = None
             self._fail(str(exc))
@@ -100,16 +90,40 @@ class ViewerWidget(Region):
                 self.scene.add_decoration(spec.id, spec.factory, self.session, self.scene)
             except Exception:  # noqa: BLE001 - one bad decoration must not take the view down
                 log.exception("Could not build view decoration %s", spec.id)
-        self.scene.show_document(self.session.document, fit=True)
+        self.scene.show_document(self.session.document, fit=False)
+        self.scene.home(self._reserve_px())
         renderer = self.scene.renderer
         self._permanent_status("renderer", f"{renderer.get('renderer') or 'OpenGL'}")
+        self.context().aboutToBeDestroyed.connect(self._release_scene)
         self.session.notify("view")
+
+    def paintGL(self) -> None:  # noqa: N802
+        if self.scene is not None and self.scene.is_attached and self.scene.render_frame():
+            self.update()  # a decoration animation wants the next frame
+
+    def resizeGL(self, width: int, height: int) -> None:  # noqa: N802
+        pass  # render_frame reads the framebuffer size on every paint
+
+    def _request_redraw(self) -> None:
+        if shiboken6.isValid(self):
+            self.update()
+
+    def _make_current(self) -> None:
+        if shiboken6.isValid(self) and self.context() is not None:
+            self.makeCurrent()
+
+    def _done_current(self) -> None:
+        if shiboken6.isValid(self) and self.context() is not None:
+            self.doneCurrent()
+
+    def _release_scene(self) -> None:
+        if self.scene is not None:
+            self.scene.release()
+            self.scene = None
 
     def _fail(self, message: str) -> None:
         self.error = message
         log.error("3D view unavailable: %s", message)
-        self.setAttribute(Qt.WidgetAttribute.WA_PaintOnScreen, False)
-        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, False)
         if self.layout() is None:
             layout = QVBoxLayout(self)
             label = QLabel(f"3D view unavailable\n{message}")
@@ -118,18 +132,20 @@ class ViewerWidget(Region):
             label.setWordWrap(True)
             layout.addWidget(label)
 
+    # -- region behaviour -------------------------------------------------------
     def teardown(self) -> None:
-        if self.scene is not None:
-            self.scene.release()
-            self.scene = None
+        """Called by the host before the widget is destroyed."""
+        self._release_scene()
+        self.session.unsubscribe(self.on_session_event)
         if self.session.view is self:
             self.session.view = None
-        super().teardown()
 
     def on_session_event(self, event: str) -> None:
         if event in ("document", "history") and self.scene is not None and self.scene.is_attached:
             was_empty = self.scene.body_count() == 0
-            self.scene.show_document(self.session.document, fit=(event == "document" or was_empty))
+            self.scene.show_document(self.session.document, fit=False)
+            if event == "document" or was_empty:
+                self.scene.fit(self._reserve_px())
 
     # -- status -------------------------------------------------------------
     def _main_window(self) -> QMainWindow | None:
@@ -149,7 +165,7 @@ class ViewerWidget(Region):
 
     # -- coordinates --------------------------------------------------------
     def to_device(self, pos: QPointF) -> tuple[int, int]:
-        """Logical widget position to physical pixels of the native window."""
+        """Logical widget position to physical pixels of the render target."""
         ratio = self.devicePixelRatioF()
         return (round(pos.x() * ratio), round(pos.y() * ratio))
 
@@ -157,9 +173,19 @@ class ViewerWidget(Region):
         ratio = self.devicePixelRatioF()
         return QPointF(px / ratio, py / ratio)
 
+    def _reserve_px(self) -> int:
+        return round(self.reserved_bottom * self.devicePixelRatioF())
+
+    def set_reserved_bottom(self, logical_px: int) -> None:
+        """The host tells the canvas how much of its bottom edge an overlay covers."""
+        self.reserved_bottom = max(0, int(logical_px))
+
     # -- input --------------------------------------------------------------
+    def _live(self) -> bool:
+        return self.scene is not None and self.scene.is_attached
+
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
-        if self.scene is None or not self.scene.is_attached:
+        if not self._live():
             return
         px, py = self.to_device(event.position())
         shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
@@ -180,7 +206,7 @@ class ViewerWidget(Region):
         event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:  # noqa: N802
-        if self.scene is None or not self.scene.is_attached:
+        if not self._live():
             return
         px, py = self.to_device(event.position())
         if self._drag is not None:
@@ -206,8 +232,14 @@ class ViewerWidget(Region):
             self.setCursor(MODE_CURSORS[self.mode])
         event.accept()
 
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        if self.hovered is not None:
+            self.hovered = None
+            self._status("")
+        super().leaveEvent(event)
+
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
-        if self.scene is None or not self.scene.is_attached:
+        if not self._live():
             return
         notches = event.angleDelta().y() / 120.0
         if notches:
@@ -232,16 +264,16 @@ class ViewerWidget(Region):
         self.session.notify("view")
 
     def fit(self) -> None:
-        if self.scene is not None:
-            self.scene.fit()
+        if self._live():
+            self.scene.fit(self._reserve_px())
 
     def home(self) -> None:
-        if self.scene is not None:
-            self.scene.home()
+        if self._live():
+            self.scene.home(self._reserve_px())
 
     def set_view(self, name: str) -> None:
-        if self.scene is not None:
-            self.scene.set_view(name)
+        if self._live():
+            self.scene.set_view(name, reserve_bottom=self._reserve_px())
 
     def renderer_info(self) -> dict[str, str]:
         return dict(self.scene.renderer) if self.scene is not None else {}

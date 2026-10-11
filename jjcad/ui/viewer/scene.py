@@ -2,11 +2,18 @@
 AIS_InteractiveContext).
 
 The scene owns the graphic driver, one view and the interactive context. It
-takes a native window handle to draw into, shows the bodies of a document,
-answers picks with stable element IDs, drives the camera (orbit, pan, zoom,
-fit, standard views) and dumps frames to PNG. All pixel coordinates here are
-*physical* pixels of the native window; the Qt widget converts from logical
-coordinates with the device pixel ratio.
+renders into an OpenGL context and framebuffer that the host (a
+``QOpenGLWidget``) owns: ``attach_external`` binds the view to the host's GL
+context, and ``render_frame`` wraps whatever framebuffer is bound when the
+host paints. It shows the bodies of a document, answers picks with stable
+element IDs, drives the camera (orbit, pan, zoom, fit, standard views) and
+dumps frames to PNG. All pixel coordinates here are *physical* pixels; the
+Qt widget converts from logical coordinates with the device pixel ratio.
+
+Redraws are requested, not performed: ``redraw()`` calls the host's
+``request_redraw`` hook (``QWidget.update``), and the host paints when Qt
+composites. Anything that needs the GL context outside a paint (dumps,
+release) runs inside the host's ``make_current``/``done_current`` hooks.
 
 Nothing in this module imports Qt, so it can be driven from tests and from
 headless tools.
@@ -22,7 +29,7 @@ from collections.abc import Callable
 from typing import Any
 
 from OCP.AIS import AIS_InteractiveContext, AIS_InteractiveObject, AIS_Shaded, AIS_Shape
-from OCP.Aspect import Aspect_DisplayConnection, Aspect_Window
+from OCP.Aspect import Aspect_DisplayConnection, Aspect_NeutralWindow
 from OCP.Graphic3d import (
     Graphic3d_BT_RGB,
     Graphic3d_Camera,
@@ -31,7 +38,7 @@ from OCP.Graphic3d import (
     Graphic3d_NameOfMaterial,
 )
 from OCP.Image import Image_AlienPixMap
-from OCP.OpenGl import OpenGl_GraphicDriver
+from OCP.OpenGl import OpenGl_Context, OpenGl_FrameBuffer, OpenGl_GraphicDriver
 from OCP.Quantity import Quantity_Color, Quantity_TOC_sRGB
 from OCP.StdSelect import StdSelect_BRepOwner
 from OCP.TCollection import TCollection_AsciiString
@@ -68,6 +75,17 @@ def _colour(rgb: tuple[float, float, float]) -> Quantity_Color:
     return Quantity_Color(rgb[0], rgb[1], rgb[2], Quantity_TOC_sRGB)
 
 
+def configure_surface_format() -> None:
+    """Default GL surface format for the application: depth and stencil
+    buffers for OCCT. Must run before the QApplication is created."""
+    from PySide6.QtGui import QSurfaceFormat
+
+    fmt = QSurfaceFormat(QSurfaceFormat.defaultFormat())
+    fmt.setDepthBufferSize(24)
+    fmt.setStencilBufferSize(8)
+    QSurfaceFormat.setDefaultFormat(fmt)
+
+
 def native_handle_capsule(handle: int):
     """Wrap a native window handle (an HWND) as a PyCapsule, which is how the
     OCP bindings pass raw pointers (``WNT_Window(theHandle: capsule)``)."""
@@ -77,15 +95,10 @@ def native_handle_capsule(handle: int):
     return new_capsule(int(handle), None, None)
 
 
-def make_window(handle: int, display: Aspect_DisplayConnection) -> Aspect_Window:
-    """Wrap a native window handle for the current platform."""
-    if sys.platform == "win32":
-        from OCP.WNT import WNT_Window
-
-        return WNT_Window(native_handle_capsule(handle))
-    from OCP.Xw import Xw_Window
-
-    return Xw_Window(display, int(handle))
+def native_handle(handle: int):
+    """The native window handle in the form the platform binding expects:
+    a PyCapsule holding the HWND on Windows, a plain int (X window) elsewhere."""
+    return native_handle_capsule(handle) if sys.platform == "win32" else int(handle)
 
 
 class Scene:
@@ -95,6 +108,17 @@ class Scene:
             self.driver = OpenGl_GraphicDriver(self.display, False)
         except Exception as exc:  # OCCT raises Standard_Failure subclasses
             raise SceneError(f"Cannot start the OpenGL driver: {exc}") from exc
+        # The host owns the GL context and the framebuffer: OCCT must not
+        # swap buffers or draw to the system buffer.
+        caps = self.driver.ChangeOptions()
+        caps.buffersNoSwap = True
+        caps.buffersOpaqueAlpha = True
+        caps.useSystemBuffer = False
+        # Qt's framebuffer is plain RGBA8 and its blit to the screen does not
+        # decode sRGB, so OCCT writes gamma-space colours directly; on-screen
+        # pixels then equal the offscreen dump (an sRGB texture format showed
+        # the background at 5 instead of 40 on screen).
+        caps.sRGBDisable = True
         self.viewer = V3d_Viewer(self.driver)
         self.viewer.SetDefaultLights()
         self.viewer.SetLightOn()
@@ -104,26 +128,72 @@ class Scene:
         self.view: V3d_View = self.viewer.CreateView()
         self.view.SetBackgroundColor(_colour(BACKGROUND))
         self.view.SetImmediateUpdate(False)
-        self.window: Aspect_Window | None = None
+        self.window: Aspect_NeutralWindow | None = None
         self._bodies: dict[str, tuple[AIS_Shape, Body]] = {}
         self._decorations: list[tuple[str, Any]] = []
         self.renderer: dict[str, str] = {}
+        # Host hooks (set by the widget).
+        self.request_redraw: Callable[[], None] | None = None
+        self.make_current: Callable[[], None] = lambda: None
+        self.done_current: Callable[[], None] = lambda: None
+        self._default_fbo: OpenGl_FrameBuffer | None = None
 
-    # -- window -------------------------------------------------------------
-    def attach(self, handle: int) -> None:
-        """Draw into the native window ``handle`` (an HWND on Windows)."""
+    # -- host GL context ------------------------------------------------------
+    def attach_external(self, handle: int, width: int, height: int) -> None:
+        """Bind the view to the GL context that is current right now (the
+        host widget's). ``handle`` is the native handle of the host's
+        top-level window, which that context can be made current on."""
         try:
-            self.window = make_window(int(handle), self.display)
-            self.view.SetWindow(self.window)
-            if not self.window.IsMapped():
-                self.window.Map()
+            gl_context = OpenGl_Context()
+            if not gl_context.Init(False):
+                raise SceneError("OpenGL context could not be wrapped")
+            self.window = Aspect_NeutralWindow()
+            self.window.SetVirtual(True)
+            self.window.SetNativeHandle(native_handle(handle))
+            self.window.SetSize(max(int(width), 1), max(int(height), 1))
+            self.view.SetWindow(self.window, gl_context.RenderingContext())
+        except SceneError:
+            self.window = None
+            raise
         except Exception as exc:
-            raise SceneError(f"Cannot attach the OpenGL view to the window: {exc}") from exc
+            self.window = None
+            raise SceneError(f"Cannot attach the OpenGL view to the host context: {exc}") from exc
         self.renderer = self._read_renderer()
         log.info(
             "OpenGL vendor=%s renderer=%s version=%s",
             self.renderer.get("vendor", "?"), self.renderer.get("renderer", "?"), self.renderer.get("version", "?"),
         )
+
+    def render_frame(self) -> bool:
+        """Draw one frame into the framebuffer bound in the current GL
+        context (called from the host's paint). Returns True when a
+        decoration animation wants another frame."""
+        if self.window is None:
+            return False
+        gl_window = self.view.View().GlWindow()
+        if gl_window is None:
+            return False
+        gl_context = gl_window.GetGlContext()
+        fbo = gl_context.DefaultFrameBuffer()
+        if fbo is None:
+            fbo = OpenGl_FrameBuffer()
+            gl_context.SetDefaultFrameBuffer(fbo)
+        if not fbo.InitWrapper(gl_context):
+            log.error("Could not wrap the host framebuffer")
+            return False
+        size = fbo.GetVPSize()
+        if (size.x(), size.y()) != self.size():
+            self.window.SetSize(size.x(), size.y())
+            self.view.MustBeResized()
+            self.view.Invalidate()
+        self.view.InvalidateImmediate()
+        self.view.Redraw()
+        animating = False
+        for _name, decoration in self._decorations:
+            tick = getattr(decoration, "tick", None)
+            if callable(tick) and tick():
+                animating = True
+        return animating
 
     def _read_renderer(self) -> dict[str, str]:
         info = TColStd_IndexedDataMapOfStringString()
@@ -140,30 +210,34 @@ class Scene:
         return self.window is not None
 
     def size(self) -> tuple[int, int]:
-        """Physical pixel size of the attached window."""
+        """Physical pixel size of the render target."""
         if self.window is None:
             return (0, 0)
-        dim = self.window.Dimensions()
-        return (dim.x(), dim.y())
-
-    def resized(self) -> None:
-        if self.window is not None:
-            self.view.MustBeResized()
+        width, height = self.window.Size()
+        return (int(width), int(height))
 
     def redraw(self) -> None:
-        if self.window is not None:
-            self.view.Redraw()
+        """Ask the host to paint a new frame."""
+        if self.window is not None and self.request_redraw is not None:
+            self.request_redraw()
 
     def release(self) -> None:
-        for _name, decoration in self._decorations:
-            teardown = getattr(decoration, "teardown", None)
-            if callable(teardown):
-                teardown()
-        self._decorations.clear()
-        self.context.RemoveAll(False)
-        self._bodies.clear()
-        self.view.Remove()
-        self.window = None
+        """Drop everything that holds GL resources. Runs inside the host's
+        context so OCCT can free them."""
+        self.make_current()
+        try:
+            for _name, decoration in self._decorations:
+                teardown = getattr(decoration, "teardown", None)
+                if callable(teardown):
+                    teardown()
+            self._decorations.clear()
+            self.context.RemoveAll(False)
+            self._bodies.clear()
+            if self.window is not None:
+                self.view.Remove()
+            self.window = None
+        finally:
+            self.done_current()
 
     # -- content ------------------------------------------------------------
     def show_document(self, document: Document, fit: bool = False) -> None:
@@ -240,20 +314,27 @@ class Scene:
         return True
 
     # -- camera -------------------------------------------------------------
-    def fit(self) -> None:
+    def fit(self, reserve_bottom: int = 0) -> None:
+        """Frame the model. ``reserve_bottom`` physical pixels along the
+        bottom edge (the navigation bar) are kept clear: the model is zoomed
+        out to fit the remaining height and centred in it."""
         self.view.FitAll(FIT_MARGIN, False)
+        _width, height = self.size()
+        if reserve_bottom > 0 and height > reserve_bottom:
+            self.view.SetZoom((height - reserve_bottom) / height, True)
+            self.view.Pan(0, int(reserve_bottom // 2), 1.0, True)
         self.view.ZFitAll()
         self.redraw()
 
-    def set_view(self, name: str, fit: bool = True) -> None:
+    def set_view(self, name: str, fit: bool = True, reserve_bottom: int = 0) -> None:
         self.view.SetProj(VIEWS[name])
         if fit:
-            self.fit()
+            self.fit(reserve_bottom)
         else:
             self.redraw()
 
-    def home(self) -> None:
-        self.set_view(HOME_VIEW)
+    def home(self, reserve_bottom: int = 0) -> None:
+        self.set_view(HOME_VIEW, reserve_bottom=reserve_bottom)
 
     def camera_direction(self) -> tuple[float, float, float]:
         d = self.view.Camera().Direction()
@@ -310,11 +391,14 @@ class Scene:
         the shape of the canvas (a plain dump inherits the window's framing,
         which differs between a wide and a narrow canvas). The camera is
         restored afterwards."""
+        if self.window is None:
+            raise SceneError("No view to dump")
         if not decorations:
             self.decorations_visible(False)
         camera = self.view.Camera()
         saved = Graphic3d_Camera()
         saved.Copy(camera)
+        self.make_current()
         try:
             if fit:
                 camera.SetAspect(float(width) / float(height))
@@ -332,6 +416,7 @@ class Scene:
             return buffer.getvalue()
         finally:
             camera.Copy(saved)
+            self.done_current()
             if not decorations:
                 self.decorations_visible(True)
             self.redraw()

@@ -31,7 +31,10 @@ class ViewCube:
         cube.SetFontHeight(12.0)
         cube.SetDrawAxes(True)
         cube.SetDuration(DURATION)
-        cube.SetFixedAnimationLoop(True)
+        # Not a fixed loop: a click starts the animation and the canvas
+        # advances it one step per painted frame (``tick``), so the view
+        # animates without blocking input.
+        cube.SetFixedAnimationLoop(False)
         cube.SetTransformPersistence(
             Graphic3d_TransformPers(Graphic3d_TMF_TriedronPers, Aspect_TOTP_RIGHT_UPPER, Graphic3d_Vec2i(OFFSET, OFFSET))
         )
@@ -40,6 +43,15 @@ class ViewCube:
 
     def set_duration(self, seconds: float) -> None:
         self.ais.SetDuration(seconds)
+
+    def animating(self) -> bool:
+        return bool(self.ais.HasAnimation())
+
+    def tick(self) -> bool:
+        """Advance the view animation one step; True while it continues."""
+        if not self.ais.HasAnimation():
+            return False
+        return bool(self.ais.UpdateAnimation(False))
 
     def teardown(self) -> None:
         self.scene.context.Remove(self.ais, False)

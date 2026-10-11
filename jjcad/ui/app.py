@@ -13,6 +13,7 @@ from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
 from jjcad.ui.main_window import MainWindow
 from jjcad.ui.theme import DARK_STYLESHEET, FONT_PT
+from jjcad.ui.viewer import configure_surface_format
 
 __all__ = ["DARK_STYLESHEET", "MainWindow", "apply_theme", "run", "show_crash_dialog"]
 
@@ -40,6 +41,7 @@ def run(argv: list[str]) -> int:
     viewer has something to show before file import exists."""
     show_sample = "--sample" in argv
     qt_argv = [a for a in argv if a != "--sample"]
+    configure_surface_format()
     app = QApplication.instance() or QApplication(qt_argv)
     app.setApplicationName("JJ CAD")
     apply_theme(app)
