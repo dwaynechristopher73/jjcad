@@ -46,7 +46,7 @@
   2. **Save feedback.** "Saved name.jjcad" shows in the status bar for 4 s after a successful Save or Save As; a failed save shows a message box in plain English (missing folder, read-only or in-use file, full disk), tested with a real save into a folder that does not exist. The status bar test at 1366 x 768 now also clicks Save and checks the message has room.
   3. **Thumbnail without highlights.** The thumbnail render clears the selection and the hover highlight for the dump and restores them afterwards (`Scene.dump(highlights=False)`): the selection is re-applied; the hover highlight is re-applied only when the hovered element is not itself selected, because a click replaces the hover colour with the selected colour and OCCT would otherwise paint the hover colour. Tests: with a face selected and hovered, a real Save click writes a thumbnail with no selection-blue pixel while the on-screen selection, hover, camera and canvas pixels are the same before and after; the same for a hovered unselected face.
   4. **STEP error text.** A bad file now says "name.step could not be read as a STEP file. Check that it is a STEP (.step or .stp) file and is not damaged."; the reader status (`IFSelect_...`) goes to the log (`jjcad.core.importers`, WARNING, from the worker's report `detail`). Tests assert the message box text has no "IFSelect" and the log has the status.
-- Tests after the fixes: see the run recorded at the top of this section.
+- Tests after the fixes: **217 passed** on the Windows GitHub Actions runner (run 26, commit `efce74f`, `217 passed in 265.94s`, zero skips). Linux dev container under Xvfb: 217 passed. Hands-on check of the four fixes: pending.
 
 ### Approved Phase 1 plan
 
