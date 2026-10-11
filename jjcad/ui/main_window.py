@@ -296,6 +296,12 @@ class MainWindow(QMainWindow):
             widget.deleteLater()
         for dock in self.docks.values():
             if shiboken6.isValid(dock):
+                if dock.isFloating():
+                    # A floating dock is a native window owned by the main
+                    # window's; Windows destroys it with the owner and Qt warns
+                    # ("External WM_DESTROY"). Re-dock it first, so it dies
+                    # as an ordinary child widget.
+                    dock.setFloating(False)
                 self.removeDockWidget(dock)
                 dock.setParent(None)  # restoreState matches docks by object name: no stale twins
                 dock.deleteLater()
