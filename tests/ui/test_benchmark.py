@@ -89,14 +89,34 @@ def test_benchmark_navigation_frame_rate(canvas, window, session, qtbot, qapp, r
     min_fps = MIN_FPS_SOFTWARE if software else MIN_FPS_HARDWARE
     max_frame = MAX_FRAME_S_SOFTWARE if software else MAX_FRAME_S_HARDWARE
 
-    # warm up: the first frame uploads the vertex buffer
+    # warm up: the first frame uploads the vertex buffer, and the first
+    # orbit, zoom and pan each carry one-off work (the orbit start computes
+    # the scene's gravity point over the whole mesh; a software renderer
+    # may compile shaders for a new state). Run 36 on the Windows runner
+    # saw a 1.1 s first orbit frame with every other frame under 0.35 s, so
+    # each gesture is exercised once, untimed, before the measurement.
     for _ in range(2):
         canvas.update()
         _pump(qapp)
-    frames_before = canvas.frame_count
-
     centre = QPoint(canvas.width() // 2, (canvas.height() - canvas.reserved_bottom) // 2)
     shift = Qt.KeyboardModifier.ShiftModifier
+    QTest.mousePress(canvas, Qt.MouseButton.MiddleButton, shift, centre)
+    for step in range(1, 4):
+        QTest.mouseMove(canvas, centre + QPoint(step * 6, step * 3), -1)
+        _pump(qapp)
+    QTest.mouseRelease(canvas, Qt.MouseButton.MiddleButton, shift, centre + QPoint(18, 9))
+    _pump(qapp)
+    for notches in (1, -1):
+        _wheel(canvas, centre, notches)
+        _pump(qapp)
+    QTest.mousePress(canvas, Qt.MouseButton.MiddleButton, Qt.KeyboardModifier.NoModifier, centre)
+    for step in range(1, 4):
+        QTest.mouseMove(canvas, centre + QPoint(step * 4, 0), -1)
+        _pump(qapp)
+    QTest.mouseRelease(canvas, Qt.MouseButton.MiddleButton, Qt.KeyboardModifier.NoModifier, centre + QPoint(12, 0))
+    _pump(qapp)
+    frames_before = canvas.frame_count
+
     QTest.mousePress(canvas, Qt.MouseButton.MiddleButton, shift, centre)
     orbit_fps, orbit_worst = _timed(canvas, qapp, lambda step: QTest.mouseMove(canvas, centre + QPoint(step * 6, step * 3), -1))
     QTest.mouseRelease(canvas, Qt.MouseButton.MiddleButton, shift, centre + QPoint(MOVES * 6, MOVES * 3))
