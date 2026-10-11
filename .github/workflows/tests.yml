@@ -15,6 +15,6 @@ jobs:
           cache: pip
       - run: python -m pip install --upgrade pip
       - run: pip install -e .[dev]
+      # No QT_QPA_PLATFORM override: tests/conftest.py picks the native
+      # "windows" platform on win32, which the runner's desktop session supports.
       - run: pytest
-        env:
-          QT_QPA_PLATFORM: offscreen

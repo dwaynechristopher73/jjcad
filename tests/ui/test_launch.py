@@ -2,12 +2,15 @@
 
 ``qt_log_level_fail = WARNING`` in pyproject already fails any test that
 logs a Qt warning; this test exercises the real launch path (all built-in
-plugins, theme, host window) and asserts explicitly.
+plugins, theme, host window) and asserts explicitly. On Windows the suite
+runs on the native ``windows`` platform (see ``tests/conftest.py``), so the
+real dock title painting that once produced ``QFont::setPointSize`` runs.
 """
 
 from __future__ import annotations
 
 import re
+import sys
 
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
@@ -16,12 +19,11 @@ from jjcad.ui import theme
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
 
-# The offscreen platform plugin used for tests prints this on every window
-# show; it is the test platform talking, not the app (ignored in pyproject).
-PLATFORM_NOISE = (
-    "This plugin does not support propagateSizeHints()",
-    "This plugin does not support raise()",
-)
+from tests.conftest import QT_PLATFORM, platform_noise
+
+# Only the offscreen platform plugin has noise of its own; on the native
+# Windows platform every message counts.
+PLATFORM_NOISE = tuple(platform_noise())
 
 
 def test_launch_emits_no_qt_warnings(qtbot, qapp, qtlog):
@@ -43,7 +45,12 @@ def test_launch_emits_no_qt_warnings(qtbot, qapp, qtlog):
         manager.unload_all()
         global_registry.clear()
     records = [r.message for r in qtlog.records if not r.message.startswith(PLATFORM_NOISE)]
-    assert records == []
+    assert records == [], f"Qt warnings on platform {QT_PLATFORM!r}"
+
+
+def test_native_platform_on_windows(qapp):
+    expected = "windows" if sys.platform == "win32" else "offscreen"
+    assert qapp.platformName() == expected == QT_PLATFORM
 
 
 def test_theme_fonts_are_point_sized():

@@ -1,12 +1,48 @@
-"""Shared fixtures. Tests run headless; app data goes to a temp dir."""
+"""Shared fixtures and the Qt test platform.
+
+Platform choice: on Windows the suite runs on the native ``windows`` Qt
+platform so tests exercise the real window system and style (dock title
+painting, fonts). Elsewhere (the Linux dev container, no display) it runs on
+``offscreen``. Set ``QT_QPA_PLATFORM`` yourself to override.
+
+Any Qt warning fails the test that produced it (``qt_log_level_fail`` in
+pyproject). The only ignored messages are ones the *offscreen* platform
+plugin itself prints; they are added only when that platform is in use, so
+a real font or window warning on Windows is never hidden.
+"""
 
 from __future__ import annotations
 
 import os
+import sys
 
 import pytest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+DEFAULT_PLATFORM = "windows" if sys.platform == "win32" else "offscreen"
+os.environ.setdefault("QT_QPA_PLATFORM", DEFAULT_PLATFORM)
+QT_PLATFORM = os.environ["QT_QPA_PLATFORM"]
+
+# Messages the platform plugin prints that are not the app's doing.
+PLATFORM_NOISE: dict[str, list[str]] = {
+    "offscreen": [
+        "This plugin does not support propagateSizeHints",
+        "This plugin does not support raise",
+        # The offscreen plugin ships its own font database and expects a
+        # fonts directory PySide6 does not bundle.
+        "QFontDatabase: Cannot find font directory",
+    ],
+}
+
+
+def platform_noise() -> list[str]:
+    return list(PLATFORM_NOISE.get(QT_PLATFORM, []))
+
+
+def pytest_collection_modifyitems(items):
+    noise = platform_noise()
+    if noise:
+        for item in items:
+            item.add_marker(pytest.mark.qt_log_ignore(*noise, extend=True))
 
 
 @pytest.fixture(autouse=True)

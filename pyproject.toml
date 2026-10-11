@@ -30,7 +30,6 @@ include = ["jjcad*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"
-# Any Qt warning fails the test that produced it. The ignored messages are
-# printed by the offscreen platform plugin used for headless runs, not by the app.
+# Any Qt warning fails the test that produced it. Platform-plugin noise is
+# ignored per platform in tests/conftest.py, never globally.
 qt_log_level_fail = "WARNING"
-qt_log_ignore = ["This plugin does not support propagateSizeHints", "This plugin does not support raise"]
