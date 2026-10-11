@@ -4,6 +4,7 @@ import pytest
 
 from jjcad.core.registry import (
     SLOTS,
+    CloseCheckSpec,
     CommandDialogSpec,
     CommandSpec,
     PanelItemSpec,
@@ -26,6 +27,7 @@ def _fill(reg: Registry, owner: str) -> None:
     reg.register_region(RegionSpec(f"{owner}.region", "left_dock", lambda s, p: None, "R", owner))
     reg.register_command_dialog(CommandDialogSpec(f"{owner}.cmd", lambda s, p: None, owner))
     reg.register_view_decoration(ViewDecorationSpec(f"{owner}.deco", lambda s, scene: None, owner, order=3))
+    reg.register_close_check(CloseCheckSpec(lambda s: True, owner))
 
 
 def test_register_and_query_each_kind():
@@ -39,7 +41,21 @@ def test_register_and_query_each_kind():
     assert reg.region("a.region").slot == "left_dock" and [r.id for r in reg.regions("left_dock")] == ["a.region"]
     assert reg.command_dialog("a.cmd").owner == "a" and reg.command_dialog("nope") is None
     assert [d.id for d in reg.view_decorations()] == ["a.deco"] and reg.view_decorations()[0].order == 3
+    assert [c.owner for c in reg.close_checks()] == ["a"]
     assert reg.owners() == {"a"}
+
+
+def test_commands_in_registration_order_and_toggle_flag():
+    """The host binds shortcuts in registration order (first owner of a key
+    wins); ``checked`` marks a toggle for menus (API 1.4)."""
+    reg = Registry()
+    reg.register_command(CommandSpec("z.last", "Z", lambda s: None, owner="a", shortcut="F9"))
+    reg.register_command(CommandSpec("a.first", "A", lambda s: None, owner="a", shortcut="F9", checked=lambda s: True))
+    assert [c.id for c in reg.commands()] == ["a.first", "z.last"]
+    assert [c.id for c in reg.commands(registration_order=True)] == ["z.last", "a.first"]
+    assert reg.command("a.first").checked(None) is True and reg.command("z.last").checked is None
+    reg.add_panel_item(PanelItemSpec("p", "a.first", "a", dropdown=("z.last",), menu_only=True))
+    assert reg.panel_items("p")[0].menu_only is True
 
 
 def test_unregister_owner_strips_exactly_that_owner():
@@ -49,6 +65,7 @@ def test_unregister_owner_strips_exactly_that_owner():
     reg.unregister_owner("a")
     assert reg.owners() == {"b"}
     assert [d.id for d in reg.view_decorations()] == ["b.deco"]
+    assert [c.owner for c in reg.close_checks()] == ["b"]
     assert reg.regions() and all(r.owner == "b" for r in reg.regions())
     assert reg.panel_items("a.panel") == [] and reg.panel_items("b.panel")
     with pytest.raises(RegistryError):

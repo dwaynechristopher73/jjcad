@@ -11,9 +11,10 @@ from __future__ import annotations
 
 from jjcad.api import Plugin, PluginContext
 from jjcad.plugins.shell import file_commands
-from jjcad.plugins.shell.app_bar import APP_BAR_TAB, AppBar
+from jjcad.plugins.shell.app_bar import APP_BAR_RIGHT_TAB, APP_BAR_TAB, AppBar
 from jjcad.plugins.shell.browser import Browser
 from jjcad.plugins.shell.command_dialogs import CommandDialogs
+from jjcad.plugins.shell.shortcut_list import ShortcutList
 from jjcad.plugins.shell.timeline import Timeline
 from jjcad.plugins.shell.toolbar import Toolbar
 from jjcad.plugins.shell.workspace_selector import WorkspaceSelector
@@ -74,6 +75,16 @@ class ShellPlugin(Plugin):
         ctx.add_to_panel("app.file", "file.save", 2, dropdown=("file.save", "file.save_as"))
         for order, command_id in enumerate(("edit.undo", "edit.redo")):
             ctx.add_to_panel("app.edit", command_id, order)
+
+        # Right end of the app bar: Help (the keyboard shortcut list).
+        ctx.register_toolbar_tab(APP_BAR_RIGHT_TAB, "App bar (right)", workspace="", order=1)
+        ctx.register_panel("app.help", "Help", tab=APP_BAR_RIGHT_TAB, order=9)
+        ctx.register_command(
+            "help.shortcuts", "Keyboard shortcuts", file_commands.show_shortcuts, "Help",
+            icon="keyboard", tooltip="List every keyboard shortcut", shortcut="Ctrl+/",
+        )
+        ctx.register_command_dialog("help.shortcuts", ShortcutList)
+        ctx.add_to_panel("app.help", "help.shortcuts", 0)
 
         ctx.register_region("app_bar", "app_bar", AppBar, "Application bar", order=0)
         ctx.register_region("workspace_selector", "workspace_selector", WorkspaceSelector, "Workspace", order=0)

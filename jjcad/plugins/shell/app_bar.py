@@ -1,7 +1,10 @@
-"""Application bar: file and edit buttons on the left, document title on the right.
+"""Application bar: file and edit buttons on the left, the document title,
+then the View and Help buttons at the right end (where Fusion keeps its
+help and profile buttons).
 
-Its buttons come from panels registered under the pseudo-tab ``app_bar``, so
-any plugin can add a button here with ``add_to_panel``.
+The left buttons come from panels registered under the pseudo-tab
+``app_bar`` and the right ones from ``app_bar_right``, so any plugin can add
+a button here with ``add_to_panel``.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from jjcad.api.ui import Region
 from jjcad.plugins.shell.panels import PanelRow
 
 APP_BAR_TAB = "app_bar"
+APP_BAR_RIGHT_TAB = "app_bar_right"
 
 
 class AppBar(Region):
@@ -33,8 +37,14 @@ class AppBar(Region):
         self.title.setObjectName("document_title")
         self.title.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.title.setStyleSheet("padding: 0 10px;")
-        row.addWidget(self.title)
+        row.addWidget(self.title, 1)
+        self.right_panels = PanelRow(session, APP_BAR_RIGHT_TAB, self, with_labels=False, empty_text=None)
+        row.addWidget(self.right_panels, 0)
         self._refresh()
+
+    def button(self, command_id: str):
+        """A button on either side of the bar, by command ID."""
+        return self.panels.button(command_id) or self.right_panels.button(command_id)
 
     def on_session_event(self, event: str) -> None:
         if event in ("document", "dirty", "history"):

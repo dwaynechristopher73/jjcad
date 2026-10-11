@@ -31,7 +31,10 @@ class PanelWidget(QWidget):
             if not session.registry.has_command(item.command_id):
                 continue
             dropdown = [session.registry.command(cid) for cid in item.dropdown if session.registry.has_command(cid)]
-            button = CommandButton(session, session.registry.command(item.command_id), buttons, text_under_icon=with_label, dropdown=dropdown)
+            button = CommandButton(
+                session, session.registry.command(item.command_id), buttons,
+                text_under_icon=with_label, dropdown=dropdown, menu_only=item.menu_only,
+            )
             row.addWidget(button)
             self.buttons.append(button)
         column.addWidget(buttons)
@@ -45,7 +48,14 @@ class PanelWidget(QWidget):
 class PanelRow(QWidget):
     """All non-empty panels of one tab, separated by thin vertical lines."""
 
-    def __init__(self, session: Session, tab_id: str, parent: QWidget | None = None, with_labels: bool = True) -> None:
+    def __init__(
+        self,
+        session: Session,
+        tab_id: str,
+        parent: QWidget | None = None,
+        with_labels: bool = True,
+        empty_text: str | None = "No tools in this tab yet",
+    ) -> None:
         super().__init__(parent)
         self.tab_id = tab_id
         self.panels: list[PanelWidget] = []
@@ -60,8 +70,8 @@ class PanelRow(QWidget):
             panel = PanelWidget(session, spec, self, with_label=with_labels)
             row.addWidget(panel)
             self.panels.append(panel)
-        if not self.panels:
-            empty = QLabel("No tools in this tab yet")
+        if not self.panels and empty_text:
+            empty = QLabel(empty_text)
             empty.setObjectName("dim")
             row.addWidget(empty)
         row.addStretch(1)

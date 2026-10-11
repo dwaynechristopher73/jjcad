@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
 from jjcad import __version__
 from jjcad.core.registry import RegionSpec, Registry
 from jjcad.core.session import Session
+from jjcad.ui.shortcuts import ShortcutBinder
 
 log = logging.getLogger(__name__)
 
@@ -168,7 +169,10 @@ class MainWindow(QMainWindow):
         session.subscribe(self._on_session_event)
         self.registry.subscribe(self._schedule_rebuild)
         self.destroyed.connect(self._make_unsubscriber())
+        self.shortcuts: ShortcutBinder | None = None
         self.rebuild()
+        # Every command's shortcut, bound window-wide; rebuilt with the regions.
+        self.shortcuts = ShortcutBinder(self, session)
         self._update_title()
 
     def _make_unsubscriber(self):
@@ -227,6 +231,8 @@ class MainWindow(QMainWindow):
         if "center" not in self._slot_ids():
             self._place_center(self._placeholder("No canvas region registered"))
         self._layout_overlays()
+        if self.shortcuts is not None:
+            self.shortcuts.rebuild()
 
     def _teardown(self) -> None:
         for widget in list(self.regions.values()):
@@ -419,5 +425,7 @@ class MainWindow(QMainWindow):
         # the native windows still exist; letting Qt destroy them later
         # leaves GL contexts bound to dead windows.
         self._teardown()
+        if self.shortcuts is not None:
+            self.shortcuts.teardown()
         self._make_unsubscriber()()
         super().closeEvent(event)

@@ -181,6 +181,16 @@ def save_document_as(session: Session, path: str | None = None) -> bool:
     return _save_to(session, path)
 
 
+def show_shortcuts(session: Session) -> None:
+    """Fallback when no window hosts the dialog (the command has a dialog, so
+    ``Session.invoke`` normally opens it in the Command panel)."""
+    binder = getattr(session.ui, "shortcuts", None)
+    if binder is None:
+        raise RuntimeError("No window to show the shortcut list in")
+    for binding in binder.bindings():
+        log.info("%s: %s", binding.spec.id, binding.key)
+
+
 def undo(session: Session) -> None:
     session.do_undo()
 

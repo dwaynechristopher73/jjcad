@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.3.0.
+"""JJ CAD public plugin API, version 1.4.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -24,6 +24,13 @@ Version history:
     1.3.0  ``add_to_panel(..., dropdown=(...))``: a menu of commands under an
            arrow beside a panel button; ``Session.view.set_selection_filter``,
            ``thumbnail()``, ``show_benchmark()`` on the viewer
+    1.4.0  ``CommandSpec.shortcut`` is bound window-wide by the host (a key
+           press runs the command; the first registration of a key wins and
+           later ones are logged); ``register_command(..., checked=)`` gives
+           a toggle command a check mark in menus; ``add_to_panel(...,
+           menu_only=True)`` makes a button that only opens its menu;
+           ``register_close_check(callback)`` is asked before the window
+           closes (return False to keep it open)
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -46,6 +53,7 @@ from jjcad.core.commands import (
 from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
 from jjcad.core.registry import (
     SLOTS,
+    CloseCheckSpec,
     CommandDialogSpec,
     CommandSpec,
     PanelItemSpec,
@@ -62,7 +70,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.3.0"
+API_VERSION = "1.4.0"
 API_MAJOR = 1
 
 __all__ = [
@@ -90,6 +98,7 @@ __all__ = [
     "PanelItemSpec",
     "RegionSpec",
     "CommandDialogSpec",
+    "CloseCheckSpec",
     "ViewDecorationSpec",
     "SLOTS",
     "OpResult",
@@ -123,11 +132,15 @@ class PluginContext:
         icon: str = "",
         tooltip: str = "",
         shortcut: str = "",
+        checked: Callable[..., bool] | None = None,
     ) -> None:
+        """``shortcut`` is Qt key sequence text ("Ctrl+S", "F6"); the host
+        binds it window-wide. ``checked(session) -> bool`` marks a toggle
+        command's menu entry with a check (API 1.4)."""
         self._registry.register_command(
             CommandSpec(
                 command_id, label, callback, category, owner=self.plugin_name,
-                icon=icon, tooltip=tooltip, shortcut=shortcut,
+                icon=icon, tooltip=tooltip, shortcut=shortcut, checked=checked,
             )
         )
 
@@ -141,10 +154,21 @@ class PluginContext:
     def register_panel(self, panel_id: str, label: str, tab: str, order: int = 0) -> None:
         self._registry.register_panel(PanelSpec(panel_id, label, tab, self.plugin_name, order))
 
-    def add_to_panel(self, panel_id: str, command_id: str, order: int = 0, dropdown: tuple[str, ...] | list[str] = ()) -> None:
+    def add_to_panel(
+        self,
+        panel_id: str,
+        command_id: str,
+        order: int = 0,
+        dropdown: tuple[str, ...] | list[str] = (),
+        menu_only: bool = False,
+    ) -> None:
         """Place a command button in a panel. ``dropdown`` lists commands
-        offered in a menu under an arrow beside the button (API 1.3)."""
-        self._registry.add_panel_item(PanelItemSpec(panel_id, command_id, self.plugin_name, order, tuple(dropdown)))
+        offered in a menu under an arrow beside the button (API 1.3). With
+        ``menu_only`` the button only opens that menu and ``command_id``
+        lends its label and icon (API 1.4)."""
+        self._registry.add_panel_item(
+            PanelItemSpec(panel_id, command_id, self.plugin_name, order, tuple(dropdown), menu_only)
+        )
 
     def register_region(
         self, region_id: str, slot: str, factory: Callable[..., Any], label: str = "", order: int = 0
@@ -155,6 +179,11 @@ class PluginContext:
     def register_command_dialog(self, command_id: str, factory: Callable[..., Any]) -> None:
         """Attach a right-docked dialog to a command. ``factory(session, parent)`` returns a widget."""
         self._registry.register_command_dialog(CommandDialogSpec(command_id, factory, self.plugin_name))
+
+    def register_close_check(self, callback: Callable[..., bool]) -> None:
+        """Ask ``callback(session)`` before the main window closes; return
+        False to keep it open (the unsaved-changes prompt; API 1.4)."""
+        self._registry.register_close_check(CloseCheckSpec(callback, self.plugin_name))
 
     def register_view_decoration(self, decoration_id: str, factory: Callable[..., Any], order: int = 0) -> None:
         """Draw something inside the 3D view (API 1.2). ``factory(session, scene)``

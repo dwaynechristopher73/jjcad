@@ -61,7 +61,16 @@ def window(qtbot, qapp, session):
     window.show()
     qtbot.waitExposed(window)
     qapp.processEvents()  # deferred frame-aware refit
+    activate(window, qtbot)
     return window
+
+
+def activate(window, qtbot) -> None:
+    """Make ``window`` the active window. Qt delivers window-wide shortcuts
+    (Esc, Ctrl+S...) only to the active window, as for the user."""
+    window.activateWindow()
+    window.raise_()
+    qtbot.waitUntil(lambda: window.isActiveWindow(), timeout=5000)
 
 
 def require_scene(window):
