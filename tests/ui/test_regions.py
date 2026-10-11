@@ -43,9 +43,16 @@ def test_window_builds_every_registered_region(window, session):
 
 
 def test_docked_regions_are_dockable(window, qtbot):
+    """Side docks move and float; the timeline is locked (Fusion keeps it
+    fixed at the bottom); every dock has the theme's own title bar."""
     for region_id in DOCKED:
         dock = window.docks[region_id]
         assert isinstance(dock, QDockWidget)
+        title = dock.titleBarWidget()
+        assert title is not None and title.objectName() == "dock_title" and title.label.text() == dock.windowTitle()
+        assert not (dock.features() & QDockWidget.DockWidgetFeature.DockWidgetClosable)
+    for region_id in ("browser", "command_dialogs"):
+        dock = window.docks[region_id]
         features = dock.features()
         assert features & QDockWidget.DockWidgetFeature.DockWidgetMovable
         assert features & QDockWidget.DockWidgetFeature.DockWidgetFloatable
@@ -54,6 +61,8 @@ def test_docked_regions_are_dockable(window, qtbot):
         dock.setFloating(False)
         qtbot.waitUntil(lambda: not dock.isFloating())
         assert window.dockWidgetArea(dock) != Qt.DockWidgetArea.NoDockWidgetArea
+    timeline = window.docks["timeline"]
+    assert timeline.features() == QDockWidget.DockWidgetFeature.NoDockWidgetFeatures
     assert window.dockWidgetArea(window.docks["browser"]) == Qt.DockWidgetArea.LeftDockWidgetArea
     assert window.dockWidgetArea(window.docks["timeline"]) == Qt.DockWidgetArea.BottomDockWidgetArea
     assert window.dockWidgetArea(window.docks["command_dialogs"]) == Qt.DockWidgetArea.RightDockWidgetArea

@@ -26,6 +26,8 @@ QToolTip {{ background-color: {BG_RAISED}; color: {TEXT}; border: 1px solid {BOR
 QDockWidget {{ background-color: {BG_PANEL}; titlebar-close-icon: none; titlebar-normal-icon: none; }}
 QDockWidget::title {{ background-color: {BG_PANEL}; padding: 4px 8px; border-bottom: 1px solid {BORDER}; }}
 QDockWidget > QWidget {{ background-color: {BG_PANEL}; }}
+QWidget#dock_title {{ background-color: {BG_PANEL}; border-bottom: 1px solid {BORDER}; }}
+QLabel#dock_title_label {{ background-color: transparent; }}
 
 QToolButton {{ background-color: transparent; border: 1px solid transparent; border-radius: 3px; padding: 3px; }}
 QToolButton:hover {{ background-color: {BG_HOVER}; border-color: {BORDER}; }}
@@ -63,6 +65,7 @@ QScrollBar::handle:horizontal {{ background: {BG_HOVER}; border-radius: 4px; min
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 
 QStatusBar {{ background-color: {BG_PANEL}; border-top: 1px solid {BORDER}; }}
+QStatusBar::item {{ border: none; }}
 QSplitter::handle {{ background-color: {BORDER}; }}
 QLabel#dim {{ color: {TEXT_DIM}; }}
 QToolBar {{ background-color: {BG_PANEL}; border: none; border-bottom: 1px solid {BORDER}; padding: 0; spacing: 0; }}

@@ -1,13 +1,17 @@
 """End-to-end check of the real main window after the interactions that
 broke the chunk 2 hands-on check on Windows: every navigation button is
-clicked, faces are hovered with the real cursor, the docks are resized and
-the timeline is floated and re-docked (what a drag does), the window is
+clicked, faces are hovered with the real cursor, the docks are resized, the
+timeline's title bar is dragged (it must stay put), the window is
 maximized and restored. Then the on-screen pixels are inspected:
 
 * the navigation bar on screen equals the widget's own clean rendering,
 * the timeline dock spans the full window width at the bottom,
 * the status bar is visible inside the window and inside the screen, with
   the renderer name on the right and the hovered element ID on the left.
+
+Dock drags are real press, move and release sequences on the title bars,
+not ``setFloating`` calls: the second hands-on check found that a floated
+dock would not re-dock by drag, which the API path never exercises.
 
 A screenshot of the whole window (``test-output/e2e_window.png``) is
 written on every run; CI uploads ``test-output/`` as an artifact so the
@@ -25,6 +29,7 @@ from PySide6.QtWidgets import QLabel
 from PySide6.QtTest import QTest
 
 from jjcad.core.sample import sample_document
+from jjcad.ui.main_window import STATUS_LABEL_MARGIN
 from tests.ui.conftest import OUTPUT_DIR, logical_point
 
 MAX_MEAN_DIFF = 6.0  # per channel, navbar on screen vs its own rendering
@@ -57,6 +62,25 @@ def _compare(actual: QImage, expected: QImage) -> tuple[float, float]:
             bad += max(d) > 32
             total += 1
     return diff_sum / (3 * total), bad / total
+
+
+def _drag_title(dock, to_global: QPoint, steps: int = 12) -> None:
+    """Drag a dock by its title bar with press, moves and release, the way
+    the user does. Each move is addressed in the title bar's own
+    coordinates, which follow the dock while it floats."""
+    title = dock.titleBarWidget()
+    start_local = QPoint(title.width() // 2, title.height() // 2)
+    start_global = title.mapToGlobal(start_local)
+    QTest.mousePress(title, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start_local)
+    for i in range(1, steps + 1):
+        point = start_global + (to_global - start_global) * i / steps
+        QTest.mouseMove(title, title.mapFromGlobal(point), 25)
+    QTest.mouseRelease(title, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, title.mapFromGlobal(to_global), 25)
+
+
+def _timeline_rect(window) -> QRect:
+    timeline = window.docks["timeline"]
+    return QRect(timeline.mapTo(window, QPoint(0, 0)), timeline.size())
 
 
 def _hover_with_real_cursor(canvas, point: QPoint, qtbot) -> None:
@@ -104,16 +128,16 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     qtbot.waitUntil(lambda: canvas.hovered is None, timeout=3000)
     assert window.statusBar().currentMessage() == ""
 
-    # 3. docks: widen the browser, float and re-dock the timeline (a drag)
+    # 3. docks: widen the browser, try to drag the timeline away (it is locked)
     browser = window.docks["browser"]
     timeline = window.docks["timeline"]
     window.resizeDocks([browser], [360], Qt.Orientation.Horizontal)
     qapp.processEvents()
-    timeline.setFloating(True)
-    qtbot.waitUntil(lambda: timeline.isFloating())
-    timeline.setFloating(False)
-    qtbot.waitUntil(lambda: not timeline.isFloating())
+    _drag_title(timeline, window.mapToGlobal(QPoint(window.width() // 2, window.height() // 3)))
+    qapp.processEvents()
+    assert not timeline.isFloating()
     assert window.dockWidgetArea(timeline) == Qt.DockWidgetArea.BottomDockWidgetArea
+    assert _timeline_rect(window).width() >= window.width() - 4
     window.resizeDocks([browser], [280], Qt.Orientation.Horizontal)
     qapp.processEvents()
 
@@ -165,3 +189,66 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     assert status.currentMessage() == "F:Box1:top"
     if sys.platform == "win32":
         assert "GDI" not in renderer.text()  # Microsoft's software fallback means no real OpenGL
+    # the renderer text stops short of the window edge
+    text_right = renderer.mapTo(window, QPoint(renderer.contentsRect().right(), 0)).x()
+    assert text_right <= window.width() - STATUS_LABEL_MARGIN + 1, (text_right, window.width())
+
+
+def test_timeline_cannot_be_dragged_floated_or_closed(canvas, window, qapp):
+    """Locked like Fusion's timeline: a drag on its title bar changes nothing."""
+    timeline = window.docks["timeline"]
+    before = _timeline_rect(window)
+    assert not timeline.features()  # NoDockWidgetFeatures
+    for target in (QPoint(window.width() // 2, window.height() // 3), QPoint(40, window.height() // 2), QPoint(window.width() - 40, window.height() // 2)):
+        _drag_title(timeline, window.mapToGlobal(target))
+        qapp.processEvents()
+        assert not timeline.isFloating()
+        assert window.dockWidgetArea(timeline) == Qt.DockWidgetArea.BottomDockWidgetArea
+        assert timeline.isVisible()
+    after = _timeline_rect(window)
+    assert after == before, (before, after)
+    assert after.width() >= window.width() - 4
+
+
+@pytest.mark.parametrize(
+    "region_id, home, far",
+    [
+        ("browser", Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea),
+        ("command_dialogs", Qt.DockWidgetArea.RightDockWidgetArea, Qt.DockWidgetArea.LeftDockWidgetArea),
+    ],
+)
+def test_side_dock_floats_by_drag_and_redocks_by_drag(canvas, window, qtbot, qapp, region_id, home, far):
+    """What the second hands-on check found broken: a dock floated by drag
+    must dock again when dragged back onto its allowed side."""
+    dock = window.docks[region_id]
+    title = dock.titleBarWidget()
+    assert title.objectName() == "dock_title"
+    # drag out over the canvas: the dock floats and follows the pointer
+    canvas_centre = canvas.mapToGlobal(QPoint(canvas.width() // 2, canvas.height() // 2))
+    _drag_title(dock, canvas_centre)
+    qtbot.waitUntil(lambda: dock.isFloating(), timeout=3000)
+    assert dock.isWindow() and dock.titleBarWidget() is title  # the theme's title bar, no native frame
+    # drag back onto the home side: it docks there
+    edge_x = 24 if home == Qt.DockWidgetArea.LeftDockWidgetArea else window.width() - 24
+    _drag_title(dock, window.mapToGlobal(QPoint(edge_x, window.height() // 2)))
+    qtbot.waitUntil(lambda: not dock.isFloating(), timeout=3000)
+    assert window.dockWidgetArea(dock) == home
+    # and the other allowed side works the same way
+    _drag_title(dock, canvas_centre)
+    qtbot.waitUntil(lambda: dock.isFloating(), timeout=3000)
+    other_x = window.width() - 24 if far == Qt.DockWidgetArea.RightDockWidgetArea else 24
+    _drag_title(dock, window.mapToGlobal(QPoint(other_x, window.height() // 2)))
+    qtbot.waitUntil(lambda: not dock.isFloating(), timeout=3000)
+    assert window.dockWidgetArea(dock) == far
+    # the timeline still spans the full width under both side docks
+    assert _timeline_rect(window).width() >= window.width() - 4
+
+
+def test_renderer_label_keeps_a_margin_from_the_window_edge(canvas, window):
+    renderer = window.findChild(QLabel, "status:renderer")
+    assert renderer is not None and renderer.text()
+    label_right = renderer.mapTo(window, QPoint(renderer.width(), 0)).x()
+    text_right = renderer.mapTo(window, QPoint(renderer.contentsRect().right(), 0)).x()
+    assert label_right <= window.width()
+    assert text_right <= label_right - STATUS_LABEL_MARGIN + 1
+    assert text_right <= window.width() - STATUS_LABEL_MARGIN + 1

@@ -62,6 +62,51 @@ DOCK_ALLOWED = {
     "right_dock": Qt.DockWidgetArea.LeftDockWidgetArea | Qt.DockWidgetArea.RightDockWidgetArea,
     "bottom_dock": Qt.DockWidgetArea.BottomDockWidgetArea,
 }
+# What the user may do with a dock. The timeline is locked in place, as in
+# Fusion 360: it cannot be moved, floated or closed. Side docks move and
+# float; none closes (there is no way back until layout management lands
+# in chunk 4).
+DOCK_FEATURES = {
+    "left_dock": QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetFloatable,
+    "right_dock": QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetFloatable,
+    "bottom_dock": QDockWidget.DockWidgetFeature.NoDockWidgetFeatures,
+}
+DOCK_TITLE_HEIGHT = 22
+STATUS_LABEL_MARGIN = 10  # keeps permanent status text off the window edge
+
+
+class DockTitleBar(QWidget):
+    """Dark title bar for every dock, drawn by Qt on all platforms.
+
+    Without a title bar widget, Qt gives a *floating* dock the platform's
+    native frame on Windows (a white title bar outside the theme) and
+    drives its drag through the native window move, where re-docking by
+    drag did not work in the chunk 2 hands-on check. With this widget the
+    dock stays a frameless Qt window when floating, the drag and the drop
+    back into a dock area go through Qt's own logic, and the look is the
+    theme's. Mouse events are left to the QDockWidget so dragging and
+    double-click to float keep working for docks that allow them.
+    """
+
+    def __init__(self, title: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("dock_title")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setFixedHeight(DOCK_TITLE_HEIGHT)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(8, 0, 8, 0)
+        self.label = QLabel(title)
+        self.label.setObjectName("dock_title_label")
+        layout.addWidget(self.label)
+        layout.addStretch(1)
+
+    # QDockWidget lays the title bar out from its size hint, not its fixed
+    # height, so both must agree or the content slides under the title.
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return QSize(super().sizeHint().width(), DOCK_TITLE_HEIGHT)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return QSize(super().minimumSizeHint().width(), DOCK_TITLE_HEIGHT)
 OVERLAY_SLOTS = ("overlay_top_right", "overlay_bottom")
 OVERLAY_MARGIN = 12
 DOCK_WIDTH = 280
@@ -231,11 +276,8 @@ class MainWindow(QMainWindow):
         elif spec.slot in DOCK_AREAS:
             dock = QDockWidget(spec.label or spec.id, self)
             dock.setObjectName(f"dock:{spec.id}")
-            dock.setFeatures(
-                QDockWidget.DockWidgetFeature.DockWidgetMovable
-                | QDockWidget.DockWidgetFeature.DockWidgetFloatable
-                | QDockWidget.DockWidgetFeature.DockWidgetClosable
-            )
+            dock.setTitleBarWidget(DockTitleBar(spec.label or spec.id, dock))
+            dock.setFeatures(DOCK_FEATURES[spec.slot])
             dock.setAllowedAreas(DOCK_ALLOWED[spec.slot])
             dock.setWidget(widget)
             self.addDockWidget(DOCK_AREAS[spec.slot], dock)
@@ -302,6 +344,7 @@ class MainWindow(QMainWindow):
         if label is None or not shiboken6.isValid(label):
             label = QLabel()
             label.setObjectName(f"status:{key}")
+            label.setContentsMargins(STATUS_LABEL_MARGIN, 0, STATUS_LABEL_MARGIN, 0)
             self._status_labels[key] = label
             self.statusBar().addPermanentWidget(label)
         label.setText(text)
