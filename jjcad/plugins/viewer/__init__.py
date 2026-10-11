@@ -5,7 +5,8 @@ like any add-on (rule 2).
 Regions: ``canvas`` (center slot), ``navbar`` (overlay_bottom slot).
 View decoration: ``viewcube``.
 Commands: ``view.fit``, ``view.home``, ``view.orbit``, ``view.pan``,
-``view.zoom`` (modes), ``view.top`` ... ``view.iso`` (standard views).
+``view.zoom`` (modes), ``view.top`` ... ``view.iso`` (standard views),
+``select.clear``.
 """
 
 from __future__ import annotations
@@ -41,6 +42,10 @@ def home(session: Session) -> None:
     _view(session).home()
 
 
+def clear_selection(session: Session) -> None:
+    session.set_selection([])
+
+
 def _mode_command(mode: str):
     def command(session: Session) -> None:
         _view(session).set_mode(mode)
@@ -69,6 +74,7 @@ class ViewerPlugin(Plugin):
         ctx.register_command("view.zoom", "Zoom", _mode_command("zoom"), "View", icon="zoom-in", tooltip="Zoom with the left button (wheel always zooms)")
         for command_id, label, view_name in STANDARD_VIEWS:
             ctx.register_command(command_id, label, _view_command(view_name), "View", icon="cube", tooltip=f"{label} view")
+        ctx.register_command("select.clear", "Clear selection", clear_selection, "Select", icon="x", tooltip="Deselect everything", shortcut="Esc")
         ctx.register_region("canvas", "center", ViewerWidget, "Canvas", order=0)
         ctx.register_region("navbar", "overlay_bottom", NavBar, "Navigation bar", order=0)
         ctx.register_view_decoration("viewcube", ViewCube, order=0)

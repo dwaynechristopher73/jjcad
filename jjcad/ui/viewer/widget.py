@@ -14,10 +14,18 @@ not reliably repaint native children over a surface it does not own; after
 a dock drag the navigation bar smeared and the status bar vanished.
 
 Input, as in Fusion 360: middle drag pans, Shift + middle drag orbits, the
-wheel zooms about the cursor, a left click goes to the ViewCube when it is
-under the cursor, and the left button is otherwise reserved for selection
-(chunk 3). The navigation bar can arm an orbit, pan or zoom *mode* that the
-left button then performs; Esc clears it.
+wheel zooms about the cursor. A left click selects the face, edge or vertex
+under the cursor (the most specific one within ``PICK_TOLERANCE``), Ctrl +
+click adds it to or removes it from the selection, a click on empty space
+clears it, and Esc clears it. Selection happens on release, and only when
+the pointer moved less than ``CLICK_SLOP`` since the press, so a drag with
+the left button selects nothing (box selection is chunk 4). A click on the
+ViewCube goes to the ViewCube. The navigation bar can arm an orbit, pan or
+zoom *mode* that the left button then performs; Esc clears it first.
+
+The view's selection and ``Session.selection`` stay in step both ways: a
+pick writes stable element IDs to the session, and a selection made
+elsewhere (the browser, a command) is highlighted in the view.
 
 Every mouse position is converted from Qt's logical coordinates to physical
 pixels with the widget's device pixel ratio, so picking stays exact at 125
@@ -34,12 +42,14 @@ from PySide6.QtGui import QKeyEvent, QMouseEvent, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QLabel, QMainWindow, QVBoxLayout, QWidget
 
+from jjcad.core import selection
 from jjcad.core.session import Session
-from jjcad.ui.viewer.scene import WHEEL_ZOOM_STEP, Scene, SceneError
+from jjcad.ui.viewer.scene import PICK_TOLERANCE, WHEEL_ZOOM_STEP, Scene, SceneError
 
 log = logging.getLogger(__name__)
 
 MODES = ("orbit", "pan", "zoom")
+CLICK_SLOP = 3  # logical pixels a left press may move and still count as a click
 MODE_CURSORS = {
     None: Qt.CursorShape.ArrowCursor,
     "orbit": Qt.CursorShape.CrossCursor,
@@ -60,6 +70,8 @@ class ViewerWidget(QOpenGLWidget):
         self.hovered: str | None = None
         self.reserved_bottom: int = 0  # logical pixels kept clear by fit (the navigation bar)
         self._drag: tuple[str, int, int] | None = None  # kind, last px, last py
+        self._press: tuple[QPointF, bool] | None = None  # pending left click: logical position, Ctrl held
+        self._syncing_selection = False
         self.setMinimumSize(120, 90)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -85,14 +97,18 @@ class ViewerWidget(QOpenGLWidget):
             self.scene = None
             self._fail(str(exc))
             return
+        self.scene.set_pick_tolerance(round(PICK_TOLERANCE * ratio))
         for spec in self.session.registry.view_decorations():
             try:
                 self.scene.add_decoration(spec.id, spec.factory, self.session, self.scene)
             except Exception:  # noqa: BLE001 - one bad decoration must not take the view down
                 log.exception("Could not build view decoration %s", spec.id)
         self.scene.show_document(self.session.document, fit=False)
+        self.scene.set_selection(self.session.selection)
         self.scene.home(self._reserve_px())
         renderer = self.scene.renderer
+        # Permanent status labels, left to right: selection, renderer.
+        self._permanent_status("selection", selection.describe(self.session.selection))
         self._permanent_status("renderer", f"{renderer.get('renderer') or 'OpenGL'}")
         self.context().aboutToBeDestroyed.connect(self._release_scene)
         self.session.notify("view")
@@ -141,11 +157,36 @@ class ViewerWidget(QOpenGLWidget):
             self.session.view = None
 
     def on_session_event(self, event: str) -> None:
-        if event in ("document", "history") and self.scene is not None and self.scene.is_attached:
+        if event in ("document", "history") and self._live():
             was_empty = self.scene.body_count() == 0
             self.scene.show_document(self.session.document, fit=False)
+            self.scene.set_selection(self.session.selection)
             if event == "document" or was_empty:
                 self.scene.fit(self._reserve_px())
+        elif event == "selection":
+            if self._live() and not self._syncing_selection:
+                self.scene.set_selection(self.session.selection)
+            self._permanent_status("selection", selection.describe(self.session.selection))
+
+    # -- selection ----------------------------------------------------------
+    def _apply_selection(self, ids: list[str]) -> None:
+        """The view picked ``ids``: publish them without echoing back into the scene."""
+        self._syncing_selection = True
+        try:
+            self.session.set_selection(ids)
+        finally:
+            self._syncing_selection = False
+        self._permanent_status("selection", selection.describe(self.session.selection))
+
+    def set_selection_filter(self, kinds) -> None:
+        """Restrict picking to a subset of ``face``, ``edge``, ``vertex``, ``body``
+        (API for commands; see ``core.selection``). Clears the selection."""
+        if self._live():
+            self.scene.set_selection_filter(kinds)
+            self._apply_selection([])
+
+    def selection_filter(self) -> frozenset[str]:
+        return self.scene.selection_filter if self.scene is not None else selection.DEFAULT_FILTER
 
     # -- status -------------------------------------------------------------
     def _main_window(self) -> QMainWindow | None:
@@ -196,7 +237,8 @@ class ViewerWidget(QOpenGLWidget):
             if self.mode is not None:
                 kind = self.mode
             else:
-                self.scene.click(px, py)  # ViewCube and other decorations
+                ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+                self._press = (event.position(), ctrl)  # selection happens on release
         if kind is not None:
             self._drag = (kind, px, py)
             if kind == "orbit":
@@ -209,6 +251,8 @@ class ViewerWidget(QOpenGLWidget):
         if not self._live():
             return
         px, py = self.to_device(event.position())
+        if self._press is not None and (event.position() - self._press[0]).manhattanLength() > CLICK_SLOP:
+            self._press = None  # a left drag is not a click
         if self._drag is not None:
             kind, last_x, last_y = self._drag
             if kind == "orbit":
@@ -230,6 +274,12 @@ class ViewerWidget(QOpenGLWidget):
         if self._drag is not None:
             self._drag = None
             self.setCursor(MODE_CURSORS[self.mode])
+        if event.button() == Qt.MouseButton.LeftButton and self._press is not None:
+            _start, ctrl = self._press
+            self._press = None
+            if self._live():
+                px, py = self.to_device(event.position())
+                self._apply_selection(self.scene.select(px, py, add=ctrl))
         event.accept()
 
     def leaveEvent(self, event) -> None:  # noqa: N802
@@ -248,8 +298,11 @@ class ViewerWidget(QOpenGLWidget):
         event.accept()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
-        if event.key() == Qt.Key.Key_Escape and self.mode is not None:
-            self.set_mode(None)
+        if event.key() == Qt.Key.Key_Escape:
+            if self.mode is not None:
+                self.set_mode(None)
+            elif self.session.selection:
+                self.session.set_selection([])
             event.accept()
             return
         super().keyPressEvent(event)

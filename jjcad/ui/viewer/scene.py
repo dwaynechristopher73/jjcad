@@ -6,8 +6,9 @@ renders into an OpenGL context and framebuffer that the host (a
 ``QOpenGLWidget``) owns: ``attach_external`` binds the view to the host's GL
 context, and ``render_frame`` wraps whatever framebuffer is bound when the
 host paints. It shows the bodies of a document, answers picks with stable
-element IDs, drives the camera (orbit, pan, zoom, fit, standard views) and
-dumps frames to PNG. All pixel coordinates here are *physical* pixels; the
+element IDs, keeps the OCCT selection (faces, edges, vertices, bodies) in
+Fusion-like highlight colours, drives the camera (orbit, pan, zoom, fit,
+standard views) and dumps frames to PNG. All pixel coordinates here are *physical* pixels; the
 Qt widget converts from logical coordinates with the device pixel ratio.
 
 Redraws are requested, not performed: ``redraw()`` calls the host's
@@ -28,8 +29,15 @@ import sys
 from collections.abc import Callable
 from typing import Any
 
-from OCP.AIS import AIS_InteractiveContext, AIS_InteractiveObject, AIS_Shaded, AIS_Shape
-from OCP.Aspect import Aspect_DisplayConnection, Aspect_NeutralWindow
+from OCP.AIS import (
+    AIS_InteractiveContext,
+    AIS_InteractiveObject,
+    AIS_NListOfEntityOwner,
+    AIS_SelectionScheme,
+    AIS_Shaded,
+    AIS_Shape,
+)
+from OCP.Aspect import Aspect_DisplayConnection, Aspect_NeutralWindow, Aspect_TOHM_COLOR, Aspect_TOL_SOLID, Aspect_TOM_BALL
 from OCP.Graphic3d import (
     Graphic3d_BT_RGB,
     Graphic3d_Camera,
@@ -39,14 +47,17 @@ from OCP.Graphic3d import (
 )
 from OCP.Image import Image_AlienPixMap
 from OCP.OpenGl import OpenGl_Context, OpenGl_FrameBuffer, OpenGl_GraphicDriver
+from OCP.Prs3d import Prs3d_LineAspect, Prs3d_PointAspect, Prs3d_TypeOfHighlight
 from OCP.Quantity import Quantity_Color, Quantity_TOC_sRGB
+from OCP.SelectMgr import SelectMgr_EntityOwner
 from OCP.StdSelect import StdSelect_BRepOwner
 from OCP.TCollection import TCollection_AsciiString
 from OCP.TColStd import TColStd_IndexedDataMapOfStringString
-from OCP.TopAbs import TopAbs_FACE
+from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX
 from OCP.V3d import V3d_ImageDumpOptions, V3d_TypeOfOrientation, V3d_View, V3d_Viewer
 
 from jjcad.core.document import Body, Document
+from jjcad.core.selection import DEFAULT_FILTER, check_filter
 
 log = logging.getLogger(__name__)
 
@@ -65,6 +76,18 @@ FIT_MARGIN = 0.05  # fraction of the view kept clear around the model on fit
 BACKGROUND = (0.157, 0.157, 0.157)  # flat dark grey, matches the UI theme
 BODY_COLOUR = (0.60, 0.63, 0.67)  # mid steel grey, Fusion-like
 WHEEL_ZOOM_STEP = 1.15  # zoom factor per wheel notch
+HOVER_COLOUR = (110 / 255, 190 / 255, 255 / 255)  # pale blue, Fusion-like pre-select
+SELECTED_COLOUR = (0 / 255, 150 / 255, 215 / 255)  # Fusion blue
+HIGHLIGHT_LINE_WIDTH = 3.0  # hovered and selected edges
+HIGHLIGHT_POINT_SCALE = 3.0  # hovered and selected vertices (marker scale)
+PICK_TOLERANCE = 4  # logical pixels around the cursor; the widget scales it
+# OCCT selection modes of an AIS_Shape per element kind; 0 is the whole body.
+SELECTION_MODES = {
+    "face": AIS_Shape.SelectionMode_s(TopAbs_FACE),
+    "edge": AIS_Shape.SelectionMode_s(TopAbs_EDGE),
+    "vertex": AIS_Shape.SelectionMode_s(TopAbs_VERTEX),
+    "body": 0,
+}
 
 
 class SceneError(RuntimeError):
@@ -125,6 +148,9 @@ class Scene:
         self.context = AIS_InteractiveContext(self.viewer)
         drawer = self.context.DefaultDrawer()
         drawer.SetFaceBoundaryDraw(True)
+        self.selection_filter: frozenset[str] = DEFAULT_FILTER
+        self.pick_tolerance = PICK_TOLERANCE
+        self._style_highlights()
         self.view: V3d_View = self.viewer.CreateView()
         self.view.SetBackgroundColor(_colour(BACKGROUND))
         self.view.SetImmediateUpdate(False)
@@ -251,7 +277,7 @@ class Scene:
             ais.SetMaterial(Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial.Graphic3d_NameOfMaterial_DEFAULT))
             ais.SetDisplayMode(AIS_Shaded)
             self.context.Display(ais, False)
-            self.context.Activate(ais, AIS_Shape.SelectionMode_s(TopAbs_FACE))
+            self._activate_modes(ais)
             self._bodies[body.id] = (ais, body)
         if fit:
             self.fit()
@@ -281,7 +307,70 @@ class Scene:
                 else:
                     self.context.Erase(obj, False)
 
+    # -- selection styles and modes ------------------------------------------
+    def _style_highlights(self) -> None:
+        """Hover (dynamic) and selected highlight styles: Fusion-like blues,
+        shaded faces, thick edges and large vertex markers. ``Local`` styles
+        apply to sub-shapes (faces, edges, vertices), the others to whole
+        objects (bodies)."""
+        for kind, rgb in (
+            (Prs3d_TypeOfHighlight.Prs3d_TypeOfHighlight_Dynamic, HOVER_COLOUR),
+            (Prs3d_TypeOfHighlight.Prs3d_TypeOfHighlight_LocalDynamic, HOVER_COLOUR),
+            (Prs3d_TypeOfHighlight.Prs3d_TypeOfHighlight_Selected, SELECTED_COLOUR),
+            (Prs3d_TypeOfHighlight.Prs3d_TypeOfHighlight_LocalSelected, SELECTED_COLOUR),
+        ):
+            colour = _colour(rgb)
+            style = self.context.HighlightStyle(kind)
+            style.SetMethod(Aspect_TOHM_COLOR)
+            style.SetColor(colour)
+            style.SetDisplayMode(AIS_Shaded)
+            style.SetTransparency(0.0)
+            for setter in (style.SetLineAspect, style.SetWireAspect, style.SetFreeBoundaryAspect, style.SetUnFreeBoundaryAspect):
+                setter(Prs3d_LineAspect(colour, Aspect_TOL_SOLID, HIGHLIGHT_LINE_WIDTH))
+            style.SetPointAspect(Prs3d_PointAspect(Aspect_TOM_BALL, colour, HIGHLIGHT_POINT_SCALE))
+
+    def set_pick_tolerance(self, pixels: int) -> None:
+        """Physical pixels around the cursor within which an element is picked
+        (OCCT adds each entity's own sensitivity on top)."""
+        self.pick_tolerance = max(1, int(pixels))
+        self.context.SetPixelTolerance(self.pick_tolerance)
+
+    def _activate_modes(self, ais: AIS_Shape) -> None:
+        for kind, mode in SELECTION_MODES.items():
+            self.context.SetSelectionModeActive(ais, mode, kind in self.selection_filter)
+
+    def set_selection_filter(self, kinds) -> None:
+        """Restrict what the cursor can pick: a subset of ``face``, ``edge``,
+        ``vertex``, ``body``. OCCT picks the most specific allowed element
+        under the cursor (vertex over edge over face)."""
+        self.selection_filter = check_filter(kinds)
+        for ais, _body in self._bodies.values():
+            self._activate_modes(ais)
+        self.redraw()
+
     # -- picking ------------------------------------------------------------
+    def _owner_id(self, owner: SelectMgr_EntityOwner | None) -> str | None:
+        """Stable element ID (or body ID) behind a selection owner."""
+        if not isinstance(owner, StdSelect_BRepOwner) or not owner.HasShape():
+            return None
+        sub = owner.Shape()
+        for body_id, (_ais, body) in self._bodies.items():
+            if sub.IsSame(body.shape):
+                return body_id
+            element_id = body.names.id_of(sub)
+            if element_id is not None:
+                return element_id
+        return None
+
+    def _is_decoration(self, obj: AIS_InteractiveObject | None) -> bool:
+        if obj is None:
+            return False
+        for _name, decoration in self._decorations:
+            ais = getattr(decoration, "ais", None)
+            if ais is not None and (ais is obj or ais == obj):
+                return True
+        return False
+
     def detect(self, px: int, py: int) -> tuple[str | None, AIS_InteractiveObject | None]:
         """Move the pick point to physical pixel (px, py). Returns the stable
         element ID under it (or None) and the detected interactive object."""
@@ -290,15 +379,7 @@ class Scene:
         self.context.MoveTo(int(px), int(py), self.view, False)
         if not self.context.HasDetected():
             return None, None
-        owner = self.context.DetectedOwner()
-        detected = self.context.DetectedInteractive()
-        if isinstance(owner, StdSelect_BRepOwner) and owner.HasShape():
-            sub = owner.Shape()
-            for _ais, body in self._bodies.values():
-                element_id = body.names.id_of(sub)
-                if element_id is not None:
-                    return element_id, detected
-        return None, detected
+        return self._owner_id(self.context.DetectedOwner()), self.context.DetectedInteractive()
 
     def pick(self, px: int, py: int) -> str | None:
         return self.detect(px, py)[0]
@@ -312,6 +393,68 @@ class Scene:
         self.context.SelectDetected()
         self.redraw()
         return True
+
+    # -- selection ----------------------------------------------------------
+    def select(self, px: int, py: int, add: bool = False) -> list[str]:
+        """Select what is under physical pixel (px, py): replace the
+        selection, or with ``add`` toggle the element in it (Ctrl+click).
+        A click on empty space clears the selection (unless adding). A click
+        on a decoration (the ViewCube) goes to the decoration and leaves the
+        selection alone. Returns the selected IDs."""
+        _element_id, detected = self.detect(px, py)
+        if self._is_decoration(detected):
+            self.context.SelectDetected()
+        elif detected is not None:
+            scheme = AIS_SelectionScheme.AIS_SelectionScheme_XOR if add else AIS_SelectionScheme.AIS_SelectionScheme_Replace
+            self.context.SelectDetected(scheme)
+        elif not add:
+            self.context.ClearSelected(False)
+        self.redraw()
+        return self.selected_ids()
+
+    def selected_ids(self) -> list[str]:
+        ids: list[str] = []
+        self.context.InitSelected()
+        while self.context.MoreSelected():
+            element_id = self._owner_id(self.context.SelectedOwner())
+            if element_id is not None and element_id not in ids:
+                ids.append(element_id)
+            self.context.NextSelected()
+        return ids
+
+    def clear_selection(self) -> None:
+        self.context.ClearSelected(False)
+        self.redraw()
+
+    def _owners_by_id(self) -> dict[str, SelectMgr_EntityOwner]:
+        """Every active selection owner, keyed by element or body ID."""
+        owners = AIS_NListOfEntityOwner()
+        self.context.MainSelector().ActiveOwners(owners)
+        by_id: dict[str, SelectMgr_EntityOwner] = {}
+        for owner in owners:
+            element_id = self._owner_id(owner)
+            if element_id is not None:
+                by_id.setdefault(element_id, owner)
+        return by_id
+
+    def set_selection(self, ids) -> None:
+        """Make the view's selection ``ids`` (from the session: the browser,
+        a command, undo). Body IDs select the whole body; element IDs select
+        the face, edge or vertex. IDs the filter does not allow are skipped."""
+        ids = list(ids)
+        if ids == self.selected_ids():
+            return
+        self.context.ClearSelected(False)
+        owners = self._owners_by_id()
+        for element_id in ids:
+            owner = owners.get(element_id)
+            if owner is not None:
+                self.context.AddOrRemoveSelected(owner, False)
+            elif element_id in self._bodies:
+                self.context.AddOrRemoveSelected(self._bodies[element_id][0], False)
+            else:
+                log.debug("Cannot show selection of %s (not pickable under the current filter)", element_id)
+        self.redraw()
 
     # -- camera -------------------------------------------------------------
     def fit(self, reserve_bottom: int = 0) -> None:

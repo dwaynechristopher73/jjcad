@@ -1,7 +1,7 @@
 """Helper run by ``test_picking_scale.py`` in a subprocess with
 ``QT_SCALE_FACTOR`` set. It builds the real host window with the built-in
-plugins, hovers known positions in logical coordinates, and prints the
-picked element IDs as JSON on the last line.
+plugins, hovers and clicks known positions in logical coordinates, and
+prints the picked and selected element IDs as JSON on the last line.
 
 Not a test module itself (leading underscore)."""
 
@@ -76,7 +76,15 @@ def main() -> int:
     hover("iso-top", at(L / 2, W / 2, H))
     hover("iso-front", at(L, W / 2, H / 2))
     hover("iso-left", at(L / 2, 0, H / 2))
+    # clicks: select a face, add an edge with Ctrl, click empty space to clear
+    QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(L / 2, W / 2, H))
+    selected = {"face": list(session.selection)}
+    QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, at(L, W / 2, H))
+    selected["face+edge"] = sorted(session.selection)
+    QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(3, 3))
+    selected["cleared"] = list(session.selection)
     result["picks"] = picks
+    result["selected"] = selected
     result["canvas_logical"] = [canvas.width(), canvas.height()]
     result["canvas_physical"] = list(canvas.scene.size())
     window.close()

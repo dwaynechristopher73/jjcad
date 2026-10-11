@@ -7,7 +7,9 @@ maximized and restored. Then the on-screen pixels are inspected:
 * the navigation bar on screen equals the widget's own clean rendering,
 * the timeline dock spans the full window width at the bottom,
 * the status bar is visible inside the window and inside the screen, with
-  the renderer name on the right and the hovered element ID on the left.
+  the renderer name and the selection count on the right and the hovered
+  element ID on the left,
+* a click on the hovered face selects it and the face turns blue on screen.
 
 Dock drags are real press, move and release sequences on the title bars,
 not ``setFloating`` calls: the second hands-on check found that a floated
@@ -117,16 +119,22 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     corners = [canvas.scene.project(x, y, z) for x in (0, 40) for y in (0, 20) for z in (0, 10)]
     assert all(0 < cx < w and 0 < cy < h - reserve for cx, cy in corners), corners
 
-    # 2. hover with the real cursor: status bar shows the element ID
+    # 2. hover with the real cursor: status bar shows the element ID; a click selects it
     session.run("view.top")
     centre = QPoint(canvas.width() // 2, (canvas.height() - canvas.reserved_bottom) // 2)
     _hover_with_real_cursor(canvas, centre, qtbot)
     qtbot.waitUntil(lambda: canvas.hovered == "F:Box1:top", timeout=3000)
     assert window.statusBar().currentMessage() == "F:Box1:top"
+    QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, centre)
+    assert session.selection == ["F:Box1:top"]
+    selection_label = window.findChild(QLabel, "status:selection")
+    assert selection_label is not None and selection_label.text() == "1 face selected"
     corner = QPoint(4, 4)
     _hover_with_real_cursor(canvas, corner, qtbot)
     qtbot.waitUntil(lambda: canvas.hovered is None, timeout=3000)
     assert window.statusBar().currentMessage() == ""
+    QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, corner)  # empty space clears
+    assert session.selection == [] and selection_label.text() == ""
 
     # 3. docks: widen the browser, try to drag the timeline away (it is locked)
     browser = window.docks["browser"]
@@ -151,8 +159,11 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     window.setGeometry(normal)
     qapp.processEvents()
     session.run("view.iso")
-    _hover_with_real_cursor(canvas, logical_point(canvas, *canvas.scene.project(20, 10, 10)), qtbot)
+    top_point = logical_point(canvas, *canvas.scene.project(20, 10, 10))
+    _hover_with_real_cursor(canvas, top_point, qtbot)
     qtbot.waitUntil(lambda: canvas.hovered == "F:Box1:top", timeout=3000)
+    QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, top_point)
+    assert session.selection == ["F:Box1:top"]  # the screenshot below shows the selected face
     qapp.processEvents()
 
     # 5. what is actually on screen
@@ -161,6 +172,12 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     shot.save(str(OUTPUT_DIR / "e2e_window.png"))
     ratio = window.devicePixelRatioF()
     assert shot.width() >= window.width() * ratio - 2 and shot.height() >= window.height() * ratio - 2
+
+    # the selected face is on screen in blue (checked on the final frame: under
+    # Xvfb an earlier grab can precede the compositor's first GL blit)
+    at = canvas.mapTo(window, top_point)
+    colour = shot.pixelColor(round(at.x() * ratio), round(at.y() * ratio))
+    assert colour.blue() > colour.red() + 60 and colour.blue() > colour.green(), colour.getRgb()
 
     # navigation bar pixels are clean: on screen equals the widget's own render
     navbar_rect = QRect(navbar.mapTo(window, QPoint(0, 0)), navbar.size())
@@ -187,6 +204,7 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     renderer = window.findChild(QLabel, "status:renderer")
     assert renderer is not None and renderer.isVisible() and renderer.text() == canvas.renderer_info()["renderer"]
     assert status.currentMessage() == "F:Box1:top"
+    assert selection_label.isVisible() and selection_label.text() == "1 face selected"
     if sys.platform == "win32":
         assert "GDI" not in renderer.text()  # Microsoft's software fallback means no real OpenGL
     # the renderer text stops short of the window edge

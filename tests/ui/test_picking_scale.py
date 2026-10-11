@@ -1,4 +1,4 @@
-"""Picking at 100, 125 and 150 percent display scale.
+"""Picking and selection at 100, 125 and 150 percent display scale.
 
 ``QT_SCALE_FACTOR`` must be set before Qt starts, so each scale runs the
 real host window in a subprocess (``_pick_at_scale.py``) and reports the
@@ -27,6 +27,11 @@ EXPECTED = {
     "iso-front": "F:Box1:front",
     "iso-left": "F:Box1:left",
 }
+EXPECTED_SELECTED = {
+    "face": ["F:Box1:top"],
+    "face+edge": ["E:Box1:front|Box1:top", "F:Box1:top"],
+    "cleared": [],
+}
 
 
 @pytest.mark.parametrize("scale", ["1", "1.25", "1.5"], ids=["100pct", "125pct", "150pct"])
@@ -48,3 +53,4 @@ def test_picking_at_display_scale(scale):
     for physical, logical in zip(result["canvas_physical"], result["canvas_logical"], strict=True):
         assert abs(physical - logical * float(scale)) <= 1, result
     assert result["picks"] == EXPECTED
+    assert result["selected"] == EXPECTED_SELECTED
