@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QMessageBox, QToolButton, QWidget
+from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import QMenu, QMessageBox, QStyle, QStyleOptionToolButton, QToolButton, QWidget
 
 from jjcad.core.registry import CommandSpec
 from jjcad.core.session import Session
@@ -33,7 +34,9 @@ def run_safely(session: Session, command_id: str, parent: QWidget | None = None)
 
 
 class CommandButton(QToolButton):
-    """A toolbar button bound to a registered command."""
+    """A toolbar button bound to a registered command. With ``dropdown``
+    (other command specs) an arrow beside the button opens a menu of them;
+    the button itself still runs its own command."""
 
     def __init__(
         self,
@@ -42,10 +45,12 @@ class CommandButton(QToolButton):
         parent: QWidget | None = None,
         text_under_icon: bool = True,
         size: int = 24,
+        dropdown: list[CommandSpec] | tuple[CommandSpec, ...] = (),
     ) -> None:
         super().__init__(parent)
         self.session = session
         self.command_id = spec.id
+        self.actions_by_id: dict[str, QAction] = {}
         self.setObjectName(f"cmd:{spec.id}")
         self.setText(spec.label)
         self.setIcon(icon(spec.icon or "square-rotated"))
@@ -58,3 +63,26 @@ class CommandButton(QToolButton):
             Qt.ToolButtonStyle.ToolButtonTextUnderIcon if text_under_icon else Qt.ToolButtonStyle.ToolButtonIconOnly
         )
         self.clicked.connect(lambda: run_safely(self.session, self.command_id, self.window()))
+        if dropdown:
+            menu = QMenu(self)
+            menu.setObjectName(f"menu:{spec.id}")
+            for item in dropdown:
+                action = menu.addAction(icon(item.icon or "square-rotated"), item.label)
+                action.setObjectName(f"action:{item.id}")
+                action.setToolTip(item.tooltip or item.label)
+                action.triggered.connect(lambda _checked=False, cid=item.id: run_safely(self.session, cid, self.window()))
+                self.actions_by_id[item.id] = action
+            self.setMenu(menu)
+            self.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+
+    def action(self, command_id: str) -> QAction | None:
+        """A dropdown entry by command ID, or None."""
+        return self.actions_by_id.get(command_id)
+
+    def arrow_rect(self) -> QRect:
+        """Where the dropdown arrow is drawn (the part of the button that opens the menu)."""
+        option = QStyleOptionToolButton()
+        self.initStyleOption(option)
+        return self.style().subControlRect(
+            QStyle.ComplexControl.CC_ToolButton, option, QStyle.SubControl.SC_ToolButtonMenu, self
+        )

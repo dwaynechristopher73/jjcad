@@ -38,7 +38,9 @@ def test_open_step_shows_bodies_view_only(canvas, window, session, qtbot):
     assert window.windowTitle().startswith("inch_box.step (view only)")
     app_bar = window.region("app_bar")
     assert app_bar.title.text() == "inch_box.step (view only)"
-    assert not app_bar.panels.button("file.save").isEnabled()
+    save = app_bar.panels.button("file.save")
+    assert not save.isEnabled()
+    assert not save.action("file.save").isEnabled() and not save.action("file.save_as").isEnabled()
     assert [i.text(0) for i in window.region("browser").body_items()] == ["Body1"]
     message = window.statusBar().currentMessage()
     assert message.startswith("inch_box.step: 1 body in") and message.endswith("(view only)")
@@ -56,7 +58,7 @@ def test_open_step_shows_bodies_view_only(canvas, window, session, qtbot):
     assert (ys[-1] - ys[0]) / (xs[-1] - xs[0]) == pytest.approx(2.0, abs=0.05)
     # new document leaves view-only mode and re-enables Save
     session.run("file.new")
-    assert app_bar.panels.button("file.save").isEnabled() and not session.document.view_only
+    assert save.isEnabled() and save.action("file.save_as").isEnabled() and not session.document.view_only
 
 
 def test_window_responds_while_the_worker_reads(canvas, window, session, qtbot, monkeypatch):
@@ -91,6 +93,7 @@ def test_bad_step_file_shows_a_message_and_keeps_the_document(canvas, window, se
     session.run("file.open", str(bad))
     _wait_import(session, qtbot)
     assert shown and "bad.step" in shown[0]
+    assert "IFSelect" not in shown[0] and "status" not in shown[0], shown[0]  # plain English only
     assert not session.document.view_only and canvas.scene.body_count() == 1
     assert window.statusBar().currentMessage() == ""
 

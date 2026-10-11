@@ -94,13 +94,27 @@ def test_two_solids_become_two_bodies(tmp_path):
     assert {b.names.ids("face")[0] for b in result.bodies} == {"F:pair:f1", "F:pair_2:f1"}
 
 
-def test_garbage_file_gives_a_clear_error(tmp_path):
+def test_garbage_file_gives_a_plain_english_error_and_logs_the_reader_status(tmp_path, caplog):
     bad = tmp_path / "bad.step"
     bad.write_bytes(b"ISO-10303-21;\nHEADER;\nthis is not step\n" * 10)
-    with pytest.raises(StepImportError, match="not a readable STEP file|no shapes|no valid geometry"):
-        read_step_validated(bad)
+    with caplog.at_level("WARNING", logger="jjcad.core.importers"):
+        with pytest.raises(StepImportError) as info:
+            read_step_validated(bad)
+    message = str(info.value)
+    assert message.startswith("bad.step could not be read as a STEP file") or "contains no" in message, message
+    assert "IFSelect" not in message and "RetFail" not in message and "status" not in message
+    assert any("bad.step" in r.message and ("IFSelect" in r.message or "reader status" in r.message or "no roots" in r.message) for r in caplog.records), [r.message for r in caplog.records]
     with pytest.raises(StepImportError, match="does not exist"):
         read_step_validated(tmp_path / "missing.step")
+
+
+def test_kernel_error_keeps_the_reader_status_as_detail(tmp_path):
+    bad = tmp_path / "bad.step"
+    bad.write_text("nothing here")
+    with pytest.raises(step.StepReadError) as info:
+        step.read_step(bad)
+    assert "IFSelect" not in str(info.value)
+    assert "IFSelect" in info.value.detail or "reader status" in info.value.detail
 
 
 def test_worker_crash_is_reported_not_propagated(box_step, monkeypatch):

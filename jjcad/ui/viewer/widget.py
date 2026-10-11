@@ -422,13 +422,14 @@ class ViewerWidget(QOpenGLWidget):
 
     def thumbnail(self) -> bytes | None:
         """A ``THUMBNAIL_SIZE`` square PNG of the model in the current
-        orientation, fitted, without the ViewCube; None when the view is
-        down. Rendered offscreen: the camera and the frame on screen are
-        unchanged afterwards (see ``Scene.dump``)."""
+        orientation, fitted, without the ViewCube and without selection or
+        hover highlights; None when the view is down. Rendered offscreen: the
+        camera, the selection and the frame on screen are unchanged
+        afterwards (see ``Scene.dump``)."""
         if not self._live() or self.scene.body_count() == 0:
             return None
         try:
-            return self.scene.dump(THUMBNAIL_SIZE, THUMBNAIL_SIZE, decorations=False, fit=True)
+            return self.scene.dump(THUMBNAIL_SIZE, THUMBNAIL_SIZE, decorations=False, fit=True, highlights=False)
         except SceneError:
             log.exception("Thumbnail render failed; the placeholder is saved instead")
             return None

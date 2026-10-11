@@ -68,8 +68,10 @@ class ShellPlugin(Plugin):
         ctx.register_command("file.save_as", "Save As", file_commands.save_document_as, "File", icon="device-floppy", shortcut="Ctrl+Shift+S")
         ctx.register_command("edit.undo", "Undo", file_commands.undo, "Edit", icon="arrow-back-up", shortcut="Ctrl+Z")
         ctx.register_command("edit.redo", "Redo", file_commands.redo, "Edit", icon="arrow-forward-up", shortcut="Ctrl+Y")
-        for order, command_id in enumerate(("file.new", "file.open", "file.save")):
-            ctx.add_to_panel("app.file", command_id, order)
+        ctx.add_to_panel("app.file", "file.new", 0)
+        ctx.add_to_panel("app.file", "file.open", 1)
+        # Save with an arrow beside it offering Save and Save As, as in Fusion.
+        ctx.add_to_panel("app.file", "file.save", 2, dropdown=("file.save", "file.save_as"))
         for order, command_id in enumerate(("edit.undo", "edit.redo")):
             ctx.add_to_panel("app.edit", command_id, order)
 

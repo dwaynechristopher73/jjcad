@@ -1,7 +1,7 @@
 """The status bar at 1366 x 768 (Dwayne's display) with everything filled
-in at once: the hovered element ID on the left, the selection count, the
-frame-rate readout and the renderer name on the right. Nothing may overlap,
-clip or leave the window."""
+in at once: the hovered element ID (then the "Saved ..." message) on the
+left, the selection count, the frame-rate readout and the renderer name on
+the right. Nothing may overlap, clip or leave the window."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ LONG_HOVER_ID = "V:Box1:front|Box1:left|Box1:top"
 PERMANENT = ("status:selection", "status:fps", "status:renderer")
 
 
-def test_status_bar_labels_fit_without_overlap_at_1366_by_768(qtbot, qapp, session):
+def test_status_bar_labels_fit_without_overlap_at_1366_by_768(qtbot, qapp, session, tmp_path):
     apply_theme(qapp)
     window = MainWindow(session, available_geometry=simulated_screen(1366, 768))
     qtbot.addWidget(window)
@@ -57,4 +57,13 @@ def test_status_bar_labels_fit_without_overlap_at_1366_by_768(qtbot, qapp, sessi
     assert message_width + 2 * STATUS_LABEL_MARGIN < rects[0].left(), (message_width, rects[0].left())
     assert status.currentMessage() == LONG_HOVER_ID
     assert window.frameGeometry().width() <= 1366 and window.frameGeometry().height() <= 768
+
+    # a real Save click: "Saved name.jjcad" appears on the left and still has room
+    session.document.path = str(tmp_path / "status-check.jjcad")
+    qtbot.mouseClick(window.region("app_bar").panels.button("file.save"), Qt.MouseButton.LeftButton)
+    assert status.currentMessage() == "Saved status-check.jjcad"
+    rects_after = [QRect(label.mapTo(window, QPoint(0, 0)), label.size()) for label in labels]
+    assert rects_after == rects  # the permanent labels did not move
+    message_width = status.fontMetrics().horizontalAdvance(status.currentMessage())
+    assert message_width + 2 * STATUS_LABEL_MARGIN < rects[0].left(), (message_width, rects[0].left())
     window.close()

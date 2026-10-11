@@ -34,7 +34,13 @@ STEP_SUFFIXES = (".step", ".stp")
 
 
 class StepReadError(RuntimeError):
-    """The file could not be read as STEP, or contained nothing usable."""
+    """The file could not be read as STEP, or contained nothing usable.
+    ``str(error)`` is plain English for the user; ``detail`` carries the
+    reader's own status or reasons for the log."""
+
+    def __init__(self, message: str, detail: str = "") -> None:
+        super().__init__(message)
+        self.detail = detail
 
 
 @dataclass
@@ -75,9 +81,13 @@ def read_step(path: str | Path) -> StepResult:
     reader = STEPControl_Reader()
     status = reader.ReadFile(str(path))
     if status != IFSelect_RetDone:
-        raise StepReadError(f"{path.name} is not a readable STEP file (reader status {status})")
+        log.warning("STEP reader could not read %s: status %s", path, status)
+        raise StepReadError(
+            f"{path.name} could not be read as a STEP file. Check that it is a STEP (.step or .stp) file and is not damaged.",
+            detail=f"reader status {status}",
+        )
     if reader.NbRootsForTransfer() == 0:
-        raise StepReadError(f"{path.name} contains no shapes to transfer")
+        raise StepReadError(f"{path.name} contains no 3D shapes.", detail="no roots for transfer")
     reader.TransferRoots()
     result = StepResult(unit=Interface_Static.CVal_s("xstep.cascade.unit"))
     stem = path.stem
@@ -98,5 +108,8 @@ def read_step(path: str | Path) -> StepResult:
             result.bodies.append(StepBody(valid, label, healed=valid is not solid))
     if not result.bodies:
         reasons = "; ".join(result.skipped) or "no solids, shells or faces"
-        raise StepReadError(f"{path.name} has no valid geometry ({reasons})")
+        log.warning("STEP file %s has no valid geometry: %s", path, reasons)
+        raise StepReadError(
+            f"{path.name} contains no valid solid geometry, so nothing could be shown.", detail=reasons
+        )
     return result

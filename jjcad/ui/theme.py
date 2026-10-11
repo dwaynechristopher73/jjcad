@@ -18,6 +18,7 @@ ACCENT_HOVER = "#45a0e6"
 # at launch (same mechanism as QTBUG-3555).
 FONT_PT = 9
 SMALL_FONT_PT = 8
+MENU_ARROW_WIDTH = 14  # the dropdown arrow beside a button with a menu (Save / Save As)
 
 DARK_STYLESHEET = f"""
 QMainWindow, QWidget {{ background-color: {BG_BASE}; color: {TEXT}; font-size: {FONT_PT}pt; }}
@@ -34,6 +35,9 @@ QToolButton:hover {{ background-color: {BG_HOVER}; border-color: {BORDER}; }}
 QToolButton:pressed, QToolButton:checked {{ background-color: {ACCENT}; color: white; }}
 QToolButton:disabled {{ color: {TEXT_DIM}; }}
 QToolButton::menu-indicator {{ image: none; }}
+QToolButton[popupMode="1"] {{ padding-right: {MENU_ARROW_WIDTH + 2}px; }}
+QToolButton::menu-button {{ width: {MENU_ARROW_WIDTH}px; border-left: 1px solid {BORDER}; }}
+QToolButton::menu-button:hover {{ background-color: {BG_HOVER}; }}
 
 QPushButton {{ background-color: {BG_RAISED}; border: 1px solid {BORDER}; border-radius: 3px; padding: 4px 12px; }}
 QPushButton:hover {{ background-color: {BG_HOVER}; }}

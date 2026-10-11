@@ -50,7 +50,7 @@ def run(step_path: str, out_dir: str) -> int:
 
     out = Path(out_dir)
     (out / BODIES_DIR).mkdir(parents=True, exist_ok=True)
-    report: dict = {"ok": False, "file": step_path, "bodies": [], "skipped": [], "error": ""}
+    report: dict = {"ok": False, "file": step_path, "bodies": [], "skipped": [], "error": "", "detail": ""}
     fault = os.environ.get("JJCAD_STEP_WORKER_FAULT", "")
     if fault:
         _fault(fault)
@@ -58,8 +58,10 @@ def run(step_path: str, out_dir: str) -> int:
         result = read_step(step_path)
     except StepReadError as exc:
         report["error"] = str(exc)
+        report["detail"] = exc.detail
     except Exception as exc:  # noqa: BLE001 - anything else is still a clean failure for the parent
-        report["error"] = f"{type(exc).__name__}: {exc}"
+        report["error"] = f"{Path(step_path).name} could not be read."
+        report["detail"] = f"{type(exc).__name__}: {exc}"
     else:
         for n, body in enumerate(result.bodies, start=1):
             (out / BODIES_DIR / f"{n}.brep").write_bytes(shape_to_brep(body.shape))

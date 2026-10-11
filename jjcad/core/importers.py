@@ -105,7 +105,9 @@ def read_step_validated(path: str | os.PathLike[str], timeout: float = DEFAULT_T
             )
         report = json.loads(report_path.read_text())
         if not report.get("ok"):
-            raise StepImportError(report.get("error") or f"{path.name} could not be read")
+            # The message is plain English; the reader's own words go to the log.
+            log.warning("STEP import of %s failed: %s (%s)", path.name, report.get("error"), report.get("detail") or "no detail")
+            raise StepImportError(report.get("error") or f"{path.name} could not be read.")
         bodies: list[Body] = []
         notes = list(report.get("skipped", []))
         for entry in report["bodies"]:

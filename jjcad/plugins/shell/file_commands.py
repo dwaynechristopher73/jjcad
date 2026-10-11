@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 FILTER = f"JJ CAD project (*{FILE_EXTENSION})"
 OPEN_FILTER = f"All supported files (*{FILE_EXTENSION} *.step *.stp);;{FILTER};;STEP (*.step *.stp)"
 POLL_MS = 50
+SAVED_MESSAGE_MS = 4000  # "Saved name.jjcad" stays in the status bar this long
 _jobs: dict[int, tuple[StepImportJob, QTimer]] = {}  # keeps running imports alive, keyed by session id
 
 
@@ -64,11 +65,11 @@ def open_document(session: Session, path: str | None = None) -> None:
         session.open(path)
 
 
-def _status(session: Session, text: str) -> None:
+def _status(session: Session, text: str, timeout_ms: int = 0) -> None:
     ui = session.ui
     status_bar = getattr(ui, "statusBar", None)
     if callable(status_bar):
-        status_bar().showMessage(text)
+        status_bar().showMessage(text, timeout_ms)
 
 
 def import_running(session: Session) -> bool:
@@ -127,23 +128,57 @@ def _refuse_view_only(session: Session) -> bool:
     return True
 
 
-def save_document(session: Session, path: str | None = None) -> None:
+def save_failure_text(path: str, exc: BaseException) -> str:
+    """Plain-English explanation of a failed save."""
+    name = Path(path).name
+    if isinstance(exc, PermissionError):
+        reason = "The file is read-only, or another program has it open."
+    elif isinstance(exc, FileNotFoundError):
+        reason = "The folder does not exist."
+    elif isinstance(exc, IsADirectoryError):
+        reason = "That name is a folder, not a file."
+    elif isinstance(exc, OSError):
+        reason = exc.strerror or str(exc)
+        if getattr(exc, "errno", None) == 28:
+            reason = "The disk is full."
+    else:
+        reason = str(exc)
+    return f"Could not save {name}.\n\n{reason}"
+
+
+def _save_to(session: Session, path: str | None) -> bool:
+    """Save, tell the user, and report success. Failures become a message box."""
+    target = path or session.document.path or ""
+    try:
+        saved = session.save(path, thumbnail=_thumbnail(session))
+    except Exception as exc:  # noqa: BLE001 - any failure must be shown, not crash
+        log.warning("Save to %s failed: %r", target, exc)
+        QMessageBox.warning(_parent(session), "Save failed", save_failure_text(target, exc))
+        return False
+    _status(session, f"Saved {saved.name}", SAVED_MESSAGE_MS)
+    return True
+
+
+def save_document(session: Session, path: str | None = None) -> bool:
+    """Save to the document's file; a document that has never been saved
+    goes through Save As."""
     if _refuse_view_only(session):
-        return
+        return False
     if path is None and session.document.path is None:
         return save_document_as(session)
-    session.save(path, thumbnail=_thumbnail(session))
+    return _save_to(session, path)
 
 
-def save_document_as(session: Session, path: str | None = None) -> None:
+def save_document_as(session: Session, path: str | None = None) -> bool:
     if _refuse_view_only(session):
-        return
+        return False
     if path is None:
         path, _ = QFileDialog.getSaveFileName(_parent(session), "Save project as", "", FILTER)
-    if path:
-        if not path.endswith(FILE_EXTENSION):
-            path = str(Path(path).with_suffix(FILE_EXTENSION))
-        session.save(path, thumbnail=_thumbnail(session))
+    if not path:
+        return False
+    if not path.endswith(FILE_EXTENSION):
+        path = str(Path(path).with_suffix(FILE_EXTENSION))
+    return _save_to(session, path)
 
 
 def undo(session: Session) -> None:

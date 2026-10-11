@@ -61,10 +61,15 @@ class PanelSpec:
 
 @dataclass(frozen=True)
 class PanelItemSpec:
+    """A command button in a panel. ``dropdown`` lists command IDs shown in
+    a menu under an arrow beside the button (Save / Save As, as in Fusion);
+    the button itself still runs ``command_id``."""
+
     panel: str
     command_id: str
     owner: str = ""
     order: int = 0
+    dropdown: tuple[str, ...] = ()
 
 
 # Slots the main window offers. A region is placed in exactly one slot.

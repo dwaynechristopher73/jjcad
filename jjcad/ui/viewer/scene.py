@@ -156,6 +156,7 @@ class Scene:
         drawer.SetFaceBoundaryDraw(True)
         self.selection_filter: frozenset[str] = DEFAULT_FILTER
         self.pick_tolerance = PICK_TOLERANCE
+        self._last_pointer: tuple[int, int] | None = None  # last detect position, to restore hover after a dump
         self._style_highlights()
         self.view: V3d_View = self.viewer.CreateView()
         self.view.SetBackgroundColor(_colour(BACKGROUND))
@@ -421,6 +422,7 @@ class Scene:
         element ID under it (or None) and the detected interactive object."""
         if self.window is None:
             return None, None
+        self._last_pointer = (int(px), int(py))
         self.context.MoveTo(int(px), int(py), self.view, False)
         if not self.context.HasDetected():
             return None, None
@@ -571,18 +573,31 @@ class Scene:
         return self.view.Convert(float(x), float(y), float(z))
 
     # -- frames -------------------------------------------------------------
-    def dump(self, width: int, height: int, decorations: bool = True, fit: bool = False) -> bytes:
+    def dump(self, width: int, height: int, decorations: bool = True, fit: bool = False, highlights: bool = True) -> bytes:
         """Render the scene offscreen at ``width`` x ``height`` and return PNG bytes.
 
         With ``fit`` the model is framed for the dump's own aspect ratio, so
         the image is independent of the window size, the display scale and
         the shape of the canvas (a plain dump inherits the window's framing,
-        which differs between a wide and a narrow canvas). The camera is
-        restored afterwards."""
+        which differs between a wide and a narrow canvas). Without
+        ``highlights`` the selection and hover highlights are left out of the
+        picture (thumbnails). The camera, the selection and the hover are
+        restored afterwards, so the screen is unchanged."""
         if self.window is None:
             raise SceneError("No view to dump")
         if not decorations:
             self.decorations_visible(False)
+        selected: list[str] | None = None
+        rehover = False
+        if not highlights:
+            selected = self.selected_ids()
+            # A hovered element that is also selected shows the selected
+            # colour (the click replaced its hover highlight), so only an
+            # unselected hovered element gets its hover highlight back.
+            hovered = self._owner_id(self.context.DetectedOwner()) if self.context.HasDetected() else None
+            rehover = self._last_pointer is not None and (hovered is None or hovered not in selected)
+            self.context.ClearSelected(False)
+            self.context.ClearDetected()
         camera = self.view.Camera()
         saved = Graphic3d_Camera()
         saved.Copy(camera)
@@ -607,4 +622,8 @@ class Scene:
             self.done_current()
             if not decorations:
                 self.decorations_visible(True)
+            if selected is not None:
+                self.set_selection(selected)
+                if rehover:
+                    self.context.MoveTo(*self._last_pointer, self.view, False)
             self.redraw()

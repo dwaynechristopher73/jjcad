@@ -30,7 +30,8 @@ class PanelWidget(QWidget):
         for item in session.registry.panel_items(spec.id):
             if not session.registry.has_command(item.command_id):
                 continue
-            button = CommandButton(session, session.registry.command(item.command_id), buttons, text_under_icon=with_label)
+            dropdown = [session.registry.command(cid) for cid in item.dropdown if session.registry.has_command(cid)]
+            button = CommandButton(session, session.registry.command(item.command_id), buttons, text_under_icon=with_label, dropdown=dropdown)
             row.addWidget(button)
             self.buttons.append(button)
         column.addWidget(buttons)

@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.2.0.
+"""JJ CAD public plugin API, version 1.3.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -21,6 +21,9 @@ Version history:
            toolbar tabs, panels, panel items, regions, command dialogs
     1.2.0  view decorations (objects drawn inside the 3D view, such as the
            ViewCube); ``Session.view`` is the viewer once a canvas exists
+    1.3.0  ``add_to_panel(..., dropdown=(...))``: a menu of commands under an
+           arrow beside a panel button; ``Session.view.set_selection_filter``,
+           ``thumbnail()``, ``show_benchmark()`` on the viewer
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -59,7 +62,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.2.0"
+API_VERSION = "1.3.0"
 API_MAJOR = 1
 
 __all__ = [
@@ -138,8 +141,10 @@ class PluginContext:
     def register_panel(self, panel_id: str, label: str, tab: str, order: int = 0) -> None:
         self._registry.register_panel(PanelSpec(panel_id, label, tab, self.plugin_name, order))
 
-    def add_to_panel(self, panel_id: str, command_id: str, order: int = 0) -> None:
-        self._registry.add_panel_item(PanelItemSpec(panel_id, command_id, self.plugin_name, order))
+    def add_to_panel(self, panel_id: str, command_id: str, order: int = 0, dropdown: tuple[str, ...] | list[str] = ()) -> None:
+        """Place a command button in a panel. ``dropdown`` lists commands
+        offered in a menu under an arrow beside the button (API 1.3)."""
+        self._registry.add_panel_item(PanelItemSpec(panel_id, command_id, self.plugin_name, order, tuple(dropdown)))
 
     def register_region(
         self, region_id: str, slot: str, factory: Callable[..., Any], label: str = "", order: int = 0
