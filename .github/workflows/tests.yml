@@ -4,6 +4,13 @@ on:
   push:
   pull_request:
 
+env:
+  # Mesa (llvmpipe) gives the GPU-less runner a real OpenGL 4.5 for the
+  # viewer tests. Pinned release of pal1000/mesa-dist-win; the checksum was
+  # computed from the downloaded asset (the project publishes none). CI only.
+  MESA_VERSION: "26.2.4"
+  MESA_SHA256: "351fc8c8b695878ffb3eaa044b3ead08672a48b1a045e3c3e3975811df0f6695"
+
 jobs:
   test:
     runs-on: windows-latest
@@ -15,6 +22,41 @@ jobs:
           cache: pip
       - run: python -m pip install --upgrade pip
       - run: pip install -e .[dev]
+
+      - name: Cache Mesa archive
+        id: mesa-cache
+        uses: actions/cache@v4
+        with:
+          path: mesa.7z
+          key: mesa-${{ env.MESA_VERSION }}-${{ env.MESA_SHA256 }}
+      - name: Download Mesa
+        if: steps.mesa-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $url = "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_VERSION/mesa3d-$env:MESA_VERSION-release-msvc.7z"
+          Invoke-WebRequest -Uri $url -OutFile mesa.7z
+      - name: Verify and install Mesa next to python.exe
+        shell: pwsh
+        run: |
+          $actual = (Get-FileHash mesa.7z -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $env:MESA_SHA256) { throw "Mesa checksum mismatch: $actual" }
+          7z x mesa.7z -omesa x64\opengl32.dll x64\libgallium_wgl.dll x64\dxil.dll | Out-Null
+          $pydir = Split-Path (python -c "import sys; print(sys.executable)")
+          foreach ($dir in @($pydir, (Join-Path $pydir "Scripts"))) {
+            Copy-Item mesa\x64\*.dll $dir -Force
+          }
+          Write-Host "Mesa $env:MESA_VERSION installed to $pydir"
+
       # No QT_QPA_PLATFORM override: tests/conftest.py picks the native
       # "windows" platform on win32, which the runner's desktop session supports.
-      - run: pytest
+      - run: python -m pytest -v
+        env:
+          GALLIUM_DRIVER: llvmpipe
+
+      - name: Upload actual screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: test-output/
+          if-no-files-found: ignore
