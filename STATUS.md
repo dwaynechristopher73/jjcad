@@ -4,7 +4,7 @@
 
 **Phase 0: Foundations** — merged to `main` 2026-10-11. 78 tests, green in GitHub Actions on `windows-latest`, Python 3.12. Hands-on check passed by Dwayne on Windows.
 
-## Phase 1: Shell and viewer (in progress, branches `claude/peaceful-pasteur-95iikw` then `claude/hopeful-knuth-emu1hk`)
+## Phase 1: Shell and viewer (in progress; chunks 1 to 4 merged to `main` 2026-10-11, chunk 5 to follow on a local branch)
 
 ### Chunk 1 complete: shell host and UI registration API
 
@@ -76,7 +76,7 @@
 | 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | **Done** |
 | 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | **Done** |
 | 4 | Shortcuts from `CommandSpec` bound window-wide with a visible list, window and dock layout saved and restored with Reset layout, closable panels with a View menu, unsaved-changes prompt, STEP cancel, STATUS update | **Done** (hands-on passed, including the menu tick fix) |
-| 5 | Marking menu (right-click radial), S-key command search, box selection by left drag | Pending, built locally (before the Phase 1 merge; Dwayne's answer 3) |
+| 5 | Marking menu (right-click radial), S-key command search, box selection by left drag | Pending; next, built locally on branch `phase-1-chunk-5` (Dwayne's answer 3) |
 
 The ROADMAP's "smooth navigation on a one-million-triangle model" criterion is chunk 3 (benchmark scene, FPS readout, timed test, hands-on step).
 
@@ -106,7 +106,7 @@ Chunk 4 answers:
 
 15. **Navigation keys** where Fusion's default preset has none: Fusion's Inventor preset F2 pan, F3 zoom, F4 orbit, and SolidWorks' Ctrl+1 to Ctrl+7 for front, back, left, right, top, bottom, isometric.
 16. **Shortcut list key:** Ctrl+/.
-17. **Marking menu and S-key search** stay in Phase 1 as chunk 5, together with box selection, before the merge to `main`.
+17. **Marking menu and S-key search** stay in Phase 1 as chunk 5, together with box selection. Chunks 1 to 4 were merged to `main` first (2026-10-11), when work moved to Dwayne's PC.
 18. **Layout saves** after every dock or window change, delayed so a drag does not write on every pixel (750 ms), as well as on close.
 19. Additions A to E: the unsaved-changes prompt, atomic layout writes, floating panels brought back on screen, text fields keep their keys, and PR #1 stays a draft until the hands-on checks for chunks 4 and 5 pass.
 
@@ -171,6 +171,6 @@ Chunk 4 answers:
 
 ## Next step
 
-Chunk 4 is complete: hands-on check passed by Dwayne on Windows, including the menu tick fix (Windows Actions run 42, 269 passed, zero skips). **Development now moves to Claude Code running locally on Dwayne's PC**; the cloud session branch `claude/friendly-goldberg-v1urs2` (draft PR #1) is finished and Dwayne merges it to `main` from his PC.
+Chunk 4 is complete: hands-on check passed by Dwayne on Windows, including the menu tick fix (Windows Actions run 42, 269 passed, zero skips). On 2026-10-11 every cloud branch (`claude/ecstatic-ramanujan-1vvxt5`, `claude/peaceful-pasteur-95iikw`, `claude/hopeful-knuth-emu1hk`, `claude/exciting-hamilton-xadj63`, `claude/friendly-goldberg-v1urs2`, `claude/handoff`) was merged into `main` and pushed (merge commit `3786a7b`), so `main` now holds Phase 0 and Phase 1 chunks 1 to 4. **Development is local**: Claude Code runs on Dwayne's PC in this repository (`.venv`), per the working rules in `CLAUDE.md`; `docs/HANDOFF.md` records the move. First local run of plain `pytest` on Dwayne's PC: **269 passed in 73.82s**, zero skips, zero warnings, with pytest's temporary files moved into `.pytest_tmp/` in the repo because `%TEMP%\pytest-of-dwayn` and the old `.pytest_cache` had been created by an elevated process and were unusable.
 
-Next is **Phase 1 chunk 5, built locally**: marking menu (right-click radial, Dwayne's answer 5), S-key command search, box selection by left drag. State the plan and wait for approval. The standing rules still apply: the Windows Actions run is the minimum evidence, no screen larger than 1366 x 768 assumed, zero Qt warnings at launch, no skipped viewer, picking or screenshot tests on Windows, UI interactions tested by real input and not by API calls, actions that succeed silently get a status bar message, messages to the user in plain English.
+Next is **Phase 1 chunk 5, built locally on branch `phase-1-chunk-5`**: marking menu (right-click radial, Dwayne's answer 5), S-key command search, box selection by left drag. State the plan and wait for approval. The standing rules still apply: tests pass on Dwayne's PC first and the Windows Actions run stays green as the second check, no screen larger than 1366 x 768 assumed, zero Qt warnings at launch, no skipped viewer, picking or screenshot tests on Windows, UI interactions tested by real input and not by API calls, actions that succeed silently get a status bar message, messages to the user in plain English.
