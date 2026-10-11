@@ -18,6 +18,7 @@ from jjcad.core.commands import AddFeature
 from jjcad.plugins.solid.features import BoxFeature, FilletFeature
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
+from tests.ui.conftest import simulated_screen
 
 SHELL_REGIONS = {"app_bar", "workspace_selector", "toolbar", "browser", "timeline", "command_dialogs"}
 DOCKED = {"browser", "timeline", "command_dialogs"}
@@ -258,7 +259,9 @@ def test_timeline_has_visible_height_when_empty(window, session, qtbot):
 
 # -- screen fit ----------------------------------------------------------------
 
-LAPTOP_1366 = QRect(0, 0, 1366, 768 - 40)  # 1366 x 768 at 100 percent, 40 px taskbar
+def laptop_1366() -> QRect:
+    """1366 x 768 at 100 percent with a 40 px taskbar, clamped to the real display."""
+    return simulated_screen(1366, 768 - 40)
 
 
 def _shown(qtbot, qapp, session, available=None):
@@ -272,10 +275,12 @@ def _shown(qtbot, qapp, session, available=None):
 
 
 def test_window_fits_inside_simulated_1366x768_screen(qtbot, qapp, session):
-    window = _shown(qtbot, qapp, session, LAPTOP_1366)
+    screen = laptop_1366()
+    window = _shown(qtbot, qapp, session, screen)
     frame = window.frameGeometry()
-    assert LAPTOP_1366.contains(frame), f"frame {frame} outside {LAPTOP_1366}"
-    assert frame.width() >= 1200 and frame.height() >= 600  # uses most of the screen
+    assert screen.contains(frame), f"frame {frame} outside {screen}"
+    # uses most of the simulated screen rather than shrinking to a minimum
+    assert frame.width() >= screen.width() - 64 and frame.height() >= screen.height() - 80
 
 
 def test_window_fits_inside_real_available_screen(qtbot, qapp, session):
@@ -286,7 +291,7 @@ def test_window_fits_inside_real_available_screen(qtbot, qapp, session):
 
 
 def test_timeline_strip_and_status_bar_visible_at_1366x768(qtbot, qapp, session):
-    window = _shown(qtbot, qapp, session, LAPTOP_1366)
+    window = _shown(qtbot, qapp, session, laptop_1366())
     strip = window.region("timeline")
     qtbot.waitUntil(lambda: strip.isVisible())
     visible = strip.visibleRegion().boundingRect()

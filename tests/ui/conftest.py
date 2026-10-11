@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QRect
+from PySide6.QtGui import QGuiApplication
 
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
@@ -29,15 +30,23 @@ def session(manager):
     return Session(global_registry)
 
 
-# A roomy simulated display, so layout tests see the same window size on
-# every platform (the offscreen screen is only 800 x 600).
-TEST_SCREEN = QRect(0, 0, 1600, 1000)
+def simulated_screen(width: int, height: int) -> QRect:
+    """A simulated display for layout tests, clamped to the real screen.
+
+    On the native Windows platform the window manager clamps any window
+    larger than the display and Qt warns, so a simulated screen may be
+    smaller than the real one but never larger.
+    """
+    real = QGuiApplication.primaryScreen().availableGeometry()
+    return QRect(real.x(), real.y(), min(width, real.width()), min(height, real.height()))
 
 
 @pytest.fixture
 def window(qtbot, qapp, session):
+    """The host window sized from the real available screen (no simulation),
+    so layout tests never depend on a display size the machine lacks."""
     apply_theme(qapp)
-    window = MainWindow(session, available_geometry=TEST_SCREEN)
+    window = MainWindow(session)
     qtbot.addWidget(window)
     window.show()
     qtbot.waitExposed(window)
