@@ -28,9 +28,11 @@ Slots (see ``core.registry.SLOTS``):
 from __future__ import annotations
 
 import logging
+from pathlib import Path
+from typing import Any
 
 import shiboken6
-from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QDockWidget,
@@ -39,6 +41,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QSizePolicy,
     QToolBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -46,6 +49,9 @@ from PySide6.QtWidgets import (
 from jjcad import __version__
 from jjcad.core.registry import RegionSpec, Registry
 from jjcad.core.session import Session
+from jjcad.ui import layout_store
+from jjcad.ui.icons import icon
+from jjcad.ui.layout_store import FALLBACK_MESSAGE, LayoutError, ScreenInfo
 from jjcad.ui.shortcuts import ShortcutBinder
 
 log = logging.getLogger(__name__)
@@ -64,14 +70,20 @@ DOCK_ALLOWED = {
     "bottom_dock": Qt.DockWidgetArea.BottomDockWidgetArea,
 }
 # What the user may do with a dock. The timeline is locked in place, as in
-# Fusion 360: it cannot be moved, floated or closed. Side docks move and
-# float; none closes (there is no way back until layout management lands
-# in chunk 4).
+# Fusion 360: it cannot be moved, floated or closed. Side docks move, float
+# and close (the x on their title bar); the View menu brings them back and
+# the saved layout remembers them hidden.
+SIDE_DOCK_FEATURES = (
+    QDockWidget.DockWidgetFeature.DockWidgetMovable
+    | QDockWidget.DockWidgetFeature.DockWidgetFloatable
+    | QDockWidget.DockWidgetFeature.DockWidgetClosable
+)
 DOCK_FEATURES = {
-    "left_dock": QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetFloatable,
-    "right_dock": QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetFloatable,
+    "left_dock": SIDE_DOCK_FEATURES,
+    "right_dock": SIDE_DOCK_FEATURES,
     "bottom_dock": QDockWidget.DockWidgetFeature.NoDockWidgetFeatures,
 }
+LAYOUT_SAVE_DELAY_MS = 750  # a drag changes the layout many times a second; one write after it settles
 DOCK_TITLE_HEIGHT = 22
 STATUS_LABEL_MARGIN = 10  # keeps permanent status text off the window edge
 
@@ -89,17 +101,27 @@ class DockTitleBar(QWidget):
     double-click to float keep working for docks that allow them.
     """
 
-    def __init__(self, title: str, parent: QWidget | None = None) -> None:
+    def __init__(self, title: str, parent: QWidget | None = None, closable: bool = False) -> None:
         super().__init__(parent)
         self.setObjectName("dock_title")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setFixedHeight(DOCK_TITLE_HEIGHT)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(8, 0, 8, 0)
+        layout.setContentsMargins(8, 0, 4, 0)
         self.label = QLabel(title)
         self.label.setObjectName("dock_title_label")
         layout.addWidget(self.label)
         layout.addStretch(1)
+        self.close_button: QToolButton | None = None
+        if closable:
+            self.close_button = QToolButton(self)
+            self.close_button.setObjectName("dock_close")
+            self.close_button.setIcon(icon("x"))
+            self.close_button.setIconSize(QSize(12, 12))
+            self.close_button.setFixedSize(DOCK_TITLE_HEIGHT - 4, DOCK_TITLE_HEIGHT - 4)
+            self.close_button.setAutoRaise(True)
+            self.close_button.setToolTip(f"Hide {title} (the View menu brings it back)")
+            layout.addWidget(self.close_button)
 
     # QDockWidget lays the title bar out from its size hint, not its fixed
     # height, so both must agree or the content slides under the title.
@@ -136,6 +158,19 @@ class MainWindow(QMainWindow):
         self.docks: dict[str, QDockWidget] = {}
         self._slots: dict[str, list[str]] = {}
         self._rebuild_pending = False
+        # Layout persistence (see enable_layout_persistence): the file, the
+        # monitors to place things on (tests simulate them), the default
+        # dock state captured after the first build, and a short timer that
+        # writes the file once a change has settled.
+        self.layout_path: Path | None = None
+        self._screens_override: list[ScreenInfo] | None = None
+        self._default_state: QByteArray | None = None
+        self._layout_restored = False
+        self._applying_layout = False
+        self._layout_timer = QTimer(self)
+        self._layout_timer.setSingleShot(True)
+        self._layout_timer.setInterval(LAYOUT_SAVE_DELAY_MS)
+        self._layout_timer.timeout.connect(self.save_layout)
         self.setDockOptions(
             QMainWindow.DockOption.AnimatedDocks | QMainWindow.DockOption.AllowNestedDocks
         )
@@ -171,6 +206,7 @@ class MainWindow(QMainWindow):
         self.destroyed.connect(self._make_unsubscriber())
         self.shortcuts: ShortcutBinder | None = None
         self.rebuild()
+        self._default_state = self.saveState()  # what Reset layout returns to
         # Every command's shortcut, bound window-wide; rebuilt with the regions.
         self.shortcuts = ShortcutBinder(self, session)
         self._update_title()
@@ -220,16 +256,29 @@ class MainWindow(QMainWindow):
             self.rebuild()
 
     def rebuild(self) -> None:
-        """Tear down every region and build them again from the registry."""
+        """Tear down every region and build them again from the registry.
+        The dock arrangement (sides, widths, hidden, floating) survives: a
+        plugin loading mid-session must not reset the layout."""
         self._rebuild_pending = False
-        self._teardown()
-        for spec in self.registry.regions():
-            try:
-                self._place(spec)
-            except Exception:  # noqa: BLE001 - one bad region must not take the window down
-                log.exception("Could not build region %s", spec.id)
-        if "center" not in self._slot_ids():
-            self._place_center(self._placeholder("No canvas region registered"))
+        kept_state = self.saveState() if self.docks else None
+        hidden = [rid for rid, dock in self.docks.items() if shiboken6.isValid(dock) and dock.isHidden()]
+        self._applying_layout = True
+        try:
+            self._teardown()
+            for spec in self.registry.regions():
+                try:
+                    self._place(spec)
+                except Exception:  # noqa: BLE001 - one bad region must not take the window down
+                    log.exception("Could not build region %s", spec.id)
+            if "center" not in self._slot_ids():
+                self._place_center(self._placeholder("No canvas region registered"))
+            if kept_state is not None:
+                self.restoreState(kept_state)
+                for rid in hidden:
+                    if rid in self.docks:
+                        self.docks[rid].hide()
+        finally:
+            self._applying_layout = False
         self._layout_overlays()
         if self.shortcuts is not None:
             self.shortcuts.rebuild()
@@ -247,6 +296,7 @@ class MainWindow(QMainWindow):
         for dock in self.docks.values():
             if shiboken6.isValid(dock):
                 self.removeDockWidget(dock)
+                dock.setParent(None)  # restoreState matches docks by object name: no stale twins
                 dock.deleteLater()
         self.regions.clear()
         self.docks.clear()
@@ -282,12 +332,20 @@ class MainWindow(QMainWindow):
         elif spec.slot in DOCK_AREAS:
             dock = QDockWidget(spec.label or spec.id, self)
             dock.setObjectName(f"dock:{spec.id}")
-            dock.setTitleBarWidget(DockTitleBar(spec.label or spec.id, dock))
-            dock.setFeatures(DOCK_FEATURES[spec.slot])
+            features = DOCK_FEATURES[spec.slot]
+            title = DockTitleBar(spec.label or spec.id, dock, closable=bool(features & QDockWidget.DockWidgetFeature.DockWidgetClosable))
+            if title.close_button is not None:
+                title.close_button.clicked.connect(lambda _checked=False, rid=spec.id: self.hide_dock(rid))
+            dock.setTitleBarWidget(title)
+            dock.setFeatures(features)
             dock.setAllowedAreas(DOCK_ALLOWED[spec.slot])
             dock.setWidget(widget)
             self.addDockWidget(DOCK_AREAS[spec.slot], dock)
             self.docks[spec.id] = dock
+            dock.dockLocationChanged.connect(self._schedule_layout_save)
+            dock.topLevelChanged.connect(self._schedule_layout_save)
+            dock.visibilityChanged.connect(self._schedule_layout_save)
+            dock.installEventFilter(self)
             if spec.slot in ("left_dock", "right_dock"):
                 self.resizeDocks([dock], [DOCK_WIDTH], Qt.Orientation.Horizontal)
             else:
@@ -313,6 +371,8 @@ class MainWindow(QMainWindow):
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if watched is self._canvas_host and event.type() == QEvent.Type.Resize:
             self._layout_overlays()
+        elif isinstance(watched, QDockWidget) and event.type() in (QEvent.Type.Resize, QEvent.Type.Move):
+            self._schedule_layout_save()
         return super().eventFilter(watched, event)
 
     def _layout_overlays(self) -> None:
@@ -380,12 +440,198 @@ class MainWindow(QMainWindow):
     def _update_title(self) -> None:
         self.setWindowTitle(f"{self.session.title} - JJ CAD {__version__}")
 
-    # -- screen fit ---------------------------------------------------------
+    # -- docks ---------------------------------------------------------------
+    def dock_visible(self, region_id: str) -> bool:
+        dock = self.docks.get(region_id)
+        return dock is not None and shiboken6.isValid(dock) and not dock.isHidden()
+
+    def set_dock_visible(self, region_id: str, visible: bool) -> None:
+        """Show or hide a side dock (the View menu's Browser and Command panel entries)."""
+        dock = self.docks[region_id]
+        if visible:
+            dock.show()
+            dock.raise_()
+        else:
+            dock.hide()
+            self.statusBar().showMessage(f"{dock.windowTitle()} hidden. Show it again from the View menu.", 6000)
+        self._schedule_layout_save()
+
+    def hide_dock(self, region_id: str) -> None:
+        self.set_dock_visible(region_id, False)
+
+    def toggle_dock(self, region_id: str) -> None:
+        self.set_dock_visible(region_id, not self.dock_visible(region_id))
+
+    # -- screens -------------------------------------------------------------
+    def screens(self) -> list[ScreenInfo]:
+        """The monitors the window may use: a simulated list (tests), the
+        simulated single screen of ``available_geometry``, or the real ones."""
+        if self._screens_override:
+            return list(self._screens_override)
+        if self._available_override is not None:
+            return [ScreenInfo("simulated", QRect(self._available_override))]
+        return layout_store.current_screens()
+
     def available_geometry(self) -> QRect:
+        if self._screens_override:
+            return QRect(self._screens_override[0].available)
         if self._available_override is not None:
             return QRect(self._available_override)
         screen = self.screen() or QGuiApplication.primaryScreen()
         return screen.availableGeometry()
+
+    def _area_for(self, frame: QRect, name: str = "") -> QRect:
+        """The available area of the monitor a frame belongs to (see ``choose_screen``)."""
+        return QRect(layout_store.choose_screen(self.screens(), name, frame).available)
+
+    # -- saved layout --------------------------------------------------------
+    def enable_layout_persistence(self, path: Path, screens: list[ScreenInfo] | None = None) -> list[str]:
+        """Restore the layout saved at ``path`` (if any) and keep ``path``
+        up to date from now on. Returns the problems found, already shown
+        in the status bar: an unreadable file or dock state means the
+        default layout is used."""
+        self.layout_path = Path(path)
+        self._screens_override = list(screens) if screens else None
+        notes: list[str] = []
+        try:
+            data = layout_store.read_layout(self.layout_path)
+        except LayoutError as exc:
+            log.warning("Saved layout %s not used: %s", self.layout_path, exc)
+            data = None
+            notes.append(FALLBACK_MESSAGE)
+        if data is not None:
+            notes.extend(self.apply_layout(data))
+        if notes:
+            self.statusBar().showMessage(notes[0], 8000)
+        return notes
+
+    def apply_layout(self, data: dict[str, Any]) -> list[str]:
+        """Place the window and the docks as saved, on a monitor that exists
+        and fully inside it. Returns problems (a dock state Qt rejected)."""
+        notes: list[str] = []
+        self._applying_layout = True
+        try:
+            saved_frame = QRect(*data["frame"])
+            saved_client = QRect(*data["client"])
+            margins = saved_frame.size() - saved_client.size()
+            if margins.width() < 0 or margins.height() < 0 or margins.width() > 200 or margins.height() > 200:
+                margins = FRAME_ALLOWANCE
+            area = self._area_for(saved_frame, data["screen"]["name"])
+            frame = layout_store.fit_rect(saved_frame, area)
+            client = (frame.size() - margins).expandedTo(self.minimumSizeHint())
+            self.resize(client)
+            self.move(frame.topLeft())
+            self._layout_restored = True
+            if data["maximized"]:
+                self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
+            state = data["dock_state"]
+            if state and not self.restoreState(QByteArray(state)):
+                log.warning("Saved dock state was rejected; default dock layout used")
+                notes.append(FALLBACK_MESSAGE)
+                if self._default_state is not None:
+                    self.restoreState(self._default_state)
+            for region_id in data["hidden_docks"]:
+                if region_id in self.docks:
+                    self.docks[region_id].hide()
+            self._fit_floating_docks()
+        finally:
+            self._applying_layout = False
+        return notes
+
+    def capture_layout(self) -> dict[str, Any]:
+        """The current layout as saved to the file."""
+        frame = QRect(self.frameGeometry())
+        client = QRect(self.geometry())
+        if self.isMaximized():
+            normal = self.normalGeometry()
+            if normal.isValid():
+                offset = client.topLeft() - frame.topLeft()
+                margins = frame.size() - client.size()
+                client = QRect(normal)
+                frame = QRect(normal.topLeft() - offset, normal.size() + margins)
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        floating = {
+            rid: layout_store.rect_list(dock.frameGeometry())
+            for rid, dock in self.docks.items()
+            if shiboken6.isValid(dock) and dock.isFloating()
+        }
+        return {
+            "schema_version": layout_store.SCHEMA_VERSION,
+            "frame": layout_store.rect_list(frame),
+            "client": layout_store.rect_list(client),
+            "maximized": bool(self.isMaximized()),
+            "screen": {"name": screen.name(), "geometry": layout_store.rect_list(screen.geometry())},
+            "dock_state": layout_store.encode_state(self.saveState().data()),
+            "hidden_docks": [rid for rid, dock in self.docks.items() if shiboken6.isValid(dock) and dock.isHidden()],
+            "floating_docks": floating,
+        }
+
+    def _schedule_layout_save(self, *_args) -> None:
+        if self.layout_path is not None and not self._applying_layout and self.isVisible():
+            self._layout_timer.start()
+
+    def save_layout(self) -> Path | None:
+        """Write the layout file now (also called by the delayed timer and on close)."""
+        self._layout_timer.stop()
+        if self.layout_path is None or not shiboken6.isValid(self) or not self.docks:
+            return None
+        try:
+            layout_store.write_json(self.layout_path, self.capture_layout())
+        except OSError as exc:
+            log.warning("Could not save the window layout to %s: %s", self.layout_path, exc)
+            return None
+        return self.layout_path
+
+    def reset_layout(self) -> None:
+        """Back to the default: every dock shown and docked where it starts,
+        the window un-maximized and fitted to the screen."""
+        self._applying_layout = True
+        try:
+            if self.isMaximized():
+                self.showNormal()
+            for dock in self.docks.values():
+                if shiboken6.isValid(dock):
+                    dock.setFloating(False)
+                    dock.show()
+            if self._default_state is not None:
+                self.restoreState(self._default_state)
+            for dock in self.docks.values():
+                if shiboken6.isValid(dock):
+                    dock.show()
+            self._layout_restored = False
+            self.fit_to_screen()
+        finally:
+            self._applying_layout = False
+        self.statusBar().showMessage("Layout reset to the default", 6000)
+        self._schedule_layout_save()
+
+    def clamp_to_screen(self) -> None:
+        """Move and shrink the window so its real frame lies inside its monitor."""
+        frame = QRect(self.frameGeometry())
+        margins = frame.size() - self.geometry().size()
+        if margins.width() < 0 or margins.height() < 0:
+            margins = FRAME_ALLOWANCE
+        fitted = layout_store.fit_rect(frame, self._area_for(frame))
+        if fitted != frame:
+            self.resize((fitted.size() - margins).expandedTo(self.minimumSizeHint()))
+            self.move(fitted.topLeft())
+
+    def _fit_floating_docks(self) -> None:
+        """A floating dock saved on a monitor that is gone (or off its edge)
+        comes back inside a monitor, the main window's when its own is gone."""
+        for dock in self.docks.values():
+            if not shiboken6.isValid(dock) or not dock.isFloating():
+                continue
+            frame = QRect(dock.frameGeometry())
+            screens = self.screens()
+            on_screen = [s for s in screens if s.contains_centre(frame)]
+            area = on_screen[0].available if on_screen else self._area_for(self.frameGeometry())
+            fitted = layout_store.fit_rect(frame, area)
+            if fitted != frame:
+                offset = dock.geometry().topLeft() - frame.topLeft()
+                dock.move(fitted.topLeft() + offset)
+                if fitted.size() != frame.size():
+                    dock.resize(fitted.size() - (frame.size() - dock.geometry().size()))
 
     def fit_to_screen(self) -> None:
         """Size and centre the window inside the available screen area.
@@ -417,8 +663,31 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self._refit_with_frame)
 
     def _refit_with_frame(self) -> None:
-        if shiboken6.isValid(self) and self.isVisible() and not self.isMaximized():
-            self.fit_to_screen()
+        if not shiboken6.isValid(self) or not self.isVisible():
+            return
+        self._applying_layout = True
+        try:
+            if not self.isMaximized():
+                if self._layout_restored:
+                    self.clamp_to_screen()  # the saved place, kept fully on its monitor
+                else:
+                    self.fit_to_screen()
+            self._fit_floating_docks()
+        finally:
+            self._applying_layout = False
+
+    def moveEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().moveEvent(event)
+        self._schedule_layout_save()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._schedule_layout_save()
+
+    def changeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self._schedule_layout_save()
 
     def may_close(self) -> bool:
         """Ask every registered close check (the unsaved-changes prompt)."""
@@ -434,6 +703,7 @@ class MainWindow(QMainWindow):
         if not self.may_close():
             event.ignore()
             return
+        self.save_layout()  # while the docks still exist
         # Regions release what they hold (the viewer its OpenGL view) while
         # the native windows still exist; letting Qt destroy them later
         # leaves GL contexts bound to dead windows.

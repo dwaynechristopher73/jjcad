@@ -10,7 +10,7 @@ and navigation bar.
 from __future__ import annotations
 
 from jjcad.api import Plugin, PluginContext
-from jjcad.plugins.shell import file_commands
+from jjcad.plugins.shell import file_commands, layout_commands
 from jjcad.plugins.shell.app_bar import APP_BAR_RIGHT_TAB, APP_BAR_TAB, AppBar
 from jjcad.plugins.shell.browser import Browser
 from jjcad.plugins.shell.command_dialogs import CommandDialogs
@@ -76,8 +76,15 @@ class ShellPlugin(Plugin):
         for order, command_id in enumerate(("edit.undo", "edit.redo")):
             ctx.add_to_panel("app.edit", command_id, order)
 
-        # Right end of the app bar: Help (the keyboard shortcut list).
+        # Right end of the app bar: the View menu (panels, reset layout) and
+        # Help (the keyboard shortcut list).
         ctx.register_toolbar_tab(APP_BAR_RIGHT_TAB, "App bar (right)", workspace="", order=1)
+        ctx.register_panel("app.view", "View", tab=APP_BAR_RIGHT_TAB, order=0)
+        ctx.register_command("view.layout_menu", "View", layout_commands.view_menu, "View", icon="layout-sidebar", tooltip="Show or hide panels, reset the layout")
+        ctx.register_command("view.show_browser", "Browser", layout_commands.toggle_browser, "View", icon="layout-sidebar", tooltip="Show or hide the Browser", checked=layout_commands.browser_visible)
+        ctx.register_command("view.show_command_panel", "Command panel", layout_commands.toggle_command_panel, "View", icon="layout-sidebar", tooltip="Show or hide the Command panel", checked=layout_commands.command_panel_visible)
+        ctx.register_command("view.reset_layout", "Reset layout", layout_commands.reset_layout, "View", icon="refresh", tooltip="Put every panel and the window back where they start")
+        ctx.add_to_panel("app.view", "view.layout_menu", 0, dropdown=("view.show_browser", "view.show_command_panel", "view.reset_layout"), menu_only=True)
         ctx.register_panel("app.help", "Help", tab=APP_BAR_RIGHT_TAB, order=9)
         ctx.register_command(
             "help.shortcuts", "Keyboard shortcuts", file_commands.show_shortcuts, "Help",

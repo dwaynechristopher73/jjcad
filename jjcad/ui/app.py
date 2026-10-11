@@ -11,11 +11,12 @@ from jjcad.core import logging_setup
 from jjcad.core.plugins import plugin_manager
 from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
+from jjcad.ui.layout_store import layout_path
 from jjcad.ui.main_window import MainWindow
 from jjcad.ui.theme import DARK_STYLESHEET, FONT_PT
 from jjcad.ui.viewer import configure_surface_format
 
-__all__ = ["DARK_STYLESHEET", "MainWindow", "apply_theme", "run", "show_crash_dialog"]
+__all__ = ["DARK_STYLESHEET", "MainWindow", "apply_theme", "build", "run", "show_crash_dialog"]
 
 
 def apply_theme(app: QApplication) -> None:
@@ -50,8 +51,12 @@ def open_path(session: Session, path: str) -> None:
         QMessageBox.warning(None, "Cannot open file", f"{path}\n\n{exc}")
 
 
-def run(argv: list[str]) -> int:
-    """``--sample`` opens the sample part (box with a filleted edge);
+def build(argv: list[str]) -> tuple[QApplication, MainWindow, Session]:
+    """Everything ``run`` does before the event loop: the application, the
+    plugins, the session, the window with its saved layout, shown. Tests
+    that relaunch the real app use this and drive the window themselves.
+
+    ``--sample`` opens the sample part (box with a filleted edge);
     ``--benchmark`` loads the one-million-triangle mesh with the frame-rate
     readout; a file argument (``.jjcad``, ``.step``, ``.stp``) opens that file."""
     show_sample = "--sample" in argv
@@ -68,9 +73,15 @@ def run(argv: list[str]) -> int:
     if show_sample:
         session.set_document(sample_document(plugin_manager.registry))
     window = MainWindow(session)
+    window.enable_layout_persistence(layout_path())  # last layout back, or the default with a message
     window.show()
     if files:
         open_path(session, files[0])
     if benchmark:
         session.run("view.benchmark")  # loads now, or when the view comes up
+    return app, window, session
+
+
+def run(argv: list[str]) -> int:
+    app, _window, _session = build(argv)
     return app.exec()
