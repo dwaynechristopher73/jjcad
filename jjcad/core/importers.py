@@ -94,11 +94,14 @@ def read_step_validated(path: str | os.PathLike[str], timeout: float = DEFAULT_T
             ) from None
         report_path = out_dir / REPORT
         if not report_path.is_file():
+            # No report at all: the worker died before finishing (a crash in
+            # OCCT's reader or checker, or a kill). A clean failure always
+            # leaves a report.
             detail = proc.stderr.strip().splitlines()[-1:] if proc.stderr else []
             raise StepImportError(
-                f"The import of {path.name} failed: the reader {_describe_exit(proc.returncode)}"
-                + (f" ({detail[0]})" if detail else "")
-                + ". The file is probably malformed; the application was not affected."
+                f"The import of {path.name} failed: the reader crashed ({_describe_exit(proc.returncode)}"
+                + (f": {detail[0]}" if detail else "")
+                + "). The file is probably malformed; the application was not affected."
             )
         report = json.loads(report_path.read_text())
         if not report.get("ok"):

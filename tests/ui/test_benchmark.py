@@ -75,8 +75,9 @@ def test_benchmark_navigation_frame_rate(canvas, window, session, qtbot, qapp, r
     label = window.findChild(QLabel, "status:fps")
     assert label is not None and label.isVisible()
     assert window.statusBar().currentMessage() == f"Benchmark: {count:,} triangles"
-    # the mesh is really on screen (a mesh with no presentation would be "fast")
-    fraction = _foreground_fraction(png_to_image(canvas.scene.dump(160, 120, decorations=False)))
+    # the mesh is really drawn (a mesh with no presentation would be "fast");
+    # a fitted dump frames it the same way whatever the canvas shape
+    fraction = _foreground_fraction(png_to_image(canvas.scene.dump(160, 120, decorations=False, fit=True)))
     assert fraction > 0.2, fraction
     renderer = canvas.renderer_info()["renderer"]
     software = is_software_renderer(renderer)

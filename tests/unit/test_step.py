@@ -105,7 +105,7 @@ def test_garbage_file_gives_a_clear_error(tmp_path):
 
 def test_worker_crash_is_reported_not_propagated(box_step, monkeypatch):
     monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "crash")
-    with pytest.raises(StepImportError, match="crashed|killed") as info:
+    with pytest.raises(StepImportError, match="reader crashed") as info:
         read_step_validated(box_step)
     assert "application was not affected" in str(info.value)
 

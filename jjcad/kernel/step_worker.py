@@ -12,15 +12,14 @@ with ``"ok": true`` means success; a report with ``"ok": false`` is a
 clean failure (bad file); any other exit (a crash, a kill) leaves no
 complete report, which the parent reports as a crash.
 
-``JJCAD_STEP_WORKER_FAULT`` (tests only) forces ``crash`` (an access
-violation inside the worker), ``hang`` (never finishes) or ``slow``
-(finishes after a few seconds) so the parent's handling is tested for
-real.
+``JJCAD_STEP_WORKER_FAULT`` (tests only) forces ``crash`` (the process
+aborts, as it would on an access violation inside OCCT: no report is
+written), ``hang`` (never finishes) or ``slow`` (finishes after a few
+seconds) so the parent's handling is tested for real.
 """
 
 from __future__ import annotations
 
-import ctypes
 import json
 import os
 import sys
@@ -33,7 +32,11 @@ BODIES_DIR = "bodies"
 
 def _fault(kind: str) -> None:
     if kind == "crash":
-        ctypes.string_at(0)  # read address 0: a real access violation
+        # Abnormal termination without any Python cleanup, like a native
+        # crash: SIGABRT on POSIX, exit status 3 on Windows. (A ctypes read
+        # of address 0 is not a crash on Windows: ctypes catches the access
+        # violation and raises OSError.)
+        os.abort()
     elif kind == "hang":
         while True:
             time.sleep(1)

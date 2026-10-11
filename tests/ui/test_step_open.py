@@ -101,7 +101,7 @@ def test_worker_crash_leaves_the_app_running(canvas, window, session, qtbot, mon
     monkeypatch.setattr(file_commands.QMessageBox, "warning", lambda *args: shown.append(args[2]))
     session.run("file.open", str(INCH_BOX))
     _wait_import(session, qtbot)
-    assert shown and ("crashed" in shown[0] or "killed" in shown[0])
+    assert shown and "reader crashed" in shown[0]
     assert window.isVisible() and canvas.scene.is_attached
 
 
