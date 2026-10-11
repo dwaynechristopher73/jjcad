@@ -350,5 +350,9 @@ class MainWindow(QMainWindow):
             self.fit_to_screen()
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        # Regions release what they hold (the viewer its OpenGL view) while
+        # the native windows still exist; letting Qt destroy them later
+        # leaves GL contexts bound to dead windows.
+        self._teardown()
         self._make_unsubscriber()()
         super().closeEvent(event)

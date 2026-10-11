@@ -25,6 +25,7 @@ from OCP.AIS import AIS_InteractiveContext, AIS_InteractiveObject, AIS_Shaded, A
 from OCP.Aspect import Aspect_DisplayConnection, Aspect_Window
 from OCP.Graphic3d import (
     Graphic3d_BT_RGB,
+    Graphic3d_Camera,
     Graphic3d_DiagnosticInfo_Basic,
     Graphic3d_MaterialAspect,
     Graphic3d_NameOfMaterial,
@@ -301,12 +302,23 @@ class Scene:
         return self.view.Convert(float(x), float(y), float(z))
 
     # -- frames -------------------------------------------------------------
-    def dump(self, width: int, height: int, decorations: bool = True) -> bytes:
+    def dump(self, width: int, height: int, decorations: bool = True, fit: bool = False) -> bytes:
         """Render the scene offscreen at ``width`` x ``height`` and return PNG bytes.
-        Independent of the window size and the display scale."""
+
+        With ``fit`` the model is framed for the dump's own aspect ratio, so
+        the image is independent of the window size, the display scale and
+        the shape of the canvas (a plain dump inherits the window's framing,
+        which differs between a wide and a narrow canvas). The camera is
+        restored afterwards."""
         if not decorations:
             self.decorations_visible(False)
+        camera = self.view.Camera()
+        saved = Graphic3d_Camera()
+        saved.Copy(camera)
         try:
+            if fit:
+                camera.SetAspect(float(width) / float(height))
+                self.view.FitMinMax(camera, self.view.View().MinMaxValues(False), FIT_MARGIN)
             options = V3d_ImageDumpOptions()
             options.Width = int(width)
             options.Height = int(height)
@@ -319,6 +331,7 @@ class Scene:
                 raise SceneError("PNG encoding failed")
             return buffer.getvalue()
         finally:
+            camera.Copy(saved)
             if not decorations:
                 self.decorations_visible(True)
-                self.redraw()
+            self.redraw()

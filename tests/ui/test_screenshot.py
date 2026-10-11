@@ -28,7 +28,7 @@ BG = tuple(round(c * 255) for c in BACKGROUND)
 def render_reference_scene(canvas, session) -> bytes:
     session.set_document(sample_document(session.registry))
     session.run("view.iso")
-    return canvas.scene.dump(*SIZE, decorations=False)
+    return canvas.scene.dump(*SIZE, decorations=False, fit=True)
 
 
 def test_reference_scene_matches_golden(canvas, session):
@@ -60,3 +60,19 @@ def test_comparison_rejects_a_different_scene(canvas, session):
     assert not imagecompare.compare(zoomed, reference, BG).ok
     same = png_to_image(render_reference_scene(canvas, session))
     assert imagecompare.compare(same, reference, BG).ok
+
+
+def test_dump_is_independent_of_the_canvas_shape(canvas, session, window, qapp, qtbot):
+    """The Windows runner's canvas is a different shape from the one that made
+    the golden (CI run 14 failed on exactly this); a fitted dump must not care."""
+    wide = png_to_image(render_reference_scene(canvas, session))
+    size = window.size()
+    window.resize(max(size.width() - 300, window.minimumSizeHint().width()), size.height())
+    qapp.processEvents()
+    qtbot.waitUntil(lambda: canvas.scene.size()[0] < round(size.width() * canvas.devicePixelRatioF()) - 150)
+    narrow = png_to_image(render_reference_scene(canvas, session))
+    report = imagecompare.compare(narrow, wide, BG)
+    window.resize(size)
+    qapp.processEvents()
+    assert report.ok, report
+    assert report.iou > 0.99, report
