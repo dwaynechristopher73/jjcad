@@ -1,5 +1,7 @@
 # JJ CAD handoff: cloud sessions to local Claude Code
 
+> Historical record, kept as written on 2026-10-11 apart from this note. Its working rules, commands and machine details were folded into `CLAUDE.md` the same day, and every `claude/*` branch listed below has since been merged into `main`.
+
 Written 2026-10-11. From this point the project is developed with Claude Code running locally on Dwayne's Windows PC, in this repository. The cloud build sessions and the cloud planning chat are retired.
 
 Read `CLAUDE.md` (rules and stack), `ROADMAP.md` (phases and pass criteria), and `STATUS.md` (detailed state, decisions, known issues) alongside this file. `STATUS.md` is the detailed record; this file is the short version plus what changes now that work is local.

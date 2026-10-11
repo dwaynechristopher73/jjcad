@@ -2,7 +2,9 @@
 
 A Windows desktop CAD/CAM application in the class of Fusion 360 and SolidWorks, built for one user (Dwayne, Jack James LLC). It covers metal parts, leather goods patterns, and 3D-printable designs. Personal use only, not for sale.
 
-Read `ROADMAP.md` before starting any work. It defines the phases, their tests, and the pass criteria. Work on one phase at a time.
+Read `ROADMAP.md` and `STATUS.md` before starting any work. `ROADMAP.md` defines the phases, their tests, and the pass criteria; `STATUS.md` holds the detailed state, decisions, known issues, standing test rules and the next step. Work on one phase at a time, one chunk at a time.
+
+Development is local: Claude Code runs on Dwayne's Windows PC in this repository, so it runs the tests and launches the app itself. `docs/HANDOFF.md` records the move from the cloud sessions on 2026-10-11.
 
 ## Stack (decided, do not substitute without asking)
 
@@ -59,24 +61,41 @@ docs/
 
 ## Commands
 
-Phase 0 creates these and must keep them working:
+Run everything from the repo root inside the project virtual environment (`.venv`). Activate it in a new PowerShell terminal with `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` then `.venv\Scripts\Activate.ps1`.
 
-- Install: `pip install -e .[dev]` inside a Python 3.12 virtual environment
-- Run the app: `python -m jjcad`
-- Run all tests: `pytest`
-- Fast headless tests only: `pytest tests/unit tests/golden tests/regen`
+| Task | Command |
+|---|---|
+| Install | `pip install -e ".[dev]"` |
+| Run all tests | `pytest` |
+| Fast headless tests only | `pytest tests/unit tests/golden tests/regen` |
+| Run the app | `python -m jjcad` |
+| Run with the sample part | `python -m jjcad --sample` |
+| Open a file at launch | `python -m jjcad <file.jjcad or .step>` |
+| One-million-triangle benchmark | `python -m jjcad --benchmark` |
+
+`pytest` writes its temporary files to `.pytest_tmp/` in the repo (wiped on every run) and screenshots to `test-output/`; both are ignored by git.
 
 ## Working rules for Claude Code
 
-- Before writing code for a phase, state the plan for that phase and wait for approval.
-- A phase is finished only when every test listed for it in `ROADMAP.md` passes and the output of `pytest` is shown as evidence. Report failures plainly; do not mark a phase done with failing or skipped tests.
-- When a phase is finished, list the hands-on checks Dwayne needs to perform, then stop.
-- Do not start the next phase until Dwayne confirms the hands-on checks.
+- Always work inside `.venv`, for every command.
+- Before writing code for a chunk or phase, state the plan and wait for approval.
+- Work on a branch per chunk (`phase-1-chunk-5`, and so on). Merge to `main` when the chunk passes Dwayne's hands-on check.
+- Run the tests on this machine first. Keep the Windows GitHub Actions run green as a second check on a clean machine.
+- A chunk or phase is finished only when every test listed for it in `ROADMAP.md` passes and the output of `pytest` is shown as evidence. Report failures plainly; never mark work done with failing or skipped tests.
+- When a chunk is finished, give Dwayne a short numbered hands-on checklist with expected results, then stop. Do not start the next chunk until he confirms.
+- Start a new Claude Code session for each chunk. Update `STATUS.md` before ending a session so the next one can pick up.
 - Add tests in the same commit as the feature they cover.
 - Golden files change only when the change is intended. Say so in the commit message.
 - Commit small and often, one logical change per commit, with messages that name the phase (for example `P2: add tangent constraint`).
 - Keep explanations to Dwayne short: what changed, what passed, what he needs to check.
 - If a library in the stack table turns out not to work on Windows with Python 3.12, stop and report the options instead of swapping it silently.
+
+## Dwayne's machine
+
+- Repo at `C:\Users\dwayn\Documents\jjcad`, VS Code with a PowerShell terminal, Claude Code running locally.
+- Windows 11, Python 3.12.10, virtual environment in `.venv`.
+- Display about 1366 x 768 at 100% scale, two monitors. Never assume a larger screen.
+- NVIDIA GeForce RTX 3060 Ti (8 GB) plus AMD Radeon integrated graphics. The app should report NVIDIA as its renderer; `STATUS.md` explains how to force it.
 
 ## Licensing notes
 
