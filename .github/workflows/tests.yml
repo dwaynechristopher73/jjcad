@@ -53,10 +53,12 @@ jobs:
         env:
           GALLIUM_DRIVER: llvmpipe
 
-      - name: Upload actual screenshots on failure
-        if: failure()
+      # Always: the end-to-end test writes a screenshot of the real window
+      # (test-output/e2e_window.png); failures add actual and diff images.
+      - name: Upload screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-output
+          name: screenshots-windows
           path: test-output/
-          if-no-files-found: ignore
+          if-no-files-found: warn
