@@ -5,5 +5,8 @@ __pycache__/
 build/
 dist/
 .pytest_cache/
+.pytest_tmp/
 *.jjcad.tmp
+# Hand-saved files in the repo root; tests/data/ stays tracked.
+/*.jjcad
 test-output/

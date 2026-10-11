@@ -29,6 +29,10 @@ include = ["jjcad*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# tmp_path and the isolated app data live in the repo, wiped on every run.
+# %TEMP%\pytest-of-<user> is avoided because a directory created there by
+# an elevated process is unusable afterwards.
+addopts = "--basetemp=.pytest_tmp"
 qt_api = "pyside6"
 # Any Qt warning fails the test that produced it. Platform-plugin noise is
 # ignored per platform in tests/conftest.py, never globally.
