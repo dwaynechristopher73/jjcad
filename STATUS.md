@@ -49,6 +49,24 @@
 - Tests after the fixes: **217 passed** on the Windows GitHub Actions runner (run 26, commit `efce74f`, `217 passed in 265.94s`, zero skips). Linux dev container under Xvfb: 217 passed.
 - **Hands-on check passed** by Dwayne on Windows at `89074bf` (chunk 3 plus the four follow-up fixes re-checked): 217 passed, about 60 fps hands-on on the RTX 3060 Ti, and a real SolidWorks AP203 STEP file (410 faces) opened view-only correctly. Chunk 3 is done.
 
+### Chunk 4: keyboard shortcuts, saved layout, unsaved-changes prompt, STEP cancel (branch `claude/friendly-goldberg-v1urs2`, from `89074bf`, draft PR #1)
+
+- Tests: **267 passed** in the Linux dev container under Xvfb (`267 passed in 123.93s`); Windows GitHub Actions run: WINDOWS_RESULT. Zero skips on both. Each item is its own commit.
+- **Keyboard shortcuts** (`jjcad/ui/shortcuts.py`). Every `CommandSpec.shortcut` becomes a window-wide `QAction` on the main window, rebuilt on every registry change, so a plugin's shortcut works when it loads and stops when it unloads (tested with a sample plugin). The first registration of a key wins; a later command asking for the same key is logged and listed as a conflict in the shortcut list (`sample.clash` asking for Ctrl+S left Save working). Keys: Ctrl+N New, Ctrl+O Open, Ctrl+S Save, Ctrl+Shift+S Save As, Ctrl+Z Undo, Ctrl+Y Redo, Esc Clear selection (a navigation mode first), F6 Fit, F2 Pan, F3 Zoom, F4 Orbit (Fusion's Inventor preset; Fusion's default preset has no keys for these), Ctrl+1 Front, Ctrl+2 Back, Ctrl+3 Left, Ctrl+4 Right, Ctrl+5 Top, Ctrl+6 Bottom, Ctrl+7 Isometric (SolidWorks), Ctrl+/ Keyboard shortcuts. Esc is one path now: the `select.clear` command disarms a mode, then clears the selection; the canvas has no key handler of its own.
+- **Shortcut list.** The Help button (keyboard icon) at the right end of the app bar, or Ctrl+/, opens "Keyboard shortcuts" in the Command panel: every command with a key, grouped by category, with a filter field; a command that lost its key shows "(used by ...)". Tooltips on buttons show the key as before.
+- **Text entry (addition D).** `TextEntryGuard`, an application event filter, accepts Qt's `ShortcutOverride` for text fields (QLineEdit, QTextEdit, QPlainTextEdit, spin boxes, or any widget with the `jjcad_text_entry` property) on printable typing, Esc, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, so the key reaches the field and no command runs. Tested on the shortcut list's filter field: typing, the field's own undo and redo, and Esc leave the document, the selection and the navigation mode alone; outside the field Esc is the command again. The only text field in the app today is that filter; **Phase 2 must re-run this check on its dimension and parameter fields** and set `jjcad_text_entry` on any custom editor.
+- **Saved layout** (`jjcad/ui/layout_store.py`, `MainWindow.enable_layout_persistence`). `<app data>/layout.json` (`%LOCALAPPDATA%\JJCAD\layout.json` on Windows, `schema_version` 1) holds the window frame and client rectangles, the maximized flag, the monitor (name and geometry), Qt's dock state (sides, widths, floating positions, hidden docks) and the hidden-dock list. Written 750 ms after a change settles (dock move, float, resize, hide, window move, resize or state change) and on close, so a crash loses at most the last change (Dwayne's answer 4). Writes are atomic (addition B): a temporary file beside the target, flushed, then `os.replace`; a failed write leaves the old file and no temporary.
+- **Restore rules.** The saved monitor is found by name, else by the one holding the saved frame's centre, else the primary. The frame is shrunk to that monitor's available area and moved fully inside it, placed before the window shows and checked again once the real frame is known (the same hook chunk 1 added for the first fit). Maximized comes back maximized on that monitor with the normal size behind it. Floating Browser or Command panels saved on a monitor that is gone, or hanging off an edge, are pulled inside a monitor (their own if it exists, else the main window's) (addition C). A missing file is the default layout; a corrupt, truncated, wrong-version or malformed file, or a dock state Qt rejects, falls back to the default layout, logs the reason and shows "Saved window layout could not be read, default layout used" in the status bar; the next save replaces the bad file. Tests simulate monitors as parts of the real display (never larger than it): monitor gone with a floating dock, smaller screen, saved place far off any monitor, corrupt JSON, truncated dock state, wrong schema version.
+- **Reset layout** (View menu): every dock shown and docked where it starts (the dock state captured after the first build), the window un-maximized and fitted to the screen, status bar "Layout reset to the default".
+- **Closable panels (carried-over item c).** Browser and Command panels have an x on their title bar; closing shows "Browser hidden. Show it again from the View menu." The new **View** button (right end of the app bar, where Fusion keeps File > View) opens a menu: Browser and Command panel with check marks, Reset layout. The timeline stays locked. Hidden panels are saved and restored. A rebuild of the regions (a plugin loading) keeps the arrangement: the old docks are detached before the new ones are created, because `restoreState` matches docks by object name.
+- **Unsaved changes (addition A).** Before chunk 4, New and Open asked "Discard them?" with Discard and Cancel, and closing the window never asked. Now a dirty document asks "Save changes to name.jjcad?" with Save, Don't Save and Cancel for New, Open and the window close. Save goes through Save As for a document without a file; a cancelled or failed save keeps the document and the window. The prompt is a close check the shell plugin registers (API 1.4 `register_close_check`), asked by `MainWindow.closeEvent`. Each button is clicked for real inside the modal box in the tests.
+- **STEP cancel (carried-over item b).** The worker is a `Popen` polled every 100 ms, so `StepImportJob.cancel()` kills it and the job ends with `StepImportCancelled`; the 30-minute limit still applies. While a file is read, a Cancel button sits in the status bar beside the permanent labels; a real click stops the worker (tested against a worker that would never finish), keeps the document, removes the button and shows "Import of name.step cancelled" with no error box.
+- **Capital .STEP (carried-over item d).** The suffix check was already case-insensitive (`Path.suffix.lower()`); tests now open `BOX.STEP` through `file.open` and `box.STP` through the launch path, and the Open dialog's filter lists `*.STEP *.STP` beside the lowercase patterns.
+- **Box selection (carried-over item a): not in this chunk**; it is chunk 5 with the marking menu and S-key search (Dwayne's answer 3).
+- **Real quit and relaunch** (`tests/ui/test_relaunch.py`): two processes on the real launch path (`jjcad.ui.app.build`, which is `run` without the event loop). The first drags the Browser to the right side by its title bar, closes the Command panel with the x, resizes the window and quits; the second launches from the same app data folder and reports the same geometry, dock side, dock width and hidden panel, with the frame inside the screen and no Qt warning.
+- **API 1.4.0** (minor bump): `register_command(..., checked=)` for a toggle's check mark in menus; `add_to_panel(..., menu_only=True)` for a button that only opens its menu; `register_close_check(callback)`; `Registry.commands(registration_order=True)`. Tabler icons `keyboard`, `layout-sidebar`, `help`, `refresh` added to the bundle.
+- Hands-on check of chunk 4: pending.
+
 ### Approved Phase 1 plan
 
 | # | Chunk | Status |
@@ -56,7 +74,8 @@
 | 1 | Plugin API 1.1 (UI registrations) + shell host window with six regions: app bar, workspace selector, toolbar tabs and panels, browser, timeline, command dialogs | **Done** |
 | 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | **Done** |
 | 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | **Done** |
-| 4 | Marking menu (right-click radial), S-key command search, shortcuts from `CommandSpec`, dock layout save and restore, STATUS update | Pending |
+| 4 | Shortcuts from `CommandSpec` bound window-wide with a visible list, window and dock layout saved and restored with Reset layout, closable panels with a View menu, unsaved-changes prompt, STEP cancel, STATUS update | **Done** (hands-on pending) |
+| 5 | Marking menu (right-click radial), S-key command search, box selection by left drag | Pending (before the Phase 1 merge; Dwayne's answer 3) |
 
 The ROADMAP's "smooth navigation on a one-million-triangle model" criterion is chunk 3 (benchmark scene, FPS readout, timed test, hands-on step).
 
@@ -82,10 +101,24 @@ Chunk 2 answers:
 13. **Screenshot test on a real GPU:** the comparison is renderer-tolerant (silhouette and coarse colour regions) rather than forcing software rendering, so the same golden must pass on the NVIDIA card. See decisions.
 14. **GPU readout:** OpenGL vendor, renderer and version are logged at startup (`jjcad.ui.viewer.scene`, INFO) and the renderer name sits at the right end of the status bar.
 
+Chunk 4 answers:
+
+15. **Navigation keys** where Fusion's default preset has none: Fusion's Inventor preset F2 pan, F3 zoom, F4 orbit, and SolidWorks' Ctrl+1 to Ctrl+7 for front, back, left, right, top, bottom, isometric.
+16. **Shortcut list key:** Ctrl+/.
+17. **Marking menu and S-key search** stay in Phase 1 as chunk 5, together with box selection, before the merge to `main`.
+18. **Layout saves** after every dock or window change, delayed so a drag does not write on every pixel (750 ms), as well as on close.
+19. Additions A to E: the unsaved-changes prompt, atomic layout writes, floating panels brought back on screen, text fields keep their keys, and PR #1 stays a draft until the hands-on checks for chunks 4 and 5 pass.
+
 ### Decisions made in Phase 1 so far
 
 - **Plugin API 1.1.0** (minor bump, no deprecations): `Session`; `icon`, `tooltip`, `shortcut` on `CommandSpec`; `register_workspace`, `register_toolbar_tab`, `register_panel`, `add_to_panel`, `register_region`, `register_command_dialog`. All owner-tracked; `unregister_owner` strips them.
 - **Plugin API 1.2.0** (chunk 2, minor bump): `register_view_decoration(id, factory, order)`.
+- **Plugin API 1.4.0** (chunk 4, minor bump): `CommandSpec.checked`, `add_to_panel(menu_only=)`, `register_close_check`, `Registry.commands(registration_order=True)`; `CommandSpec.shortcut` is now bound window-wide by the host.
+- **Shortcuts are window-wide QActions** owned by `ui.shortcuts.ShortcutBinder`, rebuilt with the regions. Qt delivers window shortcuts only to the active window, so the shared test fixture activates the window (as the end-to-end test already did). A text field keeps its keys through `TextEntryGuard` on the application (accepting `ShortcutOverride`).
+- **Layout file is JSON, not QSettings**, so a bad file is easy to inspect or delete and tests isolate it through `JJCAD_DATA_DIR`. Qt's dock state goes in as base64. Writes are atomic (temporary file, `os.replace`).
+- **Monitors are an injectable list** (`ScreenInfo`): the window takes `screens=` at restore time so tests simulate a gone monitor or a smaller screen as parts of the real display, never larger than it (the existing `available_geometry` override is the one-screen case).
+- **Dock separator drags in tests** deliver press, move and release mouse events to the main window, which owns the separator; QTest's moves would go to the widget under the pointer once it is over the canvas.
+- **pytest-qt closes test windows at teardown**; with the save prompt that would block on a dirty document, so fixtures pass `before_close_func=discard_changes`, and subprocess helpers mark the document clean before closing.
 - **Plugin API 1.3.0** (chunk 3, minor bump): `add_to_panel(panel, command, order, dropdown=(...))` puts a menu of commands under an arrow beside a panel button (Save / Save As). `Session.view` offers `set_selection_filter(kinds)`, `thumbnail()`, `show_benchmark()`, `set_fps_visible()`. A decoration is built by the canvas when its scene starts, `factory(session, scene)`, and may offer `teardown()`. `Session.set_document(doc)` and the `"view"` session event (navigation mode changed, renderer ready) were added.
 - **`jjcad.api.ui`** is the Qt-facing half of the API (`Region`, `CommandButton`, `icon`, `theme`). Headless plugins never import Qt. UI plugins import only `jjcad.api` and `jjcad.api.ui`.
 - **UI-invoked commands take the `Session`** as their only positional argument. `Session.invoke()` opens the command's registered dialog if it has one, otherwise calls the callback. Phase 0's `solid.box` and `solid.fillet` keep their programmatic signatures and are not placed on the toolbar until Phase 4 gives them dialogs.
@@ -120,10 +153,11 @@ Chunk 2 answers:
 
 - Toolbar tabs Solid, Surface, Mesh, Sheet Metal, Utilities exist but are empty until later phases register commands.
 - Timeline transport buttons (first, previous, play, next, last) are present but disabled; rollback is Phase 4.
-- Keyboard shortcuts are declared on commands (`view.fit` is F6) but not yet bound to the window (chunk 4).
-- Dock layout and window size are not saved between runs yet (chunk 4); every launch fits the window to the screen afresh.
+- Shortcuts are single key sequences per command (no second binding such as Ctrl+Shift+Z for Redo); Home has no key.
+- The layout is written 750 ms after a change settles and on close; a crash inside that window loses the last change only.
 - Thumbnail in `.jjcad` is the placeholder PNG only when saved headless (no viewer).
-- Box (window) selection by left drag and a selection-filter toolbar control are not built yet (chunk 4 and later).
+- Box (window) selection by left drag is chunk 5; a selection-filter toolbar control is later.
+- The only text field in the app is the shortcut list's filter; Phase 2's dimension and parameter fields must re-run the text-entry check (chunk 4 addition D).
 - A view-only STEP document cannot be saved; importing STEP into the history is Phase 4.
 - Imported bodies have ordinal element names (`F:part:f3`) that are not stable across re-imports; Phase 4 decides naming for imports.
 - OCCT occasionally prints `TKOpenGl ... glBufferData ... GL_INVALID_VALUE` / `VBO creation ... failed` to the console in one particular test ordering in the Linux container; it is not a Qt warning, fails nothing and does not appear in the full suite run. Watch for it on Windows.
@@ -134,4 +168,4 @@ Chunk 2 answers:
 
 ## Next step
 
-Wait for Dwayne's check of the four follow-up fixes (Save dropdown, save feedback, highlight-free thumbnail, STEP error text). Then **Phase 1 chunk 4**: marking menu, S-key command search, shortcuts from `CommandSpec`, dock layout save and restore, box selection. State the plan and wait for approval.
+Wait for Dwayne's hands-on check of chunk 4 (shortcuts, saved layout across a close and relaunch including the second monitor, closable panels and the View menu, the unsaved-changes prompt, STEP cancel). Then **Phase 1 chunk 5**: marking menu (right-click radial, Dwayne's answer 5), S-key command search, box selection by left drag. State the plan and wait for approval. The merge of PR #1 to `main` happens after the hands-on checks of chunks 4 and 5 pass; it stays a draft until then.
