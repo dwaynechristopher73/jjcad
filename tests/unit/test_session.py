@@ -86,3 +86,23 @@ def test_selection_and_workspace_events(registry):
     with pytest.raises(ValueError):
         session.set_workspace("later")
     assert events == ["selection", "workspace"] and session.workspace == "design"
+
+
+def test_unsubscribe_matches_bound_methods():
+    """``obj.method`` is a fresh object on each access; unsubscribe must still remove it."""
+    from jjcad.core.session import Session
+
+    class Listener:
+        def __init__(self):
+            self.events = []
+
+        def on_event(self, event):
+            self.events.append(event)
+
+    session = Session()
+    listener = Listener()
+    session.subscribe(listener.on_event)
+    session.notify("dirty")
+    session.unsubscribe(listener.on_event)
+    session.notify("dirty")
+    assert listener.events == ["dirty"]

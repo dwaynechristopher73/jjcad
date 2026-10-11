@@ -12,6 +12,7 @@ from jjcad.core.registry import (
     Registry,
     RegistryError,
     ToolbarTabSpec,
+    ViewDecorationSpec,
     WorkspaceSpec,
 )
 
@@ -24,6 +25,7 @@ def _fill(reg: Registry, owner: str) -> None:
     reg.add_panel_item(PanelItemSpec(f"{owner}.panel", f"{owner}.cmd", owner))
     reg.register_region(RegionSpec(f"{owner}.region", "left_dock", lambda s, p: None, "R", owner))
     reg.register_command_dialog(CommandDialogSpec(f"{owner}.cmd", lambda s, p: None, owner))
+    reg.register_view_decoration(ViewDecorationSpec(f"{owner}.deco", lambda s, scene: None, owner, order=3))
 
 
 def test_register_and_query_each_kind():
@@ -36,6 +38,7 @@ def test_register_and_query_each_kind():
     assert [i.command_id for i in reg.panel_items("a.panel")] == ["a.cmd"]
     assert reg.region("a.region").slot == "left_dock" and [r.id for r in reg.regions("left_dock")] == ["a.region"]
     assert reg.command_dialog("a.cmd").owner == "a" and reg.command_dialog("nope") is None
+    assert [d.id for d in reg.view_decorations()] == ["a.deco"] and reg.view_decorations()[0].order == 3
     assert reg.owners() == {"a"}
 
 
@@ -45,6 +48,7 @@ def test_unregister_owner_strips_exactly_that_owner():
     _fill(reg, "b")
     reg.unregister_owner("a")
     assert reg.owners() == {"b"}
+    assert [d.id for d in reg.view_decorations()] == ["b.deco"]
     assert reg.regions() and all(r.owner == "b" for r in reg.regions())
     assert reg.panel_items("a.panel") == [] and reg.panel_items("b.panel")
     with pytest.raises(RegistryError):
@@ -62,6 +66,8 @@ def test_other_owner_cannot_overwrite():
         reg.register_region(RegionSpec("a.region", "left_dock", lambda s, p: None, owner="b"))
     with pytest.raises(ValueError):
         reg.register_command_dialog(CommandDialogSpec("a.cmd", lambda s, p: None, "b"))
+    with pytest.raises(ValueError):
+        reg.register_view_decoration(ViewDecorationSpec("a.deco", lambda s, scene: None, "b"))
     # the same owner may re-register (hot reload)
     reg.register_workspace(WorkspaceSpec("a.ws", "Renamed", "a"))
     assert reg.workspace("a.ws").label == "Renamed"

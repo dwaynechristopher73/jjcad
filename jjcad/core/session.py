@@ -12,6 +12,7 @@ Events (passed to subscribers as a string):
     "selection"  the selection changed
     "dirty"      the dirty flag changed
     "workspace"  the active workspace changed
+    "view"       the viewer changed state (navigation mode, renderer ready)
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ class Session:
         self.selection: list[str] = []
         self.dirty = False
         self.workspace: str = ""
-        self.view: Any = None  # set by the UI once a viewer exists (Phase 1 chunk 2)
+        self.view: Any = None  # the canvas region once a viewer exists; see jjcad.ui.viewer
         self.ui: Any = None  # set by the main window; offers open_command_dialog(command_id)
         self._listeners: list[Callable[[str], None]] = []
 
@@ -53,7 +54,9 @@ class Session:
         self._listeners.append(callback)
 
     def unsubscribe(self, callback: Callable[[str], None]) -> None:
-        self._listeners = [c for c in self._listeners if c is not callback]
+        # Equality, not identity: ``obj.method`` is a new bound-method object
+        # on every access, so ``is`` would never match a subscribed method.
+        self._listeners = [c for c in self._listeners if c != callback]
 
     def notify(self, event: str) -> None:
         for callback in list(self._listeners):
@@ -115,6 +118,11 @@ class Session:
 
     def open(self, path: str | os.PathLike[str]) -> Document:
         self._set_document(fileformat.load(path))
+        return self.document
+
+    def set_document(self, document: Document) -> Document:
+        """Make ``document`` the open document (clears undo and selection)."""
+        self._set_document(document)
         return self.document
 
     def save(self, path: str | os.PathLike[str] | None = None, thumbnail: bytes | None = None) -> Path:

@@ -102,6 +102,19 @@ class CommandDialogSpec:
     owner: str = ""
 
 
+@dataclass(frozen=True)
+class ViewDecorationSpec:
+    """Something drawn inside the 3D view rather than as a Qt widget (the
+    ViewCube, a grid, a trihedron). ``factory(session, scene) -> object``;
+    the object may offer ``teardown()``. Built by the canvas when its scene
+    starts, in ``order``."""
+
+    id: str
+    factory: Callable[..., Any]
+    owner: str = ""
+    order: int = 0
+
+
 class RegistryError(KeyError):
     pass
 
@@ -116,6 +129,7 @@ class Registry:
         self._panel_items: list[PanelItemSpec] = []
         self._regions: dict[str, RegionSpec] = {}
         self._dialogs: dict[str, CommandDialogSpec] = {}
+        self._decorations: dict[str, ViewDecorationSpec] = {}
         self._listeners: list[Callable[[], None]] = []
 
     # -- change notification ---------------------------------------------
@@ -124,7 +138,7 @@ class Registry:
         self._listeners.append(callback)
 
     def unsubscribe(self, callback: Callable[[], None]) -> None:
-        self._listeners = [c for c in self._listeners if c is not callback]
+        self._listeners = [c for c in self._listeners if c != callback]  # == so bound methods match
 
     def _notify(self) -> None:
         for callback in list(self._listeners):
@@ -250,10 +264,19 @@ class Registry:
     def command_dialog(self, command_id: str) -> CommandDialogSpec | None:
         return self._dialogs.get(command_id)
 
+    # -- view decorations (API 1.2) ----------------------------------------
+    def register_view_decoration(self, spec: ViewDecorationSpec) -> None:
+        self._check_owner("View decoration", spec.id, self._decorations.get(spec.id), spec.owner)
+        self._decorations[spec.id] = spec
+        self._notify()
+
+    def view_decorations(self) -> list[ViewDecorationSpec]:
+        return sorted(self._decorations.values(), key=lambda s: (s.order, s.id))
+
     # -- ownership --------------------------------------------------------
     def unregister_owner(self, owner: str) -> None:
         self._features = {k: v for k, v in self._features.items() if v[1] != owner}
-        for table in (self._commands, self._workspaces, self._tabs, self._panels, self._regions, self._dialogs):
+        for table in self._owned_tables():
             for key in [k for k, v in table.items() if v.owner == owner]:
                 del table[key]
         self._panel_items = [i for i in self._panel_items if i.owner != owner]
@@ -261,20 +284,22 @@ class Registry:
 
     def owners(self) -> set[str]:
         owners = {v[1] for v in self._features.values()}
-        for table in (self._commands, self._workspaces, self._tabs, self._panels, self._regions, self._dialogs):
+        for table in self._owned_tables():
             owners |= {v.owner for v in table.values()}
         owners |= {i.owner for i in self._panel_items}
         return owners
 
+    def _owned_tables(self) -> tuple[dict[str, Any], ...]:
+        return (
+            self._commands, self._workspaces, self._tabs, self._panels,
+            self._regions, self._dialogs, self._decorations,
+        )
+
     def clear(self) -> None:
         self._features.clear()
-        self._commands.clear()
-        self._workspaces.clear()
-        self._tabs.clear()
-        self._panels.clear()
         self._panel_items.clear()
-        self._regions.clear()
-        self._dialogs.clear()
+        for table in self._owned_tables():
+            table.clear()
         self._notify()
 
 

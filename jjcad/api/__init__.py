@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.1.0.
+"""JJ CAD public plugin API, version 1.2.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -19,6 +19,8 @@ Version history:
     1.0.0  features, commands
     1.1.0  Session; icon, tooltip and shortcut on commands; workspaces,
            toolbar tabs, panels, panel items, regions, command dialogs
+    1.2.0  view decorations (objects drawn inside the 3D view, such as the
+           ViewCube); ``Session.view`` is the viewer once a canvas exists
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -48,6 +50,7 @@ from jjcad.core.registry import (
     RegionSpec,
     Registry,
     ToolbarTabSpec,
+    ViewDecorationSpec,
     WorkspaceSpec,
 )
 from jjcad.core.session import Session
@@ -56,7 +59,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.1.0"
+API_VERSION = "1.2.0"
 API_MAJOR = 1
 
 __all__ = [
@@ -84,6 +87,7 @@ __all__ = [
     "PanelItemSpec",
     "RegionSpec",
     "CommandDialogSpec",
+    "ViewDecorationSpec",
     "SLOTS",
     "OpResult",
     "shapes",
@@ -146,6 +150,14 @@ class PluginContext:
     def register_command_dialog(self, command_id: str, factory: Callable[..., Any]) -> None:
         """Attach a right-docked dialog to a command. ``factory(session, parent)`` returns a widget."""
         self._registry.register_command_dialog(CommandDialogSpec(command_id, factory, self.plugin_name))
+
+    def register_view_decoration(self, decoration_id: str, factory: Callable[..., Any], order: int = 0) -> None:
+        """Draw something inside the 3D view (API 1.2). ``factory(session, scene)``
+        is called when the canvas starts its scene and receives the viewer's
+        ``Scene``; it returns an object that may offer ``teardown()``."""
+        self._registry.register_view_decoration(
+            ViewDecorationSpec(decoration_id, factory, self.plugin_name, order)
+        )
 
 
 class Plugin:
