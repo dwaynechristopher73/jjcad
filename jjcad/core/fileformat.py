@@ -1,0 +1,163 @@
+"""The ``.jjcad`` project file, schema version 1.
+
+A ``.jjcad`` file is a ZIP archive:
+
+    manifest.json      schema_version, app version, settings
+    history.json       parameters and the feature list
+    bodies/<id>.brep   BREP cache of each body (for fast open and preview)
+    thumbnail.png
+
+The history is the source of truth. BREP caches are reloaded if present but
+``load()`` regenerates the history when asked, so a file is never dependent on
+the cache being valid.
+
+Writing is deterministic: fixed ZIP timestamps and sorted JSON keys, so
+saving an unchanged document produces a byte-identical file.
+
+Schema changes bump ``SCHEMA_VERSION`` and add a ``migrate_vN_to_vN+1`` entry
+in ``MIGRATIONS`` (rule 6).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import tempfile
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from OCP.BRep import BRep_Builder
+from OCP.BRepTools import BRepTools
+from OCP.TopoDS import TopoDS_Shape
+
+from jjcad import __version__
+from jjcad.core.document import Body, Document
+from jjcad.core.thumbnail import placeholder_png
+
+log = logging.getLogger(__name__)
+
+SCHEMA_VERSION = 1
+FILE_EXTENSION = ".jjcad"
+_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+
+
+class FileFormatError(RuntimeError):
+    pass
+
+
+# version -> function(manifest, history) -> (manifest, history) for version+1
+MIGRATIONS: dict[int, Callable[[dict[str, Any], dict[str, Any]], tuple[dict[str, Any], dict[str, Any]]]] = {}
+
+
+def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    version = int(manifest.get("schema_version", 0))
+    if version > SCHEMA_VERSION:
+        raise FileFormatError(
+            f"File schema version {version} is newer than this build supports ({SCHEMA_VERSION})"
+        )
+    while version < SCHEMA_VERSION:
+        try:
+            step = MIGRATIONS[version]
+        except KeyError:
+            raise FileFormatError(f"No migration from schema version {version}") from None
+        log.info("Migrating file from schema %d to %d", version, version + 1)
+        manifest, history = step(manifest, history)
+        version += 1
+        manifest["schema_version"] = version
+    return manifest, history
+
+
+# ---------------------------------------------------------------------------
+# save
+# ---------------------------------------------------------------------------
+
+
+def _write_entry(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
+    info = zipfile.ZipInfo(name, date_time=_ZIP_TIME)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = 0o644 << 16
+    zf.writestr(info, data)
+
+
+def _dump_json(data: dict[str, Any]) -> bytes:
+    return (json.dumps(data, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def shape_to_brep(shape: TopoDS_Shape) -> bytes:
+    fd, path = tempfile.mkstemp(suffix=".brep")
+    os.close(fd)
+    try:
+        if not BRepTools.Write_s(shape, path):
+            raise FileFormatError("Could not write BREP data")
+        return Path(path).read_bytes()
+    finally:
+        os.unlink(path)
+
+
+def brep_to_shape(data: bytes) -> TopoDS_Shape:
+    fd, path = tempfile.mkstemp(suffix=".brep")
+    os.close(fd)
+    try:
+        Path(path).write_bytes(data)
+        shape = TopoDS_Shape()
+        if not BRepTools.Read_s(shape, path, BRep_Builder()):
+            raise FileFormatError("Could not read BREP data")
+        return shape
+    finally:
+        os.unlink(path)
+
+
+def save(document: Document, path: str | os.PathLike[str], thumbnail: bytes | None = None) -> Path:
+    path = Path(path)
+    manifest = {
+        "schema_version": SCHEMA_VERSION,
+        "app": "jjcad",
+        "app_version": __version__,
+        "settings": document.settings(),
+        "bodies": sorted(document.bodies),
+    }
+    tmp = path.with_name(path.name + ".tmp")
+    with zipfile.ZipFile(tmp, "w") as zf:
+        _write_entry(zf, "manifest.json", _dump_json(manifest))
+        _write_entry(zf, "history.json", _dump_json(document.serialize()))
+        for body_id in sorted(document.bodies):
+            _write_entry(zf, f"bodies/{body_id}.brep", shape_to_brep(document.bodies[body_id].shape))
+        _write_entry(zf, "thumbnail.png", thumbnail or placeholder_png())
+    os.replace(tmp, path)
+    document.path = str(path)
+    return path
+
+
+# ---------------------------------------------------------------------------
+# load
+# ---------------------------------------------------------------------------
+
+
+def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
+    path = Path(path)
+    try:
+        zf = zipfile.ZipFile(path)
+    except zipfile.BadZipFile as exc:
+        raise FileFormatError(f"{path} is not a .jjcad file") from exc
+    with zf:
+        try:
+            manifest = json.loads(zf.read("manifest.json"))
+            history = json.loads(zf.read("history.json"))
+        except KeyError as exc:
+            raise FileFormatError(f"{path} is missing {exc}") from None
+        manifest, history = migrate(manifest, history)
+        document = Document.deserialize(history, manifest.get("settings", {}))
+        document.path = str(path)
+        if regenerate:
+            document.regenerate()
+        else:
+            for body_id in manifest.get("bodies", []):
+                try:
+                    shape = brep_to_shape(zf.read(f"bodies/{body_id}.brep"))
+                except KeyError:
+                    continue
+                document.bodies[body_id] = Body(body_id, shape)
+    return document
