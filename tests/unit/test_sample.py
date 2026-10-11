@@ -14,3 +14,18 @@ def test_sample_document_is_the_phase0_box_with_fillet(registry):
 
 def test_api_version_is_1_2():
     assert API_VERSION == "1.2.0"
+
+
+def test_native_handle_capsule_carries_the_handle():
+    """OCP's ``WNT_Window(theHandle: capsule)`` needs a PyCapsule holding the
+    HWND, not an int (that was the Windows CI failure of run 13)."""
+    import ctypes
+
+    from jjcad.ui.viewer.scene import native_handle_capsule
+
+    capsule = native_handle_capsule(0x1234ABCD)
+    assert type(capsule).__name__ == "PyCapsule"
+    get_pointer = ctypes.pythonapi.PyCapsule_GetPointer
+    get_pointer.restype = ctypes.c_void_p
+    get_pointer.argtypes = [ctypes.py_object, ctypes.c_char_p]
+    assert get_pointer(capsule, None) == 0x1234ABCD

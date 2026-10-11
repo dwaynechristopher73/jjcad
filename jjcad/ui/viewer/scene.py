@@ -14,6 +14,7 @@ headless tools.
 
 from __future__ import annotations
 
+import ctypes
 import io
 import logging
 import sys
@@ -66,15 +67,24 @@ def _colour(rgb: tuple[float, float, float]) -> Quantity_Color:
     return Quantity_Color(rgb[0], rgb[1], rgb[2], Quantity_TOC_sRGB)
 
 
+def native_handle_capsule(handle: int):
+    """Wrap a native window handle (an HWND) as a PyCapsule, which is how the
+    OCP bindings pass raw pointers (``WNT_Window(theHandle: capsule)``)."""
+    new_capsule = ctypes.pythonapi.PyCapsule_New
+    new_capsule.restype = ctypes.py_object
+    new_capsule.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
+    return new_capsule(int(handle), None, None)
+
+
 def make_window(handle: int, display: Aspect_DisplayConnection) -> Aspect_Window:
     """Wrap a native window handle for the current platform."""
     if sys.platform == "win32":
         from OCP.WNT import WNT_Window
 
-        return WNT_Window(handle)
+        return WNT_Window(native_handle_capsule(handle))
     from OCP.Xw import Xw_Window
 
-    return Xw_Window(display, handle)
+    return Xw_Window(display, int(handle))
 
 
 class Scene:
