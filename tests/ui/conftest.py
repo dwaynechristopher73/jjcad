@@ -4,6 +4,7 @@ session, and the host window."""
 from __future__ import annotations
 
 import pytest
+from PySide6.QtCore import QRect
 
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
@@ -28,12 +29,17 @@ def session(manager):
     return Session(global_registry)
 
 
+# A roomy simulated display, so layout tests see the same window size on
+# every platform (the offscreen screen is only 800 x 600).
+TEST_SCREEN = QRect(0, 0, 1600, 1000)
+
+
 @pytest.fixture
 def window(qtbot, qapp, session):
     apply_theme(qapp)
-    window = MainWindow(session)
+    window = MainWindow(session, available_geometry=TEST_SCREEN)
     qtbot.addWidget(window)
-    window.resize(1280, 800)
     window.show()
     qtbot.waitExposed(window)
+    qapp.processEvents()  # deferred frame-aware refit
     return window

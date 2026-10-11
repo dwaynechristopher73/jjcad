@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import types
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QDockWidget, QLabel, QWidget
 
 from jjcad import __version__
 from jjcad.api import Plugin
 from jjcad.core.commands import AddFeature
 from jjcad.plugins.solid.features import BoxFeature, FilletFeature
+from jjcad.ui.app import apply_theme
+from jjcad.ui.main_window import MainWindow
 
 SHELL_REGIONS = {"app_bar", "workspace_selector", "toolbar", "browser", "timeline", "command_dialogs"}
 DOCKED = {"browser", "timeline", "command_dialogs"}
@@ -252,3 +254,45 @@ def test_timeline_has_visible_height_when_empty(window, session, qtbot):
     region = window.region("timeline")
     assert region.height() >= 40
     assert window.docks["timeline"].height() >= region.height() + 16  # title bar plus strip
+
+
+# -- screen fit ----------------------------------------------------------------
+
+LAPTOP_1366 = QRect(0, 0, 1366, 768 - 40)  # 1366 x 768 at 100 percent, 40 px taskbar
+
+
+def _shown(qtbot, qapp, session, available=None):
+    apply_theme(qapp)
+    window = MainWindow(session, available_geometry=available)
+    qtbot.addWidget(window)
+    window.show()
+    qtbot.waitExposed(window)
+    qapp.processEvents()  # lets the deferred frame-aware refit run
+    return window
+
+
+def test_window_fits_inside_simulated_1366x768_screen(qtbot, qapp, session):
+    window = _shown(qtbot, qapp, session, LAPTOP_1366)
+    frame = window.frameGeometry()
+    assert LAPTOP_1366.contains(frame), f"frame {frame} outside {LAPTOP_1366}"
+    assert frame.width() >= 1200 and frame.height() >= 600  # uses most of the screen
+
+
+def test_window_fits_inside_real_available_screen(qtbot, qapp, session):
+    window = _shown(qtbot, qapp, session)
+    avail = window.screen().availableGeometry()
+    frame = window.frameGeometry()
+    assert avail.contains(frame), f"frame {frame} outside available {avail}"
+
+
+def test_timeline_strip_and_status_bar_visible_at_1366x768(qtbot, qapp, session):
+    window = _shown(qtbot, qapp, session, LAPTOP_1366)
+    strip = window.region("timeline")
+    qtbot.waitUntil(lambda: strip.isVisible())
+    visible = strip.visibleRegion().boundingRect()
+    assert visible.height() >= 40, f"timeline strip visible height {visible.height()}"
+    strip_rect = _rect_in_window(window, strip)
+    status = window.statusBar().geometry()
+    assert strip_rect.bottom() <= window.height() and status.bottom() <= window.height()
+    assert status.top() >= strip_rect.bottom() - 1
+    assert window.statusBar().isVisible() and status.height() >= 16

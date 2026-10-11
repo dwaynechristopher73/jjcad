@@ -30,7 +30,8 @@ from __future__ import annotations
 import logging
 
 import shiboken6
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer
+from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QDockWidget,
     QHBoxLayout,
@@ -56,14 +57,27 @@ DOCK_AREAS = {
 OVERLAY_SLOTS = ("overlay_top_right", "overlay_bottom")
 OVERLAY_MARGIN = 12
 DOCK_WIDTH = 280
+PREFERRED_SIZE = QSize(1440, 900)  # used when the screen has room for it
+SCREEN_MARGIN = 8  # gap kept between the window frame and the screen edge
+FRAME_ALLOWANCE = QSize(16, 48)  # frame width and title bar height before the real frame is known
 BOTTOM_DOCK_HEIGHT = 72
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, session: Session, registry: Registry | None = None) -> None:
+    def __init__(
+        self,
+        session: Session,
+        registry: Registry | None = None,
+        available_geometry: QRect | None = None,
+    ) -> None:
+        """``available_geometry`` overrides the screen's available area (tests
+        simulate a small display with it); the default is the primary screen
+        minus the taskbar."""
         super().__init__()
         self.session = session
         self.registry = registry or session.registry
+        self._available_override = available_geometry
+        self._fitted_with_frame = False
         self.regions: dict[str, QWidget] = {}
         self.docks: dict[str, QDockWidget] = {}
         self._slots: dict[str, list[str]] = {}
@@ -77,7 +91,7 @@ class MainWindow(QMainWindow):
         self.setCorner(Qt.Corner.BottomRightCorner, Qt.DockWidgetArea.BottomDockWidgetArea)
         self.setCorner(Qt.Corner.TopLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
         self.setCorner(Qt.Corner.TopRightCorner, Qt.DockWidgetArea.RightDockWidgetArea)
-        self.resize(1440, 900)
+        self.fit_to_screen()
 
         # The two top rows are fixed toolbars: QMainWindow lays toolbars out
         # above the dock areas, so they span the full width.
@@ -279,6 +293,46 @@ class MainWindow(QMainWindow):
 
     def _update_title(self) -> None:
         self.setWindowTitle(f"{self.session.title} - JJ CAD {__version__}")
+
+    # -- screen fit ---------------------------------------------------------
+    def available_geometry(self) -> QRect:
+        if self._available_override is not None:
+            return QRect(self._available_override)
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        return screen.availableGeometry()
+
+    def fit_to_screen(self) -> None:
+        """Size and centre the window inside the available screen area.
+
+        Before the window is shown the frame size is a guess
+        (``FRAME_ALLOWANCE``); ``showEvent`` calls this again with the real
+        frame so the window never ends up larger than the screen.
+        """
+        avail = self.available_geometry()
+        if self.isVisible() and self.frameGeometry().isValid():
+            frame = self.frameGeometry().size() - self.geometry().size()
+            if frame.width() < 0 or frame.height() < 0:
+                frame = FRAME_ALLOWANCE
+        else:
+            frame = FRAME_ALLOWANCE
+        room = avail.size() - frame - QSize(2 * SCREEN_MARGIN, 2 * SCREEN_MARGIN)
+        target = PREFERRED_SIZE.boundedTo(room).expandedTo(self.minimumSizeHint())
+        self.resize(target)
+        outer = QRect(0, 0, target.width() + frame.width(), target.height() + frame.height())
+        outer.moveCenter(avail.center())
+        outer.moveTop(max(outer.top(), avail.top() + SCREEN_MARGIN))
+        outer.moveLeft(max(outer.left(), avail.left() + SCREEN_MARGIN))
+        self.move(outer.topLeft())
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().showEvent(event)
+        if not self._fitted_with_frame:
+            self._fitted_with_frame = True
+            QTimer.singleShot(0, self._refit_with_frame)
+
+    def _refit_with_frame(self) -> None:
+        if shiboken6.isValid(self) and self.isVisible() and not self.isMaximized():
+            self.fit_to_screen()
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt override
         self._make_unsubscriber()()
