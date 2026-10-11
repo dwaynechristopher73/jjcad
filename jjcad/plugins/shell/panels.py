@@ -1,0 +1,81 @@
+"""Panel rendering shared by the app bar and the toolbar.
+
+A panel is a named group of command buttons (Fusion's "Create", "Modify"...).
+``PanelRow`` renders every panel of one toolbar tab from the registry.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+
+from jjcad.api import Session
+from jjcad.api.ui import CommandButton
+from jjcad.core.registry import PanelSpec
+
+
+class PanelWidget(QWidget):
+    def __init__(self, session: Session, spec: PanelSpec, parent: QWidget | None = None, with_label: bool = True) -> None:
+        super().__init__(parent)
+        self.setObjectName("panel")
+        self.panel_id = spec.id
+        column = QVBoxLayout(self)
+        column.setContentsMargins(4, 0, 4, 0)
+        column.setSpacing(0)
+        buttons = QWidget()
+        row = QHBoxLayout(buttons)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        self.buttons: list[CommandButton] = []
+        for item in session.registry.panel_items(spec.id):
+            if not session.registry.has_command(item.command_id):
+                continue
+            button = CommandButton(session, session.registry.command(item.command_id), buttons, text_under_icon=with_label)
+            row.addWidget(button)
+            self.buttons.append(button)
+        column.addWidget(buttons)
+        if with_label:
+            label = QLabel(spec.label.upper())
+            label.setObjectName("panel_label")
+            label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            column.addWidget(label)
+
+
+class PanelRow(QWidget):
+    """All non-empty panels of one tab, separated by thin vertical lines."""
+
+    def __init__(self, session: Session, tab_id: str, parent: QWidget | None = None, with_labels: bool = True) -> None:
+        super().__init__(parent)
+        self.tab_id = tab_id
+        self.panels: list[PanelWidget] = []
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 2, 0, 2)
+        row.setSpacing(2)
+        for spec in session.registry.panels(tab_id):
+            if not session.registry.panel_items(spec.id):
+                continue  # a panel with nothing in it is not shown
+            if self.panels:
+                row.addWidget(self._separator())
+            panel = PanelWidget(session, spec, self, with_label=with_labels)
+            row.addWidget(panel)
+            self.panels.append(panel)
+        if not self.panels:
+            empty = QLabel("No tools in this tab yet")
+            empty.setObjectName("dim")
+            row.addWidget(empty)
+        row.addStretch(1)
+
+    @staticmethod
+    def _separator() -> QFrame:
+        line = QFrame()
+        line.setObjectName("panel_separator")
+        line.setFrameShape(QFrame.Shape.VLine)
+        line.setFixedWidth(1)
+        return line
+
+    def button(self, command_id: str) -> CommandButton | None:
+        for panel in self.panels:
+            for button in panel.buttons:
+                if button.command_id == command_id:
+                    return button
+        return None

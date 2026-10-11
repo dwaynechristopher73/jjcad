@@ -1,31 +1,18 @@
-"""Minimal Qt application shell. Phase 1 replaces this with the full layout."""
+"""Qt application entry: load plugins, build the session and the host window."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox
 
-from jjcad import __version__
 from jjcad.core import logging_setup
 from jjcad.core.plugins import plugin_manager
+from jjcad.core.session import Session
+from jjcad.ui.main_window import MainWindow
+from jjcad.ui.theme import DARK_STYLESHEET
 
-DARK_STYLESHEET = """
-QMainWindow, QWidget { background-color: #2b2b2b; color: #d8d8d8; }
-QLabel { font-size: 14px; }
-"""
-
-
-class MainWindow(QMainWindow):
-    def __init__(self) -> None:
-        super().__init__()
-        self.setWindowTitle(f"JJ CAD {__version__}")
-        self.resize(1280, 800)
-        plugins = ", ".join(sorted(plugin_manager.loaded)) or "none"
-        self.status = QLabel(f"JJ CAD {__version__}\nPlugins loaded: {plugins}")
-        self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setCentralWidget(self.status)
+__all__ = ["DARK_STYLESHEET", "MainWindow", "run", "show_crash_dialog"]
 
 
 def show_crash_dialog(path: Path, exc: BaseException) -> None:
@@ -40,9 +27,11 @@ def show_crash_dialog(path: Path, exc: BaseException) -> None:
 
 def run(argv: list[str]) -> int:
     app = QApplication.instance() or QApplication(argv)
+    app.setApplicationName("JJ CAD")
     app.setStyleSheet(DARK_STYLESHEET)
     logging_setup.install_crash_handler(show_crash_dialog)
     plugin_manager.load_all(logging_setup.user_plugins_dir())
-    window = MainWindow()
+    session = Session(plugin_manager.registry)
+    window = MainWindow(session)
     window.show()
     return app.exec()

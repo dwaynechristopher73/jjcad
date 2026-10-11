@@ -24,6 +24,9 @@ dev = [
 [tool.setuptools.packages.find]
 include = ["jjcad*"]
 
+[tool.setuptools.package-data]
+"jjcad.ui" = ["assets/*.txt", "assets/tabler/*.svg"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"

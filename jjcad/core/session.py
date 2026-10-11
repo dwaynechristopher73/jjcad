@@ -1,0 +1,147 @@
+"""The editing session: one open document, its undo stack, and the selection.
+
+A UI-invoked command receives the ``Session`` as its only positional
+argument. The session is the plugin's handle on the application state;
+``core`` owns it and the UI subscribes to its events, so plugins never
+touch Qt to act on the document.
+
+Events (passed to subscribers as a string):
+
+    "document"   a different document is now open
+    "history"    the feature list or parameters changed (undo, redo, add...)
+    "selection"  the selection changed
+    "dirty"      the dirty flag changed
+    "workspace"  the active workspace changed
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from jjcad.core import fileformat, logging_setup
+from jjcad.core.commands import Command, UndoStack
+from jjcad.core.document import Document
+
+if TYPE_CHECKING:
+    from jjcad.core.registry import Registry
+
+log = logging.getLogger(__name__)
+
+
+class Session:
+    def __init__(self, registry: Registry | None = None, document: Document | None = None) -> None:
+        if registry is None:
+            from jjcad.core.registry import registry as default_registry
+
+            registry = default_registry
+        self.registry = registry
+        self.document: Document = document or Document()
+        self.undo = UndoStack()
+        self.selection: list[str] = []
+        self.dirty = False
+        self.workspace: str = ""
+        self.view: Any = None  # set by the UI once a viewer exists (Phase 1 chunk 2)
+        self.ui: Any = None  # set by the main window; offers open_command_dialog(command_id)
+        self._listeners: list[Callable[[str], None]] = []
+
+    # -- events -----------------------------------------------------------
+    def subscribe(self, callback: Callable[[str], None]) -> None:
+        self._listeners.append(callback)
+
+    def unsubscribe(self, callback: Callable[[str], None]) -> None:
+        self._listeners = [c for c in self._listeners if c is not callback]
+
+    def notify(self, event: str) -> None:
+        for callback in list(self._listeners):
+            callback(event)
+
+    # -- commands ---------------------------------------------------------
+    def run(self, command_id: str, *args: Any, **kwargs: Any) -> Any:
+        """Run a registered UI command: the callback receives this session first."""
+        return self.registry.run_command(command_id, self, *args, **kwargs)
+
+    def invoke(self, command_id: str) -> Any:
+        """What a toolbar button does: open the command's dialog if it has one,
+        otherwise run the callback with this session."""
+        spec = self.registry.command(command_id)
+        if self.registry.command_dialog(command_id) is not None and self.ui is not None:
+            return self.ui.open_command_dialog(command_id)
+        return spec.callback(self)
+
+    def push(self, command: Command) -> None:
+        """Execute an undoable command and tell the UI the history changed."""
+        self.undo.push(command)
+        self._mark_dirty()
+        self.notify("history")
+
+    def do_undo(self) -> Command | None:
+        command = self.undo.undo()
+        if command is not None:
+            self._mark_dirty()
+            self.notify("history")
+        return command
+
+    def do_redo(self) -> Command | None:
+        command = self.undo.redo()
+        if command is not None:
+            self._mark_dirty()
+            self.notify("history")
+        return command
+
+    # -- workspace --------------------------------------------------------
+    def set_workspace(self, workspace_id: str) -> None:
+        spec = self.registry.workspace(workspace_id)
+        if not spec.enabled:
+            raise ValueError(f"Workspace {spec.label!r} is not available yet")
+        if workspace_id != self.workspace:
+            self.workspace = workspace_id
+            self.notify("workspace")
+
+    # -- selection --------------------------------------------------------
+    def set_selection(self, ids: list[str]) -> None:
+        ids = list(ids)
+        if ids != self.selection:
+            self.selection = ids
+            self.notify("selection")
+
+    # -- documents --------------------------------------------------------
+    def new_document(self) -> Document:
+        self._set_document(Document())
+        return self.document
+
+    def open(self, path: str | os.PathLike[str]) -> Document:
+        self._set_document(fileformat.load(path))
+        return self.document
+
+    def save(self, path: str | os.PathLike[str] | None = None, thumbnail: bytes | None = None) -> Path:
+        target = path or self.document.path
+        if target is None:
+            raise ValueError("No path to save to")
+        saved = fileformat.save(self.document, target, thumbnail)
+        logging_setup.current_document_path = str(saved)
+        self.dirty = False
+        self.notify("dirty")
+        self.notify("document")  # title and path may have changed
+        return saved
+
+    def _set_document(self, document: Document) -> None:
+        self.document = document
+        self.undo.clear()
+        self.selection = []
+        self.dirty = False
+        logging_setup.current_document_path = document.path
+        self.notify("document")
+
+    def _mark_dirty(self) -> None:
+        if not self.dirty:
+            self.dirty = True
+            self.notify("dirty")
+
+    @property
+    def title(self) -> str:
+        name = Path(self.document.path).name if self.document.path else "Untitled"
+        return f"{name}*" if self.dirty else name

@@ -1,0 +1,81 @@
+"""Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar
+tabs and panels, and the file and edit commands. Registered through the same
+public API a third-party add-on uses (rule 2).
+
+Regions provided here: app bar, workspace selector, toolbar, browser,
+timeline, command dialogs. The viewer plugin provides the canvas, ViewCube
+and navigation bar.
+"""
+
+from __future__ import annotations
+
+from jjcad.api import Plugin, PluginContext
+from jjcad.plugins.shell import file_commands
+from jjcad.plugins.shell.app_bar import APP_BAR_TAB, AppBar
+from jjcad.plugins.shell.browser import Browser
+from jjcad.plugins.shell.command_dialogs import CommandDialogs
+from jjcad.plugins.shell.timeline import Timeline
+from jjcad.plugins.shell.toolbar import Toolbar
+from jjcad.plugins.shell.workspace_selector import WorkspaceSelector
+
+WORKSPACES = [
+    # id, label, enabled, order
+    ("design", "Design", True, 0),
+    ("leather", "Leather", False, 1),
+    ("manufacture", "Manufacture", False, 2),
+    ("drawing", "Drawing", False, 3),
+    ("simulate", "Simulate", False, 4),
+]
+
+DESIGN_TABS = [
+    # id, label, order
+    ("solid", "Solid", 0),
+    ("surface", "Surface", 1),
+    ("mesh", "Mesh", 2),
+    ("sheet_metal", "Sheet Metal", 3),
+    ("utilities", "Utilities", 4),
+]
+
+SOLID_PANELS = [
+    ("solid.create", "Create", 0),
+    ("solid.modify", "Modify", 1),
+    ("solid.construct", "Construct", 2),
+    ("solid.inspect", "Inspect", 3),
+    ("solid.insert", "Insert", 4),
+    ("solid.select", "Select", 5),
+]
+
+
+class ShellPlugin(Plugin):
+    name = "shell"
+    version = "0.1.0"
+
+    def activate(self, ctx: PluginContext) -> None:
+        for wid, label, enabled, order in WORKSPACES:
+            ctx.register_workspace(wid, label, enabled=enabled, order=order)
+        for tab_id, label, order in DESIGN_TABS:
+            ctx.register_toolbar_tab(tab_id, label, workspace="design", order=order)
+        for panel_id, label, order in SOLID_PANELS:
+            ctx.register_panel(panel_id, label, tab="solid", order=order)
+
+        # App bar buttons live in panels under a pseudo-tab (no workspace).
+        ctx.register_toolbar_tab(APP_BAR_TAB, "App bar", workspace="", order=0)
+        ctx.register_panel("app.file", "File", tab=APP_BAR_TAB, order=0)
+        ctx.register_panel("app.edit", "Edit", tab=APP_BAR_TAB, order=1)
+        ctx.register_command("file.new", "New", file_commands.new_document, "File", icon="file-plus", shortcut="Ctrl+N")
+        ctx.register_command("file.open", "Open", file_commands.open_document, "File", icon="folder-open", shortcut="Ctrl+O")
+        ctx.register_command("file.save", "Save", file_commands.save_document, "File", icon="device-floppy", shortcut="Ctrl+S")
+        ctx.register_command("file.save_as", "Save As", file_commands.save_document_as, "File", icon="device-floppy", shortcut="Ctrl+Shift+S")
+        ctx.register_command("edit.undo", "Undo", file_commands.undo, "Edit", icon="arrow-back-up", shortcut="Ctrl+Z")
+        ctx.register_command("edit.redo", "Redo", file_commands.redo, "Edit", icon="arrow-forward-up", shortcut="Ctrl+Y")
+        for order, command_id in enumerate(("file.new", "file.open", "file.save")):
+            ctx.add_to_panel("app.file", command_id, order)
+        for order, command_id in enumerate(("edit.undo", "edit.redo")):
+            ctx.add_to_panel("app.edit", command_id, order)
+
+        ctx.register_region("app_bar", "app_bar", AppBar, "Application bar", order=0)
+        ctx.register_region("workspace_selector", "workspace_selector", WorkspaceSelector, "Workspace", order=0)
+        ctx.register_region("toolbar", "toolbar", Toolbar, "Toolbar", order=0)
+        ctx.register_region("browser", "left_dock", Browser, "Browser", order=0)
+        ctx.register_region("timeline", "bottom_dock", Timeline, "Timeline", order=0)
+        ctx.register_region("command_dialogs", "right_dock", CommandDialogs, "Command", order=0)

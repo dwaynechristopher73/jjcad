@@ -1,0 +1,66 @@
+"""Dark theme styled after Fusion 360. One stylesheet, one set of colours."""
+
+from __future__ import annotations
+
+BG_BASE = "#2b2b2b"  # window and canvas placeholder
+BG_PANEL = "#333333"  # docks, toolbar body
+BG_RAISED = "#3c3c3c"  # buttons, inputs
+BG_HOVER = "#474747"
+BORDER = "#1f1f1f"
+TEXT = "#d8d8d8"
+TEXT_DIM = "#8c8c8c"
+ACCENT = "#2f8fd8"  # Fusion-like blue for selection and the active tab
+ACCENT_HOVER = "#45a0e6"
+
+DARK_STYLESHEET = f"""
+QMainWindow, QWidget {{ background-color: {BG_BASE}; color: {TEXT}; font-size: 12px; }}
+QToolTip {{ background-color: {BG_RAISED}; color: {TEXT}; border: 1px solid {BORDER}; }}
+
+QDockWidget {{ background-color: {BG_PANEL}; titlebar-close-icon: none; titlebar-normal-icon: none; }}
+QDockWidget::title {{ background-color: {BG_PANEL}; padding: 4px 8px; border-bottom: 1px solid {BORDER}; }}
+QDockWidget > QWidget {{ background-color: {BG_PANEL}; }}
+
+QToolButton {{ background-color: transparent; border: 1px solid transparent; border-radius: 3px; padding: 3px; }}
+QToolButton:hover {{ background-color: {BG_HOVER}; border-color: {BORDER}; }}
+QToolButton:pressed, QToolButton:checked {{ background-color: {ACCENT}; color: white; }}
+QToolButton:disabled {{ color: {TEXT_DIM}; }}
+QToolButton::menu-indicator {{ image: none; }}
+
+QPushButton {{ background-color: {BG_RAISED}; border: 1px solid {BORDER}; border-radius: 3px; padding: 4px 12px; }}
+QPushButton:hover {{ background-color: {BG_HOVER}; }}
+QPushButton:default {{ background-color: {ACCENT}; color: white; }}
+
+QTabBar::tab {{ background-color: {BG_PANEL}; color: {TEXT_DIM}; padding: 5px 14px; border: none; }}
+QTabBar::tab:selected {{ color: {TEXT}; border-bottom: 2px solid {ACCENT}; }}
+QTabBar::tab:hover {{ color: {TEXT}; }}
+
+QTreeWidget, QTreeView, QListWidget {{ background-color: {BG_PANEL}; border: none; outline: none; }}
+QTreeWidget::item:selected, QListWidget::item:selected {{ background-color: {ACCENT}; color: white; }}
+QTreeWidget::item:hover {{ background-color: {BG_HOVER}; }}
+QHeaderView::section {{ background-color: {BG_PANEL}; border: none; padding: 2px; }}
+
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
+    background-color: {BG_RAISED}; border: 1px solid {BORDER}; border-radius: 3px; padding: 3px 6px;
+    selection-background-color: {ACCENT};
+}}
+QMenu {{ background-color: {BG_RAISED}; border: 1px solid {BORDER}; }}
+QMenu::item {{ padding: 5px 24px 5px 12px; }}
+QMenu::item:selected {{ background-color: {ACCENT}; color: white; }}
+QMenu::item:disabled {{ color: {TEXT_DIM}; }}
+QMenu::separator {{ height: 1px; background: {BORDER}; margin: 3px 0; }}
+
+QScrollBar:vertical {{ background: {BG_PANEL}; width: 10px; }}
+QScrollBar::handle:vertical {{ background: {BG_HOVER}; border-radius: 4px; min-height: 20px; }}
+QScrollBar:horizontal {{ background: {BG_PANEL}; height: 10px; }}
+QScrollBar::handle:horizontal {{ background: {BG_HOVER}; border-radius: 4px; min-width: 20px; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+
+QStatusBar {{ background-color: {BG_PANEL}; border-top: 1px solid {BORDER}; }}
+QSplitter::handle {{ background-color: {BORDER}; }}
+QLabel#dim {{ color: {TEXT_DIM}; }}
+QWidget#app_bar {{ background-color: {BG_PANEL}; border-bottom: 1px solid {BORDER}; }}
+QWidget#toolbar_row {{ background-color: {BG_PANEL}; border-bottom: 1px solid {BORDER}; }}
+QWidget#panel {{ background-color: transparent; }}
+QLabel#panel_label {{ color: {TEXT_DIM}; font-size: 11px; }}
+QFrame#panel_separator {{ background-color: {BORDER}; }}
+"""

@@ -1,0 +1,209 @@
+"""pytest-qt smoke test for each UI region (Phase 1 roadmap test).
+
+Chunk 1 covers the six shell regions: application bar, workspace selector,
+toolbar tabs with panels, browser tree, timeline strip and command dialogs.
+The canvas, ViewCube and navigation bar arrive with the viewer (chunk 2).
+"""
+
+from __future__ import annotations
+
+import types
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QDockWidget, QLabel, QWidget
+
+from jjcad import __version__
+from jjcad.api import Plugin
+from jjcad.core.commands import AddFeature
+from jjcad.plugins.solid.features import BoxFeature, FilletFeature
+
+SHELL_REGIONS = {"app_bar", "workspace_selector", "toolbar", "browser", "timeline", "command_dialogs"}
+DOCKED = {"browser", "timeline", "command_dialogs"}
+
+
+def _add_box(session, name="Box1"):
+    session.push(AddFeature(session.document, BoxFeature(name, {"length": 40, "width": 20, "height": 10})))
+
+
+# -- the host ---------------------------------------------------------------
+
+
+def test_window_builds_every_registered_region(window, session):
+    assert SHELL_REGIONS <= set(window.regions)
+    for region_id in SHELL_REGIONS:
+        widget = window.region(region_id)
+        assert widget.isVisible(), region_id
+        assert widget.objectName() == region_id
+    assert window.windowTitle() == f"Untitled - JJ CAD {__version__}"
+
+
+def test_docked_regions_are_dockable(window, qtbot):
+    for region_id in DOCKED:
+        dock = window.docks[region_id]
+        assert isinstance(dock, QDockWidget)
+        features = dock.features()
+        assert features & QDockWidget.DockWidgetFeature.DockWidgetMovable
+        assert features & QDockWidget.DockWidgetFeature.DockWidgetFloatable
+        dock.setFloating(True)
+        qtbot.waitUntil(lambda: dock.isFloating())
+        dock.setFloating(False)
+        qtbot.waitUntil(lambda: not dock.isFloating())
+        assert window.dockWidgetArea(dock) != Qt.DockWidgetArea.NoDockWidgetArea
+    assert window.dockWidgetArea(window.docks["browser"]) == Qt.DockWidgetArea.LeftDockWidgetArea
+    assert window.dockWidgetArea(window.docks["timeline"]) == Qt.DockWidgetArea.BottomDockWidgetArea
+    assert window.dockWidgetArea(window.docks["command_dialogs"]) == Qt.DockWidgetArea.RightDockWidgetArea
+
+
+def test_center_placeholder_until_viewer_exists(window):
+    placeholder = window.canvas_host().findChild(QLabel, "canvas_placeholder")
+    assert placeholder is not None and "canvas" in placeholder.text().lower()
+
+
+def test_dark_theme_applied(window, qapp):
+    assert "#2b2b2b" in qapp.styleSheet()
+    assert window.palette().window().color().lightness() < 80
+
+
+# -- app bar ----------------------------------------------------------------
+
+
+def test_app_bar_buttons_and_undo_state(window, session, qtbot):
+    bar = window.region("app_bar")
+    for command_id in ("file.new", "file.open", "file.save", "edit.undo", "edit.redo"):
+        assert bar.panels.button(command_id) is not None, command_id
+    assert not bar.panels.button("edit.undo").isEnabled()
+    _add_box(session)
+    assert bar.panels.button("edit.undo").isEnabled() and not bar.panels.button("edit.redo").isEnabled()
+    assert bar.title.text() == "Untitled*"
+    qtbot.mouseClick(bar.panels.button("edit.undo"), Qt.MouseButton.LeftButton)
+    assert session.document.features == [] and bar.panels.button("edit.redo").isEnabled()
+    qtbot.mouseClick(bar.panels.button("edit.redo"), Qt.MouseButton.LeftButton)
+    assert len(session.document.features) == 1
+
+
+def test_app_bar_save_and_new(window, session, qtbot, tmp_path):
+    _add_box(session)
+    session.run("file.save", str(tmp_path / "a.jjcad"))
+    assert (tmp_path / "a.jjcad").exists()
+    assert window.region("app_bar").title.text() == "a.jjcad"
+    assert window.windowTitle().startswith("a.jjcad - ")
+    qtbot.mouseClick(window.region("app_bar").panels.button("file.new"), Qt.MouseButton.LeftButton)
+    assert session.document.features == [] and window.region("app_bar").title.text() == "Untitled"
+    session.run("file.open", str(tmp_path / "a.jjcad"))
+    assert [f.name for f in session.document.features] == ["Box1"]
+
+
+# -- workspace selector -----------------------------------------------------
+
+
+def test_workspace_selector_lists_workspaces_and_greys_out_future_ones(window, session):
+    selector = window.region("workspace_selector")
+    assert list(selector.actions) == ["design", "leather", "manufacture", "drawing", "simulate"]
+    assert selector.actions["design"].isEnabled() and selector.actions["design"].isChecked()
+    for wid in ("leather", "manufacture", "drawing", "simulate"):
+        assert not selector.actions[wid].isEnabled(), wid
+    assert selector.button.text() == "DESIGN" and session.workspace == "design"
+
+
+# -- toolbar ----------------------------------------------------------------
+
+
+def test_toolbar_shows_design_tabs(window):
+    toolbar = window.region("toolbar")
+    assert toolbar.tab_ids == ["solid", "surface", "mesh", "sheet_metal", "utilities"]
+    assert [toolbar.tabs.tabText(i) for i in range(toolbar.tabs.count())] == [
+        "Solid", "Surface", "Mesh", "Sheet Metal", "Utilities"
+    ]
+    assert toolbar.current_tab() == "solid"
+    toolbar.select_tab("mesh")
+    assert toolbar.current_tab() == "mesh" and toolbar.stack.currentIndex() == 2
+
+
+def _sample_plugin():
+    module = types.ModuleType("sample_ui_plugin")
+    calls = []
+
+    class SampleRegion(QWidget):
+        pass
+
+    class SamplePlugin(Plugin):
+        name = "sample_ui"
+
+        def activate(self, ctx):
+            ctx.register_command("sample.hello", "Hello", lambda session: calls.append(session), "Test", icon="bolt")
+            ctx.register_panel("sample.panel", "Sample", tab="solid", order=99)
+            ctx.add_to_panel("sample.panel", "sample.hello")
+            ctx.register_region("sample.dock", "right_dock", lambda s, p: SampleRegion(p), "Sample dock")
+            ctx.register_command("sample.dialog", "With dialog", lambda session: calls.append("ran"), "Test")
+            ctx.register_command_dialog("sample.dialog", lambda s, p: QLabel("dialog body", p))
+
+    module.PLUGIN = SamplePlugin()
+    module.calls = calls
+    return module
+
+
+def test_plugin_panel_item_becomes_toolbar_button_and_runs_with_session(window, session, manager, qtbot):
+    module = _sample_plugin()
+    manager.load_module(module)
+    qtbot.waitUntil(lambda: "sample.dock" in window.regions)  # host rebuilt on registry change
+    toolbar = window.region("toolbar")
+    row = toolbar.panel_row("solid")
+    assert [p.panel_id for p in row.panels] == ["sample.panel"]
+    button = row.button("sample.hello")
+    assert button is not None and button.text() == "Hello"
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+    assert module.calls == [session]
+
+    manager.unload("sample_ui")
+    qtbot.waitUntil(lambda: "sample.dock" not in window.regions)
+    assert window.region("toolbar").panel_row("solid").panels == []
+    assert "sample.dock" not in window.docks
+
+
+# -- browser ----------------------------------------------------------------
+
+
+def test_browser_lists_bodies_and_syncs_selection(window, session):
+    browser = window.region("browser")
+    assert browser.body_items() == []
+    _add_box(session)
+    items = browser.body_items()
+    assert [i.text(0) for i in items] == ["Body1"]
+    items[0].setSelected(True)
+    assert session.selection == ["Body1"]
+    session.set_selection([])
+    assert not items[0].isSelected()
+    assert browser.tree.topLevelItem(0).text(0) == "Untitled*"
+
+
+# -- timeline ---------------------------------------------------------------
+
+
+def test_timeline_shows_features_in_order(window, session):
+    timeline = window.region("timeline")
+    assert [m.text() for m in timeline.markers] == ["Empty history"]
+    _add_box(session)
+    session.push(AddFeature(session.document, FilletFeature("Fillet1", {"body": "Body1", "edges": ["E:Box1:front|Box1:top"], "radius": 2})))
+    assert [m.objectName() for m in timeline.markers] == ["marker:Box1", "marker:Fillet1"]
+    session.do_undo()
+    assert [m.objectName() for m in timeline.markers] == ["marker:Box1"]
+    assert all(not b.isEnabled() for b in timeline.transport.values())  # rollback is Phase 4
+
+
+# -- command dialogs --------------------------------------------------------
+
+
+def test_command_dialog_opens_and_closes(window, session, manager, qtbot):
+    module = _sample_plugin()
+    manager.load_module(module)
+    qtbot.waitUntil(lambda: "sample.dock" in window.regions)
+    dialogs = window.region("command_dialogs")
+    assert dialogs.active_command is None
+    session.invoke("sample.dialog")
+    assert module.calls == []  # the dialog opened instead of running the callback
+    assert dialogs.active_command == "sample.dialog"
+    assert dialogs.header_label.text() == "With dialog"
+    assert isinstance(dialogs.active_widget, QLabel) and dialogs.active_widget.text() == "dialog body"
+    qtbot.mouseClick(dialogs.close_button, Qt.MouseButton.LeftButton)
+    assert dialogs.active_command is None and dialogs.stack.currentWidget() is dialogs.empty
+    manager.unload("sample_ui")

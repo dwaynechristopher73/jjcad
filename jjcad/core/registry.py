@@ -1,8 +1,13 @@
-"""Registry of feature types and commands.
+"""Registry of feature types, commands and UI contributions.
 
-Everything that can appear in a history or a toolbar is registered here,
-always by an *owner* (a plugin name), so unloading a plugin removes exactly
-what it added. Built-in tools go through this registry too (rule 2).
+Everything that can appear in a history, a toolbar, a dock or a menu is
+registered here, always by an *owner* (a plugin name), so unloading a plugin
+removes exactly what it added. Built-in tools go through this registry too
+(rule 2).
+
+The registry is UI-agnostic: it stores strings and callables only. The ``ui``
+package reads it and builds Qt widgets; ``core`` never imports Qt (rule 1).
+Region and dialog factories are opaque callables that the UI invokes.
 """
 
 from __future__ import annotations
@@ -22,6 +27,79 @@ class CommandSpec:
     callback: Callable[..., Any]
     category: str = "General"
     owner: str = ""
+    icon: str = ""  # icon name, resolved by the UI (bundled Tabler icon name)
+    tooltip: str = ""
+    shortcut: str = ""  # Qt key sequence text, e.g. "Ctrl+S"
+
+
+@dataclass(frozen=True)
+class WorkspaceSpec:
+    id: str
+    label: str
+    owner: str = ""
+    enabled: bool = True  # disabled workspaces are listed greyed out
+    order: int = 0
+
+
+@dataclass(frozen=True)
+class ToolbarTabSpec:
+    id: str
+    label: str
+    workspace: str
+    owner: str = ""
+    order: int = 0
+
+
+@dataclass(frozen=True)
+class PanelSpec:
+    id: str
+    label: str
+    tab: str
+    owner: str = ""
+    order: int = 0
+
+
+@dataclass(frozen=True)
+class PanelItemSpec:
+    panel: str
+    command_id: str
+    owner: str = ""
+    order: int = 0
+
+
+# Slots the main window offers. A region is placed in exactly one slot.
+SLOTS = (
+    "app_bar",  # full-width strip at the top
+    "workspace_selector",  # left end of the toolbar row
+    "toolbar",  # rest of the toolbar row
+    "left_dock",
+    "center",  # the canvas; exactly one region
+    "overlay_top_right",  # drawn over the canvas (ViewCube)
+    "overlay_bottom",  # drawn over the canvas (navigation bar)
+    "bottom_dock",
+    "right_dock",
+)
+
+
+@dataclass(frozen=True)
+class RegionSpec:
+    """A UI region. ``factory(session, parent) -> widget``."""
+
+    id: str
+    slot: str
+    factory: Callable[..., Any]
+    label: str = ""
+    owner: str = ""
+    order: int = 0
+
+
+@dataclass(frozen=True)
+class CommandDialogSpec:
+    """A right-docked command dialog. ``factory(session, parent) -> widget``."""
+
+    command_id: str
+    factory: Callable[..., Any]
+    owner: str = ""
 
 
 class RegistryError(KeyError):
@@ -32,6 +110,30 @@ class Registry:
     def __init__(self) -> None:
         self._features: dict[str, tuple[type[Feature], str]] = {}
         self._commands: dict[str, CommandSpec] = {}
+        self._workspaces: dict[str, WorkspaceSpec] = {}
+        self._tabs: dict[str, ToolbarTabSpec] = {}
+        self._panels: dict[str, PanelSpec] = {}
+        self._panel_items: list[PanelItemSpec] = []
+        self._regions: dict[str, RegionSpec] = {}
+        self._dialogs: dict[str, CommandDialogSpec] = {}
+        self._listeners: list[Callable[[], None]] = []
+
+    # -- change notification ---------------------------------------------
+    def subscribe(self, callback: Callable[[], None]) -> None:
+        """Called after any registration or removal, so the UI can rebuild."""
+        self._listeners.append(callback)
+
+    def unsubscribe(self, callback: Callable[[], None]) -> None:
+        self._listeners = [c for c in self._listeners if c is not callback]
+
+    def _notify(self) -> None:
+        for callback in list(self._listeners):
+            callback()
+
+    @staticmethod
+    def _check_owner(kind: str, key: str, existing: Any, owner: str) -> None:
+        if existing is not None and existing.owner != owner:
+            raise ValueError(f"{kind} {key!r} already registered by {existing.owner!r}")
 
     # -- features ---------------------------------------------------------
     def register_feature(self, feature_cls: type[Feature], owner: str) -> None:
@@ -43,6 +145,7 @@ class Registry:
                 f"Feature type {type_name!r} already registered by {self._features[type_name][1]!r}"
             )
         self._features[type_name] = (feature_cls, owner)
+        self._notify()
 
     def feature_type(self, type_name: str) -> type[Feature]:
         try:
@@ -57,17 +160,18 @@ class Registry:
 
     # -- commands ---------------------------------------------------------
     def register_command(self, spec: CommandSpec) -> None:
-        if spec.id in self._commands and self._commands[spec.id].owner != spec.owner:
-            raise ValueError(
-                f"Command {spec.id!r} already registered by {self._commands[spec.id].owner!r}"
-            )
+        self._check_owner("Command", spec.id, self._commands.get(spec.id), spec.owner)
         self._commands[spec.id] = spec
+        self._notify()
 
     def command(self, command_id: str) -> CommandSpec:
         try:
             return self._commands[command_id]
         except KeyError:
             raise RegistryError(f"Unknown command {command_id!r}") from None
+
+    def has_command(self, command_id: str) -> bool:
+        return command_id in self._commands
 
     def commands(self, category: str | None = None) -> list[CommandSpec]:
         specs = sorted(self._commands.values(), key=lambda s: s.id)
@@ -76,17 +180,102 @@ class Registry:
     def run_command(self, command_id: str, *args: Any, **kwargs: Any) -> Any:
         return self.command(command_id).callback(*args, **kwargs)
 
+    # -- workspaces, toolbar tabs, panels ----------------------------------
+    def register_workspace(self, spec: WorkspaceSpec) -> None:
+        self._check_owner("Workspace", spec.id, self._workspaces.get(spec.id), spec.owner)
+        self._workspaces[spec.id] = spec
+        self._notify()
+
+    def workspaces(self) -> list[WorkspaceSpec]:
+        return sorted(self._workspaces.values(), key=lambda s: (s.order, s.id))
+
+    def workspace(self, workspace_id: str) -> WorkspaceSpec:
+        try:
+            return self._workspaces[workspace_id]
+        except KeyError:
+            raise RegistryError(f"Unknown workspace {workspace_id!r}") from None
+
+    def register_toolbar_tab(self, spec: ToolbarTabSpec) -> None:
+        self._check_owner("Toolbar tab", spec.id, self._tabs.get(spec.id), spec.owner)
+        self._tabs[spec.id] = spec
+        self._notify()
+
+    def toolbar_tabs(self, workspace: str | None = None) -> list[ToolbarTabSpec]:
+        tabs = sorted(self._tabs.values(), key=lambda s: (s.order, s.id))
+        return [t for t in tabs if workspace is None or t.workspace == workspace]
+
+    def register_panel(self, spec: PanelSpec) -> None:
+        self._check_owner("Panel", spec.id, self._panels.get(spec.id), spec.owner)
+        self._panels[spec.id] = spec
+        self._notify()
+
+    def panels(self, tab: str | None = None) -> list[PanelSpec]:
+        panels = sorted(self._panels.values(), key=lambda s: (s.order, s.id))
+        return [p for p in panels if tab is None or p.tab == tab]
+
+    def add_panel_item(self, spec: PanelItemSpec) -> None:
+        self._panel_items = [
+            i for i in self._panel_items if not (i.panel == spec.panel and i.command_id == spec.command_id)
+        ]
+        self._panel_items.append(spec)
+        self._notify()
+
+    def panel_items(self, panel: str) -> list[PanelItemSpec]:
+        items = [i for i in self._panel_items if i.panel == panel]
+        return sorted(items, key=lambda s: (s.order, s.command_id))
+
+    # -- regions and dialogs -----------------------------------------------
+    def register_region(self, spec: RegionSpec) -> None:
+        if spec.slot not in SLOTS:
+            raise ValueError(f"Unknown slot {spec.slot!r}; choose one of {', '.join(SLOTS)}")
+        self._check_owner("Region", spec.id, self._regions.get(spec.id), spec.owner)
+        self._regions[spec.id] = spec
+        self._notify()
+
+    def regions(self, slot: str | None = None) -> list[RegionSpec]:
+        regions = sorted(self._regions.values(), key=lambda s: (s.order, s.id))
+        return [r for r in regions if slot is None or r.slot == slot]
+
+    def region(self, region_id: str) -> RegionSpec:
+        try:
+            return self._regions[region_id]
+        except KeyError:
+            raise RegistryError(f"Unknown region {region_id!r}") from None
+
+    def register_command_dialog(self, spec: CommandDialogSpec) -> None:
+        self._check_owner("Command dialog", spec.command_id, self._dialogs.get(spec.command_id), spec.owner)
+        self._dialogs[spec.command_id] = spec
+        self._notify()
+
+    def command_dialog(self, command_id: str) -> CommandDialogSpec | None:
+        return self._dialogs.get(command_id)
+
     # -- ownership --------------------------------------------------------
     def unregister_owner(self, owner: str) -> None:
         self._features = {k: v for k, v in self._features.items() if v[1] != owner}
-        self._commands = {k: v for k, v in self._commands.items() if v.owner != owner}
+        for table in (self._commands, self._workspaces, self._tabs, self._panels, self._regions, self._dialogs):
+            for key in [k for k, v in table.items() if v.owner == owner]:
+                del table[key]
+        self._panel_items = [i for i in self._panel_items if i.owner != owner]
+        self._notify()
 
     def owners(self) -> set[str]:
-        return {v[1] for v in self._features.values()} | {c.owner for c in self._commands.values()}
+        owners = {v[1] for v in self._features.values()}
+        for table in (self._commands, self._workspaces, self._tabs, self._panels, self._regions, self._dialogs):
+            owners |= {v.owner for v in table.values()}
+        owners |= {i.owner for i in self._panel_items}
+        return owners
 
     def clear(self) -> None:
         self._features.clear()
         self._commands.clear()
+        self._workspaces.clear()
+        self._tabs.clear()
+        self._panels.clear()
+        self._panel_items.clear()
+        self._regions.clear()
+        self._dialogs.clear()
+        self._notify()
 
 
 registry = Registry()
