@@ -4,15 +4,24 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from jjcad.core import logging_setup
 from jjcad.core.plugins import plugin_manager
 from jjcad.core.session import Session
 from jjcad.ui.main_window import MainWindow
-from jjcad.ui.theme import DARK_STYLESHEET
+from jjcad.ui.theme import DARK_STYLESHEET, FONT_PT
 
-__all__ = ["DARK_STYLESHEET", "MainWindow", "run", "show_crash_dialog"]
+__all__ = ["DARK_STYLESHEET", "MainWindow", "apply_theme", "run", "show_crash_dialog"]
+
+
+def apply_theme(app: QApplication) -> None:
+    """Dark stylesheet plus a point-sized application font (see ``theme.FONT_PT``)."""
+    font = QFont(app.font())
+    font.setPointSize(FONT_PT)
+    app.setFont(font)
+    app.setStyleSheet(DARK_STYLESHEET)
 
 
 def show_crash_dialog(path: Path, exc: BaseException) -> None:
@@ -28,7 +37,7 @@ def show_crash_dialog(path: Path, exc: BaseException) -> None:
 def run(argv: list[str]) -> int:
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName("JJ CAD")
-    app.setStyleSheet(DARK_STYLESHEET)
+    apply_theme(app)
     logging_setup.install_crash_handler(show_crash_dialog)
     plugin_manager.load_all(logging_setup.user_plugins_dir())
     session = Session(plugin_manager.registry)

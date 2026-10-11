@@ -13,6 +13,7 @@ from jjcad.api import Session
 from jjcad.api.ui import Region, icon
 
 FEATURE_ICONS = {"Box": "cube", "Fillet": "vector"}
+MIN_HEIGHT = 44  # the strip is one row of markers; the dock adds its title bar
 
 
 class Timeline(Region):
@@ -50,7 +51,8 @@ class Timeline(Region):
         self.scroll.setWidget(self.strip)
         row.addWidget(self.scroll, 1)
         self.markers: list[QToolButton] = []
-        self.setFixedHeight(40)
+        self.setMinimumHeight(MIN_HEIGHT)
+        self.setMaximumHeight(MIN_HEIGHT)
         self.refresh()
 
     def on_session_event(self, event: str) -> None:

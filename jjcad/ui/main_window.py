@@ -6,6 +6,12 @@ plugin through the public API. The host reads the registry, calls each
 region factory, and places the widget in its slot. When the registry changes
 (a plugin loads or unloads) the window rebuilds.
 
+Layout, as in Fusion 360: the application bar and the toolbar row are
+fixed QToolBars that span the full window width at the top; the left and
+right docks sit below them; the timeline dock spans the full width at the
+bottom, below the side docks (both bottom corners belong to the bottom dock
+area).
+
 Slots (see ``core.registry.SLOTS``):
 
     app_bar              top strip
@@ -31,6 +37,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QSizePolicy,
+    QToolBar,
     QVBoxLayout,
     QWidget,
 )
@@ -49,6 +56,7 @@ DOCK_AREAS = {
 OVERLAY_SLOTS = ("overlay_top_right", "overlay_bottom")
 OVERLAY_MARGIN = 12
 DOCK_WIDTH = 280
+BOTTOM_DOCK_HEIGHT = 72
 
 
 class MainWindow(QMainWindow):
@@ -63,27 +71,29 @@ class MainWindow(QMainWindow):
         self.setDockOptions(
             QMainWindow.DockOption.AnimatedDocks | QMainWindow.DockOption.AllowNestedDocks
         )
+        # Bottom dock area (timeline) owns both bottom corners: it spans the
+        # full width under the side docks, as in Fusion.
+        self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.setCorner(Qt.Corner.BottomRightCorner, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.setCorner(Qt.Corner.TopLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.setCorner(Qt.Corner.TopRightCorner, Qt.DockWidgetArea.RightDockWidgetArea)
         self.resize(1440, 900)
 
-        central = QWidget()
-        central.setObjectName("central")
-        self._column = QVBoxLayout(central)
-        self._column.setContentsMargins(0, 0, 0, 0)
-        self._column.setSpacing(0)
-
+        # The two top rows are fixed toolbars: QMainWindow lays toolbars out
+        # above the dock areas, so they span the full width.
         self._app_bar_row = self._row("app_bar")
         self._toolbar_row = self._row("toolbar_row")
+        self._app_bar_toolbar = self._fixed_toolbar("app_bar_toolbar", self._app_bar_row)
+        self.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
+        self._toolbar_toolbar = self._fixed_toolbar("toolbar_row_toolbar", self._toolbar_row)
+
         self._canvas_host = QWidget()
         self._canvas_host.setObjectName("canvas_host")
         self._canvas_host.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._canvas_layout = QVBoxLayout(self._canvas_host)
         self._canvas_layout.setContentsMargins(0, 0, 0, 0)
         self._canvas_host.installEventFilter(self)
-
-        self._column.addWidget(self._app_bar_row)
-        self._column.addWidget(self._toolbar_row)
-        self._column.addWidget(self._canvas_host, 1)
-        self.setCentralWidget(central)
+        self.setCentralWidget(self._canvas_host)
         self.statusBar().showMessage(f"JJ CAD {__version__}")
 
         session.ui = self
@@ -111,10 +121,22 @@ class MainWindow(QMainWindow):
     def _row(name: str) -> QWidget:
         row = QWidget()
         row.setObjectName(name)
+        row.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         layout = QHBoxLayout(row)
         layout.setContentsMargins(6, 2, 6, 2)
         layout.setSpacing(4)
         return row
+
+    def _fixed_toolbar(self, name: str, content: QWidget) -> QToolBar:
+        bar = QToolBar(name, self)
+        bar.setObjectName(name)
+        bar.setMovable(False)
+        bar.setFloatable(False)
+        bar.setAllowedAreas(Qt.ToolBarArea.TopToolBarArea)
+        bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
+        bar.addWidget(content)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
+        return bar
 
     def _schedule_rebuild(self) -> None:
         if not self._rebuild_pending and shiboken6.isValid(self):
@@ -196,6 +218,8 @@ class MainWindow(QMainWindow):
             self.docks[spec.id] = dock
             if spec.slot in ("left_dock", "right_dock"):
                 self.resizeDocks([dock], [DOCK_WIDTH], Qt.Orientation.Horizontal)
+            else:
+                self.resizeDocks([dock], [BOTTOM_DOCK_HEIGHT], Qt.Orientation.Vertical)
         else:
             raise ValueError(f"Unknown slot {spec.slot!r}")
 

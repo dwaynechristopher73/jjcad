@@ -207,3 +207,48 @@ def test_command_dialog_opens_and_closes(window, session, manager, qtbot):
     qtbot.mouseClick(dialogs.close_button, Qt.MouseButton.LeftButton)
     assert dialogs.active_command is None and dialogs.stack.currentWidget() is dialogs.empty
     manager.unload("sample_ui")
+
+
+# -- layout (Fusion 360 arrangement) ------------------------------------------
+
+
+def _rect_in_window(window, widget):
+    return widget.rect().translated(widget.mapTo(window, widget.rect().topLeft()))
+
+
+def test_top_rows_span_full_width_above_the_docks(window, qtbot):
+    qtbot.waitUntil(lambda: window.region("toolbar").isVisible())
+    app_bar = _rect_in_window(window, window.region("app_bar"))
+    toolbar = _rect_in_window(window, window.region("toolbar"))
+    selector = _rect_in_window(window, window.region("workspace_selector"))
+    width = window.width()
+    # app bar is the first row, toolbar row the second; both span the window
+    assert app_bar.top() < 8 and app_bar.width() > width - 24
+    assert toolbar.top() >= app_bar.bottom()
+    assert selector.left() < 16 and selector.top() >= app_bar.bottom()
+    assert toolbar.right() > width - 24
+    # side docks start below the toolbar row, never beside it
+    for region_id in ("browser", "command_dialogs"):
+        dock = _rect_in_window(window, window.docks[region_id])
+        assert dock.top() >= toolbar.bottom(), region_id
+    browser = _rect_in_window(window, window.docks["browser"])
+    command = _rect_in_window(window, window.docks["command_dialogs"])
+    assert browser.left() < 8 and command.right() > width - 8
+
+
+def test_timeline_spans_bottom_below_side_docks(window, qtbot):
+    qtbot.waitUntil(lambda: window.docks["timeline"].isVisible())
+    timeline = _rect_in_window(window, window.docks["timeline"])
+    browser = _rect_in_window(window, window.docks["browser"])
+    command = _rect_in_window(window, window.docks["command_dialogs"])
+    assert timeline.width() > window.width() - 8
+    assert timeline.top() >= browser.bottom() - 1 and timeline.top() >= command.bottom() - 1
+    assert timeline.bottom() <= window.statusBar().geometry().top() + 1
+
+
+def test_timeline_has_visible_height_when_empty(window, session, qtbot):
+    assert session.document.features == []
+    qtbot.waitUntil(lambda: window.docks["timeline"].isVisible())
+    region = window.region("timeline")
+    assert region.height() >= 40
+    assert window.docks["timeline"].height() >= region.height() + 16  # title bar plus strip

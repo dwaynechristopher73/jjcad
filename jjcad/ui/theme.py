@@ -12,8 +12,15 @@ TEXT_DIM = "#8c8c8c"
 ACCENT = "#2f8fd8"  # Fusion-like blue for selection and the active tab
 ACCENT_HOVER = "#45a0e6"
 
+# Font sizes are in points, never pixels. A pixel-size font reports
+# pointSize() == -1, and the Windows style derives the dock title font from
+# pointSize(), which produced "QFont::setPointSize: Point size <= 0 (-1)"
+# at launch (same mechanism as QTBUG-3555).
+FONT_PT = 9
+SMALL_FONT_PT = 8
+
 DARK_STYLESHEET = f"""
-QMainWindow, QWidget {{ background-color: {BG_BASE}; color: {TEXT}; font-size: 12px; }}
+QMainWindow, QWidget {{ background-color: {BG_BASE}; color: {TEXT}; font-size: {FONT_PT}pt; }}
 QToolTip {{ background-color: {BG_RAISED}; color: {TEXT}; border: 1px solid {BORDER}; }}
 
 QDockWidget {{ background-color: {BG_PANEL}; titlebar-close-icon: none; titlebar-normal-icon: none; }}
@@ -58,9 +65,10 @@ QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QStatusBar {{ background-color: {BG_PANEL}; border-top: 1px solid {BORDER}; }}
 QSplitter::handle {{ background-color: {BORDER}; }}
 QLabel#dim {{ color: {TEXT_DIM}; }}
-QWidget#app_bar {{ background-color: {BG_PANEL}; border-bottom: 1px solid {BORDER}; }}
-QWidget#toolbar_row {{ background-color: {BG_PANEL}; border-bottom: 1px solid {BORDER}; }}
+QToolBar {{ background-color: {BG_PANEL}; border: none; border-bottom: 1px solid {BORDER}; padding: 0; spacing: 0; }}
+QToolBar::separator {{ width: 0; }}
+QWidget#app_bar, QWidget#toolbar_row {{ background-color: {BG_PANEL}; }}
 QWidget#panel {{ background-color: transparent; }}
-QLabel#panel_label {{ color: {TEXT_DIM}; font-size: 11px; }}
+QLabel#panel_label {{ color: {TEXT_DIM}; font-size: {SMALL_FONT_PT}pt; }}
 QFrame#panel_separator {{ background-color: {BORDER}; }}
 """

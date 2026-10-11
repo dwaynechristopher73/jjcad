@@ -9,7 +9,7 @@ from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
 from jjcad.ui.main_window import MainWindow
-from jjcad.ui.theme import DARK_STYLESHEET
+from jjcad.ui.app import apply_theme
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def session(manager):
 
 @pytest.fixture
 def window(qtbot, qapp, session):
-    qapp.setStyleSheet(DARK_STYLESHEET)
+    apply_theme(qapp)
     window = MainWindow(session)
     qtbot.addWidget(window)
     window.resize(1280, 800)
