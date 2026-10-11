@@ -28,13 +28,27 @@
 - Tests: **160 passed** on the Windows GitHub Actions runner (run 19, commit `9fba21a`, `160 passed in 87.60s`, zero skips; screenshot artifact https://github.com/dwaynechristopher73/jjcad/actions/runs/38159579708/artifacts/11709334979). Linux dev container under Xvfb: 160 passed; offscreen: 116 passed, 44 viewer tests skipped (never on win32).
 - Third hands-on check **passed** by Dwayne on Windows at commit `f2c9dd8` (160 passed). Chunk 2 is done.
 
+### Chunk 3: selection, thumbnail, STEP open, benchmark (branch `claude/exciting-hamilton-xadj63`, from `f2c9dd8`)
+
+- Tests: **__COUNT__ passed** on the Windows GitHub Actions runner (run __RUN__, commit `__SHA__`, `__SUMMARY__`, zero skips). Linux dev container under Xvfb: __COUNT__ passed. Each of the four items is its own commit (`569a920` selection, `3243f27` thumbnail, `91c615b` STEP, `744fba4` benchmark measurement run, then the threshold commit).
+- **Selection.** A left click selects the most specific element under the cursor (vertex over edge over face, 4 logical px tolerance scaled by the display ratio); Ctrl + click adds or removes; a click on empty space or Esc clears (Esc clears an armed navigation mode first). Selection happens on release within a 3 px slop, so a left drag selects nothing (box selection is chunk 4). Hover is pale blue (110, 190, 255), selected is Fusion blue (0, 150, 215), edges 3 px wide, vertices as large markers. The OCCT selection and `Session.selection` stay in step both ways: a view pick writes stable IDs, a browser body click highlights the whole body, `select.clear` and external `set_selection` show in the view. Selection filter API: `session.view.set_selection_filter({"face","edge","vertex","body"})`; no toolbar control yet (Dwayne's answer). The status bar shows the selection count (`status:selection`).
+- **Thumbnail.** Save and Save As store a 256 x 256 PNG of the model in the current orientation, fitted, without the ViewCube. Saving leaves the view alone: the test proves the camera and the canvas pixels are the same before and after a real click on Save, with no differing frame in between. Found and fixed on the way: `Session.save` used to send the `"document"` event, which made the viewer refit on every save; it now sends only `"dirty"`, and the viewer refits only when a different document object is shown.
+- **STEP open (view only).** Open accepts `.jjcad`, `.step` and `.stp` in one dialog; `python -m jjcad <file>` opens a file at launch. The file is read and validated in a worker process (`python -m jjcad --step-worker <file> <dir>`, `jjcad.kernel.step_worker`) on a background thread; the shell polls it every 50 ms, so the window keeps responding (tested with real clicks during a deliberately slow read). A bad file, a worker crash (tested with a real access violation in the worker) or a timeout each become one message box; the app is untouched. Lengths come in as millimetres: an inch file is scaled by 25.4 (tested with an OCCT-written inch file and with `tests/data/inch_box.step`, a hand-written AP214 file from `make_step_fixture.py`, not produced by OCCT). Multiple solids become `Body1`, `Body2`... Imported bodies get ordinal element names (`F:inch_box:f1`), so hover and selection work on them. The document is view-only: title `name.step (view only)`, Save and Save As disabled, `Session.save` refuses. Phase 4 reuses `core.importers.read_step_validated`.
+- **STEP time limit: 30 minutes** (`core.importers.DEFAULT_TIMEOUT_S`). A STEP read is one blocking OCCT call with no progress to watch, so a tight limit would cut off a large assembly; 30 minutes only catches a hung worker (the NIST assemblies read in well under a minute). It is a parameter for Phase 4.
+- **Worker launch when packaged.** The worker is `sys.executable -m jjcad --step-worker`. When the app is frozen into a Windows executable (Phase 14), `sys.executable` is that executable and `-m` does not exist, so `importers.worker_command` switches to `<app.exe> --step-worker ...`; `jjcad.__main__` dispatches the flag before any Qt import either way, and the frozen command line is unit-tested. What will still need checking at Phase 14: that the packaged entry point receives argv unchanged and that the worker process is not blocked by a single-instance guard, if the installer adds one.
+- **Benchmark.** `python -m jjcad --benchmark` (or `view.benchmark`) loads a deterministic 1,002,528-triangle terrain mesh (`kernel.meshes`, about 2 s to build) as an `AIS_Triangulation`, fits it and shows the frame-rate label (`status:fps`, "1,002,528 tris · 48 fps", refreshed four times a second from the frames painted in the last second). The label is hidden by default; `view.fps` toggles it (Dwayne's answer 8). The timed test (`tests/ui/test_benchmark.py`) orbits, zooms and pans with real input and measures frames per second from the canvas's own frame counter.
+- **Benchmark figures and threshold.** Windows runner (Mesa llvmpipe 26.2.4, 4 vCPU): __BENCH_WIN__. Linux dev container (llvmpipe, 4 cores): orbit 7.1 fps, worst frame 182 ms. Threshold for software renderers (llvmpipe, GDI, softpipe, "Microsoft"): **__MIN_SW__ fps** mean and no frame over __MAX_SW__ s, set from the Windows runner's figure as asked; for hardware renderers **30 fps** mean and no frame over 0.5 s, so the same test is a real smoothness check on the RTX 3060 Ti. Every run writes its figure to `test-output/benchmark.txt` (in the `screenshots-windows` artifact) and prints it in the pytest output.
+- **Status bar at 1366 x 768** (`tests/ui/test_status_bar.py`): with a long hover ID, "2 faces, 1 edge selected", the frame-rate label and the renderer name all showing, the labels are inside the status bar, unclipped (text width within each label) and non-overlapping, and the message has room before the first label.
+- The native file dialogs (Open, Save As) cannot be driven by test input; the tests run the same commands with a path, and one test stubs the dialog function to prove the Open button reaches it with the combined filter.
+- Hands-on check: pending (see the checklist in the chunk 3 report).
+
 ### Approved Phase 1 plan
 
 | # | Chunk | Status |
 |---|---|---|
 | 1 | Plugin API 1.1 (UI registrations) + shell host window with six regions: app bar, workspace selector, toolbar tabs and panels, browser, timeline, command dialogs | **Done** |
 | 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | **Done** |
-| 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | Next |
+| 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | **Done** (hands-on pending) |
 | 4 | Marking menu (right-click radial), S-key command search, shortcuts from `CommandSpec`, dock layout save and restore, STATUS update | Pending |
 
 The ROADMAP's "smooth navigation on a one-million-triangle model" criterion is chunk 3 (benchmark scene, FPS readout, timed test, hands-on step).
@@ -100,13 +114,16 @@ Chunk 2 answers:
 - Timeline transport buttons (first, previous, play, next, last) are present but disabled; rollback is Phase 4.
 - Keyboard shortcuts are declared on commands (`view.fit` is F6) but not yet bound to the window (chunk 4).
 - Dock layout and window size are not saved between runs yet (chunk 4); every launch fits the window to the screen afresh.
-- Thumbnail in `.jjcad` is still the placeholder PNG until chunk 3.
-- Hovering shows the element ID in the status bar (left) and OCCT's own dynamic highlight outlines the face; selection is chunk 3.
+- Thumbnail in `.jjcad` is the placeholder PNG only when saved headless (no viewer).
+- Box (window) selection by left drag and a selection-filter toolbar control are not built yet (chunk 4 and later).
+- A view-only STEP document cannot be saved; importing STEP into the history is Phase 4.
+- Imported bodies have ordinal element names (`F:part:f3`) that are not stable across re-imports; Phase 4 decides naming for imports.
+- OCCT occasionally prints `TKOpenGl ... glBufferData ... GL_INVALID_VALUE` / `VBO creation ... failed` to the console in one particular test ordering in the Linux container; it is not a Qt warning, fails nothing and does not appear in the full suite run. Watch for it on Windows.
 - Body shading uses OCCT's default material with the viewer's default lights in gamma space; a Fusion-like environment look is for later.
-- `QOpenGLWidget` adds one composited blit per frame; the one-million-triangle benchmark in chunk 3 measures the cost.
+- `QOpenGLWidget` adds one composited blit per frame; the benchmark figures above include it.
 - On the native `windows` platform in CI, test windows open briefly on the runner's desktop session; harmless, but the run is not headless there.
 - Phase 0 items still open: `load(path, regenerate=False)` bodies have no element names; fillet on a tangent edge reports OCCT's own error text.
 
 ## Next step
 
-**Phase 1 chunk 3** (branch `claude/exciting-hamilton-xadj63`, from `f2c9dd8`): face/edge/vertex selection with highlighting, real thumbnail on save, view-only STEP open validated in a subprocess, the one-million-triangle benchmark scene with FPS readout and a timed navigation test. State the plan and wait for approval.
+Wait for Dwayne's chunk 3 hands-on check (selection, thumbnail, STEP open, benchmark frame rate on the RTX 3060 Ti). Then **Phase 1 chunk 4**: marking menu, S-key command search, shortcuts from `CommandSpec`, dock layout save and restore, box selection. State the plan and wait for approval.

@@ -29,8 +29,13 @@ from tests.ui.conftest import OUTPUT_DIR, png_to_image
 from tests.ui.test_viewer import _foreground_fraction
 
 MIN_FPS_HARDWARE = 30.0
-MIN_FPS_SOFTWARE = 0.5  # measurement run: set from the Windows runner's figure
-MAX_FRAME_S_SOFTWARE = 10.0
+# Software threshold set from the Windows runner's measurement (run 23, Mesa
+# llvmpipe 26.2.4, 4 vCPU): orbit 4.8 fps, zoom 5.4, pan 6.3, worst frame
+# 250 ms. Half the slowest figure rounded down absorbs runner variance; the
+# frame cap is four times the worst frame seen. A stall or a dropped frame
+# path fails; ordinary runner noise does not.
+MIN_FPS_SOFTWARE = 2.0
+MAX_FRAME_S_SOFTWARE = 1.0
 MAX_FRAME_S_HARDWARE = 0.5
 MOVES = 30
 SOFTWARE_RENDERERS = ("llvmpipe", "softpipe", "swrast", "gdi generic", "microsoft", "software", "mesa")
