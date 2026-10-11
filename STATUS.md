@@ -4,7 +4,7 @@
 
 **Phase 0: Foundations** — merged to `main` 2026-10-11. 78 tests, green in GitHub Actions on `windows-latest`, Python 3.12. Hands-on check passed by Dwayne on Windows.
 
-## Phase 1: Shell and viewer (in progress, branch `claude/peaceful-pasteur-95iikw`)
+## Phase 1: Shell and viewer (in progress, branches `claude/peaceful-pasteur-95iikw` then `claude/hopeful-knuth-emu1hk`)
 
 ### Chunk 1 complete: shell host and UI registration API
 
@@ -16,20 +16,27 @@
   5. Those tests first failed on Windows (15 then 17 failures) because the shared fixture simulated a 1600 x 1000 screen larger than the real display; fixed by sizing test windows from the real screen (see decisions).
   3. `QFont::setPointSize: Point size <= 0 (-1)` at launch: caused by `font-size: 12px` in the stylesheet (a pixel-size font reports `pointSize()` -1, which the Windows style uses for dock titles, QTBUG-3555). Fonts are now point-sized; a launch test asserts zero Qt warnings. Dwayne's first Windows run of that test failed on the *offscreen* platform's own font-database message, so the suite now runs on the native `windows` platform on win32 (real dock title painting) and passes there in CI. Confirmed by Dwayne on Windows: 106 passed, no QFont warning, toolbar layout correct.
 
+### Chunk 2 complete: OCCT viewer
+
+- Tests: **154 passed** on the Windows GitHub Actions runner (run 15, commit `52cf827`), Mesa llvmpipe for OpenGL. Linux dev container under Xvfb: 154 passed. On win32 a skipped viewer, picking or screenshot test fails the run (`tests/conftest.py`).
+- Hands-on check: pending (see the checklist Dwayne was given).
+
 ### Approved Phase 1 plan
 
 | # | Chunk | Status |
 |---|---|---|
 | 1 | Plugin API 1.1 (UI registrations) + shell host window with six regions: app bar, workspace selector, toolbar tabs and panels, browser, timeline, command dialogs | **Done** |
-| 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | Next |
-| 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout | Pending |
+| 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | **Done** (hands-on pending) |
+| 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | Next |
 | 4 | Marking menu (right-click radial), S-key command search, shortcuts from `CommandSpec`, dock layout save and restore, STATUS update | Pending |
 
-Viewer embedding: a plain `QWidget` with `WA_NativeWindow`, `WA_PaintOnScreen`, `WA_NoSystemBackground`; `winId()` wrapped in `WNT_Window` and handed to a `V3d_View` on an `OpenGl_GraphicDriver`. Canvas is the central widget and never docks. Event positions are multiplied by `devicePixelRatio`.
+The ROADMAP's "smooth navigation on a one-million-triangle model" criterion is chunk 3 (benchmark scene, FPS readout, timed test, hands-on step).
+
+Viewer embedding (as built): ``ViewerWidget`` is a plain `QWidget` with `WA_NativeWindow`, `WA_PaintOnScreen`, `WA_NoSystemBackground` and `paintEngine()` returning None; its `winId()` is wrapped in `WNT_Window` (Windows) or `Xw_Window` (Linux dev) and handed to a `V3d_View` on an `OpenGl_GraphicDriver`. The canvas is the central widget and never docks. Mouse positions are multiplied by `devicePixelRatioF()`. Fallback if this ever fails on a machine: `QOpenGLWidget` with an `Aspect_NeutralWindow` and the widget's own GL context passed to `SetWindow` (OCCT's Qt sample pattern); not needed so far.
 
 Dwayne's answers to the plan's open questions:
 
-1. **Branch:** use the assigned branch `claude/peaceful-pasteur-95iikw`, no `phase-1-shell-viewer` branch.
+1. **Branch:** use the assigned branch `claude/peaceful-pasteur-95iikw`, no `phase-1-shell-viewer` branch. Chunk 2 continued on the session branch `claude/hopeful-knuth-emu1hk`, created from the chunk 1 tip.
 2. **STEP in Phase 1:** view-only open (bodies shown, not in history, not saved). Still run the validity check on the loaded shape. Write the loader so Phase 4 can reuse it.
 3. **Workspaces:** Design, plus greyed placeholders for Leather, Manufacture, Drawing, Simulate, all registered through the plugin API.
 4. **Icons:** bundle Tabler Icons, tinted for the dark theme, licence file included.
@@ -37,34 +44,55 @@ Dwayne's answers to the plan's open questions:
 6. **Display scale:** Dwayne's monitor is at 100 percent. Test picking at 100, 125 and 150 percent regardless.
 7. **Mesa in CI:** approved for CI only. Pin a specific Mesa release and verify its checksum.
 
+Chunk 2 answers:
+
+8. **ViewCube registration:** API 1.2.0 `register_view_decoration` (the cube is drawn inside the OCCT view, not as a Qt widget).
+9. **Mouse mapping:** middle drag pans, Shift + middle drag orbits, wheel zooms about the cursor, left button reserved for selection (chunk 3); the navigation bar arms orbit/pan/zoom modes for the left button, Esc clears.
+10. **`--sample`** launch flag approved: `python -m jjcad --sample` opens the box-with-fillet sample part.
+11. **Mesa 26.2.4** (pal1000/mesa-dist-win, release-msvc) with the hash computed from the download; CI only.
+12. **Linux container** tests run under Xvfb (xcb) and skip without a display; on win32 any such skip fails the run.
+13. **Screenshot test on a real GPU:** the comparison is renderer-tolerant (silhouette and coarse colour regions) rather than forcing software rendering, so the same golden must pass on the NVIDIA card. See decisions.
+14. **GPU readout:** OpenGL vendor, renderer and version are logged at startup (`jjcad.ui.viewer.scene`, INFO) and the renderer name sits at the right end of the status bar.
+
 ### Decisions made in Phase 1 so far
 
 - **Plugin API 1.1.0** (minor bump, no deprecations): `Session`; `icon`, `tooltip`, `shortcut` on `CommandSpec`; `register_workspace`, `register_toolbar_tab`, `register_panel`, `add_to_panel`, `register_region`, `register_command_dialog`. All owner-tracked; `unregister_owner` strips them.
+- **Plugin API 1.2.0** (chunk 2, minor bump): `register_view_decoration(id, factory, order)`. A decoration is built by the canvas when its scene starts, `factory(session, scene)`, and may offer `teardown()`. `Session.set_document(doc)` and the `"view"` session event (navigation mode changed, renderer ready) were added.
 - **`jjcad.api.ui`** is the Qt-facing half of the API (`Region`, `CommandButton`, `icon`, `theme`). Headless plugins never import Qt. UI plugins import only `jjcad.api` and `jjcad.api.ui`.
 - **UI-invoked commands take the `Session`** as their only positional argument. `Session.invoke()` opens the command's registered dialog if it has one, otherwise calls the callback. Phase 0's `solid.box` and `solid.fillet` keep their programmatic signatures and are not placed on the toolbar until Phase 4 gives them dialogs.
-- **Session events** (`document`, `history`, `selection`, `dirty`, `workspace`) are how regions refresh; `core` never imports Qt.
-- **Main window is a host of slots** (`app_bar`, `workspace_selector`, `toolbar`, `left_dock`, `center`, `overlay_top_right`, `overlay_bottom`, `bottom_dock`, `right_dock`) and rebuilds from the registry when a plugin loads or unloads. Region factories are `factory(session, parent) -> QWidget`.
+- **Session events** (`document`, `history`, `selection`, `dirty`, `workspace`, `view`) are how regions refresh; `core` never imports Qt.
+- **Subscriber removal compares by equality.** `Session.unsubscribe` and `Registry.unsubscribe` used identity; a bound method is a new object on each access, so regions never unsubscribed and torn-down widgets kept receiving events (surfaced when the viewer rebuilt). Fixed in chunk 2 with a test.
+- **Main window is a host of slots** (`app_bar`, `workspace_selector`, `toolbar`, `left_dock`, `center`, `overlay_top_right`, `overlay_bottom`, `bottom_dock`, `right_dock`) and rebuilds from the registry when a plugin loads or unloads. Region factories are `factory(session, parent) -> QWidget`. Overlay widgets sit outside any layout, so the host sizes them to their `sizeHint` and anchors them (chunk 2 fix).
 - **App bar buttons are panels** under the pseudo-tab `app_bar` (workspace `""`), so any plugin can add a button there with `add_to_panel`.
 - **Panels with no items are hidden**; an empty tab shows "No tools in this tab yet".
 - **Window size on launch:** `MainWindow.fit_to_screen()` prefers 1440 x 900, bounded to the available screen area less an 8 px margin, centred. `MainWindow(session, available_geometry=QRect)` lets tests simulate a display.
 - **Layout tests never depend on the real display size.** The shared UI fixture sizes the window from the real available screen. A simulated screen (`tests/ui/conftest.py::simulated_screen`) is clamped to the real one: it may be smaller than the display, never larger, because the native Windows window manager clamps oversized windows and Qt warns (the GitHub runner's display is only about 1044 px wide; Dwayne's is 1366 x 768).
 - **Windows Actions is the evidence.** A change is done only when the Windows runner is green; Linux container results are not reported as proof.
 - **Theme:** colours in `jjcad/ui/theme.py`; font sizes in points only (see fix 3). Tabler Icons v3.31.0 subset in `jjcad/ui/assets/tabler`, MIT licence alongside.
-- **Qt test platform per OS** (`tests/conftest.py`): native `windows` on win32 so tests exercise the real window system and style; `offscreen` elsewhere. `QT_QPA_PLATFORM` overrides. CI no longer forces offscreen.
-- **Platform noise is scoped**: the offscreen plugin's own messages (`propagateSizeHints`, `raise`, `QFontDatabase: Cannot find font directory`) are ignored only when offscreen is in use, through a per-test `qt_log_ignore` marker. Nothing is ignored on Windows; font warnings are never blanket-ignored.
-- **Linux dev container** can run the whole suite (Python 3.12 venv, `cadquery-ocp` Linux wheel, offscreen Qt). Windows remains the target; CI runs on Windows only.
+- **Qt test platform per OS** (`tests/conftest.py`): native `windows` on win32 so tests exercise the real window system and style; `xcb` on Linux when `DISPLAY` is set (Xvfb in the dev container, which gives OCCT a real GL window); `offscreen` otherwise. `QT_QPA_PLATFORM` overrides. CI no longer forces offscreen.
+- **Platform noise is scoped**: the offscreen plugin's own messages (`propagateSizeHints`, `raise`, `setParent`, `QFontDatabase: Cannot find font directory`) are ignored only when offscreen is in use, through a per-test `qt_log_ignore` marker. Nothing is ignored on Windows; font warnings are never blanket-ignored.
+- **Linux dev container** can run the whole suite (Python 3.12 venv, `cadquery-ocp` Linux wheel, Xvfb + Mesa for the viewer: `QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1366x768x24" python -m pytest`). Windows remains the target; CI runs on Windows only.
+- **Viewer architecture (chunk 2):** `jjcad/ui/viewer/scene.py` is a Qt-free `Scene` over `V3d_Viewer`/`V3d_View`/`AIS_InteractiveContext` (bodies as `AIS_Shape` with face selection active, fit, standard views, orbit/pan/zoom, `pick(px, py)` returning a stable element ID through the body's `NameMap`, `dump(w, h)` to PNG via `ToPixMap`, renderer diagnostics via `DiagnosticInformation`). `ViewerWidget` wraps it as the `canvas` region and is `session.view`. Standard views are the OCCT `Zup_*` orientations; "home" is `Zup_AxoRight`. Colours use `Quantity_TOC_sRGB` (OCCT treats `TOC_RGB` as linear and would lighten them).
+- **Picking reports faces by stable ID** (`F:Box1:top`), resolved from the `StdSelect_BRepOwner` sub-shape through the body's `NameMap`. Front view looks at OCCT's `left` (-Y) box face; the tests encode that.
+- **Screenshot comparison is renderer-tolerant** (`tests/ui/imagecompare.py`): silhouette IoU >= 0.97 against the flat background plus a 16 x 12 grid of mean colours within 40 per cell and 12 on average. Chosen over forcing software rendering because the test must also prove Dwayne's NVIDIA driver draws the scene correctly, and per-pixel equality would tie the golden to one driver's anti-aliasing and gamma. The golden was produced on Mesa llvmpipe; `JJCAD_UPDATE_GOLDEN=1` rewrites it (say so in the commit). A companion test proves a wrong view or zoom still fails.
+- **Picking at display scale** runs `tests/ui/_pick_at_scale.py` in a subprocess per scale (`QT_SCALE_FACTOR` 1, 1.25, 1.5) with the real host window, docks hidden so the canvas fits a small runner display; the parent asserts the device pixel ratio, the native window size and the picked IDs, and that no Qt warning was printed.
+- **CI Mesa:** `mesa3d-26.2.4-release-msvc.7z` from pal1000/mesa-dist-win, SHA-256 `351fc8c8b695878ffb3eaa044b3ead08672a48b1a045e3c3e3975811df0f6695` (computed from the download on 2026-10-11; the project publishes no hashes), `opengl32.dll`, `libgallium_wgl.dll` and `dxil.dll` copied next to `python.exe` and into `Scripts`, archive cached. `GALLIUM_DRIVER=llvmpipe`. On failure `test-output/` (actual screenshot and silhouette diff) is uploaded as an artifact.
+- **Two GPUs on Dwayne's PC** (NVIDIA RTX 3060 Ti and AMD Radeon integrated). Windows picks the GPU per executable; a Python process may land on the integrated one. To force NVIDIA: Windows Settings > System > Display > Graphics > Add desktop app > browse to the venv's `python.exe` (and `pythonw.exe`) > Options > High performance; or NVIDIA Control Panel > Manage 3D settings > Program Settings > add `python.exe` > "High-performance NVIDIA processor". The status bar shows which renderer is in use; the startup log line `OpenGL vendor=... renderer=... version=...` records it.
 
 ### Known issues and shortcuts
 
-- The canvas slot shows "No canvas region registered" until chunk 2. Three of the nine regions (canvas, ViewCube, navigation bar) do not exist yet.
 - Toolbar tabs Solid, Surface, Mesh, Sheet Metal, Utilities exist but are empty until later phases register commands.
 - Timeline transport buttons (first, previous, play, next, last) are present but disabled; rollback is Phase 4.
-- Keyboard shortcuts are declared on commands but not yet bound to the window (chunk 4).
+- Keyboard shortcuts are declared on commands (`view.fit` is F6) but not yet bound to the window (chunk 4).
 - Dock layout and window size are not saved between runs yet (chunk 4); every launch fits the window to the screen afresh.
 - Thumbnail in `.jjcad` is still the placeholder PNG until chunk 3.
+- Hovering shows the element ID in the status bar; highlighting and selection are chunk 3.
+- The navigation bar is an opaque native child window (a translucent overlay is not possible over a native GL window on Windows).
+- ViewCube clicks animate in OCCT's fixed loop (about 0.4 s, blocking input for that time).
+- Body shading uses OCCT's default material with the viewer's default lights; a Fusion-like environment look is for later.
 - On the native `windows` platform in CI, test windows open briefly on the runner's desktop session; harmless, but the run is not headless there.
 - Phase 0 items still open: `load(path, regenerate=False)` bodies have no element names; fillet on a tangent edge reports OCCT's own error text.
 
 ## Next step
 
-**Phase 1 chunk 2: OCCT viewer.** Add `jjcad/ui/viewer/` (native-window `ViewerWidget`, Qt-free `Scene` wrapper over V3d/AIS), a built-in `viewer` plugin registering the `canvas`, `viewcube` and `navbar` regions and the view commands (fit, home, six standard views, orbit/pan/zoom modes); CI step that downloads a pinned Mesa `opengl32.dll` with checksum verification and runs with `QT_QPA_PLATFORM=windows`; tests: viewer opens with a box and renders a non-blank frame, picking at a known pixel returns `F:Box1:top` at 100, 125 and 150 percent scale, screenshot of the reference scene matches `tests/golden/viewer/reference_scene.png` within tolerance. Show pytest output, then stop for Dwayne's hands-on check (orbit, pan, zoom, fit, ViewCube, navigation bar, resize without flicker).
+Wait for Dwayne's chunk 2 hands-on check (orbit, pan, zoom, fit, ViewCube, navigation bar, resize, hover IDs, NVIDIA renderer). Then **Phase 1 chunk 3**: face/edge/vertex selection with highlighting, real thumbnail on save, view-only STEP open validated in a subprocess, the one-million-triangle benchmark scene with FPS readout and a timed navigation test. State the plan and wait for approval.
