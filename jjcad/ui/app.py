@@ -36,11 +36,26 @@ def show_crash_dialog(path: Path, exc: BaseException) -> None:
     )
 
 
+def open_path(session: Session, path: str) -> None:
+    """Open a ``.jjcad`` project or a STEP file (view only) at launch."""
+    from jjcad.core.importers import StepImportError
+    from jjcad.kernel.step import is_step_path
+
+    try:
+        if is_step_path(path):
+            session.open_step(path)
+        else:
+            session.open(path)
+    except (StepImportError, OSError, ValueError, RuntimeError) as exc:
+        QMessageBox.warning(None, "Cannot open file", f"{path}\n\n{exc}")
+
+
 def run(argv: list[str]) -> int:
-    """``--sample`` opens the sample part (box with a filleted edge) so the
-    viewer has something to show before file import exists."""
+    """``--sample`` opens the sample part (box with a filleted edge); a file
+    argument (``.jjcad``, ``.step``, ``.stp``) opens that file."""
     show_sample = "--sample" in argv
-    qt_argv = [a for a in argv if a != "--sample"]
+    files = [a for a in argv[1:] if not a.startswith("-")]
+    qt_argv = [a for a in argv if a != "--sample" and a not in files]
     configure_surface_format()
     app = QApplication.instance() or QApplication(qt_argv)
     app.setApplicationName("JJ CAD")
@@ -52,4 +67,6 @@ def run(argv: list[str]) -> int:
         session.set_document(sample_document(plugin_manager.registry))
     window = MainWindow(session)
     window.show()
+    if files:
+        open_path(session, files[0])
     return app.exec()

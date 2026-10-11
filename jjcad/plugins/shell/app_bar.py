@@ -42,6 +42,12 @@ class AppBar(Region):
 
     def _refresh(self) -> None:
         self.title.setText(self.session.title)
+        for command_id in ("file.save", "file.save_as"):
+            button = self.panels.button(command_id)
+            if button is not None:
+                button.setEnabled(self.session.can_save)
+                if not self.session.can_save:
+                    button.setToolTip("A file opened for viewing cannot be saved")
         undo = self.panels.button("edit.undo")
         redo = self.panels.button("edit.redo")
         if undo is not None:

@@ -118,6 +118,11 @@ class Document:
         self.path: str | None = None
         self.bodies: dict[str, Body] = {}
         self._feature_counter: dict[str, int] = {}
+        # A view-only document shows imported bodies that are not in the
+        # history (a STEP opened for viewing). It cannot be saved: its
+        # bodies would not survive a reload, which regenerates the history.
+        self.view_only: bool = False
+        self.source: str | None = None  # the file the bodies came from
 
     # -- editing (prefer going through core.commands so it is undoable) -----
     def next_feature_name(self, type_name: str) -> str:

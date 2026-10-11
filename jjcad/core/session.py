@@ -23,9 +23,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from jjcad.core import fileformat, logging_setup
+from jjcad.core import fileformat, importers, logging_setup
 from jjcad.core.commands import Command, UndoStack
-from jjcad.core.document import Document
+from jjcad.core.document import Body, Document
 
 if TYPE_CHECKING:
     from jjcad.core.registry import Registry
@@ -125,7 +125,25 @@ class Session:
         self._set_document(document)
         return self.document
 
+    def open_step(self, path: str | os.PathLike[str]) -> Document:
+        """Open a STEP file for viewing (blocking; the UI uses
+        ``importers.StepImportJob`` and ``show_imported``)."""
+        result = importers.read_step_validated(path)
+        return self.show_imported(result.source, result.bodies)
+
+    def show_imported(self, source: str, bodies: list[Body]) -> Document:
+        """A new view-only document holding ``bodies`` from ``source``."""
+        document = Document()
+        document.view_only = True
+        document.source = str(source)
+        for body in bodies:
+            document.bodies[body.id] = body
+        self._set_document(document)
+        return document
+
     def save(self, path: str | os.PathLike[str] | None = None, thumbnail: bytes | None = None) -> Path:
+        if self.document.view_only:
+            raise ValueError(f"{self.title} is open for viewing only and cannot be saved")
         target = path or self.document.path
         if target is None:
             raise ValueError("No path to save to")
@@ -152,6 +170,13 @@ class Session:
             self.notify("dirty")
 
     @property
+    def can_save(self) -> bool:
+        return not self.document.view_only
+
+    @property
     def title(self) -> str:
+        if self.document.view_only:
+            source = Path(self.document.source).name if self.document.source else "Import"
+            return f"{source} (view only)"
         name = Path(self.document.path).name if self.document.path else "Untitled"
         return f"{name}*" if self.dirty else name

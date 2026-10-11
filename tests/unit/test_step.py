@@ -1,0 +1,159 @@
+"""STEP import through the worker process (headless).
+
+Fixtures: a box written by OCCT's own STEP writer in millimetres and in
+inches, a two-solid file, a garbage file, and ``tests/data/inch_box.step``
+written by hand (``make_step_fixture.py``), not by OCCT, in INCH units.
+Faults are forced in the worker with ``JJCAD_STEP_WORKER_FAULT`` so a crash,
+a hang and a slow read are exercised for real.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+from OCP.BRep import BRep_Builder
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+from OCP.Interface import Interface_Static
+from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+from OCP.TopoDS import TopoDS_Compound
+from OCP.gp import gp_Pnt
+
+from jjcad.core import importers
+from jjcad.core.importers import StepImportError, StepImportJob, read_step_validated, worker_command
+from jjcad.core.session import Session
+from jjcad.kernel import step
+from jjcad.kernel.topo import volume
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+HAND_WRITTEN = DATA / "inch_box.step"
+INCH = 25.4
+
+
+def write_step(path: Path, shape, unit: str = "MM") -> Path:
+    Interface_Static.SetCVal_s("write.step.unit", unit)
+    try:
+        writer = STEPControl_Writer()
+        writer.Transfer(shape, STEPControl_AsIs)
+        writer.Write(str(path))
+    finally:
+        Interface_Static.SetCVal_s("write.step.unit", "MM")
+    return path
+
+
+@pytest.fixture
+def box_step(tmp_path):
+    return write_step(tmp_path / "box.step", BRepPrimAPI_MakeBox(40.0, 20.0, 10.0).Shape())
+
+
+def test_hand_written_inch_file_was_not_made_by_occt():
+    text = HAND_WRITTEN.read_text()
+    assert "Open CASCADE" not in text and "hand written" in text
+    assert "CONVERSION_BASED_UNIT('INCH'" in text
+
+
+def test_kernel_reads_the_hand_written_inch_box_in_millimetres():
+    result = step.read_step(HAND_WRITTEN)
+    assert len(result.bodies) == 1 and not result.skipped
+    body = result.bodies[0]
+    assert body.label == "inch_box" and not body.healed
+    assert volume(body.shape) == pytest.approx(1 * 2 * 0.5 * INCH**3, rel=1e-6)
+    assert result.unit == "MM"
+
+
+def test_occt_written_inch_file_is_scaled_to_mm(tmp_path):
+    path = write_step(tmp_path / "inch.step", BRepPrimAPI_MakeBox(1.0, 1.0, 1.0).Shape(), unit="INCH")
+    result = read_step_validated(path)
+    assert volume(result.bodies[0].shape) == pytest.approx(INCH**3, rel=1e-6)
+
+
+def test_worker_returns_named_valid_bodies(box_step):
+    result = read_step_validated(box_step)
+    assert [b.id for b in result.bodies] == ["Body1"]
+    body = result.bodies[0]
+    assert volume(body.shape) == pytest.approx(8000.0)
+    assert body.names.ids("face") == [f"F:box:f{i}" for i in range(1, 7)]
+    assert len(body.names.ids("edge")) == 12 and len(body.names.ids("vertex")) == 8
+    assert body.created_by == "import:box.step" and result.notes == []
+    assert result.seconds > 0
+
+
+def test_two_solids_become_two_bodies(tmp_path):
+    compound = TopoDS_Compound()
+    builder = BRep_Builder()
+    builder.MakeCompound(compound)
+    builder.Add(compound, BRepPrimAPI_MakeBox(10.0, 10.0, 10.0).Shape())
+    builder.Add(compound, BRepPrimAPI_MakeBox(gp_Pnt(50, 0, 0), 20.0, 5.0, 5.0).Shape())
+    path = write_step(tmp_path / "pair.step", compound)
+    result = read_step_validated(path)
+    assert [b.id for b in result.bodies] == ["Body1", "Body2"]
+    assert sorted(round(volume(b.shape)) for b in result.bodies) == [500, 1000]
+    assert {b.names.ids("face")[0] for b in result.bodies} == {"F:pair:f1", "F:pair_2:f1"}
+
+
+def test_garbage_file_gives_a_clear_error(tmp_path):
+    bad = tmp_path / "bad.step"
+    bad.write_bytes(b"ISO-10303-21;\nHEADER;\nthis is not step\n" * 10)
+    with pytest.raises(StepImportError, match="not a readable STEP file|no shapes|no valid geometry"):
+        read_step_validated(bad)
+    with pytest.raises(StepImportError, match="does not exist"):
+        read_step_validated(tmp_path / "missing.step")
+
+
+def test_worker_crash_is_reported_not_propagated(box_step, monkeypatch):
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "crash")
+    with pytest.raises(StepImportError, match="crashed|killed") as info:
+        read_step_validated(box_step)
+    assert "application was not affected" in str(info.value)
+
+
+def test_worker_hang_hits_the_time_limit(box_step, monkeypatch):
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")
+    started = time.perf_counter()
+    with pytest.raises(StepImportError, match="did not finish"):
+        read_step_validated(box_step, timeout=3)
+    assert time.perf_counter() - started < 20
+
+
+def test_default_time_limit_is_generous():
+    assert importers.DEFAULT_TIMEOUT_S == 30 * 60
+
+
+def test_job_runs_in_the_background(box_step, monkeypatch):
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "slow")
+    monkeypatch.setenv("JJCAD_STEP_WORKER_SLOW_S", "1.5")
+    job = StepImportJob(box_step).start()
+    assert not job.done  # the caller got control back while the worker runs
+    assert job.wait(30) and job.error is None
+    assert [b.id for b in job.result.bodies] == ["Body1"]
+
+
+def test_worker_command_for_install_and_frozen_app(monkeypatch):
+    assert worker_command("a.step", "out")[:4] == [sys.executable, "-m", "jjcad", "--step-worker"]
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert worker_command("a.step", "out") == [sys.executable, "--step-worker", "a.step", "out"]
+
+
+def test_session_opens_step_view_only(box_step, registry, tmp_path):
+    session = Session(registry)
+    doc = session.open_step(box_step)
+    assert doc.view_only and doc.source == str(box_step) and doc.path is None
+    assert list(doc.bodies) == ["Body1"] and doc.features == []
+    assert session.title == "box.step (view only)" and not session.can_save
+    with pytest.raises(ValueError, match="view only"):
+        session.save(tmp_path / "x.jjcad")
+    session.new_document()
+    assert session.can_save and session.title == "Untitled"
+
+
+def test_entry_point_dispatches_the_worker_flag(box_step, tmp_path):
+    import subprocess
+
+    out = tmp_path / "out"
+    proc = subprocess.run([sys.executable, "-m", "jjcad", "--step-worker", str(box_step), str(out)], capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr
+    assert (out / "report.json").is_file() and (out / "bodies" / "1.brep").is_file()
+    assert "QApplication" not in proc.stderr  # no Qt in the worker

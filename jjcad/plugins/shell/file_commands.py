@@ -1,15 +1,31 @@
-"""File and edit commands for the app bar. Each takes the session."""
+"""File and edit commands for the app bar. Each takes the session.
+
+Open accepts a ``.jjcad`` project or a STEP file. A STEP file opens for
+viewing only: its bodies are read and validated by a worker process
+(``core.importers``) on a background thread while the window keeps
+responding; a status message shows progress and the result (or the error)
+arrives through a timer on the UI thread.
+"""
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from jjcad.api import Session
 from jjcad.core.fileformat import FILE_EXTENSION
+from jjcad.core.importers import StepImportJob
+from jjcad.kernel.step import is_step_path
+
+log = logging.getLogger(__name__)
 
 FILTER = f"JJ CAD project (*{FILE_EXTENSION})"
+OPEN_FILTER = f"All supported files (*{FILE_EXTENSION} *.step *.stp);;{FILTER};;STEP (*.step *.stp)"
+POLL_MS = 50
+_jobs: dict[int, tuple[StepImportJob, QTimer]] = {}  # keeps running imports alive, keyed by session id
 
 
 def _parent(session: Session):
@@ -39,9 +55,60 @@ def open_document(session: Session, path: str | None = None) -> None:
     if not _confirm_discard(session):
         return
     if path is None:
-        path, _ = QFileDialog.getOpenFileName(_parent(session), "Open project", "", FILTER)
-    if path:
+        path, _ = QFileDialog.getOpenFileName(_parent(session), "Open", "", OPEN_FILTER)
+    if not path:
+        return
+    if is_step_path(path):
+        open_step(session, path)
+    else:
         session.open(path)
+
+
+def _status(session: Session, text: str) -> None:
+    ui = session.ui
+    status_bar = getattr(ui, "statusBar", None)
+    if callable(status_bar):
+        status_bar().showMessage(text)
+
+
+def import_running(session: Session) -> bool:
+    return id(session) in _jobs
+
+
+def open_step(session: Session, path: str) -> StepImportJob:
+    """Start reading ``path`` in the worker; the UI stays live. When the
+    worker is done the bodies appear in a new view-only document."""
+    if import_running(session):
+        QMessageBox.information(_parent(session), "Import running", "Another file is still being read.")
+        return _jobs[id(session)][0]
+    name = Path(path).name
+    _status(session, f"Reading {name}...")
+    job = StepImportJob(path).start()
+    timer = QTimer()
+    timer.setInterval(POLL_MS)
+    _jobs[id(session)] = (job, timer)
+
+    def poll() -> None:
+        if not job.done:
+            return
+        timer.stop()
+        _jobs.pop(id(session), None)
+        if job.error is not None:
+            _status(session, "")
+            log.warning("STEP import failed: %s", job.error)
+            QMessageBox.warning(_parent(session), "Cannot open STEP file", str(job.error))
+            return
+        result = job.result
+        session.show_imported(result.source, result.bodies)
+        bodies = len(result.bodies)
+        text = f"{name}: {bodies} {'body' if bodies == 1 else 'bodies'} in {result.seconds:.1f} s (view only)"
+        if result.notes:
+            text += "; " + "; ".join(result.notes)
+        _status(session, text)
+
+    timer.timeout.connect(poll)
+    timer.start()
+    return job
 
 
 def _thumbnail(session: Session) -> bytes | None:
@@ -50,13 +117,27 @@ def _thumbnail(session: Session) -> bytes | None:
     return render() if callable(render) else None
 
 
+def _refuse_view_only(session: Session) -> bool:
+    if session.can_save:
+        return False
+    QMessageBox.information(
+        _parent(session), "View only",
+        f"{session.title} was opened for viewing. Import it into a design (Phase 4) to save it.",
+    )
+    return True
+
+
 def save_document(session: Session, path: str | None = None) -> None:
+    if _refuse_view_only(session):
+        return
     if path is None and session.document.path is None:
         return save_document_as(session)
     session.save(path, thumbnail=_thumbnail(session))
 
 
 def save_document_as(session: Session, path: str | None = None) -> None:
+    if _refuse_view_only(session):
+        return
     if path is None:
         path, _ = QFileDialog.getSaveFileName(_parent(session), "Save project as", "", FILTER)
     if path:

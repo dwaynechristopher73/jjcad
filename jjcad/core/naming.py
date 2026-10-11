@@ -119,6 +119,17 @@ def name_new_body(feature: str, result: OpResult) -> NameMap:
     return names
 
 
+def name_imported_body(label: str, shape: TopoDS_Shape) -> NameMap:
+    """Names for a body that has no history (a STEP import): faces get
+    ordinal tags (``F:<label>:f1`` ...) in a deterministic geometric order,
+    silently, since no naming rule can apply; edges and vertices follow."""
+    names = NameMap()
+    for n, face in enumerate(_by_centroid(sub_shapes(shape, "face"))):
+        names.assign(face, face_id(label, f"f{n + 1}"))
+    derive_edges_and_vertices(shape, names)
+    return names
+
+
 # ---------------------------------------------------------------------------
 # Carrying names through a modifying operation
 # ---------------------------------------------------------------------------
