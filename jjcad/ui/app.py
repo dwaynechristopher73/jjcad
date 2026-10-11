@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from jjcad.core import logging_setup
 from jjcad.core.plugins import plugin_manager
+from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
 from jjcad.ui.main_window import MainWindow
 from jjcad.ui.theme import DARK_STYLESHEET, FONT_PT
@@ -35,12 +36,18 @@ def show_crash_dialog(path: Path, exc: BaseException) -> None:
 
 
 def run(argv: list[str]) -> int:
-    app = QApplication.instance() or QApplication(argv)
+    """``--sample`` opens the sample part (box with a filleted edge) so the
+    viewer has something to show before file import exists."""
+    show_sample = "--sample" in argv
+    qt_argv = [a for a in argv if a != "--sample"]
+    app = QApplication.instance() or QApplication(qt_argv)
     app.setApplicationName("JJ CAD")
     apply_theme(app)
     logging_setup.install_crash_handler(show_crash_dialog)
     plugin_manager.load_all(logging_setup.user_plugins_dir())
     session = Session(plugin_manager.registry)
+    if show_sample:
+        session.set_document(sample_document(plugin_manager.registry))
     window = MainWindow(session)
     window.show()
     return app.exec()

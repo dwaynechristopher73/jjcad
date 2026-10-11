@@ -2,8 +2,14 @@
 
 Platform choice: on Windows the suite runs on the native ``windows`` Qt
 platform so tests exercise the real window system and style (dock title
-painting, fonts). Elsewhere (the Linux dev container, no display) it runs on
-``offscreen``. Set ``QT_QPA_PLATFORM`` yourself to override.
+painting, fonts). Elsewhere it runs on ``xcb`` when a display exists (the
+Linux dev container under Xvfb, which gives the viewer an OpenGL window)
+and on ``offscreen`` otherwise. Set ``QT_QPA_PLATFORM`` yourself to override.
+
+Viewer guard: the viewer, picking and screenshot tests skip when the
+platform has no OpenGL window (offscreen). On Windows, the target platform,
+such a skip is turned into a failure so a broken viewer can never pass CI
+quietly.
 
 Any Qt warning fails the test that produced it (``qt_log_level_fail`` in
 pyproject). The only ignored messages are ones the *offscreen* platform
@@ -18,15 +24,25 @@ import sys
 
 import pytest
 
-DEFAULT_PLATFORM = "windows" if sys.platform == "win32" else "offscreen"
+if sys.platform == "win32":
+    DEFAULT_PLATFORM = "windows"
+elif os.environ.get("DISPLAY"):
+    DEFAULT_PLATFORM = "xcb"
+else:
+    DEFAULT_PLATFORM = "offscreen"
 os.environ.setdefault("QT_QPA_PLATFORM", DEFAULT_PLATFORM)
 QT_PLATFORM = os.environ["QT_QPA_PLATFORM"]
+
+# Test modules that need a real OpenGL view. They may skip on a platform
+# without one, never on Windows.
+GL_TEST_MODULES = ("test_viewer", "test_picking", "test_picking_scale", "test_screenshot")
 
 # Messages the platform plugin prints that are not the app's doing.
 PLATFORM_NOISE: dict[str, list[str]] = {
     "offscreen": [
         "This plugin does not support propagateSizeHints",
         "This plugin does not support raise",
+        "This plugin does not support setParent",  # native overlay widgets (navigation bar)
         # The offscreen plugin ships its own font database and expects a
         # fonts directory PySide6 does not bundle.
         "QFontDatabase: Cannot find font directory",
@@ -43,6 +59,19 @@ def pytest_collection_modifyitems(items):
     if noise:
         for item in items:
             item.add_marker(pytest.mark.qt_log_ignore(*noise, extend=True))
+
+
+def is_gl_test(item) -> bool:
+    return item.module is not None and item.module.__name__.rsplit(".", 1)[-1] in GL_TEST_MODULES
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+    if sys.platform == "win32" and report.skipped and is_gl_test(item):
+        report.outcome = "failed"
+        report.longrepr = f"Viewer tests must not skip on Windows (the target platform): {report.longrepr}"
 
 
 @pytest.fixture(autouse=True)

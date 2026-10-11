@@ -19,7 +19,7 @@ from jjcad.ui import theme
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
 
-from tests.conftest import QT_PLATFORM, platform_noise
+from tests.conftest import DEFAULT_PLATFORM, QT_PLATFORM, platform_noise
 
 # Only the offscreen platform plugin has noise of its own; on the native
 # Windows platform every message counts.
@@ -49,8 +49,13 @@ def test_launch_emits_no_qt_warnings(qtbot, qapp, qtlog):
 
 
 def test_native_platform_on_windows(qapp):
-    expected = "windows" if sys.platform == "win32" else "offscreen"
-    assert qapp.platformName() == expected == QT_PLATFORM
+    """Windows always tests on the native platform; elsewhere xcb under a
+    display (Xvfb in the dev container) or offscreen without one."""
+    if sys.platform == "win32":
+        assert DEFAULT_PLATFORM == "windows"
+    else:
+        assert DEFAULT_PLATFORM in ("xcb", "offscreen")
+    assert qapp.platformName() == QT_PLATFORM
 
 
 def test_theme_fonts_are_point_sized():

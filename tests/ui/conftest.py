@@ -1,17 +1,26 @@
-"""UI fixtures: a registry with the built-in shell and solid plugins, a
-session, and the host window."""
+"""UI fixtures: a registry with the built-in solid, shell and viewer
+plugins, a session, the host window, and the canvas with a live OpenGL
+scene."""
 
 from __future__ import annotations
 
-import pytest
-from PySide6.QtCore import QRect
-from PySide6.QtGui import QGuiApplication
+from pathlib import Path
 
+import pytest
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PySide6.QtGui import QGuiApplication, QImage, QMouseEvent
+from PySide6.QtWidgets import QApplication
+
+from jjcad.core.commands import AddFeature
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
+from jjcad.plugins.solid.features import BoxFeature
 from jjcad.ui.main_window import MainWindow
 from jjcad.ui.app import apply_theme
+from tests.conftest import QT_PLATFORM
+
+OUTPUT_DIR = Path(__file__).resolve().parents[2] / "test-output"  # actual images on failure, uploaded by CI
 
 
 @pytest.fixture
@@ -20,6 +29,7 @@ def manager():
     manager = PluginManager(global_registry)
     manager.load("jjcad.plugins.solid", "builtin")
     manager.load("jjcad.plugins.shell", "builtin")
+    manager.load("jjcad.plugins.viewer", "builtin")
     yield manager
     manager.unload_all()
     global_registry.clear()
@@ -52,3 +62,56 @@ def window(qtbot, qapp, session):
     qtbot.waitExposed(window)
     qapp.processEvents()  # deferred frame-aware refit
     return window
+
+
+def require_scene(window):
+    """The canvas with a running OpenGL scene, or a skip where no OpenGL
+    window exists. On win32 ``tests/conftest.py`` turns that skip into a
+    failure."""
+    canvas = window.region("canvas")
+    if canvas.scene is None or not canvas.scene.is_attached:
+        pytest.skip(f"No OpenGL view on Qt platform {QT_PLATFORM!r}: {canvas.error or 'not attached'}")
+    return canvas
+
+
+@pytest.fixture
+def canvas(window, qtbot):
+    """The canvas region with its scene attached and the window exposed."""
+    canvas = require_scene(window)
+    qtbot.waitUntil(lambda: canvas.scene.size() != (0, 0))
+    return canvas
+
+
+def add_box(session, name="Box1", size=(40, 20, 10)):
+    length, width, height = size
+    session.push(AddFeature(session.document, BoxFeature(name, {"length": length, "width": width, "height": height})))
+
+
+def logical_point(canvas, px: int, py: int) -> QPoint:
+    """Physical pixel of the native window to a logical widget point."""
+    point = canvas.from_device(px, py)
+    return QPoint(round(point.x()), round(point.y()))
+
+
+def png_to_image(data: bytes) -> QImage:
+    image = QImage.fromData(data, "PNG")
+    assert not image.isNull(), "PNG did not decode"
+    return image.convertToFormat(QImage.Format.Format_RGB888)
+
+
+def save_output(name: str, data: bytes) -> Path:
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    path = OUTPUT_DIR / name
+    path.write_bytes(data)
+    return path
+
+
+def move_mouse(widget, pos: QPoint, buttons=Qt.MouseButton.NoButton, modifiers=Qt.KeyboardModifier.NoModifier) -> None:
+    """Deliver a mouse-move event synchronously. ``QTest.mouseMove`` moves
+    the real cursor and the event arrives later through the window system,
+    so a test cannot read the result right after it."""
+    event = QMouseEvent(
+        QEvent.Type.MouseMove, QPointF(pos), QPointF(widget.mapToGlobal(pos)),
+        Qt.MouseButton.NoButton, buttons, modifiers,
+    )
+    QApplication.sendEvent(widget, event)

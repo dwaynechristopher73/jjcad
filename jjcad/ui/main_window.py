@@ -109,6 +109,7 @@ class MainWindow(QMainWindow):
         self._canvas_host.installEventFilter(self)
         self.setCentralWidget(self._canvas_host)
         self.statusBar().showMessage(f"JJ CAD {__version__}")
+        self._status_labels: dict[str, QLabel] = {}
 
         session.ui = self
         session.subscribe(self._on_session_event)
@@ -259,13 +260,16 @@ class MainWindow(QMainWindow):
 
     def _layout_overlays(self) -> None:
         host = self._canvas_host.size()
+        # Overlays sit outside any layout, so the host gives them their size.
         for region_id in self._slots.get("overlay_top_right", []):
             widget = self.regions[region_id]
             size = widget.sizeHint()
+            widget.resize(size)
             widget.move(host.width() - size.width() - OVERLAY_MARGIN, OVERLAY_MARGIN)
         for region_id in self._slots.get("overlay_bottom", []):
             widget = self.regions[region_id]
             size = widget.sizeHint()
+            widget.resize(size)
             widget.move((host.width() - size.width()) // 2, host.height() - size.height() - OVERLAY_MARGIN)
 
     # -- session hooks ------------------------------------------------------
@@ -274,6 +278,17 @@ class MainWindow(QMainWindow):
 
     def canvas_host(self) -> QWidget:
         return self._canvas_host
+
+    def set_permanent_status(self, key: str, text: str) -> None:
+        """Show ``text`` at the right end of the status bar under ``key``
+        (the renderer name, for example); the same key replaces the text."""
+        label = self._status_labels.get(key)
+        if label is None or not shiboken6.isValid(label):
+            label = QLabel()
+            label.setObjectName(f"status:{key}")
+            self._status_labels[key] = label
+            self.statusBar().addPermanentWidget(label)
+        label.setText(text)
 
     def open_command_dialog(self, command_id: str) -> QWidget | None:
         """Route a command with a registered dialog to the right-docked dialog region."""

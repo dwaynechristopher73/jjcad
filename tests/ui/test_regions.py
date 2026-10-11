@@ -2,7 +2,8 @@
 
 Chunk 1 covers the six shell regions: application bar, workspace selector,
 toolbar tabs with panels, browser tree, timeline strip and command dialogs.
-The canvas, ViewCube and navigation bar arrive with the viewer (chunk 2).
+The canvas, navigation bar and ViewCube (chunk 2) are covered here for
+presence and in ``test_viewer.py`` for behaviour.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from jjcad.ui.main_window import MainWindow
 from tests.ui.conftest import simulated_screen
 
 SHELL_REGIONS = {"app_bar", "workspace_selector", "toolbar", "browser", "timeline", "command_dialogs"}
+VIEWER_REGIONS = {"canvas", "navbar"}
 DOCKED = {"browser", "timeline", "command_dialogs"}
 
 
@@ -32,8 +34,8 @@ def _add_box(session, name="Box1"):
 
 
 def test_window_builds_every_registered_region(window, session):
-    assert SHELL_REGIONS <= set(window.regions)
-    for region_id in SHELL_REGIONS:
+    assert SHELL_REGIONS | VIEWER_REGIONS <= set(window.regions)
+    for region_id in SHELL_REGIONS | VIEWER_REGIONS:
         widget = window.region(region_id)
         assert widget.isVisible(), region_id
         assert widget.objectName() == region_id
@@ -57,9 +59,19 @@ def test_docked_regions_are_dockable(window, qtbot):
     assert window.dockWidgetArea(window.docks["command_dialogs"]) == Qt.DockWidgetArea.RightDockWidgetArea
 
 
-def test_center_placeholder_until_viewer_exists(window):
-    placeholder = window.canvas_host().findChild(QLabel, "canvas_placeholder")
-    assert placeholder is not None and "canvas" in placeholder.text().lower()
+def test_canvas_fills_the_center_slot(window, session):
+    assert window.canvas_host().findChild(QLabel, "canvas_placeholder") is None
+    canvas = window.region("canvas")
+    assert canvas.parent() is window.canvas_host() and session.view is canvas
+    assert canvas.width() >= window.canvas_host().width() - 2
+    # overlays are children of the canvas host, sized and anchored by it
+    navbar = window.region("navbar")
+    assert navbar.parent() is window.canvas_host()
+    assert navbar.size() == navbar.sizeHint()
+    assert navbar.geometry().bottom() <= window.canvas_host().height()
+    assert abs(navbar.geometry().center().x() - window.canvas_host().width() // 2) <= 1
+    # ViewCube is a view decoration (API 1.2), not a widget
+    assert [d.id for d in session.registry.view_decorations()] == ["viewcube"]
 
 
 def test_dark_theme_applied(window, qapp):
