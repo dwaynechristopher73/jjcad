@@ -9,7 +9,8 @@ limit. The app process never touches the untrusted file itself (rule 10).
 
 ``StepImportJob`` runs the same thing on a background thread so a UI can
 keep painting and answering input while a large file loads, and poll
-``done``. No Qt here; the shell plugin polls it with a timer.
+``done``. ``cancel()`` kills the worker and ends the job with
+``StepImportCancelled``. No Qt here; the shell plugin polls it with a timer.
 
 Worker launch: ``sys.executable -m jjcad --step-worker`` in a normal
 install. When the app is frozen into a Windows executable (Phase 14),
@@ -35,6 +36,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -51,6 +53,13 @@ WORKER_FLAG = "--step-worker"
 
 class StepImportError(RuntimeError):
     """The file could not be imported; the message is for the user."""
+
+
+class StepImportCancelled(StepImportError):
+    """The user cancelled the read; the worker was stopped."""
+
+
+POLL_S = 0.1  # how often a running worker is checked for completion, cancel and the time limit
 
 
 @dataclass
@@ -76,8 +85,23 @@ def _describe_exit(code: int) -> str:
     return f"exited with code {code}"
 
 
-def read_step_validated(path: str | os.PathLike[str], timeout: float = DEFAULT_TIMEOUT_S) -> ImportResult:
-    """Read and validate ``path`` in a worker process; return the bodies."""
+def _stop(proc: subprocess.Popen) -> None:
+    proc.kill()
+    try:
+        proc.communicate(timeout=10)
+    except subprocess.TimeoutExpired:  # pragma: no cover - a kill that does not land
+        log.warning("STEP worker %s did not stop after kill", proc.pid)
+
+
+def read_step_validated(
+    path: str | os.PathLike[str],
+    timeout: float = DEFAULT_TIMEOUT_S,
+    cancel: threading.Event | None = None,
+    on_process: Callable[[subprocess.Popen], None] | None = None,
+) -> ImportResult:
+    """Read and validate ``path`` in a worker process; return the bodies.
+    Setting ``cancel`` stops the worker and raises ``StepImportCancelled``;
+    ``on_process`` receives the worker's ``Popen`` once started."""
     path = Path(path)
     if not path.is_file():
         raise StepImportError(f"{path} does not exist")
@@ -86,18 +110,28 @@ def read_step_validated(path: str | os.PathLike[str], timeout: float = DEFAULT_T
     try:
         command = worker_command(path, out_dir)
         log.info("STEP worker: %s", " ".join(command))
-        try:
-            proc = subprocess.run(command, capture_output=True, text=True, timeout=timeout, cwd=str(out_dir))
-        except subprocess.TimeoutExpired:
-            raise StepImportError(
-                f"Reading {path.name} did not finish within {timeout / 60:.0f} minutes; the import was stopped"
-            ) from None
+        proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=str(out_dir))
+        if on_process is not None:
+            on_process(proc)
+        while True:
+            try:
+                _stdout, stderr = proc.communicate(timeout=POLL_S)  # retrying loses no output
+                break
+            except subprocess.TimeoutExpired:
+                if cancel is not None and cancel.is_set():
+                    _stop(proc)
+                    raise StepImportCancelled(f"Import of {path.name} cancelled") from None
+                if time.perf_counter() - started > timeout:
+                    _stop(proc)
+                    raise StepImportError(
+                        f"Reading {path.name} did not finish within {timeout / 60:.0f} minutes; the import was stopped"
+                    ) from None
         report_path = out_dir / REPORT
         if not report_path.is_file():
             # No report at all: the worker died before finishing (a crash in
             # OCCT's reader or checker, or a kill). A clean failure always
             # leaves a report.
-            detail = proc.stderr.strip().splitlines()[-1:] if proc.stderr else []
+            detail = stderr.strip().splitlines()[-1:] if stderr else []
             raise StepImportError(
                 f"The import of {path.name} failed: the reader crashed ({_describe_exit(proc.returncode)}"
                 + (f": {detail[0]}" if detail else "")
@@ -126,22 +160,36 @@ def read_step_validated(path: str | os.PathLike[str], timeout: float = DEFAULT_T
 
 class StepImportJob:
     """``read_step_validated`` on a background thread. Poll ``done``; then
-    ``result`` or ``error`` is set."""
+    ``result`` or ``error`` is set. ``cancel()`` stops the worker; the job
+    then ends with ``cancelled`` True and ``error`` a ``StepImportCancelled``."""
 
     def __init__(self, path: str | os.PathLike[str], timeout: float = DEFAULT_TIMEOUT_S) -> None:
         self.path = Path(path)
         self.timeout = timeout
         self.result: ImportResult | None = None
         self.error: StepImportError | None = None
+        self.process: subprocess.Popen | None = None  # the worker, once started
+        self._cancel = threading.Event()
         self._thread = threading.Thread(target=self._run, name="step-import", daemon=True)
 
     def start(self) -> StepImportJob:
         self._thread.start()
         return self
 
+    def cancel(self) -> None:
+        """Stop the worker; ``done`` becomes True shortly after."""
+        self._cancel.set()
+
+    @property
+    def cancelled(self) -> bool:
+        return isinstance(self.error, StepImportCancelled)
+
+    def _set_process(self, proc: subprocess.Popen) -> None:
+        self.process = proc
+
     def _run(self) -> None:
         try:
-            self.result = read_step_validated(self.path, self.timeout)
+            self.result = read_step_validated(self.path, self.timeout, cancel=self._cancel, on_process=self._set_process)
         except StepImportError as exc:
             self.error = exc
         except Exception as exc:  # noqa: BLE001 - the UI must always get an answer

@@ -145,6 +145,30 @@ def test_job_runs_in_the_background(box_step, monkeypatch):
     assert [b.id for b in job.result.bodies] == ["Body1"]
 
 
+def test_job_cancel_stops_the_worker_quickly(box_step, monkeypatch):
+    """Cancel during a slow read: the job ends as cancelled well before the
+    worker would have finished, and the worker process is gone."""
+    monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")  # would never finish on its own
+    job = StepImportJob(box_step).start()
+    deadline = time.perf_counter() + 20
+    while job.process is None and time.perf_counter() < deadline:
+        time.sleep(0.05)
+    assert job.process is not None and job.process.poll() is None  # the worker is running
+    started = time.perf_counter()
+    job.cancel()
+    assert job.wait(30) and job.cancelled
+    assert time.perf_counter() - started < 15
+    assert job.process.poll() is not None  # the worker process has ended
+    assert isinstance(job.error, importers.StepImportCancelled) and str(job.error) == f"Import of {box_step.name} cancelled"
+    assert job.result is None
+
+
+def test_uppercase_step_suffix_counts_as_step():
+    from jjcad.kernel.step import is_step_path
+
+    assert is_step_path("PART.STEP") and is_step_path("Part.Stp") and not is_step_path("part.jjcad")
+
+
 def test_worker_command_for_install_and_frozen_app(monkeypatch):
     assert worker_command("a.step", "out")[:4] == [sys.executable, "-m", "jjcad", "--step-worker"]
     monkeypatch.setattr(sys, "frozen", True, raising=False)

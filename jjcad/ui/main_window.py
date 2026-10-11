@@ -199,6 +199,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self._canvas_host)
         self.statusBar().showMessage(f"JJ CAD {__version__}")
         self._status_labels: dict[str, QLabel] = {}
+        self._status_buttons: dict[str, QToolButton] = {}
 
         session.ui = self
         session.subscribe(self._on_session_event)
@@ -414,6 +415,25 @@ class MainWindow(QMainWindow):
             self._status_labels[key] = label
             self.statusBar().addPermanentWidget(label)
         label.setText(text)
+
+    def add_status_button(self, key: str, text: str, callback) -> QToolButton:
+        """A button at the left of the permanent status labels (Cancel for a
+        running import); the same key replaces it."""
+        self.remove_status_button(key)
+        button = QToolButton()
+        button.setObjectName(f"status_button:{key}")
+        button.setText(text)
+        button.setAutoRaise(True)
+        button.clicked.connect(lambda _checked=False: callback())
+        self._status_buttons[key] = button
+        self.statusBar().insertPermanentWidget(0, button)
+        return button
+
+    def remove_status_button(self, key: str) -> None:
+        button = self._status_buttons.pop(key, None)
+        if button is not None and shiboken6.isValid(button):
+            self.statusBar().removeWidget(button)
+            button.deleteLater()
 
     def show_permanent_status(self, key: str, visible: bool) -> None:
         """Show or hide a permanent status label (created empty if needed)."""

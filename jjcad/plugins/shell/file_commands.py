@@ -23,7 +23,9 @@ from jjcad.kernel.step import is_step_path
 log = logging.getLogger(__name__)
 
 FILTER = f"JJ CAD project (*{FILE_EXTENSION})"
-OPEN_FILTER = f"All supported files (*{FILE_EXTENSION} *.step *.stp);;{FILTER};;STEP (*.step *.stp)"
+STEP_PATTERNS = "*.step *.stp *.STEP *.STP"  # the suffix check is case-insensitive; the dialog lists both spellings
+OPEN_FILTER = f"All supported files (*{FILE_EXTENSION} {STEP_PATTERNS});;{FILTER};;STEP ({STEP_PATTERNS})"
+CANCEL_BUTTON = "import_cancel"
 POLL_MS = 50
 SAVED_MESSAGE_MS = 4000  # "Saved name.jjcad" stays in the status bar this long
 _jobs: dict[int, tuple[StepImportJob, QTimer]] = {}  # keeps running imports alive, keyed by session id
@@ -92,9 +94,30 @@ def import_running(session: Session) -> bool:
     return id(session) in _jobs
 
 
+def _status_button(session: Session, key: str, text: str | None, callback=None) -> None:
+    """Add (text given) or remove (None) a button in the status bar."""
+    ui = session.ui
+    if text is None:
+        remover = getattr(ui, "remove_status_button", None)
+        if callable(remover):
+            remover(key)
+    else:
+        adder = getattr(ui, "add_status_button", None)
+        if callable(adder):
+            adder(key, text, callback)
+
+
+def cancel_import(session: Session) -> None:
+    """Stop a running STEP read (the Cancel button in the status bar)."""
+    entry = _jobs.get(id(session))
+    if entry is not None:
+        entry[0].cancel()
+
+
 def open_step(session: Session, path: str) -> StepImportJob:
-    """Start reading ``path`` in the worker; the UI stays live. When the
-    worker is done the bodies appear in a new view-only document."""
+    """Start reading ``path`` in the worker; the UI stays live. A Cancel
+    button sits in the status bar while it runs. When the worker is done
+    the bodies appear in a new view-only document."""
     if import_running(session):
         QMessageBox.information(_parent(session), "Import running", "Another file is still being read.")
         return _jobs[id(session)][0]
@@ -104,12 +127,18 @@ def open_step(session: Session, path: str) -> StepImportJob:
     timer = QTimer()
     timer.setInterval(POLL_MS)
     _jobs[id(session)] = (job, timer)
+    _status_button(session, CANCEL_BUTTON, "Cancel", lambda: cancel_import(session))
 
     def poll() -> None:
         if not job.done:
             return
         timer.stop()
         _jobs.pop(id(session), None)
+        _status_button(session, CANCEL_BUTTON, None)
+        if job.cancelled:
+            _status(session, f"Import of {name} cancelled", SAVED_MESSAGE_MS)
+            log.info("STEP import of %s cancelled by the user", name)
+            return
         if job.error is not None:
             _status(session, "")
             log.warning("STEP import failed: %s", job.error)

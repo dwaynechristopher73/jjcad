@@ -87,6 +87,7 @@ def main() -> int:
     result["selected"] = selected
     result["canvas_logical"] = [canvas.width(), canvas.height()]
     result["canvas_physical"] = list(canvas.scene.size())
+    session.dirty = False  # a dirty document would raise the save prompt, with nobody to answer it
     window.close()
     manager.unload_all()
     print(json.dumps(result))
