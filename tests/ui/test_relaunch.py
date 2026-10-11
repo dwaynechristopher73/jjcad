@@ -1,0 +1,59 @@
+"""Quit and relaunch for real: two processes, the real launch path.
+
+The first process (``_relaunch_app.py change``) starts the app the way
+``python -m jjcad`` does, moves the Browser to the right side by dragging
+its title bar, closes the Command panel with the x on its title bar,
+resizes the window and quits. The second process launches again from the
+same app data folder and reports what it sees: the same window geometry,
+the Browser on the right, the Command panel hidden, no Qt warnings, and the
+frame inside the screen.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+
+from tests.conftest import platform_noise
+
+SCRIPT = Path(__file__).with_name("_relaunch_app.py")
+RIGHT = int(Qt.DockWidgetArea.RightDockWidgetArea.value)
+BOTTOM = int(Qt.DockWidgetArea.BottomDockWidgetArea.value)
+
+
+def _run(mode: str) -> dict:
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), mode], env=dict(os.environ), capture_output=True, text=True, timeout=240,
+        cwd=SCRIPT.parents[2],
+    )
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout.strip().splitlines()[-1])
+    noise = tuple(platform_noise())
+    assert [w for w in result["warnings"] if not w.startswith(noise)] == [], result["warnings"]
+    assert result["closed"] is True
+    return result
+
+
+def test_layout_survives_a_real_quit_and_relaunch(tmp_path):
+    data_dir = os.environ["JJCAD_DATA_DIR"]  # the isolated app data folder of this test
+    assert not (Path(data_dir) / "layout.json").exists()
+    first = _run("change")
+    before = first["before_quit"]
+    assert before["browser_area"] == RIGHT and not before["browser_floating"] and before["command_hidden"]
+    assert before["status"] == "Command hidden. Show it again from the View menu."
+    layout_file = Path(first["layout_file"])
+    assert layout_file.is_file() and layout_file.parent == Path(data_dir)
+
+    second = _run("report")
+    after = second["after_launch"]
+    assert after["geometry"] == before["geometry"], (after, before)
+    assert after["browser_area"] == RIGHT and not after["browser_floating"]
+    assert abs(after["browser_width"] - before["browser_width"]) <= 2
+    assert after["command_hidden"] and after["timeline_area"] == BOTTOM
+    assert after["frame_inside_screen"]
+    assert "could not be read" not in after["status"]
