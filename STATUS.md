@@ -46,7 +46,8 @@
   2. **Save feedback.** "Saved name.jjcad" shows in the status bar for 4 s after a successful Save or Save As; a failed save shows a message box in plain English (missing folder, read-only or in-use file, full disk), tested with a real save into a folder that does not exist. The status bar test at 1366 x 768 now also clicks Save and checks the message has room.
   3. **Thumbnail without highlights.** The thumbnail render clears the selection and the hover highlight for the dump and restores them afterwards (`Scene.dump(highlights=False)`): the selection is re-applied; the hover highlight is re-applied only when the hovered element is not itself selected, because a click replaces the hover colour with the selected colour and OCCT would otherwise paint the hover colour. Tests: with a face selected and hovered, a real Save click writes a thumbnail with no selection-blue pixel while the on-screen selection, hover, camera and canvas pixels are the same before and after; the same for a hovered unselected face.
   4. **STEP error text.** A bad file now says "name.step could not be read as a STEP file. Check that it is a STEP (.step or .stp) file and is not damaged."; the reader status (`IFSelect_...`) goes to the log (`jjcad.core.importers`, WARNING, from the worker's report `detail`). Tests assert the message box text has no "IFSelect" and the log has the status.
-- Tests after the fixes: **217 passed** on the Windows GitHub Actions runner (run 26, commit `efce74f`, `217 passed in 265.94s`, zero skips). Linux dev container under Xvfb: 217 passed. Hands-on check of the four fixes: pending.
+- Tests after the fixes: **217 passed** on the Windows GitHub Actions runner (run 26, commit `efce74f`, `217 passed in 265.94s`, zero skips). Linux dev container under Xvfb: 217 passed.
+- **Hands-on check passed** by Dwayne on Windows at `89074bf` (chunk 3 plus the four follow-up fixes re-checked): 217 passed, about 60 fps hands-on on the RTX 3060 Ti, and a real SolidWorks AP203 STEP file (410 faces) opened view-only correctly. Chunk 3 is done.
 
 ### Approved Phase 1 plan
 
@@ -54,7 +55,7 @@
 |---|---|---|
 | 1 | Plugin API 1.1 (UI registrations) + shell host window with six regions: app bar, workspace selector, toolbar tabs and panels, browser, timeline, command dialogs | **Done** |
 | 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | **Done** |
-| 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | **Done** (hands-on pending) |
+| 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | **Done** |
 | 4 | Marking menu (right-click radial), S-key command search, shortcuts from `CommandSpec`, dock layout save and restore, STATUS update | Pending |
 
 The ROADMAP's "smooth navigation on a one-million-triangle model" criterion is chunk 3 (benchmark scene, FPS readout, timed test, hands-on step).
