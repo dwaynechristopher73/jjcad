@@ -349,6 +349,12 @@ class MainWindow(QMainWindow):
             self.statusBar().addPermanentWidget(label)
         label.setText(text)
 
+    def show_permanent_status(self, key: str, visible: bool) -> None:
+        """Show or hide a permanent status label (created empty if needed)."""
+        if key not in self._status_labels:
+            self.set_permanent_status(key, "")
+        self._status_labels[key].setVisible(visible)
+
     def open_command_dialog(self, command_id: str) -> QWidget | None:
         """Route a command with a registered dialog to the right-docked dialog region."""
         for region_id in self._slots.get("right_dock", []):

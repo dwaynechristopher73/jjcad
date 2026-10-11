@@ -36,7 +36,9 @@ from OCP.AIS import (
     AIS_SelectionScheme,
     AIS_Shaded,
     AIS_Shape,
+    AIS_Triangulation,
 )
+from OCP.BRep import BRep_Tool
 from OCP.Aspect import Aspect_DisplayConnection, Aspect_NeutralWindow, Aspect_TOHM_COLOR, Aspect_TOL_SOLID, Aspect_TOM_BALL
 from OCP.Graphic3d import (
     Graphic3d_BT_RGB,
@@ -47,6 +49,7 @@ from OCP.Graphic3d import (
 )
 from OCP.Image import Image_AlienPixMap
 from OCP.OpenGl import OpenGl_Context, OpenGl_FrameBuffer, OpenGl_GraphicDriver
+from OCP.Poly import Poly_Triangulation
 from OCP.Prs3d import Prs3d_LineAspect, Prs3d_PointAspect, Prs3d_TypeOfHighlight
 from OCP.Quantity import Quantity_Color, Quantity_TOC_sRGB
 from OCP.SelectMgr import SelectMgr_EntityOwner
@@ -54,6 +57,9 @@ from OCP.StdSelect import StdSelect_BRepOwner
 from OCP.TCollection import TCollection_AsciiString
 from OCP.TColStd import TColStd_IndexedDataMapOfStringString
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX
+from OCP.TopExp import TopExp_Explorer
+from OCP.TopLoc import TopLoc_Location
+from OCP.TopoDS import TopoDS
 from OCP.V3d import V3d_ImageDumpOptions, V3d_TypeOfOrientation, V3d_View, V3d_Viewer
 
 from jjcad.core.document import Body, Document
@@ -156,6 +162,7 @@ class Scene:
         self.view.SetImmediateUpdate(False)
         self.window: Aspect_NeutralWindow | None = None
         self._bodies: dict[str, tuple[AIS_Shape, Body]] = {}
+        self._meshes: dict[str, tuple[AIS_Triangulation, int]] = {}  # name -> presentation, triangle count
         self._decorations: list[tuple[str, Any]] = []
         self.renderer: dict[str, str] = {}
         # Host hooks (set by the widget).
@@ -259,6 +266,7 @@ class Scene:
             self._decorations.clear()
             self.context.RemoveAll(False)
             self._bodies.clear()
+            self._meshes.clear()
             if self.window is not None:
                 self.view.Remove()
             self.window = None
@@ -286,6 +294,43 @@ class Scene:
 
     def body_count(self) -> int:
         return len(self._bodies)
+
+    # -- meshes ---------------------------------------------------------------
+    def show_mesh(self, name: str, mesh: Poly_Triangulation, fit: bool = False) -> None:
+        """Display a triangle mesh (not part of the document; not pickable).
+        The same name replaces the previous mesh."""
+        self.remove_mesh(name)
+        ais = AIS_Triangulation(mesh)  # one display mode (0): shaded with normals
+        ais.SetColor(_colour(BODY_COLOUR))
+        ais.SetMaterial(Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial.Graphic3d_NameOfMaterial_DEFAULT))
+        self.context.Display(ais, False)
+        self._meshes[name] = (ais, mesh.NbTriangles())
+        if fit:
+            self.fit()
+        else:
+            self.redraw()
+
+    def remove_mesh(self, name: str) -> None:
+        entry = self._meshes.pop(name, None)
+        if entry is not None:
+            self.context.Remove(entry[0], False)
+            self.redraw()
+
+    def mesh_names(self) -> list[str]:
+        return list(self._meshes)
+
+    def triangle_count(self) -> int:
+        """Triangles on screen: meshes plus the tessellation of every body."""
+        total = sum(count for _ais, count in self._meshes.values())
+        location = TopLoc_Location()
+        for _ais, body in self._bodies.values():
+            explorer = TopExp_Explorer(body.shape, TopAbs_FACE)
+            while explorer.More():
+                triangulation = BRep_Tool.Triangulation_s(TopoDS.Face_s(explorer.Current()), location)
+                if triangulation is not None:
+                    total += triangulation.NbTriangles()
+                explorer.Next()
+        return total
 
     def add_decoration(self, name: str, factory: Callable[..., Any], *args: Any) -> Any:
         decoration = factory(*args)

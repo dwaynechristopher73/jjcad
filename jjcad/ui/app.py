@@ -51,11 +51,13 @@ def open_path(session: Session, path: str) -> None:
 
 
 def run(argv: list[str]) -> int:
-    """``--sample`` opens the sample part (box with a filleted edge); a file
-    argument (``.jjcad``, ``.step``, ``.stp``) opens that file."""
+    """``--sample`` opens the sample part (box with a filleted edge);
+    ``--benchmark`` loads the one-million-triangle mesh with the frame-rate
+    readout; a file argument (``.jjcad``, ``.step``, ``.stp``) opens that file."""
     show_sample = "--sample" in argv
+    benchmark = "--benchmark" in argv
     files = [a for a in argv[1:] if not a.startswith("-")]
-    qt_argv = [a for a in argv if a != "--sample" and a not in files]
+    qt_argv = [a for a in argv if a not in ("--sample", "--benchmark") and a not in files]
     configure_surface_format()
     app = QApplication.instance() or QApplication(qt_argv)
     app.setApplicationName("JJ CAD")
@@ -69,4 +71,6 @@ def run(argv: list[str]) -> int:
     window.show()
     if files:
         open_path(session, files[0])
+    if benchmark:
+        session.run("view.benchmark")  # loads now, or when the view comes up
     return app.exec()

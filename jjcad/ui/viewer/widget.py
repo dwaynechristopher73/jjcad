@@ -35,10 +35,12 @@ and 150 percent display scale.
 from __future__ import annotations
 
 import logging
+import time
+from collections import deque
 from typing import Any
 
 import shiboken6
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QKeyEvent, QMouseEvent, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QLabel, QMainWindow, QVBoxLayout, QWidget
@@ -46,12 +48,16 @@ from PySide6.QtWidgets import QLabel, QMainWindow, QVBoxLayout, QWidget
 from jjcad.core import selection
 from jjcad.core.session import Session
 from jjcad.core.thumbnail import THUMBNAIL_SIZE
+from jjcad.kernel.meshes import benchmark_terrain
 from jjcad.ui.viewer.scene import PICK_TOLERANCE, WHEEL_ZOOM_STEP, Scene, SceneError
 
 log = logging.getLogger(__name__)
 
 MODES = ("orbit", "pan", "zoom")
 CLICK_SLOP = 3  # logical pixels a left press may move and still count as a click
+FPS_WINDOW_S = 1.0  # frames painted in the last second give the rate
+FPS_LABEL_MS = 250  # how often the status label is refreshed while shown
+BENCHMARK_MESH = "benchmark"
 MODE_CURSORS = {
     None: Qt.CursorShape.ArrowCursor,
     "orbit": Qt.CursorShape.CrossCursor,
@@ -75,6 +81,15 @@ class ViewerWidget(QOpenGLWidget):
         self._press: tuple[QPointF, bool] | None = None  # pending left click: logical position, Ctrl held
         self._syncing_selection = False
         self._shown: Any = None  # the document the scene currently shows
+        # Frame timing: every painted frame is stamped; ``fps()`` reads the
+        # last second. The label is shown in benchmark mode or by view.fps.
+        self.frame_count = 0
+        self._frame_times: deque[float] = deque(maxlen=600)
+        self.fps_visible = False
+        self._fps_timer = QTimer(self)
+        self._fps_timer.setInterval(FPS_LABEL_MS)
+        self._fps_timer.timeout.connect(self._refresh_fps_label)
+        self._pending_benchmark = False
         self.setMinimumSize(120, 90)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -111,14 +126,24 @@ class ViewerWidget(QOpenGLWidget):
         self.scene.set_selection(self.session.selection)
         self.scene.home(self._reserve_px())
         renderer = self.scene.renderer
-        # Permanent status labels, left to right: selection, renderer.
+        # Permanent status labels, left to right: selection, fps (hidden unless asked), renderer.
         self._permanent_status("selection", selection.describe(self.session.selection))
+        self._permanent_status("fps", "")
+        self._show_permanent_status("fps", self.fps_visible)
         self._permanent_status("renderer", f"{renderer.get('renderer') or 'OpenGL'}")
         self.context().aboutToBeDestroyed.connect(self._release_scene)
+        if self._pending_benchmark:
+            self._pending_benchmark = False
+            self.show_benchmark()
         self.session.notify("view")
 
     def paintGL(self) -> None:  # noqa: N802
-        if self.scene is not None and self.scene.is_attached and self.scene.render_frame():
+        if self.scene is None or not self.scene.is_attached:
+            return
+        animating = self.scene.render_frame()
+        self.frame_count += 1
+        self._frame_times.append(time.perf_counter())
+        if animating:
             self.update()  # a decoration animation wants the next frame
 
     def resizeGL(self, width: int, height: int) -> None:  # noqa: N802
@@ -209,6 +234,64 @@ class ViewerWidget(QOpenGLWidget):
         setter = getattr(window, "set_permanent_status", None)
         if callable(setter):
             setter(key, text)
+
+    def _show_permanent_status(self, key: str, visible: bool) -> None:
+        window = self._main_window()
+        shower = getattr(window, "show_permanent_status", None)
+        if callable(shower):
+            shower(key, visible)
+
+    # -- frame rate and benchmark ------------------------------------------------
+    def fps(self, window_s: float = FPS_WINDOW_S) -> float:
+        """Frames per second over the last ``window_s`` seconds of painted
+        frames (0 when fewer than two frames were painted in that time)."""
+        now = time.perf_counter()
+        recent = [t for t in self._frame_times if now - t <= window_s]
+        if len(recent) < 2:
+            return 0.0
+        span = recent[-1] - recent[0]
+        return (len(recent) - 1) / span if span > 0 else 0.0
+
+    def fps_text(self) -> str:
+        triangles = self.scene.triangle_count() if self._live() else 0
+        return f"{triangles:,} tris \u00b7 {self.fps():.0f} fps"
+
+    def set_fps_visible(self, visible: bool) -> None:
+        self.fps_visible = bool(visible)
+        self._show_permanent_status("fps", self.fps_visible)
+        if self.fps_visible:
+            self._refresh_fps_label()
+            self._fps_timer.start()
+        else:
+            self._fps_timer.stop()
+        self.session.notify("view")
+
+    def toggle_fps(self) -> None:
+        self.set_fps_visible(not self.fps_visible)
+
+    def _refresh_fps_label(self) -> None:
+        if shiboken6.isValid(self) and self.fps_visible:
+            self._permanent_status("fps", self.fps_text())
+
+    def show_benchmark(self) -> int:
+        """Load the one-million-triangle benchmark mesh into the view, fit it
+        and show the frame-rate label. Returns the triangle count (0 when
+        the view is not up yet; the mesh is then loaded when it comes up)."""
+        if not self._live():
+            self._pending_benchmark = True
+            return 0
+        mesh = benchmark_terrain()
+        self.scene.show_mesh(BENCHMARK_MESH, mesh, fit=False)
+        self.scene.fit(self._reserve_px())
+        self.set_fps_visible(True)
+        count = self.scene.triangle_count()
+        self._status(f"Benchmark: {count:,} triangles")
+        log.info("Benchmark mesh loaded: %s triangles", f"{count:,}")
+        return count
+
+    def clear_benchmark(self) -> None:
+        if self._live():
+            self.scene.remove_mesh(BENCHMARK_MESH)
 
     # -- coordinates --------------------------------------------------------
     def to_device(self, pos: QPointF) -> tuple[int, int]:
