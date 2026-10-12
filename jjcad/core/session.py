@@ -33,6 +33,11 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
+class CommandDisabled(RuntimeError):
+    """A command was invoked while its ``enabled`` check says it does not
+    apply; the message is the plain-English reason for the user."""
+
+
 class Session:
     def __init__(self, registry: Registry | None = None, document: Document | None = None) -> None:
         if registry is None:
@@ -47,6 +52,7 @@ class Session:
         self.workspace: str = ""
         self.view: Any = None  # the canvas region once a viewer exists; see jjcad.ui.viewer
         self.ui: Any = None  # set by the main window; offers open_command_dialog(command_id)
+        self.last_command: str | None = None  # the last repeatable command invoked from the UI (Repeat Last)
         self._listeners: list[Callable[[str], None]] = []
 
     # -- events -----------------------------------------------------------
@@ -68,9 +74,17 @@ class Session:
         return self.registry.run_command(command_id, self, *args, **kwargs)
 
     def invoke(self, command_id: str) -> Any:
-        """What a toolbar button does: open the command's dialog if it has one,
-        otherwise run the callback with this session."""
+        """What a toolbar button, a key, the search box or the marking menu
+        does: open the command's dialog if it has one, otherwise run the
+        callback with this session. A command whose ``enabled`` check fails
+        raises ``CommandDisabled`` with the reason instead of running.
+        Repeatable commands are remembered for Repeat Last."""
         spec = self.registry.command(command_id)
+        available, reason = spec.availability(self)
+        if not available:
+            raise CommandDisabled(reason)
+        if spec.repeatable:
+            self.last_command = command_id
         if self.registry.command_dialog(command_id) is not None and self.ui is not None:
             return self.ui.open_command_dialog(command_id)
         return spec.callback(self)

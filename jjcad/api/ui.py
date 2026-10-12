@@ -14,7 +14,7 @@ from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QMenu, QMessageBox, QStyle, QStyleOptionToolButton, QToolButton, QWidget
 
 from jjcad.core.registry import CommandSpec
-from jjcad.core.session import Session
+from jjcad.core.session import CommandDisabled, Session
 from jjcad.ui import theme
 from jjcad.ui.icons import icon, pixmap
 from jjcad.ui.region import Region
@@ -40,9 +40,17 @@ def set_check_mark(action: QAction, checked: bool) -> None:
 
 
 def run_safely(session: Session, command_id: str, parent: QWidget | None = None) -> None:
-    """Invoke a command from the UI; failures become a dialog, never a crash."""
+    """Invoke a command from the UI; failures become a dialog, never a crash.
+    A command that does not apply right now (``CommandSpec.enabled``, API
+    1.5) is not a failure: its reason goes to the status bar."""
     try:
         session.invoke(command_id)
+    except CommandDisabled as exc:
+        log.info("Command %s is not available: %s", command_id, exc)
+        window = parent.window() if parent is not None else None
+        status_bar = getattr(window, "statusBar", None)
+        if callable(status_bar):
+            status_bar().showMessage(str(exc), 4000)
     except Exception as exc:  # noqa: BLE001 - every failure must reach the user
         log.exception("Command %s failed", command_id)
         QMessageBox.warning(parent, "Command failed", f"{command_id}: {exc}")
