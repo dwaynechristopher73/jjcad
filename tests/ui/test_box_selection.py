@@ -203,7 +203,7 @@ def test_the_rubber_band_is_drawn_over_the_canvas(box, session, qtbot, qapp):
     assert not band.isVisible()
 
 
-def test_full_window_box_over_the_benchmark_scene_does_not_stall(box, session, qtbot, qapp):
+def test_full_window_box_over_the_benchmark_scene_does_not_stall(box, session, qtbot, qapp, request):
     """Addition A: box selection on the one-million-triangle scene stays
     quick. The mesh has no selectable entities, so the rectangle only costs
     the box's 26 elements; the drag itself must not force a 3D redraw per
@@ -230,7 +230,9 @@ def test_full_window_box_over_the_benchmark_scene_does_not_stall(box, session, q
     drag_s, select_s = t1 - t0, t1 - t_release
     frames = canvas.frame_count - frames_before
     figure = f"box drag over {canvas.scene.triangle_count():,} triangles: {drag_s * 1000:.0f} ms for the drag, {select_s * 1000:.0f} ms for the selection, {frames} 3D frames, renderer {canvas.renderer_info().get('renderer')}"
-    print(figure)
+    reporter = request.config.pluginmanager.get_plugin("terminalreporter")
+    if reporter is not None:
+        reporter.write_line("\n" + figure)  # visible in the CI log, as the benchmark figure is
     OUTPUT_DIR.mkdir(exist_ok=True)
     with open(OUTPUT_DIR / "box_selection_benchmark.txt", "a", encoding="utf-8") as out:
         out.write(figure + "\n")

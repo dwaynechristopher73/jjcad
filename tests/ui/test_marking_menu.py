@@ -48,16 +48,23 @@ def box(canvas, session):
     return canvas
 
 
+EDGE_MARGIN = 150  # more than half the menu's width, so it opens unclamped
+
+
 def empty_point(canvas) -> QPoint:
     """A canvas point with nothing under it, far enough from the edges for
-    the menu to open unclamped (scanned from the right at mid height)."""
+    the menu to open unclamped: scanned at mid height from both sides
+    inwards, zooming out when the part fills the row (the GitHub runner's
+    canvas is less than half the width of Dwayne's)."""
     y = canvas.height() // 2
     half = canvas.width() // 2
-    candidates = list(range(canvas.width() - 190, half, -20)) + list(range(190, half, 20))
-    for x in candidates:
-        if canvas.scene.pick(*canvas.to_device(QPoint(x, y))) is None:
-            return QPoint(x, y)
-    raise AssertionError("no empty canvas point found; zoom out first")
+    candidates = list(range(canvas.width() - EDGE_MARGIN, half, -10)) + list(range(EDGE_MARGIN, half, 10))
+    for _attempt in range(8):
+        for x in candidates:
+            if canvas.scene.pick(*canvas.to_device(QPoint(x, y))) is None:
+                return QPoint(x, y)
+        canvas.scene.zoom(0.6)
+    raise AssertionError(f"no empty canvas point found on a {canvas.width()} px wide canvas")
 
 
 def push_out_of_view(canvas) -> None:
