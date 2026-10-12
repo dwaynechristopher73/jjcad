@@ -1,7 +1,8 @@
 """Phase 1 selection: a left click selects the face, edge or vertex under
 the cursor, Ctrl + click adds or removes, a click on empty space or Esc
 clears, and the selection is highlighted in Fusion blue. The view and
-``Session.selection`` stay in step both ways (browser, commands).
+``Session.selection`` stay in step both ways (browser, commands). A left
+drag is a box selection since chunk 5 (``test_box_selection.py``).
 
 Clicks are real press and release pairs at positions projected from the
 geometry. Highlighting is checked on the rendered pixels: a dump of the
@@ -167,22 +168,6 @@ def test_escape_clears_a_navigation_mode_before_the_selection(box, session, qtbo
     assert canvas.mode is None and session.selection == ["F:Box1:top"]
     qtbot.keyClick(canvas, Qt.Key.Key_Escape)
     assert session.selection == []
-
-
-def test_left_drag_selects_nothing(box, session, qtbot):
-    canvas = box
-    start = logical_point(canvas, *canvas.scene.project(*TOP))
-    end = start + QPoint(20, 12)
-    qtbot.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
-    move_mouse(canvas, start + QPoint(10, 6), Qt.MouseButton.LeftButton)
-    move_mouse(canvas, end, Qt.MouseButton.LeftButton)
-    qtbot.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
-    assert session.selection == []
-    # a small wobble within the slop is still a click
-    qtbot.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
-    move_mouse(canvas, start + QPoint(1, 1), Qt.MouseButton.LeftButton)
-    qtbot.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=start + QPoint(1, 1))
-    assert session.selection == ["F:Box1:top"]
 
 
 def test_browser_body_selection_highlights_the_body_in_the_view(box, session, window, qtbot):

@@ -17,13 +17,23 @@ Input, as in Fusion 360: middle drag pans, Shift + middle drag orbits, the
 wheel zooms about the cursor. A left click selects the face, edge or vertex
 under the cursor (the most specific one within ``PICK_TOLERANCE``), Ctrl +
 click adds it to or removes it from the selection, a click on empty space
-clears it. Selection happens on release, and only when the pointer moved
-less than ``CLICK_SLOP`` since the press, so a drag with the left button
-selects nothing (box selection is chunk 5). A click on the ViewCube goes to
-the ViewCube. The navigation bar can arm an orbit, pan or zoom *mode* that
-the left button then performs. Esc is the ``select.clear`` command's
-window-wide shortcut (it disarms a mode first, then clears the selection),
-so the canvas has no key handling of its own.
+clears it. Selection happens on release when the pointer moved less than
+``CLICK_SLOP`` since the press; a longer left drag is a *box selection*: a
+rectangle (``RubberBand``) follows the pointer and on release everything
+fully inside it is selected (left-to-right drag) or everything it touches
+(right-to-left drag, dashed frame), Ctrl adding to the selection. A click
+on the ViewCube goes to the ViewCube. The navigation bar can arm an orbit,
+pan or zoom *mode* that the left button then performs. A right click opens
+the marking menu (``ui.marking_menu``) at the cursor, selecting the element
+under it first if it was not selected, and the right button's drag and
+release are forwarded to the menu for the gesture (press, drag towards an
+item, release). Esc is the ``select.clear`` command's window-wide shortcut
+(it disarms a mode first, then clears the selection), so the canvas has no
+key handling of its own.
+
+Isolate (``view.isolate``) hides every body but the selected ones through
+``Scene.set_hidden_bodies``; the state lives in the view, not the document,
+and is dropped when another document opens.
 
 The view's selection and ``Session.selection`` stay in step both ways: a
 pick writes stable element IDs to the session, and a selection made
@@ -42,7 +52,7 @@ from collections import deque
 from typing import Any
 
 import shiboken6
-from PySide6.QtCore import QPointF, Qt, QTimer
+from PySide6.QtCore import QPoint, QPointF, QRect, Qt, QTimer
 from PySide6.QtGui import QMouseEvent, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QLabel, QMainWindow, QVBoxLayout, QWidget
@@ -51,6 +61,7 @@ from jjcad.core import selection
 from jjcad.core.session import Session
 from jjcad.core.thumbnail import THUMBNAIL_SIZE
 from jjcad.kernel.meshes import benchmark_terrain
+from jjcad.ui.viewer.rubber_band import RubberBand
 from jjcad.ui.viewer.scene import PICK_TOLERANCE, WHEEL_ZOOM_STEP, Scene, SceneError
 
 log = logging.getLogger(__name__)
@@ -81,6 +92,9 @@ class ViewerWidget(QOpenGLWidget):
         self.reserved_bottom: int = 0  # logical pixels kept clear by fit (the navigation bar)
         self._drag: tuple[str, int, int] | None = None  # kind, last px, last py
         self._press: tuple[QPointF, bool] | None = None  # pending left click: logical position, Ctrl held
+        self._box: tuple[QPointF, bool] | None = None  # box selection in progress: start position, Ctrl held
+        self._band: RubberBand | None = None
+        self._menu: Any = None  # the marking menu opened by the current right press (gesture forwarding)
         self._syncing_selection = False
         self._shown: Any = None  # the document the scene currently shows
         # Frame timing: every painted frame is stamped; ``fps()`` reads the
@@ -95,6 +109,7 @@ class ViewerWidget(QOpenGLWidget):
         self.setMinimumSize(120, 90)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)  # the right button is handled here
         try:
             self.scene = Scene()
         except SceneError as exc:
@@ -191,6 +206,8 @@ class ViewerWidget(QOpenGLWidget):
         if event in ("document", "history") and self._live():
             was_empty = self.scene.body_count() == 0
             new_document = self.session.document is not self._shown
+            if new_document:
+                self.scene.hidden_bodies.clear()  # Isolate is a view state of one document
             self.scene.show_document(self.session.document, fit=False)
             self._shown = self.session.document
             self.scene.set_selection(self.session.selection)
@@ -210,6 +227,42 @@ class ViewerWidget(QOpenGLWidget):
         finally:
             self._syncing_selection = False
         self._permanent_status("selection", selection.describe(self.session.selection))
+
+    # -- isolate (view.isolate) ------------------------------------------------
+    @property
+    def isolated(self) -> bool:
+        return bool(self.scene is not None and self.scene.hidden_bodies)
+
+    def bodies_in_selection(self) -> list[str]:
+        """Body IDs the current selection belongs to (bodies, or the bodies
+        of the selected faces, edges and vertices), in order."""
+        if not self._live():
+            return []
+        out: list[str] = []
+        for element_id in self.session.selection:
+            body_id = self.scene.body_of(element_id)
+            if body_id is not None and body_id not in out:
+                out.append(body_id)
+        return out
+
+    def isolate(self) -> list[str]:
+        """Hide every body except those in the selection; returns the kept IDs."""
+        keep = self.bodies_in_selection()
+        if not keep:
+            raise ValueError("Isolate needs a body, or a face, edge or vertex of one, selected")
+        self.scene.set_hidden_bodies(set(self.scene.body_ids()) - set(keep))
+        self.session.notify("view")
+        return keep
+
+    def unisolate(self) -> None:
+        if self._live():
+            self.scene.set_hidden_bodies(set())
+        self.session.notify("view")
+
+    def look_at(self, centre, normal) -> None:
+        """Face a planar face square on, centred, zoom unchanged (Fusion's Look At)."""
+        if self._live():
+            self.scene.look_at(centre, normal)
 
     def set_selection_filter(self, kinds) -> None:
         """Restrict picking to a subset of ``face``, ``edge``, ``vertex``, ``body``
@@ -329,7 +382,14 @@ class ViewerWidget(QOpenGLWidget):
                 kind = self.mode
             else:
                 ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
-                self._press = (event.position(), ctrl)  # selection happens on release
+                self._press = (event.position(), ctrl)  # a click selects on release; a longer drag is a box
+        elif event.button() == Qt.MouseButton.RightButton and self._drag is None and self._box is None:
+            # The marking menu applies to the selection: an unselected element
+            # under the cursor is selected first, as in Fusion 360.
+            element_id, _detected = self.scene.detect(px, py)
+            if element_id is not None and element_id not in self.session.selection:
+                self._apply_selection(self.scene.select(px, py))
+            self._menu = self._open_marking_menu(event.globalPosition().toPoint())
         if kind is not None:
             self._drag = (kind, px, py)
             if kind == "orbit":
@@ -343,7 +403,18 @@ class ViewerWidget(QOpenGLWidget):
             return
         px, py = self.to_device(event.position())
         if self._press is not None and (event.position() - self._press[0]).manhattanLength() > CLICK_SLOP:
-            self._press = None  # a left drag is not a click
+            self._box = self._press  # a left drag is a box selection, not a click
+            self._press = None
+        if self._box is not None:
+            start = self._box[0]
+            self._band_widget().show_rect(self._band_rect(start, event.position()), crossing=event.position().x() < start.x())
+            event.accept()
+            return
+        if self._menu is not None and event.buttons() & Qt.MouseButton.RightButton:
+            if shiboken6.isValid(self._menu):
+                self._menu.track(event.globalPosition().toPoint())  # the marking gesture
+            event.accept()
+            return
         if self._drag is not None:
             kind, last_x, last_y = self._drag
             if kind == "orbit":
@@ -371,7 +442,46 @@ class ViewerWidget(QOpenGLWidget):
             if self._live():
                 px, py = self.to_device(event.position())
                 self._apply_selection(self.scene.select(px, py, add=ctrl))
+        elif event.button() == Qt.MouseButton.LeftButton and self._box is not None:
+            start, ctrl = self._box
+            self._box = None
+            if self._band is not None:
+                self._band.hide()
+            if self._live():
+                x0, y0 = self.to_device(start)
+                x1, y1 = self.to_device(event.position())
+                crossing = event.position().x() < start.x()
+                self._apply_selection(self.scene.select_rectangle(x0, y0, x1, y1, add=ctrl, crossing=crossing))
+        elif event.button() == Qt.MouseButton.RightButton and self._menu is not None:
+            menu, self._menu = self._menu, None
+            if shiboken6.isValid(menu):
+                menu.release(event.globalPosition().toPoint())
         event.accept()
+
+    # -- box selection and marking menu plumbing -----------------------------
+    def _band_widget(self) -> RubberBand:
+        """The rubber band, a sibling above the canvas (the canvas host is
+        the parent of every overlay) or a child when there is no host."""
+        if self._band is None or not shiboken6.isValid(self._band):
+            self._band = RubberBand(self.parentWidget() or self)
+        return self._band
+
+    def _band_rect(self, start: QPointF, end: QPointF) -> QRect:
+        parent = self._band_widget().parentWidget()
+        a = start.toPoint()
+        b = end.toPoint()
+        if parent is not self:
+            a = self.mapTo(parent, a)
+            b = self.mapTo(parent, b)
+        return QRect(a, b)
+
+    def box_in_progress(self) -> bool:
+        return self._box is not None
+
+    def _open_marking_menu(self, global_pos: QPoint) -> Any:
+        window = self._main_window()
+        opener = getattr(window, "show_marking_menu", None)
+        return opener(global_pos) if callable(opener) else None
 
     def leaveEvent(self, event) -> None:  # noqa: N802
         if self.hovered is not None:
