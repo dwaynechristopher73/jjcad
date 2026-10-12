@@ -179,12 +179,13 @@ def test_escape_and_a_click_outside_close_the_menu_without_running_or_deselectin
     canvas = box
     qtbot.mouseClick(canvas, LEFT, pos=model_point(canvas, TOP))
     assert session.selection == ["F:Box1:top"]
+    pos = empty_point(canvas)  # may zoom out on a small canvas, so the scale is read after it
     scale = canvas.scene.camera_scale()
-    right_click(canvas, qtbot, empty_point(canvas))
+    right_click(canvas, qtbot, pos)
     QTest.keyClick(canvas, Qt.Key.Key_Escape)  # closes the menu; the Esc command does not run
     assert window.marking_menu is None
     assert session.selection == ["F:Box1:top"]
-    menu = right_click(canvas, qtbot, empty_point(canvas))
+    menu = right_click(canvas, qtbot, pos)
     outside = QPoint(4, canvas.height() - 4)
     assert not menu.geometry().contains(canvas.mapTo(menu.parentWidget(), outside))
     qtbot.mouseClick(canvas, LEFT, pos=outside)  # closes; the click itself does nothing
