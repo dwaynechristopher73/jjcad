@@ -67,8 +67,23 @@ class ShellPlugin(Plugin):
         ctx.register_command("file.open", "Open", file_commands.open_document, "File", icon="folder-open", shortcut="Ctrl+O")
         ctx.register_command("file.save", "Save", file_commands.save_document, "File", icon="device-floppy", shortcut="Ctrl+S")
         ctx.register_command("file.save_as", "Save As", file_commands.save_document_as, "File", icon="device-floppy", shortcut="Ctrl+Shift+S")
-        ctx.register_command("edit.undo", "Undo", file_commands.undo, "Edit", icon="arrow-back-up", shortcut="Ctrl+Z")
-        ctx.register_command("edit.redo", "Redo", file_commands.redo, "Edit", icon="arrow-forward-up", shortcut="Ctrl+Y")
+        ctx.register_command("edit.undo", "Undo", file_commands.undo, "Edit", icon="arrow-back-up", shortcut="Ctrl+Z", enabled=file_commands.can_undo, repeatable=False)
+        ctx.register_command("edit.redo", "Redo", file_commands.redo, "Edit", icon="arrow-forward-up", shortcut="Ctrl+Y", enabled=file_commands.can_redo, repeatable=False)
+        # Marking menu entries (API 1.5): Repeat Last at the top, Undo left and
+        # Redo right as in Fusion, Delete at the bottom (greyed until Phase 2).
+        ctx.register_command(
+            "edit.repeat", "Repeat Last", file_commands.repeat_last, "Edit", icon="history",
+            tooltip="Run the last command again", enabled=file_commands.can_repeat,
+            dynamic_label=file_commands.repeat_label, repeatable=False,
+        )
+        ctx.register_command(
+            "edit.delete", "Delete", file_commands.delete, "Edit", icon="trash",
+            tooltip="Delete the selection", shortcut="Del", enabled=file_commands.can_delete, repeatable=False,
+        )
+        ctx.register_marking_menu_item("n", "edit.repeat")
+        ctx.register_marking_menu_item("e", "edit.redo")
+        ctx.register_marking_menu_item("s", "edit.delete")
+        ctx.register_marking_menu_item("w", "edit.undo")
         ctx.add_to_panel("app.file", "file.new", 0)
         ctx.add_to_panel("app.file", "file.open", 1)
         # Save with an arrow beside it offering Save and Save As, as in Fusion.
@@ -80,7 +95,7 @@ class ShellPlugin(Plugin):
         # Help (the keyboard shortcut list).
         ctx.register_toolbar_tab(APP_BAR_RIGHT_TAB, "App bar (right)", workspace="", order=1)
         ctx.register_panel("app.view", "View", tab=APP_BAR_RIGHT_TAB, order=0)
-        ctx.register_command("view.layout_menu", "View", layout_commands.view_menu, "View", icon="layout-sidebar", tooltip="Show or hide panels, reset the layout")
+        ctx.register_command("view.layout_menu", "View", layout_commands.view_menu, "View", icon="layout-sidebar", tooltip="Show or hide panels, reset the layout", hidden=True, repeatable=False)
         ctx.register_command("view.show_browser", "Browser", layout_commands.toggle_browser, "View", icon="layout-sidebar", tooltip="Show or hide the Browser", checked=layout_commands.browser_visible)
         ctx.register_command("view.show_command_panel", "Command panel", layout_commands.toggle_command_panel, "View", icon="layout-sidebar", tooltip="Show or hide the Command panel", checked=layout_commands.command_panel_visible)
         ctx.register_command("view.reset_layout", "Reset layout", layout_commands.reset_layout, "View", icon="refresh", tooltip="Put every panel and the window back where they start")
@@ -94,6 +109,11 @@ class ShellPlugin(Plugin):
         )
         ctx.register_command_dialog("help.shortcuts", ShortcutList)
         ctx.add_to_panel("app.help", "help.shortcuts", 0)
+        # Fusion's S key: find and run any command by name.
+        ctx.register_command(
+            "help.search", "Command search", file_commands.show_search, "Help",
+            icon="search", tooltip="Find and run a command by typing its name", shortcut="S", repeatable=False,
+        )
         ctx.register_close_check(file_commands.confirm_close)
 
         ctx.register_region("app_bar", "app_bar", AppBar, "Application bar", order=0)

@@ -23,6 +23,12 @@ Slots (see ``core.registry.SLOTS``):
     overlay_bottom       child of the canvas, bottom centre (navigation bar)
     bottom_dock          QDockWidget, bottom
     right_dock           QDockWidget, right
+
+Two transient widgets live over the canvas as children of the canvas host
+and are opened through ``session.ui``: the marking menu (right click,
+``show_marking_menu``) and the command search (S key,
+``show_command_search``). Only one is open at a time; both are ordinary
+widgets, not popup windows.
 """
 
 from __future__ import annotations
@@ -33,7 +39,7 @@ from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtWidgets import (
     QDockWidget,
     QHBoxLayout,
@@ -50,7 +56,9 @@ from jjcad import __version__
 from jjcad.core.registry import RegionSpec, Registry
 from jjcad.core.session import Session
 from jjcad.ui import layout_store
+from jjcad.ui.command_search import WIDTH as command_search_width, CommandSearch
 from jjcad.ui.icons import icon
+from jjcad.ui.marking_menu import MarkingMenu
 from jjcad.ui.layout_store import FALLBACK_MESSAGE, LayoutError, ScreenInfo
 from jjcad.ui.shortcuts import ShortcutBinder
 
@@ -200,6 +208,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"JJ CAD {__version__}")
         self._status_labels: dict[str, QLabel] = {}
         self._status_buttons: dict[str, QToolButton] = {}
+        self.marking_menu: MarkingMenu | None = None
+        self.command_search: CommandSearch | None = None
 
         session.ui = self
         session.subscribe(self._on_session_event)
@@ -261,6 +271,7 @@ class MainWindow(QMainWindow):
         The dock arrangement (sides, widths, hidden, floating) survives: a
         plugin loading mid-session must not reset the layout."""
         self._rebuild_pending = False
+        self.close_popups()  # their items come from the registry that just changed
         kept_state = self.saveState() if self.docks else None
         hidden = [rid for rid, dock in self.docks.items() if shiboken6.isValid(dock) and dock.isHidden()]
         self._applying_layout = True
@@ -462,6 +473,44 @@ class MainWindow(QMainWindow):
     def _on_session_event(self, event: str) -> None:
         if event in ("document", "dirty"):
             self._update_title()
+
+    # -- marking menu and command search --------------------------------------
+    def show_marking_menu(self, global_pos: QPoint) -> MarkingMenu:
+        """Open the right-click marking menu centred on ``global_pos``
+        (kept inside the canvas host). The canvas calls this on a right press."""
+        self.close_popups()
+        menu = MarkingMenu(self.session, self._canvas_host, self)
+        menu.closed.connect(self._popup_closed)
+        menu.open_at(self._canvas_host.mapFromGlobal(global_pos))
+        self.marking_menu = menu
+        return menu
+
+    def show_command_search(self, global_pos: QPoint | None = None) -> CommandSearch:
+        """Open the S-key command search near the pointer (or ``global_pos``),
+        inside the canvas host; in the middle of it when the pointer is elsewhere."""
+        self.close_popups()
+        local = self._canvas_host.mapFromGlobal(QCursor.pos() if global_pos is None else global_pos)
+        if not self._canvas_host.rect().contains(local):
+            local = self._canvas_host.rect().center() - QPoint(command_search_width // 2, 0)
+        search = CommandSearch(self.session, self._canvas_host, self)
+        search.closed.connect(self._popup_closed)
+        search.open_at(local)
+        self.command_search = search
+        return search
+
+    def close_popups(self) -> None:
+        for popup in (self.marking_menu, self.command_search):
+            if popup is not None and shiboken6.isValid(popup) and popup.is_open:
+                closer = getattr(popup, "close_menu", None) or getattr(popup, "close_search", None)
+                closer()
+        self.marking_menu = None
+        self.command_search = None
+
+    def _popup_closed(self) -> None:
+        for name in ("marking_menu", "command_search"):
+            popup = getattr(self, name)
+            if popup is not None and (not shiboken6.isValid(popup) or not popup.is_open):
+                setattr(self, name, None)
 
     def _update_title(self) -> None:
         self.setWindowTitle(f"{self.session.title} - JJ CAD {__version__}")
@@ -730,6 +779,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         self.save_layout()  # while the docks still exist
+        self.close_popups()
         # Regions release what they hold (the viewer its OpenGL view) while
         # the native windows still exist; letting Qt destroy them later
         # leaves GL contexts bound to dead windows.

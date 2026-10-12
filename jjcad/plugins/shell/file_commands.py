@@ -242,3 +242,56 @@ def undo(session: Session) -> None:
 
 def redo(session: Session) -> None:
     session.do_redo()
+
+
+def can_undo(session: Session):
+    return True if session.undo.can_undo else "Nothing to undo"
+
+
+def can_redo(session: Session):
+    return True if session.undo.can_redo else "Nothing to redo"
+
+
+# -- Repeat Last, Delete, command search (chunk 5 marking menu and S key) -----
+
+def _last(session: Session):
+    """The spec of the last repeatable command, or None."""
+    last = session.last_command
+    if last and session.registry.has_command(last):
+        return session.registry.command(last)
+    return None
+
+
+def can_repeat(session: Session):
+    return True if _last(session) is not None else "Nothing to repeat yet"
+
+
+def repeat_label(session: Session) -> str:
+    spec = _last(session)
+    return f"Repeat {spec.label}" if spec is not None else "Repeat Last"
+
+
+def repeat_last(session: Session) -> None:
+    spec = _last(session)
+    if spec is None:
+        raise ValueError("Nothing to repeat yet")
+    session.invoke(spec.id)
+
+
+DELETE_LATER = "Delete comes with the sketch tools (Phase 2) and bodies (Phase 4)"
+
+
+def can_delete(session: Session):
+    return DELETE_LATER  # greyed throughout Phase 1
+
+
+def delete(session: Session) -> None:
+    raise RuntimeError(DELETE_LATER)
+
+
+def show_search(session: Session) -> None:
+    """The S key: open the command search over the canvas."""
+    opener = getattr(session.ui, "show_command_search", None)
+    if not callable(opener):
+        raise RuntimeError("No window to show the command search in")
+    opener()

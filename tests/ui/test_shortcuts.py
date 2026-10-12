@@ -3,7 +3,8 @@
 Every shortcut comes from ``CommandSpec.shortcut`` and is bound window-wide
 by ``ui.shortcuts.ShortcutBinder``: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S,
 Ctrl+Z, Ctrl+Y, Esc, F6 fit, F2 pan, F3 zoom, F4 orbit (Fusion's Inventor
-preset), Ctrl+1 to Ctrl+7 standard views (SolidWorks), Ctrl+/ the list. A
+preset), Ctrl+1 to Ctrl+7 standard views (SolidWorks), Ctrl+/ the list, S
+the command search, Del (greyed in Phase 1). A
 plugin's own shortcut works on load and stops on unload; a key claimed twice
 goes to the first registration and is listed as a conflict. Inside a text
 field, typing and the field's own Ctrl+Z, Ctrl+Y and Esc stay in the field.
@@ -34,6 +35,7 @@ EXPECTED_KEYS = {
     "view.fit": "F6", "view.pan": "F2", "view.zoom": "F3", "view.orbit": "F4",
     "view.front": "Ctrl+1", "view.back": "Ctrl+2", "view.left": "Ctrl+3", "view.right": "Ctrl+4",
     "view.top": "Ctrl+5", "view.bottom": "Ctrl+6", "view.iso": "Ctrl+7",
+    "edit.delete": "Del", "help.search": "S",
 }
 
 
