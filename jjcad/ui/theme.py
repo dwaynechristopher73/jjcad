@@ -79,3 +79,22 @@ QWidget#panel {{ background-color: transparent; }}
 QLabel#panel_label {{ color: {TEXT_DIM}; font-size: {SMALL_FONT_PT}pt; }}
 QFrame#panel_separator {{ background-color: {BORDER}; }}
 """
+
+# Sketch colours (docs/PHASE2-PLAN.md, answer 4; the Fusion reference names
+# roles, section 3). RGB 0-255; the scene converts to sRGB floats.
+SKETCH_UNDER = (120, 170, 230)  # under-constrained curve, the sketch blue
+SKETCH_CONSTRAINED = (225, 225, 225)  # fully constrained curve (neutral)
+SKETCH_FIXED = (90, 200, 120)  # Fix constraint, green, no badge
+SKETCH_SELECTED = (47, 143, 216)  # the accent, 3 px
+SKETCH_HOVER = (110, 190, 255)
+SKETCH_CONFLICT = (230, 80, 80)  # a JJ CAD theme choice: geometry held by conflicting constraints
+SKETCH_DIMENSION_TEXT = (216, 216, 216)
+SKETCH_PROFILE_FILL_ALPHA = 0.08  # white at 8 percent over a closed profile (chunk 2)
+SKETCH_GRID = (58, 58, 58)  # grid lines on the plane
+SKETCH_AXES = (104, 104, 104)  # the in-plane X and Y axes
+SKETCH_CHECK = (90, 200, 120)  # the green check mark at a chain's current endpoint
+ORIGIN_PLANE = (120, 170, 230)  # the three translucent squares while a plane is picked
+ORIGIN_PLANE_ALPHA = 0.65  # transparency of those squares (1 is invisible)
+SKETCH_LINE_WIDTH = 2.0
+SKETCH_SELECTED_WIDTH = 3.0
+SKETCH_POINT_SIZE = 7.0  # hollow endpoint dots, pixels across

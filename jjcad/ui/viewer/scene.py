@@ -12,6 +12,19 @@ the camera (orbit, pan, zoom, fit, standard views, look at a face), hides
 bodies (Isolate) and dumps frames to PNG. All pixel coordinates here are *physical* pixels; the
 Qt widget converts from logical coordinates with the device pixel ratio.
 
+Sketches (Phase 2): ``show_sketch`` displays one sketch as an ``AIS_Shape``
+per display style (a compound of its edges in that colour and line style)
+plus one presentation of hollow markers for its free endpoints. The sketch
+being edited sits on the topmost Z layer, over the bodies (plan departure
+1.2, the stand-in for Fusion's Slice); on Finish it goes back to the
+default layer and is depth-tested like the bodies. Sketch presentations are
+never pickable through OCCT in Phase 2 (hit testing is done in Python on
+the projected geometry). ``show_sketch_grid`` draws the grid and in-plane
+axes on the sketch plane, ``show_origin_planes`` the three translucent
+squares a Create Sketch waits on (``pick_origin_plane`` says which one is
+under a pixel), and ``save_camera`` / ``restore_camera`` keep the view to
+go back to on Finish Sketch.
+
 Redraws are requested, not performed: ``redraw()`` calls the host's
 ``request_redraw`` hook (``QWidget.update``), and the host paints when Qt
 composites. Anything that needs the GL context outside a paint (dumps,
@@ -40,7 +53,18 @@ from OCP.AIS import (
     AIS_Triangulation,
 )
 from OCP.BRep import BRep_Tool
-from OCP.Aspect import Aspect_DisplayConnection, Aspect_NeutralWindow, Aspect_TOHM_COLOR, Aspect_TOL_SOLID, Aspect_TOM_BALL
+from OCP.Aspect import (
+    Aspect_DisplayConnection,
+    Aspect_NeutralWindow,
+    Aspect_TOHM_COLOR,
+    Aspect_TOL_DASH,
+    Aspect_TOL_SOLID,
+    Aspect_TOM_BALL,
+    Aspect_TOM_O,
+    Aspect_TOM_PLUS,
+)
+from OCP.BRep import BRep_Builder
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeVertex
 from OCP.gp import gp_Dir, gp_Pnt
 from OCP.Graphic3d import (
     Graphic3d_BT_RGB,
@@ -50,6 +74,8 @@ from OCP.Graphic3d import (
     Graphic3d_NameOfMaterial,
     Graphic3d_TypeOfReflection,
     Graphic3d_Vec2i,
+    Graphic3d_ZLayerId_Default,
+    Graphic3d_ZLayerId_Topmost,
 )
 from OCP.Image import Image_AlienPixMap
 from OCP.OpenGl import OpenGl_Context, OpenGl_FrameBuffer, OpenGl_GraphicDriver
@@ -63,11 +89,13 @@ from OCP.TColStd import TColStd_IndexedDataMapOfStringString
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
-from OCP.TopoDS import TopoDS
+from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Shape
 from OCP.V3d import V3d_ImageDumpOptions, V3d_TypeOfOrientation, V3d_View, V3d_Viewer
 
 from jjcad.core.document import Body, Document
 from jjcad.core.selection import DEFAULT_FILTER, check_filter
+from jjcad.core.sketch.display import base_style, style_groups
+from jjcad.ui import theme
 
 log = logging.getLogger(__name__)
 
@@ -100,12 +128,41 @@ SELECTION_MODES = {
 }
 
 
+# Sketch display styles -> (colour 0-255, dashed, line width); see core.sketch.display.
+SKETCH_STYLES: dict[str, tuple[tuple[int, int, int], bool, float]] = {}
+for _name, _rgb, _width in (
+    ("under", theme.SKETCH_UNDER, theme.SKETCH_LINE_WIDTH),
+    ("constrained", theme.SKETCH_CONSTRAINED, theme.SKETCH_LINE_WIDTH),
+    ("fixed", theme.SKETCH_FIXED, theme.SKETCH_LINE_WIDTH),
+    ("selected", theme.SKETCH_SELECTED, theme.SKETCH_SELECTED_WIDTH),
+    ("conflicting", theme.SKETCH_CONFLICT, theme.SKETCH_LINE_WIDTH),
+):
+    SKETCH_STYLES[_name] = (_rgb, False, _width)
+    SKETCH_STYLES[f"{_name}_dashed"] = (_rgb, True, _width)
+GRID_PRIORITY = 1  # drawn under the sketch edges within a Z layer
+SKETCH_PRIORITY = 7
+ORIGIN_PLANE_NAMES = ("XY", "XZ", "YZ")
+
+
 class SceneError(RuntimeError):
     """The OpenGL view could not be created (no display, no usable driver)."""
 
 
 def _colour(rgb: tuple[float, float, float]) -> Quantity_Color:
     return Quantity_Color(rgb[0], rgb[1], rgb[2], Quantity_TOC_sRGB)
+
+
+def _rgb255(rgb: tuple[int, int, int]) -> Quantity_Color:
+    return _colour((rgb[0] / 255, rgb[1] / 255, rgb[2] / 255))
+
+
+def _compound(shapes) -> TopoDS_Compound:
+    builder = BRep_Builder()
+    compound = TopoDS_Compound()
+    builder.MakeCompound(compound)
+    for shape in shapes:
+        builder.Add(compound, shape)
+    return compound
 
 
 def _matte_material() -> Graphic3d_MaterialAspect:
@@ -178,6 +235,10 @@ class Scene:
         self._bodies: dict[str, tuple[AIS_Shape, Body]] = {}
         self.hidden_bodies: set[str] = set()  # Isolate: bodies erased from the view (kept across regeneration)
         self._meshes: dict[str, tuple[AIS_Triangulation, int]] = {}  # name -> presentation, triangle count
+        self._sketches: dict[str, dict[str, Any]] = {}  # sketch name -> {"styles": {style: AIS_Shape}, "points": AIS_Shape | None, "active": bool}
+        self._grid: AIS_Shape | None = None
+        self._grid_axes: AIS_Shape | None = None
+        self._origin_planes: dict[str, AIS_Shape] = {}
         self._decorations: list[tuple[str, Any]] = []
         self.renderer: dict[str, str] = {}
         # Host hooks (set by the widget).
@@ -282,6 +343,9 @@ class Scene:
             self.context.RemoveAll(False)
             self._bodies.clear()
             self._meshes.clear()
+            self._sketches.clear()
+            self._origin_planes.clear()
+            self._grid = self._grid_axes = None
             if self.window is not None:
                 self.view.Remove()
             self.window = None
@@ -305,6 +369,16 @@ class Scene:
             if body.id in self.hidden_bodies:
                 self.context.Erase(ais, False)
         self.hidden_bodies &= set(self._bodies)
+        # Sketches of the document, depth-tested; the one being edited is
+        # shown again on the topmost layer by the sketch plugin.
+        active = {name for name, entry in self._sketches.items() if entry["active"]}
+        for name in list(self._sketches):
+            if name not in document.sketches:
+                self.remove_sketch(name)
+        for name, result in document.sketches.items():
+            if name in active:
+                continue
+            self.show_sketch_result(result)
         if fit:
             self.fit()
         else:
@@ -372,6 +446,221 @@ class Scene:
                     total += triangulation.NbTriangles()
                 explorer.Next()
         return total
+
+    # -- sketches (Phase 2) ---------------------------------------------------------
+    def show_sketch(self, name: str, styled_edges: dict[str, list[TopoDS_Shape]], free_points, active: bool = False, point_rgb: tuple[int, int, int] | None = None) -> None:
+        """Display (or replace) one sketch: ``styled_edges`` maps a style of
+        ``SKETCH_STYLES`` to the edges (or vertices) drawn in it, and
+        ``free_points`` are the 3D points drawn as hollow dots. ``active``
+        puts the sketch on the topmost layer, over the bodies."""
+        entry = self._sketches.get(name)
+        if entry is None:
+            entry = {"styles": {}, "points": None, "active": active}
+            self._sketches[name] = entry
+        entry["active"] = active
+        layer = Graphic3d_ZLayerId_Topmost if active else Graphic3d_ZLayerId_Default
+        for style, ais in list(entry["styles"].items()):
+            if style not in styled_edges or not styled_edges[style]:
+                self.context.Remove(ais, False)
+                del entry["styles"][style]
+        for style, shapes in styled_edges.items():
+            if not shapes:
+                continue
+            if style not in SKETCH_STYLES:
+                raise ValueError(f"Unknown sketch style {style!r}")
+            rgb, dashed, width = SKETCH_STYLES[style]
+            compound = _compound(shapes)
+            ais = entry["styles"].get(style)
+            if ais is None:
+                ais = AIS_Shape(compound)
+                self._style_sketch_shape(ais, rgb, dashed, width)
+                self.context.Display(ais, 0, -1, False)
+                self.context.Deactivate(ais)  # never picked through OCCT in Phase 2
+                entry["styles"][style] = ais
+            else:
+                ais.SetShape(compound)
+                self.context.Redisplay(ais, False)
+            self.context.SetZLayer(ais, layer)
+            self.context.SetDisplayPriority(ais, SKETCH_PRIORITY)
+        points = [BRepBuilderAPI_MakeVertex(gp_Pnt(*p)).Vertex() for p in free_points]
+        if entry["points"] is not None and not points:
+            self.context.Remove(entry["points"], False)
+            entry["points"] = None
+        elif points:
+            compound = _compound(points)
+            ais = entry["points"]
+            rgb = point_rgb or theme.SKETCH_UNDER
+            if ais is None:
+                ais = AIS_Shape(compound)
+                self.context.Display(ais, 0, -1, False)
+                self.context.Deactivate(ais)
+                entry["points"] = ais
+            else:
+                ais.SetShape(compound)
+            ais.Attributes().SetPointAspect(Prs3d_PointAspect(Aspect_TOM_O, _rgb255(rgb), theme.SKETCH_POINT_SIZE / 3.0))
+            ais.SetColor(_rgb255(rgb))
+            self.context.Redisplay(ais, False)
+            self.context.SetZLayer(ais, layer)
+            self.context.SetDisplayPriority(ais, SKETCH_PRIORITY + 1)
+        self.redraw()
+
+    @staticmethod
+    def _style_sketch_shape(ais: AIS_Shape, rgb: tuple[int, int, int], dashed: bool, width: float) -> None:
+        colour = _rgb255(rgb)
+        aspect = Prs3d_LineAspect(colour, Aspect_TOL_DASH if dashed else Aspect_TOL_SOLID, width)
+        drawer = ais.Attributes()
+        for setter in (drawer.SetLineAspect, drawer.SetWireAspect, drawer.SetFreeBoundaryAspect, drawer.SetUnFreeBoundaryAspect, drawer.SetSeenLineAspect):
+            setter(aspect)
+        drawer.SetPointAspect(Prs3d_PointAspect(Aspect_TOM_PLUS, colour, 1.5))
+        ais.SetColor(colour)
+        ais.SetWidth(width)
+
+    def show_sketch_result(self, result, selection=()) -> None:
+        """Display a regenerated sketch (``core.sketch.SketchResult``) on the
+        default layer, styled from its solve report."""
+        groups = style_groups(result.sketch, result.report, selection)
+        styled = {style: [result.edges[eid] for eid in ids if eid in result.edges] for style, ids in groups.items()}
+        free = [result.plane.to_3d(*result.sketch.point(ref)) for ref in result.sketch.free_endpoints()]
+        self.show_sketch(result.name, styled, free, active=False)
+
+    def remove_sketch(self, name: str) -> None:
+        entry = self._sketches.pop(name, None)
+        if entry is None:
+            return
+        for ais in entry["styles"].values():
+            self.context.Remove(ais, False)
+        if entry["points"] is not None:
+            self.context.Remove(entry["points"], False)
+        self.redraw()
+
+    def set_sketch_active(self, name: str, active: bool) -> None:
+        """Move a sketch between the topmost layer (being edited) and the default one."""
+        entry = self._sketches.get(name)
+        if entry is None or entry["active"] == active:
+            return
+        entry["active"] = active
+        layer = Graphic3d_ZLayerId_Topmost if active else Graphic3d_ZLayerId_Default
+        for ais in list(entry["styles"].values()) + ([entry["points"]] if entry["points"] is not None else []):
+            self.context.SetZLayer(ais, layer)
+        self.redraw()
+
+    def sketch_names(self) -> list[str]:
+        return list(self._sketches)
+
+    def sketch_is_active(self, name: str) -> bool:
+        return bool(self._sketches.get(name, {}).get("active"))
+
+    def sketch_styles(self, name: str) -> list[str]:
+        return sorted(self._sketches.get(name, {}).get("styles", {}))
+
+    # -- the sketch grid ------------------------------------------------------------
+    def show_sketch_grid(self, plane, extent: float = 100.0, spacing: float = 10.0, active: bool = True) -> None:
+        """Grid lines every ``spacing`` mm out to ``extent`` on ``plane`` (a
+        ``SketchPlane``), the in-plane axes brighter; on the active sketch's
+        layer so a body under the plane does not hide it."""
+        self.hide_sketch_grid()
+        lines = []
+        axes = []
+        n = int(extent // spacing)
+        for i in range(-n, n + 1):
+            v = i * spacing
+            target = axes if i == 0 else lines
+            target.append(BRepBuilderAPI_MakeEdge(plane.pnt(v, -extent), plane.pnt(v, extent)).Edge())
+            target.append(BRepBuilderAPI_MakeEdge(plane.pnt(-extent, v), plane.pnt(extent, v)).Edge())
+        layer = Graphic3d_ZLayerId_Topmost if active else Graphic3d_ZLayerId_Default
+        for shapes, rgb, width, attr in ((lines, theme.SKETCH_GRID, 1.0, "_grid"), (axes, theme.SKETCH_AXES, 1.5, "_grid_axes")):
+            ais = AIS_Shape(_compound(shapes))
+            self._style_sketch_shape(ais, rgb, False, width)
+            self.context.Display(ais, 0, -1, False)
+            self.context.Deactivate(ais)
+            self.context.SetZLayer(ais, layer)
+            self.context.SetDisplayPriority(ais, GRID_PRIORITY)
+            setattr(self, attr, ais)
+        self.redraw()
+
+    def hide_sketch_grid(self) -> None:
+        for attr in ("_grid", "_grid_axes"):
+            ais = getattr(self, attr)
+            if ais is not None:
+                self.context.Remove(ais, False)
+                setattr(self, attr, None)
+        self.redraw()
+
+    @property
+    def grid_shown(self) -> bool:
+        return self._grid is not None
+
+    # -- origin planes (while Create Sketch waits for a plane) ----------------------
+    def show_origin_planes(self, size: float = 40.0) -> None:
+        """Three translucent squares centred on the origin, pickable with
+        ``pick_origin_plane`` and highlighted on hover by OCCT."""
+        from jjcad.core.sketch.profiles import origin_plane
+
+        self.hide_origin_planes()
+        half = size / 2
+        for name in ORIGIN_PLANE_NAMES:
+            plane = origin_plane(name)
+            from OCP.BRepBuilderAPI import BRepBuilderAPI_MakePolygon
+
+            polygon = BRepBuilderAPI_MakePolygon(plane.pnt(-half, -half), plane.pnt(half, -half), plane.pnt(half, half), plane.pnt(-half, half), True)
+            face = BRepBuilderAPI_MakeFace(polygon.Wire(), True).Face()
+            ais = AIS_Shape(face)
+            ais.SetColor(_rgb255(theme.ORIGIN_PLANE))
+            ais.SetMaterial(_matte_material())
+            ais.SetDisplayMode(AIS_Shaded)
+            ais.SetTransparency(theme.ORIGIN_PLANE_ALPHA)
+            self.context.Display(ais, False)
+            self.context.SetSelectionModeActive(ais, 0, True)
+            self.context.SetZLayer(ais, Graphic3d_ZLayerId_Topmost)
+            self._origin_planes[name] = ais
+        self.redraw()
+
+    def hide_origin_planes(self) -> None:
+        for ais in self._origin_planes.values():
+            self.context.Remove(ais, False)
+        self._origin_planes.clear()
+        self.redraw()
+
+    @property
+    def origin_planes_shown(self) -> bool:
+        return bool(self._origin_planes)
+
+    def pick_origin_plane(self, px: int, py: int) -> str | None:
+        """The origin plane square under a physical pixel, or None."""
+        if not self._origin_planes:
+            return None
+        _element_id, detected = self.detect(px, py)
+        if detected is None:
+            return None
+        for name, ais in self._origin_planes.items():
+            if ais is detected or ais == detected:
+                return name
+        return None
+
+    def origin_plane_pixel(self, name: str, size: float = 40.0) -> tuple[int, int]:
+        """A pixel on the given origin plane square where that square is the
+        one in front (the three squares overlap in an oblique view): the
+        first quadrant centre whose pick answers ``name``, else the first."""
+        from jjcad.core.sketch.profiles import origin_plane
+
+        plane = origin_plane(name)
+        q = size / 4
+        candidates = [self.project(*plane.to_3d(sx * q, sy * q)) for sx in (1, -1) for sy in (-1, 1)]
+        for px, py in candidates:
+            if self.pick_origin_plane(px, py) == name:
+                return (px, py)
+        return candidates[0]
+
+    # -- camera memory ---------------------------------------------------------------
+    def save_camera(self) -> Graphic3d_Camera:
+        saved = Graphic3d_Camera()
+        saved.Copy(self.view.Camera())
+        return saved
+
+    def restore_camera(self, saved: Graphic3d_Camera) -> None:
+        self.view.Camera().Copy(saved)
+        self.view.Invalidate()
+        self.redraw()
 
     def add_decoration(self, name: str, factory: Callable[..., Any], *args: Any) -> Any:
         decoration = factory(*args)
