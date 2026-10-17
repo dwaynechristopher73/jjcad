@@ -1,0 +1,172 @@
+"""Test-only hook for the automated hands-on check (``tools/handson_check.py``).
+
+When the environment variable ``JJCAD_HANDSON_RECTS`` names a file, the app
+writes the *screen rectangles* of its widgets to that file as JSON every
+100 ms (atomically: a temporary file beside it, then ``os.replace``): the
+window, the canvas, the status bar and its labels, the navigation bar, the
+Browser's body rows, the marking menu's items and the command search's
+rows while they are open, the shortcut list's filter field, and the screen
+projection of each body's bounding box. The check script reads it to know
+*where* to send real mouse and keyboard input; every verdict is judged from
+screenshots, never from anything written here.
+
+Off unless the variable is set; no effect on the app otherwise.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Any
+
+import shiboken6
+from PySide6.QtCore import QObject, QPoint, QRect, QTimer
+from PySide6.QtWidgets import QLabel, QWidget
+
+log = logging.getLogger(__name__)
+
+ENV_VAR = "JJCAD_HANDSON_RECTS"
+INTERVAL_MS = 100
+
+
+def _rect(widget: QWidget | None) -> list[int] | None:
+    if widget is None or not shiboken6.isValid(widget) or not widget.isVisible():
+        return None
+    top_left = widget.mapToGlobal(QPoint(0, 0))
+    return [top_left.x(), top_left.y(), widget.width(), widget.height()]
+
+
+def _global_rect(widget: QWidget, rect: QRect) -> list[int]:
+    top_left = widget.mapToGlobal(rect.topLeft())
+    return [top_left.x(), top_left.y(), rect.width(), rect.height()]
+
+
+class HandsOnProbe(QObject):
+    def __init__(self, window, path: Path) -> None:
+        super().__init__(window)
+        self.window = window
+        self.path = Path(path)
+        self._timer = QTimer(self)
+        self._timer.setInterval(INTERVAL_MS)
+        self._timer.timeout.connect(self.write)
+        self._timer.start()
+
+    def write(self) -> None:
+        if not shiboken6.isValid(self.window):
+            return
+        try:
+            data = self.snapshot()
+            tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+            tmp.write_text(json.dumps(data), encoding="utf-8")
+            os.replace(tmp, self.path)
+        except Exception:  # noqa: BLE001 - the probe must never take the app down
+            log.exception("hands-on probe could not write %s", self.path)
+
+    def snapshot(self) -> dict[str, Any]:
+        window = self.window
+        data: dict[str, Any] = {
+            "window_frame": list(window.frameGeometry().getRect()),
+            "window": _rect(window),
+            "active": bool(window.isActiveWindow()),
+        }
+        regions = getattr(window, "regions", {})
+        canvas = regions.get("canvas")
+        data["canvas"] = _rect(canvas)
+        data["canvas_host"] = _rect(window.canvas_host()) if hasattr(window, "canvas_host") else None
+        data["navbar"] = _rect(regions.get("navbar"))
+        status = window.statusBar()
+        data["status_bar"] = _rect(status)
+        data["status_labels"] = {
+            key: _rect(label) for key, label in getattr(window, "_status_labels", {}).items()
+        }
+        data["status_buttons"] = {
+            key: _rect(button) for key, button in getattr(window, "_status_buttons", {}).items()
+        }
+        # The message area: from the status bar's left edge to the first permanent widget.
+        if data["status_bar"] is not None:
+            lefts = [r[0] for r in list(data["status_labels"].values()) + list(data["status_buttons"].values()) if r]
+            x, y, w, h = data["status_bar"]
+            right = min(lefts) if lefts else x + w
+            data["status_message"] = [x, y, max(0, right - x), h]
+        else:
+            data["status_message"] = None
+        browser = regions.get("browser")
+        bodies: dict[str, list[int]] = {}
+        if browser is not None and shiboken6.isValid(browser) and browser.isVisible():
+            try:
+                for item in browser.body_items():
+                    bodies[item.text(0)] = _global_rect(browser.tree.viewport(), browser.tree.visualItemRect(item))
+            except Exception:  # noqa: BLE001
+                pass
+        data["browser_bodies"] = bodies
+        menu = getattr(window, "marking_menu", None)
+        if menu is not None and shiboken6.isValid(menu) and menu.isVisible():
+            data["marking_menu"] = {
+                "geometry": _rect(menu),
+                "centre": list(menu.mapToGlobal(menu.centre()).toTuple()),
+                "items": {d: _global_rect(menu, item.rect) for d, item in menu.items.items()},
+            }
+        else:
+            data["marking_menu"] = None
+        search = getattr(window, "command_search", None)
+        if search is not None and shiboken6.isValid(search) and search.isVisible():
+            rows: dict[str, list[int]] = {}
+            for i in range(search.tree.topLevelItemCount()):
+                item = search.tree.topLevelItem(i)
+                cid = item.data(0, 0x0100) or f"row{i}"
+                rows[str(cid)] = _global_rect(search.tree.viewport(), search.tree.visualItemRect(item))
+            data["command_search"] = {"geometry": _rect(search), "field": _rect(search.field), "rows": rows}
+        else:
+            data["command_search"] = None
+        dialogs = regions.get("command_dialogs")
+        data["shortcut_filter"] = None
+        data["command_dialog_close"] = None
+        if dialogs is not None and shiboken6.isValid(dialogs):
+            widget = getattr(dialogs, "active_widget", None)
+            field = getattr(widget, "filter", None) if widget is not None and shiboken6.isValid(widget) else None
+            data["shortcut_filter"] = _rect(field) if isinstance(field, QWidget) else None
+            close_button = getattr(dialogs, "close_button", None)
+            data["command_dialog_close"] = _rect(close_button) if isinstance(close_button, QWidget) else None
+        data["projected"] = self._projected(canvas)
+        return data
+
+    def _projected(self, canvas) -> dict[str, Any]:
+        """Screen points of each body's bounding box (eight corners and the
+        centre of its top), so the script knows where the part is."""
+        out: dict[str, Any] = {}
+        if canvas is None or not shiboken6.isValid(canvas) or canvas.scene is None or not canvas.scene.is_attached:
+            return out
+        from OCP.Bnd import Bnd_Box
+        from OCP.BRepBndLib import BRepBndLib
+
+        def to_screen(x: float, y: float, z: float) -> list[int]:
+            px, py = canvas.scene.project(x, y, z)
+            logical = canvas.from_device(px, py)
+            point = canvas.mapToGlobal(QPoint(round(logical.x()), round(logical.y())))
+            return [point.x(), point.y()]
+
+        for body_id, body in canvas.session.document.bodies.items():
+            box = Bnd_Box()
+            BRepBndLib.Add_s(body.shape, box, False)
+            if box.IsVoid():
+                continue
+            xmin, ymin, zmin, xmax, ymax, zmax = box.Get()
+            corners = [to_screen(x, y, z) for x in (xmin, xmax) for y in (ymin, ymax) for z in (zmin, zmax)]
+            out[body_id] = {
+                "corners": corners,
+                "top_centre": to_screen((xmin + xmax) / 2, (ymin + ymax) / 2, zmax),
+                "centre": to_screen((xmin + xmax) / 2, (ymin + ymax) / 2, (zmin + zmax) / 2),
+                "hidden": body_id in canvas.scene.hidden_bodies,
+            }
+        return out
+
+
+def install(window) -> HandsOnProbe | None:
+    """Start the probe when ``JJCAD_HANDSON_RECTS`` is set; else nothing."""
+    path = os.environ.get(ENV_VAR)
+    if not path:
+        return None
+    log.info("hands-on probe writing widget rectangles to %s", path)
+    return HandsOnProbe(window, Path(path))

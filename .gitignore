@@ -10,3 +10,4 @@ dist/
 # Hand-saved files in the repo root; tests/data/ stays tracked.
 /*.jjcad
 test-output/
+handson_out/
