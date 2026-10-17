@@ -111,6 +111,7 @@ class HandsOnProbe(QObject):
                 "geometry": _rect(menu),
                 "centre": list(menu.mapToGlobal(menu.centre()).toTuple()),
                 "items": {d: _global_rect(menu, item.rect) for d, item in menu.items.items()},
+                "list": {item.spec.id: _global_rect(menu, item.rect) for item in getattr(menu, "list_items", [])},
             }
         else:
             data["marking_menu"] = None
@@ -179,10 +180,11 @@ class HandsOnProbe(QObject):
                 out[str(name)] = _rect(marker)
         return out
 
-    def _origin_planes(self, canvas) -> dict[str, list[int]]:
+    def _origin_planes(self, canvas) -> dict[str, list[int]] | None:
+        """A pixel on each origin-plane square while they are shown, else None."""
         out: dict[str, list[int]] = {}
         if canvas is None or not shiboken6.isValid(canvas) or canvas.scene is None or not canvas.scene.is_attached or not canvas.scene.origin_planes_shown:
-            return out
+            return None
         for name in ("XY", "XZ", "YZ"):
             px, py = canvas.scene.origin_plane_pixel(name)
             logical = canvas.from_device(px, py)

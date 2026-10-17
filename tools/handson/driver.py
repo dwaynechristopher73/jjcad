@@ -31,7 +31,7 @@ import numpy as np
 import pyautogui
 from PIL import Image, ImageChops
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]  # tools/handson/driver.py -> the repo root
 OUT_ROOT = REPO / "handson_out"
 TWO_BOXES = REPO / "tests" / "data" / "two_boxes.step"
 DEFAULT_BIG = Path(r"C:\Users\dwayn\Downloads\M100.step")

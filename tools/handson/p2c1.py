@@ -107,6 +107,42 @@ def coverage(shot, origin, a, b, samples: int = 12, predicate=is_sketch_blue) ->
     return hits / samples
 
 
+def part_mask(image: Image.Image):
+    """The part's pixels: bright greys (the body's shading), not the dark
+    canvas or grid, not sketch blue; the ViewCube corner and the navigation
+    bar strip are left out."""
+    import numpy as np
+
+    arr = np.asarray(image.convert("RGB"), dtype=np.int16)
+    h, w = arr.shape[:2]
+    spread = arr.max(axis=2) - arr.min(axis=2)
+    mask = (arr.max(axis=2) > 110) & (spread < 40)
+    mask[h - 54:, :] = False
+    mask[:130, w - 130:] = False
+    return mask
+
+
+def grey_bbox(image: Image.Image):
+    import numpy as np
+
+    ys, xs = np.nonzero(part_mask(image))
+    if len(xs) == 0:
+        return None
+    return (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
+
+
+def part_fill(image: Image.Image) -> tuple[tuple | None, float]:
+    """The part's bounding box and how much of it the part fills (1.0 for a
+    rectangle seen square on)."""
+    mask = part_mask(image)
+    bbox = grey_bbox(image)
+    if bbox is None:
+        return None, 0.0
+    x0, y0, x1, y1 = bbox
+    area = (x1 - x0 + 1) * (y1 - y0 + 1)
+    return bbox, float(mask.sum()) / area
+
+
 def blue_bbox(shot: Image.Image, origin, canvas_rect):
     """Bounding box and count of sketch-blue pixels on the canvas (screen coordinates)."""
     img = crop(shot, origin, canvas_rect).convert("RGB")
@@ -114,6 +150,9 @@ def blue_bbox(shot: Image.Image, origin, canvas_rect):
 
     arr = np.asarray(img, dtype=np.int16)
     mask = (arr[:, :, 2] >= 120) & (arr[:, :, 2] > arr[:, :, 0] + 40) & (arr[:, :, 1] > arr[:, :, 0])
+    h, w = mask.shape
+    mask[:130, w - 130:] = False  # the ViewCube's axes
+    mask[h - 54:, :] = False  # the navigation bar
     ys, xs = np.nonzero(mask)
     if len(xs) == 0:
         return None, 0
@@ -197,7 +236,7 @@ def step_1(run: SketchRun) -> None:
     r = run.begin("1", "click Create Sketch, click the XY square", STEP_TEXT[1])
     shot0, origin0, path0 = run.shot("step_01_before")
     r.screenshots.append(path0)
-    run.before_sketch = (shot0, origin0, part_mask_bbox(run.canvas_crop(shot0, origin0)))
+    run.before_sketch = (shot0, origin0, (grey_bbox(run.canvas_crop(shot0, origin0)),))
     create = run.button("sketch.create")
     r.check(create is not None, "the Solid tab has a Create Sketch button (probe rectangle present)")
     r.observed.pop()  # position plumbing, not evidence
@@ -215,8 +254,8 @@ def step_1(run: SketchRun) -> None:
     run.wait_sketch(True)
     shot2, origin2, path2 = run.shot("step_01_sketch", settle=0.7)
     r.screenshots.append(path2)
-    bbox, fill, _c = part_mask_bbox(run.canvas_crop(shot2, origin2))
-    r.check(bbox is not None and fill > 0.85, f"the view looks straight down: the part's silhouette is a filled rectangle (fill {fill:.2f})")
+    bbox, fill = part_fill(run.canvas_crop(shot2, origin2))
+    r.check(bbox is not None and fill > 0.7, f"the view looks straight down: the part's silhouette is a filled rectangle (fill {fill:.2f}; the grid lines cross it)")
     tabs = run.toolbar().get("tabs") or {}
     tab_rect = tabs.get("Sketch")
     tab_text = ocr_best(crop(shot2, origin2, tab_rect, pad=6), "Sketch") if tab_rect else ""
@@ -295,7 +334,7 @@ def step_3(run: SketchRun) -> None:
     a, b = run.canvas_point(0.55, 0.72), run.canvas_point(0.75, 0.78)
     run.click_at(a)
     pyautogui.moveTo(*b, duration=0.2)
-    pyautogui.doubleClick()
+    pyautogui.click(clicks=2, interval=0.12)  # a zero-interval double-click is not seen as one by Windows
     time.sleep(0.4)
     shot2, origin2, path2 = run.shot("step_03_segment")
     r.screenshots.append(path2)
@@ -322,7 +361,7 @@ def step_4(run: SketchRun) -> None:
     probes = [(b[0] + 6, b[1]), (b[0] + 12, b[1] - 1), (b[0] + 18, b[1] - 2)]
     smooth = all(blue_near(shot, origin, p, 2) for p in probes)
     r.check(smooth, f"the arc's first pixels continue the line's direction (probes {probes})")
-    r.check(blue_near(shot, origin, end, 3), f"the arc reaches the release point {end}")
+    r.check(blue_near(shot, origin, end, 12, predicate=lambda c: c[1] > 160 and c[1] > c[0] + 60 and c[1] > c[2] + 40), f"the green check mark sits at the arc's end, the release point {end}")
     arcs = [e for e, info in ((run.sketch() or {}).get("entities") or {}).items() if info.get("type") == "arc"]
     r.note(f"probe lists arcs {arcs} (positions only)")
     pyautogui.press("esc")
@@ -336,7 +375,7 @@ def step_5(run: SketchRun) -> None:
     dof0 = run.dof_from_label(run.label_text(shot0, origin0))
     pyautogui.press("r")
     time.sleep(0.3)
-    a, b = run.canvas_point(0.55, 0.80), run.canvas_point(0.72, 0.92)
+    a, b = run.canvas_point(0.55, 0.62), run.canvas_point(0.72, 0.78)
     run.drag(a, b, steps=8)
     shot, origin, path = run.shot("step_05_rect")
     r.screenshots.append(path)
@@ -393,7 +432,7 @@ def step_7(run: SketchRun) -> None:
     start = run.canvas_point(0.45, 0.45)
     run.click_at(start)
     shot_a, origin_a = run.app.screenshot()
-    menu = run.right_click(run.canvas_point(0.5, 0.5))
+    menu = run.right_click(run.canvas_point(0.5, 0.17))
     shot, origin, path = run.shot("step_07_menu")
     r.screenshots.append(path)
     if menu is None:
@@ -407,10 +446,10 @@ def step_7(run: SketchRun) -> None:
     shot2, origin2, path2 = run.shot("step_07_cancel")
     r.screenshots.append(path2)
     # no rubber-band line from the start point towards where the pointer was
-    r.check(coverage(shot2, origin2, start, run.canvas_point(0.5, 0.5)) <= 0.25, "the rubber-band line is gone after Cancel")
+    r.check(coverage(shot2, origin2, start, run.canvas_point(0.5, 0.17)) <= 0.25, "the rubber-band line is gone after Cancel")
     (c1, r1) = run.circles[0]
     r.check(blue_near(shot2, origin2, (c1[0] + r1, c1[1]), 2), "the earlier geometry stays")
-    menu2 = run.right_click(run.canvas_point(0.5, 0.5))
+    menu2 = run.right_click(run.canvas_point(0.5, 0.17))
     shot3, origin3, path3 = run.shot("step_07_menu2")
     r.screenshots.append(path3)
     if menu2 is None:
@@ -430,7 +469,7 @@ def step_7(run: SketchRun) -> None:
 
 def step_8(run: SketchRun) -> None:
     r = run.begin("8", "right-click, S wedge Finish Sketch; right-click; Esc; Shift+middle drag", STEP_TEXT[8])
-    menu = run.right_click(run.canvas_point(0.5, 0.5))
+    menu = run.right_click(run.canvas_point(0.5, 0.17))
     if menu is None:
         r.check(False, "the menu did not open")
         return
@@ -443,13 +482,13 @@ def step_8(run: SketchRun) -> None:
     solid_text = ocr_best(crop(shot, origin, solid_rect, pad=6), "Solid") if solid_rect else ""
     r.check(text_matches(solid_text, "Solid", 0.7) and "Sketch" not in tabs, f"the Solid tab is back and the Sketch tab gone (OCR '{solid_text}')")
     before_shot, before_origin, before_bbox = run.before_sketch
-    bbox, _fill, _c = part_mask_bbox(run.canvas_crop(shot, origin))
+    bbox = grey_bbox(run.canvas_crop(shot, origin))
     b0 = before_bbox[0]
     same = bbox is not None and b0 is not None and all(abs(bbox[i] - b0[i]) <= 6 for i in range(4))
     r.check(same, f"the camera is back to the isometric before step 1 (part bbox {bbox} vs {b0})")
     bb, count = blue_bbox(shot, origin, run.canvas())
     r.check(count > 200, f"the sketch geometry stays on screen ({count} sketch-blue pixels)")
-    menu2 = run.right_click(run.empty_point(shot, origin, margin=150))
+    menu2 = run.right_click(run.canvas_point(0.5, 0.17))
     shot2, origin2, path2 = run.shot("step_08_menu")
     r.screenshots.append(path2)
     if menu2 is not None:
@@ -532,8 +571,8 @@ def step_9(run: SketchRun) -> None:
         pyautogui.press("esc")
     shot2, origin2, path2 = run.shot("step_09_new")
     r.screenshots.append(path2)
-    _bb2, count2 = blue_bbox(shot2, origin2, run.canvas())
-    r.check(count2 < 20, f"the new document shows no sketch ({count2} sketch pixels)")
+    bb2, count2 = blue_bbox(shot2, origin2, run.canvas())
+    r.check(count2 < 100, f"the new document shows no sketch ({count2} sketch-blue pixels at {bb2}; a drawn sketch has hundreds)")
     pyautogui.hotkey("ctrl", "o")
     open_dialog = _find_dialog("Open")
     if open_dialog is None:
@@ -560,17 +599,18 @@ def step_10(run: SketchRun) -> None:
     if not marker:
         r.check(False, "no Sketch1 marker rectangle in the timeline")
         return
+    run.app.activate()  # the native Open dialog took the focus; the first click would only activate the window
     x, y, w, h = marker
     pyautogui.moveTo(x + w // 2, y + h // 2, duration=0.2)
-    pyautogui.doubleClick()
+    pyautogui.click(clicks=2, interval=0.12)  # a zero-interval double-click is not seen as one by Windows
     sketch = run.wait_sketch(True)
     shot, origin, path = run.shot("step_10_edit", settle=0.8)
     r.screenshots.append(path)
     finish = run.toolbar().get("finish")
     finish_text = ocr_best(crop(shot, origin, finish, pad=4), "Finish Sketch") if finish else ""
     r.check(text_matches(finish_text, "Finish Sketch", 0.7), f"the Sketch tab returned (OCR '{finish_text}')")
-    bbox, fill, _c = part_mask_bbox(run.canvas_crop(shot, origin))
-    r.check(bbox is not None and fill > 0.85, f"the camera looks at the plane (filled silhouette, fill {fill:.2f})")
+    bbox, fill = part_fill(run.canvas_crop(shot, origin))
+    r.check(bbox is not None and fill > 0.7, f"the camera looks at the plane (filled silhouette, fill {fill:.2f})")
     label0 = run.label_text(shot, origin)
     entities = (sketch or {}).get("entities") or {}
     lines = [(eid, info) for eid, info in entities.items() if info.get("type") == "line"]

@@ -18,6 +18,7 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     probe = HandsOnProbe(window, path)
     data = probe.snapshot()
     assert "sketch.create" in data["toolbar"]["buttons"] and data["toolbar"]["tab"] == "solid" and data["sketch"] is None
+    assert data["origin_planes"] is None
     session.invoke("sketch.create")
     settle(qtbot, canvas)
     data = probe.snapshot()
