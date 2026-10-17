@@ -1,0 +1,440 @@
+"""The 3D side of a sketch: its plane, its OCCT edges, closed profiles and
+stable element names.
+
+``SketchPlane`` is a right-handed frame (origin, X, Y, normal) in world
+millimetres: the three origin planes, or the plane of a planar body face
+(outward normal; the sketch origin is the world origin projected onto the
+face's plane, so a face that moves along its normal when a dimension
+changes keeps the same sketch coordinates in its plane).
+
+``build_result`` turns a solved ``Sketch`` into a ``SketchResult``: one
+``TopoDS_Edge`` per curve (points become vertices), the closed profiles as
+faces with holes, the open chains as wires, and a ``NameMap`` giving every
+edge the stable name ``E:<sketch>:<entity>`` and every endpoint
+``V:<sketch>:<entity>.<role>`` (rule 4 applied to sketches: Phase 4's
+Extrude names its faces after these). Closed-loop detection joins endpoints
+through the sketch's coincident constraints (or equal coordinates); it
+follows chains through points that join exactly two profile edges, so
+branching junctions do not make profiles until the full region split of a
+later chunk. Construction geometry never bounds a profile; a centerline
+does (reference section 2.1).
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Any
+
+from OCP.BRep import BRep_Builder, BRep_Tool
+from OCP.BRepAdaptor import BRepAdaptor_Surface
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeVertex, BRepBuilderAPI_MakeWire
+from OCP.BRepCheck import BRepCheck_Analyzer
+from OCP.GC import GC_MakeArcOfCircle
+from OCP.gp import gp_Ax2, gp_Circ, gp_Dir, gp_Pln, gp_Pnt, gp_Vec
+from OCP.TopAbs import TopAbs_REVERSED
+from OCP.TopExp import TopExp_Explorer
+from OCP.TopAbs import TopAbs_VERTEX
+from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Edge, TopoDS_Face, TopoDS_Shape, TopoDS_Vertex, TopoDS_Wire
+
+from jjcad.core.naming import NameMap
+from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
+from jjcad.core.sketch.solve import SolveReport
+
+JOIN_TOLERANCE = 1e-6  # mm: endpoints this close are one node of the profile graph
+ORIGIN_PLANES = ("XY", "XZ", "YZ")
+
+
+@dataclass(frozen=True)
+class SketchPlane:
+    origin: tuple[float, float, float]
+    x_dir: tuple[float, float, float]
+    y_dir: tuple[float, float, float]
+
+    @property
+    def normal(self) -> tuple[float, float, float]:
+        ax, ay, az = self.x_dir
+        bx, by, bz = self.y_dir
+        return (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
+
+    def to_3d(self, x: float, y: float) -> tuple[float, float, float]:
+        ox, oy, oz = self.origin
+        return (
+            ox + x * self.x_dir[0] + y * self.y_dir[0],
+            oy + x * self.x_dir[1] + y * self.y_dir[1],
+            oz + x * self.x_dir[2] + y * self.y_dir[2],
+        )
+
+    def to_2d(self, point: tuple[float, float, float]) -> tuple[float, float]:
+        dx, dy, dz = (point[i] - self.origin[i] for i in range(3))
+        return (dx * self.x_dir[0] + dy * self.x_dir[1] + dz * self.x_dir[2], dx * self.y_dir[0] + dy * self.y_dir[1] + dz * self.y_dir[2])
+
+    def pnt(self, x: float, y: float) -> gp_Pnt:
+        return gp_Pnt(*self.to_3d(x, y))
+
+    def gp_plane(self) -> gp_Pln:
+        return gp_Pln(gp_Ax3_from(self))
+
+    def ray_hit(self, eye: tuple[float, float, float], direction: tuple[float, float, float]) -> tuple[float, float] | None:
+        """Where a ray from ``eye`` along ``direction`` meets the plane, in
+        sketch coordinates; None when the ray is parallel to the plane."""
+        n = self.normal
+        denom = sum(d * c for d, c in zip(direction, n))
+        if abs(denom) < 1e-12:
+            return None
+        t = sum((o - e) * c for o, e, c in zip(self.origin, eye, n)) / denom
+        hit = tuple(e + t * d for e, d in zip(eye, direction))
+        return self.to_2d(hit)  # type: ignore[arg-type]
+
+
+def gp_Ax3_from(plane: SketchPlane):
+    from OCP.gp import gp_Ax3
+
+    return gp_Ax3(gp_Pnt(*plane.origin), gp_Dir(*plane.normal), gp_Dir(*plane.x_dir))
+
+
+def origin_plane(name: str) -> SketchPlane:
+    """The three origin planes, each with Z (or Y for XY) as the sketch's up."""
+    if name == "XY":
+        return SketchPlane((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    if name == "XZ":
+        return SketchPlane((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))  # normal -Y
+    if name == "YZ":
+        return SketchPlane((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))  # normal +X
+    raise SketchError(f"{name!r} is not an origin plane; choose XY, XZ or YZ")
+
+
+def _unit(v: tuple[float, float, float]) -> tuple[float, float, float]:
+    length = math.sqrt(sum(c * c for c in v))
+    if length == 0:
+        raise SketchError("A sketch plane direction has no length")
+    return (v[0] / length, v[1] / length, v[2] / length)
+
+
+def _cross(a, b) -> tuple[float, float, float]:
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def face_plane(face: TopoDS_Shape) -> SketchPlane:
+    """The plane of a planar face: outward normal, X along the face plane's
+    own X axis, origin at the world origin projected onto the plane."""
+    f: TopoDS_Face = TopoDS.Face_s(face)
+    adaptor = BRepAdaptor_Surface(f)
+    try:
+        pln = adaptor.Plane()
+    except Exception as exc:  # OCCT raises Standard_NoSuchObject for non-planes
+        raise SketchError("A sketch needs a flat face") from exc
+    d = pln.Axis().Direction()
+    sign = -1.0 if f.Orientation() == TopAbs_REVERSED else 1.0
+    normal = _unit((sign * d.X(), sign * d.Y(), sign * d.Z()))
+    xd = pln.XAxis().Direction()
+    x_dir = _unit((xd.X(), xd.Y(), xd.Z()))
+    y_dir = _unit(_cross(normal, x_dir))
+    loc = pln.Location()
+    # the world origin projected onto the plane
+    distance = sum((0.0 - c) * n for c, n in zip((loc.X(), loc.Y(), loc.Z()), normal))
+    origin = tuple(-distance * n for n in normal)
+    return SketchPlane(origin, x_dir, y_dir)  # type: ignore[arg-type]
+
+
+def plane_from_params(plane: dict[str, Any], bodies: dict[str, Any] | None = None, sketch_name: str = "the sketch") -> SketchPlane:
+    """Resolve a sketch's ``plane`` parameter against the bodies that exist
+    at this point in the history. A missing face is a plain-English error."""
+    kind = plane.get("kind")
+    if kind == "origin":
+        return origin_plane(str(plane.get("name", "XY")))
+    if kind == "face":
+        face_id = str(plane.get("id", ""))
+        for body in (bodies or {}).values():
+            if face_id in body.names:
+                return face_plane(body.names.shape_of(face_id))
+        raise SketchError(f"{sketch_name} was drawn on face {face_id}, which no longer exists")
+    raise SketchError(f"{sketch_name} has an unknown plane {plane!r}")
+
+
+# ---------------------------------------------------------------------------
+# Geometry
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class SketchResult:
+    name: str
+    plane: SketchPlane
+    sketch: Sketch  # the solved copy
+    report: SolveReport
+    edges: dict[str, TopoDS_Shape] = field(default_factory=dict)  # entity ID -> edge (or vertex for a point)
+    compound: TopoDS_Shape = field(default_factory=TopoDS_Compound)  # every entity's shape
+    profiles: list[TopoDS_Shape] = field(default_factory=list)  # closed profiles as faces (holes included)
+    profile_loops: list[list[str]] = field(default_factory=list)  # entity IDs per closed loop, outer first
+    open_wires: list[TopoDS_Shape] = field(default_factory=list)
+    names: NameMap = field(default_factory=NameMap)
+
+    def edge(self, entity_id: str) -> TopoDS_Shape:
+        return self.edges[entity_id]
+
+
+def make_edge(entity, plane: SketchPlane) -> TopoDS_Shape:
+    if isinstance(entity, Point):
+        return BRepBuilderAPI_MakeVertex(plane.pnt(*entity.at)).Vertex()
+    if isinstance(entity, Line):
+        if entity.length < JOIN_TOLERANCE:
+            raise SketchError(f"{entity.id} has no length")
+        return BRepBuilderAPI_MakeEdge(plane.pnt(*entity.start), plane.pnt(*entity.end)).Edge()
+    if isinstance(entity, Circle):
+        axis = gp_Ax2(plane.pnt(*entity.center), gp_Dir(*plane.normal), gp_Dir(*plane.x_dir))
+        return BRepBuilderAPI_MakeEdge(gp_Circ(axis, entity.radius)).Edge()
+    if isinstance(entity, Arc):
+        if abs(entity.sweep) < 1e-12:
+            raise SketchError(f"{entity.id} has no sweep")
+        mid_angle = (entity.start_angle + entity.end_angle) / 2
+        mid = (entity.center[0] + entity.radius * math.cos(mid_angle), entity.center[1] + entity.radius * math.sin(mid_angle))
+        maker = GC_MakeArcOfCircle(plane.pnt(*entity.start), plane.pnt(*mid), plane.pnt(*entity.end))
+        return BRepBuilderAPI_MakeEdge(maker.Value()).Edge()
+    raise SketchError(f"{entity.id} has a type that cannot be built ({entity.type})")
+
+
+def _node_groups(sketch: Sketch) -> dict[str, int]:
+    """Point reference -> node of the profile graph: coincident constraints
+    first, then endpoints lying on top of each other."""
+    groups = dict(sketch.joined_points())
+    next_group = max(groups.values(), default=-1) + 1
+    positions: list[tuple[int, tuple[float, float]]] = []
+    for ref in sketch.point_refs():
+        if ref.endswith(".center") or sketch.entities[sketch.entity_of(ref)].type in ("circle", "point"):
+            continue
+        xy = sketch.point(ref)
+        if ref in groups:
+            positions.append((groups[ref], xy))
+            continue
+        for group, other in positions:
+            if math.dist(xy, other) <= JOIN_TOLERANCE:
+                groups[ref] = group
+                break
+        else:
+            groups[ref] = next_group
+            positions.append((next_group, xy))
+            next_group += 1
+    return groups
+
+
+def find_loops(sketch: Sketch) -> tuple[list[list[str]], list[list[str]]]:
+    """Closed loops and open chains among the profile edges (entity IDs in
+    walking order). Circles are loops of one."""
+    loops: list[list[str]] = []
+    chains: list[list[str]] = []
+    groups = _node_groups(sketch)
+    ends: dict[str, tuple[int, int]] = {}
+    at_node: dict[int, list[str]] = {}
+    for entity in sketch.entities.values():
+        if not entity.is_profile_edge:
+            continue
+        if isinstance(entity, Circle):
+            loops.append([entity.id])
+            continue
+        a, b = groups[f"{entity.id}.start"], groups[f"{entity.id}.end"]
+        ends[entity.id] = (a, b)
+        at_node.setdefault(a, []).append(entity.id)
+        at_node.setdefault(b, []).append(entity.id)
+    seen: set[str] = set()
+
+    def walk(start_edge: str, from_node: int) -> tuple[list[str], bool]:
+        """Follow degree-2 nodes from ``start_edge`` leaving ``from_node``;
+        returns the edges and whether the walk came back to its start."""
+        path = [start_edge]
+        seen.add(start_edge)
+        a, b = ends[start_edge]
+        node = b if a == from_node else a
+        while True:
+            edges_here = at_node[node]
+            if len(edges_here) != 2:
+                return path, False
+            nxt = edges_here[0] if edges_here[1] == path[-1] else edges_here[1]
+            if nxt == start_edge:
+                return path, True
+            if nxt in seen:
+                return path, False
+            path.append(nxt)
+            seen.add(nxt)
+            a, b = ends[nxt]
+            node = b if a == node else a
+
+    for entity_id, (a, b) in ends.items():
+        if entity_id in seen:
+            continue
+        # start from an end of the chain if there is one (a node that is not degree 2)
+        if len(at_node[a]) != 2:
+            path, closed = walk(entity_id, a)
+        elif len(at_node[b]) != 2:
+            path, closed = walk(entity_id, b)
+        else:
+            path, closed = walk(entity_id, a)
+        (loops if closed and len(path) >= 2 else chains).append(path)
+    return loops, chains
+
+
+def _wire(result_edges: dict[str, TopoDS_Shape], loop: list[str]) -> TopoDS_Wire:
+    maker = BRepBuilderAPI_MakeWire()
+    for entity_id in loop:
+        maker.Add(TopoDS.Edge_s(result_edges[entity_id]))
+    if not maker.IsDone():
+        raise SketchError(f"The edges {', '.join(loop)} do not join into a wire")
+    return maker.Wire()
+
+
+def _loop_area_and_point(sketch: Sketch, loop: list[str]) -> tuple[float, tuple[float, float]]:
+    """Signed area (shoelace over sampled points) and one point on the loop."""
+    pts: list[tuple[float, float]] = []
+    for entity_id in loop:
+        entity = sketch.entities[entity_id]
+        if isinstance(entity, Circle):
+            for i in range(32):
+                a = 2 * math.pi * i / 32
+                pts.append((entity.center[0] + entity.radius * math.cos(a), entity.center[1] + entity.radius * math.sin(a)))
+        elif isinstance(entity, Arc):
+            for i in range(9):
+                a = entity.start_angle + entity.sweep * i / 8
+                pts.append((entity.center[0] + entity.radius * math.cos(a), entity.center[1] + entity.radius * math.sin(a)))
+        elif isinstance(entity, Line):
+            pts.extend([entity.start, entity.end])
+    area = 0.0
+    for i in range(len(pts)):
+        x0, y0 = pts[i]
+        x1, y1 = pts[(i + 1) % len(pts)]
+        area += x0 * y1 - x1 * y0
+    return abs(area) / 2, pts[0]
+
+
+def _point_in_loop(sketch: Sketch, loop: list[str], point: tuple[float, float]) -> bool:
+    """Even-odd test against the sampled polygon of a loop."""
+    pts: list[tuple[float, float]] = []
+    for entity_id in loop:
+        entity = sketch.entities[entity_id]
+        if isinstance(entity, Circle):
+            return math.dist(point, entity.center) < entity.radius
+        if isinstance(entity, Arc):
+            for i in range(9):
+                a = entity.start_angle + entity.sweep * i / 8
+                pts.append((entity.center[0] + entity.radius * math.cos(a), entity.center[1] + entity.radius * math.sin(a)))
+        elif isinstance(entity, Line):
+            pts.append(entity.start)
+    inside = False
+    px, py = point
+    for i in range(len(pts)):
+        x0, y0 = pts[i]
+        x1, y1 = pts[(i + 1) % len(pts)]
+        if (y0 > py) != (y1 > py):
+            x = x0 + (py - y0) * (x1 - x0) / (y1 - y0)
+            if x > px:
+                inside = not inside
+    return inside
+
+
+def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveReport) -> SketchResult:
+    """Edges, profiles, wires and names for a solved sketch."""
+    result = SketchResult(name, plane, sketch, report)
+    builder = BRep_Builder()
+    compound = TopoDS_Compound()
+    builder.MakeCompound(compound)
+    for entity in sketch.entities.values():
+        shape = make_edge(entity, plane)
+        result.edges[entity.id] = shape
+        builder.Add(compound, shape)
+        if isinstance(entity, Point):
+            result.names.assign(shape, f"V:{name}:{entity.id}")
+            continue
+        result.names.assign(shape, f"E:{name}:{entity.id}")
+        if not isinstance(entity, Circle):
+            first, last = TopoDS.Vertex_s(_first_vertex(shape)), TopoDS.Vertex_s(_last_vertex(shape))
+            start_pnt = plane.pnt(*entity.start)
+            # orient the names by geometry, not by OCCT's edge parameter direction
+            if BRep_Tool.Pnt_s(first).Distance(start_pnt) <= BRep_Tool.Pnt_s(last).Distance(start_pnt):
+                start_vertex, end_vertex = first, last
+            else:
+                start_vertex, end_vertex = last, first
+            result.names.assign(start_vertex, f"V:{name}:{entity.id}.start")
+            result.names.assign(end_vertex, f"V:{name}:{entity.id}.end")
+    result.compound = compound
+    loops, chains = find_loops(sketch)
+    # nest loops: outer loops become faces, loops directly inside them become holes
+    measured = [(loop, *_loop_area_and_point(sketch, loop)) for loop in loops]
+    measured.sort(key=lambda m: -m[1])
+    parent: dict[int, int | None] = {}
+    for i, (loop, _area, point) in enumerate(measured):
+        parent[i] = None
+        for j in range(i - 1, -1, -1):  # the smallest enclosing loop is the nearest larger one that contains it
+            if _point_in_loop(sketch, measured[j][0], point):
+                parent[i] = j
+                break
+    for i, (loop, _area, _point) in enumerate(measured):
+        depth = 0
+        p = parent[i]
+        while p is not None:
+            depth += 1
+            p = parent[p]
+        if depth % 2 == 1:
+            continue  # a hole (or an island's hole): handled with its parent
+        face_maker = BRepBuilderAPI_MakeFace(plane.gp_plane(), _wire(result.edges, loop), True)
+        for j, (inner, _a, _pt) in enumerate(measured):
+            if parent[j] == i:
+                hole = _wire(result.edges, inner)
+                hole.Reverse()
+                face_maker.Add(hole)
+        face = face_maker.Face()
+        if not BRepCheck_Analyzer(face).IsValid():
+            raise SketchError(f"The profile made of {', '.join(loop)} is not a valid face")
+        result.profiles.append(face)
+        result.profile_loops.append(list(loop))
+    for chain in chains:
+        try:
+            result.open_wires.append(_wire(result.edges, chain))
+        except SketchError:
+            for entity_id in chain:  # keep single edges when the chain will not join
+                result.open_wires.append(_wire(result.edges, [entity_id]))
+    return result
+
+
+def _first_vertex(edge: TopoDS_Shape) -> TopoDS_Vertex:
+    explorer = TopExp_Explorer(edge, TopAbs_VERTEX)
+    return explorer.Current()
+
+
+def _last_vertex(edge: TopoDS_Shape) -> TopoDS_Vertex:
+    explorer = TopExp_Explorer(edge, TopAbs_VERTEX)
+    last = explorer.Current()
+    while explorer.More():
+        last = explorer.Current()
+        explorer.Next()
+    return last
+
+
+def edge_count(shape: TopoDS_Shape) -> int:
+    from OCP.TopAbs import TopAbs_EDGE
+
+    explorer = TopExp_Explorer(shape, TopAbs_EDGE)
+    n = 0
+    while explorer.More():
+        n += 1
+        explorer.Next()
+    return n
+
+
+def vertex_point(vertex: TopoDS_Shape) -> tuple[float, float, float]:
+    p = BRep_Tool.Pnt_s(TopoDS.Vertex_s(vertex))
+    return (p.X(), p.Y(), p.Z())
+
+
+def edge_length(edge: TopoDS_Shape) -> float:
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+
+    props = GProp_GProps()
+    BRepGProp.LinearProperties_s(edge, props)
+    return props.Mass()
+
+
+__all__ = [
+    "JOIN_TOLERANCE", "ORIGIN_PLANES", "SketchPlane", "SketchResult", "build_result", "edge_count",
+    "edge_length", "face_plane", "find_loops", "make_edge", "origin_plane", "plane_from_params", "vertex_point",
+]
+_ = (TopoDS_Edge, TopoDS_Shape, gp_Vec)  # names kept for type readers

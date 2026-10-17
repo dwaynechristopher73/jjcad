@@ -1,0 +1,129 @@
+"""Build the solver system from a ``Sketch``, run it and write the result back.
+
+``solve_sketch`` returns a ``SolveReport``: the status, the degrees of
+freedom, the conflicting and redundant constraint IDs, the degenerate
+entities, the per-entity constrained flags (for the colouring) and a
+plain-English message naming the culprits. On a good solve the coordinates
+go back into the entities and driven dimensions take their measured value;
+on a failed or degenerate solve nothing is written (rule: never commit
+invalid geometry).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch
+from jjcad.solver.backend import SketchSolverBackend, SolverError, create_backend
+
+
+@dataclass
+class SolveReport:
+    status: str  # "ok", "failed", "degenerate", "empty"
+    dof: int = 0
+    conflicting: list[str] = field(default_factory=list)
+    redundant: list[str] = field(default_factory=list)
+    partially_redundant: list[str] = field(default_factory=list)
+    degenerate: list[str] = field(default_factory=list)
+    constrained: dict[str, bool] = field(default_factory=dict)  # entity ID -> fully determined
+    seconds: float = 0.0
+    probe_seconds: float = 0.0
+    message: str = ""  # plain English: what is wrong, naming the culprits
+
+    @property
+    def ok(self) -> bool:
+        return self.status in ("ok", "empty")
+
+    @property
+    def fully_constrained(self) -> bool:
+        """An empty sketch counts as constrained (reference section 3)."""
+        return self.ok and self.dof == 0
+
+    def label(self, sketch_name: str) -> str:
+        """The status bar text (a JJ CAD addition, plan departure 1.2)."""
+        if self.status == "failed" and self.conflicting:
+            return f"{sketch_name}: Over-constrained: {conflict_text(self.conflicting)}"
+        if self.status == "degenerate":
+            return f"{sketch_name}: {self.message}"
+        if self.fully_constrained:
+            return f"{sketch_name}: Fully constrained"
+        unit = "degree" if self.dof == 1 else "degrees"
+        return f"{sketch_name}: {self.dof} {unit} of freedom"
+
+
+def conflict_text(ids: list[str]) -> str:
+    if len(ids) == 1:
+        return f"{ids[0]} cannot be satisfied"
+    *others, last = ids
+    return f"{last} conflicts with {', '.join(others)}"
+
+
+def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) -> SketchSolverBackend:
+    """Load every entity, constraint and dimension of ``sketch`` into a backend."""
+    backend = backend or create_backend()
+    for entity in sketch.entities.values():
+        if isinstance(entity, Point):
+            backend.add_point(entity.id, *entity.at)
+        elif isinstance(entity, Line):
+            backend.add_line(entity.id, entity.start, entity.end)
+        elif isinstance(entity, Circle):
+            backend.add_circle(entity.id, entity.center, entity.radius)
+        elif isinstance(entity, Arc):
+            backend.add_arc(entity.id, entity.center, entity.radius, entity.start_angle, entity.end_angle)
+        else:  # pragma: no cover - the model only makes these four
+            raise SolverError(f"{entity.id} has a type the solver does not know ({entity.type})")
+    for constraint in sketch.constraints.values():
+        backend.add_constraint(constraint.id, constraint.type, constraint.refs)
+    for dimension in sketch.dimensions.values():
+        backend.add_constraint(dimension.id, dimension.type, dimension.refs, dimension.value, driving=not dimension.driven)
+    return backend
+
+
+def write_back(sketch: Sketch, backend: SketchSolverBackend) -> None:
+    for entity in sketch.entities.values():
+        if isinstance(entity, Point):
+            entity.at = backend.point(entity.id)
+        elif isinstance(entity, Line):
+            entity.start = backend.point(f"{entity.id}.start")
+            entity.end = backend.point(f"{entity.id}.end")
+        elif isinstance(entity, Circle):
+            cx, cy, r = backend.circle(entity.id)
+            entity.center, entity.radius = (cx, cy), r
+        elif isinstance(entity, Arc):
+            cx, cy, r, a0, a1 = backend.arc(entity.id)
+            entity.set_geometry((cx, cy), r, a0, a1)
+    for dimension in sketch.dimensions.values():
+        if dimension.driven:
+            measured = backend.value_of(dimension.id)
+            if measured is not None:
+                dimension.value = measured
+
+
+def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True) -> SolveReport:
+    """Solve ``sketch`` in place (unless ``write`` is False) and report."""
+    if not sketch.entities:
+        return SolveReport("empty", 0)
+    backend = build_backend(sketch)
+    result = backend.solve(probe=probe)
+    report = SolveReport(
+        result.status, result.dof, list(result.conflicting), list(result.redundant),
+        list(result.partially_redundant), list(result.degenerate),
+        {eid: result.constrained.get(eid, False) for eid in sketch.entities},
+        result.seconds, result.probe_seconds,
+    )
+    if result.status == "failed":
+        if result.conflicting:
+            report.message = (
+                f"The sketch cannot be solved: {conflict_text(result.conflicting)}. "
+                "Delete or change one of them."
+            )
+        else:
+            report.message = "The sketch cannot be solved from its current position."
+    elif result.status == "degenerate":
+        names = ", ".join(result.degenerate)
+        report.message = f"The solution would collapse {names} to nothing; the change was not applied."
+    elif result.redundant:
+        report.message = f"{', '.join(result.redundant)} add{'s' if len(result.redundant) == 1 else ''} nothing: the geometry is already held that way."
+    if write and result.status == "ok":
+        write_back(sketch, backend)
+    return report

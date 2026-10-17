@@ -44,6 +44,9 @@ class RegenContext:
     def __init__(self, document: Document) -> None:
         self.document = document
         self.bodies: dict[str, Body] = {}
+        # Sketch results by feature name (``core.sketch.SketchResult``); sketches
+        # are not bodies (Phase 2).
+        self.sketches: dict[str, Any] = {}
         self._body_counter = 0
 
     def resolve(self, value: Any) -> float:
@@ -117,6 +120,7 @@ class Document:
         self.created: str = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         self.path: str | None = None
         self.bodies: dict[str, Body] = {}
+        self.sketches: dict[str, Any] = {}  # feature name -> SketchResult after regeneration
         self._feature_counter: dict[str, int] = {}
         # A view-only document shows imported bodies that are not in the
         # history (a STEP opened for viewing). It cannot be saved: its
@@ -157,8 +161,10 @@ class Document:
             except Exception as exc:  # noqa: BLE001 - every failure must be reported
                 log.error("Regeneration failed at %s: %s", feature.name, exc)
                 self.bodies = ctx.bodies
+                self.sketches = ctx.sketches
                 raise RegenError(feature, exc) from exc
         self.bodies = ctx.bodies
+        self.sketches = ctx.sketches
 
     # -- serialization ----------------------------------------------------
     def serialize(self) -> dict[str, Any]:
