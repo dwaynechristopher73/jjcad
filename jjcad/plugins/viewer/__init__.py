@@ -7,12 +7,20 @@ View decoration: ``viewcube``.
 Commands: ``view.fit``, ``view.home``, ``view.orbit``, ``view.pan``,
 ``view.zoom`` (modes), ``view.top`` ... ``view.iso`` (standard views),
 ``select.clear``, ``view.benchmark`` (load the one-million-triangle mesh and
-show the frame rate), ``view.fps`` (toggle the frame-rate label).
+show the frame rate), ``view.fps`` (toggle the frame-rate label),
+``view.look_at`` (face the selected planar face square on) and
+``view.isolate`` (hide every body but the selected ones; Unisolate when
+something is isolated). Marking menu wedges (API 1.5): Fit at NE, Home at
+NW, Look At at SE, Isolate at SW.
 """
 
 from __future__ import annotations
 
+from OCP.GeomAbs import GeomAbs_Plane
+
 from jjcad.api import Plugin, PluginContext, Session
+from jjcad.core.selection import kind_of_id
+from jjcad.kernel import topo
 from jjcad.plugins.viewer.navbar import NavBar
 from jjcad.plugins.viewer.viewcube import ViewCube
 from jjcad.ui.viewer import ViewerWidget
@@ -53,6 +61,76 @@ def clear_selection(session: Session) -> None:
         view.set_mode(None)
         return
     session.set_selection([])
+
+
+def _status(session: Session, text: str, timeout_ms: int = 4000) -> None:
+    status_bar = getattr(session.ui, "statusBar", None)
+    if callable(status_bar):
+        status_bar().showMessage(text, timeout_ms)
+
+
+LOOK_AT_NEEDS = "Look At needs one flat face selected"
+
+
+def planar_face_in_selection(session: Session):
+    """``(body, face shape, face ID)`` when the selection is exactly one
+    planar face, else None."""
+    if len(session.selection) != 1 or kind_of_id(session.selection[0]) != "face":
+        return None
+    face_id = session.selection[0]
+    for body in session.document.bodies.values():
+        if face_id in body.names:
+            face = body.names.shape_of(face_id)
+            if topo.face_surface_type(face) == GeomAbs_Plane:
+                return body, face, face_id
+            return None
+    return None
+
+
+def look_at_enabled(session: Session):
+    return True if planar_face_in_selection(session) is not None else LOOK_AT_NEEDS
+
+
+def look_at(session: Session) -> None:
+    """Fusion's Look At: turn the view square on to the selected flat face
+    and centre it, keeping the zoom."""
+    found = planar_face_in_selection(session)
+    if found is None:
+        raise ValueError(LOOK_AT_NEEDS)
+    _body, face, face_id = found
+    _view(session).look_at(topo.face_centroid(face), topo.plane_normal(face))
+    _status(session, f"Looking at {face_id}")
+
+
+def isolate_label(session: Session) -> str:
+    return "Unisolate" if getattr(session.view, "isolated", False) else "Isolate"
+
+
+def isolate_enabled(session: Session):
+    view = session.view
+    if view is None or getattr(view, "scene", None) is None:
+        return False
+    if view.isolated:
+        return True
+    if len(session.document.bodies) < 2:
+        return "Isolate needs more than one body in the document"
+    if not view.bodies_in_selection():
+        return "Isolate needs a body, or a face, edge or vertex of one, selected"
+    return True
+
+
+def isolate(session: Session) -> None:
+    """Hide every body except the selected ones; run again (Unisolate) to
+    show them all. A view state, not part of the history, as in Fusion."""
+    view = _view(session)
+    if view.isolated:
+        view.unisolate()
+        _status(session, "All bodies shown")
+        return
+    kept = view.isolate()
+    hidden = len(session.document.bodies) - len(kept)
+    others = "body" if hidden == 1 else "bodies"
+    _status(session, f"{', '.join(kept)} isolated, {hidden} other {others} hidden. Right-click, Unisolate shows them again")
 
 
 def benchmark(session: Session) -> int:
@@ -99,6 +177,16 @@ class ViewerPlugin(Plugin):
         ctx.register_command("select.clear", "Clear selection", clear_selection, "Select", icon="x", tooltip="Deselect everything (a navigation mode is cleared first)", shortcut="Esc")
         ctx.register_command("view.benchmark", "Benchmark", benchmark, "View", icon="bolt", tooltip="Load the one-million-triangle benchmark mesh and show the frame rate")
         ctx.register_command("view.fps", "Frame rate", toggle_fps, "View", icon="adjustments", tooltip="Show or hide the frame-rate readout", checked=fps_visible)
+        ctx.register_command("view.look_at", "Look At", look_at, "View", icon="eye", tooltip="Look straight at the selected flat face", enabled=look_at_enabled)
+        ctx.register_command(
+            "view.isolate", "Isolate", isolate, "View", icon="eye-off",
+            tooltip="Hide every body except the selected ones (again: show them all)",
+            enabled=isolate_enabled, dynamic_label=isolate_label, repeatable=False,
+        )
+        ctx.register_marking_menu_item("ne", "view.fit")
+        ctx.register_marking_menu_item("nw", "view.home")
+        ctx.register_marking_menu_item("se", "view.look_at")
+        ctx.register_marking_menu_item("sw", "view.isolate")
         ctx.register_region("canvas", "center", ViewerWidget, "Canvas", order=0)
         ctx.register_region("navbar", "overlay_bottom", NavBar, "Navigation bar", order=0)
         ctx.register_view_decoration("viewcube", ViewCube, order=0)

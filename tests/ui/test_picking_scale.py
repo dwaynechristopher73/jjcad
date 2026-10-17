@@ -1,4 +1,4 @@
-"""Picking and selection at 100, 125 and 150 percent display scale.
+"""Picking, selection and box selection at 100, 125 and 150 percent display scale.
 
 ``QT_SCALE_FACTOR`` must be set before Qt starts, so each scale runs the
 real host window in a subprocess (``_pick_at_scale.py``) and reports the
@@ -53,4 +53,7 @@ def test_picking_at_display_scale(scale):
     for physical, logical in zip(result["canvas_physical"], result["canvas_logical"], strict=True):
         assert abs(physical - logical * float(scale)) <= 1, result
     assert result["picks"] == EXPECTED
+    box = result["selected"].pop("box")
     assert result["selected"] == EXPECTED_SELECTED
+    # the box around the whole part takes its 6 faces, 12 edges and 8 vertices
+    assert len(box) == 26 and [b[0] for b in box].count("F") == 6 and [b[0] for b in box].count("E") == 12

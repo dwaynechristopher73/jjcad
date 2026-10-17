@@ -7,8 +7,9 @@ renders into an OpenGL context and framebuffer that the host (a
 context, and ``render_frame`` wraps whatever framebuffer is bound when the
 host paints. It shows the bodies of a document, answers picks with stable
 element IDs, keeps the OCCT selection (faces, edges, vertices, bodies) in
-Fusion-like highlight colours, drives the camera (orbit, pan, zoom, fit,
-standard views) and dumps frames to PNG. All pixel coordinates here are *physical* pixels; the
+Fusion-like highlight colours, selects by rectangle (box selection), drives
+the camera (orbit, pan, zoom, fit, standard views, look at a face), hides
+bodies (Isolate) and dumps frames to PNG. All pixel coordinates here are *physical* pixels; the
 Qt widget converts from logical coordinates with the device pixel ratio.
 
 Redraws are requested, not performed: ``redraw()`` calls the host's
@@ -40,12 +41,15 @@ from OCP.AIS import (
 )
 from OCP.BRep import BRep_Tool
 from OCP.Aspect import Aspect_DisplayConnection, Aspect_NeutralWindow, Aspect_TOHM_COLOR, Aspect_TOL_SOLID, Aspect_TOM_BALL
+from OCP.gp import gp_Dir, gp_Pnt
 from OCP.Graphic3d import (
     Graphic3d_BT_RGB,
     Graphic3d_Camera,
     Graphic3d_DiagnosticInfo_Basic,
     Graphic3d_MaterialAspect,
     Graphic3d_NameOfMaterial,
+    Graphic3d_TypeOfReflection,
+    Graphic3d_Vec2i,
 )
 from OCP.Image import Image_AlienPixMap
 from OCP.OpenGl import OpenGl_Context, OpenGl_FrameBuffer, OpenGl_GraphicDriver
@@ -102,6 +106,15 @@ class SceneError(RuntimeError):
 
 def _colour(rgb: tuple[float, float, float]) -> Quantity_Color:
     return Quantity_Color(rgb[0], rgb[1], rgb[2], Quantity_TOC_sRGB)
+
+
+def _matte_material() -> Graphic3d_MaterialAspect:
+    """A material whose colour reads the same from every angle: the default
+    material with the specular reflection switched off."""
+    material = Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial.Graphic3d_NameOfMaterial_DEFAULT)
+    material.SetSpecularColor(Quantity_Color(0.0, 0.0, 0.0, Quantity_TOC_sRGB))
+    material.SetReflectionModeOff(Graphic3d_TypeOfReflection.Graphic3d_TOR_SPECULAR)
+    return material
 
 
 def configure_surface_format() -> None:
@@ -163,6 +176,7 @@ class Scene:
         self.view.SetImmediateUpdate(False)
         self.window: Aspect_NeutralWindow | None = None
         self._bodies: dict[str, tuple[AIS_Shape, Body]] = {}
+        self.hidden_bodies: set[str] = set()  # Isolate: bodies erased from the view (kept across regeneration)
         self._meshes: dict[str, tuple[AIS_Triangulation, int]] = {}  # name -> presentation, triangle count
         self._decorations: list[tuple[str, Any]] = []
         self.renderer: dict[str, str] = {}
@@ -288,6 +302,9 @@ class Scene:
             self.context.Display(ais, False)
             self._activate_modes(ais)
             self._bodies[body.id] = (ais, body)
+            if body.id in self.hidden_bodies:
+                self.context.Erase(ais, False)
+        self.hidden_bodies &= set(self._bodies)
         if fit:
             self.fit()
         else:
@@ -295,6 +312,29 @@ class Scene:
 
     def body_count(self) -> int:
         return len(self._bodies)
+
+    def body_ids(self) -> list[str]:
+        return list(self._bodies)
+
+    def body_of(self, element_id: str) -> str | None:
+        """The body an element ID (or body ID) belongs to, or None."""
+        if element_id in self._bodies:
+            return element_id
+        for body_id, (_ais, body) in self._bodies.items():
+            if element_id in body.names:
+                return body_id
+        return None
+
+    def set_hidden_bodies(self, ids) -> None:
+        """Erase ``ids`` from the view and show every other body (Isolate).
+        Hidden bodies are not pickable and are not part of a fit."""
+        self.hidden_bodies = {i for i in ids if i in self._bodies}
+        for body_id, (ais, _body) in self._bodies.items():
+            if body_id in self.hidden_bodies:
+                self.context.Erase(ais, False)
+            else:
+                self.context.Display(ais, False)
+        self.redraw()
 
     # -- meshes ---------------------------------------------------------------
     def show_mesh(self, name: str, mesh: Poly_Triangulation, fit: bool = False) -> None:
@@ -358,7 +398,14 @@ class Scene:
         """Hover (dynamic) and selected highlight styles: Fusion-like blues,
         shaded faces, thick edges and large vertex markers. ``Local`` styles
         apply to sub-shapes (faces, edges, vertices), the others to whole
-        objects (bodies)."""
+        objects (bodies).
+
+        The highlight's shaded faces get a material without specular
+        reflection. OCCT's default highlight material is user-defined with
+        a strong specular term (0.99, 0.94, 0.81, shininess 0.65), so a
+        highlighted face that faces the camera caught the headlight's
+        specular peak and rendered near white instead of blue (found by the
+        chunk 5 hands-on check after Look At on the top face)."""
         for kind, rgb in (
             (Prs3d_TypeOfHighlight.Prs3d_TypeOfHighlight_Dynamic, HOVER_COLOUR),
             (Prs3d_TypeOfHighlight.Prs3d_TypeOfHighlight_LocalDynamic, HOVER_COLOUR),
@@ -368,6 +415,7 @@ class Scene:
             colour = _colour(rgb)
             style = self.context.HighlightStyle(kind)
             style.SetMethod(Aspect_TOHM_COLOR)
+            style.ShadingAspect().SetMaterial(_matte_material())
             style.SetColor(colour)
             style.SetDisplayMode(AIS_Shaded)
             style.SetTransparency(0.0)
@@ -459,6 +507,46 @@ class Scene:
         self.redraw()
         return self.selected_ids()
 
+    def select_rectangle(self, x0: int, y0: int, x1: int, y1: int, add: bool = False, crossing: bool = False) -> list[str]:
+        """Box selection between two physical pixels. Without ``crossing``
+        an element is selected when all of it lies inside the rectangle
+        (OCCT tests every triangle of a face, every segment of an edge,
+        hidden ones included); with ``crossing`` touching the rectangle is
+        enough. ``add`` keeps the current selection (Ctrl): the result is the
+        union of what was selected and what the box picks, never a toggle.
+        (OCCT's own Add scheme toggles owners that are already selected, so
+        two overlapping Ctrl boxes ended up as their symmetric difference;
+        found by the chunk 5 hands-on check.) A rectangle with nothing in
+        it replaces the selection with nothing, as a click on empty space
+        does, unless adding. Decorations (the ViewCube) are never selected
+        this way. Returns the selected IDs."""
+        previous = self.selected_ids() if add else []
+        selector = self.context.MainSelector()
+        selector.AllowOverlapDetection(bool(crossing))
+        try:
+            self.context.SelectRectangle(
+                Graphic3d_Vec2i(min(int(x0), int(x1)), min(int(y0), int(y1))),
+                Graphic3d_Vec2i(max(int(x0), int(x1)), max(int(y0), int(y1))),
+                self.view, AIS_SelectionScheme.AIS_SelectionScheme_Replace,
+            )
+        finally:
+            selector.AllowOverlapDetection(False)
+        # Drop anything that is not a body element (a decoration caught in the box).
+        stray: list[SelectMgr_EntityOwner] = []
+        self.context.InitSelected()
+        while self.context.MoreSelected():
+            owner = self.context.SelectedOwner()
+            if self._owner_id(owner) is None:
+                stray.append(owner)
+            self.context.NextSelected()
+        for owner in stray:
+            self.context.AddOrRemoveSelected(owner, False)
+        if previous:
+            picked = self.selected_ids()
+            self.set_selection(previous + [i for i in picked if i not in previous])
+        self.redraw()
+        return self.selected_ids()
+
     def selected_ids(self) -> list[str]:
         ids: list[str] = []
         self.context.InitSelected()
@@ -526,6 +614,30 @@ class Scene:
     def home(self, reserve_bottom: int = 0) -> None:
         self.set_view(HOME_VIEW, reserve_bottom=reserve_bottom)
 
+    def look_at(self, centre: tuple[float, float, float], normal: tuple[float, float, float]) -> None:
+        """Turn the camera to face a planar face square on and centre it,
+        keeping the zoom (Fusion's Look At). Screen-up is world Z, or world
+        Y for a horizontal face, matching the standard views."""
+        nx, ny, nz = normal
+        length = (nx * nx + ny * ny + nz * nz) ** 0.5
+        if length == 0:
+            raise ValueError("Look At needs a non-zero face normal")
+        nx, ny, nz = nx / length, ny / length, nz / length
+        up = (0.0, 1.0, 0.0) if abs(nz) > 0.999 else (0.0, 0.0, 1.0)
+        camera = self.view.Camera()
+        # The eye sits on the outward side of the face, the same distance
+        # from the target as now, so the zoom is unchanged. (SetCenter alone
+        # would keep the eye and turn the camera off the normal.)
+        distance = camera.Distance()
+        cx, cy, cz = centre
+        eye = gp_Pnt(cx + nx * distance, cy + ny * distance, cz + nz * distance)
+        camera.SetEyeAndCenter(eye, gp_Pnt(cx, cy, cz))
+        camera.SetUp(gp_Dir(*up))
+        camera.OrthogonalizeUp()
+        self.view.ZFitAll()
+        self.view.Invalidate()
+        self.redraw()
+
     def camera_direction(self) -> tuple[float, float, float]:
         d = self.view.Camera().Direction()
         return (d.X(), d.Y(), d.Z())
@@ -536,6 +648,14 @@ class Scene:
 
     def camera_scale(self) -> float:
         return self.view.Camera().Scale()
+
+    def camera_up(self) -> tuple[float, float, float]:
+        u = self.view.Camera().Up()
+        return (u.X(), u.Y(), u.Z())
+
+    def camera_center(self) -> tuple[float, float, float]:
+        c = self.view.Camera().Center()
+        return (c.X(), c.Y(), c.Z())
 
     def start_orbit(self, px: int, py: int) -> None:
         self.view.StartRotation(int(px), int(py))

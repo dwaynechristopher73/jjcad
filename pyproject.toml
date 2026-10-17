@@ -17,6 +17,16 @@ dev = [
     "pytest>=8",
     "pytest-qt>=4.4",
 ]
+# tools/handson_check.py: real OS input and Windows OCR for the automated hands-on check.
+handson = [
+    "pyautogui>=0.9.54",
+    "winrt-runtime",
+    "winrt-Windows.Media.Ocr",
+    "winrt-Windows.Graphics.Imaging",
+    "winrt-Windows.Storage.Streams",
+    "winrt-Windows.Foundation",
+    "winrt-Windows.Globalization",
+]
 
 [project.entry-points."jjcad.plugins"]
 # Third-party add-ons register here: name = "package.module"

@@ -83,6 +83,20 @@ def main() -> int:
     selected["face+edge"] = sorted(session.selection)
     QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(3, 3))
     selected["cleared"] = list(session.selection)
+    # box selection: a left drag around the whole part in the top view
+    session.run("view.top")
+    corners = [at(x, y, z) for x in (0, L) for y in (0, W) for z in (0, H)]
+    start = QPoint(min(p.x() for p in corners) - 6, min(p.y() for p in corners) - 6)
+    end = QPoint(max(p.x() for p in corners) + 6, max(p.y() for p in corners) + 6)
+    QTest.mousePress(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+    for point in (QPoint((start.x() + end.x()) // 2, (start.y() + end.y()) // 2), end):
+        event = QMouseEvent(
+            QEvent.Type.MouseMove, QPointF(point), QPointF(canvas.mapToGlobal(point)),
+            Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+        )
+        app.sendEvent(canvas, event)
+    QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
+    selected["box"] = sorted(session.selection)
     result["picks"] = picks
     result["selected"] = selected
     result["canvas_logical"] = [canvas.width(), canvas.height()]

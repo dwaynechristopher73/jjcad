@@ -33,6 +33,45 @@ class CommandSpec:
     # ``checked(session) -> bool`` for a toggle (Show Browser, Frame rate):
     # a menu entry for the command shows a check mark from it (API 1.4).
     checked: Callable[..., bool] | None = None
+    # ``enabled(session) -> bool | str``: True when the command applies right
+    # now; False, or a plain-English reason, when it does not (the marking
+    # menu greys it, the search lists it grey, a key press shows the reason
+    # in the status bar) (API 1.5).
+    enabled: Callable[..., Any] | None = None
+    # A hidden command lends a label and icon to a menu button but is not
+    # itself listed in the command search (API 1.5).
+    hidden: bool = False
+    # Repeat Last re-runs the last command invoked with ``repeatable`` set;
+    # Undo, Redo and Repeat Last itself are not repeatable (API 1.5).
+    repeatable: bool = True
+    # ``dynamic_label(session) -> str`` replaces ``label`` where the text
+    # depends on state ("Repeat Fit", "Unisolate") (API 1.5).
+    dynamic_label: Callable[..., str] | None = None
+
+    def label_for(self, session: Any) -> str:
+        """The label to show now: ``dynamic_label(session)`` if given, else ``label``."""
+        if self.dynamic_label is not None:
+            try:
+                return str(self.dynamic_label(session))
+            except Exception:  # noqa: BLE001 - a broken label must not break a menu
+                return self.label
+        return self.label
+
+    def availability(self, session: Any) -> tuple[bool, str]:
+        """``(enabled, reason)`` from ``enabled(session)``; always enabled
+        when no callback was given. A callback that raises counts as
+        disabled, with the error as the reason."""
+        if self.enabled is None:
+            return True, ""
+        try:
+            result = self.enabled(session)
+        except Exception as exc:  # noqa: BLE001 - a broken check must not take the menu down
+            return False, f"{self.label} cannot be checked: {exc}"
+        if result is True:
+            return True, ""
+        if isinstance(result, str) and result:
+            return False, result
+        return False, f"{self.label} is not available right now"
 
 
 @dataclass(frozen=True)
@@ -126,6 +165,21 @@ class ViewDecorationSpec:
     order: int = 0
 
 
+# Wedges of the marking menu, clockwise from the top.
+MARKING_MENU_DIRECTIONS = ("n", "ne", "e", "se", "s", "sw", "w", "nw")
+
+
+@dataclass(frozen=True)
+class MarkingMenuItemSpec:
+    """A command in one wedge of the right-click marking menu (API 1.5).
+    ``direction`` is one of ``MARKING_MENU_DIRECTIONS``; a later
+    registration for the same wedge replaces the earlier one."""
+
+    direction: str
+    command_id: str
+    owner: str = ""
+
+
 @dataclass(frozen=True)
 class CloseCheckSpec:
     """Asked before the main window closes: ``callback(session) -> bool``;
@@ -151,6 +205,7 @@ class Registry:
         self._dialogs: dict[str, CommandDialogSpec] = {}
         self._decorations: dict[str, ViewDecorationSpec] = {}
         self._close_checks: list[CloseCheckSpec] = []
+        self._marking_menu: dict[str, MarkingMenuItemSpec] = {}
         self._listeners: list[Callable[[], None]] = []
 
     # -- change notification ---------------------------------------------
@@ -307,6 +362,19 @@ class Registry:
     def close_checks(self) -> list[CloseCheckSpec]:
         return list(self._close_checks)
 
+    # -- marking menu (API 1.5) ---------------------------------------------
+    def register_marking_menu_item(self, spec: MarkingMenuItemSpec) -> None:
+        if spec.direction not in MARKING_MENU_DIRECTIONS:
+            raise ValueError(
+                f"Unknown marking menu direction {spec.direction!r}; choose one of {', '.join(MARKING_MENU_DIRECTIONS)}"
+            )
+        self._marking_menu[spec.direction] = spec
+        self._notify()
+
+    def marking_menu_items(self) -> list[MarkingMenuItemSpec]:
+        """The wedges in clockwise order from the top; empty wedges are left out."""
+        return [self._marking_menu[d] for d in MARKING_MENU_DIRECTIONS if d in self._marking_menu]
+
     # -- ownership --------------------------------------------------------
     def unregister_owner(self, owner: str) -> None:
         self._features = {k: v for k, v in self._features.items() if v[1] != owner}
@@ -328,7 +396,7 @@ class Registry:
     def _owned_tables(self) -> tuple[dict[str, Any], ...]:
         return (
             self._commands, self._workspaces, self._tabs, self._panels,
-            self._regions, self._dialogs, self._decorations,
+            self._regions, self._dialogs, self._decorations, self._marking_menu,
         )
 
     def clear(self) -> None:

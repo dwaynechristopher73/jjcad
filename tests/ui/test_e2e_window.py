@@ -11,6 +11,13 @@ maximized and restored. Then the on-screen pixels are inspected:
   element ID on the left,
 * a click on the hovered face selects it and the face turns blue on screen.
 
+Chunk 5 added its three interactions to the same run, each on the real
+window: the S key opens the command search over the canvas (grabbed from
+the screen while open, ``e2e_command_search.png``) and Enter runs the top
+match; a right click opens the marking menu, the hovered item is the accent
+blue on screen (``e2e_marking_menu.png``) and clicking it runs Fit; a left
+drag draws the rubber band on screen and selects everything inside it.
+
 Dock drags are real press, move and release sequences on the title bars,
 not ``setFloating`` calls: the second hands-on check found that a floated
 dock would not re-dock by drag, which the API path never exercises.
@@ -32,7 +39,8 @@ from PySide6.QtTest import QTest
 
 from jjcad.core.sample import sample_document
 from jjcad.ui.main_window import STATUS_LABEL_MARGIN
-from tests.ui.conftest import OUTPUT_DIR, logical_point
+from tests.ui.conftest import OUTPUT_DIR, logical_point, move_mouse
+from tests.ui.test_marking_menu import empty_point
 
 MAX_MEAN_DIFF = 6.0  # per channel, navbar on screen vs its own rendering
 MAX_BAD_FRACTION = 0.02  # pixels differing by more than 32 in a channel
@@ -78,6 +86,16 @@ def _drag_title(dock, to_global: QPoint, steps: int = 12) -> None:
         point = start_global + (to_global - start_global) * i / steps
         QTest.mouseMove(title, title.mapFromGlobal(point), 25)
     QTest.mouseRelease(title, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, title.mapFromGlobal(to_global), 25)
+
+
+def _is_accent_blue(colour) -> bool:
+    return colour.blue() > colour.red() + 60 and colour.blue() > colour.green()
+
+
+def _pixel_in_window(shot: QImage, window, widget, local: QPoint):
+    at = widget.mapTo(window, local)
+    ratio = window.devicePixelRatioF()
+    return shot.pixelColor(round(at.x() * ratio), round(at.y() * ratio))
 
 
 def _timeline_rect(window) -> QRect:
@@ -148,6 +166,63 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     assert _timeline_rect(window).width() >= window.width() - 4
     window.resizeDocks([browser], [280], Qt.Orientation.Horizontal)
     qapp.processEvents()
+    OUTPUT_DIR.mkdir(exist_ok=True)
+
+    # 3b. the S key: the command search opens over the canvas; Enter runs the top match
+    session.run("view.iso")
+    QTest.keyClick(window, Qt.Key.Key_S)
+    search = window.command_search
+    assert search is not None and search.isVisible() and not search.isWindow()
+    qtbot.waitUntil(lambda: search.field.hasFocus(), timeout=3000)
+    QTest.keyClicks(search.field, "top")
+    assert [cid for cid, _enabled in search.rows()] == ["view.top"]
+    shot = _screenshot(window)
+    shot.save(str(OUTPUT_DIR / "e2e_command_search.png"))
+    row = search.row_rect("view.top")
+    assert _is_accent_blue(_pixel_in_window(shot, window, search.tree.viewport(), row.center())), "the highlighted row is not on screen"
+    QTest.keyClick(search.field, Qt.Key.Key_Return)
+    assert window.command_search is None
+    assert canvas.scene.camera_direction() == pytest.approx((0, 0, -1), abs=1e-6)
+
+    # 3c. the marking menu: right-click empty canvas, the hovered item is blue on screen, Fit runs
+    canvas.scene.zoom(0.5)
+    canvas.scene.pan(canvas.scene.size()[0] // 2 + 40, 0)
+    w, h = canvas.scene.size()
+    corners = [canvas.scene.project(x, y, z) for x in (0, 40) for y in (0, 20) for z in (0, 10)]
+    assert not all(0 < cx < w and 0 < cy < h - reserve for cx, cy in corners)
+    qtbot.mouseClick(canvas, Qt.MouseButton.RightButton, pos=empty_point(canvas))
+    menu = window.marking_menu
+    assert menu is not None and menu.isVisible() and not menu.isWindow()
+    assert {d: item.spec.id for d, item in menu.items.items()}["ne"] == "view.fit"
+    move_mouse(menu, menu.item_rect("ne").center())
+    assert menu.hovered == "ne"
+    shot = _screenshot(window)
+    shot.save(str(OUTPUT_DIR / "e2e_marking_menu.png"))
+    assert _is_accent_blue(_pixel_in_window(shot, window, menu, menu.item_rect("ne").center())), "the hovered item is not on screen"
+    home_pixel = _pixel_in_window(shot, window, menu, menu.item_rect("nw").center() - QPoint(menu.item_width // 2 - 3, 0))
+    assert not _is_accent_blue(home_pixel)  # an item that is not hovered is drawn in the panel grey
+    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.item_rect("ne").center())
+    assert window.marking_menu is None
+    corners = [canvas.scene.project(x, y, z) for x in (0, 40) for y in (0, 20) for z in (0, 10)]
+    assert all(0 < cx < w and 0 < cy < h - reserve for cx, cy in corners), corners
+
+    # 3d. box selection: a left drag draws the band on screen and selects everything inside
+    projected = [logical_point(canvas, *c) for c in corners]
+    start = QPoint(min(p.x() for p in projected) - 8, min(p.y() for p in projected) - 8)
+    end = QPoint(max(p.x() for p in projected) + 8, max(p.y() for p in projected) + 8)
+    QTest.mousePress(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+    move_mouse(canvas, QPoint((start.x() + end.x()) // 2, (start.y() + end.y()) // 2), Qt.MouseButton.LeftButton)
+    move_mouse(canvas, end, Qt.MouseButton.LeftButton)
+    band = canvas._band
+    assert band is not None and band.isVisible() and not band.isWindow()
+    shot = _screenshot(window)
+    shot.save(str(OUTPUT_DIR / "e2e_rubber_band.png"))
+    assert _is_accent_blue(_pixel_in_window(shot, window, canvas, QPoint(start.x(), (start.y() + end.y()) // 2))), "the band's frame is not on screen"
+    QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
+    assert not band.isVisible()
+    assert len(session.selection) == 32 and selection_label.text().endswith(" selected")  # 7 faces, 15 edges, 10 vertices of the filleted box
+    QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(4, 4))
+    assert session.selection == []
 
     # 4. maximize and restore
     normal = window.geometry()

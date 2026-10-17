@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.4.0.
+"""JJ CAD public plugin API, version 1.5.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -31,6 +31,15 @@ Version history:
            menu_only=True)`` makes a button that only opens its menu;
            ``register_close_check(callback)`` is asked before the window
            closes (return False to keep it open)
+    1.5.0  ``register_command(..., enabled=)`` greys a command that does not
+           apply right now (the callback returns True, or False or a reason);
+           ``hidden=True`` keeps a menu-only command out of the command
+           search; ``repeatable=False`` keeps Undo, Redo and Repeat Last out
+           of Repeat Last; ``dynamic_label=`` gives a state-dependent label
+           ("Repeat Fit", "Unisolate"); ``register_marking_menu_item(
+           direction, command_id)`` puts a command in a wedge of the
+           right-click marking menu; ``Session.last_command`` is the last
+           repeatable command invoked from the UI
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -56,6 +65,8 @@ from jjcad.core.registry import (
     CloseCheckSpec,
     CommandDialogSpec,
     CommandSpec,
+    MARKING_MENU_DIRECTIONS,
+    MarkingMenuItemSpec,
     PanelItemSpec,
     PanelSpec,
     RegionSpec,
@@ -70,7 +81,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.4.0"
+API_VERSION = "1.5.0"
 API_MAJOR = 1
 
 __all__ = [
@@ -99,6 +110,8 @@ __all__ = [
     "RegionSpec",
     "CommandDialogSpec",
     "CloseCheckSpec",
+    "MarkingMenuItemSpec",
+    "MARKING_MENU_DIRECTIONS",
     "ViewDecorationSpec",
     "SLOTS",
     "OpResult",
@@ -133,14 +146,28 @@ class PluginContext:
         tooltip: str = "",
         shortcut: str = "",
         checked: Callable[..., bool] | None = None,
+        enabled: Callable[..., Any] | None = None,
+        hidden: bool = False,
+        repeatable: bool = True,
+        dynamic_label: Callable[..., str] | None = None,
     ) -> None:
         """``shortcut`` is Qt key sequence text ("Ctrl+S", "F6"); the host
         binds it window-wide. ``checked(session) -> bool`` marks a toggle
-        command's menu entry with a check (API 1.4)."""
+        command's menu entry with a check (API 1.4).
+
+        API 1.5: ``enabled(session)`` returns True when the command applies
+        right now, or False or a plain-English reason when it does not; the
+        marking menu greys it, the search lists it grey, and a key press
+        shows the reason in the status bar. ``hidden`` keeps a command that
+        only lends its label and icon to a menu button out of the command
+        search. ``repeatable=False`` keeps a command (Undo, Redo) out of
+        Repeat Last. ``dynamic_label(session) -> str`` replaces ``label``
+        where the text depends on state ("Unisolate")."""
         self._registry.register_command(
             CommandSpec(
                 command_id, label, callback, category, owner=self.plugin_name,
                 icon=icon, tooltip=tooltip, shortcut=shortcut, checked=checked,
+                enabled=enabled, hidden=hidden, repeatable=repeatable, dynamic_label=dynamic_label,
             )
         )
 
@@ -184,6 +211,13 @@ class PluginContext:
         """Ask ``callback(session)`` before the main window closes; return
         False to keep it open (the unsaved-changes prompt; API 1.4)."""
         self._registry.register_close_check(CloseCheckSpec(callback, self.plugin_name))
+
+    def register_marking_menu_item(self, direction: str, command_id: str) -> None:
+        """Put a command in one wedge of the right-click marking menu (API
+        1.5). ``direction`` is a compass point from ``MARKING_MENU_DIRECTIONS``
+        ("n", "ne", "e", "se", "s", "sw", "w", "nw"); the command's
+        ``enabled`` callback greys the wedge when it does not apply."""
+        self._registry.register_marking_menu_item(MarkingMenuItemSpec(direction, command_id, self.plugin_name))
 
     def register_view_decoration(self, decoration_id: str, factory: Callable[..., Any], order: int = 0) -> None:
         """Draw something inside the 3D view (API 1.2). ``factory(session, scene)``
