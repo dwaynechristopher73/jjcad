@@ -33,7 +33,7 @@ class CanvasOverlay(QWidget):
         self.overlay_painters: list[tuple[str, Any]] = []
         signal = getattr(canvas, "frame_painted", None)
         if signal is not None:
-            signal.connect(self.update)
+            signal.connect(self._on_frame_painted)
         self.follow_canvas()
         self.show()
 
@@ -44,6 +44,13 @@ class CanvasOverlay(QWidget):
             return
         top_left = self.canvas.mapTo(parent, self.canvas.rect().topLeft())
         self.setGeometry(top_left.x(), top_left.y(), self.canvas.width(), self.canvas.height())
+
+    def _on_frame_painted(self) -> None:
+        """Repaint with the 3D frame only while a painter has something on
+        screen: an update on every frame would composite the window a
+        second time per frame and halve the frame rate at vsync."""
+        if any(getattr(painter, "has_content", lambda: True)() for _name, painter in self.overlay_painters):
+            self.update()
 
     def add_painter(self, name: str, painter: Any) -> None:
         self.overlay_painters.append((name, painter))

@@ -64,6 +64,11 @@ class SketchPainter:
     def to_screen(self, plane, x: float, y: float) -> QPointF:
         return self.canvas.plane_to_screen(plane, x, y)
 
+    def has_content(self) -> bool:
+        """True while there is something to draw (a tool with a preview)."""
+        tool = getattr(self._editor, "tool", None)
+        return tool is not None and bool(tool.preview_items())
+
     def check_rect(self) -> QRectF | None:
         """Where the green check mark is drawn (canvas logical pixels), or None."""
         tool = getattr(self._editor, "tool", None)
