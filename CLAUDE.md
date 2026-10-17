@@ -86,6 +86,7 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - A chunk or phase is finished only when every test listed for it in `ROADMAP.md` passes and the output of `pytest` is shown as evidence. Report failures plainly; never mark work done with failing or skipped tests.
 - When a chunk is finished, give Dwayne a short numbered hands-on checklist with expected results, then stop. Do not start the next chunk until he confirms.
 - Start a new Claude Code session for each chunk. Update `STATUS.md` before ending a session so the next one can pick up.
+- A chunk may span more than one session: when a session has delivered about five build items, or its context has grown long enough to lose quality, stop at an item boundary, record the exact state and the remaining items in `STATUS.md` (a hand-off table with commits), commit, and continue in a new session on the same branch. The approved build order does not need re-approval.
 - Add tests in the same commit as the feature they cover.
 - Golden files change only when the change is intended. Say so in the commit message.
 - Commit small and often, one logical change per commit, with messages that name the phase (for example `P2: add tangent constraint`).
