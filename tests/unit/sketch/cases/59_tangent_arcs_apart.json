@@ -1,0 +1,55 @@
+{
+ "name": "tangent_arcs_apart",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 5,
+   "start_angle": -1.0,
+   "end_angle": 1.0
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "center": [
+    14,
+    0
+   ],
+   "radius": 6,
+   "start_angle": 2.141592653589793,
+   "end_angle": 4.141592653589793
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "A1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "tangent",
+   "refs": [
+    "A1",
+    "A2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 4,
+  "checks": [
+   [
+    "tangent_circles",
+    "A1",
+    "A2"
+   ]
+  ]
+ }
+}

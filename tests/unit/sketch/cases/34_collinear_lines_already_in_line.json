@@ -1,0 +1,50 @@
+{
+ "name": "collinear_lines_already_in_line",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    50,
+    0
+   ],
+   "end": [
+    80,
+    0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "collinear",
+   "refs": [
+    "L1",
+    "L2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "checks": [
+   [
+    "collinear",
+    "L1",
+    "L2"
+   ]
+  ]
+ }
+}

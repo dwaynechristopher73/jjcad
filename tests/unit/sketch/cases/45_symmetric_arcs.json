@@ -1,0 +1,88 @@
+{
+ "name": "symmetric_arcs",
+ "entities": [
+  {
+   "id": "L0",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    0,
+    50
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    15,
+    20
+   ],
+   "radius": 8,
+   "start_angle": 0.2,
+   "end_angle": 2.0
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "center": [
+    -14,
+    21
+   ],
+   "radius": 7,
+   "start_angle": 1.041592653589793,
+   "end_angle": 2.8415926535897933
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K0",
+   "type": "fix",
+   "refs": [
+    "L0"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "A1"
+   ]
+  },
+  {
+   "id": "K1",
+   "type": "symmetric",
+   "refs": [
+    "A1",
+    "A2",
+    "L0"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "radius": {
+   "A2": 8
+  },
+  "points": {
+   "A2.center": [
+    -15,
+    20
+   ],
+   "A2.start": [
+    -11.670825307622861,
+    27.274379414605455
+   ],
+   "A2.end": [
+    -22.84053262272993,
+    21.58935464636049
+   ]
+  },
+  "constrained": {
+   "A2": true
+  }
+ }
+}

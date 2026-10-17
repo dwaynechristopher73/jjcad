@@ -1,0 +1,59 @@
+{
+ "name": "midpoint_point_on_line",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    18,
+    3
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "midpoint",
+   "refs": [
+    "P1",
+    "L1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "P1": [
+    20,
+    0
+   ]
+  },
+  "checks": [
+   [
+    "midpoint",
+    "P1",
+    "L1"
+   ]
+  ]
+ }
+}

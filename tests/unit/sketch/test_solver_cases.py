@@ -1,4 +1,4 @@
-"""Table-driven solver cases (Phase 2 chunk 1: cases 1 to 31).
+"""Table-driven solver cases (Phase 2 chunk 1: cases 1 to 32; chunk 2: 33 to 70).
 
 Each ``cases/NN_name.json`` holds entities, constraints and what to expect:
 the solve status, the degrees of freedom, the conflicting and redundant
@@ -79,6 +79,25 @@ def _cross(a, b) -> float:
     return a[0] * b[1] - a[1] * b[0]
 
 
+def _mirror(backend, axis: str, p: tuple[float, float]) -> tuple[float, float]:
+    """The mirror image of ``p`` about a line entity or a point reference."""
+    if "." in axis or axis.startswith("P"):
+        cx, cy = backend.point(axis)
+        return (2 * cx - p[0], 2 * cy - p[1])
+    (x0, y0), (x1, y1) = backend.point(f"{axis}.start"), backend.point(f"{axis}.end")
+    dx, dy = x1 - x0, y1 - y0
+    t = ((p[0] - x0) * dx + (p[1] - y0) * dy) / (dx * dx + dy * dy)
+    fx, fy = x0 + t * dx, y0 + t * dy
+    return (2 * fx - p[0], 2 * fy - p[1])
+
+
+def _circle_of(backend, entity_id: str) -> tuple[float, float, float]:
+    if entity_id.startswith("C"):
+        return backend.circle(entity_id)
+    cx, cy, r, _a0, _a1 = backend.arc(entity_id)
+    return (cx, cy, r)
+
+
 CURRENT_CASE: dict = {}
 
 
@@ -120,6 +139,33 @@ def run_check(backend, check: list) -> None:
         (x0, y0) = backend.point(f"{line_id}.start")
         dx, dy = _direction(backend, line_id)
         assert abs((cx - x0) * dy - (cy - y0) * dx) == pytest.approx(r, abs=1e-7), check
+    elif kind == "mirror":
+        p, q, axis = args
+        assert math.dist(_mirror(backend, axis, backend.point(p)), backend.point(q)) <= 1e-7, (check, backend.point(p), backend.point(q))
+    elif kind == "collinear":
+        a, b = args
+        da = _direction(backend, a)
+        (x0, y0) = backend.point(f"{a}.start")
+        for ref in (f"{b}.start", f"{b}.end"):
+            px, py = backend.point(ref)
+            assert abs((px - x0) * da[1] - (py - y0) * da[0]) <= 1e-7, (check, ref)
+    elif kind in ("point_on_line", "midpoint"):
+        p, line_id = args
+        (x0, y0), (x1, y1) = backend.point(f"{line_id}.start"), backend.point(f"{line_id}.end")
+        px, py = backend.point(p)
+        dx, dy = _direction(backend, line_id)
+        assert abs((px - x0) * dy - (py - y0) * dx) <= 1e-7, check
+        if kind == "midpoint":
+            assert math.dist((px, py), ((x0 + x1) / 2, (y0 + y1) / 2)) <= 1e-7, check
+    elif kind == "tangent_circles":
+        # two circles or arcs tangent without a shared point: centre distance is the sum or difference of the radii
+        (ax, ay, ar), (bx, by, br) = _circle_of(backend, args[0]), _circle_of(backend, args[1])
+        d = math.dist((ax, ay), (bx, by))
+        assert min(abs(d - (ar + br)), abs(d - abs(ar - br))) <= 1e-7, (check, d, ar, br)
+    elif kind == "on_circle":
+        p, curve = args
+        cx, cy, r = _circle_of(backend, curve)
+        assert math.dist(backend.point(p), (cx, cy)) == pytest.approx(r, abs=1e-7), check
     else:
         raise ValueError(f"unknown check {kind!r}")
 
@@ -151,6 +197,8 @@ def test_solver_case(path: Path):
     assert result.dof == expect["dof"], (result, line)
     assert result.conflicting == expect.get("conflicting", []), result
     assert result.redundant == expect.get("redundant", []), result
+    assert result.partially_redundant == expect.get("partially_redundant", []), result
+    assert result.probe_complete, line
     assert result.seconds <= MAX_SOLVE_S, line
     assert result.probe_seconds <= MAX_PROBE_S, line
     if result.status != "ok":
@@ -167,8 +215,165 @@ def test_solver_case(path: Path):
     assert result.degenerate == []
 
 
-def test_there_are_at_least_thirty_cases():
-    assert len(CASE_FILES) >= 30
+def test_there_are_at_least_seventy_cases():
+    assert len(CASE_FILES) >= 70
+
+
+@pytest.mark.parametrize("path", CASE_FILES, ids=[p.stem for p in CASE_FILES])
+def test_set_splitting_probe_matches_the_per_parameter_probe(path: Path):
+    """The chunk 2 probe (fix a set of entities, split on a lower dof) gives
+    the same entity flags as the chunk 1 probe (one diagnosis per parameter)
+    on every case, with an ample budget."""
+    case = json.loads(path.read_text(encoding="utf-8"))
+    backend = create_backend()
+    load_case(backend, case)
+    result = backend.solve(probe=False)
+    if result.status != "ok":
+        return
+    fast, complete = backend._probe_constrained(result.dof, budget_s=10.0)
+    slow = backend._probe_constrained_per_param(result.dof)
+    assert complete
+    arcs = {e["id"] for e in case["entities"] if e["type"] == "arc"}
+    for entity_id in backend.entity_ids():
+        assert fast[entity_id] is slow[entity_id], (entity_id, fast, slow)
+        for ref in backend._curve_points(entity_id):
+            if entity_id in arcs and not ref.endswith(".center"):
+                # an arc's start and end follow its centre, radius and angles (the arc rules); the
+                # chunk 1 probe never fixed those points and read them as determined on a free arc
+                assert fast[ref] is fast[entity_id] or fast[ref] is True, (ref, fast)
+                continue
+            assert fast[ref] is slow[ref], (ref, fast, slow)
+
+
+def _chain(backend, n: int) -> None:
+    previous = None
+    for i in range(1, n + 1):
+        backend.add_line(f"L{i}", (i * 2.0, (i % 2) * 10.0), ((i + 1) * 2.0, ((i + 1) % 2) * 10.0))
+        if previous is not None:
+            backend.add_constraint(f"K{i}", "coincident", [f"{previous}.end", f"L{i}.start"])
+        previous = f"L{i}"
+    backend.add_constraint("K0", "fix", ["L1.start"])
+
+
+def test_probe_stops_at_its_budget_and_says_so():
+    backend = create_backend()
+    _chain(backend, 60)
+    result = backend.solve(probe=True, probe_budget_s=0.0005)
+    assert result.ok and result.probe_complete is False
+    assert any(result.constrained[f"L{i}"] is False for i in range(1, 61))
+    # the same sketch with a real budget finishes: L1.start is fixed but L1's end is free
+    full = create_backend()
+    _chain(full, 60)
+    result = full.solve(probe=True, probe_budget_s=5.0)
+    assert result.probe_complete and result.constrained["L1"] is False and result.constrained["L1.start"] is True
+
+
+def test_fully_constrained_sketch_probe_costs_one_diagnosis():
+    backend = create_backend()
+    backend.add_line("L1", (0, 0), (40, 0))
+    backend.add_line("L2", (40, 0), (40, 25))
+    backend.add_constraint("K1", "fix", ["L1"])
+    backend.add_constraint("K2", "fix", ["L2"])
+    result = backend.solve()
+    assert result.dof == 0 and result.constrained == {k: True for k in result.constrained}
+    assert result.probe_seconds < 0.005
+
+
+def test_pinned_point_follows_the_cursor_and_the_rest_stretches():
+    """The drag hybrid (chunk 2 spike): pinned where the geometry can follow."""
+    backend = create_backend()
+    backend.add_line("L1", (0, 0), (40, 0))
+    backend.add_line("L2", (40, 0), (40, 25))
+    backend.add_line("L3", (40, 25), (0, 25))
+    backend.add_line("L4", (0, 25), (0, 0))
+    for i, (a, b) in enumerate([("L1.end", "L2.start"), ("L2.end", "L3.start"), ("L3.end", "L4.start"), ("L4.end", "L1.start")]):
+        backend.add_constraint(f"K{i + 1}", "coincident", [a, b])
+    for cid, kind, line_id in (("K5", "horizontal", "L1"), ("K6", "horizontal", "L3"), ("K7", "vertical", "L2"), ("K8", "vertical", "L4")):
+        backend.add_constraint(cid, kind, [line_id])
+    backend.solve(probe=False)
+    backend.pin("L1.end")
+    backend.set_point("L1.end", 55.0, 8.0)
+    result = backend.solve(probe=False, diagnose=False)
+    backend.pin("L1.end", False)
+    assert result.ok
+    assert backend.point("L1.end") == pytest.approx((55.0, 8.0), abs=1e-9)
+    assert backend.point("L1.start") == pytest.approx((0.0, 8.0), abs=1e-9)  # the bottom side came along
+    assert backend.point("L3.start") == pytest.approx((55.0, 25.0), abs=1e-9)  # the right side moved, the top stayed
+    assert result.dof == 4  # the last diagnosed dof is kept when diagnose=False
+
+
+def test_pinned_solve_fails_where_the_constraints_forbid_and_plain_slides():
+    backend = create_backend()
+    backend.add_line("L1", (0, 0), (40, 0))
+    backend.add_constraint("K1", "fix", ["L1.start"])
+    backend.add_constraint("K2", "horizontal", ["L1"])
+    backend.solve(probe=False)
+    backend.pin("L1.end")
+    backend.set_point("L1.end", 30.0, 10.0)
+    pinned = backend.solve(probe=False, diagnose=False)
+    backend.pin("L1.end", False)
+    assert pinned.status == "failed"
+    backend.set_point("L1.end", 30.0, 10.0)
+    plain = backend.solve(probe=False, diagnose=False)
+    assert plain.ok and backend.point("L1.end") == pytest.approx((30.0, 0.0), abs=1e-9)
+    with pytest.raises(SolverError, match="L9.end is not a point of this sketch"):
+        backend.pin("L9.end")
+
+
+def test_redundancy_that_only_shows_at_the_solution_is_reported():
+    """Two horizontal lines made parallel: before the solve the three equations
+    look independent (the lines are not horizontal yet), at the solution the
+    parallel is redundant and the dof is 6, not 5."""
+    backend = create_backend()
+    backend.add_line("L1", (0, 0), (40, 1))
+    backend.add_line("L2", (0, 10), (40, 12))
+    backend.add_constraint("K1", "horizontal", ["L1"])
+    backend.add_constraint("K2", "horizontal", ["L2"])
+    backend.add_constraint("K3", "parallel", ["L1", "L2"])
+    before = backend.diagnose()
+    assert before.dof == 5 and before.redundant == []
+    result = backend.solve()
+    assert result.ok and result.dof == 6 and result.redundant == ["K3"]
+
+
+def test_equal_lines_report_a_second_equal_dimension_redundant():
+    """Equal on lines is two distances sharing a free length (FreeCAD's form):
+    with both lines dimensioned to 40 the second dimension reads redundant and
+    the dof is 6; with 40 and 45 the conflict names all three."""
+    for value, expect_status in ((40.0, "ok"), (45.0, "failed")):
+        backend = create_backend()
+        backend.add_line("L1", (0, 0), (40, 0))
+        backend.add_line("L2", (0, 10), (35, 10))
+        backend.add_constraint("K1", "equal", ["L1", "L2"])
+        backend.add_constraint("d1", "distance", ["L1.start", "L1.end"], 40.0)
+        backend.add_constraint("d2", "distance", ["L2.start", "L2.end"], value)
+        result = backend.solve()
+        assert result.status == expect_status, result
+        if expect_status == "ok":
+            assert result.dof == 6 and result.redundant == ["d2"]
+        else:
+            assert sorted(result.conflicting) == ["K1", "d1", "d2"]
+
+
+def test_fix_on_an_arc_writes_five_equations():
+    backend = create_backend()
+    backend.add_arc("A1", (10, 10), 5, 0.0, 1.0)
+    backend.add_constraint("K1", "fix", ["A1"])
+    result = backend.solve()
+    assert result.ok and result.dof == 0 and result.redundant == [] and result.partially_redundant == []
+    assert backend.arc("A1") == pytest.approx((10, 10, 5, 0.0, 1.0), abs=1e-9)
+
+
+def test_tangent_to_a_curve_the_line_ends_on_uses_the_angle_form():
+    backend = create_backend()
+    backend.add_line("L1", (-20, 5), (0, 5))
+    backend.add_circle("C1", (0, 10), 5)
+    backend.add_constraint("K1", "fix", ["C1"])
+    backend.add_constraint("K2", "coincident", ["L1.end", "C1"])
+    backend.add_constraint("K3", "tangent", ["L1", "C1"])
+    result = backend.solve()
+    assert result.ok and result.dof == 2 and result.redundant == [] and result.partially_redundant == []
+    run_check(backend, ["tangent_distance", "L1", "C1"])
 
 
 def test_tangent_formulation_follows_the_shared_point():

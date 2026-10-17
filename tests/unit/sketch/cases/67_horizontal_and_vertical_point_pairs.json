@@ -1,0 +1,74 @@
+{
+ "name": "horizontal_and_vertical_point_pairs",
+ "entities": [
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "P2",
+   "type": "point",
+   "at": [
+    7,
+    3
+   ]
+  },
+  {
+   "id": "P3",
+   "type": "point",
+   "at": [
+    10,
+    20
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "P1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "P3"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "horizontal",
+   "refs": [
+    "P1",
+    "P2"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "vertical",
+   "refs": [
+    "P2",
+    "P3"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "P2": [
+    10,
+    0
+   ]
+  },
+  "constrained": {
+   "P2": true
+  }
+ }
+}

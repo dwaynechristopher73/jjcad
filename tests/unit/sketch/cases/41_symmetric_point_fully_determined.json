@@ -1,0 +1,71 @@
+{
+ "name": "symmetric_point_fully_determined",
+ "entities": [
+  {
+   "id": "L0",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    0,
+    50
+   ]
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    10,
+    20
+   ]
+  },
+  {
+   "id": "P2",
+   "type": "point",
+   "at": [
+    -12,
+    23
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K0",
+   "type": "fix",
+   "refs": [
+    "L0"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "P1"
+   ]
+  },
+  {
+   "id": "K1",
+   "type": "symmetric",
+   "refs": [
+    "P1",
+    "P2",
+    "L0"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "P2": [
+    -10,
+    20
+   ]
+  },
+  "constrained": {
+   "P2": true
+  }
+ }
+}

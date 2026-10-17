@@ -1,0 +1,68 @@
+{
+ "name": "symmetric_points_fixed_axis",
+ "entities": [
+  {
+   "id": "L0",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    0,
+    50
+   ]
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    10,
+    20
+   ]
+  },
+  {
+   "id": "P2",
+   "type": "point",
+   "at": [
+    -12,
+    23
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K0",
+   "type": "fix",
+   "refs": [
+    "L0"
+   ]
+  },
+  {
+   "id": "K1",
+   "type": "symmetric",
+   "refs": [
+    "P1",
+    "P2",
+    "L0"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 2,
+  "checks": [
+   [
+    "mirror",
+    "P1",
+    "P2",
+    "L0"
+   ]
+  ],
+  "constrained": {
+   "L0": true,
+   "P1": false,
+   "P2": false
+  }
+ }
+}

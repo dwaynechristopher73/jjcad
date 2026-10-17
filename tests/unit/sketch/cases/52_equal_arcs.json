@@ -1,0 +1,58 @@
+{
+ "name": "equal_arcs",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 8,
+   "start_angle": 0.0,
+   "end_angle": 1.0
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "center": [
+    30,
+    0
+   ],
+   "radius": 5,
+   "start_angle": 0.5,
+   "end_angle": 2.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "A1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "equal",
+   "refs": [
+    "A1",
+    "A2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 4,
+  "radius": {
+   "A2": 8
+  },
+  "checks": [
+   [
+    "equal_radius",
+    "A1",
+    "A2"
+   ]
+  ]
+ }
+}

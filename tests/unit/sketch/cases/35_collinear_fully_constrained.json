@@ -1,0 +1,97 @@
+{
+ "name": "collinear_fully_constrained",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    50,
+    2
+   ],
+   "end": [
+    85,
+    3
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "collinear",
+   "refs": [
+    "L1",
+    "L2"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "equal",
+   "refs": [
+    "L1",
+    "L2"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "fix",
+   "refs": [
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 40
+  },
+  {
+   "id": "d2",
+   "type": "distance",
+   "refs": [
+    "L1.end",
+    "L2.start"
+   ],
+   "value": 10
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "L2.start": [
+    50,
+    0
+   ],
+   "L2.end": [
+    90,
+    0
+   ]
+  },
+  "constrained": {
+   "L1": true,
+   "L2": true
+  }
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "name": "tangent_circles_apart",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 5
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "center": [
+    14,
+    0
+   ],
+   "radius": 6
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "C1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "tangent",
+   "refs": [
+    "C1",
+    "C2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 2,
+  "checks": [
+   [
+    "tangent_circles",
+    "C1",
+    "C2"
+   ]
+  ]
+ }
+}

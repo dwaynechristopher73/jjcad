@@ -20,12 +20,29 @@ Tangent constraints are realised at the first solve, not when they are
 added, so that the coincidents they depend on are all known.
 
 Constrained flags (which curves are fully determined) are not exposed by
-PlaneGCS, so they are probed: each coordinate the solver owns is fixed in
-turn at its current value and the system re-diagnosed; a coordinate whose
-fixing lowers the degrees of freedom was free. The probe is skipped when
+PlaneGCS, so they are probed. Fixing a free parameter at its value always
+lowers the degrees of freedom by one, and fixing a determined one changes
+nothing, so the probe fixes every parameter of a *set of entities* at once
+and re-diagnoses: an unchanged dof proves the whole set determined, a lower
+dof splits the set in two and recurses (chunk 2 spike: the chunk 1 probe,
+one diagnosis per parameter, took 31 s on 400 lines). A fully constrained
+sketch costs one diagnosis, a mostly free one about two per entity. The
+probe stops at its time budget and reports ``probe_complete = False``, the
+entities it did not reach reading as not constrained. It is skipped when
 nothing can be free (dof 0) or everything is (dof equals the parameter
 count); its cost is reported separately in ``SolveResult.probe_seconds``
 and measured in the solver case tests.
+
+Collinear is ``parallel`` plus one endpoint on the other line, and Equal on
+two lines is two point-to-point distances sharing one free length parameter
+(both FreeCAD's forms; PlaneGCS's ``equal_length`` hides the redundancy of a
+second equal dimension). Fix on an arc pins the centre, the start point and
+the sweep angle: five equations for five degrees of freedom. Symmetry pairs the points of the two entities (endpoints of lines,
+the endpoints plus equal radius for arcs, centres plus equal radius for
+circles) and picks the pairing, start with start or start with end, that the
+current geometry is nearest to, the way the tangent angle is read from the
+geometry. Redundancy that only shows at the solution ("collinear twice") is
+found by ``diagnose()`` after the solve (chunk 2 spike).
 """
 
 from __future__ import annotations
@@ -36,7 +53,7 @@ from typing import Any
 
 import planegcs
 
-from jjcad.solver.backend import CONSTRAINT_TYPES, DEGENERATE_LENGTH, SolveResult, SolverError
+from jjcad.solver.backend import CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, SolveResult, SolverError
 
 SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency
 _OK = (planegcs.SolveStatus.Success, planegcs.SolveStatus.Converged)
@@ -56,8 +73,12 @@ class PlaneGCSBackend:
         self._values: dict[str, int] = {}  # constraint id -> value param id
         self._pending_tangents: list[tuple[str, list[str], bool]] = []
         self._coincident_pairs: list[tuple[str, str]] = []
+        self._points_on_curves: list[tuple[str, str]] = []  # (point ref, curve id) from point-on-curve coincidents
         self._order: list[str] = []  # entities in insertion order
         self._constraints: list[tuple[str, str, list[str], float | None, bool]] = []
+        self._pinned: set[str] = set()  # point refs held during a drag
+        self._internal_params: list[int] = []  # free parameters owned by constraints (Equal on lines)
+        self._last_dof: int = 0
 
     # -- entities -------------------------------------------------------------
     def _new_point(self, ref: str, x: float, y: float) -> int:
@@ -194,6 +215,7 @@ class PlaneGCSBackend:
             raise SolverError(f"{cid}: coincident needs two points, or a point and a curve")
         kind, sid = self._curve(b, "line", "circle", "arc")
         pt = self._point_id(a)
+        self._points_on_curves.append((a, b))
         if kind == "line":
             return [self._sketch.point_on_line(pt, sid, driving=driving)]
         if kind == "circle":
@@ -222,14 +244,22 @@ class PlaneGCSBackend:
             tags.extend(self._sketch.fix_point(self._point_id(ref), x, y, driving=driving))
             return tags
         kind, sid = self._curve(ref)
+        if kind == "arc":
+            # centre, start point and sweep: five equations for the arc's five degrees of
+            # freedom (fixing all three points plus the radius wrote seven, two redundant)
+            _cx, _cy, _r, a0, a1 = self.arc(ref)
+            for point_ref in (f"{ref}.center", f"{ref}.start"):
+                x, y = self.point(point_ref)
+                tags.extend(self._sketch.fix_point(self._point_id(point_ref), x, y, driving=driving))
+            sweep = self._sketch.add_param(a1 - a0, fixed=True)
+            tags.append(self._sketch.arc_angle(sid, sweep, driving=driving))
+            return tags
         for point_ref in self._curve_points(ref):
             x, y = self.point(point_ref)
             tags.extend(self._sketch.fix_point(self._point_id(point_ref), x, y, driving=driving))
-        if kind in ("circle", "arc"):
-            radius = self.circle(ref)[2] if kind == "circle" else self.arc(ref)[2]
-            param = self._sketch.add_param(radius, fixed=True)
-            fn = self._sketch.circle_radius if kind == "circle" else self._sketch.arc_radius
-            tags.append(fn(sid, param, driving=driving))
+        if kind == "circle":
+            param = self._sketch.add_param(self.circle(ref)[2], fixed=True)
+            tags.append(self._sketch.circle_radius(sid, param, driving=driving))
         return tags
 
     def _two_lines(self, cid: str, refs: list[str]) -> tuple[int, int]:
@@ -246,7 +276,16 @@ class PlaneGCSBackend:
         self._need(cid, refs, 2)
         (k1, s1), (k2, s2) = self._curve(refs[0], "line", "circle", "arc"), self._curve(refs[1], "line", "circle", "arc")
         if k1 == "line" and k2 == "line":
-            return [self._sketch.equal_length(s1, s2, driving=driving)]
+            # FreeCAD's form: two point-to-point distances sharing one free length parameter.
+            # PlaneGCS's own equal_length hides the redundancy of a second equal dimension
+            # (dof 5 where the geometry has 6, chunk 2 measurement); this form reports it.
+            (x0, y0), (x1, y1) = self.point(f"{refs[0]}.start"), self.point(f"{refs[0]}.end")
+            length = self._sketch.add_param(math.hypot(x1 - x0, y1 - y0))
+            self._internal_params.append(length)
+            return [
+                self._sketch.p2p_distance(self._point_id(f"{refs[0]}.start"), self._point_id(f"{refs[0]}.end"), length, driving=driving),
+                self._sketch.p2p_distance(self._point_id(f"{refs[1]}.start"), self._point_id(f"{refs[1]}.end"), length, driving=driving),
+            ]
         if "line" in (k1, k2):
             raise SolverError(f"{cid}: Equal needs two lines, or two circles or arcs")
         if k1 == "circle" and k2 == "circle":
@@ -271,6 +310,72 @@ class PlaneGCSBackend:
             point, line = line, point
         self._curve(line, "line")
         return [self._sketch.symmetric_point(self._point_id(f"{line}.start"), self._point_id(f"{line}.end"), self._point_id(point), driving=driving)]
+
+    def _c_collinear(self, cid, refs, value, driving) -> list[int]:
+        l1, l2 = self._two_lines(cid, refs)
+        return [self._sketch.parallel(l1, l2, driving=driving), self._sketch.point_on_line(self._point_id(f"{refs[1]}.start"), l1, driving=driving)]
+
+    def _mirror(self, axis: str, point: tuple[float, float]) -> tuple[float, float]:
+        """The mirror image of ``point`` about the axis as it lies now (a line
+        reflects, a point inverts)."""
+        px, py = point
+        if self._is_point(axis):
+            cx, cy = self.point(axis)
+            return (2 * cx - px, 2 * cy - py)
+        (x0, y0), (x1, y1) = self.point(f"{axis}.start"), self.point(f"{axis}.end")
+        dx, dy = x1 - x0, y1 - y0
+        length2 = dx * dx + dy * dy
+        if length2 < DEGENERATE_LENGTH:
+            return point
+        t = ((px - x0) * dx + (py - y0) * dy) / length2
+        fx, fy = x0 + t * dx, y0 + t * dy
+        return (2 * fx - px, 2 * fy - py)
+
+    def _symmetric_points(self, a: str, b: str, axis: str, driving: bool) -> int:
+        pa, pb = self._point_id(a), self._point_id(b)
+        if self._is_point(axis):
+            return self._sketch.symmetric_point(pa, pb, self._point_id(axis), driving=driving)
+        return self._sketch.symmetric_line(pa, pb, self._curve(axis, "line")[1], driving=driving)
+
+    def _c_symmetric(self, cid, refs, value, driving) -> list[int]:
+        self._need(cid, refs, 3)
+        a, b, axis = refs
+        if not self._is_point(axis):
+            self._curve(axis, "line")
+        if self._is_point(a) and self._is_point(b):
+            return [self._symmetric_points(a, b, axis, driving)]
+        if self._is_point(a) or self._is_point(b):
+            raise SolverError(f"{cid}: Symmetry needs two points, two lines, or two circles or arcs, then the axis")
+        (ka, _sa), (kb, _sb) = self._curve(a, "line", "circle", "arc"), self._curve(b, "line", "circle", "arc")
+        if ka == "line" and kb == "line":
+            pairs = self._best_pairing(a, b, axis, ("start", "end"), ("start", "end"))
+            return [self._symmetric_points(p, q, axis, driving) for p, q in pairs]
+        if "line" in (ka, kb):
+            other = kb if ka == "line" else ka
+            raise SolverError(f"{cid}: Symmetry needs two lines, or two circles or arcs, not a line and a {other}")
+        tags: list[int] = []
+        if ka == "circle" and kb == "circle":
+            tags.append(self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving))
+        elif ka == "arc" and kb == "arc":
+            # the two endpoint pairs plus equal radius: five independent equations (chunk 2 spike)
+            pairs = self._best_pairing(a, b, axis, ("start", "end"), ("end", "start"))
+            tags.extend(self._symmetric_points(p, q, axis, driving) for p, q in pairs)
+        else:
+            raise SolverError(f"{cid}: Symmetry needs two circles or two arcs, not a circle and an arc")
+        tags.extend(self._c_equal(cid, [a, b], None, driving))
+        return tags
+
+    def _best_pairing(self, a: str, b: str, axis: str, roles_a: tuple[str, str], roles_b: tuple[str, str]) -> list[tuple[str, str]]:
+        """Pair the two points of ``a`` with those of ``b`` the way the current
+        geometry fits best under the mirror: ``roles_b`` is the natural
+        pairing, its reverse the other."""
+        natural = [(f"{a}.{ra}", f"{b}.{rb}") for ra, rb in zip(roles_a, roles_b)]
+        flipped = [(f"{a}.{ra}", f"{b}.{rb}") for ra, rb in zip(roles_a, reversed(roles_b))]
+
+        def misfit(pairs) -> float:
+            return sum(math.dist(self._mirror(axis, self.point(p)), self.point(q)) for p, q in pairs)
+
+        return natural if misfit(natural) <= misfit(flipped) else flipped
 
     def _c_distance(self, cid, refs, value, driving) -> list[int]:
         self._need(cid, refs, 2)
@@ -309,6 +414,12 @@ class PlaneGCSBackend:
         share no point."""
         groups = self._coincidence_groups()
         points_a, points_b = self._curve_points(a), self._curve_points(b)
+        for point_ref, curve in self._points_on_curves:
+            # an endpoint of one curve constrained onto the other curve is the tangent point
+            if curve == b and point_ref in points_a and not point_ref.endswith(".center"):
+                return point_ref
+            if curve == a and point_ref in points_b and not point_ref.endswith(".center"):
+                return point_ref
         for pa in points_a:
             if pa.endswith(".center"):
                 continue
@@ -394,6 +505,7 @@ class PlaneGCSBackend:
         self._realise_tangents()
         t0 = time.perf_counter()
         diag = self._sketch.diagnose()
+        self._last_dof = int(diag.dof)
         result = SolveResult(
             status="failed" if diag.conflicting else "ok",
             dof=int(diag.dof),
@@ -404,18 +516,40 @@ class PlaneGCSBackend:
         result.seconds = time.perf_counter() - t0
         return result
 
-    def solve(self, probe: bool = True) -> SolveResult:
+    def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S) -> SolveResult:
         self._realise_tangents()
         t0 = time.perf_counter()
-        diag = self._sketch.diagnose()
+        if diagnose:
+            diag = self._sketch.diagnose()
+            self._last_dof = int(diag.dof)
+            conflicting, redundant, partial = self._ids(diag.conflicting), self._ids(diag.redundant), self._ids(diag.partially_redundant)
+        else:
+            conflicting, redundant, partial = [], [], []
         status = self._sketch.solve()
         result = SolveResult(
-            status="ok" if status in _OK and not diag.conflicting else "failed",
-            dof=int(diag.dof),
-            conflicting=self._ids(diag.conflicting),
-            redundant=self._ids(diag.redundant),
-            partially_redundant=self._ids(diag.partially_redundant),
+            status="ok" if status in _OK and not conflicting else "failed",
+            dof=self._last_dof,
+            conflicting=conflicting,
+            redundant=redundant,
+            partially_redundant=partial,
         )
+        if diagnose:
+            # Redundancy (and the dof it hides) often shows only at the solution: before the
+            # solve, "collinear twice" or "parallel on two horizontal lines" count as independent
+            # equations (chunk 2 spike). A failed solve is re-diagnosed where it stopped, which
+            # can name the conflicting set the first pass could not.
+            after = self._sketch.diagnose()
+            if result.status == "ok":
+                self._last_dof = int(after.dof)
+                result.dof = self._last_dof
+                for cid in self._ids(after.redundant):
+                    if cid not in result.redundant:
+                        result.redundant.append(cid)
+                for cid in self._ids(after.partially_redundant):
+                    if cid not in result.partially_redundant:
+                        result.partially_redundant.append(cid)
+            elif not result.conflicting:
+                result.conflicting = self._ids(after.conflicting)
         if result.status == "ok":
             result.degenerate = self._degenerate()
             if result.degenerate:
@@ -423,9 +557,21 @@ class PlaneGCSBackend:
         result.seconds = time.perf_counter() - t0
         if probe and result.status == "ok":
             t1 = time.perf_counter()
-            result.constrained = self._probe_constrained(result.dof)
+            result.constrained, result.probe_complete = self._probe_constrained(result.dof, probe_budget_s)
             result.probe_seconds = time.perf_counter() - t1
         return result
+
+    def pin(self, ref: str, pinned: bool = True) -> None:
+        """Hold a point's two coordinates fixed (a direct drag) or release them."""
+        params = self._point_params.get(ref)
+        if params is None:
+            raise SolverError(f"{ref} is not a point of this sketch")
+        for p in params:
+            self._sketch.solver.set_param_fixed(p, pinned)
+        if pinned:
+            self._pinned.add(ref)
+        else:
+            self._pinned.discard(ref)
 
     def _degenerate(self) -> list[str]:
         out: list[str] = []
@@ -444,14 +590,77 @@ class PlaneGCSBackend:
                     out.append(entity_id)
         return out
 
-    def _probe_constrained(self, dof: int) -> dict[str, bool]:
-        """Which entities and points are fully determined (see the module note)."""
+    def _probe_constrained(self, dof: int, budget_s: float = DEFAULT_PROBE_BUDGET_S) -> tuple[dict[str, bool], bool]:
+        """Which entities and points are fully determined (see the module note).
+        Returns the flags and whether the probe finished inside its budget."""
+        solver = self._sketch.solver
+        all_params = [p for params in self._params.values() for p in params]
+        out: dict[str, bool] = {}
+        complete = True
+        if dof <= 0:
+            for ref in list(self._params) + list(self._point_params):
+                out[ref] = True
+            return out, True
+        if dof >= len(all_params) and not self._internal_params:
+            for ref in list(self._params) + list(self._point_params):
+                out[ref] = False
+            return out, True
+        deadline = time.perf_counter() + budget_s
+
+        def lowers_dof(refs: list[str]) -> bool:
+            params = [p for ref in refs for p in self._params.get(ref, self._point_params.get(ref, ())) if not solver.is_param_fixed(p)]
+            if not params:
+                return False
+            for p in params:
+                solver.set_param_fixed(p, True)
+            try:
+                return self._sketch.diagnose().dof < dof
+            finally:
+                for p in params:
+                    solver.set_param_fixed(p, False)
+
+        def probe(refs: list[str]) -> None:
+            nonlocal complete
+            if time.perf_counter() > deadline:
+                complete = False
+                for ref in refs:
+                    out[ref] = False
+                return
+            if not lowers_dof(refs):
+                for ref in refs:
+                    out[ref] = True
+                return
+            if len(refs) == 1:
+                out[refs[0]] = False
+                return
+            half = len(refs) // 2
+            probe(refs[:half])
+            probe(refs[half:])
+
+        probe(list(self._order))
+        # points: those of a determined entity are determined; the others are probed while the budget lasts
+        free_points: list[str] = []
+        for entity_id in self._order:
+            for ref in self._curve_points(entity_id):
+                if ref == entity_id:
+                    continue
+                if out.get(entity_id):
+                    out[ref] = True
+                else:
+                    free_points.append(ref)
+        if free_points:
+            probe(free_points)
+        return out, complete
+
+    def _probe_constrained_per_param(self, dof: int) -> dict[str, bool]:
+        """The chunk 1 probe, one diagnosis per parameter; kept to check the
+        set-splitting probe against in the tests."""
         solver = self._sketch.solver
         all_params = [p for params in self._params.values() for p in params]
         free_params: set[int] = set()
         if dof <= 0:
             pass  # nothing is free
-        elif dof >= len(all_params):
+        elif dof >= len(all_params) and not self._internal_params:
             free_params = set(all_params)
         else:
             for param in all_params:

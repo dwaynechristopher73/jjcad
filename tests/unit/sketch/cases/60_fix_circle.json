@@ -1,0 +1,39 @@
+{
+ "name": "fix_circle",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    10,
+    10
+   ],
+   "radius": 5
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "C1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "C1.center": [
+    10,
+    10
+   ]
+  },
+  "radius": {
+   "C1": 5
+  },
+  "constrained": {
+   "C1": true
+  }
+ }
+}

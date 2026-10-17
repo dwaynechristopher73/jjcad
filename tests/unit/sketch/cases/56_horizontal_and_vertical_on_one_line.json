@@ -1,0 +1,39 @@
+{
+ "name": "horizontal_and_vertical_on_one_line",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    10
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "vertical",
+   "refs": [
+    "L1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "degenerate",
+  "dof": 2,
+  "conflicting": [],
+  "redundant": []
+ }
+}

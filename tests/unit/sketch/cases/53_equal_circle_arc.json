@@ -1,0 +1,49 @@
+{
+ "name": "equal_circle_arc",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 5
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    30,
+    0
+   ],
+   "radius": 8,
+   "start_angle": 0.5,
+   "end_angle": 2.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "C1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "equal",
+   "refs": [
+    "C1",
+    "A1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 4,
+  "radius": {
+   "A1": 5
+  }
+ }
+}

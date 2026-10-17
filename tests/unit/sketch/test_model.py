@@ -110,7 +110,7 @@ def test_redundant_constraint_is_reported_in_plain_english():
     sketch.add_constraint("horizontal", ["L1"])
     report = solve_sketch(sketch)
     assert report.ok and report.redundant == ["K2"]
-    assert report.message == "K2 adds nothing: the geometry is already held that way."
+    assert report.message == "K2 is already satisfied by the other constraints."
 
 
 def test_degenerate_solve_is_refused_with_a_message():

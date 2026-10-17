@@ -1,0 +1,93 @@
+{
+ "name": "points_on_circle_and_arc",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 5
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    30,
+    0
+   ],
+   "radius": 8,
+   "start_angle": 0.0,
+   "end_angle": 3.141592653589793
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    4,
+    4
+   ]
+  },
+  {
+   "id": "P2",
+   "type": "point",
+   "at": [
+    33,
+    9
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "C1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "A1"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "P1",
+    "C1"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "P2",
+    "A1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 2,
+  "checks": [
+   [
+    "on_circle",
+    "P1",
+    "C1"
+   ],
+   [
+    "on_circle",
+    "P2",
+    "A1"
+   ]
+  ],
+  "constrained": {
+   "P1": false,
+   "P2": false
+  }
+ }
+}

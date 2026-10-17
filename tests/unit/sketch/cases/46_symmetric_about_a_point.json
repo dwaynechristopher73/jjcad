@@ -1,0 +1,64 @@
+{
+ "name": "symmetric_about_a_point",
+ "entities": [
+  {
+   "id": "P0",
+   "type": "point",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    10,
+    20
+   ]
+  },
+  {
+   "id": "P2",
+   "type": "point",
+   "at": [
+    -8,
+    -23
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K0",
+   "type": "fix",
+   "refs": [
+    "P0"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "P1"
+   ]
+  },
+  {
+   "id": "K1",
+   "type": "symmetric",
+   "refs": [
+    "P1",
+    "P2",
+    "P0"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "P2": [
+    -10,
+    -20
+   ]
+  }
+ }
+}

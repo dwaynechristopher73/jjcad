@@ -1,0 +1,80 @@
+{
+ "name": "symmetric_lines_drawn_end_for_start",
+ "entities": [
+  {
+   "id": "L0",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    0,
+    50
+   ]
+  },
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    5,
+    5
+   ],
+   "end": [
+    20,
+    30
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    -21,
+    33
+   ],
+   "end": [
+    -6,
+    4
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K0",
+   "type": "fix",
+   "refs": [
+    "L0"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K1",
+   "type": "symmetric",
+   "refs": [
+    "L1",
+    "L2",
+    "L0"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "L2.start": [
+    -20,
+    30
+   ],
+   "L2.end": [
+    -5,
+    5
+   ]
+  }
+ }
+}

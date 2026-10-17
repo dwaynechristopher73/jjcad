@@ -1,0 +1,70 @@
+{
+ "name": "symmetric_lines_free_axis",
+ "entities": [
+  {
+   "id": "L0",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    0,
+    50
+   ]
+  },
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    5,
+    5
+   ],
+   "end": [
+    20,
+    30
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    -6,
+    4
+   ],
+   "end": [
+    -21,
+    33
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "symmetric",
+   "refs": [
+    "L1",
+    "L2",
+    "L0"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 8,
+  "checks": [
+   [
+    "mirror",
+    "L1.start",
+    "L2.start",
+    "L0"
+   ],
+   [
+    "mirror",
+    "L1.end",
+    "L2.end",
+    "L0"
+   ]
+  ]
+ }
+}

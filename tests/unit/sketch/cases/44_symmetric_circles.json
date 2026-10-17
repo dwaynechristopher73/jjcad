@@ -1,0 +1,76 @@
+{
+ "name": "symmetric_circles",
+ "entities": [
+  {
+   "id": "L0",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    0,
+    50
+   ]
+  },
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    15,
+    20
+   ],
+   "radius": 5
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "center": [
+    -14,
+    22
+   ],
+   "radius": 6
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K0",
+   "type": "fix",
+   "refs": [
+    "L0"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "C1"
+   ]
+  },
+  {
+   "id": "K1",
+   "type": "symmetric",
+   "refs": [
+    "C1",
+    "C2",
+    "L0"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "C2.center": [
+    -15,
+    20
+   ]
+  },
+  "radius": {
+   "C2": 5
+  },
+  "constrained": {
+   "C2": true
+  }
+ }
+}

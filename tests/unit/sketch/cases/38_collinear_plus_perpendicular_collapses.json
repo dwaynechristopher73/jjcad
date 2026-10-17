@@ -1,0 +1,53 @@
+{
+ "name": "collinear_plus_perpendicular_collapses",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    50,
+    7
+   ],
+   "end": [
+    80,
+    12
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "collinear",
+   "refs": [
+    "L1",
+    "L2"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "perpendicular",
+   "refs": [
+    "L1",
+    "L2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "degenerate",
+  "dof": 5,
+  "conflicting": [],
+  "redundant": []
+ }
+}

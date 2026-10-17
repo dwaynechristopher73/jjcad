@@ -26,6 +26,7 @@ class SolveReport:
     partially_redundant: list[str] = field(default_factory=list)
     degenerate: list[str] = field(default_factory=list)
     constrained: dict[str, bool] = field(default_factory=dict)  # entity ID -> fully determined
+    probe_complete: bool = True  # False: the constrained probe hit its budget, the colouring is partial
     seconds: float = 0.0
     probe_seconds: float = 0.0
     message: str = ""  # plain English: what is wrong, naming the culprits
@@ -100,16 +101,20 @@ def write_back(sketch: Sketch, backend: SketchSolverBackend) -> None:
 
 
 def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True) -> SolveReport:
-    """Solve ``sketch`` in place (unless ``write`` is False) and report."""
+    """Solve ``sketch`` in place (unless ``write`` is False) and report. The
+    backend diagnoses again at the solution, so the dof and the redundant
+    list are those of the solved geometry (a second Collinear on the same
+    lines reads redundant only there)."""
     if not sketch.entities:
         return SolveReport("empty", 0)
     backend = build_backend(sketch)
     result = backend.solve(probe=probe)
+    redundant = list(result.redundant)
     report = SolveReport(
-        result.status, result.dof, list(result.conflicting), list(result.redundant),
+        result.status, result.dof, list(result.conflicting), redundant,
         list(result.partially_redundant), list(result.degenerate),
         {eid: result.constrained.get(eid, False) for eid in sketch.entities},
-        result.seconds, result.probe_seconds,
+        result.probe_complete, result.seconds, result.probe_seconds,
     )
     if result.status == "failed":
         if result.conflicting:
@@ -122,8 +127,9 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True) -> Solv
     elif result.status == "degenerate":
         names = ", ".join(result.degenerate)
         report.message = f"The solution would collapse {names} to nothing; the change was not applied."
-    elif result.redundant:
-        report.message = f"{', '.join(result.redundant)} add{'s' if len(result.redundant) == 1 else ''} nothing: the geometry is already held that way."
+    elif redundant:
+        verb = "is" if len(redundant) == 1 else "are"
+        report.message = f"{', '.join(redundant)} {verb} already satisfied by the other constraints."
     if write and result.status == "ok":
         write_back(sketch, backend)
     return report

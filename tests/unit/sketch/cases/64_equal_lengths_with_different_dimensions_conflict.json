@@ -1,0 +1,66 @@
+{
+ "name": "equal_lengths_with_different_dimensions_conflict",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    0,
+    10
+   ],
+   "end": [
+    35,
+    10
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "equal",
+   "refs": [
+    "L1",
+    "L2"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 40
+  },
+  {
+   "id": "d2",
+   "type": "distance",
+   "refs": [
+    "L2.start",
+    "L2.end"
+   ],
+   "value": 45
+  }
+ ],
+ "expect": {
+  "status": "failed",
+  "dof": 6,
+  "conflicting": [
+   "K1",
+   "d1",
+   "d2"
+  ]
+ }
+}

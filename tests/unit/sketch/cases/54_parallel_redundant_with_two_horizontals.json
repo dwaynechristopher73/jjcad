@@ -1,0 +1,70 @@
+{
+ "name": "parallel_redundant_with_two_horizontals",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    1
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    0,
+    10
+   ],
+   "end": [
+    40,
+    12
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "horizontal",
+   "refs": [
+    "L2"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "parallel",
+   "refs": [
+    "L1",
+    "L2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "redundant": [
+   "K3"
+  ],
+  "checks": [
+   [
+    "horizontal",
+    "L1"
+   ],
+   [
+    "horizontal",
+    "L2"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,60 @@
+{
+ "name": "symmetric_twice_redundant",
+ "entities": [
+  {
+   "id": "L0",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    0,
+    50
+   ]
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    10,
+    20
+   ]
+  },
+  {
+   "id": "P2",
+   "type": "point",
+   "at": [
+    -12,
+    23
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "symmetric",
+   "refs": [
+    "P1",
+    "P2",
+    "L0"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "symmetric",
+   "refs": [
+    "P1",
+    "P2",
+    "L0"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "redundant": [
+   "K2"
+  ]
+ }
+}

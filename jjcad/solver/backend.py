@@ -25,6 +25,9 @@ Constraint types a backend must accept (``type``, ``refs``, optional
     tangent        [curve, curve]
     concentric     [circle | arc, circle | arc]
     midpoint       [point, line]
+    collinear      [line, line]
+    symmetric      [point, point, axis], [line, line, axis] or [circle | arc, circle | arc, axis],
+                   the axis a line (mirror) or a point (point symmetry)
     distance       [point, point] or [point, line], value in mm
     radius         [circle | arc], value in mm
     diameter       [circle | arc], value in mm
@@ -36,7 +39,19 @@ converge, usually because of the ``conflicting`` constraints) or
 or a zero-sweep arc; the coordinates must not be committed). ``dof`` is the
 degrees of freedom left; ``redundant`` lists constraints that add nothing;
 ``constrained`` tells for each curve or point whether every one of its
-coordinates is determined (the per-curve colouring).
+coordinates is determined (the per-curve colouring); ``probe_complete`` is
+False when the probe ran out of its time budget and left some entities
+unknown (reported as not constrained).
+
+``solve(probe=, diagnose=, probe_budget_s=)``: ``diagnose=False`` skips the
+diagnosis (a direct drag adds no constraint, so only the solve status is
+needed per move; the dof is the last one diagnosed). ``diagnose()`` after a
+solve reports redundancy that only shows at the solution (chunk 2 spike).
+
+``pin(ref, pinned)`` holds a point's two coordinates during a drag: with the
+point pinned where the cursor is, the rest of the geometry follows; when the
+pinned solve fails the caller unpins and solves plain, so the point slides
+along what the constraints allow (the hybrid of the chunk 2 drag spike).
 """
 
 from __future__ import annotations
@@ -47,8 +62,11 @@ from typing import Any, Protocol
 DEGENERATE_LENGTH = 1e-7  # mm: shorter lines, smaller radii and sweeps are degenerate
 CONSTRAINT_TYPES = (
     "coincident", "horizontal", "vertical", "fix", "parallel", "perpendicular", "equal",
-    "tangent", "concentric", "midpoint", "distance", "radius", "diameter", "angle",
+    "tangent", "concentric", "midpoint", "collinear", "symmetric", "distance", "radius", "diameter", "angle",
 )
+GEOMETRIC_TYPES = CONSTRAINT_TYPES[:12]  # constraints without a value
+DIMENSION_TYPES = CONSTRAINT_TYPES[12:]
+DEFAULT_PROBE_BUDGET_S = 0.050  # the constrained-flag probe stops here and reports a partial result
 
 
 class SolverError(ValueError):
@@ -64,6 +82,7 @@ class SolveResult:
     partially_redundant: list[str] = field(default_factory=list)
     degenerate: list[str] = field(default_factory=list)
     constrained: dict[str, bool] = field(default_factory=dict)  # entity ID or point ref -> fully determined
+    probe_complete: bool = True  # False when the probe hit its budget (unknown entities read False)
     seconds: float = 0.0  # solve plus diagnose
     probe_seconds: float = 0.0  # the constrained-flag probe, separately
 
@@ -80,8 +99,9 @@ class SketchSolverBackend(Protocol):
     def add_circle(self, entity_id: str, center: tuple[float, float], radius: float) -> None: ...
     def add_arc(self, entity_id: str, center: tuple[float, float], radius: float, start_angle: float, end_angle: float) -> None: ...
     def add_constraint(self, constraint_id: str, type: str, refs: list[str], value: float | None = None, driving: bool = True) -> None: ...
-    def solve(self, probe: bool = True) -> SolveResult: ...
+    def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S) -> SolveResult: ...
     def diagnose(self) -> SolveResult: ...
+    def pin(self, ref: str, pinned: bool = True) -> None: ...
     def point(self, ref: str) -> tuple[float, float]: ...
     def circle(self, entity_id: str) -> tuple[float, float, float]: ...
     def arc(self, entity_id: str) -> tuple[float, float, float, float, float]: ...
