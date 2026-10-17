@@ -4,7 +4,9 @@
 
 **Phase 0: Foundations** — merged to `main` 2026-10-11. 78 tests, green in GitHub Actions on `windows-latest`, Python 3.12. Hands-on check passed by Dwayne on Windows.
 
-## Phase 1: Shell and viewer (in progress; chunks 1 to 4 merged to `main` 2026-10-11, chunk 5 built locally on branch `phase-1-chunk-5`, awaiting Dwayne's hands-on check)
+**Phase 1: Shell and viewer** — complete 2026-10-17, merged to `main` from `phase-1-chunk-5`. **307 tests**, green on Dwayne's PC and in Windows Actions (the run on `main` is named under Next step). Every step of the chunk 5 hands-on checklist PASS: 12 of 12 automated by `tools/handson_check.py` (verdicts from pixels) with step 4's "same zoom after Look At" confirmed by Dwayne by hand; his eyeball pass on Windows also confirmed selected faces blue from every angle, Ctrl + crossing box adding to the selection, no lag or flicker, and an instant box selection on the 410-face M100.step. Two Phase 1 polish items stay deferred under known issues.
+
+## Phase 1: Shell and viewer (complete 2026-10-17; chunks 1 to 4 merged to `main` 2026-10-11, chunk 5 merged 2026-10-17 after Dwayne's hands-on check)
 
 ### Chunk 1 complete: shell host and UI registration API
 
@@ -124,7 +126,7 @@ Steps 1 and 11 were corrected on 2026-10-17 after the first automated run: the s
 | 2 | OCCT viewer widget: canvas, ViewCube (`AIS_ViewCube`), navigation bar, orbit/pan/zoom/fit, screenshot and picking tests, Mesa in CI | **Done** |
 | 3 | Face/edge/vertex selection with highlighting, document wiring (real thumbnail on save), view-only STEP open (subprocess validated, reusable by Phase 4), one-million-triangle benchmark scene with FPS readout and a timed navigation test | **Done** |
 | 4 | Shortcuts from `CommandSpec` bound window-wide with a visible list, window and dock layout saved and restored with Reset layout, closable panels with a View menu, unsaved-changes prompt, STEP cancel, STATUS update | **Done** (hands-on passed, including the menu tick fix) |
-| 5 | Marking menu (right-click radial), S-key command search, box selection by left drag | **Built** on branch `phase-1-chunk-5`; awaiting Dwayne's hands-on check |
+| 5 | Marking menu (right-click radial), S-key command search, box selection by left drag | **Done** (automated hands-on check 12 of 12 PASS, step 4 confirmed by hand; merged 2026-10-17) |
 
 The ROADMAP's "smooth navigation on a one-million-triangle model" criterion is chunk 3 (benchmark scene, FPS readout, timed test, hands-on step).
 
@@ -239,4 +241,6 @@ Chunk 5 answers:
 
 ## Next step
 
-Chunk 5 is built on branch `phase-1-chunk-5`. After the 2026-10-17 fix round (Ctrl + box is a union, highlight colour stable from every angle, checklist steps 1 and 11 corrected, CLAUDE.md standing rules) the suite is **307 passed** on Dwayne's PC and the automated hands-on check reads **12 PASS, 0 FAIL, 1 NEEDS-HUMAN** (step 4's "same zoom" clause, by design). The Windows Actions result for the fix commit is recorded in the commit log once green. **Waiting for Dwayne's confirmation before the merge to `main`**; do not start Phase 2. Deferred Phase 1 polish (known issues): the hover-grey Browser row and the translucent marking-menu items. The standing rules now live in `CLAUDE.md` ("Standing rules (evidence and UI)") and still apply in full.
+**Phase 1 is complete** (2026-10-17): 307 tests green on Dwayne's PC and in Windows Actions, every hands-on step PASS (step 4 confirmed by hand), `phase-1-chunk-5` merged into `main` and deleted. Deferred Phase 1 polish stays under known issues (the hover-grey Browser row, the translucent marking-menu items).
+
+Next is **Phase 2 (sketcher), to be planned in a new session**: read `ROADMAP.md` Phase 2 and this file, state the plan in chunks and wait for Dwayne's approval before writing code. The Phase 2 hands-on checklist must include the unsaved-changes prompt (see known issues) and must re-run the text-entry check on the dimension and parameter fields. The standing rules in `CLAUDE.md` ("Standing rules (evidence and UI)") apply in full, including the automated hands-on check for each chunk.

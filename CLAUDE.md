@@ -4,6 +4,8 @@ A Windows desktop CAD/CAM application in the class of Fusion 360 and SolidWorks,
 
 Read `ROADMAP.md` and `STATUS.md` before starting any work. `ROADMAP.md` defines the phases, their tests, and the pass criteria; `STATUS.md` holds the detailed state, decisions, known issues, standing test rules and the next step. Work on one phase at a time, one chunk at a time.
 
+Next step: Phase 2 (sketcher), to be planned in a new session. Phases 0 and 1 are complete and merged to `main`.
+
 Development is local: Claude Code runs on Dwayne's Windows PC in this repository, so it runs the tests and launches the app itself. `docs/HANDOFF.md` records the move from the cloud sessions on 2026-10-11.
 
 ## Stack (decided, do not substitute without asking)
