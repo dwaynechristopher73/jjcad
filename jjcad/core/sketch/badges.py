@@ -1,0 +1,198 @@
+"""Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt).
+
+A badge is a small light-grey outline pictogram beside the geometry it
+constrains: one per member for Equal, Parallel, Perpendicular, Collinear,
+Tangent (near the tangent point) and Symmetry (plus one on the axis), one
+at the point for a point-on-curve Coincident and a Midpoint, one near the
+shared centre for Concentric. Point-to-point Coincident and Fix have none
+(14.9, 9.2: fixed geometry turns green instead).
+
+``badge_anchors`` gives, for every badge, the sketch point it belongs to
+and a pixel offset (perpendicular to the curve, so the badge sits beside
+the line rather than on it). Several badges on one entity are stacked
+along the curve so they never overlap, and the hit boxes are generous
+(``BADGE_HIT_PIXELS``) because users hit the dimension when aiming for a
+badge (6.8). The overlay painter projects the anchors and draws the
+pictograms; picking uses the same rectangles.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch
+
+BADGE_SIZE = 12.0  # the pictogram, pixels
+BADGE_HIT_PIXELS = 16.0  # the hit box, generous (6.8)
+BADGE_OFFSET = 14.0  # from the curve to the badge centre, pixels
+BADGE_STEP = 16.0  # between stacked badges on one entity, pixels
+
+# the badge name per constraint type ("" for none)
+BADGE_OF = {
+    "horizontal": "hv", "vertical": "hv", "coincident": "coincident", "tangent": "tangent", "equal": "equal",
+    "parallel": "parallel", "perpendicular": "perpendicular", "fix": "", "midpoint": "midpoint",
+    "concentric": "concentric", "collinear": "collinear", "symmetric": "symmetric",
+}
+
+
+@dataclass(frozen=True)
+class BadgeAnchor:
+    constraint_id: str
+    badge: str  # the pictogram name
+    at: tuple[float, float]  # sketch coordinates the badge belongs to
+    direction: tuple[float, float]  # the curve's unit tangent there (sketch coordinates), for the stacking and the offset
+    slot: int  # 0, 1, 2... along the curve when several badges share an entity
+    rotate: bool = False  # the Horizontal/Vertical comb turns for a vertical line
+
+
+def _unit(dx: float, dy: float) -> tuple[float, float]:
+    length = math.hypot(dx, dy)
+    return (dx / length, dy / length) if length > 1e-12 else (1.0, 0.0)
+
+
+def _curve_anchor(sketch: Sketch, entity_id: str) -> tuple[tuple[float, float], tuple[float, float]]:
+    """The midpoint of a curve and its unit tangent there."""
+    entity = sketch.entities[entity_id]
+    if isinstance(entity, Line):
+        (x0, y0), (x1, y1) = entity.start, entity.end
+        return ((x0 + x1) / 2, (y0 + y1) / 2), _unit(x1 - x0, y1 - y0)
+    if isinstance(entity, Circle):
+        cx, cy = entity.center
+        return (cx + entity.radius, cy), (0.0, 1.0)  # the rightmost point, tangent up
+    if isinstance(entity, Arc):
+        cx, cy = entity.center
+        mid = (entity.start_angle + entity.end_angle) / 2
+        return (cx + entity.radius * math.cos(mid), cy + entity.radius * math.sin(mid)), (-math.sin(mid), math.cos(mid))
+    return entity.at, (1.0, 0.0)  # a point entity
+
+
+def _point_anchor(sketch: Sketch, ref: str) -> tuple[tuple[float, float], tuple[float, float]]:
+    entity_id = sketch.entity_of(ref)
+    entity = sketch.entities[entity_id]
+    at = sketch.point(ref)
+    if isinstance(entity, Line):
+        (x0, y0), (x1, y1) = entity.start, entity.end
+        return at, _unit(x1 - x0, y1 - y0)
+    if isinstance(entity, (Circle, Arc)) and not ref.endswith(".center"):
+        cx, cy = entity.center
+        return at, _unit(-(at[1] - cy), at[0] - cx)
+    return at, (1.0, 0.0)
+
+
+def _tangent_point(sketch: Sketch, a: str, b: str) -> tuple[float, float] | None:
+    """The point two tangent curves share (through a coincident), if any."""
+    points_a = {r for r in sketch.point_refs() if sketch.entity_of(r) == a and not r.endswith(".center")}
+    points_b = {r for r in sketch.point_refs() if sketch.entity_of(r) == b and not r.endswith(".center")}
+    for constraint in sketch.constraints.values():
+        if constraint.type != "coincident":
+            continue
+        refs = set(constraint.refs)
+        if refs & points_a and (refs & points_b or b in refs):
+            return sketch.point(next(iter(refs & points_a)))
+        if refs & points_b and a in refs:
+            return sketch.point(next(iter(refs & points_b)))
+    for pa in points_a:
+        for pb in points_b:
+            if math.dist(sketch.point(pa), sketch.point(pb)) < 1e-6:
+                return sketch.point(pa)
+    return None
+
+
+def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
+    """Every badge of the sketch with its anchor, stacked per entity."""
+    out: list[BadgeAnchor] = []
+    slots: dict[str, int] = {}  # entity or point ref -> badges placed there so far
+
+    def place(cid: str, badge: str, key: str, at, direction, rotate: bool = False) -> None:
+        slot = slots.get(key, 0)
+        slots[key] = slot + 1
+        out.append(BadgeAnchor(cid, badge, at, direction, slot, rotate))
+
+    for constraint in sketch.constraints.values():
+        badge = BADGE_OF.get(constraint.type, "")
+        if not badge or not constraint.badge:
+            continue
+        refs = constraint.refs
+        kind = constraint.type
+        if kind in ("horizontal", "vertical"):
+            if len(refs) == 1:
+                at, direction = _curve_anchor(sketch, refs[0])
+                place(constraint.id, badge, refs[0], at, direction, rotate=kind == "vertical")
+            else:
+                (x0, y0), (x1, y1) = sketch.point(refs[0]), sketch.point(refs[1])
+                place(constraint.id, badge, refs[0], ((x0 + x1) / 2, (y0 + y1) / 2), _unit(x1 - x0, y1 - y0), rotate=kind == "vertical")
+        elif kind == "coincident":
+            if all(sketch.is_point_ref(r) for r in refs):
+                continue  # a joint shows no badge (14.9)
+            point = refs[0] if sketch.is_point_ref(refs[0]) else refs[1]
+            at, direction = _point_anchor(sketch, point)
+            place(constraint.id, badge, point, at, direction)
+        elif kind == "midpoint":
+            point = refs[0] if sketch.is_point_ref(refs[0]) else refs[1]
+            line_id = refs[1] if point == refs[0] else refs[0]
+            at, direction = _curve_anchor(sketch, line_id)
+            place(constraint.id, badge, line_id, at, direction)
+        elif kind == "tangent":
+            shared = _tangent_point(sketch, refs[0], refs[1])
+            for entity_id in refs:
+                at, direction = _curve_anchor(sketch, entity_id)
+                if shared is not None:
+                    at = shared
+                    entity = sketch.entities[entity_id]
+                    if isinstance(entity, (Circle, Arc)):
+                        cx, cy = entity.center
+                        direction = _unit(-(at[1] - cy), at[0] - cx)
+                place(constraint.id, badge, entity_id, at, direction)
+        elif kind == "concentric":
+            at = sketch.point(f"{refs[0]}.center")
+            place(constraint.id, badge, f"{refs[0]}.center", at, (1.0, 0.0))
+        elif kind == "symmetric":
+            for item in refs:
+                if sketch.is_point_ref(item):
+                    at, direction = _point_anchor(sketch, item)
+                else:
+                    at, direction = _curve_anchor(sketch, item)
+                place(constraint.id, badge, item, at, direction)
+        else:  # equal, parallel, perpendicular, collinear: one per member
+            for entity_id in refs:
+                at, direction = _curve_anchor(sketch, entity_id)
+                place(constraint.id, badge, entity_id, at, direction)
+    return out
+
+
+def badge_pixel_centre(anchor: BadgeAnchor, screen_at: tuple[float, float], screen_direction: tuple[float, float]) -> tuple[float, float]:
+    """The badge's centre in pixels from its projected anchor and projected
+    curve direction: offset to the left of the curve (screen y down) and
+    stacked along it."""
+    dx, dy = _unit(*screen_direction)
+    nx, ny = -dy, dx  # perpendicular
+    along = anchor.slot * BADGE_STEP
+    return (screen_at[0] + nx * BADGE_OFFSET + dx * along, screen_at[1] + ny * BADGE_OFFSET + dy * along)
+
+
+def badge_rects(sketch: Sketch, project) -> list[tuple[BadgeAnchor, tuple[float, float, float, float]]]:
+    """Every badge with its hit rectangle ``(x0, y0, x1, y1)`` in pixels,
+    from the anchors projected with ``project(x, y) -> (px, py)``. Shared by
+    the overlay painter (which draws the pictogram centred in it) and the
+    picker, so a click lands where the badge is drawn."""
+    out = []
+    half = BADGE_HIT_PIXELS / 2
+    for anchor in badge_anchors(sketch):
+        ax, ay = project(*anchor.at)
+        tx, ty = anchor.direction
+        bx, by = project(anchor.at[0] + tx, anchor.at[1] + ty)
+        cx, cy = badge_pixel_centre(anchor, (ax, ay), (bx - ax, by - ay))
+        out.append((anchor, (cx - half, cy - half, cx + half, cy + half)))
+    return out
+
+
+def pick_badge(sketch: Sketch, screen: tuple[float, float], project) -> str | None:
+    """The constraint whose badge is under a screen point, nearest centre first."""
+    best: tuple[float, str] | None = None
+    for anchor, (x0, y0, x1, y1) in badge_rects(sketch, project):
+        if x0 <= screen[0] <= x1 and y0 <= screen[1] <= y1:
+            d = math.dist(screen, ((x0 + x1) / 2, (y0 + y1) / 2))
+            if best is None or d < best[0]:
+                best = (d, anchor.constraint_id)
+    return best[1] if best else None

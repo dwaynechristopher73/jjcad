@@ -26,6 +26,7 @@ from OCP.GeomAbs import GeomAbs_Plane
 from jjcad.core.commands import AddFeature
 from jjcad.core.selection import kind_of_id
 from jjcad.core.sketch.editor import SketchEditor
+from jjcad.core.sketch.badges import pick_badge
 from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, pick
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import make_edge
@@ -137,7 +138,13 @@ class SketchSelect:
         return (p.x(), p.y())
 
     def _pick(self, event) -> str | None:
-        return pick(self.editor.sketch, event.xy, self._project, PICK_PIXELS)
+        """A badge first (drawn on top, generous hit box, 6.8), then a point, then a curve."""
+        sketch = self.editor.sketch
+        if sketch.options.get("show_constraints", True):
+            badge = pick_badge(sketch, event.xy, self._project)
+            if badge is not None:
+                return badge
+        return pick(sketch, event.xy, self._project, PICK_PIXELS)
 
     def press(self, event) -> bool:
         self.hit = self._pick(event)
