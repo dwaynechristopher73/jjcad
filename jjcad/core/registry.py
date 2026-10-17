@@ -193,6 +193,9 @@ class MarkingMenuItemSpec:
     command_id: str
     owner: str = ""
     context: str = ""
+    # ``when(session) -> bool`` (API 1.7): a list entry is left out of the menu
+    # when it returns False (the constraints valid for the selection only)
+    when: Callable[..., bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -207,6 +210,17 @@ class SketchToolSpec:
     command_id: str
     handler_factory: Callable[..., Any]
     repeats: bool = True
+    owner: str = ""
+
+
+@dataclass(frozen=True)
+class SketchConstraintSpec:
+    """A constraint tool (API 1.7): the core ``ConstraintSpec`` (picks,
+    validation, badge) under its type, with the command that runs it."""
+
+    type: str
+    spec: Any
+    command_id: str
     owner: str = ""
 
 
@@ -250,6 +264,7 @@ class Registry:
         self._close_checks: list[CloseCheckSpec] = []
         self._marking_menu: dict[tuple[str, str], MarkingMenuItemSpec] = {}  # (context, direction) -> item
         self._sketch_tools: dict[str, SketchToolSpec] = {}
+        self._sketch_constraints: dict[str, SketchConstraintSpec] = {}
         self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._listeners: list[Callable[[], None]] = []
 
@@ -437,12 +452,37 @@ class Registry:
                     wedges[direction] = spec
         return [wedges[d] for d in MARKING_MENU_DIRECTIONS if d in wedges]
 
-    def marking_menu_list(self, contexts: tuple[str, ...] | list[str] = ()) -> list[MarkingMenuItemSpec]:
-        """The context list under the ring for the active ``contexts``, in registration order (API 1.6)."""
-        return [
-            spec for (ctx, direction), spec in self._marking_menu.items()
-            if direction.startswith(f"{MARKING_MENU_LIST}:") and (ctx == "" or ctx in contexts)
-        ]
+    def marking_menu_list(self, contexts: tuple[str, ...] | list[str] = (), session: Any = None) -> list[MarkingMenuItemSpec]:
+        """The context list under the ring for the active ``contexts``, in
+        registration order (API 1.6); with ``session`` an entry whose
+        ``when(session)`` is False is left out (API 1.7)."""
+        out = []
+        for (ctx, direction), spec in self._marking_menu.items():
+            if not direction.startswith(f"{MARKING_MENU_LIST}:") or not (ctx == "" or ctx in contexts):
+                continue
+            if session is not None and spec.when is not None:
+                try:
+                    if not spec.when(session):
+                        continue
+                except Exception:  # noqa: BLE001 - a broken check hides the entry, it does not break the menu
+                    continue
+            out.append(spec)
+        return out
+
+    # -- sketch constraints (API 1.7) -------------------------------------------
+    def register_sketch_constraint(self, spec: SketchConstraintSpec) -> None:
+        self._check_owner("Sketch constraint", spec.type, self._sketch_constraints.get(spec.type), spec.owner)
+        self._sketch_constraints[spec.type] = spec
+        self._notify()
+
+    def sketch_constraint(self, type_name: str) -> SketchConstraintSpec:
+        try:
+            return self._sketch_constraints[type_name]
+        except KeyError:
+            raise KeyError(f"No sketch constraint {type_name!r} is registered") from None
+
+    def sketch_constraints(self) -> list[SketchConstraintSpec]:
+        return list(self._sketch_constraints.values())
 
     # -- sketch tools and canvas overlays (API 1.6) ----------------------------
     def register_sketch_tool(self, spec: SketchToolSpec) -> None:
@@ -495,7 +535,7 @@ class Registry:
         return (
             self._commands, self._workspaces, self._tabs, self._panels,
             self._regions, self._dialogs, self._decorations, self._marking_menu,
-            self._sketch_tools, self._overlays,
+            self._sketch_tools, self._sketch_constraints, self._overlays,
         )
 
     def clear(self) -> None:

@@ -133,7 +133,7 @@ class MarkingMenu(QWidget):
             enabled, reason = spec.availability(session)
             entries.append((item_spec.direction, spec, spec.label_for(session), enabled, reason))
         list_entries: list[tuple[CommandSpec, str, bool, str]] = []
-        for item_spec in registry.marking_menu_list(contexts):
+        for item_spec in registry.marking_menu_list(contexts, session):
             if registry.has_command(item_spec.command_id):
                 spec = registry.command(item_spec.command_id)
                 enabled, reason = spec.availability(session)

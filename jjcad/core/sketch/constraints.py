@@ -1,0 +1,267 @@
+"""The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt).
+
+A ``ConstraintSpec`` says what a constraint tool accepts at each pick,
+how a selection is turned into the constraint's references
+(``resolve``), and how the geometry is moved *before* the solve so the
+result is the one Fusion gives (``prepare``): Equal copies the **first**
+pick's size onto the second, Coincident and Concentric move the second
+pick onto the first, Midpoint moves the point to the middle. The solver
+then has nothing to split between the two.
+
+Pick kinds: ``point`` (an endpoint, a centre or a point entity), ``line``,
+``circle``, ``arc``; ``curve`` means line, circle or arc. Horizontal/Vertical
+is one tool: a line or two points, the nearer axis decides (14.10).
+
+The built-in specs are registered through the plugin API
+(``register_sketch_constraint``, API 1.7) like any add-on's.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
+
+CURVE = ("line", "circle", "arc")
+ROUND = ("circle", "arc")
+
+
+def kind_of(sketch: Sketch, item: str) -> str | None:
+    """``point``, ``line``, ``circle``, ``arc``; None for a constraint ID or an unknown item."""
+    if item in sketch.constraints:
+        return None
+    if "." in item:
+        return "point" if sketch.is_point_ref(item) else None
+    entity = sketch.entities.get(item)
+    if entity is None:
+        return None
+    return "point" if isinstance(entity, Point) else entity.type
+
+
+@dataclass(frozen=True)
+class ConstraintSpec:
+    type: str  # the constraint type written to the sketch (``symmetric``, ``horizontal``...)
+    label: str  # the tool's label ("Horizontal/Vertical")
+    icon: str
+    badge: str  # the badge pictogram name (chunk 2 item 7), "" for none
+    steps: tuple[tuple[str, ...], ...]  # accepted kinds per pick
+    tooltip: str = ""
+    # ``validate(sketch, items) -> list[str] | None``: the references to write, or None when
+    # the items are not a valid selection for this constraint
+    validate: Callable[[Sketch, list[str]], list[str] | None] | None = None
+    # ``prepare(sketch, refs)`` moves the geometry so the solve lands where Fusion's would
+    prepare: Callable[[Sketch, list[str]], None] | None = None
+    # ``resolve_type(sketch, refs) -> str``: the type to write (Horizontal/Vertical picks the axis)
+    resolve_type: Callable[[Sketch, list[str]], str] | None = None
+    repeats_with_first: bool = False  # 2+ picks: every further pick pairs with the first (Equal, Concentric, Collinear)
+    min_picks: int = 0  # 0: every step is needed; Horizontal/Vertical applies after one line
+    owner: str = ""
+
+    @property
+    def picks(self) -> int:
+        return len(self.steps)
+
+    @property
+    def fewest(self) -> int:
+        return self.min_picks or self.picks
+
+    def accepts(self, step: int, kind: str | None) -> bool:
+        if kind is None or step >= len(self.steps):
+            return False
+        return kind in self.steps[step]
+
+    def refs_for(self, sketch: Sketch, items: list[str]) -> list[str] | None:
+        """The constraint's references for a full set of picks, or None when invalid."""
+        if not (self.fewest <= len(items) <= self.picks):
+            return None
+        for step, item in enumerate(items):
+            if not self.accepts(step, kind_of(sketch, item)):
+                return None
+        if len(set(items)) != len(items):
+            return None
+        if self.validate is not None:
+            return self.validate(sketch, items)
+        return list(items)
+
+
+# -- helpers ---------------------------------------------------------------------------------
+
+
+def _ends(sketch: Sketch, line_id: str) -> tuple[tuple[float, float], tuple[float, float]]:
+    line = sketch.entities[line_id]
+    return line.start, line.end
+
+
+def nearer_axis(sketch: Sketch, refs: list[str]) -> str:
+    """``horizontal`` or ``vertical`` for a line or a pair of points, whichever is nearer (14.10)."""
+    if len(refs) == 1:
+        (x0, y0), (x1, y1) = _ends(sketch, refs[0])
+    else:
+        (x0, y0), (x1, y1) = sketch.point(refs[0]), sketch.point(refs[1])
+    return "horizontal" if abs(x1 - x0) >= abs(y1 - y0) else "vertical"
+
+
+def _entity_of_pick(sketch: Sketch, item: str) -> str:
+    return sketch.entity_of(item)
+
+
+def _same_entity(sketch: Sketch, a: str, b: str) -> bool:
+    return _entity_of_pick(sketch, a) == _entity_of_pick(sketch, b)
+
+
+def validate_horizontal_vertical(sketch: Sketch, items: list[str]) -> list[str] | None:
+    """One line, or two points of different entities (14.10)."""
+    if len(items) == 1:
+        return list(items) if kind_of(sketch, items[0]) == "line" else None
+    if all(kind_of(sketch, i) == "point" for i in items) and not _same_entity(sketch, *items):
+        return list(items)
+    return None
+
+
+def validate_coincident(sketch: Sketch, items: list[str]) -> list[str] | None:
+    a, b = items
+    ka, kb = kind_of(sketch, a), kind_of(sketch, b)
+    if ka != "point" and kb != "point":
+        return None
+    if ka != "point":
+        a, b = b, a
+    if _same_entity(sketch, a, b):
+        return None  # a line's end onto its own line, or two points of one entity
+    return [a, b]
+
+
+def validate_distinct(sketch: Sketch, items: list[str]) -> list[str] | None:
+    return None if any(_same_entity(sketch, a, b) for a, b in zip(items, items[1:])) else list(items)
+
+
+def validate_midpoint(sketch: Sketch, items: list[str]) -> list[str] | None:
+    a, b = items
+    if kind_of(sketch, a) != "point":
+        a, b = b, a
+    if kind_of(sketch, a) != "point" or kind_of(sketch, b) != "line" or _same_entity(sketch, a, b):
+        return None
+    return [a, b]
+
+
+def validate_equal(sketch: Sketch, items: list[str]) -> list[str] | None:
+    ka, kb = kind_of(sketch, items[0]), kind_of(sketch, items[1])
+    if items[0] == items[1]:
+        return None
+    if ka == "line" and kb == "line":
+        return list(items)
+    if ka in ROUND and kb in ROUND:
+        return list(items)
+    return None
+
+
+def validate_symmetric(sketch: Sketch, items: list[str]) -> list[str] | None:
+    a, b, axis = items
+    ka, kb, kaxis = kind_of(sketch, a), kind_of(sketch, b), kind_of(sketch, axis)
+    if kaxis not in ("line", "point"):
+        return None
+    if _same_entity(sketch, a, b):
+        return None
+    if ka == kb == "point":
+        return list(items)
+    if ka == kb == "line" and _entity_of_pick(sketch, axis) not in (a, b):
+        return list(items)
+    if ka in ROUND and kb in ROUND and ka == kb:
+        return list(items)
+    return None
+
+
+def validate_tangent(sketch: Sketch, items: list[str]) -> list[str] | None:
+    ka, kb = kind_of(sketch, items[0]), kind_of(sketch, items[1])
+    if items[0] == items[1] or (ka == "line" and kb == "line"):
+        return None  # two lines cannot be tangent; Collinear is the tool for that
+    return list(items)
+
+
+def prepare_coincident(sketch: Sketch, refs: list[str]) -> None:
+    """Move the second pick onto the first: a point onto a point, or project it onto the curve."""
+    a, b = refs
+    if sketch.is_point_ref(b) or sketch.entities.get(b, None) is not None and isinstance(sketch.entities[b], Point):
+        x, y = sketch.point(a)
+        sketch.set_point(b, x, y)
+        return
+    curve = sketch.entities[b]
+    px, py = sketch.point(a)
+    if isinstance(curve, Line):
+        (x0, y0), (x1, y1) = curve.start, curve.end
+        dx, dy = x1 - x0, y1 - y0
+        length2 = dx * dx + dy * dy
+        if length2 > 0:
+            t = ((px - x0) * dx + (py - y0) * dy) / length2
+            sketch.set_point(a, x0 + t * dx, y0 + t * dy)
+    elif isinstance(curve, (Circle, Arc)):
+        cx, cy = curve.center
+        d = math.hypot(px - cx, py - cy)
+        if d > 0:
+            sketch.set_point(a, cx + (px - cx) / d * curve.radius, cy + (py - cy) / d * curve.radius)
+
+
+def prepare_concentric(sketch: Sketch, refs: list[str]) -> None:
+    x, y = sketch.point(f"{refs[0]}.center")
+    sketch.set_point(f"{refs[1]}.center", x, y)
+
+
+def prepare_midpoint(sketch: Sketch, refs: list[str]) -> None:
+    point, line_id = refs
+    (x0, y0), (x1, y1) = _ends(sketch, line_id)
+    sketch.set_point(point, (x0 + x1) / 2, (y0 + y1) / 2)
+
+
+def prepare_equal(sketch: Sketch, refs: list[str]) -> None:
+    """The second takes the first's size (14.11): a line keeps its start and direction."""
+    first, second = sketch.entities[refs[0]], sketch.entities[refs[1]]
+    if isinstance(first, Line) and isinstance(second, Line):
+        length = math.dist(first.start, first.end)
+        (x0, y0), (x1, y1) = second.start, second.end
+        current = math.hypot(x1 - x0, y1 - y0)
+        if current > 0 and length > 0:
+            second.end = (x0 + (x1 - x0) / current * length, y0 + (y1 - y0) / current * length)
+    elif isinstance(first, (Circle, Arc)) and isinstance(second, (Circle, Arc)):
+        if isinstance(second, Arc):
+            second.set_geometry(second.center, first.radius, second.start_angle, second.end_angle)
+        else:
+            second.radius = first.radius
+
+
+BUILTIN_SPECS: tuple[ConstraintSpec, ...] = (
+    ConstraintSpec("horizontal_vertical", "Horizontal/Vertical", "constraint-hv", "hv", (("line", "point"), ("point",)),
+                   "Make a line, or two points, horizontal or vertical, whichever is nearer",
+                   validate=validate_horizontal_vertical, resolve_type=nearer_axis, min_picks=1),
+    ConstraintSpec("coincident", "Coincident", "constraint-coincident", "coincident", (("point", *CURVE), ("point", *CURVE)),
+                   "Join two points, or put a point on a curve", validate=validate_coincident, prepare=prepare_coincident),
+    ConstraintSpec("tangent", "Tangent", "constraint-tangent", "tangent", (CURVE, CURVE),
+                   "Make a curve tangent to a line or another curve", validate=validate_tangent),
+    ConstraintSpec("equal", "Equal", "constraint-equal", "equal", (CURVE, CURVE),
+                   "Give the second entity the first one's length or radius", validate=validate_equal, prepare=prepare_equal, repeats_with_first=True),
+    ConstraintSpec("parallel", "Parallel", "constraint-parallel", "parallel", (("line",), ("line",)),
+                   "Make two lines parallel", validate=validate_distinct),
+    ConstraintSpec("perpendicular", "Perpendicular", "constraint-perpendicular", "perpendicular", (("line",), ("line",)),
+                   "Make two lines perpendicular", validate=validate_distinct),
+    ConstraintSpec("fix", "Fix/UnFix", "sketch-locked", "", (("point", *CURVE),),
+                   "Pin a point or a curve where it is; the same tool on fixed geometry unpins it"),
+    ConstraintSpec("midpoint", "Midpoint", "constraint-midpoint", "midpoint", (("point", "line"), ("point", "line")),
+                   "Put a point at the middle of a line", validate=validate_midpoint, prepare=prepare_midpoint),
+    ConstraintSpec("concentric", "Concentric", "constraint-concentric", "concentric", (ROUND, ROUND),
+                   "Give two circles or arcs one centre", validate=validate_distinct, prepare=prepare_concentric, repeats_with_first=True),
+    ConstraintSpec("collinear", "Collinear", "constraint-collinear", "collinear", (("line",), ("line",)),
+                   "Put two lines in one line", validate=validate_distinct, repeats_with_first=True),
+    ConstraintSpec("symmetric", "Symmetry", "constraint-symmetric", "symmetric", (("point", "line", *ROUND), ("point", "line", *ROUND), ("line", "point")),
+                   "Mirror two entities about a line or a point: pick both, then the axis", validate=validate_symmetric),
+)
+
+
+def spec_by_type(type_name: str) -> ConstraintSpec:
+    for spec in BUILTIN_SPECS:
+        if spec.type == type_name:
+            return spec
+    raise SketchError(f"There is no constraint tool called {type_name}")
+
+
+def horizontal_vertical_names(type_name: str) -> str:
+    return {"horizontal": "Horizontal", "vertical": "Vertical"}.get(type_name, type_name.capitalize())

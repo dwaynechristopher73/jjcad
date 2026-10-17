@@ -188,7 +188,8 @@ def test_right_click_inside_a_sketch_picks_sketch_items_only(window, canvas, ses
     menu = window.marking_menu
     assert menu is not None and menu.isVisible()
     assert ed.selection == ["L1"] and session.selection == [] and selection_label(window) == "1 line selected"
-    assert menu.list_items and menu.list_items[0].spec.id == "edit.delete" and menu.list_items[0].enabled
+    delete_row = next(i for i in menu.list_items if i.spec.id == "edit.delete")
+    assert menu.list_items[0] is delete_row and delete_row.enabled  # Delete first, then the constraints valid for a line
     menu.close_menu()
     settle(qtbot, canvas)
     # a right click on the body's top edge inside the sketch: the marking menu opens, nothing 3D is selected

@@ -9,8 +9,10 @@ API like any add-on (rule 2).
 from __future__ import annotations
 
 from jjcad.api import Plugin, PluginContext, Session
+from jjcad.core.sketch.constraints import BUILTIN_SPECS, ConstraintSpec, kind_of
 from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch import controller as ctl
+from jjcad.plugins.sketch.constraint_tools import constraint_tool_factory
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.painter import SketchPainter
 from jjcad.plugins.sketch.tools import CircleTool, LineTool, RectangleTool
@@ -62,7 +64,7 @@ def _tool_command(tool_id: str):
             return
         c.start_tool(tool_id)
 
-    run.__name__ = f"sketch_{tool_id}"
+    run.__name__ = f"sketch_{tool_id.replace('.', '_')}"
     return run
 
 
@@ -78,6 +80,37 @@ def accept(session: Session) -> None:
     """Enter: ends the running tool (section 4); nothing otherwise."""
     if session.mode == "sketch" and session.active_sketch is not None:
         session.active_sketch.enter()
+
+
+def delete_coincident(session: Session) -> None:
+    """Right-click Delete Coincident on a chain joint (reference 6.8, 14.9)."""
+    if session.mode != "sketch" or session.active_sketch is None:
+        raise SketchError(NOT_IN_SKETCH)
+    session.active_sketch.delete_coincident()
+
+
+def _has_joint_selected(session: Session) -> bool:
+    editor = session.active_sketch
+    if session.mode != "sketch" or editor is None:
+        return False
+    points = [i for i in editor.selection if "." in i]
+    return len(points) == 1 and bool(editor.coincident_at(points[0]))
+
+
+def _valid_for_selection(spec: ConstraintSpec):
+    """The marking menu's context list shows only the constraints valid for
+    the pre-selection (reference section 8)."""
+
+    def when(session: Session) -> bool:
+        editor = session.active_sketch
+        if session.mode != "sketch" or editor is None or editor.tool is not None:
+            return False
+        items = [i for i in editor.selection if kind_of(editor.sketch, i) is not None]
+        if not items or len(items) != len(editor.selection):
+            return False
+        return spec.refs_for(editor.sketch, items) is not None
+
+    return when
 
 
 class SketchPlugin(Plugin):
@@ -98,6 +131,18 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("line", "sketch.line", LineTool)
         ctx.register_sketch_tool("rectangle", "sketch.rectangle", RectangleTool)
         ctx.register_sketch_tool("circle", "sketch.circle", CircleTool)
+        # The Constraints panel (reference 9.1, 9.2): one tool per spec, no keys, each
+        # registered through the API like an add-on's (rule 2); the marking menu's
+        # context list offers the ones valid for the selection (section 8).
+        ctx.register_panel("sketch.constraints", "Constraints", tab="sketch", order=2)
+        for order, spec in enumerate(BUILTIN_SPECS):
+            command_id = f"sketch.constraint.{spec.type}"
+            tool_id = f"constraint.{spec.type}"
+            ctx.register_command(command_id, spec.label, _tool_command(tool_id), "Sketch", icon=spec.icon, tooltip=spec.tooltip, enabled=in_sketch)
+            ctx.register_sketch_tool(tool_id, command_id, constraint_tool_factory(spec))
+            ctx.register_sketch_constraint(spec.type, spec, command_id)
+            ctx.add_to_panel("sketch.constraints", command_id, order)
+        ctx.register_command("sketch.delete_coincident", "Delete Coincident", delete_coincident, "Sketch", icon="x", tooltip="Take a chain joint apart", enabled=in_sketch, repeatable=False)
         # Solid tab: Create Sketch is the first button of Create (reference section 1).
         ctx.add_to_panel("solid.create", "sketch.create", 0)
         # The contextual Sketch tab, shown alone while a sketch is open.
@@ -109,6 +154,9 @@ class SketchPlugin(Plugin):
         # open, Delete in the list under the ring; Cancel and OK on W and E while a tool runs.
         ctx.register_marking_menu_item("s", "sketch.finish", context="sketch")
         ctx.register_marking_menu_item("list", "edit.delete", context="sketch")
+        ctx.register_marking_menu_item("list", "sketch.delete_coincident", context="sketch", when=_has_joint_selected)
+        for spec in BUILTIN_SPECS:  # after Delete: the constraints valid for the pre-selection (section 8)
+            ctx.register_marking_menu_item("list", f"sketch.constraint.{spec.type}", context="sketch", when=_valid_for_selection(spec))
         ctx.register_marking_menu_item("w", "sketch.cancel_tool", context="sketch_command")
         ctx.register_marking_menu_item("e", "sketch.ok_tool", context="sketch_command")
         ctx.register_canvas_overlay("sketch", SketchPainter, order=0)

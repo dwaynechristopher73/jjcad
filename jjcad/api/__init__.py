@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.6.0.
+"""JJ CAD public plugin API, version 1.7.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -60,6 +60,16 @@ Version history:
            ``RegenContext.sketches`` and ``Document.sketches``; the sketch
            model (``jjcad.api.sketch``) and ``SketchFeature`` reuse
            ``register_feature``
+    1.7.0  sketch selection and constraints (Phase 2 chunk 2):
+           ``Session.sketch_selection`` (entity IDs, point references such as
+           ``L1.end`` and constraint IDs, apart from the 3D selection);
+           ``register_sketch_constraint(type, spec, command_id)`` registers a
+           constraint tool's rules (a ``jjcad.api.sketch.ConstraintSpec``:
+           accepted picks per step, validation, the pre-solve move, badge);
+           ``register_marking_menu_item(..., when=)`` leaves a context-list
+           entry out when ``when(session)`` is False (only the constraints
+           valid for the selection are listed); ``register_palette_option``
+           for the Sketch Palette
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -94,6 +104,7 @@ from jjcad.core.registry import (
     PanelSpec,
     RegionSpec,
     Registry,
+    SketchConstraintSpec,
     SketchToolSpec,
     ToolbarTabSpec,
     ViewDecorationSpec,
@@ -105,7 +116,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.6.0"
+API_VERSION = "1.7.0"
 API_MAJOR = 1
 
 __all__ = [
@@ -138,6 +149,7 @@ __all__ = [
     "MARKING_MENU_DIRECTIONS",
     "MARKING_MENU_LIST",
     "SketchToolSpec",
+    "SketchConstraintSpec",
     "CanvasOverlaySpec",
     "Preferences",
     "ViewDecorationSpec",
@@ -247,15 +259,24 @@ class PluginContext:
         False to keep it open (the unsaved-changes prompt; API 1.4)."""
         self._registry.register_close_check(CloseCheckSpec(callback, self.plugin_name))
 
-    def register_marking_menu_item(self, direction: str, command_id: str, context: str = "") -> None:
+    def register_marking_menu_item(self, direction: str, command_id: str, context: str = "", when: Callable[..., bool] | None = None) -> None:
         """Put a command in one wedge of the right-click marking menu (API
         1.5). ``direction`` is a compass point from ``MARKING_MENU_DIRECTIONS``
         ("n", "ne", "e", "se", "s", "sw", "w", "nw"), or ``"list"`` for the
         context list under the ring (API 1.6); the command's ``enabled``
         callback greys the entry when it does not apply. With ``context``
         (API 1.6: "sketch", "sketch_command") the entry applies only while
-        that context is active and overrides the default wedge."""
-        self._registry.register_marking_menu_item(MarkingMenuItemSpec(direction, command_id, self.plugin_name, context))
+        that context is active and overrides the default wedge. ``when(session)
+        -> bool`` (API 1.7) leaves a list entry out while it returns False."""
+        self._registry.register_marking_menu_item(MarkingMenuItemSpec(direction, command_id, self.plugin_name, context, when))
+
+    def register_sketch_constraint(self, type_name: str, spec: Any, command_id: str) -> None:
+        """Register a constraint tool's rules (API 1.7): ``spec`` is a
+        ``jjcad.api.sketch.ConstraintSpec`` (the kinds accepted at each
+        pick, validation, the move made before the solve, the badge
+        pictogram); ``command_id`` is the command that starts the tool, bound
+        to its interaction with ``register_sketch_tool``."""
+        self._registry.register_sketch_constraint(SketchConstraintSpec(type_name, spec, command_id, self.plugin_name))
 
     def register_sketch_tool(self, tool_id: str, command_id: str, handler_factory: Callable[..., Any], repeats: bool = True) -> None:
         """Bind an interaction handler to a command (API 1.6). When the

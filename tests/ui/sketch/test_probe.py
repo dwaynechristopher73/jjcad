@@ -35,7 +35,7 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     assert abs(sketch["entities"]["L1"]["points"]["start"][0] - start_global.x()) <= 1
     assert sketch["check"] is not None and len(sketch["check"]) == 4  # the green check at the chain's current end
     assert data["toolbar"]["tab"] == "sketch" and data["toolbar"]["finish"] is not None
-    assert set(data["toolbar"]["buttons"]) == {"sketch.line", "sketch.rectangle", "sketch.circle"}
+    assert {"sketch.line", "sketch.rectangle", "sketch.circle", "sketch.constraint.horizontal_vertical", "sketch.constraint.fix"} <= set(data["toolbar"]["buttons"])
     assert set(sketch["free_endpoints"]) == {"L1.start", "L1.end"}
     key(qtbot, window, Qt.Key.Key_Escape)
     data = probe.snapshot()

@@ -33,8 +33,9 @@ def reg():
     return Registry()
 
 
-def test_api_version_is_1_6():
-    assert API_VERSION == "1.6.0" and MARKING_MENU_LIST == "list"
+def test_api_version_is_at_least_1_6():
+    major, minor, _patch = (int(p) for p in API_VERSION.split("."))
+    assert (major, minor) >= (1, 6) and MARKING_MENU_LIST == "list"
 
 
 def test_session_mode_and_contexts(reg):

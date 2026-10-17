@@ -1,0 +1,214 @@
+"""Chunk 2: the constraint tools' rules and refusals (headless, reference
+9.1 to 9.3, 14.10, 14.11): what each tool accepts, the nearer axis,
+Equal copying the first pick's size, Coincident moving the second pick
+onto the first, Fix toggling to UnFix, Delete Coincident on a joint, a
+conflicting constraint refused with the culprits named, a redundant one
+refused with the approved wording, and the marking menu's list showing
+only the constraints valid for the selection."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from jjcad.core.sketch import Sketch
+from jjcad.core.sketch.constraints import BUILTIN_SPECS, kind_of, nearer_axis, spec_by_type
+from jjcad.core.sketch.editor import SketchEditor
+from jjcad.core.sketch.hittest import pick_kinds
+from jjcad.core.sketch.model import SketchError
+from jjcad.core.sketch.solve import solve_sketch
+from tests.unit.sketch.conftest import rectangle
+from tests.unit.sketch.test_selection import FakeSession, project
+
+
+def make(sketch: Sketch):
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    solve_sketch(sketch)
+    session = FakeSession()
+    feature = SketchFeature("Sketch1", sketch.to_params())
+    session.document.features.append(feature)
+    editor = SketchEditor(session, feature)
+    session.active_sketch = editor
+    session.mode = "sketch"
+    return editor, session
+
+
+def zigzag_and_circle() -> Sketch:
+    sketch = Sketch()
+    sketch.add_line((-50, -10), (-30, 8))
+    sketch.add_line((-30, 8), (-10, -12))
+    sketch.add_constraint("coincident", ["L1.end", "L2.start"], badge=False)
+    sketch.add_line((20, -20), (22, 10))
+    sketch.add_circle((40, 0), 6)
+    sketch.add_arc((60, 0), 5, 0.0, math.pi)
+    return sketch
+
+
+def two_slanted_lines() -> Sketch:
+    sketch = Sketch()
+    sketch.add_line((0, 0), (40, 3))
+    sketch.add_line((50, 7), (80, 12))
+    return sketch
+
+
+def test_specs_accept_the_kinds_of_the_reference_table():
+    sketch = zigzag_and_circle()
+    assert [s.type for s in BUILTIN_SPECS] == ["horizontal_vertical", "coincident", "tangent", "equal", "parallel", "perpendicular", "fix", "midpoint", "concentric", "collinear", "symmetric"]
+    hv, co, ta, eq, pa, pe, fx, mi, cc, cl, sy = BUILTIN_SPECS
+    assert hv.refs_for(sketch, ["L1"]) == ["L1"] and hv.picks == 2 and hv.fewest == 1  # a line alone applies after one pick
+    assert hv.refs_for(sketch, ["L1.start"]) is None  # one point waits for the second
+    assert hv.refs_for(sketch, ["L1.start", "L3.end"]) == ["L1.start", "L3.end"]
+    assert hv.refs_for(sketch, ["L1.start", "L1.end"]) is None  # two points of one line
+    assert co.refs_for(sketch, ["L1.start", "C1.center"]) == ["L1.start", "C1.center"]
+    assert co.refs_for(sketch, ["L3", "L1.start"]) == ["L1.start", "L3"]  # point first
+    assert co.refs_for(sketch, ["L3", "L1"]) is None and co.refs_for(sketch, ["L1.start", "L1"]) is None
+    assert ta.refs_for(sketch, ["L3", "C1"]) == ["L3", "C1"] and ta.refs_for(sketch, ["L1", "L2"]) is None
+    assert eq.refs_for(sketch, ["L1", "L3"]) == ["L1", "L3"] and eq.refs_for(sketch, ["C1", "A1"]) == ["C1", "A1"] and eq.refs_for(sketch, ["L1", "C1"]) is None
+    assert pa.refs_for(sketch, ["L1", "L3"]) == ["L1", "L3"] and pa.refs_for(sketch, ["L1", "C1"]) is None
+    assert pe.refs_for(sketch, ["L1", "L3"]) == ["L1", "L3"]
+    assert fx.refs_for(sketch, ["C1"]) == ["C1"] and fx.refs_for(sketch, ["L2.end"]) == ["L2.end"]
+    assert mi.refs_for(sketch, ["L3", "C1.center"]) == ["C1.center", "L3"] and mi.refs_for(sketch, ["L3.start", "L3"]) is None
+    assert cc.refs_for(sketch, ["C1", "A1"]) == ["C1", "A1"] and cc.refs_for(sketch, ["C1", "L1"]) is None
+    assert cl.refs_for(sketch, ["L1", "L3"]) == ["L1", "L3"]
+    assert sy.refs_for(sketch, ["L1.start", "L2.end", "L3"]) == ["L1.start", "L2.end", "L3"]
+    assert sy.refs_for(sketch, ["L1", "L2", "L3"]) == ["L1", "L2", "L3"] and sy.refs_for(sketch, ["L1", "L3", "L3"]) is None
+    assert sy.refs_for(sketch, ["C1", "A1", "L3"]) is None  # a circle and an arc do not mirror onto each other
+    assert kind_of(sketch, "L1.end") == "point" and kind_of(sketch, "A1") == "arc" and kind_of(sketch, "K1") is None
+
+
+def test_pick_kinds_filters_to_what_the_step_accepts():
+    sketch = zigzag_and_circle()
+    end = project(-50, -10)
+    assert pick_kinds(sketch, end, project, ("point", "line")) == "L1.start"
+    assert pick_kinds(sketch, end, project, ("line",)) == "L1"  # Parallel near an endpoint takes the line
+    assert pick_kinds(sketch, project(46, 0), project, ("line",)) is None
+    assert pick_kinds(sketch, project(46, 0), project, ("circle", "arc")) == "C1"
+
+
+def test_nearer_axis_for_a_line_and_for_two_points():
+    sketch = zigzag_and_circle()
+    assert nearer_axis(sketch, ["L1"]) == "horizontal"  # 20 across, 18 up
+    assert nearer_axis(sketch, ["L3"]) == "vertical"
+    assert nearer_axis(sketch, ["L1.start", "L3.end"]) == "horizontal"
+
+
+def test_horizontal_vertical_applies_the_nearer_axis_and_commits_once():
+    editor, session = make(zigzag_and_circle())
+    hv = spec_by_type("horizontal_vertical")
+    assert editor.add_constraint(hv, ["L1"]) and editor.message == ""
+    line = editor.sketch.entities["L1"]
+    assert line.start[1] == pytest.approx(line.end[1]) and editor.sketch.constraints["K2"].type == "horizontal"
+    assert len(session.pushed) == 1 and session.pushed[0].label == "Add Horizontal (Sketch1)"
+    assert editor.add_constraint(hv, ["L3"])
+    line = editor.sketch.entities["L3"]
+    assert line.start[0] == pytest.approx(line.end[0]) and editor.sketch.constraints["K3"].type == "vertical"
+    assert editor.add_constraint(hv, ["L1.start", "C1.center"])
+    assert editor.sketch.point("L1.start")[1] == pytest.approx(editor.sketch.point("C1.center")[1])
+
+
+def test_equal_copies_the_first_pick_and_coincident_moves_the_second_pick():
+    editor, _session = make(zigzag_and_circle())
+
+    def length(line_id: str) -> float:
+        line = editor.sketch.entities[line_id]
+        return math.dist(line.start, line.end)
+
+    first_length = length("L1")
+    assert editor.add_constraint(spec_by_type("equal"), ["L1", "L3"]), editor.message
+    assert length("L3") == pytest.approx(first_length, abs=1e-7)
+    assert length("L1") == pytest.approx(first_length, abs=1e-7)
+    assert editor.sketch.entities["L3"].start == pytest.approx((20, -20), abs=1e-7)  # the second kept its start
+    corner = editor.sketch.point("L3.start")
+    assert editor.add_constraint(spec_by_type("coincident"), ["L3.start", "C1.center"])
+    assert editor.sketch.point("C1.center") == pytest.approx(corner, abs=1e-7)  # the circle jumped to the corner
+    assert editor.sketch.point("L3.start") == pytest.approx(corner, abs=1e-7)
+    assert editor.sketch.constraints["K3"].badge is False  # point to point: no badge (14.9)
+    assert editor.add_constraint(spec_by_type("equal"), ["C1", "A1"])
+    assert editor.sketch.entities["A1"].radius == pytest.approx(6)
+
+
+def test_fix_turns_into_unfix_on_fixed_geometry():
+    editor, session = make(zigzag_and_circle())
+    fix = spec_by_type("fix")
+    assert editor.add_constraint(fix, ["C1"]) and editor.fix_on("C1") == "K2"
+    assert editor.report.constrained["C1"] is True and session.pushed[-1].label == "Fix (Sketch1)"
+    assert editor.add_constraint(fix, ["C1"]) and editor.fix_on("C1") is None
+    assert session.pushed[-1].label == "UnFix (Sketch1)" and editor.report.constrained["C1"] is False
+
+
+def test_conflicting_constraint_is_refused_naming_the_culprits_and_nothing_is_added():
+    editor, session = make(zigzag_and_circle())
+    fix = spec_by_type("fix")
+    editor.add_constraint(fix, ["L1.start"])
+    editor.add_constraint(fix, ["L1.end"])
+    before = editor.sketch.to_params()
+    pushed = len(session.pushed)
+    assert editor.add_constraint(spec_by_type("horizontal_vertical"), ["L1.start", "L1.end"]) is False
+    assert editor.message.startswith("Horizontal cannot be added: it conflicts with ") and "K2" in editor.message and "K3" in editor.message
+    assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+    # a collapse (parallel plus perpendicular) is a conflict too
+    editor.add_constraint(spec_by_type("parallel"), ["L1", "L3"])
+    pushed = len(session.pushed)
+    assert editor.add_constraint(spec_by_type("perpendicular"), ["L1", "L3"]) is False
+    assert "Perpendicular cannot be added" in editor.message and len(session.pushed) == pushed
+
+
+def test_redundant_constraint_is_refused_with_the_approved_wording():
+    editor, session = make(zigzag_and_circle())
+    hv = spec_by_type("horizontal_vertical")
+    assert editor.add_constraint(hv, ["L1"])
+    pushed = len(session.pushed)
+    before = editor.sketch.to_params()
+    assert editor.add_constraint(hv, ["L1"]) is False
+    assert editor.message == "Already satisfied by the existing constraints, so nothing was added"
+    assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+    # collinear twice, which only shows at the solution (two roughly parallel free lines)
+    editor, _session = make(two_slanted_lines())
+    assert editor.add_constraint(spec_by_type("collinear"), ["L1", "L2"]), editor.message
+    assert editor.add_constraint(spec_by_type("collinear"), ["L1", "L2"]) is False
+    assert editor.message == SketchEditor.REDUNDANT_MESSAGE
+    assert editor.add_constraint(spec_by_type("parallel"), ["L1", "L2"]) is False  # parallel on collinear lines too
+    assert editor.message == SketchEditor.REDUNDANT_MESSAGE
+
+
+def test_delete_coincident_takes_a_joint_apart():
+    editor, session = make(zigzag_and_circle())
+    assert editor.coincident_at("L1.end") == ["K1"] and editor.coincident_at("L1.start") == []
+    editor.set_selection(["L2.start"])
+    assert editor.delete_coincident() == ["K1"]
+    assert "K1" not in editor.sketch.constraints and set(editor.sketch.free_endpoints()) >= {"L1.end", "L2.start"}
+    assert session.pushed[-1].label == "Delete Coincident (Sketch1)"
+    editor.set_selection(["L1.start"])
+    with pytest.raises(SketchError, match="is not joined"):
+        editor.delete_coincident()
+    editor.set_selection(["L1", "L2"])
+    with pytest.raises(SketchError, match="Select one point"):
+        editor.delete_coincident()
+
+
+def test_marking_menu_list_offers_only_the_valid_constraints(sketch_registry):
+    from jjcad.core.session import Session
+
+    session = Session(sketch_registry)
+    editor, _fake = make(zigzag_and_circle())
+    session.mode, session.active_sketch = "sketch", editor
+
+    def listed() -> list[str]:
+        return [s.command_id for s in sketch_registry.marking_menu_list(("sketch",), session)]
+
+    assert listed() == ["edit.delete"]  # nothing selected: only Delete (dim)
+    editor.set_selection(["L1", "L3"])
+    assert "edit.delete" in listed()
+    two_lines = {c for c in listed() if c.startswith("sketch.constraint")}
+    assert two_lines == {"sketch.constraint.equal", "sketch.constraint.parallel", "sketch.constraint.perpendicular", "sketch.constraint.collinear"}
+    editor.set_selection(["L3", "C1"])
+    assert {c for c in listed() if c.startswith("sketch.constraint")} == {"sketch.constraint.tangent"}  # line + circle: Tangent (Fix takes one pick)
+    editor.set_selection(["L2.start"])
+    assert "sketch.delete_coincident" in listed() and "sketch.constraint.fix" in listed()
+    editor.set_selection(["C1"])
+    assert "sketch.constraint.fix" in listed() and "sketch.delete_coincident" not in listed()
+    assert session.sketch_selection == ["C1"]
+    session.mode = ""
+    assert session.sketch_selection == []

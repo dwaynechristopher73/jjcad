@@ -31,6 +31,7 @@ from typing import Any
 
 from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
+from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
@@ -252,6 +253,113 @@ class SketchEditor:
         self.notify("selection")
         self.commit("Delete")
         return removed
+
+    # -- constraints (reference 9.1 to 9.3, chunk 2) ---------------------------------------------
+    REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"
+
+    def add_constraint(self, spec: ConstraintSpec, refs: list[str]) -> bool:
+        """Write one geometric constraint from a tool's picks and solve. A
+        conflicting or collapsing result is refused with a message naming
+        the constraints involved (9.3); one that is already satisfied is
+        refused with ``REDUNDANT_MESSAGE``; otherwise the change is one
+        undoable commit. Fix on already fixed geometry removes the Fix
+        (UnFix, 9.2). Returns True when a constraint was added or removed."""
+        sketch = self.sketch
+        type_name = spec.resolve_type(sketch, refs) if spec.resolve_type is not None else spec.type
+        if spec.type == "fix":
+            return self._toggle_fix(refs[0])
+        before = self.report
+        snapshot = sketch.to_params()
+        if spec.prepare is not None:
+            spec.prepare(sketch, refs)
+        badge = not (type_name == "coincident" and all(sketch.is_point_ref(r) for r in refs))
+        constraint = sketch.add_constraint(type_name, refs, badge=badge)
+        report = solve_sketch(sketch)
+        label = horizontal_vertical_names(type_name) if spec.type == "horizontal_vertical" else spec.label
+        if report.status in ("failed", "degenerate"):
+            self.sketch = Sketch.from_params(snapshot)
+            self.report = solve_sketch(self.sketch)
+            others = [c for c in report.conflicting if c != constraint.id]
+            if others:
+                self.message = f"{label} cannot be added: it conflicts with {', '.join(others)}"
+            elif report.degenerate:
+                self.message = f"{label} cannot be added: with the existing constraints it would collapse {', '.join(report.degenerate)} to nothing"
+            else:
+                self.message = f"{label} cannot be added: the sketch cannot be solved with it"
+            self.notify("sketch")
+            self.notify("message")
+            return False
+        # A constraint that adds nothing leaves the degrees of freedom where they were (PlaneGCS
+        # names only one member of a dependent group redundant, and not always the new one).
+        if report.dof >= before.dof or constraint.id in report.redundant:
+            self.sketch = Sketch.from_params(snapshot)
+            self.report = solve_sketch(self.sketch)
+            self.message = self.REDUNDANT_MESSAGE
+            self.notify("sketch")
+            self.notify("message")
+            return False
+        self.report = report
+        self.message = ""
+        self.commit(f"Add {label}")
+        return True
+
+    def fix_on(self, item: str) -> str | None:
+        """The ID of the Fix constraint holding ``item`` (an entity or a point reference), or None."""
+        for constraint in self.sketch.constraints.values():
+            if constraint.type == "fix" and constraint.refs == [item]:
+                return constraint.id
+        return None
+
+    def _toggle_fix(self, item: str) -> bool:
+        existing = self.fix_on(item)
+        if existing is not None:
+            self.sketch.remove_constraint(existing)
+            self.message = ""
+            self.commit("UnFix")
+            return True
+        snapshot = self.sketch.to_params()
+        constraint = self.sketch.add_constraint("fix", [item])
+        report = solve_sketch(self.sketch)
+        # Fix is allowed to repeat what other constraints already hold (the end of a
+        # horizontal line with a fixed start: its y was determined, its x was not), as
+        # in Fusion (9.3); only a conflict or a collapse refuses it.
+        if report.status in ("failed", "degenerate"):
+            self.sketch = Sketch.from_params(snapshot)
+            self.report = solve_sketch(self.sketch)
+            others = [c for c in report.conflicting if c != constraint.id]
+            self.message = f"Fix cannot be added: it conflicts with {', '.join(others) or 'the existing constraints'}"
+            self.notify("sketch")
+            self.notify("message")
+            return False
+        self.report = report
+        self.message = ""
+        self.commit("Fix")
+        return True
+
+    def coincident_at(self, point_ref: str) -> list[str]:
+        """Point-to-point coincident constraints that join ``point_ref`` (the badge-less joint of a chain)."""
+        out = []
+        for constraint in self.sketch.constraints.values():
+            if constraint.type == "coincident" and point_ref in constraint.refs and all(self.sketch.is_point_ref(r) for r in constraint.refs):
+                out.append(constraint.id)
+        return out
+
+    def delete_coincident(self, point_ref: str | None = None) -> list[str]:
+        """Right-click Delete Coincident on a point (6.8, 14.9): the joint
+        comes apart and the two ends show as free dots."""
+        if point_ref is None:
+            points = [i for i in self.selection if "." in i]
+            if len(points) != 1:
+                raise SketchError("Select one point whose coincident you want to delete")
+            point_ref = points[0]
+        ids = self.coincident_at(point_ref)
+        if not ids:
+            raise SketchError(f"{point_ref} is not joined to another point")
+        for cid in ids:
+            self.sketch.remove_constraint(cid)
+        self.set_selection([])
+        self.commit("Delete Coincident")
+        return ids
 
     # -- direct drag (reference 6.9, chunk 2) --------------------------------------------------
     def begin_drag(self, item: str, point: tuple[float, float]) -> DragSession:

@@ -133,6 +133,14 @@ class Session:
         self.active_sketch = active_sketch
         self.notify("mode")
 
+    @property
+    def sketch_selection(self) -> list[str]:
+        """The active sketch's selection (API 1.7): entity IDs, point
+        references and constraint IDs, apart from the 3D ``selection``;
+        empty outside a sketch."""
+        editor = self.active_sketch
+        return list(getattr(editor, "selection", [])) if self.mode == "sketch" and editor is not None else []
+
     def contexts(self) -> tuple[str, ...]:
         """The active marking-menu and toolbar contexts: the mode, plus
         ``"sketch_command"`` while a sketch tool runs."""

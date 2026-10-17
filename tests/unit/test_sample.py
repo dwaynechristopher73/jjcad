@@ -12,8 +12,8 @@ def test_sample_document_is_the_phase0_box_with_fillet(registry):
     assert SAMPLE_EDGE not in names  # consumed by the fillet
 
 
-def test_api_version_is_1_5():
-    assert API_VERSION == "1.6.0"
+def test_api_version_is_1_7():
+    assert API_VERSION == "1.7.0"
 
 
 def test_native_handle_capsule_carries_the_handle():

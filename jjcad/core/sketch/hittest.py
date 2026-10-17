@@ -91,6 +91,33 @@ def pick(sketch: Sketch, screen: tuple[float, float], project: Project, toleranc
     return hit_test(sketch, screen, project, tolerance)
 
 
+def pick_kinds(sketch: Sketch, screen: tuple[float, float], project: Project, kinds: tuple[str, ...], tolerance: float = PICK_PIXELS) -> str | None:
+    """``pick`` restricted to the kinds a constraint tool accepts at this
+    step: ``point`` (point references and point entities), ``line``,
+    ``circle``, ``arc``. Points still come first when accepted."""
+    if "point" in kinds:
+        best: tuple[float, str] | None = None
+        for ref in sketch.point_refs():
+            d = math.dist(screen, project(*sketch.point(ref)))
+            if d <= tolerance and (best is None or d < best[0]):
+                best = (d, ref)
+        if best is not None:
+            return best[1]
+    best_curve: tuple[float, str] | None = None
+    for entity in sketch.entities.values():
+        if entity.type not in kinds or isinstance(entity, Point):
+            continue
+        if isinstance(entity, Line):
+            d = _segment_distance(screen, project(*entity.start), project(*entity.end))
+        elif isinstance(entity, Circle):
+            d = _arc_distance(screen, entity.center, entity.radius, 0.0, 2 * math.pi, project)
+        else:
+            d = _arc_distance(screen, entity.center, entity.radius, entity.start_angle, entity.end_angle, project)
+        if d <= tolerance and (best_curve is None or d < best_curve[0]):
+            best_curve = (d, entity.id)
+    return best_curve[1] if best_curve else None
+
+
 def _sample_points(entity, project: Project) -> list[tuple[float, float]]:
     """Projected points along an entity: the ends of a line, a polyline for arcs and circles."""
     if isinstance(entity, Point):
