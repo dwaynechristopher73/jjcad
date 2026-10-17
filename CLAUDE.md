@@ -90,6 +90,21 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - Keep explanations to Dwayne short: what changed, what passed, what he needs to check.
 - If a library in the stack table turns out not to work on Windows with Python 3.12, stop and report the options instead of swapping it silently.
 
+## Standing rules (evidence and UI)
+
+- Passing tests and a green Windows Actions run are the minimum evidence, not proof that a chunk works.
+- UI tests drive real mouse and keyboard input (press, move, release, key presses on the real window), not API calls.
+- Anything the user can see is tested on rendered pixels (a dump or a screen grab), not on widget state.
+- Every feature has a reachable on-screen control (a button, a menu entry or a key that is listed in the shortcut list).
+- Error messages are plain English.
+- New UI work needs an end-to-end test that drives the real window and checks the result on screen.
+- Tests must not assume a screen larger than the real display (Dwayne's is 1366 x 768; the Actions runner's is smaller).
+- The app launches with zero Qt warnings.
+- Anything drawn over the 3D canvas is an ordinary Qt widget, never a native child window.
+- Screenshot tests tolerate renderer differences (Mesa in CI, NVIDIA on Dwayne's PC) rather than comparing pixels exactly.
+- Find the root cause before a large rewrite, and state it.
+- The hands-on check for each chunk is run with `tools/handson_check.py` (real OS input, verdicts from pixels) and its report in `handson_out/` is reviewed, screenshot by screenshot, before the chunk is called done.
+
 ## Dwayne's machine
 
 - Repo at `C:\Users\dwayn\Documents\jjcad`, VS Code with a PowerShell terminal, Claude Code running locally.

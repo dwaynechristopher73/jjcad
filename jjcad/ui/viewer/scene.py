@@ -48,6 +48,7 @@ from OCP.Graphic3d import (
     Graphic3d_DiagnosticInfo_Basic,
     Graphic3d_MaterialAspect,
     Graphic3d_NameOfMaterial,
+    Graphic3d_TypeOfReflection,
     Graphic3d_Vec2i,
 )
 from OCP.Image import Image_AlienPixMap
@@ -105,6 +106,15 @@ class SceneError(RuntimeError):
 
 def _colour(rgb: tuple[float, float, float]) -> Quantity_Color:
     return Quantity_Color(rgb[0], rgb[1], rgb[2], Quantity_TOC_sRGB)
+
+
+def _matte_material() -> Graphic3d_MaterialAspect:
+    """A material whose colour reads the same from every angle: the default
+    material with the specular reflection switched off."""
+    material = Graphic3d_MaterialAspect(Graphic3d_NameOfMaterial.Graphic3d_NameOfMaterial_DEFAULT)
+    material.SetSpecularColor(Quantity_Color(0.0, 0.0, 0.0, Quantity_TOC_sRGB))
+    material.SetReflectionModeOff(Graphic3d_TypeOfReflection.Graphic3d_TOR_SPECULAR)
+    return material
 
 
 def configure_surface_format() -> None:
@@ -388,7 +398,14 @@ class Scene:
         """Hover (dynamic) and selected highlight styles: Fusion-like blues,
         shaded faces, thick edges and large vertex markers. ``Local`` styles
         apply to sub-shapes (faces, edges, vertices), the others to whole
-        objects (bodies)."""
+        objects (bodies).
+
+        The highlight's shaded faces get a material without specular
+        reflection. OCCT's default highlight material is user-defined with
+        a strong specular term (0.99, 0.94, 0.81, shininess 0.65), so a
+        highlighted face that faces the camera caught the headlight's
+        specular peak and rendered near white instead of blue (found by the
+        chunk 5 hands-on check after Look At on the top face)."""
         for kind, rgb in (
             (Prs3d_TypeOfHighlight.Prs3d_TypeOfHighlight_Dynamic, HOVER_COLOUR),
             (Prs3d_TypeOfHighlight.Prs3d_TypeOfHighlight_LocalDynamic, HOVER_COLOUR),
@@ -398,6 +415,7 @@ class Scene:
             colour = _colour(rgb)
             style = self.context.HighlightStyle(kind)
             style.SetMethod(Aspect_TOHM_COLOR)
+            style.ShadingAspect().SetMaterial(_matte_material())
             style.SetColor(colour)
             style.SetDisplayMode(AIS_Shaded)
             style.SetTransparency(0.0)
@@ -494,18 +512,22 @@ class Scene:
         an element is selected when all of it lies inside the rectangle
         (OCCT tests every triangle of a face, every segment of an edge,
         hidden ones included); with ``crossing`` touching the rectangle is
-        enough. ``add`` keeps the current selection (Ctrl). A rectangle with
-        nothing in it replaces the selection with nothing, as a click on
-        empty space does. Decorations (the ViewCube) are never selected
+        enough. ``add`` keeps the current selection (Ctrl): the result is the
+        union of what was selected and what the box picks, never a toggle.
+        (OCCT's own Add scheme toggles owners that are already selected, so
+        two overlapping Ctrl boxes ended up as their symmetric difference;
+        found by the chunk 5 hands-on check.) A rectangle with nothing in
+        it replaces the selection with nothing, as a click on empty space
+        does, unless adding. Decorations (the ViewCube) are never selected
         this way. Returns the selected IDs."""
+        previous = self.selected_ids() if add else []
         selector = self.context.MainSelector()
         selector.AllowOverlapDetection(bool(crossing))
         try:
-            scheme = AIS_SelectionScheme.AIS_SelectionScheme_Add if add else AIS_SelectionScheme.AIS_SelectionScheme_Replace
             self.context.SelectRectangle(
                 Graphic3d_Vec2i(min(int(x0), int(x1)), min(int(y0), int(y1))),
                 Graphic3d_Vec2i(max(int(x0), int(x1)), max(int(y0), int(y1))),
-                self.view, scheme,
+                self.view, AIS_SelectionScheme.AIS_SelectionScheme_Replace,
             )
         finally:
             selector.AllowOverlapDetection(False)
@@ -519,6 +541,9 @@ class Scene:
             self.context.NextSelected()
         for owner in stray:
             self.context.AddOrRemoveSelected(owner, False)
+        if previous:
+            picked = self.selected_ids()
+            self.set_selection(previous + [i for i in picked if i not in previous])
         self.redraw()
         return self.selected_ids()
 

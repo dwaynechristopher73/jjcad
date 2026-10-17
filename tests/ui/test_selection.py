@@ -14,8 +14,9 @@ while an unselected face stays grey.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QImage
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel
 
 from jjcad.ui.viewer.scene import SELECTED_COLOUR
@@ -99,6 +100,49 @@ def test_selection_colour_matches_the_theme_blue(box, session, qtbot):
     # shaded with the default lights, so the hue is kept while the value may shift
     assert r < 60 and b >= 100 and b > g > r, (r, g, b)
     assert abs(g / b - eg / eb) < 0.3, (r, g, b)  # same hue as the theme blue
+
+
+def _screen_grab(window) -> QImage:
+    """What is on the screen (the compositor's frame), not a dump."""
+    QTest.qWait(250)
+    screen = window.screen() or QGuiApplication.primaryScreen()
+    return screen.grabWindow(window.winId()).toImage().convertToFormat(QImage.Format.Format_RGB888)
+
+
+def _blue_fraction(image: QImage, centre: QPoint, radius: int) -> float:
+    blue = total = 0
+    for dx in range(-radius, radius + 1, 2):
+        for dy in range(-radius, radius + 1, 2):
+            c = image.pixelColor(centre.x() + dx, centre.y() + dy)
+            total += 1
+            blue += _is_blue((c.red(), c.green(), c.blue()))
+    return blue / total
+
+
+def test_selected_face_is_blue_from_every_angle(box, session, window, qtbot):
+    """Found by the automated hands-on check: a selected face looked at
+    square on rendered near white, because OCCT's default highlight
+    material has a strong specular term. On screen and in the dump the
+    face must be the selection blue in the isometric view, after Look At
+    and in the top view."""
+    canvas = box
+    _click(canvas, qtbot, TOP)
+    assert session.selection == ["F:Box1:top"]
+    _park_cursor(canvas)
+    for name, make_view in (("iso", lambda: None), ("look at", lambda: session.run("view.look_at")), ("top", lambda: session.run("view.top"))):
+        make_view()
+        window.update()
+        shot = _screen_grab(window)
+        ratio = window.devicePixelRatioF()
+        centre_logical = canvas.mapTo(window, logical_point(canvas, *canvas.scene.project(*TOP)))
+        centre = QPoint(round(centre_logical.x() * ratio), round(centre_logical.y() * ratio))
+        on_screen = _blue_fraction(shot, centre, 12)
+        dump = _screen(canvas)
+        px, py = canvas.scene.project(*TOP)
+        in_dump = _blue_fraction(dump, QPoint(px, py), 12)
+        assert on_screen > 0.9 and in_dump > 0.9, (name, on_screen, in_dump, shot.pixelColor(centre).getRgb())
+        c = shot.pixelColor(centre)
+        assert c.red() < 60 and c.blue() > 100, (name, c.getRgb())  # blue, not washed out towards white
 
 
 def test_click_selects_an_edge(box, session, qtbot):

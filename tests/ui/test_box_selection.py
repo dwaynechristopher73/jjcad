@@ -147,6 +147,28 @@ def test_ctrl_drag_adds_and_an_empty_box_clears(box, session, qtbot):
     assert session.selection == ["F:Box1:top"]
 
 
+def test_two_overlapping_ctrl_boxes_select_the_union(box, session, qtbot):
+    """Found by the automated hands-on check: OCCT's Add scheme toggles
+    owners that are already selected, so the second Ctrl box deselected
+    the faces both boxes touched. The result must be the union."""
+    canvas = box
+    rect = bbox(canvas, box_corners()).adjusted(-6, -6, 6, 6)
+    x0, y0, x1, y1 = rect.left(), rect.top(), rect.right(), rect.bottom()
+    mid_x = (x0 + x1) // 2
+    quarter_x = (x0 + 3 * x1) // 4
+    drag(canvas, qtbot, QPoint(mid_x, y1), QPoint(x0, y0))  # crossing: the left half
+    first = list(session.selection)
+    drag(canvas, qtbot, QPoint(x1, y1), QPoint(quarter_x, y0))  # crossing: the right quarter, on its own
+    second = list(session.selection)
+    assert set(first) & set(second), "the two boxes must overlap for this test to mean anything"
+    drag(canvas, qtbot, QPoint(mid_x, y1), QPoint(x0, y0))
+    assert session.selection == first
+    drag(canvas, qtbot, QPoint(x1, y1), QPoint(quarter_x, y0), CTRL)
+    assert set(session.selection) == set(first) | set(second)
+    assert session.selection[: len(first)] == first  # what was selected stays, in order
+    assert sorted(canvas.scene.selected_ids()) == sorted(session.selection)
+
+
 def test_a_wobble_within_the_slop_is_still_a_click(box, session, qtbot):
     canvas = box
     start = logical_point(canvas, *canvas.scene.project(*TOP))

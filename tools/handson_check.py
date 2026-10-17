@@ -78,7 +78,7 @@ TEXT = (216, 216, 216)
 TEXT_DIM = (140, 140, 140)
 
 STEPS = [
-    (1, "Right-click empty canvas: a ring of eight items appears at the cursor, Undo on the left, Redo on the right, Home top-left, Fit top-right. Home and Fit are bright; Repeat Last, Redo, Look At, Delete and Isolate are grey. Undo is bright because the sample has features."),
+    (1, "Right-click empty canvas: a ring of eight items appears at the cursor, Undo on the left, Redo on the right, Home top-left, Fit top-right. Home and Fit are bright; Repeat Last, Undo, Redo, Look At, Delete and Isolate are grey (the sample opens with an empty undo history)."),
     (2, 'Click a grey item, for example Look At: the menu stays open and the status bar says "Look At needs one flat face selected". Press Esc: the menu closes.'),
     (3, 'Zoom in with the wheel, right-click, click Fit: the part is framed. Right-click again: the top item reads "Repeat Fit" and is bright.'),
     (4, 'Right-click on the top face: it turns blue, the menu opens, Look At is bright. Click it: the view looks straight down at the face, centred, at the same zoom. The status bar says "Looking at F:Box1:top".'),
@@ -88,7 +88,7 @@ STEPS = [
     (8, "Press S, then Esc: it closes. Press Ctrl+/, click the filter field, press S: an s is typed and no search box opens."),
     (9, "Press Ctrl+5 for the top view. Drag left-to-right around the whole part: a solid blue rectangle, then the status bar's right side reports 7 faces, 15 edges and 10 vertices selected. Click empty canvas to clear."),
     (10, "Drag right-to-left across the left half of the part: a dashed rectangle, and only touched elements are selected. Hold Ctrl and drag a second box: it adds. Press Esc to clear."),
-    (11, 'Press Ctrl+Z with nothing left to undo after undoing twice: the status bar says "Nothing to undo". Press Del: it says Delete comes with Phase 2 and 4.'),
+    (11, 'Press Ctrl+Z (the sample opens with nothing to undo): the status bar says "Nothing to undo". Press Del: it says Delete comes with Phase 2 and 4.'),
     (12, "Open the two-body file, click Body2 in the Browser, right-click the canvas, click Isolate: the big box vanishes and the status bar says Body2 is isolated. Right-click, click Unisolate: it returns."),
 ]
 STEP_TEXT = dict(STEPS)
@@ -533,10 +533,8 @@ def step_1(run: Run) -> Result:
     for direction, expected in (("w", "Undo"), ("e", "Redo"), ("nw", "Home"), ("ne", "Fit"), ("n", "Repeat Last"), ("se", "Look At"), ("s", "Delete"), ("sw", "Isolate")):
         label = report[direction]["label"]
         r.check(text_matches(label, expected, 0.7), f"{direction.upper()} reads '{expected}' (OCR '{label}')")
-    for direction, bright in (("nw", True), ("ne", True), ("w", True), ("n", False), ("e", False), ("se", False), ("s", False), ("sw", False)):
+    for direction, bright in (("nw", True), ("ne", True), ("w", False), ("n", False), ("e", False), ("se", False), ("s", False), ("sw", False)):
         r.check(report[direction]["bright"] == bright, f"{direction.upper()} is {'bright' if bright else 'grey'}")
-    if not report["w"]["bright"]:
-        r.note("Undo is grey because --sample opens the part through set_document, which starts with an empty undo history; the checklist's 'Undo is bright' line is wrong for the sample, the app shows the true state")
     pyautogui.press("esc")
     time.sleep(0.3)
 
@@ -929,20 +927,13 @@ def step_10(run: Run) -> Result:
 
 
 def step_11(run: Run) -> Result:
-    r = run.begin("11", "Ctrl+Z three times (the third with nothing to undo); Del", STEP_TEXT[11])
-    pyautogui.hotkey("ctrl", "z")
-    time.sleep(0.4)
-    pyautogui.hotkey("ctrl", "z")
-    shot0, origin0, path0 = run.shot("step_11_undone")
-    r.screenshots.append(path0)
-    canvas = run.canvas_crop(shot0, origin0)
-    _bbox, _fill, count = part_mask_bbox(canvas)
-    if count >= 200:
-        r.human(f"'after undoing twice': the part is still on the canvas after two Ctrl+Z ({count} non-background pixels); --sample opens the part through set_document, which starts with an empty undo history, so there is nothing to undo twice. The checklist's premise does not hold for the sample; the status message below is still checked.")
-    else:
-        r.check(True, f"after undoing twice the sample part is gone from the canvas ({count} non-background pixels)")
+    r = run.begin("11", "Ctrl+Z with nothing to undo; Del", STEP_TEXT[11])
+    shot0, origin0 = run.app.screenshot()
+    canvas_before = run.canvas_crop(shot0, origin0)
     pyautogui.hotkey("ctrl", "z")
     shot, origin, path = run.shot("step_11_nothing")
+    diff = region_diff(canvas_before, run.canvas_crop(shot, origin))
+    r.check(diff < 1.0, f"Ctrl+Z changed nothing on the canvas (mean difference {diff:.2f})")
     r.screenshots.append(path)
     status = run.status_text(shot, origin)
     r.check(text_matches(status, "Nothing to undo"), f"status bar reads 'Nothing to undo' (OCR '{status}')")
@@ -951,10 +942,6 @@ def step_11(run: Run) -> Result:
     r.screenshots.append(path2)
     status2 = run.status_text(shot2, origin2)
     r.check(text_matches(status2, "Delete comes with the sketch tools (Phase 2) and bodies (Phase 4)", 0.75), f"status bar says Delete comes with Phase 2 and 4 (OCR '{status2}')")
-    pyautogui.hotkey("ctrl", "y")
-    time.sleep(0.3)
-    pyautogui.hotkey("ctrl", "y")
-    time.sleep(0.3)
 
 
 # ---------------------------------------------------------------------------
