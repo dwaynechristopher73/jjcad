@@ -98,3 +98,5 @@ ORIGIN_PLANE_ALPHA = 0.65  # transparency of those squares (1 is invisible)
 SKETCH_LINE_WIDTH = 2.0
 SKETCH_SELECTED_WIDTH = 3.0
 SKETCH_POINT_SIZE = 7.0  # hollow endpoint dots, pixels across
+SKETCH_MARKED_POINT_SIZE = 10.0  # a selected or hovered point: ring with a centre dot
+SKETCH_HOVER_WIDTH = 2.5

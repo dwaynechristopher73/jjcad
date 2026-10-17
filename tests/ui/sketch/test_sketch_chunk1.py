@@ -566,10 +566,11 @@ def test_phase_1_navigation_and_selection_keep_working_inside_a_sketch(window, c
     key(qtbot, window, Qt.Key.Key_Escape)
     session.run("view.top")
     settle(qtbot, canvas)
-    # the Phase 1 face pick still works on the body with no tool running
+    # body elements are not pickable inside a sketch (chunk 2, plan 1.2 departure until
+    # Phase 4's Project tool): a click on the body's top face selects nothing
     top = canvas.project_to_screen(20, 10, 10).toPoint()
     click(qtbot, canvas, top)
-    assert session.selection == ["F:Box1:top"] and session.mode == "sketch"
+    assert session.selection == [] and editor(session).selection == [] and session.mode == "sketch"
     key(qtbot, window, Qt.Key.Key_Escape)
     assert session.selection == [] and session.mode == "sketch"
 

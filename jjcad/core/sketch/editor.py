@@ -10,10 +10,17 @@ building). After an undo or redo the working copy is re-read from the
 feature's params. A commit whose solve fails or degenerates is refused:
 the working copy is restored and the report says why.
 
-The editor also holds what the chunk 1 UI needs around the geometry: the
-active tool (an interaction handler), the sketch selection (entity IDs),
-the pending tool to start once a plane is picked, and the camera to go
-back to on Finish Sketch. It knows nothing about Qt.
+The editor also holds what the UI needs around the geometry: the active
+tool (an interaction handler), the sketch selection and the hovered item,
+and the camera to go back to on Finish Sketch. It knows nothing about Qt.
+
+The sketch selection (chunk 2, API 1.7 ``Session.sketch_selection``) is a
+list of items kept apart from the 3D element selection: entity IDs
+(``L1``), point references (``L1.end``, ``C1.center``) and constraint IDs
+(``K3``, a badge). ``describe_selection`` gives the status bar text ("2
+lines, 1 point selected"). Entering a sketch clears the 3D selection and
+leaving it clears the sketch selection (plan 1.2 departure and the chunk 2
+Confirm row).
 """
 
 from __future__ import annotations
@@ -60,7 +67,8 @@ class SketchEditor:
         self.plane: SketchPlane = plane_from_params(self.sketch.plane, session.document.bodies, self.name)
         self.tool: Any = None  # the running interaction handler, or None
         self.tool_id: str = ""
-        self.selection: list[str] = []  # selected entity IDs (chunk 1: click, Ctrl+click, Esc, Del)
+        self.selection: list[str] = []  # entity IDs, point references and constraint IDs
+        self.hover: str | None = None  # the item under the cursor with no tool running
         self.saved_camera: Any = None  # restored on Finish when Auto look at sketch is on
         self.message: str = ""  # the last plain-English message for the status bar
         self._listeners: list[Callable[[str], None]] = []
@@ -74,7 +82,7 @@ class SketchEditor:
         self._listeners = [c for c in self._listeners if c != callback]
 
     def notify(self, event: str) -> None:
-        """``"sketch"`` (geometry or report changed), ``"selection"``, ``"tool"``, ``"preview"``."""
+        """``"sketch"`` (geometry or report changed), ``"selection"``, ``"hover"``, ``"tool"``, ``"preview"``."""
         for callback in list(self._listeners):
             callback(event)
 
@@ -85,7 +93,7 @@ class SketchEditor:
                 return
             self.sketch = Sketch.from_params(self.feature.params)
             self.report = solve_sketch(self.sketch)
-            self.selection = [i for i in self.selection if i in self.sketch.entities]
+            self.selection = [i for i in self.selection if self.is_selectable(i)]
             self.notify("sketch")
 
     # -- the working copy -------------------------------------------------------------
@@ -157,28 +165,88 @@ class SketchEditor:
                 handler()
             self.set_tool(None)
 
-    # -- selection (chunk 1 minimum; chunk 2 adds hover, box and badges) ------------------
-    def set_selection(self, ids: list[str]) -> None:
-        ids = [i for i in ids if i in self.sketch.entities]
-        if ids != self.selection:
-            self.selection = ids
+    # -- selection (entities, points, badges; reference section 8) ---------------------
+    def is_selectable(self, item: str) -> bool:
+        sketch = self.sketch
+        if item in sketch.entities or item in sketch.constraints:
+            return True
+        return "." in item and item.split(".", 1)[0] in sketch.entities and sketch.is_point_ref(item)
+
+    def kind_of(self, item: str) -> str:
+        """``line``, ``arc``, ``circle``, ``point`` (a point entity or a point reference) or ``constraint``."""
+        if item in self.sketch.constraints:
+            return "constraint"
+        if "." in item:
+            return "point"
+        return self.sketch.entities[item].type
+
+    def set_selection(self, items: list[str]) -> None:
+        items = list(dict.fromkeys(i for i in items if self.is_selectable(i)))
+        if items != self.selection:
+            self.selection = items
             self.notify("selection")
 
-    def toggle_selected(self, entity_id: str) -> None:
-        if entity_id in self.selection:
-            self.set_selection([i for i in self.selection if i != entity_id])
+    def add_selected(self, items: list[str]) -> None:
+        """Shift: add only (section 8)."""
+        self.set_selection([*self.selection, *items])
+
+    def toggle_selected(self, item: str) -> None:
+        """Ctrl: add or remove (section 8)."""
+        if item in self.selection:
+            self.set_selection([i for i in self.selection if i != item])
         else:
-            self.set_selection([*self.selection, entity_id])
+            self.set_selection([*self.selection, item])
+
+    def toggle_each(self, items: list[str]) -> None:
+        """Ctrl with a box: every item flips."""
+        current = list(self.selection)
+        for item in items:
+            if item in current:
+                current.remove(item)
+            else:
+                current.append(item)
+        self.set_selection(current)
+
+    def set_hover(self, item: str | None) -> None:
+        if item is not None and not self.is_selectable(item):
+            item = None
+        if item != self.hover:
+            self.hover = item
+            self.notify("hover")
+
+    def describe_selection(self) -> str:
+        """Status bar text: ``1 line selected``, ``2 lines, 1 point selected``, ``""`` when empty."""
+        if not self.selection:
+            return ""
+        counts: dict[str, int] = {}
+        for item in self.selection:
+            kind = self.kind_of(item)
+            counts[kind] = counts.get(kind, 0) + 1
+        plural = {"line": "lines", "arc": "arcs", "circle": "circles", "point": "points", "constraint": "constraints"}
+        parts = [f"{n} {kind if n == 1 else plural.get(kind, kind + 's')}" for kind, n in counts.items()]
+        return ", ".join(parts) + " selected"
 
     def delete_selection(self) -> list[str]:
-        """Del: remove the selected entities with their constraints and dimensions (U22)."""
-        if not self.selection:
+        """Del: remove the selected entities with their constraints and
+        dimensions (U22) and the selected constraints (badges, section 6.8).
+        A selected point reference is an endpoint or centre of an entity and
+        cannot go on its own."""
+        entities = [i for i in self.selection if i in self.sketch.entities]
+        constraints = [i for i in self.selection if i in self.sketch.constraints]
+        if not entities and not constraints:
+            if self.selection:
+                raise SketchError("A line's end or a circle's centre cannot be deleted on its own; delete the line or circle")
             raise SketchError("Select a sketch line, arc, circle or point to delete")
         removed: list[str] = []
-        for entity_id in list(self.selection):
+        for entity_id in entities:
             if entity_id in self.sketch.entities:
                 removed += self.sketch.remove_entity(entity_id)
+        for constraint_id in constraints:
+            if constraint_id in self.sketch.constraints:
+                self.sketch.remove_constraint(constraint_id)
+                removed.append(constraint_id)
         self.selection = []
+        self.hover = None
         self.notify("selection")
         self.commit("Delete")
         return removed
@@ -189,5 +257,9 @@ class SketchEditor:
         stays, U5) and stop listening to the session."""
         if self.tool is not None:
             self.set_tool(None)
+        self.hover = None
+        if self.selection:
+            self.selection = []
+            self.notify("selection")
         self.session.unsubscribe(self._on_session_event)
         self.notify("leave")

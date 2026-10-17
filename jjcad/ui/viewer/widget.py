@@ -42,7 +42,12 @@ objects (logical position, modifiers, and the point under the cursor on
 the handler's ``plane`` when it has one). A handler method returning True
 consumes the event; middle-button pan and orbit, the wheel, the navigation
 modes and the right-click marking menu keep working underneath, as they do
-in Fusion mid-command. ``plane_point_under_cursor`` and
+in Fusion mid-command. A handler's ``right_press`` returning True replaces
+the right click's "select the element under the cursor first" with its own
+pick (inside a sketch: sketch items only, never a body element, plan 1.2
+departure); a consumed ``move`` also skips the body hover highlight.
+``show_band`` and ``hide_band`` lend the Phase 1 rubber band to a handler
+that runs its own box selection. ``plane_point_under_cursor`` and
 ``project_to_screen`` convert between logical pixels and a sketch plane,
 and ``frame_painted`` fires after every painted frame so overlays repaint
 in step with the 3D view.
@@ -379,9 +384,24 @@ class ViewerWidget(QOpenGLWidget):
         self.interaction = handler
         self._press = None
         self._box = None
+        self.hovered = None
         if self._band is not None and shiboken6.isValid(self._band):
             self._band.hide()
         self.session.notify("view")
+
+    def show_band(self, start: QPointF, end: QPointF, crossing: bool) -> None:
+        """Draw the box-selection rectangle between two logical canvas points (for a handler's own box)."""
+        self._band_widget().show_rect(self._band_rect(start, end), crossing=crossing)
+
+    def hide_band(self) -> None:
+        if self._band is not None and shiboken6.isValid(self._band):
+            self._band.hide()
+
+    def band_visible(self) -> bool:
+        return self._band is not None and shiboken6.isValid(self._band) and self._band.isVisible()
+
+    def band_crossing(self) -> bool:
+        return bool(self._band is not None and shiboken6.isValid(self._band) and self._band.crossing)
 
     def _interaction_event(self, event: QMouseEvent) -> InteractionEvent:
         plane = getattr(self.interaction, "plane", None)
@@ -457,10 +477,12 @@ class ViewerWidget(QOpenGLWidget):
                 self._press = (event.position(), ctrl)  # a click selects on release; a longer drag is a box
         elif event.button() == Qt.MouseButton.RightButton and self._drag is None and self._box is None:
             # The marking menu applies to the selection: an unselected element
-            # under the cursor is selected first, as in Fusion 360.
-            element_id, _detected = self.scene.detect(px, py)
-            if element_id is not None and element_id not in self.session.selection:
-                self._apply_selection(self.scene.select(px, py))
+            # under the cursor is selected first, as in Fusion 360. An interaction
+            # handler (a sketch) may take that pick over.
+            if not self._dispatch("right_press", event):
+                element_id, _detected = self.scene.detect(px, py)
+                if element_id is not None and element_id not in self.session.selection:
+                    self._apply_selection(self.scene.select(px, py))
             self._menu = self._open_marking_menu(event.globalPosition().toPoint())
         if kind is not None:
             self._drag = (kind, px, py)

@@ -61,6 +61,7 @@ from OCP.Aspect import (
     Aspect_TOL_SOLID,
     Aspect_TOM_BALL,
     Aspect_TOM_O,
+    Aspect_TOM_O_POINT,
     Aspect_TOM_PLUS,
 )
 from OCP.BRep import BRep_Builder
@@ -136,6 +137,7 @@ for _name, _rgb, _width in (
     ("fixed", theme.SKETCH_FIXED, theme.SKETCH_LINE_WIDTH),
     ("selected", theme.SKETCH_SELECTED, theme.SKETCH_SELECTED_WIDTH),
     ("conflicting", theme.SKETCH_CONFLICT, theme.SKETCH_LINE_WIDTH),
+    ("hover", theme.SKETCH_HOVER, theme.SKETCH_HOVER_WIDTH),
 ):
     SKETCH_STYLES[_name] = (_rgb, False, _width)
     SKETCH_STYLES[f"{_name}_dashed"] = (_rgb, True, _width)
@@ -448,15 +450,19 @@ class Scene:
         return total
 
     # -- sketches (Phase 2) ---------------------------------------------------------
-    def show_sketch(self, name: str, styled_edges: dict[str, list[TopoDS_Shape]], free_points, active: bool = False, point_rgb: tuple[int, int, int] | None = None) -> None:
+    def show_sketch(self, name: str, styled_edges: dict[str, list[TopoDS_Shape]], free_points, active: bool = False, point_rgb: tuple[int, int, int] | None = None, marked_points: dict[str, list] | None = None) -> None:
         """Display (or replace) one sketch: ``styled_edges`` maps a style of
         ``SKETCH_STYLES`` to the edges (or vertices) drawn in it, and
         ``free_points`` are the 3D points drawn as hollow dots. ``active``
-        puts the sketch on the topmost layer, over the bodies."""
+        puts the sketch on the topmost layer, over the bodies.
+        ``marked_points`` maps a style (``selected``, ``hover``) to 3D points
+        drawn as a ring with a centre dot in that style's colour (a selected
+        or hovered endpoint or centre, chunk 2)."""
         entry = self._sketches.get(name)
         if entry is None:
-            entry = {"styles": {}, "points": None, "active": active}
+            entry = {"styles": {}, "points": None, "marked": {}, "active": active}
             self._sketches[name] = entry
+        entry.setdefault("marked", {})
         entry["active"] = active
         layer = Graphic3d_ZLayerId_Topmost if active else Graphic3d_ZLayerId_Default
         for style, ais in list(entry["styles"].items()):
@@ -502,6 +508,31 @@ class Scene:
             self.context.Redisplay(ais, False)
             self.context.SetZLayer(ais, layer)
             self.context.SetDisplayPriority(ais, SKETCH_PRIORITY + 1)
+        marked_points = marked_points or {}
+        for style, ais in list(entry["marked"].items()):
+            if not marked_points.get(style):
+                self.context.Remove(ais, False)
+                del entry["marked"][style]
+        for style, pts in marked_points.items():
+            if not pts:
+                continue
+            if style not in SKETCH_STYLES:
+                raise ValueError(f"Unknown sketch style {style!r}")
+            rgb = SKETCH_STYLES[style][0]
+            compound = _compound([BRepBuilderAPI_MakeVertex(gp_Pnt(*p)).Vertex() for p in pts])
+            ais = entry["marked"].get(style)
+            if ais is None:
+                ais = AIS_Shape(compound)
+                self.context.Display(ais, 0, -1, False)
+                self.context.Deactivate(ais)
+                entry["marked"][style] = ais
+            else:
+                ais.SetShape(compound)
+            ais.Attributes().SetPointAspect(Prs3d_PointAspect(Aspect_TOM_O_POINT, _rgb255(rgb), theme.SKETCH_MARKED_POINT_SIZE / 3.0))
+            ais.SetColor(_rgb255(rgb))
+            self.context.Redisplay(ais, False)
+            self.context.SetZLayer(ais, layer)
+            self.context.SetDisplayPriority(ais, SKETCH_PRIORITY + 2)
         self.redraw()
 
     @staticmethod
@@ -531,6 +562,8 @@ class Scene:
             self.context.Remove(ais, False)
         if entry["points"] is not None:
             self.context.Remove(entry["points"], False)
+        for ais in entry.get("marked", {}).values():
+            self.context.Remove(ais, False)
         self.redraw()
 
     def set_sketch_active(self, name: str, active: bool) -> None:
@@ -540,7 +573,7 @@ class Scene:
             return
         entry["active"] = active
         layer = Graphic3d_ZLayerId_Topmost if active else Graphic3d_ZLayerId_Default
-        for ais in list(entry["styles"].values()) + ([entry["points"]] if entry["points"] is not None else []):
+        for ais in list(entry["styles"].values()) + list(entry.get("marked", {}).values()) + ([entry["points"]] if entry["points"] is not None else []):
             self.context.SetZLayer(ais, layer)
         self.redraw()
 
@@ -767,6 +800,15 @@ class Scene:
 
     def pick(self, px: int, py: int) -> str | None:
         return self.detect(px, py)[0]
+
+    def clear_hover(self) -> None:
+        """Drop the dynamic (hover) highlight, as when a sketch opens and body
+        elements stop being hovered (plan 1.2 departure)."""
+        if self.window is None:
+            return
+        self.context.ClearDetected()
+        self._last_pointer = None
+        self.redraw()
 
     def click(self, px: int, py: int) -> bool:
         """Left click at a physical pixel. Decorations (the ViewCube) handle

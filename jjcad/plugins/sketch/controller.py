@@ -26,10 +26,10 @@ from OCP.GeomAbs import GeomAbs_Plane
 from jjcad.core.commands import AddFeature
 from jjcad.core.selection import kind_of_id
 from jjcad.core.sketch.editor import SketchEditor
-from jjcad.core.sketch.hittest import PICK_PIXELS, hit_test
+from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, pick
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import make_edge
-from jjcad.core.sketch.display import style_groups
+from jjcad.core.sketch.display import point_groups, style_groups
 from jjcad.kernel import topo
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.tools import CLICK_SLOP
@@ -108,47 +108,91 @@ class PlanePick:
 
 
 class SketchSelect:
-    """The interaction with no tool running: click selects a sketch entity,
-    Ctrl+click toggles it, Esc clears (chunk 1 minimum; chunk 2 adds hover,
-    Shift and boxes)."""
+    """The interaction with no tool running (reference section 8). Hovering
+    highlights the sketch item under the cursor, a point before a curve
+    (U23). A click selects it, Ctrl toggles, Shift adds, a click on empty
+    canvas clears. A left drag from empty canvas is a box selection with
+    the Phase 1 rubber band: left to right encloses, right to left crosses.
+    Esc clears and never leaves the sketch. Every left press and move is
+    consumed, so no body face, edge or vertex is hovered or picked while a
+    sketch is open (plan 1.2 departure until Phase 4's Project tool); a
+    right click selects the sketch item under the cursor first, for the
+    marking menu's context list (carry-over A)."""
 
     def __init__(self, session, editor: SketchEditor) -> None:
         self.session = session
         self.editor = editor
         self.plane = editor.plane
         self.press_pos: tuple[float, float] | None = None
+        self.press_event = None
         self.hit: str | None = None
+        self.boxing = False
 
     def _project(self, x: float, y: float) -> tuple[float, float]:
         p = self.session.view.plane_to_screen(self.plane, x, y)
         return (p.x(), p.y())
 
+    def _pick(self, event) -> str | None:
+        return pick(self.editor.sketch, event.xy, self._project, PICK_PIXELS)
+
     def press(self, event) -> bool:
-        self.hit = hit_test(self.editor.sketch, event.xy, self._project, PICK_PIXELS)
+        self.hit = self._pick(event)
         self.press_pos = event.xy
-        return self.hit is not None  # an empty press goes on to the 3D selection code
+        self.press_event = event
+        self.boxing = False
+        return True
 
     def move(self, event) -> bool:
-        return False
+        if self.press_pos is None:
+            self.editor.set_hover(self._pick(event))
+            return True
+        if self.hit is None and (self.boxing or math.dist(self.press_pos, event.xy) > CLICK_SLOP):
+            self.boxing = True
+            self.editor.set_hover(None)
+            self.session.view.show_band(self.press_event.pos, event.pos, crossing=event.pos.x() < self.press_event.pos.x())
+        return True
 
     def release(self, event) -> bool:
-        if self.press_pos is None or self.hit is None:
-            return False
-        click = math.dist(self.press_pos, event.xy) <= CLICK_SLOP
-        self.press_pos = None
-        if not click:
+        if self.press_pos is None:
             return True
+        start, self.press_pos = self.press_pos, None
+        if self.boxing:
+            self.boxing = False
+            self.session.view.hide_band()
+            crossing = event.xy[0] < start[0]
+            items = box_select(self.editor.sketch, (*start, *event.xy), self._project, crossing)
+            self._apply(items, event)
+            return True
+        if math.dist(start, event.xy) > CLICK_SLOP:
+            return True  # a drag from an item: direct drag (chunk 2, next item)
+        self._apply([self.hit] if self.hit is not None else [], event)
+        return True
+
+    def _apply(self, items: list[str], event) -> None:
         if event.ctrl:
-            self.editor.toggle_selected(self.hit)
+            self.editor.toggle_each(items)
+        elif event.shift:
+            self.editor.add_selected(items)
         else:
-            self.editor.set_selection([self.hit])
+            self.editor.set_selection(items)
+
+    def right_press(self, event) -> bool:
+        """Pre-select then right-click (section 8): an unselected sketch item
+        under the cursor is selected first; a body element never is."""
+        hit = self._pick(event)
+        if hit is not None and hit not in self.editor.selection:
+            self.editor.set_selection([hit])
         return True
 
     def escape(self) -> bool:
         return self.editor.escape()
 
     def stop(self) -> None:
-        pass
+        if self.boxing:
+            self.session.view.hide_band()
+        self.boxing = False
+        self.press_pos = None
+        self.editor.set_hover(None)
 
 
 class SketchController:
@@ -210,11 +254,17 @@ class SketchController:
             self.look_at(editor)
         self.editor = editor
         editor.subscribe(self._on_editor_event)
+        # Entering a sketch clears the 3D selection (chunk 2 Confirm row): the Sketch
+        # tab's tools act on sketch items only, and a highlighted face under the
+        # sketch would read as part of it.
+        self.session.set_selection([])
+        scene.clear_hover()
         self.session.set_mode("sketch", editor)
         scene.show_sketch_grid(editor.plane, GRID_EXTENT, GRID_SPACING, active=True)
         self.show_active_sketch()
         canvas.set_interaction(SketchSelect(self.session, editor))
         self._update_label()
+        self._update_selection_label()
         _status(self.session, "", 0)
         return editor
 
@@ -253,6 +303,7 @@ class SketchController:
         setter = getattr(self.session.ui, "set_status", None)
         if callable(setter):
             setter(STATUS_KEY, "")
+        self._update_selection_label()
 
     # -- tools -------------------------------------------------------------------------------
     def start_tool(self, tool_id: str) -> None:
@@ -280,7 +331,7 @@ class SketchController:
         if editor is None or canvas is None or canvas.scene is None:
             return
         sketch, plane = editor.sketch, editor.plane
-        groups = style_groups(sketch, editor.report, editor.selection)
+        groups = style_groups(sketch, editor.report, editor.selection, editor.hover)
         styled: dict[str, list] = {}
         for style, ids in groups.items():
             for eid in ids:
@@ -289,19 +340,30 @@ class SketchController:
                 except SketchError:
                     continue
         free = [plane.to_3d(*sketch.point(ref)) for ref in sketch.free_endpoints()]
-        canvas.scene.show_sketch(editor.name, styled, free, active=True)
+        marked = {style: [plane.to_3d(*sketch.point(ref)) for ref in refs] for style, refs in point_groups(sketch, editor.selection, editor.hover).items()}
+        canvas.scene.show_sketch(editor.name, styled, free, active=True, marked_points=marked)
 
     def _update_label(self) -> None:
         setter = getattr(self.session.ui, "set_status", None)
         if callable(setter) and self.editor is not None:
             setter(STATUS_KEY, self.editor.label())
 
+    def _update_selection_label(self) -> None:
+        """The status bar's selection label describes sketch items while a sketch is open."""
+        setter = getattr(self.session.ui, "set_permanent_status", None)  # the canvas's own label, kept visible
+        if callable(setter):
+            text = self.editor.describe_selection() if self.editor is not None else ""
+            setter("selection", text)
+
     def _on_editor_event(self, event: str) -> None:
         if self.editor is None:
             return
-        if event in ("sketch", "selection"):
+        if event in ("sketch", "selection", "hover"):
             self.show_active_sketch()
-            self._update_label()
+            if event != "hover":
+                self._update_label()
+            if event == "selection":
+                self._update_selection_label()
         elif event == "tool":
             if self.editor.tool is None and self.session.view is not None and self.session.mode == "sketch":
                 self.session.view.set_interaction(SketchSelect(self.session, self.editor))

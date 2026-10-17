@@ -124,6 +124,12 @@ class SketchTool:
     def double_click(self, event) -> bool:
         return True
 
+    def right_press(self, event) -> bool:
+        """A right click while a tool runs opens the marking menu (Cancel, OK)
+        without picking anything: body elements are not pickable inside a
+        sketch (plan 1.2 departure)."""
+        return True
+
     def escape(self) -> bool:
         """Esc from the canvas: the editor ends the tool (calling ``cancel``)."""
         self.editor.escape()

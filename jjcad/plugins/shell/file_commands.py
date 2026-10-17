@@ -280,13 +280,21 @@ def repeat_last(session: Session) -> None:
 
 DELETE_LATER = "Delete comes with the sketch tools (Phase 2) and bodies (Phase 4)"
 DELETE_NEEDS_SKETCH_SELECTION = "Select a sketch line, arc, circle or point to delete"
+DELETE_NOT_A_BARE_POINT = "A line's end or a circle's centre cannot be deleted on its own; delete the line or circle"
 
 
 def can_delete(session: Session):
-    """Inside a sketch, Delete removes the selected sketch entities (Phase 2
-    chunk 1); outside one, bodies wait for Phase 4."""
+    """Inside a sketch, Delete removes the selected sketch entities and
+    constraint badges (Phase 2); a selected endpoint or centre alone cannot
+    go. Outside a sketch, bodies wait for Phase 4."""
     if session.mode == "sketch" and session.active_sketch is not None:
-        return True if session.active_sketch.selection else DELETE_NEEDS_SKETCH_SELECTION
+        editor = session.active_sketch
+        if not editor.selection:
+            return DELETE_NEEDS_SKETCH_SELECTION
+        sketch = editor.sketch
+        if any(item in sketch.entities or item in sketch.constraints for item in editor.selection):
+            return True
+        return DELETE_NOT_A_BARE_POINT
     return DELETE_LATER
 
 
