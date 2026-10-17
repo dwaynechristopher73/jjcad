@@ -1,0 +1,180 @@
+{
+ "name": "slot_length_change",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    40,
+    5
+   ],
+   "radius": 5,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 1.5707963267948966
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    40,
+    10
+   ],
+   "end": [
+    0,
+    10
+   ]
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "center": [
+    0,
+    5
+   ],
+   "radius": 5,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 4.71238898038469
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "A1.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "A1.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "A2.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "A2.end",
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "A1"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "tangent",
+   "refs": [
+    "A1",
+    "L2"
+   ]
+  },
+  {
+   "id": "K7",
+   "type": "tangent",
+   "refs": [
+    "L2",
+    "A2"
+   ]
+  },
+  {
+   "id": "K8",
+   "type": "tangent",
+   "refs": [
+    "A2",
+    "L1"
+   ]
+  },
+  {
+   "id": "K9",
+   "type": "equal",
+   "refs": [
+    "A1",
+    "A2"
+   ]
+  },
+  {
+   "id": "K10",
+   "type": "fix",
+   "refs": [
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K11",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 50
+  },
+  {
+   "id": "d2",
+   "type": "radius",
+   "refs": [
+    "A1"
+   ],
+   "value": 5
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "conflicting": [],
+  "redundant": [],
+  "points": {
+   "L1.end": [
+    50,
+    0
+   ],
+   "A1.center": [
+    50,
+    5
+   ],
+   "L2.start": [
+    50,
+    10
+   ],
+   "A2.center": [
+    0,
+    5
+   ]
+  }
+ }
+}

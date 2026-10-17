@@ -1,0 +1,27 @@
+{
+ "name": "line_free",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  }
+ ],
+ "constraints": [],
+ "expect": {
+  "status": "ok",
+  "dof": 4,
+  "conflicting": [],
+  "redundant": [],
+  "constrained": {
+   "L1": false
+  }
+ }
+}

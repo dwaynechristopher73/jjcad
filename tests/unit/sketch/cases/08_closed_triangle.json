@@ -1,0 +1,90 @@
+{
+ "name": "closed_triangle",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    40,
+    0
+   ],
+   "end": [
+    20,
+    30
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "start": [
+    20,
+    30
+   ],
+   "end": [
+    0,
+    0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "L1.start"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "conflicting": [],
+  "redundant": [],
+  "checks": [
+   [
+    "same_point",
+    "L1.end",
+    "L2.start"
+   ],
+   [
+    "same_point",
+    "L2.end",
+    "L3.start"
+   ],
+   [
+    "same_point",
+    "L3.end",
+    "L1.start"
+   ]
+  ]
+ }
+}

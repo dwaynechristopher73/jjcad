@@ -1,0 +1,211 @@
+{
+ "name": "plate_with_two_holes",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    40,
+    0
+   ],
+   "end": [
+    40,
+    25
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "start": [
+    40,
+    25
+   ],
+   "end": [
+    0,
+    25
+   ]
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "start": [
+    0,
+    25
+   ],
+   "end": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    20,
+    20
+   ],
+   "radius": 4
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "center": [
+    80,
+    40
+   ],
+   "radius": 4
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "L4.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "L4.end",
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "vertical",
+   "refs": [
+    "L2"
+   ]
+  },
+  {
+   "id": "K7",
+   "type": "horizontal",
+   "refs": [
+    "L3"
+   ]
+  },
+  {
+   "id": "K8",
+   "type": "vertical",
+   "refs": [
+    "L4"
+   ]
+  },
+  {
+   "id": "K9",
+   "type": "fix",
+   "refs": [
+    "L1.start"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 100
+  },
+  {
+   "id": "d2",
+   "type": "distance",
+   "refs": [
+    "L2.start",
+    "L2.end"
+   ],
+   "value": 60
+  },
+  {
+   "id": "K10",
+   "type": "fix",
+   "refs": [
+    "C1.center"
+   ]
+  },
+  {
+   "id": "d3",
+   "type": "diameter",
+   "refs": [
+    "C1"
+   ],
+   "value": 8
+  },
+  {
+   "id": "K11",
+   "type": "fix",
+   "refs": [
+    "C2.center"
+   ]
+  },
+  {
+   "id": "K12",
+   "type": "equal",
+   "refs": [
+    "C1",
+    "C2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "conflicting": [],
+  "redundant": [],
+  "points": {
+   "L2.end": [
+    100,
+    60
+   ]
+  },
+  "constrained": {
+   "L1": true,
+   "L2": true,
+   "L3": true,
+   "L4": true,
+   "C1": true,
+   "C2": true
+  },
+  "radius": {
+   "C2": 4
+  }
+ }
+}

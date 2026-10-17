@@ -1,0 +1,60 @@
+{
+ "name": "tangent_line_arc_shared_point",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    -20,
+    0
+   ],
+   "end": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0,
+    10
+   ],
+   "radius": 10,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "A1.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "A1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "conflicting": [],
+  "redundant": [],
+  "checks": [
+   [
+    "tangent",
+    "L1",
+    "A1",
+    "L1.end"
+   ]
+  ]
+ }
+}

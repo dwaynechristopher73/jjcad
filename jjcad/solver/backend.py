@@ -1,0 +1,100 @@
+"""The sketch solver behind a small protocol, so the backend can be swapped.
+
+A ``SketchSolverBackend`` takes the sketch's entities and constraints *by
+JJ CAD's own IDs* (``L1``, ``L1.end``, ``K3``, ``d1``), solves, diagnoses
+and hands the coordinates back. Nothing above this module knows which
+library does the solving; ``core.sketch.solve`` builds a backend from a
+``Sketch`` and reads the result into a ``SolveReport``.
+
+Point references are ``"<entity id>.<role>"`` (``L1.start``, ``L1.end``,
+``C1.center``, ``A1.center``, ``A1.start``, ``A1.end``) or a point entity's
+own ID (``P1``). Curve references are entity IDs. Angles are radians, measured
+counter-clockwise from +X; an arc runs from ``start_angle`` to ``end_angle``
+with a positive sweep counter-clockwise.
+
+Constraint types a backend must accept (``type``, ``refs``, optional
+``value`` and ``driving``):
+
+    coincident     [point, point] or [point, curve] (point on curve)
+    horizontal     [line] or [point, point]
+    vertical       [line] or [point, point]
+    fix            [point] or [curve]: pinned where it is now
+    parallel       [line, line]
+    perpendicular  [line, line]
+    equal          [line, line] (length) or [circle | arc, circle | arc] (radius)
+    tangent        [curve, curve]
+    concentric     [circle | arc, circle | arc]
+    midpoint       [point, line]
+    distance       [point, point] or [point, line], value in mm
+    radius         [circle | arc], value in mm
+    diameter       [circle | arc], value in mm
+    angle          [line, line], value in radians
+
+``SolveResult.status`` is ``"ok"`` (solved), ``"failed"`` (the solver did not
+converge, usually because of the ``conflicting`` constraints) or
+``"degenerate"`` (it converged to a zero-length line, a zero-radius circle
+or a zero-sweep arc; the coordinates must not be committed). ``dof`` is the
+degrees of freedom left; ``redundant`` lists constraints that add nothing;
+``constrained`` tells for each curve or point whether every one of its
+coordinates is determined (the per-curve colouring).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+DEGENERATE_LENGTH = 1e-7  # mm: shorter lines, smaller radii and sweeps are degenerate
+CONSTRAINT_TYPES = (
+    "coincident", "horizontal", "vertical", "fix", "parallel", "perpendicular", "equal",
+    "tangent", "concentric", "midpoint", "distance", "radius", "diameter", "angle",
+)
+
+
+class SolverError(ValueError):
+    """A constraint or reference the backend cannot build (plain English)."""
+
+
+@dataclass
+class SolveResult:
+    status: str  # "ok", "failed", "degenerate"
+    dof: int
+    conflicting: list[str] = field(default_factory=list)
+    redundant: list[str] = field(default_factory=list)
+    partially_redundant: list[str] = field(default_factory=list)
+    degenerate: list[str] = field(default_factory=list)
+    constrained: dict[str, bool] = field(default_factory=dict)  # entity ID or point ref -> fully determined
+    seconds: float = 0.0  # solve plus diagnose
+    probe_seconds: float = 0.0  # the constrained-flag probe, separately
+
+    @property
+    def ok(self) -> bool:
+        return self.status == "ok"
+
+
+class SketchSolverBackend(Protocol):
+    name: str
+
+    def add_point(self, ref: str, x: float, y: float) -> None: ...
+    def add_line(self, entity_id: str, start: tuple[float, float], end: tuple[float, float]) -> None: ...
+    def add_circle(self, entity_id: str, center: tuple[float, float], radius: float) -> None: ...
+    def add_arc(self, entity_id: str, center: tuple[float, float], radius: float, start_angle: float, end_angle: float) -> None: ...
+    def add_constraint(self, constraint_id: str, type: str, refs: list[str], value: float | None = None, driving: bool = True) -> None: ...
+    def solve(self, probe: bool = True) -> SolveResult: ...
+    def diagnose(self) -> SolveResult: ...
+    def point(self, ref: str) -> tuple[float, float]: ...
+    def circle(self, entity_id: str) -> tuple[float, float, float]: ...
+    def arc(self, entity_id: str) -> tuple[float, float, float, float, float]: ...
+    def set_point(self, ref: str, x: float, y: float) -> None: ...
+    def value_of(self, constraint_id: str) -> float | None: ...
+    def entity_ids(self) -> list[str]: ...
+    def to_dict(self) -> dict[str, Any]: ...
+
+
+def create_backend(name: str = "planegcs") -> SketchSolverBackend:
+    """The default backend (PlaneGCS through ``planegcs``, section 2.2 of the plan)."""
+    if name == "planegcs":
+        from jjcad.solver.planegcs_backend import PlaneGCSBackend
+
+        return PlaneGCSBackend()
+    raise SolverError(f"Unknown sketch solver backend {name!r}")

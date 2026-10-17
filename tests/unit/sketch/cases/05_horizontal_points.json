@@ -1,0 +1,54 @@
+{
+ "name": "horizontal_points",
+ "entities": [
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "P2",
+   "type": "point",
+   "at": [
+    10,
+    3
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "P1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "horizontal",
+   "refs": [
+    "P1",
+    "P2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "conflicting": [],
+  "redundant": [],
+  "points": {
+   "P2": [
+    10,
+    0
+   ]
+  },
+  "constrained": {
+   "P1": true,
+   "P2": false
+  }
+ }
+}

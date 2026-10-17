@@ -1,0 +1,24 @@
+{
+ "name": "circle_free",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    10,
+    10
+   ],
+   "radius": 5
+  }
+ ],
+ "constraints": [],
+ "expect": {
+  "status": "ok",
+  "dof": 3,
+  "conflicting": [],
+  "redundant": [],
+  "constrained": {
+   "C1": false
+  }
+ }
+}

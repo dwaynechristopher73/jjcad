@@ -1,0 +1,54 @@
+{
+ "name": "line_fixed_start_vertical_length",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    2,
+    24
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "vertical",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 25
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "conflicting": [],
+  "redundant": [],
+  "points": {
+   "L1.end": [
+    0,
+    25
+   ]
+  }
+ }
+}

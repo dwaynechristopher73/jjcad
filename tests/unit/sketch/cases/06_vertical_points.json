@@ -1,0 +1,50 @@
+{
+ "name": "vertical_points",
+ "entities": [
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    5,
+    0
+   ]
+  },
+  {
+   "id": "P2",
+   "type": "point",
+   "at": [
+    7,
+    12
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "P1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "vertical",
+   "refs": [
+    "P1",
+    "P2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "conflicting": [],
+  "redundant": [],
+  "points": {
+   "P2": [
+    5,
+    12
+   ]
+  }
+ }
+}

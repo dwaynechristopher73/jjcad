@@ -1,0 +1,71 @@
+{
+ "name": "tangent_line_circle_distance_form",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    20,
+    7
+   ],
+   "radius": 5
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "C1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "diameter",
+   "refs": [
+    "C1"
+   ],
+   "value": 10
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "conflicting": [],
+  "redundant": [],
+  "radius": {
+   "C1": 5
+  },
+  "checks": [
+   [
+    "tangent_distance",
+    "L1",
+    "C1"
+   ]
+  ],
+  "constrained": {
+   "L1": true,
+   "C1": false
+  }
+ }
+}

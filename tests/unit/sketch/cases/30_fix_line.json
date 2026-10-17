@@ -1,0 +1,45 @@
+{
+ "name": "fix_line",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    3,
+    4
+   ],
+   "end": [
+    40,
+    9
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "conflicting": [],
+  "redundant": [],
+  "points": {
+   "L1.start": [
+    3,
+    4
+   ],
+   "L1.end": [
+    40,
+    9
+   ]
+  },
+  "constrained": {
+   "L1": true
+  }
+ }
+}

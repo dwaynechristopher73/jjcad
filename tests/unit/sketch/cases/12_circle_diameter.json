@@ -1,0 +1,33 @@
+{
+ "name": "circle_diameter",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    10,
+    10
+   ],
+   "radius": 5
+  }
+ ],
+ "constraints": [
+  {
+   "id": "d1",
+   "type": "diameter",
+   "refs": [
+    "C1"
+   ],
+   "value": 16
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 2,
+  "conflicting": [],
+  "redundant": [],
+  "radius": {
+   "C1": 8
+  }
+ }
+}

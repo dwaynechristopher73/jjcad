@@ -1,0 +1,37 @@
+{
+ "name": "point_fixed",
+ "entities": [
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    3,
+    4
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "P1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "conflicting": [],
+  "redundant": [],
+  "points": {
+   "P1": [
+    3,
+    4
+   ]
+  },
+  "constrained": {
+   "P1": true
+  }
+ }
+}

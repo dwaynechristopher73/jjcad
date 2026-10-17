@@ -1,0 +1,46 @@
+{
+ "name": "equal_circles",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    10,
+    10
+   ],
+   "radius": 5
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "center": [
+    40,
+    10
+   ],
+   "radius": 8
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "equal",
+   "refs": [
+    "C1",
+    "C2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 5,
+  "conflicting": [],
+  "redundant": [],
+  "checks": [
+   [
+    "equal_radius",
+    "C1",
+    "C2"
+   ]
+  ]
+ }
+}

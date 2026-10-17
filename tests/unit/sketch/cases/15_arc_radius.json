@@ -1,0 +1,35 @@
+{
+ "name": "arc_radius",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 10,
+   "start_angle": 0,
+   "end_angle": 1.5707963267948966
+  }
+ ],
+ "constraints": [
+  {
+   "id": "d1",
+   "type": "radius",
+   "refs": [
+    "A1"
+   ],
+   "value": 12
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 4,
+  "conflicting": [],
+  "redundant": [],
+  "radius": {
+   "A1": 12
+  }
+ }
+}

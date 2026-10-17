@@ -1,0 +1,47 @@
+{
+ "name": "redundant_horizontal_twice",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    2
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 3,
+  "conflicting": [],
+  "redundant": [
+   "K2"
+  ],
+  "checks": [
+   [
+    "horizontal",
+    "L1"
+   ]
+  ]
+ }
+}

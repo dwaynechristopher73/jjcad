@@ -1,0 +1,49 @@
+{
+ "name": "circle_fixed_center_diameter",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    10,
+    10
+   ],
+   "radius": 5
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "C1.center"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "diameter",
+   "refs": [
+    "C1"
+   ],
+   "value": 16
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "conflicting": [],
+  "redundant": [],
+  "radius": {
+   "C1": 8
+  },
+  "points": {
+   "C1.center": [
+    10,
+    10
+   ]
+  },
+  "constrained": {
+   "C1": true
+  }
+ }
+}

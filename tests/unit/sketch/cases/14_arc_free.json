@@ -1,0 +1,26 @@
+{
+ "name": "arc_free",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 10,
+   "start_angle": 0,
+   "end_angle": 1.5707963267948966
+  }
+ ],
+ "constraints": [],
+ "expect": {
+  "status": "ok",
+  "dof": 5,
+  "conflicting": [],
+  "redundant": [],
+  "constrained": {
+   "A1": false
+  }
+ }
+}
