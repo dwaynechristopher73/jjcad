@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.5.0.
+"""JJ CAD public plugin API, version 1.6.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -40,6 +40,26 @@ Version history:
            direction, command_id)`` puts a command in a wedge of the
            right-click marking menu; ``Session.last_command`` is the last
            repeatable command invoked from the UI
+    1.6.0  sketch mode (Phase 2 chunk 1): ``Session.mode`` ("" or "sketch"),
+           ``Session.active_sketch`` (the core ``SketchEditor``), the
+           ``"mode"`` session event and ``Session.contexts()``;
+           ``register_toolbar_tab(..., context=, finish_command=)`` for a
+           contextual tab shown alone while that mode is active, with a
+           finish button in the accent colour; ``register_sketch_tool(
+           tool_id, command_id, handler_factory, repeats=True)`` binds an
+           interaction handler to a command that the host installs on the
+           canvas in sketch mode; ``register_canvas_overlay(id,
+           painter_factory, order)`` paints screen-space graphics over the
+           canvas on every frame; ``register_marking_menu_item(...,
+           context=)`` overrides a wedge while a context is active, and
+           ``direction="list"`` puts a command in the context list under the
+           ring; ``Session.view.set_interaction``, ``plane_point_under_cursor``,
+           ``project_to_screen`` and the ``frame_painted`` signal;
+           ``Session.ui.set_status(key, text)`` for a permanent status label
+           (the DOF readout); ``Session.preferences`` (preferences.json);
+           ``RegenContext.sketches`` and ``Document.sketches``; the sketch
+           model (``jjcad.api.sketch``) and ``SketchFeature`` reuse
+           ``register_feature``
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -60,17 +80,21 @@ from jjcad.core.commands import (
     UndoStack,
 )
 from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
+from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
+    MARKING_MENU_DIRECTIONS,
+    MARKING_MENU_LIST,
     SLOTS,
+    CanvasOverlaySpec,
     CloseCheckSpec,
     CommandDialogSpec,
     CommandSpec,
-    MARKING_MENU_DIRECTIONS,
     MarkingMenuItemSpec,
     PanelItemSpec,
     PanelSpec,
     RegionSpec,
     Registry,
+    SketchToolSpec,
     ToolbarTabSpec,
     ViewDecorationSpec,
     WorkspaceSpec,
@@ -81,7 +105,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.5.0"
+API_VERSION = "1.6.0"
 API_MAJOR = 1
 
 __all__ = [
@@ -112,6 +136,10 @@ __all__ = [
     "CloseCheckSpec",
     "MarkingMenuItemSpec",
     "MARKING_MENU_DIRECTIONS",
+    "MARKING_MENU_LIST",
+    "SketchToolSpec",
+    "CanvasOverlaySpec",
+    "Preferences",
     "ViewDecorationSpec",
     "SLOTS",
     "OpResult",
@@ -175,8 +203,15 @@ class PluginContext:
     def register_workspace(self, workspace_id: str, label: str, enabled: bool = True, order: int = 0) -> None:
         self._registry.register_workspace(WorkspaceSpec(workspace_id, label, self.plugin_name, enabled, order))
 
-    def register_toolbar_tab(self, tab_id: str, label: str, workspace: str, order: int = 0) -> None:
-        self._registry.register_toolbar_tab(ToolbarTabSpec(tab_id, label, workspace, self.plugin_name, order))
+    def register_toolbar_tab(
+        self, tab_id: str, label: str, workspace: str, order: int = 0, context: str = "", finish_command: str = ""
+    ) -> None:
+        """A toolbar tab. With ``context`` (API 1.6) the tab is contextual:
+        shown alone while ``Session.mode`` equals it, with ``finish_command``
+        as a button in the accent colour at its right end (Finish Sketch)."""
+        self._registry.register_toolbar_tab(
+            ToolbarTabSpec(tab_id, label, workspace, self.plugin_name, order, context, finish_command)
+        )
 
     def register_panel(self, panel_id: str, label: str, tab: str, order: int = 0) -> None:
         self._registry.register_panel(PanelSpec(panel_id, label, tab, self.plugin_name, order))
@@ -212,12 +247,32 @@ class PluginContext:
         False to keep it open (the unsaved-changes prompt; API 1.4)."""
         self._registry.register_close_check(CloseCheckSpec(callback, self.plugin_name))
 
-    def register_marking_menu_item(self, direction: str, command_id: str) -> None:
+    def register_marking_menu_item(self, direction: str, command_id: str, context: str = "") -> None:
         """Put a command in one wedge of the right-click marking menu (API
         1.5). ``direction`` is a compass point from ``MARKING_MENU_DIRECTIONS``
-        ("n", "ne", "e", "se", "s", "sw", "w", "nw"); the command's
-        ``enabled`` callback greys the wedge when it does not apply."""
-        self._registry.register_marking_menu_item(MarkingMenuItemSpec(direction, command_id, self.plugin_name))
+        ("n", "ne", "e", "se", "s", "sw", "w", "nw"), or ``"list"`` for the
+        context list under the ring (API 1.6); the command's ``enabled``
+        callback greys the entry when it does not apply. With ``context``
+        (API 1.6: "sketch", "sketch_command") the entry applies only while
+        that context is active and overrides the default wedge."""
+        self._registry.register_marking_menu_item(MarkingMenuItemSpec(direction, command_id, self.plugin_name, context))
+
+    def register_sketch_tool(self, tool_id: str, command_id: str, handler_factory: Callable[..., Any], repeats: bool = True) -> None:
+        """Bind an interaction handler to a command (API 1.6). When the
+        command runs in sketch mode the host installs
+        ``handler_factory(session, editor)`` on the canvas; the handler gets
+        ``press``, ``move``, ``release``, ``double_click``, ``escape`` and
+        ``enter`` calls (see ``jjcad.ui.viewer.ViewerWidget.set_interaction``).
+        ``repeats`` keeps the tool active for the next entity until Esc or
+        Enter (the create-tool rule); a one-shot tool ends after one entity."""
+        self._registry.register_sketch_tool(SketchToolSpec(tool_id, command_id, handler_factory, repeats, self.plugin_name))
+
+    def register_canvas_overlay(self, overlay_id: str, painter_factory: Callable[..., Any], order: int = 0) -> None:
+        """Paint screen-space graphics over the canvas (API 1.6): the host
+        calls ``painter_factory(session, canvas)`` once and then
+        ``paint(qpainter)`` on the result whenever the canvas paints a frame
+        (logical pixels of the canvas); ``teardown()`` is optional."""
+        self._registry.register_canvas_overlay(CanvasOverlaySpec(overlay_id, painter_factory, self.plugin_name, order))
 
     def register_view_decoration(self, decoration_id: str, factory: Callable[..., Any], order: int = 0) -> None:
         """Draw something inside the 3D view (API 1.2). ``factory(session, scene)``

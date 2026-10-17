@@ -1,0 +1,110 @@
+"""User preferences: ``<app data>/preferences.json`` beside ``layout.json``.
+
+Schema 1 holds the sketch preferences of the Fusion reference (section 13)
+that chunk 1 needs: ``auto_look_at_sketch`` (default on, U1). Later chunks
+add ``edit_dimension_when_created``. Writes are atomic (a temporary file
+beside the target, then ``os.replace``), reads tolerate a missing, corrupt
+or foreign-version file by falling back to the defaults (logged), so a bad
+file never stops the app. No Qt here: ``Session.preferences`` is core.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from jjcad.core.logging_setup import app_data_dir
+
+log = logging.getLogger(__name__)
+
+PREFERENCES_FILE = "preferences.json"
+SCHEMA_VERSION = 1
+DEFAULTS: dict[str, Any] = {
+    "auto_look_at_sketch": True,
+}
+
+
+def preferences_path() -> Path:
+    return app_data_dir() / PREFERENCES_FILE
+
+
+def write_json_atomic(path: Path, data: dict[str, Any]) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2, sort_keys=True)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+class Preferences:
+    def __init__(self, path: Path | None = None) -> None:
+        self.path = Path(path) if path is not None else None
+        self.values: dict[str, Any] = dict(DEFAULTS)
+        self.problem: str = ""  # why the saved file was not used, if it was not
+        if self.path is not None:
+            self._read()
+
+    @classmethod
+    def load(cls) -> Preferences:
+        return cls(preferences_path())
+
+    def _read(self) -> None:
+        assert self.path is not None
+        if not self.path.is_file():
+            return
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError) as exc:
+            self.problem = f"{self.path.name} could not be read, default preferences used ({exc})"
+            log.warning(self.problem)
+            return
+        if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
+            self.problem = f"{self.path.name} has schema {data.get('schema_version') if isinstance(data, dict) else '?'}, not {SCHEMA_VERSION}; default preferences used"
+            log.warning(self.problem)
+            return
+        for key, default in DEFAULTS.items():
+            value = data.get(key, default)
+            if type(value) is not type(default):
+                log.warning("Preference %s has a %s, not a %s; default kept", key, type(value).__name__, type(default).__name__)
+                continue
+            self.values[key] = value
+
+    def get(self, key: str) -> Any:
+        if key not in DEFAULTS:
+            raise KeyError(f"Unknown preference {key!r}")
+        return self.values[key]
+
+    def set(self, key: str, value: Any) -> None:
+        if key not in DEFAULTS:
+            raise KeyError(f"Unknown preference {key!r}")
+        if type(value) is not type(DEFAULTS[key]):
+            raise TypeError(f"Preference {key} takes a {type(DEFAULTS[key]).__name__}, not {type(value).__name__}")
+        self.values[key] = value
+        self.save()
+
+    def save(self) -> Path | None:
+        if self.path is None:
+            return None
+        try:
+            write_json_atomic(self.path, {"schema_version": SCHEMA_VERSION, **self.values})
+        except OSError as exc:
+            log.warning("Could not save preferences to %s: %s", self.path, exc)
+            return None
+        return self.path
+
+    def to_dict(self) -> dict[str, Any]:
+        return dict(self.values)

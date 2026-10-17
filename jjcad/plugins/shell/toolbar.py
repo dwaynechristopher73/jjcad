@@ -1,12 +1,20 @@
-"""Toolbar: tabs for the active workspace, each tab a row of panels."""
+"""Toolbar: tabs for the active workspace, each tab a row of panels.
+
+While ``Session.mode`` names a context (``"sketch"``), the contextual tabs
+registered for it (API 1.6) replace the workspace's tabs, as Fusion's
+Sketch tab does, and the tab's ``finish_command`` (Finish Sketch) sits at
+the right end of the row as a button in the accent colour.
+"""
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QStackedWidget, QTabBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QTabBar, QVBoxLayout, QWidget
 
 from jjcad.api import Session
-from jjcad.api.ui import Region
+from jjcad.api.ui import CommandButton, Region, theme
 from jjcad.plugins.shell.panels import PanelRow
+
+FINISH_STYLE = f"QToolButton {{ background-color: {theme.ACCENT}; color: white; border: 1px solid {theme.ACCENT}; border-radius: 3px; padding: 3px 10px; }} QToolButton:hover {{ background-color: {theme.ACCENT_HOVER}; }}"
 
 
 class Toolbar(Region):
@@ -29,8 +37,13 @@ class Toolbar(Region):
         self._build()
 
     def on_session_event(self, event: str) -> None:
-        if event == "workspace":
+        if event in ("workspace", "mode"):
             self._build()
+
+    @property
+    def context(self) -> str:
+        """The contextual tab set showing (``"sketch"``), or "" for the workspace tabs."""
+        return self.session.mode if self.session.registry.toolbar_tabs(self.session.workspace, self.session.mode) else ""
 
     def _build(self) -> None:
         self.tabs.blockSignals(True)
@@ -41,9 +54,17 @@ class Toolbar(Region):
             self.stack.removeWidget(page)
             page.deleteLater()
         self.tab_ids = []
-        for spec in self.session.registry.toolbar_tabs(self.session.workspace):
+        self.finish_button: CommandButton | None = None
+        for spec in self.session.registry.toolbar_tabs(self.session.workspace, self.context):
             self.tabs.addTab(spec.label)
-            self.stack.addWidget(PanelRow(self.session, spec.id, self))
+            page = PanelRow(self.session, spec.id, self)
+            if spec.finish_command and self.session.registry.has_command(spec.finish_command):
+                button = CommandButton(self.session, self.session.registry.command(spec.finish_command), page, text_under_icon=True)
+                button.setObjectName(f"finish:{spec.id}")
+                button.setStyleSheet(FINISH_STYLE)
+                page.layout().addWidget(button, 0)
+                self.finish_button = button
+            self.stack.addWidget(page)
             self.tab_ids.append(spec.id)
         self.tabs.blockSignals(False)
         if self.tab_ids:

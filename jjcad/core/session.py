@@ -13,6 +13,8 @@ Events (passed to subscribers as a string):
     "dirty"      the dirty flag changed
     "workspace"  the active workspace changed
     "view"       the viewer changed state (navigation mode, renderer ready)
+    "mode"       the editing mode changed ("" or "sketch"), or the active
+                 sketch's tool started or stopped (API 1.6)
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 from jjcad.core import fileformat, importers, logging_setup
 from jjcad.core.commands import Command, UndoStack
 from jjcad.core.document import Body, Document
+from jjcad.core.preferences import Preferences
 
 if TYPE_CHECKING:
     from jjcad.core.registry import Registry
@@ -53,6 +56,11 @@ class Session:
         self.view: Any = None  # the canvas region once a viewer exists; see jjcad.ui.viewer
         self.ui: Any = None  # set by the main window; offers open_command_dialog(command_id)
         self.last_command: str | None = None  # the last repeatable command invoked from the UI (Repeat Last)
+        # Editing mode (API 1.6): "" for modelling, "sketch" while a sketch is
+        # edited; ``active_sketch`` is then the core ``SketchEditor``.
+        self.mode: str = ""
+        self.active_sketch: Any = None
+        self.preferences: Preferences = Preferences()  # defaults until the app loads the file
         self._listeners: list[Callable[[str], None]] = []
 
     # -- events -----------------------------------------------------------
@@ -108,6 +116,32 @@ class Session:
             self._mark_dirty()
             self.notify("history")
         return command
+
+    # -- editing mode (API 1.6) -----------------------------------------------
+    def set_mode(self, mode: str, active_sketch: Any = None) -> None:
+        """Enter or leave an editing mode; ``active_sketch`` is the editor
+        while the mode is ``"sketch"``. Sends ``"mode"`` on any change."""
+        if mode not in ("", "sketch"):
+            raise ValueError(f"Unknown editing mode {mode!r}")
+        if mode == "sketch" and active_sketch is None:
+            raise ValueError("Sketch mode needs the sketch being edited")
+        if mode == "":
+            active_sketch = None
+        if mode == self.mode and active_sketch is self.active_sketch:
+            return
+        self.mode = mode
+        self.active_sketch = active_sketch
+        self.notify("mode")
+
+    def contexts(self) -> tuple[str, ...]:
+        """The active marking-menu and toolbar contexts: the mode, plus
+        ``"sketch_command"`` while a sketch tool runs."""
+        out: list[str] = []
+        if self.mode:
+            out.append(self.mode)
+        if self.active_sketch is not None and getattr(self.active_sketch, "tool", None) is not None:
+            out.append("sketch_command")
+        return tuple(out)
 
     # -- workspace --------------------------------------------------------
     def set_workspace(self, workspace_id: str) -> None:
@@ -171,6 +205,11 @@ class Session:
         return saved
 
     def _set_document(self, document: Document) -> None:
+        if self.mode:
+            leave = getattr(self.active_sketch, "leave", None)
+            if callable(leave):
+                leave()  # another document opens: the sketch is finished first
+            self.set_mode("")
         self.document = document
         self.undo.clear()
         self.selection = []

@@ -16,6 +16,14 @@ exactly, which is what makes the gesture quick. Items whose command does
 not apply right now (``CommandSpec.enabled``) are drawn dim and do not run;
 clicking one shows the reason in the status bar.
 
+Contexts (API 1.6): the wedges come from the registry for the session's
+active contexts (``Session.contexts()``: ``"sketch"`` while a sketch is
+open, plus ``"sketch_command"`` while a tool runs), so inside a sketch the
+S wedge reads Finish Sketch and, during a tool, W and E read Cancel and
+OK, as in Fusion (plan 1.2). Commands registered for the *list* appear in a
+vertical context list under the ring (Delete inside a sketch); a list row
+is chosen by hitting its box.
+
 The menu is an ordinary child widget of the canvas host, painted with
 QPainter, kept inside the host when opened near an edge. It is not a popup
 window, so nothing native is created over the OpenGL canvas.
@@ -95,6 +103,10 @@ class _MenuGuard(QObject):
         return False
 
 
+LIST_ROW_HEIGHT = 24
+LIST_GAP = 8  # between the ring and the context list
+
+
 class MarkingMenu(QWidget):
     closed = Signal()
 
@@ -109,20 +121,30 @@ class MarkingMenu(QWidget):
         self._closed = False
         self._anchor: QPoint | None = None  # where the right button was pressed (global)
         self.items: dict[str, MenuItem] = {}
+        self.list_items: list[MenuItem] = []  # the context list under the ring (API 1.6)
         registry = session.registry
+        contexts = session.contexts()
         metrics = QFontMetrics(self.font())
         entries: list[tuple[str, CommandSpec, str, bool, str]] = []
-        for item_spec in registry.marking_menu_items():
+        for item_spec in registry.marking_menu_items(contexts):
             if not registry.has_command(item_spec.command_id):
                 continue
             spec = registry.command(item_spec.command_id)
             enabled, reason = spec.availability(session)
             entries.append((item_spec.direction, spec, spec.label_for(session), enabled, reason))
+        list_entries: list[tuple[CommandSpec, str, bool, str]] = []
+        for item_spec in registry.marking_menu_list(contexts):
+            if registry.has_command(item_spec.command_id):
+                spec = registry.command(item_spec.command_id)
+                enabled, reason = spec.availability(session)
+                list_entries.append((spec, spec.label_for(session), enabled, reason))
         text_width = max((metrics.horizontalAdvance(e[2]) for e in entries), default=0)
         self.item_width = max(ITEM_WIDTH_MIN, min(ITEM_WIDTH_MAX, text_width + 10))
         self.radius_x = math.ceil(1.42 * (self.item_width + ITEM_GAP))
         self.radius_y = math.ceil(1.42 * (ITEM_HEIGHT + ITEM_GAP))
-        self.resize(2 * self.radius_x + self.item_width + 2 * MARGIN, 2 * self.radius_y + ITEM_HEIGHT + 2 * MARGIN)
+        self.ring_height = 2 * self.radius_y + ITEM_HEIGHT + 2 * MARGIN
+        list_height = (LIST_GAP + len(list_entries) * LIST_ROW_HEIGHT) if list_entries else 0
+        self.resize(2 * self.radius_x + self.item_width + 2 * MARGIN, self.ring_height + list_height)
         centre = self.centre()
         for direction, spec, label, enabled, reason in entries:
             angle = math.radians(ANGLES[direction])
@@ -130,6 +152,11 @@ class MarkingMenu(QWidget):
             cy = centre.y() + round(self.radius_y * math.sin(angle))
             rect = QRect(cx - self.item_width // 2, cy - ITEM_HEIGHT // 2, self.item_width, ITEM_HEIGHT)
             self.items[direction] = MenuItem(direction, spec, label, enabled, reason, rect)
+        list_width = max(self.item_width, max((metrics.horizontalAdvance(e[1]) for e in list_entries), default=0) + 2 * ICON_SIZE)
+        for n, (spec, label, enabled, reason) in enumerate(list_entries):
+            top = self.ring_height + LIST_GAP + n * LIST_ROW_HEIGHT
+            rect = QRect(centre.x() - list_width // 2, top, list_width, LIST_ROW_HEIGHT - 2)
+            self.list_items.append(MenuItem(f"list:{spec.id}", spec, label, enabled, reason, rect))
         self._guard = _MenuGuard(self)
         app = QApplication.instance()
         if app is not None:
@@ -138,7 +165,7 @@ class MarkingMenu(QWidget):
 
     # -- geometry -----------------------------------------------------------
     def centre(self) -> QPoint:
-        return QPoint(self.width() // 2, self.height() // 2)
+        return QPoint(self.width() // 2, self.ring_height // 2)
 
     def open_at(self, parent_pos: QPoint) -> None:
         """Show the menu centred on ``parent_pos`` (parent coordinates), moved
@@ -156,16 +183,26 @@ class MarkingMenu(QWidget):
 
     def direction_at(self, pos: QPoint) -> str | None:
         """The compass direction of ``pos`` (widget coordinates) from the
-        centre, or None inside the dead zone or outside the menu."""
+        centre, or None inside the dead zone, over the context list or
+        outside the menu."""
         delta = pos - self.centre()
-        if math.hypot(delta.x(), delta.y()) < DEAD_ZONE or not self.rect().contains(pos):
+        if math.hypot(delta.x(), delta.y()) < DEAD_ZONE or not self.rect().contains(pos) or pos.y() >= self.ring_height:
             return None
         angle = math.degrees(math.atan2(delta.y(), delta.x()))
         return SECTOR_ORDER[round(angle / 45) % 8]
 
     def item_at(self, pos: QPoint) -> MenuItem | None:
+        for item in self.list_items:
+            if item.rect.contains(pos):
+                return item
         direction = self.direction_at(pos)
         return self.items.get(direction) if direction else None
+
+    def list_item(self, command_id: str) -> MenuItem | None:
+        for item in self.list_items:
+            if item.spec.id == command_id:
+                return item
+        return None
 
     def item_rect(self, direction: str) -> QRect:
         return QRect(self.items[direction].rect)
@@ -283,4 +320,17 @@ class MarkingMenu(QWidget):
             painter.setPen(QColor(colour))
             label = metrics.elidedText(item.label, Qt.TextElideMode.ElideRight, text_rect.width())
             painter.drawText(text_rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, label)
+        for item in self.list_items:  # the context list under the ring: icon, then label
+            active = item.enabled and item.direction == self.hovered
+            background = QColor(theme.ACCENT) if active else QColor(theme.BG_RAISED)
+            background.setAlpha(BG_ALPHA)
+            painter.setPen(QPen(QColor(theme.ACCENT) if active else border, 1))
+            painter.setBrush(background)
+            painter.drawRoundedRect(item.rect, 4, 4)
+            colour = "white" if active else (theme.TEXT if item.enabled else theme.TEXT_DIM)
+            icon_rect = QRect(item.rect.left() + 4, item.rect.top() + (item.rect.height() - 16) // 2, 16, 16)
+            painter.drawPixmap(icon_rect, pixmap(item.spec.icon or "square-rotated", 16, colour))
+            painter.setPen(QColor(colour))
+            text_rect = QRect(icon_rect.right() + 6, item.rect.top(), item.rect.width() - 26, item.rect.height())
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, item.label)
         painter.end()

@@ -35,6 +35,18 @@ Isolate (``view.isolate``) hides every body but the selected ones through
 ``Scene.set_hidden_bodies``; the state lives in the view, not the document,
 and is dropped when another document opens.
 
+Interaction (API 1.6, sketch mode): ``set_interaction(handler)`` installs a
+pluggable handler that sees left-button presses, moves, releases and
+double-clicks *before* the Phase 1 selection code, as ``InteractionEvent``
+objects (logical position, modifiers, and the point under the cursor on
+the handler's ``plane`` when it has one). A handler method returning True
+consumes the event; middle-button pan and orbit, the wheel, the navigation
+modes and the right-click marking menu keep working underneath, as they do
+in Fusion mid-command. ``plane_point_under_cursor`` and
+``project_to_screen`` convert between logical pixels and a sketch plane,
+and ``frame_painted`` fires after every painted frame so overlays repaint
+in step with the 3D view.
+
 The view's selection and ``Session.selection`` stay in step both ways: a
 pick writes stable element IDs to the session, and a selection made
 elsewhere (the browser, a command) is highlighted in the view.
@@ -52,7 +64,7 @@ from collections import deque
 from typing import Any
 
 import shiboken6
-from PySide6.QtCore import QPoint, QPointF, QRect, Qt, QTimer
+from PySide6.QtCore import QPoint, QPointF, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QMouseEvent, QWheelEvent
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QLabel, QMainWindow, QVBoxLayout, QWidget
@@ -61,6 +73,7 @@ from jjcad.core import selection
 from jjcad.core.session import Session
 from jjcad.core.thumbnail import THUMBNAIL_SIZE
 from jjcad.kernel.meshes import benchmark_terrain
+from jjcad.ui.viewer.interaction import InteractionEvent
 from jjcad.ui.viewer.rubber_band import RubberBand
 from jjcad.ui.viewer.scene import PICK_TOLERANCE, WHEEL_ZOOM_STEP, Scene, SceneError
 
@@ -81,11 +94,13 @@ MODE_CURSORS = {
 
 class ViewerWidget(QOpenGLWidget):
     region_id = "canvas"
+    frame_painted = Signal()  # after every painted frame (API 1.6): overlays repaint on it
 
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.session = session
         self.scene: Scene | None = None
+        self.interaction: Any = None  # the installed handler (API 1.6), or None
         self.error: str = ""
         self.mode: str | None = None
         self.hovered: str | None = None
@@ -160,6 +175,7 @@ class ViewerWidget(QOpenGLWidget):
         animating = self.scene.render_frame()
         self.frame_count += 1
         self._frame_times.append(time.perf_counter())
+        self.frame_painted.emit()
         if animating:
             self.update()  # a decoration animation wants the next frame
 
@@ -348,6 +364,60 @@ class ViewerWidget(QOpenGLWidget):
         if self._live():
             self.scene.remove_mesh(BENCHMARK_MESH)
 
+    # -- interaction (API 1.6) -------------------------------------------------
+    def set_interaction(self, handler: Any) -> None:
+        """Install (or with None remove) the handler that gets left-button
+        input before the selection code. The handler may offer ``press``,
+        ``move``, ``release``, ``double_click`` (each taking an
+        ``InteractionEvent`` and returning True to consume it), ``plane``
+        (a ``SketchPlane`` for ``InteractionEvent.plane_point``) and
+        ``stop()``, called when it is replaced."""
+        if self.interaction is not None and self.interaction is not handler:
+            stop = getattr(self.interaction, "stop", None)
+            if callable(stop):
+                stop()
+        self.interaction = handler
+        self._press = None
+        self._box = None
+        if self._band is not None and shiboken6.isValid(self._band):
+            self._band.hide()
+        self.session.notify("view")
+
+    def _interaction_event(self, event: QMouseEvent) -> InteractionEvent:
+        plane = getattr(self.interaction, "plane", None)
+        pos = event.position()
+        point = self.plane_point_under_cursor(pos, plane) if plane is not None else None
+        return InteractionEvent(pos, event.globalPosition(), event.buttons(), event.modifiers(), point)
+
+    def _dispatch(self, name: str, event: QMouseEvent) -> bool:
+        if self.interaction is None or not self._live():
+            return False
+        method = getattr(self.interaction, name, None)
+        if not callable(method):
+            return False
+        try:
+            return bool(method(self._interaction_event(event)))
+        except Exception:  # noqa: BLE001 - a broken tool must not take the canvas down
+            log.exception("Interaction handler %s failed in %s", type(self.interaction).__name__, name)
+            return False
+
+    def plane_point_under_cursor(self, pos: QPointF, plane) -> tuple[float, float] | None:
+        """Where the eye ray through a logical canvas position meets a
+        ``SketchPlane``, in sketch coordinates (None when parallel or the view is down)."""
+        if not self._live():
+            return None
+        px, py = self.to_device(pos)
+        xe, ye, ze, vx, vy, vz = self.scene.view.ConvertWithProj(int(px), int(py))
+        return plane.ray_hit((xe, ye, ze), (vx, vy, vz))
+
+    def project_to_screen(self, x: float, y: float, z: float) -> QPointF:
+        """A model point to a logical canvas position."""
+        px, py = self.scene.project(x, y, z)
+        return self.from_device(px, py)
+
+    def plane_to_screen(self, plane, x: float, y: float) -> QPointF:
+        return self.project_to_screen(*plane.to_3d(x, y))
+
     # -- coordinates --------------------------------------------------------
     def to_device(self, pos: QPointF) -> tuple[int, int]:
         """Logical widget position to physical pixels of the render target."""
@@ -380,6 +450,8 @@ class ViewerWidget(QOpenGLWidget):
         elif event.button() == Qt.MouseButton.LeftButton:
             if self.mode is not None:
                 kind = self.mode
+            elif self._dispatch("press", event):
+                pass  # the interaction handler took the press (a sketch tool)
             else:
                 ctrl = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
                 self._press = (event.position(), ctrl)  # a click selects on release; a longer drag is a box
@@ -402,6 +474,9 @@ class ViewerWidget(QOpenGLWidget):
         if not self._live():
             return
         px, py = self.to_device(event.position())
+        if self._drag is None and self._menu is None and self._box is None and self._dispatch("move", event):
+            event.accept()
+            return
         if self._press is not None and (event.position() - self._press[0]).manhattanLength() > CLICK_SLOP:
             self._box = self._press  # a left drag is a box selection, not a click
             self._press = None
@@ -436,6 +511,9 @@ class ViewerWidget(QOpenGLWidget):
         if self._drag is not None:
             self._drag = None
             self.setCursor(MODE_CURSORS[self.mode])
+        if event.button() == Qt.MouseButton.LeftButton and self._press is None and self._box is None and self._dispatch("release", event):
+            event.accept()
+            return
         if event.button() == Qt.MouseButton.LeftButton and self._press is not None:
             _start, ctrl = self._press
             self._press = None
@@ -482,6 +560,13 @@ class ViewerWidget(QOpenGLWidget):
         window = self._main_window()
         opener = getattr(window, "show_marking_menu", None)
         return opener(global_pos) if callable(opener) else None
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        if event.button() == Qt.MouseButton.LeftButton and self._dispatch("double_click", event):
+            self._press = None
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
 
     def leaveEvent(self, event) -> None:  # noqa: N802
         if self.hovered is not None:

@@ -85,11 +85,19 @@ class WorkspaceSpec:
 
 @dataclass(frozen=True)
 class ToolbarTabSpec:
+    """A toolbar tab of a workspace. A tab with a ``context`` (API 1.6) is a
+    contextual tab: it is shown alone, in place of the workspace's tabs,
+    while ``Session.mode`` equals that context (the Sketch tab)."""
+
     id: str
     label: str
     workspace: str
     owner: str = ""
     order: int = 0
+    context: str = ""
+    # The command shown as a button at the right end of a contextual tab, in
+    # the accent colour (Finish Sketch).
+    finish_command: str = ""
 
 
 @dataclass(frozen=True)
@@ -167,17 +175,52 @@ class ViewDecorationSpec:
 
 # Wedges of the marking menu, clockwise from the top.
 MARKING_MENU_DIRECTIONS = ("n", "ne", "e", "se", "s", "sw", "w", "nw")
+# The vertical context list drawn under the ring (API 1.6).
+MARKING_MENU_LIST = "list"
 
 
 @dataclass(frozen=True)
 class MarkingMenuItemSpec:
-    """A command in one wedge of the right-click marking menu (API 1.5).
+    """A command in one wedge of the right-click marking menu (API 1.5), or
+    in the context list under the ring (``direction`` ``"list"``, API 1.6).
     ``direction`` is one of ``MARKING_MENU_DIRECTIONS``; a later
-    registration for the same wedge replaces the earlier one."""
+    registration for the same wedge replaces the earlier one. ``context``
+    (API 1.6) makes the entry apply only while that context is active
+    (``Session.contexts()``: the mode, ``"sketch"``, plus ``"sketch_command"``
+    while a sketch tool runs); a context entry overrides the default wedge."""
 
     direction: str
     command_id: str
     owner: str = ""
+    context: str = ""
+
+
+@dataclass(frozen=True)
+class SketchToolSpec:
+    """A sketch tool (API 1.6): an interaction handler bound to a command.
+    When ``command_id`` runs in sketch mode the host installs
+    ``handler_factory(session, editor)`` on the canvas. ``repeats`` is the
+    create-tool persistence rule (the tool stays active for the next entity
+    until Esc or Enter)."""
+
+    tool_id: str
+    command_id: str
+    handler_factory: Callable[..., Any]
+    repeats: bool = True
+    owner: str = ""
+
+
+@dataclass(frozen=True)
+class CanvasOverlaySpec:
+    """A screen-space painter over the canvas (API 1.6):
+    ``painter_factory(session, canvas) -> object`` with ``paint(painter)``
+    (a ``QPainter`` on the overlay widget, logical pixels) and optional
+    ``teardown()``. Painted in ``order`` whenever the canvas paints a frame."""
+
+    id: str
+    painter_factory: Callable[..., Any]
+    owner: str = ""
+    order: int = 0
 
 
 @dataclass(frozen=True)
@@ -205,7 +248,9 @@ class Registry:
         self._dialogs: dict[str, CommandDialogSpec] = {}
         self._decorations: dict[str, ViewDecorationSpec] = {}
         self._close_checks: list[CloseCheckSpec] = []
-        self._marking_menu: dict[str, MarkingMenuItemSpec] = {}
+        self._marking_menu: dict[tuple[str, str], MarkingMenuItemSpec] = {}  # (context, direction) -> item
+        self._sketch_tools: dict[str, SketchToolSpec] = {}
+        self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._listeners: list[Callable[[], None]] = []
 
     # -- change notification ---------------------------------------------
@@ -295,9 +340,15 @@ class Registry:
         self._tabs[spec.id] = spec
         self._notify()
 
-    def toolbar_tabs(self, workspace: str | None = None) -> list[ToolbarTabSpec]:
+    def toolbar_tabs(self, workspace: str | None = None, context: str | None = "") -> list[ToolbarTabSpec]:
+        """Tabs of a workspace. By default only the ordinary tabs (no
+        context); ``context="sketch"`` gives the contextual tabs of that mode
+        and ``context=None`` every tab."""
         tabs = sorted(self._tabs.values(), key=lambda s: (s.order, s.id))
-        return [t for t in tabs if workspace is None or t.workspace == workspace]
+        return [
+            t for t in tabs
+            if (workspace is None or t.workspace == workspace) and (context is None or t.context == context)
+        ]
 
     def register_panel(self, spec: PanelSpec) -> None:
         self._check_owner("Panel", spec.id, self._panels.get(spec.id), spec.owner)
@@ -364,16 +415,63 @@ class Registry:
 
     # -- marking menu (API 1.5) ---------------------------------------------
     def register_marking_menu_item(self, spec: MarkingMenuItemSpec) -> None:
-        if spec.direction not in MARKING_MENU_DIRECTIONS:
+        if spec.direction not in MARKING_MENU_DIRECTIONS and spec.direction != MARKING_MENU_LIST:
             raise ValueError(
-                f"Unknown marking menu direction {spec.direction!r}; choose one of {', '.join(MARKING_MENU_DIRECTIONS)}"
+                f"Unknown marking menu direction {spec.direction!r}; choose one of {', '.join(MARKING_MENU_DIRECTIONS)} or {MARKING_MENU_LIST!r}"
             )
-        self._marking_menu[spec.direction] = spec
+        if spec.direction == MARKING_MENU_LIST:
+            key = (spec.context, f"{MARKING_MENU_LIST}:{spec.command_id}")
+        else:
+            key = (spec.context, spec.direction)
+        self._marking_menu[key] = spec
         self._notify()
 
-    def marking_menu_items(self) -> list[MarkingMenuItemSpec]:
-        """The wedges in clockwise order from the top; empty wedges are left out."""
-        return [self._marking_menu[d] for d in MARKING_MENU_DIRECTIONS if d in self._marking_menu]
+    def marking_menu_items(self, contexts: tuple[str, ...] | list[str] = ()) -> list[MarkingMenuItemSpec]:
+        """The wedges in clockwise order from the top for the active
+        ``contexts`` (later contexts override earlier ones, all override the
+        default); empty wedges are left out."""
+        wedges: dict[str, MarkingMenuItemSpec] = {}
+        for context in ("", *contexts):
+            for (ctx, direction), spec in self._marking_menu.items():
+                if ctx == context and direction in MARKING_MENU_DIRECTIONS:
+                    wedges[direction] = spec
+        return [wedges[d] for d in MARKING_MENU_DIRECTIONS if d in wedges]
+
+    def marking_menu_list(self, contexts: tuple[str, ...] | list[str] = ()) -> list[MarkingMenuItemSpec]:
+        """The context list under the ring for the active ``contexts``, in registration order (API 1.6)."""
+        return [
+            spec for (ctx, direction), spec in self._marking_menu.items()
+            if direction.startswith(f"{MARKING_MENU_LIST}:") and (ctx == "" or ctx in contexts)
+        ]
+
+    # -- sketch tools and canvas overlays (API 1.6) ----------------------------
+    def register_sketch_tool(self, spec: SketchToolSpec) -> None:
+        self._check_owner("Sketch tool", spec.tool_id, self._sketch_tools.get(spec.tool_id), spec.owner)
+        self._sketch_tools[spec.tool_id] = spec
+        self._notify()
+
+    def sketch_tool(self, tool_id: str) -> SketchToolSpec:
+        try:
+            return self._sketch_tools[tool_id]
+        except KeyError:
+            raise RegistryError(f"Unknown sketch tool {tool_id!r}") from None
+
+    def sketch_tool_for_command(self, command_id: str) -> SketchToolSpec | None:
+        for spec in self._sketch_tools.values():
+            if spec.command_id == command_id:
+                return spec
+        return None
+
+    def sketch_tools(self) -> list[SketchToolSpec]:
+        return list(self._sketch_tools.values())
+
+    def register_canvas_overlay(self, spec: CanvasOverlaySpec) -> None:
+        self._check_owner("Canvas overlay", spec.id, self._overlays.get(spec.id), spec.owner)
+        self._overlays[spec.id] = spec
+        self._notify()
+
+    def canvas_overlays(self) -> list[CanvasOverlaySpec]:
+        return sorted(self._overlays.values(), key=lambda s: (s.order, s.id))
 
     # -- ownership --------------------------------------------------------
     def unregister_owner(self, owner: str) -> None:
@@ -397,6 +495,7 @@ class Registry:
         return (
             self._commands, self._workspaces, self._tabs, self._panels,
             self._regions, self._dialogs, self._decorations, self._marking_menu,
+            self._sketch_tools, self._overlays,
         )
 
     def clear(self) -> None:

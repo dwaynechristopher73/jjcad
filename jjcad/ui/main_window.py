@@ -452,6 +452,12 @@ class MainWindow(QMainWindow):
             self.statusBar().removeWidget(button)
             button.deleteLater()
 
+    def set_status(self, key: str, text: str) -> None:
+        """API 1.6 (``Session.ui.set_status``): a permanent label at the right
+        of the status bar under ``key``; empty text hides it."""
+        self.set_permanent_status(key, text)
+        self.show_permanent_status(key, bool(text))
+
     def show_permanent_status(self, key: str, visible: bool) -> None:
         """Show or hide a permanent status label (created empty if needed)."""
         if key not in self._status_labels:
@@ -473,6 +479,8 @@ class MainWindow(QMainWindow):
     def _on_session_event(self, event: str) -> None:
         if event in ("document", "dirty"):
             self._update_title()
+        elif event == "mode":
+            self.close_popups()  # a mode change closes transient widgets (plan 2.4)
 
     # -- marking menu and command search --------------------------------------
     def show_marking_menu(self, global_pos: QPoint) -> MarkingMenu:

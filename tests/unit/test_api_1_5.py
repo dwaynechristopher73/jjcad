@@ -33,7 +33,7 @@ def reg():
 
 
 def test_api_version_is_1_5():
-    assert API_VERSION == "1.5.0"
+    assert API_VERSION.split(".")[0] == "1" and tuple(int(p) for p in API_VERSION.split(".")) >= (1, 5, 0)
     assert MARKING_MENU_DIRECTIONS == ("n", "ne", "e", "se", "s", "sw", "w", "nw")
 
 
