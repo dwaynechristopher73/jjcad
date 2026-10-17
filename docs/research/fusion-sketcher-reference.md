@@ -1,0 +1,540 @@
+# Fusion sketch environment: behaviour reference for the JJ CAD Phase 2 sketcher
+
+Written 2026-10-17 from Autodesk's public Fusion help, the Fusion blog, the official shortcut list, Autodesk University handouts, Autodesk forum answers (staff replies weighted highest) and third-party tutorials. Everything is paraphrased; no Autodesk text, screenshots or icons are reproduced. Icon glyphs are described in words.
+
+**How to read this.** Each row is a behaviour the JJ CAD sketcher should reproduce. **UNCONFIRMED** marks a behaviour no public source settled, or where sources disagree; build the most likely reading but treat it as a question for Dwayne's hands-on check, not a fact. Section 15 collects every UNCONFIRMED item. Section 16 lists ROADMAP Phase 2 features that have no Fusion equivalent, so Fusion is not the reference for them.
+
+Scope follows `ROADMAP.md` Phase 2: line, arc, circle, ellipse, spline, rectangle, polygon, slot, point, text; offset, trim, extend, fillet, mirror, pattern; the eleven constraints plus Fusion's collinear and curvature; dimensions with expressions and parameters; construction geometry and the sketch palette; snaps.
+
+---
+
+## 1. Entering and exiting a sketch
+
+| Behaviour | Fusion |
+|---|---|
+| Start a sketch | Design workspace, Solid tab, first button of the Create group ("Create Sketch"). Also the bottom wedge of the marking menu. No default key. |
+| Plane pick | After the command starts, the user picks one of the three origin planes, a construction plane, or a planar face of a body. The command waits for that pick. |
+| Shortcut from the modelling environment | Pressing a sketch tool key (L, C, R, …) with no sketch open starts a new sketch, asks for a plane, then opens that tool. |
+| Camera on entry | With the preference "Auto look at sketch" on, the camera turns to face the plane square-on and goes orthographic. Default state of that preference: UNCONFIRMED (user reports suggest on). The Look At button in the palette does the same on demand. |
+| What appears | A contextual **Sketch** toolbar tab (Create, Modify, Constraints, Inspect, Insert, Select groups, **Finish Sketch** at the right end, drawn in the accent colour to signal the temporary mode); the **Sketch Palette** docked on the right; grid, origin and in-plane axes drawn on the plane; a new Sketch node in the Browser under the component's "Sketches" folder (folder name UNCONFIRMED) and a sketch feature in the timeline. Auto-named Sketch1, Sketch2… |
+| Edit an existing sketch | Right-click the sketch in the Browser or the timeline, Edit Sketch. Selecting a sketch (or one of its curves) before Create Sketch edits that sketch instead of making a new one. Double-click on the timeline icon: UNCONFIRMED. |
+| Finish | **Finish Sketch** on the Sketch tab (right end) and in the marking menu's Sketch wedge. No default key; users assign one. Also present in the palette in older builds: UNCONFIRMED for current builds. |
+| Esc with no command | Clears the selection only. It never leaves the sketch. |
+| Starting a 3D tool mid-sketch | Pressing E (Extrude) finishes the sketch and runs Extrude with the sketch's profiles available. Other Solid tools: UNCONFIRMED but likely the same. |
+| Camera on finish | Returns to the pre-sketch view only when "Auto look at sketch" is on (Autodesk support, hedged): UNCONFIRMED. |
+| Empty sketch on finish | Kept in the timeline and Browser (must be deleted by hand). Based on a 2015 report, current builds UNCONFIRMED. |
+| Auto hide | Preference "Auto hide sketch on feature creation" (default on): the first feature that consumes a sketch hides it. A sketch the user re-shows stays shown. |
+| Browser right-click on a sketch (outside edit) | Edit Sketch, Show/Hide Profile, Show Dimensions, Show/Hide Projected Geometry, Show/Hide Construction Geometry, Show/Hide Sketch, Redefine Sketch Plane, Look At. |
+
+---
+
+## 2. Sketch palette, grid, snapping, construction geometry
+
+### 2.1 Palette options
+
+| Option | Effect | Default |
+|---|---|---|
+| Linetype: Normal / Construction / Centerline | Sets the linetype for new geometry, or converts the selection. Construction never bounds a profile. Centerline is dashed but still bounds profiles and serves Revolve and symmetry. | Normal |
+| Look At | Turns the camera to face the sketch plane. | button |
+| Sketch Grid | Show or hide the grid on the plane. | on (UNCONFIRMED) |
+| Snap | Snap the cursor to the grid (grid snap only; object snapping is separate and always on). Snaps to the invisible grid even with the grid hidden. | UNCONFIRMED |
+| Slice | Section away bodies in front of the sketch plane. | off (UNCONFIRMED) |
+| Show Profile | Shade closed profiles; off also disables profile picking and skips the profile computation. | on |
+| Show Points | Show sketch points (endpoints). | on (UNCONFIRMED) |
+| Show Dimensions | Show sketch dimensions while editing. | on (UNCONFIRMED) |
+| Show Constraints | Show constraint badges. Point-to-point coincident badges show only when the point is selected. | on (UNCONFIRMED) |
+| Show Projected Geometries | Show projected geometry. | on (UNCONFIRMED) |
+| Show Construction Geometries | Show construction geometry (newer option). | on (UNCONFIRMED) |
+| 3D Sketch | Lets lines and splines leave the plane and snap to 3D geometry. Off forces every pick onto the plane. Turning it on disables "Auto project edges on reference". | off |
+| Feature Options | Appears only while a create tool is active; switches the tool's sub-type without leaving the command (rectangle, circle, arc, polygon, slot, line types, spline degree). | per tool |
+
+Older builds also carried a Constraints section with Fix/UnFix in the palette.
+
+### 2.2 Grid
+
+- Two independent grids: the **sketch grid** (palette toggle) and the **layout grid** of the navigation bar's Grid and Snaps menu (Layout Grid, Layout Grid Lock, Snap to Grid, Incremental Move, Grid Settings, Set Increments).
+- Grid Settings: **Adaptive** (default: spacing and subdivisions change with zoom) or **Fixed** with a major spacing length and a minor subdivision count.
+
+### 2.3 Object snapping and inference
+
+- There is no AutoCAD-style OSNAP mode set. Hovering near existing geometry shows small blue snap markers (endpoint, midpoint, centre, on-curve, intersection) and dashed blue tracking lines for alignment. Clicking while a marker shows creates the matching constraint (coincident, midpoint, horizontal/vertical, tangent…).
+- Holding **Ctrl** while clicking or drawing suppresses all inference and snapping for that pick (confirmed by Autodesk blog, learn pages and a Strater handout).
+- Holding **Shift** forces a coincident snap to a line or arc midpoint, and in the Line tool makes a line tangent to a clicked circle.
+- Hovering over a curve for a moment adds it to the inference set so parallel and perpendicular hints appear for it.
+- Body edges only snap once projected (manually with P or through the auto-project preferences, section 14).
+
+### 2.4 Construction geometry
+
+- Before drawing: palette Linetype → Construction; everything drawn afterwards is construction.
+- After drawing: select, then palette Construction button, or **X** ("Normal / Construction" in the shortcut list), or marking menu Normal/Construction. Toggles both ways.
+- Drawn dashed. Colour: help and one school say dashed orange, users describe the normal theme colour: UNCONFIRMED.
+- Usable for constraints, dimensions, mirror lines, pattern directions; never a profile boundary.
+
+---
+
+## 3. Visual states
+
+Describe colours by role; JJ CAD picks its own values in `theme.py`.
+
+| State | Look |
+|---|---|
+| Under-constrained curve | Default sketch colour (blue family). Free endpoints are drawn as hollow/white dots; spline interior fit points grey. |
+| Fully constrained curve | Darker/neutral (black in the default environment, white in the grey room). Goes dark per curve as soon as that curve's size and position are fixed, so a sketch is often mixed. |
+| Fixed (Fix constraint) | Green. No separate badge. |
+| Projected geometry | Purple/magenta, locked to its source; cannot be dragged or trimmed until Break Link. Edges auto-projected by "Auto project geometry on active sketch plane" are deliberately not drawn magenta though selectable. |
+| Construction | Dashed (colour UNCONFIRMED, section 2.4). |
+| Closed profile | Translucent light fill (blue family; one source says yellow, probably an old theme: UNCONFIRMED). |
+| Inference glyphs at the cursor | Blue-cyan markers. |
+| Constraint badges | Small light-grey outline pictograms beside the geometry. |
+| Driven dimension | Value in parentheses. |
+| Expression-driven dimension | Value prefixed "fx:". |
+| Conflicting / over-constrained | No red recolouring documented: UNCONFIRMED. Fusion refuses the action instead (section 9.3). |
+| Fully constrained sketch | A red padlock overlays the sketch icon in the Browser (not the timeline). Newer builds show a quarter-circle glyph for a not-fully-constrained sketch. An empty sketch counts as constrained. |
+| Degrees of freedom | No numeric readout anywhere. Users drag geometry to find free DOF. A hidden text command lists under-constrained points and curves. |
+
+---
+
+## 4. Mechanics shared by every tool
+
+| Mechanic | Behaviour |
+|---|---|
+| On-canvas input boxes | While placing geometry, value boxes appear at the cursor (length and angle for a line, width and height for a rectangle, diameter for a circle…). The first box takes typed digits immediately; whether it is visibly highlighted first: UNCONFIRMED. |
+| Tab | Moves focus to the next box. Tab locks a value **only if the user typed it**; a cursor-derived value is deliberately not locked (Autodesk's Jeff Strater). A small padlock appears beside a locked value. |
+| Enter | Commits the typed value; remaining free values follow the cursor until the click. |
+| Typed value = dimension | Any typed value becomes a driving dimension on the new geometry. Clicking without typing leaves the geometry unconstrained. |
+| Click to place | Help phrases every tool as "enter values, then click to place". |
+| Esc mid-command | Exits the tool. Completed entities stay; the rubber-band entity in progress is discarded. One Esc, not two. Whether Esc first clears a typed-but-uncommitted entry: UNCONFIRMED. |
+| Tool repeat | Create tools stay active for the next entity (another circle, another rectangle, another dimension) until Esc, Enter, or another tool. Dialog tools (Fillet, Offset, Mirror, Scale, Move/Copy, patterns) are one-shot: OK closes them. |
+| Enter with nothing typed | Ends the tool (help: "press Enter to finish"). |
+| Repeat last | Top wedge of the marking menu ("Repeat <command>"). Spacebar as repeat: UNCONFIRMED. |
+| Navigation mid-command | Wheel zoom, middle-drag pan and Shift+middle orbit all work without leaving the command. |
+| Sub-type switch mid-command | Palette Feature Options (section 2.1). |
+| Marking menu while a command runs | Left wedge Cancel, right wedge OK. |
+| Undo granularity | Ctrl+Z undoes the last sketch action; per-entity granularity UNCONFIRMED. |
+
+---
+
+## 5. Create tools
+
+Keys from the official shortcut list: L Line, R 2-Point Rectangle, C Center Diameter Circle, P Project, D Sketch Dimension, X Normal/Construction, T Trim, O Offset, M Move/Copy, I Measure. No other create tool has a key.
+
+### 5.1 Line (L)
+
+| Click | Result |
+|---|---|
+| 1 | First endpoint. Boxes: length, angle. |
+| 2…n | Each click in empty space ends a segment and starts the next from that point (chain). |
+| Press-and-drag from the last endpoint | Tangent arc instead of a line; release places the arc end. Moving the cursor to the other side of the previous segment flips the arc. The chain continues with lines from the arc end. |
+| Click the chain's start point | Closes the profile; the chain ends. |
+| Click onto existing geometry or a point | Snaps (coincident), ends the chain; the tool stays active for a new first point (Strater). |
+| Green check mark at the current endpoint, or double-click | Ends the chain, stays in Line. |
+| Esc | Exits the tool. |
+
+- Inferred: coincident on snaps, horizontal/vertical when near an axis, perpendicular when press-dragging away from an existing edge. The line-to-arc transition writes a tangent constraint: strongly implied, UNCONFIRMED by text.
+- Hazard to reproduce faithfully (and the complaint to avoid): a tiny mouse move during a click reads as press-drag and spawns a stray short segment. Use a drag threshold.
+
+### 5.2 Rectangle
+
+| Mode | Click 1 | Click 2 | Click 3 | Boxes |
+|---|---|---|---|---|
+| 2-Point (R) | corner | opposite corner | — | width, height |
+| 3-Point | corner | second corner (sets width and rotation) | height point | distance 1, distance 2 |
+| Center | centre | corner | — | width, height |
+
+- Center Rectangle result (Strater): 4 sides, 2 construction diagonals through a centre point, 5 points, parallel/perpendicular/horizontal constraints and coincidents, plus the two typed dimensions. No symmetric constraint (UNCONFIRMED as a rule).
+- 2-Point and 3-Point constraint sets: UNCONFIRMED (expect H/V + perpendicular for 2-Point; perpendicular/parallel only for 3-Point).
+
+### 5.3 Circle
+
+| Mode | Sequence | Box |
+|---|---|---|
+| Center Diameter (C) | centre, then (type diameter or) click | diameter |
+| 2-Point | two diameter points | diameter |
+| 3-Point | three circumference points | none |
+| 2-Tangent | pick two lines, then a point (or type radius) | radius |
+| 3-Tangent | pick three lines; circle created | none |
+
+- Tangent modes write tangent constraints: implied, UNCONFIRMED by text. Whether 2-Tangent accepts arcs as well as lines: UNCONFIRMED.
+
+### 5.4 Arc
+
+| Mode | Click 1 | Click 2 | Click 3 | Box |
+|---|---|---|---|---|
+| 3-Point | endpoint | other endpoint | point on the arc | chord length |
+| Center Point | centre | first endpoint (sets radius) | second endpoint (or type angle) | angle |
+| Tangent | endpoint on an existing curve | end point (or type radius) | — | radius |
+
+- Tangent Arc requires its first point to sit on existing geometry; a tangent constraint results.
+- Center Point sweep direction (CW/CCW) rule and whether 3-Point's bulge preview updates live: UNCONFIRMED (expected: follows cursor travel; yes).
+
+### 5.5 Polygon
+
+| Mode | Sequence |
+|---|---|
+| Circumscribed | centre → type radius (edge midpoints on this circle) → Tab → sides → move to orient → click |
+| Inscribed | centre → type radius (vertices on this circle) → Tab → sides → orient → click |
+| Edge | first edge point → length → Tab → angle → click second point → sides → move to choose the side → click |
+
+- Result carries a single composite **polygon constraint** (an API object since 2016) rather than a construction circle plus equal constraints: likely, UNCONFIRMED from help text. Users report no way to re-add it to loose lines; one report of right-click the polygon badge → Edit Polygon to change the side count (not reproduced by others).
+
+### 5.6 Ellipse
+
+Centre → first-axis endpoint (length, Tab, angle) → a point on the ellipse or typed second axis length → repeat; Enter ends.
+
+### 5.7 Slot
+
+| Mode | Clicks | Boxes |
+|---|---|---|
+| Center to Center | arc centre A, arc centre B, width point | distance, angle, width |
+| Overall | outer end A, outer end B, width point | overall length, angle, width |
+| Center Point | slot centre, one arc centre, width point | half-length, angle, width |
+| 3-Point Arc | centre A, centre B, point on the arc, width point | distance, width |
+| Center Point Arc | arc centre, one end centre (radius), other end centre (angle), width | radius, angle, width |
+
+### 5.8 Spline
+
+| Mode | Sequence | Finish |
+|---|---|---|
+| Fit Point | click through-points one per click; a thin preview shows how the next point reshapes the curve | click the start point (closed), or the green check beside the last point; Enter ends the tool |
+| Control Point | optionally set degree 5 (default) or 3 in the palette; click control polygon points | green check; Enter ends |
+
+- Esc behaviour in splines: UNCONFIRMED (help names only the check and Enter).
+- Fit-point splines get tangent and curvature handles on selection (drag the handle ends); control-point splines have none.
+- Right-click on a spline: Open/Close Spline (fit point), Insert Spline Fit Point, Insert Spline Control Point, Toggle Curvature Display (comb) with density and scale settings; right-click a handle: Activate/Deactivate Curvature Handle.
+- Degree cannot exceed points − 1; a degree-5 spline finished after 4 points is degree 3. Changing degree adds or removes control points.
+- Start a spline by press-dragging from a line/arc endpoint: tangent constraint forms when the spline completes.
+
+### 5.9 Conic curve
+
+Start, end, apex, then drag or type Rho (0 < Rho < 1). Low Rho is elliptical, 0.5 parabolic, high hyperbolic (thresholds as Fusion documentation: UNCONFIRMED).
+
+### 5.10 Point
+
+Click to place; snapping gives coincident; repeats until Enter (Esc UNCONFIRMED but assumed). Points are construction geometry (hole centres, plane and axis references).
+
+### 5.11 Text
+
+- Type: **Text** or **Text On Path**. Text: two clicks for opposite corners of a frame (not a drag), rotate by manipulator or angle box; clicking a snap point on the frame moves the rotation pivot. Dialog: text string (quoted; parameters can be concatenated with +), font, bold/italic, height, character spacing %, flip H/V, horizontal and vertical alignment. A text model parameter is created on OK.
+- Text On Path: pick a sketch curve; above/below; Fit to Path spreads letters evenly; updates with the path. Also right-click a curve → Text On Path.
+- The frame is sketch geometry: it can be dimensioned and constrained.
+- Explode Text (right-click) converts to fixed ordinary geometry; the text is no longer editable.
+- Un-exploded text is directly selectable as an Extrude profile. Whether letters take part in ordinary profile detection with surrounding geometry: UNCONFIRMED. Older single-click placement: UNCONFIRMED.
+
+---
+
+## 6. Modify tools
+
+General pattern: Trim, Extend and Break are hover-preview, click-commit, stay active until Enter/Esc. Fillet, Offset, Scale, Move/Copy, Mirror and the patterns open a small dialog and are one-shot (OK closes). Mirror and the patterns sit in **Create**, not Modify.
+
+### 6.1 Fillet
+
+- Pick curve 1 → pick curve 2 (preview appears once the cursor is over the second valid curve, initial radius proportional to the smaller curve) → drag the radius handle or type the radius → Enter.
+- Result: arc + two tangent constraints + two coincidents + a radius dimension; the lines are trimmed back to the arc.
+- Fails when a line crosses a full circle (trim first). Parallel lines and picking a corner vertex instead of two curves: UNCONFIRMED (likely rejected / likely not supported). Control-point splines of degree 3 do not get the tangent constraints.
+
+### 6.2 Trim (T)
+
+- Hover: the portion that would be removed highlights red. Click: removed to the nearest **extended** intersections. Press-and-drag across several segments trims each one in a stroke. Enter ends; Esc also ends (UNCONFIRMED in help, standard).
+- No intersection: the whole curve is deleted (an isolated circle vanishes).
+- Lines meeting only at endpoints cannot be trimmed. Geometry in other sketches must be projected first. Projected (linked) geometry cannot be trimmed until Break Link.
+- Dimensions and offset constraints on the trimmed entity are removed (user report, unanswered by staff).
+
+### 6.3 Extend
+
+- Hover near the end to extend: the extension previews red. Click accepts; extends to the nearest extended intersection; nothing happens with no boundary. Chaining to the next boundary on a second click: UNCONFIRMED.
+
+### 6.4 Break
+
+- Hover shows where the curve will split; click splits at its intersections with other curves (a crossed circle becomes arcs). Breaking at an arbitrary point without crossing geometry: UNCONFIRMED (one report suggests not). Shift-click selects several.
+
+### 6.5 Offset (O)
+
+- Dialog opens → click a curve, chain or profile (whole connected chain auto-selected; "Chain Selection" checkbox in the older dialog) → Direction: One Side / Two Sides / Symmetric (late-2024 dialog) → type distance or drag the handle → OK. A negative distance or the Flip button changes side; the side cannot be flipped by editing the dimension later.
+- Result: offset curves + an offset distance dimension + an **offset constraint badge** linking copy to source. Delete the badge to detach completely; delete only the dimension to keep the link but free the distance; right-click the badge → Add Offset Dimension to restore it. Edit by double-clicking the dimension.
+- One connected chain per command; separate loops need separate commands. Chain selection breaks across linked projected curves (untick Projection Link). Near an ellipse's axes the result is a true ellipse, elsewhere an equidistant oval. Offsetting construction geometry: UNCONFIRMED.
+
+### 6.6 Sketch Scale
+
+Pick entities → pick the scale centre point → type a factor or drag the handle → OK/Enter. Dialog field labels: UNCONFIRMED.
+
+### 6.7 Move/Copy (M)
+
+- Dialog: Move Object (Sketch Objects when in a sketch), Move Type (Free Move, Translate, Rotate, Point to Point, Point to Position), Set Pivot, Create Copy. A manipulator (arrows, rotate rings) appears on the selection.
+- Constraints are honoured for Translate (same as drag). **Rotate removes constraints that would forbid the rotation** (by design, Autodesk engineering); constraints between members of the selection are kept.
+- Moving part of an under-constrained sketch distorts it; window-select everything to move intact.
+
+### 6.8 Delete
+
+- Del key or marking menu on selected entities. Attached constraints and dimensions go with the entity: UNCONFIRMED by docs, consistent with trim behaviour.
+- Delete a constraint: with Select active, click the badge, Del (or right-click → Delete). Badges may hide until the curve is hovered/selected; symmetry badges can sit far from the entities. A constraint cannot be suppressed, only deleted. Point-to-point coincident has no badge: select the point, right-click → Delete Coincident.
+- Delete a dimension: select it, Del. Users often hit the dimension when aiming for a badge; keep badge hit-boxes generous.
+
+### 6.9 Direct drag (no tool active)
+
+- Left-drag an under-constrained curve or point: the solver moves it honouring constraints. Dragging a line or a point stretches that element (the rectangle deforms) rather than translating the shape; Move/Copy translates.
+- Fully constrained geometry does not move. An endpoint coincident with the origin cannot be dragged away.
+- Circle edge drag (radius) vs centre drag (translate): UNCONFIRMED for Fusion.
+
+---
+
+## 7. Mirror, patterns, project/include
+
+| Tool | Sequence | Result |
+|---|---|---|
+| Mirror (Create) | dialog → select objects → click Mirror Line selector → pick a straight line (normal or construction; curves rejected) → OK | copies linked by **symmetry constraints** to the originals (help overview states it; the mirror page does not). Fit-point splines mirror best as points + handles. |
+| Rectangular Pattern | dialog → objects → optional Direction 1/2 geometry → Distance Type Extent or Spacing → per direction Quantity, Distance, One Direction or Symmetric → OK | copies tied to the seed by a **pattern constraint** (badge beside the original; double-click to edit). Per-copy checkboxes suppress instances. |
+| Circular Pattern | dialog → objects → Center Point → Angular Spacing Full / Angle / Symmetric → Quantity → OK | same; badge at the centre. |
+| Project (P) | project outside geometry onto the plane. Filter: Specified Entities (faces, edges, points) or Bodies (closed profiles). **Projection Link** on = associative, off = static copy. | purple, locked geometry (section 3). Right-click → Break Link makes it ordinary. |
+| Intersect | geometry where it pierces the sketch plane; Specified Entities or Bodies (section profile) | as above |
+| Include 3D Geometry | brings 3D faces/edges/points in as 3D sketch curves | — |
+| Project To Surface | pick target faces, then curves/edges/points; needs a receiving sketch; associative | — |
+| Intersection Curve | 3D curve from a sketch curve against other curves or faces; the two cannot share a sketch | — |
+
+- Pattern copies deliberately do not inherit the seed's own constraints and dimensions (Autodesk support: avoids conflicts). To free them, select the pattern badge and delete the pattern constraint. Patterns do not fully carry spline handles.
+- Whether the projection lock is an explicit Fix badge or an internal link: UNCONFIRMED (no badge in sources; treat as internal).
+
+---
+
+## 8. Selection inside a sketch
+
+- Click selects; **Ctrl** toggles add/remove; **Shift** adds only. (Fusion's convention; JJ CAD Phase 1 already uses Ctrl.)
+- Window select (key 1): left-to-right = fully enclosed; right-to-left = crossing. Freeform (key 2): clockwise enclosed, counter-clockwise crossing. Paint (key 3): drag across items. Matches Phase 1's box-selection semantics.
+- Selection filters include Sketch Curves, Sketch Points, Sketch Profiles; "Select Through" lets window/freeform take hidden objects. Clicking inside a shaded region selects the smallest bounded profile region; selecting a whole bounded contour is a filter option ("Select By Boundary").
+- Valid picks highlight on hover. Pick priority point over curve: UNCONFIRMED (Phase 1 already uses vertex > edge > face; keep it).
+- Pre-select then right-click shows only the constraints valid for the selection (line + circle offers Fix/UnFix and Tangent only).
+
+---
+
+## 9. Constraints
+
+### 9.1 General
+
+- Sketch tab → **Constraints** panel; present only while editing a sketch. **No constraint tool has a default key.** The only key is Shift (midpoint snap) while drawing.
+- Click sequence: tool → cursor shows the tool's pictogram → pick entity 1 → pick entity 2 (→ pick the axis line for Symmetry). Geometry snaps into the relation and a grey badge appears.
+- Tool persistence: the Drawing-workspace help says the tool stays live for more pairs, another constraint type can be chosen while it runs, and Esc exits. Same UI in Design sketches, so treat as the rule (UNCONFIRMED for Design specifically).
+- Equal copies the size of the **first** picked entity onto the others.
+- Removal: click badge → Del, or right-click badge → Delete. Ctrl+click removal: UNCONFIRMED (no source).
+
+### 9.2 Table
+
+| Constraint | Accepts | Picks | Toolbar glyph (words) | Canvas badge (words) |
+|---|---|---|---|---|
+| Horizontal/Vertical | one line, or two points | 1 (or 2) | short bar with tick marks (ruler stub) | small rounded box with a comb of ticks; horizontal on H lines, rotated on V lines |
+| Coincident | point–point; point–curve | 2 | dot at the corner of an L | point-on-curve: L elbow with a dot; **point–point: no badge** (free endpoints show as white dots) |
+| Tangent | curve + line or curve | 2 | circle grazed by a slanted line | small circle with a grazing stroke, one per entity near the tangent point |
+| Curvature (G2) | spline + adjoining curve, end to end | 2 | two curves meeting at a dot with a slanted stroke | two short arcs leaving a dot |
+| Equal | lines with lines; arcs/circles with arcs/circles | 2+ | equals sign | two stacked bars beside each member |
+| Parallel | two lines | 2 | two slanted parallel bars | two short slanted strokes beside each line |
+| Perpendicular | two lines | 2 | T shape | small T beside each line |
+| Fix/UnFix | any point or curve | 1 | padlock | none; geometry turns green. Same tool on green geometry unfixes. |
+| Midpoint | point + line/arc | 2 | outlined triangle | small outlined downward triangle at the midpoint |
+| Concentric | 2+ arcs/circles/ellipses | 2+ | bullseye | small nested circles near the shared centre |
+| Collinear | 2+ lines | 2+ | slanted line with a short parallel segment | slanted stroke with tiny end ticks beside each line |
+| Symmetry | two entities + an axis line (normal or construction) | 3 | two facing square brackets with a dashed centre line | bracket pair beside each mirrored entity and one on the axis; can sit far from the entities |
+
+Horizontal/Vertical picks whichever axis the line (or point pair) is nearer.
+
+### 9.3 Auto-inferred constraints and over-constraint
+
+- Inferred while drawing: horizontal, vertical, coincident (snaps and line-to-line chaining), perpendicular, parallel, concentric, midpoint (Shift forces), tangent when continuing from an arc (tangent by text source: UNCONFIRMED). Cursor glyphs are the same pictograms as the badges, blue-cyan: UNCONFIRMED in detail.
+- Ctrl suppresses inference for that pick. There is **no preference to turn inference off** (two archived requests).
+- The line-end-to-line-end coincident of a chain is the one constraint that never shows a badge.
+- **Dimensions that would over-constrain are not refused**: Fusion warns and creates the dimension as **driven** (parenthesised). Exact dialog text and buttons: UNCONFIRMED.
+- **Geometric constraints that conflict are refused** with a warning dialog ("sketch geometry over-constrained" in substance; users complain it names no culprit). When an edit makes existing constraints unsolvable the message is in substance "failed to solve; delete or modify one of the following constraints/dimensions". Exact texts: UNCONFIRMED.
+- Fixing geometry that already carries driving dimensions does not convert them to driven; the next solve fails.
+- Projected geometry cannot take driving constraints or dimensions; break the link first.
+
+---
+
+## 10. Dimensions and parameters
+
+### 10.1 Sketch Dimension (D)
+
+One smart tool; Sketch tab → Create → Sketch Dimension; also in the marking menu. No dialog: everything is on-canvas (explicit statement UNCONFIRMED, consistent with every source). Stays active until Esc or another tool.
+
+| Pick | Dimension | Placement rule |
+|---|---|---|
+| one line | linear | cursor zone chooses: roughly perpendicular to the line → aligned (true length); into the horizontal or vertical zone → H or V extent. For a nearly axis-aligned line the aligned zone is very small (Autodesk engineering). |
+| two points | linear | same zones |
+| point + line | perpendicular distance | standard; by text UNCONFIRMED |
+| two parallel lines | distance | — |
+| two non-parallel lines | angle | text position picks which of the four quadrants (API doc for the same object) |
+| circle | diameter (default) | right-click → Radius/Diameter toggles |
+| arc | radius (default) | same |
+| line/point + circle/arc | to the centre by default | right-click **before** picking the circle → Pick Circle/Arc Tangent measures to the edge (an X marks the tangent point); Pick Circle/Arc Center switches back |
+
+- Right-click while placing (before the placement click only): Radius/Diameter; Driven/Driving; Pick Circle/Arc Center; Pick Circle/Arc Tangent; Aligned/Horizontal/Vertical lock; Diameter mode for dimensions to a centreline (shows double the measured value; Fusion stores half the typed value). After placement these cannot be changed; delete and recreate.
+- Value entry: after the placement click an on-canvas text box opens; type a value, another dimension's name (click that dimension to insert it) or an expression; **Enter** accepts. Whether the current value is pre-selected and whether Esc keeps the measured value: UNCONFIRMED. Preference **Edit dimension when created** controls whether the box opens at once.
+- Keyboard focus: the box takes typed digits immediately after placement. Whether a tool letter typed while the box is focused goes into the box rather than launching the tool: UNCONFIRMED by source. JJ CAD already has `TextEntryGuard` for this; STATUS.md requires the dimension and parameter fields to re-run that check.
+- Preference **Scale entire sketch on first dimension**: the first dimension placed rescales the whole sketch proportionally and refits the view if it leaves the screen.
+
+### 10.2 Editing
+
+- Double-click the text to reopen the box; works inside the sketch and, when the sketch's dimensions are shown (Browser right-click → Show Dimensions, saved with the file), from the model workspace.
+- Drag the text to reposition (universally assumed; text source UNCONFIRMED). Del removes.
+
+### 10.3 Driven vs driving
+
+- Driven = reference: parenthesised, recomputed, read-only (greyed in the parameters dialog), referenceable by other expressions and features but not inside Tangent or Offset dimensions.
+- Made driven automatically on over-constraint, by right-click Driven during creation, or later by right-click → Toggle Driven. Right-click → Toggle Driving converts back once the conflict is gone. Toggling a driving dimension whose expression references others to driven flattens it to a static value that toggling back does not restore.
+
+### 10.4 Expressions, parameters, units
+
+- Operators `+ - * / ^ %`, parentheses, `;` between function arguments; sin, cos, tan and inverses, hyperbolics, sqrt, exp, pow, ln, log, floor, ceil, round, abs, sign, max, min, random, `if(test; a; b)`, and/or/not; constants PI, E, Gravity, SpeedOfLight.
+- Unit suffixes accepted (mm, cm, m, in or `"`, ft, yd, mil, micron, deg, rad, grad, …); a typed unit converts to the document unit for display. `3/8 in` is ordinary division of a unit value (explicitly documented: UNCONFIRMED). Bare numbers are read in document units (UNCONFIRMED on the help page, assumed everywhere).
+- Model dimensions auto-name **d1, d2, …**; reference by typing the name or clicking the dimension. **`Name=value`** or **`Name=expression`** typed in the box creates a named parameter and adds it to Favorites.
+- Label shows the **value only**; an expression-driven dimension is prefixed **fx:** and the expression shows on hover. No value/name/expression display preference exists (archived request).
+- Display units come from Document Settings; Preferences → Unit and Value Display: distance and angle precision, hide trailing zeros with minimum digits, decimal separator, scientific-notation thresholds, unit symbols on/off, foot-inch and degree formats.
+
+### 10.5 Change Parameters (Modify → Change Parameters)
+
+- Sections: **Favorites** (filter icons, search), **User Parameters** (+ opens Name, Unit incl. Text and No unit, Expression, Comments; Value computed), **Model Parameters** grouped per component → feature/sketch, each dimension by d-name with Unit, Expression, Value, Comments.
+- Click a Name cell to rename; every referencing expression updates. Expression and Comments editable; driven dimensions greyed in parentheses.
+- **Automatic Compute** (default on) recomputes as you edit; off batches until Apply/OK. Sort by column or in timeline order. CSV export/import of user parameters.
+- Name characters: letters, digits, `_`, `"`, `$`, `°`, `µ`.
+
+---
+
+## 11. Keyboard shortcuts inside a sketch
+
+| Key | Action | Status |
+|---|---|---|
+| L / R / C / D / P / X / T / O / M / I | Line / 2-Point Rectangle / Center Diameter Circle / Sketch Dimension / Project / Normal-Construction / Trim / Offset / Move-Copy / Measure | confirmed (official list) |
+| S | command search ("shortcuts toolbox") | confirmed |
+| E | Extrude: finishes the sketch and starts Extrude | confirmed |
+| 1 / 2 / 3 | Window / Freeform / Paint selection mode | confirmed |
+| Shift (held) | midpoint coincident snap; tangent line to a clicked circle in Line | confirmed |
+| Ctrl (held) | suppress inference and snapping | confirmed |
+| Esc | exit the current tool (discard the rubber-band entity); clear selection; never leaves the sketch | confirmed |
+| Enter | commit value / finish tool | confirmed |
+| Tab | next input box; locks only typed values | confirmed |
+| Shift+Tab | previous box | UNCONFIRMED |
+| Del (Backspace on Mac) | delete selection | confirmed |
+| Ctrl+Z / Ctrl+Y | undo / redo | confirmed |
+| Middle-drag / wheel / Shift+middle | pan / zoom / orbit | confirmed |
+| Spacebar | repeat last | UNCONFIRMED (one tutorial only) |
+| Finish Sketch, Fillet, Extend, Break, Scale, Mirror, any constraint | no default key | confirmed |
+
+JJ CAD Phase 1 already binds Ctrl+1…7 views, F2/F3/F4 navigation, Ctrl+/ shortcut list; none clash with the sketch letters.
+
+---
+
+## 12. Right-click marking menu inside a sketch
+
+- Structure: first-level ring of 8 wedges; a second-level ring opens from the bottom wedge; a vertical context list sits below the ring. Dismiss by clicking the centre, clicking outside, or Esc. Gesture: right-press, flick toward a wedge, release.
+- Design workspace, nothing selected, outside a sketch: Repeat <last> (N), Press Pull, Redo (E), Hole, Sketch (S), Move/Copy, Undo (W), Delete. Phase 1 already has Repeat Last at N, Redo at E, Undo at W, Delete at S.
+- Second-level **Sketch** ring (from the bottom wedge): Finish Sketch, 2-Point Rectangle, Fit Point Spline, Project, Line, Offset, Sketch Dimension, Center Diameter Circle.
+- While a command runs: left wedge Cancel, right wedge OK.
+- Context list: Pan/Zoom/Orbit, Isolate, workspace switch, user shortcuts, plus selection-dependent entries.
+- With a sketch entity selected the context items include Normal/Construction, Normal/Centerline, Fix/UnFix, Delete, Sketch Dimension, Break Link (projected geometry), Toggle Driven/Driving (dimensions), Move/Copy, Text On Path (curves), spline items (section 5.8), Add Offset Dimension (offset badge), Delete Coincident (points). Exact ring layout with an entity selected: UNCONFIRMED. Trim, Extend, Look At, Edit Sketch Dimension as ring items: UNCONFIRMED.
+
+---
+
+## 13. Preferences that change sketch behaviour (Preferences → General → Design)
+
+| Preference | Effect | Default |
+|---|---|---|
+| Auto look at sketch | camera faces the plane on entry (and restores on finish, UNCONFIRMED) | UNCONFIRMED (likely on) |
+| Auto hide sketch on feature creation | first consuming feature hides the sketch | on |
+| Auto project edges on reference | referencing an unprojected model edge while drawing projects it (magenta); only when looking normal to the plane in orthographic; disabled by 3D Sketch | UNCONFIRMED (likely on) |
+| Auto project geometry on active sketch plane | projects the boundary edges of the face the sketch sits on; not drawn magenta; no Break Link offered | UNCONFIRMED |
+| Allow 3D sketching of lines and splines | same as the palette 3D Sketch toggle | off |
+| Edit dimension when created | opens the value box right after placing a dimension | UNCONFIRMED (likely on) |
+| Scale entire sketch on first dimension | first dimension rescales the sketch | UNCONFIRMED |
+
+---
+
+## 14. Behaviours that are easy to get wrong
+
+Each of these makes a sketcher feel unlike Fusion if missed.
+
+1. **Esc is one press.** It exits the tool and discards only the in-progress rubber-band entity. It does not finish the sketch and does not undo completed entities.
+2. **Create tools repeat; dialog tools do not.** Circle, rectangle, dimension, point, constraint tools keep running until Esc/Enter. Fillet, Offset, Mirror, Scale, Move/Copy, patterns close on OK.
+3. **Line chains end four ways** (section 5.1): close onto the start, snap onto existing geometry, green check or double-click (stay in Line), Esc (leave Line). Press-drag from the last point is a tangent arc; protect against accidental drags with a slop threshold.
+4. **Typing a value makes a dimension; clicking does not.** The input box takes keystrokes with no click. Tab locks only typed values.
+5. **Dimension over-constraint degrades to driven; constraint over-constraint is refused.** Never silently accept either (ROADMAP pass criterion agrees).
+6. **No DOF count, no red geometry.** Feedback is per-curve colour (free vs fixed), green for Fix, purple for projected, and a Browser padlock when the sketch is fully constrained.
+7. **Ctrl suppresses inference; Shift forces midpoint.** Ctrl is also add/remove for selection; Shift is add-only.
+8. **Crossing selection exists**: right-to-left window selects what the box touches (Phase 1 already does this).
+9. **Point-to-point coincident has no badge.** Free endpoints are drawn as hollow dots; a joined chain shows nothing. Deleting that constraint is a right-click action on the point.
+10. **Horizontal/Vertical is one tool** that picks the nearer axis; it also accepts two points.
+11. **Equal takes the first pick's size.**
+12. **Dimension type is chosen by the picks and the cursor zone**, with right-click overrides available only before the placement click.
+13. **Offset, Mirror, patterns and projections leave live links** (offset badge, symmetry constraints, pattern constraint, projection link) that the user removes by deleting the badge or breaking the link; pattern copies do not inherit the seed's constraints.
+14. **Rotate in Move/Copy drops constraints that block it; Translate honours them.**
+15. **Trim deletes an isolated curve outright** and works by press-drag across many segments.
+16. **The timeline shows no constrained-state indicator; the Browser does.**
+17. **Finish Sketch and the constraint tools have no default keys**; starting a 3D tool (E) finishes the sketch implicitly.
+18. **Dimension and parameter text fields must swallow tool letters** while focused (Phase 1's `TextEntryGuard` rule; UNCONFIRMED as Fusion behaviour but expected).
+
+---
+
+## 15. UNCONFIRMED register
+
+Verify these against a live Fusion install during the Phase 2 hands-on checks; until then build the stated expectation.
+
+| # | Item | Expectation to build |
+|---|---|---|
+| U1 | Default state of "Auto look at sketch"; whether Finish restores the pre-sketch camera | on; restore when on |
+| U2 | Browser folder literally named "Sketches"; double-click on timeline icon edits | yes; yes |
+| U3 | Finish Sketch present in the palette in current builds | tab only |
+| U4 | Other Solid tools besides E auto-finish the sketch | yes |
+| U5 | Empty sketch kept on finish (current builds) | kept |
+| U6 | Palette defaults: Sketch Grid, Snap, Slice, Show Points/Dimensions/Constraints/Projected/Construction | grid on, snap off, slice off, shows on |
+| U7 | Construction line colour (dashed orange vs theme colour); profile fill colour family | dashed in a distinct muted colour; light blue fill |
+| U8 | Red/other recolouring of conflicting geometry | none; dialog only |
+| U9 | First input box visibly highlighted; Esc clears a typed uncommitted value before exiting | highlighted; Esc exits |
+| U10 | Spacebar repeats last command; Shift+Tab reverses box focus | no; yes |
+| U11 | Undo granularity per entity | per committed action |
+| U12 | Line→arc transition writes a tangent constraint; 2-/3-Tangent circles write tangent constraints | yes; yes |
+| U13 | 2-Point and 3-Point rectangle constraint sets; Center Rectangle has no symmetric | H/V + perpendicular; perpendicular only; correct |
+| U14 | Polygon = single composite constraint vs construction circle + equals | composite constraint |
+| U15 | Center Point Arc sweep rule; 3-Point Arc live bulge preview | follows cursor; live |
+| U16 | Esc in spline and point tools | exits tool |
+| U17 | Conic Rho thresholds as Fusion documentation | 0.5 parabola |
+| U18 | Text letters in general profile detection; older single-click text placement | yes; drop |
+| U19 | Fillet on parallel lines; fillet by picking a corner vertex | reject; two curves only |
+| U20 | Esc exits Trim; Extend chains on repeated clicks; Break at an arbitrary point | yes; yes; no |
+| U21 | Offsetting construction geometry; Scale dialog field labels | allowed; Entities/Point/Scale Factor |
+| U22 | Deleting an entity removes its constraints and dimensions; drag circle edge = radius, centre = move | yes; yes |
+| U23 | Pick priority point over curve in a sketch | point first |
+| U24 | Constraint tools stay active in Design sketches; Ctrl+click removes a constraint | yes; no |
+| U25 | Tangent inference by text source; cursor glyph set | yes; same pictograms |
+| U26 | Exact over-constraint dialog texts and buttons | plain-English equivalents |
+| U27 | Point+line dimension by text; dimension text pre-selected on open; Esc keeps measured value; letter keys type into the focused box | yes to all |
+| U28 | Drag dimension text to reposition | yes |
+| U29 | `3/8 in` and bare numbers in document units as documented | yes |
+| U30 | Sketch Dimension has no dialog | no dialog |
+| U31 | Defaults of Auto project edges on reference / on active sketch plane / Edit dimension when created / Scale on first dimension | on / on / on / off |
+| U32 | Projection lock is an internal link, not a Fix badge | internal |
+| U33 | Marking-menu ring layout with an entity selected; Trim/Extend/Look At as ring items | context list only |
+
+---
+
+## 16. ROADMAP Phase 2 items with no Fusion equivalent
+
+These are JJ CAD decisions, not Fusion behaviours to copy:
+
+- **Degrees-of-freedom display** (ROADMAP): Fusion has none. JJ CAD's DOF count is an addition; keep Fusion's colour cues too.
+- **AutoCAD-style command line with typed aliases** (ROADMAP, optional): Fusion has only the S search box. Keep S behaviour; the command line is extra.
+- **Over-constraint detection "flagged, never silently wrong"**: Fusion's behaviour (section 9.3) satisfies this; the UNCONFIRMED dialog texts can be written fresh in plain English.
+- **DXF/SVG import and export**: Fusion's Insert DXF/SVG is outside this document's scope.
+- **Ellipse constraints**: Fusion offers concentric on ellipses; tangent/equal on ellipses are not documented.
+
+---
+
+## 17. Sources
+
+Autodesk help (static pages under `help.autodesk.com/cloudhelp/ENU/Fusion-Sketch/files/`): SKT-CREATE-LINES, -RECTANGLES, -CIRCLES, -ARCS, -POLYGONS, -ELLIPSE, -SLOTS, -SPLINES, -CONIC-CURVE, -POINT, -TEXT, SKT-EXPLODE-TEXT, SKT-CREATE-MIRROR, -RECTANGULAR-PATTERN, -CIRCULAR-PATTERN, SKT-SKETCH-CREATE-PROJECT-INCLUDE, SKT-INCLUDE-3D-GEOMETRY, SKT-SKETCH-MODIFY-TOOLS, SKT-ADD-FILLETS, SKT-TRIM-EXTEND, SKT-BREAK, SKT-OFFSET, SKT-SCALE, SKT-CONSTRAINTS, SKT-CONSTRAIN-* (all twelve), SKT-FULLY-DEFINE-CONSTRAIN-SKETCH, SKT-CREATE-DIMENSIONS, SKT-SKETCH-CREATE-DIMENSIONS, SKT-CONSTRUCTION-GEOMETRY, SKT-3D-SKETCH, SKT-CREATE-3D-SKETCH, SKT-FINISH-SKETCH, the Sketch Palette reference (GUID-4183A4B7), Edit a sketch (GUID-0EEF7073), point coincidence (GUID-685B9D79); `Fusion-Model/files/`: SLD-USE-MOVE-COPY, SLD-MOVE-COPY-GEOMETRY, SLD-SELECTION, SLD-SELECTION-MODES, SLD-MODIFY-PARAMETERS, SLD-MODIFY-CHANGE-PARAMETERS, DSN-REF-PARAMETERS-UNITS, parameters reference (GUID-76272551); `Fusion-Drawing/files/DWG-SKETCH-CONSTRAIN`; `Fusion-GetStarted/files/` marking menu reference (GUID-6514ABC1) and preferences reference (GUID-878489CD); Fusion API pages: FusionProductPreferences, core_UnitAndValuePreferences, SketchDimensions_addAngularDimension, PolygonConstraint, fusion_CircularPatternConstraint, SketchConicCurve_rhoValue, SketchLines_addTwoPointRectangle, SketchLines_addCenterPointRectangle.
+
+Autodesk shortcut list: https://www.autodesk.com/shortcuts/fusion-360
+
+Autodesk blog: fusion-360-sketch-environment; fusion-sketches; fusion-360-sketch-fundamentals; how-to-create-and-modify-sketch-geometry-in-fusion-360; how-to-switch-between-sketching-modeling-environments-keyboard-shortcuts; fusion-360-tech-tip-sketching; how-to-project-geometry-onto-a-sketch-plane-in-fusion; view-edit-sketch-dimensions-autodesk-fusion; sketching-basics-in-autodesk-fusion; return-of-the-dimensions; sketch-dimensions-autodesk-fusion; dimensions-in-sketches-fusion; mastering-sketch-constraints-autodesk-fusion-tutorial; how-to-edit-a-sketch-dimension-in-fusion-360; arc-dimensioning-autodesk-fusion; quick-tip-sketching-tangent-arcs; sketch-control-point-splines-faq (all under https://www.autodesk.com/products/fusion-360/blog/).
+
+Autodesk knowledge articles: How to edit your grid spacing; Grid changes its spacing after zooming; Cannot snap to objects when sketching; Cannot select edges to offset.
+
+Autodesk University handout MFG121944 (Jeff Strater, "Sketching Tips").
+
+Autodesk forum threads (staff answers from Jeff Strater, Nicolas Xu, Rohit Bapat and Autodesk Support weighted highest): tab-key-won-t-lock-dimension; seeing-dimensions-while-applying-lines; glyphs; sketching-click-dragging-while-in-line-mode; continue-sketching-lines-after-the-second-click; erroneous-short-lines-in-sketches; centre-rectangles-centre-shifts; how-to-add-polygon-or-pattern-constraint; sketch-rectangular-pattern-copies-not-copying-all-constraints; break-link-on-pattern; how-to-edit-projections; convert-entities; help-using-fillet-tool-on-2d-sketch; fillet-in-sketch-does-not-work-between-circle-and-line; trim-removes-constraints; trim-operation-not-working; can-t-break-line-at-single-point; negative-offset-in-sketch-not-working; sketch-offset-bugs-and-weird-behaviour; offset-multiple-sketch-curves; change-an-offset-operation; offset-mode-change; drag-fully-constrained-sketch; sketch-mirror-with-optional-persistent-symmetry; keep-a-mirrored-fully-defined-sketch-symmetrical; moving-a-line-breaks-constraints; moving-a-sketch-changes-its-shape; moving-things-in-sketch; easy-way-to-remove-constraints; over-constrained-warning-when-deleting-dimension; missing-break-link-option; select-entire-area-enclosed-by-a-profile; red-lock-icon-on-a-sketch-icon; auto-project-preferences; after-extrude-the-sketch-is-hidden; create-a-sketch-doesn-t-focus-on-object; go-home-after-finished-sketch; don-t-create-empty-sketches; gridlines-change-when-zooming; setting-the-snaps; snap-option-in-sketch-palette; how-do-i-turn-object-snap-on; turning-off-the-grid; overconstrained-sketch; sketch-geometry-overconstrained; escape-key-does-not-function-like-it-used-to; using-last-command-again; hotkey-for-exiting-sketch; line-color-in-sketch; sketch-auto-hide; normal-construction-menu-entry; how-to-display-hidden-dimensions; constraints (td-p/5619317); underconstrained; dimension-diagonal-line; fix-unfix-error-message; identifying-and-removing-constraints; preference-to-disable-auto-constraint-creation; sketch-automatic-constraint-creation-disable-specific; naming-dimensions-as-you-go; dimensions-using-user-parameters-only-show-fx; display-sketch-dimension-as-expression; define-parameters-on-the-fly; no-auto-fit-after-first-dimension (all under https://forums.autodesk.com/).
+
+Third-party: Product Design Online hotkeys; vdci.edu sketch tools; Noble Desktop constraints and marking menu; jheyman Fusion 360 survival guide; Kevin Lynagh / Craig clarifications; Lynda "Terminating line chain creation" and "Click-hold line"; SourceCAD Fusion tips; Imagine That 3D spline tutorial; Fabbaloo on Text On Path; UMD Dozuki sketch modifications guide; Langmuir forum on text profiles.
