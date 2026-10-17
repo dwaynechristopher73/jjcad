@@ -139,7 +139,7 @@ class SketchEditor:
         clear the selection. Never leaves the sketch (section 14.1).
         Returns True when something was done."""
         if self.tool is not None:
-            handler = getattr(self.tool, "escape", None)
+            handler = getattr(self.tool, "cancel", None)
             if callable(handler):
                 handler()
             self.set_tool(None)
@@ -152,7 +152,7 @@ class SketchEditor:
     def enter(self) -> None:
         """Enter with nothing typed ends the tool (section 4)."""
         if self.tool is not None:
-            handler = getattr(self.tool, "enter", None)
+            handler = getattr(self.tool, "accept", None)
             if callable(handler):
                 handler()
             self.set_tool(None)

@@ -55,10 +55,16 @@ def home(session: Session) -> None:
 
 
 def clear_selection(session: Session) -> None:
-    """Esc: disarm a navigation mode first, otherwise clear the selection."""
+    """Esc: disarm a navigation mode first; then the canvas interaction
+    (a sketch tool exits, a plane pick cancels, a sketch selection clears,
+    never leaving the sketch, reference 14.1); otherwise clear the selection."""
     view = session.view
     if view is not None and getattr(view, "mode", None) is not None:
         view.set_mode(None)
+        return
+    interaction = getattr(view, "interaction", None)
+    escape = getattr(interaction, "escape", None)
+    if callable(escape) and escape():
         return
     session.set_selection([])
 

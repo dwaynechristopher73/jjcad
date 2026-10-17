@@ -1,0 +1,223 @@
+"""Fixtures and pixel helpers for the sketch UI tests (Phase 2).
+
+Every test drives the real window with ``qtbot`` and ``QTest`` presses,
+moves, releases and key clicks (never the real pointer) and reads the
+result from a screen grab of the canvas (``grab_canvas``): sketch lines
+are the sketch blue of ``theme.SKETCH_UNDER``, judged with a small
+neighbourhood and a colour band so renderer differences (Mesa in CI,
+NVIDIA on Dwayne's PC) do not matter.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QGuiApplication, QImage, QMouseEvent
+from PySide6.QtWidgets import QApplication, QLabel
+
+from jjcad.core.plugins import PluginManager
+from jjcad.core.registry import registry as global_registry
+from jjcad.core.sample import sample_document
+from jjcad.core.session import Session
+from jjcad.ui.app import apply_theme
+from jjcad.ui.main_window import MainWindow
+from tests.ui.conftest import activate, discard_changes, require_scene
+
+LEFT = Qt.MouseButton.LeftButton
+MIDDLE = Qt.MouseButton.MiddleButton
+RIGHT = Qt.MouseButton.RightButton
+CTRL = Qt.KeyboardModifier.ControlModifier
+SHIFT = Qt.KeyboardModifier.ShiftModifier
+NONE = Qt.KeyboardModifier.NoModifier
+TOOL_ZOOM = 0.5  # zoom out after entering a sketch so the test geometry fits the runner's small canvas
+
+
+@pytest.fixture
+def manager():
+    global_registry.clear()
+    manager = PluginManager(global_registry)
+    for name in ("solid", "shell", "viewer", "sketch"):
+        manager.load(f"jjcad.plugins.{name}", "builtin")
+    yield manager
+    manager.unload_all()
+    global_registry.clear()
+
+
+@pytest.fixture
+def session(manager):
+    session = Session(global_registry)
+    session.set_document(sample_document(global_registry))
+    session.undo.clear()
+    return session
+
+
+@pytest.fixture
+def window(qtbot, qapp, session):
+    apply_theme(qapp)
+    window = MainWindow(session)
+    qtbot.addWidget(window, before_close_func=discard_changes)
+    window.show()
+    qtbot.waitExposed(window)
+    qapp.processEvents()
+    activate(window, qtbot)
+    return window
+
+
+@pytest.fixture
+def canvas(window, qtbot):
+    canvas = require_scene(window)
+    qtbot.waitUntil(lambda: canvas.scene.size() != (0, 0))
+    return canvas
+
+
+# -- input --------------------------------------------------------------------------------
+
+
+def settle(qtbot, canvas, frames: int = 2) -> None:
+    """Let the canvas paint: events, then a wait for painted frames."""
+    app = QApplication.instance()
+    for _ in range(frames):
+        target = canvas.frame_count + 1
+        canvas.update()
+        app.processEvents()
+        qtbot.waitUntil(lambda: canvas.frame_count >= target or not canvas.isVisible(), timeout=3000)
+    app.processEvents()
+
+
+def move_to(canvas, pos: QPoint, buttons=Qt.MouseButton.NoButton, modifiers=NONE) -> None:
+    event = QMouseEvent(QEvent.Type.MouseMove, QPointF(pos), QPointF(canvas.mapToGlobal(pos)), Qt.MouseButton.NoButton, buttons, modifiers)
+    QApplication.sendEvent(canvas, event)
+    QApplication.instance().processEvents()
+
+
+def click(qtbot, canvas, pos: QPoint, modifiers=NONE) -> None:
+    move_to(canvas, pos, modifiers=modifiers)
+    qtbot.mouseClick(canvas, LEFT, modifiers, pos)
+    settle(qtbot, canvas)
+
+
+def drag(qtbot, canvas, start: QPoint, end: QPoint, steps: int = 4, button=LEFT, modifiers=NONE, mid=None) -> None:
+    """Press, moves and release; ``mid(point)`` is called after each move."""
+    move_to(canvas, start)
+    qtbot.mousePress(canvas, button, modifiers, start)
+    for i in range(1, steps + 1):
+        point = start + (end - start) * i / steps
+        point = QPoint(round(point.x()), round(point.y()))
+        move_to(canvas, point, button, modifiers)
+        if mid is not None:
+            mid(point)
+    qtbot.mouseRelease(canvas, button, modifiers, end)
+    settle(qtbot, canvas)
+
+
+def key(qtbot, window, k, modifiers=NONE) -> None:
+    from PySide6.QtTest import QTest
+
+    QTest.keyClick(window, k, modifiers)
+    QApplication.instance().processEvents()
+
+
+# -- sketch helpers ------------------------------------------------------------------------
+
+
+def editor(session):
+    assert session.mode == "sketch" and session.active_sketch is not None, "not in a sketch"
+    return session.active_sketch
+
+
+def at(canvas, session, x: float, y: float) -> QPoint:
+    """Sketch coordinates to a logical canvas point."""
+    p = canvas.plane_to_screen(editor(session).plane, x, y)
+    return QPoint(round(p.x()), round(p.y()))
+
+
+def start_sketch_on_xy(qtbot, canvas, session, zoom: float = TOOL_ZOOM):
+    """Create Sketch, click the XY origin plane with a real click, zoom out a little."""
+    session.invoke("sketch.create")
+    settle(qtbot, canvas)
+    assert canvas.scene.origin_planes_shown
+    px, py = canvas.scene.origin_plane_pixel("XY")
+    click(qtbot, canvas, canvas.from_device(px, py).toPoint())
+    assert session.mode == "sketch"
+    if zoom != 1.0:
+        canvas.scene.zoom(zoom)
+        settle(qtbot, canvas)
+    return editor(session)
+
+
+def draw_lines(qtbot, canvas, session, points: list[tuple[float, float]], end_with_escape: bool = True, window=None) -> None:
+    key(qtbot, window or canvas.window(), Qt.Key.Key_L)
+    for x, y in points:
+        click(qtbot, canvas, at(canvas, session, x, y))
+    if end_with_escape:
+        key(qtbot, window or canvas.window(), Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+
+
+def status_label(window) -> str:
+    label = window.findChild(QLabel, "status:sketch")
+    return label.text() if label is not None and label.isVisible() else ""
+
+
+# -- pixels --------------------------------------------------------------------------------
+
+
+def grab_canvas(window, canvas) -> tuple[QImage, float]:
+    """A screen grab of the canvas area (device pixels) and the device ratio."""
+    screen = window.screen() or QGuiApplication.primaryScreen()
+    top_left = canvas.mapTo(window, QPoint(0, 0))
+    ratio = canvas.devicePixelRatioF()
+    pixmap = screen.grabWindow(window.winId(), top_left.x(), top_left.y(), canvas.width(), canvas.height())
+    return pixmap.toImage().convertToFormat(QImage.Format.Format_RGB888), ratio
+
+
+def pixel(image: QImage, ratio: float, pos: QPoint) -> tuple[int, int, int]:
+    x, y = round(pos.x() * ratio), round(pos.y() * ratio)
+    if not (0 <= x < image.width() and 0 <= y < image.height()):
+        return (0, 0, 0)
+    c = image.pixelColor(x, y)
+    return (c.red(), c.green(), c.blue())
+
+
+def is_sketch_blue(rgb) -> bool:
+    r, g, b = rgb
+    return b >= 120 and b > r + 40 and g > r
+
+
+def is_background(rgb, tol: int = 14) -> bool:
+    return all(abs(c - 40) <= tol for c in rgb)
+
+
+def has_colour_near(image: QImage, ratio: float, pos: QPoint, predicate, radius: int = 2) -> bool:
+    for dx in range(-radius, radius + 1):
+        for dy in range(-radius, radius + 1):
+            if predicate(pixel(image, ratio, pos + QPoint(dx, dy))):
+                return True
+    return False
+
+
+def coverage(image: QImage, ratio: float, a: QPoint, b: QPoint, predicate=is_sketch_blue, samples: int = 12, radius: int = 2) -> float:
+    """Fraction of sample points along the segment a-b (ends excluded) with a matching pixel within ``radius``."""
+    hits = 0
+    for i in range(1, samples + 1):
+        t = i / (samples + 1)
+        p = QPoint(round(a.x() + (b.x() - a.x()) * t), round(a.y() + (b.y() - a.y()) * t))
+        if has_colour_near(image, ratio, p, predicate, radius):
+            hits += 1
+    return hits / samples
+
+
+def arc_point(canvas, session, center, radius: float, angle: float) -> QPoint:
+    return at(canvas, session, center[0] + radius * math.cos(angle), center[1] + radius * math.sin(angle))
+
+
+def count_matching(image: QImage, predicate) -> int:
+    n = 0
+    for y in range(0, image.height(), 2):
+        for x in range(0, image.width(), 2):
+            c = image.pixelColor(x, y)
+            if predicate((c.red(), c.green(), c.blue())):
+                n += 1
+    return n

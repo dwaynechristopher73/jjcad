@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from jjcad.core import logging_setup
 from jjcad.core.plugins import plugin_manager
+from jjcad.core.preferences import Preferences
 from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
 from jjcad.ui import handson_probe
@@ -71,6 +72,7 @@ def build(argv: list[str]) -> tuple[QApplication, MainWindow, Session]:
     logging_setup.install_crash_handler(show_crash_dialog)
     plugin_manager.load_all(logging_setup.user_plugins_dir())
     session = Session(plugin_manager.registry)
+    session.preferences = Preferences.load()  # preferences.json beside layout.json; defaults when absent
     if show_sample:
         session.set_document(sample_document(plugin_manager.registry))
     window = MainWindow(session)

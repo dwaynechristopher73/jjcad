@@ -61,6 +61,7 @@ from jjcad.ui.icons import icon
 from jjcad.ui.marking_menu import MarkingMenu
 from jjcad.ui.layout_store import FALLBACK_MESSAGE, LayoutError, ScreenInfo
 from jjcad.ui.shortcuts import ShortcutBinder
+from jjcad.ui.viewer.sketch_overlay import CanvasOverlay
 
 log = logging.getLogger(__name__)
 
@@ -210,6 +211,7 @@ class MainWindow(QMainWindow):
         self._status_buttons: dict[str, QToolButton] = {}
         self.marking_menu: MarkingMenu | None = None
         self.command_search: CommandSearch | None = None
+        self.canvas_overlay: CanvasOverlay | None = None  # hosts the registered canvas overlay painters (API 1.6)
 
         session.ui = self
         session.subscribe(self._on_session_event)
@@ -284,6 +286,7 @@ class MainWindow(QMainWindow):
                     log.exception("Could not build region %s", spec.id)
             if "center" not in self._slot_ids():
                 self._place_center(self._placeholder("No canvas region registered"))
+            self._build_canvas_overlay()
             if kept_state is not None:
                 self.restoreState(kept_state)
                 for rid in hidden:
@@ -295,7 +298,26 @@ class MainWindow(QMainWindow):
         if self.shortcuts is not None:
             self.shortcuts.rebuild()
 
+    def _build_canvas_overlay(self) -> None:
+        centre = self._slots.get("center", [])
+        if not centre:
+            return
+        canvas = self.regions[centre[0]]
+        overlay = CanvasOverlay(self._canvas_host, canvas)
+        for spec in self.registry.canvas_overlays():
+            try:
+                overlay.add_painter(spec.id, spec.painter_factory(self.session, canvas))
+            except Exception:  # noqa: BLE001 - one bad painter must not take the window down
+                log.exception("Could not build canvas overlay %s", spec.id)
+        self.canvas_overlay = overlay
+
     def _teardown(self) -> None:
+        if self.canvas_overlay is not None and shiboken6.isValid(self.canvas_overlay):
+            self.canvas_overlay.teardown()
+            self.canvas_overlay.hide()
+            self.canvas_overlay.setParent(None)
+            self.canvas_overlay.deleteLater()
+        self.canvas_overlay = None
         for widget in list(self.regions.values()):
             if not shiboken6.isValid(widget):
                 continue
@@ -395,6 +417,8 @@ class MainWindow(QMainWindow):
 
     def _layout_overlays(self) -> None:
         host = self._canvas_host.size()
+        if self.canvas_overlay is not None and shiboken6.isValid(self.canvas_overlay):
+            self.canvas_overlay.follow_canvas()
         # Overlays sit outside any layout, so the host gives them their size.
         for region_id in self._slots.get("overlay_top_right", []):
             widget = self.regions[region_id]

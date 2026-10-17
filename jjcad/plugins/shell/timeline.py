@@ -6,13 +6,13 @@ exist now so the layout is complete, and stay disabled until then.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QToolButton, QWidget
+from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QScrollArea, QToolButton, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import Region, icon
 
-FEATURE_ICONS = {"Box": "cube", "Fillet": "vector"}
+FEATURE_ICONS = {"Box": "cube", "Fillet": "vector", "Sketch": "sketch"}
 MIN_HEIGHT = 44  # the strip is one row of markers; the dock adds its title bar
 
 
@@ -72,6 +72,12 @@ class Timeline(Region):
             marker.setIcon(icon(FEATURE_ICONS.get(feature.type_name, "square-rotated")))
             marker.setToolTip(f"{feature.name} ({feature.type_name}){' - suppressed' if feature.suppressed else ''}")
             marker.setEnabled(not feature.suppressed)
+            marker.setProperty("feature_name", feature.name)
+            marker.setProperty("feature_type", feature.type_name)
+            if feature.type_name == "Sketch":
+                marker.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                marker.customContextMenuRequested.connect(lambda pos, m=marker: self._marker_menu(m, pos))
+                marker.installEventFilter(self)
             self.strip_layout.insertWidget(index, marker)
             self.markers.append(marker)
         if not features:
@@ -79,3 +85,33 @@ class Timeline(Region):
             empty.setObjectName("dim")
             self.strip_layout.insertWidget(0, empty)
             self.markers.append(empty)  # type: ignore[arg-type]
+
+    def marker(self, feature_name: str) -> QToolButton | None:
+        for marker in self.markers:
+            if isinstance(marker, QToolButton) and marker.property("feature_name") == feature_name:
+                return marker
+        return None
+
+    def _edit_sketch(self, name: str) -> None:
+        if self.session.registry.has_command("sketch.edit"):
+            try:
+                self.session.run("sketch.edit", name)
+            except Exception as exc:  # noqa: BLE001
+                bar = getattr(self.window(), "statusBar", None)
+                if callable(bar):
+                    bar().showMessage(str(exc), 4000)
+
+    def _marker_menu(self, marker: QToolButton, pos: QPoint) -> None:
+        menu = QMenu(marker)
+        menu.setObjectName("timeline_sketch_menu")
+        action = menu.addAction(icon("sketch"), "Edit Sketch")
+        action.setObjectName("action:sketch.edit")
+        action.triggered.connect(lambda _checked=False, n=marker.property("feature_name"): self._edit_sketch(n))
+        self.context_menu = menu
+        menu.popup(marker.mapToGlobal(pos))
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802 - Qt override
+        if event.type() == QEvent.Type.MouseButtonDblClick and isinstance(watched, QToolButton) and watched.property("feature_type") == "Sketch":
+            self._edit_sketch(watched.property("feature_name"))
+            return True
+        return super().eventFilter(watched, event)

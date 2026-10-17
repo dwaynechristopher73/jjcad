@@ -1,0 +1,319 @@
+"""Sketch mode in the window: Create Sketch's plane pick, entering and
+leaving the mode, the active sketch's display on the topmost layer, the
+tools on the canvas, the DOF label and the status messages.
+
+One ``SketchController`` per session (``controller(session)``). Core keeps
+the model and the editor; this module is the Qt-side glue the sketch
+plugin's commands call. Plane pick: ``Create Sketch`` installs
+``PlanePick`` on the canvas and shows the three origin planes; a click on
+one of them or on a flat body face creates the ``SketchFeature`` (an empty
+sketch, pushed at once so it is undoable), remembers the camera, turns to
+the plane when Auto look at sketch is on (U1) and enters sketch mode. A
+sketch tool key pressed outside a sketch starts the pick with that tool
+pending (reference section 1). Finish Sketch keeps an empty sketch (U5),
+restores the camera when the preference is on, and puts the sketch back on
+the depth-tested layer.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from typing import Any
+
+from OCP.GeomAbs import GeomAbs_Plane
+
+from jjcad.core.commands import AddFeature
+from jjcad.core.selection import kind_of_id
+from jjcad.core.sketch.editor import SketchEditor
+from jjcad.core.sketch.hittest import PICK_PIXELS, hit_test
+from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.profiles import make_edge
+from jjcad.core.sketch.display import style_groups
+from jjcad.kernel import topo
+from jjcad.plugins.sketch.feature import SketchFeature
+from jjcad.plugins.sketch.tools import CLICK_SLOP
+
+log = logging.getLogger(__name__)
+
+PLANE_PROMPT = "Select a plane for the sketch: an origin plane or a flat face"
+NOT_FLAT = "That is not a flat face. Pick one of the origin planes or a flat face of a body"
+GRID_EXTENT = 100.0
+GRID_SPACING = 10.0
+STATUS_KEY = "sketch"
+_controllers: dict[int, SketchController] = {}
+
+
+def controller(session) -> SketchController:
+    ctl = _controllers.get(id(session))
+    if ctl is None:
+        ctl = SketchController(session)
+        _controllers[id(session)] = ctl
+    return ctl
+
+
+def _status(session, text: str, ms: int = 4000) -> None:
+    bar = getattr(session.ui, "statusBar", None)
+    if callable(bar):
+        bar().showMessage(text, ms)
+
+
+class PlanePick:
+    """Interaction while Create Sketch waits for a plane."""
+
+    plane = None
+
+    def __init__(self, session, ctl: SketchController, pending_tool: str = "") -> None:
+        self.session = session
+        self.ctl = ctl
+        self.pending_tool = pending_tool
+        self.press_pos: tuple[float, float] | None = None
+
+    def press(self, event) -> bool:
+        self.press_pos = event.xy
+        return True
+
+    def move(self, event) -> bool:
+        return False  # the canvas keeps its hover picking (faces highlight)
+
+    def release(self, event) -> bool:
+        if self.press_pos is None or math.dist(self.press_pos, event.xy) > CLICK_SLOP:
+            self.press_pos = None
+            return True
+        self.press_pos = None
+        canvas = self.session.view
+        px, py = canvas.to_device(event.pos)
+        name = canvas.scene.pick_origin_plane(px, py)
+        if name is not None:
+            self.ctl.create_on({"kind": "origin", "name": name}, self.pending_tool)
+            return True
+        element = canvas.scene.pick(px, py)
+        if element is not None and kind_of_id(element) == "face":
+            for body in self.session.document.bodies.values():
+                if element in body.names and topo.face_surface_type(body.names.shape_of(element)) == GeomAbs_Plane:
+                    self.ctl.create_on({"kind": "face", "id": element}, self.pending_tool)
+                    return True
+            _status(self.session, NOT_FLAT)
+            return True
+        if element is not None:
+            _status(self.session, NOT_FLAT)
+        return True
+
+    def escape(self) -> bool:
+        self.ctl.cancel_plane_pick()
+        return True
+
+    def stop(self) -> None:
+        pass
+
+
+class SketchSelect:
+    """The interaction with no tool running: click selects a sketch entity,
+    Ctrl+click toggles it, Esc clears (chunk 1 minimum; chunk 2 adds hover,
+    Shift and boxes)."""
+
+    def __init__(self, session, editor: SketchEditor) -> None:
+        self.session = session
+        self.editor = editor
+        self.plane = editor.plane
+        self.press_pos: tuple[float, float] | None = None
+        self.hit: str | None = None
+
+    def _project(self, x: float, y: float) -> tuple[float, float]:
+        p = self.session.view.plane_to_screen(self.plane, x, y)
+        return (p.x(), p.y())
+
+    def press(self, event) -> bool:
+        self.hit = hit_test(self.editor.sketch, event.xy, self._project, PICK_PIXELS)
+        self.press_pos = event.xy
+        return self.hit is not None  # an empty press goes on to the 3D selection code
+
+    def move(self, event) -> bool:
+        return False
+
+    def release(self, event) -> bool:
+        if self.press_pos is None or self.hit is None:
+            return False
+        click = math.dist(self.press_pos, event.xy) <= CLICK_SLOP
+        self.press_pos = None
+        if not click:
+            return True
+        if event.ctrl:
+            self.editor.toggle_selected(self.hit)
+        else:
+            self.editor.set_selection([self.hit])
+        return True
+
+    def escape(self) -> bool:
+        return self.editor.escape()
+
+    def stop(self) -> None:
+        pass
+
+
+class SketchController:
+    def __init__(self, session) -> None:
+        self.session = session
+        self.editor: SketchEditor | None = None
+        self.pick: PlanePick | None = None
+        self.pending_tool = ""
+        session.subscribe(self._on_session_event)
+
+    # -- plane pick ----------------------------------------------------------------------
+    def start_plane_pick(self, pending_tool: str = "") -> None:
+        canvas = self.session.view
+        if canvas is None or canvas.scene is None or not canvas.scene.is_attached:
+            raise SketchError("A sketch needs the 3D view, which is not available")
+        if self.session.mode == "sketch":
+            self.finish()
+        self.pick = PlanePick(self.session, self, pending_tool)
+        canvas.scene.show_origin_planes()
+        canvas.set_interaction(self.pick)
+        _status(self.session, PLANE_PROMPT, 0)
+
+    def cancel_plane_pick(self) -> None:
+        canvas = self.session.view
+        if self.pick is not None and canvas is not None:
+            if canvas.interaction is self.pick:
+                canvas.set_interaction(None)
+            canvas.scene.hide_origin_planes()
+        self.pick = None
+        _status(self.session, "", 0)
+
+    @property
+    def picking_plane(self) -> bool:
+        return self.pick is not None
+
+    def create_on(self, plane: dict, pending_tool: str = "") -> None:
+        canvas = self.session.view
+        canvas.scene.hide_origin_planes()
+        canvas.set_interaction(None)
+        self.pick = None
+        document = self.session.document
+        feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(plane).to_params())
+        self.session.push(AddFeature(document, feature))
+        self.enter(feature)
+        if pending_tool:
+            self.start_tool(pending_tool)
+
+    # -- entering and leaving ----------------------------------------------------------------
+    def enter(self, feature: SketchFeature) -> SketchEditor:
+        canvas = self.session.view
+        scene = canvas.scene
+        if self.session.mode == "sketch" and self.editor is not None and self.editor.feature is feature:
+            return self.editor
+        if self.session.mode == "sketch":
+            self.finish()
+        editor = SketchEditor(self.session, feature)
+        editor.saved_camera = scene.save_camera()
+        if self.session.preferences.get("auto_look_at_sketch"):
+            self.look_at(editor)
+        self.editor = editor
+        editor.subscribe(self._on_editor_event)
+        self.session.set_mode("sketch", editor)
+        scene.show_sketch_grid(editor.plane, GRID_EXTENT, GRID_SPACING, active=True)
+        self.show_active_sketch()
+        canvas.set_interaction(SketchSelect(self.session, editor))
+        self._update_label()
+        _status(self.session, "", 0)
+        return editor
+
+    def look_at(self, editor: SketchEditor) -> None:
+        plane = editor.plane
+        centre = plane.origin
+        if editor.sketch.plane.get("kind") == "face":
+            face_id = editor.sketch.plane.get("id", "")
+            for body in self.session.document.bodies.values():
+                if face_id in body.names:
+                    centre = topo.face_centroid(body.names.shape_of(face_id))
+        self.session.view.scene.look_at(centre, plane.normal)
+
+    def finish(self) -> None:
+        editor = self.editor
+        canvas = self.session.view
+        if editor is None:
+            return
+        scene = canvas.scene if canvas is not None else None
+        editor.unsubscribe(self._on_editor_event)
+        editor.leave()
+        self.editor = None
+        if canvas is not None:
+            canvas.set_interaction(None)
+        self.session.set_mode("")
+        if scene is not None:
+            scene.hide_sketch_grid()
+            result = self.session.document.sketches.get(editor.name)
+            if result is not None:
+                scene.remove_sketch(editor.name)
+                scene.show_sketch_result(result)
+            else:
+                scene.remove_sketch(editor.name)
+            if editor.saved_camera is not None and self.session.preferences.get("auto_look_at_sketch"):
+                scene.restore_camera(editor.saved_camera)
+        setter = getattr(self.session.ui, "set_status", None)
+        if callable(setter):
+            setter(STATUS_KEY, "")
+
+    # -- tools -------------------------------------------------------------------------------
+    def start_tool(self, tool_id: str) -> None:
+        editor = self.editor
+        if editor is None or self.session.mode != "sketch":
+            raise SketchError("Start a sketch first")
+        spec = self.session.registry.sketch_tool(tool_id)
+        handler = spec.handler_factory(self.session, editor)
+        handler.repeats = spec.repeats
+        editor.set_tool(handler, tool_id)
+        self.session.view.set_interaction(handler)
+
+    def cancel_tool(self) -> None:
+        if self.editor is not None and self.editor.tool is not None:
+            self.editor.escape()
+
+    def ok_tool(self) -> None:
+        if self.editor is not None and self.editor.tool is not None:
+            self.editor.enter()
+
+    # -- display --------------------------------------------------------------------------------
+    def show_active_sketch(self) -> None:
+        editor = self.editor
+        canvas = self.session.view
+        if editor is None or canvas is None or canvas.scene is None:
+            return
+        sketch, plane = editor.sketch, editor.plane
+        groups = style_groups(sketch, editor.report, editor.selection)
+        styled: dict[str, list] = {}
+        for style, ids in groups.items():
+            for eid in ids:
+                try:
+                    styled.setdefault(style, []).append(make_edge(sketch.entities[eid], plane))
+                except SketchError:
+                    continue
+        free = [plane.to_3d(*sketch.point(ref)) for ref in sketch.free_endpoints()]
+        canvas.scene.show_sketch(editor.name, styled, free, active=True)
+
+    def _update_label(self) -> None:
+        setter = getattr(self.session.ui, "set_status", None)
+        if callable(setter) and self.editor is not None:
+            setter(STATUS_KEY, self.editor.label())
+
+    def _on_editor_event(self, event: str) -> None:
+        if self.editor is None:
+            return
+        if event in ("sketch", "selection"):
+            self.show_active_sketch()
+            self._update_label()
+        elif event == "tool":
+            if self.editor.tool is None and self.session.view is not None and self.session.mode == "sketch":
+                self.session.view.set_interaction(SketchSelect(self.session, self.editor))
+        elif event == "message" and self.editor.message:
+            _status(self.session, self.editor.message)
+
+    def _on_session_event(self, event: str) -> None:
+        if event == "history" and self.editor is not None:
+            if self.editor.feature not in self.session.document.features:
+                name = self.editor.name
+                self.finish()
+                _status(self.session, f"{name} was undone, so the sketch was closed")
+        elif event == "mode" and self.session.mode == "" and self.editor is not None and self.session.active_sketch is None:
+            # the mode was left from outside (another document opened): tidy the view
+            self.finish()

@@ -1,14 +1,21 @@
-"""Browser tree: the document, its settings, origin and bodies."""
+"""Browser tree: the document, its settings, origin, bodies and sketches.
+
+The Sketches folder (Phase 2, U2) lists every Sketch feature with a padlock
+icon when it is fully constrained (an empty sketch counts) and a
+quarter-circle icon when not (reference section 3). Right-click a sketch
+row for Edit Sketch; a double-click edits it too (U2).
+"""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QMenu, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from jjcad.api import Session
-from jjcad.api.ui import Region, icon
+from jjcad.api.ui import Region, icon, run_safely
 
 ROLE_ID = Qt.ItemDataRole.UserRole
+SKETCH_PREFIX = "sketch:"
 
 
 class Browser(Region):
@@ -24,6 +31,9 @@ class Browser(Region):
         self.tree.setIndentation(14)
         self.tree.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
         self.tree.itemSelectionChanged.connect(self._on_tree_selection)
+        self.tree.itemDoubleClicked.connect(self._on_double_click)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._on_context_menu)
         column.addWidget(self.tree)
         self._updating = False
         self.refresh()
@@ -59,6 +69,19 @@ class Browser(Region):
             item.setToolTip(0, f"{body_id}, created by {doc.bodies[body_id].created_by}")
             bodies.addChild(item)
         root.addChild(bodies)
+        sketch_features = [f for f in doc.features if f.type_name == "Sketch"]
+        sketches = QTreeWidgetItem([f"Sketches ({len(sketch_features)})"])
+        sketches.setIcon(0, icon("folder"))
+        for feature in sketch_features:
+            result = doc.sketches.get(feature.name)
+            constrained = result is not None and result.report.fully_constrained
+            item = QTreeWidgetItem([feature.name])
+            item.setIcon(0, icon("sketch-locked" if constrained else "sketch-free"))
+            item.setData(0, ROLE_ID, SKETCH_PREFIX + feature.name)
+            state = "fully constrained" if constrained else (f"{result.report.dof} degrees of freedom" if result is not None else "not regenerated")
+            item.setToolTip(0, f"{feature.name}, {state}. Double-click or right-click to edit")
+            sketches.addChild(item)
+        root.addChild(sketches)
         self.tree.expandAll()
         self._updating = False
         self._reflect_selection()
@@ -68,10 +91,54 @@ class Browser(Region):
         bodies = root.child(2)
         return [bodies.child(i) for i in range(bodies.childCount())]
 
+    def sketch_items(self) -> list[QTreeWidgetItem]:
+        root = self.tree.topLevelItem(0)
+        sketches = root.child(3)
+        return [sketches.child(i) for i in range(sketches.childCount())]
+
+    def sketch_item(self, name: str) -> QTreeWidgetItem | None:
+        for item in self.sketch_items():
+            if item.text(0) == name:
+                return item
+        return None
+
+    def _sketch_name(self, item: QTreeWidgetItem | None) -> str | None:
+        data = item.data(0, ROLE_ID) if item is not None else None
+        return data[len(SKETCH_PREFIX):] if isinstance(data, str) and data.startswith(SKETCH_PREFIX) else None
+
+    def _edit(self, name: str) -> None:
+        if self.session.registry.has_command("sketch.edit"):
+            try:
+                self.session.run("sketch.edit", name)
+            except Exception as exc:  # noqa: BLE001 - shown, never a crash
+                bar = getattr(self.window(), "statusBar", None)
+                if callable(bar):
+                    bar().showMessage(str(exc), 4000)
+
+    def _on_double_click(self, item: QTreeWidgetItem, _column: int) -> None:
+        name = self._sketch_name(item)
+        if name is not None:
+            self._edit(name)
+
+    def _on_context_menu(self, pos: QPoint) -> None:
+        item = self.tree.itemAt(pos)
+        name = self._sketch_name(item)
+        if name is None:
+            return
+        menu = QMenu(self.tree)
+        menu.setObjectName("browser_sketch_menu")
+        action = menu.addAction(icon("sketch"), "Edit Sketch")
+        action.setObjectName("action:sketch.edit")
+        action.triggered.connect(lambda _checked=False, n=name: self._edit(n))
+        self.context_menu = menu
+        menu.popup(self.tree.viewport().mapToGlobal(pos))
+
     def _on_tree_selection(self) -> None:
         if self._updating:
             return
         ids = [item.data(0, ROLE_ID) for item in self.tree.selectedItems() if item.data(0, ROLE_ID)]
+        if self.session.mode == "sketch":
+            return  # the 3D selection is not changed from the Browser while a sketch is edited
         self.session.set_selection(ids)
 
     def _reflect_selection(self) -> None:

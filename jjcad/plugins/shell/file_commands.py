@@ -279,13 +279,21 @@ def repeat_last(session: Session) -> None:
 
 
 DELETE_LATER = "Delete comes with the sketch tools (Phase 2) and bodies (Phase 4)"
+DELETE_NEEDS_SKETCH_SELECTION = "Select a sketch line, arc, circle or point to delete"
 
 
 def can_delete(session: Session):
-    return DELETE_LATER  # greyed throughout Phase 1
+    """Inside a sketch, Delete removes the selected sketch entities (Phase 2
+    chunk 1); outside one, bodies wait for Phase 4."""
+    if session.mode == "sketch" and session.active_sketch is not None:
+        return True if session.active_sketch.selection else DELETE_NEEDS_SKETCH_SELECTION
+    return DELETE_LATER
 
 
 def delete(session: Session) -> None:
+    if session.mode == "sketch" and session.active_sketch is not None:
+        session.active_sketch.delete_selection()
+        return
     raise RuntimeError(DELETE_LATER)
 
 
