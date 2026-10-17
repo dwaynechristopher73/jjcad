@@ -6,9 +6,13 @@ writes the *screen rectangles* of its widgets to that file as JSON every
 window, the canvas, the status bar and its labels, the navigation bar, the
 Browser's body rows, the marking menu's items and the command search's
 rows while they are open, the shortcut list's filter field, and the screen
-projection of each body's bounding box. The check script reads it to know
-*where* to send real mouse and keyboard input; every verdict is judged from
-screenshots, never from anything written here.
+projection of each body's bounding box. Phase 2 adds the toolbar buttons of
+the current tab (with Finish Sketch), the Browser's sketch rows, the
+timeline markers, the origin-plane squares while a plane is picked and, in
+a sketch, the projected points of every entity, the green check mark and
+the running tool. The check script reads it to know *where* to send real
+mouse and keyboard input; every verdict is judged from screenshots, never
+from anything written here.
 
 Off unless the variable is set; no effect on the app otherwise.
 """
@@ -130,7 +134,102 @@ class HandsOnProbe(QObject):
             close_button = getattr(dialogs, "close_button", None)
             data["command_dialog_close"] = _rect(close_button) if isinstance(close_button, QWidget) else None
         data["projected"] = self._projected(canvas)
+        data["toolbar"] = self._toolbar(regions.get("toolbar"))
+        data["browser_sketches"] = self._browser_sketches(browser)
+        data["timeline_markers"] = self._timeline_markers(regions.get("timeline"))
+        data["origin_planes"] = self._origin_planes(canvas)
+        data["sketch"] = self._sketch(canvas)
         return data
+
+    def _toolbar(self, toolbar) -> dict[str, Any]:
+        out: dict[str, Any] = {"tab": None, "buttons": {}, "finish": None}
+        if toolbar is None or not shiboken6.isValid(toolbar):
+            return out
+        try:
+            out["tab"] = toolbar.current_tab()
+            row = toolbar.panel_row()
+            for panel in row.panels:
+                for button in panel.buttons:
+                    out["buttons"][button.command_id] = _rect(button)
+            finish = getattr(toolbar, "finish_button", None)
+            out["finish"] = _rect(finish) if finish is not None and shiboken6.isValid(finish) else None
+            out["tabs"] = {toolbar.tabs.tabText(i): _global_rect(toolbar.tabs, toolbar.tabs.tabRect(i)) for i in range(toolbar.tabs.count())}
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    def _browser_sketches(self, browser) -> dict[str, list[int]]:
+        out: dict[str, list[int]] = {}
+        if browser is None or not shiboken6.isValid(browser) or not browser.isVisible():
+            return out
+        try:
+            for item in browser.sketch_items():
+                out[item.text(0)] = _global_rect(browser.tree.viewport(), browser.tree.visualItemRect(item))
+        except Exception:  # noqa: BLE001
+            pass
+        return out
+
+    def _timeline_markers(self, timeline) -> dict[str, list[int]]:
+        out: dict[str, list[int]] = {}
+        if timeline is None or not shiboken6.isValid(timeline):
+            return out
+        for marker in getattr(timeline, "markers", []):
+            name = marker.property("feature_name") if shiboken6.isValid(marker) else None
+            if name:
+                out[str(name)] = _rect(marker)
+        return out
+
+    def _origin_planes(self, canvas) -> dict[str, list[int]]:
+        out: dict[str, list[int]] = {}
+        if canvas is None or not shiboken6.isValid(canvas) or canvas.scene is None or not canvas.scene.is_attached or not canvas.scene.origin_planes_shown:
+            return out
+        for name in ("XY", "XZ", "YZ"):
+            px, py = canvas.scene.origin_plane_pixel(name)
+            logical = canvas.from_device(px, py)
+            point = canvas.mapToGlobal(QPoint(round(logical.x()), round(logical.y())))
+            out[name] = [point.x(), point.y()]
+        return out
+
+    def _sketch(self, canvas) -> dict[str, Any] | None:
+        session = getattr(self.window, "session", None)
+        if session is None or session.mode != "sketch" or session.active_sketch is None:
+            return None
+        editor = session.active_sketch
+        if canvas is None or not shiboken6.isValid(canvas) or canvas.scene is None or not canvas.scene.is_attached:
+            return None
+
+        def to_screen(x: float, y: float) -> list[int]:
+            p = canvas.plane_to_screen(editor.plane, x, y)
+            point = canvas.mapToGlobal(QPoint(round(p.x()), round(p.y())))
+            return [point.x(), point.y()]
+
+        entities: dict[str, Any] = {}
+        for entity in editor.sketch.entities.values():
+            points = {role or "at": to_screen(*xy) for role, xy in entity.points().items()}
+            if entity.type == "line":
+                mid = ((entity.start[0] + entity.end[0]) / 2, (entity.start[1] + entity.end[1]) / 2)
+                points["mid"] = to_screen(*mid)
+            elif entity.type == "circle":
+                points["east"] = to_screen(entity.center[0] + entity.radius, entity.center[1])
+            entities[entity.id] = {"type": entity.type, "points": points}
+        check = None
+        overlay = getattr(self.window, "canvas_overlay", None)
+        if overlay is not None and shiboken6.isValid(overlay):
+            try:
+                rect = overlay.painter("sketch").check_rect()
+                if rect is not None:
+                    check = _global_rect(canvas, rect.toRect())
+            except Exception:  # noqa: BLE001
+                check = None
+        return {
+            "name": editor.name,
+            "tool": editor.tool_id,
+            "label": editor.label(),
+            "selection": list(editor.selection),
+            "entities": entities,
+            "check": check,
+            "free_endpoints": {ref: to_screen(*editor.sketch.point(ref)) for ref in editor.sketch.free_endpoints()},
+        }
 
     def _projected(self, canvas) -> dict[str, Any]:
         """Screen points of each body's bounding box (eight corners and the

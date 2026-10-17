@@ -58,6 +58,7 @@ class Toolbar(Region):
         for spec in self.session.registry.toolbar_tabs(self.session.workspace, self.context):
             self.tabs.addTab(spec.label)
             page = PanelRow(self.session, spec.id, self)
+            self._mark_running_tool(page)
             if spec.finish_command and self.session.registry.has_command(spec.finish_command):
                 button = CommandButton(self.session, self.session.registry.command(spec.finish_command), page, text_under_icon=True)
                 button.setObjectName(f"finish:{spec.id}")
@@ -70,6 +71,17 @@ class Toolbar(Region):
         if self.tab_ids:
             self.tabs.setCurrentIndex(0)
             self.stack.setCurrentIndex(0)
+
+    def _mark_running_tool(self, page: PanelRow) -> None:
+        """The button of the sketch tool that is running shows checked (API 1.6)."""
+        editor = self.session.active_sketch
+        tool_id = getattr(editor, "tool_id", "") if editor is not None else ""
+        for panel in page.panels:
+            for button in panel.buttons:
+                spec = self.session.registry.sketch_tool_for_command(button.command_id)
+                running = bool(tool_id) and spec is not None and spec.tool_id == tool_id
+                button.setCheckable(running)
+                button.setChecked(running)
 
     def current_tab(self) -> str | None:
         index = self.tabs.currentIndex()

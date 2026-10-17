@@ -1,0 +1,543 @@
+"""Driver for the automated hands-on checks: launching the real app with the
+rectangle probe on, OS-level input through pyautogui, Windows OCR, pixel
+helpers, the step results and the report. One module of steps per chunk
+(``chunk5.py`` for Phase 1, ``p2c1.py`` for Phase 2 chunk 1, ...) uses
+these; ``tools/handson_check.py`` is the launcher.
+
+Every verdict is judged from screenshot pixels (colours at known places,
+silhouettes, OCR of labels); the probe file written by the app
+(``JJCAD_HANDSON_RECTS``) only says where to click and what to crop.
+pyautogui's fail-safe stays on: the mouse in the top-left corner aborts.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import difflib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import tkinter as tk
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import pyautogui
+from PIL import Image, ImageChops
+
+REPO = Path(__file__).resolve().parents[1]
+OUT_ROOT = REPO / "handson_out"
+TWO_BOXES = REPO / "tests" / "data" / "two_boxes.step"
+DEFAULT_BIG = Path(r"C:\Users\dwayn\Downloads\M100.step")
+PYTHON = sys.executable
+
+pyautogui.FAILSAFE = True  # mouse in the top-left corner aborts (pyautogui.FailSafeException)
+pyautogui.PAUSE = 0.05
+
+# Theme colours (jjcad/ui/theme.py and the scene background), as they land on screen.
+CANVAS_BG = (40, 40, 40)
+PANEL_BG = (51, 51, 51)
+RAISED_BG = (60, 60, 60)
+ACCENT = (47, 143, 216)
+TEXT = (216, 216, 216)
+TEXT_DIM = (140, 140, 140)
+
+# ---------------------------------------------------------------------------
+# OCR (Windows.Media.Ocr, pixels in, text out)
+# ---------------------------------------------------------------------------
+
+_engine = None
+
+
+def _ocr_engine():
+    global _engine
+    if _engine is None:
+        from winrt.windows.globalization import Language
+        from winrt.windows.media.ocr import OcrEngine
+
+        _engine = OcrEngine.try_create_from_language(Language("en-US"))
+        if _engine is None:
+            raise RuntimeError("Windows OCR has no en-US language pack")
+    return _engine
+
+
+def ocr(image: Image.Image, scale: int = 2) -> str:
+    """Text read from an image by Windows' OCR (upscaled; dark theme is fine)."""
+    from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
+    from winrt.windows.storage.streams import DataWriter
+
+    if image.width == 0 or image.height == 0:
+        return ""
+    big = image.convert("RGBA").resize((image.width * scale, image.height * scale), Image.LANCZOS)
+    writer = DataWriter()
+    writer.write_bytes(big.tobytes())
+    bitmap = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.RGBA8, big.width, big.height)
+
+    async def run():
+        result = await _ocr_engine().recognize_async(bitmap)
+        return result.text
+
+    return asyncio.run(run())
+
+
+def ocr_best(image: Image.Image, expected: str, scales=(2, 3, 4), threshold: float = 0.7) -> str:
+    """OCR at several scales; the first reading that matches ``expected``
+    wins, else the longest reading (short words such as 'Fit' read at one
+    scale and not another)."""
+    readings = []
+    for scale in scales:
+        text = ocr(image, scale)
+        if text_matches(text, expected, threshold):
+            return text
+        readings.append(text)
+    return max(readings, key=len) if readings else ""
+
+
+def _alnum(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def text_matches(seen: str, expected: str, threshold: float = 0.8) -> bool:
+    """Does OCR output contain ``expected``, allowing OCR slips (l for 1,
+    missing colons)? Compares alphanumerics with a sliding window."""
+    a, b = _alnum(seen), _alnum(expected)
+    if not b:
+        return not a
+    if b in a:
+        return True
+    best = 0.0
+    for start in range(0, max(1, len(a) - len(b) + 3)):
+        window = a[start : start + len(b) + 2]
+        best = max(best, difflib.SequenceMatcher(None, window, b).ratio())
+    return best >= threshold
+
+
+# ---------------------------------------------------------------------------
+# Pixel helpers
+# ---------------------------------------------------------------------------
+
+
+def near(colour, target, tol=18) -> bool:
+    return all(abs(int(c) - t) <= tol for c, t in zip(colour[:3], target))
+
+
+def is_blue(colour) -> bool:
+    r, g, b = colour[:3]
+    return b > r + 60 and b > g
+
+
+def crop(shot: Image.Image, origin: tuple[int, int], rect: list[int], pad: int = 0) -> Image.Image:
+    """Crop a screen rectangle [x, y, w, h] out of a screenshot taken at ``origin``."""
+    x, y, w, h = rect
+    ox, oy = origin
+    return shot.crop((x - ox - pad, y - oy - pad, x - ox + w + pad, y - oy + h + pad))
+
+
+def _pixels(image: Image.Image):
+    return np.asarray(image.convert("RGB"), dtype=np.int16).reshape(-1, 3)
+
+
+def fraction(image: Image.Image, predicate) -> float:
+    pixels = _pixels(image)
+    if len(pixels) == 0:
+        return 0.0
+    return sum(1 for p in pixels if predicate(p)) / len(pixels)
+
+
+def fraction_near(image: Image.Image, target, tol: int) -> float:
+    pixels = _pixels(image)
+    if len(pixels) == 0:
+        return 0.0
+    close = np.all(np.abs(pixels - np.array(target, dtype=np.int16)) <= tol, axis=1)
+    return float(close.mean())
+
+
+def part_mask_bbox(image: Image.Image):
+    """Bounding box and fill ratio of the pixels that are not the canvas
+    background (the part, in grey or selection blue), ignoring the ViewCube
+    corner and the navigation bar strip. Returns (bbox, fill_ratio, count)."""
+    arr = np.asarray(image.convert("RGB"), dtype=np.int16)
+    h, w = arr.shape[:2]
+    mask = np.any(np.abs(arr - np.array(CANVAS_BG, dtype=np.int16)) > 14, axis=2)
+    mask[h - 54 :, :] = False  # the navigation bar strip (its top is about 54 px above the bottom)
+    mask[:130, w - 130 :] = False  # ViewCube corner
+    ys, xs = np.nonzero(mask)
+    if len(xs) == 0:
+        return None, 0.0, 0
+    bbox = (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
+    area = (bbox[2] - bbox[0] + 1) * (bbox[3] - bbox[1] + 1)
+    count = int(mask.sum())
+    return bbox, count / area, count
+
+
+def region_diff(a: Image.Image, b: Image.Image) -> float:
+    """Mean absolute per-channel difference between two same-size images."""
+    diff = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
+    arr = np.asarray(diff, dtype=np.float64)
+    return float(arr.mean()) if arr.size else 0.0
+
+
+# ---------------------------------------------------------------------------
+# The app under test
+# ---------------------------------------------------------------------------
+
+
+class App:
+    """One launch of the real app with the rectangle probe on."""
+
+    def __init__(self, args: list[str], tag: str) -> None:
+        self.tag = tag
+        self.data_dir = Path(tempfile.mkdtemp(prefix="jjcad_handson_"))
+        self.rects_path = self.data_dir / "rects.json"
+        env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_DATA_DIR=str(self.data_dir))
+        self.proc = subprocess.Popen([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
+        self.rects: dict = {}
+
+    def read(self) -> dict:
+        for _ in range(20):
+            try:
+                self.rects = json.loads(self.rects_path.read_text(encoding="utf-8"))
+                return self.rects
+            except (OSError, ValueError):
+                time.sleep(0.05)
+        return self.rects
+
+    def wait_ready(self, timeout: float = 60.0) -> dict:
+        """Until the window and its canvas are on screen and the scene projects the document."""
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                raise RuntimeError(f"the app exited early with code {self.proc.returncode}")
+            rects = self.read()
+            if rects.get("canvas") and rects.get("window_frame"):
+                return rects
+            time.sleep(0.2)
+        raise RuntimeError("the app window did not appear in time")
+
+    def wait_for(self, key: str, present: bool = True, timeout: float = 5.0) -> dict | None:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            rects = self.read()
+            value = rects.get(key)
+            if (value is not None) == present:
+                return value
+            time.sleep(0.05)
+        return None
+
+    def wait_bodies(self, count: int, timeout: float = 120.0) -> dict:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            rects = self.read()
+            if len(rects.get("projected") or {}) >= count:
+                return rects["projected"]
+            time.sleep(0.2)
+        raise RuntimeError(f"the document did not show {count} bodies in time")
+
+    def activate(self) -> None:
+        """Bring the window to the front with a click on its title bar."""
+        x, y, w, h = self.rects["window_frame"]
+        pyautogui.click(x + w // 2, y + 12)
+        time.sleep(0.4)
+        self.read()
+
+    def screenshot(self) -> tuple[Image.Image, tuple[int, int]]:
+        """The window's screen area (frame included) and its origin."""
+        x, y, w, h = self.read()["window_frame"]
+        sw, sh = pyautogui.size()
+        x0, y0 = max(0, x), max(0, y)
+        x1, y1 = min(sw, x + w), min(sh, y + h)
+        return pyautogui.screenshot(region=(x0, y0, x1 - x0, y1 - y0)), (x0, y0)
+
+    def close(self) -> None:
+        if self.proc.poll() is None:
+            try:
+                self.activate()
+                pyautogui.hotkey("alt", "f4")
+                self.proc.wait(timeout=10)
+            except Exception:  # noqa: BLE001
+                self.proc.kill()
+        shutil.rmtree(self.data_dir, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
+# Countdown
+# ---------------------------------------------------------------------------
+
+
+def countdown(seconds: int = 5) -> None:
+    root = tk.Tk()
+    root.title("hands-on check")
+    root.attributes("-topmost", True)
+    root.overrideredirect(True)
+    sw, sh = pyautogui.size()
+    width, height = 360, 90
+    root.geometry(f"{width}x{height}+{sw - width - 20}+{sh - height - 70}")
+    root.configure(bg="#2f8fd8")
+    label = tk.Label(root, text="", font=("Segoe UI", 14, "bold"), bg="#2f8fd8", fg="white", justify="center")
+    label.pack(expand=True, fill="both")
+    for remaining in range(seconds, 0, -1):
+        label.configure(text=f"Hands-on check starts in {remaining} s\nmouse to the top-left corner aborts")
+        root.update()
+        time.sleep(1)
+    root.destroy()
+
+
+# ---------------------------------------------------------------------------
+# Results
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Result:
+    step: str
+    action: str
+    expected: str
+    observed: list[str] = field(default_factory=list)
+    verdict: str = "PASS"
+    screenshots: list[str] = field(default_factory=list)
+
+    def check(self, ok: bool, text: str) -> None:
+        self.observed.append(("ok: " if ok else "FAIL: ") + text)
+        if not ok and self.verdict != "NEEDS-HUMAN":
+            self.verdict = "FAIL"
+
+    def human(self, text: str) -> None:
+        self.observed.append("needs a human: " + text)
+        if self.verdict == "PASS":
+            self.verdict = "NEEDS-HUMAN"
+
+    def note(self, text: str) -> None:
+        self.observed.append(text)
+
+
+def _digits(text: str) -> str:
+    """OCR reads 1 as I or l and 0 as O in a count; put the digits back in
+    the tokens that stand before vertices, edges and faces."""
+
+    def fix(match: re.Match) -> str:
+        token = match.group(1).translate(str.maketrans("IlO|", "1101"))
+        return token + match.group(2)
+
+    return re.sub(r"\b([0-9IlO|]+)(\s+(?:vert|edge|face))", fix, text)
+
+
+def _counts_total(text: str) -> int:
+    return sum(int(n) for n in re.findall(r"\d+", _digits(text)))
+
+
+def _counts_by_kind(text: str) -> dict[str, int]:
+    """{'face': 7, 'edge': 15, 'vertex': 10} from a selection label, in any order."""
+    out: dict[str, int] = {}
+    for number, kind in re.findall(r"(\d+)\s+(vert|edge|face)", _digits(text).lower()):
+        out[{"vert": "vertex", "edge": "edge", "face": "face"}[kind]] = int(number)
+    return out
+
+
+
+class Run:
+    def __init__(self, app: App, results: list[Result], out_dir: Path | None = None) -> None:
+        self.app = app
+        self.results = results
+        self.out_dir = Path(out_dir) if out_dir is not None else OUT_ROOT / "chunk5"
+        self.shots = 0
+        self.current: Result | None = None
+
+    def begin(self, step: str, action: str, expected: str) -> Result:
+        """Register a step's result before it runs, so partial observations
+        survive an exception in the middle of the step."""
+        result = Result(step, action, expected)
+        self.results.append(result)
+        self.current = result
+        return result
+
+    def shot(self, name: str, settle: float = 0.45) -> tuple[Image.Image, tuple[int, int], str]:
+        time.sleep(settle)
+        image, origin = self.app.screenshot()
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        path = self.out_dir / f"{name}.png"
+        image.save(path)
+        return image, origin, str(path.relative_to(REPO))
+
+    # -- positions (from the probe) --------------------------------------
+    def canvas(self) -> list[int]:
+        return self.app.read()["canvas"]
+
+    def empty_point(self, shot: Image.Image | None = None, origin=None, margin: int = 170, prefer: str = "right", block: int = 20) -> tuple[int, int]:
+        """A canvas point whose ``block``-px neighbourhood is plain background
+        in the screenshot, at least ``margin`` px from the canvas edges."""
+        if shot is None:
+            shot, origin = self.app.screenshot()
+        cx, cy, cw, ch = self.canvas()
+        ox, oy = origin
+        xs = list(range(cx + cw - margin, cx + margin, -12))
+        if prefer == "left":
+            xs = list(range(cx + margin, cx + cw - margin, 12))
+        ys = [cy + ch // 2, cy + 140, cy + ch - 150, cy + 100] + list(range(cy + margin, cy + ch - 60, 24))
+        rgb = shot.convert("RGB")
+        for y in ys:
+            for x in xs:
+                patch = rgb.crop((x - ox - block, y - oy - block, x - ox + block, y - oy + block))
+                if fraction_near(patch, CANVAS_BG, 12) > 0.995:
+                    return (x, y)
+        raise RuntimeError("no empty canvas point found")
+
+    def body_top_centre(self, body: str = "Body1") -> tuple[int, int]:
+        p = self.app.read()["projected"][body]["top_centre"]
+        return (p[0], p[1])
+
+    def part_box(self, body: str | None = None, pad: int = 10) -> tuple[int, int, int, int]:
+        """Screen rectangle around the projected bounding-box corners of one body (or all)."""
+        projected = self.app.read()["projected"]
+        corners = []
+        for bid, info in projected.items():
+            if body is None or bid == body:
+                corners.extend(info["corners"])
+        xs = [c[0] for c in corners]
+        ys = [c[1] for c in corners]
+        return (min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad)
+
+    # -- input ----------------------------------------------------------
+    def wheel(self, notches: int, at=None) -> None:
+        """Turn the wheel by whole notches. pyautogui's Windows backend hands
+        its argument to mouse_event as the raw delta, so one notch is 120."""
+        if at is not None:
+            pyautogui.moveTo(*at, duration=0.2)
+        pyautogui.scroll(notches * 120)
+        time.sleep(0.3)
+
+    def right_click(self, point) -> dict | None:
+        pyautogui.moveTo(*point, duration=0.2)
+        pyautogui.click(button="right")
+        return self.app.wait_for("marking_menu", True, timeout=4.0)
+
+    def click_item(self, direction: str) -> None:
+        menu = self.app.read()["marking_menu"]
+        x, y, w, h = menu["items"][direction]
+        pyautogui.moveTo(x + w // 2, y + h // 2, duration=0.25)
+        time.sleep(0.15)
+        pyautogui.click()
+
+    def drag(self, start, end, button: str = "left", steps: int = 8, hold: tuple[str, ...] = (), mid_shot: str | None = None):
+        """Press at ``start``, move in steps to ``end`` and release; with
+        ``mid_shot`` a screenshot is taken while the button is still down."""
+        for key in hold:
+            pyautogui.keyDown(key)
+        pyautogui.moveTo(*start, duration=0.2)
+        pyautogui.mouseDown(button=button)
+        mid = None
+        for i in range(1, steps + 1):
+            x = start[0] + (end[0] - start[0]) * i / steps
+            y = start[1] + (end[1] - start[1]) * i / steps
+            pyautogui.moveTo(round(x), round(y), duration=0.04)
+        if mid_shot is not None:
+            mid = self.shot(mid_shot, settle=0.35)
+        pyautogui.mouseUp(button=button)
+        for key in hold:
+            pyautogui.keyUp(key)
+        return mid
+
+    # -- readings -------------------------------------------------------
+    def status_text(self, shot: Image.Image, origin) -> str:
+        rect = self.app.read().get("status_message")
+        return ocr(crop(shot, origin, rect)) if rect else ""
+
+    def selection_text(self, shot: Image.Image, origin) -> str:
+        """The selection label, read at the scale that yields the most counts."""
+        rect = (self.app.read().get("status_labels") or {}).get("selection")
+        if not rect:
+            return ""
+        readings = [_digits(ocr(crop(shot, origin, rect, pad=4), scale)) for scale in (2, 3, 4)]
+        return max(readings, key=lambda t: (len(re.findall(r"\d+", t)), len(t)))
+
+    def canvas_crop(self, shot: Image.Image, origin) -> Image.Image:
+        return crop(shot, origin, self.canvas())
+
+    def menu_item_report(self, shot: Image.Image, origin, menu: dict) -> dict[str, dict]:
+        """Per item: is the box drawn, is its label bright or dim, is it accent (hovered)?"""
+        report = {}
+        expected_labels = {"n": "Repeat", "ne": "Fit", "e": "Redo", "se": "Look At", "s": "Delete", "sw": "Isolate", "w": "Undo", "nw": "Home"}
+        for direction, rect in menu["items"].items():
+            box = crop(shot, origin, rect).convert("RGB")
+            w, h = box.size
+            inner = box.crop((2, 2, w - 2, h - 2))
+            bg_raised = fraction_near(inner, RAISED_BG, 10)
+            accent = fraction_near(inner, ACCENT, 30)
+            text_zone = box.crop((3, h // 2, w - 3, h - 3))
+            brightest = int(_pixels(text_zone).max()) if w > 6 and h > 6 else 0
+            padded = crop(shot, origin, rect, pad=10)
+            report[direction] = {
+                "drawn": bg_raised > 0.5 or accent > 0.5,
+                "hovered": accent > 0.5,
+                "bright": brightest >= 190,
+                "label": ocr_best(padded, expected_labels.get(direction, "")),
+            }
+        return report
+
+
+# ---------------------------------------------------------------------------
+# Report
+# ---------------------------------------------------------------------------
+
+
+def write_report(results: list[Result], notes: list[str], out_dir: Path, title: str) -> Path:
+    lines = [f"# {title} hands-on check (automated)", "", f"Run on {time.strftime('%Y-%m-%d %H:%M')} with real mouse and keyboard input (pyautogui); every verdict is judged from the screenshots in this folder.", ""]
+    for note in notes:
+        lines.append(f"- {note}")
+    lines += ["", "| Step | Action | Expected | Observed | Verdict | Screenshots |", "|---|---|---|---|---|---|"]
+    for r in results:
+        observed = "<br>".join(o.replace("|", "\\|") for o in r.observed)
+        shots = "<br>".join(f"[{Path(p).name}]({Path(p).name})" for p in r.screenshots)
+        lines.append(f"| {r.step} | {r.action} | {r.expected.replace('|', '\\|')} | {observed} | **{r.verdict}** | {shots} |")
+    counts = {v: sum(1 for r in results if r.verdict == v) for v in ("PASS", "FAIL", "NEEDS-HUMAN")}
+    lines += ["", f"Totals: {counts['PASS']} PASS, {counts['FAIL']} FAIL, {counts['NEEDS-HUMAN']} NEEDS-HUMAN."]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / "REPORT.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def ocr_words(image: Image.Image, scale: int = 2) -> list[tuple[str, tuple[int, int, int, int]]]:
+    """Every word OCR finds with its box in the image's own pixels."""
+    from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
+    from winrt.windows.storage.streams import DataWriter
+
+    if image.width == 0 or image.height == 0:
+        return []
+    big = image.convert("RGBA").resize((image.width * scale, image.height * scale), Image.LANCZOS)
+    writer = DataWriter()
+    writer.write_bytes(big.tobytes())
+    bitmap = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.RGBA8, big.width, big.height)
+
+    async def run():
+        return await _ocr_engine().recognize_async(bitmap)
+
+    result = asyncio.run(run())
+    words = []
+    for line in result.lines:
+        for word in line.words:
+            r = word.bounding_rect
+            words.append((word.text, (int(r.x / scale), int(r.y / scale), int(r.width / scale), int(r.height / scale))))
+    return words
+
+
+def main() -> int:
+    """Launcher: ``--chunk p2c1`` (default) or ``--chunk chunk5``; the rest of
+    the arguments go to the chunk's own parser."""
+    parser = argparse.ArgumentParser(description="Automated hands-on check (real OS input, verdicts from pixels)")
+    parser.add_argument("--chunk", default="p2c1", choices=("chunk5", "p2c1"), help="which chunk's checklist to run")
+    args, rest = parser.parse_known_args()
+    if args.chunk == "chunk5":
+        from handson import chunk5
+
+        return chunk5.main(rest)
+    from handson import p2c1
+
+    return p2c1.main(rest)
+
+

@@ -1,0 +1,48 @@
+"""The hands-on probe (``jjcad.ui.handson_probe``) lists the sketch
+rectangles the check script clicks on: entity points, the green check
+mark, the Sketch tab buttons, Finish Sketch, the Browser's sketch rows, the
+timeline markers and the origin-plane squares."""
+
+from __future__ import annotations
+
+import json
+
+from PySide6.QtCore import Qt
+
+from jjcad.ui.handson_probe import HandsOnProbe
+from tests.ui.sketch.conftest import at, click, draw_lines, editor, key, settle, start_sketch_on_xy
+
+
+def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path):
+    path = tmp_path / "rects.json"
+    probe = HandsOnProbe(window, path)
+    data = probe.snapshot()
+    assert "sketch.create" in data["toolbar"]["buttons"] and data["toolbar"]["tab"] == "solid" and data["sketch"] is None
+    session.invoke("sketch.create")
+    settle(qtbot, canvas)
+    data = probe.snapshot()
+    assert set(data["origin_planes"]) == {"XY", "XZ", "YZ"}
+    start_sketch_on_xy(qtbot, canvas, session)
+    key(qtbot, window, Qt.Key.Key_L)
+    click(qtbot, canvas, at(canvas, session, -40, -10))
+    click(qtbot, canvas, at(canvas, session, -10, 5))
+    data = probe.snapshot()
+    sketch = data["sketch"]
+    assert sketch["name"] == "Sketch1" and sketch["tool"] == "line"
+    assert set(sketch["entities"]) == {"L1"} and set(sketch["entities"]["L1"]["points"]) == {"start", "end", "mid"}
+    start_global = canvas.mapToGlobal(at(canvas, session, -40, -10))
+    assert abs(sketch["entities"]["L1"]["points"]["start"][0] - start_global.x()) <= 1
+    assert sketch["check"] is not None and len(sketch["check"]) == 4  # the green check at the chain's current end
+    assert data["toolbar"]["tab"] == "sketch" and data["toolbar"]["finish"] is not None
+    assert set(data["toolbar"]["buttons"]) == {"sketch.line", "sketch.rectangle", "sketch.circle"}
+    assert set(sketch["free_endpoints"]) == {"L1.start", "L1.end"}
+    key(qtbot, window, Qt.Key.Key_Escape)
+    data = probe.snapshot()
+    assert data["sketch"]["tool"] == "" and data["sketch"]["check"] is None
+    assert data["browser_sketches"] and "Sketch1" in data["browser_sketches"]
+    assert "Sketch1" in data["timeline_markers"]
+    probe.write()
+    written = json.loads(path.read_text(encoding="utf-8"))
+    assert written["sketch"]["name"] == "Sketch1" and written["status_labels"]["sketch"] is not None
+    draw_lines(qtbot, canvas, session, [(10, 0), (30, 0)], window=window)
+    assert len(probe.snapshot()["sketch"]["entities"]) == 2 and editor(session).report.dof == 7  # the second line is horizontal (inferred)
