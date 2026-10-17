@@ -42,6 +42,9 @@ Build order approved by Dwayne in the planning session; each item one or two com
 - The sketch grid is a fixed 10 mm spacing over 200 mm; adaptive spacing and the palette toggle are chunk 2.
 - Create Sketch with an existing sketch selected does not edit that sketch yet (sketch curves are not 3D-selectable before Phase 4); Edit Sketch is in the Browser and the timeline.
 - `p2c1` step 9 drives the native Save As and Open dialogs by typing a path and Enter; the dialog texts are read by OCR of the dialog window.
+- **Chunk 2 item (Phase 1 carry-over):** a right-click inside a sketch still selects the body element under the pointer before the marking menu opens (Phase 1's rule), so the status bar can read "1 edge selected" while a sketch is open; chunk 2's sketch selection decides what a right-click picks in a sketch.
+- **Chunk 2 item (Phase 1 carry-over):** a 3D selection made before Create Sketch stays selected (and highlighted) inside the sketch; chunk 2 clears or keeps it deliberately when the mode changes.
+- The eight chunk 1 Confirm rows (U1, U2, U3, U5, U11, U12, U13, U33) are accepted as the stated expectations, not verified against Fusion (Dwayne has no install); marked so in the plan (1.3) and the reference register (section 15).
 
 ### Phase 2 chunk 1 hands-on checklist (the list `tools/handson_check.py` follows)
 

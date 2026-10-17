@@ -89,7 +89,7 @@ The reference's §14 list is adopted whole; each item names the chunk whose test
 | 17 Finish Sketch and constraint tools have no keys; E finishes the sketch | 1 (keys), Phase 4 (E) |
 | 18 Text fields swallow tool letters while focused | 3, 4 |
 
-The §15 UNCONFIRMED register is built to the stated expectations. Each item that touches a chunk becomes a hands-on step in that chunk ("confirm against Fusion if available, else accept the stated expectation"), listed under **Confirm (§15)** in section 3. Items for later phases: U4 (other Solid tools auto-finish), U31 auto-project defaults, U32 (projection link) go to Phase 4; U17 (conic) is out of scope; U10 spacebar is not built.
+The §15 UNCONFIRMED register is built to the stated expectations. Each item that touches a chunk becomes a hands-on step in that chunk ("confirm against Fusion if available, else accept the stated expectation"), listed under **Confirm (§15)** in section 3. **Chunk 1 outcome (2026-10-17):** Dwayne has no Fusion install, so the eight chunk 1 rows U1, U2, U3, U5, U11, U12, U13 and U33 are accepted as the stated expectations, marked "accepted 2026-10-17, not verified against Fusion" in the register (§15), for a later check by someone who has it. Items for later phases: U4 (other Solid tools auto-finish), U31 auto-project defaults, U32 (projection link) go to Phase 4; U17 (conic) is out of scope; U10 spacebar is not built.
 
 ---
 

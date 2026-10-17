@@ -475,19 +475,19 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 
 | # | Item | Expectation to build |
 |---|---|---|
-| U1 | Default state of "Auto look at sketch"; whether Finish restores the pre-sketch camera | on; restore when on |
-| U2 | Browser folder literally named "Sketches"; double-click on timeline icon edits | yes; yes |
-| U3 | Finish Sketch present in the palette in current builds | tab only |
+| U1 | Default state of "Auto look at sketch"; whether Finish restores the pre-sketch camera | on; restore when on. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
+| U2 | Browser folder literally named "Sketches"; double-click on timeline icon edits | yes; yes. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
+| U3 | Finish Sketch present in the palette in current builds | tab only. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
 | U4 | Other Solid tools besides E auto-finish the sketch | yes |
-| U5 | Empty sketch kept on finish (current builds) | kept |
+| U5 | Empty sketch kept on finish (current builds) | kept. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
 | U6 | Palette defaults: Sketch Grid, Snap, Slice, Show Points/Dimensions/Constraints/Projected/Construction | grid on, snap off, slice off, shows on |
 | U7 | Construction line colour (dashed orange vs theme colour); profile fill colour family | dashed in a distinct muted colour; light blue fill |
 | U8 | Red/other recolouring of conflicting geometry | none; dialog only |
 | U9 | First input box visibly highlighted; Esc clears a typed uncommitted value before exiting | highlighted; Esc exits |
 | U10 | Spacebar repeats last command; Shift+Tab reverses box focus | no; yes |
-| U11 | Undo granularity per entity | per committed action |
-| U12 | Line→arc transition writes a tangent constraint; 2-/3-Tangent circles write tangent constraints | yes; yes |
-| U13 | 2-Point and 3-Point rectangle constraint sets; Center Rectangle has no symmetric | H/V + perpendicular; perpendicular only; correct |
+| U11 | Undo granularity per entity | per committed action. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
+| U12 | Line→arc transition writes a tangent constraint; 2-/3-Tangent circles write tangent constraints | yes; yes. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
+| U13 | 2-Point and 3-Point rectangle constraint sets; Center Rectangle has no symmetric | H/V + perpendicular; perpendicular only; correct. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
 | U14 | Polygon = single composite constraint vs construction circle + equals | composite constraint |
 | U15 | Center Point Arc sweep rule; 3-Point Arc live bulge preview | follows cursor; live |
 | U16 | Esc in spline and point tools | exits tool |
@@ -507,7 +507,7 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U30 | Sketch Dimension has no dialog | no dialog |
 | U31 | Defaults of Auto project edges on reference / on active sketch plane / Edit dimension when created / Scale on first dimension | on / on / on / off |
 | U32 | Projection lock is an internal link, not a Fix badge | internal |
-| U33 | Marking-menu ring layout with an entity selected; Trim/Extend/Look At as ring items | context list only |
+| U33 | Marking-menu ring layout with an entity selected; Trim/Extend/Look At as ring items | context list only. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
 
 ---
 
