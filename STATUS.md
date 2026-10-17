@@ -6,6 +6,42 @@
 
 **Phase 1: Shell and viewer** — complete 2026-10-17, merged to `main` from `phase-1-chunk-5`. **307 tests**, green on Dwayne's PC and in Windows Actions (the run on `main` is named under Next step). Every step of the chunk 5 hands-on checklist PASS: 12 of 12 automated by `tools/handson_check.py` (verdicts from pixels) with step 4's "same zoom after Look At" confirmed by Dwayne by hand; his eyeball pass on Windows also confirmed selected faces blue from every angle, Ctrl + crossing box adding to the selection, no lag or flicker, and an instant box selection on the 410-face M100.step. Two Phase 1 polish items stay deferred under known issues.
 
+## Phase 2: Sketcher (in progress; plan `docs/PHASE2-PLAN.md`, target behaviour `docs/research/fusion-sketcher-reference.md`)
+
+### Chunk 1: sketch foundations (branch `phase-2-chunk-1`, from `main` at `6941612`, started 2026-10-17)
+
+Build order approved by Dwayne in the planning session; each item one or two commits with its tests.
+
+- **Solver dependency:** `planegcs==0.9.6` pinned in `pyproject.toml` with an import test (`8993d96`).
+- **Solver backend** (`jjcad/solver/backend.py` protocol, `jjcad/solver/planegcs_backend.py`; `ede7ad5`): entities and constraints by JJ CAD's own IDs, solve, diagnose, read back. Tangency at a shared point uses `angle_via_point` with the angle read from the geometry (`calculate_angle_via_point`, snapped to 0 or pi) and the distance form otherwise (plan 2.2); a degenerate result (zero-length line, zero radius, zero sweep) is reported and not committed. **Constrained flags are probed:** PlaneGCS exposes no dependent-parameter list, so each coordinate the solver owns is fixed in turn at its value and the system re-diagnosed; a coordinate whose fixing lowers the DOF was free. Skipped when the DOF is 0 or equals the parameter count. Measured on the 32 cases: probe 0.01 to 0.53 ms, solve plus diagnose 0.03 to 0.32 ms (the slot, 18 parameters, 13 constraints), printed by the test and appended to `test-output/sketch_solve.txt`. 32 table-driven cases in `tests/unit/sketch/cases/*.json`, each timed under 50 ms, including one redundant (`28`) and one conflicting (`29`) case. Also measured: `add_arc` adds the arc rules itself (an arc is 5 DOF), a second `arc_rules` call changes nothing.
+- **Sketch model and feature** (`jjcad/core/sketch/`: `model.py`, `solve.py` with `SolveReport`, `profiles.py`; `jjcad/plugins/sketch/feature.py`; `397cd37`): the whole sketch lives in `SketchFeature.params` (plan 2.1), IDs from per-kind counters saved with the sketch so a number is never reused, `RegenContext.sketches` and `Document.sketches` hold a `SketchResult` per sketch (plane, edges, closed profiles as faces with holes, open wires, `NameMap` with `E:Sketch1:L1` and `V:Sketch1:L1.start`). A sketch on a face resolves the face at regen time; a missing face raises "Sketch1 was drawn on face F:Box1:top, which no longer exists". A sketch that cannot be solved still regenerates from its stored coordinates with the conflict named, so a saved file always opens. Closed-loop detection follows chains through points joining exactly two profile edges (branching junctions wait for the full region split in chunk 2); construction never bounds a profile, a centerline does. Tests: regen on each origin plane and on `F:Box1:top`, names kept across coordinate and face changes (`tests/regen/test_sketch_naming.py`), the plain-English error, a byte-identical `.jjcad` round trip, an empty sketch.
+
+### Chunk 1 spike (2026-10-17, RTX 3060 Ti, `tools/spikes/sketch_redisplay.py`, measured before the UI test limits were written)
+
+Redisplay per frame (the real path: a new compound of edges, then `canvas.update()` and a wait for the painted frame; medians of 30 frames, 1350 x 557 px canvas, top view with the sample box on screen):
+
+| Sketch | Strategy | Build compound | Display or redisplay | Frame wait | Total per frame | Worst |
+|---|---|---|---|---|---|---|
+| (none) | baseline frame | | | 16.6 ms | 16.6 ms | |
+| 50 edges | new `AIS_Shape` per frame (Remove old, Display new) | 0.25 ms | 0.28 ms | 16.2 ms | 16.8 ms | 17.2 ms |
+| 50 edges | keep the `AIS_Shape`, `SetShape` + `Redisplay` | 0.25 ms | 0.25 ms | 16.2 ms | 16.7 ms | 17.2 ms |
+| 400 edges | new `AIS_Shape` per frame | 1.63 ms | 1.39 ms | 13.6 ms | 16.7 ms | 17.2 ms |
+| 400 edges | `SetShape` + `Redisplay` | 1.65 ms | 1.34 ms | 13.8 ms | 16.7 ms | 17.2 ms |
+
+The frame time is the display's refresh (60 Hz vsync through Qt's compositing); the sketch's own cost is 0.5 ms (50 edges) to 3.0 ms (400 edges) per frame on top of it, so rebuilding the presentation on every drag frame is affordable and the overlay fallback of plan 2.3 is not needed. The two strategies cost the same; the code keeps one `AIS_Shape` per style and calls `SetShape` + `Redisplay`. **Test limits set from this:** build plus display of a 400-edge sketch under 15 ms (5 times the measurement, room for the 4-vCPU runner), a full frame with the redisplay under 60 ms on a hardware renderer and under 400 ms on a software renderer (the Phase 1 benchmark's worst runner frame was 250 ms).
+
+**Topmost layer:** a 3 px line at z = -5 under the box in the top view reads the body colour (187, 197, 210) on the default layer and the line colour (120, 170, 230) on `Graphic3d_ZLayerId_Topmost`, so the active sketch can be drawn over the bodies while edited (plan departure 1.2) and depth-tested again by moving it back to the default layer on Finish Sketch.
+
+**Pick ray to plane** (`V3d_View.ConvertWithProj` through the widget's logical-to-physical rounding, intersected with the XY plane, five known points in the top and isometric views, one subprocess per scale):
+
+| Scale | Device ratio | mm per physical pixel | Largest error |
+|---|---|---|---|
+| 100 % | 1.0 | 0.138 | 0.223 mm (1.6 px) |
+| 125 % | 1.25 | 0.153 | 0.164 mm (1.1 px) |
+| 150 % | 1.5 | 0.171 | 0.315 mm (1.8 px) |
+
+The error is the integer-pixel rounding of the projection and the mouse position (`Scene.project` and `to_device` work in whole pixels), largest in the oblique isometric view; in the top view it stays under 0.1 mm. **Test tolerance set from this:** a point placed by a click is within 3 logical pixels of its projected position at every scale.
+
 ## Phase 1: Shell and viewer (complete 2026-10-17; chunks 1 to 4 merged to `main` 2026-10-11, chunk 5 merged 2026-10-17 after Dwayne's hands-on check)
 
 ### Chunk 1 complete: shell host and UI registration API
