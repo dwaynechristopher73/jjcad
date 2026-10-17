@@ -13,6 +13,9 @@ is a ``qtbot``/``QTest`` press, move, release or key on the real window
 
 from __future__ import annotations
 
+import statistics
+import time
+
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QLabel
@@ -247,3 +250,96 @@ def test_finish_sketch_clears_the_sketch_selection_and_its_label(window, canvas,
     top = canvas.project_to_screen(20, 10, 10).toPoint()
     click(qtbot, canvas, top)
     assert session.selection == ["F:Box1:top"] and selection_label(window) == "1 face selected"
+
+
+# -- direct drag (reference 6.9) ---------------------------------------------------------------
+
+
+def test_dragging_a_free_endpoint_stretches_the_line_live_and_is_one_undo_step(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, ZIGZAG, window=window)
+    ed = editor(session)
+    clicked = (ed.sketch.point("L1.start"), ed.sketch.point("L1.end"))  # where the clicks put them
+    start = at(canvas, session, *clicked[0])
+    end = start + QPoint(80, 0)
+    other = at(canvas, session, *clicked[1])
+    history = len(session.undo.undo_stack) if hasattr(session.undo, "undo_stack") else None
+    frames = []
+
+    def mid(point: QPoint) -> None:
+        # mid-drag: the endpoint sits under the pointer and the other end has not moved
+        t0 = time.perf_counter()
+        settle(qtbot, canvas, frames=1)
+        frames.append(time.perf_counter() - t0)
+        image, ratio = grab_canvas(window, canvas)
+        assert has_colour_near(image, ratio, point, lambda c: is_sketch_blue(c) or is_accent(c) or is_hover(c), radius=4), point
+        assert has_colour_near(image, ratio, other, is_sketch_blue, radius=4)
+        shown = canvas.plane_to_screen(ed.plane, *ed.sketch.point("L1.start"))
+        assert ed.drag is not None and (shown - point).manhattanLength() <= 1.5, (shown, point)  # under the pointer (pixel rounding)
+
+    drag(qtbot, canvas, start, end, steps=6, mid=mid)
+    assert ed.drag is None
+    moved = ed.sketch.point("L1.start")
+    assert (canvas.plane_to_screen(ed.plane, *moved) - end).manhattanLength() <= 1.5
+    assert ed.sketch.point("L1.end") == pytest.approx(clicked[1], abs=1e-9)  # the other end never moved
+    image, ratio = grab_canvas(window, canvas)
+    assert coverage(image, ratio, end, other, is_sketch_blue) >= 0.7  # the stretched line is drawn
+    assert coverage(image, ratio, start, QPoint((start.x() + end.x()) // 2 - 10, start.y()), is_sketch_blue) < 0.3  # not where it was
+    key(qtbot, window, Qt.Key.Key_Z, CTRL)
+    settle(qtbot, canvas)
+    ed = editor(session)
+    assert ed.sketch.point("L1.start") == pytest.approx(clicked[0], abs=1e-9)  # one undo puts the whole drag back
+    image, ratio = grab_canvas(window, canvas)
+    assert coverage(image, ratio, start, other, is_sketch_blue) >= 0.7
+    # a full frame of the drag (solve, redisplay, paint) stays within the chunk 1 redisplay limits
+    soft = "llvmpipe" in canvas.renderer_info().get("renderer", "").lower() or "software" in canvas.renderer_info().get("renderer", "").lower()
+    limit = 0.4 if soft else 0.06
+    print(f"drag frame median {statistics.median(frames) * 1000:.1f} ms, max {max(frames) * 1000:.1f} ms ({'software' if soft else 'hardware'} renderer)")
+    assert statistics.median(frames) <= limit, frames
+
+
+def test_dragging_a_fully_constrained_point_moves_nothing(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-40, -10), (-10, 5)], window=window)
+    ed = editor(session)
+    ed.sketch.add_constraint("fix", ["L1"])
+    ed.commit("Fix")
+    settle(qtbot, canvas)
+    assert ed.report.dof == 0
+    before = (ed.sketch.point("L1.start"), ed.sketch.point("L1.end"))  # where the clicks put them
+    start = at(canvas, session, *before[1])
+    drag(qtbot, canvas, start, start + QPoint(60, 30), steps=4)
+    ed = editor(session)
+    assert ed.sketch.point("L1.end") == pytest.approx(before[1], abs=1e-9) and ed.sketch.point("L1.start") == pytest.approx(before[0], abs=1e-9)
+    assert ed.report.dof == 0
+    image, ratio = grab_canvas(window, canvas)
+    assert coverage(image, ratio, at(canvas, session, -40, -10), start, lambda c: c[1] > c[0] + 40 and c[1] > c[2] + 20) >= 0.6  # still the green of Fix
+
+
+def test_circle_edge_drag_changes_the_radius_and_centre_drag_moves_it(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    key(qtbot, window, Qt.Key.Key_C)
+    click(qtbot, canvas, at(canvas, session, 40, -20))
+    click(qtbot, canvas, at(canvas, session, 48, -20))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    ed = editor(session)
+    circle = ed.sketch.entities["C1"]
+    assert circle.radius == pytest.approx(8, abs=0.5)
+    edge = at(canvas, session, 48, -20)
+    drag(qtbot, canvas, edge, at(canvas, session, 54, -20), steps=4)
+    ed = editor(session)
+    circle = ed.sketch.entities["C1"]
+    assert circle.radius == pytest.approx(14, abs=0.6) and circle.center == pytest.approx((40, -20), abs=0.6)
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, 40 + circle.radius, -20), is_sketch_blue, radius=3)
+    assert not has_colour_near(image, ratio, at(canvas, session, 48, -20), is_sketch_blue, radius=1)
+    drag(qtbot, canvas, at(canvas, session, 40, -20), at(canvas, session, 40, 10), steps=4)
+    ed = editor(session)
+    circle = ed.sketch.entities["C1"]
+    assert circle.center == pytest.approx((40, 10), abs=0.6) and circle.radius == pytest.approx(14, abs=0.6)
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, 40 + circle.radius, 10), is_sketch_blue, radius=3)
+    key(qtbot, window, Qt.Key.Key_Z, CTRL)
+    settle(qtbot, canvas)
+    assert editor(session).sketch.entities["C1"].center == pytest.approx((40, -20), abs=0.6)  # one undo per drag

@@ -56,6 +56,7 @@ import planegcs
 from jjcad.solver.backend import CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, SolveResult, SolverError
 
 SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency
+RESIDUAL_TOLERANCE = 1e-6  # a constraint whose RMS error stays above this after a solve was not met
 _OK = (planegcs.SolveStatus.Success, planegcs.SolveStatus.Converged)
 
 
@@ -526,8 +527,15 @@ class PlaneGCSBackend:
         else:
             conflicting, redundant, partial = [], [], []
         status = self._sketch.solve()
+        met = status in _OK and not conflicting
+        if met and not diagnose:
+            # Without a diagnosis a constraint whose parameters are all pinned has no unknowns
+            # and is skipped rather than violated (the solve still says Success), so the
+            # residuals decide: every constraint must be met (a drag's pinned point that the
+            # constraints forbid shows up here).
+            met = self.worst_residual() <= RESIDUAL_TOLERANCE
         result = SolveResult(
-            status="ok" if status in _OK and not conflicting else "failed",
+            status="ok" if met else "failed",
             dof=self._last_dof,
             conflicting=conflicting,
             redundant=redundant,
@@ -560,6 +568,14 @@ class PlaneGCSBackend:
             result.constrained, result.probe_complete = self._probe_constrained(result.dof, probe_budget_s)
             result.probe_seconds = time.perf_counter() - t1
         return result
+
+    def worst_residual(self) -> float:
+        """The largest RMS error over every constraint, at the current parameters."""
+        worst = 0.0
+        for tags in self._tags.values():
+            for tag in tags:
+                worst = max(worst, abs(float(self._sketch.constraint_error(tag))))
+        return worst
 
     def pin(self, ref: str, pinned: bool = True) -> None:
         """Hold a point's two coordinates fixed (a direct drag) or release them."""
@@ -701,6 +717,13 @@ class PlaneGCSBackend:
             raise SolverError(f"{ref} is not a point of this sketch")
         self._sketch.set_param(px, float(x))
         self._sketch.set_param(py, float(y))
+
+    def set_radius(self, entity_id: str, radius: float) -> None:
+        """Write a circle's or arc's radius parameter (a drag on the edge)."""
+        self._curve(entity_id, "circle", "arc")
+        if radius <= 0:
+            raise SolverError(f"{entity_id} needs a positive radius, not {radius}")
+        self._sketch.set_param(self._params[entity_id][2], float(radius))
 
     def value_of(self, constraint_id: str) -> float | None:
         param = self._values.get(constraint_id)

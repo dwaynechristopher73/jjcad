@@ -31,6 +31,7 @@ from typing import Any
 
 from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
+from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.solve import SolveReport, solve_sketch
@@ -69,6 +70,7 @@ class SketchEditor:
         self.tool_id: str = ""
         self.selection: list[str] = []  # entity IDs, point references and constraint IDs
         self.hover: str | None = None  # the item under the cursor with no tool running
+        self.drag: DragSession | None = None  # the direct drag in progress (reference 6.9)
         self.saved_camera: Any = None  # restored on Finish when Auto look at sketch is on
         self.message: str = ""  # the last plain-English message for the status bar
         self._listeners: list[Callable[[str], None]] = []
@@ -251,12 +253,49 @@ class SketchEditor:
         self.commit("Delete")
         return removed
 
+    # -- direct drag (reference 6.9, chunk 2) --------------------------------------------------
+    def begin_drag(self, item: str, point: tuple[float, float]) -> DragSession:
+        """Start dragging ``item`` (an entity ID or a point reference) from
+        ``point`` in sketch coordinates. The working copy is edited on every
+        ``drag_to`` and committed once by ``end_drag``."""
+        if self.tool is not None:
+            raise SketchError("Finish the running tool before dragging geometry")
+        if not self.is_selectable(item) or item in self.sketch.constraints:
+            raise SketchError(f"{item} cannot be dragged")
+        self.drag = DragSession(self.sketch, item, point)
+        return self.drag
+
+    def drag_to(self, point: tuple[float, float]) -> bool:
+        """Move the drag to ``point``; the geometry on screen follows (one
+        solve, no diagnosis, no probe). Returns True when something moved."""
+        if self.drag is None:
+            return False
+        changed = self.drag.move_to(point)
+        if changed:
+            self.notify("sketch")  # the display follows; the report (dof, colours) waits for the release
+        return changed
+
+    def end_drag(self) -> SolveReport | None:
+        """Release: one undoable commit with the full solve, or nothing when
+        the geometry did not move."""
+        drag, self.drag = self.drag, None
+        if drag is None or not drag.moved:
+            return None
+        return self.commit("Drag")
+
+    def cancel_drag(self) -> None:
+        if self.drag is not None:
+            self.drag = None
+            self.revert()
+
     # -- leaving ------------------------------------------------------------------------------
     def leave(self) -> None:
         """Finish Sketch: stop the tool, keep the feature (an empty sketch
         stays, U5) and stop listening to the session."""
         if self.tool is not None:
             self.set_tool(None)
+        if self.drag is not None:
+            self.cancel_drag()
         self.hover = None
         if self.selection:
             self.selection = []

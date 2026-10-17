@@ -113,11 +113,14 @@ class SketchSelect:
     (U23). A click selects it, Ctrl toggles, Shift adds, a click on empty
     canvas clears. A left drag from empty canvas is a box selection with
     the Phase 1 rubber band: left to right encloses, right to left crosses.
-    Esc clears and never leaves the sketch. Every left press and move is
-    consumed, so no body face, edge or vertex is hovered or picked while a
-    sketch is open (plan 1.2 departure until Phase 4's Project tool); a
-    right click selects the sketch item under the cursor first, for the
-    marking menu's context list (carry-over A)."""
+    Esc clears and never leaves the sketch. A left drag from a point or a
+    curve is a direct drag (section 6.9): the editor's ``DragSession`` moves
+    the geometry with the live solver on every move and commits once on the
+    release. Every left press and move is consumed, so no body face, edge or
+    vertex is hovered or picked while a sketch is open (plan 1.2 departure
+    until Phase 4's Project tool); a right click selects the sketch item
+    under the cursor first, for the marking menu's context list (carry-over
+    A)."""
 
     def __init__(self, session, editor: SketchEditor) -> None:
         self.session = session
@@ -127,6 +130,7 @@ class SketchSelect:
         self.press_event = None
         self.hit: str | None = None
         self.boxing = False
+        self.dragging = False
 
     def _project(self, x: float, y: float) -> tuple[float, float]:
         p = self.session.view.plane_to_screen(self.plane, x, y)
@@ -140,6 +144,7 @@ class SketchSelect:
         self.press_pos = event.xy
         self.press_event = event
         self.boxing = False
+        self.dragging = False
         return True
 
     def move(self, event) -> bool:
@@ -150,6 +155,14 @@ class SketchSelect:
             self.boxing = True
             self.editor.set_hover(None)
             self.session.view.show_band(self.press_event.pos, event.pos, crossing=event.pos.x() < self.press_event.pos.x())
+            return True
+        if self.hit is not None and self.hit not in self.editor.sketch.constraints and event.plane_point is not None:
+            if not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP and self.press_event.plane_point is not None:
+                self.dragging = True
+                self.editor.set_hover(None)
+                self.editor.begin_drag(self.hit, self.press_event.plane_point)
+            if self.dragging:
+                self.editor.drag_to(event.plane_point)
         return True
 
     def release(self, event) -> bool:
@@ -163,8 +176,14 @@ class SketchSelect:
             items = box_select(self.editor.sketch, (*start, *event.xy), self._project, crossing)
             self._apply(items, event)
             return True
+        if self.dragging:
+            self.dragging = False
+            report = self.editor.end_drag()
+            if report is not None and report.message:
+                _status(self.session, report.message)
+            return True
         if math.dist(start, event.xy) > CLICK_SLOP:
-            return True  # a drag from an item: direct drag (chunk 2, next item)
+            return True
         self._apply([self.hit] if self.hit is not None else [], event)
         return True
 
@@ -190,6 +209,9 @@ class SketchSelect:
     def stop(self) -> None:
         if self.boxing:
             self.session.view.hide_band()
+        if self.dragging:
+            self.dragging = False
+            self.editor.end_drag()
         self.boxing = False
         self.press_pos = None
         self.editor.set_hover(None)
