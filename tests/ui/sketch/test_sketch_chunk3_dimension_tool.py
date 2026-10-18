@@ -214,7 +214,8 @@ def test_circle_diameter_right_click_radius_before_placing_only_and_driven(windo
     ed = editor(session)
     d2 = ed.sketch.dimensions["d2"]
     text = painter(window).text_for(d2)
-    assert d2.driven is True and d2.type == "diameter" and text.startswith("(") and text.endswith(")") and float(text[1:-1]) == pytest.approx(20, abs=0.1), text
+    drawn = 2 * ed.sketch.entities["C1"].radius  # the clicks landed on whole pixels: 20.03 here, 20.23 on the runner's smaller canvas
+    assert d2.driven is True and d2.type == "diameter" and text.startswith("(") and text.endswith(")") and float(text[1:-1]) == pytest.approx(drawn, abs=0.001), (text, drawn)
     assert "would over-constrain" not in window.statusBar().currentMessage()  # chosen driven, not downgraded
     image, ratio = grab_canvas(window, canvas)
     assert text_pixels(image, ratio, painter(window).dimension_boxes["d2"]) >= 20
