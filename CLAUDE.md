@@ -82,6 +82,7 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - Always work inside `.venv`, for every command.
 - Before writing code for a chunk or phase, state the plan and wait for approval.
 - Work on a branch per chunk (`phase-1-chunk-5`, and so on). Merge to `main` when the chunk passes Dwayne's hands-on check.
+- Before the first commit of a session, print `git branch --show-current` and confirm it is the chunk's branch; push after every commit and check the branch is not ahead of origin before reporting it pushed.
 - Run the tests on this machine first. Keep the Windows GitHub Actions run green as a second check on a clean machine.
 - A chunk or phase is finished only when every test listed for it in `ROADMAP.md` passes and the output of `pytest` is shown as evidence. Report failures plainly; never mark work done with failing or skipped tests.
 - When a chunk is finished, give Dwayne a short numbered hands-on checklist with expected results, then stop. Do not start the next chunk until he confirms.
