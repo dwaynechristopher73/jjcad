@@ -289,6 +289,10 @@ Six chunks (answer 3), each on its own branch (`phase-2-chunk-N`), each with its
 - Sketch Dimension is reached by the D key and the Create panel, not from the marking menu (§10.1 lists it there; the Phase 1 ring is fixed). Session 2, item 7.
 - Two circles or arcs picked for a dimension measure centre to centre by default (Pick Circle/Arc Tangent gives edge to edge); §10.1 has no row for the pair. A Confirm row in `p2c3`. Session 2, item 7.
 - A dimension created driven (the downgrade, or right-click Driven) opens no value box on placement, since a driven value cannot be typed (§10.3). Session 2, item 8.
+- A line's typed angle is dimensioned to the sketch X axis (`axis:x`, a reference an angle dimension may use; Fusion dimensions to its origin axes too, but ours cannot be picked by the Dimension tool yet). Session 3, item 9.
+- With every value box locked, Enter places the entity without a click (§4 says "enter values, then click to place"; with nothing left for the cursor the click adds nothing). Session 3, item 9.
+- Change Parameters is a modeless right-dock region (answer 9), not Fusion's dialog; its Favorites, CSV and sorting are out of scope (1.2), and a model parameter's name cannot be edited (the recorded deferral). Session 3, item 10.
+- A parameter change that would leave a sketch unsolvable is refused with the sketch named (Fusion lets the edit through and flags the sketch); consistent with the dimension box's refusal of a value the sketch cannot take. Session 3, item 10.
 
 ### Chunk 4: remaining geometry, snaps and the command line
 

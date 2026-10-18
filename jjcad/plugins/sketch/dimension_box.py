@@ -102,10 +102,17 @@ class DimensionValueBox:
 
     # -- closing ---------------------------------------------------------------------------------------
     def close(self, keep: bool = True) -> None:
-        """Close the box; the dimension keeps its value (Esc, or a click elsewhere)."""
+        """Close the box; the dimension keeps its value (Esc, or a click
+        elsewhere). The keyboard goes back to the canvas, so the next tool
+        key starts a tool rather than typing into whatever Qt would focus
+        next (the Change Parameters table, p2c3 step 10)."""
+        had_focus = self.box is not None and self.box.hasFocus()
         if self.box is not None:
             self.box.close_box()
         self._finish_editor()
+        view = self.session.view
+        if had_focus and view is not None:
+            view.setFocus()
 
     def _finish_editor(self) -> None:
         if self.temporary and self.editor is not None:

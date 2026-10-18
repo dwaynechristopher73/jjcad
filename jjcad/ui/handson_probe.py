@@ -142,6 +142,7 @@ class HandsOnProbe(QObject):
         data["timeline_markers"] = self._timeline_markers(regions.get("timeline"))
         data["origin_planes"] = self._origin_planes(canvas)
         data["sketch"] = self._sketch(canvas)
+        data["external_dimensions"] = self._external_dimensions(canvas)
         data["value_boxes"] = self._value_boxes()
         data["value_box"] = self._value_box(data["value_boxes"])
         data["palette"] = self._palette(regions.get("sketch_palette"))
@@ -150,6 +151,17 @@ class HandsOnProbe(QObject):
         labels = getattr(getattr(session, "undo", None), "labels", None)
         data["undo"] = {"undo": labels()[0], "redo": labels()[1]} if callable(labels) else None
         return data
+
+    def _external_dimensions(self, canvas) -> dict[str, list[int]]:
+        """The text rectangles of the dimensions drawn outside a sketch (Show Dimensions on), keyed "Sketch1:d1" (chunk 3)."""
+        overlay = getattr(self.window, "canvas_overlay", None)
+        if canvas is None or not shiboken6.isValid(canvas) or overlay is None or not shiboken6.isValid(overlay):
+            return {}
+        try:
+            boxes = overlay.painter("sketch").external_boxes
+        except Exception:  # noqa: BLE001
+            return {}
+        return {f"{sketch}:{did}": _global_rect(canvas, rect.toRect()) for (sketch, did), rect in boxes.items()}
 
     def _value_boxes(self) -> list[dict[str, Any]]:
         """Every on-canvas value box that is open (the dimension box, a tool's
@@ -197,7 +209,7 @@ class HandsOnProbe(QObject):
                 cells: dict[str, list[int] | None] = {}
                 for column, header in enumerate(("name", "unit", "expression", "value", "comments")):
                     rect = panel.tree.visualRect(panel.tree.indexFromItem(item, column))
-                    cells[header] = _global_rect(viewport, rect) if rect.isValid() and viewport.rect().intersects(rect) else None
+                    cells[header] = _global_rect(viewport, rect) if rect.isValid() and viewport.rect().contains(rect) else None  # only a cell wholly on screen is somewhere to click
                 cells["text"] = {header: item.text(column) for column, header in enumerate(("name", "unit", "expression", "value", "comments"))}
                 rows[key] = cells
         except Exception:  # noqa: BLE001
@@ -314,11 +326,13 @@ class HandsOnProbe(QObject):
                 check = None
         badges: dict[str, list[list[int]]] = {}
         dimensions: dict[str, list[int]] = {}
+        dimension_texts: dict[str, str] = {}
         if overlay is not None and shiboken6.isValid(overlay):
             try:
                 boxes = overlay.painter("sketch").badge_boxes
                 badges = {cid: [_global_rect(canvas, r.toRect()) for r in rects] for cid, rects in boxes.items()}
                 dimensions = {did: _global_rect(canvas, r.toRect()) for did, r in overlay.painter("sketch").dimension_boxes.items()}  # chunk 3: the text boxes
+                dimension_texts = {did: overlay.painter("sketch").text_for(d) for did, d in editor.sketch.dimensions.items()}  # what the painter draws (a note for the script, never a verdict)
             except Exception:  # noqa: BLE001
                 badges = {}
         return {
@@ -329,6 +343,7 @@ class HandsOnProbe(QObject):
             "selection_text": editor.describe_selection(),
             "badges": badges,
             "dimensions": dimensions,
+            "dimension_texts": dimension_texts,
             "profiles": len(editor.regions),
             "entities": entities,
             "check": check,

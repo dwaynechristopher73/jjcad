@@ -4,7 +4,7 @@ A Windows desktop CAD/CAM application in the class of Fusion 360 and SolidWorks,
 
 Read `ROADMAP.md` and `STATUS.md` before starting any work. `ROADMAP.md` defines the phases, their tests, and the pass criteria; `STATUS.md` holds the detailed state, decisions, known issues, standing test rules and the next step. Work on one phase at a time, one chunk at a time.
 
-Next step: Phase 2 chunk 3 (dimensions, expressions and parameters), to be planned in a new session on `phase-2-chunk-3`. Phases 0 and 1 and Phase 2 chunks 1 and 2 are complete and merged to `main`.
+Next step: Phase 2 chunk 3 (dimensions, expressions and parameters) is code-complete on `phase-2-chunk-3` and waits for Dwayne's hands-on check and merge; then Phase 2 chunk 4 (remaining geometry, snaps and the command line), to be planned in a new session on `phase-2-chunk-4`. Phases 0 and 1 and Phase 2 chunks 1 and 2 are complete and merged to `main`.
 
 Development is local: Claude Code runs on Dwayne's Windows PC in this repository, so it runs the tests and launches the app itself. `docs/HANDOFF.md` records the move from the cloud sessions on 2026-10-11.
 

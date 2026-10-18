@@ -121,6 +121,9 @@ def test_box_opens_on_placement_with_the_value_selected_and_enter_sets_the_dimen
     rgb, centre = box_pixels(window, canvas, box)
     assert is_box_background(rgb), rgb  # the box is on screen over the canvas
     assert box.parentWidget() is window.canvas_host()  # an ordinary Qt child, never a native window
+    settle(qtbot, canvas)
+    text = canvas.mapTo(window, text_centre(window, "d1"))
+    assert (centre - text).manhattanLength() <= 24, (centre, text)  # the box opened over the dimension's text, not in the middle of the canvas (p2c3 step 1)
     assert ed.tool_id == "dimension"
     type_text(qtbot, "50")  # typed digits replace the selected value, no click (14.4)
     assert box.text() == "50"
@@ -301,6 +304,39 @@ def test_double_click_reopens_outside_the_sketch_with_show_dimensions_and_the_br
     menu = browser.context_menu
     assert not menu.actions()[1].isChecked()
     menu.close()
+
+
+def test_the_keyboard_goes_back_to_the_canvas_when_the_box_closes_so_a_tool_key_still_works_with_the_parameters_table_open(window, canvas, session, qtbot):
+    """p2c3 step 10: with the Change Parameters dock open, Enter in the dimension box
+    left the keyboard on the table, so the next D went into a cell instead of starting
+    the Dimension tool."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)
+    session.invoke("parameters.change")
+    qtbot.waitUntil(lambda: window.dock_visible("parameters"))
+    table = window.region("parameters").tree
+    table.setCurrentItem(table.topLevelItem(0))  # a row the table remembers, as after an edit
+    ed = place_dimension(qtbot, window, canvas, session, (-30, -10), (-30, 5))
+    box = open_box(window)
+    type_text(qtbot, "45")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas)
+    assert not box.isVisible() and ed.sketch.entities["L1"].length == pytest.approx(45, abs=1e-6)
+    assert QApplication.focusWidget() is canvas, QApplication.focusWidget()
+    key(qtbot, window, Qt.Key.Key_Escape)  # the Dimension tool that stayed after the placement
+    assert ed.tool is None
+    key(qtbot, window, Qt.Key.Key_D)
+    assert ed.tool_id == "dimension", (ed.tool_id, QApplication.focusWidget())  # the key reached the sketch, not the table
+    assert table.state() != table.State.EditingState
+    key(qtbot, window, Qt.Key.Key_Escape)
+    # Esc in the box: the same
+    qtbot.mouseDClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, text_centre(window, "d1"))
+    settle(qtbot, canvas)
+    box = open_box(window)
+    table.setCurrentItem(table.topLevelItem(0))
+    box.setFocus()
+    focused_key(qtbot, Qt.Key.Key_Escape)
+    assert not box.isVisible() and QApplication.focusWidget() is canvas
 
 
 def test_edit_dimension_when_created_is_a_palette_check_box_saved_in_preferences(window, canvas, session, qtbot, tmp_path):

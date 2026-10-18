@@ -318,6 +318,7 @@ class ParametersPanel(Region):
             self.tree.addTopLevelItem(item)
         else:
             parent.addChild(item)
+        item.setFirstColumnSpanned(True)  # the label runs across the row, never cut to "User Par..." by the Name column (p2c3 step 4)
         return item
 
     def _pending_text(self, kind: str, name: str, column: int, text: str, item: QTreeWidgetItem) -> str:

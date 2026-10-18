@@ -22,6 +22,7 @@ import math
 from typing import Any
 
 from OCP.GeomAbs import GeomAbs_Plane
+from PySide6.QtCore import QPointF
 
 from jjcad.core.commands import AddFeature
 from jjcad.core.selection import kind_of_id
@@ -364,6 +365,12 @@ class SketchController:
             rect = painter.dimension_boxes.get(dimension_id) if editor is self.editor else painter.external_boxes.get((editor.name, dimension_id))
             if rect is not None:
                 centre = self._host_point(rect.center())
+            elif editor is self.editor:
+                # just placed, not yet painted (p2c3 step 1 opened the box in the middle of the canvas): lay the text out now
+                dimension = editor.sketch.dimensions.get(dimension_id)
+                layout = painter.layout_for(editor.sketch, dimension) if dimension is not None else None
+                if layout is not None:
+                    centre = self._host_point(QPointF(*layout.text))
         return self.dimension_box.open_for(editor, dimension_id, centre, temporary=temporary)
 
     def dimension_box_click_at(self, xy: tuple[float, float]) -> bool:

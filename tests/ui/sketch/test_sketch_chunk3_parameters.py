@@ -74,10 +74,13 @@ def cell_text(window, kind: str, name: str, column: int) -> str:
     return item.text(column)
 
 
-def grab_cell(window, kind: str, name: str, column: int):
+def grab_cell(window, kind: str, name: str, column: int, qtbot=None):
     """Screen pixels of a cell (device pixels) and the ratio."""
     p = panel(window)
     p.tree.scrollToItem(p.row(kind, name))
+    QApplication.instance().processEvents()
+    if qtbot is not None:
+        qtbot.wait(80)  # the scrolled table must reach the screen before the grab
     QApplication.instance().processEvents()
     rect = p.cell_rect(kind, name, column)
     assert rect is not None and p.tree.viewport().rect().contains(rect), (rect, p.tree.viewport().rect())
@@ -129,8 +132,15 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     p = panel(window)
     assert window.dock_visible("parameters") and p.isVisible() and session.mode == "sketch"  # modeless: the sketch stays open
     assert p.row("group", "User Parameters") is not None and p.row("model", "d1") is not None
+    # the group label spans the row: its text runs past the narrow Name column instead of being cut to "User Par..." (p2c3 step 4)
+    group = p.row("group", "User Parameters")
+    row_rect = p.tree.visualItemRect(group)
+    top_left = p.tree.viewport().mapTo(window, row_rect.topLeft())
+    row_image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), p.tree.viewport().width(), row_rect.height()).toImage()
+    light_xs = [x for y in range(row_image.height()) for x in range(row_image.width()) if max(row_image.pixelColor(x, y).red(), row_image.pixelColor(x, y).green(), row_image.pixelColor(x, y).blue()) >= 150]
+    assert light_xs and max(light_xs) > p.tree.columnWidth(NAME) + 4, (max(light_xs) if light_xs else None, p.tree.columnWidth(NAME))
     assert cell_text(window, "model", "d1", EXPR) == "40" and cell_text(window, "model", "d1", VALUE) == "40 mm"
-    image, _ratio = grab_cell(window, "model", "d1", VALUE)
+    image, _ratio = grab_cell(window, "model", "d1", VALUE, qtbot)
     assert len(light_pixels(image)) >= 20  # the value is on screen
     # Add: a name, Tab, an expression, Enter (the hands-on step 4)
     qtbot.mouseClick(p.add_button, LEFT)
@@ -147,7 +157,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     assert "width" in session.document.parameters and session.document.parameters.value("width") == pytest.approx(50.8)
     assert session.document.parameters["width"]["expr"] == "2 in"
     assert cell_text(window, "user", "width", VALUE) == "50.8 mm" and p.draft is None
-    image, _ratio = grab_cell(window, "user", "width", VALUE)
+    image, _ratio = grab_cell(window, "user", "width", VALUE, qtbot)
     assert len(light_pixels(image)) >= 20
     assert session.undo.labels()[0][-1] == "Set width"
     # the dimension from its Model Parameters row: width / 2
@@ -204,7 +214,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     settle(qtbot, canvas)
     assert ed.sketch.dimensions["d2"].driven
     assert cell_text(window, "model", "d2", VALUE).startswith("(") and cell_text(window, "model", "d2", VALUE).endswith(" mm)")
-    image, _ratio = grab_cell(window, "model", "d2", VALUE)
+    image, _ratio = grab_cell(window, "model", "d2", VALUE, qtbot)
     assert dim_pixels(image) >= 10 and len(light_pixels(image, 200)) == 0  # grey, never bright
     replace_cell(qtbot, window, "model", "d2", EXPR, "12")
     assert window.statusBar().currentMessage().startswith("d2 is a driven dimension"), window.statusBar().currentMessage()
