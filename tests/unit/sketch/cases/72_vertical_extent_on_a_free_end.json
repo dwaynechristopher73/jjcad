@@ -1,0 +1,56 @@
+{
+ "name": "72_vertical_extent_on_a_free_end",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    30,
+    40
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1.start"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance_y",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 40
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "checks": [
+   [
+    "coord",
+    "L1.end",
+    "x",
+    30
+   ],
+   [
+    "coord",
+    "L1.end",
+    "y",
+    40
+   ]
+  ],
+  "constrained": {
+   "L1": false
+  }
+ }
+}

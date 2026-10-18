@@ -1,0 +1,70 @@
+{
+ "name": "85_arc_to_line_edge",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    20,
+    15
+   ],
+   "radius": 5,
+   "start_angle": 0.0,
+   "end_angle": 3.141592653589793
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "radius",
+   "refs": [
+    "A1"
+   ],
+   "value": 5
+  },
+  {
+   "id": "d2",
+   "type": "distance",
+   "refs": [
+    "A1",
+    "L1"
+   ],
+   "value": 10
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 3,
+  "checks": [
+   [
+    "point_line_distance",
+    "A1.center",
+    "L1",
+    15
+   ]
+  ],
+  "constrained": {
+   "L1": true,
+   "A1": false
+  }
+ }
+}

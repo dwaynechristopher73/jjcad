@@ -28,10 +28,16 @@ Constraint types a backend must accept (``type``, ``refs``, optional
     collinear      [line, line]
     symmetric      [point, point, axis], [line, line, axis] or [circle | arc, circle | arc, axis],
                    the axis a line (mirror) or a point (point symmetry)
-    distance       [point, point] or [point, line], value in mm
+    distance       [point, point], [point, line], [line, line] (parallel lines: the second's
+                   start to the first), [point | line, circle | arc] (to the edge; use the
+                   ``.center`` point reference for the centre) or [circle | arc, circle | arc]
+                   (the gap between the edges), value in mm
+    distance_x     [point, point]: second x minus first x, value in mm (signed)
+    distance_y     [point, point]: second y minus first y, value in mm (signed)
     radius         [circle | arc], value in mm
     diameter       [circle | arc], value in mm
-    angle          [line, line], value in radians
+    angle          [line, line], value in radians, signed from the first line's direction
+                   to the second's (chunk 3 spike)
 
 ``SolveResult.status`` is ``"ok"`` (solved), ``"failed"`` (the solver did not
 converge, usually because of the ``conflicting`` constraints) or
@@ -63,6 +69,7 @@ DEGENERATE_LENGTH = 1e-7  # mm: shorter lines, smaller radii and sweeps are dege
 CONSTRAINT_TYPES = (
     "coincident", "horizontal", "vertical", "fix", "parallel", "perpendicular", "equal",
     "tangent", "concentric", "midpoint", "collinear", "symmetric", "distance", "radius", "diameter", "angle",
+    "distance_x", "distance_y",
 )
 GEOMETRIC_TYPES = CONSTRAINT_TYPES[:12]  # constraints without a value
 DIMENSION_TYPES = CONSTRAINT_TYPES[12:]

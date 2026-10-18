@@ -29,7 +29,7 @@ from typing import Any
 
 LINETYPES = ("normal", "construction", "centerline")
 PREFIXES = {"point": "P", "line": "L", "arc": "A", "circle": "C", "constraint": "K", "dimension": "d"}
-DIMENSION_TYPES = ("distance", "radius", "diameter", "angle")
+DIMENSION_TYPES = ("distance", "distance_x", "distance_y", "angle", "radius", "diameter")
 POINT_ROLES = {"point": ("",), "line": ("start", "end"), "arc": ("center", "start", "end"), "circle": ("center",)}
 # Parameters the solver may change, per entity type (for the DOF count of an unconstrained sketch).
 FREE_PARAMS = {"point": 2, "line": 4, "arc": 5, "circle": 3}
@@ -232,13 +232,21 @@ class Dimension:
     driven: bool = False
     text_offset: tuple[float, float] = (0.0, -6.0)
     comment: str = ""
+    quadrant: int = 0  # angles: which of the four angles between the lines (core.sketch.dimensions)
+
+    @property
+    def unit(self) -> str:
+        return "deg" if self.type == "angle" else "mm"
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out = {
             "id": self.id, "type": self.type, "refs": list(self.refs), "value": self.value,
             "expr": self.expr or repr(float(self.value)), "driven": self.driven,
             "text_offset": list(self.text_offset), "comment": self.comment,
         }
+        if self.type == "angle":
+            out["quadrant"] = int(self.quadrant)
+        return out
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Dimension:
@@ -246,6 +254,7 @@ class Dimension:
             return cls(
                 data["id"], data["type"], list(data["refs"]), float(data["value"]), str(data.get("expr", "")),
                 bool(data.get("driven", False)), tuple(data.get("text_offset", (0.0, -6.0))), str(data.get("comment", "")),
+                int(data.get("quadrant", 0)),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise SketchError(f"Dimension {data.get('id', '?')} is missing or has a bad value: {exc}") from None
@@ -330,7 +339,7 @@ class Sketch:
         self.constraints[constraint.id] = constraint
         return constraint
 
-    def add_dimension(self, type: str, refs: list[str], value: float, driven: bool = False, expr: str = "", dimension_id: str | None = None, comment: str = "") -> Dimension:
+    def add_dimension(self, type: str, refs: list[str], value: float, driven: bool = False, expr: str = "", dimension_id: str | None = None, comment: str = "", quadrant: int = 0) -> Dimension:
         """``dimension_id`` is the document's next d-number (unique across
         every sketch, chunk 3); without one the sketch numbers its own."""
         if type not in DIMENSION_TYPES:
@@ -341,7 +350,7 @@ class Sketch:
             if dimension_id in self.dimensions or dimension_id in self.constraints or dimension_id in self.entities:
                 raise SketchError(f"{dimension_id} is already in the sketch")
             self.note_id(dimension_id)
-        dimension = Dimension(dimension_id, type, list(refs), float(value), expr or repr(float(value)), driven, comment=comment)
+        dimension = Dimension(dimension_id, type, list(refs), float(value), expr or repr(float(value)), driven, comment=comment, quadrant=int(quadrant))
         self._check_refs(dimension.id, dimension.refs)
         self.dimensions[dimension.id] = dimension
         return dimension

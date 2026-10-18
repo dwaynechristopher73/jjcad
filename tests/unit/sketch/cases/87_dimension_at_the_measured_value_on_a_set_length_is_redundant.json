@@ -1,0 +1,67 @@
+{
+ "name": "87_dimension_at_the_measured_value_on_a_set_length_is_redundant",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 40
+  },
+  {
+   "id": "d2",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 40
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "redundant": [
+   "d2"
+  ],
+  "points": {
+   "L1.end": [
+    40,
+    0
+   ]
+  },
+  "constrained": {
+   "L1": true
+  }
+ }
+}

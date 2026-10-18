@@ -1,0 +1,45 @@
+{
+ "name": "80_radius_and_diameter_on_one_circle_is_redundant",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    10,
+    10
+   ],
+   "radius": 5
+  }
+ ],
+ "constraints": [
+  {
+   "id": "d1",
+   "type": "radius",
+   "refs": [
+    "C1"
+   ],
+   "value": 5
+  },
+  {
+   "id": "d2",
+   "type": "diameter",
+   "refs": [
+    "C1"
+   ],
+   "value": 10
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 2,
+  "redundant": [
+   "d2"
+  ],
+  "radius": {
+   "C1": 5
+  },
+  "constrained": {
+   "C1": false
+  }
+ }
+}

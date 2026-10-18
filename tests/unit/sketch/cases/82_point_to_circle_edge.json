@@ -1,0 +1,56 @@
+{
+ "name": "82_point_to_circle_edge",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    20,
+    15
+   ],
+   "radius": 5
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    0,
+    0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "C1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "P1",
+    "C1"
+   ],
+   "value": 20
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "checks": [
+   [
+    "point_distance",
+    "P1",
+    "C1.center",
+    25
+   ]
+  ],
+  "constrained": {
+   "C1": true,
+   "P1": false
+  }
+ }
+}

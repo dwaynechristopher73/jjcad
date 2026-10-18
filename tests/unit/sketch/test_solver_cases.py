@@ -1,4 +1,4 @@
-"""Table-driven solver cases (Phase 2 chunk 1: cases 1 to 32; chunk 2: 33 to 70).
+"""Table-driven solver cases (Phase 2 chunk 1: cases 1 to 32; chunk 2: 33 to 70; chunk 3: 71 to 100, dimensions).
 
 Each ``cases/NN_name.json`` holds entities, constraints and what to expect:
 the solve status, the degrees of freedom, the conflicting and redundant
@@ -166,6 +166,25 @@ def run_check(backend, check: list) -> None:
         p, curve = args
         cx, cy, r = _circle_of(backend, curve)
         assert math.dist(backend.point(p), (cx, cy)) == pytest.approx(r, abs=1e-7), check
+    elif kind == "point_distance":
+        a, b, d = args
+        assert math.dist(backend.point(a), backend.point(b)) == pytest.approx(d, abs=1e-7), (check, backend.point(a), backend.point(b))
+    elif kind == "point_line_distance":
+        p, line_id, d = args
+        (x0, y0) = backend.point(f"{line_id}.start")
+        dx, dy = _direction(backend, line_id)
+        px, py = backend.point(p)
+        assert abs((px - x0) * dy - (py - y0) * dx) == pytest.approx(d, abs=1e-7), (check, (px, py))
+    elif kind == "angle":
+        # the signed angle in degrees from the first line's direction to the second's (chunk 3 spike)
+        a, b, deg = args
+        (ax, ay), (bx, by) = _direction(backend, a), _direction(backend, b)
+        actual = math.degrees(math.atan2(ax * by - ay * bx, ax * bx + ay * by))
+        assert actual == pytest.approx(deg, abs=1e-6), (check, actual)
+    elif kind == "coord":
+        ref, axis, value = args
+        actual = backend.point(ref)["xy".index(axis)]
+        assert actual == pytest.approx(value, abs=1e-7), (check, backend.point(ref))
     else:
         raise ValueError(f"unknown check {kind!r}")
 

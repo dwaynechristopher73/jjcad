@@ -1,0 +1,66 @@
+{
+ "name": "89_angle_on_perpendicular_lines_is_redundant",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    0,
+    30
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "perpendicular",
+   "refs": [
+    "L1",
+    "L2"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "angle",
+   "refs": [
+    "L1",
+    "L2"
+   ],
+   "value": 1.5707963267948966
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 7,
+  "redundant": [
+   "d1"
+  ],
+  "checks": [
+   [
+    "perpendicular",
+    "L1",
+    "L2"
+   ]
+  ],
+  "constrained": {
+   "L1": false,
+   "L2": false
+  }
+ }
+}

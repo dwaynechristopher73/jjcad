@@ -20,11 +20,24 @@ is never changed under it).
 
 from __future__ import annotations
 
+import json
+from typing import Any
+
 from jjcad.core.document import Feature, RegenContext
 from jjcad.core.parameters import ModelParameter
 from jjcad.core.sketch.model import Sketch
 from jjcad.core.sketch.profiles import build_result, plane_from_params
-from jjcad.core.sketch.solve import solve_sketch
+from jjcad.core.sketch.solve import SolveReport, solve_sketch
+
+
+def structure_key(params: dict[str, Any]) -> str:
+    """What a value-only change leaves alone: the entities, the constraints
+    and the dimensions' types, references, driven flags and quadrants."""
+    return json.dumps([
+        [[e.get("id"), e.get("type")] for e in params.get("entities", [])],
+        [[c.get("id"), c.get("type"), c.get("refs")] for c in params.get("constraints", [])],
+        [[d.get("id"), d.get("type"), d.get("refs"), bool(d.get("driven")), d.get("quadrant", 0)] for d in params.get("dimensions", [])],
+    ], sort_keys=True)
 
 
 class SketchFeature(Feature):
@@ -34,6 +47,8 @@ class SketchFeature(Feature):
         super().__init__(name, params)
         if not self.params:
             self.params = Sketch().to_params()
+        self._solve_cache: tuple[str, SolveReport] | None = None  # (structure key, last good report)
+        self.last_solve_was_value_only = False
 
     def sketch(self) -> Sketch:
         """A working copy of the stored sketch."""
@@ -42,7 +57,11 @@ class SketchFeature(Feature):
     def execute(self, ctx: RegenContext) -> None:
         sketch = self.sketch()
         plane = plane_from_params(sketch.plane, ctx.bodies, self.name)
-        report = solve_sketch(sketch)
+        key = structure_key(self.params)
+        previous = self._solve_cache[1] if self._solve_cache is not None and self._solve_cache[0] == key else None
+        report = solve_sketch(sketch, previous=previous)
+        self.last_solve_was_value_only = previous is not None and report.status == "ok" and report.probe_seconds == 0.0 and previous.status == "ok"
+        self._solve_cache = (key, report) if report.status == "ok" else None
         ctx.sketches[self.name] = build_result(self.name, sketch, plane, report)
 
     # -- model parameters (reference 10.5) --------------------------------------------------

@@ -41,9 +41,13 @@ from typing import Any
 
 from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
+from jjcad.core.expressions import Quantity, evaluate, names_in, number_text
+from jjcad.core.parameters import ModelParameter, evaluate_parameters
+from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_extent
+from jjcad.solver.backend import DEGENERATE_LENGTH
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
-from jjcad.core.sketch.model import DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError
+from jjcad.core.sketch.model import Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.solve import SolveReport, solve_sketch
 
@@ -120,11 +124,13 @@ class SketchEditor:
         self.notify("sketch")
         return self.report
 
-    def commit(self, label: str = "Edit sketch") -> SolveReport:
+    def commit(self, label: str = "Edit sketch", structural: bool = True) -> SolveReport:
         """Solve the working copy and push it as one undoable action. A solve
         that fails or degenerates is refused: the working copy goes back to
-        the feature's params and the report carries the message."""
-        report = solve_sketch(self.sketch)
+        the feature's params and the report carries the message. A
+        value-only change (``structural=False``: a dimension's value) keeps
+        the last report's dof and flags and skips the diagnosis."""
+        report = solve_sketch(self.sketch, previous=None if structural else self.report)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(self.feature.params)
             self.report = solve_sketch(self.sketch)
@@ -257,7 +263,7 @@ class SketchEditor:
     # -- selection (entities, points, badges; reference section 8) ---------------------
     def is_selectable(self, item: str) -> bool:
         sketch = self.sketch
-        if item in sketch.entities or item in sketch.constraints:
+        if item in sketch.entities or item in sketch.constraints or item in sketch.dimensions:
             return True
         if item.startswith("profile:"):
             index = item.split(":", 1)[1]
@@ -268,6 +274,8 @@ class SketchEditor:
         """``line``, ``arc``, ``circle``, ``point`` (a point entity or a point reference) or ``constraint``."""
         if item in self.sketch.constraints:
             return "constraint"
+        if item in self.sketch.dimensions:
+            return "dimension"
         if item.startswith("profile:"):
             return "profile"
         if "." in item:
@@ -316,7 +324,7 @@ class SketchEditor:
         for item in self.selection:
             kind = self.kind_of(item)
             counts[kind] = counts.get(kind, 0) + 1
-        plural = {"line": "lines", "arc": "arcs", "circle": "circles", "point": "points", "constraint": "constraints", "profile": "profiles"}
+        plural = {"line": "lines", "arc": "arcs", "circle": "circles", "point": "points", "constraint": "constraints", "dimension": "dimensions", "profile": "profiles"}
         parts = [f"{n} {kind if n == 1 else plural.get(kind, kind + 's')}" for kind, n in counts.items()]
         return ", ".join(parts) + " selected"
 
@@ -326,7 +334,7 @@ class SketchEditor:
         A selected point reference is an endpoint or centre of an entity and
         cannot go on its own."""
         entities = [i for i in self.selection if i in self.sketch.entities]
-        constraints = [i for i in self.selection if i in self.sketch.constraints]
+        constraints = [i for i in self.selection if i in self.sketch.constraints or i in self.sketch.dimensions]
         if not entities and not constraints:
             if self.selected_profiles():
                 raise SketchError("A profile is the space between curves and cannot be deleted; delete the curves around it")
@@ -338,7 +346,7 @@ class SketchEditor:
             if entity_id in self.sketch.entities:
                 removed += self.sketch.remove_entity(entity_id)
         for constraint_id in constraints:
-            if constraint_id in self.sketch.constraints:
+            if constraint_id in self.sketch.constraints or constraint_id in self.sketch.dimensions:
                 self.sketch.remove_constraint(constraint_id)
                 removed.append(constraint_id)
         self.selection = []
@@ -487,6 +495,163 @@ class SketchEditor:
         return ids
 
     # -- direct drag (reference 6.9, chunk 2) --------------------------------------------------
+    # -- dimensions (reference 10.1 to 10.4, chunk 3 item 4) ----------------------------------
+    DRIVEN_MESSAGE = (
+        "{id} would over-constrain the sketch: that measure is already set by the other constraints and "
+        "dimensions, so it was created driven (shown in parentheses). Delete or change one of them, then Toggle Driving."
+    )
+
+    def add_dimension(self, type: str, refs: list[str], quadrant: int = 0, text_offset: tuple[float, float] | None = None) -> Dimension | None:
+        """Create a dimension at the measured value. One that would
+        over-constrain the sketch is created driven after a warning
+        (reference 14.5, 10.3), judged as chunk 2 judged a redundant
+        constraint: the new dimension is named redundant or the dof does
+        not drop (chunk 3 spike: at the measured value it never conflicts).
+        Returns the dimension, or None when the sketch could not be solved."""
+        sketch = self.sketch
+        before = self.report
+        snapshot = sketch.to_params()
+        refs = list(refs)
+        if type in ("distance_x", "distance_y"):
+            if len(refs) == 1:
+                refs = [f"{refs[0]}.start", f"{refs[0]}.end"]
+            refs = order_refs_for_extent(sketch, type, refs)
+        probe = Dimension("new", type, refs, 0.0, quadrant=int(quadrant))
+        value = measure(sketch, probe)
+        if type != "angle" and value <= DEGENERATE_LENGTH:
+            raise SketchError("There is no distance between the picked geometry to dimension")
+        dimension = sketch.add_dimension(type, refs, value, dimension_id=self.session.document.allocate_dimension_id(), quadrant=int(quadrant))
+        if text_offset is not None:
+            dimension.text_offset = (float(text_offset[0]), float(text_offset[1]))
+        report = solve_sketch(sketch)
+        if report.status in ("failed", "degenerate"):
+            self.sketch = Sketch.from_params(snapshot)
+            self.report = solve_sketch(self.sketch)
+            self.message = f"{dimension.id} cannot be added: the sketch cannot be solved with it"
+            self.notify("sketch")
+            self.notify("message")
+            return None
+        warning = ""
+        if dimension.id in report.redundant or report.dof >= before.dof:
+            dimension.driven = True
+            report = solve_sketch(sketch)
+            warning = self.DRIVEN_MESSAGE.format(id=dimension.id)
+        self.report = report
+        self.commit(f"Add {dimension.id}")
+        self.message = warning  # after the commit, which reports the solve's own message
+        self.notify("message")
+        return sketch.dimensions.get(dimension.id)
+
+    def parameter_lookup(self, exclude: str | None = None) -> Callable[[str], Quantity]:
+        """Names an expression in this sketch may use: the document's user
+        parameters, this sketch's dimensions (the working copy) and the
+        other sketches' dimensions."""
+        document = self.session.document
+        others = {m.name: m for m in document.model_parameters() if m.feature != self.name}
+
+        def lookup(name: str) -> Quantity:
+            if name == exclude:
+                raise KeyError(name)
+            if name in document.parameters:
+                return document.parameters.quantity(name)
+            dimension = self.sketch.dimensions.get(name)
+            if dimension is not None:
+                return Quantity(dimension.value, dimension.unit)
+            if name in others:
+                return others[name].quantity()
+            raise KeyError(name)
+
+        return lookup
+
+    def evaluate_dimension_text(self, dimension: Dimension, text: str) -> float:
+        """The value ``text`` gives for ``dimension``, in its unit, or a plain-English error."""
+        text = text.strip()
+        if not text:
+            raise SketchError("Type a value or an expression")
+        if dimension.id in names_in(text):
+            raise SketchError(f"{dimension.id} cannot refer to itself")
+        quantity = evaluate(text, self.parameter_lookup(exclude=dimension.id), self.session.document.display_unit)
+        value = quantity.angle_deg() if dimension.type == "angle" else quantity.length_mm(self.session.document.display_unit)
+        check_value(dimension.type, value)
+        return value
+
+    def set_dimension_expression(self, dimension_id: str, text: str) -> bool:
+        """Give a driving dimension a value, a unit, another dimension's name
+        or an expression (reference 10.1, 10.4). Refused with a message for
+        a driven dimension, text that does not read, an unknown name, a
+        cycle, a value out of range, or a value the sketch cannot take; then
+        nothing changes. Returns True when the dimension was set."""
+        dimension = self.sketch.dimensions.get(dimension_id)
+        if dimension is None:
+            raise SketchError(f"There is no dimension {dimension_id} in this sketch")
+        if dimension.driven:
+            raise SketchError(f"{dimension_id} is a driven dimension and shows the measured value; Toggle Driving to set it")
+        text = text.strip()
+        value = self.evaluate_dimension_text(dimension, text)
+        # a cycle through other parameters shows up in the document-wide evaluation
+        document = self.session.document
+        trial = [m for m in document.model_parameters() if m.feature != self.name]
+        for other in self.sketch.dimensions.values():
+            trial.append(ModelParameter(other.id, text if other.id == dimension_id else other.expr, other.value, other.unit, other.driven, self.name, other.comment))
+        _values, errors = evaluate_parameters(document.parameters, trial, document.display_unit)
+        if dimension_id in errors:
+            raise SketchError(errors[dimension_id])
+        snapshot = self.sketch.to_params()
+        old_expr, old_value = dimension.expr, dimension.value
+        dimension.expr, dimension.value = text, value
+        report = solve_sketch(self.sketch, previous=self.report)
+        if report.status in ("failed", "degenerate"):
+            self.sketch = Sketch.from_params(snapshot)
+            self.report = solve_sketch(self.sketch)
+            shown = text if text == old_expr else f"{text}"
+            self.message = f"{dimension_id} cannot be {shown}: {report.message}"
+            self.notify("sketch")
+            self.notify("message")
+            return False
+        self.report = report
+        self.message = ""
+        self.commit(f"Set {dimension_id}", structural=False)
+        return True
+
+    def toggle_driven(self, dimension_id: str) -> bool:
+        """Toggle Driven / Toggle Driving (reference 10.3). Driving to driven
+        flattens the expression to the value (toggling back does not
+        restore it); driven to driving is refused when the sketch would be
+        over-constrained."""
+        dimension = self.sketch.dimensions.get(dimension_id)
+        if dimension is None:
+            raise SketchError(f"There is no dimension {dimension_id} in this sketch")
+        snapshot = self.sketch.to_params()
+        before = self.report
+        dimension.expr = number_text(dimension.value)
+        if dimension.driven:
+            dimension.driven = False
+            report = solve_sketch(self.sketch)
+            if report.status in ("failed", "degenerate") or dimension.id in report.redundant or report.dof >= before.dof:
+                self.sketch = Sketch.from_params(snapshot)
+                self.report = solve_sketch(self.sketch)
+                self.message = f"{dimension_id} cannot be made driving: that measure is already set by the other constraints and dimensions, so the sketch would be over-constrained. Delete or change one of them first."
+                self.notify("sketch")
+                self.notify("message")
+                return False
+            self.report = report
+            self.message = ""
+            self.commit(f"Toggle Driving {dimension_id}")
+            return True
+        dimension.driven = True
+        self.report = solve_sketch(self.sketch)
+        self.message = ""
+        self.commit(f"Toggle Driven {dimension_id}")
+        return True
+
+    def set_dimension_offset(self, dimension_id: str, offset: tuple[float, float]) -> None:
+        """Where the text sits relative to the dimension (dragging the text, reference 10.2); one undo step."""
+        dimension = self.sketch.dimensions.get(dimension_id)
+        if dimension is None:
+            raise SketchError(f"There is no dimension {dimension_id} in this sketch")
+        dimension.text_offset = (float(offset[0]), float(offset[1]))
+        self.commit(f"Move {dimension_id} text", structural=False)
+
     def begin_drag(self, item: str, point: tuple[float, float]) -> DragSession:
         """Start dragging ``item`` (an entity ID or a point reference) from
         ``point`` in sketch coordinates. The working copy is edited on every

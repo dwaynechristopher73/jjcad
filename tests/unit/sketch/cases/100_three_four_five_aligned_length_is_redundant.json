@@ -1,0 +1,69 @@
+{
+ "name": "100_three_four_five_aligned_length_is_redundant",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    30,
+    40
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1.start"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance_x",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 30
+  },
+  {
+   "id": "d2",
+   "type": "distance_y",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 40
+  },
+  {
+   "id": "d3",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 50
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "redundant": [
+   "d3"
+  ],
+  "points": {
+   "L1.end": [
+    30,
+    40
+   ]
+  },
+  "constrained": {
+   "L1": true
+  }
+ }
+}

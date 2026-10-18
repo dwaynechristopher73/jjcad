@@ -1,0 +1,57 @@
+{
+ "name": "73_horizontal_and_vertical_extents_fix_a_line",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    30,
+    40
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1.start"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance_x",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 30
+  },
+  {
+   "id": "d2",
+   "type": "distance_y",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 40
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "L1.end": [
+    30,
+    40
+   ]
+  },
+  "constrained": {
+   "L1": true
+  }
+ }
+}

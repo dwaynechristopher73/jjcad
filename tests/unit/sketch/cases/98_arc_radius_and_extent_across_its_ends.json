@@ -1,0 +1,66 @@
+{
+ "name": "98_arc_radius_and_extent_across_its_ends",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 10,
+   "start_angle": 0.0,
+   "end_angle": 1.5707963267948966
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "A1.center"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "radius",
+   "refs": [
+    "A1"
+   ],
+   "value": 10
+  },
+  {
+   "id": "d2",
+   "type": "distance_x",
+   "refs": [
+    "A1.start",
+    "A1.end"
+   ],
+   "value": -10
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "radius": {
+   "A1": 10
+  },
+  "checks": [
+   [
+    "coord",
+    "A1.start",
+    "x",
+    10
+   ],
+   [
+    "coord",
+    "A1.end",
+    "x",
+    0
+   ]
+  ],
+  "constrained": {
+   "A1": false
+  }
+ }
+}

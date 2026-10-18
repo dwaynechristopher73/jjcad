@@ -1,0 +1,65 @@
+{
+ "name": "84_circle_to_circle_edge",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 5
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "center": [
+    30,
+    0
+   ],
+   "radius": 8
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "C1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "radius",
+   "refs": [
+    "C2"
+   ],
+   "value": 8
+  },
+  {
+   "id": "d2",
+   "type": "distance",
+   "refs": [
+    "C1",
+    "C2"
+   ],
+   "value": 17
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "checks": [
+   [
+    "point_distance",
+    "C1.center",
+    "C2.center",
+    30
+   ]
+  ],
+  "constrained": {
+   "C1": true,
+   "C2": false
+  }
+ }
+}

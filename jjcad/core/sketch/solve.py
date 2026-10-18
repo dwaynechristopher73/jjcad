@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch
+from jjcad.core.sketch.dimensions import measure, solver_value
+from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
 from jjcad.solver.backend import SketchSolverBackend, SolverError, create_backend
 
 
@@ -76,7 +77,10 @@ def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) ->
     for constraint in sketch.constraints.values():
         backend.add_constraint(constraint.id, constraint.type, constraint.refs)
     for dimension in sketch.dimensions.values():
-        backend.add_constraint(dimension.id, dimension.type, dimension.refs, dimension.value, driving=not dimension.driven)
+        # A driven dimension adds no equation and is measured in core afterwards: loaded
+        # as a free parameter with a stale value it pulls the geometry (chunk 3 spike).
+        if not dimension.driven:
+            backend.add_constraint(dimension.id, dimension.type, dimension.refs, solver_value(dimension), driving=True)
     return backend
 
 
@@ -93,21 +97,46 @@ def write_back(sketch: Sketch, backend: SketchSolverBackend) -> None:
         elif isinstance(entity, Arc):
             cx, cy, r, a0, a1 = backend.arc(entity.id)
             entity.set_geometry((cx, cy), r, a0, a1)
+    measure_driven(sketch)
+
+
+def measure_driven(sketch: Sketch) -> None:
+    """Driven dimensions show the measured value (reference 10.3)."""
     for dimension in sketch.dimensions.values():
         if dimension.driven:
-            measured = backend.value_of(dimension.id)
-            if measured is not None:
-                dimension.value = measured
+            try:
+                dimension.value = measure(sketch, dimension)
+            except SketchError:
+                pass
 
 
-def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True) -> SolveReport:
+def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previous: SolveReport | None = None) -> SolveReport:
     """Solve ``sketch`` in place (unless ``write`` is False) and report. The
     backend diagnoses again at the solution, so the dof and the redundant
     list are those of the solved geometry (a second Collinear on the same
-    lines reads redundant only there)."""
+    lines reads redundant only there).
+
+    With ``previous`` (the report of the same sketch before a value-only
+    change: a dimension or parameter edit), the solve runs without a
+    diagnosis or the constrained probe and the dof, the redundancy and
+    the per-entity flags are carried over, since a value change leaves
+    them alone (chunk 3 spike: the diagnosis costs 0.9 s at 400 dimensions
+    against a few milliseconds for the solve). A failed value-only solve
+    falls back to the full solve so the conflict is named."""
     if not sketch.entities:
         return SolveReport("empty", 0)
     backend = build_backend(sketch)
+    if previous is not None and previous.status == "ok":
+        quick = backend.solve(probe=False, diagnose=False)
+        if quick.status == "ok":
+            report = SolveReport(
+                "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
+                dict(previous.constrained), previous.probe_complete, quick.seconds, 0.0, previous.message,
+            )
+            if write:
+                write_back(sketch, backend)
+            return report
+        backend = build_backend(sketch)
     result = backend.solve(probe=probe)
     redundant = list(result.redundant)
     report = SolveReport(

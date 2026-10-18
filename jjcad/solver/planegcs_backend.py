@@ -379,16 +379,55 @@ class PlaneGCSBackend:
         return natural if misfit(natural) <= misfit(flipped) else flipped
 
     def _c_distance(self, cid, refs, value, driving) -> list[int]:
+        """The chunk 3 spike's forms: ``p2p_distance``, ``p2l_distance`` (a point and a line;
+        two parallel lines through the second's start), ``c2l``, ``a2l``, ``p2c``, ``p2a`` and
+        ``c2c`` for the edge of a circle or arc (a ``.center`` reference is just a point)."""
         self._need(cid, refs, 2)
         param = self._value_param(cid, value, driving)
         a, b = refs
+        s = self._sketch
         if self._is_point(a) and self._is_point(b):
-            return [self._sketch.p2p_distance(self._point_id(a), self._point_id(b), param, driving=driving)]
+            return [s.p2p_distance(self._point_id(a), self._point_id(b), param, driving=driving)]
         if self._is_point(b):
             a, b = b, a
-        if not self._is_point(a):
-            raise SolverError(f"{cid}: a distance needs two points, or a point and a line")
-        return [self._sketch.p2l_distance(self._point_id(a), self._curve(b, "line")[1], param, driving=driving)]
+        if self._is_point(a):
+            kind, sid = self._curve(b, "line", "circle", "arc")
+            if kind == "line":
+                return [s.p2l_distance(self._point_id(a), sid, param, driving=driving)]
+            if kind == "circle":
+                return [s.p2c_distance(self._point_id(a), sid, param, driving=driving)]
+            return [s.p2a_distance(self._point_id(a), sid, param, driving=driving)]
+        (ka, sa), (kb, sb) = self._curve(a, "line", "circle", "arc"), self._curve(b, "line", "circle", "arc")
+        if ka == "line" and kb == "line":
+            return [s.p2l_distance(self._point_id(f"{b}.start"), sa, param, driving=driving)]
+        if ka == "line" or kb == "line":
+            line, (kind, sid) = (sa, (kb, sb)) if ka == "line" else (sb, (ka, sa))
+            fn = s.c2l_distance if kind == "circle" else s.a2l_distance
+            return [fn(sid, line, param, driving=driving)]
+        if ka == "circle" and kb == "circle":
+            return [s.c2c_distance(sa, sb, param, driving=driving)]
+        if ka == "circle" and kb == "arc":
+            return [s.c2a_distance(sa, sb, param, driving=driving)]
+        if ka == "arc" and kb == "circle":
+            return [s.c2a_distance(sb, sa, param, driving=driving)]
+        return [s.a2a_distance(sa, sb, param, driving=driving)]
+
+    def _c_distance_x(self, cid, refs, value, driving) -> list[int]:
+        return self._extent(cid, refs, value, driving, 0)
+
+    def _c_distance_y(self, cid, refs, value, driving) -> list[int]:
+        return self._extent(cid, refs, value, driving, 1)
+
+    def _extent(self, cid, refs, value, driving, axis: int) -> list[int]:
+        """``difference`` on the two x (or y) parameters: second minus first (chunk 3 spike)."""
+        self._need(cid, refs, 2)
+        for ref in refs:
+            if not self._is_point(ref):
+                raise SolverError(f"{cid}: a horizontal or vertical distance needs two points")
+        param = self._value_param(cid, value, driving)
+        first = self._sketch.get_point_param_ids(self._point_id(refs[0]))[axis]
+        second = self._sketch.get_point_param_ids(self._point_id(refs[1]))[axis]
+        return [self._sketch.difference(first, second, param, driving=driving)]
 
     def _c_radius(self, cid, refs, value, driving) -> list[int]:
         self._need(cid, refs, 1)

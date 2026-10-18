@@ -1,0 +1,58 @@
+{
+ "name": "86_point_to_arc_edge",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    20,
+    15
+   ],
+   "radius": 5,
+   "start_angle": 0.0,
+   "end_angle": 3.141592653589793
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    0,
+    0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "A1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "P1",
+    "A1"
+   ],
+   "value": 20
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "checks": [
+   [
+    "point_distance",
+    "P1",
+    "A1.center",
+    25
+   ]
+  ],
+  "constrained": {
+   "A1": true,
+   "P1": false
+  }
+ }
+}

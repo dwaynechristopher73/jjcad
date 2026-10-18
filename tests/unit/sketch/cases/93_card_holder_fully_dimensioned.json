@@ -1,0 +1,429 @@
+{
+ "name": "93_card_holder_fully_dimensioned",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    5.0,
+    0.0
+   ],
+   "end": [
+    95.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    100.0,
+    5.0
+   ],
+   "end": [
+    100.0,
+    60.0
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "start": [
+    95.0,
+    65.0
+   ],
+   "end": [
+    62.0,
+    65.0
+   ]
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "start": [
+    38.0,
+    65.0
+   ],
+   "end": [
+    5.0,
+    65.0
+   ]
+  },
+  {
+   "id": "L5",
+   "type": "line",
+   "start": [
+    0.0,
+    60.0
+   ],
+   "end": [
+    0.0,
+    5.0
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    95.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 0.0
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "center": [
+    95.0,
+    60.0
+   ],
+   "radius": 5.0,
+   "start_angle": 0.0,
+   "end_angle": 1.5707963267948966
+  },
+  {
+   "id": "A3",
+   "type": "arc",
+   "center": [
+    5.0,
+    60.0
+   ],
+   "radius": 5.0,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 3.141592653589793
+  },
+  {
+   "id": "A4",
+   "type": "arc",
+   "center": [
+    5.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": 3.141592653589793,
+   "end_angle": 4.71238898038469
+  },
+  {
+   "id": "A5",
+   "type": "arc",
+   "center": [
+    50.0,
+    65.0
+   ],
+   "radius": 12.0,
+   "start_angle": 3.141592653589793,
+   "end_angle": 6.283185307179586
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "A1.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "A1.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "A2.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "A2.end",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "A5.end"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "coincident",
+   "refs": [
+    "A5.start",
+    "L4.start"
+   ]
+  },
+  {
+   "id": "K7",
+   "type": "coincident",
+   "refs": [
+    "L4.end",
+    "A3.start"
+   ]
+  },
+  {
+   "id": "K8",
+   "type": "coincident",
+   "refs": [
+    "A3.end",
+    "L5.start"
+   ]
+  },
+  {
+   "id": "K9",
+   "type": "coincident",
+   "refs": [
+    "L5.end",
+    "A4.start"
+   ]
+  },
+  {
+   "id": "K10",
+   "type": "coincident",
+   "refs": [
+    "A4.end",
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K11",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "A1"
+   ]
+  },
+  {
+   "id": "K12",
+   "type": "tangent",
+   "refs": [
+    "L2",
+    "A1"
+   ]
+  },
+  {
+   "id": "K13",
+   "type": "tangent",
+   "refs": [
+    "L2",
+    "A2"
+   ]
+  },
+  {
+   "id": "K14",
+   "type": "tangent",
+   "refs": [
+    "L3",
+    "A2"
+   ]
+  },
+  {
+   "id": "K15",
+   "type": "tangent",
+   "refs": [
+    "L4",
+    "A3"
+   ]
+  },
+  {
+   "id": "K16",
+   "type": "tangent",
+   "refs": [
+    "L5",
+    "A3"
+   ]
+  },
+  {
+   "id": "K17",
+   "type": "tangent",
+   "refs": [
+    "L5",
+    "A4"
+   ]
+  },
+  {
+   "id": "K18",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "A4"
+   ]
+  },
+  {
+   "id": "K19",
+   "type": "coincident",
+   "refs": [
+    "A5.center",
+    "L3"
+   ]
+  },
+  {
+   "id": "K20",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K21",
+   "type": "horizontal",
+   "refs": [
+    "L3"
+   ]
+  },
+  {
+   "id": "K22",
+   "type": "collinear",
+   "refs": [
+    "L3",
+    "L4"
+   ]
+  },
+  {
+   "id": "K23",
+   "type": "vertical",
+   "refs": [
+    "L2"
+   ]
+  },
+  {
+   "id": "K24",
+   "type": "vertical",
+   "refs": [
+    "L5"
+   ]
+  },
+  {
+   "id": "K25",
+   "type": "fix",
+   "refs": [
+    "A4.center"
+   ]
+  },
+  {
+   "id": "K26",
+   "type": "equal",
+   "refs": [
+    "A1",
+    "A2"
+   ]
+  },
+  {
+   "id": "K27",
+   "type": "equal",
+   "refs": [
+    "A1",
+    "A3"
+   ]
+  },
+  {
+   "id": "K28",
+   "type": "equal",
+   "refs": [
+    "A1",
+    "A4"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "radius",
+   "refs": [
+    "A1"
+   ],
+   "value": 5.0
+  },
+  {
+   "id": "d2",
+   "type": "radius",
+   "refs": [
+    "A5"
+   ],
+   "value": 12.0
+  },
+  {
+   "id": "d3",
+   "type": "distance",
+   "refs": [
+    "L5.end",
+    "L2"
+   ],
+   "value": 100.0
+  },
+  {
+   "id": "d4",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L4"
+   ],
+   "value": 65.0
+  },
+  {
+   "id": "d5",
+   "type": "distance",
+   "refs": [
+    "A5.center",
+    "L5"
+   ],
+   "value": 50.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "A4.center": [
+    5,
+    5
+   ],
+   "A5.center": [
+    50,
+    65
+   ],
+   "A2.center": [
+    95,
+    60
+   ],
+   "L1.start": [
+    5,
+    0
+   ],
+   "L2.end": [
+    100,
+    60
+   ]
+  },
+  "radius": {
+   "A1": 5,
+   "A2": 5,
+   "A3": 5,
+   "A4": 5,
+   "A5": 12
+  },
+  "constrained": {
+   "L1": true,
+   "L2": true,
+   "L3": true,
+   "L4": true,
+   "L5": true,
+   "A1": true,
+   "A2": true,
+   "A3": true,
+   "A4": true,
+   "A5": true
+  }
+ }
+}
