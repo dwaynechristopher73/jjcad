@@ -157,7 +157,7 @@ def test_preselect_then_right_click_lists_only_the_valid_constraints_and_delete_
     qtbot.mouseClick(canvas, RIGHT, Qt.KeyboardModifier.NoModifier, empty)
     menu = window.marking_menu
     listed = [i.spec.id for i in menu.list_items]
-    assert set(listed) == {"edit.delete", "sketch.constraint.equal", "sketch.constraint.parallel", "sketch.constraint.perpendicular", "sketch.constraint.collinear"}
+    assert set(listed) == {"edit.delete", "sketch.toggle_construction", "sketch.constraint.equal", "sketch.constraint.parallel", "sketch.constraint.perpendicular", "sketch.constraint.collinear"}  # Normal / Construction sits in the list too (reference 2.4)
     # the list is drawn: a row's label pixels are not background
     settle(qtbot, canvas)
     shot = window.screen().grabWindow(window.winId()).toImage()

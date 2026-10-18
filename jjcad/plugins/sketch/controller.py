@@ -30,6 +30,7 @@ from jjcad.core.sketch.badges import pick_badge
 from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, pick
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import make_edge
+from jjcad.core.sketch.regions import pick_region
 from jjcad.core.sketch.display import point_groups, style_groups
 from jjcad.kernel import topo
 from jjcad.plugins.sketch.feature import SketchFeature
@@ -137,14 +138,21 @@ class SketchSelect:
         p = self.session.view.plane_to_screen(self.plane, x, y)
         return (p.x(), p.y())
 
-    def _pick(self, event) -> str | None:
-        """A badge first (drawn on top, generous hit box, 6.8), then a point, then a curve."""
+    def _pick(self, event, regions: bool = True) -> str | None:
+        """A badge first (drawn on top, generous hit box, 6.8), then a point,
+        then a curve, then (``regions``) the smallest shaded profile under the
+        cursor as ``profile:<index>`` (section 8), unless Show Profile is off."""
         sketch = self.editor.sketch
         if sketch.options.get("show_constraints", True):
             badge = pick_badge(sketch, event.xy, self._project)
             if badge is not None:
                 return badge
-        return pick(sketch, event.xy, self._project, PICK_PIXELS)
+        hit = pick(sketch, event.xy, self._project, PICK_PIXELS)
+        if hit is None and regions and event.plane_point is not None and self.editor.regions:
+            index = pick_region(self.editor.regions, event.plane_point)
+            if index is not None:
+                return f"profile:{index}"
+        return hit
 
     def press(self, event) -> bool:
         self.hit = self._pick(event)
@@ -156,9 +164,9 @@ class SketchSelect:
 
     def move(self, event) -> bool:
         if self.press_pos is None:
-            self.editor.set_hover(self._pick(event))
+            self.editor.set_hover(self._pick(event, regions=False))
             return True
-        if self.hit is None and (self.boxing or math.dist(self.press_pos, event.xy) > CLICK_SLOP):
+        if (self.hit is None or self.hit.startswith("profile:")) and (self.boxing or math.dist(self.press_pos, event.xy) > CLICK_SLOP):
             self.boxing = True
             self.editor.set_hover(None)
             self.session.view.show_band(self.press_event.pos, event.pos, crossing=event.pos.x() < self.press_event.pos.x())
@@ -360,6 +368,9 @@ class SketchController:
         if editor is None or canvas is None or canvas.scene is None:
             return
         sketch, plane = editor.sketch, editor.plane
+        faces = editor.region_faces if editor.drag is None else []  # the fill waits for the release (measured split cost)
+        selected_faces = [faces[i] for i in editor.selected_profiles() if i < len(faces)]
+        faces = [f for i, f in enumerate(faces) if i not in editor.selected_profiles()]
         groups = style_groups(sketch, editor.report, editor.selection, editor.hover)
         styled: dict[str, list] = {}
         for style, ids in groups.items():
@@ -370,7 +381,7 @@ class SketchController:
                     continue
         free = [plane.to_3d(*sketch.point(ref)) for ref in sketch.free_endpoints()]
         marked = {style: [plane.to_3d(*sketch.point(ref)) for ref in refs] for style, refs in point_groups(sketch, editor.selection, editor.hover).items()}
-        canvas.scene.show_sketch(editor.name, styled, free, active=True, marked_points=marked)
+        canvas.scene.show_sketch(editor.name, styled, free, active=True, marked_points=marked, faces=faces, selected_faces=selected_faces)
 
     def _update_label(self) -> None:
         setter = getattr(self.session.ui, "set_status", None)

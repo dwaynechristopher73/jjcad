@@ -89,6 +89,18 @@ def delete_coincident(session: Session) -> None:
     session.active_sketch.delete_coincident()
 
 
+def toggle_construction(session: Session) -> None:
+    """X: Normal / Construction on the selection (reference 2.4)."""
+    if session.mode != "sketch" or session.active_sketch is None:
+        raise SketchError(NOT_IN_SKETCH)
+    session.active_sketch.toggle_construction()
+
+
+def _has_entity_selected(session: Session) -> bool:
+    editor = session.active_sketch
+    return session.mode == "sketch" and editor is not None and any(i in editor.sketch.entities for i in editor.selection)
+
+
 def _has_joint_selected(session: Session) -> bool:
     editor = session.active_sketch
     if session.mode != "sketch" or editor is None:
@@ -143,6 +155,7 @@ class SketchPlugin(Plugin):
             ctx.register_sketch_constraint(spec.type, spec, command_id)
             ctx.add_to_panel("sketch.constraints", command_id, order)
         ctx.register_command("sketch.delete_coincident", "Delete Coincident", delete_coincident, "Sketch", icon="x", tooltip="Take a chain joint apart", enabled=in_sketch, repeatable=False)
+        ctx.register_command("sketch.toggle_construction", "Normal / Construction", toggle_construction, "Sketch", icon="vector", tooltip="Make the selected geometry construction (dashed, bounds no profile) or normal again", shortcut="X", enabled=in_sketch, repeatable=False)
         # Solid tab: Create Sketch is the first button of Create (reference section 1).
         ctx.add_to_panel("solid.create", "sketch.create", 0)
         # The contextual Sketch tab, shown alone while a sketch is open.
@@ -155,6 +168,7 @@ class SketchPlugin(Plugin):
         ctx.register_marking_menu_item("s", "sketch.finish", context="sketch")
         ctx.register_marking_menu_item("list", "edit.delete", context="sketch")
         ctx.register_marking_menu_item("list", "sketch.delete_coincident", context="sketch", when=_has_joint_selected)
+        ctx.register_marking_menu_item("list", "sketch.toggle_construction", context="sketch", when=_has_entity_selected)
         for spec in BUILTIN_SPECS:  # after Delete: the constraints valid for the pre-selection (section 8)
             ctx.register_marking_menu_item("list", f"sketch.constraint.{spec.type}", context="sketch", when=_valid_for_selection(spec))
         ctx.register_marking_menu_item("w", "sketch.cancel_tool", context="sketch_command")

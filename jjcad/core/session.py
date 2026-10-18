@@ -225,6 +225,10 @@ class Session:
         logging_setup.current_document_path = document.path
         self.notify("document")
 
+    def mark_dirty(self) -> None:
+        """The document changed outside the undo stack (a sketch option)."""
+        self._mark_dirty()
+
     def _mark_dirty(self) -> None:
         if not self.dirty:
             self.dirty = True

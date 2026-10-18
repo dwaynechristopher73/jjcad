@@ -16,11 +16,21 @@ and the camera to go back to on Finish Sketch. It knows nothing about Qt.
 
 The sketch selection (chunk 2, API 1.7 ``Session.sketch_selection``) is a
 list of items kept apart from the 3D element selection: entity IDs
-(``L1``), point references (``L1.end``, ``C1.center``) and constraint IDs
-(``K3``, a badge). ``describe_selection`` gives the status bar text ("2
-lines, 1 point selected"). Entering a sketch clears the 3D selection and
-leaving it clears the sketch selection (plan 1.2 departure and the chunk 2
-Confirm row).
+(``L1``), point references (``L1.end``, ``C1.center``), constraint IDs
+(``K3``, a badge) and profiles (``profile:0``, the index into ``regions``).
+``describe_selection`` gives the status bar text ("2 lines, 1 point
+selected"). Entering a sketch clears the 3D selection and leaving it
+clears the sketch selection (plan 1.2 departure and the chunk 2 Confirm
+row).
+
+Profiles (reference 2.1, 8; measured 118 ms for a 400-entity split):
+``regions`` and ``region_faces`` are a cache refreshed from the feature's
+regenerated result on every commit (a drag's release, a tool's entity,
+undo, redo) and when Show Profile is switched on, never per drag frame or
+hover; while a drag is in progress the controller hides the fill. With
+``show_profile`` off the cache is empty, so nothing is drawn or picked.
+``linetype`` is the Sketch Palette's choice for new geometry;
+``toggle_construction`` is the X key (2.4).
 """
 
 from __future__ import annotations
@@ -33,7 +43,7 @@ from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
-from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.model import DEFAULT_OPTIONS, Sketch, SketchError
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.solve import SolveReport, solve_sketch
 
@@ -74,8 +84,12 @@ class SketchEditor:
         self.drag: DragSession | None = None  # the direct drag in progress (reference 6.9)
         self.saved_camera: Any = None  # restored on Finish when Auto look at sketch is on
         self.message: str = ""  # the last plain-English message for the status bar
+        self.linetype: str = "normal"  # for new geometry (the palette's Linetype, 2.1)
+        self.regions: list[Any] = []  # core.sketch.regions.Region, smallest first (the profiles)
+        self.region_faces: list[Any] = []  # the OCCT face of each region, same order
         self._listeners: list[Callable[[str], None]] = []
         session.subscribe(self._on_session_event)
+        self._refresh_regions()
 
     # -- events -------------------------------------------------------------------
     def subscribe(self, callback: Callable[[str], None]) -> None:
@@ -96,6 +110,7 @@ class SketchEditor:
                 return
             self.sketch = Sketch.from_params(self.feature.params)
             self.report = solve_sketch(self.sketch)
+            self._refresh_regions()
             self.selection = [i for i in self.selection if self.is_selectable(i)]
             self.notify("sketch")
 
@@ -115,6 +130,7 @@ class SketchEditor:
             self.report = solve_sketch(self.sketch)
             self.message = report.message
             log.info("Sketch edit refused: %s", report.message)
+            self._refresh_regions()
             self.notify("sketch")
             return report
         self.report = report
@@ -122,6 +138,7 @@ class SketchEditor:
         new_params = self.sketch.to_params()
         if new_params != self.feature.params:
             self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, new_params, label))
+        self._refresh_regions()
         self.notify("sketch")
         return report
 
@@ -129,10 +146,60 @@ class SketchEditor:
         """Drop uncommitted changes to the working copy (a cancelled tool)."""
         self.sketch = Sketch.from_params(self.feature.params)
         self.report = solve_sketch(self.sketch)
+        self._refresh_regions()
         self.notify("sketch")
 
     def label(self) -> str:
         return self.report.label(self.name)
+
+    # -- profiles and options (reference 2.1) -----------------------------------------------
+    def _refresh_regions(self) -> None:
+        """Take the regions and faces from the feature's regenerated result
+        (current after every commit, undo and redo); nothing while Show
+        Profile is off. A selected profile that no longer exists is dropped."""
+        result = self.session.document.sketches.get(self.name)
+        if result is None or not self.sketch.options.get("show_profile", True):
+            self.regions, self.region_faces = [], []
+        else:
+            self.regions, self.region_faces = list(result.regions), list(result.profiles)
+        kept = [i for i in self.selection if not i.startswith("profile:") or self.is_selectable(i)]
+        if kept != self.selection:
+            self.selection = kept
+            self.notify("selection")
+
+    def option(self, key: str) -> Any:
+        return self.sketch.options.get(key, DEFAULT_OPTIONS.get(key))
+
+    def set_option(self, key: str, value: Any) -> None:
+        """A Sketch Palette option, saved with the sketch (``Sketch.options``)
+        without an undo step: the working copy and the feature's params both
+        take it and the document is marked changed."""
+        if self.sketch.options.get(key) == value:
+            return
+        self.sketch.options[key] = value
+        options = dict(self.feature.params.get("options", {}))
+        options[key] = value
+        self.feature.params = {**self.feature.params, "options": options}
+        self.session.mark_dirty()
+        if key == "show_profile":
+            self._refresh_regions()
+        self.notify("sketch")
+        self.notify("options")
+
+    def selected_profiles(self) -> list[int]:
+        return [int(i.split(":", 1)[1]) for i in self.selection if i.startswith("profile:")]
+
+    def toggle_construction(self) -> list[str]:
+        """X (reference 2.4): the selected entities go from normal to
+        construction and back; a centerline goes to normal. One commit."""
+        entities = [i for i in self.selection if i in self.sketch.entities]
+        if not entities:
+            raise SketchError("Select a sketch line, arc, circle or point to make it construction or normal")
+        for entity_id in entities:
+            entity = self.sketch.entities[entity_id]
+            entity.linetype = "construction" if entity.linetype == "normal" else "normal"
+        self.commit("Normal / Construction")
+        return entities
 
     # -- tools --------------------------------------------------------------------------
     def set_tool(self, tool: Any, tool_id: str = "") -> None:
@@ -173,12 +240,17 @@ class SketchEditor:
         sketch = self.sketch
         if item in sketch.entities or item in sketch.constraints:
             return True
+        if item.startswith("profile:"):
+            index = item.split(":", 1)[1]
+            return index.isdigit() and int(index) < len(self.regions)
         return "." in item and item.split(".", 1)[0] in sketch.entities and sketch.is_point_ref(item)
 
     def kind_of(self, item: str) -> str:
         """``line``, ``arc``, ``circle``, ``point`` (a point entity or a point reference) or ``constraint``."""
         if item in self.sketch.constraints:
             return "constraint"
+        if item.startswith("profile:"):
+            return "profile"
         if "." in item:
             return "point"
         return self.sketch.entities[item].type
@@ -225,7 +297,7 @@ class SketchEditor:
         for item in self.selection:
             kind = self.kind_of(item)
             counts[kind] = counts.get(kind, 0) + 1
-        plural = {"line": "lines", "arc": "arcs", "circle": "circles", "point": "points", "constraint": "constraints"}
+        plural = {"line": "lines", "arc": "arcs", "circle": "circles", "point": "points", "constraint": "constraints", "profile": "profiles"}
         parts = [f"{n} {kind if n == 1 else plural.get(kind, kind + 's')}" for kind, n in counts.items()]
         return ", ".join(parts) + " selected"
 
@@ -237,6 +309,8 @@ class SketchEditor:
         entities = [i for i in self.selection if i in self.sketch.entities]
         constraints = [i for i in self.selection if i in self.sketch.constraints]
         if not entities and not constraints:
+            if self.selected_profiles():
+                raise SketchError("A profile is the space between curves and cannot be deleted; delete the curves around it")
             if self.selection:
                 raise SketchError("A line's end or a circle's centre cannot be deleted on its own; delete the line or circle")
             raise SketchError("Select a sketch line, arc, circle or point to delete")
@@ -368,7 +442,7 @@ class SketchEditor:
         ``drag_to`` and committed once by ``end_drag``."""
         if self.tool is not None:
             raise SketchError("Finish the running tool before dragging geometry")
-        if not self.is_selectable(item) or item in self.sketch.constraints:
+        if not self.is_selectable(item) or item in self.sketch.constraints or item.startswith("profile:"):
             raise SketchError(f"{item} cannot be dragged")
         self.drag = DragSession(self.sketch, item, point)
         return self.drag

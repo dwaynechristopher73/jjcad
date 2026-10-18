@@ -450,14 +450,16 @@ class Scene:
         return total
 
     # -- sketches (Phase 2) ---------------------------------------------------------
-    def show_sketch(self, name: str, styled_edges: dict[str, list[TopoDS_Shape]], free_points, active: bool = False, point_rgb: tuple[int, int, int] | None = None, marked_points: dict[str, list] | None = None) -> None:
+    def show_sketch(self, name: str, styled_edges: dict[str, list[TopoDS_Shape]], free_points, active: bool = False, point_rgb: tuple[int, int, int] | None = None, marked_points: dict[str, list] | None = None, faces=(), selected_faces=()) -> None:
         """Display (or replace) one sketch: ``styled_edges`` maps a style of
         ``SKETCH_STYLES`` to the edges (or vertices) drawn in it, and
         ``free_points`` are the 3D points drawn as hollow dots. ``active``
         puts the sketch on the topmost layer, over the bodies.
         ``marked_points`` maps a style (``selected``, ``hover``) to 3D points
         drawn as a ring with a centre dot in that style's colour (a selected
-        or hovered endpoint or centre, chunk 2)."""
+        or hovered endpoint or centre, chunk 2). ``faces`` are the closed
+        profiles, shaded in the translucent fill under the edges;
+        ``selected_faces`` take the accent fill (a picked profile)."""
         entry = self._sketches.get(name)
         if entry is None:
             entry = {"styles": {}, "points": None, "marked": {}, "active": active}
@@ -508,6 +510,30 @@ class Scene:
             self.context.Redisplay(ais, False)
             self.context.SetZLayer(ais, layer)
             self.context.SetDisplayPriority(ais, SKETCH_PRIORITY + 1)
+        entry.setdefault("fill", {})
+        for key, shapes_, rgb, alpha in (("plain", list(faces), theme.SKETCH_PROFILE_FILL, theme.SKETCH_PROFILE_FILL_ALPHA), ("selected", list(selected_faces), theme.SKETCH_SELECTED, theme.SKETCH_PROFILE_SELECTED_ALPHA)):
+            ais = entry["fill"].get(key)
+            if not shapes_:
+                if ais is not None:
+                    self.context.Remove(ais, False)
+                    del entry["fill"][key]
+                continue
+            compound = _compound(shapes_)
+            if ais is None:
+                ais = AIS_Shape(compound)
+                ais.SetColor(_rgb255(rgb))
+                ais.SetMaterial(_matte_material())
+                ais.SetDisplayMode(AIS_Shaded)
+                ais.SetTransparency(1.0 - alpha)
+                ais.Attributes().SetFaceBoundaryDraw(False)
+                self.context.Display(ais, AIS_Shaded, -1, False)  # mode 0 here would draw the face as wireframe
+                self.context.Deactivate(ais)
+                entry["fill"][key] = ais
+            else:
+                ais.SetShape(compound)
+                self.context.Redisplay(ais, False)
+            self.context.SetZLayer(ais, layer)
+            self.context.SetDisplayPriority(ais, SKETCH_PRIORITY - 1)  # under the edges
         marked_points = marked_points or {}
         for style, ais in list(entry["marked"].items()):
             if not marked_points.get(style):
@@ -552,7 +578,8 @@ class Scene:
         groups = style_groups(result.sketch, result.report, selection)
         styled = {style: [result.edges[eid] for eid in ids if eid in result.edges] for style, ids in groups.items()}
         free = [result.plane.to_3d(*result.sketch.point(ref)) for ref in result.sketch.free_endpoints()]
-        self.show_sketch(result.name, styled, free, active=False)
+        faces = list(result.profiles) if result.sketch.options.get("show_profile", True) else []
+        self.show_sketch(result.name, styled, free, active=False, faces=faces)
 
     def remove_sketch(self, name: str) -> None:
         entry = self._sketches.pop(name, None)
@@ -562,7 +589,7 @@ class Scene:
             self.context.Remove(ais, False)
         if entry["points"] is not None:
             self.context.Remove(entry["points"], False)
-        for ais in entry.get("marked", {}).values():
+        for ais in list(entry.get("marked", {}).values()) + list(entry.get("fill", {}).values()):
             self.context.Remove(ais, False)
         self.redraw()
 
@@ -573,7 +600,7 @@ class Scene:
             return
         entry["active"] = active
         layer = Graphic3d_ZLayerId_Topmost if active else Graphic3d_ZLayerId_Default
-        for ais in list(entry["styles"].values()) + list(entry.get("marked", {}).values()) + ([entry["points"]] if entry["points"] is not None else []):
+        for ais in list(entry["styles"].values()) + list(entry.get("marked", {}).values()) + list(entry.get("fill", {}).values()) + ([entry["points"]] if entry["points"] is not None else []):
             self.context.SetZLayer(ais, layer)
         self.redraw()
 
@@ -585,6 +612,10 @@ class Scene:
 
     def sketch_styles(self, name: str) -> list[str]:
         return sorted(self._sketches.get(name, {}).get("styles", {}))
+
+    def sketch_fills(self, name: str) -> list[str]:
+        """Which fills a sketch shows: ``plain``, ``selected`` (for the tests)."""
+        return sorted(self._sketches.get(name, {}).get("fill", {}))
 
     # -- the sketch grid ------------------------------------------------------------
     def show_sketch_grid(self, plane, extent: float = 100.0, spacing: float = 10.0, active: bool = True) -> None:

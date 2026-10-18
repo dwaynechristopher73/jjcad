@@ -282,7 +282,7 @@ class LineTool(SketchTool):
         if self.too_small(self.start, end):
             return
         sketch = self.editor.sketch
-        line = sketch.add_line(self.start, end)
+        line = sketch.add_line(self.start, end, self.editor.linetype)
         if self.start_ref is not None:
             sketch.add_constraint("coincident", [self.start_ref, f"{line.id}.start"], badge=False)
         if inference == "horizontal":
@@ -313,7 +313,7 @@ class LineTool(SketchTool):
             self.changed()
             return
         sketch = self.editor.sketch
-        arc = sketch.add_arc((cx, cy), r, a0, a1)
+        arc = sketch.add_arc((cx, cy), r, a0, a1, self.editor.linetype)
         if self.start_ref is not None:
             sketch.add_constraint("coincident", [self.start_ref, f"{arc.id}.start"], badge=False)
         sketch.add_constraint("tangent", [self.previous, arc.id])
@@ -403,10 +403,11 @@ class RectangleTool(SketchTool):
         if abs(x1 - x0) < 1e-9 or abs(y1 - y0) < 1e-9 or self.too_small(self.corner, point):
             return
         sketch = self.editor.sketch
-        a = sketch.add_line((x0, y0), (x1, y0))
-        b = sketch.add_line((x1, y0), (x1, y1))
-        c = sketch.add_line((x1, y1), (x0, y1))
-        d = sketch.add_line((x0, y1), (x0, y0))
+        linetype = self.editor.linetype
+        a = sketch.add_line((x0, y0), (x1, y0), linetype)
+        b = sketch.add_line((x1, y0), (x1, y1), linetype)
+        c = sketch.add_line((x1, y1), (x0, y1), linetype)
+        d = sketch.add_line((x0, y1), (x0, y0), linetype)
         for p, q in ((a, b), (b, c), (c, d), (d, a)):
             sketch.add_constraint("coincident", [f"{p.id}.end", f"{q.id}.start"], badge=False)
         sketch.add_constraint("horizontal", [a.id])
@@ -475,7 +476,7 @@ class CircleTool(SketchTool):
         if self.too_small(self.center, point) or radius <= 0:
             return True
         sketch = self.editor.sketch
-        circle = sketch.add_circle(self.center, radius)
+        circle = sketch.add_circle(self.center, radius, self.editor.linetype)
         if self.center_ref is not None:
             sketch.add_constraint("coincident", [self.center_ref, f"{circle.id}.center"], badge=False)
         self.center = self.center_ref = None
