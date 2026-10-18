@@ -266,7 +266,7 @@ def step_0(run: SketchRun) -> None:
     bbox, fill = part_fill(run.canvas_crop(shot2, origin2))
     r.check(bbox is not None and fill > 0.7, f"the view looks straight down (silhouette fill {fill:.2f})")
     # geometry: zigzag A-B-C-D (AB flat, BC steep, CD near vertical), a rectangle bottom-left, a circle
-    a, b, c, d = run.canvas_point(0.46, 0.30), run.canvas_point(0.34, 0.40), run.canvas_point(0.24, 0.12), run.canvas_point(0.20, 0.56)
+    a, b, c, d = run.canvas_point(0.46, 0.30), run.canvas_point(0.34, 0.40), run.canvas_point(0.24, 0.12), run.canvas_point(0.15, 0.56)  # D inside the left half of the rectangle's x range (step 2's box)
     pyautogui.press("l")
     time.sleep(0.3)
     for p in (a, b, c, d):
@@ -746,6 +746,14 @@ def step_9(run: SketchRun) -> None:
 
     def click_box(key: str) -> None:
         rect = (run.palette() or {}).get("boxes", {}).get(key)
+        if rect is None:  # scrolled out of the palette's view (a short screen): wheel the palette down
+            look = (run.palette() or {}).get("look_at")
+            if look:
+                run.wheel(-5, at=(look[0] + look[2] // 2, look[1] + look[3] + 40))
+                time.sleep(0.4)
+            rect = (run.palette() or {}).get("boxes", {}).get(key)
+        if rect is None:
+            raise RuntimeError(f"the {key} box is not on screen")
         x, y, w, h = rect
         pyautogui.moveTo(x + 9, y + h // 2, duration=0.2)
         pyautogui.click()
@@ -797,8 +805,14 @@ def step_10(run: SketchRun) -> None:
         dpath = run.out_dir / "step_10_prompt.png"
         dshot.save(dpath)
         r.screenshots.append(str(dpath.relative_to(run.out_dir.parents[1])))
-        r.check(_click_word(dshot, (prompt.left, prompt.top), "Don't"), "clicked Don't Save on the prompt (found by OCR)")
+        pyautogui.press("tab")  # Save has the focus; Don't Save is next
+        pyautogui.press("space")
         time.sleep(0.8)
+        if _find_dialog("Unsaved changes", timeout=0.5) is not None:
+            r.note("Tab and Space did not close the prompt; clicking Don't Save by OCR")
+            _click_word(dshot, (prompt.left, prompt.top), "Don't")
+            time.sleep(0.8)
+        r.check(_find_dialog("Unsaved changes", timeout=0.5) is None, "Don't Save closed the prompt")
     else:
         r.note("no unsaved-changes prompt appeared within 5 s")
     open_dialog = _find_dialog("Open", timeout=8.0)
@@ -823,7 +837,11 @@ def step_10(run: SketchRun) -> None:
     x, y, w, h = row
     pyautogui.moveTo(x + w // 2, y + h // 2, duration=0.2)
     pyautogui.click(clicks=2, interval=0.12)
-    sketch = run.wait_sketch(True)
+    run.wait_sketch(True)
+    time.sleep(0.5)
+    run.wheel(-4, at=run.canvas_point(0.5, 0.5))  # the empty document's camera is close in: the 40 mm line would run off the canvas
+    time.sleep(0.5)
+    sketch = run.sketch()
     pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
     shot, origin, path = run.shot("step_10_unsolvable", settle=0.9)
     r.screenshots.append(path)

@@ -153,7 +153,7 @@ class HandsOnProbe(QObject):
             "linetype": _rect(palette.linetype),
             "linetype_value": str(palette.linetype.currentData()),
             "look_at": _rect(palette.look_at),
-            "boxes": {option_id: _rect(box) for option_id, box in palette.boxes.items()},
+            "boxes": {option_id: (_rect(box) if not box.visibleRegion().isEmpty() else None) for option_id, box in palette.boxes.items()},  # None while scrolled out of view
             "checked": {option_id: bool(box.isChecked()) for option_id, box in palette.boxes.items()},
         }
 

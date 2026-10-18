@@ -573,6 +573,11 @@ class MainWindow(QMainWindow):
         if visible:
             dock.show()
             dock.raise_()
+            # A dock shown on demand (the Sketch Palette) asks for its rows' height, so it does
+            # not get half the column by default and hide most of them behind a scroll bar.
+            widget = dock.widget()
+            if widget is not None and self.dockWidgetArea(dock) in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea) and not dock.isFloating():
+                self.resizeDocks([dock], [widget.sizeHint().height()], Qt.Orientation.Vertical)
         else:
             dock.hide()
             self.statusBar().showMessage(f"{dock.windowTitle()} hidden. Show it again from the View menu.", 6000)
