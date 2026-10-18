@@ -233,6 +233,7 @@ class Dimension:
     text_offset: tuple[float, float] = (0.0, -6.0)
     comment: str = ""
     quadrant: int = 0  # angles: which of the four angles between the lines (core.sketch.dimensions)
+    diametral: bool = False  # a distance to a centreline shown as the diameter: value is twice the measured distance (reference 10.1)
 
     @property
     def unit(self) -> str:
@@ -246,6 +247,8 @@ class Dimension:
         }
         if self.type == "angle":
             out["quadrant"] = int(self.quadrant)
+        if self.diametral:
+            out["diametral"] = True
         return out
 
     @classmethod
@@ -254,7 +257,7 @@ class Dimension:
             return cls(
                 data["id"], data["type"], list(data["refs"]), float(data["value"]), str(data.get("expr", "")),
                 bool(data.get("driven", False)), tuple(data.get("text_offset", (0.0, -6.0))), str(data.get("comment", "")),
-                int(data.get("quadrant", 0)),
+                int(data.get("quadrant", 0)), bool(data.get("diametral", False)),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise SketchError(f"Dimension {data.get('id', '?')} is missing or has a bad value: {exc}") from None
@@ -339,7 +342,7 @@ class Sketch:
         self.constraints[constraint.id] = constraint
         return constraint
 
-    def add_dimension(self, type: str, refs: list[str], value: float, driven: bool = False, expr: str = "", dimension_id: str | None = None, comment: str = "", quadrant: int = 0) -> Dimension:
+    def add_dimension(self, type: str, refs: list[str], value: float, driven: bool = False, expr: str = "", dimension_id: str | None = None, comment: str = "", quadrant: int = 0, diametral: bool = False) -> Dimension:
         """``dimension_id`` is the document's next d-number (unique across
         every sketch, chunk 3); without one the sketch numbers its own."""
         if type not in DIMENSION_TYPES:
@@ -350,7 +353,7 @@ class Sketch:
             if dimension_id in self.dimensions or dimension_id in self.constraints or dimension_id in self.entities:
                 raise SketchError(f"{dimension_id} is already in the sketch")
             self.note_id(dimension_id)
-        dimension = Dimension(dimension_id, type, list(refs), float(value), expr or repr(float(value)), driven, comment=comment, quadrant=int(quadrant))
+        dimension = Dimension(dimension_id, type, list(refs), float(value), expr or repr(float(value)), driven, comment=comment, quadrant=int(quadrant), diametral=bool(diametral))
         self._check_refs(dimension.id, dimension.refs)
         self.dimensions[dimension.id] = dimension
         return dimension

@@ -2,8 +2,10 @@
 regeneration, profiles and stable edge names; Create Sketch with the plane
 pick; the contextual Sketch tab with Line (L), 2-Point Rectangle (R),
 Center Diameter Circle (C) and Finish Sketch; Edit Sketch; the marking
-menu's sketch wedges; the overlay painter. Registered through the public
-API like any add-on (rule 2).
+menu's sketch wedges; the overlay painter. Chunk 2: the constraint tools,
+the palette options. Chunk 3: the dimension types (API 1.8), Sketch
+Dimension (D) with its right-click overrides, Toggle Driven / Driving.
+Registered through the public API like any add-on (rule 2).
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from jjcad.core.sketch.dimension_display import BUILTIN_DIMENSION_SPECS
 from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.constraint_tools import constraint_tool_factory
+from jjcad.plugins.sketch.dimension_tool import DimensionTool, active_dimension_tool
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.painter import SketchPainter
 from jjcad.plugins.sketch.palette import SketchPalette
@@ -103,6 +106,107 @@ def look_at(session: Session) -> None:
     if session.mode != "sketch" or session.active_sketch is None:
         raise SketchError(NOT_IN_SKETCH)
     ctl.controller(session).look_at(session.active_sketch)
+
+
+# -- the Dimension tool's right-click overrides (reference 10.1; before the placement click only, 14.12) --
+NO_DIMENSION_TOOL = "The Sketch Dimension tool is not placing a dimension"
+
+
+def _placing_tool(session: Session):
+    tool = active_dimension_tool(session)
+    if tool is None or not tool.placing:
+        raise SketchError(NO_DIMENSION_TOOL)
+    return tool
+
+
+def _offers(check: str):
+    def when(session: Session) -> bool:
+        tool = active_dimension_tool(session)
+        return tool is not None and tool.placing and bool(getattr(tool, check)())
+
+    return when
+
+
+def _candidate_type(session: Session) -> str:
+    tool = active_dimension_tool(session)
+    return tool.candidate.type if tool is not None and tool.candidate is not None else ""
+
+
+def dimension_radius_diameter(session: Session) -> None:
+    tool = _placing_tool(session)
+    tool.set_radius(_candidate_type(session) != "radius")
+
+
+def _radius_diameter_label(session: Session) -> str:
+    return "Radius" if _candidate_type(session) == "diameter" else "Diameter"
+
+
+def dimension_driven(session: Session) -> None:
+    tool = _placing_tool(session)
+    tool.set_driven(not tool.driven)
+
+
+def _driven_label(session: Session) -> str:
+    tool = active_dimension_tool(session)
+    return "Driving" if tool is not None and tool.driven else "Driven"
+
+
+def dimension_center_tangent(session: Session) -> None:
+    tool = _placing_tool(session)
+    tool.set_tangent(not tool.tangent)
+
+
+def _center_tangent_label(session: Session) -> str:
+    tool = active_dimension_tool(session)
+    return "Pick Circle/Arc Center" if tool is not None and tool.tangent else "Pick Circle/Arc Tangent"
+
+
+def _lock(kind: str):
+    def run(session: Session) -> None:
+        _placing_tool(session).set_lock(kind)
+
+    run.__name__ = f"dimension_lock_{kind}"
+    return run
+
+
+def dimension_diametral(session: Session) -> None:
+    tool = _placing_tool(session)
+    tool.set_diametral(not tool.diametral)
+
+
+def _diametral_label(session: Session) -> str:
+    tool = active_dimension_tool(session)
+    return "Distance to centreline" if tool is not None and tool.diametral else "Diameter to centreline"
+
+
+def _selected_dimension(session: Session) -> str | None:
+    editor = session.active_sketch
+    if session.mode != "sketch" or editor is None or editor.tool is not None:
+        return None
+    ids = [i for i in editor.selection if i in editor.sketch.dimensions]
+    return ids[0] if len(ids) == 1 and len(editor.selection) == 1 else None
+
+
+def toggle_driven(session: Session) -> None:
+    """Right-click Toggle Driven / Toggle Driving on one selected dimension (reference 10.3)."""
+    if session.mode != "sketch" or session.active_sketch is None:
+        raise SketchError(NOT_IN_SKETCH)
+    dimension_id = _selected_dimension(session)
+    if dimension_id is None:
+        raise SketchError("Select one dimension to toggle it between driven and driving")
+    session.active_sketch.toggle_driven(dimension_id)
+
+
+def _toggle_driven_label(session: Session) -> str:
+    dimension_id = _selected_dimension(session)
+    editor = session.active_sketch
+    if dimension_id is not None and editor is not None and editor.sketch.dimensions[dimension_id].driven:
+        return "Toggle Driving"
+    return "Toggle Driven"
+
+
+def _has_dimension_selected(session: Session) -> bool:
+    return _selected_dimension(session) is not None
 
 
 def _sketch_option(key: str):
@@ -198,6 +302,25 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("line", "sketch.line", LineTool)
         ctx.register_sketch_tool("rectangle", "sketch.rectangle", RectangleTool)
         ctx.register_sketch_tool("circle", "sketch.circle", CircleTool)
+        # Sketch Dimension (D), reference 10.1: one smart tool; its overrides live in the
+        # marking menu's context list while it is placing a dimension, and nowhere after (14.12).
+        ctx.register_command("sketch.dimension", "Sketch Dimension", _tool_command("dimension"), "Sketch", icon="sketch-dimension", tooltip="Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type", shortcut="D")
+        ctx.register_sketch_tool("dimension", "sketch.dimension", DimensionTool)
+        ctx.register_command("sketch.dimension.radius_diameter", "Radius/Diameter", dimension_radius_diameter, "Sketch", hidden=True, repeatable=False, dynamic_label=_radius_diameter_label)
+        ctx.register_command("sketch.dimension.driven", "Driven/Driving", dimension_driven, "Sketch", hidden=True, repeatable=False, dynamic_label=_driven_label)
+        ctx.register_command("sketch.dimension.center_tangent", "Pick Circle/Arc Center/Tangent", dimension_center_tangent, "Sketch", hidden=True, repeatable=False, dynamic_label=_center_tangent_label)
+        ctx.register_command("sketch.dimension.lock_aligned", "Aligned", _lock("distance"), "Sketch", hidden=True, repeatable=False)
+        ctx.register_command("sketch.dimension.lock_horizontal", "Horizontal", _lock("distance_x"), "Sketch", hidden=True, repeatable=False)
+        ctx.register_command("sketch.dimension.lock_vertical", "Vertical", _lock("distance_y"), "Sketch", hidden=True, repeatable=False)
+        ctx.register_command("sketch.dimension.diametral", "Diameter to centreline", dimension_diametral, "Sketch", hidden=True, repeatable=False, dynamic_label=_diametral_label)
+        ctx.register_marking_menu_item("list", "sketch.dimension.radius_diameter", context="sketch_command", when=_offers("offers_radius_diameter"))
+        ctx.register_marking_menu_item("list", "sketch.dimension.driven", context="sketch_command", when=_offers("is_placing"))
+        ctx.register_marking_menu_item("list", "sketch.dimension.center_tangent", context="sketch_command", when=_offers("offers_center_tangent"))
+        for kind in ("aligned", "horizontal", "vertical"):
+            ctx.register_marking_menu_item("list", f"sketch.dimension.lock_{kind}", context="sketch_command", when=_offers("offers_lock"))
+        ctx.register_marking_menu_item("list", "sketch.dimension.diametral", context="sketch_command", when=_offers("offers_diametral"))
+        ctx.register_command("sketch.toggle_driven", "Toggle Driven", toggle_driven, "Sketch", icon="sketch-dimension", tooltip="Make the selected dimension driven (reference only, in parentheses) or driving again", enabled=in_sketch, repeatable=False, dynamic_label=_toggle_driven_label)
+        ctx.register_marking_menu_item("list", "sketch.toggle_driven", context="sketch", when=_has_dimension_selected)
         # The Constraints panel (reference 9.1, 9.2): one tool per spec, no keys, each
         # registered through the API like an add-on's (rule 2); the marking menu's
         # context list offers the ones valid for the selection (section 8).
@@ -220,7 +343,7 @@ class SketchPlugin(Plugin):
         # The contextual Sketch tab, shown alone while a sketch is open.
         ctx.register_toolbar_tab("sketch", "Sketch", workspace="design", order=0, context="sketch", finish_command="sketch.finish")
         ctx.register_panel("sketch.create", "Create", tab="sketch", order=0)
-        for order, command_id in enumerate(("sketch.line", "sketch.rectangle", "sketch.circle")):
+        for order, command_id in enumerate(("sketch.line", "sketch.rectangle", "sketch.circle", "sketch.dimension")):
             ctx.add_to_panel("sketch.create", command_id, order)
         # Marking menu (plan 1.2, answer 14): Finish Sketch on S while a sketch is
         # open, Delete in the list under the ring; Cancel and OK on W and E while a tool runs.

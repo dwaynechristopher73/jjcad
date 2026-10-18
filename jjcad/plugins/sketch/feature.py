@@ -36,7 +36,7 @@ def structure_key(params: dict[str, Any]) -> str:
     return json.dumps([
         [[e.get("id"), e.get("type")] for e in params.get("entities", [])],
         [[c.get("id"), c.get("type"), c.get("refs")] for c in params.get("constraints", [])],
-        [[d.get("id"), d.get("type"), d.get("refs"), bool(d.get("driven")), d.get("quadrant", 0)] for d in params.get("dimensions", [])],
+        [[d.get("id"), d.get("type"), d.get("refs"), bool(d.get("driven")), d.get("quadrant", 0), bool(d.get("diametral", False))] for d in params.get("dimensions", [])],
     ], sort_keys=True)
 
 

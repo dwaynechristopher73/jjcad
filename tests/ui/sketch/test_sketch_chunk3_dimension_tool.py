@@ -1,0 +1,307 @@
+"""Phase 2 chunk 3 item 7: the Sketch Dimension tool (D), reference 10.1,
+14.12, section 4.
+
+Real QTest input on the window, judged on pixels and the model: one line
+dimensioned by the cursor zone (aligned when the cursor is off the line,
+the horizontal extent when it is straight above), the preview drawn while
+placing, the tool repeating until Esc or Enter with nothing typed; two
+lines giving an angle whose quadrant follows the text position, two
+parallel lines a distance, a point and a line the perpendicular distance;
+a circle a diameter and right-click Radius before placing a radius, with
+no override offered after placement; Driven before placing; the
+over-constraining dimension created driven with the warning and Toggle
+Driving from the context list; a line to a circle's centre by default and
+Pick Tangent to its edge; the Horizontal lock."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+from PySide6.QtCore import QPoint, Qt
+
+from jjcad.ui import theme
+from tests.ui.sketch.conftest import (
+    NONE,
+    RIGHT,
+    at,
+    click,
+    draw_lines,
+    editor,
+    grab_canvas,
+    has_colour_near,
+    key,
+    move_to,
+    settle,
+    start_sketch_on_xy,
+    status_label,
+)
+from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter, text_centre, text_pixels
+
+DIMENSION_IDS = ("sketch.dimension.radius_diameter", "sketch.dimension.driven", "sketch.dimension.center_tangent", "sketch.dimension.lock_aligned", "sketch.dimension.lock_horizontal", "sketch.dimension.lock_vertical", "sketch.dimension.diametral")
+
+
+def is_preview_blue(rgb) -> bool:
+    r, g, b = rgb
+    tr, tg, tb = theme.SKETCH_UNDER
+    return abs(r - tr) <= 40 and abs(g - tg) <= 40 and abs(b - tb) <= 30 and b > r + 40
+
+
+def right_click(qtbot, canvas, window, pos: QPoint):
+    qtbot.mouseClick(canvas, RIGHT, NONE, pos)
+    menu = window.marking_menu
+    assert menu is not None and menu.isVisible()
+    return menu
+
+
+def choose(qtbot, canvas, menu, command_id: str) -> None:
+    row = next(i for i in menu.list_items if i.spec.id == command_id)
+    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, NONE, row.rect.center())
+    settle(qtbot, canvas)
+
+
+def listed(menu) -> list[str]:
+    return [i.spec.id for i in menu.list_items]
+
+
+def test_one_line_by_cursor_zone_with_the_preview_and_the_tool_repeats_until_escape_or_enter(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-40, -10), (0, 20)], window=window)  # 50 long, 36.9 degrees
+    ed = editor(session)
+    assert ed.report.dof == 4
+    key(qtbot, window, Qt.Key.Key_D)
+    assert ed.tool_id == "dimension" and session.contexts() == ("sketch", "sketch_command")
+    assert window.statusBar().currentMessage() == "Pick a line, point, circle or arc to dimension"
+    click(qtbot, canvas, at(canvas, session, -20, 5))  # the line's midpoint
+    assert ed.tool.picks == ["L1"] and ed.selection == ["L1"]
+    # the cursor off the line, roughly perpendicular: the aligned length, previewed in the sketch blue
+    off = at(canvas, session, -29, 17)
+    move_to(canvas, off)
+    settle(qtbot, canvas)
+    assert ed.tool.candidate is not None and ed.tool.candidate.type == "distance" and ed.tool.candidate.value == pytest.approx(50, abs=0.5)
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, off, is_preview_blue, radius=14), "no preview near the cursor"
+    assert not painter(window).dimension_boxes  # nothing placed yet
+    click(qtbot, canvas, off)
+    ed = editor(session)
+    d1 = ed.sketch.dimensions["d1"]
+    assert d1.type == "distance" and d1.refs == ["L1.start", "L1.end"] and d1.value == pytest.approx(50, abs=0.5) and not d1.driven
+    assert ed.report.dof == 3 and status_label(window) == "Sketch1: 3 degrees of freedom"
+    assert ed.tool_id == "dimension" and ed.tool.picks == [] and ed.selection == []  # the tool stays for the next one
+    image, ratio = grab_canvas(window, canvas)
+    assert text_pixels(image, ratio, painter(window).dimension_boxes["d1"]) >= 20
+    assert (text_centre(window, "d1") - off).manhattanLength() <= 3  # the text sits where the click was
+    # the same line, the cursor straight above the midpoint: the horizontal extent
+    click(qtbot, canvas, at(canvas, session, -20, 5))
+    above = at(canvas, session, -20, 45)
+    move_to(canvas, above)
+    settle(qtbot, canvas)
+    assert ed.tool.candidate.type == "distance_x"
+    click(qtbot, canvas, above)
+    ed = editor(session)
+    d2 = ed.sketch.dimensions["d2"]
+    assert d2.type == "distance_x" and d2.value == pytest.approx(40, abs=0.5) and ed.report.dof == 2
+    # Esc ends the tool; D then Enter with nothing typed ends it too (section 4)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    assert ed.tool is None and session.mode == "sketch" and len(ed.sketch.dimensions) == 2
+    key(qtbot, window, Qt.Key.Key_D)
+    assert ed.tool_id == "dimension"
+    key(qtbot, window, Qt.Key.Key_Return)
+    assert ed.tool is None and session.mode == "sketch" and len(ed.sketch.dimensions) == 2
+
+
+def test_two_lines_angle_by_text_position_parallel_lines_and_point_to_line(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-40, -20), (0, -20)], window=window)  # L1 horizontal
+    draw_lines(qtbot, canvas, session, [(-40, -20), (-20, 10)], window=window)  # L2 from L1's start, 56.3 degrees
+    draw_lines(qtbot, canvas, session, [(-40, 30), (0, 30)], window=window)  # L3 parallel to L1, 50 above
+    ed = editor(session)
+    key(qtbot, window, Qt.Key.Key_D)
+    click(qtbot, canvas, at(canvas, session, -20, -20))
+    click(qtbot, canvas, at(canvas, session, -30, -5))
+    assert ed.tool.picks == ["L1", "L2"]
+    inside = at(canvas, session, -18, -12)  # inside the acute angle
+    move_to(canvas, inside)
+    settle(qtbot, canvas)
+    assert ed.tool.candidate.type == "angle" and ed.tool.candidate.value == pytest.approx(56.31, abs=0.6)
+    click(qtbot, canvas, inside)
+    ed = editor(session)
+    acute = ed.sketch.dimensions["d1"]
+    assert acute.type == "angle" and acute.value == pytest.approx(56.31, abs=0.6)
+    assert painter(window).layouts["d1"].arc is not None
+    image, ratio = grab_canvas(window, canvas)
+    (cx, cy), radius, a0, a1 = painter(window).layouts["d1"].arc
+    mid = (a0 + a1) / 2
+    assert has_colour_near(image, ratio, QPoint(round(cx + radius * math.cos(mid)), round(cy + radius * math.sin(mid))), lambda c: min(c) >= 105 and max(c) - min(c) <= 25, radius=2)
+    # the same two lines with the text on the other side of L2: the obtuse angle
+    click(qtbot, canvas, at(canvas, session, -10, -20))
+    click(qtbot, canvas, at(canvas, session, -30, -5))
+    outside = at(canvas, session, -48, -8)
+    move_to(canvas, outside)
+    settle(qtbot, canvas)
+    assert ed.tool.candidate.type == "angle" and ed.tool.candidate.value == pytest.approx(123.69, abs=0.6)
+    click(qtbot, canvas, outside)
+    ed = editor(session)
+    assert ed.sketch.dimensions["d2"].value == pytest.approx(123.69, abs=0.6) and ed.sketch.dimensions["d2"].quadrant != acute.quadrant
+    # two parallel lines: the distance between them
+    click(qtbot, canvas, at(canvas, session, -20, -20))
+    click(qtbot, canvas, at(canvas, session, -20, 30))
+    place = at(canvas, session, 10, 5)
+    move_to(canvas, place)
+    settle(qtbot, canvas)
+    assert ed.tool.candidate.type == "distance" and ed.tool.candidate.value == pytest.approx(50, abs=0.5)
+    click(qtbot, canvas, place)
+    ed = editor(session)
+    assert ed.sketch.dimensions["d3"].refs == ["L1", "L3"] and ed.sketch.dimensions["d3"].value == pytest.approx(50, abs=0.5)
+    # a point and a line: the perpendicular distance
+    click(qtbot, canvas, at(canvas, session, 0, 30))  # L3's end
+    assert ed.tool.picks == ["L3.end"]
+    click(qtbot, canvas, at(canvas, session, -30, -5))  # L2
+    place = at(canvas, session, -5, 20)
+    move_to(canvas, place)
+    settle(qtbot, canvas)
+    assert ed.tool.candidate.type == "distance" and ed.tool.candidate.refs == ["L3.end", "L2"]
+    click(qtbot, canvas, place)
+    ed = editor(session)
+    d4 = ed.sketch.dimensions["d4"]
+    expected = abs((0 + 40) * 30 - (30 + 20) * 20) / math.hypot(20, 30)  # point (0, 30) to the line through (-40, -20) and (-20, 10)
+    assert d4.refs == ["L3.end", "L2"] and d4.value == pytest.approx(expected, abs=0.6)
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_circle_diameter_right_click_radius_before_placing_only_and_driven(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    key(qtbot, window, Qt.Key.Key_C)
+    click(qtbot, canvas, at(canvas, session, 30, 0))
+    click(qtbot, canvas, at(canvas, session, 40, 0))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    ed = editor(session)
+    key(qtbot, window, Qt.Key.Key_D)
+    click(qtbot, canvas, at(canvas, session, 40, 0))  # the circle's edge
+    assert ed.tool.picks == ["C1"]
+    place = at(canvas, session, 45, 15)
+    move_to(canvas, place)
+    settle(qtbot, canvas)
+    assert ed.tool.candidate.type == "diameter" and ed.tool.candidate.value == pytest.approx(20, abs=0.6)
+    # right-click before the placement click: Radius/Diameter and Driven/Driving are offered, the locks are not
+    menu = right_click(qtbot, canvas, window, place)
+    ids = listed(menu)
+    assert "sketch.dimension.radius_diameter" in ids and "sketch.dimension.driven" in ids
+    assert not any(i.startswith("sketch.dimension.lock_") for i in ids) and "sketch.dimension.diametral" not in ids
+    assert next(i for i in menu.list_items if i.spec.id == "sketch.dimension.radius_diameter").label == "Radius"
+    choose(qtbot, canvas, menu, "sketch.dimension.radius_diameter")
+    assert ed.tool.candidate.type == "radius" and ed.tool.candidate.value == pytest.approx(10, abs=0.3)
+    click(qtbot, canvas, place)
+    ed = editor(session)
+    d1 = ed.sketch.dimensions["d1"]
+    assert d1.type == "radius" and d1.value == pytest.approx(10, abs=0.3) and not d1.driven
+    assert painter(window).text_for(d1) == "10" or painter(window).text_for(d1).startswith("10.")
+    # after placement no override is offered (14.12)
+    menu = right_click(qtbot, canvas, window, at(canvas, session, 60, 40))
+    assert not any(i in listed(menu) for i in DIMENSION_IDS), listed(menu)
+    assert (menu.items["w"].label, menu.items["e"].label) == ("Cancel", "OK")
+    menu.close_menu()
+    # Driven before placing: a second dimension on the circle is created driven, in parentheses
+    click(qtbot, canvas, at(canvas, session, 20, 0))
+    place2 = at(canvas, session, 15, -15)
+    move_to(canvas, place2)
+    settle(qtbot, canvas)
+    menu = right_click(qtbot, canvas, window, place2)
+    assert next(i for i in menu.list_items if i.spec.id == "sketch.dimension.driven").label == "Driven"
+    choose(qtbot, canvas, menu, "sketch.dimension.driven")
+    assert ed.tool.driven is True and ed.tool.candidate.driven is True
+    click(qtbot, canvas, place2)
+    ed = editor(session)
+    d2 = ed.sketch.dimensions["d2"]
+    text = painter(window).text_for(d2)
+    assert d2.driven is True and d2.type == "diameter" and text.startswith("(") and text.endswith(")") and float(text[1:-1]) == pytest.approx(20, abs=0.1), text
+    assert "would over-constrain" not in window.statusBar().currentMessage()  # chosen driven, not downgraded
+    image, ratio = grab_canvas(window, canvas)
+    assert text_pixels(image, ratio, painter(window).dimension_boxes["d2"]) >= 20
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_over_constraining_dimension_is_created_driven_with_the_warning_and_toggle_driving_from_the_list(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-40, -10), (0, -10)], window=window)  # horizontal by inference
+    ed = editor(session)
+    ed.sketch.add_constraint("fix", ["L1.start"])
+    ed.sketch.add_constraint("fix", ["L1.end"])
+    ed.commit("Fix")
+    settle(qtbot, canvas)
+    assert ed.report.dof == 0
+    key(qtbot, window, Qt.Key.Key_D)
+    click(qtbot, canvas, at(canvas, session, -20, -10))
+    place = at(canvas, session, -20, 5)
+    move_to(canvas, place)
+    settle(qtbot, canvas)
+    click(qtbot, canvas, place)
+    ed = editor(session)
+    d1 = ed.sketch.dimensions["d1"]
+    assert d1.driven is True and d1.value == pytest.approx(40, abs=0.5)
+    message = window.statusBar().currentMessage()
+    assert message.startswith("d1 would over-constrain the sketch") and "created driven" in message, message
+    assert painter(window).text_for(d1).startswith("(") and painter(window).text_for(d1).endswith(")")
+    key(qtbot, window, Qt.Key.Key_Escape)
+    assert ed.tool is None
+    # remove one Fix, select the dimension's text and Toggle Driving from the context list
+    fixes = [c.id for c in ed.sketch.constraints.values() if c.type == "fix"]
+    ed.sketch.remove_constraint(fixes[1])
+    ed.commit("UnFix")
+    settle(qtbot, canvas)
+    centre = text_centre(window, "d1")
+    click(qtbot, canvas, centre)
+    assert ed.selection == ["d1"]
+    menu = right_click(qtbot, canvas, window, centre)
+    assert "sketch.toggle_driven" in listed(menu)
+    assert next(i for i in menu.list_items if i.spec.id == "sketch.toggle_driven").label == "Toggle Driving"
+    choose(qtbot, canvas, menu, "sketch.toggle_driven")
+    ed = editor(session)
+    assert ed.sketch.dimensions["d1"].driven is False and ed.report.dof == 0
+    assert not painter(window).text_for(ed.sketch.dimensions["d1"]).startswith("(")
+    menu = right_click(qtbot, canvas, window, text_centre(window, "d1"))
+    assert next(i for i in menu.list_items if i.spec.id == "sketch.toggle_driven").label == "Toggle Driven"
+    menu.close_menu()
+
+
+def test_line_to_circle_centre_by_default_pick_tangent_to_the_edge_and_the_horizontal_lock(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-40, -20), (0, -20)], window=window)  # L1 horizontal
+    key(qtbot, window, Qt.Key.Key_C)
+    click(qtbot, canvas, at(canvas, session, 20, 10))
+    click(qtbot, canvas, at(canvas, session, 26, 10))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    draw_lines(qtbot, canvas, session, [(10, -40), (40, -20)], window=window)  # L2 slanted
+    ed = editor(session)
+    key(qtbot, window, Qt.Key.Key_D)
+    click(qtbot, canvas, at(canvas, session, -20, -20))
+    click(qtbot, canvas, at(canvas, session, 26, 10))  # the circle's edge
+    place = at(canvas, session, 40, -5)
+    move_to(canvas, place)
+    settle(qtbot, canvas)
+    assert ed.tool.candidate.refs == ["C1.center", "L1"] and ed.tool.candidate.value == pytest.approx(30, abs=0.6)  # to the centre by default
+    menu = right_click(qtbot, canvas, window, place)
+    assert next(i for i in menu.list_items if i.spec.id == "sketch.dimension.center_tangent").label == "Pick Circle/Arc Tangent"
+    choose(qtbot, canvas, menu, "sketch.dimension.center_tangent")
+    assert ed.tool.candidate.refs == ["L1", "C1"] and ed.tool.candidate.value == pytest.approx(24, abs=0.7)
+    click(qtbot, canvas, place)
+    ed = editor(session)
+    d1 = ed.sketch.dimensions["d1"]
+    assert d1.refs == ["L1", "C1"] and d1.value == pytest.approx(24, abs=0.7)
+    assert painter(window).layouts["d1"].marks  # the X at the tangent point
+    # the Horizontal lock on the slanted line: the horizontal extent whatever the cursor zone
+    click(qtbot, canvas, at(canvas, session, 25, -30))
+    assert ed.tool.picks == ["L2"]
+    perpendicular = at(canvas, session, 17, -18)  # off the line: the aligned zone
+    move_to(canvas, perpendicular)
+    settle(qtbot, canvas)
+    assert ed.tool.candidate.type == "distance"
+    menu = right_click(qtbot, canvas, window, perpendicular)
+    assert {"sketch.dimension.lock_aligned", "sketch.dimension.lock_horizontal", "sketch.dimension.lock_vertical"} <= set(listed(menu))
+    choose(qtbot, canvas, menu, "sketch.dimension.lock_horizontal")
+    assert ed.tool.candidate.type == "distance_x" and ed.tool.candidate.value == pytest.approx(30, abs=0.6)
+    click(qtbot, canvas, perpendicular)
+    ed = editor(session)
+    assert ed.sketch.dimensions["d2"].type == "distance_x" and ed.sketch.dimensions["d2"].value == pytest.approx(30, abs=0.6)
+    assert ed.tool.lock is None  # the lock does not carry over to the next dimension
+    key(qtbot, window, Qt.Key.Key_Escape)

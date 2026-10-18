@@ -154,7 +154,8 @@ def measure(sketch: Sketch, dimension: Dimension) -> float:
         first, second = refs
         return display_angle(raw_angle(sketch, first, second), dimension.quadrant)
     if kind == "distance":
-        return _measure_distance(sketch, dimension)
+        distance = _measure_distance(sketch, dimension)
+        return 2.0 * distance if dimension.diametral else distance  # Diameter mode to a centreline (reference 10.1)
     raise SketchError(f"{dimension.id} has an unknown dimension type {kind!r}")
 
 
@@ -200,6 +201,8 @@ def solver_value(dimension: Dimension) -> float:
     """What the backend constrains: millimetres, or the signed angle in radians."""
     if dimension.type == "angle":
         return math.radians(solver_angle(dimension.value, dimension.quadrant))
+    if dimension.diametral:
+        return float(dimension.value) / 2.0  # the solver holds the distance; the user sees and types the diameter
     return float(dimension.value)
 
 

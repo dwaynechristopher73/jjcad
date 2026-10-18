@@ -517,13 +517,16 @@ class SketchEditor:
         "dimensions, so it was created driven (shown in parentheses). Delete or change one of them, then Toggle Driving."
     )
 
-    def add_dimension(self, type: str, refs: list[str], quadrant: int = 0, text_offset: tuple[float, float] | None = None) -> Dimension | None:
+    def add_dimension(self, type: str, refs: list[str], quadrant: int = 0, text_offset: tuple[float, float] | None = None, driven: bool = False, diametral: bool = False) -> Dimension | None:
         """Create a dimension at the measured value. One that would
         over-constrain the sketch is created driven after a warning
         (reference 14.5, 10.3), judged as chunk 2 judged a redundant
         constraint: the new dimension is named redundant or the dof does
         not drop (chunk 3 spike: at the measured value it never conflicts).
-        Returns the dimension, or None when the sketch could not be solved."""
+        ``driven`` creates it driven from the start (right-click Driven
+        before placing, 10.1) with no warning; ``diametral`` is Diameter
+        mode to a centreline (the value is twice the distance). Returns
+        the dimension, or None when the sketch could not be solved."""
         sketch = self.sketch
         before = self.report
         snapshot = sketch.to_params()
@@ -532,11 +535,11 @@ class SketchEditor:
             if len(refs) == 1:
                 refs = [f"{refs[0]}.start", f"{refs[0]}.end"]
             refs = order_refs_for_extent(sketch, type, refs)
-        probe = Dimension("new", type, refs, 0.0, quadrant=int(quadrant))
+        probe = Dimension("new", type, refs, 0.0, quadrant=int(quadrant), diametral=bool(diametral))
         value = measure(sketch, probe)
         if type != "angle" and value <= DEGENERATE_LENGTH:
             raise SketchError("There is no distance between the picked geometry to dimension")
-        dimension = sketch.add_dimension(type, refs, value, dimension_id=self.session.document.allocate_dimension_id(), quadrant=int(quadrant))
+        dimension = sketch.add_dimension(type, refs, value, driven=bool(driven), dimension_id=self.session.document.allocate_dimension_id(), quadrant=int(quadrant), diametral=bool(diametral))
         if text_offset is not None:
             dimension.text_offset = (float(text_offset[0]), float(text_offset[1]))
         report = solve_sketch(sketch)
@@ -548,7 +551,7 @@ class SketchEditor:
             self.notify("message")
             return None
         warning = ""
-        if dimension.id in report.redundant or report.dof >= before.dof:
+        if not driven and (dimension.id in report.redundant or report.dof >= before.dof):
             dimension.driven = True
             report = solve_sketch(sketch)
             warning = self.DRIVEN_MESSAGE.format(id=dimension.id)

@@ -91,8 +91,8 @@ def value_text(value: float, unit: str, display_unit: Unit = Unit.MM) -> str:
 
 
 def display_value(dimension: Dimension) -> float:
-    """What the label shows: twice the measured distance for a diametral dimension."""
-    return 2.0 * dimension.value if getattr(dimension, "diametral", False) else dimension.value
+    """What the label shows: the stored value (a diametral dimension stores the doubled figure)."""
+    return dimension.value
 
 
 def label_text(dimension: Dimension, display_unit: Unit = Unit.MM) -> str:
