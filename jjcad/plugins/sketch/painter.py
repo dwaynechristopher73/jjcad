@@ -54,6 +54,7 @@ class SketchPainter:
         self._editor: Any = None
         self.badge_boxes: dict[str, list[QRectF]] = {}  # constraint ID -> the rectangles drawn (for the probe and tests)
         self.dimension_boxes: dict[str, QRectF] = {}  # dimension ID -> its text rectangle (picking, the probe, tests)
+        self.external_boxes: dict[tuple[str, str], QRectF] = {}  # (sketch name, dimension ID) -> text rectangle, outside a sketch (10.2)
         self.layouts: dict[str, DimensionLayout] = {}  # dimension ID -> the drawing of the last paint
         self.last_dimension_paint_s = 0.0  # the dimension paint of the last frame (the timing test)
         self._font: QFont | None = None
@@ -71,6 +72,8 @@ class SketchPainter:
         if event == "mode":
             self._attach()
             self.repaint()
+        elif event in ("history", "document", "sketch_options", "view"):
+            self.repaint()  # the dimensions shown outside a sketch follow the document
 
     def _attach(self) -> None:
         editor = self.session.active_sketch if self.session.mode == "sketch" else None
@@ -108,11 +111,28 @@ class SketchPainter:
         editor = self._editor
         return editor is not None and bool(editor.sketch.options.get("show_dimensions", True))
 
+    def external_sketches(self) -> list:
+        """Outside a sketch: every solved sketch whose Show Dimensions is on and that has dimensions (reference 10.2)."""
+        if self.session.mode == "sketch":
+            return []
+        out = []
+        document = self.session.document
+        for feature in document.features:
+            params = getattr(feature, "params", None)
+            if not isinstance(params, dict) or feature.type_name != "Sketch" or not params.get("dimensions"):
+                continue
+            if not params.get("options", {}).get("show_dimensions", True):
+                continue
+            result = document.sketches.get(feature.name)
+            if result is not None:
+                out.append(result)
+        return out
+
     def has_content(self) -> bool:
         """True while there is something to draw (a tool with a preview, badges or dimensions)."""
         editor = self._editor
         if editor is None:
-            return False
+            return bool(self.external_sketches())
         tool = getattr(editor, "tool", None)
         if tool is not None and tool.preview_items():
             return True
@@ -179,6 +199,38 @@ class SketchPainter:
             self.layouts[dimension.id] = layout
         self.last_dimension_paint_s = time.perf_counter() - started
 
+    def _paint_external(self, painter) -> None:
+        """Outside a sketch: the dimensions of every sketch with Show Dimensions on (reference 10.2)."""
+        self.external_boxes = {}
+        self.dimension_boxes = {}
+        self.layouts = {}
+        results = self.external_sketches()
+        if not results:
+            return
+        painter.setFont(self.font())
+        for result in results:
+            def project(x: float, y: float, plane=result.plane) -> tuple[float, float]:
+                p = self.canvas.plane_to_screen(plane, x, y)
+                return (p.x(), p.y())
+
+            for dimension in result.sketch.dimensions.values():
+                try:
+                    layout = layout_dimension(result.sketch, dimension, project, self._spec_for(dimension.type))
+                except SketchError:
+                    layout = None
+                if layout is None:
+                    continue
+                box = self.draw_dimension(painter, layout, self.text_for(dimension), QColor(*theme.SKETCH_DIMENSION_LINE), QColor(*theme.SKETCH_DIMENSION_TEXT))
+                self.external_boxes[(result.name, dimension.id)] = box
+
+    def external_dimension_at(self, xy: tuple[float, float]) -> tuple[str, str] | None:
+        """The (sketch name, dimension ID) whose text box holds a canvas point, outside a sketch."""
+        best = None
+        for key, rect in self.external_boxes.items():
+            if rect.contains(QPointF(*xy)) and (best is None or rect.width() * rect.height() < best[0]):
+                best = (rect.width() * rect.height(), key)
+        return best[1] if best else None
+
     def draw_dimension(self, painter, layout: DimensionLayout, text: str, colour: QColor, text_colour: QColor) -> QRectF:
         """Draw one laid-out dimension; returns the text rectangle."""
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -230,8 +282,12 @@ class SketchPainter:
 
     def paint(self, painter) -> None:
         editor = self._editor
-        if editor is None or not self.canvas.scene or not self.canvas.scene.is_attached:
+        if not self.canvas.scene or not self.canvas.scene.is_attached:
             return
+        if editor is None:
+            self._paint_external(painter)
+            return
+        self.external_boxes = {}
         self._paint_badges(painter, editor)
         self._paint_dimensions(painter, editor)
         tool = getattr(editor, "tool", None)

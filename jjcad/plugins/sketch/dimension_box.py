@@ -1,0 +1,159 @@
+"""The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2,
+10.4): the one ``ValueBox`` opened over a dimension's text.
+
+It opens on placement when the palette's "Edit dimension when created"
+check box is on (a preference, default on), on a double-click of the text
+inside the sketch, and from outside the sketch when Show Dimensions is on
+for that sketch (then on a sketch editor made for the edit alone). The
+current value (or the expression) is pre-selected; typed digits replace
+it. **Enter** takes a value, a unit, an expression, another dimension's
+name (clicking that dimension inserts it) or ``Name=value``, which first
+creates the user parameter and then sets the dimension to it; a refusal
+(an unknown name, a value the sketch cannot take) shows a plain message in
+the status bar and keeps the box open. **Esc** closes the box and keeps
+the measured value (U9, U27); it never leaves the sketch.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from PySide6.QtCore import QPoint
+
+from jjcad.core.commands import SetParameterExpression
+from jjcad.core.expressions import ExpressionError, split_assignment
+from jjcad.core.sketch.dimension_display import is_expression, value_text
+from jjcad.core.sketch.model import SketchError
+from jjcad.ui.value_box import ValueBox
+
+log = logging.getLogger(__name__)
+
+UNKNOWN_NAME = "{name} is not a parameter or dimension name. Type a value, a dimension's name or Name=value to make a parameter"
+
+
+def edit_text(dimension, display_unit) -> str:
+    """What the box opens with: the expression when there is one, else the value."""
+    if is_expression(dimension.expr):
+        return dimension.expr
+    return value_text(dimension.value, dimension.unit, display_unit)
+
+
+class DimensionValueBox:
+    """Owns the one ``ValueBox`` on the canvas host and the dimension it edits."""
+
+    def __init__(self, session: Any) -> None:
+        self.session = session
+        self.box: ValueBox | None = None
+        self.editor: Any = None  # the SketchEditor the dimension belongs to
+        self.dimension_id: str = ""
+        self.temporary = False  # the editor was made for this edit (outside the sketch): leave it afterwards
+
+    # -- the widget ----------------------------------------------------------------------------------
+    def widget(self) -> ValueBox | None:
+        if self.box is not None:
+            try:
+                self.box.isVisible()
+            except RuntimeError:
+                self.box = None
+        if self.box is None:
+            host_getter = getattr(self.session.ui, "canvas_host", None)
+            host = host_getter() if callable(host_getter) else None
+            if host is None:
+                return None
+            self.box = ValueBox(host)
+            self.box.accepted.connect(self._on_accepted)
+            self.box.cancelled.connect(self._on_cancelled)
+        return self.box
+
+    @property
+    def is_open(self) -> bool:
+        return self.box is not None and self.box.is_open
+
+    def _status(self, text: str) -> None:
+        bar = getattr(self.session.ui, "statusBar", None)
+        if callable(bar):
+            bar().showMessage(text, 6000)
+
+    # -- opening ---------------------------------------------------------------------------------------
+    def open_for(self, editor: Any, dimension_id: str, text_centre: QPoint | None, temporary: bool = False) -> bool:
+        """Open the box over ``dimension_id`` of ``editor`` (``text_centre`` in
+        canvas host coordinates; the middle of the canvas when None)."""
+        box = self.widget()
+        if box is None:
+            return False
+        dimension = editor.sketch.dimensions.get(dimension_id)
+        if dimension is None:
+            return False
+        self.close(keep=True)
+        self.editor, self.dimension_id, self.temporary = editor, dimension_id, temporary
+        if text_centre is None:
+            host = box.parentWidget()
+            text_centre = host.rect().center() if host is not None else QPoint(0, 0)
+        box.open_at(text_centre, edit_text(dimension, self.session.document.display_unit), purpose=f"dimension:{dimension_id}")
+        return True
+
+    def insert_name(self, dimension_id: str) -> bool:
+        """A click on another dimension's text while the box is open inserts its name."""
+        if not self.is_open or dimension_id == self.dimension_id:
+            return False
+        self.box.insert_name(dimension_id)
+        return True
+
+    # -- closing ---------------------------------------------------------------------------------------
+    def close(self, keep: bool = True) -> None:
+        """Close the box; the dimension keeps its value (Esc, or a click elsewhere)."""
+        if self.box is not None:
+            self.box.close_box()
+        self._finish_editor()
+
+    def _finish_editor(self) -> None:
+        if self.temporary and self.editor is not None:
+            try:
+                self.editor.leave()
+            except Exception:  # noqa: BLE001 - never a crash from tidying up
+                log.exception("Could not close the temporary sketch editor")
+        self.editor, self.dimension_id, self.temporary = None, "", False
+
+    # -- the keys ---------------------------------------------------------------------------------------
+    def _on_cancelled(self) -> None:
+        self.close(keep=True)
+
+    def _on_accepted(self, text: str) -> None:
+        editor, dimension_id = self.editor, self.dimension_id
+        if editor is None or dimension_id not in editor.sketch.dimensions:
+            self.close()
+            return
+        text = text.strip()
+        made_parameter = False
+        try:
+            assignment = split_assignment(text)
+            if assignment is not None:
+                name, expr = assignment
+                if not expr:
+                    raise SketchError(f"Type a value after {name} =")
+                self.session.push(SetParameterExpression(self.session.document, name, expr))
+                made_parameter = True
+                text = name
+            ok = editor.set_dimension_expression(dimension_id, text)
+        except (ExpressionError, SketchError, KeyError, ValueError) as exc:
+            if made_parameter:
+                self.session.do_undo()  # the parameter was made for this dimension; a refused set takes it back
+            message = str(exc)
+            if "is not a parameter or dimension name" in message:
+                name = message.split(" is not a parameter", 1)[0]
+                message = UNKNOWN_NAME.format(name=name)
+            self._status(message)
+            if self.box is not None:
+                self.box.selectAll()
+                self.box.setFocus()
+            return  # the box stays open
+        if not ok:
+            if made_parameter:
+                self.session.do_undo()
+            self._status(editor.message or f"{dimension_id} could not be set")
+            if self.box is not None:
+                self.box.selectAll()
+                self.box.setFocus()
+            return
+        self.close()

@@ -289,6 +289,9 @@ class DimensionTool(SketchTool):
             return True
         self.press_pos = None
         self.cursor = event.plane_point
+        ctl = getattr(self, "ctl", None)
+        if ctl is not None and ctl.dimension_box_click_at(event.xy):
+            return True  # a dimension's name went into the open value box
         item = self._pick(event) if len(self.picks) < 2 else None
         if item is not None and (not self.picks or self._pair_ok([*self.picks, item])):
             self.picks.append(item)
@@ -339,6 +342,9 @@ class DimensionTool(SketchTool):
         self.changed()
 
     def cancel(self) -> None:
+        ctl = getattr(self, "ctl", None)
+        if ctl is not None:
+            ctl.dimension_box.close(keep=True)
         self._reset()
         self.editor.set_hover(None)
         super().cancel()

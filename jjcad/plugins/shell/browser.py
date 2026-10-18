@@ -130,8 +130,25 @@ class Browser(Region):
         action = menu.addAction(icon("sketch"), "Edit Sketch")
         action.setObjectName("action:sketch.edit")
         action.triggered.connect(lambda _checked=False, n=name: self._edit(n))
+        if self.session.registry.has_command("sketch.show_dimensions"):
+            # Show Dimensions (reference 10.2): the sketch's option, saved with the file (chunk 3)
+            feature = next((f for f in self.session.document.features if f.name == name), None)
+            shown = bool(feature.params.get("options", {}).get("show_dimensions", True)) if feature is not None and isinstance(getattr(feature, "params", None), dict) else True
+            show = menu.addAction("Show Dimensions")
+            show.setObjectName("action:sketch.show_dimensions")
+            show.setCheckable(True)
+            show.setChecked(shown)
+            show.triggered.connect(lambda checked=False, n=name: self._show_dimensions(n, checked))
         self.context_menu = menu
         menu.popup(self.tree.viewport().mapToGlobal(pos))
+
+    def _show_dimensions(self, name: str, shown: bool) -> None:
+        try:
+            self.session.run("sketch.show_dimensions", name, bool(shown))
+        except Exception as exc:  # noqa: BLE001 - shown, never a crash
+            bar = getattr(self.window(), "statusBar", None)
+            if callable(bar):
+                bar().showMessage(str(exc), 4000)
 
     def _on_tree_selection(self) -> None:
         if self._updating:

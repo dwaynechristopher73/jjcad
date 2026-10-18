@@ -231,6 +231,19 @@ def _set_auto_look_at(session: Session, value: bool) -> None:
     session.preferences.set("auto_look_at_sketch", bool(value))
 
 
+def _edit_dimension_when_created(session: Session) -> bool:
+    return bool(session.preferences.get("edit_dimension_when_created"))
+
+
+def _set_edit_dimension_when_created(session: Session, value: bool) -> None:
+    session.preferences.set("edit_dimension_when_created", bool(value))
+
+
+def show_dimensions(session: Session, feature_name: str, shown: bool = True) -> None:
+    """The Browser's right-click Show Dimensions on a sketch row (reference 10.2)."""
+    ctl.controller(session).set_show_dimensions(feature_name, bool(shown))
+
+
 # The palette's check boxes (reference 2.1, defaults per U6), in their order.
 PALETTE_OPTIONS = (
     ("grid", "Sketch Grid", "Show the grid on the sketch plane (spacing follows the zoom)"),
@@ -360,6 +373,8 @@ class SketchPlugin(Plugin):
         # check boxes are registered through the API like an add-on's (rule 2).
         ctx.register_region("sketch_palette", "right_dock", SketchPalette, "Sketch Palette", order=1)
         ctx.register_palette_option("auto_look_at_sketch", "Auto look at sketch", _auto_look_at, _set_auto_look_at, order=0, tooltip="Face the plane on entering a sketch and restore the camera on Finish (a preference)")
+        ctx.register_palette_option("edit_dimension_when_created", "Edit dimension when created", _edit_dimension_when_created, _set_edit_dimension_when_created, order=0, tooltip="Open the value box as soon as a dimension is placed (a preference, reference 10.1)")
+        ctx.register_command("sketch.show_dimensions", "Show Dimensions", show_dimensions, "Sketch", hidden=True, repeatable=False, tooltip="Show a sketch's dimensions outside the sketch (the Browser's right-click entry)")
         for order, (key, label, tooltip) in enumerate(PALETTE_OPTIONS, start=1):
             getter, setter = _sketch_option(key)
             ctx.register_palette_option(key, label, getter, setter, order=order, tooltip=tooltip)

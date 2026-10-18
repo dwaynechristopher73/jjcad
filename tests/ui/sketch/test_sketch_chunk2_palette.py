@@ -71,7 +71,7 @@ def test_palette_shows_in_a_sketch_with_the_u6_defaults_and_hides_on_finish(wind
     pal = palette(window)
     assert pal.isVisible() and pal.linetype.currentData() == "normal" and pal.look_at.isVisible()
     assert {k: pal.box(k).isChecked() for k in U6_DEFAULTS} == U6_DEFAULTS
-    assert [b.text() for b in pal.boxes.values()] == ["Auto look at sketch", "Sketch Grid", "Snap to grid", "Show Profile", "Show Points", "Show Dimensions", "Show Constraints", "Show Construction Geometries"]
+    assert [b.text() for b in pal.boxes.values()] == ["Auto look at sketch", "Edit dimension when created", "Sketch Grid", "Snap to grid", "Show Profile", "Show Points", "Show Dimensions", "Show Constraints", "Show Construction Geometries"]
     assert "Feature Options" in pal.feature_options.text()
     key(qtbot, window, Qt.Key.Key_L)
     settle(qtbot, canvas)

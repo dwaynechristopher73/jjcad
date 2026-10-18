@@ -34,6 +34,7 @@ from jjcad.core.sketch.profiles import make_edge
 from jjcad.core.sketch.regions import pick_region
 from jjcad.core.sketch.display import point_groups, style_groups
 from jjcad.kernel import topo
+from jjcad.plugins.sketch.dimension_box import DimensionValueBox
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.tools import CLICK_SLOP
 
@@ -209,7 +210,8 @@ class SketchSelect:
             self.session.view.show_band(self.press_event.pos, event.pos, crossing=event.pos.x() < self.press_event.pos.x())
             return True
         if self.hit in self.editor.sketch.dimensions:
-            self._drag_text(event)
+            if not controller(self.session).dimension_box.is_open:  # a click while the value box is open inserts the name, never drags
+                self._drag_text(event)
             return True
         if self.hit is not None and self.hit not in self.editor.sketch.constraints and event.plane_point is not None:
             if not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP and self.press_event.plane_point is not None:
@@ -246,8 +248,18 @@ class SketchSelect:
             return True
         if math.dist(start, event.xy) > CLICK_SLOP:
             return True
+        if controller(self.session).dimension_box_click_at(event.xy):
+            return True  # the click went into the open value box as a dimension's name
         self._apply([self.hit] if self.hit is not None else [], event)
         return True
+
+    def double_click(self, event) -> bool:
+        """A double-click on a dimension's text reopens its value box (reference 10.2)."""
+        hit = self._pick(event, regions=False)
+        if hit in self.editor.sketch.dimensions:
+            controller(self.session).open_dimension_box(hit)
+            return True
+        return False
 
     def _text_offset_for(self, event) -> tuple[float, float] | None:
         """The text offset that keeps the grabbed point of the text under the pointer."""
@@ -307,7 +319,106 @@ class SketchController:
         self.pick: PlanePick | None = None
         self.pending_tool = ""
         self.grid_spacing: float = 0.0  # the adaptive grid's current step (0 while hidden)
+        self.dimension_box = DimensionValueBox(session)  # the one value box, over a dimension's text (item 8)
+        self._double_click_canvas = None  # the canvas whose double_clicked signal is connected
         session.subscribe(self._on_session_event)
+        self._connect_canvas()
+
+    # -- the dimension value box (reference 10.1, 10.2; chunk 3 item 8) -------------------------------
+    def _connect_canvas(self) -> None:
+        canvas = self.session.view
+        if canvas is None or canvas is self._double_click_canvas:
+            return
+        signal = getattr(canvas, "double_clicked", None)
+        if signal is not None:
+            signal.connect(self._on_canvas_double_click)
+            self._double_click_canvas = canvas
+
+    def _painter(self):
+        overlay = getattr(self.session.ui, "canvas_overlay", None)
+        if overlay is None:
+            return None
+        try:
+            return overlay.painter("sketch")
+        except KeyError:
+            return None
+
+    def _host_point(self, canvas_point) -> Any:
+        canvas = self.session.view
+        host_getter = getattr(self.session.ui, "canvas_host", None)
+        host = host_getter() if callable(host_getter) else None
+        if canvas is None or host is None:
+            return None
+        return canvas.mapTo(host, canvas_point.toPoint() if hasattr(canvas_point, "toPoint") else canvas_point)
+
+    def open_dimension_box(self, dimension_id: str, editor: SketchEditor | None = None, temporary: bool = False) -> bool:
+        """Open the value box over a dimension's text (the active sketch's, or ``editor``'s)."""
+        editor = editor or self.editor
+        if editor is None:
+            return False
+        painter = self._painter()
+        centre = None
+        if painter is not None:
+            rect = painter.dimension_boxes.get(dimension_id) if editor is self.editor else painter.external_boxes.get((editor.name, dimension_id))
+            if rect is not None:
+                centre = self._host_point(rect.center())
+        return self.dimension_box.open_for(editor, dimension_id, centre, temporary=temporary)
+
+    def dimension_box_click_at(self, xy: tuple[float, float]) -> bool:
+        """A canvas click while the value box is open: on a dimension's text
+        it inserts that name and is consumed; anywhere else it closes the
+        box (the measured value stays) and is not."""
+        if not self.dimension_box.is_open:
+            return False
+        painter = self._painter()
+        if painter is not None and self.editor is not None and self.editor.sketch.options.get("show_dimensions", True):
+            boxes = {did: (r.left(), r.top(), r.right(), r.bottom()) for did, r in painter.dimension_boxes.items() if did in self.editor.sketch.dimensions}
+            hit = pick_dimension(boxes, xy)
+            if hit is not None and self.dimension_box.insert_name(hit):
+                return True
+        self.dimension_box.close(keep=True)
+        return False
+
+    def _on_dimension_placed(self, dimension) -> None:
+        # A dimension created driven (the downgrade, or Driven chosen) has nothing to type into
+        if self.session.preferences.get("edit_dimension_when_created") and not dimension.driven:
+            self.open_dimension_box(dimension.id)
+
+    def _on_canvas_double_click(self, pos) -> None:
+        """Outside a sketch: a double-click on a shown dimension's text edits it
+        on a sketch editor made for the edit alone (reference 10.2)."""
+        if self.session.mode == "sketch":
+            return
+        painter = self._painter()
+        if painter is None:
+            return
+        found = painter.external_dimension_at((pos.x(), pos.y()))
+        if found is None:
+            return
+        sketch_name, dimension_id = found
+        feature = next((f for f in self.session.document.features if f.name == sketch_name and isinstance(f, SketchFeature)), None)
+        if feature is None:
+            return
+        editor = SketchEditor(self.session, feature)
+        if not self.open_dimension_box(dimension_id, editor=editor, temporary=True):
+            editor.leave()
+
+    def set_show_dimensions(self, feature_name: str, shown: bool) -> None:
+        """The Browser's Show Dimensions entry (reference 10.2): the sketch's
+        option, saved with the file, with or without the sketch open."""
+        if self.editor is not None and self.editor.name == feature_name:
+            self.editor.set_option("show_dimensions", bool(shown))
+            return
+        feature = next((f for f in self.session.document.features if f.name == feature_name and isinstance(f, SketchFeature)), None)
+        if feature is None:
+            raise SketchError(f"There is no sketch called {feature_name}")
+        options = dict(feature.params.get("options", {}))
+        if options.get("show_dimensions", True) == bool(shown):
+            return
+        options["show_dimensions"] = bool(shown)
+        feature.params = {**feature.params, "options": options}
+        self.session.mark_dirty()
+        self.session.notify("sketch_options")
 
     # -- plane pick ----------------------------------------------------------------------
     def start_plane_pick(self, pending_tool: str = "") -> None:
@@ -392,6 +503,7 @@ class SketchController:
         canvas = self.session.view
         if editor is None:
             return
+        self.dimension_box.close(keep=True)
         scene = canvas.scene if canvas is not None else None
         editor.unsubscribe(self._on_editor_event)
         editor.leave()
@@ -429,6 +541,9 @@ class SketchController:
         spec = self.session.registry.sketch_tool(tool_id)
         handler = spec.handler_factory(self.session, editor)
         handler.repeats = spec.repeats
+        if hasattr(handler, "on_placed"):
+            handler.on_placed = self._on_dimension_placed  # the Dimension tool: the value box on placement
+        handler.ctl = self
         editor.set_tool(handler, tool_id)
         self.session.view.set_interaction(handler)
 
@@ -534,6 +649,8 @@ class SketchController:
             self.show_active_sketch()
 
     def _on_session_event(self, event: str) -> None:
+        if event == "view":
+            self._connect_canvas()
         if event == "history" and self.editor is not None:
             if self.editor.feature not in self.session.document.features:
                 name = self.editor.name

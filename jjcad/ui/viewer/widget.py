@@ -100,6 +100,7 @@ MODE_CURSORS = {
 class ViewerWidget(QOpenGLWidget):
     region_id = "canvas"
     frame_painted = Signal()  # after every painted frame (API 1.6): overlays repaint on it
+    double_clicked = Signal(QPointF)  # a left double-click no interaction handler consumed (API 1.8): dimension text outside a sketch
 
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -586,6 +587,13 @@ class ViewerWidget(QOpenGLWidget):
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:  # noqa: N802
         if event.button() == Qt.MouseButton.LeftButton and self._dispatch("double_click", event):
             self._press = None
+            event.accept()
+            return
+        if event.button() == Qt.MouseButton.LeftButton:
+            # Qt's default would run mousePressEvent again (and take the focus from a value
+            # box the double-click just opened); the press already did its work.
+            if self._live():
+                self.double_clicked.emit(event.position())
             event.accept()
             return
         super().mouseDoubleClickEvent(event)

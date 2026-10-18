@@ -161,8 +161,8 @@ def test_builtin_palette_options_cover_the_reference_row_with_the_u6_defaults():
         manager.load("jjcad.plugins.solid", "builtin")
         manager.load("jjcad.plugins.sketch", "builtin")
         ids = [s.id for s in global_registry.palette_options()]
-        assert ids == ["auto_look_at_sketch", "grid", "snap_grid", "show_profile", "show_points", "show_dimensions", "show_constraints", "show_construction"]
-        assert {k: DEFAULT_OPTIONS[k] for k in ids[1:]} == {"grid": True, "snap_grid": False, "show_profile": True, "show_points": True, "show_dimensions": True, "show_constraints": True, "show_construction": True}
+        assert ids == ["auto_look_at_sketch", "edit_dimension_when_created", "grid", "snap_grid", "show_profile", "show_points", "show_dimensions", "show_constraints", "show_construction"]  # two preferences first (chunk 3 added the second), then the sketch options
+        assert {k: DEFAULT_OPTIONS[k] for k in ids[2:]} == {"grid": True, "snap_grid": False, "show_profile": True, "show_points": True, "show_dimensions": True, "show_constraints": True, "show_construction": True}
         session = Session(global_registry)
         session.set_document(session.new_document())
         assert global_registry.palette_option("show_profile").getter(session) is False  # no sketch open

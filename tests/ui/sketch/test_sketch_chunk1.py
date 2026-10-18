@@ -525,7 +525,7 @@ def test_edit_sketch_from_the_browser_and_the_timeline(window, canvas, session, 
     # right-click menus offer Edit Sketch
     browser.tree.customContextMenuRequested.emit(rect.center())
     menu = browser.context_menu
-    assert isinstance(menu, QMenu) and [a.text() for a in menu.actions()] == ["Edit Sketch"]
+    assert isinstance(menu, QMenu) and [a.text() for a in menu.actions()] == ["Edit Sketch", "Show Dimensions"]  # Show Dimensions joined in chunk 3
     qtbot.waitUntil(lambda: menu.isVisible(), timeout=2000)
     qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, menu.actionGeometry(menu.actions()[0]).center())
     settle(qtbot, canvas)

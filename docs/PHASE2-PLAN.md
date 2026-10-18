@@ -286,6 +286,9 @@ Six chunks (answer 3), each on its own branch (`phase-2-chunk-N`), each with its
 - The expression module is `jjcad/core/expressions.py`, not this plan's `core/sketch/expressions.py` (2.1 updated).
 - Model parameters (`d1`, `d2`...) cannot be renamed in chunk 3, though reference §10.5 allows it: a `STATUS.md` known issue, deferred to chunk 4 or later. User parameters can be renamed.
 - d-numbers are unique across the document, allocated by the document rather than per sketch, so an expression anywhere can reference any dimension.
+- Sketch Dimension is reached by the D key and the Create panel, not from the marking menu (§10.1 lists it there; the Phase 1 ring is fixed). Session 2, item 7.
+- Two circles or arcs picked for a dimension measure centre to centre by default (Pick Circle/Arc Tangent gives edge to edge); §10.1 has no row for the pair. A Confirm row in `p2c3`. Session 2, item 7.
+- A dimension created driven (the downgrade, or right-click Driven) opens no value box on placement, since a driven value cannot be typed (§10.3). Session 2, item 8.
 
 ### Chunk 4: remaining geometry, snaps and the command line
 
