@@ -37,7 +37,9 @@ def test_stable_names_survive_a_coordinate_change(sketch_registry):
     edited.set_point("L3.start", 60, 20)
     undo.push(SetFeatureParams(doc, feature, edited.to_params()))
     result = doc.sketches["Sketch1"]
-    assert set(result.names.ids()) == ids
+    # every stable name survives; the moved side now crosses the arc at (60, 15), so the
+    # region split (chunk 2) adds names for the side's two pieces and nothing else
+    assert set(result.names.ids()) == ids | {"E:Sketch1:L2#1", "E:Sketch1:L2#2"}
     assert vertex_point(result.names.shape_of("V:Sketch1:L1.end")) == pytest.approx((60, 0, 0))
     assert edge_length(result.names.shape_of("E:Sketch1:L1")) == pytest.approx(60)
     assert edge_length(result.names.shape_of("E:Sketch1:L2")) == pytest.approx(20)

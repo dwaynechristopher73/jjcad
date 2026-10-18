@@ -55,8 +55,9 @@ def test_construction_never_bounds_a_profile_but_a_centerline_does():
     other = Sketch()
     rectangle(other, 0, 0, 40, 20)
     other.add_circle((20, 10), 3, linetype="centerline")
-    result = _result(other)
-    assert len(result.profiles) == 1 and topo.area(result.profiles[0]) == pytest.approx(800 - math.pi * 9, rel=1e-6)
+    result = _result(other)  # the centerline circle bounds two regions: its disc and the plate round it (chunk 2 split)
+    assert len(result.profiles) == 2 and topo.area(result.profiles[0]) == pytest.approx(math.pi * 9, rel=1e-6)
+    assert topo.area(result.profiles[1]) == pytest.approx(800 - math.pi * 9, rel=1e-6)
     construction_hole = Sketch()
     rectangle(construction_hole, 0, 0, 40, 20)
     construction_hole.add_circle((20, 10), 3, linetype="construction")
@@ -68,12 +69,45 @@ def test_nested_loops_become_faces_with_holes_and_islands():
     rectangle(sketch, 0, 0, 100, 60)
     sketch.add_circle((50, 30), 20)  # hole
     sketch.add_circle((50, 30), 5)  # island inside the hole
-    result = _result(sketch)
-    assert len(result.profiles) == 2
-    areas = sorted(topo.area(f) for f in result.profiles)
+    result = _result(sketch)  # every region is a profile (chunk 2): the island, the annulus and the plate with its hole
+    assert len(result.profiles) == 3
+    areas = [topo.area(f) for f in result.profiles]  # smallest first
     assert areas[0] == pytest.approx(math.pi * 25, rel=1e-6)
-    assert areas[1] == pytest.approx(6000 - math.pi * 400, rel=1e-6)
-    assert result.profile_loops[0] == ["L1", "L2", "L3", "L4"] and result.profile_loops[1] == ["C2"]
+    assert areas[1] == pytest.approx(math.pi * 375, rel=1e-6)
+    assert areas[2] == pytest.approx(6000 - math.pi * 400, rel=1e-6)
+    assert result.profile_loops == [["C2"], ["C1"], ["L1", "L2", "L3", "L4"]]
+    assert [len(r.holes) for r in result.regions] == [0, 1, 1]
+
+
+def test_split_pieces_are_named_per_piece_and_whole_entities_keep_their_edge():
+    sketch = Sketch()
+    rectangle(sketch, 0, 0, 50, 20)
+    sketch.add_line((25, -5), (25, 25), linetype="centerline")
+    result = _result(sketch)
+    assert len(result.profiles) == 2 and all(topo.area(f) == pytest.approx(500) for f in result.profiles)
+    names = set(result.names.ids())
+    assert {"E:Sketch1:L1#1", "E:Sketch1:L1#2", "E:Sketch1:L3#1", "E:Sketch1:L3#2", "E:Sketch1:L5#2"} <= names
+    assert "E:Sketch1:L2#1" not in names and "E:Sketch1:L2" in names  # the short sides are whole
+    assert "E:Sketch1:L5#1" not in names and "E:Sketch1:L5#3" not in names  # the centerline's dangling ends bound nothing
+    # the piece between the two halves is one edge shared by both faces, and every face edge has a profile name
+    shared = result.names.shape_of("E:Sketch1:L5#2")
+    assert all(any(e.IsSame(shared) for e in topo.sub_shapes(face, "edge")) for face in result.profiles)
+    for face in result.profiles:
+        assert all(result.profile_names.id_of(e) is not None for e in topo.sub_shapes(face, "edge"))
+    assert result.profile_names.id_of(shared) == "E:Sketch1:L5#2"
+    whole = result.profile_names.shape_of("E:Sketch1:L2")
+    assert any(e.IsSame(whole) for face in result.profiles for e in topo.sub_shapes(face, "edge"))
+    assert result.names.shape_of("E:Sketch1:L2").IsSame(result.edges["L2"])  # the stand-alone entity edge keeps the plain name
+
+
+def test_a_dangling_curve_into_a_region_bounds_nothing_and_leaves_no_piece_name():
+    sketch = Sketch()
+    rectangle(sketch, 0, 0, 40, 20)
+    sketch.add_line((20, 10), (60, 10))  # starts inside, crosses the right side, ends outside
+    result = _result(sketch)
+    assert len(result.profiles) == 1 and topo.area(result.profiles[0]) == pytest.approx(800)
+    names = set(result.names.ids())
+    assert "E:Sketch1:L2#1" in names and "E:Sketch1:L2#2" in names and not any(n.startswith("E:Sketch1:L5#") for n in names)
 
 
 def test_two_separate_loops_are_two_faces():

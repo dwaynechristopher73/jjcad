@@ -318,10 +318,28 @@ def _split(sketch: Sketch, nodes: _Nodes) -> list[SubEdge]:
     return out
 
 
+def _prune(edges: list[SubEdge], nodes: _Nodes) -> list[SubEdge]:
+    """Drop the sub-edges that end at a dead end, again and again, until every
+    remaining sub-edge lies between nodes of degree two or more: a dangling
+    piece bounds nothing, and left in it would appear twice (out and back)
+    in the region it hangs into."""
+    alive = list(edges)
+    while True:
+        degree: dict[int, int] = {}
+        for edge in alive:
+            a, b = nodes.get(edge.start), nodes.get(edge.end)
+            degree[a] = degree.get(a, 0) + 1
+            degree[b] = degree.get(b, 0) + 1
+        kept = [e for e in alive if degree[nodes.get(e.start)] >= 2 and degree[nodes.get(e.end)] >= 2]
+        if len(kept) == len(alive):
+            return kept
+        alive = kept
+
+
 def regions(sketch: Sketch) -> list[Region]:
     """The closed regions of the sketch's profile curves, smallest first."""
     nodes = _Nodes()
-    edges = _split(sketch, nodes)
+    edges = _prune(_split(sketch, nodes), nodes)
     if not edges:
         return []
     # half-edges: each sub-edge both ways, keyed by the node it leaves

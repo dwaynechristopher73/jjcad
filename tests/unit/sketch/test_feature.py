@@ -37,15 +37,16 @@ def test_sketch_regenerates_on_each_origin_plane(sketch_registry, name):
     doc.regenerate()
     result = doc.sketches["Sketch1"]
     assert result.report.ok and set(result.names.ids("edge")) == PLATE_EDGES
-    assert edge_count(result.compound) == 6 and len(result.profiles) == 1 and len(result.open_wires) == 1
+    assert edge_count(result.compound) == 6 and len(result.profiles) == 2 and len(result.open_wires) == 1  # the hole's disc is a profile too (chunk 2 split)
     plane = origin_plane(name)
     assert vertex_point(result.names.shape_of("V:Sketch1:L1.end")) == pytest.approx(plane.to_3d(40, 0))
     assert vertex_point(result.names.shape_of("V:Sketch1:L3.start")) == pytest.approx(plane.to_3d(40, 20))
     assert edge_length(result.edge("A1")) == pytest.approx(math.pi * 5)
-    # the profile is the rectangle minus the hole, lying in the plane
-    assert topo.area(result.profiles[0]) == pytest.approx(40 * 20 - math.pi * 16, rel=1e-6)
-    assert topo.face_surface_type(result.profiles[0]) == GeomAbs_Plane
-    assert tuple(abs(c) for c in topo.plane_normal(result.profiles[0])) == pytest.approx(tuple(abs(c) for c in plane.normal))
+    # the larger profile is the rectangle minus the hole, lying in the plane
+    assert topo.area(result.profiles[0]) == pytest.approx(math.pi * 16, rel=1e-6)
+    assert topo.area(result.profiles[1]) == pytest.approx(40 * 20 - math.pi * 16, rel=1e-6)
+    assert topo.face_surface_type(result.profiles[1]) == GeomAbs_Plane
+    assert tuple(abs(c) for c in topo.plane_normal(result.profiles[1])) == pytest.approx(tuple(abs(c) for c in plane.normal))
     assert doc.bodies == {}  # a sketch is not a body
 
 

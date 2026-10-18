@@ -12,16 +12,27 @@ changes keeps the same sketch coordinates in its plane).
 faces with holes, the open chains as wires, and a ``NameMap`` giving every
 edge the stable name ``E:<sketch>:<entity>`` and every endpoint
 ``V:<sketch>:<entity>.<role>`` (rule 4 applied to sketches: Phase 4's
-Extrude names its faces after these). Closed-loop detection joins endpoints
-through the sketch's coincident constraints (or equal coordinates); it
-follows chains through points that join exactly two profile edges, so
-branching junctions do not make profiles until the full region split of a
-later chunk. Construction geometry never bounds a profile; a centerline
-does (reference section 2.1).
+Extrude names its faces after these). The profiles are the regions of the
+planar split (``core.sketch.regions``, chunk 2): every closed region the
+profile curves bound, crossing curves included, so a centerline across a
+rectangle gives two faces. The faces' edges are built on vertices shared
+at the split's nodes (``BRepBuilderAPI_MakeWire`` copies an edge whose
+vertex is not the wire's own, measured in chunk 2, so edges with their own
+vertices would not be the ones in the face) and are named in
+``SketchResult.profile_names``: ``E:Sketch1:L1`` for an entity that is
+whole in the split, ``E:Sketch1:L1#k`` for the k-th piece (from 1 along
+the entity) of one that is cut; one edge per piece, shared by the regions
+on both sides. ``names`` keeps the stand-alone entity edges with their
+named endpoints (``E:Sketch1:L1``, ``V:Sketch1:L1.start``) and the piece
+edges (``E:Sketch1:L1#k``), so Phase 4 names an extruded side face from
+``profile_names.id_of(edge)``. Construction geometry never bounds a
+profile; a centerline does (reference section 2.1). ``find_loops`` still
+gives the open chains (and the simple loops) for the wires.
 """
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass, field
 from typing import Any
@@ -31,6 +42,7 @@ from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeVertex, BRepBuilderAPI_MakeWire
 from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.GC import GC_MakeArcOfCircle
+from OCP.ShapeFix import ShapeFix_Face
 from OCP.gp import gp_Ax2, gp_Circ, gp_Dir, gp_Pln, gp_Pnt, gp_Vec
 from OCP.TopAbs import TopAbs_REVERSED
 from OCP.TopExp import TopExp_Explorer
@@ -39,7 +51,10 @@ from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Edge, TopoDS_Face, TopoDS
 
 from jjcad.core.naming import NameMap
 from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
+from jjcad.core.sketch.regions import Region, SubEdge, regions
 from jjcad.core.sketch.solve import SolveReport
+
+log = logging.getLogger(__name__)
 
 JOIN_TOLERANCE = 1e-6  # mm: endpoints this close are one node of the profile graph
 ORIGIN_PLANES = ("XY", "XZ", "YZ")
@@ -165,8 +180,10 @@ class SketchResult:
     report: SolveReport
     edges: dict[str, TopoDS_Shape] = field(default_factory=dict)  # entity ID -> edge (or vertex for a point)
     compound: TopoDS_Shape = field(default_factory=TopoDS_Compound)  # every entity's shape
-    profiles: list[TopoDS_Shape] = field(default_factory=list)  # closed profiles as faces (holes included)
-    profile_loops: list[list[str]] = field(default_factory=list)  # entity IDs per closed loop, outer first
+    profiles: list[TopoDS_Shape] = field(default_factory=list)  # one face per region of the split (holes included), smallest first
+    profile_loops: list[list[str]] = field(default_factory=list)  # entity IDs round each profile's outer boundary
+    regions: list[Region] = field(default_factory=list)  # the regions the faces were built from, in the same order
+    profile_names: NameMap = field(default_factory=NameMap)  # the faces' edges: E:<sketch>:<entity> when whole, E:<sketch>:<entity>#k per piece
     open_wires: list[TopoDS_Shape] = field(default_factory=list)
     names: NameMap = field(default_factory=NameMap)
 
@@ -330,6 +347,90 @@ def _point_in_loop(sketch: Sketch, loop: list[str], point: tuple[float, float]) 
     return inside
 
 
+class _PieceEdges:
+    """The faces' edges, one per (entity, piece) and shared by every region
+    that uses the piece, built on one vertex per node so ``MakeWire`` keeps
+    them as they are. Named ``E:<sketch>:<entity>`` when the entity is
+    whole, ``E:<sketch>:<entity>#k`` for its k-th piece."""
+
+    def __init__(self, result: SketchResult, found: list[Region]) -> None:
+        self.result = result
+        self.pieces: dict[str, int] = {}
+        for region in found:
+            for edge in list(region.boundary) + [e for hole in region.holes for e in hole]:
+                self.pieces[edge.entity_id] = max(self.pieces.get(edge.entity_id, 0), edge.index + 1)
+        self.shapes: dict[tuple[str, int], TopoDS_Shape] = {}
+        self.vertices: dict[tuple[float, float], TopoDS_Vertex] = {}
+
+    def vertex(self, point: tuple[float, float]) -> TopoDS_Vertex:
+        vertex = self.vertices.get(point)
+        if vertex is None:
+            vertex = BRepBuilderAPI_MakeVertex(self.result.plane.pnt(*point)).Vertex()
+            self.vertices[point] = vertex
+        return vertex
+
+    def _build(self, edge: SubEdge) -> TopoDS_Shape:
+        plane = self.result.plane
+        v0, v1 = self.vertex(edge.start), self.vertex(edge.end)
+        if edge.kind == "line":
+            return BRepBuilderAPI_MakeEdge(v0, v1).Edge()
+        cx, cy = edge.center
+        if edge.is_full_circle:
+            axis = gp_Ax2(plane.pnt(cx, cy), gp_Dir(*plane.normal), gp_Dir(*plane.x_dir))
+            return BRepBuilderAPI_MakeEdge(gp_Circ(axis, edge.radius), v0, v0).Edge()
+        mid_angle = (edge.a0 + edge.a1) / 2
+        mid = (cx + edge.radius * math.cos(mid_angle), cy + edge.radius * math.sin(mid_angle))
+        curve = GC_MakeArcOfCircle(plane.pnt(*edge.start), plane.pnt(*mid), plane.pnt(*edge.end)).Value()
+        return BRepBuilderAPI_MakeEdge(curve, v0, v1).Edge()
+
+    def shape(self, edge: SubEdge) -> TopoDS_Shape:
+        key = (edge.entity_id, edge.index)
+        shape = self.shapes.get(key)
+        if shape is None:
+            shape = self._build(edge)
+            if self.pieces.get(edge.entity_id, 1) == 1:
+                name = f"E:{self.result.name}:{edge.entity_id}"
+            else:
+                name = f"E:{self.result.name}:{edge.entity_id}#{edge.index + 1}"
+                self.result.names.assign(shape, name)
+            self.result.profile_names.assign(shape, name)
+            self.shapes[key] = shape
+        return shape
+
+    def wire(self, sub_edges: list[SubEdge]) -> TopoDS_Wire:
+        maker = BRepBuilderAPI_MakeWire()
+        for edge in sub_edges:
+            maker.Add(TopoDS.Edge_s(self.shape(edge)))
+        if not maker.IsDone():
+            raise SketchError("The pieces of " + ", ".join(dict.fromkeys(e.entity_id for e in sub_edges)) + " do not join into a wire")
+        return maker.Wire()
+
+
+def _region_faces(result: SketchResult, found: list[Region]) -> None:
+    """One face per region, holes included; a region whose face OCCT rejects
+    is left out with a log line rather than refusing the whole sketch."""
+    pieces = _PieceEdges(result, found)
+    for region in found:
+        try:
+            face_maker = BRepBuilderAPI_MakeFace(result.plane.gp_plane(), pieces.wire(region.boundary), True)
+            for hole in region.holes:
+                face_maker.Add(pieces.wire(hole))
+            face = face_maker.Face()
+            if region.holes:
+                fix = ShapeFix_Face(face)  # a hole wire must run against the outer one; the fix orients it
+                fix.FixOrientation()
+                face = fix.Face()
+        except (SketchError, RuntimeError) as exc:
+            log.warning("%s: a profile of %s could not be built: %s", result.name, ", ".join(region.entity_ids), exc)
+            continue
+        if not BRepCheck_Analyzer(face).IsValid():
+            log.warning("%s: the profile made of %s is not a valid face and is left out", result.name, ", ".join(region.entity_ids))
+            continue
+        result.profiles.append(face)
+        result.profile_loops.append(list(region.entity_ids))
+        result.regions.append(region)
+
+
 def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveReport) -> SketchResult:
     """Edges, profiles, wires and names for a solved sketch."""
     result = SketchResult(name, plane, sketch, report)
@@ -355,36 +456,8 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
             result.names.assign(start_vertex, f"V:{name}:{entity.id}.start")
             result.names.assign(end_vertex, f"V:{name}:{entity.id}.end")
     result.compound = compound
-    loops, chains = find_loops(sketch)
-    # nest loops: outer loops become faces, loops directly inside them become holes
-    measured = [(loop, *_loop_area_and_point(sketch, loop)) for loop in loops]
-    measured.sort(key=lambda m: -m[1])
-    parent: dict[int, int | None] = {}
-    for i, (loop, _area, point) in enumerate(measured):
-        parent[i] = None
-        for j in range(i - 1, -1, -1):  # the smallest enclosing loop is the nearest larger one that contains it
-            if _point_in_loop(sketch, measured[j][0], point):
-                parent[i] = j
-                break
-    for i, (loop, _area, _point) in enumerate(measured):
-        depth = 0
-        p = parent[i]
-        while p is not None:
-            depth += 1
-            p = parent[p]
-        if depth % 2 == 1:
-            continue  # a hole (or an island's hole): handled with its parent
-        face_maker = BRepBuilderAPI_MakeFace(plane.gp_plane(), _wire(result.edges, loop), True)
-        for j, (inner, _a, _pt) in enumerate(measured):
-            if parent[j] == i:
-                hole = _wire(result.edges, inner)
-                hole.Reverse()
-                face_maker.Add(hole)
-        face = face_maker.Face()
-        if not BRepCheck_Analyzer(face).IsValid():
-            raise SketchError(f"The profile made of {', '.join(loop)} is not a valid face")
-        result.profiles.append(face)
-        result.profile_loops.append(list(loop))
+    _region_faces(result, regions(sketch))
+    _loops, chains = find_loops(sketch)
     for chain in chains:
         try:
             result.open_wires.append(_wire(result.edges, chain))
