@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.7.0.
+"""JJ CAD public plugin API, version 1.8.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -73,6 +73,17 @@ Version history:
            box to the Sketch Palette (``getter(session) -> bool``,
            ``setter(session, value)``); the editor's ``set_option``,
            ``option``, ``linetype`` and ``regions`` (the shaded profiles)
+    1.8.0  dimensions (Phase 2 chunk 3): ``register_sketch_dimension(type,
+           spec)`` registers a dimension type's rules (a
+           ``jjcad.api.sketch.DimensionSpec``: its drawing in pixels, the
+           sketch point its text hangs from, its unit); the six built-in
+           types go through it; ``SketchEditor.add_dimension``,
+           ``set_dimension_expression``, ``toggle_driven`` and
+           ``set_dimension_offset``; ``Document.parameters`` v2
+           (``ParameterTable``), ``SetParameterExpression``,
+           ``RenameParameter`` and ``DeleteParameter``; the expression
+           evaluator (``evaluate_expression``, ``Quantity``,
+           ``EXPRESSION_FUNCTIONS``)
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -116,6 +127,7 @@ from jjcad.core.registry import (
     RegionSpec,
     Registry,
     SketchConstraintSpec,
+    SketchDimensionSpec,
     SketchToolSpec,
     ToolbarTabSpec,
     ViewDecorationSpec,
@@ -127,7 +139,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.7.0"
+API_VERSION = "1.8.0"
 API_MAJOR = 1
 
 __all__ = [
@@ -170,6 +182,7 @@ __all__ = [
     "MARKING_MENU_LIST",
     "SketchToolSpec",
     "SketchConstraintSpec",
+    "SketchDimensionSpec",
     "PaletteOptionSpec",
     "CanvasOverlaySpec",
     "Preferences",
@@ -298,6 +311,15 @@ class PluginContext:
         pictogram); ``command_id`` is the command that starts the tool, bound
         to its interaction with ``register_sketch_tool``."""
         self._registry.register_sketch_constraint(SketchConstraintSpec(type_name, spec, command_id, self.plugin_name))
+
+    def register_sketch_dimension(self, type_name: str, spec: Any) -> None:
+        """Register a dimension type (API 1.8): ``spec`` is a
+        ``jjcad.api.sketch.DimensionSpec`` (``layout(sketch, dimension,
+        project)`` gives the drawing in canvas pixels, ``anchor(sketch,
+        dimension)`` the sketch point the text offset hangs from, ``unit``
+        is ``"mm"`` or ``"deg"``). The overlay painter and the Dimension
+        tool look a dimension's type up here."""
+        self._registry.register_sketch_dimension(SketchDimensionSpec(type_name, spec, self.plugin_name))
 
     def register_palette_option(self, option_id: str, label: str, getter: Callable[..., bool], setter: Callable[..., Any], order: int = 0, tooltip: str = "") -> None:
         """A check box in the Sketch Palette (API 1.7): ``getter(session) ->

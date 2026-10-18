@@ -54,6 +54,14 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     click(qtbot, canvas, at(canvas, session, 20, 0))
     data = probe.snapshot()
     assert data["sketch"]["selection"] == ["L2"] and data["sketch"]["selection_text"] == "1 line selected" and data["sketch"]["profiles"] == 0
+    # chunk 3: dimension text rectangles (screen coordinates)
+    assert data["sketch"]["dimensions"] == {}
+    editor(session).add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 6.0))
+    settle(qtbot, canvas)
+    rect = probe.snapshot()["sketch"]["dimensions"]["d1"]
+    assert len(rect) == 4 and rect[2] > 10 and rect[3] > 10
+    text_global = canvas.mapToGlobal(window.canvas_overlay.painter("sketch").dimension_boxes["d1"].center().toPoint())
+    assert rect[0] <= text_global.x() <= rect[0] + rect[2] and rect[1] <= text_global.y() <= rect[1] + rect[3]
     qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
     palette = probe.snapshot()["palette"]
     assert palette is not None and palette["linetype_value"] == "normal" and palette["look_at"] is not None

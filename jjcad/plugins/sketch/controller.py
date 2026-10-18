@@ -27,6 +27,7 @@ from jjcad.core.commands import AddFeature
 from jjcad.core.selection import kind_of_id
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.badges import pick_badge
+from jjcad.core.sketch.dimension_display import pick_dimension
 from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, pick
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import make_edge
@@ -136,10 +137,31 @@ class SketchSelect:
         self.hit: str | None = None
         self.boxing = False
         self.dragging = False
+        self.text_dragging = False  # a dimension's text follows the pointer (reference 10.2)
+        self._text_start: tuple[float, float] | None = None  # the text offset when the press landed
 
     def _project(self, x: float, y: float) -> tuple[float, float]:
         p = self.session.view.plane_to_screen(self.plane, x, y)
         return (p.x(), p.y())
+
+    def _painter(self):
+        overlay = getattr(self.session.ui, "canvas_overlay", None)
+        if overlay is None:
+            return None
+        try:
+            return overlay.painter("sketch")
+        except KeyError:
+            return None
+
+    def _dimension_at(self, xy: tuple[float, float]) -> str | None:
+        """The dimension whose text box is under the cursor (the painter's last frame), with Show Dimensions on."""
+        if not self.editor.sketch.options.get("show_dimensions", True):
+            return None
+        painter = self._painter()
+        if painter is None:
+            return None
+        boxes = {did: (r.left(), r.top(), r.right(), r.bottom()) for did, r in painter.dimension_boxes.items() if did in self.editor.sketch.dimensions}
+        return pick_dimension(boxes, xy)
 
     def _visible(self, item: str | None) -> str | None:
         """Hidden construction geometry (Show Construction Geometries off) is not picked."""
@@ -157,6 +179,9 @@ class SketchSelect:
             badge = pick_badge(sketch, event.xy, self._project)
             if badge is not None:
                 return badge
+        dimension = self._dimension_at(event.xy)  # dimension text next: drawn over the geometry
+        if dimension is not None:
+            return dimension
         hit = self._visible(pick(sketch, event.xy, self._project, PICK_PIXELS))
         if hit is None and regions and event.plane_point is not None and self.editor.regions:
             index = pick_region(self.editor.regions, event.plane_point)
@@ -170,6 +195,8 @@ class SketchSelect:
         self.press_event = event
         self.boxing = False
         self.dragging = False
+        self.text_dragging = False
+        self._text_start = self.editor.sketch.dimensions[self.hit].text_offset if self.hit in self.editor.sketch.dimensions else None
         return True
 
     def move(self, event) -> bool:
@@ -180,6 +207,9 @@ class SketchSelect:
             self.boxing = True
             self.editor.set_hover(None)
             self.session.view.show_band(self.press_event.pos, event.pos, crossing=event.pos.x() < self.press_event.pos.x())
+            return True
+        if self.hit in self.editor.sketch.dimensions:
+            self._drag_text(event)
             return True
         if self.hit is not None and self.hit not in self.editor.sketch.constraints and event.plane_point is not None:
             if not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP and self.press_event.plane_point is not None:
@@ -207,10 +237,35 @@ class SketchSelect:
             if report is not None and report.message:
                 _status(self.session, report.message)
             return True
+        if self.text_dragging:
+            self.text_dragging = False
+            offset = self._text_offset_for(event)
+            if offset is not None and self.hit in self.editor.sketch.dimensions:
+                self.editor.set_dimension_offset(self.hit, offset)  # one undo step for the whole drag
+            self._text_start = None
+            return True
         if math.dist(start, event.xy) > CLICK_SLOP:
             return True
         self._apply([self.hit] if self.hit is not None else [], event)
         return True
+
+    def _text_offset_for(self, event) -> tuple[float, float] | None:
+        """The text offset that keeps the grabbed point of the text under the pointer."""
+        if self._text_start is None or event.plane_point is None or self.press_event is None or self.press_event.plane_point is None:
+            return None
+        dx = event.plane_point[0] - self.press_event.plane_point[0]
+        dy = event.plane_point[1] - self.press_event.plane_point[1]
+        return (self._text_start[0] + dx, self._text_start[1] + dy)
+
+    def _drag_text(self, event) -> None:
+        if not self.text_dragging:
+            if math.dist(self.press_pos, event.xy) <= CLICK_SLOP:
+                return
+            self.text_dragging = True
+            self.editor.set_hover(None)
+        offset = self._text_offset_for(event)
+        if offset is not None and self.hit in self.editor.sketch.dimensions:
+            self.editor.preview_dimension_offset(self.hit, offset)
 
     def _apply(self, items: list[str], event) -> None:
         if event.ctrl:
@@ -237,6 +292,9 @@ class SketchSelect:
         if self.dragging:
             self.dragging = False
             self.editor.end_drag()
+        if self.text_dragging:
+            self.text_dragging = False
+            self.editor.revert()  # an unfinished text drag goes back
         self.boxing = False
         self.press_pos = None
         self.editor.set_hover(None)

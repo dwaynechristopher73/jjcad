@@ -44,6 +44,7 @@ from jjcad.core.document import Document, Feature
 from jjcad.core.expressions import Quantity, evaluate, names_in, number_text
 from jjcad.core.parameters import ModelParameter, evaluate_parameters
 from jjcad.core.sketch.describe import describe_constraints, describe_entities, describe_ref
+from jjcad.core.sketch.dimension_display import offset_for_text
 from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_extent
 from jjcad.solver.backend import DEGENERATE_LENGTH
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
@@ -664,6 +665,22 @@ class SketchEditor:
             raise SketchError(f"There is no dimension {dimension_id} in this sketch")
         dimension.text_offset = (float(offset[0]), float(offset[1]))
         self.commit(f"Move {dimension_id} text", structural=False)
+
+    def preview_dimension_offset(self, dimension_id: str, offset: tuple[float, float]) -> None:
+        """The text follows the pointer during a drag: the working copy only,
+        no commit (``set_dimension_offset`` on the release is the one undo step)."""
+        dimension = self.sketch.dimensions.get(dimension_id)
+        if dimension is None:
+            raise SketchError(f"There is no dimension {dimension_id} in this sketch")
+        dimension.text_offset = (float(offset[0]), float(offset[1]))
+        self.notify("preview")
+
+    def dimension_text_offset_for(self, dimension_id: str, text: tuple[float, float]) -> tuple[float, float]:
+        """The offset that puts ``dimension_id``'s text at ``text`` (sketch coordinates)."""
+        dimension = self.sketch.dimensions.get(dimension_id)
+        if dimension is None:
+            raise SketchError(f"There is no dimension {dimension_id} in this sketch")
+        return offset_for_text(self.sketch, dimension, text)
 
     def begin_drag(self, item: str, point: tuple[float, float]) -> DragSession:
         """Start dragging ``item`` (an entity ID or a point reference) from

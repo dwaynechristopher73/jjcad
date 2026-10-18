@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from jjcad.api import Plugin, PluginContext, Session
 from jjcad.core.sketch.constraints import BUILTIN_SPECS, ConstraintSpec, kind_of
+from jjcad.core.sketch.dimension_display import BUILTIN_DIMENSION_SPECS
 from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.constraint_tools import constraint_tool_factory
@@ -208,6 +209,9 @@ class SketchPlugin(Plugin):
             ctx.register_sketch_tool(tool_id, command_id, constraint_tool_factory(spec))
             ctx.register_sketch_constraint(spec.type, spec, command_id)
             ctx.add_to_panel("sketch.constraints", command_id, order)
+        # Dimension types (API 1.8): the six built-in types registered like an add-on's (rule 2).
+        for spec in BUILTIN_DIMENSION_SPECS:
+            ctx.register_sketch_dimension(spec.type, spec)
         ctx.register_command("sketch.delete_coincident", "Delete Coincident", delete_coincident, "Sketch", icon="x", tooltip="Take a chain joint apart", enabled=can_delete_coincident, repeatable=False)
         ctx.register_command("sketch.look_at", "Look At", look_at, "Sketch", icon="sketch", tooltip="Turn the camera to face the sketch plane", enabled=in_sketch, repeatable=False)
         ctx.register_command("sketch.toggle_construction", "Normal / Construction", toggle_construction, "Sketch", icon="vector", tooltip="Make the selected geometry construction (dashed, bounds no profile) or normal again; with nothing selected, flip the linetype for new geometry", shortcut="X", enabled=in_sketch, repeatable=False)

@@ -284,15 +284,15 @@ DELETE_NOT_A_BARE_POINT = "A line's end or a circle's centre cannot be deleted o
 
 
 def can_delete(session: Session):
-    """Inside a sketch, Delete removes the selected sketch entities and
-    constraint badges (Phase 2); a selected endpoint or centre alone cannot
-    go. Outside a sketch, bodies wait for Phase 4."""
+    """Inside a sketch, Delete removes the selected sketch entities,
+    constraint badges and dimensions (Phase 2); a selected endpoint or
+    centre alone cannot go. Outside a sketch, bodies wait for Phase 4."""
     if session.mode == "sketch" and session.active_sketch is not None:
         editor = session.active_sketch
         if not editor.selection:
             return DELETE_NEEDS_SKETCH_SELECTION
         sketch = editor.sketch
-        if any(item in sketch.entities or item in sketch.constraints for item in editor.selection):
+        if any(item in sketch.entities or item in sketch.constraints or item in sketch.dimensions for item in editor.selection):
             return True
         return DELETE_NOT_A_BARE_POINT
     return DELETE_LATER

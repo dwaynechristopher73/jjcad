@@ -11,7 +11,8 @@ the current tab (with Finish Sketch), the Browser's sketch rows, the
 timeline markers, the origin-plane squares while a plane is picked and, in
 a sketch, the projected points of every entity, the green check mark, the
 running tool, the badge rectangles, the selection, the Constraints panel
-buttons (with the toolbar) and the Sketch Palette's controls (chunk 2). The check script reads it to know *where* to send real
+buttons (with the toolbar) and the Sketch Palette's controls (chunk 2), and the
+dimension text rectangles (chunk 3). The check script reads it to know *where* to send real
 mouse and keyboard input; every verdict is judged from screenshots, never
 from anything written here.
 
@@ -242,10 +243,12 @@ class HandsOnProbe(QObject):
             except Exception:  # noqa: BLE001
                 check = None
         badges: dict[str, list[list[int]]] = {}
+        dimensions: dict[str, list[int]] = {}
         if overlay is not None and shiboken6.isValid(overlay):
             try:
                 boxes = overlay.painter("sketch").badge_boxes
                 badges = {cid: [_global_rect(canvas, r.toRect()) for r in rects] for cid, rects in boxes.items()}
+                dimensions = {did: _global_rect(canvas, r.toRect()) for did, r in overlay.painter("sketch").dimension_boxes.items()}  # chunk 3: the text boxes
             except Exception:  # noqa: BLE001
                 badges = {}
         return {
@@ -255,6 +258,7 @@ class HandsOnProbe(QObject):
             "selection": list(editor.selection),
             "selection_text": editor.describe_selection(),
             "badges": badges,
+            "dimensions": dimensions,
             "profiles": len(editor.regions),
             "entities": entities,
             "check": check,

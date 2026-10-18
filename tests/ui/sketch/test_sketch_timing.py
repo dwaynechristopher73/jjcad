@@ -70,3 +70,53 @@ def test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits(
     with (Path(OUTPUT_DIR) / "sketch_redisplay.txt").open("a", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
     settle(qtbot, canvas)
+
+
+# -- chunk 3: dimension paint (the spike in STATUS.md: 1.1 ms of paint for 50 labels, 7.5 ms for 400 on the
+# RTX 3060 Ti; whole frame 33.5 ms, the overlay's second composite per 3D frame). Limits with the two tiers:
+# the overlay's dimension paint for 400 labels under 40 ms on a GPU, 160 ms on a software renderer; a frame with
+# 50 dimensions on screen within the chunk 1 frame limits above (60 ms and 400 ms).
+MAX_DIMENSION_PAINT_HARDWARE_S = 0.040
+MAX_DIMENSION_PAINT_SOFTWARE_S = 0.160
+DIMENSION_COUNTS = (50, 400)
+
+
+def test_painting_dimensions_per_frame_stays_within_the_spike_limits(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    ed = editor(session)
+    app = QApplication.instance()
+    painter = window.canvas_overlay.painter("sketch")
+    software = is_software_renderer(canvas.renderer_info().get("renderer", ""))
+    lines = []
+    for n in DIMENSION_COUNTS:
+        ed.sketch = ed.sketch.copy()
+        for eid in list(ed.sketch.entities):
+            ed.sketch.remove_entity(eid)
+        _zigzag(ed.sketch, n)
+        for eid, entity in list(ed.sketch.entities.items()):
+            ed.sketch.add_dimension("distance", [f"{eid}.start", f"{eid}.end"], entity.length, dimension_id=session.document.allocate_dimension_id())
+        ed.commit("Dimensioned zigzag")
+        assert len(ed.sketch.dimensions) == n
+        paints, frames = [], []
+        for _ in range(15):
+            t0 = time.perf_counter()
+            target = canvas.frame_count + 1
+            canvas.update()
+            app.processEvents()
+            qtbot.waitUntil(lambda: canvas.frame_count >= target, timeout=5000)
+            app.processEvents()  # the overlay repaints after the frame
+            frames.append(time.perf_counter() - t0)
+            paints.append(painter.last_dimension_paint_s)
+        assert len(painter.dimension_boxes) == n  # every label was laid out and drawn
+        paint, frame = statistics.median(paints), statistics.median(frames)
+        line = f"{n} dimensions: overlay paint {paint * 1000:.2f} ms (worst {max(paints) * 1000:.1f} ms), frame {frame * 1000:.2f} ms (worst {max(frames) * 1000:.1f} ms), renderer {canvas.renderer_info().get('renderer', '?')}"
+        print(line)
+        lines.append(line)
+        if n == 400:
+            assert paint <= (MAX_DIMENSION_PAINT_SOFTWARE_S if software else MAX_DIMENSION_PAINT_HARDWARE_S), line
+        if n == 50:
+            assert frame <= (MAX_FRAME_SOFTWARE_S if software else MAX_FRAME_HARDWARE_S), line
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    with (Path(OUTPUT_DIR) / "sketch_dimension_paint.txt").open("a", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+    settle(qtbot, canvas)

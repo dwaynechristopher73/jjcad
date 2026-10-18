@@ -225,6 +225,16 @@ class SketchConstraintSpec:
 
 
 @dataclass(frozen=True)
+class SketchDimensionSpec:
+    """A dimension type (API 1.8): the core ``DimensionSpec`` (its drawing,
+    its anchor, its unit) under its type name."""
+
+    type: str
+    spec: Any
+    owner: str = ""
+
+
+@dataclass(frozen=True)
 class PaletteOptionSpec:
     """A check box in the Sketch Palette (API 1.7): ``getter(session) ->
     bool`` reads it, ``setter(session, value)`` applies it; the host draws
@@ -280,6 +290,7 @@ class Registry:
         self._marking_menu: dict[tuple[str, str], MarkingMenuItemSpec] = {}  # (context, direction) -> item
         self._sketch_tools: dict[str, SketchToolSpec] = {}
         self._sketch_constraints: dict[str, SketchConstraintSpec] = {}
+        self._sketch_dimensions: dict[str, SketchDimensionSpec] = {}
         self._palette_options: dict[str, PaletteOptionSpec] = {}
         self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._listeners: list[Callable[[], None]] = []
@@ -500,6 +511,24 @@ class Registry:
     def sketch_constraints(self) -> list[SketchConstraintSpec]:
         return list(self._sketch_constraints.values())
 
+    # -- sketch dimensions (API 1.8) -----------------------------------------------
+    def register_sketch_dimension(self, spec: SketchDimensionSpec) -> None:
+        self._check_owner("Sketch dimension", spec.type, self._sketch_dimensions.get(spec.type), spec.owner)
+        self._sketch_dimensions[spec.type] = spec
+        self._notify()
+
+    def sketch_dimension(self, type_name: str) -> SketchDimensionSpec:
+        try:
+            return self._sketch_dimensions[type_name]
+        except KeyError:
+            raise KeyError(f"No sketch dimension type {type_name!r} is registered") from None
+
+    def has_sketch_dimension(self, type_name: str) -> bool:
+        return type_name in self._sketch_dimensions
+
+    def sketch_dimensions(self) -> list[SketchDimensionSpec]:
+        return list(self._sketch_dimensions.values())
+
     # -- palette options (API 1.7) -----------------------------------------------
     def register_palette_option(self, spec: PaletteOptionSpec) -> None:
         self._check_owner("Palette option", spec.id, self._palette_options.get(spec.id), spec.owner)
@@ -566,7 +595,7 @@ class Registry:
         return (
             self._commands, self._workspaces, self._tabs, self._panels,
             self._regions, self._dialogs, self._decorations, self._marking_menu,
-            self._sketch_tools, self._sketch_constraints, self._overlays, self._palette_options,
+            self._sketch_tools, self._sketch_constraints, self._sketch_dimensions, self._overlays, self._palette_options,
         )
 
     def clear(self) -> None:
