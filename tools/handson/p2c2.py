@@ -80,7 +80,7 @@ CONFIRM_TEXT = "confirm against Fusion if available, else accept the stated expe
 
 
 def is_accent(c) -> bool:
-    """The selection colour (47, 143, 216) and not the sketch blue (120, 170, 230): the red channel tells them apart."""
+    """The selection colour (0, 170, 255) and not the sketch blue (120, 170, 230): the red channel tells them apart."""
     r, g, b = c[:3]
     return r < 90 and b > 170 and b > r + 100
 
@@ -108,8 +108,9 @@ def is_green(c) -> bool:
 
 
 def is_hover(c) -> bool:
+    """The hover colour (170, 220, 255): whiter than the sketch blue, not the constrained white."""
     r, g, b = c[:3]
-    return b >= 240 and g >= 180 and b > r + 100
+    return 150 <= r < 215 and g >= 200 and b >= 240
 
 
 def is_badge_grey(c) -> bool:
@@ -392,6 +393,9 @@ def step_3(run: SketchRun) -> None:
     shot, origin, path = run.shot("step_03_released")
     r.screenshots.append(path)
     r.check(coverage(shot, origin, c, target) >= 0.6, "after the release the line keeps the stretched position")
+    undo = run.app.read().get("undo") or {}
+    r.note(f"undo stack after the drag (probe, positions only): {undo.get('undo', [])[-2:]}")
+    r.check((undo.get("undo") or [""])[-1].startswith("Drag"), "the drag is one step on top of the undo stack")
     pyautogui.hotkey("ctrl", "z")
     time.sleep(0.5)
     shot2, origin2, path2 = run.shot("step_03_undo")

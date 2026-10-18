@@ -48,7 +48,7 @@ def edit_sketch(session: Session, feature_name: str | None = None) -> None:
     if feature_name is None:
         candidates = [s[len("sketch:"):] for s in session.selection if s.startswith("sketch:")]
         if len(candidates) != 1:
-            raise SketchError("Select one sketch in the Browser to edit it")
+            raise SketchError("Select one sketch in the Browser to edit it")  # unreachable from the UI: can_edit_sketch says it first
         feature_name = candidates[0]
     for feature in document.features:
         if feature.name == feature_name and isinstance(feature, SketchFeature):
@@ -143,6 +143,18 @@ def _has_entity_selected(session: Session) -> bool:
     return session.mode == "sketch" and editor is not None and any(i in editor.sketch.entities for i in editor.selection)
 
 
+def can_edit_sketch(session: Session):
+    """Edit Sketch from the Browser needs one sketch selected there (the key and the search say so in the status bar)."""
+    candidates = [s for s in session.selection if s.startswith("sketch:")]
+    return True if len(candidates) == 1 else "Select one sketch in the Browser to edit it"
+
+
+def can_delete_coincident(session: Session):
+    if session.mode != "sketch" or session.active_sketch is None:
+        return NOT_IN_SKETCH
+    return True if _has_joint_selected(session) else "Select one chain joint (a point joined to another) to delete its coincident"
+
+
 def _has_joint_selected(session: Session) -> bool:
     editor = session.active_sketch
     if session.mode != "sketch" or editor is None:
@@ -175,7 +187,7 @@ class SketchPlugin(Plugin):
         ctx.register_feature(SketchFeature)
         ctx.register_command("sketch.create", "Create Sketch", create_sketch, "Sketch", icon="sketch", tooltip="Start a sketch on an origin plane or a flat face")
         ctx.register_command("sketch.finish", "Finish Sketch", finish_sketch, "Sketch", icon="check", tooltip="Leave the sketch and keep it", enabled=in_sketch, repeatable=False)
-        ctx.register_command("sketch.edit", "Edit Sketch", edit_sketch, "Sketch", icon="sketch", tooltip="Edit the selected sketch", repeatable=False)
+        ctx.register_command("sketch.edit", "Edit Sketch", edit_sketch, "Sketch", icon="sketch", tooltip="Edit the selected sketch", repeatable=False, enabled=can_edit_sketch)
         ctx.register_command("sketch.line", "Line", _tool_command("line"), "Sketch", icon="sketch-line", tooltip="Draw lines; click points, press-drag for a tangent arc", shortcut="L")
         ctx.register_command("sketch.rectangle", "2-Point Rectangle", _tool_command("rectangle"), "Sketch", icon="sketch-rectangle", tooltip="Draw a rectangle from two corners", shortcut="R")
         ctx.register_command("sketch.circle", "Center Diameter Circle", _tool_command("circle"), "Sketch", icon="sketch-circle", tooltip="Draw a circle from its centre and a point on it", shortcut="C")
@@ -196,9 +208,9 @@ class SketchPlugin(Plugin):
             ctx.register_sketch_tool(tool_id, command_id, constraint_tool_factory(spec))
             ctx.register_sketch_constraint(spec.type, spec, command_id)
             ctx.add_to_panel("sketch.constraints", command_id, order)
-        ctx.register_command("sketch.delete_coincident", "Delete Coincident", delete_coincident, "Sketch", icon="x", tooltip="Take a chain joint apart", enabled=in_sketch, repeatable=False)
+        ctx.register_command("sketch.delete_coincident", "Delete Coincident", delete_coincident, "Sketch", icon="x", tooltip="Take a chain joint apart", enabled=can_delete_coincident, repeatable=False)
         ctx.register_command("sketch.look_at", "Look At", look_at, "Sketch", icon="sketch", tooltip="Turn the camera to face the sketch plane", enabled=in_sketch, repeatable=False)
-        ctx.register_command("sketch.toggle_construction", "Normal / Construction", toggle_construction, "Sketch", icon="vector", tooltip="Make the selected geometry construction (dashed, bounds no profile) or normal again", shortcut="X", enabled=in_sketch, repeatable=False)
+        ctx.register_command("sketch.toggle_construction", "Normal / Construction", toggle_construction, "Sketch", icon="vector", tooltip="Make the selected geometry construction (dashed, bounds no profile) or normal again; with nothing selected, flip the linetype for new geometry", shortcut="X", enabled=in_sketch, repeatable=False)
         # Solid tab: Create Sketch is the first button of Create (reference section 1).
         ctx.add_to_panel("solid.create", "sketch.create", 0)
         # The contextual Sketch tab, shown alone while a sketch is open.

@@ -62,6 +62,10 @@ class UndoStack:
     def undo_label(self) -> str | None:
         return self._undo[-1].label if self._undo else None
 
+    def labels(self) -> tuple[list[str], list[str]]:
+        """The undo and redo stacks' labels, oldest first (the hands-on probe and tests)."""
+        return [c.label for c in self._undo], [c.label for c in self._redo]
+
     def redo_label(self) -> str | None:
         return self._redo[-1].label if self._redo else None
 

@@ -58,6 +58,7 @@ DEAD_ZONE = 24  # pixels around the centre where nothing is chosen
 # (height + gap) keeps it clear of E and W.
 ITEM_WIDTH_MIN = 64
 ITEM_WIDTH_MAX = 96  # longer labels are elided
+ITEM_WIDTH_NARROW = 40  # the least an item shrinks to on a narrow canvas
 ITEM_HEIGHT = 44
 ITEM_GAP = 6
 ICON_SIZE = 20
@@ -140,6 +141,11 @@ class MarkingMenu(QWidget):
                 list_entries.append((spec, spec.label_for(session), enabled, reason))
         text_width = max((metrics.horizontalAdvance(e[2]) for e in entries), default=0)
         self.item_width = max(ITEM_WIDTH_MIN, min(ITEM_WIDTH_MAX, text_width + 10))
+        # The whole ring stays inside the canvas (Phase 1 rule): on a canvas narrower than
+        # the ring's natural width (3.84 item widths plus gaps) the items get narrower, labels elided.
+        if parent is not None and parent.width() > 0:
+            limit = int((parent.width() - 2 * MARGIN - 2.84 * ITEM_GAP) / 3.84)
+            self.item_width = max(ITEM_WIDTH_NARROW, min(self.item_width, limit))
         self.radius_x = math.ceil(1.42 * (self.item_width + ITEM_GAP))
         self.radius_y = math.ceil(1.42 * (ITEM_HEIGHT + ITEM_GAP))
         self.ring_height = 2 * self.radius_y + ITEM_HEIGHT + 2 * MARGIN

@@ -207,7 +207,13 @@ class SketchEditor:
         construction and back; a centerline goes to normal. One commit."""
         entities = [i for i in self.selection if i in self.sketch.entities]
         if not entities:
-            raise SketchError("Select a sketch line, arc, circle or point to make it construction or normal")
+            # Nothing selected: the linetype for new geometry flips instead (the palette's
+            # Linetype follows), never a refusal dialog (Dwayne's chunk 2 check; a Confirm row).
+            self.linetype = "construction" if self.linetype == "normal" else "normal"
+            self.message = f"New geometry will be {self.linetype}; select geometry first to convert it"
+            self.notify("options")
+            self.notify("message")
+            return []
         for entity_id in entities:
             entity = self.sketch.entities[entity_id]
             entity.linetype = "construction" if entity.linetype == "normal" else "normal"

@@ -41,7 +41,7 @@ def is_accent(rgb) -> bool:
 
 def is_hover(rgb) -> bool:
     r, g, b = rgb
-    return b >= 240 and g >= 180 and b > r + 100
+    return 150 <= r < 215 and g >= 200 and b >= 240  # (170, 220, 255): whiter than the sketch blue, not the constrained white (225)
 
 
 def badge_centre(window, constraint_id: str) -> QPoint:

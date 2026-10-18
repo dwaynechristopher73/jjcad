@@ -47,15 +47,14 @@ RECT = ((20, -15), (50, 5))  # a 2-Point Rectangle clear of the zigzag
 
 
 def is_accent(rgb) -> bool:
-    # the accent (47, 143, 216) against the sketch blue (120, 170, 230): the red channel tells them apart
+    # the selection colour (0, 170, 255) against the sketch blue (120, 170, 230): the red channel tells them apart
     r, g, b = rgb
     return r < 90 and b > 170 and b > r + 100
 
 
 def is_hover(rgb) -> bool:
-    # the hover colour (110, 190, 255) against the sketch blue (120, 170, 230): brighter in blue and green
     r, g, b = rgb
-    return b >= 240 and g >= 180 and b > r + 100
+    return 150 <= r < 215 and g >= 200 and b >= 240  # (170, 220, 255): whiter than the sketch blue, not the constrained white (225)
 
 
 def selection_label(window) -> str:
@@ -266,7 +265,7 @@ def test_dragging_a_free_endpoint_stretches_the_line_live_and_is_one_undo_step(w
     start = at(canvas, session, *clicked[0])
     end = start + QPoint(80, 0)
     other = at(canvas, session, *clicked[1])
-    history = len(session.undo.undo_stack) if hasattr(session.undo, "undo_stack") else None
+    history = session.undo.labels()[0]
     frames = []
 
     def mid(point: QPoint) -> None:
@@ -282,6 +281,7 @@ def test_dragging_a_free_endpoint_stretches_the_line_live_and_is_one_undo_step(w
 
     drag(qtbot, canvas, start, end, steps=6, mid=mid)
     assert ed.drag is None
+    assert session.undo.labels()[0] == [*history, "Drag (Sketch1)"]  # one undo step for the whole drag, on top of the stack
     moved = ed.sketch.point("L1.start")
     assert (canvas.plane_to_screen(ed.plane, *moved) - end).manhattanLength() <= 1.5
     assert ed.sketch.point("L1.end") == pytest.approx(clicked[1], abs=1e-9)  # the other end never moved
@@ -292,6 +292,7 @@ def test_dragging_a_free_endpoint_stretches_the_line_live_and_is_one_undo_step(w
     settle(qtbot, canvas)
     ed = editor(session)
     assert ed.sketch.point("L1.start") == pytest.approx(clicked[0], abs=1e-9)  # one undo puts the whole drag back
+    assert session.undo.labels() == (history, ["Drag (Sketch1)"])
     image, ratio = grab_canvas(window, canvas)
     assert coverage(image, ratio, start, other, is_sketch_blue) >= 0.7
     # a full frame of the drag (solve, redisplay, paint) stays within the chunk 1 redisplay limits

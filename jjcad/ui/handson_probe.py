@@ -142,6 +142,9 @@ class HandsOnProbe(QObject):
         data["origin_planes"] = self._origin_planes(canvas)
         data["sketch"] = self._sketch(canvas)
         data["palette"] = self._palette(regions.get("sketch_palette"))
+        session = getattr(window, "session", None)
+        labels = getattr(getattr(session, "undo", None), "labels", None)
+        data["undo"] = {"undo": labels()[0], "redo": labels()[1]} if callable(labels) else None
         return data
 
     def _palette(self, palette) -> dict[str, Any] | None:
