@@ -212,3 +212,29 @@ def test_marking_menu_list_offers_only_the_valid_constraints(sketch_registry):
     assert session.sketch_selection == ["C1"]
     session.mode = ""
     assert session.sketch_selection == []
+
+
+def test_fix_items_fixes_a_whole_selection_in_one_commit_and_unfixes_it_again(sketch_registry):
+    from jjcad.core.document import Document
+    from jjcad.core.session import Session
+    from jjcad.core.sketch.editor import SketchEditor
+    from jjcad.plugins.sketch.feature import SketchFeature
+    from tests.unit.sketch.conftest import plate_sketch
+
+    session = Session(sketch_registry)
+    session.set_document(Document())
+    feature = SketchFeature("Sketch1", plate_sketch().to_params())
+    session.document.add_feature(feature)
+    session.document.regenerate()
+    editor = SketchEditor(session, feature)
+    everything = list(editor.sketch.entities)
+    depth = len(session.undo._undo) if hasattr(session.undo, "_undo") else None
+    assert editor.fix_items(everything) is True
+    assert editor.report.fully_constrained and all(editor.fix_on(e) is not None for e in everything)
+    if depth is not None:
+        assert len(session.undo._undo) == depth + 1  # one undo step
+    assert editor.fix_items(everything) is True  # all fixed: the same call unfixes them
+    assert all(editor.fix_on(e) is None for e in everything) and not editor.report.fully_constrained
+    assert editor.fix_items(["L1"]) is True and editor.fix_on("L1") is not None  # one item: the toggle
+    with pytest.raises(Exception, match="Select sketch geometry to fix"):
+        editor.fix_items(["profile:0"])

@@ -423,6 +423,38 @@ class SketchEditor:
         self.commit("Fix")
         return True
 
+    def fix_items(self, items: list[str]) -> bool:
+        """Fix on a pre-selection of several items (a box round everything,
+        then Fix): every unfixed one gets a Fix in one commit; when all of
+        them are fixed already the same call unfixes them all (UnFix)."""
+        items = [i for i in dict.fromkeys(items) if self.is_selectable(i) and i not in self.sketch.constraints and not i.startswith("profile:")]
+        if not items:
+            raise SketchError("Select sketch geometry to fix")
+        if len(items) == 1:
+            return self._toggle_fix(items[0])
+        unfixed = [i for i in items if self.fix_on(i) is None]
+        if not unfixed:
+            for item in items:
+                self.sketch.remove_constraint(self.fix_on(item))
+            self.message = ""
+            self.commit("UnFix")
+            return True
+        snapshot = self.sketch.to_params()
+        for item in unfixed:
+            self.sketch.add_constraint("fix", [item])
+        report = solve_sketch(self.sketch)
+        if report.status in ("failed", "degenerate"):
+            self.sketch = Sketch.from_params(snapshot)
+            self.report = solve_sketch(self.sketch)
+            self.message = f"Fix cannot be added: it conflicts with {', '.join(report.conflicting) or 'the existing constraints'}"
+            self.notify("sketch")
+            self.notify("message")
+            return False
+        self.report = report
+        self.message = ""
+        self.commit("Fix")
+        return True
+
     def coincident_at(self, point_ref: str) -> list[str]:
         """Point-to-point coincident constraints that join ``point_ref`` (the badge-less joint of a chain)."""
         out = []

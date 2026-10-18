@@ -6,7 +6,8 @@ the picks show in the selection colour while the tool collects them, the
 constraint is written and the tool stays active for the next pair until
 Esc (U24). No constraint tool has a key. A tool started with a valid
 selection already made applies it at once (pre-select then click, as in
-Fusion). Each pick only accepts the kinds the spec lists for that step: a
+Fusion); Fix on a selection of several items fixes them all in one commit
+(a box round everything, then Fix, chunk 2 hands-on step 8). Each pick only accepts the kinds the spec lists for that step: a
 Parallel pick near a line's end takes the line, not the end. Equal and
 Concentric and Collinear keep the first pick and pair every further pick
 with it (``repeats_with_first``).
@@ -37,7 +38,13 @@ class ConstraintTool(SketchTool):
         self.picks: list[str] = []
         self.first_keeps = False
         preselected = [i for i in editor.selection if kind_of(editor.sketch, i) is not None]
-        if preselected and spec.refs_for(editor.sketch, preselected) is not None:
+        if spec.type == "fix" and len(preselected) > 1:
+            # Fix on a selection of several items (a box round everything): all of them, one commit
+            editor.fix_items(preselected)
+            if editor.message:
+                self.say(editor.message)
+            editor.set_selection([])
+        elif preselected and spec.refs_for(editor.sketch, preselected) is not None:
             self.picks = preselected
             self._apply()
         else:
