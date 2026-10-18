@@ -43,7 +43,7 @@ from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
-from jjcad.core.sketch.model import DEFAULT_OPTIONS, Sketch, SketchError
+from jjcad.core.sketch.model import DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.solve import SolveReport, solve_sketch
 
@@ -184,6 +184,19 @@ class SketchEditor:
         if key == "show_profile":
             self._refresh_regions()
         self.notify("sketch")
+        self.notify("options")
+
+    def set_linetype(self, linetype: str) -> None:
+        """The palette's Linetype (2.1): for new geometry, and the selected
+        entities are converted to it in one commit."""
+        if linetype not in LINETYPES:
+            raise SketchError(f"{linetype!r} is not a linetype; choose normal, construction or centerline")
+        self.linetype = linetype
+        entities = [i for i in self.selection if i in self.sketch.entities and self.sketch.entities[i].linetype != linetype]
+        if entities:
+            for entity_id in entities:
+                self.sketch.entities[entity_id].linetype = linetype
+            self.commit("Linetype")
         self.notify("options")
 
     def selected_profiles(self) -> list[int]:

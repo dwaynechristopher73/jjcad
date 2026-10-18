@@ -390,8 +390,23 @@ class MainWindow(QMainWindow):
                 self.resizeDocks([dock], [DOCK_WIDTH], Qt.Orientation.Horizontal)
             else:
                 self.resizeDocks([dock], [BOTTOM_DOCK_HEIGHT], Qt.Orientation.Vertical)
+            if not self._dock_wanted(widget):
+                dock.hide()  # a region shown only in a mode (the Sketch Palette) starts hidden, so it never sizes the window
         else:
             raise ValueError(f"Unknown slot {spec.slot!r}")
+
+    @staticmethod
+    def _dock_wanted(widget: QWidget) -> bool:
+        """A dock region may say when it wants to be shown (``dock_wanted()``,
+        the Sketch Palette while a sketch is open); others always do."""
+        wanted = getattr(widget, "dock_wanted", None)
+        if not callable(wanted):
+            return True
+        try:
+            return bool(wanted())
+        except Exception:  # noqa: BLE001 - a broken region must not break the layout
+            log.exception("dock_wanted() of %s failed", widget.objectName())
+            return True
 
     def _place_center(self, widget: QWidget) -> None:
         self._canvas_layout.addWidget(widget)
@@ -702,9 +717,9 @@ class MainWindow(QMainWindow):
                     dock.show()
             if self._default_state is not None:
                 self.restoreState(self._default_state)
-            for dock in self.docks.values():
+            for rid, dock in self.docks.items():
                 if shiboken6.isValid(dock):
-                    dock.show()
+                    dock.setVisible(self._dock_wanted(self.regions[rid]) if rid in self.regions else True)
             self._layout_restored = False
             self.fit_to_screen()
         finally:

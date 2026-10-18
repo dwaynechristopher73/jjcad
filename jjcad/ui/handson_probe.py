@@ -9,8 +9,9 @@ rows while they are open, the shortcut list's filter field, and the screen
 projection of each body's bounding box. Phase 2 adds the toolbar buttons of
 the current tab (with Finish Sketch), the Browser's sketch rows, the
 timeline markers, the origin-plane squares while a plane is picked and, in
-a sketch, the projected points of every entity, the green check mark and
-the running tool. The check script reads it to know *where* to send real
+a sketch, the projected points of every entity, the green check mark, the
+running tool, the badge rectangles, the selection, the Constraints panel
+buttons (with the toolbar) and the Sketch Palette's controls (chunk 2). The check script reads it to know *where* to send real
 mouse and keyboard input; every verdict is judged from screenshots, never
 from anything written here.
 
@@ -140,7 +141,21 @@ class HandsOnProbe(QObject):
         data["timeline_markers"] = self._timeline_markers(regions.get("timeline"))
         data["origin_planes"] = self._origin_planes(canvas)
         data["sketch"] = self._sketch(canvas)
+        data["palette"] = self._palette(regions.get("sketch_palette"))
         return data
+
+    def _palette(self, palette) -> dict[str, Any] | None:
+        """The Sketch Palette's controls while it is shown: the Linetype
+        selector, Look At and every check box by option ID."""
+        if palette is None or not shiboken6.isValid(palette) or not palette.isVisible():
+            return None
+        return {
+            "linetype": _rect(palette.linetype),
+            "linetype_value": str(palette.linetype.currentData()),
+            "look_at": _rect(palette.look_at),
+            "boxes": {option_id: _rect(box) for option_id, box in palette.boxes.items()},
+            "checked": {option_id: bool(box.isChecked()) for option_id, box in palette.boxes.items()},
+        }
 
     def _toolbar(self, toolbar) -> dict[str, Any]:
         out: dict[str, Any] = {"tab": None, "buttons": {}, "finish": None}
@@ -223,11 +238,21 @@ class HandsOnProbe(QObject):
                     check = _global_rect(canvas, rect.toRect())
             except Exception:  # noqa: BLE001
                 check = None
+        badges: dict[str, list[list[int]]] = {}
+        if overlay is not None and shiboken6.isValid(overlay):
+            try:
+                boxes = overlay.painter("sketch").badge_boxes
+                badges = {cid: [_global_rect(canvas, r.toRect()) for r in rects] for cid, rects in boxes.items()}
+            except Exception:  # noqa: BLE001
+                badges = {}
         return {
             "name": editor.name,
             "tool": editor.tool_id,
             "label": editor.label(),
             "selection": list(editor.selection),
+            "selection_text": editor.describe_selection(),
+            "badges": badges,
+            "profiles": len(editor.regions),
             "entities": entities,
             "check": check,
             "free_endpoints": {ref: to_screen(*editor.sketch.point(ref)) for ref in editor.sketch.free_endpoints()},

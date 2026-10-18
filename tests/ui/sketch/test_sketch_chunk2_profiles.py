@@ -6,8 +6,8 @@ zoom): the canvas background reads (40, 40, 40), a filled profile (57, 57,
 57), a grid line (58, 58, 58) under the fill too, a selected profile
 (44, 87, 115); a solid circle covers 0.96 of 48 sample points with a 1 px
 neighbourhood, a dashed one 0.71 (0.54 with no neighbourhood). The fill is
-judged by the median of samples placed between the grid lines, so a grid
-line or an axis under one sample does not matter. ``qtbot``/``QTest``
+judged by the median over a 1 mm lattice of samples, so the grid lines (5 mm
+apart at the test zoom, adaptive) under a minority of them do not matter. ``qtbot``/``QTest``
 input only; verdicts from screen grabs.
 """
 
@@ -36,7 +36,7 @@ from tests.ui.sketch.conftest import (
 )
 
 RECT = ((-55, -20), (-5, 20))  # on the empty left of the canvas (the sample body sits on the right)
-INSIDE = [(x, y) for x in (-45, -35, -25, -15) for y in (-15, -5, 5, 15)]  # between the grid lines
+INSIDE = [(-45, -15), (-15, 15)]  # the lattice's corners, inside the rectangle
 CIRCLE = ((-30, 30), 8)
 
 
@@ -44,8 +44,24 @@ def brightness(rgb) -> float:
     return sum(rgb) / 3
 
 
+def fill_median(image, ratio, canvas, session, x0: float, x1: float, y0: float, y1: float) -> float:
+    """Median brightness over a 1 mm lattice: the grid lines (5 mm apart at
+    the test zoom, adaptive) under a minority of the samples do not move it."""
+    values = []
+    x = x0
+    while x <= x1:
+        y = y0
+        while y <= y1:
+            values.append(brightness(pixel(image, ratio, at(canvas, session, x, y))))
+            y += 1.0
+        x += 1.0
+    return statistics.median(values)
+
+
 def median_inside(image, ratio, canvas, session, points) -> float:
-    return statistics.median(brightness(pixel(image, ratio, at(canvas, session, x, y))) for x, y in points)
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    return fill_median(image, ratio, canvas, session, min(xs), max(xs), min(ys), max(ys))
 
 
 def is_selected_fill(rgb) -> bool:
@@ -81,14 +97,14 @@ def test_closed_profile_is_shaded_and_x_makes_a_circle_dashed_with_its_fill_gone
     start_sketch_on_xy(qtbot, canvas, session)
     image, ratio = grab_canvas(window, canvas)
     empty = median_inside(image, ratio, canvas, session, INSIDE)
-    assert is_background(pixel(image, ratio, at(canvas, session, -25, 5)))
+    assert is_background(pixel(image, ratio, at(canvas, session, -27.5, 7.5)))  # between the grid lines
     draw_rectangle(qtbot, window, canvas, session, *RECT)
     ed = editor(session)
     assert len(ed.regions) == 1 and canvas.scene.sketch_fills("Sketch1") == ["plain"]
     image, ratio = grab_canvas(window, canvas)
     filled = median_inside(image, ratio, canvas, session, INSIDE)
     assert filled >= empty + 10, (empty, filled)  # the translucent fill lightens the inside (57 against 40 measured)
-    assert is_background(pixel(image, ratio, at(canvas, session, -25, 27)))  # nothing outside
+    assert is_background(pixel(image, ratio, at(canvas, session, -27.5, 27.5)))  # nothing outside
     # a circle: shaded inside, solid outline
     (cx, cy), r = CIRCLE
     key(qtbot, window, Qt.Key.Key_C)
@@ -156,8 +172,8 @@ def test_a_centerline_splits_the_fill_and_a_click_selects_the_smallest_profile(w
     assert len(ed.selection) == 1 and ed.selection[0].startswith("profile:") and selection_label(window) == "1 profile selected"
     assert canvas.scene.sketch_fills("Sketch1") == ["plain", "selected"]
     image, ratio = grab_canvas(window, canvas)
-    left = [(x, y) for x in (-45, -35) for y in (-15, -5, 5, 15)]
-    right = [(x, y) for x in (-25, -15) for y in (-15, -5, 5, 15)]
+    left = [(x, y) for x in (-47.5, -37.5) for y in (-17.5, -7.5, 2.5, 12.5)]  # between the grid lines
+    right = [(x, y) for x in (-22.5, -12.5) for y in (-17.5, -7.5, 2.5, 12.5)]
     assert all(is_selected_fill(pixel(image, ratio, at(canvas, session, x, y))) for x, y in left)
     assert not any(is_selected_fill(pixel(image, ratio, at(canvas, session, x, y))) for x, y in right)
     assert median_inside(image, ratio, canvas, session, right) >= 50  # the right half keeps the plain fill
@@ -168,8 +184,8 @@ def test_a_centerline_splits_the_fill_and_a_click_selects_the_smallest_profile(w
     index = int(ed.selection[0].split(":")[1])
     assert abs(ed.regions[index].area - 300) < 60 and len(ed.regions) == 3 and index == 0  # the smallest region
     image, ratio = grab_canvas(window, canvas)
-    assert is_selected_fill(pixel(image, ratio, at(canvas, session, -15, 5)))
-    assert not is_selected_fill(pixel(image, ratio, at(canvas, session, -28, 15)))
+    assert is_selected_fill(pixel(image, ratio, at(canvas, session, -17.5, 7.5)))
+    assert not is_selected_fill(pixel(image, ratio, at(canvas, session, -27.5, 17.5)))
     # Esc clears, Del on a profile says what to do instead
     key(qtbot, window, Qt.Key.Key_Escape)
     assert editor(session).selection == [] and canvas.scene.sketch_fills("Sketch1") == ["plain"]

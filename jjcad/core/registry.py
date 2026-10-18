@@ -225,6 +225,21 @@ class SketchConstraintSpec:
 
 
 @dataclass(frozen=True)
+class PaletteOptionSpec:
+    """A check box in the Sketch Palette (API 1.7): ``getter(session) ->
+    bool`` reads it, ``setter(session, value)`` applies it; the host draws
+    the boxes in ``order`` while a sketch is open."""
+
+    id: str
+    label: str
+    getter: Callable[..., bool]
+    setter: Callable[..., Any]
+    owner: str = ""
+    order: int = 0
+    tooltip: str = ""
+
+
+@dataclass(frozen=True)
 class CanvasOverlaySpec:
     """A screen-space painter over the canvas (API 1.6):
     ``painter_factory(session, canvas) -> object`` with ``paint(painter)``
@@ -265,6 +280,7 @@ class Registry:
         self._marking_menu: dict[tuple[str, str], MarkingMenuItemSpec] = {}  # (context, direction) -> item
         self._sketch_tools: dict[str, SketchToolSpec] = {}
         self._sketch_constraints: dict[str, SketchConstraintSpec] = {}
+        self._palette_options: dict[str, PaletteOptionSpec] = {}
         self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._listeners: list[Callable[[], None]] = []
 
@@ -484,6 +500,21 @@ class Registry:
     def sketch_constraints(self) -> list[SketchConstraintSpec]:
         return list(self._sketch_constraints.values())
 
+    # -- palette options (API 1.7) -----------------------------------------------
+    def register_palette_option(self, spec: PaletteOptionSpec) -> None:
+        self._check_owner("Palette option", spec.id, self._palette_options.get(spec.id), spec.owner)
+        self._palette_options[spec.id] = spec
+        self._notify()
+
+    def palette_option(self, option_id: str) -> PaletteOptionSpec:
+        try:
+            return self._palette_options[option_id]
+        except KeyError:
+            raise RegistryError(f"Unknown palette option {option_id!r}") from None
+
+    def palette_options(self) -> list[PaletteOptionSpec]:
+        return sorted(self._palette_options.values(), key=lambda s: (s.order, s.id))
+
     # -- sketch tools and canvas overlays (API 1.6) ----------------------------
     def register_sketch_tool(self, spec: SketchToolSpec) -> None:
         self._check_owner("Sketch tool", spec.tool_id, self._sketch_tools.get(spec.tool_id), spec.owner)
@@ -535,7 +566,7 @@ class Registry:
         return (
             self._commands, self._workspaces, self._tabs, self._panels,
             self._regions, self._dialogs, self._decorations, self._marking_menu,
-            self._sketch_tools, self._sketch_constraints, self._overlays,
+            self._sketch_tools, self._sketch_constraints, self._overlays, self._palette_options,
         )
 
     def clear(self) -> None:

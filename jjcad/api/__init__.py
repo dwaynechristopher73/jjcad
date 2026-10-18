@@ -68,8 +68,11 @@ Version history:
            accepted picks per step, validation, the pre-solve move, badge);
            ``register_marking_menu_item(..., when=)`` leaves a context-list
            entry out when ``when(session)`` is False (only the constraints
-           valid for the selection are listed); ``register_palette_option``
-           for the Sketch Palette
+           valid for the selection are listed); ``register_palette_option(
+           option_id, label, getter, setter, order=, tooltip=)`` adds a check
+           box to the Sketch Palette (``getter(session) -> bool``,
+           ``setter(session, value)``); the editor's ``set_option``,
+           ``option``, ``linetype`` and ``regions`` (the shaded profiles)
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -100,6 +103,7 @@ from jjcad.core.registry import (
     CommandDialogSpec,
     CommandSpec,
     MarkingMenuItemSpec,
+    PaletteOptionSpec,
     PanelItemSpec,
     PanelSpec,
     RegionSpec,
@@ -150,6 +154,7 @@ __all__ = [
     "MARKING_MENU_LIST",
     "SketchToolSpec",
     "SketchConstraintSpec",
+    "PaletteOptionSpec",
     "CanvasOverlaySpec",
     "Preferences",
     "ViewDecorationSpec",
@@ -277,6 +282,14 @@ class PluginContext:
         pictogram); ``command_id`` is the command that starts the tool, bound
         to its interaction with ``register_sketch_tool``."""
         self._registry.register_sketch_constraint(SketchConstraintSpec(type_name, spec, command_id, self.plugin_name))
+
+    def register_palette_option(self, option_id: str, label: str, getter: Callable[..., bool], setter: Callable[..., Any], order: int = 0, tooltip: str = "") -> None:
+        """A check box in the Sketch Palette (API 1.7): ``getter(session) ->
+        bool`` gives its state, ``setter(session, value)`` applies a click;
+        drawn in ``order`` while a sketch is open. A sketch option is kept in
+        ``Session.active_sketch.option(key)`` / ``set_option(key, value)`` and
+        saved with the sketch."""
+        self._registry.register_palette_option(PaletteOptionSpec(option_id, label, getter, setter, self.plugin_name, order, tooltip))
 
     def register_sketch_tool(self, tool_id: str, command_id: str, handler_factory: Callable[..., Any], repeats: bool = True) -> None:
         """Bind an interaction handler to a command (API 1.6). When the

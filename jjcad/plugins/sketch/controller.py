@@ -42,13 +42,16 @@ PLANE_PROMPT = "Select a plane for the sketch: an origin plane or a flat face"
 NOT_FLAT = "That is not a flat face. Pick one of the origin planes or a flat face of a body"
 GRID_EXTENT = 100.0
 GRID_SPACING = 10.0
+GRID_STEPS = (0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0)  # mm
+GRID_MIN_PIXELS = 24.0  # the adaptive grid picks the smallest step at least this far apart on screen
+GRID_LINES = 60  # lines each side of the origin
 STATUS_KEY = "sketch"
 _controllers: dict[int, SketchController] = {}
 
 
 def controller(session) -> SketchController:
     ctl = _controllers.get(id(session))
-    if ctl is None:
+    if ctl is None or ctl.session is not session:  # a new session can reuse a dead one's id
         ctl = SketchController(session)
         _controllers[id(session)] = ctl
     return ctl
@@ -138,6 +141,13 @@ class SketchSelect:
         p = self.session.view.plane_to_screen(self.plane, x, y)
         return (p.x(), p.y())
 
+    def _visible(self, item: str | None) -> str | None:
+        """Hidden construction geometry (Show Construction Geometries off) is not picked."""
+        if item is None or item.startswith("profile:") or self.editor.sketch.options.get("show_construction", True):
+            return item
+        entity = self.editor.sketch.entities.get(self.editor.sketch.entity_of(item))
+        return None if entity is not None and entity.linetype == "construction" else item
+
     def _pick(self, event, regions: bool = True) -> str | None:
         """A badge first (drawn on top, generous hit box, 6.8), then a point,
         then a curve, then (``regions``) the smallest shaded profile under the
@@ -147,7 +157,7 @@ class SketchSelect:
             badge = pick_badge(sketch, event.xy, self._project)
             if badge is not None:
                 return badge
-        hit = pick(sketch, event.xy, self._project, PICK_PIXELS)
+        hit = self._visible(pick(sketch, event.xy, self._project, PICK_PIXELS))
         if hit is None and regions and event.plane_point is not None and self.editor.regions:
             index = pick_region(self.editor.regions, event.plane_point)
             if index is not None:
@@ -188,7 +198,7 @@ class SketchSelect:
             self.boxing = False
             self.session.view.hide_band()
             crossing = event.xy[0] < start[0]
-            items = box_select(self.editor.sketch, (*start, *event.xy), self._project, crossing)
+            items = [i for i in box_select(self.editor.sketch, (*start, *event.xy), self._project, crossing) if self._visible(i) is not None]
             self._apply(items, event)
             return True
         if self.dragging:
@@ -238,6 +248,7 @@ class SketchController:
         self.editor: SketchEditor | None = None
         self.pick: PlanePick | None = None
         self.pending_tool = ""
+        self.grid_spacing: float = 0.0  # the adaptive grid's current step (0 while hidden)
         session.subscribe(self._on_session_event)
 
     # -- plane pick ----------------------------------------------------------------------
@@ -297,9 +308,12 @@ class SketchController:
         self.session.set_selection([])
         scene.clear_hover()
         self.session.set_mode("sketch", editor)
-        scene.show_sketch_grid(editor.plane, GRID_EXTENT, GRID_SPACING, active=True)
+        self.update_grid(force=True)
         self.show_active_sketch()
         canvas.set_interaction(SketchSelect(self.session, editor))
+        signal = getattr(canvas, "frame_painted", None)
+        if signal is not None:
+            signal.connect(self._on_frame_painted)
         self._update_label()
         self._update_selection_label()
         _status(self.session, "", 0)
@@ -326,9 +340,16 @@ class SketchController:
         self.editor = None
         if canvas is not None:
             canvas.set_interaction(None)
+            signal = getattr(canvas, "frame_painted", None)
+            if signal is not None:
+                try:
+                    signal.disconnect(self._on_frame_painted)
+                except (RuntimeError, TypeError):
+                    pass
         self.session.set_mode("")
         if scene is not None:
             scene.hide_sketch_grid()
+            self.grid_spacing = 0.0
             result = self.session.document.sketches.get(editor.name)
             if result is not None:
                 scene.remove_sketch(editor.name)
@@ -361,6 +382,44 @@ class SketchController:
         if self.editor is not None and self.editor.tool is not None:
             self.editor.enter()
 
+    # -- the grid (reference 2.2: adaptive spacing) -------------------------------------------
+    def pixels_per_mm(self) -> float:
+        editor, canvas = self.editor, self.session.view
+        if editor is None or canvas is None:
+            return 0.0
+        a = canvas.plane_to_screen(editor.plane, 0.0, 0.0)
+        b = canvas.plane_to_screen(editor.plane, 1.0, 0.0)
+        return math.hypot(b.x() - a.x(), b.y() - a.y())
+
+    def adaptive_spacing(self) -> float:
+        """The smallest step of GRID_STEPS at least GRID_MIN_PIXELS apart on screen."""
+        ppm = self.pixels_per_mm()
+        if ppm <= 0:
+            return GRID_SPACING
+        for step in GRID_STEPS:
+            if step * ppm >= GRID_MIN_PIXELS:
+                return step
+        return GRID_STEPS[-1]
+
+    def update_grid(self, force: bool = False) -> None:
+        """Show the grid at the adaptive spacing (Sketch Grid on) or hide it."""
+        editor, canvas = self.editor, self.session.view
+        if editor is None or canvas is None or canvas.scene is None or not canvas.scene.is_attached:
+            return
+        if not editor.sketch.options.get("grid", True):
+            if canvas.scene.grid_shown:
+                canvas.scene.hide_sketch_grid()
+            self.grid_spacing = 0.0
+            return
+        spacing = self.adaptive_spacing()
+        if force or spacing != self.grid_spacing or not canvas.scene.grid_shown:
+            self.grid_spacing = spacing
+            canvas.scene.show_sketch_grid(editor.plane, spacing * GRID_LINES, spacing, active=True)
+
+    def _on_frame_painted(self) -> None:
+        if self.editor is not None and self.session.mode == "sketch":
+            self.update_grid()
+
     # -- display --------------------------------------------------------------------------------
     def show_active_sketch(self) -> None:
         editor = self.editor
@@ -371,15 +430,18 @@ class SketchController:
         faces = editor.region_faces if editor.drag is None else []  # the fill waits for the release (measured split cost)
         selected_faces = [faces[i] for i in editor.selected_profiles() if i < len(faces)]
         faces = [f for i, f in enumerate(faces) if i not in editor.selected_profiles()]
+        show_construction = sketch.options.get("show_construction", True)
         groups = style_groups(sketch, editor.report, editor.selection, editor.hover)
         styled: dict[str, list] = {}
         for style, ids in groups.items():
             for eid in ids:
+                if not show_construction and sketch.entities[eid].linetype == "construction":
+                    continue  # Show Construction Geometries off
                 try:
                     styled.setdefault(style, []).append(make_edge(sketch.entities[eid], plane))
                 except SketchError:
                     continue
-        free = [plane.to_3d(*sketch.point(ref)) for ref in sketch.free_endpoints()]
+        free = [plane.to_3d(*sketch.point(ref)) for ref in sketch.free_endpoints()] if sketch.options.get("show_points", True) else []
         marked = {style: [plane.to_3d(*sketch.point(ref)) for ref in refs] for style, refs in point_groups(sketch, editor.selection, editor.hover).items()}
         canvas.scene.show_sketch(editor.name, styled, free, active=True, marked_points=marked, faces=faces, selected_faces=selected_faces)
 
@@ -409,6 +471,9 @@ class SketchController:
                 self.session.view.set_interaction(SketchSelect(self.session, self.editor))
         elif event == "message" and self.editor.message:
             _status(self.session, self.editor.message)
+        elif event == "options":
+            self.update_grid()
+            self.show_active_sketch()
 
     def _on_session_event(self, event: str) -> None:
         if event == "history" and self.editor is not None:

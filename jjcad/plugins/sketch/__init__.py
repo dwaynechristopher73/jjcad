@@ -15,6 +15,7 @@ from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.constraint_tools import constraint_tool_factory
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.painter import SketchPainter
+from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.tools import CircleTool, LineTool, RectangleTool
 
 NOT_IN_SKETCH = "Create or edit a sketch first"
@@ -96,6 +97,47 @@ def toggle_construction(session: Session) -> None:
     session.active_sketch.toggle_construction()
 
 
+def look_at(session: Session) -> None:
+    """The palette's Look At: the camera faces the sketch plane (reference 2.1)."""
+    if session.mode != "sketch" or session.active_sketch is None:
+        raise SketchError(NOT_IN_SKETCH)
+    ctl.controller(session).look_at(session.active_sketch)
+
+
+def _sketch_option(key: str):
+    def get(session: Session) -> bool:
+        editor = session.active_sketch
+        return bool(editor.option(key)) if editor is not None else False
+
+    def set_(session: Session, value: bool) -> None:
+        editor = session.active_sketch
+        if session.mode != "sketch" or editor is None:
+            raise SketchError(NOT_IN_SKETCH)
+        editor.set_option(key, bool(value))
+
+    return get, set_
+
+
+def _auto_look_at(session: Session) -> bool:
+    return bool(session.preferences.get("auto_look_at_sketch"))
+
+
+def _set_auto_look_at(session: Session, value: bool) -> None:
+    session.preferences.set("auto_look_at_sketch", bool(value))
+
+
+# The palette's check boxes (reference 2.1, defaults per U6), in their order.
+PALETTE_OPTIONS = (
+    ("grid", "Sketch Grid", "Show the grid on the sketch plane (spacing follows the zoom)"),
+    ("snap_grid", "Snap to grid", "Snap the cursor to the grid (saved now, in use from chunk 4)"),
+    ("show_profile", "Show Profile", "Shade closed profiles; off also skips profile picking"),
+    ("show_points", "Show Points", "Show the hollow dots at free endpoints"),
+    ("show_dimensions", "Show Dimensions", "Show sketch dimensions (nothing to show until chunk 3)"),
+    ("show_constraints", "Show Constraints", "Show the constraint badges"),
+    ("show_construction", "Show Construction Geometries", "Show construction geometry"),
+)
+
+
 def _has_entity_selected(session: Session) -> bool:
     editor = session.active_sketch
     return session.mode == "sketch" and editor is not None and any(i in editor.sketch.entities for i in editor.selection)
@@ -155,6 +197,7 @@ class SketchPlugin(Plugin):
             ctx.register_sketch_constraint(spec.type, spec, command_id)
             ctx.add_to_panel("sketch.constraints", command_id, order)
         ctx.register_command("sketch.delete_coincident", "Delete Coincident", delete_coincident, "Sketch", icon="x", tooltip="Take a chain joint apart", enabled=in_sketch, repeatable=False)
+        ctx.register_command("sketch.look_at", "Look At", look_at, "Sketch", icon="sketch", tooltip="Turn the camera to face the sketch plane", enabled=in_sketch, repeatable=False)
         ctx.register_command("sketch.toggle_construction", "Normal / Construction", toggle_construction, "Sketch", icon="vector", tooltip="Make the selected geometry construction (dashed, bounds no profile) or normal again", shortcut="X", enabled=in_sketch, repeatable=False)
         # Solid tab: Create Sketch is the first button of Create (reference section 1).
         ctx.add_to_panel("solid.create", "sketch.create", 0)
@@ -174,3 +217,10 @@ class SketchPlugin(Plugin):
         ctx.register_marking_menu_item("w", "sketch.cancel_tool", context="sketch_command")
         ctx.register_marking_menu_item("e", "sketch.ok_tool", context="sketch_command")
         ctx.register_canvas_overlay("sketch", SketchPainter, order=0)
+        # The Sketch Palette (reference 2.1, answer 9): a right-docked region whose
+        # check boxes are registered through the API like an add-on's (rule 2).
+        ctx.register_region("sketch_palette", "right_dock", SketchPalette, "Sketch Palette", order=1)
+        ctx.register_palette_option("auto_look_at_sketch", "Auto look at sketch", _auto_look_at, _set_auto_look_at, order=0, tooltip="Face the plane on entering a sketch and restore the camera on Finish (a preference)")
+        for order, (key, label, tooltip) in enumerate(PALETTE_OPTIONS, start=1):
+            getter, setter = _sketch_option(key)
+            ctx.register_palette_option(key, label, getter, setter, order=order, tooltip=tooltip)

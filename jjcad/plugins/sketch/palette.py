@@ -1,0 +1,171 @@
+"""The Sketch Palette (reference 2.1, plan 1.1 palette row, answer 9): a
+right-docked region shown while a sketch is open.
+
+Fixed rows: the **Linetype** selector (Normal, Construction, Centerline)
+for new geometry, which also converts the selected entities; **Look At**,
+which turns the camera square on to the plane. Then one check box per
+option registered through API 1.7 ``register_palette_option`` (the sketch
+plugin registers Auto look at sketch, Sketch Grid, Snap to grid, Show
+Profile, Show Points, Show Dimensions, Show Constraints and Show
+Construction Geometries that way, as an add-on would); the boxes read
+their state from the option's getter whenever the sketch, its options or
+the mode change. Sketch options live in ``Sketch.options`` and are saved
+with the sketch; Auto look at sketch is a preference. **Feature Options**
+is a placeholder while a create tool runs (sub-types arrive in chunk 4).
+Defaults per U6: grid on, snap off, every Show on.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from jjcad.api import Session
+from jjcad.api.ui import Region, run_safely
+from jjcad.core.sketch.model import LINETYPES
+
+REGION_ID = "sketch_palette"
+LINETYPE_LABELS = {"normal": "Normal", "construction": "Construction", "centerline": "Centerline"}
+FEATURE_OPTIONS_IDLE = "Feature Options appear while a create tool runs"
+
+
+class SketchPalette(Region):
+    region_id = REGION_ID
+
+    def __init__(self, session: Session, parent: QWidget | None = None) -> None:
+        super().__init__(session, parent)
+        self.setMinimumWidth(200)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(8, 6, 8, 6)
+        column.setSpacing(4)
+        heading = QLabel("Options")
+        heading.setObjectName("panel_label")
+        column.addWidget(heading)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Linetype"))
+        self.linetype = QComboBox(self)
+        self.linetype.setObjectName("palette_linetype")
+        for key in LINETYPES:
+            self.linetype.addItem(LINETYPE_LABELS[key], key)
+        self.linetype.currentIndexChanged.connect(self._on_linetype)
+        row.addWidget(self.linetype, 1)
+        column.addLayout(row)
+        self.look_at = QPushButton("Look At", self)
+        self.look_at.setObjectName("palette_look_at")
+        self.look_at.setToolTip("Turn the camera to face the sketch plane")
+        self.look_at.clicked.connect(lambda: run_safely(self.session, "sketch.look_at", self))
+        column.addWidget(self.look_at)
+        self.boxes: dict[str, QCheckBox] = {}
+        for spec in self.session.registry.palette_options():
+            box = QCheckBox(spec.label, self)
+            box.setObjectName(f"palette:{spec.id}")
+            if spec.tooltip:
+                box.setToolTip(spec.tooltip)
+            box.toggled.connect(lambda checked, option_id=spec.id: self._on_toggled(option_id, checked))
+            column.addWidget(box)
+            self.boxes[spec.id] = box
+        feature_heading = QLabel("Feature Options")
+        feature_heading.setObjectName("panel_label")
+        column.addWidget(feature_heading)
+        self.feature_options = QLabel(FEATURE_OPTIONS_IDLE)
+        self.feature_options.setObjectName("palette_feature_options")
+        self.feature_options.setWordWrap(True)
+        column.addWidget(self.feature_options)
+        column.addStretch(1)
+        self._updating = False
+        self._editor = None
+        self._attach()
+        self.refresh()
+
+    # -- events ------------------------------------------------------------------------------
+    def on_session_event(self, event: str) -> None:
+        if event == "mode":
+            self._attach()
+            self.refresh()
+            self._sync_visibility()
+        elif event in ("document", "history"):
+            self.refresh()
+
+    def _attach(self) -> None:
+        editor = self.session.active_sketch if self.session.mode == "sketch" else None
+        if editor is self._editor:
+            return
+        if self._editor is not None:
+            self._editor.unsubscribe(self._on_editor_event)
+        self._editor = editor
+        if editor is not None:
+            editor.subscribe(self._on_editor_event)
+
+    def _on_editor_event(self, event: str) -> None:
+        if event in ("options", "sketch", "tool", "leave"):
+            self.refresh()
+
+    def teardown(self) -> None:
+        if self._editor is not None:
+            self._editor.unsubscribe(self._on_editor_event)
+            self._editor = None
+        super().teardown()
+
+    def dock_wanted(self) -> bool:
+        """The host hides this dock at placement and on Reset layout while it is not wanted."""
+        return self.session.mode == "sketch"
+
+    def _sync_visibility(self) -> None:
+        """Shown while a sketch is open, hidden otherwise (reference section 1)."""
+        ui = self.session.ui
+        setter = getattr(ui, "set_dock_visible", None)
+        if callable(setter) and REGION_ID in getattr(ui, "docks", {}):
+            setter(REGION_ID, self.session.mode == "sketch")
+
+    # -- state -------------------------------------------------------------------------------
+    def refresh(self) -> None:
+        editor = self._editor
+        self._updating = True
+        try:
+            self.setEnabled(editor is not None)
+            if editor is not None:
+                index = self.linetype.findData(editor.linetype)
+                if index >= 0 and index != self.linetype.currentIndex():
+                    self.linetype.setCurrentIndex(index)
+            for spec in self.session.registry.palette_options():
+                box = self.boxes.get(spec.id)
+                if box is None:
+                    continue
+                try:
+                    value = bool(spec.getter(self.session)) if editor is not None else False
+                except Exception:  # noqa: BLE001 - a broken option must not break the palette
+                    value = False
+                if box.isChecked() != value:
+                    box.setChecked(value)
+            tool = getattr(editor, "tool", None) if editor is not None else None
+            if tool is not None:
+                label = getattr(tool, "label", "") or editor.tool_id
+                self.feature_options.setText(f"{label}: no options yet (sub-types arrive in chunk 4)")
+            else:
+                self.feature_options.setText(FEATURE_OPTIONS_IDLE)
+        finally:
+            self._updating = False
+
+    def _on_linetype(self, index: int) -> None:
+        if self._updating or self._editor is None:
+            return
+        key = self.linetype.itemData(index)
+        self._editor.set_linetype(key)
+
+    def _on_toggled(self, option_id: str, checked: bool) -> None:
+        if self._updating or self._editor is None:
+            return
+        spec = self.session.registry.palette_option(option_id)
+        try:
+            spec.setter(self.session, bool(checked))
+        except Exception as exc:  # noqa: BLE001 - say what went wrong, keep the palette alive
+            bar = getattr(self.session.ui, "statusBar", None)
+            if callable(bar):
+                bar().showMessage(f"{spec.label}: {exc}", 4000)
+            self.refresh()
+
+    def box(self, option_id: str) -> QCheckBox:
+        return self.boxes[option_id]
+
+
+_ = Qt  # the Qt namespace is kept for readers of the object names

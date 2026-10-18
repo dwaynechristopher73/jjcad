@@ -47,3 +47,18 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     assert written["sketch"]["name"] == "Sketch1" and written["status_labels"]["sketch"] is not None
     draw_lines(qtbot, canvas, session, [(10, 0), (30, 0)], window=window)
     assert len(probe.snapshot()["sketch"]["entities"]) == 2 and editor(session).report.dof == 7  # the second line is horizontal (inferred)
+    # chunk 2: badge rectangles, the selection text, the palette's controls
+    data = probe.snapshot()
+    kid = next(c.id for c in editor(session).sketch.constraints.values() if c.type == "horizontal")
+    assert kid in data["sketch"]["badges"] and len(data["sketch"]["badges"][kid][0]) == 4
+    click(qtbot, canvas, at(canvas, session, 20, 0))
+    data = probe.snapshot()
+    assert data["sketch"]["selection"] == ["L2"] and data["sketch"]["selection_text"] == "1 line selected" and data["sketch"]["profiles"] == 0
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    palette = probe.snapshot()["palette"]
+    assert palette is not None and palette["linetype_value"] == "normal" and palette["look_at"] is not None
+    assert {"show_profile", "show_constraints", "grid", "auto_look_at_sketch"} <= set(palette["boxes"]) and palette["checked"]["grid"] is True
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas)
+    qtbot.waitUntil(lambda: not window.dock_visible("sketch_palette"))
+    assert probe.snapshot()["palette"] is None
