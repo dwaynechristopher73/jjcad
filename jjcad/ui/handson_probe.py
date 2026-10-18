@@ -12,7 +12,7 @@ timeline markers, the origin-plane squares while a plane is picked and, in
 a sketch, the projected points of every entity, the green check mark, the
 running tool, the badge rectangles, the selection, the Constraints panel
 buttons (with the toolbar) and the Sketch Palette's controls (chunk 2), and the
-dimension text rectangles (chunk 3). The check script reads it to know *where* to send real
+dimension text rectangles, the value boxes and the Change Parameters table (chunk 3). The check script reads it to know *where* to send real
 mouse and keyboard input; every verdict is judged from screenshots, never
 from anything written here.
 
@@ -29,7 +29,7 @@ from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QObject, QPoint, QRect, QTimer
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 log = logging.getLogger(__name__)
 
@@ -145,6 +145,7 @@ class HandsOnProbe(QObject):
         data["value_boxes"] = self._value_boxes()
         data["value_box"] = self._value_box(data["value_boxes"])
         data["palette"] = self._palette(regions.get("sketch_palette"))
+        data["parameters"] = self._parameters(regions.get("parameters"))
         session = getattr(window, "session", None)
         labels = getattr(getattr(session, "undo", None), "labels", None)
         data["undo"] = {"undo": labels()[0], "redo": labels()[1]} if callable(labels) else None
@@ -180,6 +181,42 @@ class HandsOnProbe(QObject):
             if box["focused"]:
                 return box
         return boxes[0] if boxes else None
+
+    def _parameters(self, panel) -> dict[str, Any] | None:
+        """The Change Parameters dock while it is shown: its buttons, the
+        Automatic Compute box and every row's cells by key ("user:width",
+        "model:d1", "draft", "group:Sketch1"), with the open cell editor (chunk 3 item 10)."""
+        if panel is None or not shiboken6.isValid(panel) or not panel.isVisible():
+            return None
+        rows: dict[str, dict[str, list[int] | None]] = {}
+        viewport = panel.tree.viewport()
+        try:
+            for item in panel.tree.rows():
+                kind, name = item.data(0, 0x0100), item.data(0, 0x0101)
+                key = "draft" if kind == "draft" else f"{kind}:{name}"
+                cells: dict[str, list[int] | None] = {}
+                for column, header in enumerate(("name", "unit", "expression", "value", "comments")):
+                    rect = panel.tree.visualRect(panel.tree.indexFromItem(item, column))
+                    cells[header] = _global_rect(viewport, rect) if rect.isValid() and viewport.rect().intersects(rect) else None
+                cells["text"] = {header: item.text(column) for column, header in enumerate(("name", "unit", "expression", "value", "comments"))}
+                rows[key] = cells
+        except Exception:  # noqa: BLE001
+            pass
+        editor = QApplication.focusWidget()
+        editing = _rect(editor) if isinstance(editor, QWidget) and editor.objectName() in ("parameters_cell", "parameters_unit") and panel.isAncestorOf(editor) else None
+        return {
+            "rect": _rect(panel),
+            "auto": _rect(panel.auto),
+            "auto_checked": bool(panel.auto.isChecked()),
+            "apply": _rect(panel.apply_button),
+            "apply_enabled": bool(panel.apply_button.isEnabled()),
+            "add": _rect(panel.add_button),
+            "delete": _rect(panel.delete_button),
+            "message": panel.message.text(),
+            "editing": editing,
+            "editing_text": editor.text() if editing is not None and hasattr(editor, "text") else "",
+            "rows": rows,
+        }
 
     def _palette(self, palette) -> dict[str, Any] | None:
         """The Sketch Palette's controls while it is shown: the Linetype

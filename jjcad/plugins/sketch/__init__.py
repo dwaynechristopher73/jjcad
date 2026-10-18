@@ -20,6 +20,7 @@ from jjcad.plugins.sketch.dimension_tool import DimensionTool, active_dimension_
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.painter import SketchPainter
 from jjcad.plugins.sketch.palette import SketchPalette
+from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.tools import CircleTool, LineTool, RectangleTool
 
 NOT_IN_SKETCH = "Create or edit a sketch first"
@@ -239,6 +240,16 @@ def _set_edit_dimension_when_created(session: Session, value: bool) -> None:
     session.preferences.set("edit_dimension_when_created", bool(value))
 
 
+def change_parameters(session: Session) -> None:
+    """Modify > Change Parameters (reference 10.5): the modeless Parameters dock."""
+    ui = session.ui
+    regions = getattr(ui, "regions", {})
+    panel = regions.get("parameters") if isinstance(regions, dict) else None
+    if panel is None:
+        raise SketchError("The Parameters panel is not available in this window")
+    panel.show_panel()
+
+
 def show_dimensions(session: Session, feature_name: str, shown: bool = True) -> None:
     """The Browser's right-click Show Dimensions on a sketch row (reference 10.2)."""
     ctl.controller(session).set_show_dimensions(feature_name, bool(shown))
@@ -358,6 +369,13 @@ class SketchPlugin(Plugin):
         ctx.register_panel("sketch.create", "Create", tab="sketch", order=0)
         for order, command_id in enumerate(("sketch.line", "sketch.rectangle", "sketch.circle", "sketch.dimension")):
             ctx.add_to_panel("sketch.create", command_id, order)
+        # Change Parameters (reference 10.5): the Sketch tab's Modify panel and the Solid tab's
+        # Modify panel, since parameters belong to the document; a modeless right-dock region.
+        ctx.register_command("parameters.change", "Change Parameters", change_parameters, "Modify", icon="parameters", tooltip="User and model parameters in a table: add, rename, edit expressions and comments", repeatable=False)
+        ctx.register_panel("sketch.modify", "Modify", tab="sketch", order=1)
+        ctx.add_to_panel("sketch.modify", "parameters.change", 0)
+        ctx.add_to_panel("solid.modify", "parameters.change", 9)
+        ctx.register_region("parameters", "right_dock", ParametersPanel, "Change Parameters", order=2)
         # Marking menu (plan 1.2, answer 14): Finish Sketch on S while a sketch is
         # open, Delete in the list under the ring; Cancel and OK on W and E while a tool runs.
         ctx.register_marking_menu_item("s", "sketch.finish", context="sketch")

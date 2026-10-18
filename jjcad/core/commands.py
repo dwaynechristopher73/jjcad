@@ -12,7 +12,8 @@ from typing import Any
 
 from jjcad.core.document import Document, Feature
 from jjcad.core.expressions import LENGTH, ExpressionError, check_name, parse, rename_in_expression
-from jjcad.core.parameters import evaluate_parameters, make_record, references_to
+from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, references_to
+from jjcad.core.sketch.dimensions import check_value
 
 
 class Command(ABC):
@@ -189,8 +190,18 @@ class SetParameterExpression(Command):
         error = _new_errors(doc, trial, self.name)
         if error:
             raise ExpressionError(error)
+        before = sketch_failures(doc)
         doc.parameters[self.name] = record
         doc.regenerate()
+        try:
+            _check_sketches(doc, before, f"{self.name} cannot be {self.expr}")
+        except ExpressionError:
+            if self.old is None:
+                del doc.parameters[self.name]
+            else:
+                doc.parameters[self.name] = self.old
+            doc.regenerate()
+            raise
 
     def undo(self) -> None:
         if self.old is None:
@@ -198,6 +209,94 @@ class SetParameterExpression(Command):
         else:
             self.document.parameters[self.name] = self.old
         self.document.regenerate()
+
+
+def sketch_failures(document: Document) -> dict[str, str]:
+    """The sketches whose last regeneration could not be solved, with the reason."""
+    out: dict[str, str] = {}
+    for name, result in document.sketches.items():
+        report = getattr(result, "report", None)
+        if report is not None and report.status in ("failed", "degenerate"):
+            out[name] = report.message or report.label(name)
+    return out
+
+
+def _check_sketches(document: Document, before: dict[str, str], what: str) -> None:
+    """A parameter change that leaves a sketch unsolvable (that solved before) is refused."""
+    after = sketch_failures(document)
+    for name, message in after.items():
+        if name not in before:
+            raise ExpressionError(f"{what}: {name} cannot be solved with it: {message}")
+
+
+class SetModelParameterExpression(Command):
+    """Give a sketch dimension a new expression or comment from the
+    Parameters table (reference 10.5), with no sketch open or with one
+    open: the feature's params change and the document regenerates. Refused
+    before anything changes for a driven dimension, an expression that
+    does not read, an unknown name, a cycle or a unit mismatch, and after
+    the regeneration when the sketch cannot be solved with the value."""
+
+    def __init__(self, document: Document, name: str, expr: str | None = None, comment: str | None = None) -> None:
+        self.document = document
+        self.name = name
+        self.expr = str(expr).strip() if expr is not None else None
+        self.comment = comment
+        self.old: ModelParameter | None = None
+        self.label = f"Set {name}"
+
+    def _owner(self) -> tuple[Feature, ModelParameter]:
+        for m in self.document.model_parameters():
+            if m.name == self.name:
+                feature = next(f for f in self.document.features if f.name == m.feature)
+                return feature, m
+        raise ExpressionError(f"There is no dimension named {self.name}")
+
+    def do(self) -> None:
+        doc = self.document
+        feature, current = self._owner()
+        self.old = current
+        if self.expr is not None:
+            if current.driven:
+                raise ExpressionError(f"{self.name} is a driven dimension and shows the measured value; Toggle Driving in the sketch to set it")
+            if not self.expr:
+                raise ExpressionError("Type a value or an expression")
+            parse(self.expr)
+            trial = [ModelParameter(m.name, self.expr if m.name == self.name else m.expr, m.value, m.unit, m.driven, m.feature, m.comment) for m in doc.model_parameters()]
+            _values, errors = evaluate_parameters(doc.parameters, trial, doc.display_unit)
+            if self.name in errors:
+                raise ExpressionError(errors[self.name])
+            for other, message in errors.items():
+                if other not in doc.parameter_errors:
+                    raise ExpressionError(message)
+            new_value = _values[self.name]
+            try:
+                check_value(current_type(feature, self.name), new_value)
+            except ValueError as exc:  # the sketch's own error type, as the API's
+                raise ExpressionError(str(exc)) from None
+        before = sketch_failures(doc)
+        feature.set_model_parameter(self.name, expr=self.expr, comment=self.comment)
+        doc.regenerate()
+        try:
+            _check_sketches(doc, before, f"{self.name} cannot be {self.expr}")
+        except ExpressionError:
+            feature.set_model_parameter(self.name, value=current.value, expr=current.expr, comment=current.comment)
+            doc.regenerate()
+            raise
+
+    def undo(self) -> None:
+        assert self.old is not None
+        feature, _current = self._owner()
+        feature.set_model_parameter(self.name, value=self.old.value, expr=self.old.expr, comment=self.old.comment)
+        self.document.regenerate()
+
+
+def current_type(feature: Feature, name: str) -> str:
+    """The dimension type behind a model parameter (for the value rule), ``distance`` when unknown."""
+    for d in feature.params.get("dimensions", []):
+        if d.get("id") == name:
+            return str(d.get("type", "distance"))
+    return "distance"
 
 
 class RenameParameter(Command):

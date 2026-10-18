@@ -89,7 +89,10 @@ Version history:
            box per field beside the cursor, typed values locked by Tab and
            committed by Enter, each becoming a driving dimension); the
            sketch axes ``axis:x`` and ``axis:y`` as angle dimension
-           references; the viewer's ``double_clicked`` signal
+           references; the viewer's ``double_clicked`` signal;
+           ``SetModelParameterExpression`` (a dimension's expression or
+           comment from the Parameters table, no sketch open) and
+           ``Document.model_parameters()`` grouped per feature
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -107,6 +110,7 @@ from jjcad.core.commands import (
     RemoveFeature,
     RenameParameter,
     SetFeatureParams,
+    SetModelParameterExpression,
     SetParameter,
     SetParameterExpression,
     SetSuppressed,
@@ -164,6 +168,7 @@ __all__ = [
     "RemoveFeature",
     "SetParameter",
     "SetParameterExpression",
+    "SetModelParameterExpression",
     "RenameParameter",
     "DeleteParameter",
     "ModelParameter",

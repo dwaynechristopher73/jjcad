@@ -570,6 +570,8 @@ class MainWindow(QMainWindow):
     def set_dock_visible(self, region_id: str, visible: bool) -> None:
         """Show or hide a side dock (the View menu's Browser and Command panel entries)."""
         dock = self.docks[region_id]
+        if visible == (not dock.isHidden()):
+            return  # already so: a repeated show must not resize the column again (the Sketch Palette asks on every mode event)
         if visible:
             dock.show()
             dock.raise_()
