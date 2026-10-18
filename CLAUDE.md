@@ -4,7 +4,7 @@ A Windows desktop CAD/CAM application in the class of Fusion 360 and SolidWorks,
 
 Read `ROADMAP.md` and `STATUS.md` before starting any work. `ROADMAP.md` defines the phases, their tests, and the pass criteria; `STATUS.md` holds the detailed state, decisions, known issues, standing test rules and the next step. Work on one phase at a time, one chunk at a time.
 
-Next step: Phase 2 (sketcher), to be planned in a new session. Phases 0 and 1 are complete and merged to `main`.
+Next step: Phase 2 chunk 3 (dimensions, expressions and parameters), to be planned in a new session on `phase-2-chunk-3`. Phases 0 and 1 and Phase 2 chunks 1 and 2 are complete and merged to `main`.
 
 Development is local: Claude Code runs on Dwayne's Windows PC in this repository, so it runs the tests and launches the app itself. `docs/HANDOFF.md` records the move from the cloud sessions on 2026-10-11.
 
@@ -89,6 +89,7 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - Start a new Claude Code session for each chunk. Update `STATUS.md` before ending a session so the next one can pick up.
 - A chunk may span more than one session: when a session has delivered about five build items, or its context has grown long enough to lose quality, stop at an item boundary, record the exact state and the remaining items in `STATUS.md` (a hand-off table with commits), commit, and continue in a new session on the same branch. The approved build order does not need re-approval.
 - Add tests in the same commit as the feature they cover.
+- A new test counts only once it has been seen failing, with the fix reverted or the feature stubbed out, and the commit message says so. (The chunk 2 undo test checked an attribute that did not exist and passed for a week without testing anything.)
 - Golden files change only when the change is intended. Say so in the commit message.
 - Commit small and often, one logical change per commit, with messages that name the phase (for example `P2: add tangent constraint`).
 - Keep explanations to Dwayne short: what changed, what passed, what he needs to check.
