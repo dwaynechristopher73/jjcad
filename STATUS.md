@@ -207,7 +207,7 @@ Build order approved by Dwayne on 2026-10-18 with eight corrections, recorded in
 | Item | State | Commit |
 |---|---|---|
 | 0 Approval recorded in the plan and here | done | (this commit) |
-| 1 Spikes | not started | |
+| 1 Spikes (dimension forms, parameters and the 50 ms criterion, dimension paint) | done, figures in the spike note below | (this commit) |
 | 2 Expression parser | not started | |
 | 3 Parameters v2, schema 2 | not started | |
 | 4 Solver dimensions, timing test | not started | |
@@ -215,6 +215,38 @@ Build order approved by Dwayne on 2026-10-18 with eight corrections, recorded in
 ### Chunk 3 known issues
 
 - Model parameters (`d1`, `d2`...) cannot be renamed in chunk 3 (reference 10.5 allows it); deferred to chunk 4 or later. User parameters can be renamed.
+
+### Chunk 3 spikes (2026-10-18, this PC, RTX 3060 Ti, `tools/spikes/sketch_dimensions.py`, `sketch_parameters.py`, `sketch_dimension_paint.py`; measured before any chunk 3 test limit was written)
+
+**Dimension forms (`sketch_dimensions.py`).** One PlaneGCS form per type, each measured on free geometry as driving (dof drops by one) and as driven (dof unchanged, the value reads the measurement):
+
+| Dimension | Form | Sign |
+|---|---|---|
+| aligned (two points, a line's length) | `p2p_distance` | unsigned; a negative value fails the solve, zero collapses the line (`degenerate`) |
+| horizontal or vertical extent (two points) | `difference` on the two x (or y) parameters | signed (end minus start); the dimension record orders its refs so the measurement is positive when it is created |
+| point to line, two parallel lines (an end of the second to the first), line to a circle's centre | `p2l_distance` | unsigned (the point stays on its side); a negative value fails |
+| point to a circle's centre | `p2p_distance` | unsigned |
+| line or point to a circle's or arc's edge (Pick Tangent) | `c2l_distance`, `a2l_distance`, `p2c_distance` | unsigned, measured to the nearest edge (a point inside the circle reads radius minus its distance from the centre) |
+| circle to circle edge | `c2c_distance` | unsigned |
+| angle | `l2l_angle` | signed, -180 to 180 degrees from the first line's direction to the second's, so reversing a line adds 180; a driving value past 180 or below 0 converges (210 lands at -150) and reads back as stored. The quadrant of §10.1 is therefore a property of the directed lines: the record stores the displayed angle (0 to 180) and a quadrant code, and the backend derives the signed solver angle |
+| radius, diameter | `circle_radius`, `arc_radius`, `circle_diameter`, `arc_diameter` | a negative or zero value converges to a negative or zero radius, which the degeneracy check reports |
+
+Negative and zero values are refused by the model before the solver sees them (a departure, Confirm row): a negative distance or radius fails or collapses, a zero distance collapses; a zero angle is allowed (parallel) and the stored display angle is never negative. A driving value change that would flip a line end for end (40 to -40) fails the solve rather than flipping; 40 to 0 collapses (`degenerate`, caught); 40 to 0.001 and to 80 solve.
+
+**The downgrade rule (plan correction 8).** A driving dimension added **at the measured value** to an already determined measure (a fixed horizontal line with its length dimensioned; a vertical extent on a horizontal line; an angle on lines already perpendicular; a radius on a circle made Equal to a dimensioned one; a second width on a rectangle whose height is still free) is named **redundant before the solve** with the dof unchanged, in every case measured; at another value the same dimension is named conflicting with the constraint it fights (`d1, d2`; `K2, d2`; `K1, d1`; `d1, K1, d2`). A driven dimension is never named and leaves the dof alone. So the Dimension tool adds every new dimension driving at the measured value and reads the pre-solve diagnosis: redundant, or dof unchanged (the chunk 2 rule, since PlaneGCS names one member of a dependent group), means it over-constrains and it is created driven after the warning; a conflict cannot arise at creation because the value is the measurement. A geometric constraint keeps chunk 2's path (a failed or degenerate solve is a conflict, refused; dof unchanged is redundant, refused). The two cases are told apart cleanly; no stop was needed.
+
+**Driven dimensions stay out of the solver.** A driven dimension whose stored value is stale pulls the geometry: a free line's end moved to (60, 0) with a driven length still 50 lands at (55, 0) in a plain solve, and adding Horizontal to a (30, 40) line with a stale driven 50 puts the end at (40, 0) instead of (30, 0). The pinned drag path is unaffected (the end lands on the cursor and the value follows), but the drag's plain fallback and every set-and-solve would drift. Decision: driven dimensions add no equation to the backend (they change nothing, as the dof shows) and are measured in core from the geometry after each solve; the unsolvable sample's two driving dimensions are unaffected. Implementation detail only; the behaviour (parenthesised, recomputed, read-only) is as planned.
+
+**The 50 ms criterion and a parameter change at size (`sketch_parameters.py`).** The hands-on sketches as `core.sketch` models (the bracket: 8 entities, 13 constraints, 10 dimensions, dof 0; the card holder: 10 entities, 28 constraints, 5 dimensions, dof 0, a 12 mm thumb cut-out as a half circle centred on the top edge), medians of 20 runs:
+
+| Sketch | `solve_sketch` (build, solve, two diagnoses, probe) | `build_result` (edges, regions, faces) | both |
+|---|---|---|---|
+| bracket | 0.35 ms (worst 0.68) | 0.88 ms | 1.33 ms |
+| card holder | 1.15 ms (worst 1.56) | 0.94 ms | 2.26 ms |
+
+A parameter change on a chain of N dimensioned segments (every dimension takes a new value, as when `width` changes and every `d` depends on it), the full path (build, solve, diagnose, probe, regenerate): **58 ms at 50** (the probe takes its whole 50 ms budget, the chain's ends being free) and **2.1 s at 400**, of which the diagnosis is 0.86 s and the solve 1.0 s. The diagnosis grows with the constraint count far faster than chunk 2's coincident-only chains showed (42 ms at 400 coincidents; 1.9 s with 400 length dimensions on top; 2.7 s with 400 horizontals as well), and the solve cost is the distance the geometry must travel (the 400th end moves 40 mm; the same fully constrained chain re-solves in 6 ms when no value changed). **Decision:** a value-only change (a parameter edit, a dimension edit) leaves the dof, the redundancy and the constrained flags as they were, so it solves **without a diagnosis and without the probe** and keeps the last structural report's flags; a failed solve is diagnosed then, to name the conflict. That path costs **5.4 ms at 50 segments (6.4 ms fully constrained) and 1.15 s at 400 (1.38 s fully constrained)**, of which the solve itself is 1.0 to 1.3 s at 400 and the regeneration 0.11 to 0.12 s. **Test limits set from this** (two tiers, the figure printed every run): the ROADMAP's 50 ms for the bracket and the card holder stays as written on both tiers (40 times the measurement); a parameter change on the 50-segment chain under 50 ms on a GPU and 200 ms on a software renderer (10 times the figure); the 400-segment chain is measured and printed with a loose limit of 10 s and 30 s so a regression to minutes is caught; the chain figures also go to `test-output/sketch_solve.txt`.
+
+**Dimension paint (`sketch_dimension_paint.py`, 1350 x 483 px canvas, top view with the sample box).** Each label is text at a fixed 12 px, a dimension line, two extension lines and two filled arrow heads on a translucent backing. QPainter alone into an image of the canvas's size: **0.97 ms for 50 labels, 7.46 ms for 400**; in the real `CanvasOverlay` while the 3D canvas repaints: 1.12 and 7.50 ms of paint, whole frame 33.5 ms for both counts against a 16.7 ms baseline. The 33.5 ms is the overlay's second composite per 3D frame (the overlay repaints with every frame while a painter has content, which halves the rate at vsync; a comment in `sketch_overlay.py` says so), and chunk 2's badges already behave this way inside a sketch, so dimension text adds no new frame cost beyond its paint. **Test limits set from this** (two tiers): the overlay paint for 400 dimensions under 40 ms on a GPU and 160 ms on a software renderer; the frame with 50 dimensions on screen under the chunk 1 limits (60 ms and 400 ms). One run of the paint spike through a shell pipe printed nothing and did not end within three minutes; the rerun with unbuffered output completed in seconds and is the one reported (not reproduced, noted in case it recurs in a test).
 
 ## Phase 1: Shell and viewer (complete 2026-10-17; chunks 1 to 4 merged to `main` 2026-10-11, chunk 5 merged 2026-10-17 after Dwayne's hands-on check)
 
