@@ -44,7 +44,11 @@ CTRL = Qt.KeyboardModifier.ControlModifier
 # A full-window drag over the benchmark scene, 20 moves, press to release.
 MAX_DRAG_S_HARDWARE = 1.0
 MAX_DRAG_S_SOFTWARE = 4.0
-MAX_SELECT_S = 0.5  # the rectangle selection call itself
+# The rectangle selection call itself: 19 ms on the RTX 3060 Ti; 183 to 299 ms on the Actions
+# runner (llvmpipe, the release's software-rendered frame included) with one run at exactly 500 ms,
+# so the software renderer gets its own tier, as the drag has.
+MAX_SELECT_S_HARDWARE = 0.5
+MAX_SELECT_S_SOFTWARE = 2.0
 
 
 @pytest.fixture
@@ -259,7 +263,7 @@ def test_full_window_box_over_the_benchmark_scene_does_not_stall(box, session, q
     with open(OUTPUT_DIR / "box_selection_benchmark.txt", "a", encoding="utf-8") as out:
         out.write(figure + "\n")
     assert counts(session.selection) == {"face": 6, "edge": 12, "vertex": 8}
-    assert select_s <= MAX_SELECT_S, figure
+    assert select_s <= (MAX_SELECT_S_SOFTWARE if software else MAX_SELECT_S_HARDWARE), figure
     assert drag_s <= (MAX_DRAG_S_SOFTWARE if software else MAX_DRAG_S_HARDWARE), figure
     assert frames <= 4, figure  # the band is a widget: moving it does not re-render the scene
     canvas.clear_benchmark()
