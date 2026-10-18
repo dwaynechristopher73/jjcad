@@ -133,6 +133,17 @@ def _polygon_area(points: list[tuple[float, float]]) -> float:
     return area / 2
 
 
+def _cycle_area(sub_edges: list[SubEdge]) -> float:
+    """Exact signed area of a cycle: the polygon through the sub-edge ends
+    plus the circular segment each arc bulges by (positive counter-clockwise)."""
+    area = _polygon_area([edge.start for edge in sub_edges])
+    for edge in sub_edges:
+        if edge.kind == "arc":
+            sweep = edge.a1 - edge.a0
+            area += edge.radius * edge.radius / 2 * (sweep - math.sin(sweep))
+    return area
+
+
 def _point_in_polygon(point: tuple[float, float], polygon: list[tuple[float, float]]) -> bool:
     inside = False
     px, py = point
@@ -228,15 +239,25 @@ def intersections(a, b) -> list[tuple[float, float]]:
 
 
 class _Nodes:
+    """Points clustered within ``NODE_TOLERANCE``, found through a hash grid
+    of cells that size (a linear search took 11 s of a 400-entity split)."""
+
     def __init__(self) -> None:
         self.points: list[tuple[float, float]] = []
+        self._cells: dict[tuple[int, int], list[int]] = {}
 
     def get(self, point: tuple[float, float]) -> int:
-        for i, p in enumerate(self.points):
-            if abs(p[0] - point[0]) <= NODE_TOLERANCE and abs(p[1] - point[1]) <= NODE_TOLERANCE:
-                return i
+        cx, cy = int(math.floor(point[0] / NODE_TOLERANCE)), int(math.floor(point[1] / NODE_TOLERANCE))
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for i in self._cells.get((cx + dx, cy + dy), ()):
+                    p = self.points[i]
+                    if abs(p[0] - point[0]) <= NODE_TOLERANCE and abs(p[1] - point[1]) <= NODE_TOLERANCE:
+                        return i
         self.points.append(point)
-        return len(self.points) - 1
+        index = len(self.points) - 1
+        self._cells.setdefault((cx, cy), []).append(index)
+        return index
 
 
 def _split(sketch: Sketch, nodes: _Nodes) -> list[SubEdge]:
@@ -341,7 +362,7 @@ def regions(sketch: Sketch) -> list[Region]:
             current = nxt
         cycles.append(cycle)
     bounded: list[Region] = []
-    outer_cycles: list[list[tuple[float, float]]] = []
+    outer_cycles: list[tuple[list[tuple[float, float]], list[SubEdge]]] = []
     for cycle in cycles:
         sub_edges = [half[i][0] for i in cycle]
         if len(cycle) == 2 and twin[cycle[0]] == cycle[1] and not sub_edges[0].is_full_circle:
@@ -349,34 +370,28 @@ def regions(sketch: Sketch) -> list[Region]:
         polygon: list[tuple[float, float]] = []
         for edge in sub_edges:
             polygon.extend(edge.points()[:-1])
-        area = _polygon_area(polygon)
+        area = _cycle_area(sub_edges)
         if abs(area) < 1e-9:
             continue
         if area > 0:
             bounded.append(Region(sub_edges, [], polygon, [], area))
         else:
-            outer_cycles.append(polygon)
+            outer_cycles.append((polygon, sub_edges))
     bounded.sort(key=lambda r: r.area)
     # a clockwise cycle lying inside a bounded region is a hole in the smallest region containing it
-    for polygon in outer_cycles:
+    for polygon, sub_edges in outer_cycles:
         probe = polygon[0]
         for region in bounded:
-            if region.contains(probe) and not any(_point_in_polygon(p, polygon) for p in region.polygon[:1]) and region.area > abs(_polygon_area(polygon)):
+            if region.contains(probe) and not any(_point_in_polygon(p, polygon) for p in region.polygon[:1]) and region.area > abs(_cycle_area(sub_edges)):
                 region.hole_polygons.append(polygon)
-                region.holes.append([])  # the hole's sub-edges are the cycle's; kept as polygons for picking
+                region.holes.append(sub_edges)  # the clockwise walk round the hole, for the face's inner wire
                 break
     return bounded
 
 
 def regions_with_edges(sketch: Sketch) -> list[Region]:
-    """``regions`` with each hole's sub-edges filled in (for building faces)."""
-    nodes = _Nodes()
-    edges = _split(sketch, nodes)
-    result = regions(sketch)
-    if not result:
-        return result
-    # rebuild the clockwise cycles' sub-edges by matching polygons: cheaper to recompute the walk once
-    return result
+    """Kept for callers of the first draft: ``regions`` fills in every hole's sub-edges itself."""
+    return regions(sketch)
 
 
 def pick_region(found: list[Region], point: tuple[float, float]) -> int | None:
