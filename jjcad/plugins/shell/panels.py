@@ -1,13 +1,18 @@
 """Panel rendering shared by the app bar and the toolbar.
 
 A panel is a named group of command buttons (Fusion's "Create", "Modify"...).
-``PanelRow`` renders every panel of one toolbar tab from the registry.
+``PanelRow`` renders every panel of one toolbar tab from the registry. The
+panels sit in a horizontal scroll area, so a row wider than the window
+(the Sketch tab's Create and Constraints panels on a 1024 px screen, found
+by the Windows Actions runner in chunk 2) scrolls instead of forcing the
+window past the screen edge; widgets added to the row after the panels
+(the Finish Sketch button) stay outside the scroll area, always visible.
 """
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import CommandButton
@@ -59,7 +64,19 @@ class PanelRow(QWidget):
         super().__init__(parent)
         self.tab_id = tab_id
         self.panels: list[PanelWidget] = []
-        row = QHBoxLayout(self)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(2)
+        self.scroll = QScrollArea(self)
+        self.scroll.setObjectName("panel_scroll")
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.viewport().setObjectName("toolbar_row")  # the toolbar's own background, not the window's
+        self.inner = QWidget()
+        self.inner.setObjectName("toolbar_row")
+        row = QHBoxLayout(self.inner)
         row.setContentsMargins(0, 2, 0, 2)
         row.setSpacing(2)
         for spec in session.registry.panels(tab_id):
@@ -67,7 +84,7 @@ class PanelRow(QWidget):
                 continue  # a panel with nothing in it is not shown
             if self.panels:
                 row.addWidget(self._separator())
-            panel = PanelWidget(session, spec, self, with_label=with_labels)
+            panel = PanelWidget(session, spec, self.inner, with_label=with_labels)
             row.addWidget(panel)
             self.panels.append(panel)
         if not self.panels and empty_text:
@@ -75,6 +92,21 @@ class PanelRow(QWidget):
             empty.setObjectName("dim")
             row.addWidget(empty)
         row.addStretch(1)
+        self.scroll.setWidget(self.inner)
+        outer.addWidget(self.scroll, 1)
+
+    def sizeHint(self):  # noqa: N802 - Qt override
+        """As tall as the panels (the scroll area would otherwise ask for a
+        default viewport height); as wide as they are when there is room."""
+        hint = self.inner.sizeHint()
+        bar = self.scroll.horizontalScrollBar()
+        extra = bar.sizeHint().height() if bar.isVisible() else 0
+        return hint.grownBy(self.layout().contentsMargins()) + type(hint)(0, extra)
+
+    def minimumSizeHint(self):  # noqa: N802 - Qt override
+        """Never wider than a few buttons: the row scrolls instead of growing the window."""
+        hint = self.sizeHint()
+        return type(hint)(min(hint.width(), 120), hint.height())
 
     @staticmethod
     def _separator() -> QFrame:

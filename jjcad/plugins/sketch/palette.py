@@ -18,7 +18,8 @@ Defaults per U6: grid on, snap off, every Show on.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import Region, run_safely
@@ -35,7 +36,20 @@ class SketchPalette(Region):
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(session, parent)
         self.setMinimumWidth(200)
-        column = QVBoxLayout(self)
+        # The rows live in a scroll area so the dock can be short: on a 1024 x 720
+        # screen the palette's full height would otherwise force the window past
+        # the screen edge (measured in chunk 2, 350 px of rows under the Command dock).
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.scroll = QScrollArea(self)
+        self.scroll.setObjectName("palette_scroll")
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.viewport().setObjectName("palette_body")
+        self.body = QWidget()
+        self.body.setObjectName("palette_body")
+        column = QVBoxLayout(self.body)
         column.setContentsMargins(8, 6, 8, 6)
         column.setSpacing(4)
         heading = QLabel("Options")
@@ -72,10 +86,19 @@ class SketchPalette(Region):
         self.feature_options.setWordWrap(True)
         column.addWidget(self.feature_options)
         column.addStretch(1)
+        self.scroll.setWidget(self.body)
+        outer.addWidget(self.scroll, 1)
         self._updating = False
         self._editor = None
         self._attach()
         self.refresh()
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        """Short enough never to grow the window: the rows scroll instead."""
+        return QSize(200, 80)
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return self.body.sizeHint()
 
     # -- events ------------------------------------------------------------------------------
     def on_session_event(self, event: str) -> None:

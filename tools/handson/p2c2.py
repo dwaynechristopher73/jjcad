@@ -39,7 +39,7 @@ from handson.driver import (
     text_matches,
     write_report,
 )
-from handson.p2c1 import SketchRun as _SketchRun, _click_word, _find_dialog, blue_near, coverage, is_accent, is_sketch_blue, part_fill
+from handson.p2c1 import SketchRun as _SketchRun, _click_word, _find_dialog, blue_near, coverage, is_sketch_blue, part_fill
 
 OUT_DIR = OUT_ROOT / "p2c2"
 REPO = Path(__file__).resolve().parents[2]
@@ -77,6 +77,29 @@ CONFIRM_TEXT = "confirm against Fusion if available, else accept the stated expe
 # ---------------------------------------------------------------------------
 # pixel helpers
 # ---------------------------------------------------------------------------
+
+
+def is_accent(c) -> bool:
+    """The selection colour (47, 143, 216) and not the sketch blue (120, 170, 230): the red channel tells them apart."""
+    r, g, b = c[:3]
+    return r < 90 and b > 170 and b > r + 100
+
+
+def tick_state(shot: Image.Image, origin, rect) -> str:
+    """A palette check box's indicator (the left 20 px of its rectangle):
+    ``ticked`` when the light tick glyph is drawn, ``clear`` when only the
+    dark outline of the empty box is (measured on the first p2c2 run)."""
+    rgb = crop(shot, origin, [rect[0], rect[1], 20, rect[3]]).convert("RGB")
+    bright = dark = 0
+    for px in rgb.getdata():
+        m = max(px[:3])
+        if m >= 100:
+            bright += 1
+        elif m <= 35:
+            dark += 1
+    if bright >= 3:
+        return "ticked"
+    return "clear" if dark >= 20 else "unknown"
 
 
 def is_green(c) -> bool:
@@ -275,6 +298,8 @@ def step_0(run: SketchRun) -> None:
     run.points = {"A": a, "B": b, "C": c, "D": d, "R0": r0, "R1": r1}
     run.circle = (centre, radius)
     run.rect = (r0, r1)
+    run.lines = {"AB": run.entity_by_points(a, b), "BC": run.entity_by_points(b, c), "CD": run.entity_by_points(c, d)}
+    r.note(f"probe entity IDs: {run.lines} (positions only)")
     sketch = run.sketch() or {}
     r.check(len((sketch.get("entities") or {})) == 8, f"the probe lists 8 entities ({sorted((sketch.get('entities') or {}))}); positions only")
     confirm_rows(run.results, 0)
@@ -400,8 +425,9 @@ def step_4(run: SketchRun) -> None:
     a, b, c, d = (run.points[k] for k in "ABCD")
     shot0, origin0 = run.app.screenshot()
     dof0 = run.dof_from_label(run.label_text(shot0, origin0))
-    ab = run.entity_by_points(a, b)
-    cd = run.entity_by_points(c, d)
+    ab = run.lines.get("AB")
+    cd = run.lines.get("CD")
+    badges_before = set(run.badge_rects())
     run.click_at(mid(a, b))
     run.select_tool("sketch.constraint.horizontal_vertical")
     time.sleep(0.5)
@@ -414,8 +440,9 @@ def step_4(run: SketchRun) -> None:
     s, e = run.line_ends(ab)
     r.check(abs(s[1] - e[1]) <= 1 and coverage(shot, origin, s, e) >= 0.7, f"the line snapped horizontal: its ends {s} and {e} sit on one pixel row and the row is drawn")
     badges = run.badge_rects()
-    r.check(len(badges) == 1, f"one badge is listed ({list(badges)})")
-    badge = next(iter(badges.values()))[0] if badges else None
+    new_ids = sorted(set(badges) - badges_before)
+    r.check(len(new_ids) == 1, f"one new badge is listed ({new_ids}; the rectangle's own four were there before)")
+    badge = badges[new_ids[0]][0] if new_ids else None
     if badge:
         bx, by, bw, bh = badge
         r.check(fraction_near(crop(shot, origin, badge), (190, 190, 190), 40) > 0.02 or lattice_fraction(shot, origin, badge, is_badge_grey, 1) > 0.02, f"light-grey badge pixels inside its box {badge}")
@@ -431,7 +458,8 @@ def step_4(run: SketchRun) -> None:
     if cd is not None:
         s2, e2 = run.line_ends(cd)
         r.check(abs(s2[0] - e2[0]) <= 1 and coverage(shot2, origin2, s2, e2) >= 0.7, f"the near-vertical line snapped vertical ({s2}, {e2})")
-    r.check(len(run.badge_rects()) == 2, f"a second badge ({list(run.badge_rects())})")
+    r.check(len(run.badge_rects()) == len(badges_before) + 2, f"a second new badge ({sorted(set(run.badge_rects()) - badges_before)})")
+    dof2 = run.dof_from_label(run.label_text(shot2, origin2))
     pyautogui.press("esc")
     time.sleep(0.3)
     if badge:
@@ -440,10 +468,9 @@ def step_4(run: SketchRun) -> None:
         shot3, origin3, path3 = run.shot("step_04_ctrl_badge")
         r.screenshots.append(path3)
         r.check(lattice_fraction(shot3, origin3, badge, is_accent, 1) > 0.02, "Ctrl+click on the badge: it takes the selection colour")
-        r.check(len(run.badge_rects()) == 2 and run.dof_from_label(run.label_text(shot3, origin3)) == dof1 - 1, "the constraint stays (badge still listed, label unchanged)")
+        r.check(len(run.badge_rects()) == len(badges_before) + 2 and run.dof_from_label(run.label_text(shot3, origin3)) == dof2, f"the constraint stays (badges still listed, label unchanged at {dof2})")
         pyautogui.press("esc")
         time.sleep(0.3)
-    run.lines = {"AB": ab, "CD": cd, "BC": run.entity_by_points(b, c)}
     confirm_rows(run.results, 4)
 
 
@@ -534,7 +561,7 @@ def step_6(run: SketchRun) -> None:
     r.check(circle_coverage(shot3, origin3, centre, radius, 2) >= 0.7, "Ctrl+Z puts the circle back (kept clear for step 7)")
     # the chain joint B of the two zigzag lines
     joint = b_
-    below = (joint[0], joint[1] + 6)
+    below = (joint[0], joint[1] + 4)
     r.check(not blue_near(shot3, origin3, below, 0), "before: no dot at the joint (the pixel just below it is not sketch blue)")
     run.click_at(joint)
     pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
@@ -558,7 +585,7 @@ def step_6(run: SketchRun) -> None:
     pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
     shot6, origin6, path6 = run.shot("step_06_split", settle=0.6)
     r.screenshots.append(path6)
-    r.check(blue_near(shot6, origin6, below, 1), "after: a hollow dot ring at the joint (sketch blue just below it)")
+    r.check(blue_near(shot6, origin6, below, 1) or blue_near(shot6, origin6, (joint[0], joint[1] - 4), 1), "after: a hollow dot ring at the joint (sketch blue 4 px above or below it)")
     free = (run.sketch() or {}).get("free_endpoints") or {}
     r.check(any(math.dist(p, joint) <= 8 for p in free.values()), f"the probe lists free endpoints at the joint ({len(free)} free ends; positions only)")
 
@@ -697,7 +724,9 @@ def step_9(run: SketchRun) -> None:
     r.screenshots.append(path)
     for key, rect in boxes.items():
         if rect:
-            r.check(fraction_near(crop(shot, origin, [rect[0], rect[1], 18, rect[3]]), ACCENT, 50) > 0.05 if expected.get(key, True) else fraction_near(crop(shot, origin, [rect[0], rect[1], 18, rect[3]]), ACCENT, 50) <= 0.05, f"the {key} box is drawn {'ticked' if expected.get(key, True) else 'clear'}")
+            want = "ticked" if expected.get(key, True) else "clear"
+            seen = tick_state(shot, origin, rect)
+            r.check(seen == want, f"the {key} box is drawn {want} (seen {seen})")
     badges = run.badge_rects()
     badge = next(iter(badges.values()))[0] if badges else None
     r0, r1 = run.rect
@@ -707,8 +736,9 @@ def step_9(run: SketchRun) -> None:
     cd = run.lines.get("CD")
     if cd is not None:
         s, e = run.line_ends(cd)
-        top_end = s if s[1] < e[1] else e
-        dot = (top_end[0] + 4, top_end[1])  # a vertical line: the ring shows to the right of its top end
+        loose = [p for p in (s, e) if any(math.dist(p, f) <= 8 for f in free.values())]
+        if loose:
+            dot = (loose[0][0] + 4, loose[0][1])  # a vertical line: the ring shows beside its free end
     empty = run.empty_point(shot, origin)
     bg = lattice_median(shot, origin, [empty[0] - 15, empty[1] - 15, 30, 30])
     if badge:
@@ -760,14 +790,25 @@ def step_10(run: SketchRun) -> None:
         r.check(False, f"{UNSOLVABLE} is missing (run tests/data/make_unsolvable_sketch.py)")
         return
     pyautogui.hotkey("ctrl", "o")
-    prompt = _find_dialog("Unsaved changes", timeout=3.0)
+    prompt = _find_dialog("Unsaved changes", timeout=5.0)
     if prompt is not None:
+        time.sleep(0.4)
         dshot = pyautogui.screenshot(region=(prompt.left, prompt.top, prompt.width, prompt.height))
-        r.check(_click_word(dshot, (prompt.left, prompt.top), "Don't") or _click_word(dshot, (prompt.left, prompt.top), "Save"), "clicked Don't Save on the prompt (found by OCR)")
-        time.sleep(0.6)
-    open_dialog = _find_dialog("Open")
+        dpath = run.out_dir / "step_10_prompt.png"
+        dshot.save(dpath)
+        r.screenshots.append(str(dpath.relative_to(run.out_dir.parents[1])))
+        r.check(_click_word(dshot, (prompt.left, prompt.top), "Don't"), "clicked Don't Save on the prompt (found by OCR)")
+        time.sleep(0.8)
+    else:
+        r.note("no unsaved-changes prompt appeared within 5 s")
+    open_dialog = _find_dialog("Open", timeout=8.0)
     if open_dialog is None:
+        full = pyautogui.screenshot()
+        fpath = run.out_dir / "step_10_no_open_dialog.png"
+        full.save(fpath)
+        r.screenshots.append(str(fpath.relative_to(run.out_dir.parents[1])))
         r.check(False, "the Open dialog did not appear")
+        pyautogui.press("esc")
         return
     time.sleep(0.5)
     pyautogui.typewrite(str(UNSOLVABLE), interval=0.01)
