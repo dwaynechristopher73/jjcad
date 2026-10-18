@@ -11,6 +11,8 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from jjcad.core.document import Document, Feature
+from jjcad.core.expressions import LENGTH, ExpressionError, check_name, parse, rename_in_expression
+from jjcad.core.parameters import evaluate_parameters, make_record, references_to
 
 
 class Command(ABC):
@@ -117,17 +119,19 @@ class RemoveFeature(Command):
 
 
 class SetParameter(Command):
-    """Set (or create) a named document parameter. ``value`` is in millimetres."""
+    """Set (or create) a named document parameter to a number in millimetres
+    (the Phase 0 path; ``SetParameterExpression`` takes text)."""
 
     def __init__(self, document: Document, name: str, value: float) -> None:
         self.document = document
         self.name = name
         self.value = float(value)
-        self.old: float | None = None
+        self.old: dict[str, Any] | None = None
         self.label = f"Set {name}"
 
     def do(self) -> None:
-        self.old = self.document.parameters.get(self.name)
+        old = self.document.parameters.get(self.name)
+        self.old = dict(old) if old is not None else None
         self.document.parameters[self.name] = self.value
         self.document.regenerate()
 
@@ -136,6 +140,126 @@ class SetParameter(Command):
             del self.document.parameters[self.name]
         else:
             self.document.parameters[self.name] = self.old
+        self.document.regenerate()
+
+
+def _new_errors(document: Document, trial: dict[str, dict[str, Any]], name: str) -> str | None:
+    """Evaluate ``trial`` in place of the document's parameters; the error
+    this change would cause (its own name first), or None."""
+    _values, errors = evaluate_parameters(trial, document.model_parameters(), document.display_unit)
+    if name in errors:
+        return errors[name]
+    for other, message in errors.items():
+        if other not in document.parameter_errors:
+            return message
+    return None
+
+
+class SetParameterExpression(Command):
+    """Set (or create) a user parameter from text: a value, a unit, an
+    expression over other parameters and dimensions (reference 10.4).
+    Refused, before anything changes, for a bad name, an expression that
+    does not read, an unknown name, a cycle or a unit mismatch."""
+
+    def __init__(self, document: Document, name: str, expr: str, unit: str | None = None, comment: str | None = None) -> None:
+        self.document = document
+        self.name = name
+        self.expr = str(expr).strip()
+        self.unit = unit
+        self.comment = comment
+        self.old: dict[str, Any] | None = None
+        self.label = f"Set {name}"
+
+    def do(self) -> None:
+        doc = self.document
+        old = doc.parameters.get(self.name)
+        self.old = dict(old) if old is not None else None
+        if old is None:
+            check_name(self.name)
+            if self.name in {m.name for m in doc.model_parameters()}:
+                raise ExpressionError(f"A parameter named {self.name} already exists (it is a dimension)")
+        record = make_record(
+            self.expr, old["value"] if old else 0.0,
+            self.unit if self.unit is not None else (old["unit"] if old else LENGTH),
+            self.comment if self.comment is not None else (old["comment"] if old else ""),
+        )
+        parse(self.expr)
+        trial = doc.parameters.copy()
+        trial[self.name] = record
+        error = _new_errors(doc, trial, self.name)
+        if error:
+            raise ExpressionError(error)
+        doc.parameters[self.name] = record
+        doc.regenerate()
+
+    def undo(self) -> None:
+        if self.old is None:
+            del self.document.parameters[self.name]
+        else:
+            self.document.parameters[self.name] = self.old
+        self.document.regenerate()
+
+
+class RenameParameter(Command):
+    """Rename a user parameter; every expression that uses it follows (reference 10.5)."""
+
+    def __init__(self, document: Document, old_name: str, new_name: str) -> None:
+        self.document = document
+        self.old_name = old_name
+        self.new_name = new_name.strip()
+        self.rewritten: list[tuple[str, str, str]] = []  # (feature name or "", parameter name, old expression)
+        self.label = f"Rename {old_name} to {self.new_name}"
+
+    def do(self) -> None:
+        self._apply(self.old_name, self.new_name, check=True)
+
+    def undo(self) -> None:
+        self._apply(self.new_name, self.old_name, check=False)
+
+    def _apply(self, old: str, new: str, check: bool) -> None:
+        doc = self.document
+        if old not in doc.parameters:
+            raise ExpressionError(f"There is no parameter named {old}")
+        if check:
+            check_name(new)
+            if new in doc.parameter_names():
+                raise ExpressionError(f"A parameter named {new} already exists")
+        for name, record in doc.parameters.items():
+            if name != old:
+                record["expr"] = rename_in_expression(record["expr"], old, new)
+        by_feature = {f.name: f for f in doc.features}
+        for m in doc.model_parameters():
+            if not m.driven:
+                rewritten = rename_in_expression(m.expr, old, new)
+                if rewritten != m.expr:
+                    by_feature[m.feature].set_model_parameter(m.name, expr=rewritten)
+        doc.parameters[new] = doc.parameters.pop(old)
+        doc.regenerate()
+
+
+class DeleteParameter(Command):
+    """Delete a user parameter; refused while any expression uses it."""
+
+    def __init__(self, document: Document, name: str) -> None:
+        self.document = document
+        self.name = name
+        self.old: dict[str, Any] | None = None
+        self.label = f"Delete {name}"
+
+    def do(self) -> None:
+        doc = self.document
+        if self.name not in doc.parameters:
+            raise ExpressionError(f"There is no parameter named {self.name}")
+        users = references_to(self.name, doc.parameters, doc.model_parameters())
+        if users:
+            raise ExpressionError(f"{self.name} cannot be deleted: it is used by {', '.join(users)}")
+        self.old = dict(doc.parameters[self.name])
+        del doc.parameters[self.name]
+        doc.regenerate()
+
+    def undo(self) -> None:
+        assert self.old is not None
+        self.document.parameters[self.name] = self.old
         self.document.regenerate()
 
 

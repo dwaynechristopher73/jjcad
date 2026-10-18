@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import tempfile
 import zipfile
 from collections.abc import Callable
@@ -39,7 +40,7 @@ from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 FILE_EXTENSION = ".jjcad"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -50,6 +51,57 @@ class FileFormatError(RuntimeError):
 
 # version -> function(manifest, history) -> (manifest, history) for version+1
 MIGRATIONS: dict[int, Callable[[dict[str, Any], dict[str, Any]], tuple[dict[str, Any], dict[str, Any]]]] = {}
+
+
+def migrate_v1_to_v2(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 2 (Phase 2 chunk 3): parameters become expression records
+    ``{"expr", "value", "unit", "comment"}`` (a version 1 float was a
+    millimetre value); sketch dimensions gain a comment and their d-numbers
+    become unique across the document (a clash is renumbered, in history
+    order; version 1 had no expressions, so nothing referred to them); the
+    document records its dimension counter."""
+    from jjcad.core.expressions import number_text
+
+    history = dict(history)
+    parameters: dict[str, Any] = {}
+    for name, value in history.get("parameters", {}).items():
+        if isinstance(value, dict):
+            parameters[name] = {"expr": str(value.get("expr") or number_text(float(value.get("value", 0.0)))), "value": float(value.get("value", 0.0)), "unit": value.get("unit", "mm"), "comment": str(value.get("comment", ""))}
+        else:
+            parameters[name] = {"expr": number_text(float(value)), "value": float(value), "unit": "mm", "comment": ""}
+    history["parameters"] = parameters
+    used: set[int] = set()
+    features = []
+    for feature in history.get("features", []):
+        feature = dict(feature)
+        if feature.get("type") == "Sketch":
+            params = dict(feature.get("params", {}))
+            dimensions = []
+            own = 0
+            for d in params.get("dimensions", []):
+                d = dict(d)
+                match = re.match(r"^d(\d+)$", str(d.get("id", "")))
+                n = int(match.group(1)) if match else 0
+                if not match or n in used:
+                    n = max(used, default=0) + 1
+                    d["id"] = f"d{n}"
+                used.add(n)
+                own = max(own, n)
+                d.setdefault("comment", "")
+                dimensions.append(d)
+            params["dimensions"] = dimensions
+            next_ids = dict(params.get("next_ids", {}))
+            if own:
+                next_ids["d"] = max(int(next_ids.get("d", 0)), own)
+            params["next_ids"] = next_ids
+            feature["params"] = params
+        features.append(feature)
+    history["features"] = features
+    history["dimension_counter"] = max(used, default=0)
+    return manifest, history
+
+
+MIGRATIONS[1] = migrate_v1_to_v2
 
 
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

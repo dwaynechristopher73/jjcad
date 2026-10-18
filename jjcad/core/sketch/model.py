@@ -21,6 +21,8 @@ own ID. Angles are radians, counter-clockwise from the sketch X axis.
 
 from __future__ import annotations
 
+import re
+
 import math
 from dataclasses import dataclass, field
 from typing import Any
@@ -229,12 +231,13 @@ class Dimension:
     expr: str = ""
     driven: bool = False
     text_offset: tuple[float, float] = (0.0, -6.0)
+    comment: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id, "type": self.type, "refs": list(self.refs), "value": self.value,
             "expr": self.expr or repr(float(self.value)), "driven": self.driven,
-            "text_offset": list(self.text_offset),
+            "text_offset": list(self.text_offset), "comment": self.comment,
         }
 
     @classmethod
@@ -242,7 +245,7 @@ class Dimension:
         try:
             return cls(
                 data["id"], data["type"], list(data["refs"]), float(data["value"]), str(data.get("expr", "")),
-                bool(data.get("driven", False)), tuple(data.get("text_offset", (0.0, -6.0))),
+                bool(data.get("driven", False)), tuple(data.get("text_offset", (0.0, -6.0))), str(data.get("comment", "")),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise SketchError(f"Dimension {data.get('id', '?')} is missing or has a bad value: {exc}") from None
@@ -273,6 +276,13 @@ class Sketch:
         n = self.next_ids.get(prefix, 0) + 1
         self.next_ids[prefix] = n
         return f"{prefix}{n}"
+
+    def note_id(self, item_id: str) -> None:
+        """Keep the counter ahead of an ID allocated elsewhere (the document's d-numbers)."""
+        match = re.match(r"^([A-Za-z]+)(\d+)$", item_id)
+        if match:
+            prefix, n = match.group(1), int(match.group(2))
+            self.next_ids[prefix] = max(self.next_ids.get(prefix, 0), n)
 
     # -- entities -----------------------------------------------------------
     def _add(self, entity: Entity) -> Entity:
@@ -320,10 +330,18 @@ class Sketch:
         self.constraints[constraint.id] = constraint
         return constraint
 
-    def add_dimension(self, type: str, refs: list[str], value: float, driven: bool = False, expr: str = "") -> Dimension:
+    def add_dimension(self, type: str, refs: list[str], value: float, driven: bool = False, expr: str = "", dimension_id: str | None = None, comment: str = "") -> Dimension:
+        """``dimension_id`` is the document's next d-number (unique across
+        every sketch, chunk 3); without one the sketch numbers its own."""
         if type not in DIMENSION_TYPES:
             raise SketchError(f"Unknown dimension type {type!r}")
-        dimension = Dimension(self.new_id("dimension"), type, list(refs), float(value), expr or repr(float(value)), driven)
+        if dimension_id is None:
+            dimension_id = self.new_id("dimension")
+        else:
+            if dimension_id in self.dimensions or dimension_id in self.constraints or dimension_id in self.entities:
+                raise SketchError(f"{dimension_id} is already in the sketch")
+            self.note_id(dimension_id)
+        dimension = Dimension(dimension_id, type, list(refs), float(value), expr or repr(float(value)), driven, comment=comment)
         self._check_refs(dimension.id, dimension.refs)
         self.dimensions[dimension.id] = dimension
         return dimension

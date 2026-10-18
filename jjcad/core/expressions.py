@@ -523,6 +523,28 @@ def check_name(name: str) -> None:
         raise ExpressionError(f"{name} is a function and cannot be a parameter name")
 
 
+def number_text(value: float) -> str:
+    """The shortest text that reads back as exactly ``value`` (``40.0`` -> ``"40"``, ``25.4`` -> ``"25.4"``)."""
+    text = repr(float(value))
+    if text.endswith(".0"):
+        text = text[:-2]
+    return "0" if text == "-0" else text
+
+
+def rename_in_expression(text: str, old: str, new: str) -> str:
+    """``text`` with every reference to the name ``old`` replaced by ``new``
+    (whole names only, never inside a function name or a unit)."""
+    out: list[str] = []
+    last = 0
+    for tok in _tokenize(text):
+        if tok.kind == "name" and tok.text == old:
+            out.append(text[last:tok.pos])
+            out.append(new)
+            last = tok.pos + len(old)
+    out.append(text[last:])
+    return "".join(out)
+
+
 def format_number(value: float, decimals: int = 3) -> str:
     """``40.0`` -> ``"40"``, ``25.4`` -> ``"25.4"``, ``1/3`` -> ``"0.333"``."""
     text = f"{value:.{decimals}f}"
@@ -537,5 +559,5 @@ def display_unit_name(kind: str, default_unit: Unit) -> str:
 
 __all__ = [
     "ANGLE", "CONSTANTS", "ExpressionError", "FUNCTIONS", "LENGTH", "PLAIN", "Quantity", "UNITS",
-    "check_name", "evaluate", "format_number", "names_in", "parse", "split_assignment",
+    "check_name", "evaluate", "format_number", "names_in", "number_text", "parse", "rename_in_expression", "split_assignment",
 ]

@@ -86,12 +86,19 @@ from typing import Any
 from jjcad.core.commands import (
     AddFeature,
     Command,
+    DeleteParameter,
     RemoveFeature,
+    RenameParameter,
     SetFeatureParams,
     SetParameter,
+    SetParameterExpression,
     SetSuppressed,
     UndoStack,
 )
+from jjcad.core.expressions import FUNCTIONS as EXPRESSION_FUNCTIONS
+from jjcad.core.expressions import ExpressionError, Quantity
+from jjcad.core.expressions import evaluate as evaluate_expression
+from jjcad.core.parameters import ModelParameter, ParameterTable
 from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
 from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
@@ -138,6 +145,15 @@ __all__ = [
     "AddFeature",
     "RemoveFeature",
     "SetParameter",
+    "SetParameterExpression",
+    "RenameParameter",
+    "DeleteParameter",
+    "ModelParameter",
+    "ParameterTable",
+    "ExpressionError",
+    "Quantity",
+    "EXPRESSION_FUNCTIONS",
+    "evaluate_expression",
     "SetFeatureParams",
     "SetSuppressed",
     "Session",

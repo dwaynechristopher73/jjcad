@@ -1,26 +1,30 @@
-"""``SketchFeature``: one sketch in the history.
+"""``SketchFeature``: the one history feature that holds a whole sketch in
+its params (plan 2.1), registered through the public API like every
+other feature.
 
-Its ``params`` hold the whole sketch (``core.sketch.model``). ``execute``
-solves a working copy (the stored coordinates are the start point, so a
-saved sketch converges at once), builds the OCCT edges, profiles and names
-on the plane and stores a ``SketchResult`` in ``ctx.sketches`` under the
-feature's name. Sketches are not bodies: the Browser lists them under
-Sketches and Phase 4's Extrude reads ``Document.sketches``. The stored
-params are never changed by regeneration.
+``execute`` solves the stored sketch (its coordinates are the start point,
+so a saved, solved sketch converges at once), builds the OCCT edges and
+closed profiles on the plane and stores a ``SketchResult`` in
+``ctx.sketches``. A sketch is not a body.
 
-A sketch whose plane is a face of a body resolves that face at regen time;
-when it is gone the error says so in plain English ("Sketch1 was drawn on
-face F:Box1:top, which no longer exists"). A sketch that fails to solve
-(conflicting constraints in a saved file) still regenerates from its stored
-coordinates, with the report saying what conflicts, so the user can open
-the file and fix it; a degenerate solve is reported the same way.
+A sketch whose constraints cannot be solved is still a valid feature: the
+result carries the unsolved coordinates, with the report saying what
+conflicts, so the user can open the sketch and fix it (reference 9.3).
+
+Its dimensions are the document's model parameters (``d1``, ``d2``...,
+reference 10.5): ``model_parameters`` hands them to the document and
+``set_model_parameter`` takes an evaluated value, a new expression or a
+comment back (copy-on-write, so an undo record that shares the old params
+is never changed under it).
 """
 
 from __future__ import annotations
 
-from jjcad.api import Feature, RegenContext
-from jjcad.core.sketch import Sketch, build_result, solve_sketch
-from jjcad.core.sketch.profiles import plane_from_params
+from jjcad.core.document import Feature, RegenContext
+from jjcad.core.parameters import ModelParameter
+from jjcad.core.sketch.model import Sketch
+from jjcad.core.sketch.profiles import build_result, plane_from_params
+from jjcad.core.sketch.solve import solve_sketch
 
 
 class SketchFeature(Feature):
@@ -40,3 +44,29 @@ class SketchFeature(Feature):
         plane = plane_from_params(sketch.plane, ctx.bodies, self.name)
         report = solve_sketch(sketch)
         ctx.sketches[self.name] = build_result(self.name, sketch, plane, report)
+
+    # -- model parameters (reference 10.5) --------------------------------------------------
+    def model_parameters(self) -> list[ModelParameter]:
+        out = []
+        for d in self.params.get("dimensions", []):
+            value = float(d["value"])
+            out.append(ModelParameter(
+                d["id"], str(d.get("expr") or repr(value)), value, "deg" if d["type"] == "angle" else "mm",
+                bool(d.get("driven", False)), self.name, str(d.get("comment", "")),
+            ))
+        return out
+
+    def set_model_parameter(self, name: str, *, value: float | None = None, expr: str | None = None, comment: str | None = None) -> None:
+        dimensions = [dict(d) for d in self.params.get("dimensions", [])]
+        for d in dimensions:
+            if d["id"] == name:
+                if value is not None:
+                    d["value"] = float(value)
+                if expr is not None:
+                    d["expr"] = str(expr)
+                if comment is not None:
+                    d["comment"] = str(comment)
+                self.params = {**self.params, "dimensions": dimensions}
+                return
+        raise KeyError(name)
+
