@@ -80,6 +80,8 @@ class Namer:
         return self.sketch.entities[entity_id].type
 
     def entity(self, entity_id: str) -> str:
+        if self.sketch.is_axis(entity_id):
+            return f"the {entity_id[-1].upper()} axis"
         if entity_id not in self.sketch.entities:
             return "geometry that is no longer in the sketch"
         kind = self.kind(entity_id)

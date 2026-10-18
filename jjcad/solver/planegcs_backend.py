@@ -53,7 +53,7 @@ from typing import Any
 
 import planegcs
 
-from jjcad.solver.backend import CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, SolveResult, SolverError
+from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, SolveResult, SolverError
 
 SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency
 RESIDUAL_TOLERANCE = 1e-6  # a constraint whose RMS error stays above this after a solve was not met
@@ -74,6 +74,7 @@ class PlaneGCSBackend:
         self._values: dict[str, int] = {}  # constraint id -> value param id
         self._pending_tangents: list[tuple[str, list[str], bool]] = []
         self._coincident_pairs: list[tuple[str, str]] = []
+        self._axes: dict[str, int] = {}  # "axis:x" / "axis:y" -> the fixed line made for it
         self._points_on_curves: list[tuple[str, str]] = []  # (point ref, curve id) from point-on-curve coincidents
         self._order: list[str] = []  # entities in insertion order
         self._constraints: list[tuple[str, str, list[str], float | None, bool]] = []
@@ -263,9 +264,24 @@ class PlaneGCSBackend:
             tags.append(self._sketch.circle_radius(sid, param, driving=driving))
         return tags
 
+    def _axis_line(self, ref: str) -> int:
+        """The sketch's X or Y axis as a fixed line through the origin (made
+        once, on first use): two fixed points, so it adds no degrees of
+        freedom; an angle dimension to it fixes a line's direction (chunk 3
+        item 9, a line's typed angle)."""
+        if ref not in self._axes:
+            dx, dy = AXES[ref]
+            p1 = self._sketch.add_fixed_point(0.0, 0.0)
+            p2 = self._sketch.add_fixed_point(float(dx), float(dy))
+            self._axes[ref] = self._sketch.add_line(p1, p2)
+        return self._axes[ref]
+
+    def _line_or_axis(self, ref: str) -> int:
+        return self._axis_line(ref) if ref in AXES else self._curve(ref, "line")[1]
+
     def _two_lines(self, cid: str, refs: list[str]) -> tuple[int, int]:
         self._need(cid, refs, 2)
-        return self._curve(refs[0], "line")[1], self._curve(refs[1], "line")[1]
+        return self._line_or_axis(refs[0]), self._line_or_axis(refs[1])
 
     def _c_parallel(self, cid, refs, value, driving) -> list[int]:
         return [self._sketch.parallel(*self._two_lines(cid, refs), driving=driving)]

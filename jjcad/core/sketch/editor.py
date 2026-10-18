@@ -582,16 +582,30 @@ class SketchEditor:
 
         return lookup
 
-    def evaluate_dimension_text(self, dimension: Dimension, text: str) -> float:
-        """The value ``text`` gives for ``dimension``, in its unit, or a plain-English error."""
+    def evaluate_text(self, text: str, unit: str, exclude: str | None = None) -> float:
+        """The value ``text`` gives, in millimetres (``unit`` "mm") or degrees
+        ("deg"): a number in the document's unit, a unit suffix, a parameter,
+        a dimension's name or an expression; a plain-English error otherwise.
+        ``exclude`` is a name the text may not use (the dimension itself)."""
         text = text.strip()
         if not text:
             raise SketchError("Type a value or an expression")
-        if dimension.id in names_in(text):
-            raise SketchError(f"{dimension.id} cannot refer to itself")
-        quantity = evaluate(text, self.parameter_lookup(exclude=dimension.id), self.session.document.display_unit)
-        value = quantity.angle_deg() if dimension.type == "angle" else quantity.length_mm(self.session.document.display_unit)
+        if exclude is not None and exclude in names_in(text):
+            raise SketchError(f"{exclude} cannot refer to itself")
+        quantity = evaluate(text, self.parameter_lookup(exclude=exclude), self.session.document.display_unit)
+        return quantity.angle_deg() if unit == "deg" else quantity.length_mm(self.session.document.display_unit)
+
+    def evaluate_dimension_text(self, dimension: Dimension, text: str) -> float:
+        """The value ``text`` gives for ``dimension``, in its unit, or a plain-English error."""
+        value = self.evaluate_text(text, dimension.unit, exclude=dimension.id)
         check_value(dimension.type, value)
+        return value
+
+    def evaluate_box_text(self, text: str, dimension_type: str) -> float:
+        """A create tool's value box (chunk 3 item 9): the text as the value
+        of the dimension it becomes, with the dimension's range rule."""
+        value = self.evaluate_text(text, "deg" if dimension_type == "angle" else "mm")
+        check_value(dimension_type, value)
         return value
 
     def set_dimension_expression(self, dimension_id: str, text: str) -> bool:

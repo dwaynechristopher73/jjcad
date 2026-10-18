@@ -142,27 +142,44 @@ class HandsOnProbe(QObject):
         data["timeline_markers"] = self._timeline_markers(regions.get("timeline"))
         data["origin_planes"] = self._origin_planes(canvas)
         data["sketch"] = self._sketch(canvas)
-        data["value_box"] = self._value_box()
+        data["value_boxes"] = self._value_boxes()
+        data["value_box"] = self._value_box(data["value_boxes"])
         data["palette"] = self._palette(regions.get("sketch_palette"))
         session = getattr(window, "session", None)
         labels = getattr(getattr(session, "undo", None), "labels", None)
         data["undo"] = {"undo": labels()[0], "redo": labels()[1]} if callable(labels) else None
         return data
 
-    def _value_box(self) -> dict[str, Any] | None:
-        """The on-canvas value box while it is open: its rectangle, text and purpose, and the padlock's rectangle (chunk 3)."""
-        box = self.window.findChild(QWidget, "value_box")
-        if box is None or not shiboken6.isValid(box) or not box.isVisible():
-            return None
-        padlock = getattr(box, "padlock", None)
-        return {
-            "rect": _rect(box),
-            "text": box.text(),
-            "selected": box.selectedText(),
-            "purpose": getattr(box, "purpose", ""),
-            "locked": bool(getattr(box, "locked", False)),
-            "padlock": _rect(padlock) if padlock is not None and shiboken6.isValid(padlock) else None,
-        }
+    def _value_boxes(self) -> list[dict[str, Any]]:
+        """Every on-canvas value box that is open (the dimension box, a tool's
+        boxes): rectangle, text, purpose, the padlock's and the caption's
+        rectangles and whether it holds the keyboard (chunk 3)."""
+        out: list[dict[str, Any]] = []
+        for box in self.window.findChildren(QWidget, "value_box"):
+            if not shiboken6.isValid(box) or not box.isVisible():
+                continue
+            padlock = getattr(box, "padlock", None)
+            caption = getattr(box, "caption", None)
+            out.append({
+                "rect": _rect(box),
+                "text": box.text(),
+                "selected": box.selectedText(),
+                "purpose": getattr(box, "purpose", ""),
+                "locked": bool(getattr(box, "locked", False)),
+                "focused": bool(box.hasFocus()),
+                "padlock": _rect(padlock) if padlock is not None and shiboken6.isValid(padlock) else None,
+                "caption": _rect(caption) if caption is not None and shiboken6.isValid(caption) else None,
+                "caption_text": caption.text() if caption is not None and shiboken6.isValid(caption) else "",
+            })
+        out.sort(key=lambda b: (b["rect"][1], b["rect"][0]) if b["rect"] else (0, 0))
+        return out
+
+    def _value_box(self, boxes: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """The one box that holds the keyboard (else the first open one), as the chunk 3 item 8 scripts read it."""
+        for box in boxes:
+            if box["focused"]:
+                return box
+        return boxes[0] if boxes else None
 
     def _palette(self, palette) -> dict[str, Any] | None:
         """The Sketch Palette's controls while it is shown: the Linetype

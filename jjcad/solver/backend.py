@@ -37,7 +37,7 @@ Constraint types a backend must accept (``type``, ``refs``, optional
     radius         [circle | arc], value in mm
     diameter       [circle | arc], value in mm
     angle          [line, line], value in radians, signed from the first line's direction
-                   to the second's (chunk 3 spike)
+                   to the second's (chunk 3 spike); either line may be ``axis:x`` or ``axis:y``
 
 ``SolveResult.status`` is ``"ok"`` (solved), ``"failed"`` (the solver did not
 converge, usually because of the ``conflicting`` constraints) or
@@ -66,6 +66,10 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 DEGENERATE_LENGTH = 1e-7  # mm: shorter lines, smaller radii and sweeps are degenerate
+# The sketch's own axes as references: a direction through the origin an angle dimension
+# can be measured from (chunk 3 item 9, a line's typed angle). A backend makes a fixed
+# line for one on first use, so it adds no degrees of freedom.
+AXES: dict[str, tuple[float, float]] = {"axis:x": (1.0, 0.0), "axis:y": (0.0, 1.0)}
 CONSTRAINT_TYPES = (
     "coincident", "horizontal", "vertical", "fix", "parallel", "perpendicular", "equal",
     "tangent", "concentric", "midpoint", "collinear", "symmetric", "distance", "radius", "diameter", "angle",

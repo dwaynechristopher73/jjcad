@@ -35,6 +35,7 @@ from jjcad.core.sketch.regions import pick_region
 from jjcad.core.sketch.display import point_groups, style_groups
 from jjcad.kernel import topo
 from jjcad.plugins.sketch.dimension_box import DimensionValueBox
+from jjcad.plugins.sketch.tool_boxes import ToolValueBoxHost
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.tools import CLICK_SLOP
 
@@ -320,6 +321,7 @@ class SketchController:
         self.pending_tool = ""
         self.grid_spacing: float = 0.0  # the adaptive grid's current step (0 while hidden)
         self.dimension_box = DimensionValueBox(session)  # the one value box, over a dimension's text (item 8)
+        self.tool_boxes = ToolValueBoxHost(session)  # the create tools' boxes beside the cursor (item 9)
         self._double_click_canvas = None  # the canvas whose double_clicked signal is connected
         session.subscribe(self._on_session_event)
         self._connect_canvas()
@@ -504,6 +506,7 @@ class SketchController:
         if editor is None:
             return
         self.dimension_box.close(keep=True)
+        self.tool_boxes.hide()
         scene = canvas.scene if canvas is not None else None
         editor.unsubscribe(self._on_editor_event)
         editor.leave()
@@ -640,8 +643,11 @@ class SketchController:
             if event == "selection":
                 self._update_selection_label()
         elif event == "tool":
+            self.tool_boxes.sync(self.editor.tool)  # a new tool shows no boxes yet; an ended one takes its boxes away
             if self.editor.tool is None and self.session.view is not None and self.session.mode == "sketch":
                 self.session.view.set_interaction(SketchSelect(self.session, self.editor))
+        elif event == "value_boxes":
+            self.tool_boxes.sync(self.editor.tool)
         elif event == "message" and self.editor.message:
             _status(self.session, self.editor.message)
         elif event == "options":

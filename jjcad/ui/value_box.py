@@ -33,6 +33,7 @@ TEXT_ENTRY_PROPERTY = "jjcad_text_entry"
 BOX_WIDTH = 96
 PADLOCK_SIZE = 14
 PADLOCK_GAP = 3
+CAPTION_GAP = 4
 
 
 class ValueBox(QLineEdit):
@@ -55,42 +56,78 @@ class ValueBox(QLineEdit):
         self.padlock.setPixmap(pixmap("sketch-locked", PADLOCK_SIZE))
         self.padlock.setFixedSize(PADLOCK_SIZE, PADLOCK_SIZE)
         self.padlock.hide()
+        self.caption = QLabel(parent)  # the field's name to the left of the box ("Length"), for a tool's boxes
+        self.caption.setObjectName("value_box_caption")
+        self.caption.hide()
         self.locked = False
         self.typed = False  # something was typed since the box opened
-        self.purpose: str = ""  # what the box edits ("dimension:d1"), for the probe and tests
+        self.purpose: str = ""  # what the box edits ("dimension:d1", "tool:length"), for the probe and tests
         self.textEdited.connect(self._on_edited)
         self.hide()
 
     # -- opening and closing ---------------------------------------------------------------------
-    def open_at(self, centre: QPoint, text: str, purpose: str = "", select: bool = True) -> None:
+    def open_at(self, centre: QPoint, text: str, purpose: str = "", select: bool = True, caption: str = "", focus: bool = True) -> None:
         """Show the box centred on ``centre`` (parent coordinates), inside the
-        parent, with ``text`` pre-selected, and take the keyboard."""
-        parent = self.parentWidget()
+        parent, with ``text`` pre-selected, and take the keyboard (``focus``).
+        ``caption`` names the field to the left of the box (a tool's boxes)."""
         self.purpose = purpose
         self.locked = False
         self.typed = False
         self.padlock.hide()
         self.setText(text)
-        height = self.sizeHint().height()
-        rect = QRect(centre.x() - BOX_WIDTH // 2, centre.y() - height // 2, BOX_WIDTH, height)
-        if parent is not None:
-            area = parent.rect()
-            rect.moveLeft(max(area.left(), min(rect.left(), area.right() - rect.width() - PADLOCK_SIZE - PADLOCK_GAP)))
-            rect.moveTop(max(area.top(), min(rect.top(), area.bottom() - rect.height())))
-        self.setGeometry(rect)
+        self.set_caption(caption)
+        self.move_to(centre)
         self.show()
         self.raise_()
+        if self.caption.text():
+            self.caption.show()
+            self.caption.raise_()
         if select:
             self.selectAll()
         else:
             self.end(False)
+        if focus:
+            self.take_focus()
+
+    def take_focus(self) -> None:
         self.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def set_caption(self, text: str) -> None:
+        self.caption.setText(text)
+        self.caption.adjustSize()
+        if not text:
+            self.caption.hide()
+
+    def move_to(self, centre: QPoint) -> None:
+        """Put the box (and its caption and padlock) centred on ``centre``, kept inside the parent."""
+        parent = self.parentWidget()
+        height = self.sizeHint().height()
+        rect = QRect(centre.x() - BOX_WIDTH // 2, centre.y() - height // 2, BOX_WIDTH, height)
+        caption_width = self.caption.width() + CAPTION_GAP if self.caption.text() else 0
+        if parent is not None:
+            area = parent.rect()
+            rect.moveLeft(max(area.left() + caption_width, min(rect.left(), area.right() - rect.width() - PADLOCK_SIZE - PADLOCK_GAP)))
+            rect.moveTop(max(area.top(), min(rect.top(), area.bottom() - rect.height())))
+        self.setGeometry(rect)
+        self.caption.move(rect.left() - caption_width, rect.center().y() - self.caption.height() // 2)
+        if self.padlock.isVisible():
+            self._place_padlock()
+
+    def set_live_text(self, text: str) -> None:
+        """A cursor-derived value while nothing was typed: shown pre-selected, so typing replaces it."""
+        if self.typed:
+            return
+        if self.text() != text:
+            self.setText(text)
+        if self.selectedText() != self.text():
+            self.selectAll()
 
     def close_box(self) -> None:
         if not self.isVisible() and not self.padlock.isVisible():
             return
         self.hide()
         self.padlock.hide()
+        self.caption.hide()
         self.closed.emit()
 
     @property
@@ -107,10 +144,13 @@ class ValueBox(QLineEdit):
         self.typed = True
         self.setFocus(Qt.FocusReason.OtherFocusReason)
 
+    def _place_padlock(self) -> None:
+        self.padlock.move(self.geometry().right() + PADLOCK_GAP, self.geometry().center().y() - PADLOCK_SIZE // 2)
+
     def lock(self) -> None:
         """Tab on a typed value: the padlock appears beside the box."""
         self.locked = True
-        self.padlock.move(self.geometry().right() + PADLOCK_GAP, self.geometry().center().y() - PADLOCK_SIZE // 2)
+        self._place_padlock()
         self.padlock.show()
         self.padlock.raise_()
 

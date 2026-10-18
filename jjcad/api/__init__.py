@@ -83,7 +83,13 @@ Version history:
            (``ParameterTable``), ``SetParameterExpression``,
            ``RenameParameter`` and ``DeleteParameter``; the expression
            evaluator (``evaluate_expression``, ``Quantity``,
-           ``EXPRESSION_FUNCTIONS``)
+           ``EXPRESSION_FUNCTIONS``); the create tools' on-canvas value
+           boxes (``jjcad.api.sketch.ToolValueBoxes`` and ``ValueField``: a
+           sketch tool exposes one as ``tool.boxes`` and the host draws a
+           box per field beside the cursor, typed values locked by Tab and
+           committed by Enter, each becoming a driving dimension); the
+           sketch axes ``axis:x`` and ``axis:y`` as angle dimension
+           references; the viewer's ``double_clicked`` signal
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

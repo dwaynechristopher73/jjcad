@@ -27,6 +27,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
+from jjcad.solver.backend import AXES  # the sketch axes as dimension references (``Sketch.is_axis``)
+
 LINETYPES = ("normal", "construction", "centerline")
 PREFIXES = {"point": "P", "line": "L", "arc": "A", "circle": "C", "constraint": "K", "dimension": "d"}
 DIMENSION_TYPES = ("distance", "distance_x", "distance_y", "angle", "radius", "diameter")
@@ -401,8 +403,17 @@ class Sketch:
             return False
         return (role in entity.points()) if sep else (entity.type == "point")
 
+    @staticmethod
+    def is_axis(ref: str) -> bool:
+        """The sketch's own X or Y axis as a reference (``axis:x``, ``axis:y``):
+        a direction through the origin an angle dimension can be measured
+        from (a line's typed angle, chunk 3 item 9). Never an entity."""
+        return ref in AXES
+
     def _check_refs(self, owner: str, refs: list[str]) -> None:
         for ref in refs:
+            if self.is_axis(ref):
+                continue
             entity_id, sep, role = ref.partition(".")
             entity = self.entities.get(entity_id)
             if entity is None:

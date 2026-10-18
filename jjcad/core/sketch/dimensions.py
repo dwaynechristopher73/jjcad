@@ -40,12 +40,14 @@ from __future__ import annotations
 
 import math
 
-from jjcad.core.sketch.model import Arc, Circle, Dimension, Line, Sketch, SketchError
+from jjcad.core.sketch.model import AXES, Arc, Circle, Dimension, Line, Sketch, SketchError
 
 ANGLE_TYPES = ("angle",)
 
 
 def _direction(sketch: Sketch, line_id: str) -> tuple[float, float]:
+    if sketch.is_axis(line_id):
+        return AXES[line_id]
     (x0, y0), (x1, y1) = sketch.point(f"{line_id}.start"), sketch.point(f"{line_id}.end")
     length = math.hypot(x1 - x0, y1 - y0)
     if length < 1e-12:
@@ -124,6 +126,11 @@ def quadrant_for(sketch: Sketch, first: str, second: str, text: tuple[float, flo
 
 
 def _intersection(sketch: Sketch, first: str, second: str) -> tuple[float, float]:
+    # An axis is a direction only: the angle to it is drawn at the other line's start (chunk 3 item 9)
+    if sketch.is_axis(first):
+        return sketch.point(f"{second}.start")
+    if sketch.is_axis(second):
+        return sketch.point(f"{first}.start")
     (x0, y0) = sketch.point(f"{first}.start")
     (x1, y1) = sketch.point(f"{second}.start")
     (ax, ay), (bx, by) = _direction(sketch, first), _direction(sketch, second)

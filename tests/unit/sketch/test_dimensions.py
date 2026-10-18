@@ -159,6 +159,41 @@ def test_angles_are_stored_in_degrees_and_solved_in_radians():
     assert measure(s, s.dimensions["d1"]) == pytest.approx(30.0)
 
 
+def test_an_angle_to_the_sketch_x_axis_fixes_a_lines_direction_without_a_second_line():
+    """``axis:x`` and ``axis:y`` are directions through the origin an angle can be
+    measured from (chunk 3 item 9, a line's typed angle): no entity, no degrees
+    of freedom, drawn at the line's start."""
+    s = Sketch()
+    s.add_line((10, 10), (10 + 30 * math.cos(math.radians(45)), 10 + 30 * math.sin(math.radians(45))))
+    assert s.is_axis("axis:x") and s.is_axis("axis:y") and not s.is_axis("L1")
+    free = solve_sketch(s)
+    assert free.dof == 4
+    assert measure(s, Dimension("new", "angle", ["axis:x", "L1"], 0.0)) == pytest.approx(45.0)
+    assert measure(s, Dimension("new", "angle", ["axis:y", "L1"], 0.0)) == pytest.approx(45.0)
+    d = s.add_dimension("angle", ["axis:x", "L1"], 60.0)
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.dof == 3 and not report.redundant
+    assert raw_angle(s, "axis:x", "L1") == pytest.approx(60.0)
+    d.quadrant = 1  # the same 60 degrees below the axis (a typed 300)
+    solve_sketch(s)
+    assert raw_angle(s, "axis:x", "L1") == pytest.approx(-60.0) and measure(s, d) == pytest.approx(60.0)
+    assert quadrant_for(s, "axis:x", "L1", (s.entities["L1"].start[0] + 5, s.entities["L1"].start[1] - 2)) == 1
+    from jjcad.core.sketch.dimension_display import anchor_for, layout_dimension
+
+    assert anchor_for("angle")(s, d) == pytest.approx(s.entities["L1"].start)  # the vertex is the line's start, not a far-off intersection
+    layout = layout_dimension(s, d, lambda x, y: (x, -y))
+    assert layout is not None and layout.arc is not None and len(layout.lines) == 2
+    with pytest.raises(SketchError, match="refers to axis:z"):
+        s.add_dimension("angle", ["axis:z", "L1"], 10.0)
+    from jjcad.core.sketch.describe import describe_dimension, describe_ref
+
+    assert describe_ref(s, "axis:x") == "the X axis" and describe_ref(s, "axis:y") == "the Y axis"
+    assert describe_dimension(d) == "d1 (60 deg)"
+    # saved and loaded like any dimension
+    again = Sketch.from_params(s.to_params())
+    assert again.dimensions["d1"].refs == ["axis:x", "L1"] and solve_sketch(again).dof == 3
+
+
 # -- the editor ----------------------------------------------------------------------------------
 
 
