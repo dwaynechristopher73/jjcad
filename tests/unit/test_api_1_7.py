@@ -39,7 +39,7 @@ def test_api_version_is_at_least_1_7():
 
 def test_register_sketch_constraint_keeps_the_spec_and_its_command(reg):
     manager = PluginManager(reg)
-    spec = ConstraintSpec("perpendicular", "Perpendicular", "Make two lines perpendicular", "constraint-perpendicular", pick_kinds=(("line",), ("line",)), badge="perpendicular")
+    spec = ConstraintSpec("perpendicular", "Perpendicular", "constraint-perpendicular", "perpendicular", (("line",), ("line",)), tooltip="Make two lines perpendicular")
 
     def register(ctx):
         ctx.register_command("sketch.constraint.perpendicular", "Perpendicular", lambda session: None, "Sketch")
@@ -97,12 +97,13 @@ def test_marking_menu_list_entry_with_when_is_left_out_while_false(reg):
             pass
 
     session.set_mode("sketch", Editor())
-    listed = [i.command_id for i in reg.marking_menu_list(session)]
+    listed = [i.command_id for i in reg.marking_menu_list(session.contexts(), session)]
     assert listed == ["a"]
     flags["ok"] = True
-    assert [i.command_id for i in reg.marking_menu_list(session)] == ["a", "b"]
-    spec = next(i for i in reg.marking_menu_items() if i.command_id == "b")
-    assert spec.when is not None and spec.context == "sketch" and spec.direction == "list"
+    assert [i.command_id for i in reg.marking_menu_list(session.contexts(), session)] == ["a", "b"]
+    assert [i.command_id for i in reg.marking_menu_list(session.contexts())] == ["a", "b"]  # without a session nothing is filtered
+    spec = next(i for i in reg.marking_menu_list(("sketch",)) if i.command_id == "b")
+    assert spec.when is not None and spec.context == "sketch" and spec.direction.startswith("list")
 
 
 def test_session_sketch_selection_reads_the_editor_and_is_empty_outside_a_sketch(reg):
