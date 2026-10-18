@@ -128,9 +128,11 @@ def test_enclosing_and_crossing_boxes_select_by_the_phase_1_rule(window, canvas,
     start_sketch_on_xy(qtbot, canvas, session)
     draw_zigzag_and_rectangle(qtbot, canvas, session, window)
     ed = editor(session)
-    # a box over the left half of the rectangle and the end of the last zigzag line
+    # a box over the left half of the rectangle and the end of the last zigzag line; its corners keep clear of
+    # the bottom side's badge (14 px below the side's midpoint: on the Actions runner's 440 px canvas a press at
+    # (35, -20) fell inside that badge's 16 px hit box and dragged the badge instead of opening the band)
     top_left = at(canvas, session, 5, 10)
-    bottom_right = at(canvas, session, 35, -20)
+    bottom_right = at(canvas, session, 38, -26)
     seen = []
     drag(qtbot, canvas, bottom_right, top_left, steps=5, mid=lambda p: seen.append((canvas.band_visible(), canvas.band_crossing())))
     assert seen and all(visible for visible, _c in seen[1:]) and seen[-1][1] is True  # the dashed crossing band showed
@@ -320,27 +322,27 @@ def test_dragging_a_fully_constrained_point_moves_nothing(window, canvas, sessio
 def test_circle_edge_drag_changes_the_radius_and_centre_drag_moves_it(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     key(qtbot, window, Qt.Key.Key_C)
-    click(qtbot, canvas, at(canvas, session, 40, -20))
-    click(qtbot, canvas, at(canvas, session, 48, -20))
+    click(qtbot, canvas, at(canvas, session, 20, -20))  # x up to 34 mm stays inside the Actions runner's 440 px canvas
+    click(qtbot, canvas, at(canvas, session, 28, -20))
     key(qtbot, window, Qt.Key.Key_Escape)
     settle(qtbot, canvas)
     ed = editor(session)
     circle = ed.sketch.entities["C1"]
     assert circle.radius == pytest.approx(8, abs=0.5)
-    edge = at(canvas, session, 48, -20)
-    drag(qtbot, canvas, edge, at(canvas, session, 54, -20), steps=4)
+    edge = at(canvas, session, 28, -20)
+    drag(qtbot, canvas, edge, at(canvas, session, 34, -20), steps=4)
     ed = editor(session)
     circle = ed.sketch.entities["C1"]
-    assert circle.radius == pytest.approx(14, abs=0.6) and circle.center == pytest.approx((40, -20), abs=0.6)
+    assert circle.radius == pytest.approx(14, abs=0.6) and circle.center == pytest.approx((20, -20), abs=0.6)
     image, ratio = grab_canvas(window, canvas)
-    assert has_colour_near(image, ratio, at(canvas, session, 40 + circle.radius, -20), is_sketch_blue, radius=3)
-    assert not has_colour_near(image, ratio, at(canvas, session, 48, -20), is_sketch_blue, radius=1)
-    drag(qtbot, canvas, at(canvas, session, 40, -20), at(canvas, session, 40, 10), steps=4)
+    assert has_colour_near(image, ratio, at(canvas, session, 20 + circle.radius, -20), is_sketch_blue, radius=3)
+    assert not has_colour_near(image, ratio, at(canvas, session, 28, -20), is_sketch_blue, radius=1)
+    drag(qtbot, canvas, at(canvas, session, 20, -20), at(canvas, session, 20, 10), steps=4)
     ed = editor(session)
     circle = ed.sketch.entities["C1"]
-    assert circle.center == pytest.approx((40, 10), abs=0.6) and circle.radius == pytest.approx(14, abs=0.6)
+    assert circle.center == pytest.approx((20, 10), abs=0.6) and circle.radius == pytest.approx(14, abs=0.6)
     image, ratio = grab_canvas(window, canvas)
-    assert has_colour_near(image, ratio, at(canvas, session, 40 + circle.radius, 10), is_sketch_blue, radius=3)
+    assert has_colour_near(image, ratio, at(canvas, session, 20 + circle.radius, 10), is_sketch_blue, radius=3)
     key(qtbot, window, Qt.Key.Key_Z, CTRL)
     settle(qtbot, canvas)
-    assert editor(session).sketch.entities["C1"].center == pytest.approx((40, -20), abs=0.6)  # one undo per drag
+    assert editor(session).sketch.entities["C1"].center == pytest.approx((20, -20), abs=0.6)  # one undo per drag

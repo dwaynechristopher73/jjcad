@@ -11,6 +11,7 @@ NVIDIA on Dwayne's PC) do not matter.
 from __future__ import annotations
 
 import math
+import os
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
@@ -23,7 +24,7 @@ from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
-from tests.ui.conftest import activate, discard_changes, require_scene
+from tests.ui.conftest import activate, discard_changes, require_scene, simulated_screen
 
 LEFT = Qt.MouseButton.LeftButton
 MIDDLE = Qt.MouseButton.MiddleButton
@@ -53,10 +54,21 @@ def session(manager):
     return session
 
 
+def simulated_test_screen():
+    """``JJCAD_TEST_SCREEN=1024x728`` runs the sketch UI tests in a window
+    fitted to that screen (clamped to the real one), to reproduce the
+    Windows Actions runner's small canvas on a bigger display."""
+    spec = os.environ.get("JJCAD_TEST_SCREEN", "")
+    if not spec:
+        return None
+    width, height = (int(v) for v in spec.lower().split("x"))
+    return simulated_screen(width, height)
+
+
 @pytest.fixture
 def window(qtbot, qapp, session):
     apply_theme(qapp)
-    window = MainWindow(session)
+    window = MainWindow(session, available_geometry=simulated_test_screen())
     qtbot.addWidget(window, before_close_func=discard_changes)
     window.show()
     qtbot.waitExposed(window)
