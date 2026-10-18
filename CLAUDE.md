@@ -85,6 +85,7 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - Before the first commit of a session, print `git branch --show-current` and confirm it is the chunk's branch; push after every commit and check the branch is not ahead of origin before reporting it pushed.
 - Run the tests on this machine first. Keep the Windows GitHub Actions run green as a second check on a clean machine.
 - A branch is merged only after the Actions run on its final commit is green; a run that needs a rerun to pass is a failing test to fix, not evidence. Timing limits take the benchmark's two tiers (a loose limit on a software renderer, the tight one on a GPU) or are measured against a baseline taken in the same run, with the figure printed every run.
+- When the Actions run on a branch goes red, the next commit fixes it; feature work does not continue on a red branch.
 - A chunk or phase is finished only when every test listed for it in `ROADMAP.md` passes and the output of `pytest` is shown as evidence. Report failures plainly; never mark work done with failing or skipped tests.
 - When a chunk is finished, give Dwayne a short numbered hands-on checklist with expected results, then stop. Do not start the next chunk until he confirms.
 - Start a new Claude Code session for each chunk. Update `STATUS.md` before ending a session so the next one can pick up.
