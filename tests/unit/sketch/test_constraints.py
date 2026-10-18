@@ -146,7 +146,7 @@ def test_conflicting_constraint_is_refused_naming_the_culprits_and_nothing_is_ad
     before = editor.sketch.to_params()
     pushed = len(session.pushed)
     assert editor.add_constraint(spec_by_type("horizontal_vertical"), ["L1.start", "L1.end"]) is False
-    assert editor.message.startswith("Horizontal cannot be added: it conflicts with ") and "K2" in editor.message and "K3" in editor.message
+    assert editor.message == "Horizontal cannot be added: it conflicts with the Fix constraints on this line's two ends", editor.message  # in words, never K2 and K3 (item 5)
     assert editor.sketch.to_params() == before and len(session.pushed) == pushed
     # a collapse (parallel plus perpendicular) is a conflict too
     editor.add_constraint(spec_by_type("parallel"), ["L1", "L3"])

@@ -11,6 +11,7 @@ moves."""
 from __future__ import annotations
 
 import math
+import re
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
@@ -130,8 +131,8 @@ def test_equal_resizes_the_second_pick_and_a_conflict_is_refused_naming_both(win
     click(qtbot, canvas, at(canvas, session, *ed.sketch.point("L2.end")))
     ed = editor(session)
     message = window.statusBar().currentMessage()
-    assert message.startswith("Horizontal cannot be added: it conflicts with "), message
-    assert any(f in message for f in fixes) or "K" in message
+    assert message.startswith("Horizontal cannot be added: it conflicts with the ") and "the Fix constraints on the first line's two ends and the second line's end" in message, message
+    assert re.search(r"K\d+", message) is None and "the first line" in message and "the second line" in message, message  # words, never IDs (chunk 3 item 5)
     assert list(ed.sketch.constraints) == constraints_before  # nothing added
     assert {eid: e.to_dict() for eid, e in ed.sketch.entities.items()} == geometry_before  # nothing moved
     image, ratio = grab_canvas(window, canvas)

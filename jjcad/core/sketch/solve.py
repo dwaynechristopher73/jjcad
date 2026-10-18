@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from jjcad.core.sketch.describe import conflict_words, report_message
 from jjcad.core.sketch.dimensions import measure, solver_value
 from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
 from jjcad.solver.backend import SketchSolverBackend, SolverError, create_backend
@@ -30,7 +31,8 @@ class SolveReport:
     probe_complete: bool = True  # False: the constrained probe hit its budget, the colouring is partial
     seconds: float = 0.0
     probe_seconds: float = 0.0
-    message: str = ""  # plain English: what is wrong, naming the culprits
+    message: str = ""  # plain English: what is wrong, naming the culprits in words (core.sketch.describe)
+    conflict_words: str = ""  # the conflicting constraints in words, for the status label
 
     @property
     def ok(self) -> bool:
@@ -44,7 +46,7 @@ class SolveReport:
     def label(self, sketch_name: str) -> str:
         """The status bar text (a JJ CAD addition, plan departure 1.2)."""
         if self.status == "failed" and self.conflicting:
-            return f"{sketch_name}: Over-constrained: {conflict_text(self.conflicting)}"
+            return f"{sketch_name}: Over-constrained: {self.conflict_words or conflict_text(self.conflicting)}"
         if self.status == "degenerate":
             return f"{sketch_name}: {self.message}"
         if self.fully_constrained:
@@ -54,10 +56,20 @@ class SolveReport:
 
 
 def conflict_text(ids: list[str]) -> str:
+    """The fallback wording by ID, for a report built without a sketch."""
     if len(ids) == 1:
         return f"{ids[0]} cannot be satisfied"
     *others, last = ids
     return f"{last} conflicts with {', '.join(others)}"
+
+
+def word_report(report: SolveReport, sketch: Sketch, picked=(), format_length=None) -> SolveReport:
+    """Write the report's message and conflict words in plain English,
+    relative to ``picked`` and in the document's unit (``format_length``);
+    the editor calls this again with what it knows."""
+    report.message = report_message(sketch, report.status, report.conflicting, report.degenerate, report.redundant, picked, format_length)
+    report.conflict_words = conflict_words(sketch, report.conflicting, picked, format_length) if report.conflicting else ""
+    return report
 
 
 def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) -> SketchSolverBackend:
@@ -131,7 +143,7 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
         if quick.status == "ok":
             report = SolveReport(
                 "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
-                dict(previous.constrained), previous.probe_complete, quick.seconds, 0.0, previous.message,
+                dict(previous.constrained), previous.probe_complete, quick.seconds, 0.0, previous.message, previous.conflict_words,
             )
             if write:
                 write_back(sketch, backend)
@@ -145,20 +157,7 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
         {eid: result.constrained.get(eid, False) for eid in sketch.entities},
         result.probe_complete, result.seconds, result.probe_seconds,
     )
-    if result.status == "failed":
-        if result.conflicting:
-            report.message = (
-                f"The sketch cannot be solved: {conflict_text(result.conflicting)}. "
-                "Delete or change one of them."
-            )
-        else:
-            report.message = "The sketch cannot be solved from its current position."
-    elif result.status == "degenerate":
-        names = ", ".join(result.degenerate)
-        report.message = f"The solution would collapse {names} to nothing; the change was not applied."
-    elif redundant:
-        verb = "is" if len(redundant) == 1 else "are"
-        report.message = f"{', '.join(redundant)} {verb} already satisfied by the other constraints."
+    word_report(report, sketch)
     if write and result.status == "ok":
         write_back(sketch, backend)
     return report

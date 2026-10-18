@@ -134,4 +134,4 @@ def test_sketch_with_conflicting_constraints_still_loads_with_the_report(sketch_
     result = doc.sketches["Sketch1"]
     assert result.report.status == "failed" and result.report.conflicting == ["d1", "d2"]
     assert edge_length(result.edge("L1")) == pytest.approx(40)
-    assert result.report.label("Sketch1") == "Sketch1: Over-constrained: d2 conflicts with d1"
+    assert result.report.label("Sketch1") == "Sketch1: Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)"

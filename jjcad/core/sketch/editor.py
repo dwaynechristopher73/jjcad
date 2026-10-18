@@ -36,20 +36,22 @@ hover; while a drag is in progress the controller hides the fill. With
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
 from jjcad.core.expressions import Quantity, evaluate, names_in, number_text
 from jjcad.core.parameters import ModelParameter, evaluate_parameters
+from jjcad.core.sketch.describe import describe_constraints, describe_entities, describe_ref
 from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_extent
 from jjcad.solver.backend import DEGENERATE_LENGTH
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.model import Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
-from jjcad.core.sketch.solve import SolveReport, solve_sketch
+from jjcad.core.sketch.solve import SolveReport, solve_sketch, word_report
+from jjcad.core.units import format_length
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +81,7 @@ class SketchEditor:
         self.feature = feature
         self.name = feature.name
         self.sketch: Sketch = Sketch.from_params(feature.params)
-        self.report: SolveReport = solve_sketch(self.sketch)
+        self.report: SolveReport = self._word(solve_sketch(self.sketch))
         self.plane: SketchPlane = plane_from_params(self.sketch.plane, session.document.bodies, self.name)
         self.tool: Any = None  # the running interaction handler, or None
         self.tool_id: str = ""
@@ -94,6 +96,18 @@ class SketchEditor:
         self._listeners: list[Callable[[str], None]] = []
         session.subscribe(self._on_session_event)
         self._refresh_regions()
+
+    # -- plain English (core.sketch.describe, chunk 3 item 5) -------------------------
+    def _length(self, value_mm: float) -> str:
+        return format_length(value_mm, self.session.document.display_unit)
+
+    def _word(self, report: SolveReport, picked: Sequence[str] = ()) -> SolveReport:
+        """Word the report's message relative to the picked items and in the document's unit."""
+        return word_report(report, self.sketch, picked, self._length)
+
+    def words_for(self, ids: Sequence[str], picked: Sequence[str] = ()) -> str:
+        """Constraints and dimensions in words ("the Fix constraints on this line's two ends", "d1 (40 mm)")."""
+        return describe_constraints(self.sketch, ids, picked, self._length)
 
     # -- events -------------------------------------------------------------------
     def subscribe(self, callback: Callable[[str], None]) -> None:
@@ -113,14 +127,14 @@ class SketchEditor:
             if self.feature not in self.session.document.features:
                 return
             self.sketch = Sketch.from_params(self.feature.params)
-            self.report = solve_sketch(self.sketch)
+            self.report = self._word(solve_sketch(self.sketch))
             self._refresh_regions()
             self.selection = [i for i in self.selection if self.is_selectable(i)]
             self.notify("sketch")
 
     # -- the working copy -------------------------------------------------------------
     def solve(self) -> SolveReport:
-        self.report = solve_sketch(self.sketch)
+        self.report = self._word(solve_sketch(self.sketch))
         self.notify("sketch")
         return self.report
 
@@ -130,10 +144,10 @@ class SketchEditor:
         the feature's params and the report carries the message. A
         value-only change (``structural=False``: a dimension's value) keeps
         the last report's dof and flags and skips the diagnosis."""
-        report = solve_sketch(self.sketch, previous=None if structural else self.report)
+        report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report))
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(self.feature.params)
-            self.report = solve_sketch(self.sketch)
+            self.report = self._word(solve_sketch(self.sketch))
             self.message = report.message
             log.info("Sketch edit refused: %s", report.message)
             self._refresh_regions()
@@ -151,7 +165,7 @@ class SketchEditor:
     def revert(self) -> None:
         """Drop uncommitted changes to the working copy (a cancelled tool)."""
         self.sketch = Sketch.from_params(self.feature.params)
-        self.report = solve_sketch(self.sketch)
+        self.report = self._word(solve_sketch(self.sketch))
         self._refresh_regions()
         self.notify("sketch")
 
@@ -379,12 +393,12 @@ class SketchEditor:
         label = horizontal_vertical_names(type_name) if spec.type == "horizontal_vertical" else spec.label
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
-            self.report = solve_sketch(self.sketch)
+            self.report = self._word(solve_sketch(self.sketch))
             others = [c for c in report.conflicting if c != constraint.id]
             if others:
-                self.message = f"{label} cannot be added: it conflicts with {', '.join(others)}"
+                self.message = f"{label} cannot be added: it conflicts with {self.words_for(others, refs)}"
             elif report.degenerate:
-                self.message = f"{label} cannot be added: with the existing constraints it would collapse {', '.join(report.degenerate)} to nothing"
+                self.message = f"{label} cannot be added: with the existing constraints it would collapse {describe_entities(self.sketch, report.degenerate, refs)} to nothing"
             else:
                 self.message = f"{label} cannot be added: the sketch cannot be solved with it"
             self.notify("sketch")
@@ -394,12 +408,12 @@ class SketchEditor:
         # names only one member of a dependent group redundant, and not always the new one).
         if report.dof >= before.dof or constraint.id in report.redundant:
             self.sketch = Sketch.from_params(snapshot)
-            self.report = solve_sketch(self.sketch)
+            self.report = self._word(solve_sketch(self.sketch))
             self.message = self.REDUNDANT_MESSAGE
             self.notify("sketch")
             self.notify("message")
             return False
-        self.report = report
+        self.report = self._word(report, refs)
         self.message = ""
         self.commit(f"Add {label}")
         return True
@@ -426,13 +440,13 @@ class SketchEditor:
         # in Fusion (9.3); only a conflict or a collapse refuses it.
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
-            self.report = solve_sketch(self.sketch)
+            self.report = self._word(solve_sketch(self.sketch))
             others = [c for c in report.conflicting if c != constraint.id]
-            self.message = f"Fix cannot be added: it conflicts with {', '.join(others) or 'the existing constraints'}"
+            self.message = f"Fix cannot be added: it conflicts with {self.words_for(others, [item]) or 'the existing constraints'}"
             self.notify("sketch")
             self.notify("message")
             return False
-        self.report = report
+        self.report = self._word(report, [item])
         self.message = ""
         self.commit("Fix")
         return True
@@ -459,12 +473,13 @@ class SketchEditor:
         report = solve_sketch(self.sketch)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
-            self.report = solve_sketch(self.sketch)
-            self.message = f"Fix cannot be added: it conflicts with {', '.join(report.conflicting) or 'the existing constraints'}"
+            self.report = self._word(solve_sketch(self.sketch))
+            others = [c for c in report.conflicting if c in self.sketch.constraints or c in self.sketch.dimensions]  # the ones that were there before
+            self.message = f"Fix cannot be added: it conflicts with {self.words_for(others, items) or 'the existing constraints'}"
             self.notify("sketch")
             self.notify("message")
             return False
-        self.report = report
+        self.report = self._word(report, items)
         self.message = ""
         self.commit("Fix")
         return True
@@ -487,7 +502,7 @@ class SketchEditor:
             point_ref = points[0]
         ids = self.coincident_at(point_ref)
         if not ids:
-            raise SketchError(f"{point_ref} is not joined to another point")
+            raise SketchError(f"{describe_ref(self.sketch, point_ref, [point_ref]).capitalize()} is not joined to another point")
         for cid in ids:
             self.sketch.remove_constraint(cid)
         self.set_selection([])
@@ -526,7 +541,7 @@ class SketchEditor:
         report = solve_sketch(sketch)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
-            self.report = solve_sketch(self.sketch)
+            self.report = self._word(solve_sketch(self.sketch))
             self.message = f"{dimension.id} cannot be added: the sketch cannot be solved with it"
             self.notify("sketch")
             self.notify("message")
@@ -536,7 +551,7 @@ class SketchEditor:
             dimension.driven = True
             report = solve_sketch(sketch)
             warning = self.DRIVEN_MESSAGE.format(id=dimension.id)
-        self.report = report
+        self.report = self._word(report, refs)
         self.commit(f"Add {dimension.id}")
         self.message = warning  # after the commit, which reports the solve's own message
         self.notify("message")
@@ -597,14 +612,12 @@ class SketchEditor:
         if dimension_id in errors:
             raise SketchError(errors[dimension_id])
         snapshot = self.sketch.to_params()
-        old_expr, old_value = dimension.expr, dimension.value
         dimension.expr, dimension.value = text, value
-        report = solve_sketch(self.sketch, previous=self.report)
+        report = self._word(solve_sketch(self.sketch, previous=self.report), dimension.refs)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
-            self.report = solve_sketch(self.sketch)
-            shown = text if text == old_expr else f"{text}"
-            self.message = f"{dimension_id} cannot be {shown}: {report.message}"
+            self.report = self._word(solve_sketch(self.sketch))
+            self.message = f"{dimension_id} cannot be {text}: {report.message}"
             self.notify("sketch")
             self.notify("message")
             return False
@@ -626,10 +639,10 @@ class SketchEditor:
         dimension.expr = number_text(dimension.value)
         if dimension.driven:
             dimension.driven = False
-            report = solve_sketch(self.sketch)
+            report = self._word(solve_sketch(self.sketch), dimension.refs)
             if report.status in ("failed", "degenerate") or dimension.id in report.redundant or report.dof >= before.dof:
                 self.sketch = Sketch.from_params(snapshot)
-                self.report = solve_sketch(self.sketch)
+                self.report = self._word(solve_sketch(self.sketch))
                 self.message = f"{dimension_id} cannot be made driving: that measure is already set by the other constraints and dimensions, so the sketch would be over-constrained. Delete or change one of them first."
                 self.notify("sketch")
                 self.notify("message")
@@ -639,7 +652,7 @@ class SketchEditor:
             self.commit(f"Toggle Driving {dimension_id}")
             return True
         dimension.driven = True
-        self.report = solve_sketch(self.sketch)
+        self.report = self._word(solve_sketch(self.sketch))
         self.message = ""
         self.commit(f"Toggle Driven {dimension_id}")
         return True
@@ -659,7 +672,7 @@ class SketchEditor:
         if self.tool is not None:
             raise SketchError("Finish the running tool before dragging geometry")
         if not self.is_selectable(item) or item in self.sketch.constraints or item.startswith("profile:"):
-            raise SketchError(f"{item} cannot be dragged")
+            raise SketchError("Only sketch geometry and dimension text can be dragged")
         self.drag = DragSession(self.sketch, item, point)
         return self.drag
 

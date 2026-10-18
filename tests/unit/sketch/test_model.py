@@ -96,8 +96,8 @@ def test_solve_report_label_and_write_back():
     before = line.end
     report = solve_sketch(sketch)
     assert report.status == "failed" and report.conflicting == ["d1", "d2"]
-    assert report.label("Sketch1") == "Sketch1: Over-constrained: d2 conflicts with d1"
-    assert report.message == "The sketch cannot be solved: d2 conflicts with d1. Delete or change one of them."
+    assert report.label("Sketch1") == "Sketch1: Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)"
+    assert report.message == "The sketch cannot be solved: d2 (45 mm) conflicts with d1 (40 mm). Delete or change one of them."
     assert line.end == before  # nothing written on a failed solve
     assert solve_sketch(Sketch()).status == "empty" and solve_sketch(Sketch()).fully_constrained
     assert solve_sketch(Sketch()).label("Sketch2") == "Sketch2: Fully constrained"
@@ -110,7 +110,7 @@ def test_redundant_constraint_is_reported_in_plain_english():
     sketch.add_constraint("horizontal", ["L1"])
     report = solve_sketch(sketch)
     assert report.ok and report.redundant == ["K2"]
-    assert report.message == "K2 is already satisfied by the other constraints."
+    assert report.message == "The Horizontal constraint on the line is already satisfied by the other constraints."  # in words (chunk 3 item 5)
 
 
 def test_degenerate_solve_is_refused_with_a_message():
@@ -120,7 +120,7 @@ def test_degenerate_solve_is_refused_with_a_message():
     sketch.add_dimension("distance", ["L1.start", "L1.end"], 0)
     report = solve_sketch(sketch)
     assert report.status == "degenerate" and report.degenerate == ["L1"]
-    assert report.message == "The solution would collapse L1 to nothing; the change was not applied."
+    assert report.message == "The solution would collapse the line to nothing; the change was not applied."
     assert line.end == (10, 0)
 
 

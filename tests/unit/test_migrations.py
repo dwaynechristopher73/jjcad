@@ -80,7 +80,7 @@ def test_v1_unsolvable_sketch_opens_through_the_migration_with_the_same_label(re
     with zipfile.ZipFile(DATA / "unsolvable_sketch.jjcad") as zf:
         assert json.loads(zf.read("manifest.json"))["schema_version"] == 1
     doc = fileformat.load(DATA / "unsolvable_sketch.jjcad")
-    assert doc.sketches["Sketch1"].report.label("Sketch1") == "Sketch1: Over-constrained: d2 conflicts with d1"
+    assert doc.sketches["Sketch1"].report.label("Sketch1") == "Sketch1: Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)"
     assert [(m.name, m.expr, m.value, m.unit, m.driven) for m in doc.model_parameters()] == [("d1", "40.0", 40.0, "mm", False), ("d2", "45.0", 45.0, "mm", False)]
     assert doc.dimension_counter == 2
 

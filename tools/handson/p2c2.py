@@ -56,7 +56,7 @@ STEPS = [
     (7, "Select the circle, press X: it turns dashed and the profile fill inside it vanishes. X again: solid and filled. Set Linetype to Centerline in the palette, draw a line down through the rectangle: dashed, and the two halves are shaded as separate profiles (a click in the left half shades only that half in the selection colour). Linetype back to Normal."),
     (8, "Select everything with a box, click Fix: every curve is green, the label reads \"Fully constrained\", the Browser icon shows the padlock. Click Fix (UnFix) on the horizontal line: it loses the green, the label and the icon revert."),
     (9, "The palette shows the U6 defaults (grid on, snap off, every Show on). Untick Show Constraints: badges vanish; tick it: they return. Untick Show Points: hollow dots vanish. Untick Show Profile: the fill vanishes. Finish Sketch: the palette hides."),
-    (10, "U8: open tests/data/unsolvable_sketch.jjcad (Don't Save on the prompt), double-click Sketch1 in the Browser: the line is drawn in the conflict red and the label reads \"Sketch1: Over-constrained: d2 conflicts with d1\" (the red is JJ CAD's; Fusion refuses the action instead)."),
+    (10, "U8: open tests/data/unsolvable_sketch.jjcad (Don't Save on the prompt), double-click Sketch1 in the Browser: the line is drawn in the conflict red and the label reads \"Sketch1: Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)\" (the red is JJ CAD's; Fusion refuses the action instead)."),
 ]
 STEP_TEXT = dict(STEPS)
 CONFIRM = [
@@ -850,7 +850,7 @@ def step_10(run: SketchRun) -> None:
     shot, origin, path = run.shot("step_10_unsolvable", settle=0.9)
     r.screenshots.append(path)
     label = run.label_text(shot, origin)
-    r.check(text_matches(label, "Sketch1: Over-constrained: d2 conflicts with d1", 0.6) or "over" in label.lower(), f"the label reads 'Over-constrained: d2 conflicts with d1' (OCR '{label}')")
+    r.check(text_matches(label, "Sketch1: Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)", 0.6) or "over" in label.lower(), f"the label reads 'Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)' (OCR '{label}')")
     entities = (sketch or {}).get("entities") or {}
     line = next((info for info in entities.values() if info.get("type") == "line"), None)
     if line is None:

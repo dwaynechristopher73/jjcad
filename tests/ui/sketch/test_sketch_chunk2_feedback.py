@@ -75,14 +75,14 @@ def test_unsolvable_sketch_loads_red_with_the_over_constrained_label(window, can
     settle(qtbot, canvas)
     assert session.mode == "sketch"
     ed = editor(session)
-    assert ed.report.status == "failed" and status_label(window) == "Sketch1: Over-constrained: d2 conflicts with d1"
+    assert ed.report.status == "failed" and status_label(window) == "Sketch1: Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)"  # d-names with values (chunk 3 item 5)
     canvas.scene.zoom(0.5)
     settle(qtbot, canvas)
     image, ratio = grab_canvas(window, canvas)
     a, b = at(canvas, session, *ed.sketch.point("L1.start")), at(canvas, session, *ed.sketch.point("L1.end"))
     assert coverage(image, ratio, a, b, is_conflict_red) >= 0.7  # the geometry the conflicting constraints hold is red
     # the message names the culprits in plain English when the sketch is edited
-    assert "d2 conflicts with d1" in ed.report.message and "Delete or change one of them" in ed.report.message
+    assert "d2 (45 mm) conflicts with d1 (40 mm)" in ed.report.message and "Delete or change one of them" in ed.report.message
 
 
 def test_determined_curve_goes_neutral_and_the_browser_shows_the_padlock(window, canvas, session, qtbot):

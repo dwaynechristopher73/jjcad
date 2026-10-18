@@ -124,7 +124,7 @@ def test_editor_drag_is_one_undo_step_and_nothing_when_unmoved():
     assert Sketch.from_params(feature.params).point("L1.end") == pytest.approx((50, 4), abs=1e-9)
     editor.begin_drag("L3.end", (0, 25))
     assert editor.end_drag() is None and len(session.pushed) == 1  # no move, no step
-    with pytest.raises(SketchError, match="cannot be dragged"):
+    with pytest.raises(SketchError, match="can be dragged"):
         editor.begin_drag("K1", (0, 0))
     editor.begin_drag("L2", (50, 15))
     editor.cancel_drag()
