@@ -40,7 +40,7 @@ from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 FILE_EXTENSION = ".jjcad"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -102,6 +102,21 @@ def migrate_v1_to_v2(manifest: dict[str, Any], history: dict[str, Any]) -> tuple
 
 
 MIGRATIONS[1] = migrate_v1_to_v2
+
+
+def migrate_v2_to_v3(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 3 (Phase 2 chunk 3, Dwayne's finding 5): ``history.json`` is
+    written with sorted keys, so the ``parameters`` object came back in
+    alphabetical order and the table lost the creation order. Schema 3 adds
+    ``parameter_order``, the names in creation order, which the reader
+    follows. A version 2 file holds only the sorted order, so that is what
+    the migration records."""
+    history = dict(history)
+    history["parameter_order"] = list(history.get("parameters", {}))
+    return manifest, history
+
+
+MIGRATIONS[2] = migrate_v2_to_v3
 
 
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

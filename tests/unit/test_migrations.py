@@ -55,8 +55,8 @@ def test_migration_chain_opens_older_sample(registry, tmp_path, monkeypatch):
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def test_schema_is_2():
-    assert fileformat.SCHEMA_VERSION == 2
+def test_schema_is_3():
+    assert fileformat.SCHEMA_VERSION == 3
     assert 1 in fileformat.MIGRATIONS
 
 
@@ -94,10 +94,33 @@ def test_v1_to_v2_renumbers_dimension_ids_that_clash_across_sketches():
         ],
     }
     manifest, migrated = fileformat.migrate({"schema_version": 1}, history)
-    assert manifest["schema_version"] == 2
-    assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}}
+    assert manifest["schema_version"] == 3  # the chain runs on to schema 3 (the parameter order)
+    assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}} and migrated["parameter_order"] == ["L"]
     first, second = migrated["features"]
     assert [d["id"] for d in first["params"]["dimensions"]] == ["d1"]
     assert [(d["id"], d["comment"]) for d in second["params"]["dimensions"]] == [("d2", ""), ("d3", "")]
     assert second["params"]["next_ids"]["d"] == 3
     assert migrated["dimension_counter"] == 3
+
+
+# -- schema 3: the parameters' creation order (Dwayne's chunk 3 finding 5) --------------------------
+
+
+def test_v2_sample_opens_through_the_migration_with_the_order_it_has(registry):
+    """A v2 file was written with sorted keys, so its parameters come back sorted: nothing better is in the file."""
+    doc = fileformat.load(DATA / "params_v2.jjcad")
+    assert list(doc.parameters) == ["H", "L", "R", "W", "width"]
+    assert doc.parameters.value("width") == 50.8 and "Body1" in doc.bodies
+
+
+def test_parameters_keep_their_creation_order_through_a_round_trip(registry, tmp_path):
+    from jjcad.core.sample import sample_document
+
+    doc = sample_document(registry)
+    doc.parameters["width"] = 50.8
+    doc.parameters["alpha"] = 1.0
+    assert list(doc.parameters) == ["L", "W", "H", "R", "width", "alpha"]
+    fileformat.save(doc, tmp_path / "params.jjcad")
+    again = fileformat.load(tmp_path / "params.jjcad")
+    assert list(again.parameters) == ["L", "W", "H", "R", "width", "alpha"]
+    assert [m.name for m in again.model_parameters()] == [m.name for m in doc.model_parameters()]

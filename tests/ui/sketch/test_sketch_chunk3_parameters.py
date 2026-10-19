@@ -68,6 +68,14 @@ def replace_cell(qtbot, window, kind: str, name: str, column: int, text: str) ->
     QApplication.instance().processEvents()
 
 
+def user_row_names(window) -> list[str]:
+    """The user parameter rows of the table, top to bottom."""
+    from jjcad.plugins.sketch.parameters_panel import ROLE_KIND, ROLE_NAME
+
+    tree = panel(window).tree
+    return [item.data(0, ROLE_NAME) for item in tree.rows() if item.data(0, ROLE_KIND) == "user"]
+
+
 def cell_text(window, kind: str, name: str, column: int) -> str:
     item = panel(window).row(kind, name)
     assert item is not None, (kind, name)
@@ -298,6 +306,9 @@ def test_unsaved_changes_prompt_after_a_table_edit(window, canvas, session, qtbo
     settle(qtbot, canvas)
     qtbot.mouseClick(toolbar_button(window, "solid", "parameters.change"), LEFT)
     settle(qtbot, canvas)
+    # Dwayne's finding 5: the user parameters keep their creation order through save and reopen, in the table too
+    assert list(session.document.parameters) == ["L", "W", "H", "R"]
+    assert user_row_names(window) == ["L", "W", "H", "R"]
     replace_cell(qtbot, window, "model", "d1", EXPR, "45")
     assert session.dirty
     seen: list = []

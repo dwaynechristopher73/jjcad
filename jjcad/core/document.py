@@ -225,6 +225,7 @@ class Document:
     def serialize(self) -> dict[str, Any]:
         return {
             "parameters": {name: dict(record) for name, record in self.parameters.items()},
+            "parameter_order": list(self.parameters),  # the file is written with sorted keys (schema 3)
             "dimension_counter": self.dimension_counter,
             "features": [f.serialize() for f in self.features],
         }
@@ -237,7 +238,10 @@ class Document:
         from jjcad.core.registry import registry
 
         doc = cls()
-        doc.parameters.update(history.get("parameters", {}))
+        records = history.get("parameters", {})
+        order = [name for name in history.get("parameter_order", []) if name in records]
+        for name in order + [name for name in records if name not in order]:  # creation order, then anything the order list misses
+            doc.parameters[name] = records[name]
         doc.dimension_counter = int(history.get("dimension_counter", 0))
         for data in history.get("features", []):
             feature_cls = registry.feature_type(data["type"])
