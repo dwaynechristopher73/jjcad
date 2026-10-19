@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 from pathlib import Path
 
@@ -28,8 +29,15 @@ from jjcad.solver.backend import SolverError, create_backend
 CASES_DIR = Path(__file__).with_name("cases")
 CASE_FILES = sorted(CASES_DIR.glob("*.json"))
 OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt"
-MAX_SOLVE_S = 0.050  # ROADMAP: a fully constrained sketch solves in under 50 ms
-MAX_PROBE_S = 0.050  # the constrained-flag probe on these small sketches
+# Two tiers, as the benchmark has them (a headless test has no renderer, so the tier is the shared
+# runner against a developer PC). Run 140 (39328910531): case 109, the 20-point spline, took
+# 5.41 ms to solve and its probe stopped at the app's 50 ms budget on the runner (1.35 ms and
+# 11.24 ms on Dwayne's PC, about 4.5 times less), so the probe's completeness failed there.
+# The PC tier keeps the ROADMAP's 50 ms; the runner gets 250 ms; the probe is given its tier's
+# limit as its budget, so a slow runner still completes it and the timing check judges it.
+RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+MAX_SOLVE_S = 0.250 if RUNNER else 0.050  # ROADMAP: a fully constrained sketch solves in under 50 ms (on a PC)
+MAX_PROBE_S = 0.250 if RUNNER else 0.050  # the constrained-flag probe on these small sketches
 TOL = 1e-9  # mm, the plan's coordinate tolerance
 
 
@@ -239,9 +247,9 @@ def test_solver_case(path: Path):
     backend = create_backend()
     load_case(backend, case)
     t0 = time.perf_counter()
-    result = backend.solve()
+    result = backend.solve(probe_budget_s=MAX_PROBE_S)
     elapsed = time.perf_counter() - t0
-    line = f"{path.stem}: status={result.status} dof={result.dof} solve+diagnose={result.seconds * 1000:.2f} ms probe={result.probe_seconds * 1000:.2f} ms total={elapsed * 1000:.2f} ms"
+    line = f"{path.stem}: status={result.status} dof={result.dof} solve+diagnose={result.seconds * 1000:.2f} ms probe={result.probe_seconds * 1000:.2f} ms total={elapsed * 1000:.2f} ms ({'runner' if RUNNER else 'PC'} tier, limits {MAX_SOLVE_S * 1000:.0f} ms)"
     print(line)
     with OUTPUT.open("a", encoding="utf-8") as handle:
         handle.write(line + "\n")
