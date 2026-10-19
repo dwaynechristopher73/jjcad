@@ -156,7 +156,7 @@ def test_bspline_and_text_entities():
     b = s._add(BSpline(s.new_id("bspline"), "normal", poles=[(0, 0), (10, 10), (20, 0)], knots=[0.0, 1.0], mults=[3, 3], degree=2))
     t = s._add(Text(s.new_id("text"), "normal", corner=(30, 0), opposite=(70, 10), string="JJ"))
     assert s.unconstrained_dof() == 6 + 4
-    assert not t.is_profile_edge and b.is_profile_edge  # text bounds no profile until its letters do (item 4)
+    assert t.is_profile_edge and b.is_profile_edge  # text's letters bound profiles (item 4, U18)
     assert box_select(s, (project(28, 12)[0], project(28, 12)[1], project(72, -2)[0], project(72, -2)[1]), project, crossing=False) == ["T1"]
     t.settings["angle"] = math.pi / 2
     corners = t.frame()

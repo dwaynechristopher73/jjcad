@@ -1,5 +1,5 @@
 """Closed regions of a sketch: the full planar region split (reference 2.1,
-8; no Qt, no OCCT).
+8; no Qt).
 
 Fusion shades every closed region the profile curves bound, including the
 regions that crossing curves cut out of each other (a centerline across a
@@ -7,7 +7,11 @@ rectangle gives two profiles), and a click inside a shaded region selects
 the smallest one. This module computes those regions from the profile
 edges (construction never bounds a profile, a centerline does, 2.1):
 
-1. every pairwise intersection of lines, circles and arcs is found;
+1. every pairwise intersection of the profile curves is found, for pairs
+   whose bounding boxes overlap: lines, circles and arcs analytically (as in
+   chunk 2), any pair involving another curve (an ellipse, a spline, a text
+   letter's Bezier piece) by OCCT's ``Geom2dInt_GInter`` (chunk 4 item 4,
+   the method spike D chose);
 2. each curve is split at its endpoints and intersections into sub-edges
    between *nodes* (points clustered within ``NODE_TOLERANCE``);
 3. the sub-edges form a planar graph whose faces are walked half-edge by
@@ -16,6 +20,10 @@ edges (construction never bounds a profile, a centerline does, 2.1):
 4. a counter-clockwise cycle (positive area) is a bounded region; a
    clockwise one is the outer boundary of a connected part of the graph
    and becomes a hole of the smallest region that contains it, if any.
+
+An entity enters the split through its spec (API 1.9): lines, arcs and
+circles by their own geometry, any other curve by ``EntitySpec.pieces``
+(text: its letters' lines and Bezier pieces, U18) or else its ``curve2d``.
 
 ``Region`` carries its boundary and holes as sub-edges (each a piece of one
 entity, with the entity ID, so Phase 4 can name faces after sketch edges),
@@ -28,18 +36,21 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import Any
 
 from jjcad.core.sketch.model import Arc, Circle, Line, Sketch
 
 NODE_TOLERANCE = 1e-6  # mm: points this close are one node
 PARAM_TOLERANCE = 1e-9
 ARC_SAMPLES_PER_RADIAN = 6
+CURVE_SAMPLES = 24  # per general curve piece, for the picking polygon and the area
+INTERSECTION_TOLERANCE = 1e-7  # mm, OCCT's curve-curve intersection
 
 
 @dataclass
 class SubEdge:
     entity_id: str
-    kind: str  # "line" or "arc" (a circle piece is an arc; a whole circle is an arc of 2 pi)
+    kind: str  # "line", "arc" (a circle piece is an arc; a whole circle is an arc of 2 pi) or "curve" (a piece of a Geom2d curve)
     start: tuple[float, float]
     end: tuple[float, float]
     center: tuple[float, float] | None = None
@@ -47,15 +58,31 @@ class SubEdge:
     a0: float = 0.0  # arc: start angle
     a1: float = 0.0  # arc: end angle (counter-clockwise from a0 when a1 > a0)
     index: int = 0  # the piece's order along its entity (for stable sub-edge names)
+    curve: Any = None  # "curve": the Geom2d curve in sketch millimetres
+    u0: float = 0.0  # "curve": the parameter at ``start``
+    u1: float = 0.0  # "curve": the parameter at ``end``
 
     @property
     def is_full_circle(self) -> bool:
         return self.kind == "arc" and abs(abs(self.a1 - self.a0) - 2 * math.pi) < 1e-9
 
+    @property
+    def is_loop(self) -> bool:
+        """A whole closed curve on its own (a circle, an uncut ellipse or closed spline)."""
+        return self.is_full_circle or (self.kind == "curve" and self.start == self.end)
+
+    def _value(self, u: float) -> tuple[float, float]:
+        p = self.curve.Value(u)
+        return (p.X(), p.Y())
+
     def points(self) -> list[tuple[float, float]]:
         """Sample points from start to end (ends included)."""
         if self.kind == "line":
             return [self.start, self.end]
+        if self.kind == "curve":
+            n = CURVE_SAMPLES
+            inner = [self._value(self.u0 + (self.u1 - self.u0) * i / n) for i in range(1, n)]
+            return [self.start, *inner, self.end]
         cx, cy = self.center
         sweep = self.a1 - self.a0
         n = max(4, int(abs(sweep) * ARC_SAMPLES_PER_RADIAN) + 1)
@@ -64,11 +91,21 @@ class SubEdge:
     def direction_at_start(self) -> tuple[float, float]:
         if self.kind == "line":
             return _unit(self.end[0] - self.start[0], self.end[1] - self.start[1])
+        if self.kind == "curve":
+            from OCP.gp import gp_Pnt2d, gp_Vec2d
+
+            p, v = gp_Pnt2d(), gp_Vec2d()
+            self.curve.D1(self.u0, p, v)
+            sign = 1.0 if self.u1 >= self.u0 else -1.0
+            if math.hypot(v.X(), v.Y()) > 1e-12:
+                return _unit(sign * v.X(), sign * v.Y())
+            near = self._value(self.u0 + (self.u1 - self.u0) * 1e-3)  # a cusp: the chord to a point just along
+            return _unit(near[0] - self.start[0], near[1] - self.start[1])
         sign = 1.0 if self.a1 >= self.a0 else -1.0
         return (-sign * math.sin(self.a0), sign * math.cos(self.a0))
 
     def reversed(self) -> SubEdge:
-        return SubEdge(self.entity_id, self.kind, self.end, self.start, self.center, self.radius, self.a1, self.a0, self.index)
+        return SubEdge(self.entity_id, self.kind, self.end, self.start, self.center, self.radius, self.a1, self.a0, self.index, self.curve, self.u1, self.u0)
 
 
 @dataclass
@@ -133,14 +170,67 @@ def _polygon_area(points: list[tuple[float, float]]) -> float:
     return area / 2
 
 
+GAUSS_4 = ((-0.8611363115940526, 0.3478548451374538), (-0.3399810435848563, 0.6521451548625461), (0.3399810435848563, 0.6521451548625461), (0.8611363115940526, 0.3478548451374538))
+NON_POLYNOMIAL_SPANS = 16  # an ellipse piece: 16 spans of 4-point Gauss, error far below a node
+
+
+def _spans(curve, lo: float, hi: float) -> list[tuple[float, float]]:
+    """Parameter spans on which the curve is one polynomial of degree 3 or
+    less (B-spline knot spans, halved for a higher degree; a Bezier whole),
+    so 4-point Gauss integrates x dy - y dx exactly; a conic gets fixed spans."""
+    from OCP.Geom2d import Geom2d_BezierCurve, Geom2d_BSplineCurve, Geom2d_TrimmedCurve
+
+    basis = curve
+    while isinstance(basis, Geom2d_TrimmedCurve):
+        basis = basis.BasisCurve()
+    if isinstance(basis, Geom2d_BSplineCurve):
+        knots = [basis.Knot(i) for i in range(1, basis.NbKnots() + 1)]
+        if basis.IsPeriodic():  # the knots repeat round the period; a piece may run past the last one
+            period = basis.Period()
+            knots = [k + n * period for k in knots for n in (-2, -1, 0, 1, 2)]
+        cuts = [lo] + sorted({k for k in knots if lo < k < hi}) + [hi]
+        split = 1 if basis.Degree() <= 3 else 4
+    elif isinstance(basis, Geom2d_BezierCurve):
+        cuts, split = [lo, hi], 1 if basis.Degree() <= 3 else 4
+    else:  # a conic: fine fixed spans
+        cuts, split = [lo, hi], NON_POLYNOMIAL_SPANS
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        for k in range(split):
+            out.append((a + (b - a) * k / split, a + (b - a) * (k + 1) / split))
+    return out
+
+
+def _curve_chord_area(edge: SubEdge) -> float:
+    """The signed area between a curve piece and its chord: half the integral
+    of x dy - y dx along the piece (Green), less the chord's own share."""
+    from OCP.gp import gp_Pnt2d, gp_Vec2d
+
+    lo, hi = min(edge.u0, edge.u1), max(edge.u0, edge.u1)
+    p, v = gp_Pnt2d(), gp_Vec2d()
+    total = 0.0
+    for a, b in _spans(edge.curve, lo, hi):
+        half, mid = (b - a) / 2, (a + b) / 2
+        for x, w in GAUSS_4:
+            edge.curve.D1(mid + half * x, p, v)
+            total += w * half * (p.X() * v.Y() - p.Y() * v.X())
+    if edge.u1 < edge.u0:
+        total = -total
+    (xs, ys), (xe, ye) = edge.start, edge.end
+    return total / 2 - (xs * ye - xe * ys) / 2
+
+
 def _cycle_area(sub_edges: list[SubEdge]) -> float:
-    """Exact signed area of a cycle: the polygon through the sub-edge ends
-    plus the circular segment each arc bulges by (positive counter-clockwise)."""
+    """Signed area of a cycle: the polygon through the sub-edge ends plus the
+    circular segment each arc bulges by and the area between each general
+    curve piece and its chord (both exact); positive counter-clockwise."""
     area = _polygon_area([edge.start for edge in sub_edges])
     for edge in sub_edges:
         if edge.kind == "arc":
             sweep = edge.a1 - edge.a0
             area += edge.radius * edge.radius / 2 * (sweep - math.sin(sweep))
+        elif edge.kind == "curve":
+            area += _curve_chord_area(edge)
     return area
 
 
@@ -158,10 +248,116 @@ def _point_in_polygon(point: tuple[float, float], polygon: list[tuple[float, flo
     return inside
 
 
+# -- the curves of the split ---------------------------------------------------------------------
+
+
+@dataclass
+class _Curve:
+    """One curve of the split: a line, circle or arc held analytically, or a
+    piece of a ``Geom2d`` curve (``kind`` "curve") between ``u0`` and ``u1``."""
+
+    entity_id: str
+    kind: str  # "line", "circle", "arc", "curve"
+    start: tuple[float, float] = (0.0, 0.0)
+    end: tuple[float, float] = (0.0, 0.0)
+    center: tuple[float, float] = (0.0, 0.0)
+    radius: float = 0.0
+    a0: float = 0.0
+    a1: float = 0.0  # arc: a1 > a0
+    geom: Any = None  # "curve": the Geom2d curve; the others build theirs on demand for OCCT intersections
+    u0: float = 0.0
+    u1: float = 0.0
+    periodic: bool = False
+    box: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    cuts: list = field(default_factory=list)  # points (line, circle, arc) or parameters ("curve")
+
+    def occt(self) -> Any:
+        if self.geom is None:
+            from OCP.GCE2d import GCE2d_MakeSegment
+            from OCP.Geom2d import Geom2d_Circle, Geom2d_TrimmedCurve
+            from OCP.gp import gp_Ax2d, gp_Dir2d, gp_Pnt2d
+
+            if self.kind == "line":
+                self.geom = GCE2d_MakeSegment(gp_Pnt2d(*self.start), gp_Pnt2d(*self.end)).Value()
+            else:
+                circle = Geom2d_Circle(gp_Ax2d(gp_Pnt2d(*self.center), gp_Dir2d(1.0, 0.0)), self.radius)
+                self.geom = circle if self.kind == "circle" else Geom2d_TrimmedCurve(circle, self.a0, self.a1)
+        return self.geom
+
+
+def _analytic_box(c: _Curve) -> tuple[float, float, float, float]:
+    if c.kind == "line":
+        return (min(c.start[0], c.end[0]), min(c.start[1], c.end[1]), max(c.start[0], c.end[0]), max(c.start[1], c.end[1]))
+    (cx, cy), r = c.center, c.radius
+    return (cx - r, cy - r, cx + r, cy + r)
+
+
+def _occt_box(geom, u0: float, u1: float) -> tuple[float, float, float, float]:
+    from OCP.Bnd import Bnd_Box2d
+    from OCP.BndLib import BndLib_Add2dCurve
+
+    box = Bnd_Box2d()
+    BndLib_Add2dCurve.Add_s(geom, u0, u1, 0.0, box)
+    x0, y0, x1, y1 = box.Get()
+    return (x0, y0, x1, y1)
+
+
+def _piece_curve(entity_id: str, geom) -> _Curve:
+    """A Geom2d piece: a straight one becomes a line (analytic intersections), any other a "curve"."""
+    from OCP.Geom2dAdaptor import Geom2dAdaptor_Curve
+    from OCP.GeomAbs import GeomAbs_CurveType
+
+    adaptor = Geom2dAdaptor_Curve(geom)
+    u0, u1 = adaptor.FirstParameter(), adaptor.LastParameter()
+    if adaptor.GetType() == GeomAbs_CurveType.GeomAbs_Line:
+        p0, p1 = geom.Value(u0), geom.Value(u1)
+        c = _Curve(entity_id, "line", start=(p0.X(), p0.Y()), end=(p1.X(), p1.Y()))
+        c.box = _analytic_box(c)
+        return c
+    periodic = bool(geom.IsPeriodic()) and abs((u1 - u0) - geom.Period()) < 1e-9
+    p0, p1 = geom.Value(u0), geom.Value(u1)
+    c = _Curve(entity_id, "curve", start=(p0.X(), p0.Y()), end=(p1.X(), p1.Y()), geom=geom, u0=u0, u1=u1, periodic=periodic)
+    c.box = _occt_box(geom, u0, u1)
+    return c
+
+
+def _profile_curves(sketch: Sketch) -> list[_Curve]:
+    from jjcad.core.sketch.entity_types import spec_of
+
+    out: list[_Curve] = []
+    for entity in sketch.entities.values():
+        if not entity.is_profile_edge:
+            continue
+        if isinstance(entity, Line):
+            c = _Curve(entity.id, "line", start=entity.start, end=entity.end)
+        elif isinstance(entity, Circle):
+            c = _Curve(entity.id, "circle", center=entity.center, radius=entity.radius, a0=0.0, a1=2 * math.pi)
+        elif isinstance(entity, Arc):
+            a0, a1 = entity.start_angle, entity.end_angle
+            if a1 < a0:
+                a1 += 2 * math.pi
+            c = _Curve(entity.id, "arc", center=entity.center, radius=entity.radius, a0=a0, a1=a1)
+        else:
+            spec = spec_of(entity)
+            if spec.pieces is not None:
+                geoms = spec.pieces(entity)
+            elif spec.curve2d is not None:
+                geoms = [spec.curve2d(entity)]
+            else:
+                geoms = []
+            out.extend(_piece_curve(entity.id, g) for g in geoms)
+            continue
+        c.box = _analytic_box(c)
+        out.append(c)
+    return out
+
+
 # -- intersections -----------------------------------------------------------------------------
 
 
 def _circle_params(entity) -> tuple[tuple[float, float], float, float, float]:
+    if isinstance(entity, _Curve):
+        return entity.center, entity.radius, entity.a0, entity.a1
     if isinstance(entity, Circle):
         return entity.center, entity.radius, 0.0, 2 * math.pi
     a0, a1 = entity.start_angle, entity.end_angle
@@ -170,7 +366,7 @@ def _circle_params(entity) -> tuple[tuple[float, float], float, float, float]:
     return entity.center, entity.radius, a0, a1
 
 
-def _line_line(a: Line, b: Line) -> list[tuple[float, float]]:
+def _line_line(a, b) -> list[tuple[float, float]]:
     (x1, y1), (x2, y2) = a.start, a.end
     (x3, y3), (x4, y4) = b.start, b.end
     denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
@@ -183,7 +379,7 @@ def _line_line(a: Line, b: Line) -> list[tuple[float, float]]:
     return []
 
 
-def _line_circle(line: Line, curve) -> list[tuple[float, float]]:
+def _line_circle(line, curve) -> list[tuple[float, float]]:
     (cx, cy), r, a0, a1 = _circle_params(curve)
     (x1, y1), (x2, y2) = line.start, line.end
     dx, dy = x2 - x1, y2 - y1
@@ -224,15 +420,69 @@ def _circle_circle(a, b) -> list[tuple[float, float]]:
     return out
 
 
+def _is_line(c) -> bool:
+    return c.kind == "line" if isinstance(c, _Curve) else isinstance(c, Line)
+
+
 def intersections(a, b) -> list[tuple[float, float]]:
-    """Points where two profile curves meet (ends included when they touch)."""
-    if isinstance(a, Line) and isinstance(b, Line):
+    """Points where two lines, circles or arcs meet (ends included when they touch)."""
+    if _is_line(a) and _is_line(b):
         return _line_line(a, b)
-    if isinstance(a, Line):
+    if _is_line(a):
         return _line_circle(a, b)
-    if isinstance(b, Line):
+    if _is_line(b):
         return _line_circle(b, a)
     return _circle_circle(a, b)
+
+
+def _occt_intersections(a: _Curve, b: _Curve) -> list[tuple[tuple[float, float], float, float]]:
+    """(point, parameter on a, parameter on b) where two curves meet, by OCCT."""
+    from OCP.Geom2dAdaptor import Geom2dAdaptor_Curve
+    from OCP.Geom2dInt import Geom2dInt_GInter
+
+    found = Geom2dInt_GInter(Geom2dAdaptor_Curve(a.occt()), Geom2dAdaptor_Curve(b.occt()), INTERSECTION_TOLERANCE, INTERSECTION_TOLERANCE)
+    out = []
+    if not found.IsDone():
+        return out
+    for k in range(1, found.NbPoints() + 1):
+        point = found.Point(k)
+        value = point.Value()
+        out.append(((value.X(), value.Y()), point.ParamOnFirst(), point.ParamOnSecond()))
+    for k in range(1, found.NbSegments() + 1):  # an overlap: its two ends cut both curves
+        segment = found.Segment(k)
+        for has, get in ((segment.HasFirstPoint, segment.FirstPoint), (segment.HasLastPoint, segment.LastPoint)):
+            if has():
+                point = get()
+                value = point.Value()
+                out.append(((value.X(), value.Y()), point.ParamOnFirst(), point.ParamOnSecond()))
+    return out
+
+
+def _boxes_touch(a: _Curve, b: _Curve) -> bool:
+    t = NODE_TOLERANCE
+    return a.box[0] <= b.box[2] + t and b.box[0] <= a.box[2] + t and a.box[1] <= b.box[3] + t and b.box[1] <= a.box[3] + t
+
+
+def _cut_all(curves: list[_Curve]) -> None:
+    """Record every intersection on both curves, pairs found by a sweep over the boxes' x ranges."""
+    order = sorted(range(len(curves)), key=lambda i: curves[i].box[0])
+    active: list[int] = []
+    for i in order:
+        a = curves[i]
+        active = [j for j in active if curves[j].box[2] + NODE_TOLERANCE >= a.box[0]]
+        for j in active:
+            b = curves[j]
+            if not _boxes_touch(a, b):
+                continue
+            if a.kind != "curve" and b.kind != "curve":
+                for point in intersections(a, b):
+                    a.cuts.append(point)
+                    b.cuts.append(point)
+                continue
+            for point, ua, ub in _occt_intersections(a, b):
+                a.cuts.append(ua if a.kind == "curve" else point)
+                b.cuts.append(ub if b.kind == "curve" else point)
+        active.append(i)
 
 
 # -- the planar graph ---------------------------------------------------------------------------
@@ -260,61 +510,112 @@ class _Nodes:
         return index
 
 
+def _split_line(curve: _Curve, nodes: _Nodes, first_index: int) -> list[SubEdge]:
+    (x0, y0), (x1, y1) = curve.start, curve.end
+    length2 = (x1 - x0) ** 2 + (y1 - y0) ** 2
+    params = {0.0, 1.0}
+    for px, py in curve.cuts:
+        t = ((px - x0) * (x1 - x0) + (py - y0) * (y1 - y0)) / length2 if length2 else 0.0
+        params.add(min(1.0, max(0.0, t)))
+    ordered = sorted(params)
+    pieces = [(ordered[i], ordered[i + 1]) for i in range(len(ordered) - 1) if ordered[i + 1] - ordered[i] > PARAM_TOLERANCE]
+    out = []
+    for index, (t0, t1) in enumerate(pieces):
+        p0 = (x0 + t0 * (x1 - x0), y0 + t0 * (y1 - y0))
+        p1 = (x0 + t1 * (x1 - x0), y0 + t1 * (y1 - y0))
+        p0, p1 = nodes.points[nodes.get(p0)], nodes.points[nodes.get(p1)]
+        if math.dist(p0, p1) > NODE_TOLERANCE:
+            out.append(SubEdge(curve.entity_id, "line", p0, p1, index=first_index + index))
+    return out
+
+
+def _split_circular(curve: _Curve, nodes: _Nodes, first_index: int) -> list[SubEdge]:
+    (cx, cy), r, a0, a1 = curve.center, curve.radius, curve.a0, curve.a1
+    full = curve.kind == "circle"
+    angles = set()
+    for px, py in curve.cuts:
+        angle = math.atan2(py - cy, px - cx)
+        if full:
+            angles.add(_norm_angle(angle))
+        else:
+            rel = _norm_angle(angle - a0)
+            if rel <= a1 - a0 + 1e-9:
+                angles.add(a0 + min(rel, a1 - a0))
+    if full:
+        if not angles:
+            node = nodes.points[nodes.get((cx + r, cy))]
+            return [SubEdge(curve.entity_id, "arc", node, node, (cx, cy), r, 0.0, 2 * math.pi, first_index)]
+        ordered = sorted(angles)
+        ordered.append(ordered[0] + 2 * math.pi)
+    else:
+        angles.update({a0, a1})
+        ordered = sorted(angles)
+    out = []
+    index = first_index
+    for k in range(len(ordered) - 1):
+        b0, b1 = ordered[k], ordered[k + 1]
+        if b1 - b0 <= 1e-9:
+            continue
+        p0 = nodes.points[nodes.get((cx + r * math.cos(b0), cy + r * math.sin(b0)))]
+        p1 = nodes.points[nodes.get((cx + r * math.cos(b1), cy + r * math.sin(b1)))]
+        out.append(SubEdge(curve.entity_id, "arc", p0, p1, (cx, cy), r, b0, b1, index))
+        index += 1
+    return out
+
+
+def _split_general(curve: _Curve, nodes: _Nodes, first_index: int) -> list[SubEdge]:
+    geom, u0, u1 = curve.geom, curve.u0, curve.u1
+
+    def at(u: float) -> tuple[float, float]:
+        p = geom.Value(u)
+        return (p.X(), p.Y())
+
+    if curve.periodic:
+        period = u1 - u0
+        params = sorted({u0 + ((u - u0) % period) for u in curve.cuts})
+        if not params:
+            node = nodes.points[nodes.get(curve.start)]
+            return [SubEdge(curve.entity_id, "curve", node, node, index=first_index, curve=geom, u0=u0, u1=u1)]
+        params.append(params[0] + period)
+    else:
+        params = sorted({u0, u1, *(min(u1, max(u0, u)) for u in curve.cuts)})
+    kept = [params[0]]
+    for u in params[1:-1]:  # cuts closer than a node are one cut
+        if math.dist(at(u), at(kept[-1])) > NODE_TOLERANCE:
+            kept.append(u)
+    if len(kept) > 1 and math.dist(at(params[-1]), at(kept[-1])) <= NODE_TOLERANCE:
+        kept[-1] = params[-1]  # a cut at the end is the end
+    else:
+        kept.append(params[-1])
+    out = []
+    index = first_index
+    for b0, b1 in zip(kept, kept[1:]):
+        if b1 - b0 <= PARAM_TOLERANCE:
+            continue
+        p0, p1 = nodes.points[nodes.get(at(b0))], nodes.points[nodes.get(at(b1))]
+        if p0 == p1 and math.dist(at((b0 + b1) / 2), p0) <= NODE_TOLERANCE:
+            continue  # no length
+        out.append(SubEdge(curve.entity_id, "curve", p0, p1, index=index, curve=geom, u0=b0, u1=b1))
+        index += 1
+    return out
+
+
 def _split(sketch: Sketch, nodes: _Nodes) -> list[SubEdge]:
     """Every profile curve cut at its intersections with the others."""
-    curves = [e for e in sketch.entities.values() if e.is_profile_edge and isinstance(e, (Line, Circle, Arc))]
-    cuts: dict[str, list[tuple[float, float]]] = {c.id: [] for c in curves}
-    for i, a in enumerate(curves):
-        for b in curves[i + 1:]:
-            for point in intersections(a, b):
-                cuts[a.id].append(point)
-                cuts[b.id].append(point)
+    curves = _profile_curves(sketch)
+    _cut_all(curves)
     out: list[SubEdge] = []
+    next_index: dict[str, int] = {}  # an entity with several curves (text) numbers its pieces on from one curve to the next
     for curve in curves:
-        if isinstance(curve, Line):
-            (x0, y0), (x1, y1) = curve.start, curve.end
-            length2 = (x1 - x0) ** 2 + (y1 - y0) ** 2
-            params = {0.0, 1.0}
-            for px, py in cuts[curve.id]:
-                t = ((px - x0) * (x1 - x0) + (py - y0) * (y1 - y0)) / length2 if length2 else 0.0
-                params.add(min(1.0, max(0.0, t)))
-            ordered = sorted(params)
-            pieces = [(ordered[i], ordered[i + 1]) for i in range(len(ordered) - 1) if ordered[i + 1] - ordered[i] > PARAM_TOLERANCE]
-            for index, (t0, t1) in enumerate(pieces):
-                p0 = (x0 + t0 * (x1 - x0), y0 + t0 * (y1 - y0))
-                p1 = (x0 + t1 * (x1 - x0), y0 + t1 * (y1 - y0))
-                p0, p1 = nodes.points[nodes.get(p0)], nodes.points[nodes.get(p1)]
-                if math.dist(p0, p1) > NODE_TOLERANCE:
-                    out.append(SubEdge(curve.id, "line", p0, p1, index=index))
-            continue
-        (cx, cy), r, a0, a1 = _circle_params(curve)
-        angles = set()
-        for px, py in cuts[curve.id]:
-            angle = math.atan2(py - cy, px - cx)
-            if isinstance(curve, Circle):
-                angles.add(_norm_angle(angle))
-            else:
-                rel = _norm_angle(angle - a0)
-                if rel <= a1 - a0 + 1e-9:
-                    angles.add(a0 + min(rel, a1 - a0))
-        if isinstance(curve, Circle):
-            if not angles:
-                start = (cx + r, cy)
-                node = nodes.points[nodes.get(start)]
-                out.append(SubEdge(curve.id, "arc", node, node, (cx, cy), r, 0.0, 2 * math.pi, 0))
-                continue
-            ordered = sorted(angles)
-            ordered.append(ordered[0] + 2 * math.pi)
+        first = next_index.get(curve.entity_id, 0)
+        if curve.kind == "line":
+            pieces = _split_line(curve, nodes, first)
+        elif curve.kind == "curve":
+            pieces = _split_general(curve, nodes, first)
         else:
-            angles.update({a0, a1})
-            ordered = sorted(angles)
-        for index in range(len(ordered) - 1):
-            b0, b1 = ordered[index], ordered[index + 1]
-            if b1 - b0 <= 1e-9:
-                continue
-            p0 = nodes.points[nodes.get((cx + r * math.cos(b0), cy + r * math.sin(b0)))]
-            p1 = nodes.points[nodes.get((cx + r * math.cos(b1), cy + r * math.sin(b1)))]
-            out.append(SubEdge(curve.id, "arc", p0, p1, (cx, cy), r, b0, b1, index))
+            pieces = _split_circular(curve, nodes, first)
+        out.extend(pieces)
+        next_index[curve.entity_id] = max([first - 1, *(p.index for p in pieces)]) + 1
     return out
 
 
@@ -380,10 +681,10 @@ def regions(sketch: Sketch) -> list[Region]:
             current = nxt
         cycles.append(cycle)
     bounded: list[Region] = []
-    outer_cycles: list[tuple[list[tuple[float, float]], list[SubEdge]]] = []
+    outer_cycles: list[tuple[list[tuple[float, float]], list[SubEdge], float]] = []
     for cycle in cycles:
         sub_edges = [half[i][0] for i in cycle]
-        if len(cycle) == 2 and twin[cycle[0]] == cycle[1] and not sub_edges[0].is_full_circle:
+        if len(cycle) == 2 and twin[cycle[0]] == cycle[1] and not sub_edges[0].is_loop:
             continue  # out and back along one dangling edge: no area
         polygon: list[tuple[float, float]] = []
         for edge in sub_edges:
@@ -394,13 +695,14 @@ def regions(sketch: Sketch) -> list[Region]:
         if area > 0:
             bounded.append(Region(sub_edges, [], polygon, [], area))
         else:
-            outer_cycles.append((polygon, sub_edges))
+            outer_cycles.append((polygon, sub_edges, -area))
     bounded.sort(key=lambda r: r.area)
-    # a clockwise cycle lying inside a bounded region is a hole in the smallest region containing it
-    for polygon, sub_edges in outer_cycles:
+    # a clockwise cycle lying inside a bounded region is a hole in the smallest region containing it;
+    # the region it is the other side of has the same area (up to rounding), so "larger" has a margin
+    for polygon, sub_edges, hole_area in outer_cycles:
         probe = polygon[0]
         for region in bounded:
-            if region.contains(probe) and not any(_point_in_polygon(p, polygon) for p in region.polygon[:1]) and region.area > abs(_cycle_area(sub_edges)):
+            if region.area > hole_area * (1 + 1e-9) + 1e-9 and region.contains(probe) and not any(_point_in_polygon(p, polygon) for p in region.polygon[:1]):
                 region.hole_polygons.append(polygon)
                 region.holes.append(sub_edges)  # the clockwise walk round the hole, for the face's inner wire
                 break

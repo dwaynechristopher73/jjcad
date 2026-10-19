@@ -51,6 +51,7 @@ class EntitySpec:
     bounds_profiles: bool = True  # False: drawn and picked, but never part of a profile (text's frame)
     ends: Callable[[Entity], tuple[str, ...]] | None = None  # per-entity end roles (a spline's last fit point; none when closed)
     is_closed: Callable[[Entity], bool] | None = None  # per-entity closedness (a closed spline)
+    pieces: Callable[[Entity], list[Any]] | None = None  # the Geom2d curves the region split cuts (text: its letters); None: [curve2d]
 
     def ref(self, entity_id: str, role: str) -> str:
         return entity_id if not role else f"{entity_id}.{role}"

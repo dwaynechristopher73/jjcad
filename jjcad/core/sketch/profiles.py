@@ -366,6 +366,16 @@ class _PieceEdges:
         v0, v1 = self.vertex(edge.start), self.vertex(edge.end)
         if edge.kind == "line":
             return BRepBuilderAPI_MakeEdge(v0, v1).Edge()
+        if edge.kind == "curve":
+            from OCP.Geom2d import Geom2d_TrimmedCurve
+            from OCP.GeomAPI import GeomAPI
+
+            lo, hi = min(edge.u0, edge.u1), max(edge.u0, edge.u1)
+            curve = GeomAPI.To3d_s(Geom2d_TrimmedCurve(edge.curve, lo, hi), plane.gp_plane())
+            if edge.is_loop:
+                return BRepBuilderAPI_MakeEdge(curve, v0, v0).Edge()
+            first, last = (v0, v1) if edge.u0 <= edge.u1 else (v1, v0)  # the vertex at the lower parameter first
+            return BRepBuilderAPI_MakeEdge(curve, first, last).Edge()
         cx, cy = edge.center
         if edge.is_full_circle:
             axis = gp_Ax2(plane.pnt(cx, cy), gp_Dir(*plane.normal), gp_Dir(*plane.x_dir))

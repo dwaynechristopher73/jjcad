@@ -13,12 +13,16 @@ frame corners in the solver, its letters built from the font (item 4).
 
 from __future__ import annotations
 
+import functools
+import logging
 import math
 from typing import Any
 
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.entity_types import EntitySpec
 from jjcad.core.sketch.model import TEXT_DEFAULTS, BSpline, Ellipse, Entity, SketchError, Spline, Text
+
+log = logging.getLogger(__name__)
 
 ELLIPSE_SAMPLES = 64
 
@@ -166,7 +170,7 @@ def _text_out(backend, e: Text) -> None:
 
 
 def _frame_edge(e: Text, plane) -> Any:
-    """The frame as a closed wire (item 4 replaces it with the letters)."""
+    """The frame as a closed wire: drawn for an empty string, or when the letters cannot be built."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakePolygon
 
     corners = e.frame()
@@ -175,11 +179,86 @@ def _frame_edge(e: Text, plane) -> Any:
     return BRepBuilderAPI_MakePolygon(*(plane.pnt(*c) for c in corners), True).Wire()
 
 
+def _text_key(e: Text) -> tuple:
+    s = {**TEXT_DEFAULTS, **e.settings}
+    return (e.string, s["font"], float(s["height"]), bool(s["bold"]), bool(s["italic"]), float(s["spacing"]), bool(s["flip_h"]), bool(s["flip_v"]), str(s["h_align"]), str(s["v_align"]), float(s["angle"]), tuple(e.corner), tuple(e.opposite))
+
+
+@functools.lru_cache(maxsize=64)
+def _placed_letters(key: tuple) -> tuple:
+    """The letters as trimmed Geom2d curves in sketch millimetres, laid out in the frame (cached: the display asks every frame)."""
+    from jjcad.kernel import text as kernel_text
+
+    string, font, height, bold, italic, spacing, flip_h, flip_v, h_align, v_align, angle, corner, opposite = key
+    if not string.strip():
+        return ()
+    try:
+        letters = kernel_text.letters(string, font, height, bold, italic, spacing)
+    except kernel_text.TextError as exc:
+        raise SketchError(str(exc)) from None
+    ux, uy = math.cos(angle), math.sin(angle)
+    vx, vy = -uy, ux
+    dx, dy = opposite[0] - corner[0], opposite[1] - corner[1]
+    w, h = dx * ux + dy * uy, dx * vx + dy * vy
+    ox, oy = min(0.0, w), min(0.0, h)  # the frame's lower-left corner in its own axes
+    origin = (corner[0] + ox * ux + oy * vx, corner[1] + ox * uy + oy * vy)
+    matrices = kernel_text.layout_matrix(letters, origin, angle, abs(w), abs(h), h_align, v_align, flip_h, flip_v)
+    return tuple(kernel_text.placed_pieces(letters, matrices))
+
+
+def text_pieces(e: Text) -> list[Any]:
+    """The letters' curves (U18: they bound profiles); raises ``SketchError`` in plain English for a missing font or letter."""
+    return list(_placed_letters(_text_key(e)))
+
+
+def text_problem(e: Text) -> str | None:
+    """Why the letters cannot be built, or None."""
+    try:
+        text_pieces(e)
+    except SketchError as exc:
+        return str(exc)
+    return None
+
+
+def _text_edge(e: Text, plane) -> Any:
+    """The letters as one compound of edges on the plane; the frame when the
+    string is empty or the letters cannot be built (a font missing on this
+    PC: the sketch still opens, the frame shows where the text is)."""
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+    from OCP.GeomAPI import GeomAPI
+    from OCP.TopoDS import TopoDS_Compound
+
+    try:
+        pieces = text_pieces(e)
+    except SketchError as exc:
+        log.warning("%s: %s; its frame is drawn instead", e.id, exc)
+        pieces = []
+    if not pieces:
+        return _frame_edge(e, plane)
+    builder = BRep_Builder()
+    compound = TopoDS_Compound()
+    builder.MakeCompound(compound)
+    surface = plane.gp_plane()
+    for piece in pieces:
+        builder.Add(compound, BRepBuilderAPI_MakeEdge(GeomAPI.To3d_s(piece, surface)).Edge())
+    return compound
+
+
+def _text_pieces_or_none(e: Text) -> list[Any]:
+    """For the region split: no letters (and a log line) when they cannot be built."""
+    try:
+        return text_pieces(e)
+    except SketchError as exc:
+        log.warning("%s: %s; it bounds no profile", e.id, exc)
+        return []
+
+
 TEXT = EntitySpec(
     "text", "T", Text, ("corner", "opposite"), 4, _text_from,
     add_to_solver=lambda backend, e: backend.add_point_set(e.id, "text", {"corner": e.corner, "opposite": e.opposite}),
-    read_from_solver=_text_out, sample=lambda e: [*e.frame(), e.frame()[0]], make_edge=_frame_edge, curve2d=None,
-    noun="text", bounds_profiles=False, role_names={"corner": "corner", "opposite": "opposite corner"},
+    read_from_solver=_text_out, sample=lambda e: [*e.frame(), e.frame()[0]], make_edge=_text_edge, curve2d=None,
+    noun="text", role_names={"corner": "corner", "opposite": "opposite corner"}, pieces=_text_pieces_or_none,
 )
 
 CURVE_SPECS: dict[str, EntitySpec] = {s.type: s for s in (ELLIPSE, SPLINE, BSPLINE, TEXT)}
