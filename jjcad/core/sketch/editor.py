@@ -51,6 +51,8 @@ from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_na
 from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.model import Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
+from jjcad.core.sketch.snaps import SnapContext
+from jjcad.core.sketch.snaps import build_context as build_snap_context
 from jjcad.core.sketch.solve import SolveReport, solve_sketch, word_report
 from jjcad.core.units import format_length
 
@@ -95,6 +97,8 @@ class SketchEditor:
         self.regions: list[Any] = []  # core.sketch.regions.Region, smallest first (the profiles)
         self.region_faces: list[Any] = []  # the OCCT face of each region, same order
         self._listeners: list[Callable[[str], None]] = []
+        self._snap_context: SnapContext | None = None
+        self.snap_context_builds = 0  # how often the snap tables were built (once per commit; the tests read it)
         session.subscribe(self._on_session_event)
         self._refresh_regions()
 
@@ -117,8 +121,19 @@ class SketchEditor:
     def unsubscribe(self, callback: Callable[[str], None]) -> None:
         self._listeners = [c for c in self._listeners if c != callback]
 
+    def snap_context(self) -> SnapContext:
+        """The snap finders' tables for the working copy (``core.sketch.snaps``):
+        built on first use after a change of the sketch (a commit, undo, redo,
+        a refused edit) and kept for every cursor move until the next one."""
+        if self._snap_context is None or self._snap_context.sketch is not self.sketch:
+            self._snap_context = build_snap_context(self.sketch)
+            self.snap_context_builds += 1
+        return self._snap_context
+
     def notify(self, event: str) -> None:
         """``"sketch"`` (geometry or report changed), ``"selection"``, ``"hover"``, ``"tool"``, ``"preview"``."""
+        if event == "sketch":
+            self._snap_context = None  # the geometry changed: the next snap query rebuilds the tables
         for callback in list(self._listeners):
             callback(event)
 

@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from jjcad.core.sketch.badges import tool_pictogram
 from jjcad.core.sketch.constraints import ConstraintSpec, kind_of
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.plugins.sketch.tools import CLICK_SLOP, SketchTool
@@ -61,6 +62,7 @@ class ConstraintTool(SketchTool):
     def move(self, event) -> bool:
         super().move(event)
         self.editor.set_hover(self._pick(event))
+        self.changed()  # the pictogram follows the cursor
         return True
 
     def release(self, event) -> bool:
@@ -109,7 +111,11 @@ class ConstraintTool(SketchTool):
         self.cancel()
 
     def preview_items(self) -> list[tuple]:
-        return []
+        """The tool's pictogram beside the cursor while it runs (reference 9.1: "cursor shows the tool's pictogram")."""
+        name = tool_pictogram(self.spec.type)
+        if not name or self.cursor_raw is None:
+            return []
+        return [("glyph", name, False, self.cursor_xy)]
 
 
 def constraint_tool_factory(spec: ConstraintSpec):

@@ -66,7 +66,7 @@ class Snap:
     group: str = "object"
     rank: int = 0  # within a group, lower wins before distance
     lines: tuple[tuple[Point2, Point2], ...] = ()  # dashed tracking lines (sketch mm)
-    glyph: str = ""  # the badge pictogram shown beside the cursor (item 7)
+    glyph: str = ""  # the badge pictogram shown beside the cursor (a name in badges.BADGE_NAMES; "hv" turns for a vertical snap)
 
 
 @dataclass
@@ -394,13 +394,13 @@ def find_alignment(context: SnapContext, query: SnapQuery) -> list[Snap]:
     if best_h is not None and best_v is not None and best_h[1] != best_v[1]:
         point = (best_v[2][0], best_h[2][1])
         return [Snap("tracking", point, refs=(best_h[1], best_v[1]), pixels=math.dist(point, query.point) / query.mm_per_px, group="tracking",
-                     lines=((best_h[2], point), (best_v[2], point)), glyph="horizontal")]
+                     lines=((best_h[2], point), (best_v[2], point)), glyph="hv")]
     if best_h is not None:
         point = (px, best_h[2][1])
-        return [Snap("horizontal", point, refs=(best_h[1],), pixels=best_h[0] / query.mm_per_px, group="tracking", lines=((best_h[2], point),), glyph="horizontal")]
+        return [Snap("horizontal", point, refs=(best_h[1],), pixels=best_h[0] / query.mm_per_px, group="tracking", lines=((best_h[2], point),), glyph="hv")]
     if best_v is not None:
         point = (best_v[2][0], py)
-        return [Snap("vertical", point, refs=(best_v[1],), pixels=best_v[0] / query.mm_per_px, group="tracking", lines=((best_v[2], point),), glyph="vertical")]
+        return [Snap("vertical", point, refs=(best_v[1],), pixels=best_v[0] / query.mm_per_px, group="tracking", lines=((best_v[2], point),), glyph="hv")]
     return []
 
 

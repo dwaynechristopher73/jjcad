@@ -21,6 +21,16 @@ named by a failed solve the conflict red. ``dimension_boxes`` are the text
 rectangles the picker, the probe and the tests use; Show Dimensions off
 draws none. The chunk 3 spike measured 1.1 ms of paint for 50 labels and
 7.5 ms for 400 on this PC (``last_dimension_paint_s`` keeps the figure).
+
+Inference on screen (chunk 4 item 7; reference 2.3, 3, 9.1, 9.3, U25): the
+running tool's ``snap_marker`` (a square on a point, a triangle on a
+midpoint, an X on an intersection, a circle on a curve), its dashed
+``tracking`` lines and the ``glyph`` beside the cursor (the badge
+pictogram of the constraint the click will write, or a constraint tool's
+own pictogram), all in the blue-cyan ``SKETCH_INFERENCE``, drawn over the
+rubber band. Any registered entity type in the rubber band is drawn from
+its spec's polyline (``entity``, API 1.9); a spline's interior fit points
+are grey dots while the sketch is edited.
 """
 
 from __future__ import annotations
@@ -36,13 +46,16 @@ from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.badges import BADGE_SIZE, badge_rects
 from jjcad.core.sketch.dimension_display import ARROW_HALF_WIDTH, ARROW_LENGTH, TEXT_PADDING, DimensionLayout, SYMBOLS, builtin_spec, label_text, layout_dimension, value_text
+from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import SketchError
 from jjcad.ui import theme
 
 log = logging.getLogger(__name__)
 
 CHECK_RADIUS = 9
-SNAP_SIZE = 8
+SNAP_SIZE = 10  # the snap marker, pixels across
+GLYPH_OFFSET = (16.0, -16.0)  # the inference glyph's centre from the cursor: above right, clear of the pointer and of the value boxes below right
+FIT_POINT_RADIUS = 2.5
 TANGENT_MARK = 4.0  # the X at a tangent point, half size
 
 
@@ -57,6 +70,8 @@ class SketchPainter:
         self.external_boxes: dict[tuple[str, str], QRectF] = {}  # (sketch name, dimension ID) -> text rectangle, outside a sketch (10.2)
         self.layouts: dict[str, DimensionLayout] = {}  # dimension ID -> the drawing of the last paint
         self.preview_box: QRectF | None = None  # the text rectangle of the dimension being placed, last frame (tests)
+        self.glyph_rect: QRectF | None = None  # the inference or tool pictogram beside the cursor, last frame (tests, the probe)
+        self.marker_rect: QRectF | None = None  # the snap marker, last frame
         self.last_dimension_paint_s = 0.0  # the dimension paint of the last frame (the timing test)
         self._font: QFont | None = None
         session.subscribe(self._on_session_event)
@@ -138,6 +153,8 @@ class SketchPainter:
         if tool is not None and tool.preview_items():
             return True
         if self.dimensions_shown() and editor.sketch.dimensions:
+            return True
+        if self.fit_points(editor):
             return True
         return self.badges_shown() and any(c.badge and c.type not in ("fix",) and not (c.type == "coincident" and all(editor.sketch.is_point_ref(r) for r in c.refs)) for c in editor.sketch.constraints.values())
 
@@ -294,16 +311,21 @@ class SketchPainter:
             self._paint_external(painter)
             return
         self.external_boxes = {}
+        self._paint_fit_points(painter, editor)
         self._paint_badges(painter, editor)
         self._paint_dimensions(painter, editor)
         tool = getattr(editor, "tool", None)
         self.preview_box = None
+        self.glyph_rect = None
+        self.marker_rect = None
         if tool is None:
             return
         plane = tool.plane
         colour = QColor(*theme.SKETCH_UNDER)
+        inference = QColor(*theme.SKETCH_INFERENCE)
         painter.setPen(QPen(colour, 1.5))
         painter.setBrush(Qt.BrushStyle.NoBrush)
+        overlay_items = []  # markers, tracking lines and glyphs go over the rubber band
         for item in tool.preview_items():
             kind = item[0]
             if kind == "dimension":  # a dimension being placed (chunk 3 item 7): the Dimension object, drawn in the preview colour
@@ -314,17 +336,108 @@ class SketchPainter:
                     painter.setPen(QPen(colour, 1.5))
             elif kind == "line":
                 painter.drawLine(self.to_screen(plane, *item[1]), self.to_screen(plane, *item[2]))
+            elif kind == "dashed_line":  # construction in the rubber band (a Center Rectangle's diagonals)
+                pen = QPen(colour, 1.5)
+                pen.setStyle(Qt.PenStyle.DashLine)
+                painter.setPen(pen)
+                painter.drawLine(self.to_screen(plane, *item[1]), self.to_screen(plane, *item[2]))
+                painter.setPen(QPen(colour, 1.5))
             elif kind == "circle":
                 self._draw_arc(painter, plane, item[1], item[2], 0.0, 2 * math.pi)
             elif kind == "arc":
                 self._draw_arc(painter, plane, item[1], item[2], item[3], item[4])
-            elif kind == "snap":
+            elif kind == "entity":  # any registered entity type in the rubber band, drawn from its spec's polyline (API 1.9)
+                self._draw_polyline(painter, plane, spec_of(item[1]).sample(item[1]))
+            elif kind == "polyline":
+                self._draw_polyline(painter, plane, item[1])
+            elif kind == "point":
                 p = self.to_screen(plane, *item[1])
-                painter.setPen(QPen(QColor(*theme.SKETCH_HOVER), 1.5))
-                painter.drawRect(QRectF(p.x() - SNAP_SIZE / 2, p.y() - SNAP_SIZE / 2, SNAP_SIZE, SNAP_SIZE))
-                painter.setPen(QPen(colour, 1.5))
+                painter.drawEllipse(p, 2.5, 2.5)
+            elif kind in ("snap_marker", "tracking", "glyph"):
+                overlay_items.append(item)
             elif kind == "check":
                 self._draw_check(painter, self.to_screen(plane, *item[1]))
+        for item in overlay_items:
+            if item[0] == "tracking":  # dashed alignment lines (reference 2.3)
+                pen = QPen(inference, 1.5)
+                pen.setStyle(Qt.PenStyle.DashLine)
+                painter.setPen(pen)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawLine(self.to_screen(plane, *item[1]), self.to_screen(plane, *item[2]))
+        for item in overlay_items:
+            if item[0] == "snap_marker":
+                self.marker_rect = self._draw_snap_marker(painter, item[1], self.to_screen(plane, *item[2]), inference)
+            elif item[0] == "glyph":
+                self.glyph_rect = self.draw_glyph(painter, item[1], item[3], inference, rotate=bool(item[2]))
+
+    # -- inference on screen (chunk 4 item 7; reference 2.3, 9.1, 9.3, U25) ------------------------
+    def draw_glyph(self, painter, name: str, cursor_xy, colour: QColor, rotate: bool = False) -> QRectF:
+        """A badge pictogram beside the cursor (above right: the value boxes stand below right); returns its box."""
+        centre = QPointF(cursor_xy[0] + GLYPH_OFFSET[0], cursor_xy[1] + GLYPH_OFFSET[1])
+        self._draw_badge(painter, name, centre, colour, rotate, pen_width=2.0)
+        s = BADGE_SIZE / 2 + 2
+        return QRectF(centre.x() - s, centre.y() - s, 2 * s, 2 * s)
+
+    def _draw_snap_marker(self, painter, kind: str, p: QPointF, colour: QColor) -> QRectF | None:
+        """The marker at the snap point: a square on a point, a triangle on a
+        midpoint, an X on an intersection, a circle on a curve, a circle with
+        a grazing line for a tangent, a small x where a tracking line ends; the
+        grid shows none."""
+        if kind == "grid":
+            return None
+        s = SNAP_SIZE / 2
+        painter.setPen(QPen(colour, 2.0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        x, y = p.x(), p.y()
+        if kind in ("endpoint", "center", "concentric"):
+            painter.drawRect(QRectF(x - s, y - s, 2 * s, 2 * s))
+        elif kind == "midpoint":
+            path = QPainterPath(QPointF(x - s, y + s * 0.8))
+            path.lineTo(QPointF(x + s, y + s * 0.8))
+            path.lineTo(QPointF(x, y - s))
+            path.closeSubpath()
+            painter.drawPath(path)
+        elif kind == "intersection":
+            painter.drawLine(QPointF(x - s, y - s), QPointF(x + s, y + s))
+            painter.drawLine(QPointF(x - s, y + s), QPointF(x + s, y - s))
+        elif kind == "on_curve":
+            painter.drawEllipse(p, s, s)
+        elif kind == "tangent":
+            painter.drawEllipse(p, s * 0.8, s * 0.8)
+            painter.drawLine(QPointF(x - s * 1.3, y - s * 0.8), QPointF(x + s * 1.3, y - s * 0.8))
+        else:  # horizontal, vertical, tracking, parallel, perpendicular, a plugin's: a small x
+            painter.drawLine(QPointF(x - s * 0.6, y - s * 0.6), QPointF(x + s * 0.6, y + s * 0.6))
+            painter.drawLine(QPointF(x - s * 0.6, y + s * 0.6), QPointF(x + s * 0.6, y - s * 0.6))
+        return QRectF(x - s - 1, y - s - 1, 2 * s + 2, 2 * s + 2)
+
+    def fit_points(self, editor) -> list[tuple[float, float]]:
+        """A spline's interior fit points (every one on a closed spline), drawn grey (reference 3); none with Show Points off."""
+        if editor is None or not editor.sketch.options.get("show_points", True):
+            return []
+        out = []
+        for entity in editor.sketch.entities.values():
+            if entity.type == "spline":
+                fit = list(entity.fit)
+                out += fit if entity.closed else fit[1:-1]
+        return out
+
+    def _paint_fit_points(self, painter, editor) -> None:
+        points = self.fit_points(editor)
+        if not points:
+            return
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(*theme.SKETCH_FIT_POINT))
+        for x, y in points:
+            painter.drawEllipse(self.to_screen(editor.plane, x, y), FIT_POINT_RADIUS, FIT_POINT_RADIUS)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    def _draw_polyline(self, painter, plane, points) -> None:
+        if len(points) < 2:
+            return
+        path = QPainterPath(self.to_screen(plane, *points[0]))
+        for p in points[1:]:
+            path.lineTo(self.to_screen(plane, *p))
+        painter.drawPath(path)
 
     # -- badges ------------------------------------------------------------------------------
     def _paint_badges(self, painter, editor) -> None:
@@ -344,7 +457,7 @@ class SketchPainter:
                 rgb = theme.SKETCH_BADGE
             self._draw_badge(painter, anchor.badge, box.center(), QColor(*rgb), anchor.rotate)
 
-    def _draw_badge(self, painter, badge: str, centre: QPointF, colour: QColor, rotate: bool) -> None:
+    def _draw_badge(self, painter, badge: str, centre: QPointF, colour: QColor, rotate: bool, pen_width: float = 1.5) -> None:
         s = BADGE_SIZE / 2
         cx, cy = centre.x(), centre.y()
         backing = QColor(theme.BG_BASE)
@@ -353,8 +466,16 @@ class SketchPainter:
         painter.setBrush(backing)
         painter.drawRoundedRect(QRectF(cx - s - 2, cy - s - 2, 2 * s + 4, 2 * s + 4), 3, 3)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(colour, 1.5))
+        painter.setPen(QPen(colour, pen_width))
         path = QPainterPath()
+        if badge == "fix":  # a padlock: the Fix tool's pictogram at the cursor (9.1, 9.2); Fix has no badge
+            painter.drawRect(QRectF(cx - s * 0.75, cy - s * 0.1, s * 1.5, s * 1.1))
+            path.moveTo(cx - s * 0.45, cy - s * 0.1)
+            path.lineTo(cx - s * 0.45, cy - s * 0.5)
+            path.arcTo(QRectF(cx - s * 0.45, cy - s * 0.95, s * 0.9, s * 0.9), 180, -180)
+            path.lineTo(cx + s * 0.45, cy - s * 0.1)
+            painter.drawPath(path)
+            return
         if badge == "hv":
             # a comb of ticks in a small rounded box; turned for a vertical line
             painter.save()

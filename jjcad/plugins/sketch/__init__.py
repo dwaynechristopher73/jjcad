@@ -260,7 +260,7 @@ def show_dimensions(session: Session, feature_name: str, shown: bool = True) -> 
 # The palette's check boxes (reference 2.1, defaults per U6), in their order.
 PALETTE_OPTIONS = (
     ("grid", "Sketch Grid", "Show the grid on the sketch plane (spacing follows the zoom)"),
-    ("snap_grid", "Snap to grid", "Snap the cursor to the grid (saved now, in use from chunk 4)"),
+    ("snap_grid", "Snap to grid", "Snap picks to the grid's step (also with the grid hidden); object snaps come first"),
     ("show_profile", "Show Profile", "Shade closed profiles; off also skips profile picking"),
     ("show_points", "Show Points", "Show the hollow dots at free endpoints"),
     ("show_dimensions", "Show Dimensions", "Show sketch dimensions (nothing to show until chunk 3)"),

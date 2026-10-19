@@ -14,6 +14,13 @@ along the curve so they never overlap, and the hit boxes are generous
 (``BADGE_HIT_PIXELS``) because users hit the dimension when aiming for a
 badge (6.8). The overlay painter projects the anchors and draws the
 pictograms; picking uses the same rectangles.
+
+Lines, circles and arcs are placed exactly as in chunk 2; every other
+entity type is looked up in the registry (API 1.9, chunk 4 item 7) and its
+badge sits half way along the spec's polyline, turned with the polyline
+there. ``BADGE_NAMES`` lists the pictograms the painter draws, which the
+snap glyphs (``core.sketch.snaps``) and the constraint tools' cursor
+pictograms also use.
 """
 
 from __future__ import annotations
@@ -34,6 +41,17 @@ BADGE_OF = {
     "parallel": "parallel", "perpendicular": "perpendicular", "fix": "", "midpoint": "midpoint",
     "concentric": "concentric", "collinear": "collinear", "symmetric": "symmetric",
 }
+# every pictogram the painter draws: the badges, plus the padlock Fix shows at the cursor (9.1)
+BADGE_NAMES = frozenset(name for name in BADGE_OF.values() if name) | {"fix"}
+
+
+def tool_pictogram(constraint_type: str) -> str:
+    """The pictogram a constraint tool shows beside the cursor (reference 9.1): its badge, the padlock for Fix."""
+    if constraint_type == "fix":
+        return "fix"
+    if constraint_type == "horizontal_vertical":  # one tool for both (9.2, 14.10)
+        return "hv"
+    return BADGE_OF.get(constraint_type, "")
 
 
 @dataclass(frozen=True)
@@ -51,8 +69,41 @@ def _unit(dx: float, dy: float) -> tuple[float, float]:
     return (dx / length, dy / length) if length > 1e-12 else (1.0, 0.0)
 
 
+def _polyline_middle(poly: list[tuple[float, float]]) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Half way along a polyline by length, and the unit direction of the segment there."""
+    lengths = [math.dist(a, b) for a, b in zip(poly, poly[1:])]
+    total = sum(lengths)
+    if total < 1e-12:
+        return poly[0], (1.0, 0.0)
+    half, run = total / 2, 0.0
+    for (a, b), length in zip(zip(poly, poly[1:]), lengths):
+        if run + length >= half and length > 1e-12:
+            t = (half - run) / length
+            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), _unit(b[0] - a[0], b[1] - a[1])
+        run += length
+    a, b = poly[-2], poly[-1]
+    return b, _unit(b[0] - a[0], b[1] - a[1])
+
+
+def _polyline_direction_at(poly: list[tuple[float, float]], at: tuple[float, float]) -> tuple[float, float]:
+    """The unit direction of the polyline segment nearest ``at``."""
+    best = None
+    for a, b in zip(poly, poly[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length2 = dx * dx + dy * dy
+        if length2 < 1e-24:
+            continue
+        t = max(0.0, min(1.0, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / length2))
+        d = math.dist(at, (a[0] + t * dx, a[1] + t * dy))
+        if best is None or d < best[0]:
+            best = (d, (dx, dy))
+    return _unit(*best[1]) if best is not None else (1.0, 0.0)
+
+
 def _curve_anchor(sketch: Sketch, entity_id: str) -> tuple[tuple[float, float], tuple[float, float]]:
-    """The midpoint of a curve and its unit tangent there."""
+    """The midpoint of a curve and its unit tangent there. Lines, circles and
+    arcs exactly as chunk 2 placed them; any other registered curve (API 1.9:
+    an ellipse, a spline, an add-on's) half way along its spec's polyline."""
     entity = sketch.entities[entity_id]
     if isinstance(entity, Line):
         (x0, y0), (x1, y1) = entity.start, entity.end
@@ -64,20 +115,40 @@ def _curve_anchor(sketch: Sketch, entity_id: str) -> tuple[tuple[float, float], 
         cx, cy = entity.center
         mid = (entity.start_angle + entity.end_angle) / 2
         return (cx + entity.radius * math.cos(mid), cy + entity.radius * math.sin(mid)), (-math.sin(mid), math.cos(mid))
-    return entity.at, (1.0, 0.0)  # a point entity
+    if isinstance(entity, Point):
+        return entity.at, (1.0, 0.0)
+    from jjcad.core.sketch.entity_types import spec_of
+
+    spec = spec_of(entity)
+    poly = spec.sample(entity)
+    if not spec.is_curve or len(poly) < 2:
+        return poly[0], (1.0, 0.0)
+    return _polyline_middle(poly)
+
+
+def _curve_direction_at(sketch: Sketch, entity_id: str, at: tuple[float, float]) -> tuple[float, float]:
+    """A curve's unit tangent at a point on it (a tangent's shared point, a point on the curve)."""
+    entity = sketch.entities[entity_id]
+    if isinstance(entity, Line):
+        (x0, y0), (x1, y1) = entity.start, entity.end
+        return _unit(x1 - x0, y1 - y0)
+    if isinstance(entity, (Circle, Arc)):
+        cx, cy = entity.center
+        return _unit(-(at[1] - cy), at[0] - cx)
+    from jjcad.core.sketch.entity_types import spec_of
+
+    spec = spec_of(entity)
+    if not spec.is_curve:
+        return (1.0, 0.0)
+    return _polyline_direction_at(spec.sample(entity), at)
 
 
 def _point_anchor(sketch: Sketch, ref: str) -> tuple[tuple[float, float], tuple[float, float]]:
     entity_id = sketch.entity_of(ref)
-    entity = sketch.entities[entity_id]
     at = sketch.point(ref)
-    if isinstance(entity, Line):
-        (x0, y0), (x1, y1) = entity.start, entity.end
-        return at, _unit(x1 - x0, y1 - y0)
-    if isinstance(entity, (Circle, Arc)) and not ref.endswith(".center"):
-        cx, cy = entity.center
-        return at, _unit(-(at[1] - cy), at[0] - cx)
-    return at, (1.0, 0.0)
+    if ref.endswith(".center") or ref == entity_id:
+        return at, (1.0, 0.0)  # a centre or a point entity
+    return at, _curve_direction_at(sketch, entity_id, at)
 
 
 def _tangent_point(sketch: Sketch, a: str, b: str) -> tuple[float, float] | None:
@@ -139,10 +210,7 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
                 at, direction = _curve_anchor(sketch, entity_id)
                 if shared is not None:
                     at = shared
-                    entity = sketch.entities[entity_id]
-                    if isinstance(entity, (Circle, Arc)):
-                        cx, cy = entity.center
-                        direction = _unit(-(at[1] - cy), at[0] - cx)
+                    direction = _curve_direction_at(sketch, entity_id, at)
                 place(constraint.id, badge, entity_id, at, direction)
         elif kind == "concentric":
             at = sketch.point(f"{refs[0]}.center")

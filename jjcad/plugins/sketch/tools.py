@@ -3,11 +3,24 @@
 
 Geometry is placed by clicks. A press that travels past ``CLICK_SLOP``
 before release is a drag, otherwise a click, so a small wobble during a
-click never leaves a stray segment (reference 5.1). A pick near an
-existing point snaps to it and writes a coincident constraint; a nearly
-horizontal or vertical line is made exactly so (inference); Ctrl held
-skips both for that pick (2.3, 14.7). Create tools keep running for the
-next entity until Esc or Enter (section 4).
+click never leaves a stray segment (reference 5.1). Create tools keep
+running for the next entity until Esc or Enter (section 4).
+
+**Snapping** (reference 2.3, 9.3, 14.7; chunk 4 item 7): every pick goes
+through the item 5 finders, ``find(editor.snap_context(), SnapQuery)`` per
+move against the context built once per commit, and the click writes what
+``snap_constraints`` names: a coincident on a point (no badge) or a curve,
+a midpoint (Shift forces it), two coincidents at an intersection,
+Concentric for a circle centred on a circle's centre, Tangent for Line's
+Shift over a circle or for a line leaving an arc along it, Horizontal or
+Vertical on the line when it aligns with its own start and between the
+two points when it aligns with a tracked one, Parallel, Perpendicular; the
+grid writes nothing. Ctrl held gives no snap for that pick. The marker,
+the dashed tracking lines and the glyph of the constraint (the badge
+pictogram, U25) are drawn while the cursor is there. Resting the cursor on
+a point or a curve for ``DWELL_MS`` adds it to the tool's inference set:
+its point gives tracking lines, its line parallel and perpendicular hints
+(departure 5). Snap to grid (the palette) snaps to the adaptive step.
 
 Line chains end four ways (5.1, 14.3): a click on the chain's first point
 closes it; a click onto another existing point ends the chain there with
@@ -46,15 +59,91 @@ from typing import Any
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.dimensions import order_refs_for_extent
 from jjcad.core.sketch.editor import SketchEditor
-from jjcad.core.sketch.hittest import SNAP_PIXELS, snap_point
+from jjcad.core.sketch.model import Arc
+from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, snap_constraints
+from jjcad.core.sketch.snaps import find as find_snap
 from jjcad.core.sketch.value_boxes import ToolValueBoxes, ValueField
 
 CLICK_SLOP = 3.0
-AXIS_PIXELS = 6.0
+SNAP_PIXELS = POINT_PIXELS  # the press-drag tangent arc starts within this of the chain's end
 CHECK_RADIUS = 9.0
 MIN_SIZE_PIXELS = 2.0
 DIMENSION_GAP_PIXELS = 18.0  # a typed value's dimension text sits this far off the geometry
 X_AXIS = "axis:x"
+ANCHOR = "@anchor"  # the query's anchor when a line starts at a free point: aligning with it writes Horizontal/Vertical on the line
+DWELL_MS = 400  # hovering a point or a curve this long adds it to the inference set (reference 2.3, departure 5)
+INFERENCE_KEEP = 4  # the inference set keeps the last few points and curves
+POINT_KINDS = ("endpoint", "center")  # snaps onto an existing point reference
+
+
+class InferenceSet:
+    """The points and curves the cursor rested on for ``DWELL_MS`` (reference
+    2.3: "hovering over a curve for a moment adds it to the inference set").
+    Their points give horizontal and vertical tracking lines, their lines
+    parallel and perpendicular hints. Kept for the tool's life; a Qt
+    single-shot timer fires the dwell, so a cursor held still still counts."""
+
+    def __init__(self, on_change: Any = None) -> None:
+        self.points: list[str] = []
+        self.curves: list[str] = []
+        self.candidate: tuple[str, str] | None = None  # (item, "point" or "curve") under the cursor now
+        self.on_change = on_change
+        self._timer: Any = None
+
+    def _timer_object(self):
+        if self._timer is None:
+            from PySide6.QtCore import QTimer
+
+            self._timer = QTimer()
+            self._timer.setSingleShot(True)
+            self._timer.timeout.connect(self._fire)
+        return self._timer
+
+    def hover(self, candidate: tuple[str, str] | None) -> None:
+        if candidate == self.candidate:
+            return
+        self.candidate = candidate
+        timer = self._timer_object()
+        timer.stop()
+        if candidate is not None and candidate[0] not in self.points and candidate[0] not in self.curves:
+            timer.start(DWELL_MS)
+
+    def _fire(self) -> None:
+        if self.candidate is not None:
+            self.add(*self.candidate)
+
+    def add(self, item: str, kind: str) -> None:
+        target = self.points if kind == "point" else self.curves
+        if item in target:
+            return
+        target.append(item)
+        del target[:-INFERENCE_KEEP]
+        if self.on_change is not None:
+            self.on_change()
+
+    def clear(self) -> None:
+        if self._timer is not None:
+            self._timer.stop()
+        self.points, self.curves, self.candidate = [], [], None
+
+    def query_points(self, sketch) -> tuple[tuple[str, tuple[float, float]], ...]:
+        return tuple((ref, sketch.point(ref)) for ref in self.points if sketch.is_point_ref(ref))
+
+    def query_curves(self, sketch) -> tuple[str, ...]:
+        return tuple(c for c in self.curves if c in sketch.entities)
+
+
+def hover_candidate(snap: Snap | None) -> tuple[str, str] | None:
+    """What a snap says is under the cursor, for the dwell: a point or a curve (tracking snaps have none)."""
+    if snap is None or snap.group != "object" or not snap.ref:
+        return None
+    if snap.kind in POINT_KINDS:
+        return (snap.ref, "point")
+    if snap.kind == "concentric":
+        return (f"{snap.ref}.center", "point")
+    if snap.kind in ("midpoint", "on_curve", "tangent"):
+        return (snap.ref, "curve")
+    return None
 
 
 class SketchTool:
@@ -71,7 +160,9 @@ class SketchTool:
         self.cursor: tuple[float, float] | None = None
         self.cursor_raw: tuple[float, float] | None = None  # the last plane point under the pointer, before snapping
         self.cursor_xy: tuple[float, float] = (0.0, 0.0)  # the last pointer position in canvas pixels
-        self.snapped: str | None = None
+        self.snap_hit: Snap | None = None  # the snap under the cursor now: its marker, tracking lines and glyph are drawn
+        self.last_event: Any = None  # the last move, re-run when the dwell adds to the inference set
+        self.inference = InferenceSet(self.resnap)
         self.dragging = False
         self.boxes: ToolValueBoxes | None = self.make_boxes(self.FIELDS) if self.FIELDS else None
 
@@ -88,27 +179,67 @@ class SketchTool:
         pixels = math.hypot(b[0] - a[0], b[1] - a[1])
         return 1.0 / pixels if pixels > 1e-9 else 1.0
 
-    def snap(self, event, exclude: set[str] = frozenset()) -> tuple[tuple[float, float], str | None]:
+    # snapping (reference 2.3, 9.3, 14.7; chunk 4 item 7 on the item 5 finders) -------------------
+    def grid_step(self) -> float | None:
+        """The grid spacing while Snap to grid is on (the adaptive step; the grid snaps even when hidden, 2.1)."""
+        if not self.editor.option("snap_grid"):
+            return None
+        ctl = getattr(self, "ctl", None)
+        return ctl.adaptive_spacing() if ctl is not None else None
+
+    def find_snap(self, event, anchor=None, anchor_ref: str | None = None, placing: str = "point", tangent_to_circles: bool = False,
+                  continue_direction=None, continue_from: str | None = None, exclude=frozenset()) -> tuple[tuple[float, float], Snap | None]:
+        """Where a pick at ``event`` lands and the snap it takes: one query of
+        the finders against the per-commit context (``build_context`` once per
+        commit, ``find`` per move). Ctrl gives none (2.3); the dwell candidate
+        is updated on the way."""
         point = event.plane_point
         if point is None:
             return (self.cursor or (0.0, 0.0)), None
-        if event.ctrl:
-            return point, None
-        ref = snap_point(self.editor.sketch, event.xy, self.project, exclude, SNAP_PIXELS)
-        if ref is not None:
-            return self.editor.sketch.point(ref), ref
-        return point, None
+        self.last_event = event
+        sketch = self.editor.sketch
+        query = SnapQuery(
+            point, self.mm_per_pixel(), ctrl=bool(event.ctrl), shift=bool(getattr(event, "shift", False)), exclude=frozenset(exclude),
+            anchor=anchor, anchor_ref=(anchor_ref or ANCHOR) if anchor is not None else None,
+            continue_direction=continue_direction, continue_from=continue_from, tangent_to_circles=tangent_to_circles, placing=placing,
+            inference_points=self.inference.query_points(sketch), inference_curves=self.inference.query_curves(sketch), grid=self.grid_step(),
+        )
+        snap = find_snap(self.editor.snap_context(), query)
+        self.inference.hover(hover_candidate(snap))
+        return (snap.point if snap is not None else point), snap
 
-    def infer_axis(self, start, point, event) -> tuple[tuple[float, float], str | None]:
-        if event.ctrl:
-            return point, None
-        sx, sy = self.project(*start)
-        px, py = self.project(*point)
-        if abs(py - sy) <= AXIS_PIXELS and abs(px - sx) > AXIS_PIXELS:
-            return (point[0], start[1]), "horizontal"
-        if abs(px - sx) <= AXIS_PIXELS and abs(py - sy) > AXIS_PIXELS:
-            return (start[0], point[1]), "vertical"
-        return point, None
+    def resnap(self) -> None:
+        """The inference set grew: run the last move again so its hints show at once."""
+        if self.last_event is not None and self.editor.tool is self:
+            self.move(self.last_event)
+
+    def apply_snap(self, snap: Snap | None, point_ref: str, entity_id: str | None = None, anchor_ref: str | None = None) -> None:
+        """Write the constraints a placement on ``snap`` stands for (``snap_constraints``):
+        a point-to-point coincident without a badge (14.9), the others with one."""
+        if snap is None:
+            return
+        sketch = self.editor.sketch
+        for kind, refs in snap_constraints(snap, point_ref, entity_id, anchor_ref):
+            if not all(r and (r in sketch.entities or sketch.is_point_ref(r)) for r in refs):
+                continue
+            badge = not (kind == "coincident" and all(sketch.is_point_ref(r) for r in refs))
+            sketch.add_constraint(kind, list(refs), badge=badge)
+
+    @staticmethod
+    def point_ref_of(snap: Snap | None) -> str | None:
+        """The existing point a snap lands on, if it is one."""
+        return snap.ref if snap is not None and snap.kind in POINT_KINDS else None
+
+    def snap_items(self) -> list[tuple]:
+        """The snap marker, the dashed tracking lines and the glyph beside the cursor (U25)."""
+        snap = self.snap_hit
+        if snap is None or self.cursor is None:
+            return []
+        items: list[tuple] = [("snap_marker", snap.kind, snap.point)]
+        items += [("tracking", a, b) for a, b in snap.lines]
+        if snap.glyph:
+            items.append(("glyph", snap.glyph, snap.kind == "vertical", self.cursor_xy))
+        return items
 
     def is_click(self, event) -> bool:
         return self.press_pos is not None and math.dist(self.press_pos, event.xy) <= CLICK_SLOP
@@ -294,6 +425,8 @@ class SketchTool:
         self.hide_boxes()
         self.press_pos = None
         self.cursor = None
+        self.snap_hit = None
+        self.inference.clear()
         self.changed()
 
     def accept(self) -> None:
@@ -303,6 +436,8 @@ class SketchTool:
     def stop(self) -> None:
         self.hide_boxes()
         self.cursor = None
+        self.snap_hit = None
+        self.inference.clear()
         self.changed()
 
 
@@ -378,13 +513,12 @@ class LineTool(SketchTool):
     def __init__(self, session, editor) -> None:
         super().__init__(session, editor)
         self.start: tuple[float, float] | None = None
-        self.start_ref: str | None = None  # the point reference the chain continues from
-        self.chain_first_ref: str | None = None
+        self.start_ref: str | None = None  # the point reference the chain continues from (or the existing point the first click snapped to)
+        self.start_snap: Snap | None = None  # the first click's snap when it is not onto a point (on a curve, a midpoint, tracking)
         self.chain_entities: list[str] = []
         self.previous: str | None = None  # the previous curve of the chain (for tangency)
         self.direction: tuple[float, float] | None = None  # tangent direction at the current end
         self.arc_preview = None
-        self.inference: str | None = None
         self.fresh_start = False  # the press just placed the first point: its release adds nothing
         self.line_boxes = self.boxes
         self.arc_boxes = self.make_boxes(ARC_FIELDS)
@@ -400,7 +534,8 @@ class LineTool(SketchTool):
         return p is not None and math.dist(self.project(*p), event.xy) <= CHECK_RADIUS
 
     def end_chain(self) -> None:
-        self.start = self.start_ref = self.chain_first_ref = None
+        self.start = self.start_ref = self.start_snap = None
+        self.snap_hit = None
         self.chain_entities = []
         self.previous = None
         self.direction = None
@@ -428,16 +563,19 @@ class LineTool(SketchTool):
         return (sx + ux * length, sy + uy * length)
 
     def _target(self, event):
-        """The segment's end for the cursor: snapped, inferred, or set by the boxes."""
+        """The segment's end for the cursor and its snap: an object snap, a
+        tracking line from the start or the inference set (horizontal,
+        vertical, parallel, perpendicular, the tangent leaving an arc), the
+        grid, or the end the boxes set."""
         constrained = self._constrained_end(event.plane_point if event is not None else self.cursor_raw)
         if constrained is not None:
-            return constrained, None, None  # a typed value: no snap, no inference for this segment
-        exclude = set()
-        point, ref = self.snap(event, exclude)
-        inference = None
-        if ref is None and self.start is not None:
-            point, inference = self.infer_axis(self.start, point, event)
-        return point, ref, inference
+            return constrained, None  # a typed value: no snap, no inference for this segment
+        previous = self.editor.sketch.entities.get(self.previous) if self.previous else None
+        from_arc = isinstance(previous, Arc) and self.direction is not None
+        return self.find_snap(
+            event, anchor=self.start, anchor_ref=self.start_ref, tangent_to_circles=True,
+            continue_direction=self.direction if from_arc else None, continue_from=self.previous if from_arc else None,
+        )
 
     def _update_live(self) -> None:
         if self.boxes is self.line_boxes and self.boxes is not None and self.boxes.shown and self.start is not None and self.cursor is not None:
@@ -453,15 +591,17 @@ class LineTool(SketchTool):
         else:
             constrained = self._constrained_end(self.cursor_raw)
             if constrained is not None:
-                self.cursor, self.snapped, self.inference = constrained, None, None
+                self.cursor, self.snap_hit = constrained, None
             self._update_live()
         self.changed()
 
     def press(self, event) -> bool:
         super().press(event)
         if self.start is None:
-            point, ref = self.snap(event)
-            self.start, self.start_ref, self.chain_first_ref = point, ref, ref
+            point, snap = self.find_snap(event)
+            self.start, self.start_ref = point, self.point_ref_of(snap)
+            self.start_snap = snap if self.start_ref is None else None
+            self.snap_hit = None
             self.cursor = point
             self.fresh_start = True
             self.changed()
@@ -482,18 +622,19 @@ class LineTool(SketchTool):
     def move(self, event) -> bool:
         super().move(event)
         if self.start is None:
-            self.cursor, self.snapped = self.snap(event)
+            self.cursor, self.snap_hit = self.find_snap(event)
             self.changed()
             return True
         if self.dragging and self.press_pos is not None and self.chain_active() and self.direction is not None and event.plane_point is not None:
             if math.dist(self.project(*self.start), self.press_pos) <= SNAP_PIXELS:
                 if self.boxes is not self.arc_boxes:
                     self.show_boxes(self.arc_boxes)  # the radius box, typed during the drag (5.4)
+                self.snap_hit = None
                 self._update_arc_preview(event.plane_point)
                 self.move_boxes()
                 self.changed()
                 return True
-        self.cursor, self.snapped, self.inference = self._target(event)
+        self.cursor, self.snap_hit = self._target(event)
         self._update_live()
         self.move_boxes()
         self.changed()
@@ -516,7 +657,7 @@ class LineTool(SketchTool):
             return True
         self.arc_preview = None
         if not click:
-            self.cursor, self.snapped, self.inference = self._target(event)  # a plain drag ends where it was released
+            self.cursor, self.snap_hit = self._target(event)  # a plain drag ends where it was released
         if self.chain_active() and self._on_check(event):
             self.end_chain()
             return True
@@ -524,28 +665,29 @@ class LineTool(SketchTool):
             return True  # the press that placed the first point, or a click on the current end
         if not self.check_boxes():
             return True
-        end, ref, inference = self._target(event)
-        self._add_line_to(end, ref, inference)
+        end, snap = self._target(event)
+        self._add_line_to(end, snap)
         return True
 
     def place_now(self) -> None:
         end = self._constrained_end(self.cursor_raw)
         if end is not None and self.start is not None and not self.too_small(self.start, end):
-            self._add_line_to(end, None, None)
+            self._add_line_to(end, None)
 
-    def _add_line_to(self, end, ref, inference) -> None:
+    def _add_line_to(self, end, snap: Snap | None) -> None:
+        """One segment from the current start to ``end``: the chain's joint
+        (no badge), the first click's snap, and what the end's snap stands
+        for (coincident, midpoint, tangent, horizontal or vertical on the line
+        or with a tracked point, parallel, perpendicular)."""
         if self.start is None or self.too_small(self.start, end):
             return
         sketch = self.editor.sketch
         line = sketch.add_line(self.start, end, self.editor.linetype)
         if self.start_ref is not None:
             sketch.add_constraint("coincident", [self.start_ref, f"{line.id}.start"], badge=False)
-        if inference == "horizontal":
-            sketch.add_constraint("horizontal", [line.id])
-        elif inference == "vertical":
-            sketch.add_constraint("vertical", [line.id])
-        if ref is not None:
-            sketch.add_constraint("coincident", [f"{line.id}.end", ref], badge=False)
+        elif self.start_snap is not None:
+            self.apply_snap(self.start_snap, f"{line.id}.start")
+        self.apply_snap(snap, f"{line.id}.end", line.id, self.start_ref or ANCHOR)
         self._add_line_dimensions(line.id, self.start, end)
         self.chain_entities.append(line.id)
         self.commit("Line")
@@ -553,11 +695,13 @@ class LineTool(SketchTool):
             self.chain_entities.pop()  # the commit was refused (the typed values cannot be met): nothing placed
             self.changed()
             return
-        if ref is not None:
-            self.end_chain()  # closed onto the chain's start, or snapped onto existing geometry: the chain ends
+        self.start_snap = None
+        if snap is not None and snap.group == "object":
+            self.end_chain()  # closed onto the chain's start, or snapped onto existing geometry: the chain ends (5.1)
             return
         sketch = self.editor.sketch
         placed = sketch.entities[line.id]
+        self.snap_hit = None
         self.start, self.start_ref = placed.end, f"{line.id}.end"
         self.previous = line.id
         self.direction = (placed.end[0] - placed.start[0], placed.end[1] - placed.start[1])
@@ -637,8 +781,7 @@ class LineTool(SketchTool):
                 items.append(("arc", (cx, cy), r, a0, a1))
             elif self.cursor != self.start:
                 items.append(("line", self.start, self.cursor))
-        if self.snapped is not None and self.cursor is not None:
-            items.append(("snap", self.cursor))
+        items += self.snap_items()
         check = self.check_point()
         if check is not None:
             items.append(("check", check))
@@ -657,6 +800,7 @@ class RectangleTool(SketchTool):
         super().__init__(session, editor)
         self.corner: tuple[float, float] | None = None
         self.corner_ref: str | None = None
+        self.corner_snap: Snap | None = None  # the first corner's snap when it is not onto a point
 
     def _opposite(self, raw: tuple[float, float] | None) -> tuple[float, float] | None:
         """The opposite corner the typed width and height give (None when neither is typed)."""
@@ -679,14 +823,17 @@ class RectangleTool(SketchTool):
     def refresh(self) -> None:
         opposite = self._opposite(self.cursor_raw)
         if opposite is not None:
-            self.cursor, self.snapped = opposite, None
+            self.cursor, self.snap_hit = opposite, None
         self._update_live()
         self.changed()
 
     def press(self, event) -> bool:
         super().press(event)
         if self.corner is None:
-            self.corner, self.corner_ref = self.snap(event)
+            self.corner, snap = self.find_snap(event)
+            self.corner_ref = self.point_ref_of(snap)
+            self.corner_snap = snap if self.corner_ref is None else None
+            self.snap_hit = None
             self.cursor = self.corner
             self.changed()
         return True
@@ -695,9 +842,9 @@ class RectangleTool(SketchTool):
         super().move(event)
         opposite = self._opposite(event.plane_point)
         if opposite is not None:
-            self.cursor, self.snapped = opposite, None
+            self.cursor, self.snap_hit = opposite, None
         else:
-            self.cursor, self.snapped = self.snap(event)
+            self.cursor, self.snap_hit = self.find_snap(event)
         self._update_live()
         self.move_boxes()
         self.changed()
@@ -718,8 +865,8 @@ class RectangleTool(SketchTool):
         if not self.check_boxes():
             return True
         opposite = self._opposite(event.plane_point)
-        point, ref = (opposite, None) if opposite is not None else self.snap(event)
-        self._add_rectangle(point, ref)
+        point, snap = (opposite, None) if opposite is not None else self.find_snap(event)
+        self._add_rectangle(point, snap)
         return True
 
     def place_now(self) -> None:
@@ -727,7 +874,7 @@ class RectangleTool(SketchTool):
         if opposite is not None:
             self._add_rectangle(opposite, None)
 
-    def _add_rectangle(self, point, ref) -> None:
+    def _add_rectangle(self, point, snap: Snap | None) -> None:
         if self.corner is None:
             return
         (x0, y0), (x1, y1) = self.corner, point
@@ -747,20 +894,22 @@ class RectangleTool(SketchTool):
         sketch.add_constraint("vertical", [d.id])
         if self.corner_ref is not None:
             sketch.add_constraint("coincident", [self.corner_ref, f"{a.id}.start"], badge=False)
-        if ref is not None:
-            sketch.add_constraint("coincident", [ref, f"{c.id}.start"], badge=False)
+        elif self.corner_snap is not None:
+            self.apply_snap(self.corner_snap, f"{a.id}.start")
+        self.apply_snap(snap, f"{c.id}.start")
         gap = DIMENSION_GAP_PIXELS * self.mm_per_pixel()
         self.add_box_dimensions({
             "width": ("distance_x", [f"{a.id}.start", f"{a.id}.end"], 0, (0.0, -gap if y1 >= y0 else gap)),  # outside the bottom side
             "height": ("distance_y", [f"{b.id}.start", f"{b.id}.end"], 0, (gap if x1 >= x0 else -gap, 0.0)),  # outside the right side
         })
-        self.corner = self.corner_ref = None
+        self.corner = self.corner_ref = self.corner_snap = None
+        self.snap_hit = None
         self.hide_boxes()
         self.commit("Rectangle")
         self.changed()
 
     def cancel(self) -> None:
-        self.corner = self.corner_ref = None
+        self.corner = self.corner_ref = self.corner_snap = None
         super().cancel()
 
     def preview_items(self) -> list[tuple]:
@@ -768,9 +917,7 @@ class RectangleTool(SketchTool):
         if self.corner is not None and self.cursor is not None and self.cursor != self.corner:
             (x0, y0), (x1, y1) = self.corner, self.cursor
             items += [("line", (x0, y0), (x1, y0)), ("line", (x1, y0), (x1, y1)), ("line", (x1, y1), (x0, y1)), ("line", (x0, y1), (x0, y0))]
-        if self.snapped is not None and self.cursor is not None:
-            items.append(("snap", self.cursor))
-        return items
+        return items + self.snap_items()
 
 
 # ---------------------------------------------------------------------------- Circle
@@ -785,6 +932,7 @@ class CircleTool(SketchTool):
         super().__init__(session, editor)
         self.center: tuple[float, float] | None = None
         self.center_ref: str | None = None
+        self.center_snap: Snap | None = None  # the centre's snap when it is not onto a point (concentric, on a curve, tracking)
 
     def _radius(self, point) -> float:
         diameter = self.constrained("diameter")
@@ -803,14 +951,17 @@ class CircleTool(SketchTool):
     def press(self, event) -> bool:
         super().press(event)
         if self.center is None:
-            self.center, self.center_ref = self.snap(event)
+            self.center, snap = self.find_snap(event, placing="center")
+            self.center_ref = self.point_ref_of(snap)
+            self.center_snap = snap if self.center_ref is None else None
+            self.snap_hit = None
             self.cursor = self.center
             self.changed()
         return True
 
     def move(self, event) -> bool:
         super().move(event)
-        self.cursor, self.snapped = self.snap(event)
+        self.cursor, self.snap_hit = self.find_snap(event, placing="center" if self.center is None else "point")
         self._update_live()
         self.move_boxes()
         self.changed()
@@ -830,14 +981,18 @@ class CircleTool(SketchTool):
             return True
         if not self.check_boxes():
             return True
-        point, _ref = self.snap(event)
-        self._add_circle(self._radius(point))
+        point, snap = self.find_snap(event)
+        self._add_circle(self._radius(point), snap if self.constrained("diameter") is None else None)
         return True
 
     def place_now(self) -> None:
         self._add_circle(self._radius(self.cursor_raw))
 
-    def _add_circle(self, radius: float) -> None:
+    def _add_circle(self, radius: float, edge_snap: Snap | None = None) -> None:
+        """The circle; its centre's snap (a point: a badge-less coincident; a
+        circle's centre: Concentric; a curve: on it) and, for the edge, an
+        existing point it passes through (a point-on-circle coincident; other
+        edge snaps only place the click)."""
         if self.center is None or radius <= 0:
             return
         edge = (self.center[0] + radius, self.center[1])
@@ -847,15 +1002,21 @@ class CircleTool(SketchTool):
         circle = sketch.add_circle(self.center, radius, self.editor.linetype)
         if self.center_ref is not None:
             sketch.add_constraint("coincident", [self.center_ref, f"{circle.id}.center"], badge=False)
+        elif self.center_snap is not None:
+            self.apply_snap(self.center_snap, f"{circle.id}.center", circle.id)
+        edge_ref = self.point_ref_of(edge_snap)
+        if edge_ref is not None and sketch.entity_of(edge_ref) != circle.id:
+            sketch.add_constraint("coincident", [edge_ref, circle.id])
         reach = (radius + (DIMENSION_GAP_PIXELS + 6.0) * self.mm_per_pixel()) / math.sqrt(2.0)
         self.add_box_dimensions({"diameter": ("diameter", [circle.id], 0, (reach, reach))})
-        self.center = self.center_ref = None
+        self.center = self.center_ref = self.center_snap = None
+        self.snap_hit = None
         self.hide_boxes()
         self.commit("Circle")
         self.changed()
 
     def cancel(self) -> None:
-        self.center = self.center_ref = None
+        self.center = self.center_ref = self.center_snap = None
         super().cancel()
 
     def preview_items(self) -> list[tuple]:
@@ -864,9 +1025,7 @@ class CircleTool(SketchTool):
             radius = self._radius(self.cursor)
             if radius > 0:
                 items.append(("circle", self.center, radius))
-        if self.snapped is not None and self.cursor is not None:
-            items.append(("snap", self.cursor))
-        return items
+        return items + self.snap_items()
 
 
 TOOLS = {LineTool.tool_id: LineTool, RectangleTool.tool_id: RectangleTool, CircleTool.tool_id: CircleTool}
