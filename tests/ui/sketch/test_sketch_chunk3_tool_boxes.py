@@ -234,7 +234,7 @@ def test_rectangle_width_and_height_and_circle_diameter_by_typing(window, canvas
     assert circle.radius == pytest.approx(6, abs=1e-6) and circle.center == pytest.approx(centre, abs=0.3)
     d3 = ed.sketch.dimensions["d3"]
     assert d3.type == "diameter" and d3.refs == ["C1"] and d3.expr == "12" and d3.value == pytest.approx(12)
-    assert label_drawn(window, canvas, "d3", qtbot) and painter(window).text_for(d3) == "12"
+    assert label_drawn(window, canvas, "d3", qtbot) and painter(window).text_for(d3) == "Ø12"  # the diameter symbol (Dwayne's finding 3)
     assert projected_length(canvas, session, (centre[0] - 6, centre[1]), (centre[0] + 6, centre[1])) == pytest.approx(12 * ppm, abs=1.5)
     image, ratio = grab_canvas(window, canvas)
     assert coverage(image, ratio, at(canvas, session, circle.center[0] - 6, circle.center[1] + 0.01), at(canvas, session, circle.center[0] - 6, circle.center[1] - 0.01)) >= 0  # the circle is drawn where the typed size puts it
@@ -273,7 +273,7 @@ def test_tangent_arc_radius_typed_during_the_drag(window, canvas, session, qtbot
     d1 = ed.sketch.dimensions["d1"]
     assert d1.type == "radius" and d1.refs == [arc.id] and d1.expr == "10" and d1.value == pytest.approx(10)
     settle(qtbot, canvas)
-    assert label_drawn(window, canvas, "d1", qtbot)
+    assert label_drawn(window, canvas, "d1", qtbot) and painter(window).text_for(d1) == "R10"  # the R of a radius (Dwayne's finding 3)
     assert projected_length(canvas, session, arc.center, arc.start) == pytest.approx(10 * pixels_per_mm(canvas, session), abs=1.5)
     assert ed.tool.chain_active() and list(open_boxes(window)) == ["length", "angle"]  # the chain goes on from the arc's end
     key(qtbot, window, Qt.Key.Key_Escape)

@@ -97,9 +97,12 @@ def display_value(dimension: Dimension) -> float:
     return dimension.value
 
 
+SYMBOLS = {"diameter": "Ø", "radius": "R"}  # as Fusion writes them (Dwayne's chunk 3 finding 3)
+
+
 def label_text(dimension: Dimension, display_unit: Unit = Unit.MM) -> str:
-    """``40``, ``fx: 25.4``, ``(40)``, ``90°``."""
-    text = value_text(display_value(dimension), dimension.unit, display_unit)
+    """``40``, ``fx: 25.4``, ``(40)``, ``90°``, ``Ø8``, ``R4``, ``(R4)``."""
+    text = SYMBOLS.get(dimension.type, "") + value_text(display_value(dimension), dimension.unit, display_unit)
     if dimension.unit == "deg":
         text += "°"
     if dimension.driven:

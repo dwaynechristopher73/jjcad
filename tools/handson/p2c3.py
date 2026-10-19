@@ -187,7 +187,7 @@ class SketchRun(_SketchRun):
             r.check(False, f"{what}: no text rectangle for {did}")
             return False
         reading = self.dimension_text(shot, origin, rect, expected)
-        if text_matches(reading, expected, 0.6):
+        if text_matches(reading, expected, 0.6) or (expected.startswith("Ø") and any(text_matches(reading, p + expected[1:], 0.6) for p in ("O", "0"))):
             r.check(True, f"{what} (OCR '{reading}')")
             return True
         drawn = self.text_drawn(shot, origin, rect)
@@ -623,7 +623,7 @@ def step_6(run: SketchRun) -> None:
     r.check(circle_coverage(shot, origin, centre2, radius2, 2) >= 0.7, "the smaller circle is drawn")
     diameter_id = [d for d in run.dimensions() if d not in ("d1", "d2")]
     if diameter_id:
-        run.reads(r, shot, origin, diameter_id[0], "8", "the diameter text reads 8")
+        run.reads(r, shot, origin, diameter_id[0], "Ø8", "the diameter text reads Ø8")
     # a radius on the already sized circle: right-click after the pick, Radius, place
     press("d")
     time.sleep(0.2)
@@ -656,7 +656,7 @@ def step_6(run: SketchRun) -> None:
     r.check(run.value_box("dimension:") is None, "no value box for the driven radius")
     radius_id = [d for d in dims if d not in ("d1", "d2", *diameter_id)]
     if radius_id:
-        run.reads(r, shot2, origin2, radius_id[0], "(4)", "the radius text reads (4) in parentheses")
+        run.reads(r, shot2, origin2, radius_id[0], "(R4)", "the radius text reads (R4) in parentheses")
     else:
         r.check(False, "no new dimension for the radius")
     press("esc")
@@ -860,7 +860,7 @@ def step_8(run: SketchRun) -> None:
     r.check(not blue_near(shot3, origin3, (round(centre[0] + radius * 1.6), centre[1]), 1), "nothing drawn well outside the typed radius")
     r.check(len(dims) == before_dims + 5, f"a diameter dimension came with it ({list(dims)})")
     if len(dims) == before_dims + 5:
-        run.reads(r, shot3, origin3, list(dims)[-1], "12", "its text reads 12")
+        run.reads(r, shot3, origin3, list(dims)[-1], "Ø12", "its text reads Ø12")
     # The tangent arc with 10 typed during the drag
     a, b = run.canvas_point(0.06, 0.66), run.canvas_point(0.06 + 0.0, 0.66)
     a = run.canvas_point(0.05, 0.64)
@@ -901,7 +901,7 @@ def step_8(run: SketchRun) -> None:
         r.check(blue_near(shot5, origin5, s, 2) and blue_near(shot5, origin5, tuple(arcs[0]["points"]["end"]), 3), "the arc's ends are drawn")
     r.check(len(dims) == before_dims + 6, f"a radius dimension came with it ({list(dims)})")
     if len(dims) == before_dims + 6:
-        run.reads(r, shot5, origin5, list(dims)[-1], "10", "its text reads 10")
+        run.reads(r, shot5, origin5, list(dims)[-1], "R10", "its text reads R10")
     r.check(len(run.entities()) == before_entities + 1 + 4 + 1 + 2, f"the entities drawn in this step are all there ({len(run.entities()) - before_entities} new)")
     r.check(run.value_box() is None and (run.sketch() or {}).get("tool") in (None, ""), "every tool was left with Esc; the typed dimensions stay")
 

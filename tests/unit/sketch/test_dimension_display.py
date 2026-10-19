@@ -155,6 +155,15 @@ def test_label_text_is_the_value_only_with_fx_and_parentheses():
     assert label_text(angle) == "53.13°"
     small = Dimension("d3", "distance", ["L1.start", "L1.end"], 12.345678, expr="12.345678")
     assert label_text(small) == "12.346" and label_text(small, Unit.INCH) == "0.4861"  # 3 decimals in mm, 4 in inches (units.format_length)
+    # Dwayne's finding 3: a diameter carries the diameter symbol and a radius an R, as Fusion writes them
+    diameter = Dimension("d4", "diameter", ["C1"], 8.0, expr="8")
+    assert label_text(diameter) == "Ø8" and label_text(diameter, Unit.INCH) == "Ø0.315"
+    radius = Dimension("d5", "radius", ["C1"], 4.0, expr="4")
+    assert label_text(radius) == "R4"
+    radius.driven = True
+    assert label_text(radius) == "(R4)"
+    diameter.expr = "width / 4"
+    assert label_text(diameter) == "fx: Ø8"
 
 
 def test_pick_dimension_takes_the_smallest_box_under_the_point():

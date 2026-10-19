@@ -232,7 +232,7 @@ def test_circle_diameter_right_click_radius_before_placing_only_and_driven(windo
     ed = editor(session)
     d1 = ed.sketch.dimensions["d1"]
     assert d1.type == "radius" and d1.value == pytest.approx(10, abs=0.3) and not d1.driven
-    assert painter(window).text_for(d1) == "10" or painter(window).text_for(d1).startswith("10.")
+    assert painter(window).text_for(d1) == "R10" or painter(window).text_for(d1).startswith("R10.")  # the R of a radius (finding 3)
     # after placement no override is offered (14.12)
     menu = right_click(qtbot, canvas, window, at(canvas, session, 60, 40))
     assert not any(i in listed(menu) for i in DIMENSION_IDS), listed(menu)
@@ -252,7 +252,7 @@ def test_circle_diameter_right_click_radius_before_placing_only_and_driven(windo
     d2 = ed.sketch.dimensions["d2"]
     text = painter(window).text_for(d2)
     drawn = 2 * ed.sketch.entities["C1"].radius  # the clicks landed on whole pixels: 20.03 here, 20.23 on the runner's smaller canvas
-    assert d2.driven is True and d2.type == "diameter" and text.startswith("(") and text.endswith(")") and float(text[1:-1]) == pytest.approx(drawn, abs=0.001), (text, drawn)
+    assert d2.driven is True and d2.type == "diameter" and text.startswith("(Ø") and text.endswith(")") and float(text[2:-1]) == pytest.approx(drawn, abs=0.001), (text, drawn)  # the diameter symbol (finding 3)
     assert "would over-constrain" not in window.statusBar().currentMessage()  # chosen driven, not downgraded
     image, ratio = grab_canvas(window, canvas)
     assert text_pixels(image, ratio, painter(window).dimension_boxes["d2"]) >= 20

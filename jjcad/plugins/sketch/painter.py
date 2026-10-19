@@ -35,7 +35,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainterPath, QPen
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.badges import BADGE_SIZE, badge_rects
-from jjcad.core.sketch.dimension_display import ARROW_HALF_WIDTH, ARROW_LENGTH, TEXT_PADDING, DimensionLayout, builtin_spec, label_text, layout_dimension, value_text
+from jjcad.core.sketch.dimension_display import ARROW_HALF_WIDTH, ARROW_LENGTH, TEXT_PADDING, DimensionLayout, SYMBOLS, builtin_spec, label_text, layout_dimension, value_text
 from jjcad.core.sketch.model import SketchError
 from jjcad.ui import theme
 
@@ -156,7 +156,7 @@ class SketchPainter:
 
     def preview_text(self, dimension) -> str:
         """The label while placing: the measured value alone, never ``fx:`` or parentheses (a preview has no expression; Dwayne's finding 2)."""
-        text = value_text(dimension.value, dimension.unit, self.session.document.display_unit)
+        text = SYMBOLS.get(dimension.type, "") + value_text(dimension.value, dimension.unit, self.session.document.display_unit)
         return f"{text}°" if dimension.unit == "deg" else text
 
     def _spec_for(self, dimension_type: str):
