@@ -144,7 +144,7 @@ def test_a_horizontal_line_never_offers_its_zero_vertical_extent_and_the_preview
     click(qtbot, canvas, at(canvas, session, 5, -8))  # beside the line: placed, not refused
     ed = editor(session)
     assert list(ed.sketch.dimensions) == ["d1"] and ed.sketch.dimensions["d1"].value == pytest.approx(40, abs=0.5)
-    assert "no distance" not in full_status(window)
+    assert "no distance" not in window.statusBar().currentMessage()
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
