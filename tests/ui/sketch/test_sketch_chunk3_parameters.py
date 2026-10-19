@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QApplication, QLineEdit, QMessageBox
 
 from jjcad.plugins.sketch.parameters_panel import COMMENT, EXPR, NAME, VALUE
 from jjcad.ui import theme
-from tests.ui.sketch.conftest import CTRL, LEFT, NONE, at, draw_lines, editor, key, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import full_status, CTRL, LEFT, NONE, at, draw_lines, editor, key, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import pixels_per_mm, projected_length
 from tests.ui.sketch.test_sketch_chunk3_value_box import TOOL_LETTERS, focused_key, toolbar_pixels, type_text
@@ -186,13 +186,13 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     assert editor(session).sketch.dimensions["d1"].expr == "w / 2" and cell_text(window, "model", "d1", EXPR) == "w / 2"
     # a refused expression: the message, the cell goes back
     replace_cell(qtbot, window, "user", "w", EXPR, "nothing + 1")
-    assert window.statusBar().currentMessage() == "nothing is not a parameter or dimension name"
+    assert full_status(window) == "nothing is not a parameter or dimension name"
     assert cell_text(window, "user", "w", EXPR) == "3 in" and session.document.parameters["w"]["expr"] == "3 in"
     # Delete refused while referenced, in plain English
     row = p.row("user", "w")
     p.tree.setCurrentItem(row, NAME)
     qtbot.mouseClick(p.delete_button, LEFT)
-    assert window.statusBar().currentMessage() == "w cannot be deleted: it is used by d1"
+    assert full_status(window) == "w cannot be deleted: it is used by d1"
     assert "w" in session.document.parameters and p.row("user", "w") is not None
     # Automatic Compute off: the edit waits (italic), Apply applies it
     qtbot.mouseClick(p.auto, LEFT, NONE, QPoint(8, p.auto.height() // 2))
@@ -217,7 +217,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     image, _ratio = grab_cell(window, "model", "d2", VALUE, qtbot)
     assert dim_pixels(image) >= 10 and len(light_pixels(image, 200)) == 0  # grey, never bright
     replace_cell(qtbot, window, "model", "d2", EXPR, "12")
-    assert window.statusBar().currentMessage().startswith("d2 is a driven dimension"), window.statusBar().currentMessage()
+    assert full_status(window).startswith("d2 is a driven dimension"), full_status(window)
     assert editor(session).sketch.dimensions["d2"].driven and cell_text(window, "model", "d2", EXPR) == ""
     # the model parameter's name cannot be edited (chunk 3 known issue): Tab from Expression goes to Comments and back
     open_cell(qtbot, window, "model", "d1", EXPR)

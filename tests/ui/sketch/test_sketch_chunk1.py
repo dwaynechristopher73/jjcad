@@ -26,6 +26,7 @@ from jjcad.plugins.sketch.controller import PLANE_PROMPT, controller
 from jjcad.plugins.sketch.tools import CLICK_SLOP
 from jjcad.ui import theme
 from tests.ui.sketch.conftest import (
+    full_status,
     CTRL,
     MIDDLE,
     RIGHT,
@@ -73,7 +74,7 @@ def test_create_sketch_plane_pick_camera_and_sketch_tab(window, canvas, session,
     before = canvas.scene.camera_direction()
     session.invoke("sketch.create")
     settle(qtbot, canvas)
-    assert canvas.scene.origin_planes_shown and window.statusBar().currentMessage() == PLANE_PROMPT
+    assert canvas.scene.origin_planes_shown and full_status(window) == PLANE_PROMPT
     assert session.mode == "" and controller(session).picking_plane
     # the three squares are on screen: the plane colour where the XY square sits
     px, py = canvas.scene.origin_plane_pixel("XY")
@@ -357,7 +358,7 @@ def test_click_selects_an_entity_and_delete_removes_it(window, canvas, session, 
     key(qtbot, window, Qt.Key.Key_Escape)
     assert session.mode == "sketch"
     key(qtbot, window, Qt.Key.Key_Delete)
-    assert window.statusBar().currentMessage() == "Select a sketch line, arc, circle or point to delete"
+    assert full_status(window) == "Select a sketch line, arc, circle or point to delete"
 
 
 def test_marking_menu_in_a_sketch_and_during_a_tool(window, canvas, session, qtbot):
@@ -580,7 +581,7 @@ def test_undoing_the_sketch_itself_closes_the_sketch(window, canvas, session, qt
     key(qtbot, window, Qt.Key.Key_Z, CTRL)
     settle(qtbot, canvas)
     assert session.mode == "" and "Sketch1" not in [f.name for f in session.document.features]
-    assert "closed" in window.statusBar().currentMessage()
+    assert "closed" in full_status(window)
     assert window.region("toolbar").finish_button is None
 
 

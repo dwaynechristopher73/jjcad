@@ -17,6 +17,7 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 
 from tests.ui.sketch.conftest import (
+    full_status,
     CTRL,
     RIGHT,
     at,
@@ -130,7 +131,7 @@ def test_equal_resizes_the_second_pick_and_a_conflict_is_refused_naming_both(win
     click(qtbot, canvas, at(canvas, session, *ed.sketch.point("L1.start")))
     click(qtbot, canvas, at(canvas, session, *ed.sketch.point("L2.end")))
     ed = editor(session)
-    message = window.statusBar().currentMessage()
+    message = full_status(window)
     assert message.startswith("Horizontal cannot be added: it conflicts with the ") and "the Fix constraints on the first line's two ends and the second line's end" in message, message
     assert re.search(r"K\d+", message) is None and "the first line" in message and "the second line" in message, message  # words, never IDs (chunk 3 item 5)
     assert list(ed.sketch.constraints) == constraints_before  # nothing added
@@ -141,7 +142,7 @@ def test_equal_resizes_the_second_pick_and_a_conflict_is_refused_naming_both(win
         assert coverage(image, ratio, at(canvas, session, *line.start), at(canvas, session, *line.end), lambda c: not is_background(c)) >= 0.8
     # the same tool on the already horizontal first line: already satisfied, nothing added
     click(qtbot, canvas, at(canvas, session, -30, -10))
-    assert window.statusBar().currentMessage() == "Already satisfied by the existing constraints, so nothing was added"
+    assert full_status(window) == "Already satisfied by the existing constraints, so nothing was added"
     assert list(editor(session).sketch.constraints) == constraints_before
     key(qtbot, window, Qt.Key.Key_Escape)
 

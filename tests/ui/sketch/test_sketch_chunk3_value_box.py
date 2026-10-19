@@ -26,6 +26,7 @@ from PySide6.QtWidgets import QApplication, QMenu
 
 from jjcad.ui import theme
 from tests.ui.sketch.conftest import (
+    full_status,
     CTRL,
     SHIFT,
     at,
@@ -172,7 +173,7 @@ def test_escape_keeps_the_measured_value_a_unit_a_name_an_expression_and_name_eq
     focused_key(qtbot, Qt.Key.Key_Return)
     settle(qtbot, canvas)
     assert box.isVisible(), "an unknown name must keep the box open"
-    message = window.statusBar().currentMessage()
+    message = full_status(window)
     assert message.startswith("foo is not a parameter or dimension name"), message
     assert box.selectedText() == box.text()  # ready to be replaced
     type_text(qtbot, "d1 / 2")
@@ -280,7 +281,7 @@ def test_double_click_reopens_outside_the_sketch_with_show_dimensions_and_the_br
     focused_key(qtbot, Qt.Key.Key_Return)
     settle(qtbot, canvas)
     feature = next(f for f in session.document.features if f.name == "Sketch1")
-    assert not box.isVisible(), window.statusBar().currentMessage()
+    assert not box.isVisible(), full_status(window)
     assert feature.params["dimensions"][0]["value"] == pytest.approx(45)
     assert session.document.sketches["Sketch1"].sketch.entities["L1"].length == pytest.approx(45, abs=1e-6)
     assert session.undo.labels()[0][-1] == "Set d1 (Sketch1)"

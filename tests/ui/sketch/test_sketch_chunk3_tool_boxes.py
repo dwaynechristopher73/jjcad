@@ -23,7 +23,7 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import at, click, coverage, drag, draw_lines, editor, grab_canvas, is_sketch_blue, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import full_status, at, click, coverage, drag, draw_lines, editor, grab_canvas, is_sketch_blue, key, move_to, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter, text_pixels
 from tests.ui.sketch.test_sketch_chunk3_value_box import TOOL_LETTERS, box_pixels, focused_key, is_box_background, toolbar_pixels, type_text
 
@@ -314,7 +314,7 @@ def test_tool_letters_typed_into_a_tool_box_stay_letters_and_open_no_tool_or_sea
     # a click with text that does not read places nothing and says so
     click(qtbot, canvas, at(canvas, session, -10, 0))
     assert not ed.sketch.entities and boxes["length"].isVisible()
-    assert window.statusBar().currentMessage().startswith("Length: "), window.statusBar().currentMessage()
+    assert full_status(window).startswith("Length: "), full_status(window)
     focused_key(qtbot, Qt.Key.Key_Escape)
     assert ed.tool is None and no_boxes(window)
     assert QPoint is not None

@@ -22,6 +22,7 @@ from PySide6.QtCore import QPoint, Qt
 
 from jjcad.ui import theme
 from tests.ui.sketch.conftest import (
+    full_status,
     NONE,
     RIGHT,
     at,
@@ -72,7 +73,7 @@ def test_one_line_by_cursor_zone_with_the_preview_and_the_tool_repeats_until_esc
     assert ed.report.dof == 4
     key(qtbot, window, Qt.Key.Key_D)
     assert ed.tool_id == "dimension" and session.contexts() == ("sketch", "sketch_command")
-    assert window.statusBar().currentMessage() == "Pick a line, point, circle or arc to dimension"
+    assert full_status(window) == "Pick a line, point, circle or arc to dimension"
     click(qtbot, canvas, at(canvas, session, -20, 5))  # the line's midpoint
     assert ed.tool.picks == ["L1"] and ed.selection == ["L1"]
     # the cursor off the line, roughly perpendicular: the aligned length, previewed in the sketch blue
@@ -143,7 +144,7 @@ def test_a_horizontal_line_never_offers_its_zero_vertical_extent_and_the_preview
     click(qtbot, canvas, at(canvas, session, 5, -8))  # beside the line: placed, not refused
     ed = editor(session)
     assert list(ed.sketch.dimensions) == ["d1"] and ed.sketch.dimensions["d1"].value == pytest.approx(40, abs=0.5)
-    assert "no distance" not in window.statusBar().currentMessage()
+    assert "no distance" not in full_status(window)
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
@@ -253,7 +254,7 @@ def test_circle_diameter_right_click_radius_before_placing_only_and_driven(windo
     text = painter(window).text_for(d2)
     drawn = 2 * ed.sketch.entities["C1"].radius  # the clicks landed on whole pixels: 20.03 here, 20.23 on the runner's smaller canvas
     assert d2.driven is True and d2.type == "diameter" and text.startswith("(Ø") and text.endswith(")") and float(text[2:-1]) == pytest.approx(drawn, abs=0.001), (text, drawn)  # the diameter symbol (finding 3)
-    assert "would over-constrain" not in window.statusBar().currentMessage()  # chosen driven, not downgraded
+    assert "would over-constrain" not in full_status(window)  # chosen driven, not downgraded
     image, ratio = grab_canvas(window, canvas)
     assert text_pixels(image, ratio, painter(window).dimension_boxes["d2"]) >= 20
     key(qtbot, window, Qt.Key.Key_Escape)
@@ -309,7 +310,7 @@ def test_over_constraining_dimension_is_created_driven_with_the_warning_and_togg
     assert d1.driven is True and d1.value == pytest.approx(40, abs=0.5)
     # Dwayne's finding 1: the warning is a modal dialog (reference 9.3), not a status-bar message he missed three times
     assert seen == [("Over-constrained dimension", OVER_CONSTRAINED_TEXT, ["Create driven", "Cancel"])], seen
-    assert "over-constrain" not in window.statusBar().currentMessage()
+    assert "over-constrain" not in full_status(window)
     assert painter(window).text_for(d1).startswith("(") and painter(window).text_for(d1).endswith(")")
     assert ed.tool_id == "dimension"
     # the same placement again, Cancel this time: nothing is created and the tool stays

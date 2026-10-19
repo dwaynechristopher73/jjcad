@@ -14,6 +14,7 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 
 from tests.ui.sketch.conftest import (
+    full_status,
     CTRL,
     at,
     click,
@@ -169,7 +170,7 @@ def test_dimension_text_is_hoverable_selectable_deletable_and_its_drag_is_one_un
     key(qtbot, window, Qt.Key.Key_Delete)
     settle(qtbot, canvas)
     ed = editor(session)
-    assert "d1" not in ed.sketch.dimensions and not painter(window).dimension_boxes, (window.statusBar().currentMessage(), session.undo.labels(), ed.selection)
+    assert "d1" not in ed.sketch.dimensions and not painter(window).dimension_boxes, (full_status(window), session.undo.labels(), ed.selection)
     assert status_label(window) == f"Sketch1: {dof + 1} degrees of freedom"
     move_to(canvas, at(canvas, session, 60, 40))
     settle(qtbot, canvas)

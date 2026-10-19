@@ -9,7 +9,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from tests.ui.sketch.conftest import at, draw_lines, editor, grab_canvas, is_sketch_blue, key, move_to, pixel, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import full_status, at, draw_lines, editor, grab_canvas, is_sketch_blue, key, move_to, pixel, settle, start_sketch_on_xy
 
 
 def open_dialogs() -> list[QMessageBox]:
@@ -25,7 +25,7 @@ def test_x_with_nothing_selected_flips_the_linetype_and_shows_no_dialog(window, 
     settle(qtbot, canvas)
     assert open_dialogs() == [], "no Command failed dialog"
     assert ed.linetype == "construction"
-    assert window.statusBar().currentMessage() == "New geometry will be construction; select geometry first to convert it"
+    assert full_status(window) == "New geometry will be construction; select geometry first to convert it"
     palette = window.region("sketch_palette")
     assert palette.linetype.currentData() == "construction"  # the palette followed
     draw_lines(qtbot, canvas, session, [(-50, -10), (-20, -10)], window=window)
@@ -53,12 +53,12 @@ def test_missing_selection_refusals_reach_the_status_bar_not_a_dialog(window, ca
     run_safely(session, "sketch.delete_coincident", window)
     QApplication.processEvents()
     assert open_dialogs() == []
-    assert window.statusBar().currentMessage() == "Select one chain joint (a point joined to another) to delete its coincident"
+    assert full_status(window) == "Select one chain joint (a point joined to another) to delete its coincident"
     run_safely(session, "sketch.edit", window)
     QApplication.processEvents()
     assert open_dialogs() == []
-    assert window.statusBar().currentMessage() == "Select one sketch in the Browser to edit it"
+    assert full_status(window) == "Select one sketch in the Browser to edit it"
     key(qtbot, window, Qt.Key.Key_Delete)  # Del with nothing selected: Phase 1's own reason
     QApplication.processEvents()
-    assert open_dialogs() == [] and window.statusBar().currentMessage() == "Select a sketch line, arc, circle or point to delete"
+    assert open_dialogs() == [] and full_status(window) == "Select a sketch line, arc, circle or point to delete"
     assert session_invoke is not None

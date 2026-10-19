@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QSizePolicy,
+    QStatusBar,
     QToolBar,
     QToolButton,
     QVBoxLayout,
@@ -95,6 +96,56 @@ DOCK_FEATURES = {
 LAYOUT_SAVE_DELAY_MS = 750  # a drag changes the layout many times a second; one write after it settles
 DOCK_TITLE_HEIGHT = 22
 STATUS_LABEL_MARGIN = 10  # keeps permanent status text off the window edge
+ELLIPSIS = "…"
+
+
+class StatusBar(QStatusBar):
+    """The window's status bar. A message that does not fit the message area
+    (the part left of the permanent labels) is shortened to its first
+    sentence and, if that is still too long, cut at a word with an ellipsis,
+    never mid-word; the full text is the bar's tooltip (Dwayne's chunk 3
+    finding 4: at 1366 px the long sketch messages ended "...Delete or change
+    one"). A message that fits is shown whole and the tooltip is cleared."""
+
+    def message_room(self) -> int:
+        """Pixels available for the message: up to the leftmost permanent widget, less the margins."""
+        left = self.width()
+        for child in self.findChildren(QWidget):
+            name = child.objectName()
+            if child.isVisible() and child.parentWidget() is self and (name.startswith("status:") or name.startswith("status_button:")):
+                left = min(left, child.mapTo(self, QPoint(0, 0)).x())
+        return max(0, left - 2 * STATUS_LABEL_MARGIN)
+
+    def shortened(self, text: str) -> str:
+        metrics = self.fontMetrics()
+        room = self.message_room()
+        if metrics.horizontalAdvance(text) <= room:
+            return text
+        first = text
+        for mark in (". ", "? ", "! "):
+            index = text.find(mark)
+            if index != -1:
+                first = min(first, text[: index + 1], key=len)
+        if metrics.horizontalAdvance(first) <= room:
+            return first
+        words = first.split(" ")
+        for n in range(len(words) - 1, 0, -1):
+            cut = " ".join(words[:n]).rstrip(",;:") + ELLIPSIS
+            if metrics.horizontalAdvance(cut) <= room:
+                return cut
+        return metrics.elidedText(first, Qt.TextElideMode.ElideRight, room)
+
+    def showMessage(self, text: str, timeout: int = 0) -> None:  # noqa: N802 - Qt override
+        self._full, self._timeout = text, timeout
+        shown = self.shortened(text) if text and self.isVisible() else text  # before the bar is on screen its width is not real
+        self.setToolTip(text if shown != text else "")
+        super().showMessage(shown, timeout)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        full = getattr(self, "_full", "")
+        if full and self.currentMessage() and (self.currentMessage() == full or full.startswith(self.currentMessage().rstrip(ELLIPSIS).rstrip())):
+            self.showMessage(full, getattr(self, "_timeout", 0))  # the room changed: shorten (or lengthen) the message to fit again
 
 
 class DockTitleBar(QWidget):
@@ -206,6 +257,7 @@ class MainWindow(QMainWindow):
         self._canvas_layout.setContentsMargins(0, 0, 0, 0)
         self._canvas_host.installEventFilter(self)
         self.setCentralWidget(self._canvas_host)
+        self.setStatusBar(StatusBar(self))
         self.statusBar().showMessage(f"JJ CAD {__version__}")
         self._status_labels: dict[str, QLabel] = {}
         self._status_buttons: dict[str, QToolButton] = {}

@@ -13,6 +13,9 @@ from jjcad.ui.app import apply_theme
 from tests.ui.conftest import add_box, discard_changes, require_scene, simulated_screen
 
 LONG_HOVER_ID = "V:Box1:front|Box1:left|Box1:top"
+# the two longest status messages left after chunk 3 moved the over-constraint warning to a dialog
+REFUSAL_MESSAGE = "Horizontal cannot be added: it conflicts with the Fix constraints on this line's two ends and the Vertical constraint on the other line. Delete or change one of them, then try again."
+CANNOT_BE_MESSAGE = "d1 cannot be 80: The sketch cannot be solved: d2 (45 mm) conflicts with d1 (40 mm) and the Fix constraints on this line's two ends. Delete or change one of them."
 PERMANENT = ("status:selection", "status:fps", "status:renderer")
 
 
@@ -57,6 +60,24 @@ def test_status_bar_labels_fit_without_overlap_at_1366_by_768(qtbot, qapp, sessi
     assert message_width + 2 * STATUS_LABEL_MARGIN < rects[0].left(), (message_width, rects[0].left())
     assert status.currentMessage() == LONG_HOVER_ID
     assert window.frameGeometry().width() <= 1366 and window.frameGeometry().height() <= 768
+    # Dwayne's chunk 3 finding 4: a message that does not fit the message area is shortened to its
+    # first sentence, never clipped mid-word, with the full text as the bar's tooltip
+    room = rects[0].left() - 2 * STATUS_LABEL_MARGIN
+    for full in (REFUSAL_MESSAGE, CANNOT_BE_MESSAGE):
+        assert status.fontMetrics().horizontalAdvance(full) > room  # long enough to matter at 1366 px
+        status.showMessage(full, 6000)
+        qapp.processEvents()
+        shown = status.currentMessage()
+        assert status.fontMetrics().horizontalAdvance(shown) <= room, (shown, room)
+        assert status.toolTip() == full
+        stem = shown.rstrip("…").rstrip()
+        assert full.startswith(stem) and (len(stem) == len(full) or full[len(stem)] in " .") and stem, (shown, full)  # cut at a word or sentence end
+    status.showMessage(REFUSAL_MESSAGE, 6000)
+    qapp.processEvents()
+    assert status.currentMessage() == REFUSAL_MESSAGE.split(". ")[0] + "."  # the first sentence fits
+    status.showMessage(LONG_HOVER_ID)
+    qapp.processEvents()
+    assert status.currentMessage() == LONG_HOVER_ID and status.toolTip() == ""  # a message that fits is shown whole, no tooltip
 
     # a real Save click: "Saved name.jjcad" appears on the left and still has room
     session.document.path = str(tmp_path / "status-check.jjcad")

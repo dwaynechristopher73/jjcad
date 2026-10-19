@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QLabel
 
 from jjcad.ui import theme
 from tests.ui.sketch.conftest import (
+    full_status,
     CTRL,
     RIGHT,
     SHIFT,
@@ -172,7 +173,7 @@ def test_a_point_is_picked_before_its_curve_and_shows_as_a_marked_dot(window, ca
     assert has_colour_near(image, ratio, end, is_accent, radius=5)  # the marked dot in the accent
     assert coverage(image, ratio, at(canvas, session, *ZIGZAG[0]), at(canvas, session, *ZIGZAG[1]), is_sketch_blue) >= 0.7  # the line itself not
     key(qtbot, window, Qt.Key.Key_Delete)
-    assert window.statusBar().currentMessage().startswith("A line's end or a circle's centre cannot be deleted")
+    assert full_status(window).startswith("A line's end or a circle's centre cannot be deleted")
     assert list(ed.sketch.entities) == ["L1", "L2", "L3"]
 
 
@@ -225,7 +226,7 @@ def test_entering_a_sketch_clears_the_3d_selection_and_bodies_are_not_hovered(wi
     image, ratio = grab_canvas(window, canvas)
     hovered = pixel(image, ratio, top + QPoint(5, 5))
     assert not (hovered[2] > hovered[0] + 60), hovered  # the body colour, not the hover highlight
-    assert canvas.hovered is None and window.statusBar().currentMessage() == ""
+    assert canvas.hovered is None and full_status(window) == ""
     click(qtbot, canvas, top)
     assert session.selection == [] and editor(session).selection == []
 

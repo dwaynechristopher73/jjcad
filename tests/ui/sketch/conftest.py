@@ -253,3 +253,9 @@ def count_matching(image: QImage, predicate) -> int:
             if predicate((c.red(), c.green(), c.blue())):
                 n += 1
     return n
+
+
+def full_status(window) -> str:
+    """The status message in full: the bar shortens one that does not fit and keeps the whole text as its tooltip (chunk 3, finding 4)."""
+    bar = window.statusBar()
+    return bar.toolTip() or bar.currentMessage()
