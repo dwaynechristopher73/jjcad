@@ -30,11 +30,16 @@ from typing import Any
 from jjcad.solver.backend import AXES  # the sketch axes as dimension references (``Sketch.is_axis``)
 
 LINETYPES = ("normal", "construction", "centerline")
-PREFIXES = {"point": "P", "line": "L", "arc": "A", "circle": "C", "constraint": "K", "dimension": "d"}
+# Constraint and dimension prefixes; an entity's prefix, point roles and free
+# parameters come from its EntitySpec (core.sketch.entity_types, API 1.9).
+PREFIXES = {"constraint": "K", "dimension": "d"}
 DIMENSION_TYPES = ("distance", "distance_x", "distance_y", "angle", "radius", "diameter")
-POINT_ROLES = {"point": ("",), "line": ("start", "end"), "arc": ("center", "start", "end"), "circle": ("center",)}
-# Parameters the solver may change, per entity type (for the DOF count of an unconstrained sketch).
-FREE_PARAMS = {"point": 2, "line": 4, "arc": 5, "circle": 3}
+
+
+def _spec(type_name: str):
+    from jjcad.core.sketch.entity_types import entity_spec  # the specs import this module
+
+    return entity_spec(type_name)
 
 
 class SketchError(ValueError):
@@ -65,7 +70,8 @@ class Entity:
     @property
     def is_profile_edge(self) -> bool:
         """Construction geometry never bounds a profile; a centerline does (reference section 2.1)."""
-        return self.linetype != "construction" and self.type != "point"
+        spec = _spec(self.type)
+        return self.linetype != "construction" and spec.is_curve and spec.bounds_profiles
 
 
 @dataclass
@@ -172,28 +178,17 @@ class Arc(Entity):
         }
 
 
-ENTITY_CLASSES: dict[str, type[Entity]] = {"point": Point, "line": Line, "arc": Arc, "circle": Circle}
-
-
 def entity_from_dict(data: dict[str, Any]) -> Entity:
     kind = data.get("type")
-    cls = ENTITY_CLASSES.get(kind)
-    if cls is None:
-        raise SketchError(f"Entity {data.get('id', '?')} has the unknown type {kind!r}")
+    try:
+        spec = _spec(kind)
+    except SketchError:
+        raise SketchError(f"Entity {data.get('id', '?')} has the type {kind!r}, which is not known (the add-on that draws it is not loaded)") from None
     linetype = data.get("linetype", "normal")
     if linetype not in LINETYPES:
         raise SketchError(f"Entity {data['id']} has the unknown linetype {linetype!r}")
     try:
-        if kind == "point":
-            return Point(data["id"], linetype, at=tuple(data["at"]))
-        if kind == "line":
-            return Line(data["id"], linetype, start=tuple(data["start"]), end=tuple(data["end"]))
-        if kind == "circle":
-            return Circle(data["id"], linetype, center=tuple(data["center"]), radius=float(data["radius"]))
-        return Arc(
-            data["id"], linetype, center=tuple(data["center"]), radius=float(data["radius"]),
-            start_angle=float(data["start_angle"]), end_angle=float(data["end_angle"]),
-        )
+        return spec.from_dict({**data, "linetype": linetype})
     except (KeyError, TypeError, ValueError) as exc:
         raise SketchError(f"Entity {data['id']} ({kind}) is missing or has a bad value: {exc}") from None
 
@@ -286,7 +281,7 @@ class Sketch:
 
     # -- IDs --------------------------------------------------------------
     def new_id(self, kind: str) -> str:
-        prefix = PREFIXES[kind]
+        prefix = PREFIXES[kind] if kind in PREFIXES else _spec(kind).prefix
         n = self.next_ids.get(prefix, 0) + 1
         self.next_ids[prefix] = n
         return f"{prefix}{n}"
@@ -456,18 +451,16 @@ class Sketch:
         joined = self.joined_points()
         out: list[str] = []
         for entity in self.entities.values():
-            if entity.type == "circle":
-                continue
-            for role in entity.points():
-                if role == "center":
-                    continue
+            spec = _spec(entity.type)
+            roles = spec.end_roles_of(entity) if spec.is_curve else spec.roles  # a point entity is its own end
+            for role in roles:
                 ref = entity.id if not role else f"{entity.id}.{role}"
                 if ref not in joined:
                     out.append(ref)
         return out
 
     def unconstrained_dof(self) -> int:
-        return sum(FREE_PARAMS[e.type] for e in self.entities.values())
+        return sum(_spec(e.type).free_params_of(e) for e in self.entities.values())
 
     # -- (de)serialisation -------------------------------------------------------
     def to_params(self) -> dict[str, Any]:

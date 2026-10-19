@@ -13,6 +13,7 @@ from __future__ import annotations
 from jjcad.api import Plugin, PluginContext, Session
 from jjcad.core.sketch.constraints import BUILTIN_SPECS, ConstraintSpec, kind_of
 from jjcad.core.sketch.dimension_display import BUILTIN_DIMENSION_SPECS
+from jjcad.core.sketch.entity_types import BUILTIN as BUILTIN_ENTITIES
 from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.constraint_tools import constraint_tool_factory
@@ -314,6 +315,9 @@ class SketchPlugin(Plugin):
 
     def activate(self, ctx: PluginContext) -> None:
         ctx.register_feature(SketchFeature)
+        # Entity types (API 1.9): the four built-ins registered like an add-on's (rule 2).
+        for spec in BUILTIN_ENTITIES.values():
+            ctx.register_sketch_entity(spec.type, spec)
         ctx.register_command("sketch.create", "Create Sketch", create_sketch, "Sketch", icon="sketch", tooltip="Start a sketch on an origin plane or a flat face")
         ctx.register_command("sketch.finish", "Finish Sketch", finish_sketch, "Sketch", icon="check", tooltip="Leave the sketch and keep it", enabled=in_sketch, repeatable=False)
         ctx.register_command("sketch.edit", "Edit Sketch", edit_sketch, "Sketch", icon="sketch", tooltip="Edit the selected sketch", repeatable=False, enabled=can_edit_sketch)

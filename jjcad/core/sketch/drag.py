@@ -30,7 +30,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch
+from jjcad.core.sketch.entity_types import spec_of
+from jjcad.core.sketch.model import Sketch
 from jjcad.core.sketch.solve import build_backend, write_back
 from jjcad.solver.backend import SketchSolverBackend
 
@@ -51,17 +52,14 @@ class DragSession:
         if entity is None:
             # a point reference: that point alone
             self.points[item] = sketch.point(item)
-        elif isinstance(entity, Point):
-            self.points[item] = entity.at
-        elif isinstance(entity, Circle):
-            self.radius_entity = item  # the edge: radius about the centre
-        elif isinstance(entity, Line):
-            self.points[f"{item}.start"] = entity.start
-            self.points[f"{item}.end"] = entity.end
-        elif isinstance(entity, Arc):
-            self.points[f"{item}.center"] = entity.center
-            self.points[f"{item}.start"] = entity.start
-            self.points[f"{item}.end"] = entity.end
+        else:
+            spec = spec_of(entity)
+            # a spec without a drag rule moves every point of the entity together
+            moved = spec.drag(entity) if spec.drag is not None else {spec.ref(entity.id, role): xy for role, xy in entity.points().items()}
+            if moved is None:
+                self.radius_entity = item  # a circle's edge: radius about the centre
+            else:
+                self.points.update(moved)  # a point entity alone; a line's or an arc's points together
 
     @property
     def kind(self) -> str:

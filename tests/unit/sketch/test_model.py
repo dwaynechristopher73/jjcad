@@ -64,8 +64,8 @@ def test_params_round_trip_exactly_and_validate_on_load():
         Sketch.from_params(broken)
     bad_type = dict(params)
     bad_type["entities"] = [{"id": "X1", "type": "spiral"}]
-    with pytest.raises(SketchError, match="unknown type 'spiral'"):
-        Sketch.from_params(bad_type)
+    with pytest.raises(SketchError, match=r"X1 has the type 'spiral', which is not known \(the add-on that draws it is not loaded\)"):
+        Sketch.from_params(bad_type)  # chunk 4 item 2: entity types come from the registry (API 1.9)
 
 
 def test_free_endpoints_are_the_unjoined_ones():

@@ -93,6 +93,13 @@ Version history:
            ``SetModelParameterExpression`` (a dimension's expression or
            comment from the Parameters table, no sketch open) and
            ``Document.model_parameters()`` grouped per feature
+    1.9.0  remaining geometry, snaps and the command line (Phase 2 chunk 4,
+           growing through the chunk): ``register_sketch_entity(type, spec)``
+           registers an entity type (a ``jjcad.api.sketch.EntitySpec``: ID
+           prefix and class, point roles, free parameters, the solver
+           mapping, a polyline in sketch millimetres, its OCCT edge and
+           ``Geom2d`` curve, its noun, what a body drag moves); point, line,
+           arc and circle go through it
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -138,6 +145,7 @@ from jjcad.core.registry import (
     Registry,
     SketchConstraintSpec,
     SketchDimensionSpec,
+    SketchEntitySpec,
     SketchToolSpec,
     ToolbarTabSpec,
     ViewDecorationSpec,
@@ -149,7 +157,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.8.0"
+API_VERSION = "1.9.0"
 API_MAJOR = 1
 
 __all__ = [
@@ -194,6 +202,7 @@ __all__ = [
     "SketchToolSpec",
     "SketchConstraintSpec",
     "SketchDimensionSpec",
+    "SketchEntitySpec",
     "PaletteOptionSpec",
     "CanvasOverlaySpec",
     "Preferences",
@@ -331,6 +340,14 @@ class PluginContext:
         is ``"mm"`` or ``"deg"``). The overlay painter and the Dimension
         tool look a dimension's type up here."""
         self._registry.register_sketch_dimension(SketchDimensionSpec(type_name, spec, self.plugin_name))
+
+    def register_sketch_entity(self, type_name: str, spec: Any) -> None:
+        """Register a sketch entity type (API 1.9): ``spec`` is a
+        ``jjcad.api.sketch.EntitySpec`` whose ``type`` is ``type_name``. The
+        sketch model, the solver, picking, box selection, dragging, messages
+        and the sketch's OCCT edges look the type up through it; a file
+        holding a type nobody registered is refused in plain English."""
+        self._registry.register_sketch_entity(SketchEntitySpec(type_name, spec, self.plugin_name))
 
     def register_palette_option(self, option_id: str, label: str, getter: Callable[..., bool], setter: Callable[..., Any], order: int = 0, tooltip: str = "") -> None:
         """A check box in the Sketch Palette (API 1.7): ``getter(session) ->

@@ -1,8 +1,8 @@
-"""Sketch half of the public API (API 1.6, 1.7, 1.8): the sketch model,
-constraint specs, dimension specs and their layout, picking, solver report,
-plane and result types, the ``SketchEditor`` and the create tools' value
-boxes (``ToolValueBoxes``), so a plugin's sketch tool works on the same
-objects the built-in tools do. No Qt."""
+"""Sketch half of the public API (API 1.6 to 1.9): the sketch model, entity
+specs, constraint specs, dimension specs and their layout, picking, solver
+report, plane and result types, the ``SketchEditor`` and the create tools'
+value boxes (``ToolValueBoxes``), so a plugin's sketch tool works on the
+same objects the built-in tools do. No Qt."""
 
 from jjcad.core.sketch import (
     LINETYPES,
@@ -26,6 +26,8 @@ from jjcad.core.sketch.constraints import ConstraintSpec, kind_of
 from jjcad.core.sketch.dimension_display import DimensionLayout, DimensionSpec, label_text, layout_dimension, offset_for_text, text_position
 from jjcad.core.sketch.dimensions import check_value, measure
 from jjcad.core.sketch.editor import EditSketch, SketchEditor
+from jjcad.core.sketch.entity_types import BUILTIN as BUILTIN_ENTITIES
+from jjcad.core.sketch.entity_types import EntitySpec, arc_polyline, entity_spec
 from jjcad.core.sketch.hittest import box_select, hit_test, pick, pick_kinds, snap_point
 from jjcad.core.sketch.value_boxes import ToolValueBoxes, ValueField
 
@@ -35,4 +37,5 @@ __all__ = [
     "origin_plane", "snap_point", "solve_sketch",
     "DimensionLayout", "DimensionSpec", "check_value", "label_text", "layout_dimension", "measure", "offset_for_text", "text_position",
     "ToolValueBoxes", "ValueField",
+    "BUILTIN_ENTITIES", "EntitySpec", "arc_polyline", "entity_spec",
 ]

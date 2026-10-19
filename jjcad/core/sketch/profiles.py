@@ -50,6 +50,7 @@ from OCP.TopAbs import TopAbs_VERTEX
 from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Edge, TopoDS_Face, TopoDS_Shape, TopoDS_Vertex, TopoDS_Wire
 
 from jjcad.core.naming import NameMap
+from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
 from jjcad.core.sketch.regions import Region, SubEdge, regions
 from jjcad.core.sketch.solve import SolveReport
@@ -192,23 +193,8 @@ class SketchResult:
 
 
 def make_edge(entity, plane: SketchPlane) -> TopoDS_Shape:
-    if isinstance(entity, Point):
-        return BRepBuilderAPI_MakeVertex(plane.pnt(*entity.at)).Vertex()
-    if isinstance(entity, Line):
-        if entity.length < JOIN_TOLERANCE:
-            raise SketchError(f"{entity.id} has no length")
-        return BRepBuilderAPI_MakeEdge(plane.pnt(*entity.start), plane.pnt(*entity.end)).Edge()
-    if isinstance(entity, Circle):
-        axis = gp_Ax2(plane.pnt(*entity.center), gp_Dir(*plane.normal), gp_Dir(*plane.x_dir))
-        return BRepBuilderAPI_MakeEdge(gp_Circ(axis, entity.radius)).Edge()
-    if isinstance(entity, Arc):
-        if abs(entity.sweep) < 1e-12:
-            raise SketchError(f"{entity.id} has no sweep")
-        mid_angle = (entity.start_angle + entity.end_angle) / 2
-        mid = (entity.center[0] + entity.radius * math.cos(mid_angle), entity.center[1] + entity.radius * math.sin(mid_angle))
-        maker = GC_MakeArcOfCircle(plane.pnt(*entity.start), plane.pnt(*mid), plane.pnt(*entity.end))
-        return BRepBuilderAPI_MakeEdge(maker.Value()).Edge()
-    raise SketchError(f"{entity.id} has a type that cannot be built ({entity.type})")
+    """The entity's edge on the plane (a vertex for a point), from its spec (API 1.9)."""
+    return spec_of(entity).make_edge(entity, plane)
 
 
 def _node_groups(sketch: Sketch) -> dict[str, int]:
@@ -218,7 +204,9 @@ def _node_groups(sketch: Sketch) -> dict[str, int]:
     next_group = max(groups.values(), default=-1) + 1
     positions: list[tuple[int, tuple[float, float]]] = []
     for ref in sketch.point_refs():
-        if ref.endswith(".center") or sketch.entities[sketch.entity_of(ref)].type in ("circle", "point"):
+        entity = sketch.entities[sketch.entity_of(ref)]
+        spec = spec_of(entity)
+        if not spec.is_curve or ref.partition(".")[2] not in spec.end_roles_of(entity):
             continue
         xy = sketch.point(ref)
         if ref in groups:
@@ -246,10 +234,14 @@ def find_loops(sketch: Sketch) -> tuple[list[list[str]], list[list[str]]]:
     for entity in sketch.entities.values():
         if not entity.is_profile_edge:
             continue
-        if isinstance(entity, Circle):
+        spec = spec_of(entity)
+        if spec.closed_of(entity):
             loops.append([entity.id])
             continue
-        a, b = groups[f"{entity.id}.start"], groups[f"{entity.id}.end"]
+        roles = spec.end_roles_of(entity)
+        if not roles:
+            continue  # a curve with no ends that is not closed joins no chain
+        a, b = groups[f"{entity.id}.{roles[0]}"], groups[f"{entity.id}.{roles[-1]}"]
         ends[entity.id] = (a, b)
         at_node.setdefault(a, []).append(entity.id)
         at_node.setdefault(b, []).append(entity.id)
@@ -441,20 +433,23 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
         shape = make_edge(entity, plane)
         result.edges[entity.id] = shape
         builder.Add(compound, shape)
-        if isinstance(entity, Point):
+        spec = spec_of(entity)
+        if not spec.is_curve:
             result.names.assign(shape, f"V:{name}:{entity.id}")
             continue
         result.names.assign(shape, f"E:{name}:{entity.id}")
-        if not isinstance(entity, Circle):
+        ends = spec.end_roles_of(entity)
+        if ends and not spec.closed_of(entity):
+            start_role, end_role = ends[0], ends[-1]
             first, last = TopoDS.Vertex_s(_first_vertex(shape)), TopoDS.Vertex_s(_last_vertex(shape))
-            start_pnt = plane.pnt(*entity.start)
+            start_pnt = plane.pnt(*entity.points()[start_role])
             # orient the names by geometry, not by OCCT's edge parameter direction
             if BRep_Tool.Pnt_s(first).Distance(start_pnt) <= BRep_Tool.Pnt_s(last).Distance(start_pnt):
                 start_vertex, end_vertex = first, last
             else:
                 start_vertex, end_vertex = last, first
-            result.names.assign(start_vertex, f"V:{name}:{entity.id}.start")
-            result.names.assign(end_vertex, f"V:{name}:{entity.id}.end")
+            result.names.assign(start_vertex, f"V:{name}:{entity.id}.{start_role}")
+            result.names.assign(end_vertex, f"V:{name}:{entity.id}.{end_role}")
     result.compound = compound
     _region_faces(result, regions(sketch))
     _loops, chains = find_loops(sketch)

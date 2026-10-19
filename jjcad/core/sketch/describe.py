@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
+from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import Dimension, Sketch
 
 TYPE_NAMES = {
@@ -77,7 +78,8 @@ class Namer:
                 self.picked.append(entity_id)
 
     def kind(self, entity_id: str) -> str:
-        return self.sketch.entities[entity_id].type
+        entity = self.sketch.entities[entity_id]
+        return spec_of(entity).noun or entity.type
 
     def entity(self, entity_id: str) -> str:
         if self.sketch.is_axis(entity_id):
@@ -86,7 +88,7 @@ class Namer:
             return "geometry that is no longer in the sketch"
         kind = self.kind(entity_id)
         picked_of_kind = [p for p in self.picked if self.kind(p) == kind]
-        all_of_kind = [e.id for e in self.sketch.entities.values() if e.type == kind]
+        all_of_kind = [e.id for e in self.sketch.entities.values() if self.kind(e.id) == kind]
         if entity_id in self.picked:
             if len(picked_of_kind) == 1:
                 return f"this {kind}"
@@ -103,7 +105,8 @@ class Namer:
         entity_id, sep, role = ref.partition(".")
         if not sep or not role:
             return self.entity(entity_id)
-        return f"{self.entity(entity_id)}'s {ROLE_NAMES.get(role, role)}"
+        names = spec_of(self.sketch.entities[entity_id]).role_names if entity_id in self.sketch.entities else {}
+        return f"{self.entity(entity_id)}'s {names.get(role) or ROLE_NAMES.get(role, role)}"
 
     def refs(self, refs: Sequence[str]) -> str:
         return join_words([self.ref(r) for r in refs])

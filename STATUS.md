@@ -341,8 +341,8 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 |---|---|---|
 | 0 Approval record, `CLAUDE.md` rules, draft deleted | done | `f139f88` |
 | 6 Modal-dialog guard and the Actions timeout | done | `ce03892` |
-| 1 Spikes A to E | done; no stop rule applied; G2 is built in item 11 (spike E) | A `d81912c`, B `70ad420`, C `d8e2658`, D `0f323fd`, E the commit after it |
-| 2 Entity registry, API 1.9 `register_sketch_entity` | | |
+| 1 Spikes A to E | done; no stop rule applied; G2 is built in item 11 (spike E) | A `d81912c`, B `70ad420`, C `d8e2658`, D `0f323fd`, E `4a04b9e` |
+| 2 Entity registry, API 1.9 `register_sketch_entity` | done (one commit, see the decisions); local run of this state alone: 894 passed in 174.96 s | the commit after `4a04b9e` |
 | 3 New entities, composite constraints, schema 4 | | |
 | 4, 5, 7, 8, 9 (session 2) | | |
 | 10 to 13 (session 3) | | |
@@ -357,6 +357,7 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 - Run 133 (39234743792, `70ad420`, spike B), attempt 1, green, 883 passed in 641.21 s.
 - Run 134 (39236346698, `d8e2658`, spike C), attempt 1, green, 883 passed in 500.62 s.
 - Run 135 (39237640835, `0f323fd`, spike D), attempt 1, green, 883 passed in 646.13 s.
+- Run 136 (39239357471, `4a04b9e`, spike E), attempt 1, green, 883 passed in 644.30 s.
 
 ### Chunk 4 spikes (2026-10-19, this PC, RTX 3060 Ti; `tools/spikes/sketch_text.py`, `sketch_spline.py`, `sketch_shapes.py`, `sketch_snaps.py`, `sketch_curvature.py`; measured before any chunk 4 test limit is written)
 

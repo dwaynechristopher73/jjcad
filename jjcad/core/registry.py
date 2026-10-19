@@ -235,6 +235,16 @@ class SketchDimensionSpec:
 
 
 @dataclass(frozen=True)
+class SketchEntitySpec:
+    """A sketch entity type (API 1.9): the core ``EntitySpec`` (its points,
+    its solver mapping, its polyline, its edge) under its type name."""
+
+    type: str
+    spec: Any
+    owner: str = ""
+
+
+@dataclass(frozen=True)
 class PaletteOptionSpec:
     """A check box in the Sketch Palette (API 1.7): ``getter(session) ->
     bool`` reads it, ``setter(session, value)`` applies it; the host draws
@@ -291,6 +301,7 @@ class Registry:
         self._sketch_tools: dict[str, SketchToolSpec] = {}
         self._sketch_constraints: dict[str, SketchConstraintSpec] = {}
         self._sketch_dimensions: dict[str, SketchDimensionSpec] = {}
+        self._sketch_entities: dict[str, SketchEntitySpec] = {}
         self._palette_options: dict[str, PaletteOptionSpec] = {}
         self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._listeners: list[Callable[[], None]] = []
@@ -529,6 +540,26 @@ class Registry:
     def sketch_dimensions(self) -> list[SketchDimensionSpec]:
         return list(self._sketch_dimensions.values())
 
+    # -- sketch entity types (API 1.9) -------------------------------------------
+    def register_sketch_entity(self, spec: SketchEntitySpec) -> None:
+        if spec.spec.type != spec.type:
+            raise ValueError(f"Sketch entity {spec.type!r} registered with a spec for {spec.spec.type!r}")
+        self._check_owner("Sketch entity", spec.type, self._sketch_entities.get(spec.type), spec.owner)
+        self._sketch_entities[spec.type] = spec
+        self._notify()
+
+    def sketch_entity(self, type_name: str) -> SketchEntitySpec:
+        try:
+            return self._sketch_entities[type_name]
+        except KeyError:
+            raise KeyError(f"No sketch entity type {type_name!r} is registered") from None
+
+    def has_sketch_entity(self, type_name: str) -> bool:
+        return type_name in self._sketch_entities
+
+    def sketch_entities(self) -> list[SketchEntitySpec]:
+        return list(self._sketch_entities.values())
+
     # -- palette options (API 1.7) -----------------------------------------------
     def register_palette_option(self, spec: PaletteOptionSpec) -> None:
         self._check_owner("Palette option", spec.id, self._palette_options.get(spec.id), spec.owner)
@@ -595,7 +626,7 @@ class Registry:
         return (
             self._commands, self._workspaces, self._tabs, self._panels,
             self._regions, self._dialogs, self._decorations, self._marking_menu,
-            self._sketch_tools, self._sketch_constraints, self._sketch_dimensions, self._overlays, self._palette_options,
+            self._sketch_tools, self._sketch_constraints, self._sketch_dimensions, self._sketch_entities, self._overlays, self._palette_options,
         )
 
     def clear(self) -> None:

@@ -17,7 +17,8 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
-from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch
+from jjcad.core.sketch.entity_types import spec_of
+from jjcad.core.sketch.model import Sketch
 
 PICK_PIXELS = 6.0  # how close the cursor must be to pick a curve
 SNAP_PIXELS = 8.0  # how close the cursor must be to snap onto an existing point
@@ -37,18 +38,21 @@ def _segment_distance(p: tuple[float, float], a: tuple[float, float], b: tuple[f
     return math.dist(p, (ax + t * dx, ay + t * dy))
 
 
-def _arc_distance(p: tuple[float, float], sketch_center: tuple[float, float], radius: float, start: float, end: float, project: Project) -> float:
-    """Distance from a screen point to an arc sampled into a polyline."""
-    samples = max(8, int(abs(end - start) / (math.pi / 16)) + 1)
+def _curve_distance(p: tuple[float, float], entity, project: Project) -> float:
+    """Distance from a screen point to a curve: its spec's polyline projected
+    (a line's two ends; an arc or circle every pi/16, as chunk 2 measured)."""
     best = math.inf
     previous = None
-    for i in range(samples + 1):
-        angle = start + (end - start) * i / samples
-        current = project(sketch_center[0] + radius * math.cos(angle), sketch_center[1] + radius * math.sin(angle))
+    for x, y in spec_of(entity).sample(entity):
+        current = project(x, y)
         if previous is not None:
             best = min(best, _segment_distance(p, previous, current))
         previous = current
     return best
+
+
+def _is_curve(entity) -> bool:
+    return spec_of(entity).is_curve
 
 
 def hit_test(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS) -> str | None:
@@ -56,22 +60,18 @@ def hit_test(sketch: Sketch, screen: tuple[float, float], project: Project, tole
     ``tolerance``, else the nearest curve within it, else None."""
     best_point: tuple[float, str] | None = None
     for entity in sketch.entities.values():
-        if isinstance(entity, Point):
-            d = math.dist(screen, project(*entity.at))
-            if d <= tolerance and (best_point is None or d < best_point[0]):
-                best_point = (d, entity.id)
+        if not _is_curve(entity):
+            for x, y in spec_of(entity).sample(entity):
+                d = math.dist(screen, project(x, y))
+                if d <= tolerance and (best_point is None or d < best_point[0]):
+                    best_point = (d, entity.id)
     if best_point is not None:
         return best_point[1]
     best: tuple[float, str] | None = None
     for entity in sketch.entities.values():
-        if isinstance(entity, Line):
-            d = _segment_distance(screen, project(*entity.start), project(*entity.end))
-        elif isinstance(entity, Circle):
-            d = _arc_distance(screen, entity.center, entity.radius, 0.0, 2 * math.pi, project)
-        elif isinstance(entity, Arc):
-            d = _arc_distance(screen, entity.center, entity.radius, entity.start_angle, entity.end_angle, project)
-        else:
+        if not _is_curve(entity):
             continue
+        d = _curve_distance(screen, entity, project)
         if d <= tolerance and (best is None or d < best[0]):
             best = (d, entity.id)
     return best[1] if best else None
@@ -105,32 +105,17 @@ def pick_kinds(sketch: Sketch, screen: tuple[float, float], project: Project, ki
             return best[1]
     best_curve: tuple[float, str] | None = None
     for entity in sketch.entities.values():
-        if entity.type not in kinds or isinstance(entity, Point):
+        if entity.type not in kinds or not _is_curve(entity):
             continue
-        if isinstance(entity, Line):
-            d = _segment_distance(screen, project(*entity.start), project(*entity.end))
-        elif isinstance(entity, Circle):
-            d = _arc_distance(screen, entity.center, entity.radius, 0.0, 2 * math.pi, project)
-        else:
-            d = _arc_distance(screen, entity.center, entity.radius, entity.start_angle, entity.end_angle, project)
+        d = _curve_distance(screen, entity, project)
         if d <= tolerance and (best_curve is None or d < best_curve[0]):
             best_curve = (d, entity.id)
     return best_curve[1] if best_curve else None
 
 
 def _sample_points(entity, project: Project) -> list[tuple[float, float]]:
-    """Projected points along an entity: the ends of a line, a polyline for arcs and circles."""
-    if isinstance(entity, Point):
-        return [project(*entity.at)]
-    if isinstance(entity, Line):
-        return [project(*entity.start), project(*entity.end)]
-    if isinstance(entity, Circle):
-        a0, a1 = 0.0, 2 * math.pi
-    else:
-        a0, a1 = entity.start_angle, entity.end_angle
-    steps = max(8, int(abs(a1 - a0) / (math.pi / 16)) + 1)
-    cx, cy = entity.center
-    return [project(cx + entity.radius * math.cos(a0 + (a1 - a0) * i / steps), cy + entity.radius * math.sin(a0 + (a1 - a0) * i / steps)) for i in range(steps + 1)]
+    """Projected points along an entity: its spec's polyline."""
+    return [project(x, y) for x, y in spec_of(entity).sample(entity)]
 
 
 def _inside(p: tuple[float, float], rect: tuple[float, float, float, float]) -> bool:

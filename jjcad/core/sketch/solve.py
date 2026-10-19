@@ -15,7 +15,8 @@ from dataclasses import dataclass, field
 
 from jjcad.core.sketch.describe import conflict_words, report_message
 from jjcad.core.sketch.dimensions import measure, solver_value
-from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
+from jjcad.core.sketch.entity_types import spec_of
+from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.solver.backend import SketchSolverBackend, SolverError, create_backend
 
 
@@ -76,16 +77,11 @@ def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) ->
     """Load every entity, constraint and dimension of ``sketch`` into a backend."""
     backend = backend or create_backend()
     for entity in sketch.entities.values():
-        if isinstance(entity, Point):
-            backend.add_point(entity.id, *entity.at)
-        elif isinstance(entity, Line):
-            backend.add_line(entity.id, entity.start, entity.end)
-        elif isinstance(entity, Circle):
-            backend.add_circle(entity.id, entity.center, entity.radius)
-        elif isinstance(entity, Arc):
-            backend.add_arc(entity.id, entity.center, entity.radius, entity.start_angle, entity.end_angle)
-        else:  # pragma: no cover - the model only makes these four
-            raise SolverError(f"{entity.id} has a type the solver does not know ({entity.type})")
+        try:
+            spec = spec_of(entity)
+        except SketchError as exc:
+            raise SolverError(str(exc)) from None
+        spec.add_to_solver(backend, entity)
     for constraint in sketch.constraints.values():
         backend.add_constraint(constraint.id, constraint.type, constraint.refs)
     for dimension in sketch.dimensions.values():
@@ -98,17 +94,7 @@ def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) ->
 
 def write_back(sketch: Sketch, backend: SketchSolverBackend) -> None:
     for entity in sketch.entities.values():
-        if isinstance(entity, Point):
-            entity.at = backend.point(entity.id)
-        elif isinstance(entity, Line):
-            entity.start = backend.point(f"{entity.id}.start")
-            entity.end = backend.point(f"{entity.id}.end")
-        elif isinstance(entity, Circle):
-            cx, cy, r = backend.circle(entity.id)
-            entity.center, entity.radius = (cx, cy), r
-        elif isinstance(entity, Arc):
-            cx, cy, r, a0, a1 = backend.arc(entity.id)
-            entity.set_geometry((cx, cy), r, a0, a1)
+        spec_of(entity).read_from_solver(backend, entity)
     measure_driven(sketch)
 
 
