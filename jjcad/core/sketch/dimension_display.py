@@ -74,8 +74,10 @@ class DimensionSpec:
 
 
 def is_expression(expr: str) -> bool:
-    """True for anything but a bare value with an optional unit (``40``, ``2 in``)."""
-    return not _VALUE_WITH_UNIT.match(expr or "")
+    """True for anything but a bare value with an optional unit (``40``, ``2 in``); an empty expression is the value itself."""
+    if not expr:
+        return False
+    return not _VALUE_WITH_UNIT.match(expr)
 
 
 def value_text(value: float, unit: str, display_unit: Unit = Unit.MM) -> str:

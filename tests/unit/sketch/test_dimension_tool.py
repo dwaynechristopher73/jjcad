@@ -46,11 +46,21 @@ def test_cursor_zones_for_one_line():
     assert linear_type_for(a, b, (20.5, 30)) == "distance"
     assert linear_type_for(a, b, (26, 30)) == "distance_x"  # 11 degrees off the perpendicular: the extent
     assert linear_type_for(a, b, (60, 2)) == "distance_y"
-    # an exactly horizontal line: above is its horizontal extent, beside it the vertical one
+    # an exactly horizontal line (Dwayne's finding 2): its vertical extent is zero, so it is never offered;
+    # above is the aligned length or the horizontal extent (the same measure), beside it the horizontal extent too
     a, b = (0.0, 0.0), (40.0, 0.0)
     assert linear_type_for(a, b, (20, 30)) == "distance"  # exactly perpendicular: aligned (the same measure)
     assert linear_type_for(a, b, (26, 30)) == "distance_x"
-    assert linear_type_for(a, b, (60, 3)) == "distance_y"
+    assert linear_type_for(a, b, (60, 3)) == "distance_x"
+    assert linear_type_for(a, b, (60, 0)) == "distance_x"
+    # a vertical line: never its horizontal extent
+    a, b = (0.0, 0.0), (0.0, 40.0)
+    assert linear_type_for(a, b, (30, 20)) == "distance"
+    assert linear_type_for(a, b, (30, 26)) == "distance_y"
+    assert linear_type_for(a, b, (3, 60)) == "distance_y"
+    # within the axis tolerance (0.05 degrees) the same rule; a line 1.4 degrees off keeps both extents
+    a, b = (0.0, 0.0), (40.0, 0.0001)
+    assert linear_type_for(a, b, (60, 3)) == "distance_x"
 
 
 def test_types_from_the_picks_and_the_overrides():

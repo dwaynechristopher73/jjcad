@@ -35,7 +35,7 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainterPath, QPen
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.badges import BADGE_SIZE, badge_rects
-from jjcad.core.sketch.dimension_display import ARROW_HALF_WIDTH, ARROW_LENGTH, TEXT_PADDING, DimensionLayout, builtin_spec, label_text, layout_dimension
+from jjcad.core.sketch.dimension_display import ARROW_HALF_WIDTH, ARROW_LENGTH, TEXT_PADDING, DimensionLayout, builtin_spec, label_text, layout_dimension, value_text
 from jjcad.core.sketch.model import SketchError
 from jjcad.ui import theme
 
@@ -56,6 +56,7 @@ class SketchPainter:
         self.dimension_boxes: dict[str, QRectF] = {}  # dimension ID -> its text rectangle (picking, the probe, tests)
         self.external_boxes: dict[tuple[str, str], QRectF] = {}  # (sketch name, dimension ID) -> text rectangle, outside a sketch (10.2)
         self.layouts: dict[str, DimensionLayout] = {}  # dimension ID -> the drawing of the last paint
+        self.preview_box: QRectF | None = None  # the text rectangle of the dimension being placed, last frame (tests)
         self.last_dimension_paint_s = 0.0  # the dimension paint of the last frame (the timing test)
         self._font: QFont | None = None
         session.subscribe(self._on_session_event)
@@ -152,6 +153,11 @@ class SketchPainter:
     def text_for(self, dimension) -> str:
         """The label: the value in the document's unit, ``fx:`` for an expression, parentheses when driven."""
         return label_text(dimension, self.session.document.display_unit)
+
+    def preview_text(self, dimension) -> str:
+        """The label while placing: the measured value alone, never ``fx:`` or parentheses (a preview has no expression; Dwayne's finding 2)."""
+        text = value_text(dimension.value, dimension.unit, self.session.document.display_unit)
+        return f"{text}°" if dimension.unit == "deg" else text
 
     def _spec_for(self, dimension_type: str):
         registry = getattr(self.session, "registry", None)
@@ -291,6 +297,7 @@ class SketchPainter:
         self._paint_badges(painter, editor)
         self._paint_dimensions(painter, editor)
         tool = getattr(editor, "tool", None)
+        self.preview_box = None
         if tool is None:
             return
         plane = tool.plane
@@ -303,7 +310,7 @@ class SketchPainter:
                 layout = self.layout_for(editor.sketch, item[1])
                 if layout is not None:
                     painter.setFont(self.font())
-                    self.draw_dimension(painter, layout, self.text_for(item[1]), colour, colour)
+                    self.preview_box = self.draw_dimension(painter, layout, self.preview_text(item[1]), colour, colour)
                     painter.setPen(QPen(colour, 1.5))
             elif kind == "line":
                 painter.drawLine(self.to_screen(plane, *item[1]), self.to_screen(plane, *item[2]))

@@ -37,6 +37,7 @@ from tests.ui.sketch.conftest import (
     status_label,
 )
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter, text_centre, text_pixels
+from tests.ui.sketch.conftest import pixel
 
 DIMENSION_IDS = ("sketch.dimension.radius_diameter", "sketch.dimension.driven", "sketch.dimension.center_tangent", "sketch.dimension.lock_aligned", "sketch.dimension.lock_horizontal", "sketch.dimension.lock_vertical", "sketch.dimension.diametral")
 
@@ -111,6 +112,42 @@ def test_one_line_by_cursor_zone_with_the_preview_and_the_tool_repeats_until_esc
 
 
 def test_two_lines_angle_by_text_position_parallel_lines_and_point_to_line(window, canvas, session, qtbot):
+def test_a_horizontal_line_never_offers_its_zero_vertical_extent_and_the_preview_label_has_no_fx(window, canvas, session, qtbot):
+    """Dwayne's finding 2: with a horizontal line picked the side zone previewed "fx: 0"
+    (the vertical extent) and the click was refused; the preview label carried "fx:"."""
+    from PySide6.QtGui import QFontMetricsF
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)  # 40, horizontal by inference
+    ed = editor(session)
+    key(qtbot, window, Qt.Key.Key_D)
+    click(qtbot, canvas, at(canvas, session, -30, -10))
+    for where in ((-30, 10), (5, -8), (-30, -25), (5, 12)):  # above, beside, below, slanted
+        move_to(canvas, at(canvas, session, *where))
+        settle(qtbot, canvas)
+        candidate = ed.tool.candidate
+        assert candidate is not None and candidate.type in ("distance", "distance_x") and candidate.value == pytest.approx(40, abs=0.5), (where, candidate)
+        # the preview label on screen is the value alone: its drawn width is that of "40", not of "fx: 40"
+        box = painter(window).preview_box
+        assert box is not None
+        image, ratio = grab_canvas(window, canvas)
+        # the glyphs inside the label's box (its edge columns left out: the lines meet the backing there)
+        xs = [x for x in range(int(box.left()) + 3, int(box.right()) - 2) for y in range(int(box.top()) + 2, int(box.bottom()) - 1) if is_preview_blue(pixel(image, ratio, QPoint(x, y)))]
+        assert xs, where
+        drawn = max(xs) - min(xs) + 1
+        from jjcad.core.sketch.dimension_display import value_text
+
+        number = value_text(candidate.value, "mm", session.document.display_unit)  # the measured value as the label writes it (40.014 from whole-pixel clicks)
+        metrics = QFontMetricsF(painter(window).font())
+        plain, fx = metrics.horizontalAdvance(number), metrics.horizontalAdvance(f"fx: {number}")
+        assert abs(drawn - plain) <= 6 and drawn < fx - 8, (where, drawn, plain, fx)
+    click(qtbot, canvas, at(canvas, session, 5, -8))  # beside the line: placed, not refused
+    ed = editor(session)
+    assert list(ed.sketch.dimensions) == ["d1"] and ed.sketch.dimensions["d1"].value == pytest.approx(40, abs=0.5)
+    assert "no distance" not in full_status(window)
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-40, -20), (0, -20)], window=window)  # L1 horizontal
     draw_lines(qtbot, canvas, session, [(-40, -20), (-20, 10)], window=window)  # L2 from L1's start, 56.3 degrees

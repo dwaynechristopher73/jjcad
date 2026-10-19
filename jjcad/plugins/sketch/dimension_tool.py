@@ -44,6 +44,7 @@ from jjcad.plugins.sketch.tools import CLICK_SLOP, SketchTool
 PICK_KINDS = ("point", "line", "circle", "arc")
 ROUND = ("circle", "arc")
 PARALLEL_DEGREES = 0.05  # two lines closer than this in direction are parallel
+AXIS_DEGREES = 0.05  # a line this close to an axis has no extent along the other axis (the zone rule leaves it out)
 ALIGNED_ZONE_MIN = 6.0  # degrees either side of the perpendicular, for a nearly axis-aligned line
 ALIGNED_ZONE_MAX = 35.0  # for a line at 45 degrees
 PROMPT_FIRST = "Pick a line, point, circle or arc to dimension"
@@ -77,10 +78,11 @@ def linear_type_for(a: tuple[float, float], b: tuple[float, float], cursor: tupl
     from_axis = math.degrees(math.atan2(min(abs(ux), abs(uy)), max(abs(ux), abs(uy))))  # 0 for an axis-aligned line, 45 at most
     if from_perpendicular <= aligned_zone(from_axis):
         return "distance"
-    if abs(uy) < 1e-9:  # a horizontal line: its extent along x is its length; the other axis gives nothing
-        return "distance_x" if abs(cy) >= abs(cx) else "distance_y"
-    if abs(ux) < 1e-9:
-        return "distance_y" if abs(cx) >= abs(cy) else "distance_x"
+    # A line (or a point pair) on an axis has no extent along the other axis: that zone is never
+    # offered (Dwayne's finding 2: "fx: 0" previewed and the click refused). Its length and its
+    # extent along its own axis are the same measure, so every zone outside the aligned one gives that.
+    if from_axis <= AXIS_DEGREES:
+        return "distance_x" if abs(ux) >= abs(uy) else "distance_y"
     return "distance_x" if abs(cy) >= abs(cx) else "distance_y"
 
 
