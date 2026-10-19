@@ -341,7 +341,7 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 |---|---|---|
 | 0 Approval record, `CLAUDE.md` rules, draft deleted | done | `f139f88` |
 | 6 Modal-dialog guard and the Actions timeout | done | `ce03892` |
-| 1 Spikes A to E | in progress: A to C committed, D and E measured | A `d81912c`, B `70ad420`, C the commit after it |
+| 1 Spikes A to E | in progress: A to D committed, E measured | A `d81912c`, B `70ad420`, C `d8e2658`, D the commit after it |
 | 2 Entity registry, API 1.9 `register_sketch_entity` | | |
 | 3 New entities, composite constraints, schema 4 | | |
 | 4, 5, 7, 8, 9 (session 2) | | |
@@ -355,6 +355,7 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 - Run 131 (39232074099, `ce03892`, item 6), attempt 1, green, 883 passed in 515.31 s.
 - Run 132 (39233673148, `d81912c`, spike A), attempt 1, green, 883 passed in 400.21 s.
 - Run 133 (39234743792, `70ad420`, spike B), attempt 1, green, 883 passed in 641.21 s.
+- Run 134 (39236346698, `d8e2658`, spike C), attempt 1, green, 883 passed in 500.62 s.
 
 ### Chunk 4 spikes (2026-10-19, this PC, RTX 3060 Ti; `tools/spikes/sketch_text.py`, `sketch_spline.py`, `sketch_shapes.py`, `sketch_snaps.py`, `sketch_curvature.py`; measured before any chunk 4 test limit is written)
 
@@ -371,6 +372,8 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 - **Tangent circles:** distance-form tangents to fixed lines. 2-Tangent: dof 1, a Radius makes 0. 3-Tangent: dof 0; **which circle it lands on is the starting position's**: started inside the triangle it lands on the incircle (centre (10, 10), radius 10), started below the base on an excircle (centre (30, -30), radius 30). So the tool computes the circle nearest the three picks itself and starts the solve there (departure 14).
 - **Rectangles:** 3-Point with Perpendicular and two Parallels: dof 5, clean (U13's "perpendicular only" holds: no horizontal or vertical). Center: sides by Horizontal, Parallel, Perpendicular, Parallel (Strater's set), two construction diagonals on the corners, a construction centre point on both diagonals (two point-on-line coincidents): **dof 4, clean**; Width 60 with the centre fixed keeps the rectangle centred on it. The alternative (2-Point's H and V sides, the centre the midpoint of one diagonal and on the other) names its last coincident redundant, so it is not used.
 **Solver cases for item 3 follow these sets.** All solve plus diagnose times above are under 2 ms except the 64-sided polygon (19 ms), inside the ROADMAP's 50 ms.
+
+**D. Snap and intersection finding (`sketch_snaps.py`; random mixed sketches, 400 x 300 mm at 2 px per mm).** At **400 entities** (150 lines, 94 arcs, 59 circles, 65 ellipses, 32 splines): OCCT curves and 48-sample polylines 14.0 ms; **the intersection cache 8.2 ms through a 20 mm grid** (3023 candidate pairs, 1481 with overlapping boxes, 732 solved analytically and 749 by `Geom2dAPI_InterCurveCurve`, 1123 intersections) against 18.1 ms for all 79 800 pairs with the same box test; the finders' tables 9.4 ms. **Per cursor move** (300 positions): endpoint and centre 0.050 ms median (0.079 worst), midpoint 0.014, on-curve 0.011 (a segment grid), intersection 0.0005, tracking 0.0004, parallel and perpendicular 0.0008; **all finders together 0.078 ms median, 0.105 ms worst**. At 50 entities: cache 1.9 ms, all finders 0.011 ms. OCCT curve-curve intersection per pair: line-ellipse 0.002 ms, line-spline 0.006, ellipse-circle 0.006, ellipse-spline 0.006, spline-spline 0.017. **Decisions:** the finders work in sketch millimetres with the pixel tolerance converted by the scale at the cursor (chunk 2's `snap_point` projects every point on every call, 0.53 ms at 400, seven times the whole finder set here); the intersection cache is rebuilt once per commit through the grid; region splitting (item 4) intersects curve pairs with OCCT and line, arc and circle pairs analytically as today. **Limits for item 5** (two tiers): all finders per move at 400 entities under 2 ms on a PC and 8 ms on the runner (about 20 times the worst); the cache build at 400 entities under 100 ms and 400 ms (curves, polylines and cache, about 4 times 23 ms).
 
 ## Phase 1: Shell and viewer (complete 2026-10-17; chunks 1 to 4 merged to `main` 2026-10-11, chunk 5 merged 2026-10-17 after Dwayne's hands-on check)
 
