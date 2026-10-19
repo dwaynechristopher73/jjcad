@@ -341,7 +341,7 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 |---|---|---|
 | 0 Approval record, `CLAUDE.md` rules, draft deleted | done | `f139f88` |
 | 6 Modal-dialog guard and the Actions timeout | done | `ce03892` |
-| 1 Spikes A to E | in progress: A to D committed, E measured | A `d81912c`, B `70ad420`, C `d8e2658`, D the commit after it |
+| 1 Spikes A to E | done; no stop rule applied; G2 is built in item 11 (spike E) | A `d81912c`, B `70ad420`, C `d8e2658`, D `0f323fd`, E the commit after it |
 | 2 Entity registry, API 1.9 `register_sketch_entity` | | |
 | 3 New entities, composite constraints, schema 4 | | |
 | 4, 5, 7, 8, 9 (session 2) | | |
@@ -356,6 +356,7 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 - Run 132 (39233673148, `d81912c`, spike A), attempt 1, green, 883 passed in 400.21 s.
 - Run 133 (39234743792, `70ad420`, spike B), attempt 1, green, 883 passed in 641.21 s.
 - Run 134 (39236346698, `d8e2658`, spike C), attempt 1, green, 883 passed in 500.62 s.
+- Run 135 (39237640835, `0f323fd`, spike D), attempt 1, green, 883 passed in 646.13 s.
 
 ### Chunk 4 spikes (2026-10-19, this PC, RTX 3060 Ti; `tools/spikes/sketch_text.py`, `sketch_spline.py`, `sketch_shapes.py`, `sketch_snaps.py`, `sketch_curvature.py`; measured before any chunk 4 test limit is written)
 
@@ -374,6 +375,8 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 **Solver cases for item 3 follow these sets.** All solve plus diagnose times above are under 2 ms except the 64-sided polygon (19 ms), inside the ROADMAP's 50 ms.
 
 **D. Snap and intersection finding (`sketch_snaps.py`; random mixed sketches, 400 x 300 mm at 2 px per mm).** At **400 entities** (150 lines, 94 arcs, 59 circles, 65 ellipses, 32 splines): OCCT curves and 48-sample polylines 14.0 ms; **the intersection cache 8.2 ms through a 20 mm grid** (3023 candidate pairs, 1481 with overlapping boxes, 732 solved analytically and 749 by `Geom2dAPI_InterCurveCurve`, 1123 intersections) against 18.1 ms for all 79 800 pairs with the same box test; the finders' tables 9.4 ms. **Per cursor move** (300 positions): endpoint and centre 0.050 ms median (0.079 worst), midpoint 0.014, on-curve 0.011 (a segment grid), intersection 0.0005, tracking 0.0004, parallel and perpendicular 0.0008; **all finders together 0.078 ms median, 0.105 ms worst**. At 50 entities: cache 1.9 ms, all finders 0.011 ms. OCCT curve-curve intersection per pair: line-ellipse 0.002 ms, line-spline 0.006, ellipse-circle 0.006, ellipse-spline 0.006, spline-spline 0.017. **Decisions:** the finders work in sketch millimetres with the pixel tolerance converted by the scale at the cursor (chunk 2's `snap_point` projects every point on every call, 0.53 ms at 400, seven times the whole finder set here); the intersection cache is rebuilt once per commit through the grid; region splitting (item 4) intersects curve pairs with OCCT and line, arc and circle pairs analytically as today. **Limits for item 5** (two tiers): all finders per move at 400 entities under 2 ms on a PC and 8 ms on the runner (about 20 times the worst); the cache build at 400 entities under 100 ms and 400 ms (curves, polylines and cache, about 4 times 23 ms).
+
+**E. Curvature (G2), plan question 17 (`sketch_curvature.py`).** The binding has no curvature constraint (no method names or documents one). **Spline to line:** with the tangent already holding pole 1 on the line, G2 is pole 2 on the line too (`point_on_line`), so the first three poles are collinear: dof down by one, clean, the curvature at the start 0.00e+00 (0.00777 per mm before); G2 added twice is named redundant. **Spline to arc:** a clamped cubic's start curvature is c * h / a^2 (c = (2/3) * t4 / t5 from the flat knots, a = |P1 - P0|, h = the distance of pole 2 from the tangent line), so kappa = 1/R is the product a^2 = h * (c R). No constraint states a product, but the geometric mean theorem turns it into a right angle: two helper points on the normal through pole 1, Q at distance h towards the turn and T at distance c R away from it (`proportional` ties that distance to the arc's radius parameter), then P0Q perpendicular to P0T. **It converges and diagnoses clean: dof down by exactly one; the spline's curvature equals 1/R to six figures as drawn (0.049022), with the radius set to 30 (0.033333) and to 12 (0.083333).** The first draft of this spike called spline to arc infeasible without trying a formulation; the construction above is that try, and it worked. **Decision (the approved rule): G2 is built in item 11** for spline to line and spline to arc, with the helper points inside the constraint record (a composite, no entities); spline to spline was not tried and is not built unless a later spike shows it. Curvature handles and the comb come with it (answer 4).
 
 ## Phase 1: Shell and viewer (complete 2026-10-17; chunks 1 to 4 merged to `main` 2026-10-11, chunk 5 merged 2026-10-17 after Dwayne's hands-on check)
 
