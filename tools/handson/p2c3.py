@@ -292,6 +292,13 @@ def _alnum_local(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
+def caps_lock_on() -> bool:
+    """The keyboard's Caps Lock state (Windows): the script types parameter names and units in lower case."""
+    import ctypes
+
+    return bool(ctypes.windll.user32.GetKeyState(0x14) & 1)
+
+
 def confirm_rows(results: list[Result], step: int) -> None:
     for code, at_step, text in CONFIRM:
         if at_step == step:
@@ -666,7 +673,7 @@ def step_6(run: SketchRun) -> None:
 def step_7(run: SketchRun) -> None:
     r = run.begin("7", "L, click; type 30; Tab; move; click. L, two clicks. Esc", STEP_TEXT[7])
     before = len(run.dimensions())
-    start = run.canvas_point(0.08, 0.16)
+    start = run.canvas_point(0.04, 0.63)  # clear canvas under the rectangle's left end; the typed line runs up and right across it
     press("l")
     time.sleep(0.2)
     run.click_at(start)
@@ -728,7 +735,7 @@ def step_7(run: SketchRun) -> None:
     for info in run.entities().values():
         if info.get("type") == "line" and math.dist(info["points"]["start"], start) <= 6:
             line = info
-    r.check(line is not None, "the line starts where the first click landed (probe)")
+    r.check(line is not None, f"the line starts where the first click landed at {start} (probe line starts: {[tuple(i['points']['start']) for i in run.entities().values() if i.get('type') == 'line'][-3:]})")
     if line is not None:
         s, e = tuple(line["points"]["start"]), tuple(line["points"]["end"])
         cov, ends = run.line_pixel_length(shot4, origin4, s, e)
@@ -1047,23 +1054,28 @@ def step_10(run: SketchRun) -> None:
             r.check(run.text_drawn(shot1, origin1, moved), "the text is drawn at its new place")
     # U29 and negative values: on a driving distance dimension
     shot2, origin2 = run.app.screenshot()
+    candidates = [(did2, rect2, run.dimension_label(did2)) for did2, rect2 in run.dimensions().items()]
+    candidates = [c for c in candidates if len(c[2]) >= 2 and c[2].replace(".", "").isdigit()]  # plain lengths: the symbol labels sit by the circles' badges, which are picked before text
     found = None
-    for did2, rect2 in run.dimensions().items():
-        label = run.dimension_label(did2)  # the probe says which labels are plain driving values (positions and notes only)
-        if len(label) >= 2 and "(" not in label and "\u00b0" not in label and "fx" not in label.lower():
-            found = (did2, rect2, label)
-            break
-    if found is None:
-        r.check(False, "no plain driving dimension to type into")
-    else:
-        did2, rect2, reading = found
+    box = None
+    for did2, rect2, reading in candidates[:3]:  # a label whose text lies under a badge or a line end is skipped for the next
         pyautogui.moveTo(rect2[0] + rect2[2] // 2, rect2[1] + rect2[3] // 2, duration=0.25)
         pyautogui.click(clicks=2, interval=0.12)
-        box = run.wait_box("dimension:")
-        if box is None:
-            shot_no, origin_no, path_no = run.shot("step_10_no_box", settle=0.4)
-            r.screenshots.append(path_no)
-            r.check(False, f"the double-click on {did2} ('{reading}') did not open the value box")
+        box = run.wait_box("dimension:", timeout=2.0)
+        if box is not None:
+            found = (did2, rect2, reading)
+            break
+        r.note(f"the double-click on {did2} ('{reading}') opened no box (something else under the pointer); trying the next label")
+        press("esc")
+        time.sleep(0.3)
+    if found is None:
+        shot_no, origin_no, path_no = run.shot("step_10_no_box", settle=0.4)
+        r.screenshots.append(path_no)
+        r.check(False, f"no plain driving dimension opened its value box on a double-click ({[c[2] for c in candidates[:3]]})")
+    else:
+        did2, rect2, reading = found
+        if False:
+            pass
         else:
             typed("-5")
             press("enter")
@@ -1149,6 +1161,10 @@ def main(argv: list[str] | None = None) -> int:
     notes: list[str] = []
     screen = pyautogui.size()
     notes.append(f"Screen {screen.width} x {screen.height}; pyautogui fail-safe on (top-left corner aborts).")
+    if caps_lock_on():  # a run with Caps Lock on typed WIDTH and 2 IN (the unit refused) and an upper-case save path
+        pyautogui.press("capslock")
+        time.sleep(0.2)
+        notes.append("Caps Lock was on at the start and was switched off for the run.")
     notes.append("Confirm (section 15) rows are NEEDS-HUMAN by design: " + CONFIRM_TEXT + ".")
     notes.append("Step 2's second dimension is placed in the horizontal-extent zone (up and to the right), which duplicates the aligned length of a horizontal side; step 6's Radius is chosen by right-click after the circle is picked (the overrides apply while placing).")
     try:

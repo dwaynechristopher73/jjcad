@@ -293,6 +293,10 @@ Six chunks (answer 3), each on its own branch (`phase-2-chunk-N`), each with its
 - With every value box locked, Enter places the entity without a click (§4 says "enter values, then click to place"; with nothing left for the cursor the click adds nothing). Session 3, item 9.
 - Change Parameters is a modeless right-dock region (answer 9), not Fusion's dialog; its Favorites, CSV and sorting are out of scope (1.2), and a model parameter's name cannot be edited (the recorded deferral). Session 3, item 10.
 - The over-constraint warning is a modal dialog ("This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. Create it as a driven (reference) dimension instead?", Create driven or Cancel), following §9.3; the status-bar warning is gone. Cancel creates nothing and keeps the Dimension tool; the right-click Driven override still creates driven with no dialog. U26 stays a Confirm row for the exact wording. Dwayne's finding 1, 2026-10-18.
+- An axis-aligned line (or two points on one axis) is never offered its extent along the other axis by the cursor zones, since that extent is zero; the preview label is the measured value alone. Dwayne's finding 2, 2026-10-18.
+- Diameter and radius labels carry Ø and R ("Ø8", "R4", "(R4)") as Fusion writes them; the value box and the Parameters table show the number. Dwayne's finding 3.
+- A status-bar message that does not fit the message area is shortened to its first sentence, then at a word with an ellipsis, with the full text as the bar's tooltip. Dwayne's finding 4 (Fusion has no equivalent).
+- Schema 3: `parameter_order` keeps the user parameters' creation order through the file, which the sorted-key `history.json` lost. Dwayne's finding 5.
 - A parameter change that would leave a sketch unsolvable is refused with the sketch named (Fusion lets the edit through and flags the sketch); consistent with the dimension box's refusal of a value the sketch cannot take. Session 3, item 10.
 
 ### Chunk 4: remaining geometry, snaps and the command line
