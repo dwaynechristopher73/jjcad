@@ -1,7 +1,9 @@
 """The migration chain (rule 6). Version 1 had no predecessors, so the
 first test exercises the machinery with a stand-in version 0; chunk 3's
 bump to version 2 (expressions and parameters) opens the committed schema 1
-samples ``tests/data/box_v1.jjcad`` and ``tests/data/unsolvable_sketch.jjcad``."""
+samples ``tests/data/box_v1.jjcad`` and ``tests/data/unsolvable_sketch.jjcad``;
+chunk 4's bump to version 4 (the new sketch types) opens
+``tests/data/sketch_v3.jjcad``."""
 
 import json
 import zipfile
@@ -55,9 +57,9 @@ def test_migration_chain_opens_older_sample(registry, tmp_path, monkeypatch):
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def test_schema_is_3():
-    assert fileformat.SCHEMA_VERSION == 3
-    assert 1 in fileformat.MIGRATIONS
+def test_schema_is_4():
+    assert fileformat.SCHEMA_VERSION == 4
+    assert {1, 2, 3} <= set(fileformat.MIGRATIONS)
 
 
 def test_v1_box_sample_opens_and_regenerates_the_same_box(registry):
@@ -94,7 +96,7 @@ def test_v1_to_v2_renumbers_dimension_ids_that_clash_across_sketches():
         ],
     }
     manifest, migrated = fileformat.migrate({"schema_version": 1}, history)
-    assert manifest["schema_version"] == 3  # the chain runs on to schema 3 (the parameter order)
+    assert manifest["schema_version"] == 4  # the chain runs on to schema 4 (chunk 4's sketch types)
     assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}} and migrated["parameter_order"] == ["L"]
     first, second = migrated["features"]
     assert [d["id"] for d in first["params"]["dimensions"]] == ["d1"]
@@ -124,3 +126,81 @@ def test_parameters_keep_their_creation_order_through_a_round_trip(registry, tmp
     again = fileformat.load(tmp_path / "params.jjcad")
     assert list(again.parameters) == ["L", "W", "H", "R", "width", "alpha"]
     assert [m.name for m in again.model_parameters()] == [m.name for m in doc.model_parameters()]
+
+
+# -- schema 4: the chunk 4 sketch types (Phase 2 chunk 4 item 3) --------------------------------------
+
+
+def _sketch_registry(registry):
+    from jjcad.core.plugins import PluginManager
+
+    PluginManager(registry).load("jjcad.plugins.sketch", "builtin")
+
+
+def test_v3_sketch_sample_opens_through_the_migration_and_regenerates_the_same_sketch(registry):
+    """``tests/data/sketch_v3.jjcad`` was written by the schema 3 code at 70ad420
+    (``make_sketch_v3.py`` run in a clean checkout); schema 4 changes nothing in it."""
+    import sys
+
+    from jjcad.core.document import Document
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    _sketch_registry(registry)
+    with zipfile.ZipFile(DATA / "sketch_v3.jjcad") as zf:
+        assert json.loads(zf.read("manifest.json"))["schema_version"] == 3
+    doc = fileformat.load(DATA / "sketch_v3.jjcad")
+    assert list(doc.parameters) == ["L", "W", "H", "R", "width"] and doc.parameters.value("width") == 40.0
+    result = doc.sketches["Sketch1"]
+    assert result.report.label("Sketch1") == "Sketch1: 6 degrees of freedom"
+    sys.path.insert(0, str(DATA))
+    try:
+        from make_sketch_v3 import build_sketch
+    finally:
+        sys.path.remove(str(DATA))
+    fresh = Document()
+    fresh.parameters["width"] = 40.0
+    fresh.features.append(SketchFeature("Sketch1", build_sketch().to_params()))
+    fresh.note_dimension_ids()
+    fresh.regenerate()
+    loaded, made = doc.features[-1].params, fresh.features[-1].params
+    assert loaded["entities"] == made["entities"] and loaded["constraints"] == made["constraints"]
+    assert [(d["id"], d["type"], d["expr"], d["driven"]) for d in loaded["dimensions"]] == [("d1", "distance", "width", False), ("d2", "distance", "25.0", False), ("d3", "diameter", "8.0", False), ("d4", "angle", "90.0", True)]
+    assert sorted(result.edges) == sorted(fresh.sketches["Sketch1"].edges) == ["A1", "C1", "L1", "L2", "L3", "L4", "P1"]
+
+
+def test_schema_4_round_trips_every_chunk_4_kind_byte_for_byte(registry, tmp_path):
+    import math
+
+    from jjcad.core.document import Document
+    from jjcad.core.sketch.curve_types import make_spline
+    from jjcad.core.sketch.model import BSpline, Ellipse, Sketch, Text
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    _sketch_registry(registry)
+    sketch = Sketch()
+    sketch._add(Ellipse(sketch.new_id("ellipse"), "normal", center=(0, 0), major=30, minor=15, angle=math.radians(30)))
+    make_spline(sketch, [(0, 40), (20, 50), (40, 35), (60, 48)])
+    sketch._add(BSpline(sketch.new_id("bspline"), "normal", poles=[(0, -40), (10, -30), (20, -40)], knots=[0.0, 1.0], mults=[3, 3], degree=2))
+    sketch._add(Text(sketch.new_id("text"), "normal", corner=(70, 0), opposite=(110, 12), string="JJ"))
+    sketch.add_arc((-60, 0), 10, 0.0, math.radians(60))
+    sketch.add_point((-80, 0))
+    for i in range(3):
+        a0, a1 = 2 * math.pi * i / 3, 2 * math.pi * (i + 1) / 3
+        sketch.add_line((-80 + 10 * math.cos(a0), 10 * math.sin(a0)), (-80 + 10 * math.cos(a1), 10 * math.sin(a1)))
+    sketch.add_constraint("polygon", ["P1", "L1", "L2", "L3"])
+    sketch.add_dimension("sweep", ["A1"], 60.0, dimension_id="d1")
+    sketch.dimensions["d1"].name = "opening"
+    doc = Document()
+    doc.features.append(SketchFeature("Sketch1", sketch.to_params()))
+    doc.note_dimension_ids()
+    doc.regenerate()
+    first, second = tmp_path / "a.jjcad", tmp_path / "b.jjcad"
+    fileformat.save(doc, first)
+    again = fileformat.load(first)
+    fileformat.save(again, second)
+    assert first.read_bytes() == second.read_bytes()
+    params = again.features[0].params
+    assert [e["type"] for e in params["entities"]] == ["ellipse", "spline", "bspline", "text", "arc", "point", "line", "line", "line"]
+    assert params["dimensions"][0]["name"] == "opening" and params["constraints"][0]["type"] == "polygon"
+    with zipfile.ZipFile(first) as zf:
+        assert json.loads(zf.read("manifest.json"))["schema_version"] == 4

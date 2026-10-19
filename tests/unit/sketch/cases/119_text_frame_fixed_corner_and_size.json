@@ -1,0 +1,54 @@
+{
+ "name": "119_text_frame_fixed_corner_and_size",
+ "entities": [
+  {
+   "id": "T1",
+   "type": "text",
+   "corner": [
+    0,
+    30
+   ],
+   "opposite": [
+    40,
+    40
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "T1.corner"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance_x",
+   "refs": [
+    "T1.corner",
+    "T1.opposite"
+   ],
+   "value": 50.0
+  },
+  {
+   "id": "d2",
+   "type": "distance_y",
+   "refs": [
+    "T1.corner",
+    "T1.opposite"
+   ],
+   "value": 12.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "T1.opposite": [
+    50.0,
+    42.0
+   ]
+  }
+ }
+}

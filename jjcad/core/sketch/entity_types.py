@@ -227,6 +227,11 @@ BUILTIN: dict[str, EntitySpec] = {
 }
 
 
+from jjcad.core.sketch.curve_types import CURVE_SPECS  # noqa: E402 - the chunk 4 types use EntitySpec above
+
+BUILTIN.update(CURVE_SPECS)
+
+
 def entity_spec(type_name: str) -> EntitySpec:
     """The spec for an entity type: a plugin's registration first (API 1.9),
     else the built-in table; a type nobody registered is refused in plain

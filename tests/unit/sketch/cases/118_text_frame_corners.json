@@ -1,0 +1,22 @@
+{
+ "name": "118_text_frame_corners",
+ "entities": [
+  {
+   "id": "T1",
+   "type": "text",
+   "corner": [
+    0,
+    30
+   ],
+   "opposite": [
+    40,
+    40
+   ]
+  }
+ ],
+ "constraints": [],
+ "expect": {
+  "status": "ok",
+  "dof": 4
+ }
+}

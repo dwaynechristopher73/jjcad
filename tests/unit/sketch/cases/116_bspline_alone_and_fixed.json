@@ -1,0 +1,55 @@
+{
+ "name": "116_bspline_alone_and_fixed",
+ "entities": [
+  {
+   "id": "B1",
+   "type": "bspline",
+   "poles": [
+    [
+     0.0,
+     -20.0
+    ],
+    [
+     10.0,
+     -10.0
+    ],
+    [
+     20.0,
+     -20.0
+    ]
+   ],
+   "knots": [
+    0.0,
+    1.0
+   ],
+   "mults": [
+    3,
+    3
+   ],
+   "degree": 2
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "B1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "B1.start": [
+    0.0,
+    -20.0
+   ],
+   "B1.end": [
+    20.0,
+    -20.0
+   ]
+  }
+ }
+}

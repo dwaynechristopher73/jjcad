@@ -1,0 +1,97 @@
+{
+ "name": "102_ellipse_with_its_half_axis_lines",
+ "entities": [
+  {
+   "id": "E1",
+   "type": "ellipse",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "major": 30.0,
+   "minor": 15.0,
+   "angle": 0.5235987755982988
+  },
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    25.98076211353316,
+    14.999999999999998
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    -7.499999999999999,
+    12.99038105676658
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.start",
+    "E1.center"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.start",
+    "E1.center"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "ellipse_major",
+   "refs": [
+    "E1",
+    "L1.end"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "ellipse_minor",
+   "refs": [
+    "E1",
+    "L2.end"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 5,
+  "checks": [
+   [
+    "point_distance",
+    "L1.start",
+    "L1.end",
+    30.0
+   ],
+   [
+    "point_distance",
+    "L2.start",
+    "L2.end",
+    15.0
+   ],
+   [
+    "perpendicular",
+    "L1",
+    "L2"
+   ]
+  ]
+ }
+}

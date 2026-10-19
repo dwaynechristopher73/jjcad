@@ -1,0 +1,185 @@
+"""The chunk 4 entity types: ellipse, fit-point spline, control-point
+B-spline and text (Phase 2 chunk 4 item 3; no Qt). Registered through the
+same ``EntitySpec`` table as the built-ins (``core.sketch.entity_types``)
+and, by the sketch plugin, through API 1.9 like an add-on's.
+
+The forms come from the chunk 4 spikes: the ellipse is PlaneGCS's (centre,
+focus, minor radius) with its half-axis lines held by internal alignment
+(spike C); the spline is a PlaneGCS B-spline with the fit points held on it
+at fixed parameters (spike B, form 2); the B-spline is what Explode Text
+leaves (spike A: TrueType outlines are quadratic Beziers); text is two
+frame corners in the solver, its letters built from the font (item 4).
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from jjcad.core.sketch import splines
+from jjcad.core.sketch.entity_types import EntitySpec
+from jjcad.core.sketch.model import TEXT_DEFAULTS, BSpline, Ellipse, Entity, SketchError, Spline, Text
+
+ELLIPSE_SAMPLES = 64
+
+
+def _edge_from_curve2d(curve2d, plane) -> Any:
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+    from OCP.GeomAPI import GeomAPI
+
+    return BRepBuilderAPI_MakeEdge(GeomAPI.To3d_s(curve2d, plane.gp_plane())).Edge()
+
+
+# ---------------------------------------------------------------------------- ellipse
+
+
+def _ellipse_curve(e: Ellipse) -> Any:
+    from OCP.Geom2d import Geom2d_Ellipse
+    from OCP.gp import gp_Ax22d, gp_Dir2d, gp_Pnt2d
+
+    ux, uy = math.cos(e.angle), math.sin(e.angle)
+    axes = gp_Ax22d(gp_Pnt2d(*e.center), gp_Dir2d(ux, uy), gp_Dir2d(-uy, ux))
+    return Geom2d_Ellipse(axes, e.major, e.minor)
+
+
+def _ellipse_sample(e: Ellipse) -> list[tuple[float, float]]:
+    ux, uy = math.cos(e.angle), math.sin(e.angle)
+    out = []
+    for i in range(ELLIPSE_SAMPLES + 1):
+        t = 2 * math.pi * i / ELLIPSE_SAMPLES
+        a, b = e.major * math.cos(t), e.minor * math.sin(t)
+        out.append((e.center[0] + a * ux - b * uy, e.center[1] + a * uy + b * ux))
+    return out
+
+
+def _ellipse_from(d: dict[str, Any]) -> Entity:
+    major, minor = float(d["major"]), float(d["minor"])
+    if minor <= 0 or major < minor:
+        raise ValueError(f"needs 0 < minor radius <= major radius, not {minor} and {major}")
+    return Ellipse(d["id"], d["linetype"], center=tuple(d["center"]), major=major, minor=minor, angle=float(d.get("angle", 0.0)))
+
+
+def _ellipse_out(backend, e: Ellipse) -> None:
+    cx, cy, major, minor, angle = backend.ellipse(e.id)
+    e.center, e.major, e.minor, e.angle = (cx, cy), major, minor, angle
+
+
+ELLIPSE = EntitySpec(
+    "ellipse", "E", Ellipse, ("center",), 5, _ellipse_from,
+    add_to_solver=lambda backend, e: backend.add_ellipse(e.id, e.center, e.major, e.minor, e.angle),
+    read_from_solver=_ellipse_out, sample=_ellipse_sample,
+    make_edge=lambda e, plane: _edge_from_curve2d(_ellipse_curve(e), plane), curve2d=_ellipse_curve,
+    noun="ellipse", closed=True, role_names={"center": "centre"},
+    drag=lambda e: {f"{e.id}.center": e.center},
+)
+
+
+# ---------------------------------------------------------------------------- fit-point spline
+
+
+def _spline_curve(e: Spline) -> Any:
+    return splines.curve2d(e.poles, e.knots, e.mults, e.degree, e.closed)
+
+
+def _spline_from(d: dict[str, Any]) -> Entity:
+    fit = [tuple(map(float, p)) for p in d["fit"]]
+    if len(fit) < 2:
+        raise ValueError("a spline needs at least two fit points")
+    return Spline(
+        d["id"], d["linetype"], fit=fit, closed=bool(d.get("closed", False)), params=[float(u) for u in d["params"]],
+        knots=[float(k) for k in d["knots"]], mults=[int(m) for m in d["mults"]], poles=[tuple(map(float, p)) for p in d["poles"]],
+        degree=int(d.get("degree", 3)),
+    )
+
+
+def _spline_out(backend, e: Spline) -> None:
+    fit, poles = backend.spline(e.id)
+    e.fit, e.poles = list(fit), list(poles)
+
+
+SPLINE = EntitySpec(
+    "spline", "S", Spline, (), lambda e: 2 * len(e.fit) + (2 if e.closed else 4), _spline_from,
+    add_to_solver=lambda backend, e: backend.add_spline(e.id, e.fit, e.params, e.knots, e.mults, e.poles, e.degree, e.closed),
+    read_from_solver=_spline_out, sample=lambda e: splines.sample(_spline_curve(e), len(e.knots)),
+    make_edge=lambda e, plane: _edge_from_curve2d(_spline_curve(e), plane), curve2d=_spline_curve,
+    noun="spline", ends=lambda e: () if e.closed else ("p0", f"p{len(e.fit) - 1}"), is_closed=lambda e: e.closed,
+    drag=lambda e: {f"{e.id}.p{i}": p for i, p in enumerate(e.fit)},
+)
+
+
+def make_spline(sketch, fit: list[tuple[float, float]], closed: bool = False, linetype: str = "normal") -> Spline:
+    """A new fit-point spline in ``sketch`` through ``fit`` (the Spline tool, item 11)."""
+    try:
+        made = splines.interpolate([tuple(map(float, p)) for p in fit], closed)
+    except ValueError as exc:
+        raise SketchError(str(exc)) from None
+    spline = Spline(
+        sketch.new_id("spline"), linetype, fit=[tuple(map(float, p)) for p in fit], closed=closed, params=made.params,
+        knots=made.knots, mults=made.mults, poles=made.poles, degree=made.degree,
+    )
+    return sketch._add(spline)
+
+
+# ---------------------------------------------------------------------------- control-point B-spline
+
+
+def _bspline_curve(e: BSpline) -> Any:
+    return splines.curve2d(e.poles, e.knots, e.mults, e.degree, False)
+
+
+def _bspline_from(d: dict[str, Any]) -> Entity:
+    poles = [tuple(map(float, p)) for p in d["poles"]]
+    if len(poles) < 2:
+        raise ValueError("a B-spline needs at least two poles")
+    return BSpline(d["id"], d["linetype"], poles=poles, knots=[float(k) for k in d["knots"]], mults=[int(m) for m in d["mults"]], degree=int(d["degree"]))
+
+
+def _bspline_out(backend, e: BSpline) -> None:
+    _fit, poles = backend.spline(e.id)
+    e.poles = list(poles)
+
+
+BSPLINE = EntitySpec(
+    "bspline", "B", BSpline, ("start", "end"), lambda e: 2 * len(e.poles), _bspline_from,
+    add_to_solver=lambda backend, e: backend.add_bspline(e.id, e.poles, e.knots, e.mults, e.degree),
+    read_from_solver=_bspline_out, sample=lambda e: splines.sample(_bspline_curve(e), len(e.knots)),
+    make_edge=lambda e, plane: _edge_from_curve2d(_bspline_curve(e), plane), curve2d=_bspline_curve,
+    noun="curve", end_roles=("start", "end"),
+    drag=lambda e: {f"{e.id}.start": e.poles[0], f"{e.id}.end": e.poles[-1]},
+)
+
+
+# ---------------------------------------------------------------------------- text
+
+
+def _text_from(d: dict[str, Any]) -> Entity:
+    settings = {**TEXT_DEFAULTS, **dict(d.get("settings", {}))}
+    unknown = set(settings) - set(TEXT_DEFAULTS)
+    if unknown:
+        raise ValueError(f"unknown text settings {sorted(unknown)}")
+    return Text(d["id"], d["linetype"], corner=tuple(map(float, d["corner"])), opposite=tuple(map(float, d["opposite"])), string=str(d.get("string", "")), settings=settings)
+
+
+def _text_out(backend, e: Text) -> None:
+    e.corner = backend.point(f"{e.id}.corner")
+    e.opposite = backend.point(f"{e.id}.opposite")
+
+
+def _frame_edge(e: Text, plane) -> Any:
+    """The frame as a closed wire (item 4 replaces it with the letters)."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakePolygon
+
+    corners = e.frame()
+    if math.dist(corners[0], corners[2]) < 1e-9:
+        raise SketchError(f"{e.id}'s frame has no size")
+    return BRepBuilderAPI_MakePolygon(*(plane.pnt(*c) for c in corners), True).Wire()
+
+
+TEXT = EntitySpec(
+    "text", "T", Text, ("corner", "opposite"), 4, _text_from,
+    add_to_solver=lambda backend, e: backend.add_point_set(e.id, "text", {"corner": e.corner, "opposite": e.opposite}),
+    read_from_solver=_text_out, sample=lambda e: [*e.frame(), e.frame()[0]], make_edge=_frame_edge, curve2d=None,
+    noun="text", bounds_profiles=False, role_names={"corner": "corner", "opposite": "opposite corner"},
+)
+
+CURVE_SPECS: dict[str, EntitySpec] = {s.type: s for s in (ELLIPSE, SPLINE, BSPLINE, TEXT)}

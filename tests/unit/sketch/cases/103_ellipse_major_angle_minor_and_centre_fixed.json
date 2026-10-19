@@ -1,0 +1,121 @@
+{
+ "name": "103_ellipse_major_angle_minor_and_centre_fixed",
+ "entities": [
+  {
+   "id": "E1",
+   "type": "ellipse",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "major": 30.0,
+   "minor": 15.0,
+   "angle": 0.5235987755982988
+  },
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    25.98076211353316,
+    14.999999999999998
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    -7.499999999999999,
+    12.99038105676658
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.start",
+    "E1.center"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.start",
+    "E1.center"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "ellipse_major",
+   "refs": [
+    "E1",
+    "L1.end"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "ellipse_minor",
+   "refs": [
+    "E1",
+    "L2.end"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "fix",
+   "refs": [
+    "E1.center"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 40.0
+  },
+  {
+   "id": "d2",
+   "type": "angle",
+   "refs": [
+    "axis:x",
+    "L1"
+   ],
+   "value": 1.7453292519943295
+  },
+  {
+   "id": "d3",
+   "type": "distance",
+   "refs": [
+    "L2.start",
+    "L2.end"
+   ],
+   "value": 35.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "checks": [
+   [
+    "ellipse",
+    "E1",
+    40.0,
+    35.0,
+    100.0
+   ]
+  ]
+ }
+}

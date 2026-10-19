@@ -55,6 +55,7 @@ import planegcs
 
 from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, SolveResult, SolverError
 
+CURVE_KINDS = ("line", "circle", "arc", "ellipse", "spline", "bspline")
 SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency
 RESIDUAL_TOLERANCE = 1e-6  # a constraint whose RMS error stays above this after a solve was not met
 _OK = (planegcs.SolveStatus.Success, planegcs.SolveStatus.Converged)
@@ -80,6 +81,11 @@ class PlaneGCSBackend:
         self._constraints: list[tuple[str, str, list[str], float | None, bool]] = []
         self._pinned: set[str] = set()  # point refs held during a drag
         self._internal_params: list[int] = []  # free parameters owned by constraints (Equal on lines)
+        self._internal_tags: list[int] = []  # equations that belong to an entity (a spline's fit points): never named, checked in the residuals
+        self._ellipses: dict[str, dict[str, Any]] = {}  # entity id -> focus point, minor-radius parameter, last angle
+        self._splines: dict[str, dict[str, Any]] = {}  # entity id -> poles, knots, mults, degree, periodic (splines and B-splines)
+        self._point_sets: dict[str, list[str]] = {}  # entity id -> its point refs (an entity made of points only, such as text)
+        self._zero_param: int | None = None  # a fixed 0, shared by the difference relations
         self._last_dof: int = 0
 
     # -- entities -------------------------------------------------------------
@@ -132,6 +138,82 @@ class PlaneGCSBackend:
         self._params[entity_id] = [*self._point_params[f"{entity_id}.center"], r, a0, a1]
         self._order.append(entity_id)
 
+    def add_ellipse(self, entity_id: str, center: tuple[float, float], major: float, minor: float, angle: float) -> None:
+        """An ellipse by its centre, semi-major and semi-minor radii and the
+        major axis's angle. PlaneGCS holds a centre, a focus and the minor
+        radius; ``add_ellipse`` takes that radius as a number and makes its
+        own parameter (spike C: passing a parameter ID made a stray free
+        parameter), whose ID is the one just before the next."""
+        self._check_new(entity_id)
+        if minor <= 0 or major < minor:
+            raise SolverError(f"{entity_id} needs 0 < minor radius <= major radius, not {minor} and {major}")
+        cx, cy = center
+        c = self._new_point(f"{entity_id}.center", cx, cy)
+        focal = math.sqrt(max(major * major - minor * minor, 0.0))
+        focus = self._sketch.add_point(cx + focal * math.cos(angle), cy + focal * math.sin(angle))
+        eid = self._sketch.add_ellipse(c, focus, float(minor))
+        radmin = int(self._sketch.add_param(0.0, fixed=True)) - 1
+        self._curves[entity_id] = ("ellipse", eid)
+        self._params[entity_id] = [*self._point_params[f"{entity_id}.center"], *self._sketch.solver.get_point_param_ids(focus), radmin]
+        self._ellipses[entity_id] = {"focus": focus, "radmin": radmin, "angle": float(angle)}
+        self._order.append(entity_id)
+
+    def add_spline(self, entity_id: str, fit: list[tuple[float, float]], params: list[float], knots: list[float], mults: list[int], poles: list[tuple[float, float]], degree: int, closed: bool) -> None:
+        """A fit-point spline (spike B, form 2): a PlaneGCS B-spline with the
+        poles and knots given (OCCT's interpolation when it was made), each fit
+        point ``<id>.p<i>`` held on it at its parameter; the poles are hidden
+        points. Open: 2N + 4 degrees of freedom; closed: 2N + 2."""
+        self._check_new(entity_id)
+        s = self._sketch
+        fit_refs = [f"{entity_id}.p{i}" for i in range(len(fit))]
+        fit_ids = [self._new_point(ref, x, y) for ref, (x, y) in zip(fit_refs, fit)]
+        bs, pole_ids = self._bspline(poles, knots, mults, degree, closed)
+        tags = [s.point_on_bspline(pid, bs["id"], s.add_param(float(u), fixed=True)) for pid, u in zip(fit_ids, params)]
+        tags.append(s.coincident(bs["start"], fit_ids[0]))
+        tags.append(s.coincident(bs["end"], fit_ids[0] if closed else fit_ids[-1]))
+        self._internal_tags.extend(tags)
+        self._curves[entity_id] = ("spline", bs["id"])
+        self._params[entity_id] = [p for ref in fit_refs for p in self._point_params[ref]] + [p for pid in pole_ids for p in s.solver.get_point_param_ids(pid)]
+        self._splines[entity_id] = {**bs, "poles": pole_ids, "knots": list(knots), "mults": list(mults), "degree": int(degree), "periodic": bool(closed), "fit": fit_refs}
+        self._order.append(entity_id)
+
+    def add_bspline(self, entity_id: str, poles: list[tuple[float, float]], knots: list[float], mults: list[int], degree: int) -> None:
+        """A control-point B-spline (Explode Text): hidden poles, ``.start``
+        and ``.end`` tied to the first and last pole (clamped)."""
+        self._check_new(entity_id)
+        s = self._sketch
+        start = self._new_point(f"{entity_id}.start", *poles[0])
+        end = self._new_point(f"{entity_id}.end", *poles[-1])
+        bs, pole_ids = self._bspline(poles, knots, mults, degree, False, start=start, end=end)
+        self._internal_tags.extend([s.coincident(start, pole_ids[0]), s.coincident(end, pole_ids[-1])])
+        self._curves[entity_id] = ("bspline", bs["id"])
+        ends = [*self._point_params[f"{entity_id}.start"], *self._point_params[f"{entity_id}.end"]]
+        self._params[entity_id] = ends + [p for pid in pole_ids for p in s.solver.get_point_param_ids(pid)]
+        self._splines[entity_id] = {**bs, "poles": pole_ids, "knots": list(knots), "mults": list(mults), "degree": int(degree), "periodic": False, "fit": []}
+        self._order.append(entity_id)
+
+    def _bspline(self, poles, knots, mults, degree: int, periodic: bool, start: int | None = None, end: int | None = None) -> tuple[dict[str, int], list[int]]:
+        s = self._sketch
+        pole_ids = [s.add_point(float(x), float(y)) for x, y in poles]
+        weights = [s.add_param(1.0, fixed=True) for _ in poles]
+        knot_ids = [s.add_param(float(k), fixed=True) for k in knots]
+        if start is None:  # a fit-point spline ties its start and end to its fit points
+            start = s.add_point(*poles[0])
+        if end is None:
+            end = s.add_point(*poles[-1])
+        bs = s.add_bspline(start, end, pole_ids, weights, knot_ids, [int(m) for m in mults], int(degree), bool(periodic))
+        return {"id": bs, "start": start, "end": end}, pole_ids
+
+    def add_point_set(self, entity_id: str, kind: str, points: dict[str, tuple[float, float]]) -> None:
+        """An entity that is only named points (text: its frame's two corners)."""
+        self._check_new(entity_id)
+        for role, (x, y) in points.items():
+            self._new_point(f"{entity_id}.{role}", x, y)
+        self._curves[entity_id] = (kind, -1)
+        self._params[entity_id] = [p for role in points for p in self._point_params[f"{entity_id}.{role}"]]
+        self._point_sets[entity_id] = [f"{entity_id}.{role}" for role in points]
+        self._order.append(entity_id)
+
     def _check_new(self, entity_id: str) -> None:
         if entity_id in self._curves:
             raise SolverError(f"Entity {entity_id} was added twice")
@@ -165,8 +247,14 @@ class PlaneGCSBackend:
             return [entity_id]
         if kind == "line":
             return [f"{entity_id}.start", f"{entity_id}.end"]
-        if kind == "circle":
+        if kind in ("circle", "ellipse"):
             return [f"{entity_id}.center"]
+        if kind == "spline":
+            return list(self._splines[entity_id]["fit"])
+        if kind == "bspline":
+            return [f"{entity_id}.start", f"{entity_id}.end"]
+        if entity_id in self._point_sets:
+            return list(self._point_sets[entity_id])
         return [f"{entity_id}.center", f"{entity_id}.start", f"{entity_id}.end"]
 
     # -- constraints ----------------------------------------------------------
@@ -180,7 +268,7 @@ class PlaneGCSBackend:
         if type == "tangent":
             self._need(constraint_id, refs, 2)
             for ref in refs:
-                self._curve(ref, "line", "circle", "arc")
+                self._curve(ref, *CURVE_KINDS)
             self._pending_tangents.append((constraint_id, refs, driving))
             self._tags[constraint_id] = []  # filled at the first solve
             return
@@ -215,14 +303,37 @@ class PlaneGCSBackend:
             a, b = b, a
         if not self._is_point(a):
             raise SolverError(f"{cid}: coincident needs two points, or a point and a curve")
-        kind, sid = self._curve(b, "line", "circle", "arc")
+        kind, sid = self._curve(b, *CURVE_KINDS)
         pt = self._point_id(a)
         self._points_on_curves.append((a, b))
         if kind == "line":
             return [self._sketch.point_on_line(pt, sid, driving=driving)]
         if kind == "circle":
             return [self._sketch.point_on_circle(pt, sid, driving=driving)]
+        if kind == "ellipse":
+            return [self._sketch.point_on_ellipse(pt, sid, driving=driving)]
+        if kind in ("spline", "bspline"):
+            # on a B-spline at a free parameter, started at the nearest point of the curve as it is now
+            u = self._sketch.add_param(self._nearest_parameter(b, self.point(a)))
+            self._internal_params.append(u)
+            return [self._sketch.point_on_bspline(pt, sid, u, driving=driving)]
         return [self._sketch.point_on_arc(pt, sid, driving=driving)]
+
+    def _spline_curve(self, entity_id: str):
+        from jjcad.core.sketch.splines import curve2d
+
+        data = self._splines[entity_id]
+        poles = [self._sketch.get_point(pid) for pid in data["poles"]]
+        return curve2d(poles, data["knots"], data["mults"], data["degree"], data["periodic"])
+
+    def _nearest_parameter(self, entity_id: str, point: tuple[float, float]) -> float:
+        from OCP.Geom2dAPI import Geom2dAPI_ProjectPointOnCurve
+        from OCP.gp import gp_Pnt2d
+
+        projector = Geom2dAPI_ProjectPointOnCurve(gp_Pnt2d(*point), self._spline_curve(entity_id))
+        if projector.NbPoints() == 0:
+            raise SolverError(f"{entity_id}: the point cannot be put on the spline from where it is")
+        return float(projector.LowerDistanceParameter())
 
     def _axis(self, cid: str, refs: list[str], driving: bool, line_fn, points_fn) -> list[int]:
         if len(refs) == 1:
@@ -246,6 +357,20 @@ class PlaneGCSBackend:
             tags.extend(self._sketch.fix_point(self._point_id(ref), x, y, driving=driving))
             return tags
         kind, sid = self._curve(ref)
+        if kind in ("spline", "bspline"):
+            # the poles: the fit points (or the clamped ends) follow from them, so fixing those too would be redundant
+            for pid in self._splines[ref]["poles"]:
+                x, y = self._sketch.get_point(pid)
+                tags.extend(self._sketch.fix_point(pid, x, y, driving=driving))
+            return tags
+        if kind == "ellipse":
+            data = self._ellipses[ref]
+            for pid in (self._point_id(f"{ref}.center"), data["focus"]):
+                x, y = self._sketch.get_point(pid)
+                tags.extend(self._sketch.fix_point(pid, x, y, driving=driving))
+            value = self._sketch.add_param(self._sketch.get_param(data["radmin"]), fixed=True)
+            tags.append(self._sketch.difference(value, data["radmin"], self._zero(), driving=driving))
+            return tags
         if kind == "arc":
             # centre, start point and sweep: five equations for the arc's five degrees of
             # freedom (fixing all three points plus the radius wrote seven, two redundant)
@@ -263,6 +388,93 @@ class PlaneGCSBackend:
             param = self._sketch.add_param(self.circle(ref)[2], fixed=True)
             tags.append(self._sketch.circle_radius(sid, param, driving=driving))
         return tags
+
+    def _zero(self) -> int:
+        if self._zero_param is None:
+            self._zero_param = self._sketch.add_param(0.0, fixed=True)
+        return self._zero_param
+
+    def _constant(self, value: float) -> int:
+        return self._sketch.add_param(float(value), fixed=True)
+
+    # -- chunk 4: the ellipse's axis ends, the composites, the sweep ----------------
+    def _c_ellipse_major(self, cid, refs, value, driving) -> list[int]:
+        return self._ellipse_axis(cid, refs, driving, "Major")
+
+    def _c_ellipse_minor(self, cid, refs, value, driving) -> list[int]:
+        return self._ellipse_axis(cid, refs, driving, "Minor")
+
+    def _ellipse_axis(self, cid: str, refs: list[str], driving: bool, which: str) -> list[int]:
+        self._need(cid, refs, 2)
+        _kind, eid = self._curve(refs[0], "ellipse")
+        pt = self._point_id(refs[1])
+        t = planegcs.InternalAlignmentType
+        return [
+            self._sketch.internal_alignment_point2ellipse(eid, pt, getattr(t, f"EllipsePositive{which}X"), driving=driving),
+            self._sketch.internal_alignment_point2ellipse(eid, pt, getattr(t, f"EllipsePositive{which}Y"), driving=driving),
+        ]
+
+    def _c_polygon(self, cid, refs, value, driving) -> list[int]:
+        """[centre point, line 1 ... line n]: every vertex (each line's start)
+        as far from the centre as the others, every side as long as the
+        others; two shared free parameters, read from the geometry."""
+        if len(refs) < 4:
+            raise SolverError(f"{cid}: a polygon needs a centre point and at least three sides")
+        centre, lines = refs[0], refs[1:]
+        for line in lines:
+            self._curve(line, "line")
+        s = self._sketch
+        c = self._point_id(centre)
+        r = s.add_param(math.dist(self.point(centre), self.point(f"{lines[0]}.start")))
+        side = s.add_param(math.dist(self.point(f"{lines[0]}.start"), self.point(f"{lines[0]}.end")))
+        self._internal_params += [r, side]
+        tags = [s.p2p_distance(c, self._point_id(f"{line}.start"), r, driving=driving) for line in lines]
+        tags += [s.p2p_distance(self._point_id(f"{line}.start"), self._point_id(f"{line}.end"), side, driving=driving) for line in lines]
+        return tags
+
+    def _c_slot_arc(self, cid, refs, value, driving) -> list[int]:
+        """[path, outer, inner, start cap, end cap]: the parametric curved slot
+        of spike C (one free half-width; the outer and inner arcs concentric
+        with the path at radius plus and minus it, the same angles; the caps
+        centred on the path's ends with the half-width as radius and angles
+        from the path's). The joints coincide by construction."""
+        self._need(cid, refs, 5)
+        for ref in refs:
+            self._curve(ref, "arc")
+        path, outer, inner, cap0, cap1 = (self._params[r] for r in refs)
+        s = self._sketch
+        cx, cy, r, a0, a1 = 0, 1, 2, 3, 4
+        w = s.add_param(self.arc(refs[3])[2])
+        self._internal_params.append(w)
+        zero, half, full = self._zero(), self._constant(math.pi), self._constant(2 * math.pi)
+        d = s.difference
+        tags = [
+            d(path[cx], outer[cx], zero, driving=driving), d(path[cy], outer[cy], zero, driving=driving),
+            d(path[cx], inner[cx], zero, driving=driving), d(path[cy], inner[cy], zero, driving=driving),
+            d(path[r], outer[r], w, driving=driving), d(inner[r], path[r], w, driving=driving),
+            d(path[a0], outer[a0], zero, driving=driving), d(path[a1], outer[a1], zero, driving=driving),
+            d(path[a0], inner[a0], zero, driving=driving), d(path[a1], inner[a1], zero, driving=driving),
+            d(w, cap0[r], zero, driving=driving), d(w, cap1[r], zero, driving=driving),
+            d(path[a0], cap0[a0], half, driving=driving), d(path[a0], cap0[a1], full, driving=driving),
+            d(path[a1], cap1[a0], zero, driving=driving), d(path[a1], cap1[a1], half, driving=driving),
+        ]
+        for cap, end in ((refs[3], f"{refs[0]}.start"), (refs[4], f"{refs[0]}.end")):
+            tags.append(s.coincident(self._point_id(f"{cap}.center"), self._point_id(end), driving=driving))
+        return tags
+
+    def _c_sweep(self, cid, refs, value, driving) -> list[int]:
+        """An arc's included angle (radians). The end angle is set to the start
+        plus the value before the solve: a jump from 45 to 300 degrees
+        otherwise converged to -60, the complement (spike C)."""
+        self._need(cid, refs, 1)
+        _kind, sid = self._curve(refs[0], "arc")
+        param = self._value_param(cid, value, driving)
+        if driving and value is not None:
+            cx, cy, radius, a0, _a1 = self.arc(refs[0])
+            a1 = a0 + float(value)
+            self._sketch.set_param(self._params[refs[0]][4], a1)
+            self.set_point(f"{refs[0]}.end", cx + radius * math.cos(a1), cy + radius * math.sin(a1))
+        return [self._sketch.arc_angle(sid, param, driving=driving)]
 
     def _axis_line(self, ref: str) -> int:
         """The sketch's X or Y axis as a fixed line through the origin (made
@@ -546,7 +758,10 @@ class PlaneGCSBackend:
         if kinds == {"circle", "arc"}:
             circle, arc = (sa, sb) if ka == "circle" else (sb, sa)
             return self._sketch.tangent_circle_arc(circle, arc, driving=driving)
-        raise SolverError(f"{cid}: Tangent needs lines, arcs or circles")
+        if kinds == {"line", "ellipse"}:
+            line, ellipse = (sa, sb) if ka == "line" else (sb, sa)
+            return self._sketch.tangent_line_ellipse(line, ellipse, driving=driving)
+        raise SolverError(f"{cid}: a {ka} and a {kb} can be made tangent only where they meet; join them at a point first")
 
     # -- solving --------------------------------------------------------------
     def _ids(self, tags) -> list[str]:
@@ -627,7 +842,7 @@ class PlaneGCSBackend:
     def worst_residual(self) -> float:
         """The largest RMS error over every constraint, at the current parameters."""
         worst = 0.0
-        for tags in self._tags.values():
+        for tags in [*self._tags.values(), self._internal_tags]:
             for tag in tags:
                 worst = max(worst, abs(float(self._sketch.constraint_error(tag))))
         return worst
@@ -659,6 +874,13 @@ class PlaneGCSBackend:
                 _cx, _cy, r, a0, a1 = self.arc(entity_id)
                 if r < DEGENERATE_LENGTH or abs(a1 - a0) < DEGENERATE_LENGTH:
                     out.append(entity_id)
+            elif kind == "ellipse":
+                if self.ellipse(entity_id)[3] < DEGENERATE_LENGTH:
+                    out.append(entity_id)
+            elif kind == "spline":
+                fit = [self.point(ref) for ref in self._splines[entity_id]["fit"]]
+                if any(math.dist(a, b) < DEGENERATE_LENGTH for a, b in zip(fit, fit[1:])):
+                    out.append(entity_id)  # two fit points on top of each other
         return out
 
     def _probe_constrained(self, dof: int, budget_s: float = DEFAULT_PROBE_BUDGET_S) -> tuple[dict[str, bool], bool]:
@@ -766,6 +988,25 @@ class PlaneGCSBackend:
         info = self._sketch.get_arc(sid)
         return (float(info.center[0]), float(info.center[1]), float(info.radius), float(info.start_angle), float(info.end_angle))
 
+    def ellipse(self, entity_id: str) -> tuple[float, float, float, float, float]:
+        """Centre x, y, semi-major, semi-minor and the major axis's angle. A
+        circle-like ellipse (focus on the centre) keeps the angle it had."""
+        _kind, sid = self._curve(entity_id, "ellipse")
+        info = self._sketch.get_ellipse(sid)
+        (cx, cy), (fx, fy), minor = info.center, info.focus1, float(info.radmin)
+        focal = math.hypot(fx - cx, fy - cy)
+        data = self._ellipses[entity_id]
+        if focal > 1e-12:
+            data["angle"] = math.atan2(fy - cy, fx - cx)
+        return (float(cx), float(cy), math.hypot(focal, minor), minor, data["angle"])
+
+    def spline(self, entity_id: str) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+        """A fit-point spline's fit points and poles; a B-spline's fit list is empty."""
+        self._curve(entity_id, "spline", "bspline")
+        data = self._splines[entity_id]
+        poles = [tuple(map(float, self._sketch.get_point(pid))) for pid in data["poles"]]
+        return [self.point(ref) for ref in data["fit"]], poles
+
     def set_point(self, ref: str, x: float, y: float) -> None:
         px, py = self._point_params[ref] if ref in self._point_params else (None, None)
         if px is None:
@@ -795,6 +1036,13 @@ class PlaneGCSBackend:
                 out["curves"][entity_id] = {"type": "arc", "values": self.arc(entity_id)}
             elif kind == "line":
                 out["curves"][entity_id] = {"type": "line", "values": (*self.point(f"{entity_id}.start"), *self.point(f"{entity_id}.end"))}
+            elif kind == "ellipse":
+                out["curves"][entity_id] = {"type": "ellipse", "values": self.ellipse(entity_id)}
+            elif kind in ("spline", "bspline"):
+                fit, poles = self.spline(entity_id)
+                out["curves"][entity_id] = {"type": kind, "values": {"fit": fit, "poles": poles}}
+            elif entity_id in self._point_sets:
+                out["curves"][entity_id] = {"type": kind, "values": {ref: self.point(ref) for ref in self._point_sets[entity_id]}}
             else:
                 out["curves"][entity_id] = {"type": "point", "values": self.point(entity_id)}
         return out

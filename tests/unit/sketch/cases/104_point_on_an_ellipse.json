@@ -1,0 +1,38 @@
+{
+ "name": "104_point_on_an_ellipse",
+ "entities": [
+  {
+   "id": "E1",
+   "type": "ellipse",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "major": 30.0,
+   "minor": 15.0,
+   "angle": 0.5235987755982988
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    20.0,
+    25.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "P1",
+    "E1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6
+ }
+}

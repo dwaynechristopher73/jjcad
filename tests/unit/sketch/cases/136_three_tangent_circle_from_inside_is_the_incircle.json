@@ -1,0 +1,110 @@
+{
+ "name": "136_three_tangent_circle_from_inside_is_the_incircle",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    40,
+    0
+   ],
+   "end": [
+    0,
+    30
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "start": [
+    0,
+    30
+   ],
+   "end": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    8.0,
+    6.0
+   ],
+   "radius": 5.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "L2"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "fix",
+   "refs": [
+    "L3"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "C1"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "tangent",
+   "refs": [
+    "L2",
+    "C1"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "tangent",
+   "refs": [
+    "L3",
+    "C1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "C1.center": [
+    10.0,
+    10.0
+   ]
+  },
+  "radius": {
+   "C1": 10.0
+  }
+ }
+}

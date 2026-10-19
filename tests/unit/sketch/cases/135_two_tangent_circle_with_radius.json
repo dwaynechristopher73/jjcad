@@ -1,0 +1,107 @@
+{
+ "name": "135_two_tangent_circle_with_radius",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0,
+    0
+   ],
+   "end": [
+    40,
+    0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    40,
+    0
+   ],
+   "end": [
+    0,
+    30
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "start": [
+    0,
+    30
+   ],
+   "end": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "C1",
+   "type": "circle",
+   "center": [
+    8.0,
+    6.0
+   ],
+   "radius": 5.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "L2"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "fix",
+   "refs": [
+    "L3"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "C1"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "tangent",
+   "refs": [
+    "L3",
+    "C1"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "radius",
+   "refs": [
+    "C1"
+   ],
+   "value": 6.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "C1.center": [
+    6.0,
+    6.0
+   ]
+  }
+ }
+}

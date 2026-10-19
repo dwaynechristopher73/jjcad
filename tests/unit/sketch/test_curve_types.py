@@ -1,0 +1,202 @@
+"""The chunk 4 entity types in the sketch model (Phase 2 chunk 4 item 3):
+ellipse, fit-point spline, control-point B-spline and text, through the
+model, the solver, picking, messages and the OCCT edges; the composites and
+the sweep dimension through ``solve_sketch``; a dimension's name. The solver
+forms themselves are pinned by cases 101 to 140 (``test_solver_cases.py``).
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from jjcad.core.sketch.curve_types import make_spline
+from jjcad.core.sketch.describe import Namer, describe_constraints
+from jjcad.core.sketch.dimensions import check_value, measure, solver_value
+from jjcad.core.sketch.entity_types import entity_spec
+from jjcad.core.sketch.hittest import box_select, pick
+from jjcad.core.sketch.model import BSpline, Dimension, Ellipse, Sketch, SketchError, Text
+from jjcad.core.sketch.profiles import SketchPlane, build_result, origin_plane
+from jjcad.core.sketch.solve import solve_sketch
+
+
+def project(x, y):
+    return (10.0 * x, -10.0 * y)
+
+
+def ellipse_sketch() -> Sketch:
+    s = Sketch()
+    e = s._add(Ellipse(s.new_id("ellipse"), "normal", center=(0, 0), major=30, minor=15, angle=math.radians(30)))
+    major = s.add_line(e.center, e.axis_end("major"), "construction")
+    minor = s.add_line(e.center, e.axis_end("minor"), "construction")
+    s.add_constraint("coincident", [f"{major.id}.start", "E1.center"], badge=False)
+    s.add_constraint("coincident", [f"{minor.id}.start", "E1.center"], badge=False)
+    s.add_constraint("ellipse_major", ["E1", f"{major.id}.end"])
+    s.add_constraint("ellipse_minor", ["E1", f"{minor.id}.end"])
+    return s
+
+
+def test_ellipse_is_saved_validated_solved_and_dimensioned_by_its_half_axis_lines():
+    s = ellipse_sketch()
+    assert Sketch.from_params(s.to_params()).to_params() == s.to_params()
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.dof == 5 and report.redundant == []
+    s.add_dimension("distance", ["L1.start", "L1.end"], 40.0)
+    s.add_dimension("angle", ["axis:x", "L1"], 30.0)  # the ellipse's angle is free until its major line's angle is set
+    s.add_dimension("distance", ["L2.start", "L2.end"], 35.0)
+    report = solve_sketch(s)
+    e = s.entities["E1"]
+    assert report.status == "ok" and report.dof == 2 and (e.major, e.minor) == pytest.approx((40.0, 35.0), abs=1e-7)
+    assert e.angle == pytest.approx(math.radians(30), abs=1e-7)
+    bad = s.to_params()
+    bad["entities"][0]["minor"] = 50.0
+    with pytest.raises(SketchError, match="E1 \\(ellipse\\) is missing or has a bad value: needs 0 < minor radius <= major radius"):
+        Sketch.from_params(bad)
+
+
+def test_ellipse_is_picked_on_its_edge_and_named_in_messages():
+    s = ellipse_sketch()
+    e = s.entities["E1"]
+    edge = (e.center[0] + e.major * math.cos(e.angle + math.pi), e.center[1] + e.major * math.sin(e.angle + math.pi))  # the far end of the major axis
+    assert pick(s, project(*edge), project) == "E1"
+    assert Namer(s, ["E1"]).ref("E1.center") == "this ellipse's centre"
+    words = describe_constraints(s, ["K3"], ["E1"])
+    assert "Major axis" in words and "K3" not in words
+
+
+@pytest.mark.parametrize("plane", ["XY", "XZ", "YZ"])
+def test_new_curves_become_edges_whose_ends_lie_where_the_sketch_says_on_every_plane(plane):
+    """``GeomAPI.To3d`` on the plane's ``gp_Pln`` must map the sketch's (x, y) to the same 3D point as ``SketchPlane.pnt``."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.TopoDS import TopoDS
+
+    sketch_plane: SketchPlane = origin_plane(plane)
+    s = Sketch()
+    spline = make_spline(s, [(0, 0), (20, 10), (40, -5), (60, 8)])
+    curve = BRepAdaptor_Curve(TopoDS.Edge_s(entity_spec("spline").make_edge(spline, sketch_plane)))
+    for u, (x, y) in ((curve.FirstParameter(), spline.fit[0]), (curve.LastParameter(), spline.fit[-1])):
+        assert curve.Value(u).Distance(sketch_plane.pnt(x, y)) < 1e-7
+    e = Ellipse("E9", "normal", center=(5, 5), major=20, minor=8, angle=0.4)
+    curve = BRepAdaptor_Curve(TopoDS.Edge_s(entity_spec("ellipse").make_edge(e, sketch_plane)))
+    assert curve.Value(curve.FirstParameter()).Distance(sketch_plane.pnt(*e.axis_end("major"))) < 1e-7
+
+
+def test_spline_ends_drag_and_dof():
+    s = Sketch()
+    open_ = make_spline(s, [(0, 0), (20, 10), (40, -5), (60, 8)])
+    closed = make_spline(s, [(100, 0), (130, 20), (100, 40), (70, 20)], closed=True)
+    assert s.free_endpoints() == ["S1.p0", "S1.p3"]  # a closed spline has no ends
+    assert s.unconstrained_dof() == (2 * 4 + 4) + (2 * 4 + 2)
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.dof == 22
+    from jjcad.core.sketch.drag import DragSession
+
+    drag = DragSession(s, "S1", (20, 10))
+    assert drag.kind == "translate" and set(drag.points) == {f"S1.p{i}" for i in range(4)}
+    assert drag.move_to((25, 10)) and s.point("S1.p0") == pytest.approx((5.0, 0.0), abs=1e-6)
+    assert closed.closed and entity_spec("spline").closed_of(closed) and not entity_spec("spline").closed_of(open_)
+    with pytest.raises(SketchError, match="Two fit points of a spline are on top of each other"):
+        make_spline(s, [(0, 0), (0, 0), (5, 5)])
+
+
+def test_dragging_one_fit_point_leaves_the_others_where_they_are():
+    """Spike B: with the others free they moved up to 1.8 mm; the drag holds them."""
+    from jjcad.core.sketch.drag import DragSession
+
+    s = Sketch()
+    fit = [(0.0, 0.0), (20.0, 10.0), (40.0, -5.0), (60.0, 8.0), (80.0, 0.0)]
+    make_spline(s, fit)
+    drag = DragSession(s, "S1.p2", fit[2])
+    assert drag.kind == "point" and drag.held == ["S1.p0", "S1.p1", "S1.p3", "S1.p4"]
+    assert drag.move_to((40.0, 1.0))
+    assert s.point("S1.p2") == pytest.approx((40.0, 1.0), abs=1e-6)
+    for i in (0, 1, 3, 4):
+        assert s.point(f"S1.p{i}") == pytest.approx(fit[i], abs=1e-9)
+
+
+def test_two_and_three_fit_points_make_a_spline_too():
+    for fit in ([(0, 0), (30, 10)], [(0, 0), (15, 12), (30, 0)]):
+        s = Sketch()
+        make_spline(s, fit)
+        report = solve_sketch(s)
+        assert report.status == "ok", (fit, report.message)
+        assert [s.point(f"S1.p{i}") for i in range(len(fit))] == pytest.approx([tuple(map(float, p)) for p in fit], abs=1e-9)
+
+
+def test_a_point_on_a_spline_between_its_fit_points():
+    s = Sketch()
+    make_spline(s, [(0, 0), (20, 10), (40, -5), (60, 8)])
+    s.add_point((30.0, 3.0))
+    s.add_constraint("coincident", ["P1", "S1"])
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.dof == 13
+    curve = entity_spec("spline").curve2d(s.entities["S1"])
+    from OCP.Geom2dAPI import Geom2dAPI_ProjectPointOnCurve
+    from OCP.gp import gp_Pnt2d
+
+    assert Geom2dAPI_ProjectPointOnCurve(gp_Pnt2d(*s.point("P1")), curve).LowerDistance() < 1e-7
+
+
+def test_bspline_and_text_entities():
+    s = Sketch()
+    b = s._add(BSpline(s.new_id("bspline"), "normal", poles=[(0, 0), (10, 10), (20, 0)], knots=[0.0, 1.0], mults=[3, 3], degree=2))
+    t = s._add(Text(s.new_id("text"), "normal", corner=(30, 0), opposite=(70, 10), string="JJ"))
+    assert s.unconstrained_dof() == 6 + 4
+    assert not t.is_profile_edge and b.is_profile_edge  # text bounds no profile until its letters do (item 4)
+    assert box_select(s, (project(28, 12)[0], project(28, 12)[1], project(72, -2)[0], project(72, -2)[1]), project, crossing=False) == ["T1"]
+    t.settings["angle"] = math.pi / 2
+    corners = t.frame()
+    assert corners[0] == (30, 0) and corners[2] == (70, 10)
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.dof == 10
+    bad = s.to_params()
+    bad["entities"][1]["settings"] = {"colour": "red"}
+    with pytest.raises(SketchError, match="unknown text settings \\['colour'\\]"):
+        Sketch.from_params(bad)
+
+
+def test_polygon_composite_removed_with_a_side_frees_the_rest():
+    s = Sketch()
+    n = 6
+    pts = [(20 * math.cos(2 * math.pi * i / n), 20 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    for i in range(n):
+        s.add_line(pts[i], pts[(i + 1) % n])
+    for i in range(n):
+        s.add_constraint("coincident", [f"L{i + 1}.end", f"L{(i + 1) % n + 1}.start"], badge=False)
+    s.add_point((0.0, 0.0))
+    polygon = s.add_constraint("polygon", ["P1", *[f"L{i + 1}" for i in range(n)]])
+    assert solve_sketch(s).dof == 4
+    assert "the Polygon constraint" in describe_constraints(s, [polygon.id], [])
+    s.remove_constraint(polygon.id)  # deleting the badge (chunk 4 item 10) removes the record: the sides are free
+    assert solve_sketch(s).dof == 2 * n + 2
+
+
+def test_sweep_dimension_measures_checks_and_does_not_flip_on_a_big_jump():
+    s = Sketch()
+    a = s.add_arc((0.0, 0.0), 25.0, 0.0, math.radians(45))
+    s.add_constraint("fix", ["A1.center"])
+    s.add_constraint("fix", ["A1.start"])
+    d = s.add_dimension("sweep", ["A1"], 45.0)
+    assert measure(s, d) == pytest.approx(45.0) and d.unit == "deg" and solver_value(d) == pytest.approx(math.radians(45))
+    d.value = 300.0
+    report = solve_sketch(s)
+    assert report.status == "ok" and math.degrees(a.sweep) == pytest.approx(300.0, abs=1e-6)
+    for bad in (0.0, 360.0, -10.0):
+        with pytest.raises(SketchError, match="An arc's angle must be more than 0 and less than 360 degrees"):
+            check_value("sweep", bad)
+
+
+def test_a_dimension_keeps_its_id_and_saves_its_name_only_when_renamed():
+    d = Dimension("d4", "distance", ["L1.start", "L1.end"], 40.0)
+    assert d.parameter_name == "d4" and "name" not in d.to_dict()
+    d.name = "side"
+    assert d.parameter_name == "side" and d.to_dict()["name"] == "side" and d.id == "d4"
+    assert Dimension.from_dict(d.to_dict()).name == "side"
+
+
+def test_build_result_names_the_new_curves():
+    s = ellipse_sketch()
+    make_spline(s, [(50, 0), (70, 10), (90, 0)])
+    result = build_result("Sketch1", s, origin_plane("XY"), solve_sketch(s))
+    assert all(name in result.names for name in ("E:Sketch1:E1", "E:Sketch1:S1", "V:Sketch1:S1.p0", "V:Sketch1:S1.p2"))

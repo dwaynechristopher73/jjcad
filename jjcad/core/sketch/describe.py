@@ -36,6 +36,8 @@ TYPE_NAMES = {
     "fix": "Fix", "horizontal": "Horizontal", "vertical": "Vertical", "coincident": "Coincident",
     "tangent": "Tangent", "equal": "Equal", "parallel": "Parallel", "perpendicular": "Perpendicular",
     "midpoint": "Midpoint", "concentric": "Concentric", "collinear": "Collinear", "symmetric": "Symmetry",
+    # chunk 4: the composites and the ellipse's axis ends (spike C)
+    "polygon": "Polygon", "slot_arc": "Slot", "ellipse_major": "Major axis", "ellipse_minor": "Minor axis",
 }
 ROLE_NAMES = {"start": "start", "end": "end", "center": "centre"}
 ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")

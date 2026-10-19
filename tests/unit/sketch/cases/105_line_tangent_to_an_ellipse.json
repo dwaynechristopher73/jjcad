@@ -1,0 +1,42 @@
+{
+ "name": "105_line_tangent_to_an_ellipse",
+ "entities": [
+  {
+   "id": "E1",
+   "type": "ellipse",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "major": 30.0,
+   "minor": 15.0,
+   "angle": 0.5235987755982988
+  },
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    -40,
+    30
+   ],
+   "end": [
+    40,
+    30
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "E1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 8
+ }
+}

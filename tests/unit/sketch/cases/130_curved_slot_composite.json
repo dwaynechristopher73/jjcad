@@ -1,0 +1,89 @@
+{
+ "name": "130_curved_slot_composite",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 30.0,
+   "start_angle": 0.5235987755982988,
+   "end_angle": 2.0943951023931953
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 34.0,
+   "start_angle": 0.5235987755982988,
+   "end_angle": 2.0943951023931953
+  },
+  {
+   "id": "A3",
+   "type": "arc",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 26.0,
+   "start_angle": 0.5235987755982988,
+   "end_angle": 2.0943951023931953
+  },
+  {
+   "id": "A4",
+   "type": "arc",
+   "center": [
+    25.98076211353316,
+    14.999999999999998
+   ],
+   "radius": 4.0,
+   "start_angle": 3.665191429188092,
+   "end_angle": 6.806784082777885
+  },
+  {
+   "id": "A5",
+   "type": "arc",
+   "center": [
+    -14.999999999999993,
+    25.98076211353316
+   ],
+   "radius": 4.0,
+   "start_angle": 2.0943951023931953,
+   "end_angle": 5.235987755982988
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "slot_arc",
+   "refs": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "checks": [
+   [
+    "same_point",
+    "A4.end",
+    "A2.start"
+   ],
+   [
+    "same_point",
+    "A5.end",
+    "A3.end"
+   ]
+  ]
+ }
+}

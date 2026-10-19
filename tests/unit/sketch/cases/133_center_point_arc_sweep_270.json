@@ -1,0 +1,52 @@
+{
+ "name": "133_center_point_arc_sweep_270",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 20.0,
+   "start_angle": 0.17453292519943295,
+   "end_angle": 1.2217304763960306
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "A1.center"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "radius",
+   "refs": [
+    "A1"
+   ],
+   "value": 20.0
+  },
+  {
+   "id": "d2",
+   "type": "sweep",
+   "refs": [
+    "A1"
+   ],
+   "value": 4.71238898038469
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "checks": [
+   [
+    "sweep",
+    "A1",
+    270.0
+   ]
+  ]
+ }
+}

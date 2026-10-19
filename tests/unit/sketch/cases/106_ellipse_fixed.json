@@ -1,0 +1,38 @@
+{
+ "name": "106_ellipse_fixed",
+ "entities": [
+  {
+   "id": "E1",
+   "type": "ellipse",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "major": 30.0,
+   "minor": 15.0,
+   "angle": 0.5235987755982988
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "E1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "checks": [
+   [
+    "ellipse",
+    "E1",
+    30.0,
+    15.0,
+    30.0
+   ]
+  ]
+ }
+}

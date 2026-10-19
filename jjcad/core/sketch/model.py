@@ -33,7 +33,7 @@ LINETYPES = ("normal", "construction", "centerline")
 # Constraint and dimension prefixes; an entity's prefix, point roles and free
 # parameters come from its EntitySpec (core.sketch.entity_types, API 1.9).
 PREFIXES = {"constraint": "K", "dimension": "d"}
-DIMENSION_TYPES = ("distance", "distance_x", "distance_y", "angle", "radius", "diameter")
+DIMENSION_TYPES = ("distance", "distance_x", "distance_y", "angle", "radius", "diameter", "sweep")
 
 
 def _spec(type_name: str):
@@ -178,6 +178,133 @@ class Arc(Entity):
         }
 
 
+@dataclass
+class Ellipse(Entity):
+    """Centre, the semi-major and semi-minor radii and the major axis's angle
+    (radians from the sketch X axis); ``major >= minor`` (chunk 4). The tool
+    adds two construction half-axis lines whose outer ends an
+    ``ellipse_major`` and an ``ellipse_minor`` constraint hold on the
+    ellipse (spike C); they carry the ellipse's dimensions."""
+
+    center: tuple[float, float] = (0.0, 0.0)
+    major: float = 2.0
+    minor: float = 1.0
+    angle: float = 0.0
+    type: str = "ellipse"
+
+    def points(self) -> dict[str, tuple[float, float]]:
+        return {"center": self.center}
+
+    def set_point(self, role: str, x: float, y: float) -> None:
+        self.center = (float(x), float(y))
+
+    def axis_end(self, which: str) -> tuple[float, float]:
+        """The positive end of the major or minor axis."""
+        if which == "major":
+            r, a = self.major, self.angle
+        else:
+            r, a = self.minor, self.angle + math.pi / 2
+        return (self.center[0] + r * math.cos(a), self.center[1] + r * math.sin(a))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**super().to_dict(), "center": list(self.center), "major": self.major, "minor": self.minor, "angle": self.angle}
+
+
+@dataclass
+class Spline(Entity):
+    """A fit-point spline (reference 5.8): the curve passes through the fit
+    points ``p0, p1...``. In the solver it is a PlaneGCS cubic B-spline whose
+    knots and poles came from OCCT's interpolation of the fit points when it
+    was made, each fit point held on it at its chord-length parameter
+    (spike B, form 2): an open spline has 2N + 4 degrees of freedom (the
+    free tangent at each end), a closed one 2N + 2. ``poles`` is the solved
+    curve; the knots and parameters stay as made."""
+
+    fit: list[tuple[float, float]] = field(default_factory=list)
+    closed: bool = False
+    params: list[float] = field(default_factory=list)
+    knots: list[float] = field(default_factory=list)
+    mults: list[int] = field(default_factory=list)
+    poles: list[tuple[float, float]] = field(default_factory=list)
+    degree: int = 3
+    type: str = "spline"
+
+    def points(self) -> dict[str, tuple[float, float]]:
+        return {f"p{i}": p for i, p in enumerate(self.fit)}
+
+    def set_point(self, role: str, x: float, y: float) -> None:
+        self.fit[int(role[1:])] = (float(x), float(y))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            **super().to_dict(), "fit": [list(p) for p in self.fit], "closed": self.closed, "params": list(self.params),
+            "knots": list(self.knots), "mults": list(self.mults), "poles": [list(p) for p in self.poles], "degree": self.degree,
+        }
+
+
+@dataclass
+class BSpline(Entity):
+    """A control-point B-spline with no create tool: what Explode Text leaves
+    (TrueType outlines are quadratic Beziers, spike A). Its poles are solver
+    points; ``start`` and ``end`` are the clamped ends (the first and last
+    pole)."""
+
+    poles: list[tuple[float, float]] = field(default_factory=list)
+    knots: list[float] = field(default_factory=list)
+    mults: list[int] = field(default_factory=list)
+    degree: int = 2
+    type: str = "bspline"
+
+    def points(self) -> dict[str, tuple[float, float]]:
+        return {"start": self.poles[0], "end": self.poles[-1]}
+
+    def set_point(self, role: str, x: float, y: float) -> None:
+        self.poles[0 if role == "start" else -1] = (float(x), float(y))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**super().to_dict(), "poles": [list(p) for p in self.poles], "knots": list(self.knots), "mults": list(self.mults), "degree": self.degree}
+
+
+TEXT_DEFAULTS: dict[str, Any] = {
+    "font": "Arial", "height": 5.0, "bold": False, "italic": False, "spacing": 0.0,
+    "flip_h": False, "flip_v": False, "h_align": "left", "v_align": "bottom", "angle": 0.0,
+}
+
+
+@dataclass
+class Text(Entity):
+    """Text in a frame (reference 5.11): the frame's two opposite corners are
+    its points (dimensioned and constrained like any points), the letters are
+    laid out in it from the string and the settings (the Text dialog, chunk 4
+    item 12). The string is literal (departure 9); the frame turns by
+    ``angle`` (radians), set in the dialog."""
+
+    corner: tuple[float, float] = (0.0, 0.0)
+    opposite: tuple[float, float] = (10.0, 5.0)
+    string: str = ""
+    settings: dict[str, Any] = field(default_factory=lambda: dict(TEXT_DEFAULTS))
+    type: str = "text"
+
+    def points(self) -> dict[str, tuple[float, float]]:
+        return {"corner": self.corner, "opposite": self.opposite}
+
+    def set_point(self, role: str, x: float, y: float) -> None:
+        setattr(self, role, (float(x), float(y)))
+
+    def frame(self) -> list[tuple[float, float]]:
+        """The frame's four corners, counter-clockwise from ``corner``, in the frame's own rotation."""
+        a = float(self.settings.get("angle", 0.0))
+        ux, uy = math.cos(a), math.sin(a)
+        vx, vy = -uy, ux
+        dx, dy = self.opposite[0] - self.corner[0], self.opposite[1] - self.corner[1]
+        w, h = dx * ux + dy * uy, dx * vx + dy * vy
+        c = self.corner
+        return [c, (c[0] + w * ux, c[1] + w * uy), self.opposite, (c[0] + h * vx, c[1] + h * vy)]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**super().to_dict(), "corner": list(self.corner), "opposite": list(self.opposite), "string": self.string, "settings": dict(self.settings)}
+
+
 def entity_from_dict(data: dict[str, Any]) -> Entity:
     kind = data.get("type")
     try:
@@ -231,10 +358,16 @@ class Dimension:
     comment: str = ""
     quadrant: int = 0  # angles: which of the four angles between the lines (core.sketch.dimensions)
     diametral: bool = False  # a distance to a centreline shown as the diameter: value is twice the measured distance (reference 10.1)
+    name: str = ""  # the parameter name when renamed (reference 10.5; chunk 4 item 14); empty: the ID. The ID never changes.
 
     @property
     def unit(self) -> str:
-        return "deg" if self.type == "angle" else "mm"
+        return "deg" if self.type in ("angle", "sweep") else "mm"
+
+    @property
+    def parameter_name(self) -> str:
+        """What expressions, labels and the Parameters table call it: the name, else the d-number."""
+        return self.name or self.id
 
     def to_dict(self) -> dict[str, Any]:
         out = {
@@ -246,6 +379,8 @@ class Dimension:
             out["quadrant"] = int(self.quadrant)
         if self.diametral:
             out["diametral"] = True
+        if self.name and self.name != self.id:
+            out["name"] = self.name
         return out
 
     @classmethod
@@ -254,7 +389,7 @@ class Dimension:
             return cls(
                 data["id"], data["type"], list(data["refs"]), float(data["value"]), str(data.get("expr", "")),
                 bool(data.get("driven", False)), tuple(data.get("text_offset", (0.0, -6.0))), str(data.get("comment", "")),
-                int(data.get("quadrant", 0)), bool(data.get("diametral", False)),
+                int(data.get("quadrant", 0)), bool(data.get("diametral", False)), str(data.get("name", "")),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise SketchError(f"Dimension {data.get('id', '?')} is missing or has a bad value: {exc}") from None

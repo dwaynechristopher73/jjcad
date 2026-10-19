@@ -48,10 +48,16 @@ class DragSession:
         self.fallbacks = 0
         self.radius_entity: str | None = None
         self.points: dict[str, tuple[float, float]] = {}  # dragged point ref -> its position at the press
+        self.held: list[str] = []  # points pinned where they are for the drag (a spline's other fit points)
         entity = sketch.entities.get(item)
         if entity is None:
             # a point reference: that point alone
             self.points[item] = sketch.point(item)
+            owner = sketch.entities.get(sketch.entity_of(item))
+            if owner is not None and owner.type == "spline":
+                # the solver shares a fit point's move between the poles and the other fit points
+                # (they moved up to 1.8 mm, chunk 4 spike B); held, they stay where they are
+                self.held = [ref for ref in (f"{owner.id}.{role}" for role in owner.points()) if ref != item]
         else:
             spec = spec_of(entity)
             # a spec without a drag rule moves every point of the entity together
@@ -77,6 +83,8 @@ class DragSession:
             return self._move_radius(cursor)
         dx, dy = cursor[0] - self.start[0], cursor[1] - self.start[1]
         targets = {ref: (x + dx, y + dy) for ref, (x, y) in self.points.items()}
+        for ref in self.held:
+            self.backend.pin(ref)
         for ref, (x, y) in targets.items():
             self.backend.pin(ref)
             self.backend.set_point(ref, x, y)
@@ -88,6 +96,8 @@ class DragSession:
             for ref, (x, y) in targets.items():
                 self.backend.set_point(ref, x, y)
             result = self.backend.solve(probe=False, diagnose=False)
+        for ref in self.held:
+            self.backend.pin(ref, False)
         self.last_status = result.status
         if result.status != "ok":
             # the constraints could not be met from here: put the dragged points back and resolve

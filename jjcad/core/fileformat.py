@@ -40,7 +40,7 @@ from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 FILE_EXTENSION = ".jjcad"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -117,6 +117,20 @@ def migrate_v2_to_v3(manifest: dict[str, Any], history: dict[str, Any]) -> tuple
 
 
 MIGRATIONS[2] = migrate_v2_to_v3
+
+
+def migrate_v3_to_v4(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 4 (Phase 2 chunk 4 item 3): sketches may hold ellipses,
+    fit-point splines, control-point B-splines and text; composite
+    constraints (``polygon``, ``slot_arc``) and the internal ellipse axis
+    constraints; the ``sweep`` dimension; and a dimension's ``name`` when it
+    has been renamed. All are additions an older reader would refuse, which
+    is why the version moves; a version 3 file holds none of them, so nothing
+    in it changes."""
+    return manifest, history
+
+
+MIGRATIONS[3] = migrate_v3_to_v4
 
 
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

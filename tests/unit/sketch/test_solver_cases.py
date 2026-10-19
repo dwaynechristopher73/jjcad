@@ -1,4 +1,5 @@
-"""Table-driven solver cases (Phase 2 chunk 1: cases 1 to 32; chunk 2: 33 to 70; chunk 3: 71 to 100, dimensions).
+"""Table-driven solver cases (Phase 2 chunk 1: cases 1 to 32; chunk 2: 33 to 70; chunk 3: 71 to 100, dimensions;
+chunk 4: 101 to 140, the ellipse, the fit-point spline, the B-spline, text, the composites and the sweep).
 
 Each ``cases/NN_name.json`` holds entities, constraints and what to expect:
 the solve status, the degrees of freedom, the conflicting and redundant
@@ -44,6 +45,14 @@ def load_case(backend, case: dict) -> None:
             backend.add_circle(entity["id"], tuple(entity["center"]), entity["radius"])
         elif kind == "arc":
             backend.add_arc(entity["id"], tuple(entity["center"]), entity["radius"], entity["start_angle"], entity["end_angle"])
+        elif kind == "ellipse":
+            backend.add_ellipse(entity["id"], tuple(entity["center"]), entity["major"], entity["minor"], entity.get("angle", 0.0))
+        elif kind == "spline":
+            backend.add_spline(entity["id"], [tuple(p) for p in entity["fit"]], entity["params"], entity["knots"], entity["mults"], [tuple(p) for p in entity["poles"]], entity["degree"], entity.get("closed", False))
+        elif kind == "bspline":
+            backend.add_bspline(entity["id"], [tuple(p) for p in entity["poles"]], entity["knots"], entity["mults"], entity["degree"])
+        elif kind == "text":
+            backend.add_point_set(entity["id"], "text", {"corner": tuple(entity["corner"]), "opposite": tuple(entity["opposite"])})
         else:
             raise ValueError(f"unknown entity type {kind!r}")
     for constraint in case["constraints"]:
@@ -185,6 +194,30 @@ def run_check(backend, check: list) -> None:
         ref, axis, value = args
         actual = backend.point(ref)["xy".index(axis)]
         assert actual == pytest.approx(value, abs=1e-7), (check, backend.point(ref))
+    elif kind == "sweep":
+        # an arc's included angle in degrees (chunk 4)
+        arc_id, deg = args
+        _cx, _cy, _r, a0, a1 = backend.arc(arc_id)
+        assert math.degrees(a1 - a0) == pytest.approx(deg, abs=1e-6), (check, math.degrees(a1 - a0))
+    elif kind == "ellipse":
+        # semi-major, semi-minor and the major axis's angle in degrees (chunk 4)
+        ellipse_id, major, minor, deg = args
+        _cx, _cy, a, b, angle = backend.ellipse(ellipse_id)
+        assert (a, b) == pytest.approx((major, minor), abs=1e-7) and math.degrees(angle) == pytest.approx(deg, abs=1e-6), (check, a, b, math.degrees(angle))
+    elif kind == "fit_on_curve":
+        # every fit point of a spline on the solved curve at its parameter (chunk 4 spike B)
+        from jjcad.core.sketch.splines import curve2d
+
+        spline_id = args[0]
+        entity = next(e for e in CURRENT_CASE["entities"] if e["id"] == spline_id)
+        fit, poles = backend.spline(spline_id)
+        curve = curve2d(poles, entity["knots"], entity["mults"], entity["degree"], entity.get("closed", False))
+        for (x, y), u in zip(fit, entity["params"]):
+            p = curve.Value(u)
+            assert math.hypot(p.X() - x, p.Y() - y) <= 1e-7, (check, (x, y), (p.X(), p.Y()))
+    elif kind == "equal_sides":
+        lengths = [math.dist(backend.point(f"{line_id}.start"), backend.point(f"{line_id}.end")) for line_id in args]
+        assert max(lengths) - min(lengths) <= 1e-7, (check, lengths)
     else:
         raise ValueError(f"unknown check {kind!r}")
 

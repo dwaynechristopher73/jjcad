@@ -1,0 +1,173 @@
+{
+ "name": "128_slot_overall",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "start": [
+    0.0,
+    5.0
+   ],
+   "end": [
+    40.0,
+    5.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "start": [
+    40.0,
+    -5.0
+   ],
+   "end": [
+    0.0,
+    -5.0
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 5.0,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 4.71238898038469
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "center": [
+    40.0,
+    0.0
+   ],
+   "radius": 5.0,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 1.5707963267948966
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "start": [
+    -5.0,
+    0.0
+   ],
+   "end": [
+    45.0,
+    0.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.start",
+    "A1.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "A1.end",
+    "L2.end"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L2.start",
+    "A2.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "A2.end",
+    "L1.end"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "A1"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "tangent",
+   "refs": [
+    "A1",
+    "L2"
+   ]
+  },
+  {
+   "id": "K7",
+   "type": "tangent",
+   "refs": [
+    "L2",
+    "A2"
+   ]
+  },
+  {
+   "id": "K8",
+   "type": "tangent",
+   "refs": [
+    "A2",
+    "L1"
+   ]
+  },
+  {
+   "id": "K9",
+   "type": "equal",
+   "refs": [
+    "A1",
+    "A2"
+   ]
+  },
+  {
+   "id": "K10",
+   "type": "coincident",
+   "refs": [
+    "A1.center",
+    "L3"
+   ]
+  },
+  {
+   "id": "K11",
+   "type": "coincident",
+   "refs": [
+    "A2.center",
+    "L3"
+   ]
+  },
+  {
+   "id": "K12",
+   "type": "coincident",
+   "refs": [
+    "L3.start",
+    "A1"
+   ]
+  },
+  {
+   "id": "K13",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "A2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 5
+ }
+}

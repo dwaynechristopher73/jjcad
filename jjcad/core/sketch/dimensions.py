@@ -42,7 +42,7 @@ import math
 
 from jjcad.core.sketch.model import AXES, Arc, Circle, Dimension, Line, Sketch, SketchError
 
-ANGLE_TYPES = ("angle",)
+ANGLE_TYPES = ("angle", "sweep")  # sweep: an arc's included angle (Center Point Arc's Angle box, chunk 4 spike C)
 
 
 def _direction(sketch: Sketch, line_id: str) -> tuple[float, float]:
@@ -160,6 +160,11 @@ def measure(sketch: Sketch, dimension: Dimension) -> float:
     if kind == "angle":
         first, second = refs
         return display_angle(raw_angle(sketch, first, second), dimension.quadrant)
+    if kind == "sweep":
+        arc = sketch.entities.get(refs[0])
+        if not isinstance(arc, Arc):
+            raise SketchError(f"{dimension.id}: an arc's angle needs an arc")
+        return math.degrees(abs(arc.sweep))
     if kind == "distance":
         distance = _measure_distance(sketch, dimension)
         return 2.0 * distance if dimension.diametral else distance  # Diameter mode to a centreline (reference 10.1)
@@ -208,6 +213,8 @@ def solver_value(dimension: Dimension) -> float:
     """What the backend constrains: millimetres, or the signed angle in radians."""
     if dimension.type == "angle":
         return math.radians(solver_angle(dimension.value, dimension.quadrant))
+    if dimension.type == "sweep":
+        return math.radians(float(dimension.value))
     if dimension.diametral:
         return float(dimension.value) / 2.0  # the solver holds the distance; the user sees and types the diameter
     return float(dimension.value)
@@ -215,6 +222,10 @@ def solver_value(dimension: Dimension) -> float:
 
 def check_value(dimension_type: str, value: float) -> None:
     """The rule for a typed value (a JJ CAD departure: Confirm row)."""
+    if dimension_type == "sweep":
+        if not 0 < value < 360:
+            raise SketchError("An arc's angle must be more than 0 and less than 360 degrees")
+        return
     if dimension_type == "angle":
         if value < 0:
             raise SketchError("An angle cannot be negative; the quadrant is chosen by where the text sits")

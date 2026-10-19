@@ -1,0 +1,37 @@
+{
+ "name": "117_bspline_free",
+ "entities": [
+  {
+   "id": "B1",
+   "type": "bspline",
+   "poles": [
+    [
+     0.0,
+     -20.0
+    ],
+    [
+     10.0,
+     -10.0
+    ],
+    [
+     20.0,
+     -20.0
+    ]
+   ],
+   "knots": [
+    0.0,
+    1.0
+   ],
+   "mults": [
+    3,
+    3
+   ],
+   "degree": 2
+  }
+ ],
+ "constraints": [],
+ "expect": {
+  "status": "ok",
+  "dof": 6
+ }
+}

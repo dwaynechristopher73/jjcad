@@ -38,6 +38,25 @@ Constraint types a backend must accept (``type``, ``refs``, optional
     diameter       [circle | arc], value in mm
     angle          [line, line], value in radians, signed from the first line's direction
                    to the second's (chunk 3 spike); either line may be ``axis:x`` or ``axis:y``
+    sweep          [arc], value in radians: the arc's included angle (the end angle is set to
+                   start plus the value before the solve, so a large change cannot land on the
+                   complement; chunk 4 spike C)
+    ellipse_major  [ellipse, point]: the point is the positive end of the major axis
+    ellipse_minor  [ellipse, point]: the positive end of the minor axis
+    polygon        [centre point, line 1 ... line n]: every vertex (each line's start) as far
+                   from the centre as the others and every side as long as the others, two
+                   shared free parameters (chunk 4 spike C; the chain coincidents are separate)
+    slot_arc       [path arc, outer arc, inner arc, start cap, end cap]: a curved slot by one
+                   shared half-width and linear relations, no joint coincidents (chunk 4
+                   spike C: every joint form gave a false redundancy at the tangent joints)
+
+Chunk 4 curves: ``add_ellipse`` (centre, semi-major, semi-minor, angle; a hidden
+focus point), ``add_spline`` (fit points ``<id>.p<i>`` held at their parameters
+on a PlaneGCS B-spline with hidden poles, spike B), ``add_bspline`` (hidden poles,
+``.start`` and ``.end`` tied to the first and last), ``add_point_set`` (an entity
+that is only named points, such as text's frame corners). Coincident (point on
+curve) and Tangent at a shared point accept them; Tangent without a shared point
+accepts a line and an ellipse.
 
 ``SolveResult.status`` is ``"ok"`` (solved), ``"failed"`` (the solver did not
 converge, usually because of the ``conflicting`` constraints) or
@@ -70,13 +89,14 @@ DEGENERATE_LENGTH = 1e-7  # mm: shorter lines, smaller radii and sweeps are dege
 # can be measured from (chunk 3 item 9, a line's typed angle). A backend makes a fixed
 # line for one on first use, so it adds no degrees of freedom.
 AXES: dict[str, tuple[float, float]] = {"axis:x": (1.0, 0.0), "axis:y": (0.0, 1.0)}
-CONSTRAINT_TYPES = (
+GEOMETRIC_TYPES = (  # constraints without a value
     "coincident", "horizontal", "vertical", "fix", "parallel", "perpendicular", "equal",
-    "tangent", "concentric", "midpoint", "collinear", "symmetric", "distance", "radius", "diameter", "angle",
-    "distance_x", "distance_y",
+    "tangent", "concentric", "midpoint", "collinear", "symmetric",
+    # chunk 4: an ellipse's half-axis line ends held on it, and the composites (spike C)
+    "ellipse_major", "ellipse_minor", "polygon", "slot_arc",
 )
-GEOMETRIC_TYPES = CONSTRAINT_TYPES[:12]  # constraints without a value
-DIMENSION_TYPES = CONSTRAINT_TYPES[12:]
+DIMENSION_TYPES = ("distance", "radius", "diameter", "angle", "distance_x", "distance_y", "sweep")
+CONSTRAINT_TYPES = GEOMETRIC_TYPES + DIMENSION_TYPES
 DEFAULT_PROBE_BUDGET_S = 0.050  # the constrained-flag probe stops here and reports a partial result
 
 

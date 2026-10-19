@@ -1,0 +1,135 @@
+{
+ "name": "131_curved_slot_dimensioned",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 30.0,
+   "start_angle": 0.5235987755982988,
+   "end_angle": 2.0943951023931953
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 34.0,
+   "start_angle": 0.5235987755982988,
+   "end_angle": 2.0943951023931953
+  },
+  {
+   "id": "A3",
+   "type": "arc",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 26.0,
+   "start_angle": 0.5235987755982988,
+   "end_angle": 2.0943951023931953
+  },
+  {
+   "id": "A4",
+   "type": "arc",
+   "center": [
+    25.98076211353316,
+    14.999999999999998
+   ],
+   "radius": 4.0,
+   "start_angle": 3.665191429188092,
+   "end_angle": 6.806784082777885
+  },
+  {
+   "id": "A5",
+   "type": "arc",
+   "center": [
+    -14.999999999999993,
+    25.98076211353316
+   ],
+   "radius": 4.0,
+   "start_angle": 2.0943951023931953,
+   "end_angle": 5.235987755982988
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "slot_arc",
+   "refs": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "A1.center"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "horizontal",
+   "refs": [
+    "A1.center",
+    "A1.start"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "radius",
+   "refs": [
+    "A1"
+   ],
+   "value": 40.0
+  },
+  {
+   "id": "d2",
+   "type": "sweep",
+   "refs": [
+    "A1"
+   ],
+   "value": 3.490658503988659
+  },
+  {
+   "id": "d3",
+   "type": "diameter",
+   "refs": [
+    "A4"
+   ],
+   "value": 12.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "radius": {
+   "A1": 40.0,
+   "A2": 46.0,
+   "A3": 34.0,
+   "A4": 6.0,
+   "A5": 6.0
+  },
+  "checks": [
+   [
+    "sweep",
+    "A1",
+    200.0
+   ],
+   [
+    "same_point",
+    "A2.end",
+    "A5.start"
+   ]
+  ]
+ }
+}

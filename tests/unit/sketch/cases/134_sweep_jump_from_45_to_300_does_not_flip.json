@@ -1,0 +1,51 @@
+{
+ "name": "134_sweep_jump_from_45_to_300_does_not_flip",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 25.0,
+   "start_angle": 0.0,
+   "end_angle": 0.7853981633974483
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "A1.center"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "A1.start"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "sweep",
+   "refs": [
+    "A1"
+   ],
+   "value": 5.235987755982989
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "checks": [
+   [
+    "sweep",
+    "A1",
+    300.0
+   ]
+  ]
+ }
+}

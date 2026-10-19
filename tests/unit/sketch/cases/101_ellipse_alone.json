@@ -1,0 +1,21 @@
+{
+ "name": "101_ellipse_alone",
+ "entities": [
+  {
+   "id": "E1",
+   "type": "ellipse",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "major": 30.0,
+   "minor": 15.0,
+   "angle": 0.5235987755982988
+  }
+ ],
+ "constraints": [],
+ "expect": {
+  "status": "ok",
+  "dof": 5
+ }
+}
