@@ -23,6 +23,21 @@ from tests.conftest import QT_PLATFORM
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "test-output"  # actual images on failure, uploaded by CI
 
 
+@pytest.fixture(autouse=True)
+def modal_watchdog(qapp):
+    """Every UI test runs under the modal watchdog (chunk 4 item 6): a modal
+    box left open 10 s is closed and the test fails naming it, instead of the
+    run hanging until someone cancels it (run 117)."""
+    from tests.ui.watchdog import ModalWatchdog
+
+    watchdog = ModalWatchdog()
+    watchdog.start()
+    yield watchdog
+    watchdog.stop()
+    if watchdog.closed:
+        pytest.fail("A modal dialog was left open with nobody to answer it, and the watchdog closed it: " + "; ".join(watchdog.closed), pytrace=False)
+
+
 @pytest.fixture
 def manager():
     global_registry.clear()

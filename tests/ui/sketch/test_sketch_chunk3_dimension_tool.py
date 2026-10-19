@@ -284,10 +284,8 @@ def _click_in_over_constrained(qtbot, button_text: str, seen: list) -> None:
     QTimer.singleShot(0, attempt)
 
 
+@pytest.mark.real_dialog  # this test clicks the real over-constraint dialog (the fixture clears the auto-answer first)
 def test_over_constraining_dimension_is_created_driven_with_the_warning_and_toggle_driving_from_the_list(window, canvas, session, qtbot):
-    from jjcad.plugins.sketch import controller as ctl
-
-    ctl.DIALOG_ANSWER = None  # this test wants the real dialog (the fixture restores the auto-answer afterwards)
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-40, -10), (0, -10)], window=window)  # horizontal by inference
     ed = editor(session)

@@ -339,8 +339,8 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 
 | Item | State | Commit |
 |---|---|---|
-| 0 Approval record, `CLAUDE.md` rules, draft deleted | done | the commit that adds this table |
-| 6 Modal-dialog guard and the Actions timeout | | |
+| 0 Approval record, `CLAUDE.md` rules, draft deleted | done | `f139f88` |
+| 6 Modal-dialog guard and the Actions timeout | done | the commit after `f139f88` |
 | 1 Spikes A to E | | |
 | 2 Entity registry, API 1.9 `register_sketch_entity` | | |
 | 3 New entities, composite constraints, schema 4 | | |
@@ -349,6 +349,9 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 | 14 to 16 (session 4) | | |
 
 **Actions runs of chunk 4** (every run listed with its number, attempt and result; a red or cancelled one with its cause from the log):
+
+- Run 129 (39228588268, `209ed09`, the branch created from `main`), attempt 1, green.
+- Run 130 (39230430878, `f139f88`, item 0), attempt 1, green, 878 passed in 618.04 s.
 
 ## Phase 1: Shell and viewer (complete 2026-10-17; chunks 1 to 4 merged to `main` 2026-10-11, chunk 5 merged 2026-10-17 after Dwayne's hands-on check)
 

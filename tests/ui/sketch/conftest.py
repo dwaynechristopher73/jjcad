@@ -66,11 +66,13 @@ def simulated_test_screen():
 
 
 @pytest.fixture
-def dialog_answers():
+def dialog_answers(request):
     """The over-constraint dialog is answered "Create driven" without showing, and every
     such answer is recorded here, so a test that over-constrains by surprise (whole-pixel
-    clicks on a small canvas) never blocks the suite on a modal box. The dialog's own test
-    sets ``controller.DIALOG_ANSWER`` back to None for the real box."""
+    clicks on a small canvas) never blocks the suite on a modal box. A test that wants
+    the real box is marked ``@pytest.mark.real_dialog``: the hook is cleared here, before
+    the test body runs (chunk 4 item 6; `1134838` cleared it in the body after the
+    over-constraining click, so the auto-answer took that dialog and run 118 failed)."""
     from jjcad.plugins.sketch import controller as ctl
 
     answers: list[bool] = []
@@ -80,7 +82,7 @@ def dialog_answers():
         return True
 
     previous = ctl.DIALOG_ANSWER
-    ctl.DIALOG_ANSWER = answer
+    ctl.DIALOG_ANSWER = None if request.node.get_closest_marker("real_dialog") else answer
     yield answers
     ctl.DIALOG_ANSWER = previous
 

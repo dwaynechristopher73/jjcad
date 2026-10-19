@@ -49,7 +49,11 @@ jobs:
 
       # No QT_QPA_PLATFORM override: tests/conftest.py picks the native
       # "windows" platform on win32, which the runner's desktop session supports.
+      # A whole run takes about 11 minutes; a hang (run 117 waited 33 minutes on a
+      # modal dialog) is stopped here instead of by hand. The UI tests' own
+      # watchdog (tests/ui/watchdog.py) closes a modal box after 10 s first.
       - run: python -m pytest -v
+        timeout-minutes: 30
         env:
           GALLIUM_DRIVER: llvmpipe
 

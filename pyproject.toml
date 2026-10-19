@@ -50,3 +50,6 @@ qt_api = "pyside6"
 # Any Qt warning fails the test that produced it. Platform-plugin noise is
 # ignored per platform in tests/conftest.py, never globally.
 qt_log_level_fail = "WARNING"
+markers = [
+    "real_dialog: the test answers the over-constraint dialog itself (tests/ui/sketch/conftest.py clears the auto-answer before the body)",
+]
