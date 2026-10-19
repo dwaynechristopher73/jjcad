@@ -167,7 +167,11 @@ class PlaneGCSBackend:
         s = self._sketch
         fit_refs = [f"{entity_id}.p{i}" for i in range(len(fit))]
         fit_ids = [self._new_point(ref, x, y) for ref, (x, y) in zip(fit_refs, fit)]
-        bs, pole_ids = self._bspline(poles, knots, mults, degree, closed)
+        # the curve's own start and end start where the curve does: on the first (and, open, the last) fit point;
+        # a closed spline's first pole is not on the curve, and starting there made a free closed spline move on a solve
+        start = s.add_point(*map(float, fit[0]))
+        end = s.add_point(*map(float, fit[0] if closed else fit[-1]))
+        bs, pole_ids = self._bspline(poles, knots, mults, degree, closed, start=start, end=end)
         tags = [s.point_on_bspline(pid, bs["id"], s.add_param(float(u), fixed=True)) for pid, u in zip(fit_ids, params)]
         tags.append(s.coincident(bs["start"], fit_ids[0]))
         tags.append(s.coincident(bs["end"], fit_ids[0] if closed else fit_ids[-1]))

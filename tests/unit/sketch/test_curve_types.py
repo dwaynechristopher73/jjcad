@@ -115,6 +115,19 @@ def test_dragging_one_fit_point_leaves_the_others_where_they_are():
         assert s.point(f"S1.p{i}") == pytest.approx(fit[i], abs=1e-9)
 
 
+@pytest.mark.parametrize("closed", [False, True])
+def test_solving_a_free_spline_moves_nothing(closed):
+    """Found in item 4: a free closed spline moved by 2.56 mm on a solve (its
+    curve start began at the first pole, which a closed spline does not pass)."""
+    s = Sketch()
+    spline = make_spline(s, [(20, 10), (40, 10), (40, 20), (20, 20)], closed=closed)
+    before_fit, before_poles = list(spline.fit), list(spline.poles)
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.dof == (10 if closed else 12)
+    assert max(math.dist(a, b) for a, b in zip(before_fit, spline.fit)) < 1e-9
+    assert max(math.dist(a, b) for a, b in zip(before_poles, spline.poles)) < 1e-9
+
+
 def test_two_and_three_fit_points_make_a_spline_too():
     for fit in ([(0, 0), (30, 10)], [(0, 0), (15, 12), (30, 0)]):
         s = Sketch()
