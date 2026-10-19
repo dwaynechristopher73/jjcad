@@ -1,4 +1,4 @@
-﻿"""Chunk 4 spike A: text building time and validity through OCCT.
+"""Chunk 4 spike A: text building time and validity through OCCT.
 
 What the Text tool (chunk 4 item 12) and the text geometry of item 4 rest
 on, measured before any limit is written:
