@@ -379,6 +379,7 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 - An ellipse's angle is free until its major line's angle is dimensioned: without one, a solve may turn it (the test that first expected it to stay put was wrong and now sets the Angle, as the Ellipse tool will).
 - Text's edge is its frame until item 4 builds the letters; text bounds no profile until then (`bounds_profiles` False).
 - Windows PowerShell 5.1 `Get-Content`/`Set-Content` re-encoded files during this session (a `°` became `Â°` in a test, and BOMs were written); caught before any test commit, and `d81912c`'s spike script carried a BOM until `70ad420` removed it. Repository files are edited with the Edit tool or a Python script from now on.
+- Spike C saw a curved slot's sweep jump from 45 to 300 degrees converge to an equivalent -60 degree flip (the complement). Item 10 gets a test that a large sweep change keeps the slot on its side, or the limit is recorded here.
 
 ### Chunk 4 spikes (2026-10-19, this PC, RTX 3060 Ti; `tools/spikes/sketch_text.py`, `sketch_spline.py`, `sketch_shapes.py`, `sketch_snaps.py`, `sketch_curvature.py`; measured before any chunk 4 test limit is written)
 
