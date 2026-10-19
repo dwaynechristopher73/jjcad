@@ -4,7 +4,7 @@ A Windows desktop CAD/CAM application in the class of Fusion 360 and SolidWorks,
 
 Read `ROADMAP.md` and `STATUS.md` before starting any work. `ROADMAP.md` defines the phases, their tests, and the pass criteria; `STATUS.md` holds the detailed state, decisions, known issues, standing test rules and the next step. Work on one phase at a time, one chunk at a time.
 
-Next step: Phase 2 chunk 4 (remaining geometry, snaps and the command line) is in progress on `phase-2-chunk-4`; its build order was approved on 2026-10-19 (`docs/PHASE2-PLAN.md`, chunk 4, "Approved build order"). Session 1 (items 0, 6, 1, 2, 3) is done; session 2 (items 4, 5, 7, 8, 9) is next, in a new session on the same branch. `STATUS.md` holds the build state and the hand-off. Phases 0 and 1 and Phase 2 chunks 1, 2 and 3 are complete and merged to `main` (chunk 3, dimensions, expressions and parameters, on 2026-10-19).
+Next step: Phase 2 chunk 4 (remaining geometry, snaps and the command line) is in progress on `phase-2-chunk-4`; its build order was approved on 2026-10-19 (`docs/PHASE2-PLAN.md`, chunk 4, "Approved build order"). Sessions 1 (items 0, 6, 1, 2, 3) and 2 (items 4 and 5, stopped early at an item boundary) are done; session 2b (items 7, 8, 9) is next, in a new session on the same branch. `STATUS.md` holds the build state and the hand-off. Phases 0 and 1 and Phase 2 chunks 1, 2 and 3 are complete and merged to `main` (chunk 3, dimensions, expressions and parameters, on 2026-10-19).
 
 Development is local: Claude Code runs on Dwayne's Windows PC in this repository, so it runs the tests and launches the app itself. `docs/HANDOFF.md` records the move from the cloud sessions on 2026-10-11.
 
