@@ -23,6 +23,7 @@ from typing import Any
 
 from OCP.GeomAbs import GeomAbs_Plane
 from PySide6.QtCore import QPointF
+from PySide6.QtWidgets import QWidget
 
 from jjcad.core.commands import AddFeature
 from jjcad.core.selection import kind_of_id
@@ -43,6 +44,11 @@ from jjcad.plugins.sketch.tools import CLICK_SLOP
 log = logging.getLogger(__name__)
 
 PLANE_PROMPT = "Select a plane for the sketch: an origin plane or a flat face"
+OVER_CONSTRAINED_TITLE = "Over-constrained dimension"
+OVER_CONSTRAINED_TEXT = (
+    "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. "
+    "Create it as a driven (reference) dimension instead?"
+)
 NOT_FLAT = "That is not a flat face. Pick one of the origin planes or a flat face of a body"
 GRID_EXTENT = 100.0
 GRID_SPACING = 10.0
@@ -388,6 +394,26 @@ class SketchController:
         self.dimension_box.close(keep=True)
         return False
 
+    def confirm_driven(self) -> bool:
+        """The over-constraint question (reference 9.3; Dwayne's chunk 3 finding
+        1: the status-bar warning went unnoticed): a modal dialog in plain
+        English; "Create driven" makes the parenthesised dimension, "Cancel"
+        makes nothing and leaves the Dimension tool active."""
+        from PySide6.QtWidgets import QMessageBox
+
+        parent = self.session.ui if isinstance(self.session.ui, QWidget) else None
+        box = QMessageBox(parent)
+        box.setObjectName("over_constrained")
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(OVER_CONSTRAINED_TITLE)
+        box.setText(OVER_CONSTRAINED_TEXT)
+        create = box.addButton("Create driven", QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(create)
+        box.setEscapeButton(cancel)
+        box.exec()
+        return box.clickedButton() is create
+
     def _on_dimension_placed(self, dimension) -> None:
         # A dimension created driven (the downgrade, or Driven chosen) has nothing to type into
         if self.session.preferences.get("edit_dimension_when_created") and not dimension.driven:
@@ -553,6 +579,8 @@ class SketchController:
         handler.repeats = spec.repeats
         if hasattr(handler, "on_placed"):
             handler.on_placed = self._on_dimension_placed  # the Dimension tool: the value box on placement
+        if hasattr(handler, "confirm_driven"):
+            handler.confirm_driven = self.confirm_driven
         handler.ctl = self
         editor.set_tool(handler, tool_id)
         self.session.view.set_interaction(handler)

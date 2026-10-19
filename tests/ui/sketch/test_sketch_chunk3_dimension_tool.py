@@ -222,6 +222,30 @@ def test_circle_diameter_right_click_radius_before_placing_only_and_driven(windo
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
+OVER_CONSTRAINED_TEXT = (
+    "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. "
+    "Create it as a driven (reference) dimension instead?"
+)
+
+
+def _click_in_over_constrained(qtbot, button_text: str, seen: list) -> None:
+    """Schedule a real click on the named button of the over-constraint dialog once it is up."""
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    def attempt(tries: int = 0) -> None:
+        box = QApplication.activeModalWidget()
+        if not isinstance(box, QMessageBox) or box.objectName() != "over_constrained":
+            if tries < 200:
+                QTimer.singleShot(25, lambda: attempt(tries + 1))
+            return
+        seen.append((box.windowTitle(), box.text(), [b.text() for b in box.buttons()]))
+        target = next(b for b in box.buttons() if b.text() == button_text)
+        qtbot.mouseClick(target, Qt.MouseButton.LeftButton)
+
+    QTimer.singleShot(0, attempt)
+
+
 def test_over_constraining_dimension_is_created_driven_with_the_warning_and_toggle_driving_from_the_list(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-40, -10), (0, -10)], window=window)  # horizontal by inference
@@ -236,13 +260,29 @@ def test_over_constraining_dimension_is_created_driven_with_the_warning_and_togg
     place = at(canvas, session, -20, 5)
     move_to(canvas, place)
     settle(qtbot, canvas)
+    seen: list = []
+    _click_in_over_constrained(qtbot, "Create driven", seen)  # a real click on the button inside the open dialog
     click(qtbot, canvas, place)
+    settle(qtbot, canvas)
     ed = editor(session)
     d1 = ed.sketch.dimensions["d1"]
     assert d1.driven is True and d1.value == pytest.approx(40, abs=0.5)
-    message = window.statusBar().currentMessage()
-    assert message.startswith("d1 would over-constrain the sketch") and "created driven" in message, message
+    # Dwayne's finding 1: the warning is a modal dialog (reference 9.3), not a status-bar message he missed three times
+    assert seen == [("Over-constrained dimension", OVER_CONSTRAINED_TEXT, ["Create driven", "Cancel"])], seen
+    assert "over-constrain" not in window.statusBar().currentMessage()
     assert painter(window).text_for(d1).startswith("(") and painter(window).text_for(d1).endswith(")")
+    assert ed.tool_id == "dimension"
+    # the same placement again, Cancel this time: nothing is created and the tool stays
+    seen.clear()
+    _click_in_over_constrained(qtbot, "Cancel", seen)
+    click(qtbot, canvas, at(canvas, session, -20, -10))
+    place2 = at(canvas, session, -20, 12)
+    move_to(canvas, place2)
+    settle(qtbot, canvas)
+    click(qtbot, canvas, place2)
+    settle(qtbot, canvas)
+    assert len(seen) == 1 and list(ed.sketch.dimensions) == ["d1"] and ed.tool_id == "dimension" and ed.tool.picks == []
+    assert session.undo.labels()[0][-1] == "Add d1 (Sketch1)"  # nothing pushed for the cancelled one
     key(qtbot, window, Qt.Key.Key_Escape)
     assert ed.tool is None
     # remove one Fix, select the dimension's text and Toggle Driving from the context list

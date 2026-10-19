@@ -517,16 +517,19 @@ class SketchEditor:
         "dimensions, so it was created driven (shown in parentheses). Delete or change one of them, then Toggle Driving."
     )
 
-    def add_dimension(self, type: str, refs: list[str], quadrant: int = 0, text_offset: tuple[float, float] | None = None, driven: bool = False, diametral: bool = False) -> Dimension | None:
+    def add_dimension(self, type: str, refs: list[str], quadrant: int = 0, text_offset: tuple[float, float] | None = None, driven: bool = False, diametral: bool = False, confirm_driven: Callable[[], bool] | None = None) -> Dimension | None:
         """Create a dimension at the measured value. One that would
-        over-constrain the sketch is created driven after a warning
-        (reference 14.5, 10.3), judged as chunk 2 judged a redundant
-        constraint: the new dimension is named redundant or the dof does
-        not drop (chunk 3 spike: at the measured value it never conflicts).
+        over-constrain the sketch is created driven (reference 14.5, 10.3),
+        judged as chunk 2 judged a redundant constraint: the new dimension
+        is named redundant or the dof does not drop (chunk 3 spike: at the
+        measured value it never conflicts). With ``confirm_driven`` (the UI's
+        dialog, reference 9.3) the user is asked first: False creates
+        nothing and leaves the sketch as it was; without it the dimension is
+        created driven and ``message`` says so (the headless path).
         ``driven`` creates it driven from the start (right-click Driven
-        before placing, 10.1) with no warning; ``diametral`` is Diameter
+        before placing, 10.1) with no question; ``diametral`` is Diameter
         mode to a centreline (the value is twice the distance). Returns
-        the dimension, or None when the sketch could not be solved."""
+        the dimension, or None when nothing was created."""
         sketch = self.sketch
         before = self.report
         snapshot = sketch.to_params()
@@ -552,9 +555,17 @@ class SketchEditor:
             return None
         warning = ""
         if not driven and (dimension.id in report.redundant or report.dof >= before.dof):
+            if confirm_driven is not None:
+                if not confirm_driven():
+                    self.sketch = Sketch.from_params(snapshot)  # Cancel: nothing created, nothing pushed
+                    self.report = self._word(solve_sketch(self.sketch))
+                    self.message = ""
+                    self.notify("sketch")
+                    return None
+            else:
+                warning = self.DRIVEN_MESSAGE.format(id=dimension.id)
             dimension.driven = True
             report = solve_sketch(sketch)
-            warning = self.DRIVEN_MESSAGE.format(id=dimension.id)
         self.report = self._word(report, refs)
         self.commit(f"Add {dimension.id}")
         self.message = warning  # after the commit, which reports the solve's own message

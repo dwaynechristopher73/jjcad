@@ -98,6 +98,7 @@ class DimensionTool(SketchTool):
         self.diametral = False  # Diameter mode to a centreline
         self.candidate: Dimension | None = None  # the preview while placing
         self.on_placed: Callable[[Dimension], None] | None = None  # item 8: open the value box
+        self.confirm_driven: Callable[[], bool] | None = None  # the host's over-constraint dialog (reference 9.3): True creates driven, False nothing
         self.placed: list[str] = []
         preselected = [i for i in editor.selection if kind_of(editor.sketch, i) in PICK_KINDS]
         editor.set_selection([])
@@ -317,7 +318,7 @@ class DimensionTool(SketchTool):
         try:
             anchor = anchor_for(kind)(self.editor.sketch, probe)
             offset = (self.cursor[0] - anchor[0], self.cursor[1] - anchor[1])
-            dimension = self.editor.add_dimension(kind, refs, quadrant=quadrant, text_offset=offset, driven=self.driven, diametral=self.diametral)
+            dimension = self.editor.add_dimension(kind, refs, quadrant=quadrant, text_offset=offset, driven=self.driven, diametral=self.diametral, confirm_driven=self.confirm_driven)
         except SketchError as exc:
             self.say(str(exc))
             self._reset()

@@ -1,6 +1,6 @@
 """Phase 2 chunk 3 hands-on steps (docs/PHASE2-PLAN.md, "Hands-on steps
 (p2c3)", as amended by the chunk's decisions: step 2's duplicate dimension
-is created driven after the warning and opens no box; step 6's Radius is
+is created driven after the dialog's Create driven and opens no box; step 6's Radius is
 chosen by right-click after the circle is picked), performed with real
 mouse and keyboard input and judged from screenshot pixels and OCR; the
 Confirm (section 15) rows are reported as NEEDS-HUMAN with "confirm
@@ -39,11 +39,11 @@ REPO = Path(__file__).resolve().parents[2]
 STEPS = [
     (0, "Setup (the script draws the geometry): Create Sketch on XY (the sample document), zoom out three notches, press-drag a rectangle with R, two clicks for a circle with C, Esc."),
     (1, "Press D, click the top rectangle side, move the cursor straight up and click: a dimension appears with its text, and a text box opens over it with the value selected."),
-    (2, "Type 60 and press Enter: the rectangle widens on screen, the text reads 60 (OCR of the dimension text). Press D, click the same side, move the cursor up and to the right at a slant and click: a horizontal extent would duplicate the length, so the warning shows and the new dimension is created in parentheses (driven), with no value box. Press Esc: the Dimension tool is gone."),
+    (2, "Type 60 and press Enter: the rectangle widens on screen, the text reads 60 (OCR of the dimension text). Press D, click the same side, move the cursor up and to the right at a slant and click: a horizontal extent would duplicate the length, so the over-constraint dialog asks; Create driven makes the new dimension in parentheses (driven), with no value box. Press Esc: the Dimension tool is gone."),
     (3, "Double-click the 60 dimension text, type s, l, d, x then Backspace four times: the letters appear in the box and vanish, no tool or search opened (toolbar unchanged, no search box). Press Esc: the box closes and the text still reads 60."),
     (4, "Click Change Parameters, click Add, type width, Tab, type 2 in, Enter: the row shows 50.8 mm. Double-click the 60 dimension, type width / 2, Enter: the side is 25.4 mm (dimension text reads fx: 25.4) and the Model Parameters row for d1 shows the expression."),
     (5, "Change width to 3 in in the table: the rectangle grows on screen without touching the sketch (the dimension reads fx: 38.1)."),
-    (6, "Press D, click the circle, click to place: a diameter dimension; type 8, Enter. Press D, click the circle again, right-click, choose Radius, click to place: refused as driven (already sized) and shown in parentheses as a radius."),
+    (6, "Press D, click the circle, click to place: a diameter dimension; type 8, Enter. Press D, click the circle again, right-click, choose Radius, click to place: the over-constraint dialog asks (already sized); Create driven shows it in parentheses as a radius."),
     (7, "Press L, click a start point, type 30 (the digits appear in the length box with no click), press Tab (a padlock appears beside 30), move the cursor around (the length stays 30, the angle follows), click: a 30 mm line with a driving dimension. Press L again, click two points without typing: a line with no dimension. Esc."),
     (8, "Every chunk 1 drawing tool again with typed values: Line with 30, Tab, 45, Tab (length and angle both locked, a 30 mm line at 45 degrees with two dimensions); 2-Point Rectangle with 40, Tab, 25 (width and height dimensions, 40 x 25 by projected corners); Center Diameter Circle with 12 (a diameter dimension reading 12); the press-drag tangent arc from a line end with 10 typed during the drag (a radius dimension reading 10). After each, Esc exits the tool and the typed dimensions stay."),
     (9, "Press Ctrl+S then Ctrl+N: no prompt (nothing changed since save). Reopen the file, edit a dimension from outside the sketch, press Ctrl+N: the prompt appears; click Don't Save: a new document opens."),
@@ -54,7 +54,7 @@ CONFIRM = [
     ("U30", 1, "Sketch Dimension has no dialog: everything is on the canvas (the value box over the text, the overrides in the right-click list)"),
     ("U31", 1, "Edit dimension when created is on by default (the box opened at once); Scale entire sketch on first dimension is off and not built (the sketch did not rescale in step 2)"),
     ("U27", 1, "the dimension's value is pre-selected when the box opens; Esc keeps the measured value; letter keys type into the focused box (step 3); a point + line dimension is by the two picks"),
-    ("U26", 2, "the over-constraint warning text is JJ CAD's plain English (the dimension is created driven and named in the status bar)"),
+    ("U26", 2, "the over-constraint dialog's exact wording is JJ CAD's plain English (Fusion shows a dialog and creates the dimension driven on acceptance, reference 9.3)"),
     ("U9", 7, "the first value box is highlighted (focused, the value selected) as soon as the first point is placed; Esc with a typed uncommitted entry exits the tool and discards the rubber band (performed in step 7)"),
     ("U10", 7, "Shift+Tab goes back a box (performed in step 7); the spacebar does not repeat the last command (not built)"),
     ("U28", 10, "dragging a dimension's text repositions it"),
@@ -64,6 +64,30 @@ CONFIRM = [
 ]
 CONFIRM_TEXT = "confirm against Fusion if available, else accept the stated expectation"
 OVERCONSTRAIN_WORDS = "would over-constrain the sketch"
+OVER_CONSTRAINED_TITLE = "Over-constrained dimension"
+
+
+def answer_over_constrained(run: SketchRun, r: Result, name: str, button: str = "Create") -> bool:
+    """The over-constraint dialog (reference 9.3, Dwayne's finding 1): wait for it,
+    read its text by OCR, click the named button for real, see it close."""
+    dialog = _find_dialog(OVER_CONSTRAINED_TITLE, timeout=5.0)
+    if dialog is None:
+        r.check(False, "the over-constraint dialog did not appear")
+        return False
+    time.sleep(0.4)
+    region = (dialog.left, dialog.top, dialog.width, dialog.height)
+    dshot = pyautogui.screenshot(region=region)
+    dpath = run.out_dir / f"{name}.png"
+    dshot.save(dpath)
+    r.screenshots.append(str(dpath.relative_to(run.out_dir.parents[1])))
+    text = ocr(dshot, 2)
+    r.check(text_matches(text, OVERCONSTRAIN_WORDS, 0.6) and text_matches(text, "driven (reference) dimension instead", 0.6), f"the dialog asks in plain English (OCR '{text[:120]}')")
+    r.check(text_matches(text, "Create driven", 0.7) and text_matches(text, "Cancel", 0.7), "the buttons read Create driven and Cancel (OCR)")
+    clicked = click_lowest_word(dshot, (dialog.left, dialog.top), button)
+    r.check(clicked, f"clicked {button} (found by OCR)")
+    time.sleep(0.6)
+    r.check(_find_dialog(OVER_CONSTRAINED_TITLE, timeout=1.0) is None, "the dialog closed")
+    return clicked
 
 
 # ---------------------------------------------------------------------------
@@ -408,12 +432,11 @@ def step_2(run: SketchRun) -> None:
     pyautogui.moveTo(*target, duration=0.3)
     time.sleep(0.3)
     run.click_at(target)
-    time.sleep(0.5)
+    answer_over_constrained(run, r, "step_02_dialog", "Create")
     dims = run.wait_dimension_count(2)
     shot2, origin2, path2 = run.shot("step_02_driven_duplicate", settle=0.6)
     r.screenshots.append(path2)
-    message = run.status_text(shot2, origin2)
-    r.check(text_matches(message, OVERCONSTRAIN_WORDS, 0.6) or text_matches(message, "created driven", 0.6), f"the warning shows in the status bar (OCR '{message[:90]}')")
+    r.check("over-constrain" not in run.status_text(shot2, origin2).lower(), "no status-bar warning any more (the dialog replaced it)")
     r.check(len(dims) == 2, f"a second dimension was created ({list(dims)})")
     r.check(run.value_box("dimension:") is None, "no value box opened for the driven dimension")
     new_id = [d for d in dims if d != "d1"]
@@ -626,12 +649,10 @@ def step_6(run: SketchRun) -> None:
     pyautogui.moveTo(*target, duration=0.3)
     time.sleep(0.3)
     run.click_at(target)
-    time.sleep(0.6)
+    answer_over_constrained(run, r, "step_06_dialog", "Create")
     dims = run.wait_dimension_count(before + 2)
     shot2, origin2, path2 = run.shot("step_06_driven_radius", settle=0.7)
     r.screenshots.append(path2)
-    message = run.status_text(shot2, origin2)
-    r.check(text_matches(message, OVERCONSTRAIN_WORDS, 0.6) or text_matches(message, "created driven", 0.6), f"the warning shows (OCR '{message[:90]}')")
     r.check(run.value_box("dimension:") is None, "no value box for the driven radius")
     radius_id = [d for d in dims if d not in ("d1", "d2", *diameter_id)]
     if radius_id:
