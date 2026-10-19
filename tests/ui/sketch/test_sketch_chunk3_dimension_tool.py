@@ -36,8 +36,8 @@ from tests.ui.sketch.conftest import (
     start_sketch_on_xy,
     status_label,
 )
-from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter, text_centre, text_pixels
 from tests.ui.sketch.conftest import pixel
+from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter, text_centre, text_pixels
 
 DIMENSION_IDS = ("sketch.dimension.radius_diameter", "sketch.dimension.driven", "sketch.dimension.center_tangent", "sketch.dimension.lock_aligned", "sketch.dimension.lock_horizontal", "sketch.dimension.lock_vertical", "sketch.dimension.diametral")
 
@@ -111,7 +111,6 @@ def test_one_line_by_cursor_zone_with_the_preview_and_the_tool_repeats_until_esc
     assert ed.tool is None and session.mode == "sketch" and len(ed.sketch.dimensions) == 2
 
 
-def test_two_lines_angle_by_text_position_parallel_lines_and_point_to_line(window, canvas, session, qtbot):
 def test_a_horizontal_line_never_offers_its_zero_vertical_extent_and_the_preview_label_has_no_fx(window, canvas, session, qtbot):
     """Dwayne's finding 2: with a horizontal line picked the side zone previewed "fx: 0"
     (the vertical extent) and the click was refused; the preview label carried "fx:"."""
@@ -148,6 +147,7 @@ def test_a_horizontal_line_never_offers_its_zero_vertical_extent_and_the_preview
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
+def test_two_lines_angle_by_text_position_parallel_lines_and_point_to_line(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-40, -20), (0, -20)], window=window)  # L1 horizontal
     draw_lines(qtbot, canvas, session, [(-40, -20), (-20, 10)], window=window)  # L2 from L1's start, 56.3 degrees
@@ -284,6 +284,9 @@ def _click_in_over_constrained(qtbot, button_text: str, seen: list) -> None:
 
 
 def test_over_constraining_dimension_is_created_driven_with_the_warning_and_toggle_driving_from_the_list(window, canvas, session, qtbot):
+    from jjcad.plugins.sketch import controller as ctl
+
+    ctl.DIALOG_ANSWER = None  # this test wants the real dialog (the fixture restores the auto-answer afterwards)
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-40, -10), (0, -10)], window=window)  # horizontal by inference
     ed = editor(session)
@@ -322,9 +325,6 @@ def test_over_constraining_dimension_is_created_driven_with_the_warning_and_togg
     assert session.undo.labels()[0][-1] == "Add d1 (Sketch1)"  # nothing pushed for the cancelled one
     key(qtbot, window, Qt.Key.Key_Escape)
     assert ed.tool is None
-    from jjcad.plugins.sketch import controller as ctl
-
-    ctl.DIALOG_ANSWER = None  # this test wants the real dialog (the fixture restores the auto-answer afterwards)
     # remove one Fix, select the dimension's text and Toggle Driving from the context list
     fixes = [c.id for c in ed.sketch.constraints.values() if c.type == "fix"]
     ed.sketch.remove_constraint(fixes[1])
