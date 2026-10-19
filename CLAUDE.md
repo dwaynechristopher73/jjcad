@@ -4,7 +4,7 @@ A Windows desktop CAD/CAM application in the class of Fusion 360 and SolidWorks,
 
 Read `ROADMAP.md` and `STATUS.md` before starting any work. `ROADMAP.md` defines the phases, their tests, and the pass criteria; `STATUS.md` holds the detailed state, decisions, known issues, standing test rules and the next step. Work on one phase at a time, one chunk at a time.
 
-Next step: Phase 2 chunk 4 (remaining geometry, snaps and the command line), to be planned in a new session on `phase-2-chunk-4` from `main`. Phases 0 and 1 and Phase 2 chunks 1, 2 and 3 are complete and merged to `main` (chunk 3, dimensions, expressions and parameters, on 2026-10-19).
+Next step: Phase 2 chunk 4 (remaining geometry, snaps and the command line) is in progress on `phase-2-chunk-4`; its build order was approved on 2026-10-19 (`docs/PHASE2-PLAN.md`, chunk 4, "Approved build order") and `STATUS.md` holds the build state and the hand-off. Phases 0 and 1 and Phase 2 chunks 1, 2 and 3 are complete and merged to `main` (chunk 3, dimensions, expressions and parameters, on 2026-10-19).
 
 Development is local: Claude Code runs on Dwayne's Windows PC in this repository, so it runs the tests and launches the app itself. `docs/HANDOFF.md` records the move from the cloud sessions on 2026-10-11.
 
@@ -83,6 +83,9 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - Before writing code for a chunk or phase, state the plan and wait for approval.
 - Work on a branch per chunk (`phase-1-chunk-5`, and so on). Merge to `main` when the chunk passes Dwayne's hands-on check.
 - Before the first commit of a session, print `git branch --show-current` and confirm it is the chunk's branch; push after every commit and check the branch is not ahead of origin before reporting it pushed.
+- Push after every commit and wait for that commit's Actions run to finish green before pushing the next one.
+- A fix for a red run is its own commit, and its message names the run. It is never folded into a feature commit.
+- `STATUS.md` records every red or cancelled run with its cause, checked against `gh run view <id> --log-failed` (or the full log for a cancelled run).
 - Run the tests on this machine first. Keep the Windows GitHub Actions run green as a second check on a clean machine.
 - A branch is merged only after the Actions run on its final commit is green; a run that needs a rerun to pass is a failing test to fix, not evidence. Timing limits take the benchmark's two tiers (a loose limit on a software renderer, the tight one on a GPU) or are measured against a baseline taken in the same run, with the figure printed every run.
 - When the Actions run on a branch goes red, the next commit fixes it; feature work does not continue on a red branch.
