@@ -245,6 +245,16 @@ class SketchEntitySpec:
 
 
 @dataclass(frozen=True)
+class SnapSpec:
+    """A snap finder (API 1.9): ``finder`` is a ``jjcad.core.sketch.snaps.SnapFinder``
+    (its function, its precedence group, its order in the group)."""
+
+    id: str
+    finder: Any
+    owner: str = ""
+
+
+@dataclass(frozen=True)
 class PaletteOptionSpec:
     """A check box in the Sketch Palette (API 1.7): ``getter(session) ->
     bool`` reads it, ``setter(session, value)`` applies it; the host draws
@@ -302,6 +312,7 @@ class Registry:
         self._sketch_constraints: dict[str, SketchConstraintSpec] = {}
         self._sketch_dimensions: dict[str, SketchDimensionSpec] = {}
         self._sketch_entities: dict[str, SketchEntitySpec] = {}
+        self._snaps: dict[str, SnapSpec] = {}
         self._palette_options: dict[str, PaletteOptionSpec] = {}
         self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._listeners: list[Callable[[], None]] = []
@@ -560,6 +571,15 @@ class Registry:
     def sketch_entities(self) -> list[SketchEntitySpec]:
         return list(self._sketch_entities.values())
 
+    # -- snap finders (API 1.9) -------------------------------------------------
+    def register_snap(self, spec: SnapSpec) -> None:
+        self._check_owner("Snap", spec.id, self._snaps.get(spec.id), spec.owner)
+        self._snaps[spec.id] = spec
+        self._notify()
+
+    def snaps(self) -> list[SnapSpec]:
+        return list(self._snaps.values())
+
     # -- palette options (API 1.7) -----------------------------------------------
     def register_palette_option(self, spec: PaletteOptionSpec) -> None:
         self._check_owner("Palette option", spec.id, self._palette_options.get(spec.id), spec.owner)
@@ -626,7 +646,7 @@ class Registry:
         return (
             self._commands, self._workspaces, self._tabs, self._panels,
             self._regions, self._dialogs, self._decorations, self._marking_menu,
-            self._sketch_tools, self._sketch_constraints, self._sketch_dimensions, self._sketch_entities, self._overlays, self._palette_options,
+            self._sketch_tools, self._sketch_constraints, self._sketch_dimensions, self._sketch_entities, self._snaps, self._overlays, self._palette_options,
         )
 
     def clear(self) -> None:

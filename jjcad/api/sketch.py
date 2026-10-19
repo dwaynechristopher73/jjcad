@@ -1,7 +1,8 @@
 """Sketch half of the public API (API 1.6 to 1.9): the sketch model, entity
 specs, constraint specs, dimension specs and their layout, picking, solver
 report, plane and result types, the ``SketchEditor`` and the create tools'
-value boxes (``ToolValueBoxes``), so a plugin's sketch tool works on the
+value boxes (``ToolValueBoxes``) and the snap finders' types (``Snap``,
+``SnapQuery``, ``SnapContext``), so a plugin's sketch tool works on the
 same objects the built-in tools do. No Qt."""
 
 from jjcad.core.sketch import (
@@ -29,6 +30,8 @@ from jjcad.core.sketch.editor import EditSketch, SketchEditor
 from jjcad.core.sketch.entity_types import BUILTIN as BUILTIN_ENTITIES
 from jjcad.core.sketch.entity_types import EntitySpec, arc_polyline, entity_spec
 from jjcad.core.sketch.hittest import box_select, hit_test, pick, pick_kinds, snap_point
+from jjcad.core.sketch.snaps import Snap, SnapContext, SnapQuery, build_context, find_all, snap_constraints
+from jjcad.core.sketch.snaps import find as find_snap
 from jjcad.core.sketch.value_boxes import ToolValueBoxes, ValueField
 
 __all__ = [
@@ -38,4 +41,5 @@ __all__ = [
     "DimensionLayout", "DimensionSpec", "check_value", "label_text", "layout_dimension", "measure", "offset_for_text", "text_position",
     "ToolValueBoxes", "ValueField",
     "BUILTIN_ENTITIES", "EntitySpec", "arc_polyline", "entity_spec",
+    "Snap", "SnapContext", "SnapQuery", "build_context", "find_all", "find_snap", "snap_constraints",
 ]

@@ -463,8 +463,8 @@ def _boxes_touch(a: _Curve, b: _Curve) -> bool:
     return a.box[0] <= b.box[2] + t and b.box[0] <= a.box[2] + t and a.box[1] <= b.box[3] + t and b.box[1] <= a.box[3] + t
 
 
-def _cut_all(curves: list[_Curve]) -> None:
-    """Record every intersection on both curves, pairs found by a sweep over the boxes' x ranges."""
+def _touching_pairs(curves: list[_Curve]):
+    """Pairs whose bounding boxes touch, by a sweep over the boxes' x ranges."""
     order = sorted(range(len(curves)), key=lambda i: curves[i].box[0])
     active: list[int] = []
     for i in order:
@@ -472,17 +472,33 @@ def _cut_all(curves: list[_Curve]) -> None:
         active = [j for j in active if curves[j].box[2] + NODE_TOLERANCE >= a.box[0]]
         for j in active:
             b = curves[j]
-            if not _boxes_touch(a, b):
-                continue
-            if a.kind != "curve" and b.kind != "curve":
-                for point in intersections(a, b):
-                    a.cuts.append(point)
-                    b.cuts.append(point)
-                continue
-            for point, ua, ub in _occt_intersections(a, b):
-                a.cuts.append(ua if a.kind == "curve" else point)
-                b.cuts.append(ub if b.kind == "curve" else point)
+            if _boxes_touch(a, b):
+                yield a, b
         active.append(i)
+
+
+def _cut_all(curves: list[_Curve]) -> None:
+    """Record every intersection on both curves."""
+    for a, b in _touching_pairs(curves):
+        if a.kind != "curve" and b.kind != "curve":
+            for point in intersections(a, b):
+                a.cuts.append(point)
+                b.cuts.append(point)
+            continue
+        for point, ua, ub in _occt_intersections(a, b):
+            a.cuts.append(ua if a.kind == "curve" else point)
+            b.cuts.append(ub if b.kind == "curve" else point)
+
+
+def _cut_pairs(curves: list[_Curve]) -> list[tuple[tuple[float, float], str, str]]:
+    """Every intersection point with the two curves' entity IDs (the snap cache, chunk 4 item 5)."""
+    out = []
+    for a, b in _touching_pairs(curves):
+        if a.kind != "curve" and b.kind != "curve":
+            out.extend((point, a.entity_id, b.entity_id) for point in intersections(a, b))
+        else:
+            out.extend((point, a.entity_id, b.entity_id) for point, _ua, _ub in _occt_intersections(a, b))
+    return out
 
 
 # -- the planar graph ---------------------------------------------------------------------------

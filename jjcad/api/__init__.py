@@ -99,7 +99,11 @@ Version history:
            prefix and class, point roles, free parameters, the solver
            mapping, a polyline in sketch millimetres, its OCCT edge and
            ``Geom2d`` curve, its noun, what a body drag moves); point, line,
-           arc and circle go through it
+           arc and circle go through it; ``EntitySpec.pieces`` (optional:
+           the ``Geom2d`` curves the region split cuts, text's letters);
+           ``register_snap(snap_id, finder, group, order)`` adds an object
+           snap, tracking or grid finder (``jjcad.api.sketch.Snap``,
+           ``SnapQuery``, ``SnapContext``; the built-in finders go through it)
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -146,6 +150,7 @@ from jjcad.core.registry import (
     SketchConstraintSpec,
     SketchDimensionSpec,
     SketchEntitySpec,
+    SnapSpec,
     SketchToolSpec,
     ToolbarTabSpec,
     ViewDecorationSpec,
@@ -203,6 +208,7 @@ __all__ = [
     "SketchConstraintSpec",
     "SketchDimensionSpec",
     "SketchEntitySpec",
+    "SnapSpec",
     "PaletteOptionSpec",
     "CanvasOverlaySpec",
     "Preferences",
@@ -348,6 +354,21 @@ class PluginContext:
         and the sketch's OCCT edges look the type up through it; a file
         holding a type nobody registered is refused in plain English."""
         self._registry.register_sketch_entity(SketchEntitySpec(type_name, spec, self.plugin_name))
+
+    def register_snap(self, snap_id: str, finder: Callable[..., Any], group: str = "object", order: int = 100) -> None:
+        """Register a snap finder (API 1.9): ``finder(context, query)``
+        returns the ``Snap`` candidates (or one, or None) for a cursor
+        position, ``context`` being the sketch's per-commit tables
+        (``SnapContext``) and ``query`` the cursor in sketch millimetres with
+        the scale, Ctrl and Shift and what the tool knows (``SnapQuery``).
+        ``group`` is "object", "tracking" or "grid": an object snap wins
+        over tracking, tracking over the grid; ``order`` sorts the group.
+        A finder registered under a built-in's ID replaces it."""
+        from jjcad.core.sketch.snaps import GROUPS, SnapFinder
+
+        if group not in GROUPS:
+            raise ValueError(f"A snap group is one of {', '.join(GROUPS)}, not {group!r}")
+        self._registry.register_snap(SnapSpec(snap_id, SnapFinder(snap_id, finder, group, order), self.plugin_name))
 
     def register_palette_option(self, option_id: str, label: str, getter: Callable[..., bool], setter: Callable[..., Any], order: int = 0, tooltip: str = "") -> None:
         """A check box in the Sketch Palette (API 1.7): ``getter(session) ->
