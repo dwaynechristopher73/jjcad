@@ -285,6 +285,9 @@ def test_over_constraining_dimension_is_created_driven_with_the_warning_and_togg
     assert session.undo.labels()[0][-1] == "Add d1 (Sketch1)"  # nothing pushed for the cancelled one
     key(qtbot, window, Qt.Key.Key_Escape)
     assert ed.tool is None
+    from jjcad.plugins.sketch import controller as ctl
+
+    ctl.DIALOG_ANSWER = None  # this test wants the real dialog (the fixture restores the auto-answer afterwards)
     # remove one Fix, select the dimension's text and Toggle Driving from the context list
     fixes = [c.id for c in ed.sketch.constraints.values() if c.type == "fix"]
     ed.sketch.remove_constraint(fixes[1])

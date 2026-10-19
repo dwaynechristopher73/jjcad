@@ -66,7 +66,27 @@ def simulated_test_screen():
 
 
 @pytest.fixture
-def window(qtbot, qapp, session):
+def dialog_answers():
+    """The over-constraint dialog is answered "Create driven" without showing, and every
+    such answer is recorded here, so a test that over-constrains by surprise (whole-pixel
+    clicks on a small canvas) never blocks the suite on a modal box. The dialog's own test
+    sets ``controller.DIALOG_ANSWER`` back to None for the real box."""
+    from jjcad.plugins.sketch import controller as ctl
+
+    answers: list[bool] = []
+
+    def answer() -> bool:
+        answers.append(True)
+        return True
+
+    previous = ctl.DIALOG_ANSWER
+    ctl.DIALOG_ANSWER = answer
+    yield answers
+    ctl.DIALOG_ANSWER = previous
+
+
+@pytest.fixture
+def window(qtbot, qapp, session, dialog_answers):
     apply_theme(qapp)
     window = MainWindow(session, available_geometry=simulated_test_screen())
     qtbot.addWidget(window, before_close_func=discard_changes)

@@ -57,6 +57,9 @@ GRID_MIN_PIXELS = 24.0  # the adaptive grid picks the smallest step at least thi
 GRID_LINES = 60  # lines each side of the origin
 STATUS_KEY = "sketch"
 _controllers: dict[int, SketchController] = {}
+# Tests replace this with a callable answering the over-constraint question (True: Create driven) so a
+# test that reaches the dialog by surprise never blocks the suite on a modal box; None shows the dialog.
+DIALOG_ANSWER: Any = None
 
 
 def controller(session) -> SketchController:
@@ -401,6 +404,8 @@ class SketchController:
         makes nothing and leaves the Dimension tool active."""
         from PySide6.QtWidgets import QMessageBox
 
+        if DIALOG_ANSWER is not None:
+            return bool(DIALOG_ANSWER())
         parent = self.session.ui if isinstance(self.session.ui, QWidget) else None
         box = QMessageBox(parent)
         box.setObjectName("over_constrained")
