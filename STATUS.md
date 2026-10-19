@@ -340,8 +340,8 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 | Item | State | Commit |
 |---|---|---|
 | 0 Approval record, `CLAUDE.md` rules, draft deleted | done | `f139f88` |
-| 6 Modal-dialog guard and the Actions timeout | done | the commit after `f139f88` |
-| 1 Spikes A to E | | |
+| 6 Modal-dialog guard and the Actions timeout | done | `ce03892` |
+| 1 Spikes A to E | in progress: A committed, B to E measured | A: the commit after `ce03892` |
 | 2 Entity registry, API 1.9 `register_sketch_entity` | | |
 | 3 New entities, composite constraints, schema 4 | | |
 | 4, 5, 7, 8, 9 (session 2) | | |
@@ -352,6 +352,11 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 
 - Run 129 (39228588268, `209ed09`, the branch created from `main`), attempt 1, green.
 - Run 130 (39230430878, `f139f88`, item 0), attempt 1, green, 878 passed in 618.04 s.
+- Run 131 (39232074099, `ce03892`, item 6), attempt 1, green, 883 passed in 515.31 s.
+
+### Chunk 4 spikes (2026-10-19, this PC, RTX 3060 Ti; `tools/spikes/sketch_text.py`, `sketch_spline.py`, `sketch_shapes.py`, `sketch_snaps.py`, `sketch_curvature.py`; measured before any chunk 4 test limit is written)
+
+**A. Text through OCCT (`sketch_text.py`).** `StdPrs_BRepFont` with `StdPrs_BRepTextBuilder` (in `OCP.StdPrs`; `OCP.Font` has the font manager, not the builder). The font list (`Font_FontMgr.GetAvailableFonts`) takes 26.6 ms once and 0.01 ms after; this PC has 283 faces, Arial, Times New Roman and Consolas among them. **Build times** (median of 5): 0.19 to 0.29 ms for one character, 0.69 to 1.24 ms for "JJ CAD 42", 2.25 to 3.68 ms for 40 characters, the same at 2, 10 and 50 mm; the first build in a font (its file loaded) 0.74 to 1.15 ms. The plan's "40 ms to build JJ CAD 42" was not reproduced. **Validity: 108 of 108 builds pass `BRepCheck_Analyzer`** (four fonts, regular, bold, italic, three sizes, three strings), so spike A's stop rule does not apply. "JJ CAD 42" in Arial is 7 faces, 10 wires and 121 edges. **The outlines are lines and degree-2 Bézier curves only** (9273 lines and 24234 Béziers over every build; TrueType's quadratic outlines), so Explode Text needs an entity that holds a quadratic Bézier: the internal control-point `bspline` of item 3 (degree 2, one span) carries it exactly. **Size:** the builder's size is the em height in millimetres, not the cap height: "H" at size 10 is 7.158 mm tall in Arial, 6.621 in Times New Roman and 6.382 in Consolas; the dialog's Height (item 12) is passed as that size and the frame takes the font's ascender plus descender (9.053 + 2.119 in Arial at 10). **A missing font:** at `Font_StrictLevel_Any` the manager falls back to Arial and prints one "unable to find font ... is used instead" line per build on standard output (not a Qt warning); at `Aliases` and `Strict`, `FindFont` returns none and `FindAndInit` False. **On the first run, building text at `Strict` with the missing font printed "unable to find any font!" and killed the process with an access violation (0xC0000005) inside `Perform`.** `kernel/text.py` therefore looks the font up with `FindFont` and builds only a font that was found, naming the missing one in plain English, and never calls `Perform` on a font that failed to initialise. **Region split:** "JJ CAD 42" cut out of a 120 x 30 rectangle by `BRepAlgoAPI_Cut` takes 7.9 ms, is valid, and leaves 4 faces (the plate and the three counters of A, D and 4 as islands) and 11 wires, as U18 expects. **Limits for item 4** (two tiers): building "JJ CAD 42" under 20 ms on a PC and 80 ms on the runner (about 20 times 0.8 ms); 40 characters under 60 ms and 240 ms.
 
 ## Phase 1: Shell and viewer (complete 2026-10-17; chunks 1 to 4 merged to `main` 2026-10-11, chunk 5 merged 2026-10-17 after Dwayne's hands-on check)
 
