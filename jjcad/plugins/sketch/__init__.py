@@ -25,7 +25,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import spline_tools
+from jjcad.plugins.sketch import spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -396,6 +396,15 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.spline.comb", "Toggle Curvature Display", spline_tools.toggle_comb, "Sketch", hidden=True, repeatable=False)
         ctx.register_command("sketch.spline.curvature_handle", "Activate Curvature Handle", spline_tools.curvature_handle, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.curvature_handle_label)
         ctx.register_sketch_tool("point", "sketch.point", PointTool)
+        # Text (chunk 4 item 12; reference 5.11): the tool places the frame, the dialog sits in the
+        # Command panel; Edit Text and Explode Text on a selected text's right-click list.
+        ctx.register_command("sketch.text", "Text", _tool_command("text"), "Sketch", icon="sketch-text", tooltip="Place text: click two opposite corners of its frame, then type it in the dialog")
+        ctx.register_sketch_tool("text", "sketch.text", text_tools.TextTool)
+        ctx.register_command(text_tools.NEW_DIALOG, "Text", text_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command_dialog(text_tools.NEW_DIALOG, text_tools.new_dialog)
+        ctx.register_command(text_tools.EDIT_DIALOG, "Edit Text", text_tools.open_dialog, "Sketch", hidden=True, repeatable=False, enabled=text_tools.has_one_text)
+        ctx.register_command_dialog(text_tools.EDIT_DIALOG, text_tools.edit_dialog)
+        ctx.register_command("sketch.text.explode", "Explode Text", text_tools.explode, "Sketch", hidden=True, repeatable=False, enabled=text_tools.has_one_text)
         # Sketch Dimension (D), reference 10.1: one smart tool; its overrides live in the
         # marking menu's context list while it is placing a dimension, and nowhere after (14.12).
         ctx.register_command("sketch.dimension", "Sketch Dimension", _tool_command("dimension"), "Sketch", icon="sketch-dimension", tooltip="Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type", shortcut="D")
@@ -446,7 +455,8 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.create", "sketch.slot", 6, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "slot"))
         ctx.add_to_panel("sketch.create", "sketch.spline", 7)
         ctx.add_to_panel("sketch.create", "sketch.point", 8)
-        ctx.add_to_panel("sketch.create", "sketch.dimension", 9)
+        ctx.add_to_panel("sketch.create", "sketch.text", 9)
+        ctx.add_to_panel("sketch.create", "sketch.dimension", 10)
         # Change Parameters (reference 10.5): the Sketch tab's Modify panel and the Solid tab's
         # Modify panel, since parameters belong to the document; a modeless right-dock region.
         ctx.register_command("parameters.change", "Change Parameters", change_parameters, "Modify", icon="parameters", tooltip="User and model parameters in a table: add, rename, edit expressions and comments", repeatable=False)
@@ -464,6 +474,8 @@ class SketchPlugin(Plugin):
         ctx.register_marking_menu_item("list", "sketch.spline.insert_fit_point", context="sketch", when=spline_tools.has_one_spline)
         ctx.register_marking_menu_item("list", "sketch.spline.comb", context="sketch", when=spline_tools.has_one_spline)
         ctx.register_marking_menu_item("list", "sketch.spline.curvature_handle", context="sketch", when=spline_tools.on_handle)
+        ctx.register_marking_menu_item("list", text_tools.EDIT_DIALOG, context="sketch", when=text_tools.has_one_text)
+        ctx.register_marking_menu_item("list", "sketch.text.explode", context="sketch", when=text_tools.has_one_text)
         for spec in BUILTIN_SPECS:  # after Delete: the constraints valid for the pre-selection (section 8)
             ctx.register_marking_menu_item("list", f"sketch.constraint.{spec.type}", context="sketch", when=_valid_for_selection(spec))
         ctx.register_marking_menu_item("w", "sketch.cancel_tool", context="sketch_command")

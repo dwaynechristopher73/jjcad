@@ -1,0 +1,210 @@
+"""Phase 2 chunk 4 item 12: Text on the real window (reference 5.11, U18;
+departures 9, 10 and 32).
+
+Real QTest input on the window (never the real pointer), judged on screen
+grabs: the Text button, two clicks for the frame, the Text dialog in the
+Command panel; ``s`` typed into the String field stays an s, opens no
+search box and builds nothing on the canvas (letters come on OK); OK draws
+the letters; the height is a model parameter that the Parameters table
+changes; the frame's corners take a dimension; Edit Text and Explode Text
+from a selected text's right-click list, the exploded letters green (fixed).
+"""
+
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QApplication
+
+from jjcad.core.sketch.curve_types import text_pieces
+from jjcad.plugins.sketch import text_tools
+from jjcad.plugins.sketch.parameters_panel import EXPR
+from jjcad.ui import theme
+from tests.ui.sketch.conftest import CTRL, at, click, editor, grab_canvas, has_colour_near, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.test_sketch_chunk3_dimension_tool import choose, listed
+from tests.ui.sketch.test_sketch_chunk3_parameters import panel, replace_cell, toolbar_button
+from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, toolbar_pixels, type_text
+from tests.ui.sketch.test_sketch_chunk4_arcs import blue_at
+from tests.ui.sketch.test_sketch_chunk4_polygon_slot_ellipse import away
+from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of, create_button
+from tests.ui.sketch.test_sketch_chunk4_spline import right_click_list
+
+FRAME = ((-45.0, -12.0), (35.0, 12.0))
+
+
+def dialogs(window):
+    return window.region("command_dialogs")
+
+
+def text_dialog(window) -> text_tools.TextDialog:
+    widget = dialogs(window).active_widget
+    assert isinstance(widget, text_tools.TextDialog) and widget.isVisible(), widget
+    return widget
+
+
+def texts_of(session) -> list:
+    return [e for e in editor(session).sketch.entities.values() if e.type == "text"]
+
+
+def piece_points(text, per_piece: int = 3) -> list[tuple[float, float]]:
+    out = []
+    for piece in text_pieces(text):
+        u0, u1 = piece.FirstParameter(), piece.LastParameter()
+        out += [(piece.Value(u0 + (u1 - u0) * k / (per_piece + 1)).X(), piece.Value(u0 + (u1 - u0) * k / (per_piece + 1)).Y()) for k in range(1, per_piece + 1)]
+    return out
+
+
+def drawn(window, canvas, session, points, predicate=None) -> float:
+    image, ratio = grab_canvas(window, canvas)
+    if predicate is None:
+        return sum(blue_at(image, ratio, canvas, session, *p) for p in points) / len(points)
+    return sum(has_colour_near(image, ratio, at(canvas, session, *p), predicate, radius=2) for p in points) / len(points)
+
+
+def widget_pixels(widget):
+    return widget.grab().toImage()
+
+
+def replace_field(qtbot, field, text: str) -> None:
+    """Click into a dialog field, select all and type (real input)."""
+    qtbot.mouseClick(field, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(8, field.height() // 2))
+    assert QApplication.focusWidget() is field
+    focused_key(qtbot, Qt.Key.Key_A, CTRL)
+    type_text(qtbot, text)
+
+
+def start_text(window, canvas, session, qtbot, frame=FRAME):
+    qtbot.mouseClick(create_button(window, "sketch.text"), Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert editor(session).tool_id == "text"
+    for p in frame:
+        click(qtbot, canvas, at(canvas, session, *p))
+    settle(qtbot, canvas)
+    return text_dialog(window)
+
+
+def place_text(window, canvas, session, qtbot, string: str = "JJ", height: str = "12", frame=FRAME):
+    dialog = start_text(window, canvas, session, qtbot, frame)
+    type_text(qtbot, string)  # the String field has the keyboard when the dialog opens
+    replace_field(qtbot, dialog.height_field, height)
+    qtbot.mouseClick(dialog.ok, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    (text,) = texts_of(session)
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    return text
+
+
+def test_two_clicks_open_the_dialog_s_stays_a_letter_and_ok_builds_the_letters(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    dialog = start_text(window, canvas, session, qtbot)
+    assert dialogs(window).active_command == text_tools.NEW_DIALOG
+    assert not texts_of(session)  # nothing built yet: the letters come on OK
+    assert QApplication.focusWidget() is dialog.string
+    canvas_before, _ratio = grab_canvas(window, canvas)
+    toolbar_before = toolbar_pixels(window, canvas)
+    field_before = widget_pixels(dialog.string)
+    type_text(qtbot, "s")  # the text-entry guard: an s, no search box, no tool
+    assert dialog.string.toPlainText() == "s"
+    assert window.command_search is None and editor(session).tool_id == "text"
+    assert widget_pixels(dialog.string) != field_before, "the s is drawn in the field"
+    assert toolbar_pixels(window, canvas) == toolbar_before
+    canvas_after, _ratio = grab_canvas(window, canvas)
+    assert canvas_after == canvas_before, "the canvas changed while typing: no search box and no letters per keystroke"
+    focused_key(qtbot, Qt.Key.Key_Backspace)
+    type_text(qtbot, "JJ")
+    replace_field(qtbot, dialog.height_field, "12")
+    qtbot.mouseClick(dialog.ok, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert dialogs(window).active_widget is None and editor(session).tool is None
+    (text,) = texts_of(session)
+    assert text.string == "JJ" and text.settings["height"] == 12.0
+    assert math.dist(text.corner, FRAME[0]) < 1.0 and math.dist(text.opposite, FRAME[1]) < 1.0
+    (height,) = [d for d in editor(session).sketch.dimensions.values() if d.type == "text_height"]
+    assert height.refs == [text.id] and height.value == 12.0
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    points = piece_points(text)
+    assert drawn(window, canvas, session, points) >= 0.85  # the letters' outlines on screen
+    frame_grey = lambda rgb: max(abs(c - t) for c, t in zip(rgb, theme.SKETCH_TEXT_FRAME)) <= 30  # noqa: E731
+    image, ratio = grab_canvas(window, canvas)
+    for corner in (text.corner, text.opposite):
+        assert has_colour_near(image, ratio, at(canvas, session, *corner), frame_grey, radius=3), corner
+
+
+def test_the_height_is_a_model_parameter_and_the_frame_takes_a_dimension(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    text = place_text(window, canvas, session, qtbot)
+    (height,) = [d for d in editor(session).sketch.dimensions.values() if d.type == "text_height"]
+    small = piece_points(text)
+    # the Parameters table: the height's row, its expression changed to 20
+    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert panel(window).row("model", height.id) is not None
+    replace_cell(qtbot, window, "model", height.id, EXPR, "20")
+    settle(qtbot, canvas, 3)
+    (text,) = texts_of(session)
+    assert text.settings["height"] == 20.0
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    big = piece_points(text)
+    xs, ys = [p[1] for p in small], [p[1] for p in big]
+    assert max(ys) - min(ys) > 1.5 * (max(xs) - min(xs))  # the letters grew
+    assert drawn(window, canvas, session, big) >= 0.85
+    # the frame is sketch geometry: D on its two corners gives a horizontal dimension, 90 widens it
+    canvas.setFocus()
+    key(qtbot, window, Qt.Key.Key_D)
+    assert editor(session).tool_id == "dimension"
+    click(qtbot, canvas, at(canvas, session, *text.corner))
+    click(qtbot, canvas, at(canvas, session, *text.opposite))
+    click(qtbot, canvas, at(canvas, session, (text.corner[0] + text.opposite[0]) / 2, text.corner[1] - 10.0))
+    settle(qtbot, canvas)
+    type_text(qtbot, "90")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    (width,) = [d for d in editor(session).sketch.dimensions.values() if d.type in ("distance_x", "distance")]
+    assert set(width.refs) == {f"{text.id}.corner", f"{text.id}.opposite"}
+    (text,) = texts_of(session)
+    assert abs(abs(text.opposite[0] - text.corner[0]) - 90.0) < 1e-6 if width.type == "distance_x" else abs(math.dist(text.corner, text.opposite) - 90.0) < 1e-6
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    frame_grey = lambda rgb: max(abs(c - t) for c, t in zip(rgb, theme.SKETCH_TEXT_FRAME)) <= 30  # noqa: E731
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, *text.opposite), frame_grey, radius=3)
+
+
+def test_edit_text_and_explode_text_from_the_right_click_list(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    text = place_text(window, canvas, session, qtbot)
+    edge = ((FRAME[0][0] + FRAME[1][0]) / 2, FRAME[0][1])  # the middle of the frame's bottom side
+    click(qtbot, canvas, at(canvas, session, *edge))
+    assert editor(session).selection == [text.id]
+    menu = right_click_list(qtbot, canvas, window, at(canvas, session, *edge))
+    assert {text_tools.EDIT_DIALOG, "sketch.text.explode"} <= set(listed(menu))
+    choose(qtbot, canvas, menu, text_tools.EDIT_DIALOG)
+    dialog = text_dialog(window)
+    assert dialog.mode == "edit" and dialog.string.toPlainText() == "JJ" and dialog.height_field.text() == "12"
+    replace_field(qtbot, dialog.string, "J2")
+    qtbot.mouseClick(dialog.ok, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    (text,) = texts_of(session)
+    assert text.string == "J2" and session.undo.labels()[0][-1] == "Edit Text (Sketch1)"
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    points = piece_points(text)
+    assert drawn(window, canvas, session, points) >= 0.85
+    click(qtbot, canvas, at(canvas, session, *edge))
+    menu = right_click_list(qtbot, canvas, window, at(canvas, session, *edge))
+    choose(qtbot, canvas, menu, "sketch.text.explode")
+    settle(qtbot, canvas)
+    ed = editor(session)
+    assert not texts_of(session) and not [d for d in ed.sketch.dimensions.values() if d.type == "text_height"]
+    kinds = {e.type for e in ed.sketch.entities.values()}
+    assert kinds == {"line", "bspline"}
+    assert len(constraints_of(session, "fix")) == len(ed.sketch.entities)  # every piece fixed (departure 10)
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    green = lambda rgb: max(abs(c - t) for c, t in zip(rgb, theme.SKETCH_FIXED)) <= 40  # noqa: E731
+    assert drawn(window, canvas, session, points, green) >= 0.85  # the same outlines, now green: fixed

@@ -128,8 +128,16 @@ class DimensionTool(SketchTool):
     def kinds(self) -> list[str]:
         return [kind_of(self.editor.sketch, p) or "?" for p in self.picks]
 
+    def _distinct(self, items: list[str]) -> bool:
+        """Picks on different entities, or a text's two frame corners (5.11: the frame takes dimensions)."""
+        sketch = self.editor.sketch
+        owners = [sketch.entity_of(i) for i in items]
+        if len(set(owners)) == len(owners):
+            return True
+        return len(items) == 2 and items[0] != items[1] and all("." in i for i in items) and getattr(sketch.entities.get(owners[0]), "type", "") == "text"
+
     def _pair_ok(self, items: list[str]) -> bool:
-        if len(items) > 2 or len(set(self.editor.sketch.entity_of(i) for i in items)) != len(items):
+        if len(items) > 2 or not self._distinct(items):
             return False
         kinds = [kind_of(self.editor.sketch, i) for i in items]
         if any(k not in PICK_KINDS for k in kinds):
@@ -272,7 +280,7 @@ class DimensionTool(SketchTool):
         item = pick_kinds(self.editor.sketch, event.xy, self.project, PICK_KINDS, PICK_PIXELS)
         if item is None:
             return None
-        if self.editor.sketch.entity_of(item) in {self.editor.sketch.entity_of(p) for p in self.picks}:
+        if not self._distinct([*self.picks, item]):
             return None
         return item
 

@@ -412,6 +412,15 @@ def layout_diameter(sketch: Sketch, dimension: Dimension, project: Project) -> D
     return out
 
 
+def layout_text_height(sketch: Sketch, dimension: Dimension, project: Project) -> DimensionLayout | None:
+    """A text's height parameter is not drawn on the canvas: the Parameters table and the Text dialog show it (item 12)."""
+    return None
+
+
+def anchor_text_height(sketch: Sketch, dimension: Dimension) -> Point:
+    return sketch.point(f"{dimension.refs[0]}.corner")
+
+
 BUILTIN_DIMENSION_SPECS: tuple[DimensionSpec, ...] = (
     DimensionSpec("distance", "Aligned", "mm", layout_linear, anchor_linear),
     DimensionSpec("distance_x", "Horizontal", "mm", layout_linear, anchor_linear),
@@ -420,6 +429,7 @@ BUILTIN_DIMENSION_SPECS: tuple[DimensionSpec, ...] = (
     DimensionSpec("radius", "Radius", "mm", layout_radius, anchor_round),
     DimensionSpec("diameter", "Diameter", "mm", layout_diameter, anchor_round),
     DimensionSpec("sweep", "Arc angle", "deg", layout_sweep, anchor_sweep),
+    DimensionSpec("text_height", "Text height", "mm", layout_text_height, anchor_text_height),
 )
 
 

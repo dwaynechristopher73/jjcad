@@ -33,7 +33,7 @@ LINETYPES = ("normal", "construction", "centerline")
 # Constraint and dimension prefixes; an entity's prefix, point roles and free
 # parameters come from its EntitySpec (core.sketch.entity_types, API 1.9).
 PREFIXES = {"constraint": "K", "dimension": "d"}
-DIMENSION_TYPES = ("distance", "distance_x", "distance_y", "angle", "radius", "diameter", "sweep")
+DIMENSION_TYPES = ("distance", "distance_x", "distance_y", "angle", "radius", "diameter", "sweep", "text_height")
 
 
 def _spec(type_name: str):
@@ -460,6 +460,21 @@ class Sketch:
         if not major >= minor > 0:
             raise SketchError(f"An ellipse needs semi-axes with major >= minor > 0, not {major} and {minor}")
         return self._add(Ellipse(self.new_id("ellipse"), linetype, center=(float(center[0]), float(center[1])), major=float(major), minor=float(minor), angle=float(angle)))  # type: ignore[return-value]
+
+    def add_text(self, corner: tuple[float, float], opposite: tuple[float, float], string: str, settings: dict[str, Any] | None = None, linetype: str = "normal") -> Text:
+        """Text in the frame from ``corner`` to ``opposite`` (chunk 4 item 12; reference 5.11)."""
+        unknown = set(settings or {}) - set(TEXT_DEFAULTS)
+        if unknown:
+            raise SketchError(f"Unknown text settings {sorted(unknown)}")
+        return self._add(Text(self.new_id("text"), linetype, corner=(float(corner[0]), float(corner[1])), opposite=(float(opposite[0]), float(opposite[1])),
+                              string=str(string), settings={**TEXT_DEFAULTS, **(settings or {})}))  # type: ignore[return-value]
+
+    def add_bspline(self, poles: list[tuple[float, float]], knots: list[float], mults: list[int], degree: int, linetype: str = "normal") -> BSpline:
+        """A control-point B-spline (Explode Text's curved pieces, departure 10)."""
+        if len(poles) < 2:
+            raise SketchError("A B-spline needs at least two poles")
+        return self._add(BSpline(self.new_id("bspline"), linetype, poles=[(float(x), float(y)) for x, y in poles], knots=[float(k) for k in knots],
+                                 mults=[int(m) for m in mults], degree=int(degree)))  # type: ignore[return-value]
 
     def remove_entity(self, entity_id: str) -> list[str]:
         """Remove an entity with every constraint and dimension that refers to

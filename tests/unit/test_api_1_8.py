@@ -153,7 +153,7 @@ def test_register_sketch_dimension_keeps_the_spec_and_the_builtin_types_go_throu
     reg2 = Registry()
     manager2 = PluginManager(reg2)
     manager2.load("jjcad.plugins.sketch", "builtin")
-    assert sorted(s.type for s in reg2.sketch_dimensions()) == sorted(s.type for s in BUILTIN_DIMENSION_SPECS) == ["angle", "diameter", "distance", "distance_x", "distance_y", "radius", "sweep"]
+    assert sorted(s.type for s in reg2.sketch_dimensions()) == sorted(s.type for s in BUILTIN_DIMENSION_SPECS) == ["angle", "diameter", "distance", "distance_x", "distance_y", "radius", "sweep", "text_height"]
     assert reg2.sketch_dimension("angle").spec.unit == "deg" and reg2.sketch_dimension("distance").spec.unit == "mm"
     manager2.unload_all()
 

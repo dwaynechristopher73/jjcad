@@ -763,6 +763,99 @@ class SketchEditor:
         label = "Activate Curvature Handle" if active else "Deactivate Curvature Handle"
         return self._spline_edit(label, lambda: set_curvature_handle(self.sketch, spline_id, end, active))
 
+    # -- text (chunk 4 item 12; reference 5.11; departures 9 and 10) ----------------------------------
+    def selected_texts(self) -> list[str]:
+        return [i for i in self.selection if getattr(self.sketch.entities.get(i), "type", "") == "text"]
+
+    def text_height_dimension(self, text_id: str) -> Dimension | None:
+        return next((d for d in self.sketch.dimensions.values() if d.type == "text_height" and d.refs == [text_id]), None)
+
+    def _text_height(self, height_text: str, exclude: str | None = None) -> float:
+        value = self.evaluate_text(height_text, "mm", exclude=exclude)
+        check_value("text_height", value)
+        return value
+
+    def place_text(self, corner: tuple[float, float], opposite: tuple[float, float], string: str, settings: dict[str, Any],
+                   height_text: str, on_made: Callable[[Any], None] | None = None) -> Any:
+        """OK in the Text dialog for a new text: the text in its frame, its
+        height a model parameter (a ``text_height`` dimension holding the typed
+        expression, departure 9), the letters built once (5.11: on OK, not per
+        keystroke); ``on_made(text)`` adds the frame corners' snap constraints.
+        One undo step. A missing font or letter, an empty string or a height
+        that does not read is refused in plain English (``message``) and
+        nothing changes. Returns the text, or None."""
+        from jjcad.core.sketch.curve_types import text_problem
+
+        try:
+            if not string.strip():
+                raise SketchError("Type the text first")
+            height = self._text_height(height_text)
+            text = self.sketch.add_text(corner, opposite, string, {**settings, "height": height}, self.linetype)
+            problem = text_problem(text)
+            if problem:
+                raise SketchError(problem)
+            if on_made is not None:
+                on_made(text)
+            self.sketch.add_dimension("text_height", [text.id], height, expr=height_text.strip(), dimension_id=self.session.document.allocate_dimension_id())
+        except SketchError as exc:
+            self.revert()
+            self.message = str(exc)
+            self.notify("message")
+            return None
+        report = self.commit("Text")
+        if report.status in ("failed", "degenerate"):
+            self.notify("message")
+            return None
+        return self.sketch.entities.get(text.id)
+
+    def edit_text(self, text_id: str, string: str, settings: dict[str, Any], height_text: str) -> bool:
+        """OK in the Text dialog opened by Edit Text: the new string and
+        settings, the height parameter's new expression; one undo step;
+        refused in plain English like ``place_text``."""
+        from jjcad.core.sketch.curve_types import text_problem
+
+        text = self.sketch.entities.get(text_id)
+        if getattr(text, "type", "") != "text":
+            raise SketchError(f"{text_id} is not a text")
+        dimension = self.text_height_dimension(text_id)
+        try:
+            if not string.strip():
+                raise SketchError("Type the text first")
+            height = self._text_height(height_text, exclude=dimension.id if dimension is not None else None)
+            text.string = str(string)
+            text.settings = {**text.settings, **settings, "height": height}
+            problem = text_problem(text)
+            if problem:
+                raise SketchError(problem)
+            if dimension is None:
+                self.sketch.add_dimension("text_height", [text_id], height, expr=height_text.strip(), dimension_id=self.session.document.allocate_dimension_id())
+            else:
+                dimension.value, dimension.expr = height, height_text.strip()
+        except SketchError as exc:
+            self.revert()
+            self.message = str(exc)
+            self.notify("message")
+            return False
+        report = self.commit("Edit Text")
+        if report.status in ("failed", "degenerate"):
+            self.notify("message")
+            return False
+        return True
+
+    def explode_text(self, text_id: str) -> bool:
+        """Explode Text (5.11; departure 10): fixed lines and B-splines, one undo step."""
+        from jjcad.core.sketch.curve_types import explode_text
+
+        made: list[str] = []
+
+        def change() -> None:
+            made.extend(explode_text(self.sketch, text_id))
+
+        if not self._spline_edit("Explode Text", change):
+            return False
+        self.set_selection([])
+        return True
+
     def toggle_comb(self, spline_id: str) -> bool:
         """Toggle Curvature Display (5.8): the comb is display state, not part of the file."""
         if spline_id in self.combs:

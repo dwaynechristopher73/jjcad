@@ -315,6 +315,7 @@ class SketchPainter:
             self._paint_external(painter)
             return
         self.external_boxes = {}
+        self._paint_text_frames(painter, editor)
         self._paint_fit_points(painter, editor)
         self._paint_combs(painter, editor)
         self._paint_handles(painter, editor)
@@ -426,6 +427,28 @@ class SketchPainter:
                 fit = list(entity.fit)
                 out += fit if entity.closed else fit[1:-1]
         return out
+
+    def _paint_text_frames(self, painter, editor) -> None:
+        """Each text's frame, dashed, with its two corner points (reference 5.11: the frame is
+        sketch geometry; departure 32: drawn always, thin and grey, in the selection colour when
+        the text is selected)."""
+        texts = [e for e in editor.sketch.entities.values() if e.type == "text"]
+        if not texts:
+            return
+        selected = set(editor.selection)
+        for e in texts:
+            colour = QColor(*(theme.SKETCH_SELECTED if e.id in selected else theme.SKETCH_TEXT_FRAME))
+            pen = QPen(colour, 1.0)
+            pen.setStyle(Qt.PenStyle.DashLine)
+            painter.setPen(pen)
+            corners = [self.to_screen(editor.plane, *c) for c in e.frame()]
+            for a, b in zip(corners, corners[1:] + corners[:1]):
+                painter.drawLine(a, b)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(colour)
+            for c in (e.corner, e.opposite):
+                painter.drawEllipse(self.to_screen(editor.plane, *c), FIT_POINT_RADIUS, FIT_POINT_RADIUS)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
 
     def _paint_fit_points(self, painter, editor) -> None:
         points = self.fit_points(editor)

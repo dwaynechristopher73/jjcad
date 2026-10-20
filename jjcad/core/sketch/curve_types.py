@@ -346,7 +346,8 @@ def _placed_letters(key: tuple) -> tuple:
     if not string.strip():
         return ()
     try:
-        letters = kernel_text.letters(string, font, height, bold, italic, spacing)
+        # the setting is Fusion's character spacing in percent (5.11), here of the height; the kernel adds millimetres
+        letters = kernel_text.letters(string, font, height, bold, italic, height * spacing / 100.0)
     except kernel_text.TextError as exc:
         raise SketchError(str(exc)) from None
     ux, uy = math.cos(angle), math.sin(angle)
@@ -396,6 +397,40 @@ def _text_edge(e: Text, plane) -> Any:
     for piece in pieces:
         builder.Add(compound, BRepBuilderAPI_MakeEdge(GeomAPI.To3d_s(piece, surface)).Edge())
     return compound
+
+
+def explode_text(sketch, text_id: str) -> list[str]:
+    """Explode Text (reference 5.11; departure 10): the text's letters
+    become fixed ordinary geometry, a line for each straight piece and a
+    control-point B-spline for each curved one (TrueType's quadratic
+    Beziers, spike A), each with a Fix; the text, its height parameter and
+    whatever referred to it go. Returns the new entity IDs."""
+    from OCP.Geom2d import Geom2d_Line
+    from OCP.Geom2dConvert import Geom2dConvert
+
+    e = sketch.entities.get(text_id)
+    if getattr(e, "type", "") != "text":
+        raise SketchError("Select a text to explode it")
+    pieces = text_pieces(e)  # a missing font or letter: the plain message, nothing changes
+    if not pieces:
+        raise SketchError("The text has no letters to explode")
+    linetype = e.linetype
+    sketch.remove_entity(text_id)
+    made = []
+    for piece in pieces:
+        first, last = piece.Value(piece.FirstParameter()), piece.Value(piece.LastParameter())
+        if isinstance(piece.BasisCurve(), Geom2d_Line):
+            entity = sketch.add_line((first.X(), first.Y()), (last.X(), last.Y()), linetype)
+        else:
+            curve = Geom2dConvert.CurveToBSplineCurve_s(piece)
+            entity = sketch.add_bspline(
+                [(curve.Pole(i).X(), curve.Pole(i).Y()) for i in range(1, curve.NbPoles() + 1)],
+                [curve.Knot(i) for i in range(1, curve.NbKnots() + 1)], [curve.Multiplicity(i) for i in range(1, curve.NbKnots() + 1)],
+                curve.Degree(), linetype,
+            )
+        sketch.add_constraint("fix", [entity.id])
+        made.append(entity.id)
+    return made
 
 
 def _text_pieces_or_none(e: Text) -> list[Any]:

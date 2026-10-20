@@ -17,6 +17,11 @@ Types (``DIMENSION_TYPES`` in the model):
                 lines make (reference 10.1: the text position picks it)
     radius      a circle or arc
     diameter    a circle or arc
+    text_height a text entity: its letters' height (chunk 4 item 12; the
+                height as a model parameter, departure 9). It adds no
+                equation: ``apply_setting_dimensions`` writes the value into
+                the text's settings before every solve, and the canvas does
+                not draw it (the Parameters table and the Text dialog show it)
 
 Values are millimetres, angles degrees. ``measure`` reads the current value
 off the geometry (what a driven dimension shows, and the value a new
@@ -168,7 +173,24 @@ def measure(sketch: Sketch, dimension: Dimension) -> float:
     if kind == "distance":
         distance = _measure_distance(sketch, dimension)
         return 2.0 * distance if dimension.diametral else distance  # Diameter mode to a centreline (reference 10.1)
+    if kind == "text_height":
+        text = sketch.entities.get(refs[0])
+        if getattr(text, "type", "") != "text":
+            raise SketchError(f"{dimension.id}: a text height needs a text")
+        return float(text.settings["height"])
     raise SketchError(f"{dimension.id} has an unknown dimension type {kind!r}")
+
+
+SETTING_DIMENSIONS = ("text_height",)  # dimensions that set a value of an entity instead of holding geometry
+
+
+def apply_setting_dimensions(sketch: Sketch) -> None:
+    """Before a solve: each driving ``text_height`` sets its text's height."""
+    for dimension in sketch.dimensions.values():
+        if dimension.type == "text_height" and not dimension.driven:
+            text = sketch.entities.get(dimension.refs[0])
+            if getattr(text, "type", "") == "text":
+                text.settings["height"] = float(dimension.value)
 
 
 def _two_points(sketch: Sketch, dimension: Dimension) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -231,6 +253,10 @@ def check_value(dimension_type: str, value: float) -> None:
             raise SketchError("An angle cannot be negative; the quadrant is chosen by where the text sits")
         if value > 360:
             raise SketchError("An angle cannot be more than 360 degrees")
+        return
+    if dimension_type == "text_height":
+        if value <= 0:
+            raise SketchError("The text height must be more than zero")
         return
     if value <= 0:
         what = "A radius" if dimension_type == "radius" else "A diameter" if dimension_type == "diameter" else "A distance"

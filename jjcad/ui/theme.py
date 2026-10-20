@@ -109,4 +109,5 @@ SKETCH_INFERENCE = (80, 215, 235)  # snap markers, dashed tracking lines and the
 SKETCH_FIT_POINT = (150, 150, 150)  # a spline's interior fit points: grey (reference section 3)
 SKETCH_HANDLE = (240, 200, 90)  # a selected spline's tangent and curvature handles: amber (a JJ CAD theme choice, departure 25)
 SKETCH_COMB = (200, 120, 230)  # a spline's curvature comb: violet (a JJ CAD theme choice, departure 29)
+SKETCH_TEXT_FRAME = (140, 140, 140)  # a text's dashed frame and corner points: grey (a JJ CAD theme choice, departure 32)
 SKETCH_HOVER_WIDTH = 3.0

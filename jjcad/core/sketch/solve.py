@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from jjcad.core.sketch.describe import conflict_words, report_message
-from jjcad.core.sketch.dimensions import measure, solver_value
+from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, apply_setting_dimensions, measure, solver_value
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.solver.backend import SketchSolverBackend, SolverError, create_backend
@@ -86,8 +86,9 @@ def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) ->
         backend.add_constraint(constraint.id, constraint.type, constraint.refs)
     for dimension in sketch.dimensions.values():
         # A driven dimension adds no equation and is measured in core afterwards: loaded
-        # as a free parameter with a stale value it pulls the geometry (chunk 3 spike).
-        if not dimension.driven:
+        # as a free parameter with a stale value it pulls the geometry (chunk 3 spike). A text
+        # height holds no geometry: apply_setting_dimensions sets it before the solve.
+        if not dimension.driven and dimension.type not in SETTING_DIMENSIONS:
             backend.add_constraint(dimension.id, dimension.type, dimension.refs, solver_value(dimension), driving=True)
     return backend
 
@@ -121,6 +122,7 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
     them alone (chunk 3 spike: the diagnosis costs 0.9 s at 400 dimensions
     against a few milliseconds for the solve). A failed value-only solve
     falls back to the full solve so the conflict is named."""
+    apply_setting_dimensions(sketch)
     if not sketch.entities:
         return SolveReport("empty", 0)
     backend = build_backend(sketch)
