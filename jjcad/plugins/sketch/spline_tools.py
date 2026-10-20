@@ -1,5 +1,5 @@
 """Fit Point Spline (Phase 2 chunk 4 item 11; reference 5.8, U16;
-departures 24 to 28).
+departures 25 to 28).
 
 Each click places a fit point, with its snap's constraint on that point (a
 coincident on an existing point or curve). A thin preview shows the curve
@@ -7,11 +7,10 @@ through the fit points placed and the cursor, so it reshapes as the cursor
 moves. The spline is finished by a click on its first point (closed, three
 fit points or more) or on the green check beside the last point (open);
 the tool then waits for the next spline. Enter finishes a spline in
-progress and ends the tool. **Esc** (UNCONFIRMED in the reference; U16
-"exits tool"; departure 24) keeps a spline of two or more fit points
-already placed, as Line keeps the segments it has placed, and exits the
-tool; with one point placed nothing is made. The marking menu's Cancel
-drops the spline in progress.
+progress and ends the tool. **Esc** drops the spline in progress and
+exits the tool, as the marking menu's Cancel does (reference 5.8: Esc
+cancels the last creation, which for a spline is the whole spline;
+departure 24 withdrawn on 2026-10-20).
 
 **Press-drag start** (5.8): a press on the end of a line or an arc that is
 dragged before the release starts the spline there and leaving along that
@@ -185,12 +184,6 @@ class SplineTool(SketchTool):
         self.commit("Spline")
         self.changed()
         return True
-
-    def escape(self) -> bool:
-        """Esc keeps a spline of two or more fit points and exits the tool (departure 24)."""
-        if len(self.fit) >= 2:
-            self.finish(closed=False)
-        return super().escape()
 
     def accept(self) -> None:
         """Enter: finish the spline in progress, then the tool ends (5.8)."""

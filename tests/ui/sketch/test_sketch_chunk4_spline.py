@@ -1,10 +1,11 @@
 """Phase 2 chunk 4 item 11: Fit Point Spline on the real window (reference
-5.8, 9.2; U16; spike B and E; departures 19 and 24 to 30).
+5.8, 9.2; U16; spike B and E; departures 19 and 25 to 30; 24 withdrawn).
 
 Real QTest input on the window (never the real pointer), judged on screen
 grabs: four clicks draw a spline through them, its thin preview reshapes as
 the cursor moves, the green check finishes it and Enter ends the tool; Esc
-keeps the fit points placed and exits (departure 24); a click on the first
+drops the spline in progress and exits, as Fusion does, while Enter keeps
+it and the marking menu's Cancel drops it (session 3c fix); a click on the first
 fit point closes the spline; a press-drag from a line's end starts the
 spline along the line with a Tangent; a selected spline shows its two end
 handles and dragging one turns the end through the same fit points;
@@ -157,22 +158,69 @@ def test_spline_through_four_clicks_reshapes_its_preview_the_check_finishes_it_a
     assert len(splines_of(session)) == 1
 
 
-def test_esc_keeps_the_spline_placed_so_far_and_exits_the_tool_departure_24(window, canvas, session, qtbot):
+def interpolated(points, n: int = 24) -> list[tuple[float, float]]:
+    """Points along the curve OCCT interpolates through ``points`` (what the tool would have made)."""
+    made = splines.interpolate(list(points))
+    c = splines.curve2d(made.poles, made.knots, made.mults, made.degree, made.periodic)
+    u0, u1 = c.FirstParameter(), c.LastParameter()
+    return [(c.Value(u0 + (u1 - u0) * i / n).X(), c.Value(u0 + (u1 - u0) * i / n).Y()) for i in range(1, n)]
+
+
+def blue_count(window, canvas, session, points) -> int:
+    image, ratio = grab_canvas(window, canvas)
+    return sum(blue_at(image, ratio, canvas, session, *p) for p in points)
+
+
+def test_esc_drops_the_spline_in_progress_enter_keeps_it_and_cancel_drops_it(window, canvas, session, qtbot):
+    """Esc cancels the spline in progress and exits (Fusion, departure 24 withdrawn 2026-10-20; U16);
+    Enter keeps it (5.8); the marking menu's Cancel drops it too."""
     start_sketch_on_xy(qtbot, canvas, session)
-    start_spline(window, canvas, session, qtbot)
-    click(qtbot, canvas, at(canvas, session, -40, 20))
-    key(qtbot, window, Qt.Key.Key_Escape)
-    assert editor(session).tool is None and not splines_of(session)  # one point: nothing made
+    dropped = interpolated(FIT[:3])
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    assert blue_count(window, canvas, session, dropped) == 0  # nothing there before the spline
     start_spline(window, canvas, session, qtbot)
     for p in FIT[:3]:
         click(qtbot, canvas, at(canvas, session, *p))
+    move_to(canvas, at(canvas, session, *FIT[2]))  # the cursor on the last point: the preview is the three-point curve
+    settle(qtbot, canvas, 3)
+    assert blue_count(window, canvas, session, dropped) >= 0.8 * len(dropped)
     key(qtbot, window, Qt.Key.Key_Escape)
-    assert editor(session).tool is None  # U16: Esc exits the tool
+    ed = editor(session)
+    assert ed.tool is None  # U16: Esc exits the tool
+    assert ed.sketch.entities == {}  # the spline in progress is dropped: no entity made
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    assert blue_count(window, canvas, session, dropped) == 0  # no spline pixels where it was
+    # Enter after three fit points keeps the spline and ends the tool (5.8)
+    start_spline(window, canvas, session, qtbot)
+    for p in FIT[:3]:
+        click(qtbot, canvas, at(canvas, session, *p))
+    key(qtbot, window, Qt.Key.Key_Return)
+    assert editor(session).tool is None
     (spline,) = splines_of(session)
     assert len(spline.fit) == 3 and not spline.closed
     move_to(canvas, away(canvas, session))
     settle(qtbot, canvas, 3)
     assert curve_drawn(window, canvas, session, spline) >= 0.9
+    # the marking menu's Cancel drops the spline in progress
+    third = [(-40.0, 30.0), (-10.0, 42.0), (20.0, 30.0)]
+    cancelled = interpolated(third)
+    start_spline(window, canvas, session, qtbot)
+    for p in third:
+        click(qtbot, canvas, at(canvas, session, *p))
+    empty = at(canvas, session, 45, -30)
+    move_to(canvas, empty)
+    qtbot.mouseClick(canvas, RIGHT, NONE, empty)
+    menu = window.marking_menu
+    assert menu is not None and menu.isVisible() and menu.items["w"].label == "Cancel"
+    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, NONE, menu.item_rect("w").center())
+    settle(qtbot, canvas)
+    assert editor(session).tool is None
+    assert [e.id for e in editor(session).sketch.entities.values()] == [spline.id]  # entity count unchanged
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    assert blue_count(window, canvas, session, cancelled) == 0
 
 
 def test_a_click_on_the_first_fit_point_closes_the_spline(window, canvas, session, qtbot):

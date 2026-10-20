@@ -198,7 +198,7 @@ Centre → first-axis endpoint (length, Tab, angle) → a point on the ellipse o
 | Fit Point | click through-points one per click; a thin preview shows how the next point reshapes the curve | click the start point (closed), or the green check beside the last point; Enter ends the tool |
 | Control Point | optionally set degree 5 (default) or 3 in the palette; click control polygon points | green check; Enter ends |
 
-- Esc behaviour in splines: UNCONFIRMED (help names only the check and Enter).
+- Esc in the Spline tool cancels the spline in progress, the whole spline, and exits; Enter and the green check keep it. Source: an Autodesk staff answer in the forums.autodesk.com thread "Sketching bug: Escape and Return behave differently for Lines and Splines" (Esc "cancels the last creation", which for a spline is the whole spline); recorded 2026-10-20 from Dwayne's review (help itself names only the check and Enter).
 - Fit-point splines get tangent and curvature handles on selection (drag the handle ends); control-point splines have none.
 - Right-click on a spline: Open/Close Spline (fit point), Insert Spline Fit Point, Insert Spline Control Point, Toggle Curvature Display (comb) with density and scale settings; right-click a handle: Activate/Deactivate Curvature Handle.
 - Degree cannot exceed points − 1; a degree-5 spline finished after 4 points is degree 3. Changing degree adds or removes control points.
@@ -490,7 +490,7 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U13 | 2-Point and 3-Point rectangle constraint sets; Center Rectangle has no symmetric | H/V + perpendicular; perpendicular only; correct. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
 | U14 | Polygon = single composite constraint vs construction circle + equals | composite constraint |
 | U15 | Center Point Arc sweep rule; 3-Point Arc live bulge preview | follows cursor; live |
-| U16 | Esc in spline and point tools | exits tool |
+| U16 | Esc in spline and point tools | exits tool. Spline confirmed 2026-10-20: Esc drops the spline in progress and exits, Enter and the check keep it (Autodesk staff answer, forums.autodesk.com thread "Sketching bug: Escape and Return behave differently for Lines and Splines"; section 5.8). Point still as stated, not verified. |
 | U17 | Conic Rho thresholds as Fusion documentation | 0.5 parabola |
 | U18 | Text letters in general profile detection; older single-click text placement | yes; drop |
 | U19 | Fillet on parallel lines; fillet by picking a corner vertex | reject; two curves only |
