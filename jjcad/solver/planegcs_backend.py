@@ -74,6 +74,9 @@ class PlaneGCSBackend:
         self._tag_owner: dict[int, str] = {}
         self._values: dict[str, int] = {}  # constraint id -> value param id
         self._pending_tangents: list[tuple[str, list[str], bool]] = []
+        self._pending_curvatures: list[tuple[str, list[str], bool]] = []  # G2, realised at the first solve like Tangent
+        self._handles: dict[str, int] = {}  # "<spline>.pole<i>" -> pole point id: a handle drag moves it (reference 5.8)
+        self._handle_params: dict[str, tuple[int, int]] = {}
         self._coincident_pairs: list[tuple[str, str]] = []
         self._axes: dict[str, int] = {}  # "axis:x" / "axis:y" -> the fixed line made for it
         self._points_on_curves: list[tuple[str, str]] = []  # (point ref, curve id) from point-on-curve coincidents
@@ -178,6 +181,9 @@ class PlaneGCSBackend:
         tags.append(s.coincident(bs["start"], fit_ids[0]))
         tags.append(s.coincident(bs["end"], fit_ids[0] if closed else fit_ids[-1]))
         self._internal_tags.extend(tags)
+        for i, pid in enumerate(pole_ids):
+            self._handles[f"{entity_id}.pole{i}"] = pid
+            self._handle_params[f"{entity_id}.pole{i}"] = tuple(s.solver.get_point_param_ids(pid))
         self._curves[entity_id] = ("spline", bs["id"])
         self._params[entity_id] = [p for ref in fit_refs for p in self._point_params[ref]] + [p for pid in pole_ids for p in s.solver.get_point_param_ids(pid)]
         self._splines[entity_id] = {**bs, "poles": pole_ids, "knots": list(knots), "mults": list(mults), "degree": int(degree), "periodic": bool(closed), "fit": fit_refs}
@@ -265,7 +271,7 @@ class PlaneGCSBackend:
 
     # -- constraints ----------------------------------------------------------
     def add_constraint(self, constraint_id: str, type: str, refs: list[str], value: float | None = None, driving: bool = True) -> None:
-        if constraint_id in self._tags or any(c[0] == constraint_id for c in self._pending_tangents):
+        if constraint_id in self._tags or any(c[0] == constraint_id for c in self._pending_tangents + self._pending_curvatures):
             raise SolverError(f"Constraint {constraint_id} was added twice")
         if type not in CONSTRAINT_TYPES:
             raise SolverError(f"Unknown constraint type {type!r} on {constraint_id}")
@@ -277,6 +283,14 @@ class PlaneGCSBackend:
                 self._curve(ref, *CURVE_KINDS)
             self._pending_tangents.append((constraint_id, refs, driving))
             self._tags[constraint_id] = []  # filled at the first solve
+            return
+        if type == "curvature":
+            self._need(constraint_id, refs, 2)
+            kinds = sorted(self._curve(ref, *CURVE_KINDS)[0] for ref in refs)
+            if kinds not in (["line", "spline"], ["arc", "spline"]):
+                raise SolverError(f"{constraint_id}: Curvature joins a spline's end to a line or an arc")
+            self._pending_curvatures.append((constraint_id, refs, driving))
+            self._tags[constraint_id] = []
             return
         method = getattr(self, f"_c_{type}")
         tags = method(constraint_id, refs, value, driving)
@@ -750,6 +764,85 @@ class PlaneGCSBackend:
                 tags = [self._distance_tangent(cid, ka, sa, kb, sb, driving)]
             self._record(cid, tags)
 
+    def _spline_end_at(self, spline_id: str, other: str) -> int | None:
+        """Which end of an open spline (0 start, 1 end) is joined to a point of ``other``."""
+        data = self._splines[spline_id]
+        if data["periodic"]:
+            return None
+        ends = (data["fit"][0], data["fit"][-1])
+        groups = self._coincidence_groups()
+        others = [r for r in self._curve_points(other) if not r.endswith(".center")]
+        for index, end in enumerate(ends):
+            if any(groups.get(end) is not None and groups.get(end) == groups.get(r) for r in others):
+                return index
+            if any((end, other) == pair for pair in self._points_on_curves):
+                return index
+        for index, end in enumerate(ends):
+            if any(math.dist(self.point(end), self.point(r)) <= SHARED_POINT_TOLERANCE for r in others):
+                return index
+        return None
+
+    def _realise_curvatures(self) -> None:
+        """Curvature (G2; spike E): the spline's end is tangent to the other
+        curve (angle via point), and its curvature there is the other's: zero
+        to a line (the third pole on the line), 1/R to an arc. For the arc,
+        ``kappa = c h / a**2`` (``a`` the end pole to the next, ``h`` the third
+        pole's distance from the end tangent, ``c`` from the knots) is made a
+        right angle by the geometric mean theorem: T = P1 + c (P0 - C) away
+        from the centre, Q on the normal P1T with P0Q perpendicular to P0T,
+        and the third pole on the parallel to the tangent through Q, so the
+        spline bends towards the arc's centre. Helper points and parameters
+        belong to the constraint."""
+        pending, self._pending_curvatures = self._pending_curvatures, []
+        s = self._sketch
+        for cid, refs, driving in pending:
+            spline_id, other = refs if self._curves[refs[0]][0] == "spline" else refs[::-1]
+            end = self._spline_end_at(spline_id, other)
+            if end is None:
+                raise SolverError(f"{cid}: Curvature joins a spline's end to the end of a line or an arc; join them at a point first")
+            data = self._splines[spline_id]
+            poles = data["poles"] if end == 0 else data["poles"][::-1]
+            p0, p1, p2 = poles[0], poles[1], poles[2]
+            joint = self._point_id(data["fit"][0] if end == 0 else data["fit"][-1])
+            kind, other_sid = self._curves[other]
+            sid = self._curves[spline_id][1]
+            angle = s.calculate_angle_via_point(sid, other_sid, joint)
+            tags = [s.set_angle_via_point(sid, other_sid, joint, 0.0 if abs(angle) < math.pi / 2 else math.pi, driving=driving)]
+            if kind == "line":
+                tags.append(s.point_on_line(p2, other_sid, driving=driving))
+                self._record(cid, tags)
+                continue
+            from jjcad.core.sketch.splines import curvature_end_factor
+
+            c = curvature_end_factor(data["knots"], data["mults"], end == 0)
+            centre = self._point_id(f"{other}.center")
+            radius = float(s.get_param(self._params[other][2]))
+            xy = {pid: tuple(map(float, s.get_point(pid)))[:2] for pid in (p0, p1, centre)}
+            (x0, y0), (x1, y1), (cx, cy) = xy[p0], xy[p1], xy[centre]
+            a2 = (x1 - x0) ** 2 + (y1 - y0) ** 2
+            nx, ny = cx - x0, cy - y0  # towards the turn
+            norm = math.hypot(nx, ny) or 1.0
+            nx, ny = nx / norm, ny / norm
+            h = a2 / (c * radius) if c * radius > 1e-12 else 0.0
+            t_point = s.add_point(x1 - c * (cx - x0), y1 - c * (cy - y0))
+            q_point = s.add_point(x1 + h * nx, y1 + h * ny)
+            helpers = []
+            for axis in (0, 1):
+                cp = s.solver.get_point_param_ids(centre)[axis]
+                pp0 = s.solver.get_point_param_ids(p0)[axis]
+                pp1 = s.solver.get_point_param_ids(p1)[axis]
+                tp = s.solver.get_point_param_ids(t_point)[axis]
+                u = s.add_param((x0, y0)[axis] - (cx, cy)[axis])
+                w = s.add_param(c * ((x0, y0)[axis] - (cx, cy)[axis]))
+                helpers += [u, w]
+                tags += [s.difference(cp, pp0, u, driving=driving), s.proportional(w, u, c, driving=driving), s.difference(pp1, tp, w, driving=driving)]
+            normal = s.add_line(p1, t_point)
+            tags.append(s.point_on_line(q_point, normal, driving=driving))
+            tags.append(s.perpendicular(s.add_line(p0, q_point), s.add_line(p0, t_point), driving=driving))
+            tags.append(s.parallel(s.add_line(q_point, p2), s.add_line(p0, p1), driving=driving))
+            self._internal_params += helpers + [*s.solver.get_point_param_ids(t_point), *s.solver.get_point_param_ids(q_point)]
+            self._record(cid, tags)
+
     def _distance_tangent(self, cid: str, ka: str, sa: int, kb: str, sb: int, driving: bool) -> int:
         kinds = {ka, kb}
         if kinds == {"line", "arc"}:
@@ -781,6 +874,7 @@ class PlaneGCSBackend:
 
     def diagnose(self) -> SolveResult:
         self._realise_tangents()
+        self._realise_curvatures()
         t0 = time.perf_counter()
         diag = self._sketch.diagnose()
         self._last_dof = int(diag.dof)
@@ -824,6 +918,7 @@ class PlaneGCSBackend:
 
     def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S) -> SolveResult:
         self._realise_tangents()
+        self._realise_curvatures()
         self._seat_slots()
         t0 = time.perf_counter()
         if diagnose:
@@ -884,8 +979,9 @@ class PlaneGCSBackend:
         return worst
 
     def pin(self, ref: str, pinned: bool = True) -> None:
-        """Hold a point's two coordinates fixed (a direct drag) or release them."""
-        params = self._point_params.get(ref)
+        """Hold a point's two coordinates fixed (a direct drag) or release them;
+        a spline's pole (``<id>.pole<i>``, a handle) too."""
+        params = self._point_params.get(ref, self._handle_params.get(ref))
         if params is None:
             raise SolverError(f"{ref} is not a point of this sketch")
         for p in params:
@@ -1011,7 +1107,7 @@ class PlaneGCSBackend:
 
     # -- reading back ---------------------------------------------------------
     def point(self, ref: str) -> tuple[float, float]:
-        x, y = self._sketch.get_point(self._point_id(ref))
+        x, y = self._sketch.get_point(self._handles[ref] if ref in self._handles else self._point_id(ref))
         return (float(x), float(y))
 
     def circle(self, entity_id: str) -> tuple[float, float, float]:
@@ -1044,7 +1140,7 @@ class PlaneGCSBackend:
         return [self.point(ref) for ref in data["fit"]], poles
 
     def set_point(self, ref: str, x: float, y: float) -> None:
-        px, py = self._point_params[ref] if ref in self._point_params else (None, None)
+        px, py = self._point_params.get(ref, self._handle_params.get(ref, (None, None)))
         if px is None:
             raise SolverError(f"{ref} is not a point of this sketch")
         self._sketch.set_param(px, float(x))

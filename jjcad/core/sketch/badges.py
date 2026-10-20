@@ -46,6 +46,7 @@ BADGE_OF = {
     "parallel": "parallel", "perpendicular": "perpendicular", "fix": "", "midpoint": "midpoint",
     "concentric": "concentric", "collinear": "collinear", "symmetric": "symmetric",
     "polygon": "polygon", "slot_arc": "slot", "ellipse_major": "coincident", "ellipse_minor": "coincident",
+    "curvature": "curvature",
 }
 # every pictogram the painter draws: the badges, plus the padlock Fix shows at the cursor (9.1)
 BADGE_NAMES = frozenset(name for name in BADGE_OF.values() if name) | {"fix"}
@@ -219,7 +220,7 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
             line_id = refs[1] if point == refs[0] else refs[0]
             at, direction = _curve_anchor(sketch, line_id)
             place(constraint.id, badge, line_id, at, direction)
-        elif kind == "tangent":
+        elif kind in ("tangent", "curvature"):  # one per curve at the shared point
             shared = _tangent_point(sketch, refs[0], refs[1])
             for entity_id in refs:
                 at, direction = _curve_anchor(sketch, entity_id)

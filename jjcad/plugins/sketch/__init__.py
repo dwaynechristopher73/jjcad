@@ -25,6 +25,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
+from jjcad.plugins.sketch import spline_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -387,6 +388,13 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.point", "Point", _tool_command("point"), "Sketch", icon="sketch-point", tooltip="Place sketch points; each click places one, Esc ends")
         ctx.register_command("sketch.ellipse", "Ellipse", _tool_command("ellipse"), "Sketch", icon="sketch-ellipse", tooltip="Draw an ellipse from its centre, an axis end and a point on it")
         ctx.register_sketch_tool("ellipse", "sketch.ellipse", EllipseTool)
+        ctx.register_command("sketch.spline", "Fit Point Spline", _tool_command("spline"), "Sketch", icon="sketch-spline", tooltip="Draw a spline through points; click its start to close it or the green check to finish, Enter ends")
+        ctx.register_sketch_tool("spline", "sketch.spline", spline_tools.SplineTool)
+        ctx.register_command("sketch.spline.insert_fit_point", "Insert Fit Point", _tool_command("spline_insert"), "Sketch", hidden=True, repeatable=False, enabled=spline_tools.has_one_spline)
+        ctx.register_sketch_tool("spline_insert", "sketch.spline.insert_fit_point", spline_tools.InsertFitPointTool)
+        ctx.register_command("sketch.spline.open_close", "Close Spline", spline_tools.open_close_spline, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.open_close_label)
+        ctx.register_command("sketch.spline.comb", "Toggle Curvature Display", spline_tools.toggle_comb, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command("sketch.spline.curvature_handle", "Activate Curvature Handle", spline_tools.curvature_handle, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.curvature_handle_label)
         ctx.register_sketch_tool("point", "sketch.point", PointTool)
         # Sketch Dimension (D), reference 10.1: one smart tool; its overrides live in the
         # marking menu's context list while it is placing a dimension, and nowhere after (14.12).
@@ -436,8 +444,9 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.create", "sketch.polygon", 4, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "polygon"))
         ctx.add_to_panel("sketch.create", "sketch.ellipse", 5)
         ctx.add_to_panel("sketch.create", "sketch.slot", 6, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "slot"))
-        ctx.add_to_panel("sketch.create", "sketch.point", 7)
-        ctx.add_to_panel("sketch.create", "sketch.dimension", 8)
+        ctx.add_to_panel("sketch.create", "sketch.spline", 7)
+        ctx.add_to_panel("sketch.create", "sketch.point", 8)
+        ctx.add_to_panel("sketch.create", "sketch.dimension", 9)
         # Change Parameters (reference 10.5): the Sketch tab's Modify panel and the Solid tab's
         # Modify panel, since parameters belong to the document; a modeless right-dock region.
         ctx.register_command("parameters.change", "Change Parameters", change_parameters, "Modify", icon="parameters", tooltip="User and model parameters in a table: add, rename, edit expressions and comments", repeatable=False)
@@ -451,6 +460,10 @@ class SketchPlugin(Plugin):
         ctx.register_marking_menu_item("list", "edit.delete", context="sketch")
         ctx.register_marking_menu_item("list", "sketch.delete_coincident", context="sketch", when=_has_joint_selected)
         ctx.register_marking_menu_item("list", "sketch.toggle_construction", context="sketch", when=_has_entity_selected)
+        ctx.register_marking_menu_item("list", "sketch.spline.open_close", context="sketch", when=spline_tools.has_one_spline)
+        ctx.register_marking_menu_item("list", "sketch.spline.insert_fit_point", context="sketch", when=spline_tools.has_one_spline)
+        ctx.register_marking_menu_item("list", "sketch.spline.comb", context="sketch", when=spline_tools.has_one_spline)
+        ctx.register_marking_menu_item("list", "sketch.spline.curvature_handle", context="sketch", when=spline_tools.on_handle)
         for spec in BUILTIN_SPECS:  # after Delete: the constraints valid for the pre-selection (section 8)
             ctx.register_marking_menu_item("list", f"sketch.constraint.{spec.type}", context="sketch", when=_valid_for_selection(spec))
         ctx.register_marking_menu_item("w", "sketch.cancel_tool", context="sketch_command")

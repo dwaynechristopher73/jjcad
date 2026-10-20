@@ -87,7 +87,8 @@ class ConstraintTool(SketchTool):
         refs = self.spec.refs_for(sketch, self.picks)
         if refs is None:
             kinds = ", ".join(k or "?" for k in (kind_of(sketch, i) for i in self.picks))
-            self.say(f"{self.spec.label} does not apply to {kinds}; pick again")
+            explained = self.spec.explain(sketch, self.picks) if self.spec.explain is not None and len(self.picks) == self.spec.picks else ""
+            self.say(explained or f"{self.spec.label} does not apply to {kinds}; pick again")
             self.picks = []
             self.editor.set_selection([])
             return

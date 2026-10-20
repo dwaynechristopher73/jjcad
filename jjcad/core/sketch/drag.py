@@ -50,7 +50,19 @@ class DragSession:
         self.points: dict[str, tuple[float, float]] = {}  # dragged point ref -> its position at the press
         self.held: list[str] = []  # points pinned where they are for the drag (a spline's other fit points)
         entity = sketch.entities.get(item)
-        if entity is None:
+        if "#" in item:
+            # a spline's handle end (reference 5.8): its pole follows the cursor and every fit point
+            # is held, so the curve turns at the end and still passes through its fit points
+            from jjcad.core.sketch.curve_types import spline_handles
+
+            spline_id, name = item.split("#", 1)
+            spline = sketch.entities[spline_id]
+            handle = next((h for h in spline_handles(spline) if h[0] == name), None)
+            if handle is None:
+                raise ValueError(f"{spline_id} has no handle {name}")
+            self.points[f"{spline_id}.pole{handle[3]}"] = handle[2]
+            self.held = [f"{spline_id}.{role}" for role in spline.points()]
+        elif entity is None:
             # a point reference: that point alone
             self.points[item] = sketch.point(item)
             owner = sketch.entities.get(sketch.entity_of(item))

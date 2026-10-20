@@ -89,7 +89,7 @@ def test_create_sketch_plane_pick_camera_and_sketch_tab(window, canvas, session,
     # the Sketch tab replaced the Solid tab; Finish Sketch sits at its right end in the accent colour
     assert toolbar.tabs.count() == 1 and toolbar.tabs.tabText(0) == "Sketch"
     row = toolbar.panel_row("sketch")
-    assert [b.command_id for b in row.panels[0].buttons] == ["sketch.line", "sketch.rectangle", "sketch.circle", "sketch.arc", "sketch.polygon", "sketch.ellipse", "sketch.slot", "sketch.point", "sketch.dimension"]  # Sketch Dimension joined Create in chunk 3, Point in chunk 4 item 8, Arc in item 9, Polygon, Ellipse and Slot in item 10
+    assert [b.command_id for b in row.panels[0].buttons] == ["sketch.line", "sketch.rectangle", "sketch.circle", "sketch.arc", "sketch.polygon", "sketch.ellipse", "sketch.slot", "sketch.spline", "sketch.point", "sketch.dimension"]  # Sketch Dimension joined Create in chunk 3, Point in chunk 4 item 8, Arc in item 9, Polygon, Ellipse and Slot in item 10, Spline in item 11
     finish = toolbar.finish_button
     assert finish is not None and finish.isVisible() and finish.text() == "Finish Sketch"
     screen = window.screen()

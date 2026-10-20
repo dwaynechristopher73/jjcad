@@ -44,7 +44,9 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainterPath, QPen
 from PySide6.QtWidgets import QApplication
 
+from jjcad.core.sketch import splines
 from jjcad.core.sketch.badges import BADGE_SIZE, badge_rects
+from jjcad.core.sketch.curve_types import spline_handles
 from jjcad.core.sketch.dimension_display import ARROW_HALF_WIDTH, ARROW_LENGTH, TEXT_PADDING, DimensionLayout, SYMBOLS, builtin_spec, label_text, layout_dimension, value_text
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import SketchError
@@ -56,6 +58,8 @@ CHECK_RADIUS = 9
 SNAP_SIZE = 10  # the snap marker, pixels across
 GLYPH_OFFSET = (16.0, -16.0)  # the inference glyph's centre from the cursor: above right, clear of the pointer and of the value boxes below right
 FIT_POINT_RADIUS = 2.5
+HANDLE_SIZE = 7.0  # a spline handle's end, pixels across
+COMB_PIXELS = 40.0  # the curvature comb's longest tooth (departure 29)
 TANGENT_MARK = 4.0  # the X at a tangent point, half size
 
 
@@ -312,6 +316,8 @@ class SketchPainter:
             return
         self.external_boxes = {}
         self._paint_fit_points(painter, editor)
+        self._paint_combs(painter, editor)
+        self._paint_handles(painter, editor)
         self._paint_badges(painter, editor)
         self._paint_dimensions(painter, editor)
         tool = getattr(editor, "tool", None)
@@ -431,6 +437,66 @@ class SketchPainter:
             painter.drawEllipse(self.to_screen(editor.plane, x, y), FIT_POINT_RADIUS, FIT_POINT_RADIUS)
         painter.setBrush(Qt.BrushStyle.NoBrush)
 
+    # -- spline handles and the curvature comb (chunk 4 item 11; reference 5.8) ------------------
+    def handles(self, editor) -> list[tuple[str, str, tuple[float, float], tuple[float, float]]]:
+        """The handles drawn now: every selected open spline's (no tool running): (spline, name, from, to)."""
+        if editor is None or editor.tool is not None:
+            return []
+        out = []
+        for spline_id in editor.selected_splines():
+            for name, a, b, _pole in spline_handles(editor.sketch.entities[spline_id]):
+                out.append((spline_id, name, a, b))
+        return out
+
+    def _paint_handles(self, painter, editor) -> None:
+        handles = self.handles(editor)
+        if not handles:
+            return
+        colour = QColor(*theme.SKETCH_HANDLE)
+        for _spline, name, a, b in handles:
+            painter.setPen(QPen(colour, 1.5))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            pa, pb = self.to_screen(editor.plane, *a), self.to_screen(editor.plane, *b)
+            painter.drawLine(pa, pb)
+            painter.setBrush(colour)
+            if name.startswith("t"):  # a tangent handle ends in a filled square
+                painter.drawRect(QRectF(pb.x() - HANDLE_SIZE / 2, pb.y() - HANDLE_SIZE / 2, HANDLE_SIZE, HANDLE_SIZE))
+            else:  # a curvature handle ends in a filled diamond
+                path = QPainterPath(QPointF(pb.x(), pb.y() - HANDLE_SIZE / 2 - 1))
+                for dx, dy in ((HANDLE_SIZE / 2 + 1, 0), (0, HANDLE_SIZE / 2 + 1), (-HANDLE_SIZE / 2 - 1, 0)):
+                    path.lineTo(QPointF(pb.x() + dx, pb.y() + dy))
+                path.closeSubpath()
+                painter.drawPath(path)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    def comb_teeth(self, editor, spline_id: str) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+        """The comb's teeth in sketch mm, (on the curve, tip): drawn on the side away from the turn,
+        the longest ``COMB_PIXELS`` long (departure 29: density and scale are fixed)."""
+        entity = editor.sketch.entities.get(spline_id)
+        if entity is None or entity.type != "spline":
+            return []
+        e = entity
+        teeth = splines.comb(splines.curve2d(e.poles, e.knots, e.mults, e.degree, e.closed), len(e.knots))
+        largest = max((abs(k) for _p, _n, k in teeth), default=0.0)
+        if largest < 1e-12:
+            return [(p, p) for p, _n, _k in teeth]
+        a, b = self._project(0.0, 0.0), self._project(1.0, 0.0)
+        px_per_mm = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        scale = COMB_PIXELS / px_per_mm / largest
+        return [(p, (p[0] - n[0] * k * scale, p[1] - n[1] * k * scale)) for p, n, k in teeth]
+
+    def _paint_combs(self, painter, editor) -> None:
+        if editor is None or not editor.combs:
+            return
+        colour = QColor(*theme.SKETCH_COMB)
+        painter.setPen(QPen(colour, 1.0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for spline_id in sorted(editor.combs):
+            teeth = self.comb_teeth(editor, spline_id)
+            for p, tip in teeth:
+                painter.drawLine(self.to_screen(editor.plane, *p), self.to_screen(editor.plane, *tip))
+            self._draw_polyline(painter, editor.plane, [tip for _p, tip in teeth])
+
     def _draw_polyline(self, painter, plane, points) -> None:
         if len(points) < 2:
             return
@@ -497,6 +563,12 @@ class SketchPainter:
         elif badge == "tangent":  # a circle grazed by a stroke
             painter.drawEllipse(QPointF(cx - s * 0.2, cy + s * 0.3), s * 0.7, s * 0.7)
             painter.drawLine(QPointF(cx - s, cy - s * 0.4 + s), QPointF(cx + s, cy - s))
+        elif badge == "curvature":  # two short arcs leaving a dot (reference 9.2)
+            painter.drawArc(QRectF(cx - s * 2.0, cy - s * 0.2, s * 2.0, s * 2.0), 0, 90 * 16)
+            painter.drawArc(QRectF(cx, cy - s * 0.2, s * 2.0, s * 2.0), 90 * 16, 90 * 16)
+            painter.setBrush(colour)
+            painter.drawEllipse(QPointF(cx, cy + s * 0.15), s * 0.3, s * 0.3)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
         elif badge == "equal":  # two stacked bars
             painter.drawLine(QPointF(cx - s, cy - s * 0.4), QPointF(cx + s, cy - s * 0.4))
             painter.drawLine(QPointF(cx - s, cy + s * 0.4), QPointF(cx + s, cy + s * 0.4))

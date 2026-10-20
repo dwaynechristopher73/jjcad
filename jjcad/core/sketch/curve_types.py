@@ -102,7 +102,7 @@ def _spline_out(backend, e: Spline) -> None:
 
 
 SPLINE = EntitySpec(
-    "spline", "S", Spline, (), lambda e: 2 * len(e.fit) + (2 if e.closed else 4), _spline_from,
+    "spline", "S", Spline, (), lambda e: 2 * len(e.poles), _spline_from,  # 2N + 4 open, 2N + 2 closed; + 2 per curvature handle
     add_to_solver=lambda backend, e: backend.add_spline(e.id, e.fit, e.params, e.knots, e.mults, e.poles, e.degree, e.closed),
     read_from_solver=_spline_out, sample=lambda e: splines.sample(_spline_curve(e), len(e.knots)),
     make_edge=lambda e, plane: _edge_from_curve2d(_spline_curve(e), plane), curve2d=_spline_curve,
@@ -111,17 +111,126 @@ SPLINE = EntitySpec(
 )
 
 
-def make_spline(sketch, fit: list[tuple[float, float]], closed: bool = False, linetype: str = "normal") -> Spline:
-    """A new fit-point spline in ``sketch`` through ``fit`` (the Spline tool, item 11)."""
+def make_spline(sketch, fit: list[tuple[float, float]], closed: bool = False, linetype: str = "normal",
+                start_tangent: tuple[float, float] | None = None) -> Spline:
+    """A new fit-point spline in ``sketch`` through ``fit`` (the Spline tool,
+    item 11); ``start_tangent`` starts it along a curve it leaves (5.8's
+    press-drag start)."""
+    fit = [tuple(map(float, p)) for p in fit]
     try:
-        made = splines.interpolate([tuple(map(float, p)) for p in fit], closed)
+        made = splines.interpolate(fit, closed, start_tangent=None if closed else start_tangent)
     except ValueError as exc:
         raise SketchError(str(exc)) from None
-    spline = Spline(
-        sketch.new_id("spline"), linetype, fit=[tuple(map(float, p)) for p in fit], closed=closed, params=made.params,
-        knots=made.knots, mults=made.mults, poles=made.poles, degree=made.degree,
-    )
+    spline = Spline(sketch.new_id("spline"), linetype, fit=fit, closed=closed, params=made.params, knots=made.knots,
+                    mults=made.mults, poles=made.poles, degree=made.degree)
     return sketch._add(spline)
+
+
+def _rebuild(e: Spline, fit: list[tuple[float, float]], closed: bool, keep_tangents: bool = True) -> None:
+    """Interpolate ``e`` again through ``fit`` (open or closed): the end
+    handles' directions are kept on an open curve that stays open."""
+    tangents = splines.end_tangents(e.poles) if keep_tangents and not e.closed and not closed and len(e.poles) >= 3 else (None, None)
+    try:
+        made = splines.interpolate(fit, closed, *tangents)
+    except ValueError as exc:
+        raise SketchError(str(exc)) from None
+    e.fit, e.closed, e.params = list(fit), closed, made.params
+    e.knots, e.mults, e.poles, e.degree = made.knots, made.mults, made.poles, made.degree
+
+
+def set_spline_closed(sketch, spline_id: str, closed: bool) -> None:
+    """Right-click Close Spline / Open Spline (reference 5.8; departure 27):
+    closing joins the last fit point to the first with a periodic curve
+    through the same fit points; opening drops the span from the last fit
+    point back to the first. Constraints on the fit points stay."""
+    e = sketch.entities[spline_id]
+    if closed and len(e.fit) < 3:
+        raise SketchError("A closed spline needs at least three fit points")
+    if e.closed != closed:
+        _rebuild(e, list(e.fit), closed, keep_tangents=False)
+
+
+def _renumber(sketch, spline_id: str, inserted: int) -> None:
+    """A fit point went in at index ``inserted``: every reference to a later one moves up by one."""
+    def moved(ref: str) -> str:
+        owner, _, role = ref.partition(".")
+        if owner == spline_id and role.startswith("p") and role[1:].isdigit() and int(role[1:]) >= inserted:
+            return f"{owner}.p{int(role[1:]) + 1}"
+        return ref
+
+    for record in [*sketch.constraints.values(), *sketch.dimensions.values()]:
+        record.refs = [moved(r) for r in record.refs]
+
+
+def insert_fit_point(sketch, spline_id: str, at: tuple[float, float]) -> int:
+    """Insert Spline Fit Point (reference 5.8; departure 28): a fit point at
+    the spline's point nearest ``at``, between the fit points either side of
+    it; the curve is interpolated again with its end handles' directions
+    kept. Returns the new fit point's index."""
+    from OCP.Geom2dAPI import Geom2dAPI_ProjectPointOnCurve
+    from OCP.gp import gp_Pnt2d
+
+    e = sketch.entities[spline_id]
+    projector = Geom2dAPI_ProjectPointOnCurve(gp_Pnt2d(*map(float, at)), _spline_curve(e))
+    if projector.NbPoints() == 0:
+        raise SketchError("Click on the spline to insert a fit point")
+    u = projector.LowerDistanceParameter()
+    point = projector.NearestPoint()
+    params = list(e.params) + ([e.knots[-1]] if e.closed else [])
+    index = next((i for i in range(1, len(params)) if u < params[i]), len(params) - 1)
+    neighbours = [e.fit[index - 1], e.fit[index % len(e.fit)]]
+    if any(math.dist((point.X(), point.Y()), q) < 1e-6 for q in neighbours):
+        raise SketchError("A fit point is already there")
+    fit = list(e.fit)
+    fit.insert(index, (point.X(), point.Y()))
+    _renumber(sketch, spline_id, index)
+    _rebuild(e, fit, e.closed)
+    return index
+
+
+def curvature_handles(e: Spline) -> tuple[bool, bool]:
+    """Whether the start's and the end's curvature handle is active (an open spline only)."""
+    if e.closed:
+        return (False, False)
+    return splines.extra_knots(e.params, e.knots)
+
+
+def set_curvature_handle(sketch, spline_id: str, end: int, active: bool) -> None:
+    """Activate / Deactivate Curvature Handle (reference 5.8; departure 26)
+    at the start (``end`` 0) or the end (1) of an open spline: active, the
+    end span gets a knot of its own so the end's curvature has a free pole
+    (the shape does not change); deactivated, the curve is interpolated
+    again with both end handles' directions kept."""
+    e = sketch.entities[spline_id]
+    if e.closed:
+        raise SketchError("A closed spline has no end handles")
+    current = curvature_handles(e)
+    if current[end] == active:
+        return
+    if active:
+        e.poles, e.knots, e.mults = splines.insert_end_knot(e.poles, e.knots, e.mults, e.degree, e.params, end == 0)
+        return
+    other = current[1 - end]
+    _rebuild(e, list(e.fit), False)
+    if other:
+        e.poles, e.knots, e.mults = splines.insert_end_knot(e.poles, e.knots, e.mults, e.degree, e.params, end == 1)
+
+
+def spline_handles(e: Spline) -> list[tuple[str, tuple[float, float], tuple[float, float], int]]:
+    """An open spline's handles (reference 5.8; departure 25): ``(name,
+    from, to, pole index)``; ``t0``/``t1`` the tangent handles from each end
+    to the next pole, ``k0``/``k1`` an active curvature handle from there to
+    the third pole. Dragging a handle's end moves that pole."""
+    if e.closed or len(e.poles) < 3:
+        return []
+    n = len(e.poles)
+    out = [("t0", e.poles[0], e.poles[1], 1), ("t1", e.poles[-1], e.poles[-2], n - 2)]
+    k0, k1 = curvature_handles(e)
+    if k0:
+        out.append(("k0", e.poles[1], e.poles[2], 2))
+    if k1:
+        out.append(("k1", e.poles[-2], e.poles[-3], n - 3))
+    return out
 
 
 # ---------------------------------------------------------------------------- control-point B-spline

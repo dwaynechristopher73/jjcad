@@ -35,12 +35,17 @@ def chord_parameters(points: list[tuple[float, float]], closed: bool) -> list[fl
     return params[: len(points)]
 
 
-def interpolate(points: list[tuple[float, float]], closed: bool = False) -> Interpolation:
+def interpolate(points: list[tuple[float, float]], closed: bool = False, start_tangent: tuple[float, float] | None = None,
+                end_tangent: tuple[float, float] | None = None) -> Interpolation:
     """The interpolating B-spline through ``points`` (two or more, no two
-    consecutive ones together); closed makes a periodic curve."""
+    consecutive ones together); closed makes a periodic curve. An open
+    curve may be given the direction it leaves its first point and arrives
+    at its last (OCCT scales each to the chord): a spline started on a
+    line's end, or one rebuilt with its end handles kept."""
     from OCP.Geom2dAPI import Geom2dAPI_Interpolate
-    from OCP.gp import gp_Pnt2d
-    from OCP.TColgp import TColgp_HArray1OfPnt2d
+    from OCP.gp import gp_Pnt2d, gp_Vec2d
+    from OCP.TColgp import TColgp_Array1OfVec2d, TColgp_HArray1OfPnt2d
+    from OCP.TColStd import TColStd_HArray1OfBoolean
 
     if len(points) < 2:
         raise ValueError("A spline needs at least two fit points")
@@ -51,6 +56,18 @@ def interpolate(points: list[tuple[float, float]], closed: bool = False) -> Inte
     for i, (x, y) in enumerate(points, 1):
         arr.SetValue(i, gp_Pnt2d(float(x), float(y)))
     interp = Geom2dAPI_Interpolate(arr, bool(closed), 1e-9)
+    tangents = [(1, start_tangent), (len(points), end_tangent)]
+    if not closed and any(t is not None and math.hypot(*t) > 1e-12 for _i, t in tangents):
+        vecs = TColgp_Array1OfVec2d(1, len(points))
+        flags = TColStd_HArray1OfBoolean(1, len(points))
+        for i in range(1, len(points) + 1):
+            vecs.SetValue(i, gp_Vec2d(1.0, 0.0))
+            flags.SetValue(i, False)
+        for i, t in tangents:
+            if t is not None and math.hypot(*t) > 1e-12:
+                vecs.SetValue(i, gp_Vec2d(float(t[0]), float(t[1])))
+                flags.SetValue(i, True)
+        interp.Load(vecs, flags, True)
     interp.Perform()
     if not interp.IsDone():
         raise ValueError("OCCT could not interpolate the fit points")
@@ -98,3 +115,69 @@ def flat_knots(knots, mults) -> list[float]:
     for k, m in zip(knots, mults):
         out += [float(k)] * int(m)
     return out
+
+
+def end_tangents(poles: list[tuple[float, float]]) -> tuple[tuple[float, float], tuple[float, float]]:
+    """The directions an open clamped spline leaves its start and arrives at its end (its end handles)."""
+    (x0, y0), (x1, y1) = poles[0], poles[1]
+    (xa, ya), (xb, yb) = poles[-2], poles[-1]
+    return (x1 - x0, y1 - y0), (xb - xa, yb - ya)
+
+
+def extra_knots(params: list[float], knots: list[float]) -> tuple[bool, bool]:
+    """Whether the first and the last span carry a knot beyond the fit
+    points' parameters: an activated curvature handle at that end (the
+    interpolation's knots are exactly the parameters)."""
+    inner = [k for k in knots if not any(abs(k - u) <= 1e-9 * max(1.0, abs(u)) for u in params)]
+    if len(params) < 2:
+        return (False, False)
+    first = any(params[0] < k < params[1] for k in inner)
+    last = any(params[-2] < k < params[-1] for k in inner)
+    return (first, last)
+
+
+def insert_end_knot(poles, knots, mults, degree: int, params: list[float], at_start: bool):
+    """The same curve with one more knot in its first (or last) span, so the
+    end's curvature has a pole of its own (a curvature handle, reference
+    5.8): the shape is unchanged, the poles one more."""
+    curve = curve2d(poles, knots, mults, degree, False)
+    u = (params[0] + params[1]) / 2.0 if at_start else (params[-2] + params[-1]) / 2.0
+    curve.InsertKnot(float(u), 1, 1e-9)
+    return (
+        [(curve.Pole(i).X(), curve.Pole(i).Y()) for i in range(1, curve.NbPoles() + 1)],
+        [curve.Knot(i) for i in range(1, curve.NbKnots() + 1)],
+        [curve.Multiplicity(i) for i in range(1, curve.NbKnots() + 1)],
+    )
+
+
+def curvature_end_factor(knots, mults, at_start: bool) -> float:
+    """``c`` in a clamped cubic's end curvature ``c * h / a**2`` (spike E):
+    ``a`` the distance from the end pole to the next, ``h`` the third pole's
+    distance from the end tangent."""
+    f = flat_knots(knots, mults)
+    if at_start:
+        return (2.0 / 3.0) * (f[4] - f[1]) / (f[5] - f[2])
+    m = len(f)
+    return (2.0 / 3.0) * (f[m - 2] - f[m - 5]) / (f[m - 3] - f[m - 6])
+
+
+def curvature(curve, u: float) -> tuple[tuple[float, float], tuple[float, float], float]:
+    """The point, the unit normal (to the left of the direction of travel)
+    and the signed curvature (positive turning left) at parameter ``u``."""
+    from OCP.Geom2dLProp import Geom2dLProp_CLProps2d
+
+    props = Geom2dLProp_CLProps2d(curve, float(u), 2, 1e-9)
+    p = props.Value()
+    d1, d2 = props.D1(), props.D2()
+    speed = math.hypot(d1.X(), d1.Y())
+    if speed < 1e-12:
+        return (p.X(), p.Y()), (0.0, 0.0), 0.0
+    k = (d1.X() * d2.Y() - d1.Y() * d2.X()) / speed ** 3
+    return (p.X(), p.Y()), (-d1.Y() / speed, d1.X() / speed), k
+
+
+def comb(curve, spans: int, teeth_per_span: int = 8) -> list[tuple[tuple[float, float], tuple[float, float], float]]:
+    """The curvature comb's teeth along ``curve``: (point, unit normal, signed curvature)."""
+    u0, u1 = curve.FirstParameter(), curve.LastParameter()
+    n = max(16, teeth_per_span * max(1, spans))
+    return [curvature(curve, u0 + (u1 - u0) * i / n) for i in range(n + 1)]

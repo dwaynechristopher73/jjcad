@@ -58,6 +58,8 @@ class ConstraintSpec:
     repeats_with_first: bool = False  # 2+ picks: every further pick pairs with the first (Equal, Concentric, Collinear)
     min_picks: int = 0  # 0: every step is needed; Horizontal/Vertical applies after one line
     owner: str = ""
+    # ``explain(sketch, items) -> str``: why a full set of picks is refused, in plain English (default: the kinds)
+    explain: Callable[[Sketch, list[str]], str] | None = None
 
     @property
     def picks(self) -> int:
@@ -179,6 +181,57 @@ def validate_tangent(sketch: Sketch, items: list[str]) -> list[str] | None:
     return list(items)
 
 
+def spline_end_joined(sketch: Sketch, spline_id: str, other: str) -> str | None:
+    """The end of an open spline (``<id>.p0`` or its last fit point) joined
+    to an end of ``other`` by a coincident or lying on it; None otherwise."""
+    spline = sketch.entities[spline_id]
+    if spline.closed:
+        return None
+    ends = [f"{spline_id}.p0", f"{spline_id}.p{len(spline.fit) - 1}"]
+    others = [r for r in sketch.point_refs() if sketch.entity_of(r) == other and not r.endswith(".center")]
+    for constraint in sketch.constraints.values():
+        if constraint.type == "coincident":
+            refs = set(constraint.refs)
+            for end in ends:
+                if end in refs and (refs & set(others) or other in refs):
+                    return end
+    for end in ends:
+        if any(math.dist(sketch.point(end), sketch.point(r)) < 1e-6 for r in others):
+            return end
+    return None
+
+
+def _spline_and_other(sketch: Sketch, items: list[str]) -> tuple[str, str] | None:
+    kinds = [kind_of(sketch, i) for i in items]
+    if sorted(kinds) not in (["line", "spline"], ["arc", "spline"]):
+        return None
+    return (items[0], items[1]) if kinds[0] == "spline" else (items[1], items[0])
+
+
+def validate_curvature(sketch: Sketch, items: list[str]) -> list[str] | None:
+    pair = _spline_and_other(sketch, items)
+    if pair is None or spline_end_joined(sketch, *pair) is None:
+        return None
+    return list(pair)
+
+
+def explain_curvature(sketch: Sketch, items: list[str]) -> str:
+    pair = _spline_and_other(sketch, items)
+    if pair is None:
+        return "Curvature joins a spline to a line or an arc; pick a spline and a line or an arc"
+    if sketch.entities[pair[0]].closed:
+        return "A closed spline has no end for Curvature; pick an open spline"
+    return "Curvature joins the spline's end to the end of the line or arc; join them at a point first"
+
+
+def prepare_curvature(sketch: Sketch, refs: list[str]) -> None:
+    """Curvature holds the tangency too (G2 includes G1), so a Tangent
+    between the same two curves goes (departure 30)."""
+    for cid, constraint in list(sketch.constraints.items()):
+        if constraint.type == "tangent" and set(constraint.refs) == set(refs):
+            sketch.remove_constraint(cid)
+
+
 def prepare_coincident(sketch: Sketch, refs: list[str]) -> None:
     """Move the second pick onto the first: a point onto a point, or project it onto the curve."""
     a, b = refs
@@ -251,6 +304,9 @@ BUILTIN_SPECS: tuple[ConstraintSpec, ...] = (
                    "Give two circles or arcs one centre", validate=validate_distinct, prepare=prepare_concentric, repeats_with_first=True),
     ConstraintSpec("collinear", "Collinear", "constraint-collinear", "collinear", (("line",), ("line",)),
                    "Put two lines in one line", validate=validate_distinct, repeats_with_first=True),
+    ConstraintSpec("curvature", "Curvature", "constraint-curvature", "curvature", (("spline", "line", "arc"), ("spline", "line", "arc")),
+                   "Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end",
+                   validate=validate_curvature, prepare=prepare_curvature, explain=explain_curvature),
     ConstraintSpec("symmetric", "Symmetry", "constraint-symmetric", "symmetric", (("point", "line", *ROUND), ("point", "line", *ROUND), ("line", "point")),
                    "Mirror two entities about a line or a point: pick both, then the axis", validate=validate_symmetric),
 )

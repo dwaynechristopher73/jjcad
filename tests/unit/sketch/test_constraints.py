@@ -55,8 +55,8 @@ def two_slanted_lines() -> Sketch:
 
 def test_specs_accept_the_kinds_of_the_reference_table():
     sketch = zigzag_and_circle()
-    assert [s.type for s in BUILTIN_SPECS] == ["horizontal_vertical", "coincident", "tangent", "equal", "parallel", "perpendicular", "fix", "midpoint", "concentric", "collinear", "symmetric"]
-    hv, co, ta, eq, pa, pe, fx, mi, cc, cl, sy = BUILTIN_SPECS
+    assert [s.type for s in BUILTIN_SPECS] == ["horizontal_vertical", "coincident", "tangent", "equal", "parallel", "perpendicular", "fix", "midpoint", "concentric", "collinear", "curvature", "symmetric"]  # Curvature in chunk 4 item 11
+    hv, co, ta, eq, pa, pe, fx, mi, cc, cl, _cu, sy = BUILTIN_SPECS
     assert hv.refs_for(sketch, ["L1"]) == ["L1"] and hv.picks == 2 and hv.fewest == 1  # a line alone applies after one pick
     assert hv.refs_for(sketch, ["L1.start"]) is None  # one point waits for the second
     assert hv.refs_for(sketch, ["L1.start", "L3.end"]) == ["L1.start", "L3.end"]

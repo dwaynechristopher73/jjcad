@@ -1,0 +1,367 @@
+"""Phase 2 chunk 4 item 11: Fit Point Spline on the real window (reference
+5.8, 9.2; U16; spike B and E; departures 19 and 24 to 30).
+
+Real QTest input on the window (never the real pointer), judged on screen
+grabs: four clicks draw a spline through them, its thin preview reshapes as
+the cursor moves, the green check finishes it and Enter ends the tool; Esc
+keeps the fit points placed and exits (departure 24); a click on the first
+fit point closes the spline; a press-drag from a line's end starts the
+spline along the line with a Tangent; a selected spline shows its two end
+handles and dragging one turns the end through the same fit points;
+right-click Close Spline, Open Spline and Insert Fit Point; the Curvature
+tool joins the spline to a line with its badge and replaces the Tangent;
+Toggle Curvature Display draws the comb; a handle's right-click activates
+its curvature handle, which reshapes the end when dragged.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+from PySide6.QtCore import QPoint, Qt
+
+from jjcad.core.sketch import splines
+from jjcad.ui import theme
+from tests.ui.sketch.conftest import (
+    RIGHT,
+    NONE,
+    at,
+    click,
+    drag,
+    draw_lines,
+    editor,
+    grab_canvas,
+    has_colour_near,
+    key,
+    move_to,
+    settle,
+    start_sketch_on_xy,
+)
+from tests.ui.sketch.test_sketch_chunk2_constraints import constraint_button, is_fix_green
+from tests.ui.sketch.test_sketch_chunk3_dimension_tool import choose, listed
+from tests.ui.sketch.test_sketch_chunk4_arcs import blue_at
+from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
+from tests.ui.sketch.test_sketch_chunk4_polygon_slot_ellipse import away, badge_drawn
+from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of, create_button
+
+FIT = [(-40.0, -10.0), (-15.0, 15.0), (10.0, -5.0), (35.0, 12.0)]
+
+
+def is_handle_amber(rgb) -> bool:
+    r, g, b = rgb
+    tr, tg, tb = theme.SKETCH_HANDLE
+    return abs(r - tr) <= 30 and abs(g - tg) <= 30 and abs(b - tb) <= 40
+
+
+def is_comb_violet(rgb) -> bool:
+    r, g, b = rgb
+    tr, tg, tb = theme.SKETCH_COMB
+    return abs(r - tr) <= 40 and abs(g - tg) <= 40 and abs(b - tb) <= 40
+
+
+def splines_of(session) -> list:
+    return [e for e in editor(session).sketch.entities.values() if e.type == "spline"]
+
+
+def curve_points(spline, n: int = 24) -> list[tuple[float, float]]:
+    c = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, spline.closed)
+    u0, u1 = c.FirstParameter(), c.LastParameter()
+    return [(c.Value(u0 + (u1 - u0) * i / n).X(), c.Value(u0 + (u1 - u0) * i / n).Y()) for i in range(n + 1)]
+
+
+def curve_drawn(window, canvas, session, spline, n: int = 24) -> float:
+    image, ratio = grab_canvas(window, canvas)
+    pts = curve_points(spline, n)
+    return sum(blue_at(image, ratio, canvas, session, x, y) for x, y in pts) / len(pts)
+
+
+def preview_polyline(session) -> list[tuple[float, float]]:
+    (polyline,) = [item[1] for item in editor(session).tool.preview_items() if item[0] == "polyline"]
+    return polyline
+
+
+def start_spline(window, canvas, session, qtbot) -> None:
+    qtbot.mouseClick(create_button(window, "sketch.spline"), Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert editor(session).tool_id == "spline"
+
+
+def draw_spline(window, canvas, session, qtbot, points=FIT) -> None:
+    """Spline, the clicks, the green check on the last point, Esc out of the tool."""
+    start_spline(window, canvas, session, qtbot)
+    for p in points:
+        click(qtbot, canvas, at(canvas, session, *p))
+    click(qtbot, canvas, at(canvas, session, *points[-1]))  # the check
+    key(qtbot, window, Qt.Key.Key_Escape)
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas)
+
+
+def right_click_list(qtbot, canvas, window, pos: QPoint):
+    move_to(canvas, pos)
+    qtbot.mouseClick(canvas, RIGHT, NONE, pos)
+    menu = window.marking_menu
+    assert menu is not None and menu.isVisible()
+    return menu
+
+
+def body_point(spline) -> tuple[float, float]:
+    """The point of the curve farthest from every fit point and handle end: a pick there is the spline itself."""
+    marks = list(spline.fit) + list(spline.poles[1:2]) + list(spline.poles[-2:-1])
+    return max(curve_points(spline, 48), key=lambda p: min(math.dist(p, q) for q in marks))
+
+
+def select(qtbot, canvas, session, spline) -> QPoint:
+    """Click the spline on its body (away from the fit points); returns where."""
+    pos = at(canvas, session, *body_point(spline))
+    click(qtbot, canvas, pos)
+    assert editor(session).selection == [spline.id]
+    return pos
+
+
+def test_spline_through_four_clicks_reshapes_its_preview_the_check_finishes_it_and_enter_ends_the_tool(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    start_spline(window, canvas, session, qtbot)
+    for p in FIT[:3]:
+        click(qtbot, canvas, at(canvas, session, *p))
+    # the thin preview runs through the cursor: two cursor positions, two different curves on screen
+    move_to(canvas, at(canvas, session, 35, 12))
+    settle(qtbot, canvas)
+    first, ratio = grab_canvas(window, canvas)
+    first_curve = preview_polyline(session)
+    move_to(canvas, at(canvas, session, 30, -25))
+    settle(qtbot, canvas)
+    second, _ = grab_canvas(window, canvas)
+    moved = [p for p in preview_polyline(session) if min(math.dist(p, q) for q in first_curve) > 4.0]
+    assert len(moved) >= 5, "the preview reshapes"
+    assert sum(blue_at(second, ratio, canvas, session, *p) for p in moved) >= 0.8 * len(moved)
+    assert sum(blue_at(first, ratio, canvas, session, *p) for p in moved) <= 0.2 * len(moved)
+    assert has_colour_near(second, ratio, at(canvas, session, *FIT[2]), is_fix_green, radius=10), "the green check beside the last point"
+    click(qtbot, canvas, at(canvas, session, *FIT[3]))
+    click(qtbot, canvas, at(canvas, session, *FIT[3]))  # the check on the last point finishes it
+    ed = editor(session)
+    (spline,) = splines_of(session)
+    assert not spline.closed and len(spline.fit) == 4
+    for p, q in zip(spline.fit, FIT):
+        assert math.dist(p, q) < 1.0  # where the clicks were (whole-pixel clicks)
+    assert ed.tool_id == "spline"  # the tool waits for the next spline (5.8)
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    for p in FIT:
+        assert blue_at(image, ratio, canvas, session, *p, radius=3), p
+    assert curve_drawn(window, canvas, session, spline) >= 0.9
+    key(qtbot, window, Qt.Key.Key_Return)
+    assert editor(session).tool is None  # Enter ends the tool (5.8)
+    assert len(splines_of(session)) == 1
+
+
+def test_esc_keeps_the_spline_placed_so_far_and_exits_the_tool_departure_24(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    start_spline(window, canvas, session, qtbot)
+    click(qtbot, canvas, at(canvas, session, -40, 20))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    assert editor(session).tool is None and not splines_of(session)  # one point: nothing made
+    start_spline(window, canvas, session, qtbot)
+    for p in FIT[:3]:
+        click(qtbot, canvas, at(canvas, session, *p))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    assert editor(session).tool is None  # U16: Esc exits the tool
+    (spline,) = splines_of(session)
+    assert len(spline.fit) == 3 and not spline.closed
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    assert curve_drawn(window, canvas, session, spline) >= 0.9
+
+
+def test_a_click_on_the_first_fit_point_closes_the_spline(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    start_spline(window, canvas, session, qtbot)
+    loop = [(-30.0, -15.0), (20.0, -15.0), (25.0, 15.0), (-25.0, 18.0)]  # a loop that does not cross itself
+    for p in loop:
+        click(qtbot, canvas, at(canvas, session, *p))
+    click(qtbot, canvas, at(canvas, session, *loop[0]))
+    (spline,) = splines_of(session)
+    assert spline.closed and len(spline.fit) == 4
+    key(qtbot, window, Qt.Key.Key_Escape)
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    closing = curve_points(spline, 40)[34:39]  # the span from the last fit point back to the first
+    assert sum(blue_at(image, ratio, canvas, session, *p) for p in closing) >= 4
+    assert editor(session).regions, "a closed spline bounds a profile"
+
+
+def test_press_drag_from_a_line_end_starts_the_spline_tangent_to_it(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-45, -10), (-15, -10)], window=window)
+    start_spline(window, canvas, session, qtbot)
+    drag(qtbot, canvas, at(canvas, session, -15, -10), at(canvas, session, -5, -10), steps=4)
+    for p in [(5, 5), (25, 0)]:
+        click(qtbot, canvas, at(canvas, session, *p))
+    click(qtbot, canvas, at(canvas, session, 25, 0))  # the check
+    key(qtbot, window, Qt.Key.Key_Escape)
+    (spline,) = splines_of(session)
+    (tangent,) = constraints_of(session, "tangent")
+    assert set(tangent.refs) == {"L1", spline.id}
+    assert any(set(c.refs) == {"L1.end", f"{spline.id}.p0"} for c in constraints_of(session, "coincident"))
+    assert editor(session).report.status == "ok"
+    d = splines.end_tangents(spline.poles)[0]
+    assert abs(math.degrees(math.atan2(d[1], d[0]))) < 1e-6  # it leaves along the line
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    line = editor(session).sketch.entities["L1"]
+    ahead = (line.end[0] + 3.0, line.end[1])  # the spline's first pixels continue the line's direction
+    assert blue_at(image, ratio, canvas, session, *ahead, radius=2)
+    assert badge_drawn(window, canvas, tangent.id)
+
+
+def test_a_selected_spline_shows_end_handles_and_dragging_one_turns_its_end(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_spline(window, canvas, session, qtbot)
+    (spline,) = splines_of(session)
+    image, ratio = grab_canvas(window, canvas)
+    start_handle, end_handle = spline.poles[1], spline.poles[-2]
+    assert not has_colour_near(image, ratio, at(canvas, session, *start_handle), is_handle_amber, radius=3)
+    select(qtbot, canvas, session, spline)
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    for p in (start_handle, end_handle):
+        assert has_colour_near(image, ratio, at(canvas, session, *p), is_handle_amber, radius=3), p
+    fit = list(spline.fit)
+    target = (start_handle[0] - 4.0, start_handle[1] + 12.0)
+    drag(qtbot, canvas, at(canvas, session, *start_handle), at(canvas, session, *target), steps=6)
+    (spline,) = splines_of(session)
+    assert all(math.dist(a, b) < 1e-6 for a, b in zip(spline.fit, fit))  # the curve keeps its fit points
+    assert math.dist(spline.poles[1], target) < 1.0  # the handle's end is where it was dropped
+    assert editor(session).selection == [spline.id]
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, *spline.poles[1]), is_handle_amber, radius=3)
+    assert curve_drawn(window, canvas, session, spline) >= 0.9
+
+
+def test_close_open_and_insert_fit_point_from_the_right_click_list(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_spline(window, canvas, session, qtbot)
+    (spline,) = splines_of(session)
+    pos = select(qtbot, canvas, session, spline)
+    menu = right_click_list(qtbot, canvas, window, pos)
+    assert {"sketch.spline.open_close", "sketch.spline.insert_fit_point", "sketch.spline.comb"} <= set(listed(menu))
+    assert next(i for i in menu.list_items if i.spec.id == "sketch.spline.open_close").label == "Close Spline"
+    choose(qtbot, canvas, menu, "sketch.spline.open_close")
+    (spline,) = splines_of(session)
+    assert spline.closed
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    closing = curve_points(spline, 40)[34:39]
+    assert sum(blue_at(image, ratio, canvas, session, *p) for p in closing) >= 4
+    menu = right_click_list(qtbot, canvas, window, at(canvas, session, *body_point(spline)))
+    assert next(i for i in menu.list_items if i.spec.id == "sketch.spline.open_close").label == "Open Spline"
+    choose(qtbot, canvas, menu, "sketch.spline.open_close")
+    (spline,) = splines_of(session)
+    assert not spline.closed and len(spline.fit) == 4
+    # Insert Fit Point: the entry, then a click on the spline where it goes
+    pos = at(canvas, session, *body_point(spline))
+    menu = right_click_list(qtbot, canvas, window, pos)
+    choose(qtbot, canvas, menu, "sketch.spline.insert_fit_point")
+    assert editor(session).tool_id == "spline_insert"
+    target = curve_points(spline, 24)[3]
+    click(qtbot, canvas, at(canvas, session, *target))
+    (spline,) = splines_of(session)
+    assert len(spline.fit) == 5 and editor(session).tool is None
+    assert math.dist(spline.fit[1], target) < 1.0
+    click(qtbot, canvas, away(canvas, session))  # nothing selected: the grey fit point alone
+    move_to(canvas, at(canvas, session, 60, -40))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    fit_grey = lambda rgb: max(abs(c - t) for c, t in zip(rgb, theme.SKETCH_FIT_POINT)) <= 25  # noqa: E731
+    assert has_colour_near(image, ratio, at(canvas, session, *spline.fit[1]), fit_grey, radius=2)
+
+
+def test_curvature_tool_joins_the_spline_to_the_line_with_its_badge_departure_30(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-45, -10), (-15, -10)], window=window)
+    start_spline(window, canvas, session, qtbot)
+    drag(qtbot, canvas, at(canvas, session, -15, -10), at(canvas, session, -5, -10), steps=4)
+    for p in [(5, 8), (25, 0)]:
+        click(qtbot, canvas, at(canvas, session, *p))
+    click(qtbot, canvas, at(canvas, session, 25, 0))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    (spline,) = splines_of(session)
+    dof = editor(session).report.dof
+    c = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, False)
+    assert abs(splines.curvature(c, c.FirstParameter())[2]) > 1e-3
+    qtbot.mouseClick(constraint_button(window, "curvature"), Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert editor(session).tool_id == "constraint.curvature"
+    click(qtbot, canvas, at(canvas, session, *body_point(spline)))
+    click(qtbot, canvas, at(canvas, session, -30, -10))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    ed = editor(session)
+    (curvature,) = constraints_of(session, "curvature")
+    assert set(curvature.refs) == {spline.id, "L1"}
+    assert not constraints_of(session, "tangent")  # Curvature holds the tangency (departure 30)
+    assert ed.report.dof == dof - 1
+    (spline,) = splines_of(session)
+    c = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, False)
+    assert splines.curvature(c, c.FirstParameter())[2] == pytest.approx(0.0, abs=1e-8)
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    assert badge_drawn(window, canvas, curvature.id)
+    # a spline and a line that do not meet: a plain refusal
+    draw_lines(qtbot, canvas, session, [(-45, 30), (-15, 30)], window=window)
+    qtbot.mouseClick(constraint_button(window, "curvature"), Qt.MouseButton.LeftButton)
+    click(qtbot, canvas, at(canvas, session, *body_point(spline)))
+    click(qtbot, canvas, at(canvas, session, -30, 30))
+    assert editor(session).message == "Curvature joins the spline's end to the end of the line or arc; join them at a point first"
+    assert len(constraints_of(session, "curvature")) == 1
+
+
+def test_curvature_display_draws_the_comb_and_a_curvature_handle_reshapes_the_end(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_spline(window, canvas, session, qtbot)
+    (spline,) = splines_of(session)
+    pos = select(qtbot, canvas, session, spline)
+    menu = right_click_list(qtbot, canvas, window, pos)
+    choose(qtbot, canvas, menu, "sketch.spline.comb")
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    teeth = painter(window).comb_teeth(editor(session), spline.id)
+    tips = [tip for p, tip in teeth if math.dist(p, tip) > 1.0]
+    assert len(tips) >= 10
+    assert sum(has_colour_near(image, ratio, at(canvas, session, *tip), is_comb_violet, radius=2) for tip in tips) >= 0.8 * len(tips)
+    # right-click the start's tangent handle: Activate Curvature Handle
+    handle = at(canvas, session, *spline.poles[1])
+    menu = right_click_list(qtbot, canvas, window, handle)
+    entry = next(i for i in menu.list_items if i.spec.id == "sketch.spline.curvature_handle")
+    assert entry.label == "Activate Curvature Handle"
+    choose(qtbot, canvas, menu, "sketch.spline.curvature_handle")
+    (spline,) = splines_of(session)
+    assert len(spline.poles) == 7 and editor(session).selection == [spline.id]
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, *spline.poles[2]), is_handle_amber, radius=3), "the curvature handle's diamond"
+    c = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, False)
+    k_before = splines.curvature(c, c.FirstParameter())[2]
+    fit = list(spline.fit)
+    target = (spline.poles[2][0] + 3.0, spline.poles[2][1] - 6.0)
+    drag(qtbot, canvas, at(canvas, session, *spline.poles[2]), at(canvas, session, *target), steps=6)
+    (spline,) = splines_of(session)
+    c = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, False)
+    assert abs(splines.curvature(c, c.FirstParameter())[2] - k_before) > 1e-3
+    assert all(math.dist(a, b) < 1e-6 for a, b in zip(spline.fit, fit))
+    # the comb follows the new shape, and goes with a second Toggle Curvature Display
+    menu = right_click_list(qtbot, canvas, window, at(canvas, session, *body_point(spline)))
+    choose(qtbot, canvas, menu, "sketch.spline.comb")
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert sum(has_colour_near(image, ratio, at(canvas, session, *tip), is_comb_violet, radius=2) for tip in tips) == 0

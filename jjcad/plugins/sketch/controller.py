@@ -187,6 +187,9 @@ class SketchSelect:
         then a curve, then (``regions``) the smallest shaded profile under the
         cursor as ``profile:<index>`` (section 8), unless Show Profile is off."""
         sketch = self.editor.sketch
+        handle = self._handle_at(event.xy)  # a selected spline's handle ends lie on top of everything
+        if handle is not None:
+            return handle
         if sketch.options.get("show_constraints", True):
             badge = pick_badge(sketch, event.xy, self._project)
             if badge is not None:
@@ -200,6 +203,18 @@ class SketchSelect:
             if index is not None:
                 return f"profile:{index}"
         return hit
+
+    def _handle_at(self, xy) -> str | None:
+        """The end of a selected spline's handle under the cursor, as ``<spline>#<name>`` (reference 5.8)."""
+        painter = self._painter()
+        if painter is None:
+            return None
+        best = None
+        for spline_id, name, _a, b in painter.handles(self.editor):
+            d = math.dist(self._project(*b), xy)
+            if d <= PICK_PIXELS and (best is None or d < best[0]):
+                best = (d, f"{spline_id}#{name}")
+        return best[1] if best else None
 
     def press(self, event) -> bool:
         self.hit = self._pick(event)
@@ -261,6 +276,8 @@ class SketchSelect:
             return True
         if controller(self.session).dimension_box_click_at(event.xy):
             return True  # the click went into the open value box as a dimension's name
+        if self.hit is not None and "#" in self.hit:
+            return True  # a click on a handle keeps its spline selected
         self._apply([self.hit] if self.hit is not None else [], event)
         return True
 
@@ -302,6 +319,11 @@ class SketchSelect:
         """Pre-select then right-click (section 8): an unselected sketch item
         under the cursor is selected first; a body element never is."""
         hit = self._pick(event)
+        self.editor.handle_hit = None
+        if hit is not None and "#" in hit:
+            spline_id, name = hit.split("#", 1)
+            self.editor.handle_hit = (spline_id, name)  # the list offers Activate/Deactivate Curvature Handle
+            return True
         if hit is not None and hit not in self.editor.selection:
             self.editor.set_selection([hit])
         return True

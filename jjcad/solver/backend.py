@@ -94,6 +94,8 @@ GEOMETRIC_TYPES = (  # constraints without a value
     "tangent", "concentric", "midpoint", "collinear", "symmetric",
     # chunk 4: an ellipse's half-axis line ends held on it, and the composites (spike C)
     "ellipse_major", "ellipse_minor", "polygon", "slot_arc",
+    # chunk 4 item 11: G2 between a spline's end and a line or an arc (spike E; departure 19)
+    "curvature",
 )
 DIMENSION_TYPES = ("distance", "radius", "diameter", "angle", "distance_x", "distance_y", "sweep")
 CONSTRAINT_TYPES = GEOMETRIC_TYPES + DIMENSION_TYPES

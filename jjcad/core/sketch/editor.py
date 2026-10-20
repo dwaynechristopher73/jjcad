@@ -99,6 +99,8 @@ class SketchEditor:
         self._listeners: list[Callable[[str], None]] = []
         self._snap_context: SnapContext | None = None
         self.snap_context_builds = 0  # how often the snap tables were built (once per commit; the tests read it)
+        self.combs: set[str] = set()  # splines showing their curvature comb (display only, departure 29)
+        self.handle_hit: tuple[str, str] | None = None  # the spline handle a right-click landed on: (spline, t0/t1/k0/k1)
         session.subscribe(self._on_session_event)
         self._refresh_regions()
 
@@ -725,12 +727,60 @@ class SketchEditor:
             raise SketchError(f"There is no dimension {dimension_id} in this sketch")
         return offset_for_text(self.sketch, dimension, text)
 
+    # -- splines (chunk 4 item 11; reference 5.8) ----------------------------------------------
+    def selected_splines(self) -> list[str]:
+        return [i for i in self.selection if getattr(self.sketch.entities.get(i), "type", "") == "spline"]
+
+    def _spline_edit(self, label: str, change: Callable[[], Any]) -> bool:
+        """One undoable spline edit; a plain refusal leaves the sketch as it was."""
+        try:
+            change()
+        except SketchError as exc:
+            self.revert()
+            self.message = str(exc)
+            self.notify("message")
+            return False
+        report = self.commit(label)
+        if report.status in ("failed", "degenerate"):
+            self.notify("message")
+            return False
+        return True
+
+    def set_spline_closed(self, spline_id: str, closed: bool) -> bool:
+        from jjcad.core.sketch.curve_types import set_spline_closed
+
+        return self._spline_edit("Close Spline" if closed else "Open Spline", lambda: set_spline_closed(self.sketch, spline_id, closed))
+
+    def insert_fit_point(self, spline_id: str, at: tuple[float, float]) -> bool:
+        from jjcad.core.sketch.curve_types import insert_fit_point
+
+        return self._spline_edit("Insert Fit Point", lambda: insert_fit_point(self.sketch, spline_id, at))
+
+    def set_curvature_handle(self, spline_id: str, end: int, active: bool) -> bool:
+        from jjcad.core.sketch.curve_types import set_curvature_handle
+
+        label = "Activate Curvature Handle" if active else "Deactivate Curvature Handle"
+        return self._spline_edit(label, lambda: set_curvature_handle(self.sketch, spline_id, end, active))
+
+    def toggle_comb(self, spline_id: str) -> bool:
+        """Toggle Curvature Display (5.8): the comb is display state, not part of the file."""
+        if spline_id in self.combs:
+            self.combs.discard(spline_id)
+        else:
+            self.combs.add(spline_id)
+        self.notify("sketch")
+        return spline_id in self.combs
+
     def begin_drag(self, item: str, point: tuple[float, float]) -> DragSession:
-        """Start dragging ``item`` (an entity ID or a point reference) from
-        ``point`` in sketch coordinates. The working copy is edited on every
-        ``drag_to`` and committed once by ``end_drag``."""
+        """Start dragging ``item`` (an entity ID, a point reference or a
+        spline handle ``<id>#t0``) from ``point`` in sketch coordinates. The
+        working copy is edited on every ``drag_to`` and committed once by
+        ``end_drag``."""
         if self.tool is not None:
             raise SketchError("Finish the running tool before dragging geometry")
+        if "#" in item and item.split("#", 1)[0] in self.sketch.entities:
+            self.drag = DragSession(self.sketch, item, point)
+            return self.drag
         if not self.is_selectable(item) or item in self.sketch.constraints or item.startswith("profile:"):
             raise SketchError("Only sketch geometry and dimension text can be dragged")
         self.drag = DragSession(self.sketch, item, point)
