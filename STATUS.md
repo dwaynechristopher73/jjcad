@@ -354,6 +354,7 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 | 9 Arcs: 3-Point, Center Point, Tangent; the `sweep` dimension's drawing | done (decisions below); local run 1065 passed in 208.22 s | `18886ae` |
 | Review finding: Center Rectangle's centre coincidents had no badges (session 3, step 0) | done (below) | (this commit) |
 | 10 Polygon (three modes, the Sides count box, one composite badge), Slot (five modes), Ellipse (half-axis lines) | done (decisions below); local run 1081 passed | (this commit) |
+| Run 152 fix: a constraint test read a toolbar button scrolled out of view | done (red-run fix, below) | (this commit) |
 | 11 to 13 (session 3) | not started | |
 | 14 to 16 (session 4) | not started | |
 
@@ -389,6 +390,9 @@ Build order approved by Dwayne on 2026-10-19 with three corrections, recorded in
 - Run 148 (39346616511, `403988f`, item 8), attempt 1, green, 1054 passed in 712.02 s.
 - Run 149 (39347995167, `18886ae`, item 9), attempt 1, green, 1065 passed in 769.45 s.
 - Session 2b's only red run was 146 (above). The run on the session 2b hand-off commit (`STATUS.md` and `CLAUDE.md` only) follows it; session 3 checks it first.
+- Run 150 (39349473764, `ad4d0ca`, the session 2b hand-off, docs only), attempt 1, green, 1065 passed in 562.52 s (checked by session 3 before its first push).
+- **Session 3.** Run 151 (39390152056, `e712b5c`, the Center Rectangle review finding), attempt 1, green, 1066 passed in 777.94 s.
+- Run 152 (39393773682, `e76eb21`, item 10), attempt 1, **red**: 1080 passed, 1 failed, `test_constraints_panel_horizontal_vertical_tool_stays_active_and_takes_the_nearer_axis`. Cause (from `gh run view 39393773682 --log-failed`): no assertion failed; the test failed on Qt warnings, `QImage::pixelColor: coordinate (1156,85) out of range` and on down the column. Item 10's three Create buttons (Polygon, Ellipse, Slot) made the Sketch tab's row wider, so on the runner's smaller screen the Constraints panel's first button, Horizontal/Vertical, starts out past the row's viewport (the row scrolls by design, `test_toolbar_overflow`), and the test read its pixels from outside the window grab. Reproduced here with `JJCAD_TEST_SCREEN=1024x728`. A test fault (it assumed the button was in view without scrolling), not an app defect: the button is reachable by the row's scroll bar. Fixed in the next commit: the test's `constraint_button` scrolls the row with real clicks on the scroll bar until the button lies inside the viewport. Item 10's own UI tests had been run at 1024x728, but not the older tests its wider row affects; from now on the whole UI suite is run at `JJCAD_TEST_SCREEN=1024x728` before a commit that changes the toolbar (296 passed there after the fix).
 
 ### Chunk 4 decisions (session 1)
 

@@ -15,6 +15,7 @@ import re
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QApplication
 
 from tests.ui.sketch.conftest import (
     full_status,
@@ -46,8 +47,25 @@ def is_fix_green(rgb) -> bool:
 
 
 def constraint_button(window, type_name: str):
+    """The Constraints panel's button, scrolled into view first by real clicks on the row's scroll
+    bar when the row overflows a small screen (run 152: on the runner the Sketch tab's row is wider
+    than the window since item 10's three Create buttons, and the H/V button started out clipped)."""
+    from PySide6.QtTest import QTest
+
     row = window.region("toolbar").panel_row("sketch")
-    return row.button(f"sketch.constraint.{type_name}")
+    button = row.button(f"sketch.constraint.{type_name}")
+    if button is None:
+        return None
+    bar = row.scroll.horizontalScrollBar()
+    viewport = row.scroll.viewport()
+    for _ in range(40):
+        left = button.mapTo(viewport, QPoint(0, 0)).x()
+        if 0 <= left and left + button.width() <= viewport.width():
+            break
+        step = QPoint(bar.width() - 3, bar.height() // 2) if left + button.width() > viewport.width() else QPoint(3, bar.height() // 2)
+        QTest.mouseClick(bar, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, step)  # the arrow at that end
+        QApplication.instance().processEvents()
+    return button
 
 
 def _rgb(c) -> tuple[int, int, int]:
