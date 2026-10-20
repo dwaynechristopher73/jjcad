@@ -439,13 +439,24 @@ class SketchPainter:
 
     # -- spline handles and the curvature comb (chunk 4 item 11; reference 5.8) ------------------
     def handles(self, editor) -> list[tuple[str, str, tuple[float, float], tuple[float, float]]]:
-        """The handles drawn now: every selected open spline's (no tool running): (spline, name, from, to)."""
+        """The handles drawn now (no tool running): every selected open spline's end handles and
+        every selected fit point's tangent handle (departure 25 as changed): (spline, name, from, to)."""
         if editor is None or editor.tool is not None:
             return []
-        out = []
+        out, seen = [], set()
         for spline_id in editor.selected_splines():
             for name, a, b, _pole in spline_handles(editor.sketch.entities[spline_id]):
                 out.append((spline_id, name, a, b))
+                seen.add((spline_id, name))
+        for item in editor.selection:
+            owner, _, role = item.partition(".")
+            entity = editor.sketch.entities.get(owner)
+            if getattr(entity, "type", "") != "spline" or not (role.startswith("p") and role[1:].isdigit()):
+                continue
+            for name, a, b, _pole in spline_handles(entity, (int(role[1:]),), ends=False):
+                if (owner, name) not in seen:
+                    out.append((owner, name, a, b))
+                    seen.add((owner, name))
         return out
 
     def _paint_handles(self, painter, editor) -> None:
@@ -459,7 +470,7 @@ class SketchPainter:
             pa, pb = self.to_screen(editor.plane, *a), self.to_screen(editor.plane, *b)
             painter.drawLine(pa, pb)
             painter.setBrush(colour)
-            if name.startswith("t"):  # a tangent handle ends in a filled square
+            if name[0] in "tf":  # a tangent handle (an end's or a fit point's) ends in a filled square
                 painter.drawRect(QRectF(pb.x() - HANDLE_SIZE / 2, pb.y() - HANDLE_SIZE / 2, HANDLE_SIZE, HANDLE_SIZE))
             else:  # a curvature handle ends in a filled diamond
                 path = QPainterPath(QPointF(pb.x(), pb.y() - HANDLE_SIZE / 2 - 1))

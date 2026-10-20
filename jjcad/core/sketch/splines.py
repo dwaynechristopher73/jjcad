@@ -11,6 +11,7 @@ intersections.
 
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass
 
@@ -148,6 +149,51 @@ def insert_end_knot(poles, knots, mults, degree: int, params: list[float], at_st
         [curve.Knot(i) for i in range(1, curve.NbKnots() + 1)],
         [curve.Multiplicity(i) for i in range(1, curve.NbKnots() + 1)],
     )
+
+
+def knot_index(knots, u: float) -> int | None:
+    """The index of the knot at parameter ``u`` (a fit point's), or None."""
+    return next((i for i, k in enumerate(knots) if abs(k - u) <= 1e-9 * max(1.0, abs(u))), None)
+
+
+@functools.lru_cache(maxsize=256)
+def _tangent_knot(poles: tuple, knots: tuple, mults: tuple, degree: int, periodic: bool, u: float):
+    curve = curve2d(poles, knots, mults, degree, periodic)
+    i = knot_index(knots, u)
+    if i is None:
+        raise ValueError(f"no knot at the fit point's parameter {u}")
+    if mults[i] < degree - 1:
+        curve.InsertKnot(float(knots[i]), degree - 1, 1e-9)  # raised to (not by) degree - 1: OCCT's Add is False
+    from OCP.gp import gp_Pnt2d
+
+    at = curve.Value(float(u))
+    pair = []
+    for j in range(1, curve.NbPoles() + 1):  # the poles the point depends on: moving any other leaves it where it is
+        moved = curve.Copy()
+        p = moved.Pole(j)
+        moved.SetPole(j, gp_Pnt2d(p.X() + 1.0, p.Y()))
+        if moved.Value(float(u)).Distance(at) > 1e-9:
+            pair.append(j - 1)
+    return (
+        tuple((curve.Pole(j).X(), curve.Pole(j).Y()) for j in range(1, curve.NbPoles() + 1)),
+        tuple(curve.Knot(j) for j in range(1, curve.NbKnots() + 1)),
+        tuple(curve.Multiplicity(j) for j in range(1, curve.NbKnots() + 1)),
+        tuple(pair),
+    )
+
+
+def tangent_knot(poles, knots, mults, degree: int, periodic: bool, u: float):
+    """The same curve with the knot at ``u`` (a fit point's parameter)
+    raised to multiplicity ``degree - 1``, so the curve is C1 there and the
+    point depends on two poles only, the segment between them its tangent
+    handle (reference 5.8; departures 25 and 31): ``(poles, knots, mults,
+    (j, k))``. The shape is unchanged (session 3c spike: 1.4e-14 mm); a
+    knot already that high (a closed spline's first fit point) is kept."""
+    out = _tangent_knot(tuple(map(tuple, poles)), tuple(knots), tuple(mults), int(degree), bool(periodic), float(u))
+    poles2, knots2, mults2, pair = out
+    if len(pair) != 2:
+        raise ValueError(f"the fit point at {u} depends on {len(pair)} poles, not two")
+    return [tuple(p) for p in poles2], list(knots2), list(mults2), pair
 
 
 def curvature_end_factor(knots, mults, at_start: bool) -> float:

@@ -24,6 +24,7 @@ from jjcad.core.sketch.curve_types import (
     curvature_handles,
     insert_fit_point,
     make_spline,
+    raise_fit_knot,
     set_curvature_handle,
     set_spline_closed,
     spline_handles,
@@ -194,6 +195,48 @@ def test_dragging_a_tangent_handle_moves_its_pole_and_holds_every_fit_point():
     assert flat(e.fit) == pytest.approx(flat(FIT), abs=1e-9)
     assert e.poles[1] == pytest.approx((pole[0] + 2.0, pole[1] + 6.0), abs=1e-6)
     assert samples(sketch, spline.id)[0] == pytest.approx(FIT[0], abs=1e-9)
+
+
+LOOP = [(-30.0, -15.0), (20.0, -15.0), (25.0, 15.0), (-25.0, 18.0)]
+
+
+@pytest.mark.parametrize("closed, index", [(False, 1), (False, 2), (True, 2)], ids=["open-p1", "open-p2", "closed-p2"])
+def test_a_fit_points_handle_raises_its_knot_without_moving_the_curve_and_a_drag_turns_it_there(closed, index):
+    """Departures 25 (as changed on 2026-10-20) and 31: the handle runs through the fit point
+    between the two poles it depends on; the first drag raises its knot (shape unchanged, two more
+    degrees of freedom) and turns the curve at the point with every fit point held."""
+    sketch = Sketch()
+    fit = LOOP if closed else FIT
+    spline = make_spline(sketch, fit, closed)
+    shape = samples(sketch, spline.id)
+    dof = solve_sketch(sketch).dof
+    (name_a, p, a, _ja), (name_b, _p, b, jb) = spline_handles(spline, (index,), ends=False)
+    assert (name_a, name_b) == (f"f{index}a", f"f{index}b") and p == fit[index]
+    cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    assert cross == pytest.approx(0.0, abs=1e-9)  # the fit point lies on the handle, between its ends
+    assert 0.0 < math.dist(a, p) < math.dist(a, b)
+    assert raise_fit_knot(spline, index) and not raise_fit_knot(spline, index)
+    assert flat(samples(sketch, spline.id)) == pytest.approx(flat(shape), abs=1e-9)
+    assert spline.poles[jb] == pytest.approx(b, abs=1e-9)
+    assert solve_sketch(sketch).dof == dof + 2
+    target = (b[0] - 2.0, b[1] + 5.0)
+    drag = DragSession(sketch, f"{spline.id}#{name_b}", b)
+    assert drag.move_to(target)
+    e = sketch.entities[spline.id]
+    assert flat(e.fit) == pytest.approx(flat(fit), abs=1e-9)
+    c = curve_of(sketch, spline.id)
+    d = c.DN(e.params[index], 1)
+    aim = (target[0] - p[0], target[1] - p[1])
+    assert (d.X() * aim[1] - d.Y() * aim[0]) / (math.hypot(d.X(), d.Y()) * math.hypot(*aim)) == pytest.approx(0.0, abs=1e-6)
+    assert d.X() * aim[0] + d.Y() * aim[1] > 0  # the curve now leaves the point towards the dropped end
+
+
+def test_a_closed_splines_first_fit_point_has_its_handle_without_a_new_knot():
+    sketch = Sketch()
+    spline = make_spline(sketch, LOOP, True)
+    assert [h[0] for h in spline_handles(spline, (0,), ends=False)] == ["f0a", "f0b"]
+    assert not raise_fit_knot(spline, 0)  # OCCT's periodic interpolation is already C1 there (session 3c spike)
+    assert [h[0] for h in spline_handles(make_spline(sketch, FIT), (0, 3), ends=False)] == ["t0", "t1"]  # an open end's handle is its end handle
 
 
 def test_a_spline_started_along_a_line_leaves_in_its_direction():

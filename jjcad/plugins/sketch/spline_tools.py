@@ -290,8 +290,8 @@ def _handle(session):
         return None
     spline_id, name = editor.handle_hit
     entity = editor.sketch.entities.get(spline_id)
-    if entity is None or entity.type != "spline" or entity.closed:
-        return None
+    if entity is None or entity.type != "spline" or entity.closed or name[0] not in "tk":
+        return None  # a fit point's handle has no right-click entries (departure 31)
     return editor, spline_id, int(name[1])
 
 

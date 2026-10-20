@@ -102,7 +102,7 @@ def _spline_out(backend, e: Spline) -> None:
 
 
 SPLINE = EntitySpec(
-    "spline", "S", Spline, (), lambda e: 2 * len(e.poles), _spline_from,  # 2N + 4 open, 2N + 2 closed; + 2 per curvature handle
+    "spline", "S", Spline, (), lambda e: 2 * len(e.poles), _spline_from,  # 2N + 4 open, 2N + 2 closed; + 2 per curvature handle or dragged fit point handle
     add_to_solver=lambda backend, e: backend.add_spline(e.id, e.fit, e.params, e.knots, e.mults, e.poles, e.degree, e.closed),
     read_from_solver=_spline_out, sample=lambda e: splines.sample(_spline_curve(e), len(e.knots)),
     make_edge=lambda e, plane: _edge_from_curve2d(_spline_curve(e), plane), curve2d=_spline_curve,
@@ -216,11 +216,7 @@ def set_curvature_handle(sketch, spline_id: str, end: int, active: bool) -> None
         e.poles, e.knots, e.mults = splines.insert_end_knot(e.poles, e.knots, e.mults, e.degree, e.params, end == 1)
 
 
-def spline_handles(e: Spline) -> list[tuple[str, tuple[float, float], tuple[float, float], int]]:
-    """An open spline's handles (reference 5.8; departure 25): ``(name,
-    from, to, pole index)``; ``t0``/``t1`` the tangent handles from each end
-    to the next pole, ``k0``/``k1`` an active curvature handle from there to
-    the third pole. Dragging a handle's end moves that pole."""
+def _end_handles(e: Spline) -> list[tuple[str, tuple[float, float], tuple[float, float], int]]:
     if e.closed or len(e.poles) < 3:
         return []
     n = len(e.poles)
@@ -231,6 +227,54 @@ def spline_handles(e: Spline) -> list[tuple[str, tuple[float, float], tuple[floa
     if k1:
         out.append(("k1", e.poles[-2], e.poles[-3], n - 3))
     return out
+
+
+def _fit_handle(e: Spline, i: int) -> list[tuple[str, tuple[float, float], tuple[float, float], int]]:
+    """Fit point ``i``'s tangent handle (departures 25 and 31): from the
+    point to each of the two poles it depends on once its knot is raised
+    (``tangent_knot``), named ``f<i>a`` and ``f<i>b``; the pole indices are
+    those of the raised curve, which ``raise_fit_knot`` makes the spline's."""
+    poles, _knots, _mults, (j, k) = splines.tangent_knot(e.poles, e.knots, e.mults, e.degree, e.closed, e.params[i])
+    point = e.fit[i]
+    return [(f"f{i}a", point, poles[j], j), (f"f{i}b", point, poles[k], k)]
+
+
+def spline_handles(e: Spline, fit_points: tuple[int, ...] = (), ends: bool = True) -> list[tuple[str, tuple[float, float], tuple[float, float], int]]:
+    """A spline's handles (reference 5.8; departure 25 as changed on
+    2026-10-20): ``(name, from, to, pole index)``. With ``ends``, an open
+    spline's ``t0``/``t1`` tangent handles from each end to the next pole and
+    ``k0``/``k1`` an active curvature handle from there to the third pole;
+    for each fit point in ``fit_points`` (a clicked one) its own tangent
+    handle, which at an open spline's end is that end's handles. Dragging a
+    handle's end moves that pole."""
+    out = _end_handles(e) if ends else []
+    last = len(e.fit) - 1
+    for i in fit_points:
+        if not 0 <= i <= last:
+            continue
+        if not e.closed and i in (0, last):
+            if not ends:
+                out += [h for h in _end_handles(e) if h[0][1] == ("0" if i == 0 else "1")]
+            continue
+        out += _fit_handle(e, i)
+    return out
+
+
+def handle_of(e: Spline, name: str) -> tuple[str, tuple[float, float], tuple[float, float], int] | None:
+    """The handle ``name`` (``t0``, ``k1``, ``f2b``...) of ``e``, or None."""
+    fit = (int(name[1:-1]),) if name.startswith("f") and name[1:-1].isdigit() else ()
+    return next((h for h in spline_handles(e, fit) if h[0] == name), None)
+
+
+def raise_fit_knot(e: Spline, i: int) -> bool:
+    """Before fit point ``i``'s handle is first dragged: the knot at its
+    parameter is raised (``splines.tangent_knot``; shape unchanged, one more
+    pole, two more degrees of freedom). Returns True when the curve changed."""
+    poles, knots, mults, _pair = splines.tangent_knot(e.poles, e.knots, e.mults, e.degree, e.closed, e.params[i])
+    if mults == list(e.mults) and len(knots) == len(e.knots):
+        return False
+    e.poles, e.knots, e.mults = poles, knots, mults
+    return True
 
 
 # ---------------------------------------------------------------------------- control-point B-spline

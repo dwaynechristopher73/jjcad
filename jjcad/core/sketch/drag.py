@@ -52,12 +52,12 @@ class DragSession:
         entity = sketch.entities.get(item)
         if "#" in item:
             # a spline's handle end (reference 5.8): its pole follows the cursor and every fit point
-            # is held, so the curve turns at the end and still passes through its fit points
-            from jjcad.core.sketch.curve_types import spline_handles
+            # is held, so the curve turns at the end (or at a fit point) and still passes through its fit points
+            from jjcad.core.sketch.curve_types import handle_of
 
             spline_id, name = item.split("#", 1)
             spline = sketch.entities[spline_id]
-            handle = next((h for h in spline_handles(spline) if h[0] == name), None)
+            handle = handle_of(spline, name)
             if handle is None:
                 raise ValueError(f"{spline_id} has no handle {name}")
             self.points[f"{spline_id}.pole{handle[3]}"] = handle[2]

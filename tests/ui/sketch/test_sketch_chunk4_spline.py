@@ -293,6 +293,105 @@ def test_a_selected_spline_shows_end_handles_and_dragging_one_turns_its_end(wind
     assert curve_drawn(window, canvas, session, spline) >= 0.9
 
 
+def expected_fit_handle(spline, i: int) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Where fit point ``i``'s tangent handle ends lie, found here on its own: the curve with the
+    knot at the point's parameter raised to two (shape unchanged), then the two poles the point
+    depends on (moving any other leaves the point where it is)."""
+    from OCP.gp import gp_Pnt2d
+
+    c = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, spline.closed)
+    u = spline.params[i]
+    c.InsertKnot(u, 2, 1e-9)
+    p = c.Value(u)
+    ends = []
+    for j in range(1, c.NbPoles() + 1):
+        moved = c.Copy()
+        q = moved.Pole(j)
+        moved.SetPole(j, gp_Pnt2d(q.X() + 1.0, q.Y()))
+        if moved.Value(u).Distance(p) > 1e-9:
+            ends.append((q.X(), q.Y()))
+    assert len(ends) == 2, ends
+    return ends[0], ends[1]
+
+
+def tangent_angle(spline, i: int) -> float:
+    c = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, spline.closed)
+    d = c.DN(spline.params[i], 1)
+    return math.degrees(math.atan2(d.Y(), d.X()))
+
+
+def is_amber_line(rgb) -> bool:
+    """The handle's 1.5 px line in amber's hue: a line between pixel rows is antialiased to about
+    three quarters amber on the dark canvas (measured (190, 160, 77) against amber (240, 200, 90))."""
+    r, g, b = rgb
+    return r >= 150 and r >= g and r - b >= 80 and g - b >= 50
+
+
+def amber_along(image, ratio, canvas, session, a, b, samples: int = 8) -> float:
+    pts = [(a[0] + (b[0] - a[0]) * k / samples, a[1] + (b[1] - a[1]) * k / samples) for k in range(1, samples)]
+    return sum(has_colour_near(image, ratio, at(canvas, session, *p), is_amber_line, radius=2) for p in pts) / len(pts)
+
+
+@pytest.mark.parametrize("closed", [False, True], ids=["open", "closed"])
+def test_a_clicked_fit_point_shows_its_tangent_handle_and_dragging_it_turns_the_curve_there(window, canvas, session, qtbot, closed):
+    """Departure 25 as changed on 2026-10-20: a fit point that is clicked shows its own tangent
+    handle, at any fit point, closed splines included; dragging the handle's end turns the curve
+    at that point while it still passes through every fit point."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    if closed:
+        loop = [(-35.0, -15.0), (5.0, -22.0), (35.0, -5.0), (20.0, 20.0), (-25.0, 18.0)]
+        start_spline(window, canvas, session, qtbot)
+        for p in loop:
+            click(qtbot, canvas, at(canvas, session, *p))
+        click(qtbot, canvas, at(canvas, session, *loop[0]))  # closes it
+        key(qtbot, window, Qt.Key.Key_Escape)
+        move_to(canvas, away(canvas, session))
+        settle(qtbot, canvas)
+        index = 2
+    else:
+        draw_spline(window, canvas, session, qtbot, [(-40.0, -10.0), (-20.0, 14.0), (0.0, -8.0), (20.0, 14.0), (40.0, -5.0)])
+        index = 2
+    (spline,) = splines_of(session)
+    assert spline.closed == closed and len(spline.fit) >= 4
+    a, b = expected_fit_handle(spline, index)
+    point = spline.fit[index]
+    select(qtbot, canvas, session, spline)
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert amber_along(image, ratio, canvas, session, point, b) == 0  # no handle there while only the spline is selected
+    click(qtbot, canvas, at(canvas, session, *point))  # click the fit point
+    assert editor(session).selection == [f"{spline.id}.p{index}"]
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    for end in (a, b):
+        assert has_colour_near(image, ratio, at(canvas, session, *end), is_handle_amber, radius=3), end
+        assert amber_along(image, ratio, canvas, session, point, end) >= 0.8
+    # drag the handle's end round the fit point: the curve turns there and keeps every fit point
+    before = tangent_angle(spline, index)
+    fit = list(spline.fit)
+    r = math.dist(point, b)
+    turn = math.atan2(b[1] - point[1], b[0] - point[0]) + math.radians(30.0)
+    target = (point[0] + r * math.cos(turn), point[1] + r * math.sin(turn))
+    drag(qtbot, canvas, at(canvas, session, *b), at(canvas, session, *target), steps=6)
+    (spline,) = splines_of(session)
+    assert all(math.dist(p, q) < 1e-6 for p, q in zip(spline.fit, fit))
+    c = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, spline.closed)
+    for u, p in zip(spline.params, spline.fit):
+        assert math.dist((c.Value(u).X(), c.Value(u).Y()), p) < 1e-6  # still through every fit point
+    after = tangent_angle(spline, index)
+    assert abs((after - before + 180.0) % 360.0 - 180.0) > 15.0  # the curve turned at the point
+    aim = math.degrees(math.atan2(target[1] - point[1], target[0] - point[0]))
+    assert abs((after - aim + 180.0) % 360.0 - 180.0) < 2.0  # towards where the handle's end was dropped (whole-pixel drag)
+    assert editor(session).selection == [f"{spline.id}.p{index}"]
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, *target), is_handle_amber, radius=3)
+    assert curve_drawn(window, canvas, session, spline) >= 0.9
+
+
 def test_close_open_and_insert_fit_point_from_the_right_click_list(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_spline(window, canvas, session, qtbot)

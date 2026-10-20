@@ -199,7 +199,7 @@ Centre → first-axis endpoint (length, Tab, angle) → a point on the ellipse o
 | Control Point | optionally set degree 5 (default) or 3 in the palette; click control polygon points | green check; Enter ends |
 
 - Esc in the Spline tool cancels the spline in progress, the whole spline, and exits; Enter and the green check keep it. Source: an Autodesk staff answer in the forums.autodesk.com thread "Sketching bug: Escape and Return behave differently for Lines and Splines" (Esc "cancels the last creation", which for a spline is the whole spline); recorded 2026-10-20 from Dwayne's review (help itself names only the check and Enter).
-- Fit-point splines get tangent and curvature handles on selection (drag the handle ends); control-point splines have none.
+- Fit-point splines get tangent and curvature handles on selection (drag the handle ends); control-point splines have none. The Fusion API exposes a tangent handle per fit point (`SketchFittedSpline.getTangentHandle`); JJ CAD shows a fit point's handle when that fit point is clicked (Dwayne's review, 2026-10-20; plan departures 25 and 31).
 - Right-click on a spline: Open/Close Spline (fit point), Insert Spline Fit Point, Insert Spline Control Point, Toggle Curvature Display (comb) with density and scale settings; right-click a handle: Activate/Deactivate Curvature Handle.
 - Degree cannot exceed points − 1; a degree-5 spline finished after 4 points is degree 3. Changing degree adds or removes control points.
 - Start a spline by press-dragging from a line/arc endpoint: tangent constraint forms when the spline completes.

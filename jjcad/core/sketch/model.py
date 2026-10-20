@@ -218,7 +218,9 @@ class Spline(Entity):
     was made, each fit point held on it at its chord-length parameter
     (spike B, form 2): an open spline has 2N + 4 degrees of freedom (the
     free tangent at each end), a closed one 2N + 2. ``poles`` is the solved
-    curve; the knots and parameters stay as made."""
+    curve; the knots and parameters stay as made, except that a curvature
+    handle or a dragged fit point handle adds a knot (two more degrees of
+    freedom each; departures 26 and 31)."""
 
     fit: list[tuple[float, float]] = field(default_factory=list)
     closed: bool = False

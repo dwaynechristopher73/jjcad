@@ -91,6 +91,7 @@ class SketchEditor:
         self.selection: list[str] = []  # entity IDs, point references and constraint IDs
         self.hover: str | None = None  # the item under the cursor with no tool running
         self.drag: DragSession | None = None  # the direct drag in progress (reference 6.9)
+        self._drag_raised = False  # the drag raised a fit point's knot in the working copy (departure 31)
         self.saved_camera: Any = None  # restored on Finish when Auto look at sketch is on
         self.message: str = ""  # the last plain-English message for the status bar
         self.linetype: str = "normal"  # for new geometry (the palette's Linetype, 2.1)
@@ -100,7 +101,7 @@ class SketchEditor:
         self._snap_context: SnapContext | None = None
         self.snap_context_builds = 0  # how often the snap tables were built (once per commit; the tests read it)
         self.combs: set[str] = set()  # splines showing their curvature comb (display only, departure 29)
-        self.handle_hit: tuple[str, str] | None = None  # the spline handle a right-click landed on: (spline, t0/t1/k0/k1)
+        self.handle_hit: tuple[str, str] | None = None  # the spline handle a right-click landed on: (spline, t0/t1/k0/k1/f<i>a/f<i>b)
         session.subscribe(self._on_session_event)
         self._refresh_regions()
 
@@ -778,7 +779,14 @@ class SketchEditor:
         ``end_drag``."""
         if self.tool is not None:
             raise SketchError("Finish the running tool before dragging geometry")
+        self._drag_raised = False
         if "#" in item and item.split("#", 1)[0] in self.sketch.entities:
+            spline_id, name = item.split("#", 1)
+            if name.startswith("f") and name[1:-1].isdigit():
+                # a fit point's handle (departures 25 and 31): its knot is raised first (shape unchanged)
+                from jjcad.core.sketch.curve_types import raise_fit_knot
+
+                self._drag_raised = raise_fit_knot(self.sketch.entities[spline_id], int(name[1:-1]))
             self.drag = DragSession(self.sketch, item, point)
             return self.drag
         if not self.is_selectable(item) or item in self.sketch.constraints or item.startswith("profile:"):
@@ -801,6 +809,8 @@ class SketchEditor:
         the geometry did not move."""
         drag, self.drag = self.drag, None
         if drag is None or not drag.moved:
+            if drag is not None and self._drag_raised:
+                self.revert()  # a fit point's handle pressed but not moved: its raised knot goes too
             return None
         return self.commit("Drag")
 
