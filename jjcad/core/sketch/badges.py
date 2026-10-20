@@ -5,7 +5,12 @@ constrains: one per member for Equal, Parallel, Perpendicular, Collinear,
 Tangent (near the tangent point) and Symmetry (plus one on the axis), one
 at the point for a point-on-curve Coincident and a Midpoint, one near the
 shared centre for Concentric. Point-to-point Coincident and Fix have none
-(14.9, 9.2: fixed geometry turns green instead).
+(14.9, 9.2: fixed geometry turns green instead). Chunk 4 item 10: the
+polygon composite has one badge at its centre point (U14; a hexagon
+outline, departure 20), the curved slot's composite one on its path arc (a
+slot outline, departure 21), and an ellipse's half-axis alignment shows the
+point-on-curve coincident badge at the half-axis line's outer end
+(departure 22).
 
 ``badge_anchors`` gives, for every badge, the sketch point it belongs to
 and a pixel offset (perpendicular to the curve, so the badge sits beside
@@ -40,6 +45,7 @@ BADGE_OF = {
     "horizontal": "hv", "vertical": "hv", "coincident": "coincident", "tangent": "tangent", "equal": "equal",
     "parallel": "parallel", "perpendicular": "perpendicular", "fix": "", "midpoint": "midpoint",
     "concentric": "concentric", "collinear": "collinear", "symmetric": "symmetric",
+    "polygon": "polygon", "slot_arc": "slot", "ellipse_major": "coincident", "ellipse_minor": "coincident",
 }
 # every pictogram the painter draws: the badges, plus the padlock Fix shows at the cursor (9.1)
 BADGE_NAMES = frozenset(name for name in BADGE_OF.values() if name) | {"fix"}
@@ -199,6 +205,15 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
             point = refs[0] if sketch.is_point_ref(refs[0]) else refs[1]
             at, direction = _point_anchor(sketch, point)
             place(constraint.id, badge, point, at, direction)
+        elif kind == "polygon":  # one badge for the composite, at its centre point (U14)
+            at, direction = _point_anchor(sketch, refs[0])
+            place(constraint.id, badge, refs[0], at, direction)
+        elif kind == "slot_arc":  # one badge for the curved slot's composite, on its path arc
+            at, direction = _curve_anchor(sketch, refs[0])
+            place(constraint.id, badge, refs[0], at, direction)
+        elif kind in ("ellipse_major", "ellipse_minor"):  # the half-axis end held on the ellipse
+            at, direction = _point_anchor(sketch, refs[1])
+            place(constraint.id, badge, refs[1], at, direction)
         elif kind == "midpoint":
             point = refs[0] if sketch.is_point_ref(refs[0]) else refs[1]
             line_id = refs[1] if point == refs[0] else refs[0]

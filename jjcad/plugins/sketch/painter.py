@@ -533,6 +533,14 @@ class SketchPainter:
             pen.setStyle(Qt.PenStyle.DashLine)
             painter.setPen(pen)
             painter.drawLine(QPointF(cx, cy - s), QPointF(cx, cy + s))
+        elif badge == "polygon":  # a hexagon outline (departure 20)
+            for i in range(7):
+                a = math.pi / 6 + i * math.pi / 3
+                p = QPointF(cx + s * math.cos(a), cy + s * math.sin(a))
+                path.moveTo(p) if i == 0 else path.lineTo(p)
+            painter.drawPath(path)
+        elif badge == "slot":  # a slot outline (departure 21)
+            painter.drawRoundedRect(QRectF(cx - s, cy - s * 0.5, 2 * s, s), s * 0.5, s * 0.5)
         else:
             painter.drawRect(QRectF(cx - s, cy - s, 2 * s, 2 * s))
         painter.setBrush(Qt.BrushStyle.NoBrush)

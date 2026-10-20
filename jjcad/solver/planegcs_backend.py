@@ -86,6 +86,8 @@ class PlaneGCSBackend:
         self._splines: dict[str, dict[str, Any]] = {}  # entity id -> poles, knots, mults, degree, periodic (splines and B-splines)
         self._point_sets: dict[str, list[str]] = {}  # entity id -> its point refs (an entity made of points only, such as text)
         self._zero_param: int | None = None  # a fixed 0, shared by the difference relations
+        self._slots: list[tuple[list[str], int]] = []  # curved slots: (path, outer, inner, start cap, end cap), the half-width parameter
+        self._slots_seated = False
         self._last_dof: int = 0
 
     # -- entities -------------------------------------------------------------
@@ -450,6 +452,7 @@ class PlaneGCSBackend:
         cx, cy, r, a0, a1 = 0, 1, 2, 3, 4
         w = s.add_param(self.arc(refs[3])[2])
         self._internal_params.append(w)
+        self._slots.append((list(refs), w))
         zero, half, full = self._zero(), self._constant(math.pi), self._constant(2 * math.pi)
         d = s.difference
         tags = [
@@ -791,8 +794,37 @@ class PlaneGCSBackend:
         result.seconds = time.perf_counter() - t0
         return result
 
+    def _seat_slots(self) -> None:
+        """Before the first solve, put each curved slot's outer, inner and cap
+        arcs exactly where its path arc and half-width say. A ``sweep``
+        dimension moves only the path before the solve; left at the old
+        sweep, the members' large residual was spread over the free centre
+        and a 45 to 300 degree change moved the whole slot about 50 mm. A slot
+        with a point pinned by a drag is left as it is."""
+        if self._slots_seated:
+            return
+        self._slots_seated = True
+        for refs, w_param in self._slots:
+            if any(self._is_point(p) and p in self._pinned for r in refs for p in (f"{r}.center", f"{r}.start", f"{r}.end")):
+                continue
+            cx, cy, radius, a0, a1 = self.arc(refs[0])
+            w = float(self._sketch.get_param(w_param))
+            if not 0.0 < w < radius:
+                continue
+            p0 = (cx + radius * math.cos(a0), cy + radius * math.sin(a0))
+            p1 = (cx + radius * math.cos(a1), cy + radius * math.sin(a1))
+            seats = ((refs[1], (cx, cy), radius + w, a0, a1), (refs[2], (cx, cy), radius - w, a0, a1),
+                     (refs[3], p0, w, a0 + math.pi, a0 + 2 * math.pi), (refs[4], p1, w, a1, a1 + math.pi))
+            for entity_id, (x, y), r, b0, b1 in seats:
+                params = self._params[entity_id]
+                for param, value in zip(params, (x, y, r, b0, b1)):
+                    self._sketch.set_param(param, float(value))
+                self.set_point(f"{entity_id}.start", x + r * math.cos(b0), y + r * math.sin(b0))
+                self.set_point(f"{entity_id}.end", x + r * math.cos(b1), y + r * math.sin(b1))
+
     def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S) -> SolveResult:
         self._realise_tangents()
+        self._seat_slots()
         t0 = time.perf_counter()
         if diagnose:
             diag = self._sketch.diagnose()

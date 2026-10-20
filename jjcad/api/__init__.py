@@ -107,7 +107,10 @@ Version history:
            ``register_tool_subtype(group, tool_id, label, order)`` puts a
            sketch tool in a sub-type group: the palette's Feature Options
            list the group while one of its tools runs and switch between
-           them (reference 2.1), and the Create panel's dropdowns offer them
+           them (reference 2.1), and the Create panel's dropdowns offer them;
+           a count field in ``ToolValueBoxes`` (``ValueField(unit="count",
+           dimension_type="")``: a whole number from 3 to 64, shown whole,
+           never a dimension; the polygon's Sides)
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

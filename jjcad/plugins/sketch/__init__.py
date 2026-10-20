@@ -24,6 +24,15 @@ from jjcad.plugins.sketch.painter import SketchPainter
 from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
+from jjcad.plugins.sketch.ellipse_tools import EllipseTool
+from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
+from jjcad.plugins.sketch.slot_tools import (
+    CenterPointArcSlotTool,
+    CenterPointSlotTool,
+    CenterToCenterSlotTool,
+    OverallSlotTool,
+    ThreePointArcSlotTool,
+)
 from jjcad.plugins.sketch.shape_tools import (
     CenterRectangleTool,
     PointTool,
@@ -51,6 +60,14 @@ SUBTYPES = (
     ("arc", "arc.3point", "sketch.arc", "3-Point Arc", "sketch-arc-3point", "Draw an arc from its two ends and a point on it", ThreePointArcTool),
     ("arc", "arc.center", "sketch.arc.center", "Center Point Arc", "sketch-arc-center", "Draw an arc from its centre and first end; the sweep follows the cursor", CenterPointArcTool),
     ("arc", "arc.tangent", "sketch.arc.tangent", "Tangent Arc", "sketch-arc-tangent", "Draw an arc leaving the end of a line or an arc along it", TangentArcTool),
+    ("polygon", "polygon.circumscribed", "sketch.polygon", "Circumscribed Polygon", "sketch-polygon-circumscribed", "Draw a regular polygon from its centre; the radius reaches the middle of a side", CircumscribedPolygonTool),
+    ("polygon", "polygon.inscribed", "sketch.polygon.inscribed", "Inscribed Polygon", "sketch-polygon-inscribed", "Draw a regular polygon from its centre; the radius reaches a corner", InscribedPolygonTool),
+    ("polygon", "polygon.edge", "sketch.polygon.edge", "Edge Polygon", "sketch-polygon-edge", "Draw a regular polygon from one side's two ends, then the side it goes", EdgePolygonTool),
+    ("slot", "slot.center_to_center", "sketch.slot", "Center to Center Slot", "sketch-slot-center-to-center", "Draw a slot from its two arc centres, then its width", CenterToCenterSlotTool),
+    ("slot", "slot.overall", "sketch.slot.overall", "Overall Slot", "sketch-slot-overall", "Draw a slot from its two outer ends, then its width", OverallSlotTool),
+    ("slot", "slot.center_point", "sketch.slot.center_point", "Center Point Slot", "sketch-slot-center-point", "Draw a slot from its centre and one arc centre, then its width", CenterPointSlotTool),
+    ("slot", "slot.3point_arc", "sketch.slot.3point_arc", "3-Point Arc Slot", "sketch-slot-3point-arc", "Draw a curved slot from its two end centres and a point on its arc, then its width", ThreePointArcSlotTool),
+    ("slot", "slot.center_point_arc", "sketch.slot.center_point_arc", "Center Point Arc Slot", "sketch-slot-center-point-arc", "Draw a curved slot from its arc centre and two end centres, then its width", CenterPointArcSlotTool),
 )
 NO_TOOL = "No sketch tool is running"
 
@@ -368,6 +385,8 @@ class SketchPlugin(Plugin):
                 ctx.register_sketch_tool(tool_id, command_id, cls)
             ctx.register_tool_subtype(group, tool_id, label, order)
         ctx.register_command("sketch.point", "Point", _tool_command("point"), "Sketch", icon="sketch-point", tooltip="Place sketch points; each click places one, Esc ends")
+        ctx.register_command("sketch.ellipse", "Ellipse", _tool_command("ellipse"), "Sketch", icon="sketch-ellipse", tooltip="Draw an ellipse from its centre, an axis end and a point on it")
+        ctx.register_sketch_tool("ellipse", "sketch.ellipse", EllipseTool)
         ctx.register_sketch_tool("point", "sketch.point", PointTool)
         # Sketch Dimension (D), reference 10.1: one smart tool; its overrides live in the
         # marking menu's context list while it is placing a dimension, and nowhere after (14.12).
@@ -414,8 +433,11 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.create", "sketch.rectangle", 1, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "rectangle"))
         ctx.add_to_panel("sketch.create", "sketch.circle", 2, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "circle"))
         ctx.add_to_panel("sketch.create", "sketch.arc", 3, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "arc"))
-        ctx.add_to_panel("sketch.create", "sketch.point", 4)
-        ctx.add_to_panel("sketch.create", "sketch.dimension", 5)
+        ctx.add_to_panel("sketch.create", "sketch.polygon", 4, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "polygon"))
+        ctx.add_to_panel("sketch.create", "sketch.ellipse", 5)
+        ctx.add_to_panel("sketch.create", "sketch.slot", 6, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "slot"))
+        ctx.add_to_panel("sketch.create", "sketch.point", 7)
+        ctx.add_to_panel("sketch.create", "sketch.dimension", 8)
         # Change Parameters (reference 10.5): the Sketch tab's Modify panel and the Solid tab's
         # Modify panel, since parameters belong to the document; a modeless right-dock region.
         ctx.register_command("parameters.change", "Change Parameters", change_parameters, "Modify", icon="parameters", tooltip="User and model parameters in a table: add, rename, edit expressions and comments", repeatable=False)

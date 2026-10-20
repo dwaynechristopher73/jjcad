@@ -213,13 +213,18 @@ class SketchTool:
         if self.last_event is not None and self.editor.tool is self:
             self.move(self.last_event)
 
-    def apply_snap(self, snap: Snap | None, point_ref: str, entity_id: str | None = None, anchor_ref: str | None = None) -> None:
+    def apply_snap(self, snap: Snap | None, point_ref: str, entity_id: str | None = None, anchor_ref: str | None = None,
+                   anchor_point: str | None = None) -> None:
         """Write the constraints a placement on ``snap`` stands for (``snap_constraints``):
-        a point-to-point coincident without a badge (14.9), the others with one."""
+        a point-to-point coincident without a badge (14.9), the others with one.
+        ``anchor_point`` is the point the query's free anchor (``ANCHOR``) became
+        once placed, so alignment with it writes the two-point form."""
         if snap is None:
             return
         sketch = self.editor.sketch
         for kind, refs in snap_constraints(snap, point_ref, entity_id, anchor_ref):
+            if anchor_point is not None:
+                refs = [anchor_point if r == ANCHOR else r for r in refs]
             if not all(r and (r in sketch.entities or sketch.is_point_ref(r)) for r in refs):
                 continue
             badge = not (kind == "coincident" and all(sketch.is_point_ref(r) for r in refs))
@@ -368,12 +373,16 @@ class SketchTool:
         the right side of the axis."""
         if self.boxes is None or not self.boxes.shown:
             return
+        self.add_typed_dimensions([(key, self.boxes.typed_value(key), text) for key, text in self.boxes.dimensioned()], targets)
+
+    def add_typed_dimensions(self, typed: list[tuple[str, float, str]], targets: dict[str, tuple[str, list[str], int, tuple[float, float]]]) -> None:
+        """``add_box_dimensions`` for values typed earlier (``typed``: key, value, text),
+        such as a staged tool's first boxes, already hidden at placement."""
         sketch = self.editor.sketch
-        for key, text in self.boxes.dimensioned():
+        for key, value, text in typed:
             if key not in targets:
                 continue
             kind, refs, quadrant, offset = targets[key]
-            value = self.boxes.typed_value(key)
             expr = text.strip()
             if kind == "angle":
                 value = value % 360.0

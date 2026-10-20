@@ -16,6 +16,11 @@ geometry free. Typed text is evaluated by the callable the tool supplies
 (an expression with the document's parameters and units) so ``30``,
 ``2 in`` and ``width / 2`` all work; the typed text itself becomes the
 dimension's expression.
+
+A **count field** (API 1.9, chunk 4 item 10: the polygon's Sides box) has
+``unit="count"`` and ``dimension_type=""``: it takes a whole number in
+``COUNT_RANGE`` (no unit, no expression), shows its live value as a whole
+number and never becomes a dimension.
 """
 
 from __future__ import annotations
@@ -25,14 +30,25 @@ from dataclasses import dataclass
 
 Evaluate = Callable[[str, "ValueField"], float]  # (text, field) -> millimetres or degrees; raises on bad text
 Format = Callable[[float, str], str]  # (value, unit) -> the text the box shows for a live value
+COUNT = "count"  # a field's unit for a whole number that is never a dimension (the polygon's Sides)
+COUNT_RANGE = (3, 64)  # the Sides a polygon takes (64: spike C's largest, 19 ms to solve and diagnose)
 
 
 @dataclass(frozen=True)
 class ValueField:
     key: str  # "length", "angle", "width", "height", "diameter", "radius"
     label: str  # the caption beside the box
-    unit: str = "mm"  # "mm" or "deg"
-    dimension_type: str = "distance"  # the dimension a typed value becomes (``check_value`` uses it too)
+    unit: str = "mm"  # "mm", "deg" or "count"
+    dimension_type: str = "distance"  # the dimension a typed value becomes (``check_value`` uses it too); "" for a count
+
+
+def read_count(text: str, label: str = "Sides") -> int:
+    """A count field's text as a whole number in ``COUNT_RANGE``; a plain-English error otherwise."""
+    low, high = COUNT_RANGE
+    stripped = text.strip()
+    if not stripped.isdigit() or not (low <= int(stripped) <= high):
+        raise ValueError(f"{label} takes a whole number from {low} to {high}")
+    return int(stripped)
 
 
 def _plain_format(value: float, _unit: str) -> str:
@@ -112,12 +128,16 @@ class ToolValueBoxes:
         if key in self.typed:
             return self.typed[key]
         if key in self.live:
-            return self.format(self.live[key], self.field(key).unit)
+            f = self.field(key)
+            return str(int(round(self.live[key]))) if f.unit == COUNT else self.format(self.live[key], f.unit)
         return ""
 
     def typed_value(self, key: str) -> float:
-        """The typed text evaluated (millimetres or degrees); raises for text that does not read."""
-        return float(self.evaluate(self.typed[key], self.field(key)))
+        """The typed text evaluated (millimetres, degrees or a count); raises for text that does not read."""
+        f = self.field(key)
+        if f.unit == COUNT:
+            return float(read_count(self.typed[key], f.label))
+        return float(self.evaluate(self.typed[key], f))
 
     def constrained(self, key: str) -> float | None:
         """The value the tool must honour for ``key``: a typed value that reads, else None (the cursor rules)."""
@@ -171,5 +191,5 @@ class ToolValueBoxes:
         return bool(self.typed)
 
     def dimensioned(self) -> list[tuple[str, str]]:
-        """The fields that become driving dimensions on the new geometry: every typed one, with its text."""
-        return [(f.key, self.typed[f.key]) for f in self.fields if f.key in self.typed]
+        """The fields that become driving dimensions on the new geometry: every typed one but a count, with its text."""
+        return [(f.key, self.typed[f.key]) for f in self.fields if f.key in self.typed and f.unit != COUNT]

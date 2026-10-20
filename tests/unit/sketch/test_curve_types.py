@@ -200,6 +200,26 @@ def test_sweep_dimension_measures_checks_and_does_not_flip_on_a_big_jump():
             check_value("sweep", bad)
 
 
+def test_a_free_curved_slot_keeps_its_place_and_side_when_its_sweep_goes_from_45_to_300():
+    """Chunk 4 item 10 (spike C's known issue): with nothing fixed, a 45 to 300 degree sweep change
+    neither flips the slot to the complement nor moves it (the members are seated on the path first)."""
+    from jjcad.plugins.sketch.slot_tools import curved_slot_outline
+
+    s = Sketch()
+    path, *members = (s.add_arc(c, r, b0, b1) for c, r, b0, b1 in curved_slot_outline((5.0, -3.0), 20.0, 0.2, 0.2 + math.radians(45), 2.0))
+    s.add_constraint("slot_arc", [path.id, *(m.id for m in members)])
+    d = s.add_dimension("sweep", [path.id], 45.0)
+    assert solve_sketch(s).status == "ok"
+    d.value = 300.0
+    report = solve_sketch(s)
+    assert report.status == "ok" and math.degrees(path.sweep) == pytest.approx(300.0, abs=1e-6)
+    assert math.dist(path.center, (5.0, -3.0)) < 1e-6 and path.radius == pytest.approx(20.0, abs=1e-6) and path.start_angle == pytest.approx(0.2, abs=1e-9)
+    outer, inner, cap0, cap1 = members
+    assert outer.radius == pytest.approx(22.0, abs=1e-6) and inner.radius == pytest.approx(18.0, abs=1e-6)
+    assert math.dist(cap0.center, path.start) < 1e-6 and math.dist(cap1.center, path.end) < 1e-6
+    assert (outer.start_angle, outer.end_angle, inner.end_angle) == pytest.approx((path.start_angle, path.end_angle, path.end_angle), abs=1e-9)
+
+
 def test_a_dimension_keeps_its_id_and_saves_its_name_only_when_renamed():
     d = Dimension("d4", "distance", ["L1.start", "L1.end"], 40.0)
     assert d.parameter_name == "d4" and "name" not in d.to_dict()

@@ -453,6 +453,12 @@ class Sketch:
             raise SketchError("An arc needs a non-zero sweep")
         return self._add(Arc(self.new_id("arc"), linetype, center=(float(center[0]), float(center[1])), radius=float(radius), start_angle=float(start_angle), end_angle=float(end_angle)))  # type: ignore[return-value]
 
+    def add_ellipse(self, center: tuple[float, float], major: float, minor: float, angle: float, linetype: str = "normal") -> Ellipse:
+        """An ellipse (chunk 4 item 10): semi-axes with ``major >= minor > 0``, the major axis at ``angle`` radians."""
+        if not major >= minor > 0:
+            raise SketchError(f"An ellipse needs semi-axes with major >= minor > 0, not {major} and {minor}")
+        return self._add(Ellipse(self.new_id("ellipse"), linetype, center=(float(center[0]), float(center[1])), major=float(major), minor=float(minor), angle=float(angle)))  # type: ignore[return-value]
+
     def remove_entity(self, entity_id: str) -> list[str]:
         """Remove an entity with every constraint and dimension that refers to
         it (reference section 6.8). Returns the IDs removed."""
