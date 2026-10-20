@@ -255,6 +255,19 @@ class SnapSpec:
 
 
 @dataclass(frozen=True)
+class ToolSubtypeSpec:
+    """A sketch tool's place in a sub-type group (API 1.9): the tools of one
+    group ("rectangle", "circle", "arc") are the Create panel's dropdown and
+    the palette's Feature Options while one of them runs (reference 2.1)."""
+
+    tool_id: str
+    group: str
+    label: str
+    owner: str = ""
+    order: int = 0
+
+
+@dataclass(frozen=True)
 class PaletteOptionSpec:
     """A check box in the Sketch Palette (API 1.7): ``getter(session) ->
     bool`` reads it, ``setter(session, value)`` applies it; the host draws
@@ -313,6 +326,7 @@ class Registry:
         self._sketch_dimensions: dict[str, SketchDimensionSpec] = {}
         self._sketch_entities: dict[str, SketchEntitySpec] = {}
         self._snaps: dict[str, SnapSpec] = {}
+        self._tool_subtypes: dict[str, ToolSubtypeSpec] = {}
         self._palette_options: dict[str, PaletteOptionSpec] = {}
         self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._listeners: list[Callable[[], None]] = []
@@ -580,6 +594,20 @@ class Registry:
     def snaps(self) -> list[SnapSpec]:
         return list(self._snaps.values())
 
+    # -- tool sub-types (API 1.9) -------------------------------------------------
+    def register_tool_subtype(self, spec: ToolSubtypeSpec) -> None:
+        self._check_owner("Tool sub-type", spec.tool_id, self._tool_subtypes.get(spec.tool_id), spec.owner)
+        self._tool_subtypes[spec.tool_id] = spec
+        self._notify()
+
+    def tool_subtypes(self, group: str) -> list[ToolSubtypeSpec]:
+        """The tools of one group in their order."""
+        return sorted((s for s in self._tool_subtypes.values() if s.group == group), key=lambda s: (s.order, s.tool_id))
+
+    def subtype_group(self, tool_id: str) -> str | None:
+        spec = self._tool_subtypes.get(tool_id)
+        return spec.group if spec is not None else None
+
     # -- palette options (API 1.7) -----------------------------------------------
     def register_palette_option(self, spec: PaletteOptionSpec) -> None:
         self._check_owner("Palette option", spec.id, self._palette_options.get(spec.id), spec.owner)
@@ -646,7 +674,7 @@ class Registry:
         return (
             self._commands, self._workspaces, self._tabs, self._panels,
             self._regions, self._dialogs, self._decorations, self._marking_menu,
-            self._sketch_tools, self._sketch_constraints, self._sketch_dimensions, self._sketch_entities, self._snaps, self._overlays, self._palette_options,
+            self._sketch_tools, self._sketch_constraints, self._sketch_dimensions, self._sketch_entities, self._snaps, self._tool_subtypes, self._overlays, self._palette_options,
         )
 
     def clear(self) -> None:

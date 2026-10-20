@@ -103,7 +103,11 @@ Version history:
            the ``Geom2d`` curves the region split cuts, text's letters);
            ``register_snap(snap_id, finder, group, order)`` adds an object
            snap, tracking or grid finder (``jjcad.api.sketch.Snap``,
-           ``SnapQuery``, ``SnapContext``; the built-in finders go through it)
+           ``SnapQuery``, ``SnapContext``; the built-in finders go through it);
+           ``register_tool_subtype(group, tool_id, label, order)`` puts a
+           sketch tool in a sub-type group: the palette's Feature Options
+           list the group while one of its tools runs and switch between
+           them (reference 2.1), and the Create panel's dropdowns offer them
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -151,6 +155,7 @@ from jjcad.core.registry import (
     SketchDimensionSpec,
     SketchEntitySpec,
     SnapSpec,
+    ToolSubtypeSpec,
     SketchToolSpec,
     ToolbarTabSpec,
     ViewDecorationSpec,
@@ -209,6 +214,7 @@ __all__ = [
     "SketchDimensionSpec",
     "SketchEntitySpec",
     "SnapSpec",
+    "ToolSubtypeSpec",
     "PaletteOptionSpec",
     "CanvasOverlaySpec",
     "Preferences",
@@ -369,6 +375,16 @@ class PluginContext:
         if group not in GROUPS:
             raise ValueError(f"A snap group is one of {', '.join(GROUPS)}, not {group!r}")
         self._registry.register_snap(SnapSpec(snap_id, SnapFinder(snap_id, finder, group, order), self.plugin_name))
+
+    def register_tool_subtype(self, group: str, tool_id: str, label: str, order: int = 0) -> None:
+        """Put a sketch tool (``register_sketch_tool``) in a sub-type group
+        (API 1.9): while any tool of ``group`` runs, the Sketch Palette's
+        Feature Options list the group's tools by ``label`` in ``order`` and
+        choosing one starts it in place of the running one (the picks so far
+        are dropped; departure 15)."""
+        if not group or not tool_id:
+            raise ValueError("A tool sub-type needs a group and a tool ID")
+        self._registry.register_tool_subtype(ToolSubtypeSpec(tool_id, group, label, self.plugin_name, order))
 
     def register_palette_option(self, option_id: str, label: str, getter: Callable[..., bool], setter: Callable[..., Any], order: int = 0, tooltip: str = "") -> None:
         """A check box in the Sketch Palette (API 1.7): ``getter(session) ->

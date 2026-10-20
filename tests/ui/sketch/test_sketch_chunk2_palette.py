@@ -75,7 +75,7 @@ def test_palette_shows_in_a_sketch_with_the_u6_defaults_and_hides_on_finish(wind
     assert "Feature Options" in pal.feature_options.text()
     key(qtbot, window, Qt.Key.Key_L)
     settle(qtbot, canvas)
-    assert pal.feature_options.text().startswith("Line:")
+    assert pal.feature_options.text() == "Line has no other types" and not pal.feature_types.isVisible()  # chunk 4 item 8: Line has no sub-types
     key(qtbot, window, Qt.Key.Key_Escape)
     session.invoke("sketch.finish")
     settle(qtbot, canvas)

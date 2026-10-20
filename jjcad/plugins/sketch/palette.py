@@ -11,8 +11,11 @@ Construction Geometries that way, as an add-on would); the boxes read
 their state from the option's getter whenever the sketch, its options or
 the mode change. Sketch options live in ``Sketch.options`` and are saved
 with the sketch; Auto look at sketch is a preference. **Feature Options**
-is a placeholder while a create tool runs (sub-types arrive in chunk 4).
-Defaults per U6: grid on, snap off, every Show on.
+(chunk 4 item 8; reference 2.1): while a tool of a sub-type group runs
+(API 1.9 ``register_tool_subtype``: the rectangles, the circles, the arcs)
+a selector lists the group's tools with the running one chosen; choosing
+another starts it in place of the running tool, dropping the picks so far
+(departure 15). Defaults per U6: grid on, snap off, every Show on.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from jjcad.core.sketch.model import LINETYPES
 REGION_ID = "sketch_palette"
 LINETYPE_LABELS = {"normal": "Normal", "construction": "Construction", "centerline": "Centerline"}
 FEATURE_OPTIONS_IDLE = "Feature Options appear while a create tool runs"
+FEATURE_OPTIONS_NONE = "{label} has no other types"
 
 
 class SketchPalette(Region):
@@ -85,6 +89,12 @@ class SketchPalette(Region):
         self.feature_options.setObjectName("palette_feature_options")
         self.feature_options.setWordWrap(True)
         column.addWidget(self.feature_options)
+        self.feature_types = QComboBox(self)
+        self.feature_types.setObjectName("palette_feature_types")
+        self.feature_types.setToolTip("Switch the running tool to another type (the picks so far are dropped)")
+        self.feature_types.activated.connect(self._on_feature_type)
+        self.feature_types.hide()
+        column.addWidget(self.feature_types)
         column.addStretch(1)
         self.scroll.setWidget(self.body)
         outer.addWidget(self.scroll, 1)
@@ -160,14 +170,41 @@ class SketchPalette(Region):
                     value = False
                 if box.isChecked() != value:
                     box.setChecked(value)
-            tool = getattr(editor, "tool", None) if editor is not None else None
-            if tool is not None:
-                label = getattr(tool, "label", "") or editor.tool_id
-                self.feature_options.setText(f"{label}: no options yet (sub-types arrive in chunk 4)")
-            else:
-                self.feature_options.setText(FEATURE_OPTIONS_IDLE)
+            self._refresh_feature_options(editor)
         finally:
             self._updating = False
+
+    def _refresh_feature_options(self, editor) -> None:
+        tool = getattr(editor, "tool", None) if editor is not None else None
+        tool_id = editor.tool_id if tool is not None else ""
+        group = self.session.registry.subtype_group(tool_id) if tool_id else None
+        if group is None:
+            self.feature_types.hide()
+            self.feature_options.show()
+            label = getattr(tool, "label", "") or tool_id
+            self.feature_options.setText(FEATURE_OPTIONS_NONE.format(label=label) if tool is not None else FEATURE_OPTIONS_IDLE)
+            return
+        subtypes = self.session.registry.tool_subtypes(group)
+        ids = [s.tool_id for s in subtypes]
+        if [self.feature_types.itemData(i) for i in range(self.feature_types.count())] != ids:
+            self.feature_types.clear()
+            for spec in subtypes:
+                self.feature_types.addItem(spec.label, spec.tool_id)
+        self.feature_types.setCurrentIndex(ids.index(tool_id))
+        self.feature_options.hide()
+        self.feature_types.show()
+
+    def _on_feature_type(self, index: int) -> None:
+        if self._updating or self._editor is None:
+            return
+        tool_id = self.feature_types.itemData(index)
+        if not tool_id or tool_id == self._editor.tool_id:
+            return
+        spec = self.session.registry.sketch_tool(tool_id)
+        run_safely(self.session, spec.command_id, self)
+        canvas = self.session.view
+        if canvas is not None:
+            canvas.setFocus()  # the keys go back to the canvas (Esc, the value boxes' digits)
 
     def _on_linetype(self, index: int) -> None:
         if self._updating or self._editor is None:

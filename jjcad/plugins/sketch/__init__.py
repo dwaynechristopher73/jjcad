@@ -23,9 +23,31 @@ from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.painter import SketchPainter
 from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
+from jjcad.plugins.sketch.shape_tools import (
+    CenterRectangleTool,
+    PointTool,
+    ThreePointCircleTool,
+    ThreePointRectangleTool,
+    ThreeTangentCircleTool,
+    TwoPointCircleTool,
+    TwoTangentCircleTool,
+)
 from jjcad.plugins.sketch.tools import CircleTool, LineTool, RectangleTool
 
 NOT_IN_SKETCH = "Create or edit a sketch first"
+
+# The Create panel's sub-type groups (reference 5.2, 5.3; API 1.9 ``register_tool_subtype``):
+# (group, tool ID, command ID, label, icon, tooltip, tool class or None for one registered elsewhere)
+SUBTYPES = (
+    ("rectangle", "rectangle", "sketch.rectangle", "2-Point Rectangle", "sketch-rectangle", "", None),
+    ("rectangle", "rectangle.3point", "sketch.rectangle.3point", "3-Point Rectangle", "sketch-rectangle-3point", "Draw a rectangle from a corner, the next corner (its turn) and its height", ThreePointRectangleTool),
+    ("rectangle", "rectangle.center", "sketch.rectangle.center", "Center Rectangle", "sketch-rectangle-center", "Draw a rectangle from its centre and a corner, with construction diagonals and a centre point", CenterRectangleTool),
+    ("circle", "circle", "sketch.circle", "Center Diameter Circle", "sketch-circle", "", None),
+    ("circle", "circle.2point", "sketch.circle.2point", "2-Point Circle", "sketch-circle-2point", "Draw a circle from the two ends of a diameter", TwoPointCircleTool),
+    ("circle", "circle.3point", "sketch.circle.3point", "3-Point Circle", "sketch-circle-3point", "Draw a circle through three points", ThreePointCircleTool),
+    ("circle", "circle.2tangent", "sketch.circle.2tangent", "2-Tangent Circle", "sketch-circle-2tangent", "Pick two lines, then a point or a radius: a circle touching both", TwoTangentCircleTool),
+    ("circle", "circle.3tangent", "sketch.circle.3tangent", "3-Tangent Circle", "sketch-circle-3tangent", "Pick three lines: the circle touching all three nearest the picks", ThreeTangentCircleTool),
+)
 NO_TOOL = "No sketch tool is running"
 
 
@@ -334,6 +356,15 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("line", "sketch.line", LineTool)
         ctx.register_sketch_tool("rectangle", "sketch.rectangle", RectangleTool)
         ctx.register_sketch_tool("circle", "sketch.circle", CircleTool)
+        # The other rectangles and circles (chunk 4 item 8): one command and tool each, grouped
+        # for the Create panel's dropdowns and the palette's Feature Options (API 1.9).
+        for order, (group, tool_id, command_id, label, icon_name, tooltip, cls) in enumerate(SUBTYPES):
+            if cls is not None:
+                ctx.register_command(command_id, label, _tool_command(tool_id), "Sketch", icon=icon_name, tooltip=tooltip)
+                ctx.register_sketch_tool(tool_id, command_id, cls)
+            ctx.register_tool_subtype(group, tool_id, label, order)
+        ctx.register_command("sketch.point", "Point", _tool_command("point"), "Sketch", icon="sketch-point", tooltip="Place sketch points; each click places one, Esc ends")
+        ctx.register_sketch_tool("point", "sketch.point", PointTool)
         # Sketch Dimension (D), reference 10.1: one smart tool; its overrides live in the
         # marking menu's context list while it is placing a dimension, and nowhere after (14.12).
         ctx.register_command("sketch.dimension", "Sketch Dimension", _tool_command("dimension"), "Sketch", icon="sketch-dimension", tooltip="Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type", shortcut="D")
@@ -375,8 +406,11 @@ class SketchPlugin(Plugin):
         # The contextual Sketch tab, shown alone while a sketch is open.
         ctx.register_toolbar_tab("sketch", "Sketch", workspace="design", order=0, context="sketch", finish_command="sketch.finish")
         ctx.register_panel("sketch.create", "Create", tab="sketch", order=0)
-        for order, command_id in enumerate(("sketch.line", "sketch.rectangle", "sketch.circle", "sketch.dimension")):
-            ctx.add_to_panel("sketch.create", command_id, order)
+        ctx.add_to_panel("sketch.create", "sketch.line", 0)
+        ctx.add_to_panel("sketch.create", "sketch.rectangle", 1, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "rectangle"))
+        ctx.add_to_panel("sketch.create", "sketch.circle", 2, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "circle"))
+        ctx.add_to_panel("sketch.create", "sketch.point", 4)
+        ctx.add_to_panel("sketch.create", "sketch.dimension", 5)
         # Change Parameters (reference 10.5): the Sketch tab's Modify panel and the Solid tab's
         # Modify panel, since parameters belong to the document; a modeless right-dock region.
         ctx.register_command("parameters.change", "Change Parameters", change_parameters, "Modify", icon="parameters", tooltip="User and model parameters in a table: add, rename, edit expressions and comments", repeatable=False)
