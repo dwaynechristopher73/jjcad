@@ -16,7 +16,8 @@ write what the snap stands for; Ctrl gives no snap.
 - **Center Rectangle:** the centre, a corner. Four lines (Horizontal,
   Parallel, Perpendicular, Parallel: spike C's set, Strater's), two dashed
   construction diagonals on the corners and a construction centre point on
-  both (dof 4, clean; no symmetric constraint, U13). Boxes: Width, Height.
+  both, its two point-on-line coincidents with their badges (9.2) (dof 4,
+  clean; no symmetric constraint, U13). Boxes: Width, Height.
 - **2-Point Circle:** two ends of a diameter; box Diameter.
 - **3-Point Circle:** three points on it; no box.
 - **2-Tangent Circle:** pick two lines, then a point (or type the Radius):
@@ -451,8 +452,8 @@ class CenterRectangleTool(SketchTool):
         for refs in ((f"{e.id}.start", f"{a.id}.start"), (f"{e.id}.end", f"{c.id}.start"), (f"{f.id}.start", f"{b.id}.start"), (f"{f.id}.end", f"{d.id}.start")):
             sketch.add_constraint("coincident", list(refs), badge=False)
         point = sketch.add_point((cx, cy), "construction")
-        sketch.add_constraint("coincident", [point.id, e.id], badge=False)  # the tool's own construction: no badges at the centre
-        sketch.add_constraint("coincident", [point.id, f.id], badge=False)
+        sketch.add_constraint("coincident", [point.id, e.id])  # point on line: shows its badge (9.2)
+        sketch.add_constraint("coincident", [point.id, f.id])
         if self.center_ref is not None:
             sketch.add_constraint("coincident", [self.center_ref, point.id], badge=False)
         elif self.center_snap is not None:

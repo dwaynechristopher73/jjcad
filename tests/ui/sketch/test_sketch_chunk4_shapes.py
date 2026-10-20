@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPoint, QTimer, Qt
+from PySide6.QtCore import QPoint, QRectF, QTimer, Qt
 from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtTest import QTest
 
@@ -206,6 +206,40 @@ def test_center_rectangle_shows_dashed_diagonals_and_a_centre_point_and_has_no_s
     top = sketch.entities["L3"]
     solid = coverage(image, ratio, at(canvas, session, *top.start), at(canvas, session, *top.end), is_sketch_blue, samples=40, radius=0)
     assert 0.3 <= drawn <= solid - 0.1, (drawn, solid)  # placed: construction, dashed
+
+
+def test_center_rectangle_centre_point_shows_its_two_point_on_line_coincident_badges(window, canvas, session, qtbot):
+    """Review finding (session 3, step 0): the centre point sits on both diagonals by two point-on-line
+    coincidents, and a point-on-line coincident shows its badge (reference 9.2; Strater's set includes them)."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    pick_from_dropdown(qtbot, create_button(window, "sketch.rectangle"), "sketch.rectangle.center")
+    centre = (-20.0, 0.0)
+    away = at(canvas, session, 60, 40)
+    move_to(canvas, away)
+    settle(qtbot, canvas)
+    before, ratio = grab_canvas(window, canvas)
+    click(qtbot, canvas, at(canvas, session, *centre))
+    click(qtbot, canvas, at(canvas, session, 10, 20))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    move_to(canvas, away)
+    settle(qtbot, canvas, 3)
+    sketch = editor(session).sketch
+    point = next(e for e in sketch.entities.values() if e.type == "point")
+    image, ratio = grab_canvas(window, canvas)
+    centre_px = at(canvas, session, *point.at)
+    around = QRectF(centre_px.x() - 40, centre_px.y() - 40, 80, 80)
+    grey_before, grey_after = count_in(before, ratio, around, is_badge_grey), count_in(image, ratio, around, is_badge_grey)
+    assert grey_after >= grey_before + 30, (grey_before, grey_after)  # badge pictograms drawn beside the centre point
+    diagonals = {e.id for e in sketch.entities.values() if e.type == "line" and e.linetype == "construction"}
+    on = [k for k in constraints_of(session, "coincident") if k.refs[0] == point.id and k.refs[1] in diagonals]
+    assert len(on) == 2 and all(k.badge for k in on), [(k.refs, k.badge) for k in on]
+    for k in on:
+        boxes = painter(window).badge_boxes.get(k.id)
+        assert boxes, (k.id, painter(window).badge_boxes)
+        box = boxes[0].center().toPoint()
+        assert math.dist((box.x(), box.y()), (centre_px.x(), centre_px.y())) <= 40, (box, centre_px)  # beside the centre point
+        assert has_colour_near(image, ratio, box, is_badge_grey, radius=7), pixel(image, ratio, box)
+        assert not has_colour_near(before, ratio, box, is_badge_grey, radius=7)  # background there before
 
 
 def test_three_point_rectangle_turns_with_its_first_side_takes_typed_distances_and_writes_perpendicular_and_parallel(window, canvas, session, qtbot):
