@@ -1,19 +1,42 @@
 # Next session prompt (copy-paste)
 
-Written by session 3b at its hand-off on 2026-10-20. Session 3b stopped early at the item 11 boundary, so the next session is **3c (items 12 and 13)**; session 4 (items 14, 15, 16 and the `p2c4` checklist) follows it.
+Written by session 3c at its hand-off on 2026-10-20. Session 3c stopped early at the item 12 boundary, so the next session is **3d (item 13, the command line)**; session 4 (items 14, 15, 16 and the `p2c4` checklist) follows it.
 
 ```
-[From: Project review chat | Step: Phase 2 chunk 4, session 3c (items 12–13) | phase-2-chunk-4 @ the session 3b hand-off commit (after 5d255d7), the run on it green]
+[From: Session 3c hand-off | Step: Phase 2 chunk 4, session 3d (item 13, the command line) | phase-2-chunk-4 @ the session 3c hand-off commit (after 63eec67), the run on it to be checked green first]
 
-Continue Phase 2 chunk 4 on branch phase-2-chunk-4, without re-approval. Read CLAUDE.md, STATUS.md (chunk 4 sections, "Session 3b hand-off" and the session 2b, 3 and 3b decisions) and docs/PHASE2-PLAN.md (chunk 4, "Approved build order" and departures 1 to 30) before any code. Print `git branch --show-current` before the first commit. Confirm the run on the session 3b hand-off commit is green before your first push.
+WHERE YOU RUN. This session must run on Dwayne's Windows PC in C:\Users\dwayn\Documents\jjcad. Before anything else, print the output of `pwd`, `python -c "import platform; print(platform.platform())"` and `git remote -v`. If the platform is not Windows, or you are in a cloud container or a fresh clone, STOP and say so. Do nothing else.
 
-Review result from the Project chat: Dwayne's decision on departures 24 to 30 (labelled in session 3b, item 11) is: <accepted as labelled / changes>. Record it (dated) in the plan's departures list and STATUS.md in your first commit with item 12, no separate commit needed.
+SETUP (show the output of each command):
+1. `git status -sb` and `git stash list`. Expected: on phase-2-chunk-4, no modified or untracked files, no stash. If anything is modified, untracked or stashed, STOP and list it. Do not discard, stash or commit it.
+2. `git pull --ff-only`, then `git rev-parse HEAD`; it must be the session 3c hand-off commit (the commit after 63eec67, message "P2: chunk 4 session 3c hand-off at the item 12 boundary (docs only)"). If the pull is not a fast-forward or HEAD is anything else, STOP and report.
+3. `git branch --show-current`: phase-2-chunk-4.
+4. Check the Actions run on the hand-off commit is green with `gh run list --branch phase-2-chunk-4 --limit 3` and read its count with `gh run view <id> --log | findstr "passed"`; record it in STATUS.md. If it is red, its fix is the first commit (its own commit naming the run, cause from `gh run view <id> --log-failed` in STATUS.md).
+5. Run the full local pytest with .venv\Scripts\python.exe -m pytest. Expected: 1111 passed, zero skips. If anything fails, stop and report before writing any code.
+6. Read CLAUDE.md, STATUS.md (chunk 4: the build-state table, "Session 3c hand-off", the session 2b, 3, 3b and 3c decisions, the known issues), docs/PHASE2-PLAN.md (chunk 4 "Approved build order", item 13, and departures 1 to 32; 24 withdrawn) and docs/research/fusion-sketcher-reference.md section 16.
 
-Items 12 and 13 as approved (text; command line), one commit per item, each pushed alone and green before the next push. Every new test seen failing first, with the commit message saying how. Every new UI test also runs at JJCAD_TEST_SCREEN=1024x728 before its commit; when a new toolbar button is added (Text will be), re-run the whole UI suite at that size (run 152's lesson). Any red run: fix in its own commit naming the run, cause from --log-failed recorded in STATUS.md. Any behaviour not in the reference or departures 1 to 30: stop and label it as departure 31+, never build it silently.
+ITEM 13: the command line. One commit (spike first if the parser or the strip's keyboard handling needs measuring; figures in STATUS.md before any limit).
+- A strip in the bottom dock above the timeline, hidden by default, its visibility remembered in preferences.json (answer 6), with a View menu entry and its tick (the menu grabbed on pixels).
+- API 1.9 register_command_alias (L, C, REC, A, D, and the other sketch tools' aliases); an unknown alias gives a plain message.
+- Coordinates in the display unit: absolute x,y; relative @dx,dy; polar @r<angle; an expression per part (the chunk 3 evaluator).
+- Enter on an empty line repeats the last command, or acts as Enter inside a running tool; Up and Down step through the history; the strip shows the running tool's prompt.
+- API 1.9 SketchTool.typed_point(point): a typed coordinate places the tool's next point as a click would, with no dimension and no Fix (departures 1 to 3).
+- The strip takes keys only while it has the keyboard (answer 1): typing `s` in the strip types an s and opens no search box, judged on pixels; typing on the canvas still runs the tool keys.
+- Real-input test: View menu Command line, type L, Enter, 0,0, Enter, @40,0, Enter, Esc: a 40 mm line is drawn (its projected length on screen) and no dimension or Fix is written; Enter on the empty strip repeats Line; `@30<90` gives a vertical 30 mm segment. Parser unit tests for the aliases, the three coordinate forms and the errors.
+- The View menu and the bottom dock change: run the WHOLE UI suite at JJCAD_TEST_SCREEN=1024x728 before the commit, as well as every new UI test.
+- Anything not in the reference or in departures 1 to 32 (24 withdrawn): stop and label it as departure 33 or higher. Never build it silently.
 
-Item 12 (Text): two corner clicks, the Text dialog in the Command panel (String, Font from the system list, Bold, Italic, Height, Spacing, Flip H and V, alignment, Angle), letters built on OK (kernel/text.py, item 4), the frame dimensionable, the height as a model parameter, Edit Text, Explode Text to fixed lines and B-splines (departures 9 and 10); the text-entry guard on the String field (`s` types an s, no search box). Run the text tests where Arial and Times New Roman are installed (Dwayne's PC or Actions); a Linux container without them fails five text tests on c77ea47 already (STATUS.md lists them).
+RULES FOR THE WHOLE SESSION:
+- Every commit is pushed alone, and its run must be green before the next push.
+- Every new test is seen failing first (feature stubbed or reverted), and the commit message says how.
+- Every new UI test also runs at JJCAD_TEST_SCREEN=1024x728 before its commit.
+- A red run gets its fix in its own commit naming the run, with the cause from `gh run view <id> --log-failed` recorded in STATUS.md.
+- Edit files with the Edit tool or Python, never PowerShell Get-Content/Set-Content. A stub for a fail-first check is applied and restored by a script, then `git diff --stat` is checked unchanged.
 
-Item 13 (command line): the strip above the timeline, hidden by default and remembered in preferences.json, the View menu entry with its tick, API 1.9 register_command_alias, x,y / @dx,dy / @r<angle in the display unit, Enter repeats or acts as Enter in a tool, Up/Down history, the tool's prompt, API 1.9 SketchTool.typed_point, keys only while it has the keyboard, no dimension or Fix from typed coordinates (departures 1 to 3).
-
-Hand-off after item 13 (or earlier at an item boundary if context passes about half): record it in STATUS.md, commit, push, wait for that run. Then end your report with the complete copy-paste prompt for session 4 (items 14, 15, 16 and the p2c4 checklist) INSIDE A FENCED CODE BLOCK, and write the same prompt to docs/research/next-session-prompt.md (docs only, part of the hand-off commit). Report: branch, final sha, git status, local pytest count, and a table of every run (number, commit, attempt, result, count).
+HAND-OFF: after item 13, or earlier at an item boundary if your context passes about half its limit:
+1. Record the hand-off in STATUS.md, and update CLAUDE.md's "Next step" line.
+2. Write the complete copy-paste prompt for session 4 (items 14, 15, 16 and the p2c4 checklist, as approved; the plan's p2c4 list, with step 10 as changed on 2026-10-20 and step 12 covering departure 32) to docs/research/next-session-prompt.md, overwriting it.
+3. Commit, push, and wait for that run to be green.
+4. Report: branch, final sha, `git status -sb`, local Windows pytest count, and a table of every run this session (number, commit, attempt, result, "N passed" count read from the log).
+5. END THE REPORT WITH THE NEXT-SESSION PROMPT INSIDE A FENCED CODE BLOCK.
 ```
