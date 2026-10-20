@@ -630,7 +630,7 @@ class SketchEditor:
     def evaluate_box_text(self, text: str, dimension_type: str) -> float:
         """A create tool's value box (chunk 3 item 9): the text as the value
         of the dimension it becomes, with the dimension's range rule."""
-        value = self.evaluate_text(text, "deg" if dimension_type == "angle" else "mm")
+        value = self.evaluate_text(text, "deg" if dimension_type in ("angle", "sweep") else "mm")
         check_value(dimension_type, value)
         return value
 

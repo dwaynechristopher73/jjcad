@@ -175,7 +175,7 @@ def test_pick_dimension_takes_the_smallest_box_under_the_point():
 
 def test_the_built_in_types_are_registered_through_api_1_8_and_an_add_on_type_is_found(sketch_registry):
     types = {spec.type for spec in sketch_registry.sketch_dimensions()}
-    assert types == {"distance", "distance_x", "distance_y", "angle", "radius", "diameter"}
+    assert types == {"distance", "distance_x", "distance_y", "angle", "radius", "diameter", "sweep"}  # sweep since chunk 4 item 9
     assert sketch_registry.sketch_dimension("angle").spec.unit == "deg" and sketch_registry.sketch_dimension("angle").owner == "sketch"
     assert {s.type for s in BUILTIN_DIMENSION_SPECS} == types
     from jjcad.api import API_VERSION, Plugin, PluginContext

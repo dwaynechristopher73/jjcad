@@ -233,9 +233,19 @@ def offset_for_text(sketch: Sketch, dimension: Dimension, text: Point) -> Point:
     return (text[0] - at[0], text[1] - at[1])
 
 
+def anchor_sweep(sketch: Sketch, dimension: Dimension) -> Point:
+    """An arc's angle hangs its text from the arc's centre."""
+    arc = sketch.entities.get(dimension.refs[0])
+    if not isinstance(arc, Arc):
+        raise SketchError(f"{dimension.id} needs an arc")
+    return arc.center
+
+
 def anchor_for(dimension_type: str) -> Callable[[Sketch, Dimension], Point]:
     if dimension_type == "angle":
         return anchor_angle
+    if dimension_type == "sweep":
+        return anchor_sweep
     if dimension_type in ("radius", "diameter"):
         return anchor_round
     return anchor_linear
@@ -327,6 +337,43 @@ def layout_angle(sketch: Sketch, dimension: Dimension, project: Project) -> Dime
     return out
 
 
+def layout_sweep(sketch: Sketch, dimension: Dimension, project: Project) -> DimensionLayout | None:
+    """An arc's included angle (chunk 4 item 9, Center Point Arc's Angle): an
+    angle arc at the arc's centre from its start ray to its end ray, round
+    the side the arc sweeps (not the short way: a sweep can pass 180
+    degrees), at the text's distance, with the two rays and arrow heads."""
+    arc = sketch.entities.get(dimension.refs[0])
+    if not isinstance(arc, Arc):
+        return None
+    centre_mm = arc.center
+    text_mm = text_position(sketch, dimension, anchor_sweep)
+    c, t = project(*centre_mm), project(*text_mm)
+    radius = math.hypot(t[0] - c[0], t[1] - c[1])
+    if radius < 1e-6:
+        return None
+    lo, hi = (arc.start_angle, arc.end_angle) if arc.sweep > 0 else (arc.end_angle, arc.start_angle)
+    rays = []
+    for a in (lo, (lo + hi) / 2.0, hi):
+        p = project(centre_mm[0] + math.cos(a), centre_mm[1] + math.sin(a))
+        u = _unit(p[0] - c[0], p[1] - c[1])
+        if u is None:
+            return None
+        rays.append(u)
+    a1, am, a2 = (math.atan2(u[1], u[0]) for u in rays)
+    ccw = (a2 - a1) % (2 * math.pi)
+    sweep = ccw if (am - a1) % (2 * math.pi) < ccw else ccw - 2 * math.pi  # through the middle ray, as the arc goes
+    out = DimensionLayout(text=t, arc=(c, radius, a1, a1 + sweep))
+    u1, u2 = rays[0], rays[2]
+    end1 = (c[0] + u1[0] * radius, c[1] + u1[1] * radius)
+    end2 = (c[0] + u2[0] * radius, c[1] + u2[1] * radius)
+    out.lines.append((c, end1))
+    out.lines.append((c, end2))
+    sign = 1.0 if sweep >= 0 else -1.0
+    out.arrows.append((end1, (sign * u1[1], -sign * u1[0])))
+    out.arrows.append((end2, (-sign * u2[1], sign * u2[0])))
+    return out
+
+
 def layout_radius(sketch: Sketch, dimension: Dimension, project: Project) -> DimensionLayout | None:
     entity = _round_of(sketch, dimension.refs[0])
     if entity is None:
@@ -372,6 +419,7 @@ BUILTIN_DIMENSION_SPECS: tuple[DimensionSpec, ...] = (
     DimensionSpec("angle", "Angle", "deg", layout_angle, anchor_angle),
     DimensionSpec("radius", "Radius", "mm", layout_radius, anchor_round),
     DimensionSpec("diameter", "Diameter", "mm", layout_diameter, anchor_round),
+    DimensionSpec("sweep", "Arc angle", "deg", layout_sweep, anchor_sweep),
 )
 
 

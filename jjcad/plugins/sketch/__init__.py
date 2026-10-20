@@ -23,6 +23,7 @@ from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.painter import SketchPainter
 from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
+from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.shape_tools import (
     CenterRectangleTool,
     PointTool,
@@ -47,6 +48,9 @@ SUBTYPES = (
     ("circle", "circle.3point", "sketch.circle.3point", "3-Point Circle", "sketch-circle-3point", "Draw a circle through three points", ThreePointCircleTool),
     ("circle", "circle.2tangent", "sketch.circle.2tangent", "2-Tangent Circle", "sketch-circle-2tangent", "Pick two lines, then a point or a radius: a circle touching both", TwoTangentCircleTool),
     ("circle", "circle.3tangent", "sketch.circle.3tangent", "3-Tangent Circle", "sketch-circle-3tangent", "Pick three lines: the circle touching all three nearest the picks", ThreeTangentCircleTool),
+    ("arc", "arc.3point", "sketch.arc", "3-Point Arc", "sketch-arc-3point", "Draw an arc from its two ends and a point on it", ThreePointArcTool),
+    ("arc", "arc.center", "sketch.arc.center", "Center Point Arc", "sketch-arc-center", "Draw an arc from its centre and first end; the sweep follows the cursor", CenterPointArcTool),
+    ("arc", "arc.tangent", "sketch.arc.tangent", "Tangent Arc", "sketch-arc-tangent", "Draw an arc leaving the end of a line or an arc along it", TangentArcTool),
 )
 NO_TOOL = "No sketch tool is running"
 
@@ -409,6 +413,7 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.create", "sketch.line", 0)
         ctx.add_to_panel("sketch.create", "sketch.rectangle", 1, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "rectangle"))
         ctx.add_to_panel("sketch.create", "sketch.circle", 2, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "circle"))
+        ctx.add_to_panel("sketch.create", "sketch.arc", 3, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "arc"))
         ctx.add_to_panel("sketch.create", "sketch.point", 4)
         ctx.add_to_panel("sketch.create", "sketch.dimension", 5)
         # Change Parameters (reference 10.5): the Sketch tab's Modify panel and the Solid tab's

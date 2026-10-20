@@ -149,11 +149,11 @@ def test_register_sketch_dimension_keeps_the_spec_and_the_builtin_types_go_throu
         PluginManager(reg).load_module(_plugin("rival", lambda ctx: ctx.register_sketch_dimension("chord", spec)))
     manager.unload_all()
     assert not reg.has_sketch_dimension("chord")
-    # the built-in sketch plugin registers its six types like an add-on (rule 2)
+    # the built-in sketch plugin registers its types like an add-on (rule 2): chunk 3's six and, since chunk 4 item 9, sweep
     reg2 = Registry()
     manager2 = PluginManager(reg2)
     manager2.load("jjcad.plugins.sketch", "builtin")
-    assert sorted(s.type for s in reg2.sketch_dimensions()) == sorted(s.type for s in BUILTIN_DIMENSION_SPECS) == ["angle", "diameter", "distance", "distance_x", "distance_y", "radius"]
+    assert sorted(s.type for s in reg2.sketch_dimensions()) == sorted(s.type for s in BUILTIN_DIMENSION_SPECS) == ["angle", "diameter", "distance", "distance_x", "distance_y", "radius", "sweep"]
     assert reg2.sketch_dimension("angle").spec.unit == "deg" and reg2.sketch_dimension("distance").spec.unit == "mm"
     manager2.unload_all()
 
