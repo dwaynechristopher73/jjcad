@@ -215,11 +215,20 @@ def test_tab_locks_a_typed_value_with_a_padlock_shift_tab_goes_back_and_ctrl_z_u
     type_text(qtbot, "55")
     focused_key(qtbot, Qt.Key.Key_Tab)
     assert box.locked and box.padlock.isVisible()
-    shot = window.screen().grabWindow(window.winId()).toImage()
-    ratio = canvas.devicePixelRatioF()
-    centre = box.padlock.mapTo(window, box.padlock.rect().center())
-    colours = {(shot.pixelColor(round((centre.x() + dx) * ratio), round((centre.y() + dy) * ratio)).red()) for dx in range(-5, 6) for dy in range(-5, 6)}
-    assert len(colours) >= 3, "the padlock glyph is drawn beside the box"
+
+    def padlock_reds() -> set[int]:
+        shot = window.screen().grabWindow(window.winId()).toImage()
+        ratio = canvas.devicePixelRatioF()
+        centre = box.padlock.mapTo(window, box.padlock.rect().center())
+        return {(shot.pixelColor(round((centre.x() + dx) * ratio), round((centre.y() + dy) * ratio)).red()) for dx in range(-5, 6) for dy in range(-5, 6)}
+
+    # the screen shows the padlock once the window's next frame lands: a grab at once read the box
+    # without it in 3 runs of 4 at JJCAD_TEST_SCREEN=1024x728 (session 3c), so wait up to a second
+    try:
+        qtbot.waitUntil(lambda: len(padlock_reds()) >= 3, timeout=1000)
+    except qtbot.TimeoutError:
+        pass  # the assertion below says what is missing
+    assert len(padlock_reds()) >= 3, "the padlock glyph is drawn beside the box"
     tabs = []
     box.tabbed.connect(tabs.append)
     focused_key(qtbot, Qt.Key.Key_Backtab)  # Shift+Tab goes back (U10)
