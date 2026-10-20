@@ -139,8 +139,10 @@ def test_endpoint_marker_and_glyph_show_near_an_end_none_with_ctrl_and_the_click
 
 def test_intersection_marker_and_the_click_writes_two_coincidents(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    draw_lines(qtbot, canvas, session, [(-40, -20), (-10, 10)], window=window)
-    draw_lines(qtbot, canvas, session, [(-40, 10), (-10, -20)], window=window)
+    # crossing at (-25, -5), well away from both midpoints, (-15, 5) and (-20, -10): run 146 drew two lines whose
+    # midpoints were the crossing, and on the runner's canvas a midpoint landed nearer the cursor than the crossing
+    draw_lines(qtbot, canvas, session, [(-40, -20), (10, 30)], window=window)
+    draw_lines(qtbot, canvas, session, [(-40, 10), (0, -30)], window=window)
     key(qtbot, window, Qt.Key.Key_L)
     crossing = at(canvas, session, -25, -5)
     move_to(canvas, crossing + QPoint(2, 3))
