@@ -10,8 +10,9 @@ is the number.
 
 Model parameters (``d1``, ``d2``...) belong to sketch dimensions; a feature
 hands them over through ``Feature.model_parameters()`` as ``ModelParameter``
-records and takes new values or expressions back through
-``Feature.set_model_parameter``. A driven dimension is measured, never
+records and takes new values, expressions or a new name back through
+``Feature.set_model_parameter``. A renamed dimension keeps its ID
+(``ModelParameter.id``); expressions and the table use its name. A driven dimension is measured, never
 evaluated, but its name can still be used in an expression.
 
 ``evaluate_parameters`` evaluates every expression in dependency order,
@@ -99,9 +100,14 @@ class ModelParameter:
     feature: str = ""
     comment: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
+    id: str = ""  # the dimension's ID (``d1``), which never changes; ``name`` is what a rename sets (chunk 4 item 14); empty: the name
 
     def quantity(self) -> Quantity:
         return Quantity(self.value, self.unit)
+
+    @property
+    def dimension_id(self) -> str:
+        return self.id or self.name
 
 
 # ---------------------------------------------------------------------------

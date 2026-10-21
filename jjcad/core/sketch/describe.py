@@ -172,10 +172,10 @@ def _fix_places(namer: Namer, refs: list[str]) -> str:
 
 
 def describe_dimension(dimension: Dimension, format_length: FormatLength | None = None) -> str:
-    """``d1 (40 mm)``, ``d3 (90 deg)`` (an angle or an arc's sweep)."""
+    """``d1 (40 mm)``, ``d3 (90 deg)`` (an angle or an arc's sweep); a renamed dimension by its name (``side (40 mm)``)."""
     if dimension.unit == "deg":
-        return f"{dimension.id} ({_number(dimension.value)} deg)"
-    return f"{dimension.id} ({(format_length or default_format_length)(dimension.value)})"
+        return f"{dimension.parameter_name} ({_number(dimension.value)} deg)"
+    return f"{dimension.parameter_name} ({(format_length or default_format_length)(dimension.value)})"
 
 
 def describe_constraints(sketch: Sketch, ids: Sequence[str], picked: Sequence[str] = (), format_length: FormatLength | None = None) -> str:

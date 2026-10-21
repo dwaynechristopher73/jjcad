@@ -118,7 +118,10 @@ Version history:
            point only when it lands on it within 1e-6 mm (that point's snap,
            as a click on it takes), snaps to nothing else, and adds no
            dimension and no Fix; ``prompt()`` is the line the command line
-           shows while the tool runs
+           shows while the tool runs; ``Feature.set_model_parameter(...,
+           new_name=)`` renames a model parameter, whose ID stays
+           (``ModelParameter.id``), and ``RenameParameter`` renames a
+           sketch dimension as it does a user parameter
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

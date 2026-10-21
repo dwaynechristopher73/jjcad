@@ -67,25 +67,31 @@ class SketchFeature(Feature):
 
     # -- model parameters (reference 10.5) --------------------------------------------------
     def model_parameters(self) -> list[ModelParameter]:
+        """The dimensions by name (the d-number, or the name a rename gave it, chunk 4 item 14), each with its ID."""
         out = []
         for d in self.params.get("dimensions", []):
             value = float(d["value"])
             out.append(ModelParameter(
-                d["id"], str(d.get("expr") or repr(value)), value, unit_of(d["type"]),  # an angle or a sweep in degrees
-                bool(d.get("driven", False)), self.name, str(d.get("comment", "")),
+                d.get("name") or d["id"], str(d.get("expr") or repr(value)), value, unit_of(d["type"]),  # an angle or a sweep in degrees
+                bool(d.get("driven", False)), self.name, str(d.get("comment", "")), id=d["id"],
             ))
         return out
 
-    def set_model_parameter(self, name: str, *, value: float | None = None, expr: str | None = None, comment: str | None = None) -> None:
+    def set_model_parameter(self, name: str, *, value: float | None = None, expr: str | None = None, comment: str | None = None,
+                            new_name: str | None = None) -> None:
         dimensions = [dict(d) for d in self.params.get("dimensions", [])]
         for d in dimensions:
-            if d["id"] == name:
+            if (d.get("name") or d["id"]) == name:
                 if value is not None:
                     d["value"] = float(value)
                 if expr is not None:
                     d["expr"] = str(expr)
                 if comment is not None:
                     d["comment"] = str(comment)
+                if new_name is not None:
+                    d.pop("name", None)
+                    if new_name != d["id"]:
+                        d["name"] = str(new_name)  # the ID stays; back to the d-number, no name is stored (as Dimension.to_dict)
                 self.params = {**self.params, "dimensions": dimensions}
                 return
         raise KeyError(name)

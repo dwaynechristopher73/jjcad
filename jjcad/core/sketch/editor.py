@@ -592,17 +592,19 @@ class SketchEditor:
 
     def parameter_lookup(self, exclude: str | None = None) -> Callable[[str], Quantity]:
         """Names an expression in this sketch may use: the document's user
-        parameters, this sketch's dimensions (the working copy) and the
-        other sketches' dimensions."""
+        parameters, this sketch's dimensions (the working copy, by their
+        parameter names: a renamed one by its new name, chunk 4 item 14)
+        and the other sketches' dimensions."""
         document = self.session.document
         others = {m.name: m for m in document.model_parameters() if m.feature != self.name}
+        mine = {d.parameter_name: d for d in self.sketch.dimensions.values()}
 
         def lookup(name: str) -> Quantity:
             if name == exclude:
                 raise KeyError(name)
             if name in document.parameters:
                 return document.parameters.quantity(name)
-            dimension = self.sketch.dimensions.get(name)
+            dimension = mine.get(name)
             if dimension is not None:
                 return Quantity(dimension.value, dimension.unit)
             if name in others:
@@ -626,7 +628,7 @@ class SketchEditor:
 
     def evaluate_dimension_text(self, dimension: Dimension, text: str) -> float:
         """The value ``text`` gives for ``dimension``, in its unit, or a plain-English error."""
-        value = self.evaluate_text(text, dimension.unit, exclude=dimension.id)
+        value = self.evaluate_text(text, dimension.unit, exclude=dimension.parameter_name)
         check_value(dimension.type, value)
         return value
 
@@ -646,31 +648,32 @@ class SketchEditor:
         dimension = self.sketch.dimensions.get(dimension_id)
         if dimension is None:
             raise SketchError(f"There is no dimension {dimension_id} in this sketch")
+        name = dimension.parameter_name  # what the user calls it (a renamed dimension keeps its ID)
         if dimension.driven:
-            raise SketchError(f"{dimension_id} is a driven dimension and shows the measured value; Toggle Driving to set it")
+            raise SketchError(f"{name} is a driven dimension and shows the measured value; Toggle Driving to set it")
         text = text.strip()
         value = self.evaluate_dimension_text(dimension, text)
         # a cycle through other parameters shows up in the document-wide evaluation
         document = self.session.document
         trial = [m for m in document.model_parameters() if m.feature != self.name]
         for other in self.sketch.dimensions.values():
-            trial.append(ModelParameter(other.id, text if other.id == dimension_id else other.expr, other.value, other.unit, other.driven, self.name, other.comment))
+            trial.append(ModelParameter(other.parameter_name, text if other.id == dimension_id else other.expr, other.value, other.unit, other.driven, self.name, other.comment, id=other.id))
         _values, errors = evaluate_parameters(document.parameters, trial, document.display_unit)
-        if dimension_id in errors:
-            raise SketchError(errors[dimension_id])
+        if name in errors:
+            raise SketchError(errors[name])
         snapshot = self.sketch.to_params()
         dimension.expr, dimension.value = text, value
         report = self._word(solve_sketch(self.sketch, previous=self.report), dimension.refs)
         if report.status in ("failed", "degenerate"):
             self.sketch = Sketch.from_params(snapshot)
             self.report = self._word(solve_sketch(self.sketch))
-            self.message = f"{dimension_id} cannot be {text}: {report.message}"
+            self.message = f"{name} cannot be {text}: {report.message}"
             self.notify("sketch")
             self.notify("message")
             return False
         self.report = report
         self.message = ""
-        self.commit(f"Set {dimension_id}", structural=False)
+        self.commit(f"Set {name}", structural=False)
         return True
 
     def toggle_driven(self, dimension_id: str) -> bool:
@@ -683,6 +686,7 @@ class SketchEditor:
             raise SketchError(f"There is no dimension {dimension_id} in this sketch")
         snapshot = self.sketch.to_params()
         before = self.report
+        name = dimension.parameter_name
         dimension.expr = number_text(dimension.value)
         if dimension.driven:
             dimension.driven = False
@@ -690,18 +694,18 @@ class SketchEditor:
             if report.status in ("failed", "degenerate") or dimension.id in report.redundant or report.dof >= before.dof:
                 self.sketch = Sketch.from_params(snapshot)
                 self.report = self._word(solve_sketch(self.sketch))
-                self.message = f"{dimension_id} cannot be made driving: that measure is already set by the other constraints and dimensions, so the sketch would be over-constrained. Delete or change one of them first."
+                self.message = f"{name} cannot be made driving: that measure is already set by the other constraints and dimensions, so the sketch would be over-constrained. Delete or change one of them first."
                 self.notify("sketch")
                 self.notify("message")
                 return False
             self.report = report
             self.message = ""
-            self.commit(f"Toggle Driving {dimension_id}")
+            self.commit(f"Toggle Driving {name}")
             return True
         dimension.driven = True
         self.report = self._word(solve_sketch(self.sketch))
         self.message = ""
-        self.commit(f"Toggle Driven {dimension_id}")
+        self.commit(f"Toggle Driven {name}")
         return True
 
     def set_dimension_offset(self, dimension_id: str, offset: tuple[float, float]) -> None:
@@ -821,7 +825,7 @@ class SketchEditor:
         try:
             if not string.strip():
                 raise SketchError("Type the text first")
-            height = self._text_height(height_text, exclude=dimension.id if dimension is not None else None)
+            height = self._text_height(height_text, exclude=dimension.parameter_name if dimension is not None else None)
             text.string = str(string)
             text.settings = {**text.settings, **settings, "height": height}
             problem = text_problem(text)

@@ -177,7 +177,7 @@ class SetParameterExpression(Command):
         self.old = dict(old) if old is not None else None
         if old is None:
             check_name(self.name)
-            if self.name in {m.name for m in doc.model_parameters()}:
+            if self.name in {m.name for m in doc.model_parameters()} | doc.dimension_ids():  # a renamed dimension keeps its d-number
                 raise ExpressionError(f"A parameter named {self.name} already exists (it is a dimension)")
         record = make_record(
             self.expr, old["value"] if old else 0.0,
@@ -300,7 +300,11 @@ def current_type(feature: Feature, name: str) -> str:
 
 
 class RenameParameter(Command):
-    """Rename a user parameter; every expression that uses it follows (reference 10.5)."""
+    """Rename a user parameter or a model parameter (a sketch dimension: its
+    name changes, its ID stays, chunk 4 item 14); every expression that
+    uses it follows (reference 10.5). A name already used by a parameter
+    or a dimension, or one that cannot be used in an expression, is
+    refused in plain English before anything changes."""
 
     def __init__(self, document: Document, old_name: str, new_name: str) -> None:
         self.document = document
@@ -317,22 +321,28 @@ class RenameParameter(Command):
 
     def _apply(self, old: str, new: str, check: bool) -> None:
         doc = self.document
-        if old not in doc.parameters:
+        model = next((m for m in doc.model_parameters() if m.name == old), None)
+        if old not in doc.parameters and model is None:
             raise ExpressionError(f"There is no parameter named {old}")
         if check:
             check_name(new)
             if new in doc.parameter_names():
                 raise ExpressionError(f"A parameter named {new} already exists")
+            if new in doc.dimension_ids() and (model is None or new != model.dimension_id):
+                raise ExpressionError(f"{new} belongs to another dimension; choose another name")
         for name, record in doc.parameters.items():
             if name != old:
                 record["expr"] = rename_in_expression(record["expr"], old, new)
         by_feature = {f.name: f for f in doc.features}
         for m in doc.model_parameters():
-            if not m.driven:
+            if not m.driven and m.name != old:
                 rewritten = rename_in_expression(m.expr, old, new)
                 if rewritten != m.expr:
                     by_feature[m.feature].set_model_parameter(m.name, expr=rewritten)
-        doc.parameters[new] = doc.parameters.pop(old)
+        if model is None:
+            doc.parameters[new] = doc.parameters.pop(old)
+        else:
+            by_feature[model.feature].set_model_parameter(old, new_name=new)
         doc.regenerate()
 
 

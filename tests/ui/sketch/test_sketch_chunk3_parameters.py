@@ -227,10 +227,12 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     replace_cell(qtbot, window, "model", "d2", EXPR, "12")
     assert full_status(window).startswith("d2 is a driven dimension"), full_status(window)
     assert editor(session).sketch.dimensions["d2"].driven and cell_text(window, "model", "d2", EXPR) == ""
-    # the model parameter's name cannot be edited (chunk 3 known issue): Tab from Expression goes to Comments and back
+    # Tab from Expression goes to Comments, then round to Name, which a model row can edit since chunk 4 item 14
     open_cell(qtbot, window, "model", "d1", EXPR)
     focused_key(qtbot, Qt.Key.Key_Tab)
     qtbot.waitUntil(lambda: p.tree.editing == ("model", "d1", COMMENT), timeout=2000)
+    focused_key(qtbot, Qt.Key.Key_Tab)
+    qtbot.waitUntil(lambda: p.tree.editing == ("model", "d1", NAME), timeout=2000)
     focused_key(qtbot, Qt.Key.Key_Escape)
     QApplication.instance().processEvents()
     assert p.tree.editing is None

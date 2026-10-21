@@ -101,9 +101,11 @@ class Feature(ABC):
         """The parameters this feature owns (a sketch's dimensions, reference 10.5); none by default."""
         return []
 
-    def set_model_parameter(self, name: str, *, value: float | None = None, expr: str | None = None, comment: str | None = None) -> None:
-        """Write an evaluated value, a new expression or a comment into one
-        of this feature's model parameters; ``KeyError`` when it has none by that name."""
+    def set_model_parameter(self, name: str, *, value: float | None = None, expr: str | None = None, comment: str | None = None,
+                            new_name: str | None = None) -> None:
+        """Write an evaluated value, a new expression, a comment or a new
+        name (its ID stays) into one of this feature's model parameters,
+        found by its name; ``KeyError`` when it has none by that name."""
         raise KeyError(name)
 
     def serialize(self) -> dict[str, Any]:
@@ -180,11 +182,17 @@ class Document:
         return f"d{self.dimension_counter}"
 
     def note_dimension_ids(self) -> None:
-        """Keep the counter ahead of every d-number a feature already carries (a loaded or added sketch)."""
+        """Keep the counter ahead of every d-number a feature already carries
+        (a loaded or added sketch), as an ID or as a name (a dimension renamed ``d7``)."""
         for m in self.model_parameters():
-            match = _D_NUMBER.match(m.name)
-            if match:
-                self.dimension_counter = max(self.dimension_counter, int(match.group(1)))
+            for text in (m.dimension_id, m.name):
+                match = _D_NUMBER.match(text)
+                if match:
+                    self.dimension_counter = max(self.dimension_counter, int(match.group(1)))
+
+    def dimension_ids(self) -> set[str]:
+        """Every sketch dimension's ID (a renamed one keeps its ID)."""
+        return {m.dimension_id for m in self.model_parameters()}
 
     def evaluate_parameters(self) -> dict[str, str]:
         """Evaluate every expression in dependency order and write the

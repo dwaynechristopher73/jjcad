@@ -9,10 +9,13 @@ and an expression), rename by editing the Name cell (every expression that
 uses the name follows), Unit from a drop-down (mm, deg, none), Expression
 and Comments editable, Delete refused in plain English while anything
 uses the parameter. **Model Parameters** grouped per sketch: the
-dimensions by d-name, driven ones greyed with the value in parentheses,
-Expression and Comments editable, Name not (chunk 3 known issue). Tab in a
-cell moves to the next editable cell of the row (Name, Expression,
-Comments). **Automatic Compute** (on by default) applies every edit at
+dimensions by name (the d-number until renamed), driven ones greyed with
+the value in parentheses, Name, Expression and Comments editable; a rename
+keeps the dimension's ID and every expression follows (chunk 4 item 14).
+Tab in a cell moves to the next editable cell of the row (Name,
+Expression, Comments). Double-click or F2 edits a cell; with a row
+selected and no cell being edited, a tool letter starts its tool
+(departure 16). **Automatic Compute** (on by default) applies every edit at
 once; off batches the edits (shown in italics) until Apply. A refused edit
 shows its message in the status bar and the cell goes back to what it was.
 Every edit is an undoable document command, so the unsaved-changes prompt
@@ -24,7 +27,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from PySide6.QtCore import QModelIndex, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QModelIndex, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemDelegate,
@@ -118,6 +121,17 @@ class ParameterTree(QTreeWidget):
         self.editing: tuple[str, str, int] | None = None  # (kind, name, column) of the open editor
         self.after_close: Any = None  # a callable run once the editor is closed
 
+    def event(self, event) -> bool:
+        """F2 edits the current cell while the table has the keyboard: the
+        window's F2 (Pan) would otherwise take it first (the plan's item 14:
+        double-click and F2 edit a cell). Every other key goes on as before,
+        so a tool letter starts its tool."""
+        if (event.type() == QEvent.Type.ShortcutOverride and event.key() == Qt.Key.Key_F2 and event.modifiers() == Qt.KeyboardModifier.NoModifier
+                and self.state() != QAbstractItemView.State.EditingState and self.currentIndex().isValid()):
+            event.accept()
+            return True
+        return super().event(event)
+
     def note_editing(self, index: QModelIndex) -> None:
         item = self.itemFromIndex(index)
         if item is not None:
@@ -129,20 +143,21 @@ class ParameterTree(QTreeWidget):
         backward = hint == QAbstractItemDelegate.EndEditHint.EditPreviousItem
         if forward or backward:
             hint = QAbstractItemDelegate.EndEditHint.NoHint
+        renamed = editor.text().strip() if key is not None and key[2] == NAME and hasattr(editor, "text") else ""
         super().closeEditor(editor, hint)
         self.editing = None
-        if key is not None and (forward or backward):
-            kind, name, column = key
-            columns = [c for c in TAB_COLUMNS if c != NAME or kind in ("user", "draft")]
-            position = columns.index(column) if column in columns else -1
-            target = columns[(position + (1 if forward else -1)) % len(columns)]
-            QTimer.singleShot(0, lambda: self.edit_cell(kind, name, target))
         after, self.after_close = self.after_close, None
         if after is not None:
-            QTimer.singleShot(0, after)
+            QTimer.singleShot(0, after)  # the refresh the edit deferred comes first, so a renamed row carries its new name
+        if key is not None and (forward or backward):
+            kind, name, column = key
+            position = TAB_COLUMNS.index(column) if column in TAB_COLUMNS else -1
+            target = TAB_COLUMNS[(position + (1 if forward else -1)) % len(TAB_COLUMNS)]
+            QTimer.singleShot(0, lambda: self.edit_cell(kind, name, target, renamed=renamed))
 
-    def edit_cell(self, kind: str, name: str, column: int) -> None:
-        item = self.find_row(kind, name)
+    def edit_cell(self, kind: str, name: str, column: int, renamed: str = "") -> None:
+        """Open a cell's editor; after a Name edit the row goes by its new name when the rename was taken."""
+        item = (self.find_row(kind, renamed) if renamed else None) or self.find_row(kind, name)
         if item is None:
             return
         self.setCurrentItem(item, column)
@@ -212,7 +227,8 @@ class ParametersPanel(Region):
         self.tree.setIndentation(12)
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(False)
-        self.tree.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed | QAbstractItemView.EditTrigger.AnyKeyPressed)
+        # double-click or F2 edits a cell; no AnyKeyPressed: with a row selected and no cell being edited, a tool letter starts the tool (departure 16)
+        self.tree.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         self.tree.setItemDelegate(UnitDelegate(self.tree))
         header = self.tree.header()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
@@ -463,8 +479,11 @@ class ParametersPanel(Region):
                 elif column == COMMENT:
                     if text != current.comment:
                         self.session.push(SetModelParameterExpression(document, name, comment=text))
-                elif column in (NAME, UNIT):
-                    raise ExpressionError(f"{name} is a dimension: its name and unit come from the sketch")
+                elif column == NAME:
+                    if text and text != name:
+                        self.session.push(RenameParameter(document, name, text))  # the dimension keeps its ID; expressions follow
+                elif column == UNIT:
+                    raise ExpressionError(f"{name} is a dimension: its unit comes from the sketch")
         except (ExpressionError, ValueError, KeyError) as exc:
             self._status(str(exc))
             return False
