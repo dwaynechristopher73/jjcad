@@ -198,6 +198,31 @@ def test_the_strip_keeps_typed_letters_the_canvas_keeps_the_tool_keys_and_an_unk
     assert bar.prompt.text().startswith("Line:") and changed(qtbot, window, bar.prompt, idle)
 
 
+def test_polar_points_without_at_are_from_the_origin(window, canvas, session, qtbot):
+    """Session 4 step 0(b), departure 34 as changed on 2026-10-21 (AutoCAD's
+    absolute polar): ``L``, ``30<0``, ``30<90`` draws a line from (30, 0) to
+    (0, 30); ``@30<90`` after it is still from the last point."""
+    bar = strip_in_a_new_document(window, canvas, session, qtbot)
+    for text in ("L", "30<0", "30<90"):
+        enter_line(qtbot, text)
+    ed = editor(session)
+    (line,) = lines_of(ed)
+    assert math.dist(line.start, (30.0, 0.0)) < 1e-9 and math.dist(line.end, (0.0, 30.0)) < 1e-9, (line.start, line.end)
+    enter_line(qtbot, "@30<90")  # relative: from (0, 30) up to (0, 60)
+    second = lines_of(ed)[1]
+    assert math.dist(second.start, (0.0, 30.0)) < 1e-9 and math.dist(second.end, (0.0, 60.0)) < 1e-9, (second.start, second.end)
+    focused_key(qtbot, Qt.Key.Key_Escape)
+    assert ed.tool is None and not ed.sketch.dimensions and {c.type for c in ed.sketch.constraints.values()} == {"coincident"}
+    far = at(canvas, session, -30, -20)
+    move_to(canvas, far)
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert coverage(image, ratio, at(canvas, session, 30, 0), at(canvas, session, 0, 30)) >= 0.9  # on screen from (30, 0) to (0, 30)
+    assert coverage(image, ratio, at(canvas, session, 0, 30), at(canvas, session, 0, 60)) >= 0.9
+    assert not has_colour_near(image, ratio, at(canvas, session, 30, 15), is_sketch_blue)  # not from the last point: no line from (30, 0) up to (30, 30)
+    assert bar.prompt.text().startswith("Command:")
+
+
 def test_a_rectangle_typed_back_to_its_start_closes_without_a_badge_and_only_exact_hits_join(window, canvas, session, qtbot):
     """Session 4 step 0(a), departure 33 as changed on 2026-10-21: a typed
     point exactly on an existing point joins it as a click on its snap would

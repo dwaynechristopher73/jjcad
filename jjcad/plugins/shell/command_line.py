@@ -12,7 +12,8 @@ gives the canvas the keys again and the tool keys work there as before.
 
 Enter reads the line (``jjcad.core.command_line``): a command alias runs
 its command (API 1.9 ``register_command_alias``); a point in the display
-unit (``x,y``, ``@dx,dy``, ``@r<angle``, an expression per part) goes to
+unit (``x,y``, ``@dx,dy``, ``r<angle`` from the origin, ``@r<angle``, an
+expression per part) goes to
 the running sketch tool's ``typed_point`` (a point it lands on exactly is
 joined as a click on it would join it, nothing else is snapped to, no
 dimension, no Fix: departures 2 and 33 as changed on 2026-10-21); an empty line is Enter inside a running tool, or

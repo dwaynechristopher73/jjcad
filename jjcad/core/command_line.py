@@ -8,8 +8,10 @@ A line typed into the strip is one of:
   (the strip decides which);
 - a command alias (``L``, ``REC``...; API 1.9 ``register_command_alias``),
   any case;
-- a point in the display unit: absolute ``x,y``, relative ``@dx,dy`` or
-  polar ``@r<angle`` (degrees, counter-clockwise from the sketch X axis),
+- a point in the display unit: absolute ``x,y``, relative ``@dx,dy``,
+  polar ``r<angle`` from the sketch origin or ``@r<angle`` from the last
+  point (degrees, counter-clockwise from the sketch X axis; AutoCAD's
+  absolute and relative polar, departure 34 as changed on 2026-10-21),
   each part a value or an expression (the chunk 3 evaluator: units,
   parameters, dimension names). Relative points are taken from
   ``last_point`` (departure 34); ``@`` alone is that point.
@@ -25,7 +27,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 Point = tuple[float, float]
-FORMS = "x,y, @dx,dy or @r<angle"
+FORMS = "x,y, @dx,dy, r<angle or @r<angle"
 _ALIAS = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 
 
@@ -64,21 +66,21 @@ def parse(text: str, aliases: Mapping[str, str], length: Callable[[str], float] 
 
 
 def parse_point(text: str, length: Callable[[str], float], angle: Callable[[str], float], last_point: Point = (0.0, 0.0)) -> Point:
-    """A point from ``x,y``, ``@dx,dy`` or ``@r<angle`` (see the module note)."""
+    """A point from ``x,y``, ``@dx,dy``, ``r<angle`` or ``@r<angle`` (see the module note)."""
     text = text.strip()
     relative = text.startswith("@")
     body = text[1:].strip() if relative else text
     if relative and not body:
         return (float(last_point[0]), float(last_point[1]))
     if "<" in body:
-        if not relative:
-            raise CommandLineError(f"A polar point is relative to the last point: type @{body}, for example @30<90")
+        base = last_point if relative else (0.0, 0.0)  # r<angle is from the origin, @r<angle from the last point (AutoCAD)
         parts = body.split("<")
         if len(parts) != 2:
-            raise CommandLineError(f"A polar point has one '<' between the distance and the angle, for example @30<90; '{text}' has {len(parts) - 1}")
+            example = "@30<90" if relative else "30<90"
+            raise CommandLineError(f"A polar point has one '<' between the distance and the angle, for example {example}; '{text}' has {len(parts) - 1}")
         r = _part(parts[0], "the distance", length)
         a = math.radians(_part(parts[1], "the angle", angle))
-        return (last_point[0] + r * math.cos(a), last_point[1] + r * math.sin(a))
+        return (base[0] + r * math.cos(a), base[1] + r * math.sin(a))
     parts = body.split(",")
     if len(parts) != 2:
         raise CommandLineError(f"A point has two parts, x and y, separated by a comma (for example 10,20); '{text}' has {len(parts)}")

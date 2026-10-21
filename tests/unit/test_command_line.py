@@ -72,6 +72,18 @@ def test_polar_points_from_the_last_point_in_degrees_counter_clockwise():
     assert (x, y) == pytest.approx((20 * math.cos(1.0), 20 * math.sin(1.0)))
 
 
+def test_polar_points_without_at_are_absolute_from_the_sketch_origin():
+    """Session 4 step 0(b), departure 34 as changed on 2026-10-21 (AutoCAD's absolute polar): ``r<angle`` is from the origin, whatever the last point."""
+    x, y = point("30<90", last=(40.0, 0.0))
+    assert x == pytest.approx(0.0, abs=1e-12) and y == pytest.approx(30.0, abs=1e-12)
+    assert point("30<0", last=(5.0, 5.0)) == pytest.approx((30.0, 0.0))
+    assert point("10<225") == pytest.approx((-10 / math.sqrt(2), -10 / math.sqrt(2)))
+    assert point("1<0", Unit.INCH, last=(3.0, 4.0)) == pytest.approx((25.4, 0.0))
+    assert point("d1 / 2 < 45 + 45", last=(7.0, 7.0)) == pytest.approx((0.0, 20.0), abs=1e-12)
+    # with @ it stays relative to the last point
+    assert point("@30<90", last=(40.0, 0.0)) == pytest.approx((40.0, 30.0))
+
+
 def test_a_chain_typed_back_to_its_start_lands_within_the_exact_hit_tolerance():
     """Session 4 step 0(a): a typed point joins an existing point only within
     1e-6 mm (``tools.EXACT_MM``), so the points the parser gives for a chain
@@ -105,9 +117,11 @@ def test_each_part_takes_an_expression():
     ("@5", "has 1"),
     (",5", "x is missing"),
     ("@3,", "dy is missing"),
-    ("30<90", "A polar point is relative to the last point: type @30<90"),
     ("@30<90<5", "has 2"),
+    ("30<90<5", "for example 30<90; '30<90<5' has 2"),
     ("@<45", "the distance is missing"),
+    ("<45", "the distance is missing"),
+    ("30<", "the angle is missing"),
     ("abc,1", "x: "),
     ("@10<2 mm", "the angle: "),
     ("L1!", "is not a command or a point"),
