@@ -17,7 +17,9 @@ Cancel, the panel's close button or Esc in the dialog drops the text.
 
 **Right-click on a selected text:** Edit Text opens the same dialog with
 its settings; Explode Text turns the letters into fixed lines and
-B-splines (departure 10).
+B-splines (departure 10). A double-click on a text's frame or letters
+opens Edit Text too (Fusion; departure 32(h) as changed on 2026-10-21; the
+sketch controller's ``SketchSelect.double_click``).
 """
 
 from __future__ import annotations

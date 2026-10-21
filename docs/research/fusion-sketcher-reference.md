@@ -218,6 +218,7 @@ Click to place; snapping gives coincident; repeats until Enter (Esc UNCONFIRMED 
 - Text On Path: pick a sketch curve; above/below; Fit to Path spreads letters evenly; updates with the path. Also right-click a curve → Text On Path.
 - The frame is sketch geometry: it can be dimensioned and constrained.
 - Explode Text (right-click) converts to fixed ordinary geometry; the text is no longer editable.
+- Edit Text opens by double-clicking the text or from its right-click list. Source: the forums.autodesk.com thread "Editing text causing crash" (forums.autodesk.com/t5/fusion-support-forum/editing-text-causing-crash/m-p/12880848), where users open Edit Text both ways; recorded 2026-10-21 from Dwayne's review (plan departure 32(h) changed).
 - Un-exploded text is directly selectable as an Extrude profile. Whether letters take part in ordinary profile detection with surrounding geometry: UNCONFIRMED. Older single-click placement: UNCONFIRMED.
 
 ---

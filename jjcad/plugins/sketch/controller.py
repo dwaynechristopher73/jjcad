@@ -39,6 +39,7 @@ from jjcad.kernel import topo
 from jjcad.plugins.sketch.dimension_box import DimensionValueBox
 from jjcad.plugins.sketch.tool_boxes import ToolValueBoxHost
 from jjcad.plugins.sketch.feature import SketchFeature
+from jjcad.plugins.sketch.text_tools import EDIT_DIALOG
 from jjcad.plugins.sketch.tools import CLICK_SLOP
 
 log = logging.getLogger(__name__)
@@ -282,12 +283,32 @@ class SketchSelect:
         return True
 
     def double_click(self, event) -> bool:
-        """A double-click on a dimension's text reopens its value box (reference 10.2)."""
+        """A double-click on a dimension's text reopens its value box (reference
+        10.2); on a text's frame or letters it opens Edit Text (5.11; departure
+        32(h) as changed on 2026-10-21)."""
         hit = self._pick(event, regions=False)
         if hit in self.editor.sketch.dimensions:
             controller(self.session).open_dimension_box(hit)
             return True
+        text_id = self._text_at(event, hit)
+        if text_id is not None:
+            self.editor.set_selection([text_id])  # Edit Text works on the one selected text
+            self.session.invoke(EDIT_DIALOG)
+            return True
         return False
+
+    def _text_at(self, event, hit: str | None) -> str | None:
+        """The text whose frame is ``hit``, or inside one of whose letters the
+        cursor is: a profile bounded by that text alone (exploded letters are
+        lines and B-splines, so they name no text)."""
+        sketch = self.editor.sketch
+        if getattr(sketch.entities.get(hit), "type", "") == "text":
+            return hit
+        if hit is not None or event.plane_point is None or not self.editor.regions:
+            return None
+        index = pick_region(self.editor.regions, event.plane_point)
+        ids = self.editor.regions[index].entity_ids if index is not None else []
+        return ids[0] if len(ids) == 1 and getattr(sketch.entities.get(ids[0]), "type", "") == "text" else None
 
     def _text_offset_for(self, event) -> tuple[float, float] | None:
         """The text offset that keeps the grabbed point of the text under the pointer."""

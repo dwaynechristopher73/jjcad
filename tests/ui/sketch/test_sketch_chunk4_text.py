@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import math
 
+import pytest
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QGuiApplication, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.curve_types import text_pieces
@@ -208,3 +210,121 @@ def test_edit_text_and_explode_text_from_the_right_click_list(window, canvas, se
     settle(qtbot, canvas, 3)
     green = lambda rgb: max(abs(c - t) for c, t in zip(rgb, theme.SKETCH_FIXED)) <= 40  # noqa: E731
     assert drawn(window, canvas, session, points, green) >= 0.85  # the same outlines, now green: fixed
+
+
+# -- double-click opens Edit Text (departure 32(h) changed by Dwayne on 2026-10-21: follow Fusion) ------------
+
+
+def grab_rect(window, widget):
+    """A screen grab of ``widget``'s rectangle in the window (what is on screen there)."""
+    screen = window.screen() or QGuiApplication.primaryScreen()
+    top_left = widget.mapTo(window, QPoint(0, 0))
+    return screen.grabWindow(window.winId(), top_left.x(), top_left.y(), widget.width(), widget.height()).toImage()
+
+
+def grab_outside_canvas(window, canvas):
+    """The window on screen with the canvas blanked: what a double-click opens, if anything, shows here."""
+    screen = window.screen() or QGuiApplication.primaryScreen()
+    image = screen.grabWindow(window.winId()).toImage().convertToFormat(QImage.Format.Format_RGB888)
+    top_left = canvas.mapTo(window, QPoint(0, 0))
+    ratio = canvas.devicePixelRatioF()
+    painter = QPainter(image)
+    painter.fillRect(round(top_left.x() * ratio), round(top_left.y() * ratio), round(canvas.width() * ratio), round(canvas.height() * ratio), Qt.GlobalColor.black)
+    painter.end()
+    return image
+
+
+def inside_a_letter(ed, text) -> tuple[tuple[float, float], float]:
+    """The point deepest inside the text's largest letter profile (a region
+    bounded by the text alone) and its clearance from the outline, mm."""
+    letters = [r for r in ed.regions if r.entity_ids == [text.id]]
+    assert letters, "the letters bound profiles (U18)"
+    region = max(letters, key=lambda r: r.area)
+    loops = [region.polygon, *region.hole_polygons]
+
+    def clearance(p):
+        best = math.inf
+        for loop in loops:
+            for a, b in zip(loop, loop[1:] + loop[:1]):
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy or 1.0)))
+                best = min(best, math.dist(p, (a[0] + t * dx, a[1] + t * dy)))
+        return best
+
+    xs, ys = [p[0] for p in region.polygon], [p[1] for p in region.polygon]
+    grid = [(min(xs) + (max(xs) - min(xs)) * i / 60, min(ys) + (max(ys) - min(ys)) * j / 60) for i in range(61) for j in range(61)]
+    best = max((p for p in grid if region.contains(p)), key=clearance)
+    return best, clearance(best)
+
+
+def double_click(qtbot, canvas, pos: QPoint) -> None:
+    move_to(canvas, pos)
+    qtbot.mouseDClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+    settle(qtbot, canvas)
+
+
+@pytest.mark.parametrize("where", ["letters", "frame"])
+def test_a_double_click_on_a_texts_letters_or_frame_opens_edit_text_and_ok_is_one_undo_step(window, canvas, session, qtbot, where):
+    start_sketch_on_xy(qtbot, canvas, session)
+    text = place_text(window, canvas, session, qtbot, height="20")
+    ed = editor(session)
+    if where == "letters":
+        target, room = inside_a_letter(ed, text)
+        px_per_mm = math.dist(at(canvas, session, 0.0, 0.0).toPointF().toTuple(), at(canvas, session, 10.0, 0.0).toPointF().toTuple()) / 10.0
+        assert room * px_per_mm >= 2.0, f"the double-click lands {room * px_per_mm:.1f} px inside the letter's outline"
+    else:
+        target = ((FRAME[0][0] + FRAME[1][0]) / 2, FRAME[0][1])  # the middle of the frame's bottom side
+    old_points = piece_points(text)
+    steps = len(session.undo.labels()[0])
+    assert dialogs(window).active_widget is None
+    double_click(qtbot, canvas, at(canvas, session, *target))
+    dialog = text_dialog(window)
+    assert dialog.mode == "edit" and dialogs(window).active_command == text_tools.EDIT_DIALOG
+    assert editor(session).selection == [text.id]
+    # what it says: the text's own String, Font and Height
+    assert dialog.string.toPlainText() == "JJ" and dialog.font_box.currentText() == "Arial" and dialog.height_field.text() == "20"
+    shown = grab_rect(window, dialog)
+    assert sum(1 for x in range(0, shown.width(), 4) for y in range(0, shown.height(), 4) if shown.pixelColor(x, y).lightness() > 150) > 20, "the dialog's labels on screen"
+    with_string = grab_rect(window, dialog.string)
+    qtbot.mouseClick(dialog.string, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(8, 10))
+    focused_key(qtbot, Qt.Key.Key_A, CTRL)
+    focused_key(qtbot, Qt.Key.Key_Delete)
+    assert grab_rect(window, dialog.string) != with_string, "the String field showed the text's letters"
+    type_text(qtbot, "J2")
+    qtbot.mouseClick(dialog.ok, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert dialogs(window).active_widget is None
+    (text,) = texts_of(session)
+    labels = session.undo.labels()[0]
+    assert text.string == "J2" and len(labels) == steps + 1 and labels[-1] == "Edit Text (Sketch1)"  # one undo step
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    new_points = piece_points(text)
+    assert drawn(window, canvas, session, new_points) >= 0.85  # the new letters on screen
+    click(qtbot, canvas, away(canvas, session))  # the canvas takes the keyboard back
+    focused_key(qtbot, Qt.Key.Key_Z, CTRL)
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    (text,) = texts_of(session)
+    assert text.string == "JJ"
+    assert drawn(window, canvas, session, old_points) >= 0.85  # one Ctrl+Z gives the old letters back
+
+
+def test_a_double_click_on_exploded_text_opens_nothing(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    text = place_text(window, canvas, session, qtbot, height="20")
+    target, _room = inside_a_letter(editor(session), text)
+    edge = ((FRAME[0][0] + FRAME[1][0]) / 2, FRAME[0][1])
+    click(qtbot, canvas, at(canvas, session, *edge))
+    menu = right_click_list(qtbot, canvas, window, at(canvas, session, *edge))
+    choose(qtbot, canvas, menu, "sketch.text.explode")
+    settle(qtbot, canvas)
+    assert not texts_of(session)
+    for where in (target, edge):  # inside an exploded letter, then where the frame was
+        move_to(canvas, away(canvas, session))
+        settle(qtbot, canvas, 3)
+        before = grab_outside_canvas(window, canvas)
+        double_click(qtbot, canvas, at(canvas, session, *where))
+        settle(qtbot, canvas, 3)
+        assert grab_outside_canvas(window, canvas) == before, f"something opened on a double-click at {where}"
+        assert dialogs(window).active_widget is None
