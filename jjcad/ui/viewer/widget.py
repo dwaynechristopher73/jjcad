@@ -233,7 +233,8 @@ class ViewerWidget(QOpenGLWidget):
             self.scene.show_document(self.session.document, fit=False)
             self._shown = self.session.document
             self.scene.set_selection(self.session.selection)
-            if new_document or was_empty:
+            first_body = was_empty and self.scene.body_count() > 0  # not every edit of a document with no body yet: a sketch commit there keeps the view
+            if new_document or first_body:
                 self.scene.fit(self._reserve_px())  # a different document, or the first body: frame it
         elif event == "selection":
             if self._live() and not self._syncing_selection:
