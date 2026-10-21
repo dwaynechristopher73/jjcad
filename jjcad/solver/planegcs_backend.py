@@ -43,6 +43,15 @@ circles) and picks the pairing, start with start or start with end, that the
 current geometry is nearest to, the way the tangent angle is read from the
 geometry. Redundancy that only shows at the solution ("collinear twice") is
 found by ``diagnose()`` after the solve (chunk 2 spike).
+
+A fixed entity that nothing else refers to (no other constraint or
+dimension, no drag) is held as constants: its parameters are fixed in
+PlaneGCS and its Fix equations removed before the first solve, so exploded
+text is not solved piece by piece (chunk 4 session 3d). Fixed geometry
+that something refers to keeps its Fix equations: PlaneGCS skips a
+constraint whose parameters are all constants when nothing else is free,
+so holding every fixed entity that way turned conflicts into silent
+successes in the spike.
 """
 
 from __future__ import annotations
@@ -91,6 +100,10 @@ class PlaneGCSBackend:
         self._zero_param: int | None = None  # a fixed 0, shared by the difference relations
         self._slots: list[tuple[list[str], int]] = []  # curved slots: (path, outer, inner, start cap, end cap), the half-width parameter
         self._slots_seated = False
+        self._entity_tags: dict[str, list[int]] = {}  # entity id -> its own internal equations (a B-spline's ends on its poles)
+        self._constant_params: set[int] = set()  # parameters held as constants (fixed geometry nothing else refers to)
+        self.constant_entities: list[str] = []
+        self._constants_held = False
         self._last_dof: int = 0
 
     # -- entities -------------------------------------------------------------
@@ -181,6 +194,7 @@ class PlaneGCSBackend:
         tags.append(s.coincident(bs["start"], fit_ids[0]))
         tags.append(s.coincident(bs["end"], fit_ids[0] if closed else fit_ids[-1]))
         self._internal_tags.extend(tags)
+        self._entity_tags[entity_id] = list(tags)
         for i, pid in enumerate(pole_ids):
             self._handles[f"{entity_id}.pole{i}"] = pid
             self._handle_params[f"{entity_id}.pole{i}"] = tuple(s.solver.get_point_param_ids(pid))
@@ -197,7 +211,9 @@ class PlaneGCSBackend:
         start = self._new_point(f"{entity_id}.start", *poles[0])
         end = self._new_point(f"{entity_id}.end", *poles[-1])
         bs, pole_ids = self._bspline(poles, knots, mults, degree, False, start=start, end=end)
-        self._internal_tags.extend([s.coincident(start, pole_ids[0]), s.coincident(end, pole_ids[-1])])
+        tags = [s.coincident(start, pole_ids[0]), s.coincident(end, pole_ids[-1])]
+        self._internal_tags.extend(tags)
+        self._entity_tags[entity_id] = tags
         self._curves[entity_id] = ("bspline", bs["id"])
         ends = [*self._point_params[f"{entity_id}.start"], *self._point_params[f"{entity_id}.end"]]
         self._params[entity_id] = ends + [p for pid in pole_ids for p in s.solver.get_point_param_ids(pid)]
@@ -872,9 +888,57 @@ class PlaneGCSBackend:
                 out.append(owner)
         return out
 
+    def _constant_entities(self) -> list[str]:
+        """The fixed entities nothing else refers to: a driving Fix on the
+        entity itself is the only constraint or dimension naming it or one of
+        its points, and no point of it is pinned by a drag."""
+        uses: dict[str, list[tuple[str, list[str], bool]]] = {}
+        for _cid, type_, refs, _value, driving in self._constraints:
+            for entity_id in {ref.split(".", 1)[0] for ref in refs}:
+                uses.setdefault(entity_id, []).append((type_, refs, driving))
+        pinned = {ref.split(".", 1)[0] for ref in self._pinned}
+        return [e for e in self._order if uses.get(e) == [("fix", [e], True)] and e not in pinned]
+
+    def _hold_fixed_as_constants(self) -> None:
+        """Before the geometry is first solved or moved (FreeCAD holds blocked
+        geometry this way): each fixed entity nothing else refers to has its
+        parameters held as constants, and its Fix equations and its own
+        internal ones go, so it is not solved. Such a block is fully
+        determined, consistent and shares no equation with the rest, so taking
+        it out changes no dof, redundancy or conflict; a fixed entity that
+        something refers to keeps its equations, so a conflict with it still
+        names its Fix (session 3d spike: "JJ CAD 42" exploded, 121 fixed
+        pieces, took 351 ms to solve and diagnose as equations)."""
+        if self._constants_held:
+            return
+        self._constants_held = True
+        solver = self._sketch.solver
+        fixes = {refs[0]: cid for cid, type_, refs, _value, _driving in self._constraints if type_ == "fix" and len(refs) == 1}
+        for entity_id in self._constant_entities():
+            params = set(self._params.get(entity_id, ()))
+            for ref, pair in [*self._point_params.items(), *self._handle_params.items()]:
+                if ref == entity_id or ref.startswith(f"{entity_id}."):
+                    params.update(pair)
+            spline = self._splines.get(entity_id)
+            if spline is not None:  # the curve's own start and end points
+                for pid in (spline["start"], spline["end"]):
+                    params.update(solver.get_point_param_ids(pid))
+            for param in params:
+                solver.set_param_fixed(param, True)
+            self._constant_params.update(params)
+            fix = fixes[entity_id]
+            internal = self._entity_tags.pop(entity_id, [])
+            for tag in [*self._tags[fix], *internal]:
+                self._sketch.clear_by_tag(tag)
+                self._tag_owner.pop(int(tag), None)
+            self._tags[fix] = []
+            self._internal_tags = [t for t in self._internal_tags if t not in internal]
+            self.constant_entities.append(entity_id)
+
     def diagnose(self) -> SolveResult:
         self._realise_tangents()
         self._realise_curvatures()
+        self._hold_fixed_as_constants()
         t0 = time.perf_counter()
         diag = self._sketch.diagnose()
         self._last_dof = int(diag.dof)
@@ -919,6 +983,7 @@ class PlaneGCSBackend:
     def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S) -> SolveResult:
         self._realise_tangents()
         self._realise_curvatures()
+        self._hold_fixed_as_constants()
         self._seat_slots()
         t0 = time.perf_counter()
         if diagnose:
@@ -984,12 +1049,14 @@ class PlaneGCSBackend:
         params = self._point_params.get(ref, self._handle_params.get(ref))
         if params is None:
             raise SolverError(f"{ref} is not a point of this sketch")
-        for p in params:
-            self._sketch.solver.set_param_fixed(p, pinned)
         if pinned:
-            self._pinned.add(ref)
+            self._pinned.add(ref)  # first: a pinned entity keeps its equations, as before any constant was held
         else:
             self._pinned.discard(ref)
+        self._hold_fixed_as_constants()
+        for p in params:
+            if p not in self._constant_params:  # a constant stays one when the pin is released
+                self._sketch.solver.set_param_fixed(p, pinned)
 
     def _degenerate(self) -> list[str]:
         out: list[str] = []
@@ -1143,6 +1210,9 @@ class PlaneGCSBackend:
         px, py = self._point_params.get(ref, self._handle_params.get(ref, (None, None)))
         if px is None:
             raise SolverError(f"{ref} is not a point of this sketch")
+        self._hold_fixed_as_constants()
+        if px in self._constant_params:
+            return  # fixed geometry stays where its Fix holds it (the equations pulled it back before)
         self._sketch.set_param(px, float(x))
         self._sketch.set_param(py, float(y))
 
@@ -1151,6 +1221,9 @@ class PlaneGCSBackend:
         self._curve(entity_id, "circle", "arc")
         if radius <= 0:
             raise SolverError(f"{entity_id} needs a positive radius, not {radius}")
+        self._hold_fixed_as_constants()
+        if self._params[entity_id][2] in self._constant_params:
+            return  # a fixed circle keeps its radius
         self._sketch.set_param(self._params[entity_id][2], float(radius))
 
     def value_of(self, constraint_id: str) -> float | None:
