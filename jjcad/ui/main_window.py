@@ -432,7 +432,10 @@ class MainWindow(QMainWindow):
             dock.setFeatures(features)
             dock.setAllowedAreas(DOCK_ALLOWED[spec.slot])
             dock.setWidget(widget)
-            self.addDockWidget(DOCK_AREAS[spec.slot], dock)
+            if spec.slot == "bottom_dock":
+                self.addDockWidget(DOCK_AREAS[spec.slot], dock, Qt.Orientation.Vertical)  # stacked: the command line above the timeline
+            else:
+                self.addDockWidget(DOCK_AREAS[spec.slot], dock)
             self.docks[spec.id] = dock
             dock.dockLocationChanged.connect(self._schedule_layout_save)
             dock.topLevelChanged.connect(self._schedule_layout_save)
@@ -441,7 +444,7 @@ class MainWindow(QMainWindow):
             if spec.slot in ("left_dock", "right_dock"):
                 self.resizeDocks([dock], [DOCK_WIDTH], Qt.Orientation.Horizontal)
             else:
-                self.resizeDocks([dock], [BOTTOM_DOCK_HEIGHT], Qt.Orientation.Vertical)
+                self.resizeDocks([dock], [min(BOTTOM_DOCK_HEIGHT, widget.maximumHeight() + DOCK_TITLE_HEIGHT)], Qt.Orientation.Vertical)
             if not self._dock_wanted(widget):
                 dock.hide()  # a region shown only in a mode (the Sketch Palette) starts hidden, so it never sizes the window
         else:

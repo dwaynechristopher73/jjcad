@@ -3,7 +3,8 @@ tabs and panels, and the file and edit commands. Registered through the same
 public API a third-party add-on uses (rule 2).
 
 Regions provided here: app bar, workspace selector, toolbar, browser,
-timeline, command dialogs. The viewer plugin provides the canvas, ViewCube
+timeline, the command line strip above it (hidden until the View menu turns
+it on), command dialogs. The viewer plugin provides the canvas, ViewCube
 and navigation bar.
 """
 
@@ -13,6 +14,7 @@ from jjcad.api import Plugin, PluginContext
 from jjcad.plugins.shell import file_commands, layout_commands
 from jjcad.plugins.shell.app_bar import APP_BAR_RIGHT_TAB, APP_BAR_TAB, AppBar
 from jjcad.plugins.shell.browser import Browser
+from jjcad.plugins.shell.command_line import CommandLine
 from jjcad.plugins.shell.command_dialogs import CommandDialogs
 from jjcad.plugins.shell.shortcut_list import ShortcutList
 from jjcad.plugins.shell.timeline import Timeline
@@ -98,10 +100,11 @@ class ShellPlugin(Plugin):
         ctx.register_command("view.layout_menu", "View", layout_commands.view_menu, "View", icon="layout-sidebar", tooltip="Show or hide panels, reset the layout", hidden=True, repeatable=False)
         ctx.register_command("view.show_browser", "Browser", layout_commands.toggle_browser, "View", icon="layout-sidebar", tooltip="Show or hide the Browser", checked=layout_commands.browser_visible)
         ctx.register_command("view.show_command_panel", "Command panel", layout_commands.toggle_command_panel, "View", icon="layout-sidebar", tooltip="Show or hide the Command panel", checked=layout_commands.command_panel_visible)
+        ctx.register_command("view.command_line", "Command line", layout_commands.toggle_command_line, "View", icon="keyboard", tooltip="Show or hide the command line: type L, C, REC... and points as x,y  @dx,dy  @r<angle", checked=layout_commands.command_line_visible)
         ctx.register_command("view.reset_layout", "Reset layout", layout_commands.reset_layout, "View", icon="refresh", tooltip="Put every panel and the window back where they start")
         # Frame rate (view.fps, a toggle from the viewer plugin) sits here too, so the
         # readout has a visible switch and not only a command.
-        ctx.add_to_panel("app.view", "view.layout_menu", 0, dropdown=("view.show_browser", "view.show_command_panel", "view.fps", "view.reset_layout"), menu_only=True)
+        ctx.add_to_panel("app.view", "view.layout_menu", 0, dropdown=("view.show_browser", "view.show_command_panel", "view.command_line", "view.fps", "view.reset_layout"), menu_only=True)
         ctx.register_panel("app.help", "Help", tab=APP_BAR_RIGHT_TAB, order=9)
         ctx.register_command(
             "help.shortcuts", "Keyboard shortcuts", file_commands.show_shortcuts, "Help",
@@ -120,5 +123,6 @@ class ShellPlugin(Plugin):
         ctx.register_region("workspace_selector", "workspace_selector", WorkspaceSelector, "Workspace", order=0)
         ctx.register_region("toolbar", "toolbar", Toolbar, "Toolbar", order=0)
         ctx.register_region("browser", "left_dock", Browser, "Browser", order=0)
+        ctx.register_region("command_line", "bottom_dock", CommandLine, "Command line", order=-1)  # placed first: above the timeline
         ctx.register_region("timeline", "bottom_dock", Timeline, "Timeline", order=0)
         ctx.register_region("command_dialogs", "right_dock", CommandDialogs, "Command", order=0)

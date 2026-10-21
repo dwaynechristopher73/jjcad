@@ -9,7 +9,8 @@ locked, and the active field holds the keyboard. Typing goes to the tool
 (``box_typed``), Tab and Shift+Tab to ``box_tab``, Enter to ``box_enter``
 and Esc to the editor's escape (the tool exits, the rubber band is
 discarded, U9). The widgets are ordinary Qt children of the canvas host,
-never native windows.
+never native windows. While the command line has the keyboard the boxes
+leave it there (answer 1: the strip takes keys while it has them).
 """
 
 from __future__ import annotations
@@ -18,7 +19,9 @@ import logging
 from typing import Any
 
 from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QApplication
 
+from jjcad.ui.shortcuts import keeps_keyboard
 from jjcad.ui.value_box import BOX_WIDTH, ValueBox
 
 log = logging.getLogger(__name__)
@@ -102,7 +105,7 @@ class ToolValueBoxHost:
             widget.close_box()
         active = boxes.keys.index(boxes.active)
         widget = self.widgets[active]
-        if not widget.hasFocus():
+        if not widget.hasFocus() and not keeps_keyboard(QApplication.focusWidget()):
             widget.take_focus()
             if not boxes.is_typed(boxes.active):
                 widget.selectAll()

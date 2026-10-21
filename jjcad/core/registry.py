@@ -268,6 +268,16 @@ class ToolSubtypeSpec:
 
 
 @dataclass(frozen=True)
+class CommandAliasSpec:
+    """A command line alias (API 1.9): typing ``alias`` (any case) in the
+    command line runs ``command_id``."""
+
+    alias: str
+    command_id: str
+    owner: str = ""
+
+
+@dataclass(frozen=True)
 class PaletteOptionSpec:
     """A check box in the Sketch Palette (API 1.7): ``getter(session) ->
     bool`` reads it, ``setter(session, value)`` applies it; the host draws
@@ -327,6 +337,7 @@ class Registry:
         self._sketch_entities: dict[str, SketchEntitySpec] = {}
         self._snaps: dict[str, SnapSpec] = {}
         self._tool_subtypes: dict[str, ToolSubtypeSpec] = {}
+        self._command_aliases: dict[str, CommandAliasSpec] = {}  # upper-case alias -> spec
         self._palette_options: dict[str, PaletteOptionSpec] = {}
         self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._listeners: list[Callable[[], None]] = []
@@ -608,6 +619,17 @@ class Registry:
         spec = self._tool_subtypes.get(tool_id)
         return spec.group if spec is not None else None
 
+    # -- command line aliases (API 1.9) ---------------------------------------------
+    def register_command_alias(self, spec: CommandAliasSpec) -> None:
+        key = spec.alias.upper()
+        self._check_owner("Command alias", key, self._command_aliases.get(key), spec.owner)
+        self._command_aliases[key] = CommandAliasSpec(key, spec.command_id, spec.owner)
+        self._notify()
+
+    def command_aliases(self) -> dict[str, str]:
+        """Upper-case alias -> command ID."""
+        return {key: spec.command_id for key, spec in self._command_aliases.items()}
+
     # -- palette options (API 1.7) -----------------------------------------------
     def register_palette_option(self, spec: PaletteOptionSpec) -> None:
         self._check_owner("Palette option", spec.id, self._palette_options.get(spec.id), spec.owner)
@@ -675,6 +697,7 @@ class Registry:
             self._commands, self._workspaces, self._tabs, self._panels,
             self._regions, self._dialogs, self._decorations, self._marking_menu,
             self._sketch_tools, self._sketch_constraints, self._sketch_dimensions, self._sketch_entities, self._snaps, self._tool_subtypes, self._overlays, self._palette_options,
+            self._command_aliases,
         )
 
     def clear(self) -> None:

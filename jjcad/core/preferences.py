@@ -3,7 +3,8 @@
 Schema 1 holds the sketch preferences of the Fusion reference (section 13):
 ``auto_look_at_sketch`` (default on, U1) and, from Phase 2 chunk 3,
 ``edit_dimension_when_created`` (default on, U31: the value box opens when
-a dimension is placed). A key missing from the file takes its default, so
+a dimension is placed) and, from chunk 4, ``show_command_line`` (default
+off: the View menu's Command line strip). A key missing from the file takes its default, so
 adding a key needs no schema bump. Writes are atomic (a temporary file
 beside the target, then ``os.replace``), reads tolerate a missing, corrupt
 or foreign-version file by falling back to the defaults (logged), so a bad
@@ -28,6 +29,7 @@ SCHEMA_VERSION = 1
 DEFAULTS: dict[str, Any] = {
     "auto_look_at_sketch": True,
     "edit_dimension_when_created": True,
+    "show_command_line": False,  # the command line strip (chunk 4 item 13, answer 6: hidden until turned on)
 }
 
 

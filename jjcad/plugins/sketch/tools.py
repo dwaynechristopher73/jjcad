@@ -165,6 +165,30 @@ class SketchTool:
         self.inference = InferenceSet(self.resnap)
         self.dragging = False
         self.boxes: ToolValueBoxes | None = self.make_boxes(self.FIELDS) if self.FIELDS else None
+        self.last_point: tuple[float, float] | None = None  # the last point a click or a typed coordinate placed (the command line's @)
+
+    # the command line (chunk 4 item 13; API 1.9) ------------------------------------------------
+    def prompt(self) -> str:
+        """The line the command line shows while the tool runs."""
+        return f"{self.label}: click, or type a point as x,y  @dx,dy  @r<angle; Enter ends, Esc cancels"
+
+    def typed_point(self, point: tuple[float, float]) -> None:
+        """A typed coordinate (sketch millimetres) places the tool's next point
+        as a click there would, but exactly: the pick is made with Ctrl held,
+        so it takes no snap and writes no constraint, and nothing typed makes a
+        dimension or a Fix (departures 2 and 33)."""
+        from PySide6.QtCore import QPointF, Qt
+
+        from jjcad.ui.viewer.interaction import InteractionEvent
+
+        exact = (float(point[0]), float(point[1]))
+        pos = QPointF(*self.project(*exact))
+        ctrl = Qt.KeyboardModifier.ControlModifier
+        self.move(InteractionEvent(pos, pos, Qt.MouseButton.NoButton, ctrl, exact))
+        click = InteractionEvent(pos, pos, Qt.MouseButton.LeftButton, ctrl, exact)
+        self.press(click)
+        self.release(click)
+        self.last_point = exact
 
     # helpers -----------------------------------------------------------------
     def project(self, x: float, y: float) -> tuple[float, float]:
@@ -413,6 +437,8 @@ class SketchTool:
 
     def release(self, event) -> bool:
         self.track(event)
+        if self.is_click(event):
+            self.last_point = self.cursor if self.cursor is not None else event.plane_point  # the point the click lands on, snapped
         return True
 
     def double_click(self, event) -> bool:

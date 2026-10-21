@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.8.0.
+"""JJ CAD public plugin API, version 1.9.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -110,7 +110,13 @@ Version history:
            them (reference 2.1), and the Create panel's dropdowns offer them;
            a count field in ``ToolValueBoxes`` (``ValueField(unit="count",
            dimension_type="")``: a whole number from 3 to 64, shown whole,
-           never a dimension; the polygon's Sides)
+           never a dimension; the polygon's Sides);
+           ``register_command_alias(alias, command_id)``: typing the alias
+           (any case) in the command line runs the command; a sketch tool's
+           ``typed_point(point)`` places its next point at a typed
+           coordinate as a click there would, exactly (no snap, so no
+           constraint, no dimension and no Fix) and ``prompt()`` is the
+           line the command line shows while the tool runs
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -146,6 +152,7 @@ from jjcad.core.registry import (
     SLOTS,
     CanvasOverlaySpec,
     CloseCheckSpec,
+    CommandAliasSpec,
     CommandDialogSpec,
     CommandSpec,
     MarkingMenuItemSpec,
@@ -208,6 +215,7 @@ __all__ = [
     "PanelItemSpec",
     "RegionSpec",
     "CommandDialogSpec",
+    "CommandAliasSpec",
     "CloseCheckSpec",
     "MarkingMenuItemSpec",
     "MARKING_MENU_DIRECTIONS",
@@ -388,6 +396,14 @@ class PluginContext:
         if not group or not tool_id:
             raise ValueError("A tool sub-type needs a group and a tool ID")
         self._registry.register_tool_subtype(ToolSubtypeSpec(tool_id, group, label, self.plugin_name, order))
+
+    def register_command_alias(self, alias: str, command_id: str) -> None:
+        """A command line alias (API 1.9): typing ``alias`` (letters, then
+        letters or digits; any case) in the command line runs ``command_id``
+        as its button would."""
+        if not alias or not alias[0].isalpha() or not alias.replace("_", "").isalnum():
+            raise ValueError(f"A command alias is a word such as L or REC, not {alias!r}")
+        self._registry.register_command_alias(CommandAliasSpec(alias, command_id, self.plugin_name))
 
     def register_palette_option(self, option_id: str, label: str, getter: Callable[..., bool], setter: Callable[..., Any], order: int = 0, tooltip: str = "") -> None:
         """A check box in the Sketch Palette (API 1.7): ``getter(session) ->

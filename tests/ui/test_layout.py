@@ -132,7 +132,7 @@ def test_layout_comes_back_after_close_and_relaunch_and_reset_returns_to_default
     assert _checks(first) == {"view.show_browser": True, "view.show_command_panel": False}
     assert first.close()
     saved = read_layout(path)
-    assert saved["hidden_docks"] == ["command_dialogs"] and saved["client"][2:] == [expected_client.width(), expected_client.height()]
+    assert saved["hidden_docks"] == ["command_line", "command_dialogs"] and saved["client"][2:] == [expected_client.width(), expected_client.height()]
 
     second = _launch(qtbot, qapp, session, path)
     assert second.layout_notes == []
@@ -153,7 +153,8 @@ def test_layout_comes_back_after_close_and_relaunch_and_reset_returns_to_default
     assert abs(browser2.width() - default_browser_width) <= 2
     assert second.dockWidgetArea(second.docks["command_dialogs"]) == Qt.DockWidgetArea.RightDockWidgetArea
     assert _frame_inside(second, _real()) and second.geometry() != expected_client
-    qtbot.waitUntil(lambda: read_layout(path)["hidden_docks"] == [], timeout=4000)  # the delayed save wrote the reset
+    # the delayed save wrote the reset; the command line stays hidden until the View menu turns it on (chunk 4 item 13, answer 6)
+    qtbot.waitUntil(lambda: read_layout(path)["hidden_docks"] == ["command_line"], timeout=4000)
     assert _checks(second) == {"view.show_browser": True, "view.show_command_panel": True}
 
 
@@ -166,7 +167,7 @@ def test_layout_is_written_shortly_after_a_change_so_a_crash_loses_nothing(qtbot
     assert window.docks["browser"].isHidden()
     assert window.statusBar().currentMessage() == "Browser hidden. Show it again from the View menu."
     started = time.perf_counter()
-    qtbot.waitUntil(lambda: path.exists() and read_layout(path)["hidden_docks"] == ["browser"], timeout=5000)
+    qtbot.waitUntil(lambda: path.exists() and read_layout(path)["hidden_docks"] == ["command_line", "browser"], timeout=5000)  # the command line: hidden by default
     assert time.perf_counter() - started < 4.0
     assert window.docks["timeline"].titleBarWidget().close_button is None  # the timeline stays locked
 
@@ -288,7 +289,8 @@ def test_bad_layout_file_falls_back_to_the_default_with_a_message(qtbot, qapp, s
     assert _frame_inside(window, screen.available), (window.frameGeometry(), screen.available)
     assert window.dockWidgetArea(window.docks["browser"]) == Qt.DockWidgetArea.LeftDockWidgetArea
     assert window.dockWidgetArea(window.docks["command_dialogs"]) == Qt.DockWidgetArea.RightDockWidgetArea
-    assert all(not d.isHidden() and not d.isFloating() for d in window.docks.values())
+    assert all(not d.isHidden() and not d.isFloating() for rid, d in window.docks.items() if rid != "command_line")
+    assert window.docks["command_line"].isHidden()  # hidden until the View menu turns it on (chunk 4 item 13, answer 6)
     if corruption == "TRUNCATED_STATE":
         assert window.geometry().size() == QRect(48, 80, 784, 552).size()  # the geometry part was fine
     assert window.close()

@@ -110,6 +110,9 @@ class DimensionTool(SketchTool):
         self.say(self._prompt())
 
     # -- state -----------------------------------------------------------------------------------
+    def prompt(self) -> str:
+        return f"{self.label}: {self._prompt()}"
+
     def _prompt(self) -> str:
         if not self.picks:
             return PROMPT_FIRST

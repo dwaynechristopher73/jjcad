@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 
 TEXT_ENTRY_TYPES = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
 TEXT_ENTRY_PROPERTY = "jjcad_text_entry"  # set to True on a custom widget that edits text
+KEEPS_KEYBOARD_PROPERTY = "jjcad_keeps_keyboard"  # a field the app must not take the keyboard from (the command line)
 # Keys a text field keeps for itself even when a command is bound to them.
 GUARDED_KEYS = {
     (Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier),
@@ -49,6 +50,12 @@ def is_text_entry(widget: QObject | None) -> bool:
     if not isinstance(widget, QWidget):
         return False
     return isinstance(widget, TEXT_ENTRY_TYPES) or bool(widget.property(TEXT_ENTRY_PROPERTY))
+
+
+def keeps_keyboard(widget: QObject | None) -> bool:
+    """True while ``widget`` (the focus) is a field that keeps the keyboard
+    until the user clicks elsewhere: the value boxes do not take it."""
+    return isinstance(widget, QWidget) and bool(widget.property(KEEPS_KEYBOARD_PROPERTY))
 
 
 @dataclass(frozen=True)

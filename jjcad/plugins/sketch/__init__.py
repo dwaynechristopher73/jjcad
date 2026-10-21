@@ -49,6 +49,15 @@ NOT_IN_SKETCH = "Create or edit a sketch first"
 
 # The Create panel's sub-type groups (reference 5.2, 5.3; API 1.9 ``register_tool_subtype``):
 # (group, tool ID, command ID, label, icon, tooltip, tool class or None for one registered elsewhere)
+# The command line's aliases (chunk 4 item 13, API 1.9; plan departure 1): AutoCAD's where it has one
+# (LINE L, CIRCLE C, RECTANG REC, ARC A, POINT PO, POLYGON POL, ELLIPSE EL, SPLINE SPL), D for Sketch
+# Dimension as the plan lists it, T for Text, SLOT spelled out (AutoCAD has no slot).
+COMMAND_ALIASES = (
+    ("L", "sketch.line"), ("C", "sketch.circle"), ("REC", "sketch.rectangle"), ("A", "sketch.arc"), ("D", "sketch.dimension"),
+    ("PO", "sketch.point"), ("POL", "sketch.polygon"), ("EL", "sketch.ellipse"), ("SPL", "sketch.spline"), ("T", "sketch.text"),
+    ("SLOT", "sketch.slot"),
+)
+
 SUBTYPES = (
     ("rectangle", "rectangle", "sketch.rectangle", "2-Point Rectangle", "sketch-rectangle", "", None),
     ("rectangle", "rectangle.3point", "sketch.rectangle.3point", "3-Point Rectangle", "sketch-rectangle-3point", "Draw a rectangle from a corner, the next corner (its turn) and its height", ThreePointRectangleTool),
@@ -463,6 +472,8 @@ class SketchPlugin(Plugin):
         ctx.register_panel("sketch.modify", "Modify", tab="sketch", order=1)
         ctx.add_to_panel("sketch.modify", "parameters.change", 0)
         ctx.add_to_panel("solid.modify", "parameters.change", 9)
+        for alias, command_id in COMMAND_ALIASES:
+            ctx.register_command_alias(alias, command_id)
         ctx.register_region("parameters", "right_dock", ParametersPanel, "Change Parameters", order=2)
         # Marking menu (plan 1.2, answer 14): Finish Sketch on S while a sketch is
         # open, Delete in the list under the ring; Cancel and OK on W and E while a tool runs.
