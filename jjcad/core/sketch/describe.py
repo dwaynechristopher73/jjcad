@@ -172,8 +172,8 @@ def _fix_places(namer: Namer, refs: list[str]) -> str:
 
 
 def describe_dimension(dimension: Dimension, format_length: FormatLength | None = None) -> str:
-    """``d1 (40 mm)``, ``d3 (90 deg)``."""
-    if dimension.type == "angle":
+    """``d1 (40 mm)``, ``d3 (90 deg)`` (an angle or an arc's sweep)."""
+    if dimension.unit == "deg":
         return f"{dimension.id} ({_number(dimension.value)} deg)"
     return f"{dimension.id} ({(format_length or default_format_length)(dimension.value)})"
 

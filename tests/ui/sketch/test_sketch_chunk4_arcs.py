@@ -177,6 +177,48 @@ def test_center_point_arc_typed_90_gives_a_90_degree_arc_with_its_angle_dimensio
     assert painter(window).text_for(dimension).startswith("90")
 
 
+def test_the_parameters_table_takes_a_sweep_as_an_angle(window, canvas, session, qtbot):
+    """Session 4 (a defect found in item 14's code): the table's model
+    parameters gave a ``sweep`` dimension the unit mm, so its row read
+    "90 mm" and ``60 deg`` typed into its Expression was refused ("needs a
+    length"). A sweep is an angle, as ``Dimension.unit`` says."""
+    from jjcad.plugins.sketch.parameters_panel import EXPR, UNIT, VALUE
+    from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, light_pixels, replace_cell, toolbar_button
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    pick_from_dropdown(qtbot, create_button(window, "sketch.arc"), "sketch.arc.center")
+    centre, r = (-25.0, 0.0), 15.0
+    click(qtbot, canvas, at(canvas, session, *centre))
+    click(qtbot, canvas, at(canvas, session, centre[0] + r, centre[1]))
+    walk(canvas, session, centre, r, 0, 40, steps=6)
+    type_text(qtbot, "90")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas, 3)
+    (dimension,) = editor(session).sketch.dimensions.values()
+    name = dimension.parameter_name
+    click(qtbot, canvas, at(canvas, session, 60, 40))  # the canvas, away from the arc
+    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert cell_text(window, "model", name, UNIT) == "deg" and cell_text(window, "model", name, VALUE) == "90 deg"
+    image, _ratio = grab_cell(window, "model", name, VALUE, qtbot)
+    assert len(light_pixels(image)) >= 20  # the value is on screen
+    replace_cell(qtbot, window, "model", name, EXPR, "60 deg")
+    settle(qtbot, canvas, 3)
+    assert full_status(window) != f"{name} needs a length, but the expression gives an angle", full_status(window)
+    (arc,) = arcs_of(session)
+    dimension = editor(session).sketch.dimensions[dimension.id]
+    assert abs(math.degrees(arc.sweep) - 60.0) < 1e-6 and dimension.expr == "60 deg" and dimension.value == 60.0
+    assert cell_text(window, "model", name, VALUE) == "60 deg"
+    move_to(canvas, at(canvas, session, 60, 40))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    mid = arc.start_angle + arc.sweep / 2
+    assert blue_at(image, ratio, canvas, session, centre[0] + r * math.cos(mid), centre[1] + r * math.sin(mid))  # the 60 degree arc on screen
+    assert painter(window).text_for(dimension).startswith("60")
+    assert text_pixels(image, ratio, painter(window).dimension_boxes[dimension.id]) >= 15
+
+
 def test_tangent_arc_needs_a_curve_end_and_leaves_a_line_along_it_with_a_tangent_badge(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-45, -20), (-15, -20)], window=window)

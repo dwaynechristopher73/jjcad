@@ -25,6 +25,7 @@ from typing import Any
 
 from jjcad.core.document import Feature, RegenContext
 from jjcad.core.parameters import ModelParameter
+from jjcad.core.sketch.dimensions import unit_of
 from jjcad.core.sketch.model import Sketch
 from jjcad.core.sketch.profiles import build_result, plane_from_params
 from jjcad.core.sketch.solve import SolveReport, solve_sketch
@@ -70,7 +71,7 @@ class SketchFeature(Feature):
         for d in self.params.get("dimensions", []):
             value = float(d["value"])
             out.append(ModelParameter(
-                d["id"], str(d.get("expr") or repr(value)), value, "deg" if d["type"] == "angle" else "mm",
+                d["id"], str(d.get("expr") or repr(value)), value, unit_of(d["type"]),  # an angle or a sweep in degrees
                 bool(d.get("driven", False)), self.name, str(d.get("comment", "")),
             ))
         return out
