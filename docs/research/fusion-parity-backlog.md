@@ -1,0 +1,50 @@
+# Fusion parity backlog
+
+Kept by the Project review chat; started 2026-10-21. Every Fusion (or proven-leader) behaviour that JJ CAD has not built yet, so none is lost. Source rows point into `fusion-sketcher-reference.md` (§n) and the chunk 4 departures in `docs/PHASE2-PLAN.md`. Dwayne's decision (2026-10-21): track everything here and build it in the phase it belongs to; this list is audited at Phase 2 close-out (chunk 6) and before every phase's planning.
+
+**Fusion-first rule (Dwayne, 2026-10-21; also in CLAUDE.md).** When something does not work, the fix restores Fusion's behaviour (or the proven leader's for non-Fusion tools). A departure is allowed only for a JJ CAD addition Dwayne asked for (DOF label, command line), a feature scheduled for a later phase (listed here), or Fusion behaviour that research cannot settle (a Confirm row). Never as a workaround for a bug or a library limit: that stops the session and is reported to Dwayne.
+
+Status: **open** (not built), **research** (Fusion's behaviour to be settled first), **built** (with commit), **dropped** (Dwayne's decision, with reason).
+
+## Phase 2: sketch items, placed when chunks 5 and 6 are planned
+
+| # | Fusion behaviour | Source | Status |
+|---|---|---|---|
+| P1 | Line: press-drag away from an existing edge draws a perpendicular arc (as well as the tangent arc) | §5.1, departure 17 | open |
+| P2 | Curvature (G2) spline to spline | §9.2, departure 19 | open |
+| P3 | Curvature comb density and scale settings | §5.8, departure 29 | open |
+| P4 | 2-Tangent Circle accepting arcs and circles, not lines only | §5.3 (UNCONFIRMED), departure 13 | research |
+| P5 | Midpoint snap and Midpoint constraint on arcs (lines only today) | §9.2, chunk 4 known issue | open |
+| P6 | Dimensioning an arc's sweep with the Sketch Dimension tool (only Center Point Arc's typed angle makes one today) | §10.1, chunk 4 known issue | research |
+| P7 | Control Point spline (degree 3 or 5, palette degree, Insert Control Point) | §5.8, plan 1.2 | open |
+| P8 | Conic curve (start, end, apex, Rho) | §5.9, plan 1.2 | open |
+| P9 | Text On Path (above/below, Fit to Path) | §5.11, plan 1.2 | open |
+| P10 | Freeform (key 2) and Paint (key 3) selection | §8, plan 1.2 | open |
+| P11 | Selection filters (Sketch Curves, Points, Profiles), Select Through, Select By Boundary | §8 | open |
+| P12 | Change Parameters: Favorites, search, sort by column or timeline order, CSV export and import | §10.5, plan 1.2 | open |
+| P13 | Preference "Scale entire sketch on first dimension" | §10.1, §13, plan 1.2 | open |
+| P14 | Grid Settings: Adaptive or Fixed spacing with subdivisions; layout grid menu | §2.2 | open |
+| P15 | Polygon badge right-click Edit Polygon (change the side count) | §5.5 (one report) | research |
+| P16 | A spline crossing itself splits its own profile | chunk 4 known issue (Fusion not in the reference) | research |
+
+## Phase 4: needs bodies or 3D (as planned)
+
+| # | Fusion behaviour | Source | Status |
+|---|---|---|---|
+| F1 | Project (P), Intersect, Include 3D Geometry, Project To Surface, Intersection Curve; Break Link; purple projected geometry | §7, §3 | open |
+| F2 | Body edges and faces pickable inside a sketch (auto-project on reference) | §2.3, §13, plan 1.2 departure | open |
+| F3 | Slice; Show Projected Geometries; 3D Sketch | §2.1, plan 1.2 | open |
+| F4 | E (Extrude) and other Solid tools finish the sketch | §1, §11, U4 | open |
+| F5 | Auto hide sketch on feature creation; auto-project preferences | §13 | open |
+| F6 | Redefine Sketch Plane | §1 | open |
+| F7 | Measure (I) | §11 | open |
+
+## Phase 14: preferences and add-ons
+
+| # | Fusion behaviour | Source | Status |
+|---|---|---|---|
+| A1 | A Preferences dialog (Auto look at sketch, Edit dimension when created live in the palette today) | §13, plan answer 15 | open |
+
+## Later phases
+
+Each later phase gets its own behaviour reference before planning, written the way `fusion-sketcher-reference.md` was (Fusion first, then the proven leader for tools Fusion lacks, such as LightBurn for laser and Zünd/Summa for knife cutting; see `capability-blueprint.md`). Their gaps are added here when those references exist.

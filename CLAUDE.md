@@ -100,6 +100,10 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - Commit small and often, one logical change per commit, with messages that name the phase (for example `P2: add tangent constraint`).
 - Keep explanations to Dwayne short: what changed, what passed, what he needs to check.
 - If a library in the stack table turns out not to work on Windows with Python 3.12, stop and report the options instead of swapping it silently.
+- Fusion-first. When something does not work, the fix restores Fusion's behaviour (or the proven leader's for tools Fusion lacks). A departure is allowed only for a JJ CAD addition Dwayne asked for (the DOF label, the command line), a feature scheduled for a later phase (listed in docs/research/fusion-parity-backlog.md), or Fusion behaviour that research cannot settle (a Confirm row). Never as a workaround for a bug or a library limit: that stops the session and is reported to Dwayne.
+- Parity backlog. Every Fusion behaviour not built yet is listed in docs/research/fusion-parity-backlog.md; a session that finds another one adds it there, and never drops one without Dwayne's decision.
+- Work continues during a run. While a commit's Actions run goes, build the next item locally; push it only after that run is green. Never sit idle waiting.
+- Right-sized tests. One test per behaviour, at the level the user meets it (real input and pixels for what is seen, headless for logic). Do not repeat the same check at both levels unless the UI path can break on its own. Timing tests only for what could stall. Fail-first and the 1024x728 rule stay.
 
 ## Standing rules (evidence and UI)
 
