@@ -60,8 +60,9 @@ from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.dimensions import order_refs_for_extent
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.model import Arc
-from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, snap_constraints
+from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, find_points, snap_constraints
 from jjcad.core.sketch.snaps import find as find_snap
+from jjcad.core.sketch.snaps import finders as snap_finders
 from jjcad.core.sketch.value_boxes import ToolValueBoxes, ValueField
 
 CLICK_SLOP = 3.0
@@ -74,6 +75,7 @@ ANCHOR = "@anchor"  # the query's anchor when a line starts at a free point: ali
 DWELL_MS = 400  # hovering a point or a curve this long adds it to the inference set (reference 2.3, departure 5)
 INFERENCE_KEEP = 4  # the inference set keeps the last few points and curves
 POINT_KINDS = ("endpoint", "center")  # snaps onto an existing point reference
+EXACT_MM = 1e-6  # a typed point lands on an existing point this close or not at all (departure 33 as changed on 2026-10-21)
 
 
 class InferenceSet:
@@ -151,6 +153,7 @@ class SketchTool:
     label = ""
     repeats = True
     FIELDS: tuple[ValueField, ...] = ()  # the value boxes the tool shows while placing (chunk 3 item 9)
+    typing_point: tuple[float, float] | None = None  # while a typed point is placed (the command line): only an exactly hit point snaps
 
     def __init__(self, session: Any, editor: SketchEditor) -> None:
         self.session = session
@@ -174,9 +177,14 @@ class SketchTool:
 
     def typed_point(self, point: tuple[float, float]) -> None:
         """A typed coordinate (sketch millimetres) places the tool's next point
-        as a click there would, but exactly: the pick is made with Ctrl held,
-        so it takes no snap and writes no constraint, and nothing typed makes a
-        dimension or a Fix (departures 2 and 33)."""
+        as a click there would, but exactly. A point that lands on an existing
+        point (within ``EXACT_MM``) takes that point's snap, as a click on it
+        would: a point-to-point coincident with no badge (Concentric for a
+        centre on a circle's centre), and a Line chain typed back to its start
+        closes and ends (5.1). Nothing else is snapped to (the pick is made
+        with Ctrl held: no curve, midpoint, tracking, Horizontal or Vertical),
+        and nothing typed makes a dimension or a Fix (departures 2 and 33 as
+        changed on 2026-10-21)."""
         from PySide6.QtCore import QPointF, Qt
 
         from jjcad.ui.viewer.interaction import InteractionEvent
@@ -184,11 +192,25 @@ class SketchTool:
         exact = (float(point[0]), float(point[1]))
         pos = QPointF(*self.project(*exact))
         ctrl = Qt.KeyboardModifier.ControlModifier
-        self.move(InteractionEvent(pos, pos, Qt.MouseButton.NoButton, ctrl, exact))
-        click = InteractionEvent(pos, pos, Qt.MouseButton.LeftButton, ctrl, exact)
-        self.press(click)
-        self.release(click)
+        self.typing_point = exact
+        try:
+            self.move(InteractionEvent(pos, pos, Qt.MouseButton.NoButton, ctrl, exact))
+            click = InteractionEvent(pos, pos, Qt.MouseButton.LeftButton, ctrl, exact)
+            self.press(click)
+            self.release(click)
+        finally:
+            self.typing_point = None
         self.last_point = exact
+
+    def exact_hit(self, point: tuple[float, float], placing: str = "point", exclude=frozenset()) -> Snap | None:
+        """The snap of an existing point within ``EXACT_MM`` of a typed point:
+        the point finder (API 1.9 ``register_snap`` may replace it) asked with
+        a tolerance of ``EXACT_MM``, so the snap is the one a click there takes."""
+        finder = next((f.finder for f in snap_finders() if f.id == "endpoint"), find_points)
+        query = SnapQuery(point, EXACT_MM / POINT_PIXELS, placing=placing, exclude=frozenset(exclude))
+        found = finder(self.editor.snap_context(), query) or []
+        hits = [s for s in ([found] if isinstance(found, Snap) else found) if s.kind in (*POINT_KINDS, "concentric") and math.dist(s.point, point) <= EXACT_MM]
+        return hits[0] if hits else None
 
     # helpers -----------------------------------------------------------------
     def project(self, x: float, y: float) -> tuple[float, float]:
@@ -221,6 +243,9 @@ class SketchTool:
         if point is None:
             return (self.cursor or (0.0, 0.0)), None
         self.last_event = event
+        if self.typing_point is not None:  # a typed point: an exactly hit point or nothing (departure 33)
+            hit = self.exact_hit(point, placing, exclude)
+            return (hit.point if hit is not None else point), hit
         sketch = self.editor.sketch
         query = SnapQuery(
             point, self.mm_per_pixel(), ctrl=bool(event.ctrl), shift=bool(getattr(event, "shift", False)), exclude=frozenset(exclude),

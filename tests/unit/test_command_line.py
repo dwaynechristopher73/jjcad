@@ -72,6 +72,25 @@ def test_polar_points_from_the_last_point_in_degrees_counter_clockwise():
     assert (x, y) == pytest.approx((20 * math.cos(1.0), 20 * math.sin(1.0)))
 
 
+def test_a_chain_typed_back_to_its_start_lands_within_the_exact_hit_tolerance():
+    """Session 4 step 0(a): a typed point joins an existing point only within
+    1e-6 mm (``tools.EXACT_MM``), so the points the parser gives for a chain
+    typed back to its start must land there: in millimetres, inches and polar."""
+    last = (0.0, 0.0)
+    for text in ("@40,0", "@0,25", "@-40,0"):
+        last = point(text, last=last)
+    assert last == (0.0, 25.0) and point("0,0", last=last) == (0.0, 0.0)
+    last = (0.0, 0.0)
+    for text in ("@1.5,0", "@0,1", "@-1.5,0", "@0,-1"):
+        last = point(text, Unit.INCH, last=last)
+    assert math.dist(last, (0.0, 0.0)) <= 1e-6
+    last = (10.0, 10.0)
+    for text in ("@40<0", "@25<90", "@40<180", "@25<270", "@30<45", "@30<225"):
+        last = point(text, last=last)
+    assert math.dist(last, (10.0, 10.0)) <= 1e-6
+    assert math.dist(point("0.01,0"), (0.0, 0.0)) == pytest.approx(0.01)  # a hundredth off reads as a hundredth off
+
+
 def test_each_part_takes_an_expression():
     assert point("10 + 5, 2 * 3") == (15.0, 6.0)
     assert point("width, d1 / 2") == (25.0, 20.0)

@@ -114,9 +114,11 @@ Version history:
            ``register_command_alias(alias, command_id)``: typing the alias
            (any case) in the command line runs the command; a sketch tool's
            ``typed_point(point)`` places its next point at a typed
-           coordinate as a click there would, exactly (no snap, so no
-           constraint, no dimension and no Fix) and ``prompt()`` is the
-           line the command line shows while the tool runs
+           coordinate as a click there would, exactly: it joins an existing
+           point only when it lands on it within 1e-6 mm (that point's snap,
+           as a click on it takes), snaps to nothing else, and adds no
+           dimension and no Fix; ``prompt()`` is the line the command line
+           shows while the tool runs
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

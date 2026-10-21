@@ -17,13 +17,18 @@ from __future__ import annotations
 import json
 import math
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QRectF, Qt
 from PySide6.QtGui import QGuiApplication
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.preferences import Preferences
-from tests.ui.sketch.conftest import at, click, coverage, editor, grab_canvas, has_colour_near, is_sketch_blue, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import CTRL, at, click, coverage, editor, grab_canvas, has_colour_near, is_sketch_blue, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.test_sketch_chunk2_badges import is_badge_grey
+from tests.ui.sketch.test_sketch_chunk2_profiles import median_inside
+from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, toolbar_pixels, type_text
+from tests.ui.sketch.test_sketch_chunk4_inference import count_in
 from tests.ui.sketch.test_sketch_chunk4_polygon_slot_ellipse import away
 from tests.ui.test_menu_ticks import MIN_TICK_PIXELS, _click_entry, menu_rows_on_screen
 
@@ -67,6 +72,29 @@ def enter_line(qtbot, text: str) -> None:
 def turn_on(window, qtbot) -> None:
     button = window.region("app_bar").button("view.layout_menu")
     _click_entry(qtbot, button, "view.command_line")
+
+
+def strip_in_a_new_document(window, canvas, session, qtbot):
+    """Ctrl+N, a sketch on XY and the strip on with the keyboard: no body
+    behind the geometry, so a profile's fill reads against the background
+    (40 grey; the sample body behind the first quadrant reads 198)."""
+    QTest.keyClick(window, Qt.Key.Key_N, CTRL)
+    QApplication.instance().processEvents()
+    assert session.document.features == [] and QApplication.activeModalWidget() is None
+    start_sketch_on_xy(qtbot, canvas, session, zoom=0.4)
+    turn_on(window, qtbot)
+    settle(qtbot, canvas)
+    bar = strip(window)
+    qtbot.waitUntil(lambda: QApplication.focusWidget() is bar.field, timeout=1000)
+    return bar
+
+
+def lines_of(ed) -> list:
+    return sorted((e for e in ed.sketch.entities.values() if e.type == "line"), key=lambda e: int(e.id[1:]))
+
+
+def coincident(ed, a: str, b: str):
+    return next((c for c in ed.sketch.constraints.values() if c.type == "coincident" and set(c.refs) == {a, b}), None)
 
 
 def test_the_command_line_turns_on_from_the_view_menu_and_typed_points_draw_lines(window, canvas, session, qtbot, tmp_path):
@@ -168,3 +196,60 @@ def test_the_strip_keeps_typed_letters_the_canvas_keeps_the_tool_keys_and_an_unk
     key(qtbot, window, Qt.Key.Key_L)
     assert editor(session).tool_id == "line"
     assert bar.prompt.text().startswith("Line:") and changed(qtbot, window, bar.prompt, idle)
+
+
+def test_a_rectangle_typed_back_to_its_start_closes_without_a_badge_and_only_exact_hits_join(window, canvas, session, qtbot):
+    """Session 4 step 0(a), departure 33 as changed on 2026-10-21: a typed
+    point exactly on an existing point joins it as a click on its snap would
+    (point to point, no badge); a Line chain typed back to its start closes
+    and ends with Line still running (reference 5.1); 0.01 mm off joins
+    nothing; no dimension and no Fix in any case. Measured before the limits
+    (this PC, both screen sizes): the inside reads 40 before and 57 after,
+    and no badge-grey pixel lies within 30 px of the corner either time."""
+    bar = strip_in_a_new_document(window, canvas, session, qtbot)
+    far = at(canvas, session, -30, -20)  # where the pointer rests: the rubber band of a chain still running would cross the canvas to it
+    move_to(canvas, far)
+    settle(qtbot, canvas, 3)
+    before, ratio = grab_canvas(window, canvas)
+    for text in ("L", "0,0", "@40,0", "@0,25", "@-40,0", "0,0"):
+        enter_line(qtbot, text)
+    ed = editor(session)
+    tool = ed.tool
+    assert ed.tool_id == "line" and bar.prompt.text().startswith("Line:")  # Line still runs
+    assert tool.start is None and not tool.chain_active()  # the chain closed on its start and ended (5.1)
+    ends = [(line.start, line.end) for line in lines_of(ed)]
+    expected = [((0, 0), (40, 0)), ((40, 0), (40, 25)), ((40, 25), (0, 25)), ((0, 25), (0, 0))]
+    assert len(ends) == 4 and all(math.dist(a, p) < 1e-9 and math.dist(b, q) < 1e-9 for (a, b), (p, q) in zip(ends, expected)), ends
+    closing = coincident(ed, "L1.start", "L4.end")
+    assert closing is not None and not closing.badge  # point to point: no badge (14.9)
+    assert {c.type for c in ed.sketch.constraints.values()} == {"coincident"} and len(ed.sketch.constraints) == 4 and not ed.sketch.dimensions
+    assert len(ed.regions) == 1 and canvas.scene.sketch_fills("Sketch1") == ["plain"]
+    move_to(canvas, far)
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    inside = [(5, 5), (35, 20)]
+    assert median_inside(image, ratio, canvas, session, inside) >= median_inside(before, ratio, canvas, session, inside) + 10  # the closed profile's fill
+    corner = at(canvas, session, 0, 0)
+    near_corner = QRectF(corner.x() - 30, corner.y() - 30, 60, 60)
+    assert closing.id not in painter(window).badge_boxes
+    assert count_in(image, ratio, near_corner, is_badge_grey) == count_in(before, ratio, near_corner, is_badge_grey)  # no badge at the joint
+    assert not has_colour_near(image, ratio, at(canvas, session, -15, -10), is_sketch_blue)  # no rubber band from the corner to the pointer: the chain ended
+    # 0.01 mm off the start of a second chain (above it, touching nothing): no joint, the chain goes on from the typed point
+    for text in ("-60,0", "@20,0", "@0,20", "@-20,0", "-60,0.01"):
+        enter_line(qtbot, text)
+    second = lines_of(ed)[4:]
+    assert len(second) == 4 and math.dist(second[-1].end, (-60.0, 0.01)) < 1e-9
+    assert coincident(ed, f"{second[0].id}.start", f"{second[-1].id}.end") is None and len(ed.regions) == 1
+    assert tool.chain_active() and math.dist(tool.start, (-60.0, 0.01)) < 1e-9
+    focused_key(qtbot, Qt.Key.Key_Escape)  # the strip: Esc ends Line
+    assert ed.tool is None
+    # points of other geometry: the start on the rectangle's corner (40, 25), the end on its corner (0, 25)
+    for text in ("L", "40,25", "@0,15", "0,25"):
+        enter_line(qtbot, text)
+    a, b = lines_of(ed)[8:]
+    assert any(coincident(ed, ref, f"{a.id}.start") for ref in ("L2.end", "L3.start"))
+    assert any(coincident(ed, ref, f"{b.id}.end") for ref in ("L3.end", "L4.start"))
+    joints = [k for k in ed.sketch.constraints.values() if f"{a.id}.start" in k.refs or f"{b.id}.end" in k.refs]
+    assert len(joints) == 2 and not any(k.badge for k in joints)
+    assert ed.tool is not None and ed.tool.start is None  # the end on existing geometry ended the chain, Line runs
+    assert {c.type for c in ed.sketch.constraints.values()} == {"coincident"} and not ed.sketch.dimensions  # never a Fix, a Horizontal or a dimension
