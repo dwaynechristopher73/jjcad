@@ -385,7 +385,9 @@ class PluginContext:
         the scale, Ctrl and Shift and what the tool knows (``SnapQuery``).
         ``group`` is "object", "tracking" or "grid": an object snap wins
         over tracking, tracking over the grid; ``order`` sorts the group.
-        A finder registered under a built-in's ID replaces it."""
+        A finder registered under a built-in's ID replaces it while its
+        plugin is loaded, whichever of the two loads first; two add-ons
+        under one ID are refused."""
         from jjcad.core.sketch.snaps import GROUPS, SnapFinder
 
         if group not in GROUPS:

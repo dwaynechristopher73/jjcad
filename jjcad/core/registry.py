@@ -336,6 +336,7 @@ class Registry:
         self._sketch_dimensions: dict[str, SketchDimensionSpec] = {}
         self._sketch_entities: dict[str, SketchEntitySpec] = {}
         self._snaps: dict[str, SnapSpec] = {}
+        self._snaps_beneath: dict[str, SnapSpec] = {}  # a built-in finder an add-on's finder replaces, back when that add-on leaves
         self._tool_subtypes: dict[str, ToolSubtypeSpec] = {}
         self._command_aliases: dict[str, CommandAliasSpec] = {}  # upper-case alias -> spec
         self._palette_options: dict[str, PaletteOptionSpec] = {}
@@ -598,7 +599,18 @@ class Registry:
 
     # -- snap finders (API 1.9) -------------------------------------------------
     def register_snap(self, spec: SnapSpec) -> None:
-        self._check_owner("Snap", spec.id, self._snaps.get(spec.id), spec.owner)
+        """One finder per ID, except that an add-on's finder under a built-in's
+        ID replaces the built-in (registered by the sketch plugin, rule 2)
+        whichever loads first; the built-in is kept beneath it until the
+        add-on leaves. Two add-ons under one ID are refused."""
+        existing = self._snaps.get(spec.id)
+        if existing is not None and existing.owner != spec.owner and _is_builtin_snap(existing) != _is_builtin_snap(spec):
+            builtin, addon = (existing, spec) if _is_builtin_snap(existing) else (spec, existing)
+            self._snaps_beneath[spec.id] = builtin
+            self._snaps[spec.id] = addon
+            self._notify()
+            return
+        self._check_owner("Snap", spec.id, existing, spec.owner)
         self._snaps[spec.id] = spec
         self._notify()
 
@@ -682,6 +694,11 @@ class Registry:
                 del table[key]
         self._panel_items = [i for i in self._panel_items if i.owner != owner]
         self._close_checks = [c for c in self._close_checks if c.owner != owner]
+        for snap_id, builtin in list(self._snaps_beneath.items()):
+            if builtin.owner == owner:
+                del self._snaps_beneath[snap_id]
+            elif snap_id not in self._snaps:  # the add-on that replaced it left: the built-in is back
+                self._snaps[snap_id] = self._snaps_beneath.pop(snap_id)
         self._notify()
 
     def owners(self) -> set[str]:
@@ -706,7 +723,15 @@ class Registry:
         self._close_checks.clear()
         for table in self._owned_tables():
             table.clear()
+        self._snaps_beneath.clear()
         self._notify()
+
+
+def _is_builtin_snap(spec: SnapSpec) -> bool:
+    """Whether a registration is one of the built-in finders (the core table's function under its own ID)."""
+    from jjcad.core.sketch.snaps import BUILTIN_FINDERS
+
+    return any(f.id == spec.id and f.finder is getattr(spec.finder, "finder", None) for f in BUILTIN_FINDERS)
 
 
 registry = Registry()

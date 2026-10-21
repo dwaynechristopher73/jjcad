@@ -215,6 +215,54 @@ def test_an_add_on_finder_joins_its_group_and_leaves_with_its_plugin():
         PluginContext(Registry(), "addon").register_snap("x", lambda c, qq: None, "magnet")
 
 
+def _addon_endpoint(context, query):
+    """An add-on's point finder: every point the built-in finds, under its own reference."""
+    found = BUILTIN_FINDERS[0].finder(context, query)
+    return [Snap(s.kind, s.point, ref=f"addon:{s.ref}", pixels=s.pixels) for s in ([found] if isinstance(found, Snap) else found or [])]
+
+
+class EndpointPlugin(Plugin):
+    name = "addon"
+
+    def activate(self, ctx: PluginContext) -> None:
+        ctx.register_snap("endpoint", _addon_endpoint, "object", 10)
+
+
+def test_an_add_on_finder_replaces_a_built_in_with_the_sketch_plugin_loaded_whichever_loads_first():
+    """The register_snap promise, as in the app, where the sketch plugin owns the built-in IDs (session 4b defect)."""
+    from jjcad.core.plugins import PluginManager
+
+    s = Sketch()
+    s.add_line((3, 0), (40, 0))
+    near_start = q((3.5, 0.5))
+    global_registry.clear()
+    try:
+        for addon_first in (False, True):
+            global_registry.clear()
+            manager = PluginManager(global_registry)
+            if addon_first:
+                EndpointPlugin().activate(PluginContext(global_registry, "addon"))
+                manager.load("jjcad.plugins.sketch", "builtin")
+            else:
+                manager.load("jjcad.plugins.sketch", "builtin")
+                EndpointPlugin().activate(PluginContext(global_registry, "addon"))
+            owners = {spec.id: spec.owner for spec in global_registry.snaps()}
+            assert owners["endpoint"] == "addon" and owners["midpoint"] == "sketch"
+            assert find(build_context(s), near_start).ref == "addon:L1.start"
+            with pytest.raises(ValueError, match="Snap 'endpoint' already registered by 'addon'"):
+                PluginContext(global_registry, "rival").register_snap("endpoint", _addon_endpoint)  # two add-ons: refused
+            global_registry.unregister_owner("addon")
+            assert {spec.id: spec.owner for spec in global_registry.snaps()}["endpoint"] == "sketch"  # the built-in is back
+            assert find(build_context(s), near_start).ref == "L1.start"
+            EndpointPlugin().activate(PluginContext(global_registry, "addon"))
+            manager.unload_all()  # the sketch plugin leaves: the add-on's finder stays, the built-in table under it
+            assert [spec.owner for spec in global_registry.snaps()] == ["addon"]
+            global_registry.unregister_owner("addon")
+            assert global_registry.snaps() == []
+    finally:
+        global_registry.clear()
+
+
 def test_the_built_in_finders_are_registered_by_the_sketch_plugin():
     from jjcad.core.plugins import PluginManager
 
