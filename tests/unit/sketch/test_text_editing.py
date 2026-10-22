@@ -52,7 +52,7 @@ def test_explode_text_leaves_fixed_lines_and_b_splines():
     pieces = len(text_pieces(text))
     made = explode_text(sketch, text.id)
     assert len(made) == pieces == 121 and text.id not in sketch.entities
-    assert not sketch.dimensions and all(c.refs[0] in made for c in sketch.constraints.values())
+    assert not sketch.dimensions and all(r.split(".", 1)[0] in made for c in sketch.constraints.values() for r in c.refs)  # the Fixes and the joints (session 4d Fix C)
     kinds = [sketch.entities[m].type for m in made]
     assert kinds.count("line") == 45 and kinds.count("bspline") == 76
     assert sum(c.type == "fix" for c in sketch.constraints.values()) == pieces

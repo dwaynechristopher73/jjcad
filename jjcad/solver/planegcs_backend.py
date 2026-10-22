@@ -888,12 +888,33 @@ class PlaneGCSBackend:
                 out.append(owner)
         return out
 
+    def _joints_by_construction(self) -> list[str]:
+        """Driving point-to-point coincidents between two entities that each
+        carry their own driving Fix, at points that already meet (an exploded
+        text's joints, session 4d Fix C): the Fixes hold both points, so the
+        joint is satisfied by construction and adds no equation of its own.
+        It is cleared with the Fix equations and is not a use of either
+        entity, so the pieces stay constants. A joint whose points do not
+        meet is solved as usual, so its conflict is still named."""
+        fixed = {refs[0] for _cid, type_, refs, _value, driving in self._constraints if type_ == "fix" and driving and len(refs) == 1}
+        out = []
+        for cid, type_, refs, _value, driving in self._constraints:
+            if type_ != "coincident" or not driving or len(refs) != 2 or not all(self._is_point(r) for r in refs):
+                continue
+            if all(r.split(".", 1)[0] in fixed for r in refs) and math.dist(self.point(refs[0]), self.point(refs[1])) <= SHARED_POINT_TOLERANCE:
+                out.append(cid)
+        return out
+
     def _constant_entities(self) -> list[str]:
         """The fixed entities nothing else refers to: a driving Fix on the
         entity itself is the only constraint or dimension naming it or one of
-        its points, and no point of it is pinned by a drag."""
+        its points (a joint by construction does not count), and no point of
+        it is pinned by a drag."""
+        skip = set(self._joints_by_construction())
         uses: dict[str, list[tuple[str, list[str], bool]]] = {}
-        for _cid, type_, refs, _value, driving in self._constraints:
+        for cid, type_, refs, _value, driving in self._constraints:
+            if cid in skip:
+                continue
             for entity_id in {ref.split(".", 1)[0] for ref in refs}:
                 uses.setdefault(entity_id, []).append((type_, refs, driving))
         pinned = {ref.split(".", 1)[0] for ref in self._pinned}
@@ -914,7 +935,13 @@ class PlaneGCSBackend:
         self._constants_held = True
         solver = self._sketch.solver
         fixes = {refs[0]: cid for cid, type_, refs, _value, _driving in self._constraints if type_ == "fix" and len(refs) == 1}
-        for entity_id in self._constant_entities():
+        constants = self._constant_entities()
+        for cid in self._joints_by_construction():
+            for tag in self._tags[cid]:
+                self._sketch.clear_by_tag(tag)
+                self._tag_owner.pop(int(tag), None)
+            self._tags[cid] = []
+        for entity_id in constants:
             params = set(self._params.get(entity_id, ()))
             for ref, pair in [*self._point_params.items(), *self._handle_params.items()]:
                 if ref == entity_id or ref.startswith(f"{entity_id}."):

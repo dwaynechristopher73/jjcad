@@ -404,7 +404,8 @@ def explode_text(sketch, text_id: str) -> list[str]:
     become fixed ordinary geometry, a line for each straight piece and a
     control-point B-spline for each curved one (TrueType's quadratic
     Beziers, spike A), each with a Fix; the text, its height parameter and
-    whatever referred to it go. Returns the new entity IDs."""
+    whatever referred to it go. The pieces are joined where their ends meet
+    (``join_piece_ends``). Returns the new entity IDs."""
     from OCP.Geom2d import Geom2d_Line
     from OCP.Geom2dConvert import Geom2dConvert
 
@@ -430,7 +431,30 @@ def explode_text(sketch, text_id: str) -> list[str]:
             )
         sketch.add_constraint("fix", [entity.id])
         made.append(entity.id)
+    join_piece_ends(sketch, made)
     return made
+
+
+JOIN_MM = 1e-6  # exploded pieces' ends this close are one point of the outline
+
+
+def join_piece_ends(sketch, entity_ids: list[str]) -> None:
+    """Join exploded pieces where their ends meet: each further end at a
+    point gets a badge-less point-to-point coincident to the first end there
+    (14.9), so a letter's outline is one closed chain with no free ends
+    (session 4d Fix C, backlog P18). The pieces are fixed, so the solver
+    takes these joints as satisfied by construction and the pieces stay
+    constants."""
+    firsts: list[tuple[tuple[float, float], str]] = []
+    for entity_id in entity_ids:
+        for role in ("start", "end"):
+            ref = f"{entity_id}.{role}"
+            point = sketch.point(ref)
+            first = next((r for p, r in firsts if math.dist(p, point) <= JOIN_MM), None)
+            if first is None:
+                firsts.append((point, ref))
+            else:
+                sketch.add_constraint("coincident", [first, ref], badge=False)
 
 
 def _text_pieces_or_none(e: Text) -> list[Any]:

@@ -144,6 +144,18 @@ def test_a_constraint_that_conflicts_with_a_fixed_piece_is_refused_and_named():
     assert "Over-constrained" in report.label("Sketch1") and "Fix" in report.conflict_words and "K" not in report.message.split()[0]
 
 
+def test_a_joint_between_fixed_pieces_whose_ends_do_not_meet_is_solved_and_named():
+    """Session 4d Fix C: a joint between two fixed entities is taken as
+    satisfied by construction only where its points already meet; one that
+    does not is solved, so the conflict names it with the Fixes."""
+    sketch = Sketch()
+    a, b = sketch.add_line((0.0, 0.0), (10.0, 0.0)), sketch.add_line((11.0, 0.0), (20.0, 5.0))
+    fixes = {sketch.add_constraint("fix", [a.id]).id, sketch.add_constraint("fix", [b.id]).id}
+    joint = sketch.add_constraint("coincident", [f"{a.id}.end", f"{b.id}.start"], badge=False)
+    report = solve_sketch(sketch)
+    assert report.status == "failed" and joint.id in report.conflicting and set(report.conflicting) <= fixes | {joint.id}, report
+
+
 def test_an_exploded_text_solves_with_its_diagnosis_inside_the_limit():
     sketch = exploded()
     times = []

@@ -212,6 +212,33 @@ def test_edit_text_and_explode_text_from_the_right_click_list(window, canvas, se
     assert drawn(window, canvas, session, points, green) >= 0.85  # the same outlines, now green: fixed
 
 
+def test_exploded_letters_are_joined_with_no_free_end_rings_and_keep_their_fill(window, canvas, session, qtbot):
+    """Session 4d Fix C (``p2c4`` step 12, backlog P18): Explode Text joins
+    the pieces where their ends meet, so no piece end shows the hollow
+    free-end ring (the sketch blue, on letters drawn green) and the letters'
+    profiles fill as the text's did."""
+    from tests.ui.sketch.conftest import is_sketch_blue, pixel
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    text = place_text(window, canvas, session, qtbot, height="20")
+    target, _room = inside_a_letter(editor(session), text)
+    ends = [(p.X(), p.Y()) for piece in text_pieces(text) for p in (piece.Value(piece.FirstParameter()), piece.Value(piece.LastParameter()))]
+    image, ratio = grab_canvas(window, canvas)
+    fill_before = sum(pixel(image, ratio, at(canvas, session, *target))) / 3
+    edge = ((FRAME[0][0] + FRAME[1][0]) / 2, FRAME[0][1])
+    click(qtbot, canvas, at(canvas, session, *edge))
+    menu = right_click_list(qtbot, canvas, window, at(canvas, session, *edge))
+    choose(qtbot, canvas, menu, "sketch.text.explode")
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    assert not texts_of(session)
+    image, ratio = grab_canvas(window, canvas)
+    rings = sum(has_colour_near(image, ratio, at(canvas, session, *p), is_sketch_blue, radius=4) for p in ends) / len(ends)
+    assert rings == 0, f"{rings:.2f} of the {len(ends)} piece ends show a free-end ring"
+    fill_after = sum(pixel(image, ratio, at(canvas, session, *target))) / 3
+    assert fill_before >= 50 and abs(fill_after - fill_before) <= 4, (fill_before, fill_after)  # filled as before (57 measured, the canvas 40)
+
+
 # -- double-click opens Edit Text (departure 32(h) changed by Dwayne on 2026-10-21: follow Fusion) ------------
 
 
