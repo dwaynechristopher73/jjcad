@@ -12,7 +12,14 @@ timeline markers, the origin-plane squares while a plane is picked and, in
 a sketch, the projected points of every entity, the green check mark, the
 running tool, the badge rectangles, the selection, the Constraints panel
 buttons (with the toolbar) and the Sketch Palette's controls (chunk 2), and the
-dimension text rectangles, the value boxes and the Change Parameters table (chunk 3). The check script reads it to know *where* to send real
+dimension text rectangles, the value boxes and the Change Parameters table (chunk 3). Chunk 4 adds
+the docks, the command line strip (its field and prompt), the app bar's
+buttons, the open popup menu's entries (the View menu, a toolbar dropdown)
+with their checked state, the toolbar's dropdown arrows and the part of
+each button not scrolled out of view, the Text dialog's fields and
+buttons, the inference glyph and snap marker rectangles, the spline
+handles drawn, and per entity a few points along each curve, a spline's
+poles, a text's frame corners and points inside its letters. The check script reads it to know *where* to send real
 mouse and keyboard input; every verdict is judged from screenshots, never
 from anything written here.
 
@@ -23,13 +30,14 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 from pathlib import Path
 from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QObject, QPoint, QRect, QTimer
-from PySide6.QtWidgets import QApplication, QLabel, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QMenu, QWidget
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +55,29 @@ def _rect(widget: QWidget | None) -> list[int] | None:
 def _global_rect(widget: QWidget, rect: QRect) -> list[int]:
     top_left = widget.mapToGlobal(rect.topLeft())
     return [top_left.x(), top_left.y(), rect.width(), rect.height()]
+
+
+def _visible_rect(widget: QWidget | None) -> list[int] | None:
+    """The part of a widget not clipped by a scroll area (the toolbar row scrolls on a small screen), or None."""
+    if widget is None or not shiboken6.isValid(widget) or not widget.isVisible():
+        return None
+    region = widget.visibleRegion()
+    if region.isEmpty():
+        return None
+    return _global_rect(widget, region.boundingRect())
+
+
+def _clearance(p: tuple[float, float], loops: list[list[tuple[float, float]]]) -> float:
+    """Distance from p to the nearest edge of the loops (sketch mm)."""
+    best = float("inf")
+    for loop in loops:
+        for a, b in zip(loop, loop[1:] + loop[:1]):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            length2 = dx * dx + dy * dy or 1.0
+            t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2))
+            qx, qy = a[0] + t * dx - p[0], a[1] + t * dy - p[1]
+            best = min(best, (qx * qx + qy * qy) ** 0.5)
+    return best
 
 
 class HandsOnProbe(QObject):
@@ -150,7 +181,118 @@ class HandsOnProbe(QObject):
         session = getattr(window, "session", None)
         labels = getattr(getattr(session, "undo", None), "labels", None)
         data["undo"] = {"undo": labels()[0], "redo": labels()[1]} if callable(labels) else None
+        # chunk 4
+        data["docks"] = {rid: _rect(dock) for rid, dock in getattr(window, "docks", {}).items() if shiboken6.isValid(dock)}
+        data["dock_close"] = {}
+        for rid, dock in getattr(window, "docks", {}).items():
+            title = dock.titleBarWidget() if shiboken6.isValid(dock) else None
+            close_button = getattr(title, "close_button", None)
+            if isinstance(close_button, QWidget) and shiboken6.isValid(close_button):
+                data["dock_close"][rid] = _rect(close_button)
+        data["command_panel"] = _rect(dialogs) if dialogs is not None and shiboken6.isValid(dialogs) else None
+        data["command_line"] = self._command_line(regions.get("command_line"))
+        data["app_bar"] = self._app_bar(regions.get("app_bar"))
+        data["popup_menu"] = self._popup_menu()
+        data["text_dialog"] = self._text_dialog(dialogs)
+        focus = QApplication.focusWidget()
+        data["focus"] = focus.objectName() if isinstance(focus, QWidget) else ""  # a note for the script, never a verdict
         return data
+
+    # -- chunk 4 ------------------------------------------------------------------------------------
+    def _command_line(self, strip) -> dict[str, Any] | None:
+        """The command line strip while it is shown: its rectangle, the field and the prompt label."""
+        if strip is None or not shiboken6.isValid(strip) or not strip.isVisible():
+            return None
+        field = getattr(strip, "field", None)
+        prompt = getattr(strip, "prompt", None)
+        return {
+            "rect": _rect(strip),
+            "field": _rect(field) if isinstance(field, QWidget) else None,
+            "prompt": _rect(prompt) if isinstance(prompt, QWidget) else None,
+            "field_text": field.text() if isinstance(field, QWidget) else "",
+            "prompt_text": prompt.text() if isinstance(prompt, QLabel) else "",
+            "focused": bool(isinstance(field, QWidget) and field.hasFocus()),
+        }
+
+    def _app_bar(self, bar) -> dict[str, list[int]]:
+        """The app bar's buttons by command ID (the View menu's button among them)."""
+        out: dict[str, list[int]] = {}
+        if bar is None or not shiboken6.isValid(bar):
+            return out
+        for row in (getattr(bar, "panels", None), getattr(bar, "right_panels", None)):
+            for panel in getattr(row, "panels", []) or []:
+                for button in panel.buttons:
+                    out[button.command_id] = _rect(button)
+        return out
+
+    def _popup_menu(self) -> dict[str, Any] | None:
+        """The popup menu open now (the View menu, a toolbar dropdown): its
+        rectangle and each entry's rectangle, text and checked state."""
+        popup = QApplication.activePopupWidget()
+        if popup is None or not shiboken6.isValid(popup) or not isinstance(popup, QMenu) or not popup.isVisible():
+            return None
+        actions: dict[str, Any] = {}
+        for action in popup.actions():
+            if action.isSeparator():
+                continue
+            key = action.objectName() or action.text()
+            actions[key] = {"rect": _global_rect(popup, popup.actionGeometry(action)), "text": action.text(), "checked": bool(action.isChecked()), "checkable": bool(action.isCheckable())}
+        return {"rect": _rect(popup), "name": popup.objectName(), "actions": actions}
+
+    def _text_dialog(self, dialogs) -> dict[str, Any] | None:
+        """The Text dialog in the Command panel while it is open: its fields and buttons."""
+        widget = getattr(dialogs, "active_widget", None) if dialogs is not None and shiboken6.isValid(dialogs) else None
+        if widget is None or not shiboken6.isValid(widget) or widget.objectName() != "text_dialog" or not widget.isVisible():
+            return None
+
+        def r(name: str):
+            w = getattr(widget, name, None)
+            return _rect(w) if isinstance(w, QWidget) and shiboken6.isValid(w) else None
+
+        string = getattr(widget, "string", None)
+        font = getattr(widget, "font_box", None)
+        height = getattr(widget, "height_field", None)
+        return {
+            "rect": _rect(widget),
+            "mode": getattr(widget, "mode", ""),
+            "string": r("string"), "font": r("font_box"), "height": r("height_field"), "angle": r("angle"),
+            "ok": r("ok"), "cancel": r("cancel_button"), "message": r("message"),
+            "string_text": string.toPlainText() if string is not None and hasattr(string, "toPlainText") else "",  # notes for the script, never a verdict
+            "font_text": font.currentText() if font is not None and hasattr(font, "currentText") else "",
+            "height_text": height.text() if height is not None and hasattr(height, "text") else "",
+        }
+
+    def _letter_insides(self, editor, to_screen) -> dict[str, list[list[int]]]:
+        """Per text entity, a point deep inside each of its letters' profiles (a
+        region bounded by that text alone), cached per set of regions."""
+        regions = list(getattr(editor, "regions", []) or [])
+        texts = {e.id: (e.string, e.corner, e.opposite) for e in editor.sketch.entities.values() if e.type == "text"}
+        key = (id(editor), len(regions), tuple(sorted((k, str(v)) for k, v in texts.items())), tuple(round(r.area, 6) for r in regions))
+        cached = getattr(self, "_insides_cache", None)
+        if cached is not None and cached[0] == key:
+            plane_points = cached[1]
+        else:
+            plane_points: dict[str, list[tuple[float, float]]] = {}
+            for region in regions:
+                ids = region.entity_ids
+                if len(ids) != 1 or ids[0] not in texts or not region.polygon:
+                    continue
+                loops = [region.polygon, *region.hole_polygons]
+                xs, ys = [p[0] for p in region.polygon], [p[1] for p in region.polygon]
+                best, room = None, -1.0
+                n = 24
+                for i in range(1, n):
+                    for j in range(1, n):
+                        p = (min(xs) + (max(xs) - min(xs)) * i / n, min(ys) + (max(ys) - min(ys)) * j / n)
+                        if not region.contains(p):
+                            continue
+                        c = _clearance(p, loops)
+                        if c > room:
+                            best, room = p, c
+                if best is not None:
+                    plane_points.setdefault(ids[0], []).append(best)
+            self._insides_cache = (key, plane_points)
+        return {tid: [to_screen(*p) for p in pts] for tid, pts in plane_points.items()}
 
     def _external_dimensions(self, canvas) -> dict[str, list[int]]:
         """The text rectangles of the dimensions drawn outside a sketch (Show Dimensions on), keyed "Sketch1:d1" (chunk 3)."""
@@ -250,9 +392,14 @@ class HandsOnProbe(QObject):
         try:
             out["tab"] = toolbar.current_tab()
             row = toolbar.panel_row()
+            out["arrows"] = {}
+            out["visible"] = {}
             for panel in row.panels:
                 for button in panel.buttons:
                     out["buttons"][button.command_id] = _rect(button)
+                    out["visible"][button.command_id] = _visible_rect(button)  # chunk 4: None while scrolled out of view
+                    if button.menu() is not None and not getattr(button, "menu_only", False) and hasattr(button, "arrow_rect"):
+                        out["arrows"][button.command_id] = _global_rect(button, button.arrow_rect())
             finish = getattr(toolbar, "finish_button", None)
             out["finish"] = _rect(finish) if finish is not None and shiboken6.isValid(finish) else None
             out["tabs"] = {toolbar.tabs.tabText(i): _global_rect(toolbar.tabs, toolbar.tabs.tabRect(i)) for i in range(toolbar.tabs.count())}
@@ -309,12 +456,41 @@ class HandsOnProbe(QObject):
         entities: dict[str, Any] = {}
         for entity in editor.sketch.entities.values():
             points = {role or "at": to_screen(*xy) for role, xy in entity.points().items()}
+            info: dict[str, Any] = {"type": entity.type, "points": points, "linetype": getattr(entity, "linetype", "")}
             if entity.type == "line":
                 mid = ((entity.start[0] + entity.end[0]) / 2, (entity.start[1] + entity.end[1]) / 2)
                 points["mid"] = to_screen(*mid)
             elif entity.type == "circle":
                 points["east"] = to_screen(entity.center[0] + entity.radius, entity.center[1])
-            entities[entity.id] = {"type": entity.type, "points": points}
+            elif entity.type == "arc":  # chunk 4: the arc's middle, to click it or look at it
+                a = (entity.start_angle + entity.end_angle) / 2
+                points["mid"] = to_screen(entity.center[0] + entity.radius * math.cos(a), entity.center[1] + entity.radius * math.sin(a))
+            elif entity.type == "ellipse":  # chunk 4: the four axis ends
+                for name, r, t in (("major", entity.major, 0.0), ("minor", entity.minor, math.pi / 2), ("major_neg", entity.major, math.pi), ("minor_neg", entity.minor, 3 * math.pi / 2)):
+                    a = entity.angle + t
+                    points[name] = to_screen(entity.center[0] + r * math.cos(a), entity.center[1] + r * math.sin(a))
+            elif entity.type == "spline":  # chunk 4: the poles (a selected spline's handles end on them)
+                info["poles"] = [to_screen(*p) for p in entity.poles]
+                info["closed"] = bool(entity.closed)
+            elif entity.type == "text":  # chunk 4: the frame's four corners
+                info["frame"] = [to_screen(*c) for c in entity.frame()]
+            if entity.type not in ("line", "point", "text"):  # chunk 4: points along the curve (where to look for its pixels)
+                try:
+                    from jjcad.core.sketch.entity_types import spec_of
+
+                    poly = spec_of(entity).sample(entity)
+                    step = max(1, len(poly) // 24)
+                    info["samples"] = [to_screen(*p) for p in poly[::step]]
+                except Exception:  # noqa: BLE001
+                    info["samples"] = []
+            entities[entity.id] = info
+        try:
+            insides = self._letter_insides(editor, to_screen)
+        except Exception:  # noqa: BLE001
+            insides = {}
+        for tid, pts in insides.items():
+            if tid in entities:
+                entities[tid]["inside"] = pts
         check = None
         overlay = getattr(self.window, "canvas_overlay", None)
         if overlay is not None and shiboken6.isValid(overlay):
@@ -335,6 +511,18 @@ class HandsOnProbe(QObject):
                 dimension_texts = {did: overlay.painter("sketch").text_for(d) for did, d in editor.sketch.dimensions.items()}  # what the painter draws (a note for the script, never a verdict)
             except Exception:  # noqa: BLE001
                 badges = {}
+        glyph = marker = None
+        handles: list[dict[str, Any]] = []
+        if overlay is not None and shiboken6.isValid(overlay):  # chunk 4: the inference glyph, the snap marker, the spline handles drawn
+            try:
+                sketch_painter = overlay.painter("sketch")
+                g, m = getattr(sketch_painter, "glyph_rect", None), getattr(sketch_painter, "marker_rect", None)
+                glyph = _global_rect(canvas, g.toRect()) if g is not None else None
+                marker = _global_rect(canvas, m.toRect()) if m is not None else None
+                for spline_id, name, a, b in sketch_painter.handles(editor):
+                    handles.append({"spline": spline_id, "name": name, "from": to_screen(*a), "to": to_screen(*b)})
+            except Exception:  # noqa: BLE001
+                pass
         return {
             "name": editor.name,
             "tool": editor.tool_id,
@@ -348,6 +536,14 @@ class HandsOnProbe(QObject):
             "entities": entities,
             "check": check,
             "free_endpoints": {ref: to_screen(*editor.sketch.point(ref)) for ref in editor.sketch.free_endpoints()},
+            "glyph": glyph,
+            "marker": marker,
+            "handles": handles,
+            "origin": to_screen(0.0, 0.0),  # chunk 4: where the sketch origin, (100, 0) and (0, 100) mm are on screen (where to click)
+            "x100": to_screen(100.0, 0.0),
+            "y100": to_screen(0.0, 100.0),
+            "constraint_types": {cid: c.type for cid, c in editor.sketch.constraints.items()},  # which badge rectangle to crop (chunk 4)
+            "constraint_refs": {cid: list(c.refs) for cid, c in editor.sketch.constraints.items()},
         }
 
     def _projected(self, canvas) -> dict[str, Any]:

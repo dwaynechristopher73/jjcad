@@ -66,6 +66,14 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     palette = probe.snapshot()["palette"]
     assert palette is not None and palette["linetype_value"] == "normal" and palette["look_at"] is not None
     assert {"show_profile", "show_constraints", "grid", "auto_look_at_sketch"} <= set(palette["boxes"]) and palette["checked"]["grid"] is True
+    # chunk 4: the dropdown arrows, the docks (the command line hidden by default), the sketch origin, the constraint types
+    data = probe.snapshot()
+    assert {"sketch.rectangle", "sketch.circle", "sketch.arc"} <= set(data["toolbar"]["arrows"]) and "sketch.line" not in data["toolbar"]["arrows"]
+    assert data["command_line"] is None and data["docks"]["command_line"] is None and data["docks"]["timeline"] is not None
+    assert "view.layout_menu" in data["app_bar"] and data["popup_menu"] is None and data["text_dialog"] is None
+    origin = canvas.mapToGlobal(at(canvas, session, 0, 0))
+    assert abs(data["sketch"]["origin"][0] - origin.x()) <= 1 and data["sketch"]["x100"][0] > data["sketch"]["origin"][0]
+    assert kid in data["sketch"]["constraint_types"] and data["sketch"]["constraint_types"][kid] == "horizontal"
     session.invoke("sketch.finish")
     settle(qtbot, canvas)
     qtbot.waitUntil(lambda: not window.dock_visible("sketch_palette"))
