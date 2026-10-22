@@ -793,7 +793,9 @@ class MainWindow(QMainWindow):
         Palette, as Fusion's: minimized rather than closed, back by expanding
         it or with Reset layout; session 4e, departure 36 as changed). A
         minimized dock keeps its place and gives its height to the docks
-        beside it; it stays minimized while hidden and shown again."""
+        beside it; it stays minimized while hidden and shown again, and
+        across a restart (the layout file; session 4f fix 5, departure 37
+        dropped)."""
         dock = self.docks[region_id]
         if minimized == (region_id in self._minimized):
             return
@@ -898,6 +900,9 @@ class MainWindow(QMainWindow):
             for region_id in data["hidden_docks"]:
                 if region_id in self.docks:
                     self.docks[region_id].hide()
+            for region_id in data.get("minimized_docks", []):  # minimized as it was left (the Sketch Palette; session 4f fix 5)
+                if region_id in self.docks:
+                    self.set_dock_minimized(region_id, True)
             self._fit_floating_docks()
         finally:
             self._applying_layout = False
@@ -928,6 +933,7 @@ class MainWindow(QMainWindow):
             "screen": {"name": screen.name(), "geometry": layout_store.rect_list(screen.geometry())},
             "dock_state": layout_store.encode_state(self.saveState().data()),
             "hidden_docks": [rid for rid, dock in self.docks.items() if shiboken6.isValid(dock) and dock.isHidden()],
+            "minimized_docks": [rid for rid in self.docks if rid in self._minimized],
             "floating_docks": floating,
         }
 

@@ -2,8 +2,10 @@
 
 What is saved: the window's frame and client rectangles, whether it was
 maximized, the screen it was on (name and geometry), Qt's dock state (dock
-sides, widths, floating positions, hidden docks) and the list of hidden
-docks. ``MainWindow`` writes it shortly after every change and on close, and
+sides, widths, floating positions, hidden docks), the list of hidden
+docks and the list of docks minimized to their title bar (the Sketch
+Palette, remembered across restarts as the other panels are: session 4f
+fix 5; a file without the list has none). ``MainWindow`` writes it shortly after every change and on close, and
 restores it on the next launch.
 
 Writing is atomic: the file is written to a temporary name beside the
@@ -133,6 +135,10 @@ def validate(data: Any) -> dict[str, Any]:
     if not isinstance(floating, dict):
         raise LayoutError("floating_docks is not an object")
     out["floating_docks"] = {str(k): _rect(v, f"floating dock {k}") for k, v in floating.items()}
+    minimized = data.get("minimized_docks", [])
+    if not (isinstance(minimized, list) and all(isinstance(m, str) for m in minimized)):
+        raise LayoutError("minimized_docks is not a list of names")
+    out["minimized_docks"] = list(minimized)
     return out
 
 

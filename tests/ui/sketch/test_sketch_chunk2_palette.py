@@ -205,6 +205,55 @@ def test_a_finished_sketch_shows_its_free_points_by_its_own_show_points(window, 
     assert finish_and_look(), "no ring at the free end of the finished sketch with Show Points on"
 
 
+def test_a_minimized_palette_stays_minimized_after_a_restart_and_reset_layout_expands_it(window, canvas, session, qtbot, qapp, tmp_path):
+    """Session 4f fix 5 (Dwayne's decision of 2026-10-22: departure 37
+    dropped): a minimized Sketch Palette is remembered across restarts, as
+    JJ CAD remembers its other panels, in the layout file; View > Reset
+    layout expands it. The restart is a new window opened from the layout
+    file the first one wrote on closing (as ``test_layout.py`` does), with
+    real clicks on the minimize control and the View menu, judged on the
+    screen."""
+    from tests.ui.conftest import discard_changes, require_scene
+    from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
+    from tests.ui.test_layout import _launch
+    from tests.ui.test_menu_ticks import _click_entry
+    from jjcad.ui.layout_store import read_layout
+
+    path = tmp_path / "layout.json"
+    window.enable_layout_persistence(path)
+    start_sketch_on_xy(qtbot, canvas, session)
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    title = window.docks["sketch_palette"].titleBarWidget()
+    qtbot.mouseClick(title.minimize_button, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert window.dock_minimized("sketch_palette")
+    qtbot.mouseClick(window.region("toolbar").finish_button, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    discard_changes(window)
+    assert window.close()
+    assert read_layout(path)["minimized_docks"] == ["sketch_palette"]
+
+    second = _launch(qtbot, qapp, session, path)
+    assert second.layout_notes == [] and second.dock_minimized("sketch_palette")
+    canvas2 = require_scene(second)
+    qtbot.waitUntil(lambda: canvas2.scene.size() != (0, 0))
+    start_sketch_on_xy(qtbot, canvas2, session)
+    qtbot.waitUntil(lambda: second.dock_visible("sketch_palette"))
+    settle(qtbot, canvas2)
+    dock2 = second.docks["sketch_palette"]
+    title2 = dock2.titleBarWidget()
+    column = second.docks["command_dialogs"].width()
+    # minimized on screen: only its title bar, across the column, drawn
+    assert dock2.height() == title2.height() and title2.width() == column, (dock2.height(), title2.height(), title2.width(), column)
+    assert lit(grab(second, title2)) > 20
+    # View > Reset layout expands it: its rows drawn
+    _click_entry(qtbot, second.region("app_bar").button("view.layout_menu"), "view.reset_layout")
+    settle(qtbot, canvas2)
+    assert not second.dock_minimized("sketch_palette") and dock2.height() > title2.height() + 100
+    assert lit(grab(second, dock2.widget())) > 200
+    discard_changes(second)
+
+
 def test_show_boxes_act_on_the_screen_and_are_saved_with_the_sketch(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
