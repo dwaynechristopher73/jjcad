@@ -44,6 +44,13 @@ def _root(hwnd):
     return user32().GetAncestor(hwnd, GA_ROOT) if hwnd else None
 
 
+def top_window_at(widget, point: QPoint) -> int:
+    """The top-level window the OS has under ``point`` (global), as an HWND number (0 for none)."""
+    ratio = widget.screen().devicePixelRatio()
+    under = _root(user32().WindowFromPoint(wintypes.POINT(round(point.x() * ratio), round(point.y() * ratio))))
+    return int(under) if under else 0
+
+
 def why_not_seen(canvas, target: QPoint, moved_to: QPoint | None, what: str = "") -> str:
     """The plain-English reason the canvas did not see the pointer at ``target`` (global)."""
     window = canvas.window()
@@ -54,9 +61,8 @@ def why_not_seen(canvas, target: QPoint, moved_to: QPoint | None, what: str = ""
     foreground = _root(user32().GetForegroundWindow())
     if foreground and int(foreground) != own:
         return f"Another window took the foreground during the wait: '{_title(foreground)}'"
-    ratio = window.screen().devicePixelRatio()
-    under = _root(user32().WindowFromPoint(wintypes.POINT(round(target.x() * ratio), round(target.y() * ratio))))
-    if under and int(under) != own:
+    under = top_window_at(window, target)
+    if under and under != own:
         return f"Another window lies over the canvas at {where}: '{_title(under)}'"
     if what:
         return f"The canvas saw the real pointer at {where} but never showed {what}, though nothing else took the pointer or the window"

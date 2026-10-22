@@ -1,17 +1,17 @@
 # Next session prompt (copy-paste)
 
-Written by session 4d at its hand-off on 2026-10-22. Session 4d tested the canvas-grab lead (not the cause), fixed the real-cursor fault, red runs 183 and 185, Fix B roots 2 and 3, Fix C (two commits) and Fix D, and stopped at the item boundary before the `p2c4` rerun (the context had grown past half its limit). The next session is **4e**.
+Written by session 4d at its hand-off on 2026-10-22. Session 4d tested the canvas-grab lead (not the cause), fixed the real-cursor fault, red runs 183, 185 and 192, Fix B roots 2 and 3, Fix C (two commits) and Fix D, and stopped at the item boundary before the `p2c4` rerun (the context had grown past half its limit). The next session is **4e**.
 
 ```
-[From: Session 4d hand-off | Step: Phase 2 chunk 4, session 4e (the p2c4 rerun, the screenshot review, the checklist) | phase-2-chunk-4 @ the session 4d hand-off commit]
+[From: Session 4d hand-off | Step: Phase 2 chunk 4, session 4e (the p2c4 rerun, the screenshot review, the checklist) | phase-2-chunk-4 @ the run 192 fix]
 
 WHERE YOU RUN. This session must run on Dwayne's Windows PC in C:\Users\dwayn\Documents\jjcad. Before anything else, print the output of `pwd`, `python -c "import platform; print(platform.platform())"` and `git remote -v`. If the platform is not Windows, or you are in a cloud container or a fresh clone, STOP and say so. Do nothing else.
 
 SETUP (show the output of each command):
 1. `git status -sb` and `git stash list`. Expected: on phase-2-chunk-4, nothing modified or untracked, no stash. If anything is, STOP and list it. Do not discard, stash or commit it.
-2. `git pull --ff-only`, then `git rev-parse HEAD`: it must be the session 4d hand-off commit ("P2: chunk 4 session 4d hand-off ..."), the last commit on origin/phase-2-chunk-4. If the pull is not a fast-forward, STOP and report.
+2. `git pull --ff-only`, then `git rev-parse HEAD`: it must be the run 192 fix ("P2: run 192 fix, ..."), right after the session 4d hand-off commit and the last commit on origin/phase-2-chunk-4. If the pull is not a fast-forward, STOP and report.
 3. `git branch --show-current` must print phase-2-chunk-4.
-4. Confirm the Actions run on the hand-off commit is green and read its "N passed" from the log (`gh run view <id> --log`); record it in STATUS.md (a red one: its own fix commit first, the cause from `--log-failed`).
+4. Confirm the Actions run on the run 192 fix is green and read its "N passed" from the log (`gh run view <id> --log`); record it in STATUS.md (a red one: its own fix commit first, the cause from `--log-failed`).
 5. Run the full local pytest WITH THE TRACE PLUGIN (Dwayne's decision, session 4d: on for every local full run until the canvas-grab fault is caught): in a new PowerShell terminal inside .venv, `$env:PYTHONPATH = "tools\spikes\canvas_grab"; $env:TRACE_DIAG_LOG = "<a scratch path>\trace.log"; .venv\Scripts\python.exe -m pytest -p trace_diag`, nothing else running, nobody touching the mouse (two tests move the real pointer). Expected: 1203 passed, no skip, no trace written. If anything fails, STOP and report it with the failure lines (and the trace and its two PNGs if one is written).
 6. Read CLAUDE.md, STATUS.md (chunk 4: the session 4d decisions, the build table's session 4d rows, the session 4d runs, the session 4d hand-off), handson_out/p2c4/REPORT.md (session 4b's run), tools/handson/p2c4.py, docs/PHASE2-PLAN.md (the p2c4 steps and Confirm rows, departure 36), docs/research/fusion-parity-backlog.md, reference sections 9.3 and 5.11.
 

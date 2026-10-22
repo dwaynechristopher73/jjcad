@@ -15,14 +15,14 @@ from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QWidget
 
 from tests.ui.conftest import activate
-from tests.ui.real_pointer import hover_with_real_cursor
+from tests.ui.real_pointer import hover_with_real_cursor, top_window_at
 
 
 class Cover(QWidget):
     """A small top-level window: ``pointer`` keeps moving the real pointer
-    to ``away`` whenever it lies on the window (every 10 ms, as someone at
-    the PC would), ``foreground`` is made the active window, ``over`` is
-    shown without taking the focus."""
+    to ``away`` (another point on the window) whenever it lies on the window
+    elsewhere (every 10 ms, as someone at the PC would), ``foreground`` is
+    made the active window, ``over`` is shown without taking the focus."""
 
     def __init__(self, mode: str, away: QPoint) -> None:
         flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool
@@ -40,7 +40,8 @@ class Cover(QWidget):
             self.timer.start(10)
 
     def _push_away(self) -> None:
-        if self.frameGeometry().contains(QCursor.pos()):
+        pos = QCursor.pos()
+        if self.frameGeometry().contains(pos) and pos != self.away:
             QCursor.setPos(self.away)
 
 
@@ -54,14 +55,18 @@ class Cover(QWidget):
 )
 def test_a_wait_for_the_real_pointer_says_what_took_it(window, canvas, qtbot, mode, sentence):
     centre = QPoint(canvas.width() // 2, (canvas.height() - canvas.reserved_bottom) // 2)
-    away = window.mapToGlobal(QPoint(window.width() // 2, 2))  # the window's top edge, off the canvas
-    QCursor.setPos(away)
+    target = canvas.mapToGlobal(centre)
+    QCursor.setPos(window.mapToGlobal(QPoint(window.width() // 2, 2)))  # parked on the window's top edge, off the canvas
     qtbot.waitUntil(lambda: not canvas.underMouse(), timeout=3000)
+    away = target + QPoint(25, 25)  # where the cover pushes the pointer: on the cover too, so the canvas never sees it
     cover = Cover(mode, away)
     qtbot.addWidget(cover)
-    cover.setGeometry(QRect(canvas.mapToGlobal(centre) - QPoint(40, 40), canvas.mapToGlobal(centre) + QPoint(40, 40)))
+    cover.setGeometry(QRect(target - QPoint(40, 40), target + QPoint(40, 40)))
     cover.show()
     qtbot.waitExposed(cover)
+    # run 192: the window system may put the cover on top a little after it is exposed; until it lies
+    # under the hover's points, a real pointer there reaches the canvas and the hover is seen
+    qtbot.waitUntil(lambda: all(top_window_at(window, p) == int(cover.winId()) for p in (target, target + QPoint(1, 0), away)), timeout=3000)
     if mode == "foreground":
         activate(cover, qtbot)
     with pytest.raises(AssertionError) as failure:
