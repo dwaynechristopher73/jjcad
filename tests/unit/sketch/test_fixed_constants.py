@@ -14,6 +14,7 @@ STATUS.md): "JJ CAD 42" exploded solved with the diagnosis in 351 ms.
 
 from __future__ import annotations
 
+import math
 import os
 import statistics
 import time
@@ -43,12 +44,15 @@ def first_line(sketch: Sketch):
 
 
 def outcome(sketch: Sketch) -> dict:
-    """What a solve reports; the constrained flags from a probe given ample
-    time (with every Fix as equations, the exploded text and a free line
-    took 53.7 ms, past the app's 50 ms budget, and left 60 fixed pieces
-    reading undetermined; held as constants it takes 1.5 ms)."""
+    """What a solve reports; the constrained flags from a probe given all
+    the time it needs: this compares answers, the speed has its own test
+    below. Held as constants, the exploded text and a free line probe in
+    1.6 ms; with every Fix as equations the probe takes 1.9 s on this PC
+    and 9 to 11 s on the shared runner, where a 10 s budget left it
+    unfinished (run 183); the app's 50 ms budget leaves 60 fixed pieces
+    reading undetermined there."""
     report = solve_sketch(sketch, write=False)
-    flags = build_backend(sketch).solve(probe_budget_s=10.0)
+    flags = build_backend(sketch).solve(probe_budget_s=math.inf)
     assert flags.probe_complete
     return {"status": report.status, "dof": report.dof, "conflicting": report.conflicting, "redundant": report.redundant,
             "partially_redundant": report.partially_redundant, "message": report.message, "constrained": flags.constrained}
