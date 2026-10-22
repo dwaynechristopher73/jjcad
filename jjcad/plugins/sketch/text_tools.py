@@ -53,6 +53,7 @@ NEW_DIALOG = "sketch.text.dialog"
 EDIT_DIALOG = "sketch.text.edit"
 H_ALIGN = (("left", "Left"), ("center", "Center"), ("right", "Right"))
 V_ALIGN = (("bottom", "Bottom"), ("middle", "Middle"), ("top", "Top"))
+FONT_BOX_CHARACTERS = 12  # the Font box's width in characters; its list shows whole names
 
 
 def _frame(a: Point2, b: Point2) -> list[Point2]:
@@ -176,6 +177,8 @@ class TextDialog(QWidget):
         self.font_box.setObjectName("text_font")
         self.font_box.setEditable(True)  # typed into like a text field (the text-entry guard covers its line edit)
         self.font_box.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.font_box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)  # the longest font name never widens the dialog past the panel
+        self.font_box.setMinimumContentsLength(FONT_BOX_CHARACTERS)
         self.font_box.addItems(list(_fonts()))
         self.font_box.completer().setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
         self.font_box.setCurrentText(str(settings["font"]))
@@ -225,17 +228,22 @@ class TextDialog(QWidget):
         self.message.setObjectName("text_message")
         self.message.setWordWrap(True)
         column.addWidget(self.message)
-        buttons = QHBoxLayout()
+        # OK and Cancel in their own row, which the Command panel shows under the scrolling part,
+        # always in view (API 1.9 ``button_row``; session 4f fix 1, backlog P19)
+        self.button_row = QWidget(self)
+        self.button_row.setObjectName("text_buttons")
+        buttons = QHBoxLayout(self.button_row)
+        buttons.setContentsMargins(8, 6, 8, 8)
         buttons.addStretch(1)
-        self.ok = QPushButton("OK", self)
+        self.ok = QPushButton("OK", self.button_row)
         self.ok.setObjectName("text_ok")
         self.ok.clicked.connect(self.accept)
-        self.cancel_button = QPushButton("Cancel", self)
+        self.cancel_button = QPushButton("Cancel", self.button_row)
         self.cancel_button.setObjectName("text_cancel")
         self.cancel_button.clicked.connect(self.reject)
         buttons.addWidget(self.ok)
         buttons.addWidget(self.cancel_button)
-        column.addLayout(buttons)
+        column.addWidget(self.button_row)
         column.addStretch(1)
         close = getattr(parent, "close_button", None)
         if close is not None:

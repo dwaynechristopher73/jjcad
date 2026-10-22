@@ -1,7 +1,9 @@
 """Session 4c Fix B (the `p2c4` steps 12, 14 and 15 FAILs): nothing a
 panel shows makes the main window grow past the screen. Fusion's panels
 never resize the main window; in session 4b the Text dialog grew it to
-830 px tall on a 768 px screen.
+830 px tall on a 768 px screen. Session 4f fix 1 (backlog P19): the Text
+dialog's OK and Cancel stay in view and the Command panel takes the room
+the dialog needs from its column.
 
 Real QTest input on the real window. After each step the window's frame
 lies inside the screen's available area (the simulated one at
@@ -11,9 +13,9 @@ that area, and its pixels on the screen grab are the status bar's own.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PySide6.QtGui import QColor, QMouseEvent
+from PySide6.QtWidgets import QApplication, QLabel
 
 from jjcad.plugins.shell.command_line import FIELD_MIN_WIDTH
 from jjcad.ui import theme
@@ -55,9 +57,39 @@ def assert_on_screen(window, qtbot, what: str) -> None:
     assert share >= 0.8, f"{what}: only {share:.2f} of the status bar's pixels on screen are its own grey"
 
 
-def test_the_text_dialog_scrolls_inside_the_command_panel_and_the_window_stays_on_screen(window, canvas, session, qtbot):
+def shown_whole(window, widget) -> bool:
+    """Not clipped by a scroll area or the window: every pixel of the widget is in view."""
+    inside = window.rect().contains(QRect(widget.mapTo(window, QPoint(0, 0)), widget.size()))
+    return widget.isVisible() and inside and widget.visibleRegion().boundingRect() == widget.rect()
+
+
+def drag_separator_below(window, dock, dy: int) -> None:
+    """Drag the separator under a side dock by ``dy`` pixels (press, moves, release on the main window, which owns it)."""
+    rect = QRect(dock.mapTo(window, QPoint(0, 0)), dock.size())
+    start = QPoint(rect.center().x(), rect.bottom() + 3)
+    assert window.childAt(start) is None, "not on the separator"
+    for i, kind in enumerate([QEvent.Type.MouseButtonPress] + [QEvent.Type.MouseMove] * 8 + [QEvent.Type.MouseButtonRelease]):
+        pos = start + QPoint(0, dy * min(i, 8) // 8)
+        buttons = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseButtonRelease else Qt.MouseButton.LeftButton
+        QApplication.sendEvent(window, QMouseEvent(kind, QPointF(pos), QPointF(window.mapToGlobal(pos)), Qt.MouseButton.LeftButton, buttons, Qt.KeyboardModifier.NoModifier))
+        QApplication.processEvents()
+
+
+def test_the_text_dialog_shows_ok_cancel_and_its_first_fields_in_the_command_panel_and_the_window_stays_on_screen(window, canvas, session, qtbot):
+    """Session 4f fix 1 (backlog P19; Fusion shows a command dialog whole):
+    OK and Cancel sit under the scrolling part of the Command panel, always
+    in view, and the panel takes the room the dialog needs from its column
+    when it opens (the Sketch Palette, shown, gives way), never growing the
+    window, and dragged small it keeps its header, OK and Cancel; on
+    Cancel the column comes back as it was. On the 1366 x 768
+    screen (720 px available; the 1024x728 simulation is clamped to that
+    height here) String, Font and Height show without scrolling too."""
     start_sketch_on_xy(qtbot, canvas, session)
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    assert not window.dock_minimized("sketch_palette")
     assert_on_screen(window, qtbot, "in a sketch")
+    command, palette = window.docks["command_dialogs"], window.docks["sketch_palette"]
+    before = (command.height(), palette.height())
     qtbot.mouseClick(create_button(window, "sketch.text"), Qt.MouseButton.LeftButton)
     settle(qtbot, canvas)
     for p in FRAME:
@@ -67,21 +99,29 @@ def test_the_text_dialog_scrolls_inside_the_command_panel_and_the_window_stays_o
     dialog = dialogs.active_widget
     assert dialog is not None and dialog.isVisible()
     assert_on_screen(window, qtbot, "the Text dialog open")
-    # taller than the panel gives it: it scrolls there, and the scroll bar reaches OK
-    scroll = dialogs.scroll
-    bar = scroll.verticalScrollBar()
-    assert scroll.viewport().height() < dialog.sizeHint().height() and bar.isVisible() and bar.maximum() > 0
-    for _ in range(12):  # clicks in the groove under the handle page down
-        if bar.value() == bar.maximum():
-            break
-        qtbot.mouseClick(bar, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(bar.width() // 2, bar.height() - 3))
-        qtbot.wait(50)
-    assert bar.value() == bar.maximum()
-    ok = dialog.ok.mapTo(scroll.viewport(), QPoint(0, 0))
-    assert 0 <= ok.y() and ok.y() + dialog.ok.height() <= scroll.viewport().height()
+    # OK and Cancel: outside the scrolling part, whole and drawn
+    for button in (dialog.ok, dialog.cancel_button):
+        assert not dialogs.scroll.isAncestorOf(button), f"{button.text()} scrolls with the dialog"
+        assert shown_whole(window, button), f"{button.text()} is not wholly in view: {button.visibleRegion().boundingRect().getRect()} of {button.rect().getRect()}"
+        assert lit(grab(window, button)) > 20, f"{button.text()} is not drawn"
+    # the panel took the room: much taller than before, the palette still shown beside it
+    assert command.height() >= before[0] + 150, (before, command.height())
+    assert window.dock_visible("sketch_palette") and palette.isVisible() and palette.height() >= palette.titleBarWidget().height()
+    if window.available_geometry().height() >= 720:
+        labels = {label.text(): label for label in dialog.findChildren(QLabel)}
+        for name, field in (("String", dialog.string), ("Font", dialog.font_box), ("Height", dialog.height_field)):
+            assert shown_whole(window, field) and shown_whole(window, labels[name]), f"{name} needs scrolling: {field.visibleRegion().boundingRect().getRect()} of {field.rect().getRect()}"
+            assert lit(grab(window, labels[name])) > 10, f"the {name} label is not drawn"
+    # squeezed by its separator dragged far up, the panel keeps its header, OK and Cancel in view
+    drag_separator_below(window, command, -400)
+    settle(qtbot, canvas)
+    assert command.height() < before[0] + 150, command.height()
+    for button in (dialog.ok, dialog.cancel_button):
+        assert shown_whole(window, button) and lit(grab(window, button)) > 20, f"{button.text()} went out of view with the panel squeezed"
     qtbot.mouseClick(dialog.cancel_button, Qt.MouseButton.LeftButton)
     settle(qtbot, canvas)
     assert dialogs.active_widget is None
+    qtbot.waitUntil(lambda: abs(command.height() - before[0]) <= 2 and abs(palette.height() - before[1]) <= 2, timeout=1000)
     assert_on_screen(window, qtbot, "the Text dialog closed")
 
 

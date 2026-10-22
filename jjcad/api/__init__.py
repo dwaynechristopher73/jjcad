@@ -121,7 +121,9 @@ Version history:
            shows while the tool runs; ``Feature.set_model_parameter(...,
            new_name=)`` renames a model parameter, whose ID stays
            (``ModelParameter.id``), and ``RenameParameter`` renames a
-           sketch dimension as it does a user parameter
+           sketch dimension as it does a user parameter; a command dialog's
+           ``button_row`` (its OK and Cancel) is shown under the scrolling
+           part of the Command panel, always in view
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -333,7 +335,13 @@ class PluginContext:
         self._registry.register_region(RegionSpec(region_id, slot, factory, label, self.plugin_name, order))
 
     def register_command_dialog(self, command_id: str, factory: Callable[..., Any]) -> None:
-        """Attach a right-docked dialog to a command. ``factory(session, parent)`` returns a widget."""
+        """Attach a right-docked dialog to a command. ``factory(session, parent)`` returns a widget.
+
+        A dialog taller than the Command panel scrolls there. Its OK and
+        Cancel go in a child widget named by the attribute ``button_row``
+        (API 1.9): the panel shows that row under the scrolling part, so it
+        is always in view, and gives the panel the dialog's whole height when
+        it opens, as far as the screen allows."""
         self._registry.register_command_dialog(CommandDialogSpec(command_id, factory, self.plugin_name))
 
     def register_close_check(self, callback: Callable[..., bool]) -> None:

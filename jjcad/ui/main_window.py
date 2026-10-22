@@ -238,7 +238,10 @@ class DockBody(QScrollArea):
     screen (session 4d Fix B root 3: with the command line and Parameters
     shown, the right column's minimums made the window ask 706 px of the
     689 a 1366 x 768 screen gives it). The region asks for its own width
-    and height as before; only the least height is ``DOCK_BODY_MIN_HEIGHT``."""
+    and height as before; only the least height is ``DOCK_BODY_MIN_HEIGHT``,
+    or the region's own minimum when it declares ``dock_keeps_minimum``
+    (the Command panel: its header and a dialog's OK and Cancel never
+    scroll away, session 4f fix 1)."""
 
     def __init__(self, region: QWidget, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -260,7 +263,10 @@ class DockBody(QScrollArea):
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
         width = max(self.region.minimumWidth(), self.region.minimumSizeHint().width())
-        return QSize(width + self.verticalScrollBar().sizeHint().width(), DOCK_BODY_MIN_HEIGHT)
+        height = DOCK_BODY_MIN_HEIGHT
+        if getattr(self.region, "dock_keeps_minimum", False):
+            height = max(height, self.region.minimumSizeHint().height())
+        return QSize(width + self.verticalScrollBar().sizeHint().width(), height)
 
 
 OVERLAY_SLOTS = ("overlay_top_right", "overlay_bottom")
@@ -291,6 +297,7 @@ class MainWindow(QMainWindow):
         self.docks: dict[str, QDockWidget] = {}
         self._minimized: set[str] = set()  # docks minimized to their title bar (the Sketch Palette; departure 36 as changed)
         self._open_heights: dict[str, dict[QDockWidget, int]] = {}  # a minimized dock's column as it was open, given back on expanding
+        self._dialog_column: dict[QDockWidget, int] | None = None  # the Command panel's column before a dialog took its room, given back on close
         self._slots: dict[str, list[str]] = {}
         self._rebuild_pending = False
         # Layout persistence (see enable_layout_persistence): the file, the
@@ -469,6 +476,7 @@ class MainWindow(QMainWindow):
         self.docks.clear()
         self._minimized.clear()
         self._open_heights.clear()
+        self._dialog_column = None
         self._slots = {}
         for row in (self._app_bar_row, self._toolbar_row):
             layout = row.layout()
@@ -640,16 +648,57 @@ class MainWindow(QMainWindow):
         self._status_labels[key].setVisible(visible)
 
     def open_command_dialog(self, command_id: str) -> QWidget | None:
-        """Route a command with a registered dialog to the right-docked dialog region."""
+        """Route a command with a registered dialog to the right-docked dialog
+        region, and give that dock the dialog's whole height from its column
+        (the docks beside it give way down to their least height; the window
+        never grows), so the dialog shows whole where the screen allows, as
+        Fusion's command dialogs do (session 4f fix 1, backlog P19). The
+        column is given back as it was when the dialog closes."""
         for region_id in self._slots.get("right_dock", []):
             widget = self.regions[region_id]
             opener = getattr(widget, "open_command", None)
             if callable(opener):
-                self.docks[region_id].show()
-                self.docks[region_id].raise_()
-                return opener(command_id)
+                dock = self.docks[region_id]
+                if getattr(widget, "active_widget", None) is None:  # a dialog replacing another keeps the column the first one found
+                    self._dialog_column = self._column_heights(dock) if not dock.isHidden() else None
+                dock.show()
+                dock.raise_()
+                dialog = opener(command_id)
+                if dialog is not None:
+                    self._give_dialog_room(region_id)
+                    dialog.destroyed.connect(lambda *_args, rid=region_id: self._dialog_closed(rid))
+                return dialog
         log.warning("No command dialog region to show %s", command_id)
         return None
+
+    def _give_dialog_room(self, region_id: str) -> None:
+        dock, widget = self.docks[region_id], self.regions[region_id]
+        if dock.isFloating() or self.dockWidgetArea(dock) not in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea):
+            return
+        dock.widget().updateGeometry()  # the body's least height follows the dialog's buttons
+        QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+        # Qt shares out a single dock's resize its own way (the palette kept half); asking the others
+        # for their least height gives this one all the column can spare, up to the dialog's whole height
+        others = [d for d in self._column_heights(dock) if d is not dock]
+        wanted = widget.sizeHint().height() + DOCK_TITLE_HEIGHT
+        self.resizeDocks([dock, *others], [wanted, *(d.minimumSizeHint().height() for d in others)], Qt.Orientation.Vertical)
+
+    def _dialog_closed(self, region_id: str) -> None:
+        """The dialog is gone: give its column back as it was, unless another dialog took its place."""
+        if not shiboken6.isValid(self):
+            return
+        widget = self.regions.get(region_id)
+        heights, self._dialog_column = self._dialog_column, None
+        if widget is None or getattr(widget, "active_widget", None) is not None:
+            self._dialog_column = heights
+            return
+        dock = self.docks.get(region_id)
+        if dock is None or not shiboken6.isValid(dock):
+            return
+        dock.widget().updateGeometry()
+        if heights and dock in heights and self._column_heights(dock).keys() == heights.keys():  # the same docks as before
+            QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+            self.resizeDocks(list(heights), list(heights.values()), Qt.Orientation.Vertical)
 
     def _on_session_event(self, event: str) -> None:
         if event in ("document", "dirty"):

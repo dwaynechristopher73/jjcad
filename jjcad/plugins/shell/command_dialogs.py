@@ -10,20 +10,29 @@ The dialog sits in a scroll area under the header, so a dialog taller than
 the dock scrolls inside it and never asks the dock, and so the window, for
 its own height (session 4c Fix B: the Text dialog's ten rows grew the
 window to 830 px on a 768 px screen; Fusion's panels never resize the main
-window).
+window). A dialog's ``button_row`` (its OK and Cancel, API 1.9) is taken
+out of the scrolling part and shown under it, at the panel's bottom, so it
+is always in view (session 4f fix 1, backlog P19: Fusion shows a command
+dialog whole). The panel asks for the dialog's whole height
+(``sizeHint``), which the host gives it when the dialog opens, and its
+least height is its header and button row (``dock_keeps_minimum``), so
+the dock's own scroll never takes OK away.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import Region, icon
 
+DIALOG_MIN_BODY = 40  # px of the dialog's own rows kept in view under the header, above the buttons
+
 
 class CommandDialogs(Region):
     region_id = "command_dialogs"
+    dock_keeps_minimum = True  # the host's dock body is never shorter than this region's minimum (its header and buttons)
 
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(session, parent)
@@ -33,6 +42,7 @@ class CommandDialogs(Region):
         column.setSpacing(0)
         header = QWidget(self)
         header.setObjectName("dialog_header")
+        self.header = header
         header_row = QHBoxLayout(header)
         header_row.setContentsMargins(8, 4, 4, 4)
         self.header_label = QLabel("No active command")
@@ -53,9 +63,16 @@ class CommandDialogs(Region):
         self.empty.setContentsMargins(8, 8, 8, 8)
         self.stack.addWidget(self.empty)
         column.addWidget(self.stack, 1)
+        self.footer = QWidget(self)  # the active dialog's button row, under the scrolling part
+        self.footer.setObjectName("dialog_footer")
+        self.footer_layout = QVBoxLayout(self.footer)
+        self.footer_layout.setContentsMargins(0, 0, 0, 0)
+        self.footer.hide()
+        column.addWidget(self.footer)
         self.active_command: str | None = None
         self.active_widget: QWidget | None = None
         self.scroll: QScrollArea | None = None  # the active dialog's scroll area
+        self.button_row: QWidget | None = None  # the active dialog's OK and Cancel, in the footer
 
     def open_command(self, command_id: str) -> QWidget | None:
         spec = self.session.registry.command_dialog(command_id)
@@ -63,6 +80,13 @@ class CommandDialogs(Region):
             return None
         self.close_command()
         widget = spec.factory(self.session, self)
+        row = getattr(widget, "button_row", None)
+        if isinstance(row, QWidget):
+            if widget.layout() is not None:
+                widget.layout().removeWidget(row)  # out of the dialog's own column, so the footer takes it without a warning
+            self.footer_layout.addWidget(row)
+            self.footer.show()
+            self.button_row = row
         scroll = QScrollArea(self)
         scroll.setObjectName("dialog_scroll")
         scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -77,9 +101,15 @@ class CommandDialogs(Region):
         self.active_command = command_id
         self.active_widget = widget
         self.scroll = scroll
+        self.updateGeometry()
         return widget
 
     def close_command(self) -> None:
+        if self.button_row is not None:
+            self.footer_layout.removeWidget(self.button_row)
+            self.button_row.deleteLater()
+        self.button_row = None
+        self.footer.hide()
         if self.scroll is not None:
             self.stack.removeWidget(self.scroll)
             self.scroll.deleteLater()  # the dialog with it
@@ -89,3 +119,20 @@ class CommandDialogs(Region):
         self.header_label.setText("No active command")
         self.close_button.hide()
         self.stack.setCurrentWidget(self.empty)
+        self.updateGeometry()
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        """The whole dialog with its header and buttons: the height the host gives the panel when a dialog opens."""
+        hint = super().sizeHint()
+        if self.active_widget is None:
+            return hint
+        height = self.header.sizeHint().height() + self.active_widget.sizeHint().height() + (self.footer.sizeHint().height() if self.button_row is not None else 0)
+        return QSize(hint.width(), height)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        """The header and the button row, and a little of the dialog: less than that, and OK would scroll away."""
+        hint = super().minimumSizeHint()
+        if self.button_row is None:
+            return hint
+        return QSize(hint.width(), self.header.sizeHint().height() + self.footer.sizeHint().height() + DIALOG_MIN_BODY)
+
