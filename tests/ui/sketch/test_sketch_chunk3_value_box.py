@@ -260,7 +260,13 @@ def test_tool_letters_typed_into_the_box_stay_letters_and_open_no_tool_or_search
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
-def test_double_click_reopens_outside_the_sketch_with_show_dimensions_and_the_browser_menu_toggles_it(window, canvas, session, qtbot):
+def test_finish_hides_the_dimensions_until_the_browser_shows_them_and_a_double_click_reopens_one_outside_the_sketch(window, canvas, session, qtbot):
+    """Reference 1 and 10.2 (session 4f fix 3, the session 4e review's
+    `step_16_finished`): a finished sketch shows no dimensions until its
+    Browser right-click Show Dimensions turns them on, saved with the file;
+    then a double-click on one reopens its value box from the model
+    workspace, and the same entry hides them again. The palette's own Show
+    Dimensions (inside the sketch) is apart from it."""
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)
     ed = place_dimension(qtbot, window, canvas, session, (-30, -10), (-30, 5))
@@ -274,13 +280,30 @@ def test_double_click_reopens_outside_the_sketch_with_show_dimensions_and_the_br
     session.run("view.top")  # Finish restored the saved camera; look down on the plane so the text is on screen
     canvas.scene.zoom(0.5)
     settle(qtbot, canvas)
-    # Show Dimensions is on for the sketch: the text is drawn outside the sketch
+    # finished: no dimension drawn outside the sketch
+    assert not painter(window).external_boxes
+    finished, ratio = grab_canvas(window, canvas)
+    feature = next(f for f in session.document.features if f.name == "Sketch1")
+    assert feature.params["options"]["show_dimensions"] is True  # the palette's own, inside the sketch
+    # the Browser's right-click menu: Show Dimensions, unchecked; on draws the text outside the sketch
+    browser = window.region("browser")
+    item = browser.sketch_item("Sketch1")
+    row = browser.tree.visualItemRect(item)
+    browser.tree.customContextMenuRequested.emit(row.center())
+    menu = browser.context_menu
+    assert isinstance(menu, QMenu) and [a.text() for a in menu.actions()] == ["Edit Sketch", "Show Dimensions"]
+    show = menu.actions()[1]
+    assert show.isCheckable() and not show.isChecked()
+    qtbot.waitUntil(lambda: menu.isVisible(), timeout=2000)
+    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, menu.actionGeometry(show).center())
+    settle(qtbot, canvas)
+    assert feature.params["options"]["show_dimensions_outside"] is True and session.dirty
     boxes = painter(window).external_boxes
     assert ("Sketch1", "d1") in boxes, boxes
     rect = boxes[("Sketch1", "d1")]
     assert canvas.rect().contains(rect.toRect()), (rect, canvas.rect())
     image, ratio = grab_canvas(window, canvas)
-    assert text_pixels(image, ratio, rect) >= 20
+    assert text_pixels(image, ratio, rect) >= 20 and text_pixels(finished, ratio, rect) == 0
     centre = rect.center().toPoint()
     qtbot.mouseDClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, centre)
     settle(qtbot, canvas)
@@ -289,24 +312,19 @@ def test_double_click_reopens_outside_the_sketch_with_show_dimensions_and_the_br
     type_text(qtbot, "45")
     focused_key(qtbot, Qt.Key.Key_Return)
     settle(qtbot, canvas)
-    feature = next(f for f in session.document.features if f.name == "Sketch1")
     assert not box.isVisible(), full_status(window)
     assert feature.params["dimensions"][0]["value"] == pytest.approx(45)
     assert session.document.sketches["Sketch1"].sketch.entities["L1"].length == pytest.approx(45, abs=1e-6)
     assert session.undo.labels()[0][-1] == "Set d1 (Sketch1)"
-    # the Browser's right-click menu: Show Dimensions, checked; off hides the text outside the sketch
-    browser = window.region("browser")
-    item = browser.sketch_item("Sketch1")
-    row = browser.tree.visualItemRect(item)
+    # the same entry, checked now; off hides the text outside the sketch
     browser.tree.customContextMenuRequested.emit(row.center())
     menu = browser.context_menu
-    assert isinstance(menu, QMenu) and [a.text() for a in menu.actions()] == ["Edit Sketch", "Show Dimensions"]
     show = menu.actions()[1]
     assert show.isCheckable() and show.isChecked()
     qtbot.waitUntil(lambda: menu.isVisible(), timeout=2000)
     qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, menu.actionGeometry(show).center())
     settle(qtbot, canvas)
-    assert feature.params["options"]["show_dimensions"] is False and session.dirty
+    assert feature.params["options"]["show_dimensions_outside"] is False and session.dirty
     assert not painter(window).external_boxes
     image, ratio = grab_canvas(window, canvas)
     assert text_pixels(image, ratio, rect) == 0

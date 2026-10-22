@@ -25,6 +25,7 @@ Scope follows `ROADMAP.md` Phase 2: line, arc, circle, ellipse, spline, rectangl
 | Empty sketch on finish | Kept in the timeline and Browser (must be deleted by hand). Based on a 2015 report, current builds UNCONFIRMED. |
 | Auto hide | Preference "Auto hide sketch on feature creation" (default on): the first feature that consumes a sketch hides it. A sketch the user re-shows stays shown. |
 | Browser right-click on a sketch (outside edit) | Edit Sketch, Show/Hide Profile, Show Dimensions, Show/Hide Projected Geometry, Show/Hide Construction Geometry, Show/Hide Sketch, Redefine Sketch Plane, Look At. |
+| A finished sketch in the design (added 2026-10-22, session 4f) | Its dimensions show only once the Browser's right-click Show Dimension turns them on (Autodesk's Fusion blog post on viewing sketch dimensions outside sketches, and its support article on displaying dimensions on a 3D model); the palette's Show Dimensions is for inside the sketch. Its unshared points (free ends) show in the design, and the sketch's own palette Show Points hides them there: a per-sketch setting turned off by editing the sketch (an Autodesk community manager's forum answer on the dots an inserted DXF leaves). Points shared by two or more curves show only when selected (a moderator's answer). |
 
 ---
 

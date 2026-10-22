@@ -132,7 +132,8 @@ class SketchPainter:
         return editor is not None and bool(editor.sketch.options.get("show_dimensions", True))
 
     def external_sketches(self) -> list:
-        """Outside a sketch: every solved sketch whose Show Dimensions is on and that has dimensions (reference 10.2)."""
+        """Outside a sketch: every solved sketch whose Browser Show Dimensions is on and that has dimensions
+        (reference 1, 10.2: a finished sketch shows none until it is turned on; session 4f fix 3)."""
         if self.session.mode == "sketch":
             return []
         out = []
@@ -141,7 +142,7 @@ class SketchPainter:
             params = getattr(feature, "params", None)
             if not isinstance(params, dict) or feature.type_name != "Sketch" or not params.get("dimensions"):
                 continue
-            if not params.get("options", {}).get("show_dimensions", True):
+            if not params.get("options", {}).get("show_dimensions_outside", False):
                 continue
             result = document.sketches.get(feature.name)
             if result is not None:
@@ -227,7 +228,7 @@ class SketchPainter:
         self.last_dimension_paint_s = time.perf_counter() - started
 
     def _paint_external(self, painter) -> None:
-        """Outside a sketch: the dimensions of every sketch with Show Dimensions on (reference 10.2)."""
+        """Outside a sketch: the dimensions of every sketch with the Browser's Show Dimensions on (reference 10.2)."""
         self.external_boxes = {}
         self.dimension_boxes = {}
         self.layouts = {}

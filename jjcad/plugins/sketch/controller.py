@@ -487,18 +487,21 @@ class SketchController:
             editor.leave()
 
     def set_show_dimensions(self, feature_name: str, shown: bool) -> None:
-        """The Browser's Show Dimensions entry (reference 10.2): the sketch's
-        option, saved with the file, with or without the sketch open."""
+        """The Browser's Show Dimensions entry (reference 1, 10.2): the
+        dimensions shown outside the sketch once it is finished, the
+        sketch's option, saved with the file, with or without the sketch
+        open; the palette's Show Dimensions inside the sketch is apart
+        from it (session 4f fix 3)."""
         if self.editor is not None and self.editor.name == feature_name:
-            self.editor.set_option("show_dimensions", bool(shown))
+            self.editor.set_option("show_dimensions_outside", bool(shown))
             return
         feature = next((f for f in self.session.document.features if f.name == feature_name and isinstance(f, SketchFeature)), None)
         if feature is None:
             raise SketchError(f"There is no sketch called {feature_name}")
         options = dict(feature.params.get("options", {}))
-        if options.get("show_dimensions", True) == bool(shown):
+        if options.get("show_dimensions_outside", False) == bool(shown):
             return
-        options["show_dimensions"] = bool(shown)
+        options["show_dimensions_outside"] = bool(shown)
         feature.params = {**feature.params, "options": options}
         self.session.mark_dirty()
         self.session.notify("sketch_options")

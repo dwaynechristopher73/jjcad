@@ -131,9 +131,10 @@ class Browser(Region):
         action.setObjectName("action:sketch.edit")
         action.triggered.connect(lambda _checked=False, n=name: self._edit(n))
         if self.session.registry.has_command("sketch.show_dimensions"):
-            # Show Dimensions (reference 10.2): the sketch's option, saved with the file (chunk 3)
+            # Show Dimensions (reference 1, 10.2): the dimensions shown outside the sketch, off until turned on
+            # here, saved with the file (chunk 3; apart from the palette's own since session 4f fix 3)
             feature = next((f for f in self.session.document.features if f.name == name), None)
-            shown = bool(feature.params.get("options", {}).get("show_dimensions", True)) if feature is not None and isinstance(getattr(feature, "params", None), dict) else True
+            shown = bool(feature.params.get("options", {}).get("show_dimensions_outside", False)) if feature is not None and isinstance(getattr(feature, "params", None), dict) else False
             show = menu.addAction("Show Dimensions")
             show.setObjectName("action:sketch.show_dimensions")
             show.setCheckable(True)

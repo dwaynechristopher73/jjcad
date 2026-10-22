@@ -404,6 +404,10 @@ class Dimension:
 DEFAULT_OPTIONS = {
     "show_profile": True, "show_points": True, "show_dimensions": True,
     "show_constraints": True, "show_construction": True, "grid": True, "snap_grid": False,
+    # the Browser's right-click Show Dimensions: the dimensions shown once the sketch is finished, off
+    # until turned on there, apart from the palette's Show Dimensions inside the sketch (reference 1,
+    # 10.2; session 4f fix 3)
+    "show_dimensions_outside": False,
 }
 
 

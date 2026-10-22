@@ -158,6 +158,53 @@ def test_the_palette_minimizes_to_its_title_bar_and_comes_back_by_a_click_reset_
     assert "Sketch Palette" not in full_status(window), full_status(window)
 
 
+def test_a_finished_sketch_shows_its_free_points_by_its_own_show_points(window, canvas, session, qtbot):
+    """Session 4f fix 3 (the session 4e review's `step_16_finished`): Fusion
+    keeps a finished sketch's unshared points in the design, and the
+    sketch's own palette Show Points hides them there too (an Autodesk
+    community manager's answer on the dots an inserted DXF leaves: the
+    setting is per sketch, turned off in the palette). A free end's ring
+    after Finish Sketch follows that option, read off the screen."""
+    from PySide6.QtWidgets import QMenu
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-40, -10), (-10, -10)], window=window)
+    tick(qtbot, window, canvas, "show_points")  # off
+    assert editor(session).sketch.options["show_points"] is False
+
+    def finish_and_look() -> bool:
+        """Finish Sketch from its button, look down on the plane; whether a ring is drawn above the free end."""
+        qtbot.mouseClick(window.region("toolbar").finish_button, Qt.MouseButton.LeftButton)
+        settle(qtbot, canvas)
+        assert session.mode != "sketch"
+        session.run("view.top")
+        canvas.scene.zoom(0.5)
+        settle(qtbot, canvas)
+        plane = session.document.sketches["Sketch1"].plane
+        p = canvas.plane_to_screen(plane, -40, -10)
+        free = QPoint(round(p.x()), round(p.y()))
+        assert canvas.rect().contains(free)
+        image, ratio = grab_canvas(window, canvas)
+        assert has_colour_near(image, ratio, free + QPoint(8, 0), is_sketch_blue, 1)  # the line itself is drawn there
+        return has_colour_near(image, ratio, free + QPoint(0, -4), is_sketch_blue, 1)  # above a horizontal line's free end: only its ring
+
+    assert not finish_and_look(), "a free end's ring is drawn though the sketch's Show Points is off"
+    # edit it again from the Browser, Show Points on: after Finish the ring is drawn
+    browser = window.region("browser")
+    row = browser.tree.visualItemRect(browser.sketch_item("Sketch1"))
+    browser.tree.customContextMenuRequested.emit(row.center())
+    menu = browser.context_menu
+    assert isinstance(menu, QMenu)
+    qtbot.waitUntil(lambda: menu.isVisible(), timeout=2000)
+    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, menu.actionGeometry(menu.actions()[0]).center())  # Edit Sketch
+    settle(qtbot, canvas)
+    assert session.mode == "sketch"
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    tick(qtbot, window, canvas, "show_points")  # on
+    assert editor(session).sketch.options["show_points"] is True
+    assert finish_and_look(), "no ring at the free end of the finished sketch with Show Points on"
+
+
 def test_show_boxes_act_on_the_screen_and_are_saved_with_the_sketch(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))

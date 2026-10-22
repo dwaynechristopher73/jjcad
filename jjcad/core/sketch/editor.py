@@ -215,14 +215,20 @@ class SketchEditor:
 
     def set_option(self, key: str, value: Any) -> None:
         """A Sketch Palette option, saved with the sketch (``Sketch.options``)
-        without an undo step: the working copy and the feature's params both
-        take it and the document is marked changed."""
+        without an undo step: the working copy, the feature's params and the
+        regenerated sketch the 3D view shows once the sketch is finished all
+        take it, and the document is marked changed. (The regenerated copy
+        kept the options of the last regeneration, so Show Points turned off
+        still showed the free ends after Finish Sketch; session 4f fix 3.)"""
         if self.sketch.options.get(key) == value:
             return
         self.sketch.options[key] = value
         options = dict(self.feature.params.get("options", {}))
         options[key] = value
         self.feature.params = {**self.feature.params, "options": options}
+        result = self.session.document.sketches.get(self.name)
+        if result is not None:
+            result.sketch.options[key] = value
         self.session.mark_dirty()
         if key == "show_profile":
             self._refresh_regions()

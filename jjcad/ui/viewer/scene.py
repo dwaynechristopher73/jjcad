@@ -577,7 +577,9 @@ class Scene:
         default layer, styled from its solve report."""
         groups = style_groups(result.sketch, result.report, selection)
         styled = {style: [result.edges[eid] for eid in ids if eid in result.edges] for style, ids in groups.items()}
-        free = [result.plane.to_3d(*result.sketch.point(ref)) for ref in result.sketch.free_endpoints()]
+        # a finished sketch shows its free points as inside it, by its own Show Points (Fusion: a sketch's
+        # points show in the design until its palette's Show Points is turned off; session 4f fix 3)
+        free = [result.plane.to_3d(*result.sketch.point(ref)) for ref in result.sketch.free_endpoints()] if result.sketch.options.get("show_points", True) else []
         faces = list(result.profiles) if result.sketch.options.get("show_profile", True) else []
         self.show_sketch(result.name, styled, free, active=False, faces=faces)
 
