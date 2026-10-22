@@ -26,7 +26,7 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 | P14 | Grid Settings: Adaptive or Fixed spacing with subdivisions; layout grid menu | §2.2 | open |
 | P15 | Polygon badge right-click Edit Polygon (change the side count) | §5.5 (one report) | research |
 | P16 | A spline crossing itself splits its own profile | chunk 4 known issue (Fusion not in the reference) | research |
-| P17 | Tangent inference for a line started on an existing arc's end (today only inside one Line chain) | §9.3 (U25, UNCONFIRMED), `p2c4` step 2 FAIL (session 4b) | open |
+| P17 | Tangent inference for a line started on an existing arc's end (today only inside one Line chain) | §9.3 (U25, UNCONFIRMED), `p2c4` step 2 FAIL (session 4b) | built (session 4c, Fix A): a line started on the end of any registered curve with ends (arc, spline, an exploded letter's B-spline) through the registry's `Geom2d` curve; an elliptical arc takes it through the same code once Trim (chunk 5) makes one |
 | P18 | Explode Text's pieces joined end to end (today each piece is separate, every end a free end) | §5.11, departures 10 and 32(i); `p2c4` step 12 (session 4b) | research |
 
 ## Phase 4: needs bodies or 3D (as planned)

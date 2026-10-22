@@ -251,6 +251,31 @@ def spec_of(entity: Entity) -> EntitySpec:
     return entity_spec(entity.type)
 
 
+def end_direction(entity: Entity, role: str) -> tuple[float, float] | None:
+    """The unit direction leaving a curve at its end ``role``, away from the
+    curve: the tangent a line started on that end continues along (9.3),
+    from the spec's ``Geom2d`` curve, so every registered type with ends
+    gives it (an arc, a spline, an exploded letter's B-spline). None for a
+    role that ends nothing (a centre, a closed curve, a point)."""
+    spec = spec_of(entity)
+    if spec.curve2d is None or role not in spec.end_roles_of(entity):
+        return None
+    from OCP.gp import gp_Pnt2d, gp_Vec2d
+
+    curve = spec.curve2d(entity)
+    at = entity.points()[role]
+    best = None
+    for u, sign in ((curve.FirstParameter(), -1.0), (curve.LastParameter(), 1.0)):  # leaving the first end runs against the curve
+        p, v = gp_Pnt2d(), gp_Vec2d()
+        curve.D1(u, p, v)
+        gap = math.dist((p.X(), p.Y()), at)
+        if best is None or gap < best[0]:
+            best = (gap, sign * v.X(), sign * v.Y())
+    _gap, dx, dy = best
+    length = math.hypot(dx, dy)
+    return (dx / length, dy / length) if length > 1e-12 else None
+
+
 def known_types() -> list[str]:
     from jjcad.core.registry import registry
 

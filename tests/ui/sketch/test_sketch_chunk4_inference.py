@@ -24,6 +24,7 @@ import math
 import statistics
 import time
 
+import pytest
 from PySide6.QtCore import QPoint, QRectF, Qt
 
 from jjcad.core.sketch.curve_types import make_spline
@@ -280,6 +281,88 @@ def test_a_line_leaving_a_tangent_arc_along_it_shows_the_tangent_glyph_and_write
     click(qtbot, canvas, target)
     key(qtbot, window, Qt.Key.Key_Escape)
     assert any(set(c.refs) == {"A1", "L2"} for c in constraints_of(session, "tangent"))
+
+
+def _leaving(entity, role: str) -> tuple[float, float]:
+    """The test's own reading of the direction leaving a curve's end, from its OCCT curve."""
+    from OCP.gp import gp_Pnt2d, gp_Vec2d
+
+    curve = spec_of(entity).curve2d(entity)
+    at_role = entity.points()[role]
+    ends = []
+    for u, sign in ((curve.FirstParameter(), -1.0), (curve.LastParameter(), 1.0)):
+        p, v = gp_Pnt2d(), gp_Vec2d()
+        curve.D1(u, p, v)
+        ends.append((math.dist((p.X(), p.Y()), at_role), sign * v.X() / v.Magnitude(), sign * v.Y() / v.Magnitude()))
+    _gap, dx, dy = min(ends)
+    return dx, dy
+
+
+@pytest.mark.parametrize("kind", ["arc", "spline"])
+def test_a_line_started_on_a_free_curves_end_shows_the_tangent_glyph_and_writes_tangent_none_with_ctrl(window, canvas, session, qtbot, kind):
+    """U25 (9.3), the p2c4 step 2 FAIL: a line started on an existing arc's
+    (or spline's) end and moved along it gets the tangent glyph, and the
+    click writes Tangent with its badges; with Ctrl held, neither."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    ed = editor(session)
+    sketch = ed.sketch
+    if kind == "arc":
+        curve = sketch.add_arc((-20.0, -15.0), 15.0, -math.pi / 2, 0.0)
+        first, last = "start", "end"
+    else:
+        curve = make_spline(sketch, [(-45.0, -25.0), (-32.0, -12.0), (-18.0, -22.0), (-5.0, -15.0)])
+        first, last = "p0", "p3"
+    ed.commit("Free curve")
+    settle(qtbot, canvas)
+    dof = ed.report.dof
+    entity = ed.sketch.entities[curve.id]
+
+    def along(role: str, mm: float) -> tuple[QPoint, tuple[float, float]]:
+        (x, y), (dx, dy) = entity.points()[role], _leaving(entity, role)
+        normal = QPoint(round(-dy * 3), round(dx * 3))  # 3 px off the tangent ray, inside its 6 px
+        return at(canvas, session, x + dx * mm, y + dy * mm) + normal, (dx, dy)
+
+    key(qtbot, window, Qt.Key.Key_L)
+    click(qtbot, canvas, at(canvas, session, *entity.points()[last]))
+    target, (dx, dy) = along(last, 25.0)
+    move_to(canvas, target)
+    settle(qtbot, canvas)
+    snap = tool(session).snap_hit
+    assert snap is not None and snap.kind == "tangent" and snap.ref == curve.id and snap.group == "tracking", snap
+    image, ratio = grab_canvas(window, canvas)
+    glyph = count_in(image, ratio, painter(window).glyph_rect)
+    assert glyph >= 6, glyph
+    click(qtbot, canvas, target)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    (tangent,) = constraints_of(session, "tangent")
+    assert set(tangent.refs) == {curve.id, "L1"}
+    assert ed.report.dof == dof + 1  # the line's 4, less the joint's 2 and the Tangent's 1: the solver holds it
+    line = ed.sketch.entities["L1"]
+    ux, uy = line.end[0] - line.start[0], line.end[1] - line.start[1]
+    assert abs(ux * dy - uy * dx) / math.hypot(ux, uy) < 1e-6 and ux * dx + uy * dy > 0
+    boxes = painter(window).badge_boxes.get(tangent.id)
+    image, ratio = grab_canvas(window, canvas)
+    grey = [count_in(image, ratio, box, is_badge_grey) for box in boxes or []]
+    assert len(grey) == 2 and min(grey) >= 6, grey
+    # from the other end with Ctrl held: the same move offers the tangent without Ctrl, and nothing with it
+    key(qtbot, window, Qt.Key.Key_L)
+    click(qtbot, canvas, at(canvas, session, *entity.points()[first]))
+    target, _direction = along(first, 25.0)
+    move_to(canvas, target)
+    settle(qtbot, canvas)
+    snap = tool(session).snap_hit
+    assert snap is not None and snap.kind == "tangent" and snap.ref == curve.id, snap
+    rect = painter(window).glyph_rect
+    move_to(canvas, target, modifiers=CTRL)
+    settle(qtbot, canvas)
+    assert tool(session).snap_hit is None and painter(window).glyph_rect is None
+    image, ratio = grab_canvas(window, canvas)
+    assert count_in(image, ratio, rect) <= 2
+    click(qtbot, canvas, target, modifiers=CTRL)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    assert [set(c.refs) for c in constraints_of(session, "tangent")] == [{curve.id, "L1"}]
+    assert ed.report.dof == dof + 3  # the second line: 4, less its joint's 2
 
 
 # -- the grid, the constraint tools, Rectangle and Circle --------------------------------------------

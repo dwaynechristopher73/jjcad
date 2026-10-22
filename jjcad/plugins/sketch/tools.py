@@ -59,7 +59,8 @@ from typing import Any
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.dimensions import order_refs_for_extent
 from jjcad.core.sketch.editor import SketchEditor
-from jjcad.core.sketch.model import Arc
+from jjcad.core.sketch.entity_types import end_direction
+from jjcad.core.sketch.model import Line
 from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, find_points, snap_constraints
 from jjcad.core.sketch.snaps import find as find_snap
 from jjcad.core.sketch.snaps import finders as snap_finders
@@ -631,10 +632,10 @@ class LineTool(SketchTool):
         if constrained is not None:
             return constrained, None  # a typed value: no snap, no inference for this segment
         previous = self.editor.sketch.entities.get(self.previous) if self.previous else None
-        from_arc = isinstance(previous, Arc) and self.direction is not None
+        from_curve = previous is not None and not isinstance(previous, Line) and self.direction is not None
         return self.find_snap(
             event, anchor=self.start, anchor_ref=self.start_ref, tangent_to_circles=True,
-            continue_direction=self.direction if from_arc else None, continue_from=self.previous if from_arc else None,
+            continue_direction=self.direction if from_curve else None, continue_from=self.previous if from_curve else None,
         )
 
     def _update_live(self) -> None:
@@ -661,11 +662,24 @@ class LineTool(SketchTool):
             point, snap = self.find_snap(event)
             self.start, self.start_ref = point, self.point_ref_of(snap)
             self.start_snap = snap if self.start_ref is None else None
+            self._continue_from_curve_end()
             self.snap_hit = None
             self.cursor = point
             self.fresh_start = True
             self.changed()
         return True
+
+    def _continue_from_curve_end(self) -> None:
+        """A line started on an existing curve's end (an arc, a spline) takes
+        the tangent leaving it, as a chain's line does after a tangent arc
+        (9.3, U25): the finders offer it, with its glyph and the Tangent."""
+        sketch = self.editor.sketch
+        entity = sketch.entities.get(sketch.entity_of(self.start_ref)) if self.start_ref else None
+        if entity is None or isinstance(entity, Line):
+            return
+        direction = end_direction(entity, self.start_ref.partition(".")[2])
+        if direction is not None:
+            self.previous, self.direction = entity.id, direction
 
     def _update_arc_preview(self, target) -> None:
         if self.start is None or self.direction is None or target is None:
