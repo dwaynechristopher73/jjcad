@@ -11,6 +11,7 @@ Kept by session 4c (2026-10-22) for the next session, which carries on the two r
 | `burn.py` | CPU load: one spinning process per core but one, for N seconds. |
 | `interfere.py` | For the real-cursor proof: `pointer` keeps moving the OS pointer away; `window` puts a topmost window titled "Interfering window" over the screen centre and brings it to the front. `python interfere.py pointer|window DELAY SECONDS`. |
 | `real_pointer_draft.py` | A draft for the real-cursor fix (not built, not tested): the hover helper that, when the canvas never sees the pointer, says why: the pointer moved, another window took the foreground or lies over the canvas, or (none of those) the canvas missed a real hover. |
+| `real_pointer_proof.py` | On-demand proof that `tests/ui/real_pointer.py` names what took the pointer (moved out of the suite in session 4e); run it whenever that helper changes, nobody at the mouse: `.venv\Scripts\python.exe -m pytest -p tests.conftest -p tests.ui.conftest tools/spikes/canvas_grab/real_pointer_proof.py`. |
 
 Session 4d applied and committed Fix B root 2 (the patch that was kept here) and built the real-cursor fix from `real_pointer_draft.py` as `tests/ui/real_pointer.py`; the trace plugin is on for every local full run until the canvas-grab fault is caught.
 

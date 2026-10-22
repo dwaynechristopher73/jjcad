@@ -5,7 +5,16 @@ pointer). A small window over the canvas centre takes the real pointer in
 three ways, each with the real OS pointer and window system: it keeps
 moving the pointer off itself, it takes the foreground, or it only lies
 there. The wait fails with the plain sentence for each, never a bare
-timeout."""
+timeout.
+
+An on-demand proof, not part of the suite (Dwayne, 2026-10-22, session 4e):
+as ``tests/ui/test_real_pointer.py`` it broke the approved rule that no new
+test moves the real pointer, and caused red run 192. Run it whenever
+``tests/ui/real_pointer.py`` changes, with nobody at the mouse, from the repo
+root inside ``.venv``:
+
+    .venv\\Scripts\\python.exe -m pytest -p tests.conftest -p tests.ui.conftest tools/spikes/canvas_grab/real_pointer_proof.py
+"""
 
 from __future__ import annotations
 
