@@ -123,6 +123,40 @@ def test_a_line_through_a_circle_splits_it_in_two():
     assert pick_region(found, (0, 5)) != pick_region(found, (0, -5))
 
 
+@pytest.mark.parametrize(
+    ("closed", "size"),
+    [("circle", 10.0), ("circle", 10.0 - 1e-13), ("circle", 10.0 + 1e-14), ("ellipse", 10.0)],
+    ids=["circle touching", "circle a hair short", "circle a hair past", "ellipse touching"],
+)
+def test_a_closed_curve_touching_the_sides_of_a_rectangle_bounds_its_inside_and_the_four_corners(closed, size):
+    """Session 4f fix 2: a closed curve tangent to lines (the 3-Tangent and
+    2-Tangent tools hold a circle so by Tangent constraints, which the
+    solver leaves up to about 1e-14 mm off) cuts each line once where it
+    touches it, and the regions are its inside and the corners round it.
+    The split found no cut for a line a hair outside the circle (a
+    discriminant threshold in mm to the fourth power) and two cuts a hair
+    apart for one a hair inside, and at a contact the walk ordered the line
+    and the curve leaving in the same direction by rounding: the inside and
+    the corners came out as one invalid region (`p2c4` step 6, session 4e
+    review). An ellipse (OCCT's intersection, a general curve's bend) too."""
+    sketch = Sketch()
+    if closed == "circle":
+        rectangle(sketch, -10, -10, 20, 20)
+        sketch.add_circle((0, 0), size)
+        inside, box = math.pi * size**2, 400.0
+    else:
+        rectangle(sketch, -2 * size, -size, 4 * size, 2 * size)
+        sketch.add_ellipse((0, 0), 2 * size, size, 0.0)
+        inside, box = math.pi * 2 * size * size, 8 * size * size
+    found = regions(sketch)
+    curve_id = next(e.id for e in sketch.entities.values() if e.type == closed)
+    assert len(found) == 5, areas(found)
+    assert found[-1].entity_ids == [curve_id] and found[-1].area == pytest.approx(inside, abs=1e-6)
+    corners = found[:-1]
+    assert all(len(r.entity_ids) == 3 and curve_id in r.entity_ids and r.area == pytest.approx((box - inside) / 4, abs=1e-6) for r in corners), areas(found)
+    assert pick_region(found, (0, 0)) == len(found) - 1
+
+
 def random_sketch(count: int, seed: int) -> Sketch:
     """Lines, circles and arcs scattered over a 200 mm square (the hand-off's timing sketch)."""
     rng = random.Random(seed)

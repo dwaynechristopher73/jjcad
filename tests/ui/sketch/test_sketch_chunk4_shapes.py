@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 
+import pytest
 from PySide6.QtCore import QPoint, QRectF, QTimer, Qt
 from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtTest import QTest
@@ -370,6 +371,65 @@ def test_three_tangent_circle_picked_inside_a_triangle_is_its_incircle(window, c
     image, ratio = grab_canvas(window, canvas)
     hits = sum(1 for k in range(16) if has_colour_near(image, ratio, at(canvas, session, circle.center[0] + circle.radius * math.cos(k * math.pi / 8), circle.center[1] + circle.radius * math.sin(k * math.pi / 8)), is_sketch_blue, 2))
     assert hits >= 12, hits
+
+
+def test_tangent_circles_shade_their_discs_and_the_regions_round_them(window, canvas, session, qtbot):
+    """Session 4f fix 2 (session 4e review, `step_06_three_tangent`): a
+    circle held tangent to lines bounds profiles as any closed curve does
+    (reference 2.1): a 3-Tangent incircle shades its disc and the triangle's
+    three corners round it, a 2-Tangent circle in an L its disc and the
+    corner between it and the lines. Judged on the region list and on the
+    fill drawn (the translucent fill lightens the canvas, as in the chunk 2
+    profile test); the squares sampled stay clear of the grid lines."""
+    from tests.ui.sketch.test_sketch_chunk2_profiles import fill_median
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    squares = {  # sketch mm (x0, x1, y0, y1)
+        "the incircle": (-39.0, -36.0, -14.0, -12.0),
+        "the triangle's corner at (-5, -20)": (-17.0, -13.0, -18.0, -16.0),
+        "the 2-Tangent disc": (21.0, 24.0, -9.0, -7.0),
+        "the L's corner": (12.0, 14.0, -18.0, -16.0),
+    }
+    blank, ratio = grab_canvas(window, canvas)
+    empty = {name: fill_median(blank, ratio, canvas, session, *sq) for name, sq in squares.items()}
+    triangle = [(-45.0, -20.0), (-5.0, -20.0), (-45.0, 10.0)]  # legs 40 and 30: the incircle's radius is 10
+    draw_lines(qtbot, canvas, session, [*triangle, triangle[0]], window=window)
+    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), "sketch.circle.3tangent")
+    for a, b in zip(triangle, triangle[1:] + triangle[:1]):
+        click(qtbot, canvas, at(canvas, session, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    draw_lines(qtbot, canvas, session, [(10.0, 15.0), (10.0, -20.0), (50.0, -20.0)], window=window)
+    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), "sketch.circle.2tangent")
+    click(qtbot, canvas, at(canvas, session, 10.0, 5.0))
+    click(qtbot, canvas, at(canvas, session, 30.0, -20.0))
+    move_to(canvas, at(canvas, session, 25.0, -5.0))
+    type_text(qtbot, "15")
+    click(qtbot, canvas, at(canvas, session, 25.0, -5.0))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    move_to(canvas, at(canvas, session, 60, 35))
+    settle(qtbot, canvas, 3)
+    ed = editor(session)
+    incircle, disc = (e for e in ed.sketch.entities.values() if e.type == "circle")
+    assert abs(disc.radius - 15.0) < 1e-6
+    # the region list: each disc whole, the triangle's three corners round the incircle (with its disc, the
+    # whole triangle), the L's corner between its two lines and the 2-Tangent circle
+    corners = [ed.sketch.entities[i].start for i in ("L1", "L2", "L3")]
+    triangle_area = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(corners, corners[1:] + corners[:1]))) / 2
+    by_entities = {}
+    for region in ed.regions:
+        by_entities.setdefault(frozenset(region.entity_ids), []).append(region.area)
+    assert len(ed.regions) == 6, by_entities
+    assert by_entities.get(frozenset({incircle.id})) == [pytest.approx(math.pi * incircle.radius**2, abs=1e-6)], by_entities
+    assert by_entities.get(frozenset({disc.id})) == [pytest.approx(math.pi * 225.0, abs=1e-6)], by_entities
+    round_incircle = [a for ids, areas in by_entities.items() if incircle.id in ids and len(ids) == 3 for a in areas]
+    assert len(round_incircle) == 3 and sum(round_incircle) + math.pi * incircle.radius**2 == pytest.approx(triangle_area, abs=1e-6), by_entities
+    assert len(by_entities.get(frozenset({"L4", "L5", disc.id}), [])) == 1, by_entities
+    assert canvas.scene.sketch_fills(ed.name) == ["plain"]
+    # the fill on screen, inside each disc and each corner
+    image, ratio = grab_canvas(window, canvas)
+    for name, sq in squares.items():
+        filled = fill_median(image, ratio, canvas, session, *sq)
+        assert filled >= empty[name] + 10, (name, empty[name], filled)
 
 
 # -- point ----------------------------------------------------------------------------------------------

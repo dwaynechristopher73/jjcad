@@ -16,7 +16,9 @@ edges (construction never bounds a profile, a centerline does, 2.1):
    between *nodes* (points clustered within ``NODE_TOLERANCE``);
 3. the sub-edges form a planar graph whose faces are walked half-edge by
    half-edge, always taking the next edge counter-clockwise from the one
-   arrived on, so every minimal cycle comes out once;
+   arrived on, so every minimal cycle comes out once; edges that leave a
+   node in the same direction (a circle touching a line, a tangent
+   contact) are ordered by how they bend away from it;
 4. a counter-clockwise cycle (positive area) is a bounded region; a
    clockwise one is the outer boundary of a connected part of the graph
    and becomes a hole of the smallest region that contains it, if any.
@@ -45,6 +47,7 @@ PARAM_TOLERANCE = 1e-9
 ARC_SAMPLES_PER_RADIAN = 6
 CURVE_SAMPLES = 24  # per general curve piece, for the picking polygon and the area
 INTERSECTION_TOLERANCE = 1e-7  # mm, OCCT's curve-curve intersection
+ANGLE_TIE = 1e-6  # rad: edges leaving a node this close in direction leave it together (a tangent contact)
 
 
 @dataclass
@@ -103,6 +106,23 @@ class SubEdge:
             return _unit(near[0] - self.start[0], near[1] - self.start[1])
         sign = 1.0 if self.a1 >= self.a0 else -1.0
         return (-sign * math.sin(self.a0), sign * math.cos(self.a0))
+
+    def curvature_at_start(self) -> float:
+        """The signed curvature leaving ``start``, positive when the edge bends left: what orders edges that
+        leave a node in the same direction (a circle touching a line there)."""
+        if self.kind == "line":
+            return 0.0
+        if self.kind == "arc":
+            return (1.0 if self.a1 >= self.a0 else -1.0) / self.radius if self.radius > 0 else 0.0
+        from OCP.gp import gp_Pnt2d, gp_Vec2d
+
+        p, d1, d2 = gp_Pnt2d(), gp_Vec2d(), gp_Vec2d()
+        self.curve.D2(self.u0, p, d1, d2)
+        speed = math.hypot(d1.X(), d1.Y())
+        if speed < 1e-12:
+            return 0.0
+        k = (d1.X() * d2.Y() - d1.Y() * d2.X()) / speed**3
+        return k if self.u1 >= self.u0 else -k  # walked backwards, the bend is the other way
 
     def reversed(self) -> SubEdge:
         return SubEdge(self.entity_id, self.kind, self.end, self.start, self.center, self.radius, self.a1, self.a0, self.index, self.curve, self.u1, self.u0)
@@ -380,21 +400,27 @@ def _line_line(a, b) -> list[tuple[float, float]]:
 
 
 def _line_circle(line, curve) -> list[tuple[float, float]]:
+    """Where a line meets a circle or an arc. A line whose distance from the centre is the radius within
+    ``NODE_TOLERANCE`` touches it at one point, the foot of the centre on the line: a Tangent leaves the
+    line 1e-14 mm in or out, which read as two points a hair apart (a loop shorter than a node) or as none
+    (session 4f fix 2)."""
     (cx, cy), r, a0, a1 = _circle_params(curve)
     (x1, y1), (x2, y2) = line.start, line.end
     dx, dy = x2 - x1, y2 - y1
-    fx, fy = x1 - cx, y1 - cy
     qa = dx * dx + dy * dy
     if qa < 1e-18:
         return []
-    qb = 2 * (fx * dx + fy * dy)
-    qc = fx * fx + fy * fy - r * r
-    disc = qb * qb - 4 * qa * qc
-    if disc < -1e-9:
+    foot = ((cx - x1) * dx + (cy - y1) * dy) / qa
+    d = math.hypot(x1 + foot * dx - cx, y1 + foot * dy - cy)
+    if d > r + NODE_TOLERANCE:
         return []
-    disc = max(disc, 0.0)
+    if d >= r - NODE_TOLERANCE:
+        params = [foot]  # touching
+    else:
+        half = math.sqrt(r * r - d * d) / math.sqrt(qa)
+        params = [foot - half, foot + half]
     out = []
-    for t in {(-qb - math.sqrt(disc)) / (2 * qa), (-qb + math.sqrt(disc)) / (2 * qa)}:
+    for t in params:
         if -PARAM_TOLERANCE <= t <= 1 + PARAM_TOLERANCE:
             px, py = x1 + t * dx, y1 + t * dy
             if _angle_in_arc(math.atan2(py - cy, px - cx), a0, a1):
@@ -653,6 +679,28 @@ def _prune(edges: list[SubEdge], nodes: _Nodes) -> list[SubEdge]:
         alive = kept
 
 
+def _leaving_order(items: list[int], angle_of: list[float], curvature_of: list[float]) -> list[int]:
+    """The half-edges leaving a node, counter-clockwise by direction. Edges that leave in the same direction
+    (within ``ANGLE_TIE``: a circle touching a line, another circle or a curve there) are ordered by their
+    curvature, the one bending right first: just past the node it lies clockwise of the others. By
+    direction alone their order was whatever rounding gave, and the walk took the wrong edge on, so a
+    tangent circle's disc and the regions round it came out as one invalid region (session 4f fix 2)."""
+    def angle(i: int) -> float:
+        a = angle_of[i]
+        return a - 2 * math.pi if a > math.pi - ANGLE_TIE else a  # straight back along -x is one direction, either side of pi
+
+    ordered = sorted(items, key=angle)
+    out: list[int] = []
+    group: list[int] = []
+    for i in ordered:
+        if group and angle(i) - angle(group[-1]) > ANGLE_TIE:
+            out.extend(sorted(group, key=lambda j: (curvature_of[j], angle(j))))
+            group = []
+        group.append(i)
+    out.extend(sorted(group, key=lambda j: (curvature_of[j], angle(j))))
+    return out
+
+
 def regions(sketch: Sketch) -> list[Region]:
     """The closed regions of the sketch's profile curves, smallest first."""
     nodes = _Nodes()
@@ -669,8 +717,9 @@ def regions(sketch: Sketch) -> list[Region]:
     for i, (edge, a, _b) in enumerate(half):
         outgoing.setdefault(a, []).append(i)
     angle_of = [math.atan2(*reversed(h[0].direction_at_start())) for h in half]
+    curvature_of = [h[0].curvature_at_start() for h in half]
     for node, items in outgoing.items():
-        items.sort(key=lambda i: angle_of[i])
+        outgoing[node] = _leaving_order(items, angle_of, curvature_of)
     twin = {i: (i + 1 if i % 2 == 0 else i - 1) for i in range(len(half))}
     used = [False] * len(half)
     cycles: list[list[int]] = []
