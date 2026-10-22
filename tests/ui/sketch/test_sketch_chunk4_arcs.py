@@ -18,6 +18,7 @@ import math
 
 from PySide6.QtCore import QPoint, Qt
 
+from jjcad.plugins.sketch.tools import DWELL_MS
 from tests.ui.sketch.conftest import (
     at,
     click,
@@ -152,6 +153,44 @@ def test_center_point_arc_sweep_follows_the_cursor_both_ways(window, canvas, ses
     key(qtbot, window, Qt.Key.Key_Escape)
     cw = arcs_of(session)[1]
     assert 85 < math.degrees(cw.sweep) < 95 and math.dist(cw.end, (centre2[0] + r, centre2[1])) < 0.6  # stored with its ends swapped
+
+
+def test_center_point_arc_preview_holds_its_sweep_through_a_pause_after_an_endpoint_snap(window, canvas, session, qtbot):
+    """Session 4e step 0(b), the dwell defect: the dwell re-ran the last
+    snapped event, not the last move, so in the sweep stage (whose moves
+    never snap) a dwell started on the first point's endpoint snap fired up
+    to 400 ms later and re-ran that click's 0 degree event: the preview
+    jumped from 270 degrees to a near-full circle, and the click placed the
+    sweep short of the preview by the full-turn margin. Fusion's preview
+    follows the cursor (reference 5.4, U15)."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    centre, r = (-10.0, 0.0), 15.0
+    draw_lines(qtbot, canvas, session, [(centre[0] + r, centre[1]), (centre[0] + r, centre[1] + 20)], window=window)
+    pick_from_dropdown(qtbot, create_button(window, "sketch.arc"), "sketch.arc.center")
+    click(qtbot, canvas, at(canvas, session, *centre))
+    click(qtbot, canvas, at(canvas, session, centre[0] + r, centre[1]))  # on the line's end: the endpoint snap starts the dwell
+    tool = editor(session).tool
+    assert tool.first_snap is not None and tool.first_snap.kind == "endpoint"
+    walk(canvas, session, centre, r, 0, 270)
+    settle(qtbot, canvas)
+    preview = math.degrees(tool.sweep)
+
+    def on(deg: float) -> bool:
+        return blue_at(image, ratio, canvas, session, centre[0] + r * math.cos(math.radians(deg)), centre[1] + r * math.sin(math.radians(deg)))
+
+    image, ratio = grab_canvas(window, canvas)
+    assert on(135) and on(225) and not on(315)  # a 270 degree preview
+    qtbot.wait(DWELL_MS + 250)  # the cursor held still past the dwell
+    settle(qtbot, canvas)
+    image, ratio = grab_canvas(window, canvas)
+    assert on(135) and on(225) and not on(315), "the preview left 270 degrees during the pause"
+    click(qtbot, canvas, at(canvas, session, centre[0] + r * math.cos(math.radians(270)), centre[1] + r * math.sin(math.radians(270))))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    (arc,) = arcs_of(session)
+    assert abs(math.degrees(arc.sweep) - preview) < 0.01, (math.degrees(arc.sweep), preview)  # the arc the preview showed
+    image, ratio = grab_canvas(window, canvas)
+    assert on(225) and not on(315)
 
 
 def test_center_point_arc_typed_90_gives_a_90_degree_arc_with_its_angle_dimension(window, canvas, session, qtbot):

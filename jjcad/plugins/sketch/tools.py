@@ -194,6 +194,7 @@ class SketchTool:
         pos = QPointF(*self.project(*exact))
         ctrl = Qt.KeyboardModifier.ControlModifier
         self.typing_point = exact
+        pointer_move = self.last_event
         try:
             self.move(InteractionEvent(pos, pos, Qt.MouseButton.NoButton, ctrl, exact))
             click = InteractionEvent(pos, pos, Qt.MouseButton.LeftButton, ctrl, exact)
@@ -201,6 +202,7 @@ class SketchTool:
             self.release(click)
         finally:
             self.typing_point = None
+            self.last_event = pointer_move  # the dwell re-runs the pointer's last move, never the typed point's
         self.last_point = exact
 
     def exact_hit(self, point: tuple[float, float], placing: str = "point", exclude=frozenset()) -> Snap | None:
@@ -243,7 +245,6 @@ class SketchTool:
         point = event.plane_point
         if point is None:
             return (self.cursor or (0.0, 0.0)), None
-        self.last_event = event
         if self.typing_point is not None:  # a typed point: an exactly hit point or nothing (departure 33)
             hit = self.exact_hit(point, placing, exclude)
             return (hit.point if hit is not None else point), hit
@@ -259,7 +260,11 @@ class SketchTool:
         return (snap.point if snap is not None else point), snap
 
     def resnap(self) -> None:
-        """The inference set grew: run the last move again so its hints show at once."""
+        """The inference set grew: run the last move again so its hints show at
+        once. The last move, recorded by ``move``, not the last snapped event:
+        a stage whose moves never snap (Center Point Arc's sweep, Line's
+        press-drag arc) would otherwise re-run the previous stage's event and
+        move the preview back to where the cursor was then (session 4e)."""
         if self.last_event is not None and self.editor.tool is self:
             self.move(self.last_event)
 
@@ -457,6 +462,7 @@ class SketchTool:
 
     def move(self, event) -> bool:
         self.track(event)
+        self.last_event = event  # every tool's move calls this: what the dwell re-runs (``resnap``)
         if self.press_pos is not None and not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP:
             self.dragging = True
         return True

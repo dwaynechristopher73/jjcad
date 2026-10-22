@@ -34,6 +34,8 @@ from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.tools import DWELL_MS
 from tests.ui.sketch.conftest import (
     CTRL,
+    LEFT,
+    NONE,
     SHIFT,
     at,
     click,
@@ -281,6 +283,46 @@ def test_a_line_leaving_a_tangent_arc_along_it_shows_the_tangent_glyph_and_write
     click(qtbot, canvas, target)
     key(qtbot, window, Qt.Key.Key_Escape)
     assert any(set(c.refs) == {"A1", "L2"} for c in constraints_of(session, "tangent"))
+
+
+def test_a_press_drag_tangent_arc_held_still_past_the_dwell_keeps_its_preview_and_places_the_arc(window, canvas, session, qtbot):
+    """Session 4e step 0(b), the dwell defect in Line's press-drag tangent arc
+    (5.1): the drag's moves never snap, so a dwell started on the chain end's
+    endpoint snap fired during a pause with the button held and re-ran the
+    move before the press: the preview went back to the chain's end, and the
+    release placed a straight line instead of the arc. The preview follows
+    the cursor (5.4, U15) and the release places what it shows."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    key(qtbot, window, Qt.Key.Key_L)
+    click(qtbot, canvas, at(canvas, session, -30, -10))
+    end = at(canvas, session, 0, -10)
+    click(qtbot, canvas, end)
+    move_to(canvas, end)
+    settle(qtbot, canvas)
+    snap = tool(session).snap_hit
+    assert snap is not None and snap.kind == "endpoint" and snap.ref == "L1.end", snap  # the snap that starts the dwell
+    qtbot.mousePress(canvas, LEFT, NONE, end)
+    for x, y in ((4, -9), (8, -7), (11, -4), (13, 0), (14, 4)):  # along the quarter circle about (0, 4) tangent to L1 at its end
+        move_to(canvas, at(canvas, session, x, y), LEFT)
+    settle(qtbot, canvas)
+    arc_mid, chord_mid = (14 * math.cos(math.radians(-45)), 4 + 14 * math.sin(math.radians(-45))), (7.0, -3.0)
+
+    def arc_drawn() -> bool:
+        image, ratio = grab_canvas(window, canvas)
+        return has_colour_near(image, ratio, at(canvas, session, *arc_mid), is_sketch_blue, 2) and not has_colour_near(image, ratio, at(canvas, session, *chord_mid), is_sketch_blue, 2)
+
+    assert arc_drawn()  # the tangent arc's preview
+    dwell(qtbot)  # the button held still past the dwell
+    settle(qtbot, canvas)
+    assert arc_drawn(), "the press-drag arc's preview left the cursor during the pause"
+    qtbot.mouseRelease(canvas, LEFT, NONE, at(canvas, session, 14, 4))
+    settle(qtbot, canvas)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    sketch = editor(session).sketch
+    assert sorted(e.type for e in sketch.entities.values()) == ["arc", "line"], sorted((e.id, e.type) for e in sketch.entities.values())
+    assert any(set(c.refs) == {"L1", "A1"} for c in constraints_of(session, "tangent"))
+    assert arc_drawn()
 
 
 def _leaving(entity, role: str) -> tuple[float, float]:
