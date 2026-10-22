@@ -45,7 +45,7 @@ STEPS = [
     (1, "Draw a line, then pick Tangent Arc from the Arc dropdown: a first click in empty canvas gives a plain message; a click on the line's end and a second point make an arc that continues the line (its first pixels continue the line's direction) with a tangent badge."),
     (2, "Line: hovering the arc's end shows the endpoint marker (none with Ctrl held); a line started on it, moved along the arc's direction, shows the tangent glyph and gets a tangent badge (U25). Shift over a line's middle: the midpoint marker and, on the click, a midpoint badge. Near two crossing lines: the intersection marker; none with Ctrl."),
     (3, "Line: rest the cursor on a line's endpoint (the 400 ms dwell), start a line elsewhere and move level with that endpoint: a dashed tracking line and the horizontal glyph; the click gives a horizontal badge. Rest on a line's body, start a line and move near-parallel to it: the parallel glyph and the click gives a parallel badge."),
-    (4, "3-Point Arc: the bulge follows the cursor to both sides of the chord. Center Point Arc: the sweep follows the cursor both ways; typed 90 gives a 90 degree arc with its dimension. Change Parameters: that sweep's row reads deg (90 deg); 60 deg typed in its Expression makes the arc 60 degrees on screen."),
+    (4, "3-Point Arc: the bulge follows the cursor to both sides of the chord. Center Point Arc: the sweep follows the cursor both ways; started on a line's end and swept quickly to 210 degrees, the preview still shows 210 degrees after a 600 ms pause with the pointer still (session 4e); typed 90 gives a 90 degree arc with its dimension. Change Parameters: that sweep's row reads deg (90 deg); 60 deg typed in its Expression makes the arc 60 degrees on screen."),
     (5, "Center Rectangle from the Rectangle dropdown: dashed diagonals in the rubber band, and placed, construction diagonals with a centre point. 3-Point Rectangle: perpendicular and parallel badges only."),
     (6, "2-Point Circle with 20 typed: its dimension reads 20 with the diameter sign. 3-Point Circle through three clicks. 2-Tangent Circle on two lines with radius 8 typed: two tangent badges. 3-Tangent Circle picked inside a triangle: the incircle."),
     (7, "Slot (Center to Center): the slot is drawn and the status label's degrees of freedom rise by 5; D on an end arc, 5, Enter: both arcs take radius 5."),
@@ -53,7 +53,7 @@ STEPS = [
     (9, "Ellipse: centre click, 30, Tab, 30, click, 15, Enter: an ellipse with semi-axes 30 and 15 at 30 degrees, its dashed half-axis lines and three dimensions."),
     (10, "Spline through four clicks ended by the green check; Enter ends the tool; the spline clicked shows its end handles and a clicked fit point shows its own handle; a second spline is dropped by Esc with nothing made (U16; departure 24 withdrawn); Close Spline from the right-click list closes the first."),
     (11, "Point: two clicks place two points; Esc exits the tool (U16): a later click places nothing."),
-    (12, "Text inside a rectangle: s typed in the Text dialog's String field is an s and opens nothing; JJ (height 12) read by OCR on the canvas; the outer profile clicked is filled with holes where the letters are (U18); the frame dashed with its corner points; a double-click on a letter opens Edit Text with String, Font and Height filled in, and OK with J2 changes the letters; the right-click list still has Edit Text; Explode Text gives green fixed curves, and a double-click on them opens nothing. The window stays on the 1366 x 768 screen."),
+    (12, "Text inside a rectangle: s typed in the Text dialog's String field is an s and opens nothing; JJ (height 12) read by OCR on the canvas; the outer profile clicked is filled with holes where the letters are (U18); the frame dashed with its corner points; a double-click on a letter opens Edit Text with String, Font and Height filled in, and OK with J2 changes the letters; the right-click list still has Edit Text; Explode Text gives green fixed curves with no free-end ring at any piece end (no sketch blue there) and leaves the selection label empty, and a double-click on them opens nothing. The window stays on the 1366 x 768 screen without View > Reset layout."),
     (13, "Snap to grid on (the palette box ticked), a line drawn by two off-grid clicks: both ends lie on grid lines."),
     (14, "View menu: Command line, with no tick before and a tick after; the strip sits above the timeline. L, 0,0, @40,0, @30<90, Esc: a 40 mm line and a 30 mm vertical one. Enter on the empty strip repeats Line. s in the strip opens no search. An unknown alias reads a plain message. A rectangle typed back to 0,0 shades as a closed profile with no badge at the joint. L, 30<90 starts at (0, 30)."),
     (15, "Two dimensions, d1 and d2 = d1 / 2; Change Parameters: rename d1 to side in its Name cell: the row reads side and d2's expression reads side / 2. A row clicked (no cell editor), then L: Line starts and no cell editor opens (the chunk 3 known issue, with real OS input)."),
@@ -80,6 +80,7 @@ CONFIRM = [
     ("Text readings", 12, "JJ CAD reading: text's literal string, the height as a model parameter, rotation by the dialog's Angle field, Explode giving fixed curves (departures 9, 10, 32)"),
     ("Grid yields", 13, "JJ CAD reading: grid snap yields to object snaps (departure 5)"),
     ("Typed points", 14, "JJ CAD reading: typed points are exact and join only a point they land on exactly; @ is from the last point placed and r<angle from the sketch origin (departures 33 and 34 as changed on 2026-10-21)"),
+    ("Departure 36 as changed", 16, "the Sketch Palette minimizes like Fusion's: a minimize control in its title bar in place of a close X; minimized, only its title bar shows and stays so while tools start and end; a click on the title bar expands it; View > Reset layout restores it expanded; the View menu's Sketch Palette entry stays as a backup (it opens a minimized palette and minimizes an open one; ticked while open). Departure 37: the minimized state lasts while the app runs, and a restart opens it expanded (Fusion's across a restart is not in the reference)"),
 ]
 CONFIRM_TEXT = "confirm against Fusion if available, else accept the stated expectation"
 ZOOM_NOTCHES = 17  # a new document's sketch opens at about 0.3 px/mm on this screen; 17 notches give about 3.3 px/mm (measured)
@@ -976,6 +977,8 @@ def step_4(run: SketchRun) -> None:
     shot2, origin2, path2 = run.shot("step_04_three_point_arc", settle=0.5)
     r.screenshots.append(path2)
     r.check(blue_near(shot2, origin2, below, 2) and not blue_near(shot2, origin2, above, 2) and blue_near(shot2, origin2, run.at(-81.0, 6.0), 3), "the placed arc passes the third click and bulges down")
+    pause_centre, pause_r = (50.0, -25.0), 13.0
+    draw_line(run, [(pause_centre[0] + pause_r, pause_centre[1]), (pause_centre[0] + pause_r, pause_centre[1] + 20.0)])  # for the pause check: its start is an arc's first point
     # Center Point Arc: the sweep follows the cursor both ways
     if not run.pick_dropdown(r, "sketch.arc", "sketch.arc.center", "Center Point Arc", "step_04_dropdown_center"):
         return
@@ -997,6 +1000,32 @@ def step_4(run: SketchRun) -> None:
     cw = blue_near(shot4, origin4, on_circle(run, c2, rad, -45), 2) and not blue_near(shot4, origin4, on_circle(run, c2, rad, 45), 2)
     r.check(cw, "moved clockwise: the sweep runs clockwise (blue at -45 degrees, none at 45)")
     run.click_at(on_circle(run, c2, rad, -90))
+    # the preview holds through a pause (session 4e step 0(b)): the first point on a line's end starts the
+    # dwell's 400 ms; the click and a quick sweep come inside them, so the dwell fires during the pause
+    run.click_mm(*pause_centre)
+    pyautogui.moveTo(*on_circle(run, pause_centre, pause_r, 0), duration=0.15)
+    saved_pause, pyautogui.PAUSE = pyautogui.PAUSE, 0.0
+    try:
+        pyautogui.click()
+        # 30 degree steps, up and left round the centre and on to 210 degrees: the Angle box sits below right of
+        # the cursor, and a step down or right onto it would take the move from the canvas (the first rerun's 45
+        # degree jump to 270 landed on it); any sweep past 180 shows the defect as a near-full circle
+        for d in (30, 60, 90, 120, 150, 180, 210):
+            time.sleep(0.02)
+            pyautogui.moveTo(*on_circle(run, pause_centre, pause_r, d))
+    finally:
+        pyautogui.PAUSE = saved_pause
+    held = []
+    for name in ("step_04_sweep_210", "step_04_sweep_210_paused"):
+        shot_p, origin_p, path_p = run.shot(name, settle=0.0 if name.endswith("210") else 0.6)
+        r.screenshots.append(path_p)
+        # 345 degrees: inside the near-full circle the defect drew, above the Angle box (whose blue text
+        # highlight covers the circle's lower part, 270 and 315 among it)
+        held.append((all(blue_near(shot_p, origin_p, on_circle(run, pause_centre, pause_r, d), 2) for d in (90, 180)), blue_near(shot_p, origin_p, on_circle(run, pause_centre, pause_r, 345), 2)))
+    r.check(held[0][0] and not held[0][1], f"Center Point Arc from a line's end swept to 210 degrees: blue at 90 and 180 degrees, none at 345 ({held[0]})")
+    r.check(held[1][0] and not held[1][1], f"after a 600 ms pause with the pointer still, the preview still shows 210 degrees, not a near-full circle (blue at 90 and 180 {held[1][0]}, at 345 {held[1][1]})")
+    run.click_at(on_circle(run, pause_centre, pause_r, 210))
+    time.sleep(0.6)  # the probe lists the placed arc before the next part reads the arcs there are
     # typed 90
     c3, rad3 = (-60.0, -28.0), 12.0
     before = set(run.entity_ids("arc"))
@@ -1717,6 +1746,31 @@ def read_letters(shot, origin, frame_pts, expected: str) -> str:
     return max(readings, key=len) if readings else ""
 
 
+def in_command_panel(run: SketchRun, r: Result, key: str, what: str) -> list[int] | None:
+    """The Text dialog's ``key`` rectangle once it lies in view in the Command panel. A dialog the panel
+    shows only in part is scrolled with the wheel over its labels, as a user would, and that is a FAIL of
+    the step (session 4e rerun: Fusion shows a command dialog whole, OK and Cancel in view)."""
+    def where():
+        data = run.app.read()
+        return (data.get("text_dialog") or {}).get(key), (data.get("docks") or {}).get("command_dialogs")
+
+    rect, dock = where()
+    if not rect or not dock:
+        return rect
+    top, bottom = dock[1] + 24, dock[1] + dock[3]  # under the dock's title bar
+    if top <= rect[1] and rect[1] + rect[3] <= bottom:
+        return rect
+    r.check(False, f"the Text dialog's {what} is out of view in the Command panel (y {rect[1]} to {rect[1] + rect[3]}; the panel shows {top} to {bottom}), so the script scrolled the panel to reach it")
+    pyautogui.moveTo(dock[0] + 24, (top + bottom) // 2, duration=0.2)
+    for _ in range(12):
+        pyautogui.scroll(-120 if rect[1] + rect[3] > bottom else 120)
+        time.sleep(0.25)
+        rect, dock = where()
+        if top <= rect[1] and rect[1] + rect[3] <= bottom:
+            break
+    return rect
+
+
 def step_12(run: SketchRun) -> None:
     r = run.begin("12", "R around; Text: two corners; s; JJ, height 12, OK; click the outer profile; double-click a letter (Edit Text), J2, OK; right-click: Edit Text, Explode Text; double-click an exploded letter", STEP_TEXT[12])
     run.clear_to(run.base_undo)
@@ -1766,15 +1820,15 @@ def step_12(run: SketchRun) -> None:
     r.check(td <= 0.5, f"the toolbar is unchanged: no tool started (difference {td:.2f})")
     press("backspace")
     typed("JJ")
-    h = run.app.read()["text_dialog"]["height"]
+    h = in_command_panel(run, r, "height", "Height field")
     pyautogui.click(h[0] + 8, h[1] + h[3] // 2)
     time.sleep(0.2)
     pyautogui.hotkey("ctrl", "a")
     typed("12")
-    run.click_rect(run.app.read()["text_dialog"]["ok"])
+    run.click_rect(in_command_panel(run, r, "ok", "OK button"))
     run.app.wait_for("text_dialog", False, timeout=4.0)
     time.sleep(0.5)
-    restore_window(run, "step 12, after the Text dialog's OK")
+    restore_window(run, r, "step 12, after the Text dialog's OK")
     run.park()
     shot2, origin2, path2 = run.shot("step_12_jj", settle=0.8)
     r.screenshots.append(path2)
@@ -1824,20 +1878,29 @@ def step_12(run: SketchRun) -> None:
             panel = ocr(crop(shot4, origin4, edit["rect"]), 2)
             s_rect = edit["string"]
             string = ocr_short(crop(shot4, origin4, [s_rect[0], s_rect[1], s_rect[2], min(s_rect[3], 24)]), "JJ")
-            font = ocr_best(crop(shot4, origin4, edit["font"]), "Arial", scales=(2, 3), threshold=0.7)
-            height = ocr_short(crop(shot4, origin4, edit["height"]), "12")
             header = ocr(crop(shot4, origin4, run.app.read().get("command_panel") or edit["rect"]), 2)
+            read = {}
+            for key in ("font", "height"):  # each read where it lies in view (the panel may show one row at a time)
+                rect = in_command_panel(run, r, key, f"{key.title()} field")
+                shot_k, origin_k = shot4, origin4
+                if rect != edit[key]:
+                    shot_k, origin_k, path_k = run.shot(f"step_12_edit_text_{key}", settle=0.4)
+                    r.screenshots.append(path_k)
+                read[key] = (crop(shot_k, origin_k, rect) if rect else None)
+            font = ocr_best(read["font"], "Arial", scales=(2, 3), threshold=0.7) if read["font"] is not None else ""
+            height = ocr_short(read["height"], "12") if read["height"] is not None else ""
             r.note(f"the Command panel reads '{header[:60]}' (mode {edit.get('mode')!r} from the probe, a note)")
             r.check(text_matches(panel, "String", 0.7), f"a double-click on a letter opens the Text dialog (OCR '{panel[:60]}')")
             r.check(short_match(string, "JJ") and text_matches(font, "Arial", 0.7) and short_match(height, "12"), f"filled in: String JJ, Font Arial, Height 12 (OCR '{string}', '{font}', '{height}')")
+            s_rect = in_command_panel(run, r, "string", "String field")
             pyautogui.click(s_rect[0] + 10, s_rect[1] + 12)
             time.sleep(0.2)
             pyautogui.hotkey("ctrl", "a")
             typed("J2")
-            run.click_rect(run.app.read()["text_dialog"]["ok"])
+            run.click_rect(in_command_panel(run, r, "ok", "OK button"))
             run.app.wait_for("text_dialog", False, timeout=4.0)
             time.sleep(0.5)
-            restore_window(run, "step 12, after the Edit Text dialog's OK")
+            restore_window(run, r, "step 12, after the Edit Text dialog's OK")
             run.click_at(run.away())  # nothing selected: the letters in the sketch colour
             run.park()
             shot5, origin5, path5 = run.shot("step_12_j2", settle=0.8)
@@ -1866,7 +1929,13 @@ def step_12(run: SketchRun) -> None:
     r.check(text_matches(reading, "Explode Text", 0.7), f"and Explode Text (OCR '{reading}')")
     known = set(run.entities())
     run.click_rect(explode)
-    time.sleep(0.8)
+    # the selection label straight after Explode Text, before any other click (a click on empty canvas would clear it anyway)
+    shot_l, origin_l, path_l = run.shot("step_12_explode_label", settle=0.8)
+    r.screenshots.append(path_l)
+    label_rect = (run.app.read().get("status_labels") or {}).get("selection")
+    label = run.selection_text(shot_l, origin_l)
+    label_lit = int((np.asarray(crop(shot_l, origin_l, label_rect).convert("L")) > 150).sum()) if label_rect else 0
+    r.check(label.strip() == "" and label_lit == 0, f"the selection label is empty straight after Explode Text (OCR '{label}', {label_lit} light pixels where it is drawn)")
     run.click_at(run.away())
     run.park()
     shot7, origin7, path7 = run.shot("step_12_exploded", settle=0.8)
@@ -1875,15 +1944,9 @@ def step_12(run: SketchRun) -> None:
     pts = [tuple(p) for eid in pieces for p in (run.entity(eid).get("samples") or list(run.entity(eid)["points"].values()))]
     green = samples_blue(shot7, origin7, pts, 2, is_fixed_green)
     r.check(green >= 0.85 and len(pts) >= 8, f"Explode Text: the letters are green fixed curves ({green:.2f} of {len(pts)} points along the {len(pieces)} new pieces green)")
-    if pts:
-        xs = [q[0] for q in pts]
-        ys = [q[1] for q in pts]
-        area = [min(xs) - 6, min(ys) - 6, max(xs) - min(xs) + 12, max(ys) - min(ys) + 12]
-        rings = lattice_fraction(shot7, origin7, area, is_sketch_blue, 1)
-        greens = lattice_fraction(shot7, origin7, area, is_fixed_green, 1)
-        r.note(f"over the exploded letters {rings:.2f} of the pixels are sketch blue (a hollow free-end ring at every piece end: the pieces are not joined) and {greens:.2f} green: at this zoom the rings cover most of the green letters (see step_12_exploded)")
-    label = run.selection_text(shot7, origin7)
-    r.note(f"the status bar's selection label after Explode Text and a click on empty canvas reads '{label}' (OCR)")
+    ends = [tuple(run.entity(eid)["points"][role]) for eid in pieces for role in ("start", "end") if role in run.entity(eid)["points"]]
+    ringed = [p for p in ends if blue_near(shot7, origin7, p, 4)]
+    r.check(bool(ends) and not ringed, f"no free-end ring at any piece end: no sketch blue within 4 px of {len(ends) - len(ringed)} of the {len(ends)} piece ends ({len(ringed)} ringed; the pieces are joined, backlog P18)")
     # a double-click on them opens nothing
     if insides:
         panel_rect = run.app.read().get("command_panel")
@@ -1910,12 +1973,14 @@ def window_fits(run: SketchRun) -> tuple[bool, list[int], list[int] | None]:
     return fits and status is not None and status[1] + status[3] <= sh - 40, rect, status
 
 
-def restore_window(run: SketchRun, where: str) -> bool:
-    """If the window has grown off the screen, View > Reset layout fits it again (an app defect worked
-    round so the later checks can be judged; each time is a note in the report). True if it did."""
+def restore_window(run: SketchRun, r: Result, where: str) -> bool:
+    """If the window has grown off the screen, View > Reset layout fits it again so the later checks can
+    be judged; any use of it is a FAIL of the step (session 4e: the window must stay on the screen by
+    itself), and a note in the report. True if it did."""
     fits, rect, _status = window_fits(run)
     if fits:
         return False
+    r.check(False, f"{where}: the window was off the screen (frame {rect}), so the script had to use View > Reset layout")
     sw, sh = pyautogui.size()
     view = (run.app.read().get("app_bar") or {}).get("view.layout_menu")
     if not view:
@@ -1943,7 +2008,7 @@ def fit_check(run: SketchRun, r: Result, step: str) -> None:
     image.save(path)
     r.screenshots.append(str(path.relative_to(REPO)))
     r.check(False, f"the window grew past the {sw} x {sh} screen during this step (frame {rect}, status bar {status}; the full screen in {path.name})")
-    restore_window(run, f"after step {step}")
+    restore_window(run, r, f"after step {step}")
 
 
 def grid_lines(shot, origin, start, length: int, horizontal: bool) -> list[int]:
@@ -2426,9 +2491,10 @@ def step_16(run: SketchRun) -> None:
     solid = tabs.get("Solid")
     reading = ocr_best(crop(shot3, origin3, solid, pad=2), "Solid", scales=(2, 3)) if solid else ""
     r.check(accent < 0.15 and text_matches(reading, "Solid", 0.7), f"Finish Sketch: the button is gone and the Solid tab is back (accent fraction {accent:.2f} where it was; tab OCR '{reading}')")
+    confirm_rows(run.results, 16)
 
 
-ALL_STEPS = {0: step_0, 1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16}
+ALL_STEPS ={0: step_0, 1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16}
 
 
 def main(argv: list[str] | None = None) -> int:
