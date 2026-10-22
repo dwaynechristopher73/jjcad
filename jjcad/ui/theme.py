@@ -76,7 +76,7 @@ QToolBar {{ background-color: {BG_PANEL}; border: none; border-bottom: 1px solid
 QToolBar::separator {{ width: 0; }}
 QWidget#app_bar, QWidget#toolbar_row {{ background-color: {BG_PANEL}; }}
 QWidget#panel {{ background-color: transparent; }}
-QWidget#palette_body {{ background-color: {BG_PANEL}; }}
+QWidget#palette_body, QWidget#dialog_body {{ background-color: {BG_PANEL}; }}
 QLabel#panel_label {{ color: {TEXT_DIM}; font-size: {SMALL_FONT_PT}pt; }}
 QFrame#panel_separator {{ background-color: {BORDER}; }}
 """

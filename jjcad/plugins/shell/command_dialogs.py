@@ -5,11 +5,18 @@ invoked. The dialog widget is created by the plugin's factory and shown with
 a header; the plugin's widget owns its OK and Cancel behaviour and calls
 ``close_command()`` on this region (via ``session.ui.close_command_dialog``)
 when done.
+
+The dialog sits in a scroll area under the header, so a dialog taller than
+the dock scrolls inside it and never asks the dock, and so the window, for
+its own height (session 4c Fix B: the Text dialog's ten rows grew the
+window to 830 px on a 768 px screen; Fusion's panels never resize the main
+window).
 """
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedWidget, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import Region, icon
@@ -48,6 +55,7 @@ class CommandDialogs(Region):
         column.addWidget(self.stack, 1)
         self.active_command: str | None = None
         self.active_widget: QWidget | None = None
+        self.scroll: QScrollArea | None = None  # the active dialog's scroll area
 
     def open_command(self, command_id: str) -> QWidget | None:
         spec = self.session.registry.command_dialog(command_id)
@@ -55,18 +63,27 @@ class CommandDialogs(Region):
             return None
         self.close_command()
         widget = spec.factory(self.session, self)
-        self.stack.addWidget(widget)
-        self.stack.setCurrentWidget(widget)
+        scroll = QScrollArea(self)
+        scroll.setObjectName("dialog_scroll")
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.viewport().setObjectName("dialog_body")
+        scroll.setWidget(widget)
+        self.stack.addWidget(scroll)
+        self.stack.setCurrentWidget(scroll)
         self.header_label.setText(self.session.registry.command(command_id).label)
         self.close_button.show()
         self.active_command = command_id
         self.active_widget = widget
+        self.scroll = scroll
         return widget
 
     def close_command(self) -> None:
-        if self.active_widget is not None:
-            self.stack.removeWidget(self.active_widget)
-            self.active_widget.deleteLater()
+        if self.scroll is not None:
+            self.stack.removeWidget(self.scroll)
+            self.scroll.deleteLater()  # the dialog with it
+        self.scroll = None
         self.active_widget = None
         self.active_command = None
         self.header_label.setText("No active command")
