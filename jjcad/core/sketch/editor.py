@@ -148,8 +148,12 @@ class SketchEditor:
             self.sketch = Sketch.from_params(self.feature.params)
             self.report = self._word(solve_sketch(self.sketch))
             self._refresh_regions()
-            self.selection = [i for i in self.selection if self.is_selectable(i)]
+            kept = [i for i in self.selection if self.is_selectable(i)]
+            pruned = kept != self.selection
+            self.selection = kept
             self.notify("sketch")
+            if pruned:  # what was selected went with the change (Explode Text takes the text): the selection label follows
+                self.notify("selection")
 
     # -- the working copy -------------------------------------------------------------
     def solve(self) -> SolveReport:

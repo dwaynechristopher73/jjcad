@@ -239,6 +239,26 @@ def test_exploded_letters_are_joined_with_no_free_end_rings_and_keep_their_fill(
     assert fill_before >= 50 and abs(fill_after - fill_before) <= 4, (fill_before, fill_after)  # filled as before (57 measured, the canvas 40)
 
 
+def test_the_selection_label_clears_when_explode_text_takes_the_selected_text(window, canvas, session, qtbot):
+    """Session 4d Fix C (``p2c4`` step 12): after Explode Text the status
+    bar still read "1 text selected", though the text was gone and nothing
+    was selected."""
+    from PySide6.QtWidgets import QLabel
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    place_text(window, canvas, session, qtbot)
+    edge = ((FRAME[0][0] + FRAME[1][0]) / 2, FRAME[0][1])
+    click(qtbot, canvas, at(canvas, session, *edge))
+    label = window.findChild(QLabel, "status:selection")
+    lit = lambda image: sum(1 for x in range(image.width()) for y in range(image.height()) if image.pixelColor(x, y).lightness() > 150)  # noqa: E731
+    assert label.text() == "1 text selected" and lit(grab_rect(window, label)) > 20  # drawn in the status bar
+    menu = right_click_list(qtbot, canvas, window, at(canvas, session, *edge))
+    choose(qtbot, canvas, menu, "sketch.text.explode")
+    settle(qtbot, canvas)
+    assert not texts_of(session) and editor(session).selection == []
+    assert label.text() == "" and (not label.isVisible() or lit(grab_rect(window, label)) == 0), label.text()
+
+
 # -- double-click opens Edit Text (departure 32(h) changed by Dwayne on 2026-10-21: follow Fusion) ------------
 
 
