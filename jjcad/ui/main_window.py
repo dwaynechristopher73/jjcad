@@ -58,6 +58,7 @@ from jjcad.core.registry import RegionSpec, Registry
 from jjcad.core.session import Session
 from jjcad.ui import layout_store
 from jjcad.ui.command_search import WIDTH as command_search_width, CommandSearch
+from jjcad.ui.elided_label import ELLIPSIS, shorten
 from jjcad.ui.icons import icon
 from jjcad.ui.marking_menu import MarkingMenu
 from jjcad.ui.layout_store import FALLBACK_MESSAGE, LayoutError, ScreenInfo
@@ -96,7 +97,6 @@ DOCK_FEATURES = {
 LAYOUT_SAVE_DELAY_MS = 750  # a drag changes the layout many times a second; one write after it settles
 DOCK_TITLE_HEIGHT = 22
 STATUS_LABEL_MARGIN = 10  # keeps permanent status text off the window edge
-ELLIPSIS = "…"
 
 
 class StatusBar(QStatusBar):
@@ -117,23 +117,7 @@ class StatusBar(QStatusBar):
         return max(0, left - 2 * STATUS_LABEL_MARGIN)
 
     def shortened(self, text: str) -> str:
-        metrics = self.fontMetrics()
-        room = self.message_room()
-        if metrics.horizontalAdvance(text) <= room:
-            return text
-        first = text
-        for mark in (". ", "? ", "! "):
-            index = text.find(mark)
-            if index != -1:
-                first = min(first, text[: index + 1], key=len)
-        if metrics.horizontalAdvance(first) <= room:
-            return first
-        words = first.split(" ")
-        for n in range(len(words) - 1, 0, -1):
-            cut = " ".join(words[:n]).rstrip(",;:") + ELLIPSIS
-            if metrics.horizontalAdvance(cut) <= room:
-                return cut
-        return metrics.elidedText(first, Qt.TextElideMode.ElideRight, room)
+        return shorten(self.fontMetrics(), text, self.message_room())
 
     def showMessage(self, text: str, timeout: int = 0) -> None:  # noqa: N802 - Qt override
         self._full, self._timeout = text, timeout

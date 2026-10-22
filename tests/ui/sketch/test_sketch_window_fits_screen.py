@@ -15,8 +15,10 @@ from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
+from jjcad.plugins.shell.command_line import FIELD_MIN_WIDTH
 from jjcad.ui import theme
 from tests.ui.sketch.conftest import at, click, settle, start_sketch_on_xy
+from tests.ui.sketch.test_sketch_chunk4_command_line import enter_line, grab, lit, turn_on
 from tests.ui.sketch.test_sketch_chunk4_shapes import create_button
 from tests.ui.sketch.test_sketch_chunk4_text import FRAME
 
@@ -81,3 +83,31 @@ def test_the_text_dialog_scrolls_inside_the_command_panel_and_the_window_stays_o
     settle(qtbot, canvas)
     assert dialogs.active_widget is None
     assert_on_screen(window, qtbot, "the Text dialog closed")
+
+
+def test_a_long_command_line_message_is_shortened_with_its_whole_text_in_the_tooltip(window, canvas, session, qtbot):
+    start_sketch_on_xy(qtbot, canvas, session)
+    turn_on(window, qtbot)
+    settle(qtbot, canvas)
+    bar = window.region("command_line")
+    qtbot.waitUntil(lambda: QApplication.focusWidget() is bar.field, timeout=1000)
+    assert_on_screen(window, qtbot, "the command line on")
+    alias = "QWERTYQWERTYQWERTYQWERTYQWERTY"
+    enter_line(qtbot, alias)
+    settle(qtbot, canvas)
+    message = bar.prompt.text()
+    assert message.startswith(f"There is no command '{alias}'.") and len(message) > 200
+    assert_on_screen(window, qtbot, "an unknown alias's message")
+    # shortened to the strip: drawn inside the prompt's own width, the field still beside it at its width,
+    # the whole message in the tooltip
+    shown = bar.prompt.shown_text()
+    assert shown != message and bar.prompt.fontMetrics().horizontalAdvance(shown) <= bar.prompt.contentsRect().width()
+    assert bar.prompt.toolTip() == message
+    field = bar.field.geometry()
+    assert field.width() >= FIELD_MIN_WIDTH and field.right() < bar.width() and field.left() > bar.prompt.geometry().right()
+    assert lit(grab(window, bar.prompt)) > 20  # the shortened message is drawn
+    # a prompt that fits is drawn whole, with no tooltip
+    enter_line(qtbot, "L")
+    settle(qtbot, canvas)
+    assert bar.prompt.text().startswith("Line:") and (bar.prompt.shown_text() == bar.prompt.text()) == (bar.prompt.toolTip() == "")
+    assert_on_screen(window, qtbot, "the Line prompt")

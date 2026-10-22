@@ -25,17 +25,19 @@ Esc clears the field and ends a running tool.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import run_safely
 from jjcad.core.command_line import CommandLineError, parse
+from jjcad.ui.elided_label import ElidedLabel
 from jjcad.ui.shortcuts import KEEPS_KEYBOARD_PROPERTY
 
 PREFERENCE = "show_command_line"
 REGION_ID = "command_line"
 IDLE_PROMPT = "Command:"
 STRIP_HEIGHT = 30
+FIELD_MIN_WIDTH = 240
 MESSAGE_MS = 6000
 
 
@@ -75,11 +77,13 @@ class CommandLine(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(8, 2, 8, 2)
         row.setSpacing(8)
-        self.prompt = QLabel(IDLE_PROMPT, self)
+        # the prompt or a message, shortened to the room it has with the whole text in its tooltip (as the
+        # status bar does): a long message never widens the window (session 4c Fix B; it made the window 1406 px)
+        self.prompt = ElidedLabel(IDLE_PROMPT, self)
         self.prompt.setObjectName("command_line_prompt")
-        self.prompt.setTextFormat(Qt.TextFormat.PlainText)
         row.addWidget(self.prompt, 0)
         self.field = CommandLineField(self)
+        self.field.setMinimumWidth(FIELD_MIN_WIDTH)  # the prompt gives way first; the field stays wide enough to type in
         row.addWidget(self.field, 1)
         session.subscribe(self._on_session_event)
         self.refresh()
