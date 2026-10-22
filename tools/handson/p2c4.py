@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 import shutil
 import statistics
 import sys
@@ -949,6 +950,34 @@ def sweep_on_screen(run: SketchRun, shot, origin, eid: str, degrees: float) -> t
     return samples_blue(shot, origin, inside, 2), samples_blue(shot, origin, past, 1)
 
 
+def wait_sweep(run: SketchRun, degrees: float, timeout: float = 1.5) -> tuple[str, float]:
+    """Wait until the Angle box reads within 3 degrees of ``degrees`` (the app has taken the pointer's last
+    move), at most ``timeout`` seconds: the box's text and the seconds waited (a timing aid, never a verdict)."""
+    start = time.time()
+    text = ""
+    while time.time() - start < timeout:
+        text = (run.value_box("tool:angle") or {}).get("text", "")
+        if near_degrees(text, degrees):
+            break
+        time.sleep(0.02)
+    return text, time.time() - start
+
+
+def near_degrees(text: str, degrees: float, within: float = 3.0) -> bool:
+    match = re.search(r"-?\d+(?:\.\d+)?", text or "")
+    return match is not None and abs(float(match.group()) - degrees) <= within
+
+
+def clear_of_boxes(run: SketchRun, point, margin: int = 4) -> bool:
+    """The screen point lies outside every open value box, its caption and its padlock (with a margin): their
+    text and edges can read as sketch blue."""
+    for box in run.value_boxes():
+        for rect in (box.get("rect"), box.get("caption"), box.get("padlock")):
+            if rect and rect[0] - margin <= point[0] <= rect[0] + rect[2] + margin and rect[1] - margin <= point[1] <= rect[1] + rect[3] + margin:
+                return False
+    return True
+
+
 def step_4(run: SketchRun) -> None:
     r = run.begin("4", "3-Point Arc both bulges; Center Point Arc both sweeps and a typed 90; Change Parameters: deg, 60 deg", STEP_TEXT[4])
     run.clear_to(run.base_undo)
@@ -1015,15 +1044,27 @@ def step_4(run: SketchRun) -> None:
             pyautogui.moveTo(*on_circle(run, pause_centre, pause_r, d))
     finally:
         pyautogui.PAUSE = saved_pause
+    # the app takes the quick moves a little after the pointer made them: session 4e's before-shot, taken at
+    # once, showed 149.93 in the Angle box (a false pass, its "blue at 180" the box's caption): wait until the
+    # box reads the last move's sweep, then a short settle for the frame, and judge only samples clear of the box
+    reading, waited = wait_sweep(run, 210.0)
+    r.note(f"the Angle box read '{reading}' {waited * 1000:.0f} ms after the last move (probe, when to shoot)")
     held = []
     for name in ("step_04_sweep_210", "step_04_sweep_210_paused"):
-        shot_p, origin_p, path_p = run.shot(name, settle=0.0 if name.endswith("210") else 0.6)
+        shot_p, origin_p, path_p = run.shot(name, settle=0.1 if name.endswith("210") else 0.6)
         r.screenshots.append(path_p)
-        # 345 degrees: inside the near-full circle the defect drew, above the Angle box (whose blue text
-        # highlight covers the circle's lower part, 270 and 315 among it)
-        held.append((all(blue_near(shot_p, origin_p, on_circle(run, pause_centre, pause_r, d), 2) for d in (90, 180)), blue_near(shot_p, origin_p, on_circle(run, pause_centre, pause_r, 345), 2)))
-    r.check(held[0][0] and not held[0][1], f"Center Point Arc from a line's end swept to 210 degrees: blue at 90 and 180 degrees, none at 345 ({held[0]})")
-    r.check(held[1][0] and not held[1][1], f"after a 600 ms pause with the pointer still, the preview still shows 210 degrees, not a near-full circle (blue at 90 and 180 {held[1][0]}, at 345 {held[1][1]})")
+        box = run.value_box("tool:angle")
+        shown = run.box_text(shot_p, origin_p, box, box["text"]) if box else ""
+        r.check(box is not None and short_match(shown, box["text"]) and near_degrees(box["text"], 210.0),
+                f"{name}: the Angle box on screen reads the sweep at the pointer, about 210 degrees (OCR '{shown}', the box holds '{(box or {}).get('text', '')}')")
+        # 90 degrees, and 180 or the nearest 10 degrees to it clear of the box; 345 degrees: inside the
+        # near-full circle the defect drew, above the Angle box (its blue text highlight covers the lower part)
+        half = next((d for d in (180, 170, 190, 160, 200) if clear_of_boxes(run, on_circle(run, pause_centre, pause_r, d))), None)
+        drawn = half is not None and all(blue_near(shot_p, origin_p, on_circle(run, pause_centre, pause_r, d), 2) for d in (90, half))
+        empty = clear_of_boxes(run, on_circle(run, pause_centre, pause_r, 345)) and not blue_near(shot_p, origin_p, on_circle(run, pause_centre, pause_r, 345), 2)
+        held.append((drawn, empty, half))
+    r.check(held[0][0] and held[0][1], f"Center Point Arc from a line's end swept to 210 degrees: blue at 90 and {held[0][2]} degrees, none at 345, every sample clear of the Angle box ({held[0]})")
+    r.check(held[1][0] and held[1][1], f"after a 600 ms pause with the pointer still, the preview still shows 210 degrees, not a near-full circle (blue at 90 and {held[1][2]} {held[1][0]}, none at 345 {held[1][1]})")
     run.click_at(on_circle(run, pause_centre, pause_r, 210))
     time.sleep(0.6)  # the probe lists the placed arc before the next part reads the arcs there are
     # typed 90
