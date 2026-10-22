@@ -29,6 +29,8 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 | P17 | Tangent inference for a line started on an existing arc's end (today only inside one Line chain) | §9.3 (U25, UNCONFIRMED), `p2c4` step 2 FAIL (session 4b) | built (session 4c, Fix A): a line started on the end of any registered curve with ends (arc, spline, an exploded letter's B-spline) through the registry's `Geom2d` curve; an elliptical arc takes it through the same code once Trim (chunk 5) makes one |
 | P18 | Explode Text's pieces joined end to end (today each piece is separate, every end a free end) | §5.11, departures 10 and 32(i); `p2c4` step 12 (session 4b) | built (session 4d, Fix C, Dwayne's decision of 2026-10-22): the pieces' meeting ends joined by badge-less point-to-point coincidents (no free-end rings); the solver takes a joint between two fixed pieces whose points meet as satisfied by construction, so the pieces stay constants ("JJ CAD 42" solves in about 8 ms) |
 
+| P19 | A command dialog shows whole, every field and OK and Cancel in view, scrolling only when the screen cannot fit it (JJ CAD's Text dialog in the right column's short Command panel shows only its String row; OK must be scrolled to) | §5.11 (the Text dialog), `p2c4` step 12 FAIL (session 4e) | open: reported to Dwayne, the fix waits for his decision |
+
 ## Phase 4: needs bodies or 3D (as planned)
 
 | # | Fusion behaviour | Source | Status |
