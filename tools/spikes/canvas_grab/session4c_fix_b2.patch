@@ -1,0 +1,213 @@
+diff --git a/jjcad/plugins/shell/command_line.py b/jjcad/plugins/shell/command_line.py
+index 27490d7..8436117 100644
+--- a/jjcad/plugins/shell/command_line.py
++++ b/jjcad/plugins/shell/command_line.py
+@@ -25,17 +25,19 @@ Esc clears the field and ends a running tool.
+ from __future__ import annotations
+ 
+ from PySide6.QtCore import Qt, QTimer
+-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QWidget
++from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QWidget
+ 
+ from jjcad.api import Session
+ from jjcad.api.ui import run_safely
+ from jjcad.core.command_line import CommandLineError, parse
++from jjcad.ui.elided_label import ElidedLabel
+ from jjcad.ui.shortcuts import KEEPS_KEYBOARD_PROPERTY
+ 
+ PREFERENCE = "show_command_line"
+ REGION_ID = "command_line"
+ IDLE_PROMPT = "Command:"
+ STRIP_HEIGHT = 30
++FIELD_MIN_WIDTH = 240
+ MESSAGE_MS = 6000
+ 
+ 
+@@ -75,11 +77,13 @@ class CommandLine(QWidget):
+         row = QHBoxLayout(self)
+         row.setContentsMargins(8, 2, 8, 2)
+         row.setSpacing(8)
+-        self.prompt = QLabel(IDLE_PROMPT, self)
++        # the prompt or a message, shortened to the room it has with the whole text in its tooltip (as the
++        # status bar does): a long message never widens the window (session 4c Fix B; it made the window 1406 px)
++        self.prompt = ElidedLabel(IDLE_PROMPT, self)
+         self.prompt.setObjectName("command_line_prompt")
+-        self.prompt.setTextFormat(Qt.TextFormat.PlainText)
+         row.addWidget(self.prompt, 0)
+         self.field = CommandLineField(self)
++        self.field.setMinimumWidth(FIELD_MIN_WIDTH)  # the prompt gives way first; the field stays wide enough to type in
+         row.addWidget(self.field, 1)
+         session.subscribe(self._on_session_event)
+         self.refresh()
+diff --git a/jjcad/ui/elided_label.py b/jjcad/ui/elided_label.py
+new file mode 100644
+index 0000000..ef30bbf
+--- /dev/null
++++ b/jjcad/ui/elided_label.py
+@@ -0,0 +1,74 @@
++"""Text that never widens its window: the status bar's shortening (Dwayne's
++chunk 3 finding 4) and a one-line label that uses it.
++
++``shorten`` cuts a message that does not fit to its first sentence and, if
++that is still too long, at a word with an ellipsis, never mid-word.
++``ElidedLabel`` keeps its whole text (``text()``), draws it shortened to
++the room it is given, with the whole text as its tooltip, and asks for no
++more than an ellipsis's width as its minimum, so a long message can never
++force the window past the screen (the command line's prompt, ``p2c4`` step
++14 in session 4b: an unknown alias's message widened the window to 1406 px).
++"""
++
++from __future__ import annotations
++
++from PySide6.QtCore import QSize, Qt
++from PySide6.QtGui import QFontMetrics, QPainter
++from PySide6.QtWidgets import QLabel
++
++ELLIPSIS = "…"
++
++
++def shorten(metrics: QFontMetrics, text: str, room: int) -> str:
++    """``text`` as it fits ``room`` pixels: whole, its first sentence, or cut at a word with an ellipsis."""
++    if metrics.horizontalAdvance(text) <= room:
++        return text
++    first = text
++    for mark in (". ", "? ", "! "):
++        index = text.find(mark)
++        if index != -1:
++            first = min(first, text[: index + 1], key=len)
++    if metrics.horizontalAdvance(first) <= room:
++        return first
++    words = first.split(" ")
++    for n in range(len(words) - 1, 0, -1):
++        cut = " ".join(words[:n]).rstrip(",;:") + ELLIPSIS
++        if metrics.horizontalAdvance(cut) <= room:
++            return cut
++    return metrics.elidedText(first, Qt.TextElideMode.ElideRight, room)
++
++
++class ElidedLabel(QLabel):
++    """A one-line plain-text label drawn shortened to its width (``shorten``), the whole text in its tooltip."""
++
++    def __init__(self, text: str = "", parent=None) -> None:
++        super().__init__(text, parent)
++        self.setTextFormat(Qt.TextFormat.PlainText)
++        self.setWordWrap(False)
++        self._sync_tooltip()
++
++    def shown_text(self) -> str:
++        return shorten(self.fontMetrics(), self.text(), self.contentsRect().width())
++
++    def setText(self, text: str) -> None:  # noqa: N802 - Qt override
++        super().setText(text)
++        self._sync_tooltip()
++
++    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
++        hint = super().minimumSizeHint()
++        return QSize(min(hint.width(), self.fontMetrics().horizontalAdvance(ELLIPSIS) + 2 * self.margin() + 4), hint.height())
++
++    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
++        super().resizeEvent(event)
++        self._sync_tooltip()
++
++    def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
++        shown = self.shown_text()
++        if shown == self.text():
++            super().paintEvent(event)
++            return
++        painter = QPainter(self)
++        self.style().drawItemText(painter, self.contentsRect(), int(self.alignment()), self.palette(), self.isEnabled(), shown, self.foregroundRole())
++
++    def _sync_tooltip(self) -> None:
++        self.setToolTip(self.text() if self.shown_text() != self.text() else "")
+diff --git a/jjcad/ui/main_window.py b/jjcad/ui/main_window.py
+index e8918eb..af745ee 100644
+--- a/jjcad/ui/main_window.py
++++ b/jjcad/ui/main_window.py
+@@ -58,6 +58,7 @@ from jjcad.core.registry import RegionSpec, Registry
+ from jjcad.core.session import Session
+ from jjcad.ui import layout_store
+ from jjcad.ui.command_search import WIDTH as command_search_width, CommandSearch
++from jjcad.ui.elided_label import ELLIPSIS, shorten
+ from jjcad.ui.icons import icon
+ from jjcad.ui.marking_menu import MarkingMenu
+ from jjcad.ui.layout_store import FALLBACK_MESSAGE, LayoutError, ScreenInfo
+@@ -96,7 +97,6 @@ DOCK_FEATURES = {
+ LAYOUT_SAVE_DELAY_MS = 750  # a drag changes the layout many times a second; one write after it settles
+ DOCK_TITLE_HEIGHT = 22
+ STATUS_LABEL_MARGIN = 10  # keeps permanent status text off the window edge
+-ELLIPSIS = "…"
+ 
+ 
+ class StatusBar(QStatusBar):
+@@ -117,23 +117,7 @@ class StatusBar(QStatusBar):
+         return max(0, left - 2 * STATUS_LABEL_MARGIN)
+ 
+     def shortened(self, text: str) -> str:
+-        metrics = self.fontMetrics()
+-        room = self.message_room()
+-        if metrics.horizontalAdvance(text) <= room:
+-            return text
+-        first = text
+-        for mark in (". ", "? ", "! "):
+-            index = text.find(mark)
+-            if index != -1:
+-                first = min(first, text[: index + 1], key=len)
+-        if metrics.horizontalAdvance(first) <= room:
+-            return first
+-        words = first.split(" ")
+-        for n in range(len(words) - 1, 0, -1):
+-            cut = " ".join(words[:n]).rstrip(",;:") + ELLIPSIS
+-            if metrics.horizontalAdvance(cut) <= room:
+-                return cut
+-        return metrics.elidedText(first, Qt.TextElideMode.ElideRight, room)
++        return shorten(self.fontMetrics(), text, self.message_room())
+ 
+     def showMessage(self, text: str, timeout: int = 0) -> None:  # noqa: N802 - Qt override
+         self._full, self._timeout = text, timeout
+diff --git a/tests/ui/sketch/test_sketch_window_fits_screen.py b/tests/ui/sketch/test_sketch_window_fits_screen.py
+index 594daaf..98bd89a 100644
+--- a/tests/ui/sketch/test_sketch_window_fits_screen.py
++++ b/tests/ui/sketch/test_sketch_window_fits_screen.py
+@@ -15,8 +15,10 @@ from PySide6.QtCore import QPoint, QRect, Qt
+ from PySide6.QtGui import QColor
+ from PySide6.QtWidgets import QApplication
+ 
++from jjcad.plugins.shell.command_line import FIELD_MIN_WIDTH
+ from jjcad.ui import theme
+ from tests.ui.sketch.conftest import at, click, settle, start_sketch_on_xy
++from tests.ui.sketch.test_sketch_chunk4_command_line import enter_line, grab, lit, turn_on
+ from tests.ui.sketch.test_sketch_chunk4_shapes import create_button
+ from tests.ui.sketch.test_sketch_chunk4_text import FRAME
+ 
+@@ -81,3 +83,31 @@ def test_the_text_dialog_scrolls_inside_the_command_panel_and_the_window_stays_o
+     settle(qtbot, canvas)
+     assert dialogs.active_widget is None
+     assert_on_screen(window, qtbot, "the Text dialog closed")
++
++
++def test_a_long_command_line_message_is_shortened_with_its_whole_text_in_the_tooltip(window, canvas, session, qtbot):
++    start_sketch_on_xy(qtbot, canvas, session)
++    turn_on(window, qtbot)
++    settle(qtbot, canvas)
++    bar = window.region("command_line")
++    qtbot.waitUntil(lambda: QApplication.focusWidget() is bar.field, timeout=1000)
++    assert_on_screen(window, qtbot, "the command line on")
++    alias = "QWERTYQWERTYQWERTYQWERTYQWERTY"
++    enter_line(qtbot, alias)
++    settle(qtbot, canvas)
++    message = bar.prompt.text()
++    assert message.startswith(f"There is no command '{alias}'.") and len(message) > 200
++    assert_on_screen(window, qtbot, "an unknown alias's message")
++    # shortened to the strip: drawn inside the prompt's own width, the field still beside it at its width,
++    # the whole message in the tooltip
++    shown = bar.prompt.shown_text()
++    assert shown != message and bar.prompt.fontMetrics().horizontalAdvance(shown) <= bar.prompt.contentsRect().width()
++    assert bar.prompt.toolTip() == message
++    field = bar.field.geometry()
++    assert field.width() >= FIELD_MIN_WIDTH and field.right() < bar.width() and field.left() > bar.prompt.geometry().right()
++    assert lit(grab(window, bar.prompt)) > 20  # the shortened message is drawn
++    # a prompt that fits is drawn whole, with no tooltip
++    enter_line(qtbot, "L")
++    settle(qtbot, canvas)
++    assert bar.prompt.text().startswith("Line:") and (bar.prompt.shown_text() == bar.prompt.text()) == (bar.prompt.toolTip() == "")
++    assert_on_screen(window, qtbot, "the Line prompt")
