@@ -157,6 +157,22 @@ def toggle_construction(session: Session) -> None:
     session.active_sketch.toggle_construction()
 
 
+PALETTE_OUTSIDE_SKETCH = "The Sketch Palette shows inside a sketch: create or edit a sketch first"
+
+
+def toggle_palette(session: Session) -> None:
+    """The View menu's Sketch Palette (departure 36): shows a palette closed
+    with its X, or hides it, while a sketch is open."""
+    if session.mode != "sketch":
+        raise SketchError(PALETTE_OUTSIDE_SKETCH)
+    session.ui.toggle_dock(SketchPalette.region_id)
+
+
+def palette_visible(session: Session) -> bool:
+    ui = session.ui
+    return bool(ui is not None and hasattr(ui, "dock_visible") and ui.dock_visible(SketchPalette.region_id))
+
+
 def look_at(session: Session) -> None:
     """The palette's Look At: the camera faces the sketch plane (reference 2.1)."""
     if session.mode != "sketch" or session.active_sketch is None:
@@ -495,6 +511,9 @@ class SketchPlugin(Plugin):
         # The Sketch Palette (reference 2.1, answer 9): a right-docked region whose
         # check boxes are registered through the API like an add-on's (rule 2).
         ctx.register_region("sketch_palette", "right_dock", SketchPalette, "Sketch Palette", order=1)
+        # The View menu's entry for it (departure 36; the shell lists it in its View dropdown)
+        ctx.register_command("view.sketch_palette", "Sketch Palette", toggle_palette, "View", icon="layout-sidebar", tooltip="Show or hide the Sketch Palette while a sketch is open",
+                             checked=palette_visible, enabled=lambda session: True if session.mode == "sketch" else PALETTE_OUTSIDE_SKETCH, repeatable=False)
         ctx.register_palette_option("auto_look_at_sketch", "Auto look at sketch", _auto_look_at, _set_auto_look_at, order=0, tooltip="Face the plane on entering a sketch and restore the camera on Finish (a preference)")
         ctx.register_palette_option("edit_dimension_when_created", "Edit dimension when created", _edit_dimension_when_created, _set_edit_dimension_when_created, order=0, tooltip="Open the value box as soon as a dimension is placed (a preference, reference 10.1)")
         ctx.register_command("sketch.show_dimensions", "Show Dimensions", show_dimensions, "Sketch", hidden=True, repeatable=False, tooltip="Show a sketch's dimensions outside the sketch (the Browser's right-click entry)")

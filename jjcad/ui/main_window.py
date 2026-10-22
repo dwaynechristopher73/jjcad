@@ -654,8 +654,12 @@ class MainWindow(QMainWindow):
         dock = self.docks.get(region_id)
         return dock is not None and shiboken6.isValid(dock) and not dock.isHidden()
 
-    def set_dock_visible(self, region_id: str, visible: bool) -> None:
-        """Show or hide a side dock (the View menu's Browser and Command panel entries)."""
+    def set_dock_visible(self, region_id: str, visible: bool, announce: bool = False) -> None:
+        """Show or hide a side dock (the View menu's entries, a panel showing
+        or hiding itself). ``announce``: the user hid it (its X, the View
+        menu), so the status bar says where it comes back from; a panel that
+        hides itself (the Sketch Palette on Finish Sketch) says nothing
+        (session 4d Fix D)."""
         dock = self.docks[region_id]
         if visible == (not dock.isHidden()):
             return  # already so: a repeated show must not resize the column again (the Sketch Palette asks on every mode event)
@@ -669,14 +673,15 @@ class MainWindow(QMainWindow):
                 self.resizeDocks([dock], [widget.sizeHint().height()], Qt.Orientation.Vertical)
         else:
             dock.hide()
-            self.statusBar().showMessage(f"{dock.windowTitle()} hidden. Show it again from the View menu.", 6000)
+            if announce:
+                self.statusBar().showMessage(f"{dock.windowTitle()} hidden. Show it again from the View menu.", 6000)
         self._schedule_layout_save()
 
     def hide_dock(self, region_id: str) -> None:
-        self.set_dock_visible(region_id, False)
+        self.set_dock_visible(region_id, False, announce=True)
 
     def toggle_dock(self, region_id: str) -> None:
-        self.set_dock_visible(region_id, not self.dock_visible(region_id))
+        self.set_dock_visible(region_id, not self.dock_visible(region_id), announce=True)
 
     # -- screens -------------------------------------------------------------
     def screens(self) -> list[ScreenInfo]:

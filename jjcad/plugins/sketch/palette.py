@@ -100,6 +100,7 @@ class SketchPalette(Region):
         outer.addWidget(self.scroll, 1)
         self._updating = False
         self._editor = None
+        self._in_sketch = session.mode == "sketch"  # as the host places the dock (dock_wanted)
         self._attach()
         self.refresh()
 
@@ -144,11 +145,18 @@ class SketchPalette(Region):
         return self.session.mode == "sketch"
 
     def _sync_visibility(self) -> None:
-        """Shown while a sketch is open, hidden otherwise (reference section 1)."""
+        """Shown on entering a sketch, hidden on leaving it (reference section
+        1), and only then: a tool starting or ending is a mode event too, and a
+        palette closed with its X stays closed until the View menu's Sketch
+        Palette shows it again (Dwayne, 2026-10-22; departure 36)."""
+        in_sketch = self.session.mode == "sketch"
+        if in_sketch == self._in_sketch:
+            return
+        self._in_sketch = in_sketch
         ui = self.session.ui
         setter = getattr(ui, "set_dock_visible", None)
         if callable(setter) and REGION_ID in getattr(ui, "docks", {}):
-            setter(REGION_ID, self.session.mode == "sketch")
+            setter(REGION_ID, in_sketch)
 
     # -- state -------------------------------------------------------------------------------
     def refresh(self) -> None:

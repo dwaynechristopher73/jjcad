@@ -82,6 +82,53 @@ def test_palette_shows_in_a_sketch_with_the_u6_defaults_and_hides_on_finish(wind
     qtbot.waitUntil(lambda: not window.dock_visible("sketch_palette"))
 
 
+def test_a_palette_closed_with_its_x_stays_closed_until_the_view_menu_and_finish_says_nothing_about_it(window, canvas, session, qtbot):
+    """Session 4d Fix D (``p2c4``, Dwayne's decision of 2026-10-22; departure
+    36): a tool starting or ending reopened a palette closed with its X; the
+    View menu had no entry for it; Finish Sketch showed "Sketch Palette
+    hidden. Show it again from the View menu." though the palette hid
+    itself. The automatic show on entering a sketch and hide on Finish stay."""
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QGuiApplication
+
+    from tests.ui.sketch.conftest import full_status
+    from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
+    from tests.ui.test_menu_ticks import MIN_TICK_PIXELS, _click_entry, menu_rows_on_screen
+
+    entry = "action:view.sketch_palette"
+    start_sketch_on_xy(qtbot, canvas, session)
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    pal = palette(window)
+    where = QRect(pal.mapTo(window, QPoint(0, 0)), pal.size())
+    screen = window.screen() or QGuiApplication.primaryScreen()
+    on_screen = lambda: screen.grabWindow(window.winId(), where.x(), where.y(), where.width(), where.height()).toImage()  # noqa: E731
+    shown = on_screen()
+    assert lit(shown) > 50  # the palette's rows on screen
+    qtbot.mouseClick(window.docks["sketch_palette"].titleBarWidget().close_button, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert not window.dock_visible("sketch_palette") and on_screen() != shown
+    # a tool starting and ending leaves it closed
+    key(qtbot, window, Qt.Key.Key_L)
+    settle(qtbot, canvas)
+    assert editor(session).tool_id == "line"
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    assert editor(session).tool is None and not window.dock_visible("sketch_palette") and not pal.isVisible()
+    assert on_screen() != shown
+    # the View menu's Sketch Palette entry: no tick, a click brings it back, then the tick
+    button = window.region("app_bar").button("view.layout_menu")
+    assert menu_rows_on_screen(qtbot, button, "view_sketch_palette_off")[entry] == 0
+    _click_entry(qtbot, button, "view.sketch_palette")
+    settle(qtbot, canvas)
+    assert window.dock_visible("sketch_palette") and pal.isVisible() and lit(grab(window, pal)) > 50
+    assert menu_rows_on_screen(qtbot, button, "view_sketch_palette_on")[entry] >= MIN_TICK_PIXELS
+    # Finish Sketch hides it and says nothing about it
+    qtbot.mouseClick(window.region("toolbar").finish_button, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert session.mode != "sketch" and not window.dock_visible("sketch_palette")
+    assert "Sketch Palette" not in full_status(window), full_status(window)
+
+
 def test_show_boxes_act_on_the_screen_and_are_saved_with_the_sketch(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))

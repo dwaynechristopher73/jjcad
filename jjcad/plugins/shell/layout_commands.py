@@ -44,7 +44,7 @@ def toggle_command_line(session: Session) -> None:
     window = _window(session)
     shown = not window.dock_visible(REGION_ID)
     session.preferences.set(PREFERENCE, shown)
-    window.set_dock_visible(REGION_ID, shown)
+    window.set_dock_visible(REGION_ID, shown, announce=True)
     if shown:
         window.region(REGION_ID).take_keyboard(later=True)  # after the View menu has closed
 
