@@ -121,6 +121,30 @@ def select(qtbot, canvas, session, spline) -> QPoint:
     return pos
 
 
+def test_after_a_spline_and_esc_the_marking_menus_repeat_is_fit_point_spline_and_runs_it(window, canvas, session, qtbot):
+    """Session 4f fix 4 (the session 4e review's `step_10_right_click`):
+    the marking menu's top wedge repeats the last command the user ran
+    (reference 12), never a selection action: after a spline finished by its
+    check and Esc, it read "Repeat Clear se..." (Esc's Clear selection). Real
+    input: the right-click on the canvas, the click on the wedge."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_spline(window, canvas, session, qtbot)  # Spline, four clicks, the check, Esc
+    ed = editor(session)
+    assert ed.tool is None and len(splines_of(session)) == 1
+    qtbot.mouseClick(canvas, RIGHT, Qt.KeyboardModifier.NoModifier, away(canvas, session))
+    menu = window.marking_menu
+    assert menu is not None and menu.isVisible()
+    assert menu.items["n"].label == "Repeat Fit Point Spline" and menu.items["n"].enabled, menu.items["n"].label
+    qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, menu.item_rect("n").center())
+    settle(qtbot, canvas)
+    assert window.marking_menu is None and editor(session).tool_id == "spline"
+    for p in ((-40.0, 25.0), (-20.0, 30.0), (0.0, 25.0)):
+        click(qtbot, canvas, at(canvas, session, *p))
+    click(qtbot, canvas, at(canvas, session, 0.0, 25.0))  # the check
+    assert len(splines_of(session)) == 2  # the repeated command drew a second spline
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
 def test_spline_through_four_clicks_reshapes_its_preview_the_check_finishes_it_and_enter_ends_the_tool(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     start_spline(window, canvas, session, qtbot)
