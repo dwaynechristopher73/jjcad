@@ -111,3 +111,21 @@ def test_a_long_command_line_message_is_shortened_with_its_whole_text_in_the_too
     settle(qtbot, canvas)
     assert bar.prompt.text().startswith("Line:") and (bar.prompt.shown_text() == bar.prompt.text()) == (bar.prompt.toolTip() == "")
     assert_on_screen(window, qtbot, "the Line prompt")
+
+
+def test_the_side_docks_never_add_up_past_the_screen_with_the_command_line_and_parameters_shown(window, canvas, session, qtbot):
+    """``p2c4`` step 15 (session 4b): with the command line on, Change
+    Parameters grew the window to 737 px tall; the right column's minimums
+    (Command, Sketch Palette, Parameters) were added up past the screen."""
+    from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    turn_on(window, qtbot)
+    settle(qtbot, canvas)
+    assert_on_screen(window, qtbot, "the command line on")
+    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    parameters = window.region("parameters")
+    assert window.dock_visible("parameters") and parameters.isVisible()
+    assert_on_screen(window, qtbot, "the command line on and Parameters open")
+    assert lit(grab(window, parameters.add_button)) > 20  # the panel is drawn on screen, its buttons in view

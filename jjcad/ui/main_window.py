@@ -42,9 +42,11 @@ from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtWidgets import (
     QDockWidget,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QScrollArea,
     QSizePolicy,
     QStatusBar,
     QToolBar,
@@ -96,6 +98,7 @@ DOCK_FEATURES = {
 }
 LAYOUT_SAVE_DELAY_MS = 750  # a drag changes the layout many times a second; one write after it settles
 DOCK_TITLE_HEIGHT = 22
+DOCK_BODY_MIN_HEIGHT = 40  # a side dock's least height under its title bar; its region scrolls below that
 STATUS_LABEL_MARGIN = 10  # keeps permanent status text off the window edge
 
 
@@ -174,6 +177,51 @@ class DockTitleBar(QWidget):
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
         return QSize(super().minimumSizeHint().width(), DOCK_TITLE_HEIGHT)
+
+
+class _NoHeightForWidthLayout(QVBoxLayout):
+    """A resizable scroll area makes its widget as tall as a height-for-width
+    layout asks (a word-wrapped label's whole text), not its minimum: the
+    Parameters panel came out 284 px tall in a 219 px dock and its table's
+    lower rows went under the scroll. Held in this layout, a region is
+    sized by its own minimum, as it was straight in its dock."""
+
+    def hasHeightForWidth(self) -> bool:  # noqa: N802 - Qt override
+        return False
+
+
+class DockBody(QScrollArea):
+    """A side dock's region in a frameless scroll area (vertical only), so a
+    dock column's minimum is never the sum of its panels' minimums: a panel
+    the column cannot fit scrolls instead of growing the window past the
+    screen (session 4d Fix B root 3: with the command line and Parameters
+    shown, the right column's minimums made the window ask 706 px of the
+    689 a 1366 x 768 screen gives it). The region asks for its own width
+    and height as before; only the least height is ``DOCK_BODY_MIN_HEIGHT``."""
+
+    def __init__(self, region: QWidget, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.region = region
+        self.setObjectName("dock_body")
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.viewport().setObjectName("dock_body")
+        holder = QWidget()
+        holder.setObjectName("dock_body")
+        layout = _NoHeightForWidthLayout(holder)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(region)
+        self.setWidget(holder)
+
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        return self.region.sizeHint().expandedTo(self.minimumSizeHint())
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
+        width = max(self.region.minimumWidth(), self.region.minimumSizeHint().width())
+        return QSize(width + self.verticalScrollBar().sizeHint().width(), DOCK_BODY_MIN_HEIGHT)
+
+
 OVERLAY_SLOTS = ("overlay_top_right", "overlay_bottom")
 OVERLAY_MARGIN = 12
 DOCK_WIDTH = 280
@@ -415,7 +463,7 @@ class MainWindow(QMainWindow):
             dock.setTitleBarWidget(title)
             dock.setFeatures(features)
             dock.setAllowedAreas(DOCK_ALLOWED[spec.slot])
-            dock.setWidget(widget)
+            dock.setWidget(DockBody(widget) if spec.slot in ("left_dock", "right_dock") else widget)
             if spec.slot == "bottom_dock":
                 self.addDockWidget(DOCK_AREAS[spec.slot], dock, Qt.Orientation.Vertical)  # stacked: the command line above the timeline
             else:
@@ -616,7 +664,7 @@ class MainWindow(QMainWindow):
             dock.raise_()
             # A dock shown on demand (the Sketch Palette) asks for its rows' height, so it does
             # not get half the column by default and hide most of them behind a scroll bar.
-            widget = dock.widget()
+            widget = self.regions.get(region_id)
             if widget is not None and self.dockWidgetArea(dock) in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea) and not dock.isFloating():
                 self.resizeDocks([dock], [widget.sizeHint().height()], Qt.Orientation.Vertical)
         else:
