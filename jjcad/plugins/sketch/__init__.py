@@ -161,16 +161,23 @@ PALETTE_OUTSIDE_SKETCH = "The Sketch Palette shows inside a sketch: create or ed
 
 
 def toggle_palette(session: Session) -> None:
-    """The View menu's Sketch Palette (departure 36): shows a palette closed
-    with its X, or hides it, while a sketch is open."""
+    """The View menu's Sketch Palette, a backup to its title bar (departure 36
+    as changed): opens a minimized (or hidden) palette and minimizes an open
+    one, while a sketch is open."""
     if session.mode != "sketch":
         raise SketchError(PALETTE_OUTSIDE_SKETCH)
-    session.ui.toggle_dock(SketchPalette.region_id)
+    ui, rid = session.ui, SketchPalette.region_id
+    if palette_open(session):
+        ui.set_dock_minimized(rid, True)
+    else:
+        ui.set_dock_minimized(rid, False)
+        ui.set_dock_visible(rid, True)
 
 
-def palette_visible(session: Session) -> bool:
+def palette_open(session: Session) -> bool:
+    """Shown and not minimized: the View menu entry's tick."""
     ui = session.ui
-    return bool(ui is not None and hasattr(ui, "dock_visible") and ui.dock_visible(SketchPalette.region_id))
+    return bool(ui is not None and hasattr(ui, "dock_visible") and ui.dock_visible(SketchPalette.region_id) and not ui.dock_minimized(SketchPalette.region_id))
 
 
 def look_at(session: Session) -> None:
@@ -512,8 +519,8 @@ class SketchPlugin(Plugin):
         # check boxes are registered through the API like an add-on's (rule 2).
         ctx.register_region("sketch_palette", "right_dock", SketchPalette, "Sketch Palette", order=1)
         # The View menu's entry for it (departure 36; the shell lists it in its View dropdown)
-        ctx.register_command("view.sketch_palette", "Sketch Palette", toggle_palette, "View", icon="layout-sidebar", tooltip="Show or hide the Sketch Palette while a sketch is open",
-                             checked=palette_visible, enabled=lambda session: True if session.mode == "sketch" else PALETTE_OUTSIDE_SKETCH, repeatable=False)
+        ctx.register_command("view.sketch_palette", "Sketch Palette", toggle_palette, "View", icon="layout-sidebar", tooltip="Open or minimize the Sketch Palette while a sketch is open",
+                             checked=palette_open, enabled=lambda session: True if session.mode == "sketch" else PALETTE_OUTSIDE_SKETCH, repeatable=False)
         ctx.register_palette_option("auto_look_at_sketch", "Auto look at sketch", _auto_look_at, _set_auto_look_at, order=0, tooltip="Face the plane on entering a sketch and restore the camera on Finish (a preference)")
         ctx.register_palette_option("edit_dimension_when_created", "Edit dimension when created", _edit_dimension_when_created, _set_edit_dimension_when_created, order=0, tooltip="Open the value box as soon as a dimension is placed (a preference, reference 10.1)")
         ctx.register_command("sketch.show_dimensions", "Show Dimensions", show_dimensions, "Sketch", hidden=True, repeatable=False, tooltip="Show a sketch's dimensions outside the sketch (the Browser's right-click entry)")

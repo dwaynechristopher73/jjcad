@@ -36,6 +36,9 @@ FEATURE_OPTIONS_NONE = "{label} has no other types"
 
 class SketchPalette(Region):
     region_id = REGION_ID
+    # Minimized to its title bar rather than closed, as Fusion's (session 4e, departure 36 as changed):
+    # the host gives its title bar a minimize control in place of the close X
+    dock_minimizes = True
 
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(session, parent)
@@ -147,8 +150,8 @@ class SketchPalette(Region):
     def _sync_visibility(self) -> None:
         """Shown on entering a sketch, hidden on leaving it (reference section
         1), and only then: a tool starting or ending is a mode event too, and a
-        palette closed with its X stays closed until the View menu's Sketch
-        Palette shows it again (Dwayne, 2026-10-22; departure 36)."""
+        minimized palette stays minimized until it is expanded, Reset layout
+        or the View menu's Sketch Palette (departure 36 as changed)."""
         in_sketch = self.session.mode == "sketch"
         if in_sketch == self._in_sketch:
             return

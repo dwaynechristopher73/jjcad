@@ -38,9 +38,10 @@ from pathlib import Path
 from typing import Any
 
 import shiboken6
-from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtWidgets import (
+    QApplication,
     QDockWidget,
     QFrame,
     QHBoxLayout,
@@ -99,6 +100,7 @@ DOCK_FEATURES = {
 LAYOUT_SAVE_DELAY_MS = 750  # a drag changes the layout many times a second; one write after it settles
 DOCK_TITLE_HEIGHT = 22
 DOCK_BODY_MIN_HEIGHT = 40  # a side dock's least height under its title bar; its region scrolls below that
+QWIDGETSIZE_MAX = (1 << 24) - 1  # Qt's QWIDGETSIZE_MAX (PySide6 does not export it): no maximum
 STATUS_LABEL_MARGIN = 10  # keeps permanent status text off the window edge
 
 
@@ -146,21 +148,41 @@ class DockTitleBar(QWidget):
     back into a dock area go through Qt's own logic, and the look is the
     theme's. Mouse events are left to the QDockWidget so dragging and
     double-click to float keep working for docks that allow them.
+
+    A ``minimizable`` dock (the Sketch Palette, as Fusion's: session 4e,
+    departure 36 as changed) has a minimize control in place of the close
+    X, and ``clicked`` reports a click on the title bar (a press and release
+    without a drag), which expands it when minimized.
     """
 
-    def __init__(self, title: str, parent: QWidget | None = None, closable: bool = False) -> None:
+    clicked = Signal()
+
+    def __init__(self, title: str, parent: QWidget | None = None, closable: bool = False, minimizable: bool = False) -> None:
         super().__init__(parent)
         self.setObjectName("dock_title")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setFixedHeight(DOCK_TITLE_HEIGHT)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 0, 4, 0)
+        self.title = title
         self.label = QLabel(title)
         self.label.setObjectName("dock_title_label")
         layout.addWidget(self.label)
         layout.addStretch(1)
         self.close_button: QToolButton | None = None
-        if closable:
+        self.minimize_button: QToolButton | None = None
+        self._press: QPoint | None = None
+        if minimizable:
+            self.minimize_button = QToolButton(self)
+            self.minimize_button.setObjectName("dock_minimize")
+            self.minimize_button.setIconSize(QSize(12, 12))
+            self.minimize_button.setFixedSize(DOCK_TITLE_HEIGHT - 4, DOCK_TITLE_HEIGHT - 4)
+            self.minimize_button.setAutoRaise(True)
+            layout.addWidget(self.minimize_button)
+            self.show_minimized(False)
+            if parent is not None:
+                parent.installEventFilter(self)  # the dock takes the title bar's mouse events (its drag): a click is seen there
+        elif closable:
             self.close_button = QToolButton(self)
             self.close_button.setObjectName("dock_close")
             self.close_button.setIcon(icon("x"))
@@ -169,6 +191,25 @@ class DockTitleBar(QWidget):
             self.close_button.setAutoRaise(True)
             self.close_button.setToolTip(f"Hide {title} (the View menu brings it back)")
             layout.addWidget(self.close_button)
+
+    def show_minimized(self, minimized: bool) -> None:
+        """The minimize control's look: a chevron up to minimize, down to expand."""
+        if self.minimize_button is None:
+            return
+        self.minimize_button.setIcon(icon("chevron-down" if minimized else "chevron-up"))
+        self.minimize_button.setToolTip(f"Expand {self.title}" if minimized else f"Minimize {self.title} (a click on its title bar expands it)")
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt override
+        if watched is self.parent() and event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease):
+            if event.button() == Qt.MouseButton.LeftButton:
+                global_pos = event.globalPosition().toPoint()
+                if event.type() == QEvent.Type.MouseButtonPress:
+                    self._press = global_pos if self.rect().contains(self.mapFromGlobal(global_pos)) else None
+                elif self._press is not None:
+                    if (global_pos - self._press).manhattanLength() < QApplication.startDragDistance():
+                        self.clicked.emit()
+                    self._press = None
+        return False
 
     # QDockWidget lays the title bar out from its size hint, not its fixed
     # height, so both must agree or the content slides under the title.
@@ -248,6 +289,8 @@ class MainWindow(QMainWindow):
         self._fitted_with_frame = False
         self.regions: dict[str, QWidget] = {}
         self.docks: dict[str, QDockWidget] = {}
+        self._minimized: set[str] = set()  # docks minimized to their title bar (the Sketch Palette; departure 36 as changed)
+        self._open_heights: dict[str, dict[QDockWidget, int]] = {}  # a minimized dock's column as it was open, given back on expanding
         self._slots: dict[str, list[str]] = {}
         self._rebuild_pending = False
         # Layout persistence (see enable_layout_persistence): the file, the
@@ -424,6 +467,8 @@ class MainWindow(QMainWindow):
                 dock.deleteLater()
         self.regions.clear()
         self.docks.clear()
+        self._minimized.clear()
+        self._open_heights.clear()
         self._slots = {}
         for row in (self._app_bar_row, self._toolbar_row):
             layout = row.layout()
@@ -457,9 +502,13 @@ class MainWindow(QMainWindow):
             dock = QDockWidget(spec.label or spec.id, self)
             dock.setObjectName(f"dock:{spec.id}")
             features = DOCK_FEATURES[spec.slot]
-            title = DockTitleBar(spec.label or spec.id, dock, closable=bool(features & QDockWidget.DockWidgetFeature.DockWidgetClosable))
+            minimizable = bool(getattr(widget, "dock_minimizes", False))  # a region that minimizes rather than closes (the Sketch Palette)
+            title = DockTitleBar(spec.label or spec.id, dock, closable=bool(features & QDockWidget.DockWidgetFeature.DockWidgetClosable), minimizable=minimizable)
             if title.close_button is not None:
                 title.close_button.clicked.connect(lambda _checked=False, rid=spec.id: self.hide_dock(rid))
+            if title.minimize_button is not None:
+                title.minimize_button.clicked.connect(lambda _checked=False, rid=spec.id: self.set_dock_minimized(rid, not self.dock_minimized(rid)))
+                title.clicked.connect(lambda rid=spec.id: self.set_dock_minimized(rid, False))
             dock.setTitleBarWidget(title)
             dock.setFeatures(features)
             dock.setAllowedAreas(DOCK_ALLOWED[spec.slot])
@@ -668,13 +717,59 @@ class MainWindow(QMainWindow):
             dock.raise_()
             # A dock shown on demand (the Sketch Palette) asks for its rows' height, so it does
             # not get half the column by default and hide most of them behind a scroll bar.
-            widget = self.regions.get(region_id)
-            if widget is not None and self.dockWidgetArea(dock) in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea) and not dock.isFloating():
-                self.resizeDocks([dock], [widget.sizeHint().height()], Qt.Orientation.Vertical)
+            if region_id not in self._minimized:  # a minimized dock comes back minimized (its title bar only)
+                self._fit_to_region(region_id)
         else:
             dock.hide()
             if announce:
                 self.statusBar().showMessage(f"{dock.windowTitle()} hidden. Show it again from the View menu.", 6000)
+        self._schedule_layout_save()
+
+    def _fit_to_region(self, region_id: str) -> None:
+        """A docked side dock asks for its region's own height."""
+        dock, widget = self.docks[region_id], self.regions.get(region_id)
+        if widget is not None and self.dockWidgetArea(dock) in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea) and not dock.isFloating():
+            self.resizeDocks([dock], [widget.sizeHint().height()], Qt.Orientation.Vertical)
+
+    def _column_heights(self, dock: QDockWidget) -> dict[QDockWidget, int]:
+        """The heights of the docked, shown docks in ``dock``'s area (its column)."""
+        area = self.dockWidgetArea(dock)
+        return {d: d.height() for d in self.docks.values() if shiboken6.isValid(d) and d.isVisible() and not d.isFloating() and self.dockWidgetArea(d) == area}
+
+    def dock_minimized(self, region_id: str) -> bool:
+        return region_id in self._minimized
+
+    def set_dock_minimized(self, region_id: str, minimized: bool) -> None:
+        """Minimize a dock to its title bar, or expand it again (the Sketch
+        Palette, as Fusion's: minimized rather than closed, back by expanding
+        it or with Reset layout; session 4e, departure 36 as changed). A
+        minimized dock keeps its place and gives its height to the docks
+        beside it; it stays minimized while hidden and shown again."""
+        dock = self.docks[region_id]
+        if minimized == (region_id in self._minimized):
+            return
+        # The body is squeezed to no height, not hidden: a hidden body leaves the dock only as wide as
+        # its title's text (Qt takes a dock's widest from its content) and the column narrows
+        body = dock.widget()
+        if minimized:
+            self._minimized.add(region_id)
+            self._open_heights[region_id] = self._column_heights(dock)
+            body.setMaximumHeight(0)
+            dock.setMaximumHeight(DOCK_TITLE_HEIGHT)
+        else:
+            self._minimized.discard(region_id)
+            dock.setMaximumHeight(QWIDGETSIZE_MAX)
+            body.setMaximumHeight(QWIDGETSIZE_MAX)
+            heights = {d: h for d, h in self._open_heights.pop(region_id, {}).items() if shiboken6.isValid(d) and d.isVisible() and not d.isFloating()}
+            if not dock.isHidden():
+                if dock in heights and self._column_heights(dock).keys() == heights.keys():  # the column as it was: its docks as they were
+                    QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)  # the title-bar limit gone first
+                    self.resizeDocks(list(heights), list(heights.values()), Qt.Orientation.Vertical)
+                else:
+                    self._fit_to_region(region_id)
+        title = dock.titleBarWidget()
+        if isinstance(title, DockTitleBar):
+            title.show_minimized(minimized)
         self._schedule_layout_save()
 
     def hide_dock(self, region_id: str) -> None:
@@ -804,12 +899,14 @@ class MainWindow(QMainWindow):
         return self.layout_path
 
     def reset_layout(self) -> None:
-        """Back to the default: every dock shown and docked where it starts,
-        the window un-maximized and fitted to the screen."""
+        """Back to the default: every dock shown, expanded and docked where it
+        starts, the window un-maximized and fitted to the screen."""
         self._applying_layout = True
         try:
             if self.isMaximized():
                 self.showNormal()
+            for rid in list(self._minimized):
+                self.set_dock_minimized(rid, False)
             for dock in self.docks.values():
                 if shiboken6.isValid(dock):
                     dock.setFloating(False)
