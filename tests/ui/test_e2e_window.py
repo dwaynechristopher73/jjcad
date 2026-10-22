@@ -22,6 +22,10 @@ Dock drags are real press, move and release sequences on the title bars,
 not ``setFloating`` calls: the second hands-on check found that a floated
 dock would not re-dock by drag, which the API path never exercises.
 
+The real-pointer hovers go through ``tests/ui/real_pointer.py``: the pointer
+and the foreground are shared with whoever sits at the PC, so a hover the
+canvas never sees fails saying what took the pointer (session 4d).
+
 A screenshot of the whole window (``test-output/e2e_window.png``) is
 written on every run; CI uploads ``test-output/`` as an artifact so the
 result can be seen, not just trusted.
@@ -33,13 +37,14 @@ import sys
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtGui import QCursor, QGuiApplication, QImage
+from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtWidgets import QLabel
 from PySide6.QtTest import QTest
 
 from jjcad.core.sample import sample_document
 from jjcad.ui.main_window import STATUS_LABEL_MARGIN
 from tests.ui.conftest import OUTPUT_DIR, logical_point, move_mouse
+from tests.ui.real_pointer import check_still_seen, hover_with_real_cursor
 from tests.ui.test_marking_menu import empty_point
 
 MAX_MEAN_DIFF = 6.0  # per channel, navbar on screen vs its own rendering
@@ -103,16 +108,6 @@ def _timeline_rect(window) -> QRect:
     return QRect(timeline.mapTo(window, QPoint(0, 0)), timeline.size())
 
 
-def _hover_with_real_cursor(canvas, point: QPoint, qtbot) -> None:
-    """Move the real pointer: the event travels through the window system,
-    the way it does for the user (``QTest.mouseMove`` does the same, but
-    returns before the event arrives)."""
-    QCursor.setPos(canvas.mapToGlobal(point))
-    QTest.qWait(50)
-    QCursor.setPos(canvas.mapToGlobal(point + QPoint(1, 0)))
-    qtbot.waitUntil(lambda: canvas.underMouse() or canvas.hovered is not None, timeout=3000)
-
-
 def test_window_survives_navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qapp):
     session.set_document(sample_document(session.registry))
     navbar = window.region("navbar")
@@ -140,16 +135,14 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     # 2. hover with the real cursor: status bar shows the element ID; a click selects it
     session.run("view.top")
     centre = QPoint(canvas.width() // 2, (canvas.height() - canvas.reserved_bottom) // 2)
-    _hover_with_real_cursor(canvas, centre, qtbot)
-    qtbot.waitUntil(lambda: canvas.hovered == "F:Box1:top", timeout=3000)
+    hover_with_real_cursor(canvas, centre, qtbot, until=lambda: canvas.hovered == "F:Box1:top", what="the top face hovered")
     assert window.statusBar().currentMessage() == "F:Box1:top"
     QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, centre)
     assert session.selection == ["F:Box1:top"]
     selection_label = window.findChild(QLabel, "status:selection")
     assert selection_label is not None and selection_label.text() == "1 face selected"
     corner = QPoint(4, 4)
-    _hover_with_real_cursor(canvas, corner, qtbot)
-    qtbot.waitUntil(lambda: canvas.hovered is None, timeout=3000)
+    hover_with_real_cursor(canvas, corner, qtbot, until=lambda: canvas.hovered is None, what="nothing hovered")
     assert window.statusBar().currentMessage() == ""
     QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, corner)  # empty space clears
     assert session.selection == [] and selection_label.text() == ""
@@ -235,8 +228,7 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     qapp.processEvents()
     session.run("view.iso")
     top_point = logical_point(canvas, *canvas.scene.project(20, 10, 10))
-    _hover_with_real_cursor(canvas, top_point, qtbot)
-    qtbot.waitUntil(lambda: canvas.hovered == "F:Box1:top", timeout=3000)
+    top_target = hover_with_real_cursor(canvas, top_point, qtbot, until=lambda: canvas.hovered == "F:Box1:top", what="the top face hovered")
     QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, top_point)
     assert session.selection == ["F:Box1:top"]  # the screenshot below shows the selected face
     qapp.processEvents()
@@ -278,7 +270,7 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     assert screen_rect.contains(window.frameGeometry()), (window.frameGeometry(), screen_rect)
     renderer = window.findChild(QLabel, "status:renderer")
     assert renderer is not None and renderer.isVisible() and renderer.text() == canvas.renderer_info()["renderer"]
-    assert status.currentMessage() == "F:Box1:top"
+    check_still_seen(canvas, top_target, lambda: status.currentMessage() == "F:Box1:top", "the top face's ID in the status bar")
     assert selection_label.isVisible() and selection_label.text() == "1 face selected"
     if sys.platform == "win32":
         assert "GDI" not in renderer.text()  # Microsoft's software fallback means no real OpenGL
