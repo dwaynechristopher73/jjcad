@@ -9,7 +9,7 @@ WHERE YOU RUN. This session must run on Dwayne's Windows PC in C:\Users\dwayn\Do
 
 SETUP (show the output of each command):
 1. `git status -sb` and `git stash list`. Expected: on phase-2-chunk-4, nothing modified or untracked, no stash. If anything is, STOP and list it. Do not discard, stash or commit it.
-2. `git pull --ff-only`, then `git rev-parse HEAD`: it must be the session 4c hand-off commit (the last commit on origin/phase-2-chunk-4, "P2: chunk 4 session 4c hand-off ..."). If the pull is not a fast-forward, STOP and report.
+2. `git pull --ff-only`, then `git rev-parse HEAD`: it must be the last commit on origin/phase-2-chunk-4, the run 181 fix ("P2: run 181 fix, ...") right after the session 4c hand-off commit. If the pull is not a fast-forward, STOP and report.
 3. `git branch --show-current` must print phase-2-chunk-4.
 4. Confirm the Actions run on the hand-off commit is green and read its "N passed" from the log (`gh run view <id> --log`); record it in STATUS.md.
 5. Run the full local pytest with .venv\Scripts\python.exe -m pytest and nothing else while it runs. Expected: 1194 passed, no skip. Fix B root 2 is NOT applied yet (it is a patch). If anything fails, STOP and report it with the failure lines.

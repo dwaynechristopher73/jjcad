@@ -478,11 +478,14 @@ def test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits(window, 
     handler = tool(session)
     times: list[float] = []
     original = handler.move
+    sent = [False]  # a move this test sent that the tool has not taken yet
 
     def timed(event):
         t0 = time.perf_counter()
         result = original(event)
-        times.append(time.perf_counter() - t0)
+        if sent[0]:  # only the move sent: a 400 ms dwell on one curve re-runs the last move (resnap), which run 181 counted
+            sent[0] = False
+            times.append(time.perf_counter() - t0)
         return result
 
     handler.move = timed
@@ -493,6 +496,7 @@ def test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits(window, 
     for _ in range(2):  # the same 60 positions twice: each position keeps its faster move (run 160)
         times.clear()
         for pos in positions:
+            sent[0] = True
             move_to(canvas, pos)
         passes.append(list(times))
     assert all(len(p) == len(positions) for p in passes)
