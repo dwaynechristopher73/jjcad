@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from jjcad.solver.backend import AXES  # the sketch axes as dimension references (``Sketch.is_axis``)
+from jjcad.solver.backend import ORIGIN  # the sketch origin as a point reference (``Sketch.is_origin``)
 
 LINETYPES = ("normal", "construction", "centerline")
 # Constraint and dimension prefixes; an entity's prefix, point roles and free
@@ -531,6 +532,8 @@ class Sketch:
         return ref.split(".", 1)[0]
 
     def point(self, ref: str) -> tuple[float, float]:
+        if ref == ORIGIN:
+            return (0.0, 0.0)
         entity_id, _sep, role = ref.partition(".")
         entity = self.entities.get(entity_id)
         if entity is None:
@@ -541,6 +544,8 @@ class Sketch:
         return points[role]
 
     def set_point(self, ref: str, x: float, y: float) -> None:
+        if ref == ORIGIN:
+            raise SketchError("The sketch origin does not move")
         entity_id, _sep, role = ref.partition(".")
         self.point(ref)  # validates
         self.entities[entity_id].set_point(role, x, y)
@@ -554,6 +559,8 @@ class Sketch:
         return out
 
     def is_point_ref(self, ref: str) -> bool:
+        if ref == ORIGIN:
+            return True
         entity_id, sep, role = ref.partition(".")
         entity = self.entities.get(entity_id)
         if entity is None:
@@ -567,9 +574,17 @@ class Sketch:
         from (a line's typed angle, chunk 3 item 9). Never an entity."""
         return ref in AXES
 
+    @staticmethod
+    def is_origin(ref: str) -> bool:
+        """The sketch origin as a point reference (``origin``, session 4g
+        fix 6): in every sketch, at (0, 0), never moved and never an entity;
+        a point snapped or typed onto it is joined to it by a badge-less
+        coincident, so that point is fixed there (reference 2.3, 6.9)."""
+        return ref == ORIGIN
+
     def _check_refs(self, owner: str, refs: list[str]) -> None:
         for ref in refs:
-            if self.is_axis(ref):
+            if self.is_axis(ref) or self.is_origin(ref):
                 continue
             entity_id, sep, role = ref.partition(".")
             entity = self.entities.get(entity_id)

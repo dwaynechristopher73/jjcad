@@ -62,6 +62,7 @@ Older builds also carried a Constraints section with Fix/UnFix in the palette.
 - Holding **Ctrl** while clicking or drawing suppresses all inference and snapping for that pick (confirmed by Autodesk blog, learn pages and a Strater handout).
 - Holding **Shift** forces a coincident snap to a line or arc midpoint, and in the Line tool makes a line tangent to a clicked circle.
 - Hovering over a curve for a moment adds it to the inference set so parallel and perpendicular hints appear for it.
+- **The sketch origin** (added 2026-10-22, session 4g): a point of every sketch that cannot be deleted or unlinked, drawn only when selected (an Autodesk engineering director's answer in the forums.autodesk.com thread "Unfixed Origin? Is This Possible?", 2020). Sketch tools snap to it like any point; a line started there is a separate end joined to it by a Coincident, so that end is fixed at once (the line turns black at that end; a forum expert in the same thread) and cannot be dragged away until the Coincident is deleted (a 2015 thread on unlocking a sketch point from the origin). Autodesk's support article on not being able to select or snap to the origin (2025) treats it as an ordinary snap point. One 2021 forum report has the origin's snap winning over a circle's centre on the same spot; which wins over another point lying on the origin is not otherwise settled (JJ CAD's reading: departure 38).
 - Body edges only snap once projected (manually with P or through the auto-project preferences, section 14).
 
 ### 2.4 Construction geometry

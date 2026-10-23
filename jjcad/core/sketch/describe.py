@@ -86,6 +86,8 @@ class Namer:
     def entity(self, entity_id: str) -> str:
         if self.sketch.is_axis(entity_id):
             return f"the {entity_id[-1].upper()} axis"
+        if self.sketch.is_origin(entity_id):
+            return "the sketch origin"
         if entity_id not in self.sketch.entities:
             return "geometry that is no longer in the sketch"
         kind = self.kind(entity_id)
@@ -130,7 +132,7 @@ def _where(namer: Namer, type_name: str, refs: Sequence[str]) -> str:
         return f"between {namer.refs(refs)}"
     if type_name == "coincident" and len(refs) == 2:
         a, b = refs
-        if not sketch.is_point_ref(a):
+        if not sketch.is_point_ref(a) or sketch.is_origin(a):
             a, b = b, a
         return f"joining {namer.ref(a)} to {namer.ref(b)}"
     if type_name == "midpoint" and len(refs) == 2:

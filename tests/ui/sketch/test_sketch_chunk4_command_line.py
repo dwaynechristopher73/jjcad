@@ -223,6 +223,64 @@ def test_polar_points_without_at_are_from_the_origin(window, canvas, session, qt
     assert bar.prompt.text().startswith("Command:")
 
 
+def ring_beyond(image, ratio, canvas, session, end, inward) -> bool:
+    """Sketch blue 4 px beyond a line's end, away from the line (``inward``
+    points along the line from the end): only a free end's ring is drawn there."""
+    a, b = at(canvas, session, *end), at(canvas, session, end[0] + inward[0], end[1] + inward[1])
+    dx, dy = a.x() - b.x(), a.y() - b.y()
+    norm = math.hypot(dx, dy)
+    return has_colour_near(image, ratio, QPoint(round(a.x() + 4 * dx / norm), round(a.y() + 4 * dy / norm)), is_sketch_blue, 1)
+
+
+def test_a_click_on_the_origin_and_a_typed_0_0_join_the_sketch_origin(window, canvas, session, qtbot):
+    """Session 4g fix 6 (the session 4e review's finding (b): the line typed
+    from 0,0 in `p2c4` step 14 showed a free-end ring at the origin). The
+    sketch origin is a point of every sketch: a click on it snaps there and
+    joins the line's start to it by a badge-less coincident (an Autodesk
+    engineering director's forum answer; reference 2.3, 6.9), so the start is
+    fixed and shows no free-end ring; a typed 0,0 lands on it exactly and
+    joins it with the same constraint (departure 33 as changed). Judged on
+    the screen grab: no ring beyond the start at the origin, a ring beyond
+    the far, free end."""
+    bar = strip_in_a_new_document(window, canvas, session, qtbot)
+    ed = editor(session)
+    enter_line(qtbot, "L")
+    origin = at(canvas, session, 0, 0)
+    click(qtbot, canvas, origin + QPoint(3, 2))  # within the point snap's 8 px
+    click(qtbot, canvas, at(canvas, session, -30, -12))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    assert ed.tool is None
+    (clicked,) = lines_of(ed)
+    joint = coincident(ed, "origin", f"{clicked.id}.start")
+    assert joint is not None and not joint.badge and clicked.start == (0.0, 0.0)
+    assert ed.sketch.free_endpoints() == [f"{clicked.id}.end"] and ed.report.dof == 2
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert coverage(image, ratio, at(canvas, session, -2, -0.8), at(canvas, session, -28, -11.2)) >= 0.9  # the line is drawn
+    assert not ring_beyond(image, ratio, canvas, session, (0, 0), (-30, -12)), "a free-end ring at the origin after a click on it"
+    assert ring_beyond(image, ratio, canvas, session, (-30, -12), (30, 12)), "no ring at the line's free end"
+    # Ctrl+Z, then the same line typed from 0,0 in the strip
+    key(qtbot, window, Qt.Key.Key_Z, CTRL)
+    assert not lines_of(ed)
+    qtbot.mouseClick(bar.field, Qt.MouseButton.LeftButton)
+    for text in ("L", "0,0", "@30,12"):
+        enter_line(qtbot, text)
+    focused_key(qtbot, Qt.Key.Key_Escape)
+    assert ed.tool is None
+    (typed,) = lines_of(ed)
+    joint = coincident(ed, "origin", f"{typed.id}.start")
+    assert joint is not None and not joint.badge and joint.refs == ["origin", f"{typed.id}.start"]  # what the click wrote
+    assert {c.type for c in ed.sketch.constraints.values()} == {"coincident"} and not ed.sketch.dimensions  # typed: no Fix, no dimension
+    assert ed.sketch.free_endpoints() == [f"{typed.id}.end"] and ed.report.dof == 2
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert coverage(image, ratio, at(canvas, session, 2, 0.8), at(canvas, session, 28, 11.2)) >= 0.9
+    assert not ring_beyond(image, ratio, canvas, session, (0, 0), (30, 12)), "a free-end ring at the origin after a typed 0,0"
+    assert ring_beyond(image, ratio, canvas, session, (30, 12), (-30, -12)), "no ring at the typed line's free end"
+
+
 def test_a_rectangle_typed_back_to_its_start_closes_without_a_badge_and_only_exact_hits_join(window, canvas, session, qtbot):
     """Session 4 step 0(a), departure 33 as changed on 2026-10-21: a typed
     point exactly on an existing point joins it as a click on its snap would
@@ -247,7 +305,8 @@ def test_a_rectangle_typed_back_to_its_start_closes_without_a_badge_and_only_exa
     assert len(ends) == 4 and all(math.dist(a, p) < 1e-9 and math.dist(b, q) < 1e-9 for (a, b), (p, q) in zip(ends, expected)), ends
     closing = coincident(ed, "L1.start", "L4.end")
     assert closing is not None and not closing.badge  # point to point: no badge (14.9)
-    assert {c.type for c in ed.sketch.constraints.values()} == {"coincident"} and len(ed.sketch.constraints) == 4 and not ed.sketch.dimensions
+    assert coincident(ed, "origin", "L1.start") is not None  # the first typed 0,0 joined the sketch origin (session 4g fix 6)
+    assert {c.type for c in ed.sketch.constraints.values()} == {"coincident"} and len(ed.sketch.constraints) == 5 and not ed.sketch.dimensions
     assert len(ed.regions) == 1 and canvas.scene.sketch_fills("Sketch1") == ["plain"]
     move_to(canvas, far)
     settle(qtbot, canvas, 3)

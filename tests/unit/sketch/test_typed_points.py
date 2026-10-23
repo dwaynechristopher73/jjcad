@@ -53,7 +53,8 @@ def test_a_line_chain_typed_back_to_its_start_closes_ends_and_keeps_line():
     assert closing is not None and not closing.badge  # point to point: no badge (14.9)
     assert editor.tool is tool and editor.tool_id == "line"  # Line still runs
     assert tool.start is None and not tool.chain_active()  # the chain ended (5.1)
-    assert nothing_but_coincidents(editor) and len(editor.sketch.constraints) == 4  # three chain joints and the closing one
+    assert joint(editor, "origin", "L1.start") is not None  # the first 0,0 joined the sketch origin (session 4g fix 6)
+    assert nothing_but_coincidents(editor) and len(editor.sketch.constraints) == 5  # the origin's, three chain joints and the closing one
     assert len(editor.regions) == 1  # a closed profile
     tool.typed_point((60.0, 0.0))  # the next point starts a new chain
     assert tool.start == (60.0, 0.0) and not tool.chain_active()
@@ -64,9 +65,9 @@ def test_a_point_a_hundredth_of_a_millimetre_off_joins_nothing_and_the_chain_goe
     for p in [(0.0, 0.0), (40.0, 0.0), (40.0, 25.0), (0.0, 25.0), (0.01, 0.0)]:
         tool.typed_point(p)
     assert len(lines(editor)) == 4 and joint(editor, "L1.start", "L4.end") is None
-    assert all("L1.start" not in c.refs for c in editor.sketch.constraints.values())
-    assert tool.chain_active() and math.dist(tool.start, (0.01, 0.0)) < 1e-12  # the chain goes on from the typed point
-    assert nothing_but_coincidents(editor) and len(editor.sketch.constraints) == 3
+    assert [c.refs for c in editor.sketch.constraints.values() if "L1.start" in c.refs] == [["origin", "L1.start"]]  # only its joint to the sketch origin
+    assert tool.chain_active() and math.dist(tool.start, (0.01, 0.0)) < 1e-12  # the chain goes on from the typed point (0.01 mm off the origin too)
+    assert nothing_but_coincidents(editor) and len(editor.sketch.constraints) == 4
 
 
 def test_typed_points_on_points_of_other_geometry_write_the_coincidents_a_click_writes():

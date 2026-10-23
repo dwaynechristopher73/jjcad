@@ -21,7 +21,8 @@ cells. Its measured figures (all finders 0.078 ms median at 400 entities,
 the cache 8.2 ms) set the limits the tests keep in two tiers.
 
 **Precedence** (departure 5): the *object* group first (points before
-curves: endpoint, centre and concentric, intersection, midpoint; then
+curves: endpoint, centre and concentric, the sketch origin after a point
+of the geometry on it (departure 38), intersection, midpoint; then
 tangent; then on-curve, each group's nearest), then *tracking* (horizontal
 and vertical alignment with the inference points, the tangent continuing
 from an arc, parallel and perpendicular to the inference curves), then the
@@ -41,7 +42,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from jjcad.core.sketch.model import Arc, Circle, Line, Sketch
+from jjcad.core.sketch.model import ORIGIN, Arc, Circle, Line, Sketch
 
 POINT_PIXELS = 8.0  # a point snap (the chunk 1 coincident snap's 8 px)
 CURVE_PIXELS = 6.0  # on-curve and the Shift midpoint (the pick tolerance)
@@ -49,6 +50,7 @@ TRACK_PIXELS = 6.0  # alignment (the chunk 1 axis inference's 6 px)
 GROUPS = ("object", "tracking", "grid")
 CELL_MM = 10.0  # grid bucket size for the per-commit tables
 MAX_CELL_SPAN = 6  # a query never looks further than this many cells each way (a far-zoomed-out view)
+ORIGIN_YIELD_MM = 1e-9  # the origin's distance is read this much longer: a point of the geometry on it wins the tie
 
 
 Point2 = tuple[float, float]
@@ -160,6 +162,9 @@ def build_context(sketch: Sketch) -> SnapContext:
     from jjcad.core.sketch.regions import _Curve, _cut_pairs, _piece_curve
 
     context = SnapContext(sketch)
+    # the sketch origin, a point of every sketch (session 4g fix 6): a click or a typed point on it joins it
+    context.points.append((ORIGIN, "endpoint", (0.0, 0.0)))
+    context.point_grid.add(0, 0.0, 0.0, 0.0, 0.0)
     for ref in sketch.point_refs():
         entity = sketch.entities[sketch.entity_of(ref)]
         if entity.type == "text":
@@ -268,12 +273,14 @@ def _nearest_curve(context: SnapContext, query: SnapQuery, tolerance_mm: float) 
 
 
 def find_points(context: SnapContext, query: SnapQuery) -> list[Snap]:
-    """Endpoint and centre (concentric while a centre is placed onto a circle's or arc's centre)."""
+    """Endpoint and centre (concentric while a centre is placed onto a circle's or arc's centre), the
+    sketch origin among them; a point of the geometry on the origin is taken before the origin, so a
+    curve's end there keeps its tangent and a chain its start (departure 38)."""
     tol = POINT_PIXELS * query.mm_per_px
     best = None
     for index in context.point_grid.near(query.point, tol):
         ref, kind, xy = context.points[index]
-        d = math.dist(xy, query.point)
+        d = math.dist(xy, query.point) + (ORIGIN_YIELD_MM if ref == ORIGIN else 0.0)
         if d <= tol and not _excluded(query, ref) and (best is None or d < best[2]):
             best = (ref, kind, d, xy)
     if best is None:

@@ -89,6 +89,10 @@ DEGENERATE_LENGTH = 1e-7  # mm: shorter lines, smaller radii and sweeps are dege
 # can be measured from (chunk 3 item 9, a line's typed angle). A backend makes a fixed
 # line for one on first use, so it adds no degrees of freedom.
 AXES: dict[str, tuple[float, float]] = {"axis:x": (1.0, 0.0), "axis:y": (0.0, 1.0)}
+# The sketch origin as a point reference (session 4g fix 6; reference 2.3, 6.9): every sketch
+# has it at (0, 0), and a point snapped or typed onto it is joined to it by a coincident. A
+# backend makes a fixed point for it on first use, so it adds no degrees of freedom.
+ORIGIN = "origin"
 GEOMETRIC_TYPES = (  # constraints without a value
     "coincident", "horizontal", "vertical", "fix", "parallel", "perpendicular", "equal",
     "tangent", "concentric", "midpoint", "collinear", "symmetric",

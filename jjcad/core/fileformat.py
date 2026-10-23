@@ -40,7 +40,7 @@ from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 FILE_EXTENSION = ".jjcad"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -131,6 +131,19 @@ def migrate_v3_to_v4(manifest: dict[str, Any], history: dict[str, Any]) -> tuple
 
 
 MIGRATIONS[3] = migrate_v3_to_v4
+
+
+def migrate_v4_to_v5(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 5 (Phase 2 chunk 4 session 4g, fix 6): a sketch's constraints
+    and dimensions may refer to the sketch origin (``origin``), the fixed
+    point a click or a typed point on it joins. An older reader would refuse
+    the reference, which is why the version moves; a version 4 file has none,
+    and its points that lie on the origin stay joined to nothing new, so
+    nothing in it changes."""
+    return manifest, history
+
+
+MIGRATIONS[4] = migrate_v4_to_v5
 
 
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

@@ -123,7 +123,11 @@ Version history:
            (``ModelParameter.id``), and ``RenameParameter`` renames a
            sketch dimension as it does a user parameter; a command dialog's
            ``button_row`` (its OK and Cancel) is shown under the scrolling
-           part of the Command panel, always in view
+           part of the Command panel, always in view; the sketch origin
+           ``origin`` as a point reference (``jjcad.api.sketch.ORIGIN``,
+           ``Sketch.is_origin``): fixed at (0, 0) in every sketch, offered
+           by the built-in point finder, and joined by a coincident to a
+           point snapped or typed onto it (schema 5)
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

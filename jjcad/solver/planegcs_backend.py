@@ -62,7 +62,7 @@ from typing import Any
 
 import planegcs
 
-from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, SolveResult, SolverError
+from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, ORIGIN, SolveResult, SolverError
 
 CURVE_KINDS = ("line", "circle", "arc", "ellipse", "spline", "bspline")
 SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency
@@ -88,6 +88,7 @@ class PlaneGCSBackend:
         self._handle_params: dict[str, tuple[int, int]] = {}
         self._coincident_pairs: list[tuple[str, str]] = []
         self._axes: dict[str, int] = {}  # "axis:x" / "axis:y" -> the fixed line made for it
+        self._origin: int | None = None  # the fixed point made for the sketch origin (``ORIGIN``) on first use
         self._points_on_curves: list[tuple[str, str]] = []  # (point ref, curve id) from point-on-curve coincidents
         self._order: list[str] = []  # entities in insertion order
         self._constraints: list[tuple[str, str, list[str], float | None, bool]] = []
@@ -251,10 +252,20 @@ class PlaneGCSBackend:
 
     # -- references -----------------------------------------------------------
     def _point_id(self, ref: str) -> int:
+        if ref == ORIGIN:
+            return self._origin_point()
         try:
             return self._points[ref]
         except KeyError:
             raise SolverError(f"{ref} is not a point of this sketch") from None
+
+    def _origin_point(self) -> int:
+        """The sketch origin as a fixed point at (0, 0), made once on first
+        use like the axes: it adds no degrees of freedom, and a point joined
+        to it can no longer move (reference 6.9)."""
+        if self._origin is None:
+            self._origin = self._sketch.add_fixed_point(0.0, 0.0)
+        return self._origin
 
     def _curve(self, ref: str, *kinds: str) -> tuple[str, int]:
         try:
@@ -267,7 +278,7 @@ class PlaneGCSBackend:
         return kind, sid
 
     def _is_point(self, ref: str) -> bool:
-        return ref in self._points
+        return ref in self._points or ref == ORIGIN
 
     def _curve_points(self, entity_id: str) -> list[str]:
         kind = self._curves[entity_id][0]

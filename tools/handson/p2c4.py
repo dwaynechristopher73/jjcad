@@ -56,7 +56,7 @@ STEPS = [
     (11, "Point: two clicks place two points; Esc exits the tool (U16): a later click places nothing."),
     (12, "Text inside a rectangle: s typed in the Text dialog's String field is an s and opens nothing; JJ (height 12) read by OCR on the canvas; the outer profile clicked is filled with holes where the letters are (U18); the frame dashed with its corner points; a double-click on a letter opens Edit Text with String, Font and Height filled in, and OK with J2 changes the letters; the right-click list still has Edit Text; Explode Text gives green fixed curves with no free-end ring at any piece end (no sketch blue there) and leaves the selection label empty, and a double-click on them opens nothing. The window stays on the 1366 x 768 screen without View > Reset layout."),
     (13, "Snap to grid on (the palette box ticked), a line drawn by two off-grid clicks: both ends lie on grid lines."),
-    (14, "View menu: Command line, with no tick before and a tick after; the strip sits above the timeline. L, 0,0, @40,0, @30<90, Esc: a 40 mm line and a 30 mm vertical one. Enter on the empty strip repeats Line. s in the strip opens no search. An unknown alias reads a plain message. A rectangle typed back to 0,0 shades as a closed profile with no badge at the joint. L, 30<90 starts at (0, 30)."),
+    (14, "View menu: Command line, with no tick before and a tick after; the strip sits above the timeline. L, 0,0, @40,0, @30<90, Esc: a 40 mm line and a 30 mm vertical one; the start typed at 0,0 joins the sketch origin, so no free-end ring there (session 4g fix 6). Enter on the empty strip repeats Line. s in the strip opens no search. An unknown alias reads a plain message. A rectangle typed back to 0,0 shades as a closed profile with no badge at the joint. L, 30<90 starts at (0, 30)."),
     (15, "Two dimensions, d1 and d2 = d1 / 2; Change Parameters: rename d1 to side in its Name cell: the row reads side and d2's expression reads side / 2. A row clicked (no cell editor), then L: Line starts and no cell editor opens (the chunk 3 known issue, with real OS input)."),
     (16, "Ctrl+S to a file; Ctrl+N; Ctrl+O the file and edit the sketch: every entity is back on screen. An edit, then Ctrl+N: the unsaved-changes prompt (Cancel). Finish Sketch."),
 ]
@@ -81,6 +81,7 @@ CONFIRM = [
     ("Text readings", 12, "JJ CAD reading: text's literal string, the height as a model parameter, rotation by the dialog's Angle field, Explode giving fixed curves (departures 9, 10, 32)"),
     ("Grid yields", 13, "JJ CAD reading: grid snap yields to object snaps (departure 5)"),
     ("Typed points", 14, "JJ CAD reading: typed points are exact and join only a point they land on exactly; @ is from the last point placed and r<angle from the sketch origin (departures 33 and 34 as changed on 2026-10-21)"),
+    ("Departure 38", 14, "JJ CAD reading: a point of the geometry lying on the sketch origin is snapped to before the origin itself (a curve's end there keeps its tangent, a chain closes on its start); one 2021 forum report has Fusion's origin winning over a circle's centre on the same spot (session 4g fix 6)"),
     ("Departure 36 as changed", 16, "the Sketch Palette minimizes like Fusion's: a minimize control in its title bar in place of a close X; minimized, only its title bar shows and stays so while tools start and end; a click on the title bar expands it; View > Reset layout restores it expanded; the View menu's Sketch Palette entry stays as a backup (it opens a minimized palette and minimizes an open one; ticked while open). A minimized palette stays minimized across a restart, as the other panels keep their layout (departure 37 dropped, Dwayne's decision of 2026-10-22)"),
 ]
 CONFIRM_TEXT = "confirm against Fusion if available, else accept the stated expectation"
@@ -2221,6 +2222,11 @@ def step_14(run: SketchRun) -> None:
     second = coverage(shot3, origin3, run.at(40, 1), run.at(40, 29))
     beyond = [blue_near(shot3, origin3, run.at(x, y), 1) for x, y in ((-8 / ppm, 0), (40 + 8 / ppm, 0), (40, 30 + 8 / ppm))]
     r.check(first >= 0.9 and second >= 0.9 and not any(beyond), f"a 40 mm line from (0, 0) and a vertical 30 mm one from (40, 0) are drawn, nothing past their ends (coverage {first:.2f}, {second:.2f}; past the ends {beyond})")
+    # session 4g fix 6: the start typed at 0,0 joined the sketch origin, so no free-end ring there (4 px beyond
+    # the start, where only a ring is drawn); the vertical line's free end keeps its ring 4 px above it
+    o, top = run.at(0, 0), run.at(40, 30)
+    ring_origin, ring_free = blue_near(shot3, origin3, (o[0] - 4, o[1]), 1), blue_near(shot3, origin3, (top[0], top[1] - 4), 1)
+    r.check(not ring_origin and ring_free, f"the line typed from 0,0 joined the sketch origin: no free-end ring at the origin ({ring_origin}), the ring at the free end (40, 30) ({ring_free})")
     r.note(f"new lines {[e for e in run.entity_ids('line') if e not in lines_before]}, dimensions {list(run.dimensions())} (probe, a note: typed points add no dimension)")
     # Enter on the empty strip repeats Line
     run.click_rect(field)
