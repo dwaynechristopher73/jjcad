@@ -11,7 +11,7 @@ The tables between the `kb:generated` markers come from the app itself (`tools/k
 
 JJ CAD is one main window (`MainWindow`, `jjcad/ui/main_window.py`) laid out after Fusion 360. Its title is the document's name followed by ` - JJ CAD <version>` (`main_window.py:748`); an unsaved document carries a `*` after its name (the `Session.title` the app bar shows, `jjcad/plugins/shell/app_bar.py:54`).
 
-A *region* is one piece of the window that a plugin registers (`register_region`; `04-plugin-api.md` when written); a *slot* is the place a region goes. The nine slots, top to bottom (`jjcad/core/registry.py`, `SLOTS`):
+A *region* is one piece of the window that a plugin registers (`register_region`; [04-plugin-api.md](04-plugin-api.md)); a *slot* is the place a region goes. The nine slots, top to bottom (`jjcad/core/registry.py`, `SLOTS`):
 
 | Slot | What sits there today | Dockable |
 |---|---|---|

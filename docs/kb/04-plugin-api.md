@@ -1,0 +1,300 @@
+# The plugin API
+
+**Who this is for:** anyone adding a command, a tool, a panel or a whole module to JJ CAD, inside the repo or as a separate add-on.
+**Read this when:** you write or change a plugin, or you need to know what each API version added and where it lives.
+
+Back to [INDEX.md](INDEX.md). Related: [01-architecture.md](01-architecture.md) (the layers and the startup), [02-ui-map.md](02-ui-map.md) (where registrations appear on screen), [03-command-reference-a.md](03-command-reference-a.md) section 4 (the sketch tables a sketch plugin extends), [09-testing-and-verification.md](09-testing-and-verification.md) (how tests are written), [10-glossary.md](10-glossary.md).
+
+Everything on this page is **BUILT** at API 1.9.0 unless it says otherwise; the evidence is the API test modules named in section 2. Each claim names its file and line, read at `main @ 55ad577` (2026-10-23). The tables between `kb:generated` markers are written by `python tools/kb_gen.py` from `jjcad.api` itself.
+
+A *plugin* (Fusion and the roadmap also say *add-on*) is a Python package that adds things to JJ CAD: feature types, commands, toolbar buttons, docks, sketch tools, snaps and so on. Every built-in tool is a plugin too: the four in `jjcad/plugins/` (`shell`, `viewer`, `solid`, `sketch`) register through the same `PluginContext` a third party gets (`CLAUDE.md`, rule 2; `jjcad/core/registry.py:1-11`). One difference is recorded in [01-architecture.md](01-architecture.md) section 1: the built-in plugins' helper code also imports `jjcad.core` and `jjcad.ui` directly.
+
+## 1. The version
+
+<!-- kb:generated start:api-version -->
+`jjcad.api.API_VERSION` = `1.9.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+<!-- kb:generated end:api-version -->
+
+**Versioning and deprecation** (`CLAUDE.md`, rule 7; `jjcad/api/__init__.py:132-133`): semantic versioning; anything removed is first deprecated for one major version. Every change so far added something, so every release from 1.0 to 1.9 is a minor version and nothing has been deprecated or removed (a search of `jjcad/` for "deprecat" finds only that docstring line). The loader checks the *major* version only: a plugin whose `api_major` differs from `API_MAJOR` is refused with the reason (`jjcad/core/plugins.py:74-77`; `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused`). There is no minor-version check: a plugin written for 1.9 that loads into a 1.8 build fails when it calls a method that build lacks (read from the code: `load_module`, `plugins.py:69-87`, has no other version test).
+
+## 2. What each version added
+
+From the version history in `jjcad/api/__init__.py:18-130`, which is the canonical list; this table only says where each piece lives and where it was recorded.
+
+| Version | Added (short) | Where in the code | Recorded in | API tests |
+|---|---|---|---|---|
+| 1.0.0 | feature types and commands | `PluginContext.register_feature`, `register_command` (`api/__init__.py:264-300`) | Phase 0 | `tests/unit/test_plugins.py` |
+| 1.1.0 | `Session`; icon, tooltip and shortcut on commands; workspaces, toolbar tabs, panels, panel items, regions, command dialogs | `api/__init__.py:302-349`; `jjcad/core/session.py` | `STATUS.md`, Phase 1 decisions, "Plugin API 1.1.0" | `tests/unit/test_registry_ui.py` |
+| 1.2.0 | view decorations (things drawn inside the 3D view, the ViewCube); `Session.view` | `register_view_decoration` (`api/__init__.py:452-458`) | Phase 1 decisions, "1.2.0" | `tests/unit/test_registry_ui.py`; `tests/ui/test_viewer.py::test_viewcube_is_drawn_top_right_and_click_changes_the_view` |
+| 1.3.0 | a dropdown menu beside a panel button; the viewer's selection filter, thumbnail, benchmark | `add_to_panel(dropdown=)` (`api/__init__.py:319-333`) | Phase 1 decisions, "1.3.0" | `tests/unit/test_registry_ui.py` |
+| 1.4.0 | window-wide shortcuts; toggle commands with a tick; menu-only buttons; close checks | `register_command(checked=)`, `add_to_panel(menu_only=)`, `register_close_check` (lines 351-354) | Phase 1 decisions, "1.4.0" | `tests/ui/test_shortcuts.py`, `test_menu_ticks.py`, `test_unsaved.py` |
+| 1.5.0 | `enabled`, `hidden`, `repeatable`, `dynamic_label` on commands; marking-menu wedges; `Session.last_command` | `register_marking_menu_item` (lines 356-365) | Phase 1 decisions, "1.5.0" | `tests/unit/test_api_1_5.py` |
+| 1.6.0 | sketch mode: `Session.mode`, `active_sketch`, the `mode` event, `contexts()`; contextual toolbar tabs with a finish button; sketch tools; canvas overlays; the context list under the marking menu; `Session.ui.set_status`; `Session.preferences`; `jjcad.api.sketch` | `register_toolbar_tab(context=, finish_command=)` (lines 306-314), `register_sketch_tool` (435-443), `register_canvas_overlay` (445-450) | `STATUS.md`, chunk 1, "API 1.6" (`7c1d590`) | `tests/unit/test_api_1_6.py` |
+| 1.7.0 | the sketch selection; constraint tools by spec; `when=` on context-list entries; Sketch Palette check boxes | `register_sketch_constraint` (lines 367-373), `register_palette_option` (427-433) | `STATUS.md`, chunk 2 build state (`32a71cc`, `5c625f0`) and decisions | `tests/unit/test_api_1_7.py` |
+| 1.8.0 | dimension types; the expression evaluator and parameter commands; the create tools' value boxes (`ToolValueBoxes`, `ValueField`); the sketch axes as references; `SetModelParameterExpression` | `register_sketch_dimension` (lines 375-382); `jjcad.api.sketch` | `STATUS.md`, chunk 3 build state (`37090c1`) and decisions | `tests/unit/test_api_1_8.py` |
+| 1.9.0 | entity types (`EntitySpec`); snap finders; tool sub-types (Feature Options); a count field; command-line aliases; `typed_point` and `prompt()` on sketch tools; renaming a model parameter; a dialog's `button_row`; the sketch origin `ORIGIN` (schema 5) | `register_sketch_entity` (lines 384-390), `register_snap` (392-407), `register_tool_subtype` (409-417), `register_command_alias` (419-425); `register_command_dialog`'s `button_row` (341-349) | `STATUS.md`, chunk 4 build state (`31d7744`, `be5fbce`, `403988f`, item 13) and decisions (session 4f fix 1, session 4g fix 6) | `tests/unit/test_api_1_9.py` |
+
+## 3. The names a plugin may import
+
+`jjcad.api` is headless (no Qt). A plugin that builds widgets also imports `jjcad.api.ui`; a sketch plugin imports `jjcad.api.sketch`. Nothing else is promised to stay stable (`jjcad/api/__init__.py:1-16`).
+
+### 3.1 `jjcad.api`
+
+<!-- kb:generated start:api-exports -->
+| Name | Kind | Defined in | First docstring line |
+|---|---|---|---|
+| `API_VERSION` | str | `jjcad.api` |  |
+| `API_MAJOR` | int | `jjcad.api` |  |
+| `Plugin` | class | `jjcad.api` | Base class for plugins. Override ``activate``; ``deactivate`` is optional. |
+| `PluginContext` | class | `jjcad.api` | Handed to ``Plugin.activate``; records ownership of every registration. |
+| `Feature` | class | `jjcad.core.document` | One step in the history. Subclasses are registered through the plugin API. |
+| `RegenContext` | class | `jjcad.core.document` | What a feature sees while executing. |
+| `RegenError` | class | `jjcad.core.document` |  |
+| `Document` | class | `jjcad.core.document` |  |
+| `Body` | class | `jjcad.core.document` |  |
+| `Command` | class | `jjcad.core.commands` |  |
+| `UndoStack` | class | `jjcad.core.commands` |  |
+| `AddFeature` | class | `jjcad.core.commands` |  |
+| `RemoveFeature` | class | `jjcad.core.commands` |  |
+| `SetParameter` | class | `jjcad.core.commands` | Set (or create) a named document parameter to a number in millimetres (the Phase 0 path; ``SetParameterExpression`` takes text). |
+| `SetParameterExpression` | class | `jjcad.core.commands` | Set (or create) a user parameter from text: a value, a unit, an expression over other parameters and dimensions (reference 10.4). Refused, before anything changes, for a bad name, an expression that does not read, an unknown name, a cycle or a unit mismatch. |
+| `SetModelParameterExpression` | class | `jjcad.core.commands` | Give a sketch dimension a new expression or comment from the Parameters table (reference 10.5), with no sketch open or with one open: the feature's params change and the document regenerates. Refused before anything changes for a driven dimension, an expression that does not read, an unknown name, a cycle or a unit mismatch, and after the regeneration when the sketch cannot be solved with the value. |
+| `RenameParameter` | class | `jjcad.core.commands` | Rename a user parameter or a model parameter (a sketch dimension: its name changes, its ID stays, chunk 4 item 14); every expression that uses it follows (reference 10.5). A name already used by a parameter or a dimension, or one that cannot be used in an expression, is refused in plain English before anything changes. |
+| `DeleteParameter` | class | `jjcad.core.commands` | Delete a user parameter; refused while any expression uses it. |
+| `ModelParameter` | class | `jjcad.core.parameters` | A sketch dimension seen as a parameter (reference 10.5, Model Parameters). |
+| `ParameterTable` | class | `jjcad.core.parameters` | ``dict`` of parameter records that accepts bare numbers on assignment. |
+| `ExpressionError` | class | `jjcad.core.expressions` | A plain-English reason an expression cannot be read or evaluated. |
+| `Quantity` | class | `jjcad.core.expressions` |  |
+| `EXPRESSION_FUNCTIONS` | dict | `jjcad.core.expressions` |  |
+| `evaluate_expression` | function | `jjcad.core.expressions` | Evaluate ``text`` (or an already parsed tree). ``names`` gives the value of a parameter or dimension by name and raises ``KeyError`` for an unknown one. A plain number that meets a length is read in ``default_unit``; the result's kind says what came out. |
+| `SetFeatureParams` | class | `jjcad.core.commands` |  |
+| `SetSuppressed` | class | `jjcad.core.commands` |  |
+| `Session` | class | `jjcad.core.session` |  |
+| `CommandSpec` | class | `jjcad.core.registry` |  |
+| `WorkspaceSpec` | class | `jjcad.core.registry` |  |
+| `ToolbarTabSpec` | class | `jjcad.core.registry` | A toolbar tab of a workspace. A tab with a ``context`` (API 1.6) is a contextual tab: it is shown alone, in place of the workspace's tabs, while ``Session.mode`` equals that context (the Sketch tab). |
+| `PanelSpec` | class | `jjcad.core.registry` |  |
+| `PanelItemSpec` | class | `jjcad.core.registry` | A command button in a panel. ``dropdown`` lists command IDs shown in a menu under an arrow beside the button (Save / Save As, as in Fusion); the button itself still runs ``command_id``. With ``menu_only`` the whole button opens the menu and ``command_id`` only lends its label and icon (the View menu; API 1.4). |
+| `RegionSpec` | class | `jjcad.core.registry` | A UI region. ``factory(session, parent) -> widget``. |
+| `CommandDialogSpec` | class | `jjcad.core.registry` | A right-docked command dialog. ``factory(session, parent) -> widget``. |
+| `CommandAliasSpec` | class | `jjcad.core.registry` | A command line alias (API 1.9): typing ``alias`` (any case) in the command line runs ``command_id``. |
+| `CloseCheckSpec` | class | `jjcad.core.registry` | Asked before the main window closes: ``callback(session) -> bool``; False keeps the window open (the unsaved-changes prompt; API 1.4). |
+| `MarkingMenuItemSpec` | class | `jjcad.core.registry` | A command in one wedge of the right-click marking menu (API 1.5), or in the context list under the ring (``direction`` ``"list"``, API 1.6). ``direction`` is one of ``MARKING_MENU_DIRECTIONS``; a later registration for the same wedge replaces the earlier one. ``context`` (API 1.6) makes the entry apply only while that context is active (``Session.contexts()``: the mode, ``"sketch"``, plus ``"sketch_command"`` while a sketch tool runs); a context entry overrides the default wedge. |
+| `MARKING_MENU_DIRECTIONS` | tuple | `jjcad.core.registry` |  |
+| `MARKING_MENU_LIST` | str | `jjcad.core.registry` |  |
+| `SketchToolSpec` | class | `jjcad.core.registry` | A sketch tool (API 1.6): an interaction handler bound to a command. When ``command_id`` runs in sketch mode the host installs ``handler_factory(session, editor)`` on the canvas. ``repeats`` is the create-tool persistence rule (the tool stays active for the next entity until Esc or Enter). |
+| `SketchConstraintSpec` | class | `jjcad.core.registry` | A constraint tool (API 1.7): the core ``ConstraintSpec`` (picks, validation, badge) under its type, with the command that runs it. |
+| `SketchDimensionSpec` | class | `jjcad.core.registry` | A dimension type (API 1.8): the core ``DimensionSpec`` (its drawing, its anchor, its unit) under its type name. |
+| `SketchEntitySpec` | class | `jjcad.core.registry` | A sketch entity type (API 1.9): the core ``EntitySpec`` (its points, its solver mapping, its polyline, its edge) under its type name. |
+| `SnapSpec` | class | `jjcad.core.registry` | A snap finder (API 1.9): ``finder`` is a ``jjcad.core.sketch.snaps.SnapFinder`` (its function, its precedence group, its order in the group). |
+| `ToolSubtypeSpec` | class | `jjcad.core.registry` | A sketch tool's place in a sub-type group (API 1.9): the tools of one group ("rectangle", "circle", "arc") are the Create panel's dropdown and the palette's Feature Options while one of them runs (reference 2.1). |
+| `PaletteOptionSpec` | class | `jjcad.core.registry` | A check box in the Sketch Palette (API 1.7): ``getter(session) -> bool`` reads it, ``setter(session, value)`` applies it; the host draws the boxes in ``order`` while a sketch is open. |
+| `CanvasOverlaySpec` | class | `jjcad.core.registry` | A screen-space painter over the canvas (API 1.6): ``painter_factory(session, canvas) -> object`` with ``paint(painter)`` (a ``QPainter`` on the overlay widget, logical pixels) and optional ``teardown()``. Painted in ``order`` whenever the canvas paints a frame. |
+| `Preferences` | class | `jjcad.core.preferences` |  |
+| `ViewDecorationSpec` | class | `jjcad.core.registry` | Something drawn inside the 3D view rather than as a Qt widget (the ViewCube, a grid, a trihedron). ``factory(session, scene) -> object``; the object may offer ``teardown()``. Built by the canvas when its scene starts, in ``order``. |
+| `SLOTS` | tuple | `jjcad.core.registry` |  |
+| `OpResult` | class | `jjcad.kernel.shapes` |  |
+| `shapes` | module | `jjcad.api` |  |
+| `validate` | function | `jjcad.kernel.validate` | Return a valid version of ``shape`` or raise ``InvalidGeometryError``. |
+| `InvalidGeometryError` | class | `jjcad.kernel.validate` | Raised when a shape fails validation even after healing. |
+| `Unit` | class | `jjcad.core.units` |  |
+| `to_mm` | function | `jjcad.core.units` | Convert a length expressed in ``unit`` to millimetres. |
+| `from_mm` | function | `jjcad.core.units` | Convert a length in millimetres to ``unit``. |
+| `format_length` | function | `jjcad.core.units` | Format a stored length for display, e.g. ``"25.4 mm"`` or ``"1.000 in"``. |
+| `parse_length` | function | `jjcad.core.units` | Parse user text such as ``"1.5 in"``, ``"12mm"`` or ``"3"`` into millimetres. |
+<!-- kb:generated end:api-exports -->
+
+### 3.2 `PluginContext` and `Plugin`
+
+`activate(ctx)` receives a `PluginContext`; every `register_...` call records the plugin's name as the owner, which is how unloading removes exactly what the plugin added (`jjcad/api/__init__.py:257-262`; `jjcad/core/registry.py:690-702`). The full docstrings are in `api/__init__.py:257-472`; this table has the first line of each.
+
+<!-- kb:generated start:plugin-context -->
+| Method | Signature | First docstring line |
+|---|---|---|
+| `PluginContext.add_to_panel` | `(self, panel_id: 'str', command_id: 'str', order: 'int' = 0, dropdown: 'tuple[str, ...] \| list[str]' = (), menu_only: 'bool' = False) -> 'None'` | Place a command button in a panel. ``dropdown`` lists commands offered in a menu under an arrow beside the button (API 1.3). With ``menu_only`` the button only opens that menu and ``command_id`` lends its label and icon (API 1.4). |
+| `PluginContext.register_canvas_overlay` | `(self, overlay_id: 'str', painter_factory: 'Callable[..., Any]', order: 'int' = 0) -> 'None'` | Paint screen-space graphics over the canvas (API 1.6): the host calls ``painter_factory(session, canvas)`` once and then ``paint(qpainter)`` on the result whenever the canvas paints a frame (logical pixels of the canvas); ``teardown()`` is optional. |
+| `PluginContext.register_close_check` | `(self, callback: 'Callable[..., bool]') -> 'None'` | Ask ``callback(session)`` before the main window closes; return False to keep it open (the unsaved-changes prompt; API 1.4). |
+| `PluginContext.register_command` | `(self, command_id: 'str', label: 'str', callback: 'Callable[..., Any]', category: 'str' = 'General', icon: 'str' = '', tooltip: 'str' = '', shortcut: 'str' = '', checked: 'Callable[..., bool] \| None' = None, enabled: 'Callable[..., Any] \| None' = None, hidden: 'bool' = False, repeatable: 'bool' = True, dynamic_label: 'Callable[..., str] \| None' = None) -> 'None'` | ``shortcut`` is Qt key sequence text ("Ctrl+S", "F6"); the host binds it window-wide. ``checked(session) -> bool`` marks a toggle command's menu entry with a check (API 1.4). |
+| `PluginContext.register_command_alias` | `(self, alias: 'str', command_id: 'str') -> 'None'` | A command line alias (API 1.9): typing ``alias`` (letters, then letters or digits; any case) in the command line runs ``command_id`` as its button would. |
+| `PluginContext.register_command_dialog` | `(self, command_id: 'str', factory: 'Callable[..., Any]') -> 'None'` | Attach a right-docked dialog to a command. ``factory(session, parent)`` returns a widget. |
+| `PluginContext.register_feature` | `(self, feature_cls: 'type[Feature]') -> 'None'` | (no docstring) |
+| `PluginContext.register_marking_menu_item` | `(self, direction: 'str', command_id: 'str', context: 'str' = '', when: 'Callable[..., bool] \| None' = None) -> 'None'` | Put a command in one wedge of the right-click marking menu (API 1.5). ``direction`` is a compass point from ``MARKING_MENU_DIRECTIONS`` ("n", "ne", "e", "se", "s", "sw", "w", "nw"), or ``"list"`` for the context list under the ring (API 1.6); the command's ``enabled`` callback greys the entry when it does not apply. With ``context`` (API 1.6: "sketch", "sketch_command") the entry applies only while that context is active and overrides the default wedge. ``when(session) -> bool`` (API 1.7) leaves a list entry out while it returns False. |
+| `PluginContext.register_palette_option` | `(self, option_id: 'str', label: 'str', getter: 'Callable[..., bool]', setter: 'Callable[..., Any]', order: 'int' = 0, tooltip: 'str' = '') -> 'None'` | A check box in the Sketch Palette (API 1.7): ``getter(session) -> bool`` gives its state, ``setter(session, value)`` applies a click; drawn in ``order`` while a sketch is open. A sketch option is kept in ``Session.active_sketch.option(key)`` / ``set_option(key, value)`` and saved with the sketch. |
+| `PluginContext.register_panel` | `(self, panel_id: 'str', label: 'str', tab: 'str', order: 'int' = 0) -> 'None'` | (no docstring) |
+| `PluginContext.register_region` | `(self, region_id: 'str', slot: 'str', factory: 'Callable[..., Any]', label: 'str' = '', order: 'int' = 0) -> 'None'` | Add a UI region. ``slot`` is one of ``SLOTS``; ``factory(session, parent)`` returns a widget. |
+| `PluginContext.register_sketch_constraint` | `(self, type_name: 'str', spec: 'Any', command_id: 'str') -> 'None'` | Register a constraint tool's rules (API 1.7): ``spec`` is a ``jjcad.api.sketch.ConstraintSpec`` (the kinds accepted at each pick, validation, the move made before the solve, the badge pictogram); ``command_id`` is the command that starts the tool, bound to its interaction with ``register_sketch_tool``. |
+| `PluginContext.register_sketch_dimension` | `(self, type_name: 'str', spec: 'Any') -> 'None'` | Register a dimension type (API 1.8): ``spec`` is a ``jjcad.api.sketch.DimensionSpec`` (``layout(sketch, dimension, project)`` gives the drawing in canvas pixels, ``anchor(sketch, dimension)`` the sketch point the text offset hangs from, ``unit`` is ``"mm"`` or ``"deg"``). The overlay painter and the Dimension tool look a dimension's type up here. |
+| `PluginContext.register_sketch_entity` | `(self, type_name: 'str', spec: 'Any') -> 'None'` | Register a sketch entity type (API 1.9): ``spec`` is a ``jjcad.api.sketch.EntitySpec`` whose ``type`` is ``type_name``. The sketch model, the solver, picking, box selection, dragging, messages and the sketch's OCCT edges look the type up through it; a file holding a type nobody registered is refused in plain English. |
+| `PluginContext.register_sketch_tool` | `(self, tool_id: 'str', command_id: 'str', handler_factory: 'Callable[..., Any]', repeats: 'bool' = True) -> 'None'` | Bind an interaction handler to a command (API 1.6). When the command runs in sketch mode the host installs ``handler_factory(session, editor)`` on the canvas; the handler gets ``press``, ``move``, ``release``, ``double_click``, ``escape`` and ``enter`` calls (see ``jjcad.ui.viewer.ViewerWidget.set_interaction``). ``repeats`` keeps the tool active for the next entity until Esc or Enter (the create-tool rule); a one-shot tool ends after one entity. |
+| `PluginContext.register_snap` | `(self, snap_id: 'str', finder: 'Callable[..., Any]', group: 'str' = 'object', order: 'int' = 100) -> 'None'` | Register a snap finder (API 1.9): ``finder(context, query)`` returns the ``Snap`` candidates (or one, or None) for a cursor position, ``context`` being the sketch's per-commit tables (``SnapContext``) and ``query`` the cursor in sketch millimetres with the scale, Ctrl and Shift and what the tool knows (``SnapQuery``). ``group`` is "object", "tracking" or "grid": an object snap wins over tracking, tracking over the grid; ``order`` sorts the group. A finder registered under a built-in's ID replaces it while its plugin is loaded, whichever of the two loads first; two add-ons under one ID are refused. |
+| `PluginContext.register_tool_subtype` | `(self, group: 'str', tool_id: 'str', label: 'str', order: 'int' = 0) -> 'None'` | Put a sketch tool (``register_sketch_tool``) in a sub-type group (API 1.9): while any tool of ``group`` runs, the Sketch Palette's Feature Options list the group's tools by ``label`` in ``order`` and choosing one starts it in place of the running one (the picks so far are dropped; departure 15). |
+| `PluginContext.register_toolbar_tab` | `(self, tab_id: 'str', label: 'str', workspace: 'str', order: 'int' = 0, context: 'str' = '', finish_command: 'str' = '') -> 'None'` | A toolbar tab. With ``context`` (API 1.6) the tab is contextual: shown alone while ``Session.mode`` equals it, with ``finish_command`` as a button in the accent colour at its right end (Finish Sketch). |
+| `PluginContext.register_view_decoration` | `(self, decoration_id: 'str', factory: 'Callable[..., Any]', order: 'int' = 0) -> 'None'` | Draw something inside the 3D view (API 1.2). ``factory(session, scene)`` is called when the canvas starts its scene and receives the viewer's ``Scene``; it returns an object that may offer ``teardown()``. |
+| `PluginContext.register_workspace` | `(self, workspace_id: 'str', label: 'str', enabled: 'bool' = True, order: 'int' = 0) -> 'None'` | (no docstring) |
+| `Plugin.activate` | `(self, ctx: 'PluginContext') -> 'None'` | (no docstring) |
+| `Plugin.deactivate` | `(self, ctx: 'PluginContext') -> 'None'` | (no docstring) |
+
+`Plugin` class attributes: `name`, `version`, `api_major`.
+<!-- kb:generated end:plugin-context -->
+
+### 3.3 What can be registered
+
+Each `register_...` call stores one of these frozen records in the registry. The registry holds strings and callables only and never imports Qt; the UI reads it and builds the widgets (`jjcad/core/registry.py:8-10`).
+
+<!-- kb:generated start:registry-kinds -->
+| Spec | Fields | First docstring line |
+|---|---|---|
+| `CanvasOverlaySpec` | `id`, `painter_factory`, `owner`, `order` | A screen-space painter over the canvas (API 1.6): ``painter_factory(session, canvas) -> object`` with ``paint(painter)`` (a ``QPainter`` on the overlay widget, logical pixels) and optional ``teardown()``. Painted in ``order`` whenever the canvas paints a frame. |
+| `CloseCheckSpec` | `callback`, `owner` | Asked before the main window closes: ``callback(session) -> bool``; False keeps the window open (the unsaved-changes prompt; API 1.4). |
+| `CommandAliasSpec` | `alias`, `command_id`, `owner` | A command line alias (API 1.9): typing ``alias`` (any case) in the command line runs ``command_id``. |
+| `CommandDialogSpec` | `command_id`, `factory`, `owner` | A right-docked command dialog. ``factory(session, parent) -> widget``. |
+| `CommandSpec` | `id`, `label`, `callback`, `category`, `owner`, `icon`, `tooltip`, `shortcut`, `checked`, `enabled`, `hidden`, `repeatable`, `dynamic_label` | (no docstring; the fields say it) |
+| `MarkingMenuItemSpec` | `direction`, `command_id`, `owner`, `context`, `when` | A command in one wedge of the right-click marking menu (API 1.5), or in the context list under the ring (``direction`` ``"list"``, API 1.6). ``direction`` is one of ``MARKING_MENU_DIRECTIONS``; a later registration for the same wedge replaces the earlier one. ``context`` (API 1.6) makes the entry apply only while that context is active (``Session.contexts()``: the mode, ``"sketch"``, plus ``"sketch_command"`` while a sketch tool runs); a context entry overrides the default wedge. |
+| `PaletteOptionSpec` | `id`, `label`, `getter`, `setter`, `owner`, `order`, `tooltip` | A check box in the Sketch Palette (API 1.7): ``getter(session) -> bool`` reads it, ``setter(session, value)`` applies it; the host draws the boxes in ``order`` while a sketch is open. |
+| `PanelItemSpec` | `panel`, `command_id`, `owner`, `order`, `dropdown`, `menu_only` | A command button in a panel. ``dropdown`` lists command IDs shown in a menu under an arrow beside the button (Save / Save As, as in Fusion); the button itself still runs ``command_id``. With ``menu_only`` the whole button opens the menu and ``command_id`` only lends its label and icon (the View menu; API 1.4). |
+| `PanelSpec` | `id`, `label`, `tab`, `owner`, `order` | (no docstring; the fields say it) |
+| `RegionSpec` | `id`, `slot`, `factory`, `label`, `owner`, `order` | A UI region. ``factory(session, parent) -> widget``. |
+| `SketchConstraintSpec` | `type`, `spec`, `command_id`, `owner` | A constraint tool (API 1.7): the core ``ConstraintSpec`` (picks, validation, badge) under its type, with the command that runs it. |
+| `SketchDimensionSpec` | `type`, `spec`, `owner` | A dimension type (API 1.8): the core ``DimensionSpec`` (its drawing, its anchor, its unit) under its type name. |
+| `SketchEntitySpec` | `type`, `spec`, `owner` | A sketch entity type (API 1.9): the core ``EntitySpec`` (its points, its solver mapping, its polyline, its edge) under its type name. |
+| `SketchToolSpec` | `tool_id`, `command_id`, `handler_factory`, `repeats`, `owner` | A sketch tool (API 1.6): an interaction handler bound to a command. When ``command_id`` runs in sketch mode the host installs ``handler_factory(session, editor)`` on the canvas. ``repeats`` is the create-tool persistence rule (the tool stays active for the next entity until Esc or Enter). |
+| `SnapSpec` | `id`, `finder`, `owner` | A snap finder (API 1.9): ``finder`` is a ``jjcad.core.sketch.snaps.SnapFinder`` (its function, its precedence group, its order in the group). |
+| `ToolSubtypeSpec` | `tool_id`, `group`, `label`, `owner`, `order` | A sketch tool's place in a sub-type group (API 1.9): the tools of one group ("rectangle", "circle", "arc") are the Create panel's dropdown and the palette's Feature Options while one of them runs (reference 2.1). |
+| `ToolbarTabSpec` | `id`, `label`, `workspace`, `owner`, `order`, `context`, `finish_command` | A toolbar tab of a workspace. A tab with a ``context`` (API 1.6) is a contextual tab: it is shown alone, in place of the workspace's tabs, while ``Session.mode`` equals that context (the Sketch tab). |
+| `ViewDecorationSpec` | `id`, `factory`, `owner`, `order` | Something drawn inside the 3D view rather than as a Qt widget (the ViewCube, a grid, a trihedron). ``factory(session, scene) -> object``; the object may offer ``teardown()``. Built by the canvas when its scene starts, in ``order``. |
+| `WorkspaceSpec` | `id`, `label`, `owner`, `enabled`, `order` | (no docstring; the fields say it) |
+<!-- kb:generated end:registry-kinds -->
+
+### 3.4 `jjcad.api.ui` (Qt-facing)
+
+`jjcad/api/ui.py:1-22`: `Region` (a widget base that holds the session, subscribes to its events and tears down when the host rebuilds, `jjcad/ui/region.py:1-30`; any `QWidget` will do), `CommandButton` (a toolbar button bound to a command, with an optional dropdown or menu-only mode, lines 59-137), `icon` and `pixmap` (the bundled Tabler icons by name), `theme` (the colours), `run_safely` (invoke a command so a failure becomes a dialog and a "not available" reason goes to the status bar, never a crash, lines 42-56) and `set_check_mark` (the tick on a toggle's menu entry, lines 29-39).
+
+### 3.5 `jjcad.api.sketch`
+
+`jjcad/api/sketch.py:1-46`: the sketch model (`Sketch`, `Line`, `Arc`, `Circle`, `Point`, `Constraint`, `Dimension`, `SketchPlane`, `SketchResult`, `ORIGIN`), `solve_sketch` and `SolveReport`, the editor (`SketchEditor`, `EditSketch`), the specs a sketch plugin registers (`ConstraintSpec`, `DimensionSpec`, `EntitySpec`), picking (`pick`, `hit_test`, `box_select`), the snap types (`Snap`, `SnapQuery`, `SnapContext`, `find_snap`) and the value boxes (`ToolValueBoxes`, `ValueField`). No Qt. What the built-in sketch tools register through it is listed in [03-command-reference-a.md](03-command-reference-a.md) section 4.
+
+## 4. Where plugins come from and how they load
+
+`jjcad/core/plugins.py:1-12` and `63-159`. At startup the app calls `plugin_manager.load_all(<app data>/plugins)` (`jjcad/ui/app.py:73`), which loads, in this order:
+
+1. **Built-in packages** under `jjcad.plugins`, in name order: `shell`, `sketch`, `solid`, `viewer` (`discover_builtin`, `plugins.py:124-132`).
+2. **The user folder**: every `<app data>\plugins\<name>\__init__.py` (on Windows `%LOCALAPPDATA%\JJCAD\plugins\...`, `jjcad/core/logging_setup.py:32-41, 56-59`), imported as the module `jjcad_user_plugin_<name>` (`discover_user`, `load_path`, `plugins.py:92-106, 134-139`).
+3. **Installed packages** that declare an entry point in the `jjcad.plugins` group (`discover_entry_points`, lines 141-145). JJ CAD's own `pyproject.toml:34-35` declares the group with no entries; an add-on package declares `[project.entry-points."jjcad.plugins"]` with `name = "package.module"` in its own `pyproject.toml`.
+
+Loading one plugin (`load_module`, `plugins.py:69-87`): find the module's `PLUGIN` instance or its one `Plugin` subclass (two or none is refused, lines 46-60); use its `name`, or the module name when it has none; refuse a second plugin of the same name; check the API major version; call `activate(ctx)`. If `activate` raises, everything the plugin registered so far is removed and the load fails (lines 80-83; `test_plugins.py::test_failed_activation_rolls_back_registrations`). A plugin that fails to load is logged and skipped; the app carries on (`_try`, lines 154-159; `test_plugins.py::test_user_folder_discovery` loads a good plugin beside a broken one). Two plugins registering the same command ID is refused (`test_plugins.py::test_duplicate_command_from_another_plugin_is_refused`).
+
+Unloading (`unload`, lines 108-117) calls `deactivate(ctx)`, then strips every registration the plugin owns, even if `deactivate` raised. The window rebuilds when the registry changes (`jjcad/ui/main_window.py:1-7`). Today nothing in the app unloads a plugin (a search of `jjcad/` finds `unload` called only by `unload_all`, `plugins.py:119-121`); the tests do.
+
+## 5. Writing a plugin
+
+### 5.1 The smallest plugin, run in this session
+
+Written for this page and run on Dwayne's PC on 2026-10-23 (in the session's scratchpad, not in the repo). The plugin, saved as `plugins\hello\__init__.py` inside a test folder:
+
+```python
+"""A minimal JJ CAD plugin: one command and a command-line alias."""
+
+from jjcad.api import Plugin
+
+
+def say_hello(session):
+    return f"Hello from a plugin; the open document has {len(session.document.features)} features"
+
+
+class HelloPlugin(Plugin):
+    name = "hello"
+    version = "0.1.0"
+
+    def activate(self, ctx):
+        ctx.register_command("hello.say", "Say hello", say_hello, category="Examples", tooltip="Says hello")
+        ctx.register_command_alias("HI", "hello.say")
+```
+
+A script that loads that folder the way the app loads the user folder, runs the command as a button would and unloads it:
+
+```python
+import sys
+from pathlib import Path
+
+from jjcad.core.plugins import PluginManager
+from jjcad.core.registry import Registry
+from jjcad.core.session import Session
+
+registry = Registry()
+manager = PluginManager(registry)
+loaded = manager.discover_user(Path(sys.argv[1]))
+print("loaded:", [(p.name, p.plugin.version, p.source) for p in loaded])
+session = Session(registry)
+print("invoke:", session.invoke("hello.say"))
+print("aliases:", registry.command_aliases())
+manager.unload("hello")
+print("owners after unload:", registry.owners())
+```
+
+Its output (`.venv\Scripts\python.exe load_hello.py <the folder>`, with `JJCAD_DATA_DIR` pointed at a scratch folder):
+
+```text
+loaded: [('hello', '0.1.0', 'user')]
+invoke: Hello from a plugin; the open document has 0 features
+aliases: {'HI': 'hello.say'}
+owners after unload: set()
+```
+
+To use it in the app, copy the `hello` folder into `%LOCALAPPDATA%\JJCAD\plugins\` and start JJ CAD: the command is found by the S search and by typing `HI` in the command line (View > Command line). It has no toolbar button: placing one takes `ctx.add_to_panel("<panel id>", "hello.say")` with a panel ID from [02-ui-map.md](02-ui-map.md) section 3.
+
+### 5.2 A feature type: the built-in solid plugin
+
+Copied from `jjcad/plugins/solid/features.py:8-23`. A feature reads its `params`, resolves a parameter name to millimetres through the context, builds geometry with the kernel wrappers (which validate it) and hands the result to the context, which names its faces:
+
+```python
+class BoxFeature(Feature):
+    """Axis-aligned box at the origin.
+
+    params: ``length`` (X), ``width`` (Y), ``height`` (Z); each a number in mm
+    or the name of a document parameter.
+    """
+
+    type_name = "Box"
+
+    def execute(self, ctx: RegenContext) -> None:
+        result = shapes.make_box(
+            ctx.resolve(self.params["length"]),
+            ctx.resolve(self.params["width"]),
+            ctx.resolve(self.params["height"]),
+        )
+        ctx.new_body(self, result)
+```
+
+And its registration, copied from `jjcad/plugins/solid/__init__.py:23-31`. A command that changes the document pushes an undoable command (`AddFeature`), never edits the list directly (rule 8):
+
+```python
+class SolidPlugin(Plugin):
+    name = "solid"
+    version = "0.1.0"
+
+    def activate(self, ctx: PluginContext) -> None:
+        ctx.register_feature(BoxFeature)
+        ctx.register_feature(FilletFeature)
+        ctx.register_command("solid.box", "Box", add_box, category="Create")
+        ctx.register_command("solid.fillet", "Fillet", add_fillet, category="Modify")
+```
+
+`solid.box` and `solid.fillet` keep programmatic signatures (a document, an undo stack and sizes) and have no toolbar button until Phase 4 gives them dialogs (`STATUS.md`, Phase 1 decisions, "UI-invoked commands take the `Session`"). A command meant for a button, a key or the marking menu takes the `Session` as its only argument (`jjcad/core/session.py:3-6, 84-98`).
+
+### 5.3 The rules a plugin keeps
+
+From `CLAUDE.md` and the API docstrings:
+
+- Import only `jjcad.api`, `jjcad.api.ui` and `jjcad.api.sketch` (section 3). If something is missing, the API is extended, with a version bump and an entry in the history (`api/__init__.py:3-5`).
+- Change the document only through undoable commands pushed with `Session.push` (rule 8; [01-architecture.md](01-architecture.md) section 8).
+- Never put Qt in headless code; a region or dialog factory is called as `factory(session, parent)` and returns a widget (`api/__init__.py:14-16`).
+- Anything drawn over the canvas is an ordinary Qt widget or a canvas overlay painter, never a native window (`CLAUDE.md`, standing rules).
+- Every feature has a reachable on-screen control and every error message is plain English (`CLAUDE.md`, standing rules).
+
+## 6. Testing a plugin
+
+- **Headless**: build a fresh `Registry`, load the plugin with a `PluginManager`, call its commands and read the registry, then unload and check `registry.owners()` is empty. The worked example is `tests/unit/test_plugins.py:12-64`: its `SAMPLE_PLUGIN` registers a feature type and a command, and `test_load_register_run_unload` loads, runs, unloads and checks nothing is left. The API version tests (`tests/unit/test_api_1_5.py` to `test_api_1_9.py`) show each later registration kind, for example `test_api_1_9.py::test_register_snap_replaces_a_built_in_finder_while_loaded_and_refuses_an_unknown_group` and `test_register_command_alias_in_any_case_and_an_unknown_aliass_plain_message`.
+- **With the window**: the UI fixtures load the built-in plugins into the global registry and build the real window (`tests/ui/conftest.py:41-80`; the sketch tests add the sketch plugin, `tests/ui/sketch/conftest.py:38-46`). A UI test drives real mouse and key input and judges the result on screen pixels ([09-testing-and-verification.md](09-testing-and-verification.md)).
+- Every new test is seen failing first, with the feature stubbed out, and the commit message says so (`CLAUDE.md`, working rules).
+
+> **PLANNED: Phase 14** (`ROADMAP.md`, "Phase 14: Add-on kit, installer, and updates"): public API documentation, a plugin template, an Add-on Manager to install, update and remove third-party add-ons, and running CadQuery and build123d scripts; its pass criterion is a sample third-party add-on that installs, updates and uninstalls cleanly. The parity backlog's Phase 14 rows are A1 (a Preferences dialog) and A2 (toolbar customization: Pin to Toolbar, reorder, reset) (`docs/research/fusion-parity-backlog.md`, "Phase 14: preferences and add-ons"). None of this exists today: a plugin is installed by copying its folder or with pip, and there is no screen that lists, loads or unloads plugins.
