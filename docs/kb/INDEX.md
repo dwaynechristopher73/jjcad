@@ -3,7 +3,7 @@
 **Who this is for:** Dwayne, future Claude Code sessions and the Project review chat.
 **Read this when:** you start any work on JJ CAD, before opening the file for your task.
 
-Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusion-parity.md](08-fusion-parity.md), the generator `tools/kb_gen.py` and its test; pass 2 wrote [02-ui-map.md](02-ui-map.md) and the command reference in two parts; pass 3 wrote the architecture, plugin API, scripts, testing and glossary files; the files still listed as planned below are not written yet.
+Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusion-parity.md](08-fusion-parity.md), the generator `tools/kb_gen.py` and its test; pass 2 wrote [02-ui-map.md](02-ui-map.md) and the command reference in two parts; pass 3 wrote the architecture, plugin API, scripts, testing and glossary files; pass 4 wrote the two user-manual parts and `UPDATE.md`; the file still listed as planned below is not written yet.
 
 ## How to use this KB
 
@@ -26,13 +26,13 @@ Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusio
 | [03-command-reference-b.md](03-command-reference-b.md) | the sketch commands: what each tool draws, snaps to and writes, with its evidence, then one generated entry per command | pass 2 |
 | [04-plugin-api.md](04-plugin-api.md) | the plugin API 1.0 to 1.9, how to write, load and test a plugin | pass 3 |
 | [05-scripts-and-tools.md](05-scripts-and-tools.md) | every script: the hands-on check, the spikes, the sample-file makers, the generator, the CI workflow | pass 3 |
-| `06-user-manual-a.md` | Beginner: starting the app, navigating, a first sketch, save and open | planned, pass 4 |
-| `06-user-manual-b.md` | Intermediate: constraints, dimensions, expressions and parameters, every sketch tool, the command line | planned, pass 4 |
+| [06-user-manual-a.md](06-user-manual-a.md) | Beginner: starting the app, finding your way round the window, navigating, selecting, a first sketch, save and open, getting unstuck | pass 4 |
+| [06-user-manual-b.md](06-user-manual-b.md) | Intermediate: reading the sketch screen, constraints, dimensions, typed values, expressions and parameters, every sketch tool, construction geometry, the palette, the command line, the keys | pass 4 |
 | `07-tricky-code-solutions.md` | the proven-solutions library: one entry per problem that took more than one commit or a red run | planned, pass 5 (may split into -a and -b) |
 | [08-fusion-parity.md](08-fusion-parity.md) | every built command against its Fusion equivalent, with the label; links to the reference, the departures and the backlog | pass 1 |
 | [09-testing-and-verification.md](09-testing-and-verification.md) | the test suite, the Windows Actions run, the 1024x728 rule, fail-first stubs, the hands-on scripts, reading a REPORT.md | pass 3 |
 | [10-glossary.md](10-glossary.md) | plain-words definitions of every CAD and JJ CAD term used in the KB | pass 3 |
-| `UPDATE.md` | the routine at every chunk close-out that keeps the KB accurate | planned, pass 4 |
+| [UPDATE.md](UPDATE.md) | the routine at every chunk close-out that keeps the KB accurate: regenerate, update the hand-written sections, re-check the `file:line` citations with `kb_gen --refs`, bump "Last verified", run the checks | pass 4 |
 | [HANDOFF.md](HANDOFF.md) | the state between passes: what is done, the next file and its sources, open questions; deleted when the KB is complete | pass 1 |
 
 ## Where the sources are
