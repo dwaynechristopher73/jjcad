@@ -66,7 +66,7 @@ The window is one piece, with these parts from top to bottom ([02-ui-map.md](02-
 | Command panel | the right column | a command's dialog while one is open (Text, the shortcut list); "No active command" otherwise |
 | Sketch Palette | the right column, while a sketch is open | the sketch's options (Linetype, Look At, the Show check boxes) and the running tool's variants |
 | Timeline | the strip at the bottom | one marker per feature in the order they were made; the play buttons are disabled until Phase 4 |
-| Status bar | the bottom edge | messages at the left; at the right the selection ("1 face selected"), the sketch's state while one is open, and the renderer |
+| Status bar | the bottom edge | messages at the left; at the right the selection ("1 face selected"), the renderer and, while a sketch is open, the sketch's state at the far right |
 
 The Browser, the Command panel, the Sketch Palette, Change Parameters, the command line and the Timeline are **docks**: panels with a title bar that can be dragged to the other side, floated or hidden with their **x**. A hidden dock comes back from the **View** menu; **View > Reset layout** puts everything back where it starts and says "Layout reset to the default" in the status bar (`jjcad/plugins/shell/layout_commands.py`; `jjcad/ui/main_window.py:978`).
 

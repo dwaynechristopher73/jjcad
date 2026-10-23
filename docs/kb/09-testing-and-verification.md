@@ -284,3 +284,17 @@ reads every block fresh.
 ## 11. The KB's own test
 
 `tests/unit/test_kb_gen.py` checks the knowledge base itself (10 tests): it fails when a committed generated block is stale (`test_every_committed_block_is_fresh`; the fix is `python tools/kb_gen.py` and a commit), checks that rendering twice gives the same text, that every registered command has a Fusion row in the generator's table (`test_fusion_table_matches_the_registered_commands`), that no block holds a machine-specific path (`test_blocks_carry_nothing_machine_specific`), and that the `--refs` re-check lists the hand-written `path:line` citations into changed files and nothing else (`test_refs_lists_the_hand_written_references_into_changed_files`, `test_cli_refs_prints_the_report_for_the_files_git_names`). It runs with the rest of the suite, so a commit that changes a command, menu or shortcut without regenerating the KB turns the run red.
+
+The KB build's own Actions runs (branch `kb-build`, 2026-10-23, each green on its first attempt; the count is the `N passed` line read from its log; `main @ 55ad577` has 1217 tests):
+
+| Run | Commit | What | Passed |
+|---|---|---|---|
+| 212 (39949380798) | `9431b9a` | the generator and its first 7 tests | 1224 |
+| 213 (39951431368) | `07482a0` | the empty-block fix and its test | 1225 |
+| 214 (39953453944) | `c2bdcf6` | pass 1: INDEX and 08 | 1225 |
+| 215 (39963349075) | `b45f793` | pass 2: 02, 03-a, 03-b | 1225 |
+| 216 (39965836015) | `dbafa88` | the pass 2 hand-off | 1225 |
+| 217 (39990416654) | `cd47c78` | pass 3: 01, 04, 05, 09, 10 | 1225 |
+| 218 (40014983503) | `398d1e3` | `kb_gen --refs` and its two tests | 1227 |
+| 219 (40017031165) | `ec814c3` | pass 4: 06-a, 06-b, UPDATE | 1227 |
+| 220 (40023721659) | `9f10bc0` | pass 5: the 07 library, the `CLAUDE.md` block, backlog P23 | 1227 |

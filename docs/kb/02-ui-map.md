@@ -125,7 +125,7 @@ The S key opens the command search (section 9.2); it has no button. Fusion: S is
 
 ## 2. The workspace selector
 
-The drop-down at the left end of the toolbar row (`WorkspaceSelector`, `jjcad/plugins/shell/workspace_selector.py:17`): a button reading the current workspace's name in capitals (line 58) with a chevron, whose menu lists every registered workspace; the ones not built yet are greyed with the tooltip "<name> is not available yet" (lines 36-39), and the current one carries a tick (line 56). The first enabled workspace is chosen at start-up (lines 43-46).
+The drop-down at the left end of the toolbar row, level with the panels and under the start of the tab row (`WorkspaceSelector`, `jjcad/plugins/shell/workspace_selector.py:17`): a button reading the current workspace's name in capitals (line 58) with a chevron, whose menu lists every registered workspace; the ones not built yet are greyed with the tooltip "<name> is not available yet" (lines 36-39), and the current one carries a tick (line 56). The first enabled workspace is chosen at start-up (lines 43-46).
 
 <!-- kb:generated start:workspaces -->
 | Workspace | ID | Enabled | Order | Owner |
@@ -447,7 +447,7 @@ Group `slot`:
 | 18 | Center Point Arc Slot | `slot.center_point_arc` | `sketch.slot.center_point_arc` |
 <!-- kb:generated end:feature-options -->
 
-Fusion: the Sketch Palette's Linetype, Look At, Sketch Grid, Snap, Show Profile, Show Points, Show Dimensions, Show Constraints, Show Construction Geometries and Feature Options (**FUSION-REFERENCE §2.1**; the defaults are U6, **UNCONFIRMED**). Not built: Slice, Show Projected Geometries and 3D Sketch (**PLANNED**: backlog F3, Phase 4); Fusion keeps "Auto look at sketch" and "Edit dimension when created" in Preferences, which JJ CAD has no dialog for yet (**PLANNED**: backlog A1, Phase 14), so both sit in the palette (plan answer 15). The tooltip of Show Dimensions still reads "nothing to show until chunk 3" in the code: a stale text, reported in `HANDOFF.md`, not an unbuilt feature.
+Fusion: the Sketch Palette's Linetype, Look At, Sketch Grid, Snap, Show Profile, Show Points, Show Dimensions, Show Constraints, Show Construction Geometries and Feature Options (**FUSION-REFERENCE §2.1**; the defaults are U6, **UNCONFIRMED**). Not built: Slice, Show Projected Geometries and 3D Sketch (**PLANNED**: backlog F3, Phase 4); Fusion keeps "Auto look at sketch" and "Edit dimension when created" in Preferences, which JJ CAD has no dialog for yet (**PLANNED**: backlog A1, Phase 14), so both sit in the palette (plan answer 15). The tooltip of Show Dimensions still reads "nothing to show until chunk 3" in the code: a stale text, reported in the KB build's final report of 2026-10-23 for Dwayne's decision at the chunk 5 planning, not an unbuilt feature.
 
 ### 6.3 Change Parameters
 
@@ -483,14 +483,14 @@ One marker per feature in history order, with the feature's icon and a tooltip "
 
 ## 8. The status bar
 
-Left: messages (a refusal, "Layout reset to the default", "Looking at F:Box1:top"…), shown for a few seconds and shortened to fit the bar with the whole text in a tooltip (`main_window.py:127-137`); at launch it reads `JJ CAD <version>` (line 343). Right, permanent labels, left to right (`jjcad/ui/viewer/widget.py:167-171`; `main_window.py:607-645`):
+Left: messages (a refusal, "Layout reset to the default", "Looking at F:Box1:top"…), shown for a few seconds and shortened to fit the bar with the whole text in a tooltip (`main_window.py:127-137`); at launch it reads `JJ CAD <version>` (line 343). Right, permanent labels, left to right (`jjcad/ui/viewer/widget.py:167-171`; `main_window.py:607-645`; a label joins at the right end when its key is first set, `main_window.py:616`, so the sketch's label, first set when a sketch opens, sits after the renderer):
 
 | Label | Key | Text |
 |---|---|---|
 | the selection | `selection` | "1 face selected", "F:Box1:top selected", or the sketch's selection while a sketch is edited (`jjcad/core/selection.py:39-45`; `jjcad/plugins/sketch/controller.py:715-720`) |
-| the **degrees of freedom** label | `sketch` | while a sketch is open: "Sketch1: Fully constrained", "Sketch1: 3 degrees of freedom" (how many ways the geometry can still move), "Sketch1: Over-constrained: d3 conflicts with d1" or a degenerate-geometry message (`jjcad/core/sketch/solve.py:47-55`; the key `STATUS_KEY`, `controller.py:59`) |
 | the frame rate | `fps` | hidden until View > Frame rate or the benchmark |
 | the renderer | `renderer` | the OpenGL renderer's name: NVIDIA on Dwayne's PC, Mesa llvmpipe on the Actions runner |
+| the **degrees of freedom** label | `sketch` | at the far right while a sketch is open: "Sketch1: Fully constrained", "Sketch1: 3 degrees of freedom" (how many ways the geometry can still move), "Sketch1: Over-constrained: d3 conflicts with d1" or a degenerate-geometry message (`jjcad/core/sketch/solve.py:47-55`; the key `STATUS_KEY`, `controller.py:59`) |
 
 A Cancel button appears at the left of the labels while a STEP file is being read (`file_commands.py:28, 97-130`). Fusion: Fusion has no numeric degrees-of-freedom readout; the label is a JJ CAD addition (**BUILT**, reference §16, plan 1.2); the rest is **UNCONFIRMED**.
 

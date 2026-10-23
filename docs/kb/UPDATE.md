@@ -3,7 +3,7 @@
 **Who this is for:** the Claude Code session that closes out a chunk (and, later, the one that lands a new phase).
 **Read this when:** `STATUS.md` has the chunk's close-out record and the branch is about to be merged; and whenever a commit changes a command, menu, toolbar, shortcut or command-line alias.
 
-Back to [INDEX.md](INDEX.md). Related: [05-scripts-and-tools.md](05-scripts-and-tools.md) section 6 (the generator and its `--refs` mode), [09-testing-and-verification.md](09-testing-and-verification.md) section 11 (the KB's own test), [08-fusion-parity.md](08-fusion-parity.md) (the labels and the canonical records), [HANDOFF.md](HANDOFF.md) (the state between KB-build passes; deleted when the KB is complete).
+Back to [INDEX.md](INDEX.md). Related: [05-scripts-and-tools.md](05-scripts-and-tools.md) section 6 (the generator and its `--refs` mode), [09-testing-and-verification.md](09-testing-and-verification.md) section 11 (the KB's own test), [08-fusion-parity.md](08-fusion-parity.md) (the labels and the canonical records).
 
 The KB describes the app **as built on `main`**. It stays accurate by three means: the generated tables are rewritten from the app by `python tools/kb_gen.py` and a test fails when a committed table is stale; the hand-written text cites code by `file:line` and those citations are re-checked whenever the cited file changes; and every behaviour carries a label (**BUILT**, **FUSION-REFERENCE §n**, **UNCONFIRMED**, **PLANNED: Phase N**, **NOT PLANNED**) that is moved when the state moves. Each file's opening paragraph says which commit its text was read at; INDEX's "Last verified" line is the KB's date.
 
