@@ -62,6 +62,7 @@ STEPS = [
 ]
 STEP_TEXT = dict(STEPS)
 CONFIRM = [
+    ("U34", 1, "a tool started from a toolbar button's dropdown (Tangent Arc, Center Point Arc, the Center and 3-Point Rectangles, the 2-Point and tangent circles) highlights no toolbar button; a button lights only while its own tool runs (session 4g fix 7: Fusion highlights the running tool's own icon; for a dropdown tool no source settles it)"),
     ("U25", 2, "tangent inference while continuing from an arc: the tangent glyph and constraint for a line leaving an arc's end along it"),
     ("U25", 3, "inference glyphs beside the cursor (tracking, parallel) from the badge pictograms"),
     ("Tracking writes H/V", 3, "JJ CAD reading: a tracking alignment writes a horizontal or vertical point constraint"),
@@ -630,6 +631,7 @@ def step_1(run: SketchRun) -> None:
     r.screenshots.append(path0)
     message = run.ocr_status(shot0, origin0, "Tangent Arc starts on the end of a line or an arc")
     r.check(text_matches(message, "Tangent Arc starts on the end of a line or an arc", 0.7), f"a first click in empty canvas reads a plain message (status OCR '{message}')")
+    r.note(f"U34 reading (session 4g fix 7): while Tangent Arc, picked from the dropdown, runs, the Arc button is drawn highlighted: {run.button_highlighted(shot0, origin0, 'sketch.arc')} (JJ CAD lights none)")
     end = tuple(run.entity(line)["points"]["end"]) if line else b
     run.click_at((end[0] + 2, end[1] + 1))
     target = run.at(-24.0, 2.0)  # the arc ends at about 55 degrees: its tangent is clear of the vertical and horizontal inference
@@ -658,6 +660,7 @@ def step_1(run: SketchRun) -> None:
     ok, counts = badge_drawn(shot, origin, [rect for rects in tangents.values() for rect in rects])
     r.check(len(tangents) == 1 and ok, f"a tangent badge is drawn (badge-grey pixels {counts} in its rectangles)")
     run.step1 = {"line": line, "arc": arcs[0], "line_start": a}
+    confirm_rows(run.results, 1)
 
 
 def step_2(run: SketchRun) -> None:

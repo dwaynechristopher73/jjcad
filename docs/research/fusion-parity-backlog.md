@@ -30,6 +30,7 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 | P18 | Explode Text's pieces joined end to end (today each piece is separate, every end a free end) | §5.11, departures 10 and 32(i); `p2c4` step 12 (session 4b) | built (session 4d, Fix C, Dwayne's decision of 2026-10-22): the pieces' meeting ends joined by badge-less point-to-point coincidents (no free-end rings); the solver takes a joint between two fixed pieces whose points meet as satisfied by construction, so the pieces stay constants ("JJ CAD 42" solves in about 8 ms) |
 | P19 | A command dialog shows whole, every field and OK and Cancel in view, scrolling only when the screen cannot fit it (JJ CAD's Text dialog in the right column's short Command panel shows only its String row; OK must be scrolled to) | §5.11 (the Text dialog), `p2c4` step 12 FAIL (session 4e) | built (session 4f fix 1, Dwayne's decision of 2026-10-22): a command dialog's OK and Cancel sit under its scrolling part, always in view, and the Command panel takes the dialog's whole height from its column when it opens (the docks beside it give way to their least height, the window never grows), given back on close |
 | P20 | The sketch origin drawn when selected and pickable, so a dimension or a constraint can be put on it (session 4g fix 6 built it as a snap and join target only: a click or a typed point on it joins it) | §2.3 (as added in session 4g) | open |
+| P21 | A small icon beside the cursor showing the running sketch tool (one 2025 user report; no Autodesk source) | §4 (as added in session 4g) | research |
 
 ## Phase 4: needs bodies or 3D (as planned)
 
@@ -48,6 +49,7 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 | # | Fusion behaviour | Source | Status |
 |---|---|---|---|
 | A1 | A Preferences dialog (Auto look at sketch, Edit dimension when created live in the palette today) | §13, plan answer 15 | open |
+| A2 | Toolbar customization: Pin to Toolbar from the three dots beside a dropdown entry (a pinned tool gets its own icon, highlighted while it runs), drag to reorder, Reset All Toolbar Customization | §4 (as added in session 4g, fix 7) | open |
 
 ## Later phases
 
