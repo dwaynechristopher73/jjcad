@@ -3,7 +3,7 @@
 **Who this is for:** anyone who needs to know how JJ CAD's code is put together before changing it, Claude Code sessions above all.
 **Read this when:** you start work in a part of the code you have not touched, or you need to know where a rule from `CLAUDE.md` is enforced.
 
-Back to [INDEX.md](INDEX.md). Related: [02-ui-map.md](02-ui-map.md) (the window, control by control), [04-plugin-api.md](04-plugin-api.md) (how a plugin registers things), [05-scripts-and-tools.md](05-scripts-and-tools.md) (the scripts), [09-testing-and-verification.md](09-testing-and-verification.md) (the tests), [10-glossary.md](10-glossary.md) (the words), `07-tricky-code-solutions.md` (pass 5; the proven fixes behind several sections here).
+Back to [INDEX.md](INDEX.md). Related: [02-ui-map.md](02-ui-map.md) (the window, control by control), [04-plugin-api.md](04-plugin-api.md) (how a plugin registers things), [05-scripts-and-tools.md](05-scripts-and-tools.md) (the scripts), [09-testing-and-verification.md](09-testing-and-verification.md) (the tests), [10-glossary.md](10-glossary.md) (the words), [07-tricky-code-solutions.md](07-tricky-code-solutions.md) (the proven fixes behind several sections here).
 
 Every statement about the code names its file and line, read at `main @ 55ad577` (2026-10-23). The tables between `kb:generated` markers are written by `python tools/kb_gen.py` from the code itself. Everything on this page describes code that exists, so its label is **BUILT** unless a line says otherwise; the evidence for each rule is named in section 15. Where the code and a plan document disagree, both paths are given (section 16).
 
@@ -223,7 +223,7 @@ The module map in section 2 has every file's first docstring line.
 
 `jjcad/solver/backend.py:1-59` defines a small protocol, `SketchSolverBackend`, that takes the sketch's entities and constraints by JJ CAD's own IDs (`L1`, `L1.end`, `K3`, `d1`), solves, diagnoses and hands the coordinates back; nothing above it knows which library solves. Its docstring lists every constraint type a backend must accept and its references (lines 15-51). `jjcad/solver/planegcs_backend.py` is the one backend; `planegcs==0.9.6` is pinned (`pyproject.toml:13-14`; `docs/PHASE2-PLAN.md` 2.2).
 
-The rules that backend holds (`planegcs_backend.py:1-55`; why each was needed is in `07-tricky-code-solutions.md`, pass 5):
+The rules that backend holds (`planegcs_backend.py:1-55`; why each was needed is in [07-tricky-code-solutions-a.md](07-tricky-code-solutions-a.md), entries A1 to A5):
 
 1. **Tangency at a shared point uses the angle-via-point form** (lines 6-14). When the two curves share a point, PlaneGCS's distance form has a degenerate gradient exactly at the solution: it reports the constraint redundant and the DOF come out wrong. FreeCAD's `angle_via_point`, with the angle read from the geometry and snapped to 0 or pi, is used there; the distance form elsewhere. Tangents are realised at the first solve, when all the coincidents are known (lines 19-20). Two endpoints within `SHARED_POINT_TOLERANCE`, 1e-6 mm, count as one point (line 68).
 2. **Values read from the geometry are computed, never assumed, and every result is checked for degeneracy** (zero-length lines, zero-radius circles, zero-sweep arcs) before anything is written back (lines 15-17).

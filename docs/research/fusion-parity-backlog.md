@@ -32,6 +32,7 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 | P20 | The sketch origin drawn when selected and pickable, so a dimension or a constraint can be put on it (session 4g fix 6 built it as a snap and join target only: a click or a typed point on it joins it) | §2.3 (as added in session 4g) | open |
 | P21 | A small icon beside the cursor showing the running sketch tool (one 2025 user report; no Autodesk source) | §4 (as added in session 4g) | research |
 | P22 | A tangent circle's badges each near their own touch point (today a 3-Tangent Circle's tangent badges stack on one side of the circle) | §9.2 (one badge per entity near the tangent point); Dwayne's chunk 4 hands-on check, 2026-10-23 | open (Phase 2 polish, chunk 5 or 6) |
+| P23 | Document Settings: the document's display unit (mm or in) set from the Browser, as Fusion's Document Settings > Units (today the Browser shows 'Units: mm' only, jjcad/plugins/shell/browser.py; the model supports both) | reference §10.4, KB 06-user-manual-b §12 | open (chunk 6, Dwayne's decision 2026-10-23) |
 
 ## Phase 4: needs bodies or 3D (as planned)
 

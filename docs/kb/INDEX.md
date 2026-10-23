@@ -3,11 +3,11 @@
 **Who this is for:** Dwayne, future Claude Code sessions and the Project review chat.
 **Read this when:** you start any work on JJ CAD, before opening the file for your task.
 
-Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusion-parity.md](08-fusion-parity.md), the generator `tools/kb_gen.py` and its test; pass 2 wrote [02-ui-map.md](02-ui-map.md) and the command reference in two parts; pass 3 wrote the architecture, plugin API, scripts, testing and glossary files; pass 4 wrote the two user-manual parts and `UPDATE.md`; the file still listed as planned below is not written yet.
+Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusion-parity.md](08-fusion-parity.md), the generator `tools/kb_gen.py` and its test; pass 2 wrote [02-ui-map.md](02-ui-map.md) and the command reference in two parts; pass 3 wrote the architecture, plugin API, scripts, testing and glossary files; pass 4 wrote the two user-manual parts and `UPDATE.md`; pass 5 wrote the proven-solutions library in two parts with its index page. Every file of the set is written; pass 6 is the verification.
 
 ## How to use this KB
 
-> Read this file first, then only the file for the task at hand. Before writing code, always read `07-tricky-code-solutions.md` (not written yet; pass 5). A file named without a link below is planned and not written yet; it gets its link when it lands.
+> Read this file first, then only the file for the task at hand. Before writing code, always read [07-tricky-code-solutions.md](07-tricky-code-solutions.md), the index of the proven-solutions library, and then the part that covers your area (A for the solver, the geometry and the core model; B for the UI, the tests and the tooling). Every file in the reading order is written; `HANDOFF.md` is deleted when the KB build ends.
 >
 > Every statement about a behaviour carries one label: **BUILT** (works in JJ CAD, with the test or hands-on step that shows it), **FUSION-REFERENCE** (what Fusion does, from `docs/research/fusion-sketcher-reference.md`), **UNCONFIRMED** (not checked against Fusion: the reference's section 15 register, or anything the reference does not cover), **PLANNED: Phase N** (from `ROADMAP.md` or the parity backlog) or **NOT PLANNED**. Where a fact cannot be established the KB says `Unknown: check <path>`.
 >
@@ -28,7 +28,9 @@ Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusio
 | [05-scripts-and-tools.md](05-scripts-and-tools.md) | every script: the hands-on check, the spikes, the sample-file makers, the generator, the CI workflow | pass 3 |
 | [06-user-manual-a.md](06-user-manual-a.md) | Beginner: starting the app, finding your way round the window, navigating, selecting, a first sketch, save and open, getting unstuck | pass 4 |
 | [06-user-manual-b.md](06-user-manual-b.md) | Intermediate: reading the sketch screen, constraints, dimensions, typed values, expressions and parameters, every sketch tool, construction geometry, the palette, the command line, the keys | pass 4 |
-| `07-tricky-code-solutions.md` | the proven-solutions library: one entry per problem that took more than one commit or a red run | planned, pass 5 (may split into -a and -b) |
+| [07-tricky-code-solutions.md](07-tricky-code-solutions.md) | the proven-solutions library's index page: what the library is, how an entry is laid out, one line per entry with its link | pass 5 |
+| [07-tricky-code-solutions-a.md](07-tricky-code-solutions-a.md) | Part A, the solver, the geometry and the core model: tangency, redundancy and the DOF, the constrained probe, solver constants, drag, driven dimensions, splines, slots, the region split, picking, text, the origin, typed points, schema migrations, snap finders | pass 5 |
+| [07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md) | Part B, the UI, the tests and the tooling: the GL canvas, the overlay, the text-entry guard, value boxes, modal dialogs, the 1024 x 728 screen, two-tier timing, screen grabs and the open canvas-grab fault, the real pointer, pyautogui and OCR, stubs, PowerShell, the generator's two faults, the status bar, dock sizing, Qt test input, the dwell, viewer quirks | pass 5 |
 | [08-fusion-parity.md](08-fusion-parity.md) | every built command against its Fusion equivalent, with the label; links to the reference, the departures and the backlog | pass 1 |
 | [09-testing-and-verification.md](09-testing-and-verification.md) | the test suite, the Windows Actions run, the 1024x728 rule, fail-first stubs, the hands-on scripts, reading a REPORT.md | pass 3 |
 | [10-glossary.md](10-glossary.md) | plain-words definitions of every CAD and JJ CAD term used in the KB | pass 3 |

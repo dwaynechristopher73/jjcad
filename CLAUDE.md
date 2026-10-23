@@ -105,6 +105,8 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - Work continues during a run. While a commit's Actions run goes, build the next item locally; push it only after that run is green. Never sit idle waiting.
 - Right-sized tests. One test per behaviour, at the level the user meets it (real input and pixels for what is seen, headless for logic). Do not repeat the same check at both levels unless the UI path can break on its own. Timing tests only for what could stall. Fail-first and the 1024x728 rule stay.
 
+Knowledge base. At session start read docs/kb/INDEX.md, then only the KB file for the task at hand, and always docs/kb/07-tricky-code-solutions.md before writing code. A commit that changes commands, menus, toolbars, shortcuts or command-line aliases runs `python tools/kb_gen.py` before committing. At every chunk close-out follow docs/kb/UPDATE.md.
+
 ## Standing rules (evidence and UI)
 
 - Passing tests and a green Windows Actions run are the minimum evidence, not proof that a chunk works.

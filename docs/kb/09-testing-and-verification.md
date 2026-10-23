@@ -3,7 +3,7 @@
 **Who this is for:** anyone who runs the tests, reads a run's result or a hands-on report, or writes a test for a fix.
 **Read this when:** a run is red, you add a feature or a fix, or you need to know what counts as evidence in JJ CAD.
 
-Back to [INDEX.md](INDEX.md). Related: [05-scripts-and-tools.md](05-scripts-and-tools.md) (the hands-on scripts, the spikes, the CI workflow file), [01-architecture.md](01-architecture.md) (what the tests exercise), [10-glossary.md](10-glossary.md), `07-tricky-code-solutions.md` (pass 5; the problems several of these rules came from).
+Back to [INDEX.md](INDEX.md). Related: [05-scripts-and-tools.md](05-scripts-and-tools.md) (the hands-on scripts, the spikes, the CI workflow file), [01-architecture.md](01-architecture.md) (what the tests exercise), [10-glossary.md](10-glossary.md), [07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md) (the problems several of these rules came from: entries B5 to B12).
 
 Facts here come from `CLAUDE.md` (working rules and standing rules), `STATUS.md`, `pyproject.toml`, `.github/workflows/tests.yml`, `tests/` and `tools/`, read at `main @ 55ad577` (2026-10-23); each names its file and line. The tables between `kb:generated` markers are written by `python tools/kb_gen.py`. Everything described is **BUILT** and in use.
 
@@ -203,7 +203,7 @@ No new test moves the real pointer (the chunk 4 approved build order; `STATUS.md
 
 ## 6. The 1024 x 728 rule
 
-The Actions runner's screen is smaller than Dwayne's (about 1044 px wide, `STATUS.md`, Phase 1 decisions, "Layout tests never depend on the real display size"), so its canvas is smaller and geometry clicked in whole pixels lands differently. `JJCAD_TEST_SCREEN=1024x728` makes the sketch UI tests build their window for that screen on a bigger display (`tests/ui/sketch/conftest.py:57-65`, used at line 93; also `test_sketch_window_fits_screen.py` and `test_sketch_chunk3_value_box.py`). A change to a menu, dock, panel or toolbar is run that way before it is pushed, and the session's record says so (for example `STATUS.md`, session 4f fix 1: "the whole UI suite at 1024x728 (a panel changed) 333 passed"). The toolbar's overflow at a narrow width is one problem this rule caught (`07-tricky-code-solutions.md`, pass 5).
+The Actions runner's screen is smaller than Dwayne's (about 1044 px wide, `STATUS.md`, Phase 1 decisions, "Layout tests never depend on the real display size"), so its canvas is smaller and geometry clicked in whole pixels lands differently. `JJCAD_TEST_SCREEN=1024x728` makes the sketch UI tests build their window for that screen on a bigger display (`tests/ui/sketch/conftest.py:57-65`, used at line 93; also `test_sketch_window_fits_screen.py` and `test_sketch_chunk3_value_box.py`). A change to a menu, dock, panel or toolbar is run that way before it is pushed, and the session's record says so (for example `STATUS.md`, session 4f fix 1: "the whole UI suite at 1024x728 (a panel changed) 333 passed"). The toolbar's overflow at a narrow width is one problem this rule caught ([07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md), B6).
 
 ## 7. Timing limits
 
