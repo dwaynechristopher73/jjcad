@@ -31,6 +31,7 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 | P19 | A command dialog shows whole, every field and OK and Cancel in view, scrolling only when the screen cannot fit it (JJ CAD's Text dialog in the right column's short Command panel shows only its String row; OK must be scrolled to) | §5.11 (the Text dialog), `p2c4` step 12 FAIL (session 4e) | built (session 4f fix 1, Dwayne's decision of 2026-10-22): a command dialog's OK and Cancel sit under its scrolling part, always in view, and the Command panel takes the dialog's whole height from its column when it opens (the docks beside it give way to their least height, the window never grows), given back on close |
 | P20 | The sketch origin drawn when selected and pickable, so a dimension or a constraint can be put on it (session 4g fix 6 built it as a snap and join target only: a click or a typed point on it joins it) | §2.3 (as added in session 4g) | open |
 | P21 | A small icon beside the cursor showing the running sketch tool (one 2025 user report; no Autodesk source) | §4 (as added in session 4g) | research |
+| P22 | A tangent circle's badges each near their own touch point (today a 3-Tangent Circle's tangent badges stack on one side of the circle) | §9.2 (one badge per entity near the tangent point); Dwayne's chunk 4 hands-on check, 2026-10-23 | open (Phase 2 polish, chunk 5 or 6) |
 
 ## Phase 4: needs bodies or 3D (as planned)
 

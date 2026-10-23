@@ -513,7 +513,7 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U31 | Defaults of Auto project edges on reference / on active sketch plane / Edit dimension when created / Scale on first dimension | on / on / on / off |
 | U32 | Projection lock is an internal link, not a Fix badge | internal |
 | U33 | Marking-menu ring layout with an entity selected; Trim/Extend/Look At as ring items | context list only. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
-| U34 | A tool started from a panel's dropdown, with no toolbar icon of its own, highlights no toolbar button (added 2026-10-22, session 4g; section 4) | no button highlighted: JJ CAD lights a family's button only while that button's own tool runs, none for its dropdown's other tools (Autodesk's advice to pin a command to get the highlight implies this) |
+| U34 | A tool started from a panel's dropdown, with no toolbar icon of its own, highlights no toolbar button (added 2026-10-22, session 4g; section 4) | no button highlighted: JJ CAD lights a family's button only while that button's own tool runs, none for its dropdown's other tools (Autodesk's advice to pin a command to get the highlight implies this). Accepted 2026-10-23 by Dwayne as the stated expectation, not verified against Fusion (chunk 4 hands-on check); to be checked later by someone who has it. |
 
 ---
 

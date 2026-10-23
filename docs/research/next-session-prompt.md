@@ -1,5 +1,5 @@
 # Next session prompt
 
-Written by session 4g at its hand-off on 2026-10-22. Session 4g finished Dwayne's eight review fixes of 2026-10-22 (fixes 6 to 8: the sketch origin, the dropdown highlight research, the `p2c4` step 4 false pass) and reran `p2c4`: 17 PASS, 0 FAIL, 22 NEEDS-HUMAN.
+Written by the chunk 4 close-out session on 2026-10-23. Dwayne's hands-on check of chunk 4 passed on `f49613b`, the 22 `p2c4` Confirm rows are accepted as stated (U34 and departure 38 among them), and `phase-2-chunk-4` is fast-forwarded into `main`; the branch stays in place.
 
-**No session is planned.** The next step is Dwayne's own hands-on check with the session 4g checklist in `STATUS.md` (chunk 4 section, "Dwayne's hands-on checklist for the eight fixes of 2026-10-22"), his review of departure 38 and the U34 Confirm row, and his decisions on the screenshot review's findings that no check covers (`STATUS.md`, chunk 4 decisions (session 4g), the `p2c4` rerun). The Project review chat writes the next prompt from his results. The branch `phase-2-chunk-4` is merged to `main` only after his check passes.
+**No session prompt is written here.** The next step is the knowledge-base build (`docs/kb` on the branch `kb-build`); its prompt comes from the Project review chat, which then plans chunk 5 (modify tools). The one cosmetic finding from the check (a 3-Tangent Circle's tangent badges stacked on one side) is backlog P22 for chunk 5 or 6. The canvas-grab fault stays open under the stop rule (`STATUS.md`, session 4d decisions): the trace plugin is on for every local full run.
