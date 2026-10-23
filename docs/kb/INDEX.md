@@ -3,7 +3,7 @@
 **Who this is for:** Dwayne, future Claude Code sessions and the Project review chat.
 **Read this when:** you start any work on JJ CAD, before opening the file for your task.
 
-Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusion-parity.md](08-fusion-parity.md), the generator `tools/kb_gen.py` and its test; the other files are listed below as planned and are not written yet.
+Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusion-parity.md](08-fusion-parity.md), the generator `tools/kb_gen.py` and its test; pass 2 wrote [02-ui-map.md](02-ui-map.md) and the command reference in two parts; the other files are listed below as planned and are not written yet.
 
 ## How to use this KB
 
@@ -21,8 +21,9 @@ Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusio
 |---|---|---|
 | [INDEX.md](INDEX.md) | this page: how the KB works and what is where | pass 1 |
 | `01-architecture.md` | how the code is built: layers, startup, the document and its history, the OCCT kernel and the PlaneGCS solver, undo, the file format, the Qt UI, how to set up, run and test | planned, pass 3 |
-| `02-ui-map.md` | every menu, toolbar tab, panel, dock, dialog, context menu, marking-menu wedge, shortcut, status-bar item and command-line alias, in screen order | planned, pass 2 |
-| `03-command-reference.md` | one entry per registered command: where it is, what it does, its value boxes, snaps and constraints, its Fusion equivalent | planned, pass 2 |
+| [02-ui-map.md](02-ui-map.md) | every menu, toolbar tab, panel, dock, dialog, context menu, marking-menu wedge, shortcut, status-bar item and command-line alias, in screen order | pass 2 |
+| [03-command-reference-a.md](03-command-reference-a.md) | the file, edit, view and solid commands, and the sketch reference tables (tools and value boxes, snaps, constraints, dimension and entity types, expression functions) | pass 2 |
+| [03-command-reference-b.md](03-command-reference-b.md) | the sketch commands: what each tool draws, snaps to and writes, with its evidence, then one generated entry per command | pass 2 |
 | `04-plugin-api.md` | the plugin API 1.0 to 1.9, how to write, load and test a plugin | planned, pass 3 |
 | `05-scripts-and-tools.md` | every script: the hands-on check, the spikes, the sample-file makers, the generator, the CI workflow | planned, pass 3 |
 | `06-user-manual-a.md` | Beginner: starting the app, navigating, a first sketch, save and open | planned, pass 4 |

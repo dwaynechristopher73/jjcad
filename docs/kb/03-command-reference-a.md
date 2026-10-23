@@ -1,0 +1,504 @@
+# Command reference, part A: file, edit, view and solid commands; the sketch reference tables
+
+**Who this is for:** anyone asking what a command does, where it is, what it takes and what proves it.
+**Read this when:** you use, test, change or document a command that is not a sketch tool, or you need the tables of snaps, constraints, dimension types, entity types or expression functions.
+
+Back to [INDEX.md](INDEX.md). Related: [03-command-reference-b.md](03-command-reference-b.md) (the sketch commands), [02-ui-map.md](02-ui-map.md) (where everything sits on screen), [08-fusion-parity.md](08-fusion-parity.md) (the Fusion side of every command).
+
+## How to read an entry
+
+A *command* is anything the user can run: a button, a menu entry, a key, a marking-menu wedge, a command-line alias or the S search all run a command registered by one of the four built-in plugins (`jjcad/plugins/shell`, `viewer`, `solid`, `sketch`) through the public API (`register_command`, `jjcad/api/__init__.py`). The generated entries below come from that registry (`tools/kb_gen.py`): each gives the command's category and owner, its callback with file and line, every place it is reached from, its flags (hidden from the search, not repeated by Repeat Last, when it is available, whether it is a toggle, whether its label changes), its tooltip, the sketch tool bound to it with its value boxes, its Fusion equivalent and the label. The hand-written notes before each block say what the command does and name the test or hands-on step that shows it; a hands-on report lives in `handson_out/<chunk>/REPORT.md` on Dwayne's PC only (not in git), cited by its run date.
+
+Terms used here: a **value box** is the small text box beside the cursor that takes a typed length, angle or count while a tool runs; a **snap** is the marker that pulls a click onto an existing point, curve or alignment and writes the matching constraint; a **constraint** is a rule the solver keeps (two points joined, a line horizontal…), shown by a **badge** (a small pictogram beside the geometry); **degrees of freedom** (DOF) count the ways the geometry can still move; a **driving dimension** sets a size, a **driven** one (in parentheses) only reports it; `fx:` before a dimension's text means it comes from an expression or a parameter; the **padlock** marks a fully constrained sketch in the Browser and a locked typed value beside a value box.
+
+Labels: **BUILT** when the command exists and its evidence is named; the Fusion side is **FUSION-REFERENCE §n** or **UNCONFIRMED** as the entry says; **PLANNED: Phase N** for the two commands with no on-screen control.
+
+## 1. File and edit commands (the shell plugin)
+
+What they do, with the evidence:
+
+- **New, Open, Save, Save As** (`jjcad/plugins/shell/file_commands.py:68-227`): a `.jjcad` project is a ZIP holding `manifest.json` with the schema version, `history.json` with the feature list, the bodies' BREP cache and a thumbnail (`jjcad/core/fileformat.py`; `CLAUDE.md`, the stack table). Open also takes a STEP file, read and validated by a worker process on a background thread with a "Reading name…" status message and a Cancel button in the status bar; a STEP document is view-only and cannot be saved (`file_commands.py:1-8, 110-145`; `app_bar.py:55-62`). New, Open and closing the window ask about unsaved changes first (`confirm_close`, lines 39-65). Evidence: `tests/ui/test_save.py`, `tests/ui/test_unsaved.py`, `tests/ui/sketch/test_unsaved_sketch.py`, `tests/ui/test_step_open.py`, `tests/unit/test_fileformat.py`, `tests/unit/test_migrations.py`; `handson_out/p2c1/REPORT.md` step 9 and `handson_out/p2c4/REPORT.md` step 16 (local, 2026-10-17 and 2026-10-22). **BUILT**.
+- **Undo, Redo** (`file_commands.py:239-252`): every command goes through the undo stack (`jjcad/core/commands.py`, `UndoStack`; `CLAUDE.md` rule 8). Inside a sketch each committed action (a placed entity, a drag's release, a constraint, a dimension) is one `EditSketch` step (`jjcad/core/sketch/editor.py:1-11`); undoing past the sketch's own creation closes the sketch with a status message (`STATUS.md`, chunk 1 decisions). With nothing to undo the key says "Nothing to undo" in the status bar (lines 247-252). Evidence: `tests/unit/test_undo.py`, `tests/ui/sketch/test_sketch_chunk1.py`; p2c1 step 6, p2c2 step 3, chunk5 step 11 (local, 2026-10-17 and 2026-10-18). **BUILT**.
+- **Repeat Last** (`file_commands.py:257-278`): runs the last repeatable command invoked from the UI again; its label reads "Repeat <command>" ("Repeat Fit", "Repeat Line", "Repeat Create Sketch"); Undo, Redo, Esc's Clear selection and Repeat Last itself are never repeated (`repeatable=False`; session 4f fix 4). Only commands invoked from the UI count, not `session.run` from code (`STATUS.md`, Phase 1 known issues). Evidence: `tests/ui/test_marking_menu.py`; chunk5 step 3, p2c1 step 7. **BUILT**.
+- **Delete** (`file_commands.py:281-305`): inside a sketch, deletes the selected sketch entities with their constraints and dimensions, a selected badge (the constraint) or a selected dimension; a bare endpoint or centre cannot go on its own ("A line's end or a circle's centre cannot be deleted on its own; delete the line or circle"); outside a sketch it is greyed with "Delete comes with the sketch tools (Phase 2) and bodies (Phase 4)". Evidence: p2c1 step 10, p2c4 step 8 (the polygon badge deleted); chunk5 step 11. **BUILT** inside a sketch; **PLANNED: Phase 4** for bodies.
+- **The View menu** (`jjcad/plugins/shell/layout_commands.py`): Browser, Command panel, Command line and Frame rate are toggles with a tick, Sketch Palette (from the sketch plugin) expands or minimizes the palette inside a sketch, Reset layout restores the default layout. Evidence: `tests/ui/test_layout.py`, `tests/ui/test_menu_ticks.py`, `tests/ui/sketch/test_sketch_chunk4_command_line.py`; p2c4 steps 14 and 16. **BUILT**.
+- **Keyboard shortcuts** (Ctrl+/): the shortcut list as a command dialog (`jjcad/plugins/shell/shortcut_list.py`); **Command search** (S): the search box over the canvas (`jjcad/ui/command_search.py`). Evidence: `tests/ui/test_shortcuts.py`, `tests/ui/test_command_search.py`; chunk5 steps 7 and 8. **BUILT**.
+
+<!-- kb:generated start:commands/shell -->
+#### Delete (`edit.delete`)
+
+- Category Edit; owner `shell`; callback `delete` (`jjcad/plugins/shell/file_commands.py:301`).
+- Reached from: key Del; marking menu S (bottom) wedge, outside a sketch; marking menu context list, a sketch open, no tool running; marking menu context list, a sketch tool running.
+- Not repeated by Repeat Last; available when `can_delete` says so.
+- Tooltip: Delete the selection
+- Fusion equivalent: Delete: the Del key and the context list; Fusion's S wedge outside a sketch is Sketch (§6.8, §11, §12; plan 1.2 keeps Delete on S)
+- Label: **FUSION-REFERENCE §11, §12**
+
+#### Redo (`edit.redo`)
+
+- Category Edit; owner `shell`; callback `redo` (`jjcad/plugins/shell/file_commands.py:243`).
+- Reached from: App bar > Edit: a button; key Ctrl+Y; marking menu E (right) wedge, a sketch open, no tool running; marking menu E (right) wedge, outside a sketch.
+- Not repeated by Repeat Last; available when `can_redo` says so.
+- Fusion equivalent: Redo, Ctrl+Y; the E wedge (§11, §12)
+- Label: **FUSION-REFERENCE §11, §12**
+
+#### Repeat Last (`edit.repeat`)
+
+- Category Edit; owner `shell`; callback `repeat_last` (`jjcad/plugins/shell/file_commands.py:274`).
+- Reached from: marking menu N (top) wedge, a sketch open, no tool running; marking menu N (top) wedge, a sketch tool running; marking menu N (top) wedge, outside a sketch.
+- Not repeated by Repeat Last; available when `can_repeat` says so; label changes with the state (`repeat_label`).
+- Tooltip: Run the last command again
+- Fusion equivalent: Repeat <last command> at the N wedge (§12)
+- Label: **FUSION-REFERENCE §12**
+
+#### Undo (`edit.undo`)
+
+- Category Edit; owner `shell`; callback `undo` (`jjcad/plugins/shell/file_commands.py:239`).
+- Reached from: App bar > Edit: a button; key Ctrl+Z; marking menu W (left) wedge, a sketch open, no tool running; marking menu W (left) wedge, outside a sketch.
+- Not repeated by Repeat Last; available when `can_undo` says so.
+- Fusion equivalent: Undo, Ctrl+Z; the W wedge of the marking menu (§11, §12)
+- Label: **FUSION-REFERENCE §11, §12**
+
+#### New (`file.new`)
+
+- Category File; owner `shell`; callback `new_document` (`jjcad/plugins/shell/file_commands.py:68`).
+- Reached from: App bar > File: a button; key Ctrl+N.
+- Fusion equivalent: File > New Design, Ctrl+N (outside the sketcher reference)
+- Label: **UNCONFIRMED**
+
+#### Open (`file.open`)
+
+- Category File; owner `shell`; callback `open_document` (`jjcad/plugins/shell/file_commands.py:73`).
+- Reached from: App bar > File: a button; key Ctrl+O.
+- Fusion equivalent: File > Open, Ctrl+O (outside the sketcher reference)
+- Label: **UNCONFIRMED**
+
+#### Save (`file.save`)
+
+- Category File; owner `shell`; callback `save_document` (`jjcad/plugins/shell/file_commands.py:207`).
+- Reached from: App bar > File: a button; App bar > File: the Save button's menu; key Ctrl+S.
+- Fusion equivalent: Save, Ctrl+S (outside the sketcher reference)
+- Label: **UNCONFIRMED**
+
+#### Save As (`file.save_as`)
+
+- Category File; owner `shell`; callback `save_document_as` (`jjcad/plugins/shell/file_commands.py:217`).
+- Reached from: App bar > File: the Save button's menu; key Ctrl+Shift+S.
+- Fusion equivalent: Save As under the Save button's arrow, as in Fusion (`jjcad/plugins/shell/__init__.py`, the Save dropdown comment)
+- Label: **UNCONFIRMED**
+
+#### Command search (`help.search`)
+
+- Category Help; owner `shell`; callback `show_search` (`jjcad/plugins/shell/file_commands.py:308`).
+- Reached from: key S.
+- Not repeated by Repeat Last.
+- Tooltip: Find and run a command by typing its name
+- Fusion equivalent: S: the command search, Fusion's shortcuts toolbox (§11)
+- Label: **FUSION-REFERENCE §11**
+
+#### Keyboard shortcuts (`help.shortcuts`)
+
+- Category Help; owner `shell`; callback `show_shortcuts` (`jjcad/plugins/shell/file_commands.py:229`).
+- Reached from: App bar (right) > Help: a button; a command dialog in the Command panel (right dock); key Ctrl+/.
+- Tooltip: List every keyboard shortcut
+- Fusion equivalent: Unknown: check docs/research/fusion-sketcher-reference.md (Fusion lists keys under Preferences; no list dialog in it)
+- Label: **UNCONFIRMED**
+
+#### Command line (`view.command_line`)
+
+- Category View; owner `shell`; callback `toggle_command_line` (`jjcad/plugins/shell/layout_commands.py:39`).
+- Reached from: App bar (right) > View: the View button's menu.
+- A toggle; its tick reads `command_line_visible`.
+- Tooltip: Show or hide the command line: type L, C, REC... and points as x,y  @dx,dy  @r<angle
+- Fusion equivalent: none: a JJ CAD addition, Fusion has only the S search (§16; plan departure 1)
+- Label: **BUILT (JJ CAD addition)**
+
+#### View (`view.layout_menu`)
+
+- Category View; owner `shell`; callback `view_menu` (`jjcad/plugins/shell/layout_commands.py:17`).
+- Reached from: App bar (right) > View: the menu button (opens its menu only).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Tooltip: Show or hide panels, reset the layout
+- Fusion equivalent: Unknown: check docs/research/fusion-sketcher-reference.md (Fusion's panel show/hide is outside it)
+- Label: **UNCONFIRMED**
+
+#### Reset layout (`view.reset_layout`)
+
+- Category View; owner `shell`; callback `reset_layout` (`jjcad/plugins/shell/layout_commands.py:57`).
+- Reached from: App bar (right) > View: the View button's menu.
+- Tooltip: Put every panel and the window back where they start
+- Fusion equivalent: Reset to Default Layout, which also brings a minimized Sketch Palette back (the departure 36 note in docs/PHASE2-PLAN.md, from an Autodesk staff forum answer); the rest of Fusion's layout handling is outside the reference
+- Label: **UNCONFIRMED**
+
+#### Browser (`view.show_browser`)
+
+- Category View; owner `shell`; callback `toggle_browser` (`jjcad/plugins/shell/layout_commands.py:21`).
+- Reached from: App bar (right) > View: the View button's menu.
+- A toggle; its tick reads `browser_visible`.
+- Tooltip: Show or hide the Browser
+- Fusion equivalent: Unknown: check docs/research/fusion-sketcher-reference.md (Fusion's Browser show/hide is outside it)
+- Label: **UNCONFIRMED**
+
+#### Command panel (`view.show_command_panel`)
+
+- Category View; owner `shell`; callback `toggle_command_panel` (`jjcad/plugins/shell/layout_commands.py:30`).
+- Reached from: App bar (right) > View: the View button's menu.
+- A toggle; its tick reads `command_panel_visible`.
+- Tooltip: Show or hide the Command panel
+- Fusion equivalent: Unknown: check docs/research/fusion-sketcher-reference.md (Fusion's dialog panel has no show/hide in it)
+- Label: **UNCONFIRMED**
+<!-- kb:generated end:commands/shell -->
+
+## 2. View commands (the viewer plugin)
+
+What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
+
+- **Fit, Home, Orbit, Pan, Zoom, the standard views** (lines 49-55, 154-182): Fit frames the model, Home is the isometric home view, Orbit/Pan/Zoom arm a mode the left button then performs (the navigation bar's buttons show it checked), the seven standard views turn the camera. Evidence: `tests/ui/test_viewer.py`; chunk5 steps 3, 5, 7 (local, 2026-10-17). **BUILT**.
+- **Clear selection** (Esc, lines 57-69): disarms a navigation mode first; then asks the canvas interaction (inside a sketch: ends the running tool, cancels a plane pick, clears the sketch selection, never leaves the sketch); otherwise clears the 3D selection. Evidence: `tests/ui/sketch/test_sketch_chunk1.py`, `tests/ui/test_selection.py`; p2c1 step 2, p2c2 step 1. **BUILT**.
+- **Look At** (lines 78-108): needs exactly one flat face selected ("Look At needs one flat face selected" otherwise); turns the view square on to it, centred, at the same zoom, with "Looking at F:Box1:top" in the status bar. Evidence: chunk5 steps 2 and 4 (step 4's "same zoom" was confirmed by Dwayne by hand, `STATUS.md`). **BUILT**.
+- **Isolate / Unisolate** (lines 111-139): hides every body but the selected ones; a view state, not saved in the file, dropped when another document opens; needs two bodies and a selection, else the reason is shown. Evidence: `tests/ui/test_selection.py`; chunk5 step 12 with `tests/data/two_boxes.step`. **BUILT**.
+- **Benchmark, Frame rate** (lines 142-151): the one-million-triangle mesh with the frame-rate readout (`python -m jjcad --benchmark`), and the readout's toggle. Evidence: `tests/ui/test_benchmark.py` (two-tier timing limits: a loose limit on a software renderer, the tight one on a GPU); the figures in `STATUS.md`. **BUILT** (JJ CAD development aids).
+
+<!-- kb:generated start:commands/viewer -->
+#### Clear selection (`select.clear`)
+
+- Category Select; owner `viewer`; callback `clear_selection` (`jjcad/plugins/viewer/__init__.py:57`).
+- Reached from: key Esc.
+- Not repeated by Repeat Last.
+- Tooltip: Deselect everything (a navigation mode is cleared first)
+- Fusion equivalent: Esc: exits the tool, clears the selection, never leaves the sketch (§11, §14.1)
+- Label: **FUSION-REFERENCE §11**
+
+#### Back (`view.back`)
+
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:163`).
+- Reached from: key Ctrl+2.
+- Tooltip: Back view
+- Fusion equivalent: Back view; Ctrl+2 as above
+- Label: **UNCONFIRMED**
+
+#### Benchmark (`view.benchmark`)
+
+- Category View; owner `viewer`; callback `benchmark` (`jjcad/plugins/viewer/__init__.py:142`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Tooltip: Load the one-million-triangle benchmark mesh and show the frame rate
+- Fusion equivalent: none: a JJ CAD development aid (the one-million-triangle benchmark, ROADMAP Phase 1)
+- Label: **BUILT (JJ CAD addition)**
+
+#### Bottom (`view.bottom`)
+
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:163`).
+- Reached from: key Ctrl+6.
+- Tooltip: Bottom view
+- Fusion equivalent: Bottom view; Ctrl+6 as above
+- Label: **UNCONFIRMED**
+
+#### Fit (`view.fit`)
+
+- Category View; owner `viewer`; callback `fit` (`jjcad/plugins/viewer/__init__.py:49`).
+- Reached from: key F6; marking menu NE wedge, a sketch open, no tool running; marking menu NE wedge, a sketch tool running; marking menu NE wedge, outside a sketch.
+- Tooltip: Fit the model in the view
+- Fusion equivalent: Fit on the navigation bar; the NE wedge is a JJ CAD placement (§12 lists no Fit wedge; U33)
+- Label: **UNCONFIRMED (U33)**
+
+#### Frame rate (`view.fps`)
+
+- Category View; owner `viewer`; callback `toggle_fps` (`jjcad/plugins/viewer/__init__.py:146`).
+- Reached from: App bar (right) > View: the View button's menu.
+- A toggle; its tick reads `fps_visible`.
+- Tooltip: Show or hide the frame-rate readout
+- Fusion equivalent: none: a JJ CAD development aid (the frame-rate readout)
+- Label: **BUILT (JJ CAD addition)**
+
+#### Front (`view.front`)
+
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:163`).
+- Reached from: key Ctrl+1.
+- Tooltip: Front view
+- Fusion equivalent: Front view; Ctrl+1 is SolidWorks' key, Fusion's default preset has none (`jjcad/plugins/viewer/__init__.py`, STANDARD_VIEWS)
+- Label: **UNCONFIRMED**
+
+#### Home (`view.home`)
+
+- Category View; owner `viewer`; callback `home` (`jjcad/plugins/viewer/__init__.py:53`).
+- Reached from: marking menu NW wedge, a sketch open, no tool running; marking menu NW wedge, a sketch tool running; marking menu NW wedge, outside a sketch.
+- Tooltip: Home view (isometric)
+- Fusion equivalent: the ViewCube's Home (outside the reference); the NW wedge is a JJ CAD placement (U33)
+- Label: **UNCONFIRMED (U33)**
+
+#### Isometric (`view.iso`)
+
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:163`).
+- Reached from: key Ctrl+7.
+- Tooltip: Isometric view
+- Fusion equivalent: Isometric (Home) view; Ctrl+7 as above
+- Label: **UNCONFIRMED**
+
+#### Isolate (`view.isolate`)
+
+- Category View; owner `viewer`; callback `isolate` (`jjcad/plugins/viewer/__init__.py:128`).
+- Reached from: marking menu SW wedge, a sketch open, no tool running; marking menu SW wedge, a sketch tool running; marking menu SW wedge, outside a sketch.
+- Not repeated by Repeat Last; available when `isolate_enabled` says so; label changes with the state (`isolate_label`).
+- Tooltip: Hide every body except the selected ones (again: show them all)
+- Fusion equivalent: Isolate in the context list (§12); the SW wedge is a JJ CAD placement (U33)
+- Label: **UNCONFIRMED (U33)**
+
+#### Left (`view.left`)
+
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:163`).
+- Reached from: key Ctrl+3.
+- Tooltip: Left view
+- Fusion equivalent: Left view; Ctrl+3 as above
+- Label: **UNCONFIRMED**
+
+#### Look At (`view.look_at`)
+
+- Category View; owner `viewer`; callback `look_at` (`jjcad/plugins/viewer/__init__.py:100`).
+- Reached from: marking menu SE wedge, a sketch open, no tool running; marking menu SE wedge, a sketch tool running; marking menu SE wedge, outside a sketch.
+- Available when `look_at_enabled` says so.
+- Tooltip: Look straight at the selected flat face
+- Fusion equivalent: Look At on a face (the Browser's right-click Look At, §1); as a ring item UNCONFIRMED (§12, U33)
+- Label: **UNCONFIRMED (U33)**
+
+#### Orbit (`view.orbit`)
+
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:155`).
+- Reached from: key F4.
+- Tooltip: Orbit with the left button (Shift + middle drag always orbits)
+- Fusion equivalent: Orbit; F4 is Fusion's Inventor key preset (`jjcad/plugins/viewer/__init__.py`, the navigation comment)
+- Label: **UNCONFIRMED**
+
+#### Pan (`view.pan`)
+
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:155`).
+- Reached from: key F2.
+- Tooltip: Pan with the left button (middle drag always pans)
+- Fusion equivalent: Pan; F2 is Fusion's Inventor key preset (same comment)
+- Label: **UNCONFIRMED**
+
+#### Right (`view.right`)
+
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:163`).
+- Reached from: key Ctrl+4.
+- Tooltip: Right view
+- Fusion equivalent: Right view; Ctrl+4 as above
+- Label: **UNCONFIRMED**
+
+#### Top (`view.top`)
+
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:163`).
+- Reached from: key Ctrl+5.
+- Tooltip: Top view
+- Fusion equivalent: Top view; Ctrl+5 as above
+- Label: **UNCONFIRMED**
+
+#### Zoom (`view.zoom`)
+
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:155`).
+- Reached from: key F3.
+- Tooltip: Zoom with the left button (wheel always zooms)
+- Fusion equivalent: Zoom; F3 is Fusion's Inventor key preset (same comment)
+- Label: **UNCONFIRMED**
+<!-- kb:generated end:commands/viewer -->
+
+## 3. Solid commands (the solid plugin)
+
+Box and Fillet are Phase 0 features (`jjcad/plugins/solid/features.py`) with two registered commands that take a document and an undo stack, not the session, so no button or key reaches them (`jjcad/plugins/solid/__init__.py:11-31`). They build the sample part (`python -m jjcad --sample`: a 40 x 20 x 10 box with one 2 mm filleted edge driven by the parameters L, W, H and R, `jjcad/core/sample.py`) and are used by the tests (`tests/unit/test_document.py`, `tests/regen/test_box_fillet_naming.py`, `tests/unit/test_kernel.py`). The Phase 4 solid tools and their buttons are **PLANNED** (`ROADMAP.md`, Phase 4).
+
+<!-- kb:generated start:commands/solid -->
+#### Box (`solid.box`)
+
+- Category Create; owner `solid`; callback `add_box` (`jjcad/plugins/solid/__init__.py:11`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Fusion equivalent: Create > Box (Phase 4); today a registered command with no button, used by the sample document and the tests
+- Label: **PLANNED: Phase 4**
+
+#### Fillet (`solid.fillet`)
+
+- Category Modify; owner `solid`; callback `add_fillet` (`jjcad/plugins/solid/__init__.py:17`).
+- Reached from: no on-screen control (see the Fusion equivalent).
+- Fusion equivalent: Modify > Fillet (Phase 4); today a registered command with no button, used by the sample document and the tests
+- Label: **PLANNED: Phase 4**
+<!-- kb:generated end:commands/solid -->
+
+## 4. The sketch reference tables
+
+The sketch commands themselves are in [03-command-reference-b.md](03-command-reference-b.md); these tables are what they build on.
+
+### 4.1 Sketch tools and their value boxes
+
+A *sketch tool* is the interaction handler the canvas runs while its command is active (`register_sketch_tool`, API 1.6). Every create tool repeats until Esc or Enter; the table says which value boxes each shows and in which order (a "count" box, the polygon's Sides, never becomes a dimension). The three straight slots set their boxes in `__init__`, so the generator reads their class attribute instead; the constraint tools have none.
+
+<!-- kb:generated start:sketch-tools -->
+| Tool | Command | ID | Repeats | Handler | Value boxes |
+|---|---|---|---|---|---|
+| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:575`) | Length (mm, distance), Angle (deg, angle) |
+| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:874`) | Width (mm, distance), Height (mm, distance) |
+| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1006`) | Diameter (mm, diameter) |
+| `rectangle.3point` | 3-Point Rectangle | `sketch.rectangle.3point` | yes | `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:152`) | Distance 1 (mm, distance); then Distance 2 (mm, distance) |
+| `rectangle.center` | Center Rectangle | `sketch.rectangle.center` | yes | `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:347`) | Width (mm, distance), Height (mm, distance) |
+| `circle.2point` | 2-Point Circle | `sketch.circle.2point` | yes | `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:582`) | Diameter (mm, diameter) |
+| `circle.3point` | 3-Point Circle | `sketch.circle.3point` | yes | `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:619`) | none |
+| `circle.2tangent` | 2-Tangent Circle | `sketch.circle.2tangent` | yes | `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:719`) | Radius (mm, radius) |
+| `circle.3tangent` | 3-Tangent Circle | `sketch.circle.3tangent` | yes | `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:766`) | none |
+| `arc.3point` | 3-Point Arc | `sketch.arc` | yes | `ThreePointArcTool` (`jjcad/plugins/sketch/arc_tools.py:65`) | Chord length (mm, distance) |
+| `arc.center` | Center Point Arc | `sketch.arc.center` | yes | `CenterPointArcTool` (`jjcad/plugins/sketch/arc_tools.py:217`) | Angle (deg, sweep) |
+| `arc.tangent` | Tangent Arc | `sketch.arc.tangent` | yes | `TangentArcTool` (`jjcad/plugins/sketch/arc_tools.py:379`) | Radius (mm, radius) |
+| `polygon.circumscribed` | Circumscribed Polygon | `sketch.polygon` | yes | `CircumscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:158`) | stage 1: Radius (mm, distance), Sides (count, no dimension) |
+| `polygon.inscribed` | Inscribed Polygon | `sketch.polygon.inscribed` | yes | `InscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:163`) | stage 1: Radius (mm, distance), Sides (count, no dimension) |
+| `polygon.edge` | Edge Polygon | `sketch.polygon.edge` | yes | `EdgePolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:169`) | stage 1: Length (mm, distance), Angle (deg, angle); stage 2: Sides (count, no dimension) |
+| `slot.center_to_center` | Center to Center Slot | `sketch.slot` | yes | `CenterToCenterSlotTool` (`jjcad/plugins/sketch/slot_tools.py:216`) | set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Distance (mm, distance) and Angle, stage 2 Width |
+| `slot.overall` | Overall Slot | `sketch.slot.overall` | yes | `OverallSlotTool` (`jjcad/plugins/sketch/slot_tools.py:224`) | set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Overall length (mm, distance) and Angle, stage 2 Width |
+| `slot.center_point` | Center Point Slot | `sketch.slot.center_point` | yes | `CenterPointSlotTool` (`jjcad/plugins/sketch/slot_tools.py:251`) | set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Half-length (mm, distance) and Angle, stage 2 Width |
+| `slot.3point_arc` | 3-Point Arc Slot | `sketch.slot.3point_arc` | yes | `ThreePointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:348`) | stage 1: Distance (mm, distance); stage 3: Width (mm, distance) |
+| `slot.center_point_arc` | Center Point Arc Slot | `sketch.slot.center_point_arc` | yes | `CenterPointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:404`) | stage 1: Radius (mm, radius); stage 2: Angle (deg, sweep); stage 3: Width (mm, distance) |
+| `ellipse` | Ellipse | `sketch.ellipse` | yes | `EllipseTool` (`jjcad/plugins/sketch/ellipse_tools.py:62`) | stage 1: Major (mm, distance), Angle (deg, angle); stage 2: Minor (mm, distance) |
+| `spline` | Fit Point Spline | `sketch.spline` | yes | `SplineTool` (`jjcad/plugins/sketch/spline_tools.py:33`) | none |
+| `spline_insert` | Insert Fit Point | `sketch.spline.insert_fit_point` | yes | `InsertFitPointTool` (`jjcad/plugins/sketch/spline_tools.py:214`) | none |
+| `point` | Point | `sketch.point` | yes | `PointTool` (`jjcad/plugins/sketch/shape_tools.py:788`) | none |
+| `text` | Text | `sketch.text` | yes | `TextTool` (`jjcad/plugins/sketch/text_tools.py:63`) | none |
+| `dimension` | Sketch Dimension | `sketch.dimension` | yes | `DimensionTool` (`jjcad/plugins/sketch/dimension_tool.py:89`) | none |
+| `constraint.horizontal_vertical` | Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.coincident` | Coincident | `sketch.constraint.coincident` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.tangent` | Tangent | `sketch.constraint.tangent` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.equal` | Equal | `sketch.constraint.equal` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.parallel` | Parallel | `sketch.constraint.parallel` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.perpendicular` | Perpendicular | `sketch.constraint.perpendicular` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.fix` | Fix/UnFix | `sketch.constraint.fix` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.midpoint` | Midpoint | `sketch.constraint.midpoint` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.concentric` | Concentric | `sketch.constraint.concentric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.collinear` | Collinear | `sketch.constraint.collinear` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.curvature` | Curvature | `sketch.constraint.curvature` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.symmetric` | Symmetry | `sketch.constraint.symmetric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+<!-- kb:generated end:sketch-tools -->
+
+How a typed value behaves (`jjcad/plugins/sketch/tools.py:39-51`; `jjcad/plugins/sketch/staged.py:1-17`): the first box takes digits with no click; Tab locks a typed value (a padlock beside the box) and moves on, Shift+Tab moves back; Enter commits the typed values and the rest follow the cursor; with every box locked Enter places the entity; a typed value becomes a driving dimension on the new geometry with the typed text as its expression; a click without typing leaves none; Esc exits the tool and drops the entity in progress. Evidence: `tests/ui/sketch/test_sketch_chunk3_tool_boxes.py`, `test_sketch_chunk3_value_box.py`; p2c3 steps 7 and 8 (local, 2026-10-18). **BUILT**; **FUSION-REFERENCE §4, §14.4**.
+
+### 4.2 Snaps
+
+Fusion has no snap-mode set: hovering near geometry shows a marker, a dashed tracking line shows an alignment, and the click writes the matching constraint (`jjcad/core/sketch/snaps.py:1-36`). The rules: Ctrl held gives no snap for that pick; Shift forces the midpoint of the line under the cursor and, in Line, makes the line tangent to a clicked circle; resting the cursor on a point or a curve for 400 ms adds it to the tool's *inference set*, from which tracking lines and parallel/perpendicular hints come (`jjcad/plugins/sketch/tools.py:9-23`; departure 5). Precedence: object snaps first (points before curves; a point of the geometry lying on the sketch origin before the origin itself, departure 38), then tracking, then the grid (Snap to grid). No quadrant snap (departure 4). What each click writes: a badge-less coincident on a point, a coincident on a curve, a midpoint, two coincidents at an intersection, Concentric for a centre placed on a circle's centre, Tangent for Shift over a circle or a line leaving an arc along it, Horizontal or Vertical for an alignment, Parallel or Perpendicular; the grid writes nothing. Evidence: `tests/unit/sketch/test_snaps.py`, `tests/ui/sketch/test_sketch_chunk4_inference.py`; p2c4 steps 2, 3 and 13 (local, 2026-10-22). **BUILT**; **FUSION-REFERENCE §2.3, §9.3, §14.7**; the 400 ms dwell and the precedence are JJ CAD readings (Confirm rows accepted 2026-10-23).
+
+<!-- kb:generated start:snaps -->
+| Group | Order | Snap | Owner | Finder | First docstring line |
+|---|---|---|---|---|---|
+| object | 10 | `endpoint` | sketch | `find_points` (`jjcad/core/sketch/snaps.py:275`) | Endpoint and centre (concentric while a centre is placed onto a circle's or arc's centre), the sketch origin among them; a point of the geometry on the origin is taken before the origin, so a curve's end there keeps its tangent and a chain its start (departure 38). |
+| object | 20 | `intersection` | sketch | `find_intersections` (`jjcad/core/sketch/snaps.py:297`) |  |
+| object | 30 | `midpoint` | sketch | `find_midpoints` (`jjcad/core/sketch/snaps.py:313`) | A line's midpoint near the cursor; with Shift, the midpoint of the line under the cursor wherever it is along it. |
+| object | 40 | `tangent` | sketch | `find_tangent_to_circle` (`jjcad/core/sketch/snaps.py:334`) | Line with Shift over a circle or arc: the end goes to the tangent point from the line's start (2.3, 11). |
+| object | 50 | `on_curve` | sketch | `find_on_curve` (`jjcad/core/sketch/snaps.py:365`) |  |
+| tracking | 10 | `tangent_continuation` | sketch | `find_tangent_continuation` (`jjcad/core/sketch/snaps.py:414`) | A line leaving an arc's end along the arc's tangent (9.3, U25). |
+| tracking | 20 | `alignment` | sketch | `find_alignment` (`jjcad/core/sketch/snaps.py:386`) | Horizontal and vertical tracking from the inference points (the anchor among them): a point level with one and plumb with another lands where the two tracking lines cross. |
+| tracking | 30 | `parallel` | sketch | `find_parallel_perpendicular` (`jjcad/core/sketch/snaps.py:425`) | The line being drawn parallel or perpendicular to a line in the inference set. |
+| grid | 10 | `grid` | sketch | `find_grid` (`jjcad/core/sketch/snaps.py:445`) |  |
+
+An object snap wins over tracking, tracking over the grid; within a group the lower order wins (`jjcad/core/sketch/snaps.py`).
+<!-- kb:generated end:snaps -->
+
+### 4.3 Constraints
+
+Each constraint tool is one `ConstraintSpec` (`jjcad/core/sketch/constraints.py:1-17`): what it accepts at each pick, how a selection becomes the constraint, and how the geometry is moved *before* the solve so the result is Fusion's (Equal copies the first pick's size onto the second, Coincident and Concentric move the second pick onto the first, Midpoint moves the point to the middle). Horizontal/Vertical is one tool: a line or two points, the nearer axis decides. The tool stays active for the next pair until Esc; a tool started with a valid selection applies it at once; Fix on several selected items fixes them all in one step (`jjcad/plugins/sketch/constraint_tools.py:1-19`). A conflicting constraint is refused with the constraints named; one already satisfied is refused with "Already satisfied by the existing constraints, so nothing was added". Evidence: `tests/unit/sketch/test_constraints.py`, `tests/unit/sketch/test_solver_cases.py` (140 solver cases), `tests/ui/sketch/test_sketch_chunk2_constraints.py`, `test_sketch_chunk2_badges.py`; p2c2 steps 4 to 6 and 8 (local, 2026-10-18). **BUILT**; **FUSION-REFERENCE §9.1, §9.2, §14.10, §14.11**.
+
+<!-- kb:generated start:constraints -->
+| Tool | Type | Command | Badge | Picks accepted per step | Min picks | Further picks pair with the first | Tooltip |
+|---|---|---|---|---|---|---|---|
+| Horizontal/Vertical | `horizontal_vertical` | `sketch.constraint.horizontal_vertical` | hv | line or point; point | 1 | no | Make a line, or two points, horizontal or vertical, whichever is nearer |
+| Coincident | `coincident` | `sketch.constraint.coincident` | coincident | point or line or circle or arc; point or line or circle or arc | 0 | no | Join two points, or put a point on a curve |
+| Tangent | `tangent` | `sketch.constraint.tangent` | tangent | line or circle or arc; line or circle or arc | 0 | no | Make a curve tangent to a line or another curve |
+| Equal | `equal` | `sketch.constraint.equal` | equal | line or circle or arc; line or circle or arc | 0 | yes | Give the second entity the first one's length or radius |
+| Parallel | `parallel` | `sketch.constraint.parallel` | parallel | line; line | 0 | no | Make two lines parallel |
+| Perpendicular | `perpendicular` | `sketch.constraint.perpendicular` | perpendicular | line; line | 0 | no | Make two lines perpendicular |
+| Fix/UnFix | `fix` | `sketch.constraint.fix` | (none) | point or line or circle or arc | 0 | no | Pin a point or a curve where it is; the same tool on fixed geometry unpins it |
+| Midpoint | `midpoint` | `sketch.constraint.midpoint` | midpoint | point or line; point or line | 0 | no | Put a point at the middle of a line |
+| Concentric | `concentric` | `sketch.constraint.concentric` | concentric | circle or arc; circle or arc | 0 | yes | Give two circles or arcs one centre |
+| Collinear | `collinear` | `sketch.constraint.collinear` | collinear | line; line | 0 | yes | Put two lines in one line |
+| Curvature | `curvature` | `sketch.constraint.curvature` | curvature | spline or line or arc; spline or line or arc | 0 | no | Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end |
+| Symmetry | `symmetric` | `sketch.constraint.symmetric` | symmetric | point or line or circle or arc; point or line or circle or arc; line or point | 0 | no | Mirror two entities about a line or a point: pick both, then the axis |
+<!-- kb:generated end:constraints -->
+
+### 4.4 Dimension types
+
+A dimension type (`register_sketch_dimension`, API 1.8) gives a dimension its drawing on the canvas, the point its text hangs from and its unit (`jjcad/core/sketch/dimension_display.py:57-70`). The six built-in types of chunk 3 plus `sweep` (an arc's angle, chunk 4) and `text_height` (a text's height, a Parameters-table row never drawn on the canvas, departure 32(c)). Evidence: `tests/unit/sketch/test_dimension_display.py`, `test_dimensions.py`, `tests/ui/sketch/test_sketch_chunk3_dimensions.py`. **BUILT**; **FUSION-REFERENCE §10.1**.
+
+<!-- kb:generated start:dimension-types -->
+| Dimension | Type | Unit | Owner | Layout |
+|---|---|---|---|---|
+| Aligned | `distance` | mm | sketch | `layout_linear` |
+| Horizontal | `distance_x` | mm | sketch | `layout_linear` |
+| Vertical | `distance_y` | mm | sketch | `layout_linear` |
+| Angle | `angle` | deg | sketch | `layout_angle` |
+| Radius | `radius` | mm | sketch | `layout_radius` |
+| Diameter | `diameter` | mm | sketch | `layout_diameter` |
+| Arc angle | `sweep` | deg | sketch | `layout_sweep` |
+| Text height | `text_height` | mm | sketch | `layout_text_height` |
+<!-- kb:generated end:dimension-types -->
+
+### 4.5 Entity types
+
+An entity type (`register_sketch_entity`, API 1.9) is one kind of sketch geometry with its ID prefix (`L1`, `A2`…), its point roles (`L1.start`, `C1.center`), its own degrees of freedom, its solver mapping, its polyline for picking and its OCCT edge (`jjcad/core/sketch/entity_types.py:32-54`). `bspline` is the internal control-point curve Explode Text makes (departure 10); `text` is a frame of two corners that bounds no profile. Evidence: `tests/unit/sketch/test_entity_types.py`, `tests/unit/test_api_1_9.py`. **BUILT**.
+
+<!-- kb:generated start:entity-types -->
+| Type | ID prefix | Class | Noun | Point roles | Free parameters | Curve | Closed | Bounds profiles |
+|---|---|---|---|---|---|---|---|---|
+| `point` | P | `Point` | point | (its own ID) | 2 | no | no | yes |
+| `line` | L | `Line` | line | start, end | 4 | yes | no | yes |
+| `arc` | A | `Arc` | arc | center, start, end | 5 | yes | no | yes |
+| `circle` | C | `Circle` | circle | center | 3 | yes | yes | yes |
+| `ellipse` | E | `Ellipse` | ellipse | center | 5 | yes | yes | yes |
+| `spline` | S | `Spline` | spline | per entity | per entity (`<lambda>`) | yes | no | yes |
+| `bspline` | B | `BSpline` | curve | start, end | per entity (`<lambda>`) | yes | no | yes |
+| `text` | T | `Text` | text | corner, opposite | 4 | yes | no | yes |
+<!-- kb:generated end:entity-types -->
+
+### 4.6 Expression functions and units
+
+A dimension's or a parameter's expression (`jjcad/core/expressions.py`) may use numbers with units, other parameters and dimensions by name, the operators and these functions; a bare number is read in the document's display unit, `3/8 in` reads as three eighths of an inch (U29). Evidence: `tests/unit/test_expressions.py`, `tests/unit/test_parameters.py`; p2c3 steps 4, 5 and 10. **BUILT**; **FUSION-REFERENCE §10.4**.
+
+<!-- kb:generated start:expression-functions -->
+Functions (name, number of arguments):
+
+| Function | Arguments |
+|---|---|
+| `sin` | 1 |
+| `cos` | 1 |
+| `tan` | 1 |
+| `asin` | 1 |
+| `acos` | 1 |
+| `atan` | 1 |
+| `sinh` | 1 |
+| `cosh` | 1 |
+| `tanh` | 1 |
+| `sqrt` | 1 |
+| `exp` | 1 |
+| `pow` | 2 |
+| `ln` | 1 |
+| `log` | 1 |
+| `floor` | 1 |
+| `ceil` | 1 |
+| `round` | 1 to 2 |
+| `abs` | 1 |
+| `sign` | 1 |
+| `max` | 1 to 32 |
+| `min` | 1 to 32 |
+| `random` | 0 |
+| `if` | 3 |
+| `and` | 2 to 32 |
+| `or` | 2 to 32 |
+| `not` | 1 |
+
+Units (the factor is to millimetres for a length, to degrees for an angle):
+
+| Unit | Kind | Factor |
+|---|---|---|
+| `mm` | mm | 1.0 |
+| `cm` | mm | 10.0 |
+| `m` | mm | 1000.0 |
+| `in` | mm | 25.4 |
+| `"` | mm | 25.4 |
+| `ft` | mm | 304.8 |
+| `yd` | mm | 914.4 |
+| `mil` | mm | 0.0254 |
+| `micron` | mm | 0.001 |
+| `deg` | deg | 1.0 |
+| `rad` | deg | 57.29577951308232 |
+| `grad` | deg | 0.9 |
+<!-- kb:generated end:expression-functions -->

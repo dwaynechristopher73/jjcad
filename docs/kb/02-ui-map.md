@@ -1,0 +1,572 @@
+# UI map
+
+**Who this is for:** anyone looking for a control: where it is on screen, what it is called in the code, and what Fusion calls it.
+**Read this when:** you need to find a menu, button, dock, dialog, key or alias, or you are about to add or move one.
+
+Back to [INDEX.md](INDEX.md). Related: [03-command-reference-a.md](03-command-reference-a.md) and [03-command-reference-b.md](03-command-reference-b.md) (what each command does), [08-fusion-parity.md](08-fusion-parity.md) (the Fusion side of every command).
+
+The tables between the `kb:generated` markers come from the app itself (`tools/kb_gen.py` loads the four built-in plugins into a registry with no window). Everything else is read from the code, with the file and line it comes from. Labels: **BUILT** is the default for everything on this page (it is on screen today; the tests and hands-on steps are in 03); the Fusion side carries **FUSION-REFERENCE §n** when `docs/research/fusion-sketcher-reference.md` documents it and **UNCONFIRMED** when it does not.
+
+## 0. The window at a glance
+
+JJ CAD is one main window (`MainWindow`, `jjcad/ui/main_window.py`) laid out after Fusion 360. Its title is the document's name followed by ` - JJ CAD <version>` (`main_window.py:748`); an unsaved document carries a `*` after its name (the `Session.title` the app bar shows, `jjcad/plugins/shell/app_bar.py:54`).
+
+A *region* is one piece of the window that a plugin registers (`register_region`; `04-plugin-api.md` when written); a *slot* is the place a region goes. The nine slots, top to bottom (`jjcad/core/registry.py`, `SLOTS`):
+
+| Slot | What sits there today | Dockable |
+|---|---|---|
+| `app_bar` | the application bar (section 1) | no, a fixed strip |
+| `workspace_selector` | the workspace drop-down (section 2) | no, left end of the toolbar row |
+| `toolbar` | the toolbar tabs and panels (section 3) | no, the rest of the toolbar row |
+| `left_dock` | the Browser (section 4) | yes: a *dock* is a panel with a title bar that can be dragged to the other side, floated or hidden |
+| `center` | the 3D canvas (section 5) | no |
+| `overlay_top_right` | nothing; the ViewCube is drawn inside the 3D view instead (section 5.2) | — |
+| `overlay_bottom` | the navigation bar (section 5.3), an ordinary widget over the canvas | — |
+| `right_dock` | the Command panel, the Sketch Palette and Change Parameters (section 6) | yes |
+| `bottom_dock` | the command-line strip above the Timeline (section 7) | yes |
+
+Every dock is a `QDockWidget` titled with its region's label (`main_window.py:510`); the left and right docks may be moved to either side, the bottom docks only sit at the bottom (`DOCK_AREAS`, `main_window.py:73-84`); the two bottom docks are stacked, the command line above the timeline (`main_window.py:525`). Where the docks are, their sizes, which are hidden and which are minimized is saved to `layout.json` in the app data folder shortly after every change and on close, and restored at the next launch; a damaged file falls back to the default layout with a status-bar message (`jjcad/ui/layout_store.py:1-23`). A hidden dock comes back from the View menu (section 1.3), and the status bar says so when the user hides one (`main_window.py:774`).
+
+<!-- kb:generated start:regions -->
+| Slot | Region | ID | Owner | Factory |
+|---|---|---|---|---|
+| `app_bar` | Application bar | `app_bar` | shell | `AppBar` (`jjcad/plugins/shell/app_bar.py:23`) |
+| `workspace_selector` | Workspace | `workspace_selector` | shell | `WorkspaceSelector` (`jjcad/plugins/shell/workspace_selector.py:17`) |
+| `toolbar` | Toolbar | `toolbar` | shell | `Toolbar` (`jjcad/plugins/shell/toolbar.py:20`) |
+| `left_dock` | Browser | `browser` | shell | `Browser` (`jjcad/plugins/shell/browser.py:21`) |
+| `center` | Canvas | `canvas` | viewer | `ViewerWidget` (`jjcad/ui/viewer/widget.py:100`) |
+| `overlay_top_right` | (empty) |  |  |  |
+| `overlay_bottom` | Navigation bar | `navbar` | viewer | `NavBar` (`jjcad/plugins/viewer/navbar.py:23`) |
+| `bottom_dock` | Command line | `command_line` | shell | `CommandLine` (`jjcad/plugins/shell/command_line.py:68`) |
+| `bottom_dock` | Timeline | `timeline` | shell | `Timeline` (`jjcad/plugins/shell/timeline.py:19`) |
+| `right_dock` | Command | `command_dialogs` | shell | `CommandDialogs` (`jjcad/plugins/shell/command_dialogs.py:33`) |
+| `right_dock` | Sketch Palette | `sketch_palette` | sketch | `SketchPalette` (`jjcad/plugins/sketch/palette.py:37`) |
+| `right_dock` | Change Parameters | `parameters` | sketch | `ParametersPanel` (`jjcad/plugins/sketch/parameters_panel.py:188`) |
+
+View decorations (drawn inside the 3D view):
+
+| ID | Owner | Factory | Order |
+|---|---|---|---|
+| `viewcube` | viewer | `ViewCube` (`jjcad/plugins/viewer/viewcube.py:23`) | 0 |
+
+Canvas overlays (painted over the canvas each frame):
+
+| ID | Owner | Painter | Order |
+|---|---|---|---|
+| `sketch` | sketch | `SketchPainter` (`jjcad/plugins/sketch/painter.py:66`) | 0 |
+<!-- kb:generated end:regions -->
+
+Fusion equivalent: the same arrangement (application bar, toolbar tabs with panels, Browser left, canvas with ViewCube and navigation bar, dialogs right, timeline below) is Phase 1's target in `ROADMAP.md` ("Fusion-style layout"); the sketcher reference describes only what a sketch adds to it (§1, "What appears"). **UNCONFIRMED** for the Phase 1 parts, **FUSION-REFERENCE §1** for the Sketch tab, the palette and the timeline marker of a sketch.
+
+## 1. The application bar
+
+The strip across the top (`AppBar`, `jjcad/plugins/shell/app_bar.py:23`): the brand label "JJ CAD" (line 30), then the File and Edit buttons, the document title right-aligned in the middle (line 36), then the View and Help buttons at the right end, "where Fusion keeps its help and profile buttons" (lines 1-3). The buttons come from panels registered under two pseudo-tabs, `app_bar` and `app_bar_right`, so a plugin adds a button here with `add_to_panel` (lines 5-7).
+
+<!-- kb:generated start:app-bar -->
+**File** panel (`app.file`, App bar):
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| New | `file.new` | button | Ctrl+N |  |  |
+| Open | `file.open` | button | Ctrl+O |  |  |
+| Save | `file.save` | button | Ctrl+S | Save Ctrl+S; Save As Ctrl+Shift+S |  |
+
+**Edit** panel (`app.edit`, App bar):
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Undo | `edit.undo` | button | Ctrl+Z |  |  |
+| Redo | `edit.redo` | button | Ctrl+Y |  |  |
+
+**View** panel (`app.view`, App bar (right)):
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| View | `view.layout_menu` | menu button (opens its menu only) |  | Browser (toggle, shows a tick); Command panel (toggle, shows a tick); Sketch Palette (toggle, shows a tick); Command line (toggle, shows a tick); Frame rate (toggle, shows a tick); Reset layout | Show or hide panels, reset the layout |
+
+**Help** panel (`app.help`, App bar (right)):
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Keyboard shortcuts | `help.shortcuts` | button | Ctrl+/ |  | List every keyboard shortcut |
+<!-- kb:generated end:app-bar -->
+
+### 1.1 File: New, Open, Save (with Save As under the arrow)
+
+- New (Ctrl+N), Open (Ctrl+O) and Save (Ctrl+S) run `file_commands.new_document`, `open_document` and `save_document` (`jjcad/plugins/shell/file_commands.py`). Save As (Ctrl+Shift+S) sits under the arrow beside Save, as in Fusion (`jjcad/plugins/shell/__init__.py:91-92`).
+- A file opened for viewing (a STEP file) cannot be saved: the Save button and both menu entries are disabled with the tooltip "A file opened for viewing cannot be saved" (`app_bar.py:55-62`).
+- New, Open and closing the window first ask about unsaved changes (section 10.1).
+- Fusion: File > New Design, Open, Save, Save As. **UNCONFIRMED** (outside the sketcher reference).
+
+### 1.2 Edit: Undo and Redo
+
+Undo (Ctrl+Z) and Redo (Ctrl+Y) are enabled only when there is something to undo or redo, and their tooltips name the step ("Undo Add Line") from the undo stack's labels (`app_bar.py:63-70`). Every command is undoable (`CLAUDE.md`, rule 8); inside a sketch each committed action is one undo step (`STATUS.md`, chunk 1 decisions, U11). Fusion: Undo and Redo, Ctrl+Z and Ctrl+Y (**FUSION-REFERENCE §11**).
+
+### 1.3 View: the layout menu
+
+The View button opens its menu only; it runs nothing itself (`menu_only`, `jjcad/plugins/shell/__init__.py:108`). Its entries, in order:
+
+| Entry | What it does | Code |
+|---|---|---|
+| Browser (tick) | shows or hides the Browser dock | `layout_commands.toggle_browser`, `jjcad/plugins/shell/layout_commands.py` |
+| Command panel (tick) | shows or hides the Command panel dock | `layout_commands.toggle_command_panel` |
+| Sketch Palette (tick while open) | inside a sketch only: expands a minimized or hidden palette, minimizes an open one; outside a sketch it is refused with "The Sketch Palette shows inside a sketch: create or edit a sketch first" | `toggle_palette`, `jjcad/plugins/sketch/__init__.py:163-180` |
+| Command line (tick) | shows or hides the command-line strip; the choice is kept in `preferences.json` | `layout_commands.toggle_command_line`; `jjcad/plugins/shell/command_line.py:36` |
+| Frame rate (tick) | shows or hides the frame-rate readout in the status bar | `toggle_fps`, `jjcad/plugins/viewer/__init__.py:146` |
+| Reset layout | puts every panel and the window back where they start, with the status message "Layout reset to the default" | `layout_commands.reset_layout`; `main_window.py:978` |
+
+A tick is drawn as the entry's icon, because Qt's stylesheet renderer never draws its own check mark beside an icon (`jjcad/api/ui.py:29-39`, found at the chunk 4 hands-on check). Fusion: no equivalent in the sketcher reference for the panel toggles (**UNCONFIRMED**); Reset to Default Layout is how Fusion brings back a minimized Sketch Palette (the departure 36 note in `docs/PHASE2-PLAN.md`); the command line is a JJ CAD addition (**BUILT**, reference §16).
+
+### 1.4 Help: the keyboard shortcut list, and the S search
+
+The Help button (Ctrl+/) opens the shortcut list as a command dialog in the Command panel (section 6.1): a filter field, then every command that has a key, grouped by category, with the key in the second column; a command that lost its key to an earlier registration shows "used by …" in grey with the reason in its tooltip (`ShortcutList`, `jjcad/plugins/shell/shortcut_list.py:19-70`). The list is built from the window's bindings, so a plugin's keys appear without extra registration (lines 1-6).
+
+The S key opens the command search (section 9.2); it has no button. Fusion: S is the "shortcuts toolbox" (**FUSION-REFERENCE §11**); a shortcut list dialog is not in the reference (**UNCONFIRMED**).
+
+## 2. The workspace selector
+
+The drop-down at the left end of the toolbar row (`WorkspaceSelector`, `jjcad/plugins/shell/workspace_selector.py:17`): a button reading the current workspace's name in capitals (line 58) with a chevron, whose menu lists every registered workspace; the ones not built yet are greyed with the tooltip "<name> is not available yet" (lines 36-39), and the current one carries a tick (line 56). The first enabled workspace is chosen at start-up (lines 43-46).
+
+<!-- kb:generated start:workspaces -->
+| Workspace | ID | Enabled | Order | Owner |
+|---|---|---|---|---|
+| Design | `design` | yes | 0 | shell |
+| Leather | `leather` | no (greyed; a later phase) | 1 | shell |
+| Manufacture | `manufacture` | no (greyed; a later phase) | 2 | shell |
+| Drawing | `drawing` | no (greyed; a later phase) | 3 | shell |
+| Simulate | `simulate` | no (greyed; a later phase) | 4 | shell |
+<!-- kb:generated end:workspaces -->
+
+Fusion: the workspace drop-down at the left of the toolbar (Design, Generative Design, Render, Animation, Simulation, Manufacture, Drawing). JJ CAD's list is `ROADMAP.md`'s module plan (Leather is Phase 3, Manufacture Phase 9, Drawing Phase 8, Simulate Phase 11): **PLANNED** for the greyed ones, the names **UNCONFIRMED** against Fusion's.
+
+## 3. The toolbar: tabs and panels
+
+The toolbar (`Toolbar`, `jjcad/plugins/shell/toolbar.py:20`) shows the tabs of the current workspace; each tab is one row of *panels*, a panel being a named group of command buttons with its name in capitals under the buttons (`PanelWidget`, `jjcad/plugins/shell/panels.py:22-50`). A panel with no buttons is not shown, and a tab with no panels reads "No tools in this tab yet" (`panels.py:62, 83-93`). The row of panels sits in a horizontal scroll area, so a row wider than the window (the Sketch tab on a 1024 px screen, found by the Windows Actions runner in chunk 2) scrolls instead of growing the window past the screen edge; the Finish Sketch button sits outside the scroll area and is always visible (`panels.py:1-10, 70-76`; `toolbar.py:62-67`). A button whose command has a key shows it in its tooltip, "Line (L)" (`jjcad/api/ui.py:87-90`).
+
+While a sketch is open (`Session.mode == "sketch"`) the contextual Sketch tab replaces the workspace's tabs, as Fusion's does, with Finish Sketch at the right end in the accent colour (`toolbar.py:1-7, 43-46, 58-67`); the button of the sketch tool that is running is drawn checked (`toolbar.py:75-84`), and only that button: a tool started from a button's dropdown lights nothing (U34, accepted 2026-10-23).
+
+A button with an arrow beside it opens a menu of related commands (the Save button, the Create panel's Rectangle, Circle, Arc, Polygon and Slot buttons); the button itself still runs its own command (`CommandButton`, `jjcad/api/ui.py:59-117`). Inside a sketch the same groups are also the Sketch Palette's Feature Options (section 6.2).
+
+<!-- kb:generated start:toolbar-tabs -->
+**Solid** tab (`solid`, Design)
+
+*Create* panel (`solid.create`): 
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Create Sketch | `sketch.create` | button |  |  | Start a sketch on an origin plane or a flat face |
+
+*Modify* panel (`solid.modify`): 
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Change Parameters | `parameters.change` | button |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
+
+*Construct* panel (`solid.construct`): no buttons yet.
+
+*Inspect* panel (`solid.inspect`): no buttons yet.
+
+*Insert* panel (`solid.insert`): no buttons yet.
+
+*Select* panel (`solid.select`): no buttons yet.
+
+**Surface** tab (`surface`, Design): no panels yet.
+
+**Mesh** tab (`mesh`, Design): no panels yet.
+
+**Sheet Metal** tab (`sheet_metal`, Design): no panels yet.
+
+**Utilities** tab (`utilities`, Design): no panels yet.
+
+**Sketch** tab (`sketch`, Design): contextual, shown alone while `Session.mode` is `sketch`; finish button Finish Sketch (`sketch.finish`) at its right end
+
+*Create* panel (`sketch.create`): 
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Line | `sketch.line` | button | L |  | Draw lines; click points, press-drag for a tangent arc |
+| 2-Point Rectangle | `sketch.rectangle` | button | R | 2-Point Rectangle R; 3-Point Rectangle; Center Rectangle | Draw a rectangle from two corners |
+| Center Diameter Circle | `sketch.circle` | button | C | Center Diameter Circle C; 2-Point Circle; 3-Point Circle; 2-Tangent Circle; 3-Tangent Circle | Draw a circle from its centre and a point on it |
+| 3-Point Arc | `sketch.arc` | button |  | 3-Point Arc; Center Point Arc; Tangent Arc | Draw an arc from its two ends and a point on it |
+| Circumscribed Polygon | `sketch.polygon` | button |  | Circumscribed Polygon; Inscribed Polygon; Edge Polygon | Draw a regular polygon from its centre; the radius reaches the middle of a side |
+| Ellipse | `sketch.ellipse` | button |  |  | Draw an ellipse from its centre, an axis end and a point on it |
+| Center to Center Slot | `sketch.slot` | button |  | Center to Center Slot; Overall Slot; Center Point Slot; 3-Point Arc Slot; Center Point Arc Slot | Draw a slot from its two arc centres, then its width |
+| Fit Point Spline | `sketch.spline` | button |  |  | Draw a spline through points; click its start to close it or the green check to finish, Enter ends |
+| Point | `sketch.point` | button |  |  | Place sketch points; each click places one, Esc ends |
+| Text | `sketch.text` | button |  |  | Place text: click two opposite corners of its frame, then type it in the dialog |
+| Sketch Dimension | `sketch.dimension` | button | D |  | Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type |
+
+*Modify* panel (`sketch.modify`): 
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Change Parameters | `parameters.change` | button |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
+
+*Constraints* panel (`sketch.constraints`): 
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | button |  |  | Make a line, or two points, horizontal or vertical, whichever is nearer |
+| Coincident | `sketch.constraint.coincident` | button |  |  | Join two points, or put a point on a curve |
+| Tangent | `sketch.constraint.tangent` | button |  |  | Make a curve tangent to a line or another curve |
+| Equal | `sketch.constraint.equal` | button |  |  | Give the second entity the first one's length or radius |
+| Parallel | `sketch.constraint.parallel` | button |  |  | Make two lines parallel |
+| Perpendicular | `sketch.constraint.perpendicular` | button |  |  | Make two lines perpendicular |
+| Fix/UnFix | `sketch.constraint.fix` | button |  |  | Pin a point or a curve where it is; the same tool on fixed geometry unpins it |
+| Midpoint | `sketch.constraint.midpoint` | button |  |  | Put a point at the middle of a line |
+| Concentric | `sketch.constraint.concentric` | button |  |  | Give two circles or arcs one centre |
+| Collinear | `sketch.constraint.collinear` | button |  |  | Put two lines in one line |
+| Curvature | `sketch.constraint.curvature` | button |  |  | Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end |
+| Symmetry | `sketch.constraint.symmetric` | button |  |  | Mirror two entities about a line or a point: pick both, then the axis |
+
+**Leather** workspace: no toolbar tabs registered.
+
+**Manufacture** workspace: no toolbar tabs registered.
+
+**Drawing** workspace: no toolbar tabs registered.
+
+**Simulate** workspace: no toolbar tabs registered.
+<!-- kb:generated end:toolbar-tabs -->
+
+Fusion: the Design workspace's Solid, Surface, Mesh, Sheet Metal and Utilities tabs with Create, Modify, Construct, Inspect, Insert and Select panels; the contextual Sketch tab with Create, Modify, Constraints, Inspect, Insert and Select panels and Finish Sketch at its right end (**FUSION-REFERENCE §1**, "What appears"). JJ CAD's Sketch tab has Create, Modify and Constraints today; its Inspect, Insert and Select panels and the Solid tab's other buttons are later phases (**PLANNED**: `ROADMAP.md` Phase 2 chunks 5 and 6 for the sketch modify tools, Phase 4 for the solid tools; the parity backlog has the Fusion details, rows P-, F- and A-).
+
+## 4. The Browser (left dock)
+
+A tree (`Browser`, `jjcad/plugins/shell/browser.py:21`) with one root row named after the document, then (`browser.py:50-85`):
+
+| Row | What it shows |
+|---|---|
+| Document Settings | one child, `Units: mm` or `Units: in`, the document's display unit |
+| Origin | the three origin planes, `XY plane`, `XZ plane`, `YZ plane` (not pickable here; the planes are picked on the canvas when a sketch starts) |
+| Bodies (n) | one row per body, selectable: selecting rows here selects those bodies in the view and the other way round (`browser.py:154-167`), except while a sketch is edited, when the 3D selection is left alone (lines 158-159) |
+| Sketches (n) | one row per sketch feature with a **padlock** icon when the sketch is fully constrained (nothing in it can move; an empty sketch counts) and a quarter-circle icon when it still has freedom (`browser.py:76-79`; `STATUS.md`, chunk 1 decisions); the tooltip reads "Sketch1, 3 degrees of freedom. Double-click or right-click to edit" (line 82) |
+
+**Double-click** on a sketch row edits that sketch (`browser.py:118-121`; U2). **Right-click** on a sketch row opens a menu (`browser.py:123-144`): *Edit Sketch*, and *Show Dimensions* (a tick), which shows that finished sketch's dimensions in the design, off until turned on here and saved with the file (lines 133-142; the reference's §1 row added 2026-10-22). Rows that are not sketches have no menu.
+
+Fusion: the Browser with a "Sketches" folder (**UNCONFIRMED** U2, accepted 2026-10-17), the padlock on a fully constrained sketch (**FUSION-REFERENCE §3**), Edit Sketch and Show Dimensions on the sketch's right-click (**FUSION-REFERENCE §1**); Fusion's other right-click rows there (Show/Hide Profile, Show/Hide Projected Geometry, Show/Hide Construction Geometry, Show/Hide Sketch, Redefine Sketch Plane, Look At) are **PLANNED** (backlog F3, F6) or **NOT PLANNED** where no backlog row names them: check `docs/research/fusion-parity-backlog.md`.
+
+## 5. The canvas
+
+The 3D view in the middle (`ViewerWidget`, `jjcad/ui/viewer/widget.py:100`): a `QOpenGLWidget` into which OCCT renders; everything drawn over it (the navigation bar, the marking menu, the command search, the value boxes, the sketch overlay) is an ordinary Qt widget, never a native child window, because that approach failed on Windows in Phase 1 (`widget.py:1-14`; `docs/HANDOFF.md`, "3D canvas").
+
+### 5.1 Mouse and keys on the canvas (`widget.py:16-32`)
+
+| Input | Does |
+|---|---|
+| middle drag | pan |
+| Shift + middle drag | orbit |
+| wheel | zoom about the cursor |
+| left click | selects the face, edge or vertex under the cursor; Ctrl + click adds it to or removes it from the selection; a click on empty space clears the selection |
+| left drag (more than the click slop) | box selection: left-to-right selects what lies fully inside the box, right-to-left (a dashed frame) everything the box touches; Ctrl adds to the selection |
+| right click | the marking menu (section 5.4), after selecting the element under the cursor if it was not selected |
+| left click on the ViewCube | goes to the ViewCube (section 5.2) |
+| Esc | the `select.clear` command: disarms a navigation mode first, then ends a sketch tool or clears the selection, never leaving a sketch (`jjcad/plugins/viewer/__init__.py:57-69`) |
+| the navigation bar's Orbit, Pan or Zoom mode | the left button then orbits, pans or zooms (F4, F2, F3) |
+
+Inside a sketch the sketch tool sees the left button first (`set_interaction`, `widget.py:38-53`): pan, orbit, the wheel, the navigation modes and the marking menu keep working under a running tool, as in Fusion mid-command; a right click inside a sketch picks sketch items only, never a body element (plan 1.2 departure). Fusion: middle drag, wheel and Shift + middle are the reference's confirmed mouse mapping (**FUSION-REFERENCE §11**); the selection rules are Phase 1's (**UNCONFIRMED**).
+
+### 5.2 The ViewCube
+
+OCCT's `AIS_ViewCube` in the top-right corner of the view, 42 px on a side, 90 px in from the corner, with its axes drawn; a click on a face, edge or corner turns the view there over 0.4 s, animated one step per painted frame so input is never blocked (`jjcad/plugins/viewer/viewcube.py:15-42`). It is a *view decoration* (drawn inside the OCCT view, not a widget). Fusion: the ViewCube (**UNCONFIRMED**, outside the reference).
+
+### 5.3 The navigation bar
+
+A translucent rounded strip at the bottom centre of the canvas (`NavBar`, `jjcad/plugins/viewer/navbar.py:23-61`) with, left to right: Orbit, Pan, Zoom (each a mode button drawn checked while its mode is armed), Fit, Home, and a cube button "Standard views" whose menu lists Top, Bottom, Front, Back, Left, Right, Isometric (lines 17-19, 47-60). Fusion: the navigation bar with the same tools and the Display Settings and grid menus, which JJ CAD does not have (**UNCONFIRMED**, outside the reference; the grid settings are backlog P14).
+
+### 5.4 The marking menu (right-click)
+
+Fusion's radial menu (`jjcad/ui/marking_menu.py:1-30`): eight items around the point of the right press, one per compass direction, each a registered command, plus a vertical context list under the ring. Two ways to use it: **click** (right-click, then left-click an item; Esc or a click outside closes it) or **gesture** (right-press, drag towards an item past the 24 px dead zone, release). An item is chosen by direction, not by hitting its box. Items whose command does not apply now are drawn dim; clicking one puts the reason in the status bar. The wedges change with the context: inside a sketch the S wedge reads Finish Sketch, and while a tool runs W and E read Cancel and OK (plan 1.2, answer 14). The menu is a child widget of the canvas host, kept inside it near an edge (so near the bottom it may cover the navigation bar until it closes: `STATUS.md`, Phase 1 known issues).
+
+<!-- kb:generated start:marking-menu -->
+Wedges (clockwise from the top; a later context overrides the wedge):
+
+| Wedge | outside a sketch | a sketch open, no tool running | a sketch tool running |
+|---|---|---|---|
+| N (top) | Repeat Last (`edit.repeat`) | Repeat Last (`edit.repeat`) | Repeat Last (`edit.repeat`) |
+| NE | Fit (`view.fit`) | Fit (`view.fit`) | Fit (`view.fit`) |
+| E (right) | Redo (`edit.redo`) | Redo (`edit.redo`) | OK (`sketch.ok_tool`) |
+| SE | Look At (`view.look_at`) | Look At (`view.look_at`) | Look At (`view.look_at`) |
+| S (bottom) | Delete (`edit.delete`) | Finish Sketch (`sketch.finish`) | Finish Sketch (`sketch.finish`) |
+| SW | Isolate (`view.isolate`) | Isolate (`view.isolate`) | Isolate (`view.isolate`) |
+| W (left) | Undo (`edit.undo`) | Undo (`edit.undo`) | Cancel (`sketch.cancel_tool`) |
+| NW | Home (`view.home`) | Home (`view.home`) | Home (`view.home`) |
+
+Context list, outside a sketch: no entries.
+
+Context list under the ring, a sketch open, no tool running (registration order; an entry whose condition returns False is left out):
+
+| Entry | Command | Shown when | Registered for context |
+|---|---|---|---|
+| Toggle Driven | `sketch.toggle_driven` | `_has_dimension_selected` | sketch |
+| Delete | `edit.delete` | always | sketch |
+| Delete Coincident | `sketch.delete_coincident` | `_has_joint_selected` | sketch |
+| Normal / Construction | `sketch.toggle_construction` | `_has_entity_selected` | sketch |
+| Close Spline | `sketch.spline.open_close` | `has_one_spline` | sketch |
+| Insert Fit Point | `sketch.spline.insert_fit_point` | `has_one_spline` | sketch |
+| Toggle Curvature Display | `sketch.spline.comb` | `has_one_spline` | sketch |
+| Activate Curvature Handle | `sketch.spline.curvature_handle` | `on_handle` | sketch |
+| Edit Text | `sketch.text.edit` | `has_one_text` | sketch |
+| Explode Text | `sketch.text.explode` | `has_one_text` | sketch |
+| Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | `_valid_for_selection.<locals>.when` | sketch |
+| Coincident | `sketch.constraint.coincident` | `_valid_for_selection.<locals>.when` | sketch |
+| Tangent | `sketch.constraint.tangent` | `_valid_for_selection.<locals>.when` | sketch |
+| Equal | `sketch.constraint.equal` | `_valid_for_selection.<locals>.when` | sketch |
+| Parallel | `sketch.constraint.parallel` | `_valid_for_selection.<locals>.when` | sketch |
+| Perpendicular | `sketch.constraint.perpendicular` | `_valid_for_selection.<locals>.when` | sketch |
+| Fix/UnFix | `sketch.constraint.fix` | `_valid_for_selection.<locals>.when` | sketch |
+| Midpoint | `sketch.constraint.midpoint` | `_valid_for_selection.<locals>.when` | sketch |
+| Concentric | `sketch.constraint.concentric` | `_valid_for_selection.<locals>.when` | sketch |
+| Collinear | `sketch.constraint.collinear` | `_valid_for_selection.<locals>.when` | sketch |
+| Curvature | `sketch.constraint.curvature` | `_valid_for_selection.<locals>.when` | sketch |
+| Symmetry | `sketch.constraint.symmetric` | `_valid_for_selection.<locals>.when` | sketch |
+
+Context list under the ring, a sketch tool running (registration order; an entry whose condition returns False is left out):
+
+| Entry | Command | Shown when | Registered for context |
+|---|---|---|---|
+| Radius/Diameter | `sketch.dimension.radius_diameter` | `_offers.<locals>.when` | sketch_command |
+| Driven/Driving | `sketch.dimension.driven` | `_offers.<locals>.when` | sketch_command |
+| Pick Circle/Arc Center/Tangent | `sketch.dimension.center_tangent` | `_offers.<locals>.when` | sketch_command |
+| Aligned | `sketch.dimension.lock_aligned` | `_offers.<locals>.when` | sketch_command |
+| Horizontal | `sketch.dimension.lock_horizontal` | `_offers.<locals>.when` | sketch_command |
+| Vertical | `sketch.dimension.lock_vertical` | `_offers.<locals>.when` | sketch_command |
+| Diameter to centreline | `sketch.dimension.diametral` | `_offers.<locals>.when` | sketch_command |
+| Toggle Driven | `sketch.toggle_driven` | `_has_dimension_selected` | sketch |
+| Delete | `edit.delete` | always | sketch |
+| Delete Coincident | `sketch.delete_coincident` | `_has_joint_selected` | sketch |
+| Normal / Construction | `sketch.toggle_construction` | `_has_entity_selected` | sketch |
+| Close Spline | `sketch.spline.open_close` | `has_one_spline` | sketch |
+| Insert Fit Point | `sketch.spline.insert_fit_point` | `has_one_spline` | sketch |
+| Toggle Curvature Display | `sketch.spline.comb` | `has_one_spline` | sketch |
+| Activate Curvature Handle | `sketch.spline.curvature_handle` | `on_handle` | sketch |
+| Edit Text | `sketch.text.edit` | `has_one_text` | sketch |
+| Explode Text | `sketch.text.explode` | `has_one_text` | sketch |
+| Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | `_valid_for_selection.<locals>.when` | sketch |
+| Coincident | `sketch.constraint.coincident` | `_valid_for_selection.<locals>.when` | sketch |
+| Tangent | `sketch.constraint.tangent` | `_valid_for_selection.<locals>.when` | sketch |
+| Equal | `sketch.constraint.equal` | `_valid_for_selection.<locals>.when` | sketch |
+| Parallel | `sketch.constraint.parallel` | `_valid_for_selection.<locals>.when` | sketch |
+| Perpendicular | `sketch.constraint.perpendicular` | `_valid_for_selection.<locals>.when` | sketch |
+| Fix/UnFix | `sketch.constraint.fix` | `_valid_for_selection.<locals>.when` | sketch |
+| Midpoint | `sketch.constraint.midpoint` | `_valid_for_selection.<locals>.when` | sketch |
+| Concentric | `sketch.constraint.concentric` | `_valid_for_selection.<locals>.when` | sketch |
+| Collinear | `sketch.constraint.collinear` | `_valid_for_selection.<locals>.when` | sketch |
+| Curvature | `sketch.constraint.curvature` | `_valid_for_selection.<locals>.when` | sketch |
+| Symmetry | `sketch.constraint.symmetric` | `_valid_for_selection.<locals>.when` | sketch |
+<!-- kb:generated end:marking-menu -->
+
+Fusion: the eight-wedge ring with Repeat at N, Redo at E, Undo at W; Fusion's S wedge outside a sketch is Sketch (JJ CAD keeps Delete there, plan 1.2), its context list has Pan/Zoom/Orbit, Isolate and workspace switches (**FUSION-REFERENCE §12**); the NE/SE/SW/NW placements (Fit, Look At, Isolate, Home) and the exact ring with an entity selected are **UNCONFIRMED** (U33, accepted 2026-10-17).
+
+### 5.5 What a sketch draws on the canvas
+
+Inside a sketch the plane gets a grid with brighter in-plane axes (spacing adapting to the zoom from the steps in `jjcad/plugins/sketch/controller.py:54-58`), and the sketch overlay (`SketchPainter`, `jjcad/plugins/sketch/painter.py:66`) paints over the 3D view every frame: the **badges** (small pictograms beside geometry showing its constraints), the **hollow dots** at free endpoints (a point that is not joined to anything), the dimension texts, the green check mark that ends a chain, the snap markers and dashed tracking lines, and the glyph beside the cursor that says which constraint a click would write. The sketch's own geometry is OCCT presentations coloured by state (`jjcad/ui/viewer/scene.py`; `STATUS.md`, chunk 1, "Scene"): under-constrained, constrained, fixed (green), selected, conflicting (red, a JJ CAD theme choice, plan 1.2) and construction dashed. Fusion: **FUSION-REFERENCE §3** (visual states) for the colours' roles and §2.2 for the grid; the values are JJ CAD's (answer 4).
+
+## 6. The right dock
+
+### 6.1 The Command panel
+
+The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dialogs.py:33`): a header reading "No active command" or the running dialog's name with an X ("Cancel") at its right, the body "Pick a command from the toolbar" or the dialog itself in a scroll area, and, under the scrolling part, the dialog's OK and Cancel row, always in view (lines 43-105; session 4f fix 1, backlog P19). The panel asks for the dialog's whole height when it opens and never for more than the screen gives (lines 124-137). At least 260 px wide (line 39).
+
+<!-- kb:generated start:command-dialogs -->
+| Dialog | Command | Owner | Factory |
+|---|---|---|---|
+| Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
+| Text | `sketch.text.dialog` | sketch | `new_dialog` (`jjcad/plugins/sketch/text_tools.py:331`) |
+| Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:335`) |
+<!-- kb:generated end:command-dialogs -->
+
+Fusion: command dialogs dock on the right and show whole (**FUSION-REFERENCE §5.11** for the Text dialog; the panel itself is Phase 1, **UNCONFIRMED**).
+
+### 6.2 The Sketch Palette
+
+Shown while a sketch is open and hidden on Finish Sketch, with no message (`SketchPalette`, `jjcad/plugins/sketch/palette.py:146-162`); minimized to its title bar rather than closed, like Fusion's (`dock_minimizes`, line 41; departure 36 as changed), and remembered minimized across a restart (`layout_store.py:6-8`). Its rows, top to bottom (`palette.py:62-101`):
+
+1. **Options** heading.
+2. **Linetype**: Normal, Construction, Centerline. Sets the type of new geometry and converts the selection; construction geometry is dashed and never bounds a profile, a centerline is dashed but does (reference §2.1, §2.4; X toggles Normal/Construction, section 9).
+3. **Look At**: turns the camera square on to the sketch plane (`sketch.look_at`).
+4. One check box per registered palette option, in the order below. Sketch options are saved with the sketch; the two preferences (Auto look at sketch, Edit dimension when created) are saved in `preferences.json`.
+5. **Feature Options** heading, then either the text "Feature Options appear while a create tool runs", "<tool> has no other types", or a drop-down of the running tool's group (the rectangles, circles, arcs, polygons or slots): choosing another type starts it in place of the running tool, dropping the picks so far (lines 188-218; departure 15).
+
+<!-- kb:generated start:palette-options -->
+| Order | Check box | ID | Owner | Tooltip |
+|---|---|---|---|---|
+| 0 | Auto look at sketch | `auto_look_at_sketch` | sketch | Face the plane on entering a sketch and restore the camera on Finish (a preference) |
+| 0 | Edit dimension when created | `edit_dimension_when_created` | sketch | Open the value box as soon as a dimension is placed (a preference, reference 10.1) |
+| 1 | Sketch Grid | `grid` | sketch | Show the grid on the sketch plane (spacing follows the zoom) |
+| 2 | Snap to grid | `snap_grid` | sketch | Snap picks to the grid's step (also with the grid hidden); object snaps come first |
+| 3 | Show Profile | `show_profile` | sketch | Shade closed profiles; off also skips profile picking |
+| 4 | Show Points | `show_points` | sketch | Show the hollow dots at free endpoints |
+| 5 | Show Dimensions | `show_dimensions` | sketch | Show sketch dimensions (nothing to show until chunk 3) |
+| 6 | Show Constraints | `show_constraints` | sketch | Show the constraint badges |
+| 7 | Show Construction Geometries | `show_construction` | sketch | Show construction geometry |
+<!-- kb:generated end:palette-options -->
+
+<!-- kb:generated start:feature-options -->
+Group `arc`:
+
+| Order | Feature Option | Tool | Command |
+|---|---|---|---|
+| 8 | 3-Point Arc | `arc.3point` | `sketch.arc` |
+| 9 | Center Point Arc | `arc.center` | `sketch.arc.center` |
+| 10 | Tangent Arc | `arc.tangent` | `sketch.arc.tangent` |
+
+Group `circle`:
+
+| Order | Feature Option | Tool | Command |
+|---|---|---|---|
+| 3 | Center Diameter Circle | `circle` | `sketch.circle` |
+| 4 | 2-Point Circle | `circle.2point` | `sketch.circle.2point` |
+| 5 | 3-Point Circle | `circle.3point` | `sketch.circle.3point` |
+| 6 | 2-Tangent Circle | `circle.2tangent` | `sketch.circle.2tangent` |
+| 7 | 3-Tangent Circle | `circle.3tangent` | `sketch.circle.3tangent` |
+
+Group `polygon`:
+
+| Order | Feature Option | Tool | Command |
+|---|---|---|---|
+| 11 | Circumscribed Polygon | `polygon.circumscribed` | `sketch.polygon` |
+| 12 | Inscribed Polygon | `polygon.inscribed` | `sketch.polygon.inscribed` |
+| 13 | Edge Polygon | `polygon.edge` | `sketch.polygon.edge` |
+
+Group `rectangle`:
+
+| Order | Feature Option | Tool | Command |
+|---|---|---|---|
+| 0 | 2-Point Rectangle | `rectangle` | `sketch.rectangle` |
+| 1 | 3-Point Rectangle | `rectangle.3point` | `sketch.rectangle.3point` |
+| 2 | Center Rectangle | `rectangle.center` | `sketch.rectangle.center` |
+
+Group `slot`:
+
+| Order | Feature Option | Tool | Command |
+|---|---|---|---|
+| 14 | Center to Center Slot | `slot.center_to_center` | `sketch.slot` |
+| 15 | Overall Slot | `slot.overall` | `sketch.slot.overall` |
+| 16 | Center Point Slot | `slot.center_point` | `sketch.slot.center_point` |
+| 17 | 3-Point Arc Slot | `slot.3point_arc` | `sketch.slot.3point_arc` |
+| 18 | Center Point Arc Slot | `slot.center_point_arc` | `sketch.slot.center_point_arc` |
+<!-- kb:generated end:feature-options -->
+
+Fusion: the Sketch Palette's Linetype, Look At, Sketch Grid, Snap, Show Profile, Show Points, Show Dimensions, Show Constraints, Show Construction Geometries and Feature Options (**FUSION-REFERENCE §2.1**; the defaults are U6, **UNCONFIRMED**). Not built: Slice, Show Projected Geometries and 3D Sketch (**PLANNED**: backlog F3, Phase 4); Fusion keeps "Auto look at sketch" and "Edit dimension when created" in Preferences, which JJ CAD has no dialog for yet (**PLANNED**: backlog A1, Phase 14), so both sit in the palette (plan answer 15). The tooltip of Show Dimensions still reads "nothing to show until chunk 3" in the code: a stale text, reported in `HANDOFF.md`, not an unbuilt feature.
+
+### 6.3 Change Parameters
+
+A modeless dock (`ParametersPanel`, `jjcad/plugins/sketch/parameters_panel.py:188`) opened by Modify > Change Parameters on the Solid and Sketch tabs. A table with the columns Name, Unit, Expression, Value and Comments (line 61): *user parameters* (named values you add) and *model parameters* (every sketch dimension, as `d1`, `d2` …, renamable) grouped per feature. Buttons: Apply, Add ("A new user parameter: type its name, Tab, its expression") and Delete ("Delete the selected user parameter (refused while an expression uses it)") (lines 204-217); the Delete key does the same with a row selected (line 541); Tab moves between Name, Expression and Comments (line 62). A tool letter pressed with a row selected starts the tool; only a cell being edited keeps the letter (departure 16). Fusion: Modify > Change Parameters with Favorites, search, sort and CSV (**FUSION-REFERENCE §10.5**; the extras are **PLANNED**, backlog P12).
+
+## 7. The bottom dock
+
+### 7.1 The command line
+
+A 30 px strip above the timeline, hidden until the View menu's Command line entry shows it (`CommandLine`, `jjcad/plugins/shell/command_line.py:68-89`): on the left the running tool's prompt or a message (shortened to the room it has, the whole text in its tooltip), on the right a text field whose placeholder reads "Type a command (L, C, REC, A, D...) or a point (x,y  @dx,dy  @r<angle)" (line 52). Enter reads the line (`jjcad/core/command_line.py`): an alias runs its command, a point goes to the running tool, an empty line is Enter inside a tool or repeats the last command; Esc clears the field and ends a running tool; Up and Down step through what was typed; an error shows in the strip and the status bar for 6 s (lines 41, 54-65, 143-218). The field keeps the keyboard until you click elsewhere, so `s` typed here is an s and opens no search (lines 9-11, 51).
+
+<!-- kb:generated start:aliases -->
+| Alias (any case) | Runs | Command |
+|---|---|---|
+| `A` | 3-Point Arc | `sketch.arc` |
+| `C` | Center Diameter Circle | `sketch.circle` |
+| `D` | Sketch Dimension | `sketch.dimension` |
+| `L` | Line | `sketch.line` |
+| `T` | Text | `sketch.text` |
+| `EL` | Ellipse | `sketch.ellipse` |
+| `PO` | Point | `sketch.point` |
+| `POL` | Circumscribed Polygon | `sketch.polygon` |
+| `REC` | 2-Point Rectangle | `sketch.rectangle` |
+| `SPL` | Fit Point Spline | `sketch.spline` |
+| `SLOT` | Center to Center Slot | `sketch.slot` |
+<!-- kb:generated end:aliases -->
+
+Fusion has no command line; this is a JJ CAD addition after AutoCAD's (**BUILT**, reference §16; plan departures 1 to 3 and 33 to 35).
+
+### 7.2 The Timeline
+
+One marker per feature in history order, with the feature's icon and a tooltip "Sketch1 (Sketch)" (`Timeline`, `jjcad/plugins/shell/timeline.py:19-88`); "Empty history" in a new document (line 84). The transport buttons at its left (first, previous, play, next, last) are present but disabled, "(Phase 4)" in their tooltips (lines 28-41). A sketch marker opens **Edit Sketch** on right-click (lines 104-111) and on double-click (lines 113-117). Fusion: the timeline with a sketch feature; Edit Sketch from its right-click (**FUSION-REFERENCE §1**); double-click **UNCONFIRMED** (U2); rollback, reorder and suppress **PLANNED** (Phase 4, `ROADMAP.md`).
+
+## 8. The status bar
+
+Left: messages (a refusal, "Layout reset to the default", "Looking at F:Box1:top"…), shown for a few seconds and shortened to fit the bar with the whole text in a tooltip (`main_window.py:127-137`); at launch it reads `JJ CAD <version>` (line 343). Right, permanent labels, left to right (`jjcad/ui/viewer/widget.py:167-171`; `main_window.py:607-645`):
+
+| Label | Key | Text |
+|---|---|---|
+| the selection | `selection` | "1 face selected", "F:Box1:top selected", or the sketch's selection while a sketch is edited (`jjcad/core/selection.py:39-45`; `jjcad/plugins/sketch/controller.py:715-720`) |
+| the **degrees of freedom** label | `sketch` | while a sketch is open: "Sketch1: Fully constrained", "Sketch1: 3 degrees of freedom" (how many ways the geometry can still move), "Sketch1: Over-constrained: d3 conflicts with d1" or a degenerate-geometry message (`jjcad/core/sketch/solve.py:47-55`; the key `STATUS_KEY`, `controller.py:59`) |
+| the frame rate | `fps` | hidden until View > Frame rate or the benchmark |
+| the renderer | `renderer` | the OpenGL renderer's name: NVIDIA on Dwayne's PC, Mesa llvmpipe on the Actions runner |
+
+A Cancel button appears at the left of the labels while a STEP file is being read (`file_commands.py:28, 97-130`). Fusion: Fusion has no numeric degrees-of-freedom readout; the label is a JJ CAD addition (**BUILT**, reference §16, plan 1.2); the rest is **UNCONFIRMED**.
+
+## 9. Keyboard
+
+### 9.1 Shortcuts
+
+Every command that declares a key gets a window-wide binding, so the key works wherever the focus is inside the window except in a text field, where typing and the field's own Esc, Enter, Ctrl+Z and Ctrl+Y stay with the field (`ShortcutBinder` and `TextEntryGuard`, `jjcad/ui/shortcuts.py:1-17, 72-84`). The first registration of a key wins; a later one is logged and listed as a conflict (lines 102-121). The list below is the binding order.
+
+<!-- kb:generated start:shortcuts -->
+| Key | Command | ID | Category | Owner | State |
+|---|---|---|---|---|---|
+| Ctrl+N | New | `file.new` | File | shell | bound |
+| Ctrl+O | Open | `file.open` | File | shell | bound |
+| Ctrl+S | Save | `file.save` | File | shell | bound |
+| Ctrl+Shift+S | Save As | `file.save_as` | File | shell | bound |
+| Ctrl+Z | Undo | `edit.undo` | Edit | shell | bound |
+| Ctrl+Y | Redo | `edit.redo` | Edit | shell | bound |
+| Del | Delete | `edit.delete` | Edit | shell | bound |
+| Ctrl+/ | Keyboard shortcuts | `help.shortcuts` | Help | shell | bound |
+| S | Command search | `help.search` | Help | shell | bound |
+| L | Line | `sketch.line` | Sketch | sketch | bound |
+| R | 2-Point Rectangle | `sketch.rectangle` | Sketch | sketch | bound |
+| C | Center Diameter Circle | `sketch.circle` | Sketch | sketch | bound |
+| Return | Accept | `sketch.accept` | Sketch | sketch | bound |
+| D | Sketch Dimension | `sketch.dimension` | Sketch | sketch | bound |
+| X | Normal / Construction | `sketch.toggle_construction` | Sketch | sketch | bound |
+| F6 | Fit | `view.fit` | View | viewer | bound |
+| F4 | Orbit | `view.orbit` | View | viewer | bound |
+| F2 | Pan | `view.pan` | View | viewer | bound |
+| F3 | Zoom | `view.zoom` | View | viewer | bound |
+| Ctrl+1 | Front | `view.front` | View | viewer | bound |
+| Ctrl+2 | Back | `view.back` | View | viewer | bound |
+| Ctrl+3 | Left | `view.left` | View | viewer | bound |
+| Ctrl+4 | Right | `view.right` | View | viewer | bound |
+| Ctrl+5 | Top | `view.top` | View | viewer | bound |
+| Ctrl+6 | Bottom | `view.bottom` | View | viewer | bound |
+| Ctrl+7 | Isometric | `view.iso` | View | viewer | bound |
+| Esc | Clear selection | `select.clear` | Select | viewer | bound |
+
+Keys work anywhere in the window except inside a text field (`jjcad/ui/shortcuts.py`, `TextEntryGuard`).
+<!-- kb:generated end:shortcuts -->
+
+Inside a sketch, Shift held forces the midpoint snap and makes a Line tangent to a clicked circle, and Ctrl held suppresses snapping and inference (reference §11; `jjcad/core/sketch/snaps.py`); Tab and Shift+Tab move between value boxes (section 9.3); Del deletes the selection; Enter ends the running tool (`sketch.accept`, bound to Return). Fusion: L, R, C, D, X, S, Esc, Enter, Tab, Del, Ctrl+Z/Y are the confirmed sketch keys (**FUSION-REFERENCE §11**); P, T (Trim), O, M, I and E are **PLANNED** (chunk 5 and Phase 4; backlog F1, F4, F7) and JJ CAD's T is Text (a command-line alias, not a key); F2/F3/F4, Ctrl+1 to 7, F6 and Ctrl+/ are Phase 1 choices (**UNCONFIRMED**, see 08).
+
+### 9.2 The S command search
+
+S anywhere outside a text field opens a 320 px box over the canvas near the pointer with the keyboard in its field (`CommandSearch`, `jjcad/ui/command_search.py:1-14, 27-28`): typing filters every visible command by label, ID and category, up to eight rows; Enter runs the highlighted one, Up and Down move the highlight, a click runs a row, Esc or the focus leaving closes it; a command that does not apply now is listed grey and running it puts the reason in the status bar. Hidden commands (menu-only entries) are not listed. Fusion: the S shortcuts toolbox (**FUSION-REFERENCE §11**).
+
+### 9.3 Value boxes
+
+The small text boxes beside the cursor while a create tool or the Dimension tool runs (`ValueBox`, `jjcad/ui/value_box.py:1-21`): a box opens with its text selected and the keyboard in it, so typed digits replace the value with no click; **Enter** commits, **Esc** cancels and leaves the sketch alone, **Tab** moves to the next box and, only when something was typed, locks the value (a padlock is drawn beside the box), **Shift+Tab** moves back, **Ctrl+Z** undoes the typing. A typed value becomes a *driving dimension* (one that sets the geometry); a value merely clicked makes none (reference §4, §14.4). Which boxes each tool shows is in [03-command-reference-b.md](03-command-reference-b.md). Fusion: **FUSION-REFERENCE §4, §10.1**; the first box highlighted and Shift+Tab reversing are U9 and U10 (**UNCONFIRMED**, accepted at the chunk 3 check).
+
+## 10. Dialogs and prompts
+
+| Dialog | When | Buttons and text | Code |
+|---|---|---|---|
+| Unsaved changes | New, Open or closing the window with unsaved changes | "Save changes to name.jjcad?" with Save (default), Don't Save, Cancel (Esc) | `confirm_close`, `jjcad/plugins/shell/file_commands.py:39-65` |
+| Open | Ctrl+O | the native file dialog titled "Open" | `file_commands.py:77` |
+| Save project as | Ctrl+Shift+S, or Save on a document with no file | the native file dialog titled "Save project as" | `file_commands.py:221` |
+| Cannot open STEP file / Save failed / Import running | a STEP read fails; a save fails; a second STEP is opened while one is still being read | a plain message | `file_commands.py:122, 145, 201` |
+| Cannot open file | a file named on the command line cannot be opened | the path and the reason | `jjcad/ui/app.py:42-53` |
+| JJ CAD crashed | an unhandled error | the error and where the crash report was written | `jjcad/ui/app.py:32-39` |
+| Over-constrained dimension | a dimension that would over-constrain the sketch | "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. Create it as a driven (reference) dimension instead?" with Create driven, Cancel | `jjcad/plugins/sketch/controller.py:48-52, 446-459` |
+| Text / Edit Text | the Text tool after its two corner clicks; Edit Text | in the Command panel: String (several lines), Font (an editable list of the installed fonts), Bold and Italic, Height, Spacing % (of the height), Flip H and Flip V, Horizontal and Vertical alignment, Angle, a message line, then OK and Cancel always in view | `TextDialog`, `jjcad/plugins/sketch/text_tools.py:147-246` |
+| Keyboard shortcuts | Ctrl+/ or the Help button | in the Command panel: a filter and the list (section 1.4) | `jjcad/plugins/shell/shortcut_list.py` |
+| Command failed | a command raises an error | the command's ID and the error | `run_safely`, `jjcad/api/ui.py:42-56` |
+
+A *driven dimension* is a reference measure drawn in parentheses that follows the geometry instead of setting it (reference §10.3); a *driving* one sets it. `fx:` before a dimension's text means its value comes from an expression or a parameter (reference §10.4).
+
+Fusion: the over-constraint refusal and the driven downgrade are Fusion's rules with JJ CAD's plain-English texts (**FUSION-REFERENCE §9.3, §10.1**; U26 texts **UNCONFIRMED**); the Text dialog's fields follow Fusion's (**FUSION-REFERENCE §5.11**; Spacing's base is departure 32(b)); the file prompts are Phase 1 (**UNCONFIRMED**).
+
+## 11. Preferences and files the UI keeps
+
+- `layout.json` in the app data folder: the window frame, the screen, the dock state, the hidden and the minimized docks (`jjcad/ui/layout_store.py:1-23`).
+- `preferences.json` beside it: `auto_look_at_sketch`, `edit_dimension_when_created`, `show_command_line` (`jjcad/core/preferences.py`; `jjcad/plugins/sketch/__init__.py:305-318`; `jjcad/plugins/shell/command_line.py:36`).
+- A rotating log and crash reports in the same folder (`jjcad/core/logging_setup.py`); the `JJCAD_DATA_DIR` variable moves the folder (the tests use it, `tests/conftest.py:90-92`).
+
+Fusion: Preferences > General > Design holds Auto look at sketch, Auto hide sketch on feature creation, auto-project and Edit dimension when created (**FUSION-REFERENCE §13**); a Preferences dialog is **PLANNED** (backlog A1, Phase 14).

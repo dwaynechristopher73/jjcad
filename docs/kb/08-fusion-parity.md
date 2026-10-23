@@ -3,7 +3,7 @@
 **Who this is for:** anyone asking "does JJ CAD do what Fusion does here, and how do we know?".
 **Read this when:** you plan a chunk, review a departure, or want the Fusion equivalent of a command before changing it.
 
-Back to [INDEX.md](INDEX.md). Related: `03-command-reference.md` (what each command does) and `02-ui-map.md` (where it sits on screen), both planned for pass 2 and linked once written.
+Back to [INDEX.md](INDEX.md). Related: [03-command-reference-a.md](03-command-reference-a.md) and [03-command-reference-b.md](03-command-reference-b.md) (what each command does) and [02-ui-map.md](02-ui-map.md) (where it sits on screen).
 
 ## The canonical records (links, not copies)
 
@@ -22,7 +22,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 
 ## How to read the table
 
-- One row per command registered in the app (`tools/kb_gen.py` reads the registry; the count at the bottom of the table is the registry's). Every command in the table exists in the code today; what each one does, with its test or hands-on evidence, is for `03-command-reference.md`.
+- One row per command registered in the app (`tools/kb_gen.py` reads the registry; the count at the bottom of the table is the registry's). Every command in the table exists in the code today; what each one does, with its test or hands-on evidence, is in [03-command-reference-a.md](03-command-reference-a.md) and [03-command-reference-b.md](03-command-reference-b.md).
 - *Reached from* is where the user finds the command: a toolbar button, a button's dropdown menu, a marking-menu wedge or context-list entry, a key, a command-line alias, a command dialog.
 - *Fusion equivalent (source)* names Fusion's control and the reference section (§n) it comes from. A row that names no section is outside the sketcher reference and says so.
 - *Label*: **FUSION-REFERENCE §n** when the reference documents the behaviour JJ CAD follows; **UNCONFIRMED** when it does not (the Phase 1 shell and view commands, which the sketcher reference never covered, and the U33 marking-menu placements); **BUILT (JJ CAD addition)** for a command Fusion has no equivalent of (section 16 or a departure); **PLANNED: Phase N** for a command that exists in the code with no on-screen control yet. A command whose Fusion side is partly unbuilt names the backlog row (P2, P4, P5, P12) in the Fusion column.
@@ -135,6 +135,6 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 
 ## What the table does not cover
 
-- Behaviours that are not commands: snapping and inference (reference §2.3, §9.3), the palette options (§2.1), visual states (§3), the mechanics shared by every tool (§4), selection (§8), the value boxes (§4, §10.1). Their labels go in `03-command-reference.md` and `02-ui-map.md` when those are written.
+- Behaviours that are not commands: snapping and inference (reference §2.3, §9.3), the palette options (§2.1), visual states (§3), the mechanics shared by every tool (§4), selection (§8), the value boxes (§4, §10.1). Their labels are in [03-command-reference-a.md](03-command-reference-a.md) (section 4) and [02-ui-map.md](02-ui-map.md).
 - Fusion features with no JJ CAD command at all: the modify tools (fillet, trim, extend, break, offset, scale, move/copy; reference §6, Phase 2 chunk 5), mirror and patterns (§7, chunk 5), project and include (§7, Phase 4), DXF and SVG (chunk 6). They are **PLANNED** in `ROADMAP.md` (Phase 2) and `docs/PHASE2-PLAN.md` (chunks 5 and 6), and the Fusion details JJ CAD will follow are in the backlog.
 - The Phase 1 shell (file commands, the View menu, the layout, the standard views) has no behaviour reference yet; the backlog's "Later phases" section says each later phase gets one before planning.
