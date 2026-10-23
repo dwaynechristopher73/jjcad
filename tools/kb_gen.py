@@ -27,6 +27,8 @@ Usage, from the repo root inside .venv::
     python tools/kb_gen.py --list       the block names
     python tools/kb_gen.py --print NAME print one block
     python tools/kb_gen.py --versions   installed versions on this machine (never written to the KB)
+    python tools/kb_gen.py --refs REV   the hand-written ``path:line`` references into files changed
+                                        since REV, each with what the line reads now (UPDATE.md step 5)
 """
 
 from __future__ import annotations
@@ -40,7 +42,7 @@ import tomllib
 from collections.abc import Callable
 from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 REPO = Path(__file__).resolve().parents[1]
 KB_DIR = REPO / "docs" / "kb"
@@ -864,6 +866,91 @@ def rewrite(paths: list[Path], ctx: Context) -> dict[Path, list[str]]:
     return changed_all
 
 
+# ---------------------------------------------------------------------------- file:line references
+# A hand-written citation: `jjcad/ui/app.py:56`, `app.py:42-53` (a bare name, the folder named earlier
+# in the text) or `.github/workflows/tests.yml:15-24`; the line numbers were read at a commit and must
+# be looked at again when the file changes (docs/kb/UPDATE.md, step 5).
+_REF = re.compile(r"`(?P<path>[\w.-]+(?:/[\w.-]+)*\.[A-Za-z0-9]+):(?P<first>\d+)(?:-(?P<last>\d+))?`")
+
+
+class LineReference(NamedTuple):
+    """One ``path:line`` or ``path:first-last`` citation in the hand-written text
+    (a NamedTuple, not a dataclass: the test loads this module from its file
+    without a ``sys.modules`` entry, which a dataclass's string annotations need)."""
+
+    kb_line: int
+    path: str  # as written: a repo path, or a bare file name
+    first: int
+    last: int
+    kb_file: str = ""
+
+
+def hand_written_text(text: str) -> str:
+    """The text with every generated block's body blanked, line numbers kept
+    (a citation inside a block regenerates with the block and is never listed)."""
+    out: list[str] = []
+    position = 0
+    for _name, body_start, body_end in block_spans(text):
+        out.append(text[position:body_start])
+        out.append("\n" * text.count("\n", body_start, body_end))
+        position = body_end
+    out.append(text[position:])
+    return "".join(out)
+
+
+def line_references(text: str, kb_file: str = "") -> list[LineReference]:
+    """Every citation in the hand-written text, in order."""
+    refs: list[LineReference] = []
+    for kb_line, line in enumerate(hand_written_text(text).splitlines(), 1):
+        for match in _REF.finditer(line):
+            first = int(match["first"])
+            refs.append(LineReference(kb_line, match["path"], first, int(match["last"] or first), kb_file))
+    return refs
+
+
+def references_into(changed: list[str], kb_paths: list[Path], root: Path = REPO) -> list[LineReference]:
+    """The citations of ``kb_paths`` that point into one of the ``changed``
+    repo paths: by the full path, or by a bare file name of the same name."""
+    changed = [c.replace("\\", "/") for c in changed]
+    names = {Path(c).name for c in changed}
+    found: list[LineReference] = []
+    for kb in kb_paths:
+        rel = kb.relative_to(root).as_posix() if kb.is_absolute() and kb.is_relative_to(root) else kb.as_posix()
+        for ref in line_references(kb.read_text(encoding="utf-8"), rel):
+            if ref.path in changed or ("/" not in ref.path and ref.path in names):
+                found.append(ref)
+    return found
+
+
+def refs_report(changed: list[str], kb_paths: list[Path], root: Path = REPO) -> str:
+    """The review list: one line per citation into a changed file, with the
+    KB line it sits on and what the cited source line reads now (the person
+    re-checking the KB confirms it still says what the text claims)."""
+    changed = [c.replace("\\", "/") for c in changed]
+    by_name = {Path(c).name: c for c in changed}
+    found = references_into(changed, kb_paths, root)
+    lines = [f"{len(changed)} changed file(s); {len(found)} reference(s) into them in the hand-written text:"]
+    for ref in found:
+        source = root / (ref.path if "/" in ref.path else by_name[ref.path])
+        if not source.is_file():
+            now = "(the file is gone)"
+        else:
+            text = source.read_text(encoding="utf-8", errors="replace").splitlines()
+            now = text[ref.first - 1].strip() if ref.first <= len(text) else f"(past the end: the file has {len(text)} lines)"
+        span = f"{ref.first}" if ref.last == ref.first else f"{ref.first}-{ref.last}"
+        lines.append(f"  {ref.kb_file}:{ref.kb_line}  `{ref.path}:{span}`  ->  {now}")
+    return "\n".join(lines)
+
+
+def changed_files(revision: str) -> list[str]:
+    """The repo paths ``git diff --name-only REVISION`` lists: what differs
+    between that commit (or range) and the working tree."""
+    import subprocess
+
+    out = subprocess.run(["git", "diff", "--name-only", revision], cwd=REPO, capture_output=True, text=True, check=True).stdout
+    return [line.strip() for line in out.splitlines() if line.strip()]
+
+
 def installed_versions() -> list[tuple[str, str]]:
     from importlib import metadata
 
@@ -885,6 +972,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Python {sys.version.split()[0]}")
         for dist, version in installed_versions():
             print(f"{dist} {version}")
+        return 0
+    if "--refs" in argv:
+        print(refs_report(changed_files(argv[argv.index("--refs") + 1]), kb_files(), REPO))
         return 0
     ctx = Context()
     if "--print" in argv:

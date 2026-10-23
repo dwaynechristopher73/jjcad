@@ -126,7 +126,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_document.py` | 8 | (no docstring) |
 | `tests/unit/test_expressions.py` | 26 | The expression parser and evaluator (Phase 2 chunk 3 item 2, reference section 10.4): numbers, units, operators and precedence, ``;`` arguments, the function table, PI and E, names, ``Name=value`` and plain-English errors. Lengths come out in millimetres, angles in degrees. |
 | `tests/unit/test_fileformat.py` | 7 | (no docstring) |
-| `tests/unit/test_kb_gen.py` | 8 | ``tools/kb_gen.py``: the generated blocks of ``docs/kb`` stay fresh and read the same on every machine. |
+| `tests/unit/test_kb_gen.py` | 10 | ``tools/kb_gen.py``: the generated blocks of ``docs/kb`` stay fresh and read the same on every machine. |
 | `tests/unit/test_kernel.py` | 8 | (no docstring) |
 | `tests/unit/test_kernel_text.py` | 8 | Text outlines through OCCT (``jjcad.kernel.text``, Phase 2 chunk 4 item 4). |
 | `tests/unit/test_layout_store.py` | 6 | The layout file: atomic writes, validation, screen choice, fitting. |
@@ -146,7 +146,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_undo.py` | 7 | (no docstring) |
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 
-746 test functions in 114 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+748 test functions in 114 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->
@@ -283,4 +283,4 @@ reads every block fresh.
 
 ## 11. The KB's own test
 
-`tests/unit/test_kb_gen.py` checks the knowledge base itself (8 tests): it fails when a committed generated block is stale (`test_every_committed_block_is_fresh`; the fix is `python tools/kb_gen.py` and a commit), checks that rendering twice gives the same text, that every registered command has a Fusion row in the generator's table (`test_fusion_table_matches_the_registered_commands`) and that no block holds a machine-specific path (`test_blocks_carry_nothing_machine_specific`). It runs with the rest of the suite, so a commit that changes a command, menu or shortcut without regenerating the KB turns the run red.
+`tests/unit/test_kb_gen.py` checks the knowledge base itself (10 tests): it fails when a committed generated block is stale (`test_every_committed_block_is_fresh`; the fix is `python tools/kb_gen.py` and a commit), checks that rendering twice gives the same text, that every registered command has a Fusion row in the generator's table (`test_fusion_table_matches_the_registered_commands`), that no block holds a machine-specific path (`test_blocks_carry_nothing_machine_specific`), and that the `--refs` re-check lists the hand-written `path:line` citations into changed files and nothing else (`test_refs_lists_the_hand_written_references_into_changed_files`, `test_cli_refs_prints_the_report_for_the_files_git_names`). It runs with the rest of the suite, so a commit that changes a command, menu or shortcut without regenerating the KB turns the run red.

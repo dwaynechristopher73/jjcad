@@ -148,3 +148,65 @@ def test_cli_check_then_rewrite(kb_gen, tmp_path, capsys):
     assert kb_gen.main(["--check", str(path)]) == 0
     assert "every generated block is fresh" in capsys.readouterr().out
     assert "`L`" in path.read_text(encoding="utf-8")
+
+
+def _refs_fixture(tmp_path: Path) -> tuple[Path, Path]:
+    """A changed source file and a KB page citing it four ways: a repo path,
+    a bare file name, a line past the end, and a citation inside a generated
+    block (which regenerates, so it is never listed)."""
+    source = tmp_path / "src" / "thing.py"
+    source.parent.mkdir()
+    source.write_text("one\ntwo\nthree = 3\nfour\nfive\n", encoding="utf-8")
+    page = tmp_path / "page.md"
+    page.write_text(
+        "# Page\n\n"
+        "Cites `src/thing.py:3` and `src/other.py:2`.\n"
+        "A bare name `thing.py:4-5`; past the end `src/thing.py:9`.\n"
+        + _block("api-version", "a block citing `src/thing.py:1`")
+        + "\n",
+        encoding="utf-8",
+    )
+    return source, page
+
+
+def test_refs_lists_the_hand_written_references_into_changed_files(kb_gen, tmp_path):
+    """``--refs`` (UPDATE.md step 5): every ``path:line`` or ``path:a-b``
+    reference in the hand-written text that points into a changed file is
+    listed with the KB line it sits on and what the referenced source line
+    reads now; a bare file name matches a changed file of that name; a
+    reference into an unchanged file or inside a generated block is left
+    out; a line past the end of the file is flagged."""
+    _source, page = _refs_fixture(tmp_path)
+    refs = kb_gen.line_references(page.read_text(encoding="utf-8"), "page.md")
+    assert [(r.path, r.first, r.last, r.kb_line) for r in refs] == [
+        ("src/thing.py", 3, 3, 3),
+        ("src/other.py", 2, 2, 3),
+        ("thing.py", 4, 5, 4),
+        ("src/thing.py", 9, 9, 4),
+    ]
+    found = kb_gen.references_into(["src/thing.py"], [page], root=tmp_path)
+    assert [(r.path, r.first, r.kb_file) for r in found] == [
+        ("src/thing.py", 3, "page.md"),
+        ("thing.py", 4, "page.md"),
+        ("src/thing.py", 9, "page.md"),
+    ]
+    report = kb_gen.refs_report(["src/thing.py"], [page], root=tmp_path)
+    assert report.startswith("1 changed file(s); 3 reference(s) into them in the hand-written text")
+    assert "page.md:3  `src/thing.py:3`  ->  three = 3" in report
+    assert "page.md:4  `thing.py:4-5`  ->  four" in report
+    assert "page.md:4  `src/thing.py:9`  ->  (past the end: the file has 5 lines)" in report
+    assert "other.py" not in report and "thing.py:1" not in report
+
+
+def test_cli_refs_prints_the_report_for_the_files_git_names(kb_gen, tmp_path, monkeypatch, capsys):
+    """``--refs REV`` asks git for the files changed since REV (replaced here)
+    and prints the report for the KB files; it exits 0 whatever it finds."""
+    _source, page = _refs_fixture(tmp_path)
+    asked: list[str] = []
+    monkeypatch.setattr(kb_gen, "changed_files", lambda revision: asked.append(revision) or ["src/thing.py"])
+    monkeypatch.setattr(kb_gen, "kb_files", lambda: [page])
+    monkeypatch.setattr(kb_gen, "REPO", tmp_path)
+    assert kb_gen.main(["--refs", "abc123"]) == 0
+    assert asked == ["abc123"]
+    out = capsys.readouterr().out
+    assert "3 reference(s)" in out and "three = 3" in out
