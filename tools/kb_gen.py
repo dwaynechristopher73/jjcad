@@ -789,38 +789,53 @@ def render(name: str, ctx: Context) -> str:
     return fn(ctx, param).rstrip("\n")
 
 
-def blocks_in(text: str) -> list[str]:
-    """The block names a file holds, in order; markers that do not pair up are refused."""
-    names: list[str] = []
+def block_spans(text: str) -> list[tuple[str, int, int]]:
+    """``(name, body start, body end)`` for every block, in order: the body is
+    what lies between the start marker's line and the end marker's line (it
+    ends with its own newline, or is empty when the two markers are
+    adjacent). Markers that do not pair up are refused."""
+    spans: list[tuple[str, int, int]] = []
     open_name: str | None = None
+    body_start = 0
     for match in _MARKER.finditer(text):
         kind, name = match.group(1), match.group(2)
         if kind == "start":
             if open_name is not None:
                 raise KbGenError(f"Block {open_name!r} is not closed before {name!r} starts")
             open_name = name
+            body_start = match.end() + 1 if text[match.end():match.end() + 1] == "\n" else match.end()
         else:
             if open_name != name:
                 raise KbGenError(f"Block {name!r} ends without starting (open: {open_name!r})")
-            names.append(name)
+            spans.append((name, body_start, max(body_start, match.start())))
             open_name = None
     if open_name is not None:
         raise KbGenError(f"Block {open_name!r} is never closed")
-    return names
+    return spans
+
+
+def blocks_in(text: str) -> list[str]:
+    """The block names a file holds, in order."""
+    return [name for name, _start, _end in block_spans(text)]
 
 
 def rewrite_text(text: str, ctx: Context) -> tuple[str, list[str]]:
-    """The text with every block regenerated, and the names of the blocks that changed."""
+    """The text with every block regenerated, and the names of the blocks that
+    changed. Only the bodies between the markers are replaced; the text
+    before, between and after the blocks is copied through untouched."""
     changed: list[str] = []
-    for name in blocks_in(text):
-        start, end = START.format(name=name), END.format(name=name)
-        head, _, rest = text.partition(start + "\n")
-        old, _, tail = rest.partition("\n" + end)
-        new = render(name, ctx)
+    out: list[str] = []
+    position = 0
+    for name, body_start, body_end in block_spans(text):
+        old = text[body_start:body_end]
+        new = render(name, ctx) + "\n"
         if new != old:
             changed.append(name)
-        text = head + start + "\n" + new + "\n" + end + tail
-    return text, changed
+        out.append(text[position:body_start])
+        out.append(new)
+        position = body_end
+    out.append(text[position:])
+    return "".join(out), changed
 
 
 def kb_files(folder: Path = KB_DIR) -> list[Path]:

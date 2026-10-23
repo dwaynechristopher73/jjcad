@@ -87,6 +87,21 @@ def test_stale_block_is_reported_then_fixed(kb_gen, ctx, tmp_path):
     assert path.read_text(encoding="utf-8") == text
 
 
+def test_empty_block_keeps_the_text_after_it(kb_gen, ctx, tmp_path):
+    """A block written empty (its start marker straight above its end marker,
+    the way a new page is drafted) is filled and the hand-written text after
+    it stays. Found in pass 1: the first rewrite of 08-fusion-parity.md lost
+    the section after its empty block."""
+    tail = "\n\n## After the block\n\nThis section must survive.\n"
+    path = tmp_path / "page.md"
+    path.write_text("# Page\n\n" + kb_start("aliases") + "\n" + kb_end("aliases") + tail, encoding="utf-8")
+    assert kb_gen.rewrite([path], ctx) == {path: ["aliases"]}
+    text = path.read_text(encoding="utf-8")
+    assert text.endswith(kb_end("aliases") + tail)
+    assert text.startswith("# Page\n\n" + kb_start("aliases") + "\n| Alias")
+    assert kb_gen.check([path], ctx) == {}
+
+
 def test_unknown_block_and_bad_markers_are_refused(kb_gen, ctx):
     with pytest.raises(kb_gen.KbGenError, match="No renderer for the block 'no-such-block'"):
         kb_gen.rewrite_text(_block("no-such-block", "x"), ctx)
