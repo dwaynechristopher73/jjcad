@@ -3,7 +3,7 @@
 **Who this is for:** Dwayne, future Claude Code sessions and the Project review chat.
 **Read this when:** you start any work on JJ CAD, before opening the file for your task.
 
-Last verified: `main @ 55ad577` (2026-10-23). Pass 1 wrote this index, [08-fusion-parity.md](08-fusion-parity.md), the generator `tools/kb_gen.py` and its test; pass 2 wrote [02-ui-map.md](02-ui-map.md) and the command reference in two parts; pass 3 wrote the architecture, plugin API, scripts, testing and glossary files; pass 4 wrote the two user-manual parts and `UPDATE.md`; pass 5 wrote the proven-solutions library in two parts with its index page. Every file of the set is written; pass 6 verified the whole against the generator's checks, the code and the real screen (2026-10-23).
+Last verified: `main @ 55ad577` (kb-build @ 5b7e93d), 2026-10-23. Pass 1 wrote this index, [08-fusion-parity.md](08-fusion-parity.md), the generator `tools/kb_gen.py` and its test; pass 2 wrote [02-ui-map.md](02-ui-map.md) and the command reference in two parts; pass 3 wrote the architecture, plugin API, scripts, testing and glossary files; pass 4 wrote the two user-manual parts and `UPDATE.md`; pass 5 wrote the proven-solutions library in two parts with its index page. Every file of the set is written; pass 6 verified the whole against the generator's checks, the code and the real screen (2026-10-23).
 
 ## How to use this KB
 

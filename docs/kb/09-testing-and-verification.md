@@ -298,3 +298,4 @@ The KB build's own Actions runs (branch `kb-build`, 2026-10-23, each green on it
 | 218 (40014983503) | `398d1e3` | `kb_gen --refs` and its two tests | 1227 |
 | 219 (40017031165) | `ec814c3` | pass 4: 06-a, 06-b, UPDATE | 1227 |
 | 220 (40023721659) | `9f10bc0` | pass 5: the 07 library, the `CLAUDE.md` block, backlog P23 | 1227 |
+| 221 (40029601358) | `5b7e93d` | pass 6: verification, the hand-off file deleted | 1227 |
