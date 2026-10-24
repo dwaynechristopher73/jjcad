@@ -161,6 +161,7 @@ Every run of a completed phase or chunk is in its archive with its attempt and c
 - Run 211 (39936128006, `main` at `55ad577`, the chunk 4 close-out fast-forwarded), attempt 1, green, 1217 passed in 886.62 s.
 - Runs 212 to 222 on `kb-build` (`9431b9a` to `68d0eba`), each attempt 1, green, 1224 to 1227 passed (the list under Records); run 223 (40040177963, `main` at `68d0eba`), attempt 1, green, 1227 passed in 897.35 s.
 - Run 224 (40072260257, `status-archive` at `c55eefb`, the archive move, docs only), attempt 1, green, 1227 passed in 852.59 s.
+- Run 225 (40073336391, `status-archive` at `7661c76`, the records, docs only), attempt 1, green, 1227 passed in 913.09 s. The runs on the pointers commit and on `main` after the merge are in the archive session's report; the next session records them here.
 
 ## Next step
 

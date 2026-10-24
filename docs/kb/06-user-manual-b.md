@@ -11,7 +11,7 @@ Words explained the first time they appear: *constraint*, *badge*, *degrees of f
 
 ## 1. Reading the sketch screen
 
-Inside a sketch the canvas tells you the state of every piece ([02-ui-map.md](02-ui-map.md) section 5.5; `jjcad/ui/viewer/scene.py`; `STATUS.md`, "Dwayne's hands-on check of chunk 2", finding 1 for the colours):
+Inside a sketch the canvas tells you the state of every piece ([02-ui-map.md](02-ui-map.md) section 5.5; `jjcad/ui/viewer/scene.py`; `docs/status/phase-2-chunk-2.md`, "Dwayne's hands-on check of chunk 2", finding 1 for the colours):
 
 | What you see | Meaning |
 |---|---|
@@ -108,7 +108,7 @@ A constraint that cannot hold with the others is refused and nothing is added; t
 1. Fix both ends of a line. Click **Horizontal/Vertical** and click the two fixed points: nothing moves and the status bar names the two Fix constraints.
 2. Click **Horizontal/Vertical** on a line that is already horizontal: the "Already satisfied" message, no badge.
 
-Evidence: `handson_out/p2c2/REPORT.md` step 5 (the texts before chunk 3 named the constraints by ID; the plain-English form came with `710e719`, `STATUS.md`, "Chunk 2 known issues"); `tests/ui/sketch/test_sketch_chunk2_constraints.py` line 119. **BUILT**; **FUSION-REFERENCE §9.3** for the refusal; the wording is U26 and a Confirm row (**UNCONFIRMED**, accepted).
+Evidence: `handson_out/p2c2/REPORT.md` step 5 (the texts before chunk 3 named the constraints by ID; the plain-English form came with `710e719`, `docs/status/phase-2-chunk-2.md`, "Chunk 2 known issues"); `tests/ui/sketch/test_sketch_chunk2_constraints.py` line 119. **BUILT**; **FUSION-REFERENCE §9.3** for the refusal; the wording is U26 and a Confirm row (**UNCONFIRMED**, accepted).
 
 ### 3.7 Remove a constraint
 
@@ -127,7 +127,7 @@ While a create tool runs, the cursor **snaps** to exact places and a small marke
 3. Move onto the crossing of two lines: the intersection marker; a click there joins the point to both lines.
 4. **Rest the cursor** on a line's endpoint for about half a second (the 400 ms *dwell* adds it to the tool's *inference set*), start a line elsewhere and move level with that endpoint: a dashed tracking line runs from it and the horizontal glyph shows; click: a Horizontal badge between the two points. Rest on a line's body, start a line and move nearly parallel to it: the parallel glyph, and a Parallel badge on the click.
 5. In the Sketch Palette tick **Snap to grid**, then click two points off the grid lines: both ends land on grid crossings. An object snap still wins over the grid.
-6. Press **L** and click where the two axes cross (the **sketch origin**), then a second point, **Esc**: the start has no hollow dot, because it is joined to the origin, and the count reads 2 degrees of freedom, not 4. Drag that start: it stays put; right-click it, **Delete Coincident**: it is free (`STATUS.md`, "Chunk 4 decisions (session 4g)", fix 6).
+6. Press **L** and click where the two axes cross (the **sketch origin**), then a second point, **Esc**: the start has no hollow dot, because it is joined to the origin, and the count reads 2 degrees of freedom, not 4. Drag that start: it stays put; right-click it, **Delete Coincident**: it is free (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4g)", fix 6).
 
 What each click writes: a coincident on a point (no badge) or a curve, a midpoint, two coincidents at an intersection, Concentric for a centre placed on a circle's centre, Tangent for Shift over a circle or a line leaving an arc along it, Horizontal or Vertical for an alignment, Parallel or Perpendicular; the grid writes nothing. Common mistake: fighting a snap: hold **Ctrl** for that click.
 
@@ -195,7 +195,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk3_value_box.py::test_escape_keeps_th
 2. **Right-click** the sketch's row in the Browser and tick **Show Dimensions**: they appear, and the choice is saved with the file.
 3. **Double-click** a shown dimension's text outside the sketch: its value box opens; Enter applies the change without entering the sketch.
 
-Evidence: `tests/ui/sketch/test_sketch_chunk3_value_box.py::test_finish_hides_the_dimensions_until_the_browser_shows_them_and_a_double_click_reopens_one_outside_the_sketch` (line 263); `handson_out/p2c3/REPORT.md` step 9; `STATUS.md`, session 4g checklist item 3. **BUILT**; **FUSION-REFERENCE §1, §10.2**.
+Evidence: `tests/ui/sketch/test_sketch_chunk3_value_box.py::test_finish_hides_the_dimensions_until_the_browser_shows_them_and_a_double_click_reopens_one_outside_the_sketch` (line 263); `handson_out/p2c3/REPORT.md` step 9; `docs/status/phase-2-chunk-4.md`, session 4g checklist item 3. **BUILT**; **FUSION-REFERENCE §1, §10.2**.
 
 ## 5. Typing exact sizes while you draw: the value boxes
 
@@ -227,7 +227,7 @@ A **parameter** is a named value: *user parameters* are the ones you add (the sa
 6. Select a user parameter row and click **Delete** (or press Del): refused in plain English while any expression uses it; otherwise removed.
 7. Untick **Automatic Compute**: edits are shown in italics and applied together on **Apply**.
 
-Common mistakes: a name already in use, or one that is not a plain word, is refused in the status bar and the cell goes back. Closing the table with its **x** and looking in the View menu as the status message says: it comes back from the **Change Parameters** button (the message is a known wrong text, part A section 3.1). A cell being edited keeps tool letters; a row merely clicked does not: pressing **L** then starts Line (`STATUS.md`, departure 16).
+Common mistakes: a name already in use, or one that is not a plain word, is refused in the status bar and the cell goes back. Closing the table with its **x** and looking in the View menu as the status message says: it comes back from the **Change Parameters** button (the message is a known wrong text, part A section 3.1). A cell being edited keeps tool letters; a row merely clicked does not: pressing **L** then starts Line (`docs/status/phase-2-chunk-4-decisions.md`, departure 16).
 
 Evidence: `tests/ui/sketch/test_sketch_chunk3_parameters.py` (lines 134-298: the table from the Sketch tab, add by typing, expressions, rename, delete, Automatic Compute, tool letters in a cell, the Solid tab's button, the unsaved-changes prompt after an edit); `tests/ui/sketch/test_sketch_chunk4_parameters.py` (lines 57-132: a rename followed on screen, a row clicked then a tool letter); `handson_out/p2c3/REPORT.md` steps 4 and 5; `handson_out/p2c4/REPORT.md` step 15. **BUILT**; **FUSION-REFERENCE §10.4, §10.5**; Favorites, search, sort and CSV are **PLANNED** (backlog P12).
 

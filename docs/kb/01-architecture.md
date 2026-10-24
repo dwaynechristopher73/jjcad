@@ -191,7 +191,7 @@ A sketch is one feature whose whole content lives in its `params` (`jjcad/core/s
 | `SketchEditor`, `EditSketch` | `jjcad/core/sketch/editor.py:1-34`, `62`, `81` | the sketch being edited: a *working copy* that tools draw into; `commit` turns one completed action into one undoable `EditSketch` (section 8); a commit whose solve fails is refused and the working copy restored |
 | profiles and regions | `jjcad/core/sketch/profiles.py`, `regions.py` | the closed areas a sketch encloses (shaded when Show Profile is on, the input to Extrude in Phase 4); each face is checked with OCCT's checker and an invalid one is left out with a log line (`profiles.py:428-429`) |
 
-A sketch that cannot be solved still regenerates from its stored coordinates with the conflict named, so a saved file always opens (`STATUS.md`, "Chunk 1 decisions").
+A sketch that cannot be solved still regenerates from its stored coordinates with the conflict named, so a saved file always opens (`docs/status/phase-2-chunk-1.md`, "Chunk 1 decisions").
 
 ## 5. Stable element names
 
@@ -199,10 +199,10 @@ Rule 4: faces, edges and vertices carry persistent IDs derived from OCCT's histo
 
 - A face is `F:<feature>:<tag>` (`F:Box1:top`); an edge is named by the two faces that meet at it (`E:Box1:front|Box1:top`); a vertex by its three faces (`naming.py:7-17`).
 - When a feature runs, `carry_names` walks OCCT's history: a face reported *modified* keeps its ID, a face *generated* from a consumed edge gets an ID derived from that edge, untouched faces are matched by identity, and only a face no rule explains falls back to a numbered tag, which is logged because it means a rule is missing (`naming.py:19-23`).
-- A sketch's edges and points are named `E:Sketch1:L1` and `V:Sketch1:L1.start` (`STATUS.md`, chunk 1, "Sketch model and feature").
+- A sketch's edges and points are named `E:Sketch1:L1` and `V:Sketch1:L1.start` (`docs/status/phase-2-chunk-1.md`, chunk 1, "Sketch model and feature").
 - Picking in the viewer returns these IDs (`jjcad/ui/viewer/widget.py:55-57`), so the selection is a list of stable names.
 
-Known limits (`STATUS.md`, Phase 1 "Known issues and shortcuts"): imported STEP bodies get numbered names that are not stable across re-imports (Phase 4 decides); a document loaded from the BREP cache without regenerating has no element names.
+Known limits (`docs/status/phase-1.md`, Phase 1 "Known issues and shortcuts"): imported STEP bodies get numbered names that are not stable across re-imports (Phase 4 decides); a document loaded from the BREP cache without regenerating has no element names.
 
 ## 6. The OCCT kernel wrappers
 
@@ -230,7 +230,7 @@ The rules that backend holds (`planegcs_backend.py:1-55`; why each was needed is
 3. **"Fully determined" flags are probed** (lines 22-34): PlaneGCS does not say which curves are fully constrained, so the backend fixes every parameter of a set of entities and re-diagnoses, splitting the set while the DOF drop. The probe has a time budget; when it runs out the report says the colouring is partial (`SolveReport.probe_complete`, `solve.py:32`).
 4. **Composite forms** (lines 36-45): Collinear is parallel plus a point on the other line; Equal on two lines is two distances sharing one free length; Fix on an arc pins five equations for its five DOF; Symmetric pairs the entities' points the way the geometry is nearest to.
 5. **Fixed geometry nothing refers to is held as constants** (lines 47-54), so exploded text is not solved piece by piece; fixed geometry that something refers to keeps its Fix equations, because holding it as constants turned conflicts into silent successes.
-6. **The sketch origin and axes** are fixed references the backend creates on first use (`backend.py` `ORIGIN`, `AXES`; `STATUS.md`, session 4g fix 6).
+6. **The sketch origin and axes** are fixed references the backend creates on first use (`backend.py` `ORIGIN`, `AXES`; `docs/status/phase-2-chunk-4-decisions.md`, session 4g fix 6).
 
 The plain-English messages that name the culprits ("the Coincident constraint joining ... conflicts with ...") are written in `jjcad/core/sketch/describe.py`, from the report.
 
@@ -274,17 +274,17 @@ Each schema change has a test that opens an older sample file (`tests/unit/test_
 
 `Session` (`jjcad/core/session.py:44-247`) is the one open document, its undo stack, the 3D selection, the dirty flag, the workspace, the editing mode and the active sketch. A command run from the UI gets the session as its only argument (`session.py:3-6`); `invoke` opens the command's dialog if it has one, refuses a command whose `enabled` check fails with the reason, and remembers repeatable commands for Repeat Last (lines 84-98). The UI listens for events, sent as plain strings (lines 8-17): `document`, `history`, `selection`, `dirty`, `workspace`, `view`, `mode`. So `core` never needs Qt to tell the window something changed.
 
-The app data folder is `%LOCALAPPDATA%\JJCAD` on Windows, or the folder in `JJCAD_DATA_DIR` when set (the tests set it per test, [09-testing-and-verification.md](09-testing-and-verification.md)) (`jjcad/core/logging_setup.py:32-41`). It holds `logs/jjcad.log`, `crashes/`, `plugins/` (user plugins, line 56-59), `preferences.json` (`jjcad/core/preferences.py:1-12`: Auto look at sketch, Edit dimension when created, Show command line; atomic writes; a bad file falls back to the defaults) and `layout.json` (the docks, written 750 ms after a change settles and on close; `STATUS.md`, Phase 1 known issues). Nothing is uploaded anywhere (`logging_setup.py:5`).
+The app data folder is `%LOCALAPPDATA%\JJCAD` on Windows, or the folder in `JJCAD_DATA_DIR` when set (the tests set it per test, [09-testing-and-verification.md](09-testing-and-verification.md)) (`jjcad/core/logging_setup.py:32-41`). It holds `logs/jjcad.log`, `crashes/`, `plugins/` (user plugins, line 56-59), `preferences.json` (`jjcad/core/preferences.py:1-12`: Auto look at sketch, Edit dimension when created, Show command line; atomic writes; a bad file falls back to the defaults) and `layout.json` (the docks, written 750 ms after a change settles and on close; `docs/status/phase-1.md`, Phase 1 known issues). Nothing is uploaded anywhere (`logging_setup.py:5`).
 
 ## 11. The Qt UI
 
 - **The host window** (`jjcad/ui/main_window.py:1-32`) has no content of its own: it reads the registry, calls each region's factory and puts the widget in its slot; when a plugin loads or unloads it rebuilds. The nine slots and what fills them are in [02-ui-map.md](02-ui-map.md) section 0.
 - **The 3D canvas** (`jjcad/ui/viewer/widget.py:1-62`) is a `QOpenGLWidget` that OCCT draws into through Qt's own OpenGL context. It is not a native child window: the first build gave OCCT its own window, and on Windows the overlays above it smeared and the status bar vanished after a dock drag (lines 11-14; `docs/HANDOFF.md`, the canvas row). Everything drawn over the canvas (the navigation bar, the marking menu, the command search, value boxes, the sketch overlay) is an ordinary Qt widget (`CLAUDE.md`, standing rules).
-- **The scene** (`jjcad/ui/viewer/scene.py`) is Qt-free code over OCCT's viewer: bodies, sketches, the grid, fit and standard views, picking and dumps to PNG. It never redraws by itself; it asks the widget to (`STATUS.md`, Phase 1 decisions, "Scene and host GL contract").
-- **The sketch overlay** paints badges, dimensions, snap markers and the like on every painted frame, only while it has something to draw (`STATUS.md`, chunk 1 decisions, "Overlay").
-- **Theme and icons**: colours and point sizes in `jjcad/ui/theme.py`; a Tabler Icons subset (v3.31.0, MIT) in `jjcad/ui/assets/tabler`, shipped as package data (`pyproject.toml:40-41`; `STATUS.md`, Phase 1 decisions, "Theme").
+- **The scene** (`jjcad/ui/viewer/scene.py`) is Qt-free code over OCCT's viewer: bodies, sketches, the grid, fit and standard views, picking and dumps to PNG. It never redraws by itself; it asks the widget to (`docs/status/phase-1.md`, Phase 1 decisions, "Scene and host GL contract").
+- **The sketch overlay** paints badges, dimensions, snap markers and the like on every painted frame, only while it has something to draw (`docs/status/phase-2-chunk-1.md`, chunk 1 decisions, "Overlay").
+- **Theme and icons**: colours and point sizes in `jjcad/ui/theme.py`; a Tabler Icons subset (v3.31.0, MIT) in `jjcad/ui/assets/tabler`, shipped as package data (`pyproject.toml:40-41`; `docs/status/phase-1.md`, Phase 1 decisions, "Theme").
 - **Keys**: every command's shortcut is a window-wide action owned by `jjcad/ui/shortcuts.py` (`ShortcutBinder`); a text field keeps its keys through `TextEntryGuard` ([02-ui-map.md](02-ui-map.md) section 9).
-- **The renderer**: Dwayne's PC has an NVIDIA and an AMD GPU and Windows picks one per executable; how to force NVIDIA for the venv's `python.exe` is in `STATUS.md`, Phase 1 decisions, "Two GPUs on Dwayne's PC". The status bar names the renderer in use.
+- **The renderer**: Dwayne's PC has an NVIDIA and an AMD GPU and Windows picks one per executable; how to force NVIDIA for the venv's `python.exe` is in `docs/status/phase-1.md`, Phase 1 decisions, "Two GPUs on Dwayne's PC". The status bar names the renderer in use.
 
 ## 12. Threads, processes and timers
 

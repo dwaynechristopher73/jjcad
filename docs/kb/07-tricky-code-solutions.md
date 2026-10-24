@@ -7,7 +7,7 @@ Back to [INDEX.md](INDEX.md). The two parts: [07-tricky-code-solutions-a.md](07-
 
 ## What this library is
 
-One entry per problem that took more than one commit, a red Actions run, a spike or a hands-on finding to solve, mined from `git log --stat`, `STATUS.md` (the decisions, the known issues, every red or cancelled run), the spikes in `tools/spikes/`, the tests and the local hands-on reports, read at `main @ 55ad577` (2026-10-23). It exists so that the next session does not solve the same problem again, or undo a fix that looks odd out of context. Every entry is **BUILT** and proven unless its heading says **OPEN** (one does: the canvas-grab fault, B8).
+One entry per problem that took more than one commit, a red Actions run, a spike or a hands-on finding to solve, mined from `git log --stat`, `STATUS.md` and its archives under `docs/status/` (the decisions, the known issues, every red or cancelled run), the spikes in `tools/spikes/`, the tests and the local hands-on reports, read at `main @ 55ad577` (2026-10-23). It exists so that the next session does not solve the same problem again, or undo a fix that looks odd out of context. Every entry is **BUILT** and proven unless its heading says **OPEN** (one does: the canvas-grab fault, B8).
 
 ## How an entry is laid out
 

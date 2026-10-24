@@ -158,7 +158,7 @@ From the repo root inside `.venv` (`CLAUDE.md`, "Commands"):
 | What | Command |
 |---|---|
 | Everything, as CI runs it | `pytest` (the Actions step runs `python -m pytest -v`, `.github/workflows/tests.yml:55`) |
-| Everything, locally, the way every local full run is made since session 4d | `$env:PYTHONPATH = "tools\spikes\canvas_grab"; $env:TRACE_DIAG_LOG = "<a log path>"; .venv\Scripts\python.exe -m pytest -p trace_diag`, then remove `PYTHONPATH` (`tools/spikes/canvas_grab/README.md:18`; `STATUS.md`, "Chunk 4 decisions (session 4d)") |
+| Everything, locally, the way every local full run is made since session 4d | `$env:PYTHONPATH = "tools\spikes\canvas_grab"; $env:TRACE_DIAG_LOG = "<a log path>"; .venv\Scripts\python.exe -m pytest -p trace_diag`, then remove `PYTHONPATH` (`tools/spikes/canvas_grab/README.md:18`; `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4d)") |
 | The fast headless part | `pytest tests/unit tests/golden tests/regen` |
 | The sketch UI tests on the runner's small screen | `$env:JJCAD_TEST_SCREEN = "1024x728"; pytest tests/ui` (section 6) |
 | The KB's staleness test | `pytest tests/unit/test_kb_gen.py` (section 11) |
@@ -196,14 +196,14 @@ From the repo root inside `.venv` (`CLAUDE.md`, "Commands"):
 | the over-constraint dialog's answer | `tests/ui/sketch/conftest.py:68-87` | the dialog is answered "Create driven" without showing (`DIALOG_ANSWER`), and each answer recorded, so a surprise over-constraint never blocks the run; a test that wants the real box is marked `@pytest.mark.real_dialog` (declared in `pyproject.toml:53-55`) |
 | the modal watchdog | `tests/ui/watchdog.py:1-10`; autouse in `tests/ui/conftest.py:26-38` | a modal box left open 10 s (`JJCAD_MODAL_TIMEOUT`, line 20) is closed and the test fails naming it, instead of the run hanging (run 117 hung 33 minutes) |
 | the real pointer | `tests/ui/real_pointer.py:1-8` | for the one Phase 1 test that must move the real OS pointer (`tests/ui/test_e2e_window.py`): a wait that runs out says what took the pointer (moved, another window in front, a window over the canvas); its own proof is out of the suite, `tools/spikes/canvas_grab/real_pointer_proof.py` |
-| image comparison | `tests/ui/imagecompare.py:1-17` | renderer-tolerant: the silhouette's overlap with the golden at least 0.97 (`MIN_IOU`, line 25) plus a coarse grid of mean colours; `JJCAD_UPDATE_GOLDEN=1` rewrites the golden, said in the commit (`STATUS.md`, Phase 1 decisions, "Screenshot comparison") |
+| image comparison | `tests/ui/imagecompare.py:1-17` | renderer-tolerant: the silhouette's overlap with the golden at least 0.97 (`MIN_IOU`, line 25) plus a coarse grid of mean colours; `JJCAD_UPDATE_GOLDEN=1` rewrites the golden, said in the commit (`docs/status/phase-1.md`, Phase 1 decisions, "Screenshot comparison") |
 | a simulated screen | `tests/ui/conftest.py:58-66` | a smaller display for layout tests, clamped to the real one: smaller is allowed, larger never (Windows clamps a too-large window and Qt warns) |
 
-No new test moves the real pointer (the chunk 4 approved build order; `STATUS.md`, "Chunk 4 decisions (session 4e)", item 1): anyone at the mouse during a run would disturb it.
+No new test moves the real pointer (the chunk 4 approved build order; `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4e)", item 1): anyone at the mouse during a run would disturb it.
 
 ## 6. The 1024 x 728 rule
 
-The Actions runner's screen is smaller than Dwayne's (about 1044 px wide, `STATUS.md`, Phase 1 decisions, "Layout tests never depend on the real display size"), so its canvas is smaller and geometry clicked in whole pixels lands differently. `JJCAD_TEST_SCREEN=1024x728` makes the sketch UI tests build their window for that screen on a bigger display (`tests/ui/sketch/conftest.py:57-65`, used at line 93; also `test_sketch_window_fits_screen.py` and `test_sketch_chunk3_value_box.py`). A change to a menu, dock, panel or toolbar is run that way before it is pushed, and the session's record says so (for example `STATUS.md`, session 4f fix 1: "the whole UI suite at 1024x728 (a panel changed) 333 passed"). The toolbar's overflow at a narrow width is one problem this rule caught ([07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md), B6).
+The Actions runner's screen is smaller than Dwayne's (about 1044 px wide, `docs/status/phase-1.md`, Phase 1 decisions, "Layout tests never depend on the real display size"), so its canvas is smaller and geometry clicked in whole pixels lands differently. `JJCAD_TEST_SCREEN=1024x728` makes the sketch UI tests build their window for that screen on a bigger display (`tests/ui/sketch/conftest.py:57-65`, used at line 93; also `test_sketch_window_fits_screen.py` and `test_sketch_chunk3_value_box.py`). A change to a menu, dock, panel or toolbar is run that way before it is pushed, and the session's record says so (for example `docs/status/phase-2-chunk-4-decisions.md`, session 4f fix 1: "the whole UI suite at 1024x728 (a panel changed) 333 passed"). The toolbar's overflow at a narrow width is one problem this rule caught ([07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md), B6).
 
 ## 7. Timing limits
 
@@ -211,7 +211,7 @@ The Actions runner's screen is smaller than Dwayne's (about 1044 px wide, `STATU
 
 - **Two tiers by renderer**, copied from `tests/ui/test_benchmark.py:31-47`: 30 fps on a GPU, 2 fps and a 1 s worst frame on a software renderer (half the runner's slowest measured figure), the renderer read from the canvas and matched against `SOFTWARE_RENDERERS` (`"llvmpipe"`, `"softpipe"`, `"swrast"`, ...). The box-selection test reuses `is_software_renderer` (`tests/ui/test_box_selection.py:38, 46-51, 242-267`).
 - **Two tiers by machine**: the dimension-chain test uses the loose limit when `GITHUB_ACTIONS` or `CI` is set (`tests/unit/sketch/test_dimensions.py:32, 440-441`).
-- Every limit was set after a spike measured the real figure on this PC, never guessed (`STATUS.md`, each chunk's "spikes" section; [05-scripts-and-tools.md](05-scripts-and-tools.md)).
+- Every limit was set after a spike measured the real figure on this PC, never guessed (the archives under `docs/status/`, each chunk's "spikes" section; [05-scripts-and-tools.md](05-scripts-and-tools.md)).
 
 ## 8. The Windows Actions run
 
@@ -224,7 +224,7 @@ The Actions runner's screen is smaller than Dwayne's (about 1044 px wide, `STATU
 
 **Reading a run**: `gh run list --branch <branch> --limit 3` gives the run ID and result; `gh run view <id> --log | findstr "passed"` gives the count line, which is the evidence quoted in `STATUS.md` (for example `1225 passed in 887.97s` for run 216 on `dbafa88`). A red run's cause is read from `gh run view <id> --log-failed`, or the whole log for a cancelled run.
 
-**The red-run rules** (`CLAUDE.md`, working rules): push after every commit and wait for that commit's run to finish green before pushing the next (work continues locally meanwhile); when a run goes red the next commit fixes it, its message names the run, and it is never folded into a feature commit; `STATUS.md` records every red or cancelled run with its cause (each chunk section has the list, for example the chunk 3 fix session's runs 117 to 123); a branch merges only on a green final run.
+**The red-run rules** (`CLAUDE.md`, working rules): push after every commit and wait for that commit's run to finish green before pushing the next (work continues locally meanwhile); when a run goes red the next commit fixes it, its message names the run, and it is never folded into a feature commit; `STATUS.md` and its archives under `docs/status/` record every red or cancelled run with its cause (each chunk's archive has the list, for example the chunk 3 fix session's runs 117 to 123); a branch merges only on a green final run.
 
 ## 9. The hands-on check
 
@@ -233,7 +233,7 @@ The last test of each chunk, before Dwayne's own: `tools/handson_check.py` launc
 - **The probe**: the app, started with `JJCAD_HANDSON_RECTS` naming a file, writes the screen rectangles of its widgets to it every 100 ms (`jjcad/ui/handson_probe.py:1-26`). The script reads it only to know *where* to click and what to crop; every verdict comes from the screenshots, never from the probe.
 - **Verdicts** (`tools/handson/driver.py:297-316`): a step starts PASS; any failed check makes it FAIL; a check that needs a person makes it NEEDS-HUMAN (and a FAIL does not override a NEEDS-HUMAN). **Confirm rows** (behaviours built to the reference's stated expectation that research could not settle) are NEEDS-HUMAN by design.
 - **The report**: `handson_out/<chunk>/REPORT.md` with every screenshot beside it (`driver.py:488-502`). `handson_out/` is not tracked by git; the reports live on Dwayne's PC only.
-- Before a chunk is called done, every verdict is reviewed screenshot by screenshot (`CLAUDE.md`, standing rules). Session 4e's review found a false PASS that way (`STATUS.md`, "Chunk 4 decisions (session 4e)", item 2: step 4's before-pause shot).
+- Before a chunk is called done, every verdict is reviewed screenshot by screenshot (`CLAUDE.md`, standing rules). Session 4e's review found a false PASS that way (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4e)", item 2: step 4's before-pause shot).
 
 ### 9.1 How to read a REPORT.md
 
@@ -259,7 +259,7 @@ The last line totals the verdicts. The reports on this PC (local, not in git; pa
 | `handson_out/p2c3/REPORT.md` | 2026-10-18 20:42 | 7 PASS, 0 FAIL, 14 NEEDS-HUMAN |
 | `handson_out/p2c4/REPORT.md` | 2026-10-22 20:36 | 17 PASS, 0 FAIL, 22 NEEDS-HUMAN |
 
-`handson_out/colours/` and `handson_out/diag_c2/` hold screenshots from diagnostic runs and no report. The local `p2c3` report's totals differ from `STATUS.md`'s chunk 3 record ("8 PASS, 0 FAIL, 13 NEEDS-HUMAN"); the report on disk may be from a later partial rerun. Unknown: check `handson_out/p2c3/REPORT.md` against `STATUS.md`, "Next step", chunk 3 session 3.
+`handson_out/colours/` and `handson_out/diag_c2/` hold screenshots from diagnostic runs and no report. The local `p2c3` report's totals differ from `STATUS.md`'s chunk 3 record ("8 PASS, 0 FAIL, 13 NEEDS-HUMAN"); the report on disk may be from a later partial rerun. Unknown: check `handson_out/p2c3/REPORT.md` against `docs/status/phase-2-chunk-4.md`, "Next step", chunk 3 session 3.
 
 ## 10. How to add a failing test for a fix
 
@@ -267,7 +267,7 @@ The last line totals the verdicts. The reports on this PC (local, not in git; pa
 
 1. **Find the root cause first** and say it (`CLAUDE.md`, standing rules). A throwaway probe or spike measures the behaviour before any limit is written (`STATUS.md` records each, for example session 4f fix 2's headless spike).
 2. **Write the test at the level the user meets the behaviour**: real QTest input on the real window judged on the screen grab for anything seen; headless for logic.
-3. **See it fail**: stub the fix out (or keep the old code) and run the test. Mark every stub line with the word `STUB`, capture the run's output whole (PowerShell `Out-String`, never `Select-Object -First`, which kills the runner before its `finally` restores the files), restore the file, and check `git grep -n STUB -- jjcad tests` is empty (`STATUS.md`, "Chunk 4 decisions (session 4d)", Fix D).
+3. **See it fail**: stub the fix out (or keep the old code) and run the test. Mark every stub line with the word `STUB`, capture the run's output whole (PowerShell `Out-String`, never `Select-Object -First`, which kills the runner before its `finally` restores the files), restore the file, and check `git grep -n STUB -- jjcad tests` is empty (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4d)", Fix D).
 4. **Apply the fix and see it pass**, at 1366 x 768 and, for a menu, dock, panel or toolbar change, at `JJCAD_TEST_SCREEN=1024x728`.
 5. **Say so in the commit message**: which stub, what the test printed when it failed, what passes now. An example, from `git log` (`07482a0`):
 

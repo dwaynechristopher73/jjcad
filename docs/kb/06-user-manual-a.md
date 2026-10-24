@@ -26,7 +26,7 @@ The app runs from its source folder inside its own Python environment; nothing i
 3. Type `.venv\Scripts\Activate.ps1` and press Enter. The prompt now starts with `(.venv)`.
 4. Type `python -m jjcad --sample` and press Enter. After a few seconds the JJ CAD window opens, titled **Untitled - JJ CAD 0.0.1**, dark, with a grey box in the middle of the 3D view: the sample part, a 40 x 20 x 10 mm box with one 2 mm rounded edge (`jjcad/core/sample.py:20-22`). The terminal stays busy until the window closes.
 
-What the window shows (section 3 names every part): the application bar across the top with the **File**, **Edit**, **View** and **Help** buttons; the **DESIGN** workspace button and the toolbar tabs **Solid**, Surface, Mesh, Sheet Metal, Utilities, the Solid tab open with **Create Sketch** and **Change Parameters**; the **Browser** tree on the left (Untitled > Document Settings > Units: mm; Origin > XY, XZ, YZ plane; Bodies (1) > Body1; Sketches (0)); the box in the canvas with the **ViewCube** at the top right and the **navigation bar** at the bottom centre; the **Command** panel on the right reading "No active command"; the **Timeline** at the bottom with two markers (Box1, Fillet1); the status bar reading `JJ CAD 0.0.1` at the left and the graphics renderer's name at the right (it should read NVIDIA on this PC: `STATUS.md` says how to force it).
+What the window shows (section 3 names every part): the application bar across the top with the **File**, **Edit**, **View** and **Help** buttons; the **DESIGN** workspace button and the toolbar tabs **Solid**, Surface, Mesh, Sheet Metal, Utilities, the Solid tab open with **Create Sketch** and **Change Parameters**; the **Browser** tree on the left (Untitled > Document Settings > Units: mm; Origin > XY, XZ, YZ plane; Bodies (1) > Body1; Sketches (0)); the box in the canvas with the **ViewCube** at the top right and the **navigation bar** at the bottom centre; the **Command** panel on the right reading "No active command"; the **Timeline** at the bottom with two markers (Box1, Fillet1); the status bar reading `JJ CAD 0.0.1` at the left and the graphics renderer's name at the right (it should read NVIDIA on this PC: `docs/status/phase-1.md` says how to force it).
 
 Common mistakes: running `python -m jjcad` before step 3, so Windows' own Python is used and reports `No module named jjcad`: the prompt must show `(.venv)`. Skipping step 2, so step 3 is refused ("running scripts is disabled"): the policy line lasts for that terminal only, so it is needed in every new terminal. Starting from another folder: step 3's path is relative to the repo root.
 
@@ -77,7 +77,7 @@ The Browser, the Command panel, the Sketch Palette, Change Parameters, the comma
 3. Click **Browser**: it is back, with its tick.
 4. Drag any panel by its title bar to the other side of the window and drop it: it docks there. Click **View > Reset layout**: everything returns to the default.
 
-Common mistake: closing **Change Parameters** with its x and looking for it in the View menu, as the status message says; it has no View entry and comes back from its own button, **Change Parameters** on the Solid or Sketch tab's Modify panel (the message is a known wrong text: `jjcad/ui/main_window.py:774`; `STATUS.md`, "Chunk 4 decisions (session 4g)", the `p2c4` rerun's finding (a)).
+Common mistake: closing **Change Parameters** with its x and looking for it in the View menu, as the status message says; it has no View entry and comes back from its own button, **Change Parameters** on the Solid or Sketch tab's Modify panel (the message is a known wrong text: `jjcad/ui/main_window.py:774`; `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4g)", the `p2c4` rerun's finding (a)).
 
 Evidence: `tests/ui/test_menu_ticks.py::test_view_menu_shows_a_tick_for_shown_panels_and_none_for_hidden` (line 88); `tests/ui/test_layout.py` (lines 110-302); `handson_out/p2c4/REPORT.md` step 14 (the View menu's tick, 2026-10-22). **BUILT**; **UNCONFIRMED** (Fusion's panel handling is outside the reference; Reset layout matches Fusion's Reset to Default Layout, [03-command-reference-a.md](03-command-reference-a.md) section 1).
 
@@ -122,7 +122,7 @@ Evidence: `tests/ui/test_viewer.py::test_viewcube_is_drawn_top_right_and_click_c
 
 Common mistake: Look At with nothing, or a curved face, selected: the item is drawn grey and clicking it only puts "Look At needs one flat face selected" in the status bar.
 
-Evidence: `tests/ui/test_marking_menu.py::test_look_at_faces_the_selected_flat_face_square_on_without_changing_the_zoom` (line 214); `handson_out/chunk5/REPORT.md` step 4 ("same zoom" confirmed by Dwayne by hand, `STATUS.md`, Phase 1 chunk 5). **BUILT**; **UNCONFIRMED (U33)** as a ring item.
+Evidence: `tests/ui/test_marking_menu.py::test_look_at_faces_the_selected_flat_face_square_on_without_changing_the_zoom` (line 214); `handson_out/chunk5/REPORT.md` step 4 ("same zoom" confirmed by Dwayne by hand, `docs/status/phase-1.md`, Phase 1 chunk 5). **BUILT**; **UNCONFIRMED (U33)** as a ring item.
 
 ## 5. Selecting things in the model
 
@@ -170,7 +170,7 @@ Evidence: `tests/ui/test_shortcuts.py::test_shortcut_list_opens_from_key_and_hel
 
 ## 7. Your first sketch
 
-A **sketch** is a flat drawing on a **plane** (one of the three origin planes XY, XZ, YZ, or a flat face of a body). Everything you draw in it is held by **constraints**: rules the sketch keeps true when something moves ("these two ends are joined", "this line is horizontal"). What is not yet held can still move; the status bar counts those freedoms as **degrees of freedom**. This section follows the chunk 1 hands-on checklist, which the automated check performed with real mouse and keyboard input (`STATUS.md`, "Phase 2 chunk 1 hands-on checklist"; `handson_out/p2c1/REPORT.md`, 2026-10-17); the tests are in `tests/ui/sketch/test_sketch_chunk1.py`.
+A **sketch** is a flat drawing on a **plane** (one of the three origin planes XY, XZ, YZ, or a flat face of a body). Everything you draw in it is held by **constraints**: rules the sketch keeps true when something moves ("these two ends are joined", "this line is horizontal"). What is not yet held can still move; the status bar counts those freedoms as **degrees of freedom**. This section follows the chunk 1 hands-on checklist, which the automated check performed with real mouse and keyboard input (`docs/status/phase-2-chunk-1.md`, "Phase 2 chunk 1 hands-on checklist"; `handson_out/p2c1/REPORT.md`, 2026-10-17); the tests are in `tests/ui/sketch/test_sketch_chunk1.py`.
 
 ### 7.1 Create the sketch and pick its plane
 

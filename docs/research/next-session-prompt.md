@@ -1,5 +1,5 @@
 # Next session prompt
 
-Written by the chunk 4 close-out session on 2026-10-23. Dwayne's hands-on check of chunk 4 passed on `f49613b`, the 22 `p2c4` Confirm rows are accepted as stated (U34 and departure 38 among them), and `phase-2-chunk-4` is fast-forwarded into `main`; the branch stays in place.
+Written by the STATUS.md archive session on 2026-10-24. Phase 2 chunks 1 to 4 are complete and merged to `main` (chunk 4 on 2026-10-23 at `55ad577`); the knowledge base (`docs/kb`, built on the branch `kb-build`) is merged (2026-10-24 at `68d0eba`); `STATUS.md` was archived on 2026-10-24 on the branch `status-archive`: the finished phases and chunks moved verbatim to `docs/status/`, and `STATUS.md` keeps the live state.
 
-**No session prompt is written here.** The next step is the knowledge-base build (`docs/kb` on the branch `kb-build`); its prompt comes from the Project review chat, which then plans chunk 5 (modify tools). The one cosmetic finding from the check (a 3-Tangent Circle's tangent badges stacked on one side) is backlog P22 for chunk 5 or 6. The canvas-grab fault stays open under the stop rule (`STATUS.md`, session 4d decisions): the trace plugin is on for every local full run.
+**No session prompt is written here.** The next step is the planning of chunk 5 (modify tools); its prompt comes from the Project review chat. The canvas-grab fault stays open under the stop rule (`STATUS.md`, "Rules in force recorded here"): the trace plugin is on for every local full run.

@@ -79,19 +79,19 @@ Every script below exists in the repo at `main @ 55ad577` (2026-10-23); each cla
 
 ### 2.2 Its quirks (read before trusting a run)
 
-- **Nobody at the mouse, the window unobscured.** It moves the real pointer; a person at the mouse or a window in front (a full-screen video once did, `STATUS.md`, chunk 1 build state, "Tests on this PC") spoils the run.
+- **Nobody at the mouse, the window unobscured.** It moves the real pointer; a person at the mouse or a window in front (a full-screen video once did, `docs/status/phase-2-chunk-1.md`, chunk 1 build state, "Tests on this PC") spoils the run.
 - **The fail-safe stays on**: moving the mouse into the top-left corner of the screen aborts the run with pyautogui's `FailSafeException` (`driver.py:40`). Each pyautogui call pauses 50 ms (`driver.py:41`).
-- **A double-click needs two clicks about 120 ms apart**: pyautogui's zero-interval double-click is not seen as a double-click by Windows (`STATUS.md`, chunk 1, the automated hands-on check).
-- **Windows OCR cannot read a 12 px dimension label of one or two digits** ("60", "8", "(4)"); such a step checks that glyphs are drawn there and is NEEDS-HUMAN (`STATUS.md`, chunk 3 hands-on notes).
-- **A step's shot can come before the app catches up**: session 4e's review found a false PASS that way, and `p2c4` step 4 now waits for the probe's value box to read the expected angle (at most 1.5 s, a timing aid, never a verdict) before its shot (`STATUS.md`, "Chunk 4 decisions (session 4g)", fix 8).
-- **Native dialogs are typed into**: `p2c1` step 9 drives the Save As and Open dialogs by typing a path and Enter and reads them by OCR (`STATUS.md`, "Chunk 1 known issues").
+- **A double-click needs two clicks about 120 ms apart**: pyautogui's zero-interval double-click is not seen as a double-click by Windows (`docs/status/phase-2-chunk-1.md`, chunk 1, the automated hands-on check).
+- **Windows OCR cannot read a 12 px dimension label of one or two digits** ("60", "8", "(4)"); such a step checks that glyphs are drawn there and is NEEDS-HUMAN (`docs/status/phase-2-chunk-3.md`, chunk 3 hands-on notes).
+- **A step's shot can come before the app catches up**: session 4e's review found a false PASS that way, and `p2c4` step 4 now waits for the probe's value box to read the expected angle (at most 1.5 s, a timing aid, never a verdict) before its shot (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4g)", fix 8).
+- **Native dialogs are typed into**: `p2c1` step 9 drives the Save As and Open dialogs by typing a path and Enter and reads them by OCR (`docs/status/phase-2-chunk-1.md`, "Chunk 1 known issues").
 - **One path is Dwayne's**: the Phase 1 timing run reads `C:\Users\dwayn\Downloads\M100.step` unless `--big` names another file (`driver.py:37`).
 - **Two packages it imports are not declared** (found while writing this page, reported, not changed: `pyproject.toml` is outside this pass's allowed writes): `tools/handson/driver.py:30-32` imports `numpy` and `PIL` (Pillow), and the chunk modules do too, but the `handson` extra (`pyproject.toml:23-32`) does not list them. On this PC `pip show` reports both are required only by `matplotlib`, which the project does not declare either. A clean `pip install -e ".[handson]"` would therefore probably fail at `import numpy`; not tried in a clean environment.
 - **Confirm rows are NEEDS-HUMAN by design**, so a perfect run is never all PASS.
 
 ### 2.3 The other script in `tools/handson/`
 
-`tools/handson/diag_c2.py` is a one-off diagnostic from Dwayne's chunk 2 check: it drove the real app to test two of his findings (a drag undone in one Ctrl+Z step; the marking menu's E wedge at the canvas's right edge) and wrote screenshots to `handson_out/diag_c2/` (`diag_c2.py:19`); neither finding reproduced (`STATUS.md`, "Dwayne's hands-on check of chunk 2"). `python tools/handson/diag_c2.py`.
+`tools/handson/diag_c2.py` is a one-off diagnostic from Dwayne's chunk 2 check: it drove the real app to test two of his findings (a drag undone in one Ctrl+Z step; the marking menu's E wedge at the canvas's right edge) and wrote screenshots to `handson_out/diag_c2/` (`diag_c2.py:19`); neither finding reproduced (`docs/status/phase-2-chunk-2.md`, "Dwayne's hands-on check of chunk 2"). `python tools/handson/diag_c2.py`.
 
 ## 3. The spikes
 
@@ -99,20 +99,20 @@ A *spike* is a throwaway measurement run before a test limit is written or a des
 
 | Spike | Measured | Figures recorded in |
 |---|---|---|
-| `sketch_redisplay.py` | the cost of rebuilding and redisplaying a sketch's OCCT presentation on every frame; with `--scales`, how exact the pick ray is at 100, 125 and 150 % display scale | `STATUS.md`, "Chunk 1 spike" |
-| `sketch_drag.py`, `sketch_symmetry.py`, `sketch_hittest.py` | how a drag should drive PlaneGCS so the dragged point stays under the cursor; which forms give Collinear and Symmetry the right DOF with no false redundancy; the pure-Python hit test, point snap and box test on a 400-entity sketch | `STATUS.md`, "Chunk 2 spikes" |
-| `sketch_dimensions.py`, `sketch_parameters.py`, `sketch_dimension_paint.py` | PlaneGCS forms for every dimension type and how the diagnosis tells an over-constraining dimension from a conflict; the 50 ms criterion and a parameter change at size; the cost of painting dimension labels every frame (writes `test-output/spike_dimension_paint.png` when that folder exists, `sketch_dimension_paint.py:186`) | `STATUS.md`, "Chunk 3 spikes" |
-| `sketch_text.py`, `sketch_spline.py`, `sketch_shapes.py`, `sketch_snaps.py`, `sketch_curvature.py` | spikes A to E: text building time and validity through OCCT; fit-point spline solving; the new shapes' constraint sets; snap and intersection finding at 50 and 400 entities; curvature (G2) in PlaneGCS | `STATUS.md`, "Chunk 4 spikes" |
-| `sketch_fixed_constants.py` | fixed geometry held as solver constants (exploded "JJ CAD 42": 351 ms before the change); `--dump FILE` writes every solver case's outcome as JSON and `--diff A B` compares two dumps (`sketch_fixed_constants.py:1-25`, line 246) | `STATUS.md`, "Chunk 4 decisions (session 3d)" |
+| `sketch_redisplay.py` | the cost of rebuilding and redisplaying a sketch's OCCT presentation on every frame; with `--scales`, how exact the pick ray is at 100, 125 and 150 % display scale | `docs/status/phase-2-chunk-1.md`, "Chunk 1 spike" |
+| `sketch_drag.py`, `sketch_symmetry.py`, `sketch_hittest.py` | how a drag should drive PlaneGCS so the dragged point stays under the cursor; which forms give Collinear and Symmetry the right DOF with no false redundancy; the pure-Python hit test, point snap and box test on a 400-entity sketch | `docs/status/phase-2-chunk-2.md`, "Chunk 2 spikes" |
+| `sketch_dimensions.py`, `sketch_parameters.py`, `sketch_dimension_paint.py` | PlaneGCS forms for every dimension type and how the diagnosis tells an over-constraining dimension from a conflict; the 50 ms criterion and a parameter change at size; the cost of painting dimension labels every frame (writes `test-output/spike_dimension_paint.png` when that folder exists, `sketch_dimension_paint.py:186`) | `docs/status/phase-2-chunk-3.md`, "Chunk 3 spikes" |
+| `sketch_text.py`, `sketch_spline.py`, `sketch_shapes.py`, `sketch_snaps.py`, `sketch_curvature.py` | spikes A to E: text building time and validity through OCCT; fit-point spline solving; the new shapes' constraint sets; snap and intersection finding at 50 and 400 entities; curvature (G2) in PlaneGCS | `docs/status/phase-2-chunk-4.md`, "Chunk 4 spikes" |
+| `sketch_fixed_constants.py` | fixed geometry held as solver constants (exploded "JJ CAD 42": 351 ms before the change); `--dump FILE` writes every solver case's outcome as JSON and `--diff A B` compares two dumps (`sketch_fixed_constants.py:1-25`, line 246) | `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 3d)" |
 
-Some spikes served a **stop rule**: a result that would stop the session with a report to Dwayne instead of being worked round. Chunk 4's: "invalid faces on common fonts (spike A), or no spline form that takes a point-on-curve coincident under 50 ms at 20 points (spike B), stops the session with a report" (`STATUS.md`, the chunk 4 section's opening build-order paragraph). Neither stopped the session: Text (item 4) and Fit Point Spline (item 11) were built after their spikes ("Chunk 4 spikes", A and B).
+Some spikes served a **stop rule**: a result that would stop the session with a report to Dwayne instead of being worked round. Chunk 4's: "invalid faces on common fonts (spike A), or no spline form that takes a point-on-curve coincident under 50 ms at 20 points (spike B), stops the session with a report" (`docs/status/phase-2-chunk-4.md`, the chunk 4 section's opening build-order paragraph). Neither stopped the session: Text (item 4) and Fit Point Spline (item 11) were built after their spikes ("Chunk 4 spikes", A and B).
 
 ## 4. The canvas-grab kit
 
 `tools/spikes/canvas_grab/` holds the tools for the two test faults investigated in sessions 4c and 4d; its `README.md` lists each file. In everyday use only two matter:
 
-- **`trace_diag.py`**, the pytest plugin on for every local full run (`STATUS.md`, "Chunk 4 decisions (session 4d)"): `$env:PYTHONPATH = "tools\spikes\canvas_grab"; $env:TRACE_DIAG_LOG = "<a log path>"; .venv\Scripts\python.exe -m pytest -p trace_diag`, then remove `PYTHONPATH` (`README.md:18`). It writes the log and two PNGs only for a failing test; a clean run writes nothing.
-- **`real_pointer_proof.py`**, the on-demand proof for `tests/ui/real_pointer.py`, run whenever that helper changes, nobody at the mouse: `.venv\Scripts\python.exe -m pytest -p tests.conftest -p tests.ui.conftest tools/spikes/canvas_grab/real_pointer_proof.py` (`README.md:14`). It was moved out of the suite because it moves the real pointer (Dwayne's decision, `STATUS.md`, "Chunk 4 decisions (session 4e)").
+- **`trace_diag.py`**, the pytest plugin on for every local full run (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4d)"): `$env:PYTHONPATH = "tools\spikes\canvas_grab"; $env:TRACE_DIAG_LOG = "<a log path>"; .venv\Scripts\python.exe -m pytest -p trace_diag`, then remove `PYTHONPATH` (`README.md:18`). It writes the log and two PNGs only for a failing test; a clean run writes nothing.
+- **`real_pointer_proof.py`**, the on-demand proof for `tests/ui/real_pointer.py`, run whenever that helper changes, nobody at the mouse: `.venv\Scripts\python.exe -m pytest -p tests.conftest -p tests.ui.conftest tools/spikes/canvas_grab/real_pointer_proof.py` (`README.md:14`). It was moved out of the suite because it moves the real pointer (Dwayne's decision, `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4e)").
 
 The rest (`grab_diag.py`, `stale_diag.py`, `rep_canvas_grab.py`, `burn.py`, `interfere.py`, `real_pointer_draft.py`) were for the investigation: what each does is in `README.md:5-14`.
 
@@ -130,7 +130,7 @@ The rest (`grab_diag.py`, `stale_diag.py`, `rep_canvas_grab.py`, `burn.py`, `int
 | `make_step_fixture.py` | `inch_box.step`, a 1 x 2 x 0.5 inch box in inch units, written as text by the script, not by OCCT, so the reader is tested on a foreign writer's file (lines 1-4) | `tests/unit/test_step.py`, `tests/ui/test_step_open.py` |
 | `make_two_boxes_step.py` | `two_boxes.step`, two solids in one millimetre file | `tests/ui/test_marking_menu.py`; the chunk 5 hands-on run (`tools/handson/driver.py:36`) |
 
-Because the old-schema makers refuse to run at today's schema, an older sample can only be rewritten at the commit whose code had that schema, in a clean checkout of it. **Quirk:** the editable install's import hook maps `jjcad` to the main repo whatever `PYTHONPATH` says, so such a run must remove that hook and print `jjcad.__file__` to prove which code it used; the first schema 3 attempt silently used the working tree and was discarded (`STATUS.md`, chunk 4, the schema 4 sample note). Each migration test opens these samples ([01-architecture.md](01-architecture.md) §9).
+Because the old-schema makers refuse to run at today's schema, an older sample can only be rewritten at the commit whose code had that schema, in a clean checkout of it. **Quirk:** the editable install's import hook maps `jjcad` to the main repo whatever `PYTHONPATH` says, so such a run must remove that hook and print `jjcad.__file__` to prove which code it used; the first schema 3 attempt silently used the working tree and was discarded (`docs/status/phase-2-chunk-4-decisions.md`, chunk 4, the schema 4 sample note). Each migration test opens these samples ([01-architecture.md](01-architecture.md) §9).
 
 ## 6. The KB generator
 

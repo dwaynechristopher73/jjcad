@@ -100,7 +100,7 @@ The strip across the top (`AppBar`, `jjcad/plugins/shell/app_bar.py:23`): the br
 
 ### 1.2 Edit: Undo and Redo
 
-Undo (Ctrl+Z) and Redo (Ctrl+Y) are enabled only when there is something to undo or redo, and their tooltips name the step ("Undo Add Line") from the undo stack's labels (`app_bar.py:63-70`). Every command is undoable (`CLAUDE.md`, rule 8); inside a sketch each committed action is one undo step (`STATUS.md`, chunk 1 decisions, U11). Fusion: Undo and Redo, Ctrl+Z and Ctrl+Y (**FUSION-REFERENCE §11**).
+Undo (Ctrl+Z) and Redo (Ctrl+Y) are enabled only when there is something to undo or redo, and their tooltips name the step ("Undo Add Line") from the undo stack's labels (`app_bar.py:63-70`). Every command is undoable (`CLAUDE.md`, rule 8); inside a sketch each committed action is one undo step (`docs/status/phase-2-chunk-1.md`, chunk 1 decisions, U11). Fusion: Undo and Redo, Ctrl+Z and Ctrl+Y (**FUSION-REFERENCE §11**).
 
 ### 1.3 View: the layout menu
 
@@ -239,7 +239,7 @@ A tree (`Browser`, `jjcad/plugins/shell/browser.py:21`) with one root row named 
 | Document Settings | one child, `Units: mm` or `Units: in`, the document's display unit |
 | Origin | the three origin planes, `XY plane`, `XZ plane`, `YZ plane` (not pickable here; the planes are picked on the canvas when a sketch starts) |
 | Bodies (n) | one row per body, selectable: selecting rows here selects those bodies in the view and the other way round (`browser.py:154-167`), except while a sketch is edited, when the 3D selection is left alone (lines 158-159) |
-| Sketches (n) | one row per sketch feature with a **padlock** icon when the sketch is fully constrained (nothing in it can move; an empty sketch counts) and a quarter-circle icon when it still has freedom (`browser.py:76-79`; `STATUS.md`, chunk 1 decisions); the tooltip reads "Sketch1, 3 degrees of freedom. Double-click or right-click to edit" (line 82) |
+| Sketches (n) | one row per sketch feature with a **padlock** icon when the sketch is fully constrained (nothing in it can move; an empty sketch counts) and a quarter-circle icon when it still has freedom (`browser.py:76-79`; `docs/status/phase-2-chunk-1.md`, chunk 1 decisions); the tooltip reads "Sketch1, 3 degrees of freedom. Double-click or right-click to edit" (line 82) |
 
 **Double-click** on a sketch row edits that sketch (`browser.py:118-121`; U2). **Right-click** on a sketch row opens a menu (`browser.py:123-144`): *Edit Sketch*, and *Show Dimensions* (a tick), which shows that finished sketch's dimensions in the design, off until turned on here and saved with the file (lines 133-142; the reference's §1 row added 2026-10-22). Rows that are not sketches have no menu.
 
@@ -275,7 +275,7 @@ A translucent rounded strip at the bottom centre of the canvas (`NavBar`, `jjcad
 
 ### 5.4 The marking menu (right-click)
 
-Fusion's radial menu (`jjcad/ui/marking_menu.py:1-30`): eight items around the point of the right press, one per compass direction, each a registered command, plus a vertical context list under the ring. Two ways to use it: **click** (right-click, then left-click an item; Esc or a click outside closes it) or **gesture** (right-press, drag towards an item past the 24 px dead zone, release). An item is chosen by direction, not by hitting its box. Items whose command does not apply now are drawn dim; clicking one puts the reason in the status bar. The wedges change with the context: inside a sketch the S wedge reads Finish Sketch, and while a tool runs W and E read Cancel and OK (plan 1.2, answer 14). The menu is a child widget of the canvas host, kept inside it near an edge (so near the bottom it may cover the navigation bar until it closes: `STATUS.md`, Phase 1 known issues).
+Fusion's radial menu (`jjcad/ui/marking_menu.py:1-30`): eight items around the point of the right press, one per compass direction, each a registered command, plus a vertical context list under the ring. Two ways to use it: **click** (right-click, then left-click an item; Esc or a click outside closes it) or **gesture** (right-press, drag towards an item past the 24 px dead zone, release). An item is chosen by direction, not by hitting its box. Items whose command does not apply now are drawn dim; clicking one puts the reason in the status bar. The wedges change with the context: inside a sketch the S wedge reads Finish Sketch, and while a tool runs W and E read Cancel and OK (plan 1.2, answer 14). The menu is a child widget of the canvas host, kept inside it near an edge (so near the bottom it may cover the navigation bar until it closes: `docs/status/phase-1.md`, Phase 1 known issues).
 
 <!-- kb:generated start:marking-menu -->
 Wedges (clockwise from the top; a later context overrides the wedge):
@@ -359,7 +359,7 @@ Fusion: the eight-wedge ring with Repeat at N, Redo at E, Undo at W; Fusion's S 
 
 ### 5.5 What a sketch draws on the canvas
 
-Inside a sketch the plane gets a grid with brighter in-plane axes (spacing adapting to the zoom from the steps in `jjcad/plugins/sketch/controller.py:54-58`), and the sketch overlay (`SketchPainter`, `jjcad/plugins/sketch/painter.py:66`) paints over the 3D view every frame: the **badges** (small pictograms beside geometry showing its constraints), the **hollow dots** at free endpoints (a point that is not joined to anything), the dimension texts, the green check mark that ends a chain, the snap markers and dashed tracking lines, and the glyph beside the cursor that says which constraint a click would write. The sketch's own geometry is OCCT presentations coloured by state (`jjcad/ui/viewer/scene.py`; `STATUS.md`, chunk 1, "Scene"): under-constrained, constrained, fixed (green), selected, conflicting (red, a JJ CAD theme choice, plan 1.2) and construction dashed. Fusion: **FUSION-REFERENCE §3** (visual states) for the colours' roles and §2.2 for the grid; the values are JJ CAD's (answer 4).
+Inside a sketch the plane gets a grid with brighter in-plane axes (spacing adapting to the zoom from the steps in `jjcad/plugins/sketch/controller.py:54-58`), and the sketch overlay (`SketchPainter`, `jjcad/plugins/sketch/painter.py:66`) paints over the 3D view every frame: the **badges** (small pictograms beside geometry showing its constraints), the **hollow dots** at free endpoints (a point that is not joined to anything), the dimension texts, the green check mark that ends a chain, the snap markers and dashed tracking lines, and the glyph beside the cursor that says which constraint a click would write. The sketch's own geometry is OCCT presentations coloured by state (`jjcad/ui/viewer/scene.py`; `docs/status/phase-2-chunk-1.md`, chunk 1, "Scene"): under-constrained, constrained, fixed (green), selected, conflicting (red, a JJ CAD theme choice, plan 1.2) and construction dashed. Fusion: **FUSION-REFERENCE §3** (visual states) for the colours' roles and §2.2 for the grid; the values are JJ CAD's (answer 4).
 
 ## 6. The right dock
 
