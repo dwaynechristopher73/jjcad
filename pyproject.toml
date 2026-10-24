@@ -19,9 +19,12 @@ dev = [
     "pytest>=8",
     "pytest-qt>=4.4",
 ]
-# tools/handson_check.py: real OS input and Windows OCR for the automated hands-on check.
+# tools/handson_check.py: real OS input and Windows OCR for the automated hands-on check;
+# numpy and Pillow read the screenshots (tools/handson/*).
 handson = [
     "pyautogui>=0.9.54",
+    "numpy>=2",
+    "Pillow>=10",
     "winrt-runtime",
     "winrt-Windows.Media.Ocr",
     "winrt-Windows.Graphics.Imaging",

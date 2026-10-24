@@ -31,8 +31,8 @@ Target platform is Windows 10/11 only. Do not spend effort on macOS or Linux sup
 ## Architecture rules
 
 1. **Three layers, strict direction.** `core` (document model, kernel wrappers, solver, file format) never imports from `ui`. `ui` calls `core`. Modules call both through the public API.
-2. **Everything is a plugin.** Every built-in command (Extrude, Fillet, Stitch Line, and so on) is registered through the same public plugin API a third party would use. If a built-in tool needs something the API lacks, extend the API.
-3. **The model is a replayable history.** A document is an ordered list of features with parameters. Regeneration replays the list. Each feature implements `execute(params, context) -> shape`, plus serialize and deserialize.
+2. **Everything is a plugin.** Every built-in command is registered through the same public plugin API a third party would use; built-in plugins may import core and ui directly, third-party plugins use the API only. If a built-in tool needs something the API lacks, extend the API. (The refactor is revisited in Phase 2.5.)
+3. **The model is a replayable history.** A document is an ordered list of features with parameters. Regeneration replays the list. Each feature implements `execute(ctx)`, plus serialize and deserialize.
 4. **Stable element names from day one.** Faces, edges, and vertices get persistent IDs derived from OCCT history maps (`BRepTools_History`, generated/modified lists). Downstream features reference those IDs, never raw indices. This cannot be retrofitted, so it lands in Phase 0 and is tested in every later phase.
 5. **Validate every feature result.** Run `BRepCheck_Analyzer` after each feature. On failure, retry with adjusted tolerance, then report a clear error to the user. Never commit invalid geometry to the document.
 6. **Versioned file format.** Any schema change bumps `schema_version` and adds a `migrate_vN_to_vN+1` function with a test that opens an older sample file.
@@ -127,7 +127,7 @@ Knowledge base. At session start read docs/kb/INDEX.md, then only the KB file fo
 - Repo at `C:\Users\dwayn\Documents\jjcad`, VS Code with a PowerShell terminal, Claude Code running locally.
 - Windows 11, Python 3.12.10, virtual environment in `.venv`.
 - Display about 1366 x 768 at 100% scale, two monitors. Never assume a larger screen.
-- NVIDIA GeForce RTX 3060 Ti (8 GB) plus AMD Radeon integrated graphics. The app should report NVIDIA as its renderer; `STATUS.md` explains how to force it.
+- NVIDIA GeForce RTX 3060 Ti (8 GB) plus AMD Radeon integrated graphics. The app should report NVIDIA as its renderer; `docs/status/phase-1.md` ("Decisions made in Phase 1 so far", "Two GPUs on Dwayne's PC") explains how to force it.
 
 ## Licensing notes
 

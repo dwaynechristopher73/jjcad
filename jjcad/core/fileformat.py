@@ -1,4 +1,4 @@
-"""The ``.jjcad`` project file, schema version 1.
+"""The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``.
 
 A ``.jjcad`` file is a ZIP archive:
 

@@ -42,7 +42,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/commands.py` | 406 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 263 | Document model: an ordered, replayable feature history. |
 | `jjcad/core/expressions.py` | 563 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
-| `jjcad/core/fileformat.py` | 266 | The ``.jjcad`` project file, schema version 1. |
+| `jjcad/core/fileformat.py` | 266 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/importers.py` | 205 | Importing geometry from outside files, in a subprocess. |
 | `jjcad/core/logging_setup.py` | 116 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 236 | Stable element naming. |
@@ -311,6 +311,8 @@ All Qt work and all solving run on the main thread. The exceptions:
 | pytest | pytest>=8 | extra `dev` |
 | pytest-qt | pytest-qt>=4.4 | extra `dev` |
 | pyautogui | pyautogui>=0.9.54 | extra `handson` |
+| numpy | numpy>=2 | extra `handson` |
+| Pillow | Pillow>=10 | extra `handson` |
 | winrt-runtime | winrt-runtime | extra `handson` |
 | winrt-Windows.Media.Ocr | winrt-Windows.Media.Ocr | extra `handson` |
 | winrt-Windows.Graphics.Imaging | winrt-Windows.Graphics.Imaging | extra `handson` |

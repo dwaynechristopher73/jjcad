@@ -116,6 +116,7 @@ Every archived known-issues section keeps its bullets as written. Here are the o
 - **Model parameters cannot be renamed** (chunk 3, 2026-10-18, deferred; the archive decision of 2026-10-23 lists it as open). The chunk 3 bullet, verbatim:
 - Model parameters (`d1`, `d2`...) cannot be renamed in chunk 3 (reference 10.5 allows it); deferred to chunk 4 or later. User parameters can be renamed.
 - The chunk 4 record says item 14 built it (session 4, 2026-10-21, "Chunk 4 decisions (session 4)": "Model parameters renamed: `RenameParameter` takes a user parameter or a sketch dimension; for a dimension it sets the name"). Both records stand as written; reported to Dwayne by the archive session.
+- **Closed** (chunk 5 item 0, 2026-10-24, on the code at `4502e2d`): `RenameParameter` (`jjcad/core/commands.py:302`) renames a sketch dimension, its docstring says so, and `tests/unit/sketch/test_parameter_rename.py` holds four tests of it (lines 56, 76, 97, 103: the ID kept and every expression following, a name in use refused, the counter kept ahead, an open sketch reading the new name). Chunk 4 item 14 built it; the chunk 3 bullet above is history.
 - **The canvas-grab fault**: open under the stop rule (the rules section above).
 - **Review findings with no check, undecided** (chunk 4 session 4g, 2026-10-22, "Chunk 4 decisions (session 4g)"; the close-out of 2026-10-23 left them for chunk 5's planning):
   - (a) after Change Parameters is hidden the status bar reads "Change Parameters hidden. Show it again from the View menu." but the View menu has no Change Parameters entry (it comes back from its toolbar button): a wrong message, the one new defect found.
@@ -128,11 +129,11 @@ Every archived known-issues section keeps its bullets as written. Here are the o
 - **Dwayne's hands-on check (2026-10-23), cosmetic, not fixed:** on a 3-Tangent Circle the circle's tangent badges stack on one side of it instead of each sitting near its own touch point (reference 9.2: one badge per entity near the tangent point). Backlog P22, Phase 2 polish (chunk 5 or 6).
 - **From the knowledge-base build (2026-10-23), with Dwayne's decisions of the same day:**
   - The Show Dimensions palette option carries a stale tooltip (found in the KB's on-screen spot checks): fix in chunk 5.
-  - The `handson` extra lacks numpy and Pillow, which the hands-on scripts import: added in chunk 5's first commit, with matplotlib if a spike needs it.
+  - The `handson` extra lacks numpy and Pillow, which the hands-on scripts import: added in chunk 5's first commit, with matplotlib if a spike needs it. **Done** (chunk 5 item 0, 2026-10-24): numpy and Pillow joined the extra; matplotlib did not (nothing imports it).
   - No test enforces architecture rule 1 (`core` never imports `ui`): it waits for Phase 2.5 with the CI gate.
   - Built-in plugins import `core` and `ui` directly in 88 places across 24 files, while `CLAUDE.md` rule 2 says modules use the public API: rule 2 is reworded in chunk 5.
-  - The rewording: built-ins register through the API and may use `core` and `ui` directly; third-party plugins use the API only; the refactor is revisited in Phase 2.5 with the command registry.
-  - Rule 3's signature text is to read `execute(ctx)` as the code has it, and the stale "schema version 1" docstring in `fileformat.py` is fixed, both in chunk 5.
+  - The rewording: built-ins register through the API and may use `core` and `ui` directly; third-party plugins use the API only; the refactor is revisited in Phase 2.5 with the command registry. **Done** (chunk 5 item 0, 2026-10-24): `CLAUDE.md` rule 2 reads so.
+  - Rule 3's signature text is to read `execute(ctx)` as the code has it, and the stale "schema version 1" docstring in `fileformat.py` is fixed, both in chunk 5. **Done** (chunk 5 item 0, 2026-10-24), with `CLAUDE.md`'s NVIDIA line pointing at `docs/status/phase-1.md`.
   - The document's display unit has no on-screen control (the Browser shows "Units: mm" only): backlog P23, chunk 6.
 - **What the archived known-issues sections still hold**, counted as bullets whose own text does not say done, fixed or resolved (many are design limits, test notes or Fusion gaps the parity backlog lists by number):
   - Phase 1 "Known issues and shortcuts" (2026-10-11 to 2026-10-17): 23 of 23 bullets; [phase-1.md](docs/status/phase-1.md#known-issues-and-shortcuts).
@@ -165,6 +166,9 @@ Every run of a completed phase or chunk is in its archive with its attempt and c
 - Runs 212 to 222 on `kb-build` (`9431b9a` to `68d0eba`), each attempt 1, green, 1224 to 1227 passed (the list under Records); run 223 (40040177963, `main` at `68d0eba`), attempt 1, green, 1227 passed in 897.35 s.
 - Run 224 (40072260257, `status-archive` at `c55eefb`, the archive move, docs only), attempt 1, green, 1227 passed in 852.59 s.
 - Run 225 (40073336391, `status-archive` at `7661c76`, the records, docs only), attempt 1, green, 1227 passed in 913.09 s. The runs on the pointers commit and on `main` after the merge are in the archive session's report; the next session records them here.
+- Run 226 (40074479547, `status-archive` at `8dbc62a`, the pointers commit, docs only), attempt 1, green, 1227 passed in 709.14 s.
+- Run 227 (40075390041, `main` at `8dbc62a`, the archive fast-forwarded), attempt 1, green, 1227 passed in 889.97 s.
+- Run 228 (40078844738, `phase-2-chunk-5` at `91f8e5c`, the chunk 5 proposal, docs only), attempt 1, green, 1227 passed in 870.41 s. The traced local run at `91f8e5c` (session 1's setup, 2026-10-24): 1227 passed in 287.12 s, no skip, no trace written.
 
 ## Next step
 

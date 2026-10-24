@@ -1,7 +1,7 @@
 """The Phase 1 chunk 5 hands-on steps (marking menu, S-key command search,
 box selection), unchanged in behaviour from the original single-file script;
 run with ``python tools/handson_check.py --chunk chunk5``. The twelve steps
-are the chunk 5 checklist in STATUS.md.
+are the chunk 5 checklist in docs/status/phase-1.md.
 """
 
 from __future__ import annotations

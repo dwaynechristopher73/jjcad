@@ -1,5 +1,5 @@
 """Redisplay cost of the active sketch, limits set from the chunk 1 spike
-(STATUS.md): rebuilding and redisplaying a 400-edge sketch under 15 ms of
+(docs/status/phase-2-chunk-1.md): rebuilding and redisplaying a 400-edge sketch under 15 ms of
 CPU on a hardware renderer (measured 3 ms on the RTX 3060 Ti) and under
 60 ms on a software one (the display call runs on the shared runner's CPU
 through llvmpipe: measured 19.6, 20.3 and 21.7 ms in three Actions runs
@@ -72,7 +72,7 @@ def test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits(
     settle(qtbot, canvas)
 
 
-# -- chunk 3: dimension paint (the spike in STATUS.md: 1.1 ms of paint for 50 labels, 7.5 ms for 400 on the
+# -- chunk 3: dimension paint (the spike in docs/status/phase-2-chunk-3.md: 1.1 ms of paint for 50 labels, 7.5 ms for 400 on the
 # RTX 3060 Ti; whole frame 33.5 ms, the overlay's second composite per 3D frame). Limits with the two tiers:
 # the overlay's dimension paint for 400 labels under 40 ms on a GPU, 160 ms on a software renderer; a frame with
 # 50 dimensions on screen within the chunk 1 frame limits above (60 ms and 400 ms).
