@@ -392,7 +392,7 @@ The palette appears when a sketch opens and hides on Finish (`jjcad/plugins/sket
 | 2 | Snap to grid | `snap_grid` | sketch | Snap picks to the grid's step (also with the grid hidden); object snaps come first |
 | 3 | Show Profile | `show_profile` | sketch | Shade closed profiles; off also skips profile picking |
 | 4 | Show Points | `show_points` | sketch | Show the hollow dots at free endpoints |
-| 5 | Show Dimensions | `show_dimensions` | sketch | Show sketch dimensions (nothing to show until chunk 3) |
+| 5 | Show Dimensions | `show_dimensions` | sketch | Show sketch dimensions |
 | 6 | Show Constraints | `show_constraints` | sketch | Show the constraint badges |
 | 7 | Show Construction Geometries | `show_construction` | sketch | Show construction geometry |
 <!-- kb:generated end:palette-options -->

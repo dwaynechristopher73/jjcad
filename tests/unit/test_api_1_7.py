@@ -173,3 +173,20 @@ def test_builtin_palette_options_cover_the_reference_row_with_the_u6_defaults():
     finally:
         manager.unload_all()
         global_registry.clear()
+
+
+def test_the_palette_tooltips_say_what_each_option_does_with_no_build_notes():
+    """The Show Dimensions tooltip read "nothing to show until chunk 3" long
+    after chunk 3 (found by the KB build's on-screen spot checks)."""
+    from jjcad.core.registry import registry as global_registry
+
+    global_registry.clear()
+    manager = PluginManager(global_registry)
+    try:
+        manager.load("jjcad.plugins.solid", "builtin")
+        manager.load("jjcad.plugins.sketch", "builtin")
+        assert global_registry.palette_option("show_dimensions").tooltip == "Show sketch dimensions"
+        assert [s.id for s in global_registry.palette_options() if "chunk" in s.tooltip.lower()] == []
+    finally:
+        manager.unload_all()
+        global_registry.clear()

@@ -339,7 +339,7 @@ PALETTE_OPTIONS = (
     ("snap_grid", "Snap to grid", "Snap picks to the grid's step (also with the grid hidden); object snaps come first"),
     ("show_profile", "Show Profile", "Shade closed profiles; off also skips profile picking"),
     ("show_points", "Show Points", "Show the hollow dots at free endpoints"),
-    ("show_dimensions", "Show Dimensions", "Show sketch dimensions (nothing to show until chunk 3)"),
+    ("show_dimensions", "Show Dimensions", "Show sketch dimensions"),
     ("show_constraints", "Show Constraints", "Show the constraint badges"),
     ("show_construction", "Show Construction Geometries", "Show construction geometry"),
 )

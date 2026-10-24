@@ -128,7 +128,7 @@ Every archived known-issues section keeps its bullets as written. Here are the o
 - P22 a tangent circle's badges each near their own touch point (Dwayne's chunk 4 check, 2026-10-23; Phase 2 polish, chunk 5 or 6). As the chunk 4 record has it, verbatim:
 - **Dwayne's hands-on check (2026-10-23), cosmetic, not fixed:** on a 3-Tangent Circle the circle's tangent badges stack on one side of it instead of each sitting near its own touch point (reference 9.2: one badge per entity near the tangent point). Backlog P22, Phase 2 polish (chunk 5 or 6).
 - **From the knowledge-base build (2026-10-23), with Dwayne's decisions of the same day:**
-  - The Show Dimensions palette option carries a stale tooltip (found in the KB's on-screen spot checks): fix in chunk 5.
+  - The Show Dimensions palette option carries a stale tooltip (found in the KB's on-screen spot checks): fix in chunk 5. **Done** (chunk 5 item 0, 2026-10-24): it reads "Show sketch dimensions", `tests/unit/test_api_1_7.py` checks it and that no palette tooltip mentions a chunk.
   - The `handson` extra lacks numpy and Pillow, which the hands-on scripts import: added in chunk 5's first commit, with matplotlib if a spike needs it. **Done** (chunk 5 item 0, 2026-10-24): numpy and Pillow joined the extra; matplotlib did not (nothing imports it).
   - No test enforces architecture rule 1 (`core` never imports `ui`): it waits for Phase 2.5 with the CI gate.
   - Built-in plugins import `core` and `ui` directly in 88 places across 24 files, while `CLAUDE.md` rule 2 says modules use the public API: rule 2 is reworded in chunk 5.
