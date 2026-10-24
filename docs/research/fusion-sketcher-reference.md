@@ -106,7 +106,7 @@ Describe colours by role; JJ CAD picks its own values in `theme.py`.
 | Typed value = dimension | Any typed value becomes a driving dimension on the new geometry. Clicking without typing leaves the geometry unconstrained. |
 | Click to place | Help phrases every tool as "enter values, then click to place". |
 | Esc mid-command | Exits the tool. Completed entities stay; the rubber-band entity in progress is discarded. One Esc, not two. Whether Esc first clears a typed-but-uncommitted entry: UNCONFIRMED. |
-| Tool repeat | Create tools stay active for the next entity (another circle, another rectangle, another dimension) until Esc, Enter, or another tool. Dialog tools (Fillet, Offset, Mirror, Scale, Move/Copy, patterns) are one-shot: OK closes them. |
+| Tool repeat | Create tools stay active for the next entity (another circle, another rectangle, another dimension) until Esc, Enter, or another tool. Sketch Fillet repeats too: after the first fillet the next two curves picked get the same radius, until Enter or Esc (corrected 2026-10-24; the sources are in 6.1). Dialog tools (Offset, Mirror, Scale, Move/Copy, patterns) are one-shot: OK closes them. |
 | Enter with nothing typed | Ends the tool (help: "press Enter to finish"). |
 | Repeat last | Top wedge of the marking menu ("Repeat <command>"). Spacebar as repeat: UNCONFIRMED. |
 | Navigation mid-command | Wheel zoom, middle-drag pan and Shift+middle orbit all work without leaving the command. |
@@ -229,13 +229,14 @@ Click to place; snapping gives coincident; repeats until Enter (Esc UNCONFIRMED 
 
 ## 6. Modify tools
 
-General pattern: Trim, Extend and Break are hover-preview, click-commit, stay active until Enter/Esc. Fillet, Offset, Scale, Move/Copy, Mirror and the patterns open a small dialog and are one-shot (OK closes). Mirror and the patterns sit in **Create**, not Modify.
+General pattern: Trim, Extend and Break are hover-preview, click-commit, stay active until Enter/Esc. Fillet has no titled dialog (its radius is typed on the canvas) and stays active until Enter/Esc, the radius carried to the next pair (6.1; corrected 2026-10-24). Offset, Scale, Move/Copy, Mirror and the patterns open a small dialog and are one-shot (OK closes). Mirror and the patterns sit in **Create**, not Modify.
 
 ### 6.1 Fillet
 
 - Pick curve 1 → pick curve 2 (preview appears once the cursor is over the second valid curve, initial radius proportional to the smaller curve) → drag the radius handle or type the radius → Enter.
 - Result: arc + two tangent constraints + two coincidents + a radius dimension; the lines are trimmed back to the arc.
 - Fails when a line crosses a full circle (trim first). Parallel lines and picking a corner vertex instead of two curves: UNCONFIRMED (likely rejected / likely not supported). Control-point splines of degree 3 do not get the tangent constraints.
+- The tool repeats (added 2026-10-24, correcting the one-shot reading of 4 and 14): it stays active after the first fillet, the next two curves picked are filleted at once with the same radius, and Enter with nothing typed, or Esc, ends it. Sources: Autodesk's help page SKT-ADD-FILLETS (drag the radius handle or type a radius; "To end the tool, press Enter."), and Jeff Strater of Autodesk in the forums.autodesk.com thread on a rectangle with round corners, who fillets "the other two lines for the second corner of the same size" in the same command. Strater picks two lines, so the corner-vertex pick stays unsupported (U19).
 
 ### 6.2 Trim (T)
 
@@ -454,7 +455,7 @@ JJ CAD Phase 1 already binds Ctrl+1…7 views, F2/F3/F4 navigation, Ctrl+/ short
 Each of these makes a sketcher feel unlike Fusion if missed.
 
 1. **Esc is one press.** It exits the tool and discards only the in-progress rubber-band entity. It does not finish the sketch and does not undo completed entities.
-2. **Create tools repeat; dialog tools do not.** Circle, rectangle, dimension, point, constraint tools keep running until Esc/Enter. Fillet, Offset, Mirror, Scale, Move/Copy, patterns close on OK.
+2. **Create tools and Fillet repeat; dialog tools do not.** Circle, rectangle, dimension, point, constraint tools and Sketch Fillet (the radius carried to the next pair; corrected 2026-10-24, 6.1) keep running until Esc/Enter. Offset, Mirror, Scale, Move/Copy, patterns close on OK.
 3. **Line chains end four ways** (section 5.1): close onto the start, snap onto existing geometry, green check or double-click (stay in Line), Esc (leave Line). Press-drag from the last point is a tangent arc; protect against accidental drags with a slop threshold.
 4. **Typing a value makes a dimension; clicking does not.** The input box takes keystrokes with no click. Tab locks only typed values.
 5. **Dimension over-constraint degrades to driven; constraint over-constraint is refused.** Never silently accept either (ROADMAP pass criterion agrees).
@@ -514,6 +515,13 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U32 | Projection lock is an internal link, not a Fix badge | internal |
 | U33 | Marking-menu ring layout with an entity selected; Trim/Extend/Look At as ring items | context list only. Accepted 2026-10-17 by Dwayne as the stated expectation, not verified against Fusion (chunk 1 hands-on check); to be checked later by someone who has it. |
 | U34 | A tool started from a panel's dropdown, with no toolbar icon of its own, highlights no toolbar button (added 2026-10-22, session 4g; section 4) | no button highlighted: JJ CAD lights a family's button only while that button's own tool runs, none for its dropdown's other tools (Autodesk's advice to pin a command to get the highlight implies this). Accepted 2026-10-23 by Dwayne as the stated expectation, not verified against Fusion (chunk 4 hands-on check); to be checked later by someone who has it. |
+| U35 | Fillet's end (added 2026-10-24, chunk 5; section 6.1 as corrected) | Fillet stays active; the radius carries to the next pair; Enter or Esc ends it. No titled dialog (the Radius box is on the canvas). |
+| U36 | Deleting one member of an offset, mirror or pattern group (added 2026-10-24, chunk 5; Dwayne's answer) | deleting any member of a pattern or offset group, copy or seed, removes that group's constraint (the pattern or the offset link) and leaves the other copies as free geometry; one copy is hidden only through the pattern dialog's check boxes (U38); deleting a mirror copy removes its own symmetry constraint only. Source: Fusion's API offers whole-constraint deletion and per-instance suppression only. |
+| U37 | What a mirrored fit-point spline and a mirrored text carry (added 2026-10-24, chunk 5; section 7) | a spline mirrored by its fit points and handles, as a spline; a text as a text with Flip H |
+| U38 | How a pattern copy is suppressed; editing a pattern (added 2026-10-24, chunk 5; section 7) | a check box drawn at each copy while the dialog is open; the badge's double-click reopens the dialog with the values |
+| U39 | Scale and the dimensions among the selection (added 2026-10-24, chunk 5; section 6.6 is silent; Dwayne's answer) | plain-number dimensions among the selection rescale with the geometry; an expression-driven one makes Scale refuse before anything changes, naming it; links to geometry outside the selection are dropped and named in the status bar, as Rotate's are |
+| U40 | What Move/Copy's Rotate drops and Translate keeps (added 2026-10-24, chunk 5; section 6.7) | Rotate drops the constraints that would forbid it and keeps those among the selection, naming the dropped ones in the status bar (JJ CAD's message, plan departure 41); Translate drops none |
+| U41 | The offset of an ellipse or a spline (added 2026-10-24, chunk 5; section 6.5 names the shape, not its representation) | a fit-point spline through equidistant points |
 
 ---
 

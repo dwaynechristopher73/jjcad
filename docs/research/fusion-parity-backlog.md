@@ -10,28 +10,28 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 
 | # | Fusion behaviour | Source | Status |
 |---|---|---|---|
-| P1 | Line: press-drag away from an existing edge draws a perpendicular arc (as well as the tangent arc) | §5.1, departure 17 | open |
-| P2 | Curvature (G2) spline to spline | §9.2, departure 19 | open |
-| P3 | Curvature comb density and scale settings | §5.8, departure 29 | open |
-| P4 | 2-Tangent Circle accepting arcs and circles, not lines only | §5.3 (UNCONFIRMED), departure 13 | research |
-| P5 | Midpoint snap and Midpoint constraint on arcs (lines only today) | §9.2, chunk 4 known issue | open |
-| P6 | Dimensioning an arc's sweep with the Sketch Dimension tool (only Center Point Arc's typed angle makes one today) | §10.1, chunk 4 known issue | research |
-| P7 | Control Point spline (degree 3 or 5, palette degree, Insert Control Point) | §5.8, plan 1.2 | open |
-| P8 | Conic curve (start, end, apex, Rho) | §5.9, plan 1.2 | open |
-| P9 | Text On Path (above/below, Fit to Path) | §5.11, plan 1.2 | open |
-| P10 | Freeform (key 2) and Paint (key 3) selection | §8, plan 1.2 | open |
-| P11 | Selection filters (Sketch Curves, Points, Profiles), Select Through, Select By Boundary | §8 | open |
-| P12 | Change Parameters: Favorites, search, sort by column or timeline order, CSV export and import | §10.5, plan 1.2 | open |
-| P13 | Preference "Scale entire sketch on first dimension" | §10.1, §13, plan 1.2 | open |
-| P14 | Grid Settings: Adaptive or Fixed spacing with subdivisions; layout grid menu | §2.2 | open |
-| P15 | Polygon badge right-click Edit Polygon (change the side count) | §5.5 (one report) | research |
-| P16 | A spline crossing itself splits its own profile | chunk 4 known issue (Fusion not in the reference) | research |
+| P1 | Line: press-drag away from an existing edge draws a perpendicular arc (as well as the tangent arc) | §5.1, departure 17 | placed: chunk 6b |
+| P2 | Curvature (G2) spline to spline | §9.2, departure 19 | open to the Phase 2 close-out audit |
+| P3 | Curvature comb density and scale settings | §5.8, departure 29 | placed: chunk 6b |
+| P4 | 2-Tangent Circle accepting arcs and circles, not lines only | §5.3 (UNCONFIRMED), departure 13 | placed: chunk 6b |
+| P5 | Midpoint snap and Midpoint constraint on arcs (lines only today) | §9.2, chunk 4 known issue | placed: chunk 6b |
+| P6 | Dimensioning an arc's sweep with the Sketch Dimension tool (only Center Point Arc's typed angle makes one today) | §10.1, chunk 4 known issue | open to the Phase 2 close-out audit (research done: §10.1 gives an arc its radius by D, no sweep) |
+| P7 | Control Point spline (degree 3 or 5, palette degree, Insert Control Point) | §5.8, plan 1.2 | open to the Phase 2 close-out audit |
+| P8 | Conic curve (start, end, apex, Rho) | §5.9, plan 1.2 | open to the Phase 2 close-out audit |
+| P9 | Text On Path (above/below, Fit to Path) | §5.11, plan 1.2 | open to the Phase 2 close-out audit |
+| P10 | Freeform (key 2) and Paint (key 3) selection | §8, plan 1.2 | open to the Phase 2 close-out audit |
+| P11 | Selection filters (Sketch Curves, Points, Profiles), Select Through, Select By Boundary | §8 | open to the Phase 2 close-out audit |
+| P12 | Change Parameters: Favorites, search, sort by column or timeline order, CSV export and import | §10.5, plan 1.2 | open to the Phase 2 close-out audit |
+| P13 | Preference "Scale entire sketch on first dimension" | §10.1, §13, plan 1.2 | open to the Phase 2 close-out audit |
+| P14 | Grid Settings: Adaptive or Fixed spacing with subdivisions; layout grid menu | §2.2 | placed: chunk 6b |
+| P15 | Polygon badge right-click Edit Polygon (change the side count) | §5.5 (one report) | open to the Phase 2 close-out audit (research done: one unreproduced report) |
+| P16 | A spline crossing itself splits its own profile | chunk 4 known issue (Fusion not in the reference) | open to the Phase 2 close-out audit |
 | P17 | Tangent inference for a line started on an existing arc's end (today only inside one Line chain) | §9.3 (U25, UNCONFIRMED), `p2c4` step 2 FAIL (session 4b) | built (session 4c, Fix A): a line started on the end of any registered curve with ends (arc, spline, an exploded letter's B-spline) through the registry's `Geom2d` curve; an elliptical arc takes it through the same code once Trim (chunk 5) makes one |
 | P18 | Explode Text's pieces joined end to end (today each piece is separate, every end a free end) | §5.11, departures 10 and 32(i); `p2c4` step 12 (session 4b) | built (session 4d, Fix C, Dwayne's decision of 2026-10-22): the pieces' meeting ends joined by badge-less point-to-point coincidents (no free-end rings); the solver takes a joint between two fixed pieces whose points meet as satisfied by construction, so the pieces stay constants ("JJ CAD 42" solves in about 8 ms) |
 | P19 | A command dialog shows whole, every field and OK and Cancel in view, scrolling only when the screen cannot fit it (JJ CAD's Text dialog in the right column's short Command panel shows only its String row; OK must be scrolled to) | §5.11 (the Text dialog), `p2c4` step 12 FAIL (session 4e) | built (session 4f fix 1, Dwayne's decision of 2026-10-22): a command dialog's OK and Cancel sit under its scrolling part, always in view, and the Command panel takes the dialog's whole height from its column when it opens (the docks beside it give way to their least height, the window never grows), given back on close |
-| P20 | The sketch origin drawn when selected and pickable, so a dimension or a constraint can be put on it (session 4g fix 6 built it as a snap and join target only: a click or a typed point on it joins it) | §2.3 (as added in session 4g) | open |
-| P21 | A small icon beside the cursor showing the running sketch tool (one 2025 user report; no Autodesk source) | §4 (as added in session 4g) | research |
-| P22 | A tangent circle's badges each near their own touch point (today a 3-Tangent Circle's tangent badges stack on one side of the circle) | §9.2 (one badge per entity near the tangent point); Dwayne's chunk 4 hands-on check, 2026-10-23 | open (Phase 2 polish, chunk 5 or 6) |
+| P20 | The sketch origin drawn when selected and pickable, so a dimension or a constraint can be put on it (session 4g fix 6 built it as a snap and join target only: a click or a typed point on it joins it) | §2.3 (as added in session 4g) | placed: chunk 5 item 7 |
+| P21 | A small icon beside the cursor showing the running sketch tool (one 2025 user report; no Autodesk source) | §4 (as added in session 4g) | open to the Phase 2 close-out audit |
+| P22 | A tangent circle's badges each near their own touch point (today a 3-Tangent Circle's tangent badges stack on one side of the circle) | §9.2 (one badge per entity near the tangent point); Dwayne's chunk 4 hands-on check, 2026-10-23 | placed: chunk 6b |
 | P23 | Document Settings: the document's display unit (mm or in) set from the Browser, as Fusion's Document Settings > Units (today the Browser shows 'Units: mm' only, jjcad/plugins/shell/browser.py; the model supports both) | reference §10.4, KB 06-user-manual-b §12 | open (chunk 6, Dwayne's decision 2026-10-23) |
 
 ## Phase 4: needs bodies or 3D (as planned)
