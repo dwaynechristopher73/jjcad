@@ -298,8 +298,12 @@ class SketchEditor:
         return False
 
     def enter(self) -> None:
-        """Enter with nothing typed ends the tool (section 4)."""
+        """Enter with nothing typed ends the tool (section 4); a tool with something pending takes it instead
+        (``consume_enter`` returning True: Fillet's picked pair is made and the tool stays, U35)."""
         if self.tool is not None:
+            consume = getattr(self.tool, "consume_enter", None)
+            if callable(consume) and consume():
+                return
             handler = getattr(self.tool, "accept", None)
             if callable(handler):
                 handler()
@@ -506,6 +510,30 @@ class SketchEditor:
             return f"Broke {what} into {pieces} pieces"
 
         return self._modify("Break", change)
+
+    # -- Fillet (chunk 5 item 4; reference 6.1, 14.2; core.sketch.modify's fillet section) ----------------------------
+    def fillet(self, first: tuple[str, tuple[float, float]], second: tuple[str, tuple[float, float]], radius: float, expr: str = "",
+               text_gap: float = 0.0) -> bool:
+        """Round the corner between two picked curves (each (curve, point on it near the corner)) with an arc of
+        ``radius``, its radius dimension's expression ``expr`` (the typed text; empty: the value) and its text
+        ``text_gap`` millimetres outside the arc; one commit. A
+        corner point picked instead of a curve, parallel lines, a line through a full circle and a radius that does
+        not fit are refused (U19, 6.1). The message names the dimensions that now measure a shortened curve
+        (decision 4 of 2026-10-24)."""
+        from jjcad.core.sketch import modify
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            (id1, pick1), (id2, pick2) = first, second
+            result = modify.fillet_entities(sketch, id1, pick1, id2, pick2, radius, allocate=self.session.document.allocate_dimension_id,
+                                            expr=expr.strip(), text_gap=text_gap)
+            picked = [id1, id2]
+            text = f"Filleted {describe_entities(before, picked, picked)} with a {self._length(radius)} radius"
+            remeasured = [f"{describe_constraints(before, [did], picked, self._length)} now measures {describe_entities(before, [curve], picked)} shortened"
+                          for did, curve in result.remeasured]
+            return "; ".join([text, *remeasured])
+
+        return self._modify("Fillet", change)
 
     # -- constraints (reference 9.1 to 9.3, chunk 2) ---------------------------------------------
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"

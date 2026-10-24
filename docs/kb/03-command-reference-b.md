@@ -135,7 +135,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
 - Reached from: Sketch > Modify: a button; command line alias `BR`.
 - Tooltip: Split a curve where other curves cross it; Shift-click to add more curves
-- Sketch tool `break`: handler `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:219`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `break`: handler `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:383`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Break (§6.4): at the crossings with curves as drawn, Shift-click for several, broken by the next click or Enter (U47); a broken circle's arcs (U44)
 - Label: **FUSION-REFERENCE §6.4**
 
@@ -153,7 +153,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
 - Reached from: Sketch > Create: a button; Sketch > Create: the Center Diameter Circle button's menu; command line alias `C`; key C.
 - Tooltip: Draw a circle from its centre and a point on it
-- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1006`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
+- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1038`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
 - Feature Options group `circle`.
 - Fusion equivalent: Center Diameter Circle, C (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -423,9 +423,18 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
 - Reached from: Sketch > Modify: a button; command line alias `EX`.
 - Tooltip: Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on
-- Sketch tool `extend`: handler `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:171`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `extend`: handler `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:335`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Extend (§6.3): to another curve as drawn or a line's extension (U43), chaining on a second click (U20), an end joined point-to-point or on a fixed curve refused, a point-on-curve hold replaced (U45, chunk 5 decision 11)
 - Label: **FUSION-REFERENCE §6.3**
+
+#### Fillet (`sketch.fillet`)
+
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Reached from: Sketch > Modify: a button; command line alias `F`.
+- Tooltip: Round the corner between two curves: click both, type the radius or drag its handle, Enter; the radius carries to the next pair
+- Sketch tool `fillet`: handler `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:92`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
+- Fusion equivalent: Modify > Fillet (§6.1, §14.2): two curves, the Radius box or the radius handle, Enter; the radius carries to the next pair (U35); parallel lines and a corner point refused (U19); a dimension on a filleted line kept (chunk 5 decision 4; plan departure 44)
+- Label: **FUSION-REFERENCE §6.1**
 
 #### Finish Sketch (`sketch.finish`)
 
@@ -441,7 +450,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
 - Reached from: Sketch > Create: a button; command line alias `L`; key L.
 - Tooltip: Draw lines; click points, press-drag for a tangent arc
-- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:575`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
+- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:607`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
 - Fusion equivalent: Line, L (§5.1)
 - Label: **FUSION-REFERENCE §5.1**
 
@@ -507,7 +516,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
 - Reached from: Sketch > Create: a button; Sketch > Create: the 2-Point Rectangle button's menu; command line alias `REC`; key R.
 - Tooltip: Draw a rectangle from two corners
-- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:874`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
+- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:906`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: 2-Point Rectangle, R (§5.2; its constraint set U13)
 - Label: **FUSION-REFERENCE §5.2**
@@ -689,7 +698,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
 - Reached from: Sketch > Modify: a button; command line alias `TR`; key T.
 - Tooltip: Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces
-- Sketch tool `trim`: handler `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:80`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `trim`: handler `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:244`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Trim, T (§6.2, §14.15): the piece to the nearest curves as drawn (chunk 5 decision 7), the cut ends joined by a point-on-curve coincident with its badge (U42, U46), a press-drag stroke; the red highlight is plan departure 39
 - Label: **FUSION-REFERENCE §6.2**
 

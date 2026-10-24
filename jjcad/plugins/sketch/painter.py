@@ -31,6 +31,11 @@ own pictogram), all in the blue-cyan ``SKETCH_INFERENCE``, drawn over the
 rubber band. Any registered entity type in the rubber band is drawn from
 its spec's polyline (``entity``, API 1.9); a spline's interior fit points
 are grey dots while the sketch is edited.
+
+Grips (chunk 5 item 4, API 1.10): the running tool's ``handles()`` are
+drawn over everything as small filled dots in the handle colour with a
+dark rim (Fillet's radius handle half way along its arc, reference 6.1);
+``grip_rects`` keeps where, for the tests and the probe.
 """
 
 from __future__ import annotations
@@ -59,6 +64,7 @@ SNAP_SIZE = 10  # the snap marker, pixels across
 GLYPH_OFFSET = (16.0, -16.0)  # the inference glyph's centre from the cursor: above right, clear of the pointer and of the value boxes below right
 FIT_POINT_RADIUS = 2.5
 HANDLE_SIZE = 7.0  # a spline handle's end, pixels across
+GRIP_RADIUS = 4.5  # a tool's grip (API 1.10: Fillet's radius handle), pixels
 COMB_PIXELS = 40.0  # the curvature comb's longest tooth (departure 29)
 TANGENT_MARK = 4.0  # the X at a tangent point, half size
 
@@ -76,6 +82,7 @@ class SketchPainter:
         self.preview_box: QRectF | None = None  # the text rectangle of the dimension being placed, last frame (tests)
         self.glyph_rect: QRectF | None = None  # the inference or tool pictogram beside the cursor, last frame (tests, the probe)
         self.marker_rect: QRectF | None = None  # the snap marker, last frame
+        self.grip_rects: dict[str, QRectF] = {}  # the running tool's grips by name, last frame (tests, the probe)
         self.last_dimension_paint_s = 0.0  # the dimension paint of the last frame (the timing test)
         self._font: QFont | None = None
         session.subscribe(self._on_session_event)
@@ -155,7 +162,7 @@ class SketchPainter:
         if editor is None:
             return bool(self.external_sketches())
         tool = getattr(editor, "tool", None)
-        if tool is not None and tool.preview_items():
+        if tool is not None and (tool.preview_items() or self.grips(tool)):
             return True
         if self.dimensions_shown() and editor.sketch.dimensions:
             return True
@@ -297,6 +304,12 @@ class SketchPainter:
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
         return rect
 
+    @staticmethod
+    def grips(tool) -> list[tuple[str, tuple[float, float]]]:
+        """The running tool's grips (API 1.10 ``SketchTool.handles``); none for a tool without the method."""
+        handles = getattr(tool, "handles", None)
+        return list(handles()) if callable(handles) else []
+
     def check_rect(self) -> QRectF | None:
         """Where the green check mark is drawn (canvas logical pixels), or None."""
         tool = getattr(self._editor, "tool", None)
@@ -326,6 +339,7 @@ class SketchPainter:
         self.preview_box = None
         self.glyph_rect = None
         self.marker_rect = None
+        self.grip_rects = {}
         if tool is None:
             return
         plane = tool.plane
@@ -381,6 +395,13 @@ class SketchPainter:
                 self.marker_rect = self._draw_snap_marker(painter, item[1], self.to_screen(plane, *item[2]), inference)
             elif item[0] == "glyph":
                 self.glyph_rect = self.draw_glyph(painter, item[1], item[3], inference, rotate=bool(item[2]))
+        for name, point in self.grips(tool):  # the tool's grips (API 1.10), over everything: a filled dot with a dark rim
+            p = self.to_screen(plane, *point)
+            painter.setPen(QPen(QColor(theme.BG_BASE), 1.0))
+            painter.setBrush(QColor(*theme.SKETCH_HANDLE))
+            painter.drawEllipse(p, GRIP_RADIUS, GRIP_RADIUS)
+            self.grip_rects[name] = QRectF(p.x() - GRIP_RADIUS, p.y() - GRIP_RADIUS, 2 * GRIP_RADIUS, 2 * GRIP_RADIUS)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
 
     # -- inference on screen (chunk 4 item 7; reference 2.3, 9.1, 9.3, U25) ------------------------
     def draw_glyph(self, painter, name: str, cursor_xy, colour: QColor, rotate: bool = False) -> QRectF:

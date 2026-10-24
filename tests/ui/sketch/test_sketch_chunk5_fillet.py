@@ -1,0 +1,122 @@
+"""Phase 2 chunk 5 item 4 on the real window: Fillet (reference 6.1, 14.2;
+correction A of 2026-10-24, U35; API 1.10 grips). QTest presses, moves,
+releases and key clicks on the canvas, the Modify panel's button (scrolled
+into view by real clicks on the row's scroll bar on a small screen) and the
+focused Radius box, never the real pointer; the verdicts from screen grabs.
+The geometry in detail is ``tests/unit/sketch/test_fillet.py``'s."""
+
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QApplication
+
+from tests.ui.sketch.conftest import (
+    LEFT,
+    arc_point,
+    at,
+    click,
+    editor,
+    grab_canvas,
+    has_colour_near,
+    is_sketch_blue,
+    key,
+    move_to,
+    settle,
+    start_sketch_on_xy,
+)
+from tests.ui.sketch.test_sketch_chunk3_dimensions import painter, text_pixels
+from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
+from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
+from tests.unit.sketch.conftest import rectangle
+
+AWAY = (-45.0, 30.0)  # a cursor place off every curve
+
+
+def is_grip_amber(rgb) -> bool:
+    r, g, b = rgb
+    return r >= 200 and g >= 150 and b <= 140 and r > b + 80
+
+
+def start_fillet(window, canvas, session, qtbot):
+    """A 60 x 30 rectangle from (-30, -12.5), then the Modify panel's Fillet button (it has no key, reference 11)."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
+    ed.commit("Test rectangle")
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(modify_button(window, "sketch.fillet"), LEFT)
+    QApplication.instance().processEvents()
+    assert ed.tool_id == "fillet"
+    return ed
+
+
+def arc_drawn(image, ratio, canvas, session, centre, radius, angles) -> bool:
+    return all(has_colour_near(image, ratio, arc_point(canvas, session, centre, radius, math.radians(a)), is_sketch_blue, 1) for a in angles)
+
+
+def test_fillet_rounds_a_corner_at_the_typed_radius_then_the_next_pair_at_once_and_enter_ends_it(window, canvas, session, qtbot):
+    ed = start_fillet(window, canvas, session, qtbot)
+    click(qtbot, canvas, at(canvas, session, 15, -12.5))  # the bottom line
+    click(qtbot, canvas, at(canvas, session, 30, 2.5))  # the right line: the fillet waits with the Radius box open
+    type_text(qtbot, "5")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    move_to(canvas, at(canvas, session, *AWAY))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert arc_drawn(image, ratio, canvas, session, (25, -7.5), 5, (-80, -65, -25, -10)), "no R5 arc at the bottom right corner"
+    assert not has_colour_near(image, ratio, at(canvas, session, 30, -12.5), is_sketch_blue, 1)  # the corner itself is gone
+    (radius,) = [d for d in ed.sketch.dimensions.values() if d.type == "radius"]
+    assert painter(window).text_for(radius) == "R5" and text_pixels(image, ratio, painter(window).dimension_boxes[radius.id]) >= 10
+    assert ed.tool_id == "fillet"  # the tool stays (correction A, U35)
+    click(qtbot, canvas, at(canvas, session, 30, 7.5))  # the right line again, near the top corner
+    click(qtbot, canvas, at(canvas, session, 15, 17.5))  # the top line: filleted at once with the carried 5 mm
+    move_to(canvas, at(canvas, session, *AWAY))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert arc_drawn(image, ratio, canvas, session, (25, 12.5), 5, (10, 25, 65, 80)), "the next pair was not rounded at once"
+    assert not has_colour_near(image, ratio, at(canvas, session, 30, 17.5), is_sketch_blue, 1)
+    assert sorted(d.value for d in ed.sketch.dimensions.values() if d.type == "radius") == [5.0, 5.0]
+    assert ed.tool_id == "fillet"
+    key(qtbot, window, Qt.Key.Key_Return)  # Enter with nothing pending ends it
+    assert ed.tool is None
+
+
+def test_the_radius_grip_drags_the_pending_fillet_enter_makes_it_and_esc_drops_a_pending_pair(window, canvas, session, qtbot):
+    ed = start_fillet(window, canvas, session, qtbot)
+    click(qtbot, canvas, at(canvas, session, 15, -12.5))
+    click(qtbot, canvas, at(canvas, session, 30, 2.5))  # pending at the first radius: a fifth of the 30 mm side
+    move_to(canvas, at(canvas, session, *AWAY))
+    settle(qtbot, canvas, 3)
+    grip = painter(window).grip_rects.get("radius")
+    assert grip is not None, "no radius grip drawn"
+    centre = grip.center().toPoint()
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, centre, is_grip_amber, 1), "the grip's pixels are not there"
+    k = 1 - 1 / math.sqrt(2)  # an R r arc in this corner has its middle at (30 - r k, -12.5 + r k)
+    first = ed.tool.radius
+    target_r = first + 4.0
+    target = at(canvas, session, 30 - target_r * k, -12.5 + target_r * k)
+    move_to(canvas, centre)
+    qtbot.mousePress(canvas, LEFT, Qt.KeyboardModifier.NoModifier, centre)
+    for i in range(1, 6):
+        p = centre + (target - centre) * i / 5
+        move_to(canvas, QPoint(round(p.x()), round(p.y())), LEFT)
+    qtbot.mouseRelease(canvas, LEFT, Qt.KeyboardModifier.NoModifier, target)
+    settle(qtbot, canvas, 3)
+    dragged = ed.tool.radius
+    assert abs(dragged - target_r) < 1.0 and dragged > first + 2, (first, dragged)  # the grip followed the pointer along the bisector
+    focused_key(qtbot, Qt.Key.Key_Return)  # Enter (in the Radius box, nothing typed) makes the pending pair at the dragged radius
+    move_to(canvas, at(canvas, session, *AWAY))
+    settle(qtbot, canvas, 3)
+    (radius,) = [d for d in ed.sketch.dimensions.values() if d.type == "radius"]
+    assert radius.value == dragged and ed.tool_id == "fillet"
+    image, ratio = grab_canvas(window, canvas)
+    assert arc_drawn(image, ratio, canvas, session, (30 - dragged, -12.5 + dragged), dragged, (-80, -65, -25, -10))
+    entities = len(ed.sketch.entities)
+    click(qtbot, canvas, at(canvas, session, -30, 2.5))  # the left line
+    click(qtbot, canvas, at(canvas, session, -15, 17.5))  # the top line: filleted at once with the carried radius
+    assert len(ed.sketch.entities) == entities + 1
+    click(qtbot, canvas, at(canvas, session, -15, -12.5))  # the bottom line, then Esc before the second pick
+    key(qtbot, window, Qt.Key.Key_Escape)
+    assert ed.tool is None and len(ed.sketch.entities) == entities + 1

@@ -53,7 +53,7 @@ Canvas overlays (painted over the canvas each frame):
 
 | ID | Owner | Painter | Order |
 |---|---|---|---|
-| `sketch` | sketch | `SketchPainter` (`jjcad/plugins/sketch/painter.py:66`) | 0 |
+| `sketch` | sketch | `SketchPainter` (`jjcad/plugins/sketch/painter.py:72`) | 0 |
 <!-- kb:generated end:regions -->
 
 Fusion equivalent: the same arrangement (application bar, toolbar tabs with panels, Browser left, canvas with ViewCube and navigation bar, dialogs right, timeline below) is Phase 1's target in `ROADMAP.md` ("Fusion-style layout"); the sketcher reference describes only what a sketch adds to it (§1, "What appears"). **UNCONFIRMED** for the Phase 1 parts, **FUSION-REFERENCE §1** for the Sketch tab, the palette and the timeline marker of a sketch.
@@ -200,6 +200,7 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
+| Fillet | `sketch.fillet` | button |  |  | Round the corner between two curves: click both, type the radius or drag its handle, Enter; the radius carries to the next pair |
 | Trim | `sketch.trim` | button | T |  | Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces |
 | Extend | `sketch.extend` | button |  |  | Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on |
 | Break | `sketch.break` | button |  |  | Split a curve where other curves cross it; Shift-click to add more curves |
@@ -468,6 +469,7 @@ A 30 px strip above the timeline, hidden until the View menu's Command line entr
 | `A` | 3-Point Arc | `sketch.arc` |
 | `C` | Center Diameter Circle | `sketch.circle` |
 | `D` | Sketch Dimension | `sketch.dimension` |
+| `F` | Fillet | `sketch.fillet` |
 | `L` | Line | `sketch.line` |
 | `T` | Text | `sketch.text` |
 | `BR` | Break | `sketch.break` |

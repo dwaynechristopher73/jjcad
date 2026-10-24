@@ -1,10 +1,21 @@
-"""The Modify panel's Trim (T), Extend and Break (Phase 2 chunk 5 item 3;
-reference 6.2 to 6.4, 14.15; API 1.6 sketch tools).
+"""The Modify panel's Fillet (chunk 5 item 4; reference 6.1, 14.2; U19,
+U35), Trim (T), Extend and Break (Phase 2 chunk 5 item 3; reference 6.2
+to 6.4, 14.15; API 1.6 sketch tools).
 
-All three are hover-preview, click-commit tools that stay active until
-Enter or Esc (reference 6, U20). The geometry and what survives are
-``core.sketch.modify``'s; the crossings are asked of the editor's
-``CrossingCache``, made new after each commit (spike G).
+All four stay active until Enter or Esc (reference 6, U20, U35). The
+geometry and what survives are ``core.sketch.modify``'s; the crossings are
+asked of the editor's ``CrossingCache``, made new after each commit (spike
+G).
+
+- **Fillet**: click the first curve, then the second; once the cursor is
+  over a valid second curve the rounding arc previews at a radius in
+  proportion to the smaller curve (6.1). The second click leaves the
+  fillet pending: the Radius box (on the canvas, no titled dialog, U35)
+  takes typed digits, the radius grip half way along the arc drags it (API
+  1.10 ``handles``), Enter makes it (one commit). The tool stays, and every
+  later pair is filleted at once on its second click with the radius
+  carried (correction A of 2026-10-24); Enter with nothing pending, or Esc,
+  ends it. A click on a corner point is refused (U19).
 
 - **Trim**: the piece under the cursor, between the nearest crossings
   with other curves as drawn (decision 7 of 2026-10-24), is drawn in the
@@ -29,9 +40,10 @@ from typing import Any
 from jjcad.core.sketch import geometry2d as g2
 from jjcad.core.sketch import modify
 from jjcad.core.sketch.entity_types import spec_of
-from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
+from jjcad.core.sketch.hittest import PICK_PIXELS, pick, pick_kinds
 from jjcad.core.sketch.model import Arc, EllipseArc
-from jjcad.plugins.sketch.tools import SketchTool
+from jjcad.core.sketch.value_boxes import ValueField
+from jjcad.plugins.sketch.tools import DIMENSION_GAP_PIXELS, SketchTool
 
 
 def _curve_kinds(sketch) -> tuple[str, ...]:
@@ -75,6 +87,158 @@ class _ModifyTool(SketchTool):
 
     def right_press(self, event) -> bool:
         return True
+
+
+class FilletTool(_ModifyTool):
+    tool_id = "fillet"
+    label = "Fillet"
+    FIELDS = (ValueField("radius", "Radius", "mm", "radius"),)
+
+    def __init__(self, session: Any, editor) -> None:
+        super().__init__(session, editor)
+        editor.set_selection([])
+        self.first: tuple[str, tuple[float, float]] | None = None  # the first curve picked and the point on it
+        self.second: tuple[str, tuple[float, float]] | None = None  # set: a fillet pending, waiting for Enter
+        self.radius = 0.0  # the pending fillet's radius from the pointer: the first offered, or the grip's drag
+        self.carried: tuple[float, str] | None = None  # (radius, its typed text) for every later pair (correction A, U35)
+        self.plan: modify.FilletPlan | None = None  # what the preview draws
+
+    def prompt(self) -> str:
+        if self.second is not None:
+            return "Fillet: type the radius or drag its handle, then Enter; Esc cancels"
+        if self.first is not None:
+            return "Fillet: click the second curve"
+        return "Fillet: click two curves to round the corner between them; Enter or Esc ends"
+
+    def _curve_or_point(self, event) -> str | None:
+        """What a click picks: a curve, or a point reference (a corner point, refused, U19), points first (U23)."""
+        return pick(self.editor.sketch, event.xy, self.project, PICK_PIXELS)
+
+    def _radius(self) -> float:
+        typed = self.constrained("radius")
+        return typed if typed is not None else self.radius
+
+    def _offer(self, second: tuple[str, tuple[float, float]]) -> modify.FilletPlan:
+        sketch = self.editor.sketch
+        if self.carried is not None:
+            return modify.plan_fillet(sketch, *self.first, *second, self.carried[0])
+        return modify.first_fillet(sketch, *self.first, *second)
+
+    def move(self, event) -> bool:
+        super().move(event)  # a held grip's drag goes to ``drag_handle`` (API 1.10)
+        if self.grabbed is not None or self.second is not None:
+            self.changed()
+            return True
+        sketch = self.editor.sketch
+        item = self._curve_or_point(event)
+        curve = item if item is not None and not modify.fillet_pick_refusal(sketch, item) else None
+        self.editor.set_hover(curve)
+        self.plan = None
+        if self.first is not None and curve is not None and curve != self.first[0] and event.plane_point is not None:
+            plan = self._offer((curve, _foot(sketch.entities[curve], event.plane_point)))
+            self.plan = plan if plan.arc is not None else None  # the preview once the cursor is over a valid second curve (6.1)
+        self.changed()
+        return True
+
+    def release(self, event) -> bool:
+        super().release(event)
+        if self.let_go():
+            return True
+        click = self.press_pos is not None and not self.dragging
+        self.press_pos = None
+        if not click or self.second is not None or event.plane_point is None:
+            return True  # a pending fillet waits for Enter, the typed radius or its grip
+        sketch = self.editor.sketch
+        item = self._curve_or_point(event)
+        if item is None:
+            return True
+        refusal = modify.fillet_pick_refusal(sketch, item)
+        if refusal:
+            self.say(refusal)
+            return True
+        point = _foot(sketch.entities[item], event.plane_point)
+        if self.first is None:
+            self.first = (item, point)
+            self.editor.set_selection([item])
+            self.changed()
+            return True
+        if item == self.first[0]:
+            self.say("Pick a second, different curve to round the corner between them")
+            return True
+        if self.carried is not None:  # the radius carried from the last fillet: this pair is filleted at once (U35)
+            self._make((item, point), *self.carried)
+            return True
+        plan = modify.first_fillet(sketch, *self.first, item, point)
+        if plan.refusal:
+            self.say(plan.refusal)
+            return True
+        self.second, self.radius, self.plan = (item, point), plan.radius, plan
+        self.boxes.set_live("radius", plan.radius)
+        self.show_boxes()
+        self.changed()
+        return True
+
+    def _clear(self) -> None:
+        self.first = self.second = self.plan = None
+        self.hide_boxes()
+        self.editor.set_selection([])
+        self.editor.set_hover(None)
+
+    def _make(self, second: tuple[str, tuple[float, float]], radius: float, expr: str) -> None:
+        first = self.first
+        self._clear()
+        if self.editor.fillet(first, second, radius, expr, text_gap=DIMENSION_GAP_PIXELS * self.mm_per_pixel()):
+            self.carried = (radius, expr)
+        self.changed()
+
+    def refresh(self) -> None:
+        if self.second is not None:
+            self.plan = modify.plan_fillet(self.editor.sketch, *self.first, *self.second, self._radius())
+        self.changed()
+
+    def place_now(self) -> None:
+        """Enter with the fillet pending: made at the typed radius, else the offered or dragged one."""
+        if self.second is None or not self.check_boxes():
+            return
+        typed = self.boxes.typed.get("radius", "") if self.boxes is not None else ""
+        self._make(self.second, self._radius(), typed)
+
+    def consume_enter(self) -> bool:
+        """Enter: a pending fillet is made and the tool stays (U35); with nothing pending the tool ends."""
+        if self.second is None:
+            return False
+        self.place_now()
+        return True
+
+    def handles(self) -> list[tuple[str, tuple[float, float]]]:
+        if self.second is None or self.plan is None or self.plan.arc is None:
+            return []
+        return [("radius", modify.arc_middle(self.plan.arc))]  # the radius grip, half way along the arc (6.1)
+
+    def drag_handle(self, name: str, point: tuple[float, float]) -> None:
+        if name != "radius" or self.second is None:
+            return
+        self.radius = modify.radius_toward(self.editor.sketch, *self.first, *self.second, self._radius(), point)
+        if self.boxes is not None:
+            self.boxes.set_typed("radius", "")  # the drag takes over from any typed text
+            self.boxes.set_live("radius", self.radius)
+            self.boxes_changed()
+        self.plan = modify.plan_fillet(self.editor.sketch, *self.first, *self.second, self.radius)
+
+    def preview_items(self) -> list[tuple]:
+        if self.plan is None or self.plan.arc is None:
+            return []
+        return [("entity", self.plan.arc)]
+
+    def cancel(self) -> None:
+        self._clear()
+        super().cancel()
+
+    def stop(self) -> None:
+        if self.first is not None:
+            self.editor.set_selection([])
+        self.first = self.second = self.plan = None
+        super().stop()
 
 
 class TrimTool(_ModifyTool):

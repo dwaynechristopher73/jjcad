@@ -1,7 +1,8 @@
 """Split, trim and extend a sketch curve, re-attaching what can survive
-(Phase 2 chunk 5 item 2; no Qt). ``Sketch.split_entity``,
-``Sketch.trim_entity`` and ``Sketch.extend_entity`` call these; Break, Trim
-and Extend (item 3) are the tools on top. The geometry is
+(Phase 2 chunk 5 item 2; no Qt), and round a corner with a fillet (item 4,
+the last section). ``Sketch.split_entity``, ``Sketch.trim_entity`` and
+``Sketch.extend_entity`` call these; Break, Trim, Extend (item 3) and Fillet
+(item 4) are the tools on top. The geometry is
 ``core.sketch.geometry2d``'s.
 
 What survives a split (docs/PHASE2-PLAN.md, chunk 5, item 2; reference 6.2
@@ -59,7 +60,7 @@ import math
 from typing import NamedTuple
 
 from jjcad.core.sketch import geometry2d as g2
-from jjcad.core.sketch.model import Arc, BSpline, Circle, Constraint, EllipseArc, Entity, Line, Sketch, SketchError, Spline
+from jjcad.core.sketch.model import Arc, BSpline, Circle, Constraint, Ellipse, EllipseArc, Entity, Line, Sketch, SketchError, Spline
 
 CARRIER_TYPES = ("horizontal", "vertical", "parallel", "perpendicular", "collinear", "concentric", "fix")
 FOLLOW_THE_JOINT = ("tangent", "curvature")
@@ -493,3 +494,246 @@ def break_points(sketch: Sketch, cache: g2.CrossingCache, entity_id: str) -> lis
         if (closed or lo + tol < c.u < hi - tol) and all(math.dist(c.point, q) > g2.END_TOLERANCE for q in out):
             out.append(c.point)
     return out
+
+
+# -- the fillet (chunk 5 item 4; reference 6.1, 14.2; spike H; decision 4; departure 44; U19, U35) -----------------
+#
+# The rounding arc's geometry is ``geometry2d.fillet`` (spike H's method). What the corner becomes, the way spike H
+# measured it clean (nothing redundant, nothing moves on the solve):
+#
+# - each picked curve is cut back to its touch point on the side away from its pick: a line, an arc or an
+#   elliptical arc keeps its ID and has that end moved, so a dimension on the line survives and the shortened line
+#   obeys it (decision 4 of 2026-10-24, Jeff Strater of Autodesk: "If you dimension to the line itself, instead, the
+#   dimension should survive") and a dimension to the moved end stays attached to it (departure 44); a line whose
+#   touch point lies beyond its end is lengthened to it; a spline or a B-spline is split at the touch point and the
+#   far piece removed; a circle or an ellipse stays whole and the arc's end is held on it;
+# - the coincidents the corner had at the moved ends go (they would pull the ends back together);
+# - the arc (counter-clockwise, the short way between the touch points), a coincident at each joint (point to
+#   point, so without a badge, 14.9; a point held on a closed curve is point-on-curve and shows its badge as every
+#   such coincident does, decision 10), two Tangent constraints (by angle via point at the shared point, KB A1) and
+#   a radius dimension with the typed or dragged value.
+#
+# Refused in plain English before anything changes: a corner point picked instead of two curves (U19), two parallel
+# lines (U19), a line through a full circle ("trim it first", 6.1), a radius that does not fit.
+
+INITIAL_SHARE = 0.2  # the first radius offered: this share of the smaller curve (6.1: "proportional to the smaller curve")
+VERTEX_REFUSAL = "Fillet rounds the corner between two curves: click each of the two curves, not the corner point"
+_NO_FIT = ("No fillet of radius", "The fillet does not fit")  # the refusals a smaller radius may cure
+
+
+class FilletPlan(NamedTuple):
+    """The fillet two picks would make at a radius: what the preview draws and the click makes (reference 6.1)."""
+
+    arc: Arc | None  # the rounding arc, not in the sketch; None when refused
+    radius: float
+    refusal: str  # non-empty: it cannot be made, in plain English
+
+
+class FilletResult(NamedTuple):
+    arc_id: str
+    dimension_id: str
+    removed: list[str]  # the coincidents the corner had at the moved ends, and what a split spline's far piece took
+    remeasured: list[tuple[str, str]]  # (dimension, curve): a curve's own length or sweep, now of the shortened curve (decision 4)
+
+
+def curve_size(entity: Entity) -> float:
+    """A curve's length (a closed curve's radius or semi-minor axis): what the first radius is in proportion to."""
+    if isinstance(entity, Line):
+        return entity.length
+    if isinstance(entity, Arc):
+        return entity.radius * abs(entity.sweep)
+    if isinstance(entity, Circle):
+        return entity.radius
+    if isinstance(entity, Ellipse):
+        return entity.minor
+    from jjcad.core.sketch.entity_types import spec_of
+
+    points = spec_of(entity).sample(entity)
+    return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+
+
+def fillet_pick_refusal(sketch: Sketch, item: str) -> str:
+    """Why ``item`` cannot be one of Fillet's two picks, in plain English (a corner point, U19; a centre, a point,
+    text), or "" for a curve."""
+    if item not in sketch.entities:
+        owner = sketch.entities.get(sketch.entity_of(item))
+        if owner is not None and g2.is_trimmable(owner) and item.partition(".")[2] in _ends(owner):
+            return VERTEX_REFUSAL
+        return "Pick two curves to round the corner between them"
+    if not g2.is_trimmable(sketch.entities[item]):
+        return f"A {g2._noun(sketch.entities[item])} cannot be filleted; pick two curves"
+    return ""
+
+
+def _fillet_curves(sketch: Sketch, id1: str, id2: str) -> tuple[Entity, Entity]:
+    """The two picked curves, or a plain refusal: a corner point (U19), a centre or a point, text, the same curve twice."""
+    for item in (id1, id2):
+        refusal = fillet_pick_refusal(sketch, item)
+        if refusal:
+            raise SketchError(refusal)
+    if id1 == id2:
+        raise SketchError("Pick two different curves to round the corner between them")
+    return sketch.entities[id1], sketch.entities[id2]
+
+
+def _cut_role(entity: Entity, touch: tuple[float, float], pick: tuple[float, float], fits: bool, other: Entity) -> str:
+    """Which end of ``entity`` goes to the touch point: the one on the touch point's side of the pick, which must be
+    the end nearer the other curve (the corner's; a fillet found beyond the far end rounds no corner). "" for a
+    closed curve, which stays whole, and "split" for a spline. Raises when the fillet does not fit on the curve."""
+    noun = g2._noun(entity)
+    if g2.periodic(entity) is not None:
+        return ""
+    if not fits and not isinstance(entity, Line):  # a line may be lengthened to its touch point (spike H)
+        raise SketchError(f"The fillet does not fit on the {noun}; try a smaller radius")
+    if isinstance(entity, (Spline, BSpline)):
+        return "split"
+    if not isinstance(entity, (Line, Arc, EllipseArc)):
+        raise SketchError(f"A {noun} cannot be filleted")
+    role = "end" if g2.parameter_on(entity, touch) > g2.parameter_on(entity, pick) else "start"
+    ends = entity.points()
+    far = "start" if role == "end" else "end"
+    if _gap(other, ends[role]) > _gap(other, ends[far]) + g2.END_TOLERANCE:
+        raise SketchError(f"The fillet does not fit on the {noun}: it would reach past its far end")
+    return role
+
+
+def _arc_through(center: tuple[float, float], t1, t2) -> tuple[float, float, bool]:
+    """The start and end angles of the short counter-clockwise arc between the touch points, and whether it runs from
+    ``t2`` to ``t1``."""
+    a1 = math.atan2(t1[1] - center[1], t1[0] - center[0])
+    a2 = math.atan2(t2[1] - center[1], t2[0] - center[0])
+    sweep = (a2 - a1) % g2.TAU
+    if sweep <= math.pi:
+        return a1, a1 + sweep, False
+    return a2, a2 + (g2.TAU - sweep), True
+
+
+def plan_fillet(sketch: Sketch, id1: str, pick1: tuple[float, float], id2: str, pick2: tuple[float, float], radius: float) -> FilletPlan:
+    """The fillet of ``radius`` between the picked curves near the picks, or the refusal; the sketch is not changed."""
+    try:
+        e1, e2 = _fillet_curves(sketch, id1, id2)
+        found = g2.fillet(e1, pick1, e2, pick2, radius)
+        _cut_role(e1, found.touch1, pick1, found.fits1, e2)
+        _cut_role(e2, found.touch2, pick2, found.fits2, e1)
+    except SketchError as exc:
+        return FilletPlan(None, radius, str(exc))
+    start, end, _swapped = _arc_through(found.center, found.touch1, found.touch2)
+    linetype = e1.linetype if e1.linetype == e2.linetype else "normal"
+    return FilletPlan(Arc("?", linetype, center=found.center, radius=radius, start_angle=start, end_angle=end), radius, "")
+
+
+def first_fillet(sketch: Sketch, id1: str, pick1: tuple[float, float], id2: str, pick2: tuple[float, float]) -> FilletPlan:
+    """The fillet a pair is offered first: a radius in proportion to the smaller curve (6.1), halved while it does
+    not fit (at most six times)."""
+    e1, e2 = sketch.entities.get(id1), sketch.entities.get(id2)
+    radius = INITIAL_SHARE * min(curve_size(e1), curve_size(e2)) if e1 is not None and e2 is not None and g2.is_trimmable(e1) and g2.is_trimmable(e2) else 1.0
+    plan = plan_fillet(sketch, id1, pick1, id2, pick2, radius)
+    for _ in range(6):
+        if plan.arc is not None or not plan.refusal.startswith(_NO_FIT):
+            break
+        radius /= 2
+        plan = plan_fillet(sketch, id1, pick1, id2, pick2, radius)
+    return plan
+
+
+def arc_middle(arc: Arc) -> tuple[float, float]:
+    """The point half way along an arc: where Fillet's radius handle sits."""
+    a = (arc.start_angle + arc.end_angle) / 2
+    return (arc.center[0] + arc.radius * math.cos(a), arc.center[1] + arc.radius * math.sin(a))
+
+
+def radius_toward(sketch: Sketch, id1: str, pick1, id2: str, pick2, radius: float, point: tuple[float, float]) -> float:
+    """The radius whose arc's middle lies nearest ``point``, from ``radius``: the radius handle's drag. Newton steps
+    on the arc's middle, which moves smoothly with the radius (along the bisector for two lines); a step to a
+    radius that does not fit is halved, and the last radius that fits is kept."""
+    plan = plan_fillet(sketch, id1, pick1, id2, pick2, radius)
+    if plan.arc is None:
+        return radius
+    for _ in range(8):
+        middle = arc_middle(plan.arc)
+        h = max(radius * 1e-5, 1e-7)
+        ahead = plan_fillet(sketch, id1, pick1, id2, pick2, radius + h)
+        if ahead.arc is None:
+            break
+        m2 = arc_middle(ahead.arc)
+        d = ((m2[0] - middle[0]) / h, (m2[1] - middle[1]) / h)
+        dd = d[0] * d[0] + d[1] * d[1]
+        if dd < 1e-18:
+            break
+        step = ((point[0] - middle[0]) * d[0] + (point[1] - middle[1]) * d[1]) / dd
+        for _half in range(8):
+            trial = radius + step
+            nxt = plan_fillet(sketch, id1, pick1, id2, pick2, trial) if trial > 0 else FilletPlan(None, trial, "no")
+            if nxt.arc is not None:
+                break
+            step /= 2
+        else:
+            break
+        radius, plan = trial, nxt
+        if abs(step) < 1e-9:
+            break
+    return radius
+
+
+def _cut_back(sketch: Sketch, entity: Entity, touch: tuple[float, float], pick: tuple[float, float], role: str) -> tuple[str, list[str]]:
+    """Cut ``entity`` back to ``touch`` by the plan's ``role``: the point reference the arc joins (the curve's ID for
+    a closed curve, which stays whole) and what was removed."""
+    if role == "":
+        return entity.id, []
+    if role == "split":
+        result = sketch.split_entity(entity.id, [touch])
+        pieces = [sketch.entities[p] for p in result.pieces]
+        kept = _nearest_piece(pieces, pick)
+        far = next(p for p in pieces if p.id != kept.id)
+        removed = result.removed + [r for r in sketch.remove_entity(far.id) if r != far.id]
+        end = next(r for r in _ends(kept) if math.dist(kept.points()[r], touch) <= g2.END_TOLERANCE)
+        return f"{kept.id}.{end}", removed
+    if isinstance(entity, Line):
+        entity.set_point(role, *touch)
+    else:
+        u = g2.parameter_on(entity, touch)
+        if isinstance(entity, Arc):
+            if role == "start":
+                entity.start_angle += u
+            else:
+                entity.end_angle = entity.start_angle + u
+        elif role == "start":
+            entity.start_param += u
+        else:
+            entity.end_param = entity.start_param + u
+    return f"{entity.id}.{role}", []
+
+
+def fillet_entities(sketch: Sketch, id1: str, pick1: tuple[float, float], id2: str, pick2: tuple[float, float], radius: float,
+                    allocate=None, expr: str = "", text_gap: float = 0.0) -> FilletResult:
+    """Round the corner between two curves near the picks with an arc of ``radius`` (the section note). ``allocate``
+    gives the radius dimension its document-wide d-number (chunk 3), asked only once nothing is refused; its text
+    sits ``text_gap`` millimetres beyond the arc's middle, outside the fillet."""
+    e1, e2 = _fillet_curves(sketch, id1, id2)
+    found = g2.fillet(e1, pick1, e2, pick2, radius)  # refuses parallel lines, a line through a full circle, no fit
+    role1 = _cut_role(e1, found.touch1, pick1, found.fits1, e2)
+    role2 = _cut_role(e2, found.touch2, pick2, found.fits2, e1)
+    joint1, removed1 = _cut_back(sketch, e1, found.touch1, pick1, role1)
+    joint2, removed2 = _cut_back(sketch, e2, found.touch2, pick2, role2)
+    removed = removed1 + removed2
+    moved = {j for j in (joint1, joint2) if j not in sketch.entities}
+    for cid, c in list(sketch.constraints.items()):  # the corner's coincidents at the moved ends would pull them back
+        if c.type == "coincident" and any(r in moved for r in c.refs):
+            del sketch.constraints[cid]
+            removed.append(cid)
+    start, end, swapped = _arc_through(found.center, found.touch1, found.touch2)
+    linetype = e1.linetype if e1.linetype == e2.linetype else "normal"
+    arc = sketch.add_arc(found.center, radius, start, end, linetype)
+    for arc_end, joint in (("start", joint2 if swapped else joint1), ("end", joint1 if swapped else joint2)):
+        refs = [f"{arc.id}.{arc_end}", joint]
+        sketch.add_constraint("coincident", refs, badge=not all(sketch.is_point_ref(r) for r in refs))
+    curves = [sketch.entity_of(joint1), sketch.entity_of(joint2)]
+    for curve in curves:
+        sketch.add_constraint("tangent", [curve, arc.id])
+    dimension = sketch.add_dimension("radius", [arc.id], radius, expr=expr, dimension_id=allocate() if allocate is not None else None)
+    middle = arc_middle(arc)
+    out = ((middle[0] - arc.center[0]) / radius, (middle[1] - arc.center[1]) / radius)
+    dimension.text_offset = (out[0] * (radius + text_gap), out[1] * (radius + text_gap))
+    remeasured = [(did, curve) for did, d in sketch.dimensions.items() for curve in curves
+                  if sorted(d.refs) == sorted([f"{curve}.start", f"{curve}.end"]) or (d.type == "sweep" and d.refs == [curve])]
+    return FilletResult(arc.id, dimension.id, removed, remeasured)

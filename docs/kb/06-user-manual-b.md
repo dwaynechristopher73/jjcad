@@ -423,6 +423,7 @@ The aliases (any case):
 | `A` | 3-Point Arc | `sketch.arc` |
 | `C` | Center Diameter Circle | `sketch.circle` |
 | `D` | Sketch Dimension | `sketch.dimension` |
+| `F` | Fillet | `sketch.fillet` |
 | `L` | Line | `sketch.line` |
 | `T` | Text | `sketch.text` |
 | `BR` | Break | `sketch.break` |

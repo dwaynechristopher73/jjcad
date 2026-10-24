@@ -77,6 +77,7 @@ DWELL_MS = 400  # hovering a point or a curve this long adds it to the inference
 INFERENCE_KEEP = 4  # the inference set keeps the last few points and curves
 POINT_KINDS = ("endpoint", "center")  # snaps onto an existing point reference
 EXACT_MM = 1e-6  # a typed point lands on an existing point this close or not at all (departure 33 as changed on 2026-10-21)
+HANDLE_PIXELS = 8.0  # a press this close to a tool's grip drags the grip (API 1.10; Fillet's radius handle, reference 6.1)
 
 
 class InferenceSet:
@@ -170,6 +171,7 @@ class SketchTool:
         self.dragging = False
         self.boxes: ToolValueBoxes | None = self.make_boxes(self.FIELDS) if self.FIELDS else None
         self.last_point: tuple[float, float] | None = None  # the last point a click or a typed coordinate placed (the command line's @)
+        self.grabbed: str | None = None  # the grip a press-drag started on (API 1.10), until the tool's release lets go
 
     # the command line (chunk 4 item 13; API 1.9) ------------------------------------------------
     def prompt(self) -> str:
@@ -326,6 +328,33 @@ class SketchTool:
     def preview_items(self) -> list[tuple]:
         return []
 
+    # on-canvas grips (API 1.10; chunk 5 item 4, Fillet's radius handle, reference 6.1) ------------------------
+    def handles(self) -> list[tuple[str, tuple[float, float]]]:
+        """The tool's grips now, (name, point in sketch millimetres): the host draws each as a small round grip, and
+        a press that lands on one (``HANDLE_PIXELS``) makes the drag the grip's, routed to ``drag_handle``."""
+        return []
+
+    def drag_handle(self, name: str, point: tuple[float, float]) -> None:
+        """The grip ``name`` was dragged to ``point`` (sketch millimetres)."""
+
+    def handle_at(self, xy: tuple[float, float]) -> str | None:
+        """The grip under a canvas point, the nearest within ``HANDLE_PIXELS``."""
+        best: tuple[float, str] | None = None
+        for name, point in self.handles():
+            d = math.dist(self.project(*point), xy)
+            if d <= HANDLE_PIXELS and (best is None or d < best[0]):
+                best = (d, name)
+        return best[1] if best is not None else None
+
+    def let_go(self) -> bool:
+        """A release ends a grip's drag: True when one was held (the tool's own release then does nothing else)."""
+        held, self.grabbed = self.grabbed is not None, None
+        if held:
+            self.press_pos = None
+            self.dragging = False
+            self.changed()
+        return held
+
     # value boxes (chunk 3 item 9) -------------------------------------------------
     def make_boxes(self, fields: tuple[ValueField, ...]) -> ToolValueBoxes:
         display_unit = self.session.document.display_unit
@@ -458,6 +487,7 @@ class SketchTool:
         self.track(event)
         self.press_pos = event.xy
         self.dragging = False
+        self.grabbed = self.handle_at(event.xy)
         return True
 
     def move(self, event) -> bool:
@@ -465,6 +495,8 @@ class SketchTool:
         self.last_event = event  # every tool's move calls this: what the dwell re-runs (``resnap``)
         if self.press_pos is not None and not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP:
             self.dragging = True
+        if self.grabbed is not None and self.press_pos is not None and event.plane_point is not None:
+            self.drag_handle(self.grabbed, event.plane_point)  # the grip's drag (API 1.10)
         return True
 
     def release(self, event) -> bool:

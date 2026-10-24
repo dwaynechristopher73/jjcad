@@ -332,9 +332,9 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 <!-- kb:generated start:sketch-tools -->
 | Tool | Command | ID | Repeats | Handler | Value boxes |
 |---|---|---|---|---|---|
-| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:575`) | Length (mm, distance), Angle (deg, angle) |
-| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:874`) | Width (mm, distance), Height (mm, distance) |
-| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1006`) | Diameter (mm, diameter) |
+| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:607`) | Length (mm, distance), Angle (deg, angle) |
+| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:906`) | Width (mm, distance), Height (mm, distance) |
+| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1038`) | Diameter (mm, diameter) |
 | `rectangle.3point` | 3-Point Rectangle | `sketch.rectangle.3point` | yes | `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:152`) | Distance 1 (mm, distance); then Distance 2 (mm, distance) |
 | `rectangle.center` | Center Rectangle | `sketch.rectangle.center` | yes | `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:347`) | Width (mm, distance), Height (mm, distance) |
 | `circle.2point` | 2-Point Circle | `sketch.circle.2point` | yes | `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:582`) | Diameter (mm, diameter) |
@@ -370,9 +370,10 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `constraint.collinear` | Collinear | `sketch.constraint.collinear` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
 | `constraint.curvature` | Curvature | `sketch.constraint.curvature` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
 | `constraint.symmetric` | Symmetry | `sketch.constraint.symmetric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `trim` | Trim | `sketch.trim` | yes | `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:80`) | none |
-| `extend` | Extend | `sketch.extend` | yes | `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:171`) | none |
-| `break` | Break | `sketch.break` | yes | `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:219`) | none |
+| `fillet` | Fillet | `sketch.fillet` | yes | `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:92`) | Radius (mm, radius) |
+| `trim` | Trim | `sketch.trim` | yes | `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:244`) | none |
+| `extend` | Extend | `sketch.extend` | yes | `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:335`) | none |
+| `break` | Break | `sketch.break` | yes | `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:383`) | none |
 <!-- kb:generated end:sketch-tools -->
 
 How a typed value behaves (`jjcad/plugins/sketch/tools.py:39-51`; `jjcad/plugins/sketch/staged.py:1-17`): the first box takes digits with no click; Tab locks a typed value (a padlock beside the box) and moves on, Shift+Tab moves back; Enter commits the typed values and the rest follow the cursor; with every box locked Enter places the entity; a typed value becomes a driving dimension on the new geometry with the typed text as its expression; a click without typing leaves none; Esc exits the tool and drops the entity in progress. Evidence: `tests/ui/sketch/test_sketch_chunk3_tool_boxes.py`, `test_sketch_chunk3_value_box.py`; p2c3 steps 7 and 8 (local, 2026-10-18). **BUILT**; **FUSION-REFERENCE §4, §14.4**.
