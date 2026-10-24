@@ -1,0 +1,72 @@
+{
+ "name": "154_fixed_circle_offset_outward_is_fully_determined",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 10.0
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 13.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "C1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "offset",
+   "refs": [
+    "C1",
+    "C2"
+   ],
+   "params": {
+    "sources": 1,
+    "of": [
+     0
+    ],
+    "reversed": [
+     false
+    ],
+    "closed": true,
+    "side": 1,
+    "distance": 3.0
+   }
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "K2"
+   ],
+   "value": 3.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "C2.center": [
+    0.0,
+    0.0
+   ]
+  }
+ }
+}

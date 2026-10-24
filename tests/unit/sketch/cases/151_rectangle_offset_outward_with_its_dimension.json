@@ -1,0 +1,265 @@
+{
+ "name": "151_rectangle_offset_outward_with_its_dimension",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    40.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    20.0
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    40.0,
+    20.0
+   ],
+   "end": [
+    0.0,
+    20.0
+   ]
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    20.0
+   ],
+   "end": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L5",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    -5.0,
+    -5.0
+   ],
+   "end": [
+    45.0,
+    -5.0
+   ]
+  },
+  {
+   "id": "L6",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    45.0,
+    -5.0
+   ],
+   "end": [
+    45.0,
+    25.0
+   ]
+  },
+  {
+   "id": "L7",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    45.0,
+    25.0
+   ],
+   "end": [
+    -5.0,
+    25.0
+   ]
+  },
+  {
+   "id": "L8",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    -5.0,
+    25.0
+   ],
+   "end": [
+    -5.0,
+    -5.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "L4.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "L4.end",
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "vertical",
+   "refs": [
+    "L2"
+   ]
+  },
+  {
+   "id": "K7",
+   "type": "horizontal",
+   "refs": [
+    "L3"
+   ]
+  },
+  {
+   "id": "K8",
+   "type": "vertical",
+   "refs": [
+    "L4"
+   ]
+  },
+  {
+   "id": "K9",
+   "type": "coincident",
+   "refs": [
+    "L5.start",
+    "L8.end"
+   ]
+  },
+  {
+   "id": "K10",
+   "type": "coincident",
+   "refs": [
+    "L5.end",
+    "L6.start"
+   ]
+  },
+  {
+   "id": "K11",
+   "type": "coincident",
+   "refs": [
+    "L6.end",
+    "L7.start"
+   ]
+  },
+  {
+   "id": "K12",
+   "type": "coincident",
+   "refs": [
+    "L7.end",
+    "L8.start"
+   ]
+  },
+  {
+   "id": "K13",
+   "type": "offset",
+   "refs": [
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "L5",
+    "L6",
+    "L7",
+    "L8"
+   ],
+   "params": {
+    "sources": 4,
+    "of": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "reversed": [
+     false,
+     false,
+     false,
+     false
+    ],
+    "closed": true,
+    "side": 1,
+    "distance": 5.0
+   }
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "K13"
+   ],
+   "value": 5.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 4,
+  "points": {
+   "L5.start": [
+    -5.0,
+    -5.0
+   ],
+   "L5.end": [
+    45.0,
+    -5.0
+   ],
+   "L7.start": [
+    45.0,
+    25.0
+   ],
+   "L7.end": [
+    -5.0,
+    25.0
+   ]
+  }
+ }
+}

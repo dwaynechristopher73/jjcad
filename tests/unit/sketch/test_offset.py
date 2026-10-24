@@ -1,0 +1,294 @@
+"""Chunk 5 item 5a: Offset through ``SketchEditor.offset`` and ``core.sketch.offset``, headless (reference 6.5,
+14.13; spike F; U21, U36, U41). The copies, the link with its badge, the offset dimension driving the shared
+distance, the delete rules, the side, Two Sides and Symmetric, a construction chain, a self-crossing result cleaned
+by Clipper2, nothing left refused, an open chain's ends, a circle, an ellipse's fit-point copy following its
+source, a tangent chain with nothing redundant, and the 200-segment timing. The golden files are
+``tests/golden/sketch/test_offset_goldens.py``; the dialog and the tool on the real window are item 5b's."""
+
+from __future__ import annotations
+
+import math
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+from jjcad.core.sketch import Sketch
+from jjcad.core.sketch import offset as off
+from jjcad.core.sketch.badges import badge_anchors
+from jjcad.core.sketch.dimension_display import measured_points
+from jjcad.core.sketch.solve import solve_sketch
+from tests.golden.sketch.offset_shapes import bracket, draw, dumbbell, total_length
+from tests.unit.sketch.conftest import rectangle
+from tests.unit.sketch.test_constraints import make
+
+RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+MAX_OFFSET_S = 0.300 if RUNNER else 0.060  # a 200-segment chain: 14 ms on this PC (spike F's geometry 0.12 ms, the rest the model)
+OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_offset.txt"
+SOURCE = ("L1", "L2", "L3", "L4")
+
+
+def coords(sketch, skip=SOURCE):
+    return sorted({round(v, 6) for e in sketch.entities.values() if e.id not in skip for v in (*e.start, *e.end)} if True else [])
+
+
+def xs_ys(sketch, skip=SOURCE):
+    lines = [e for e in sketch.entities.values() if e.id not in skip and e.type == "line"]
+    return (sorted({round(v, 6) for e in lines for v in (e.start[0], e.end[0])}), sorted({round(v, 6) for e in lines for v in (e.start[1], e.end[1])}))
+
+
+def offset_rectangle(side: int = 1, mode: str = "one", distance: float = 5.0, expr: str = "5"):
+    s = Sketch()
+    rectangle(s, 0, 0, 40, 20)
+    editor, session = make(s)
+    assert editor.offset("L1", distance, side, mode, expr), editor.message
+    return editor, session
+
+
+def the_link(sketch):
+    return next(c for c in sketch.constraints.values() if c.type == "offset")
+
+
+def test_a_rectangle_loop_offset_outward_gives_four_parallel_copies_a_link_and_a_dimension_and_keeps_the_dof():
+    editor, session = offset_rectangle()
+    s = editor.sketch
+    assert xs_ys(s) == ([-5.0, 45.0], [-5.0, 25.0])  # the whole loop 5 mm out, its corners met
+    link = the_link(s)
+    assert link.refs == ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8"] and link.badge
+    assert link.params == {"sources": 4, "of": [0, 1, 2, 3], "reversed": [False, False, False, False], "closed": True, "side": 1, "distance": 5.0}
+    joints = [c for c in s.constraints.values() if c.type == "coincident" and all(r.partition(".")[0] in link.refs[4:] for r in c.refs)]
+    assert len(joints) == 4 and all(not c.badge for c in joints)  # a chain, joined end to end without badges (14.9)
+    (dimension,) = s.dimensions.values()
+    assert dimension.type == "distance" and dimension.refs == [link.id] and dimension.value == 5.0 and dimension.expr == "5" and not dimension.driven
+    assert editor.report.dof == 4 and editor.report.redundant == []  # the copy adds nothing: its distance is the dimension's
+    assert editor.message == "Offset this line's chain of 4 curves by 5 mm"
+    assert len(session.pushed) == 1 and session.pushed[0].label == "Offset (Sketch1)"  # one undo step
+
+
+def test_the_dimensions_value_moves_the_copy_and_leaves_the_source_where_it_is():
+    editor, _session = offset_rectangle()
+    dimension = next(iter(editor.sketch.dimensions.values()))
+    assert editor.set_dimension_expression(dimension.id, "8"), editor.message
+    s = editor.sketch
+    assert xs_ys(s) == ([-8.0, 48.0], [-8.0, 28.0])
+    assert (s.entities["L1"].start, s.entities["L3"].start) == ((0.0, 0.0), (40.0, 20.0))  # the free source did not move
+    assert editor.report.dof == 4
+    assert editor.set_dimension_expression(dimension.id, "2"), editor.message
+    assert xs_ys(editor.sketch) == ([-2.0, 42.0], [-2.0, 22.0])
+    assert the_link(editor.sketch).params["distance"] == 2.0
+
+
+def test_deleting_the_badge_frees_the_copy_and_takes_the_dimension_deleting_the_dimension_keeps_the_link_and_add_offset_dimension_puts_it_back():
+    """Reference 6.5, 14.13; U36: deleting a copy curve removes the link and its dimension and leaves the rest."""
+    editor, session = offset_rectangle()
+    link, dimension = the_link(editor.sketch), next(iter(editor.sketch.dimensions.values()))
+    editor.set_selection([dimension.id])
+    editor.delete_selection()
+    assert link.id in editor.sketch.constraints and not editor.sketch.dimensions and editor.report.dof == 5  # the distance is free
+    assert editor.add_offset_dimension(link.id), editor.message
+    (again,) = editor.sketch.dimensions.values()
+    assert again.refs == [link.id] and again.value == 5.0 and editor.report.dof == 4 and editor.message == "Added d2 (5 mm) to the offset"
+    assert not editor.add_offset_dimension(link.id) and editor.message == "This offset already has its dimension"
+    editor.set_selection([link.id])
+    editor.delete_selection()
+    s = editor.sketch
+    assert link.id not in s.constraints and not s.dimensions and editor.report.dof == 12  # the copy loop is free geometry: + 8
+    assert sum(1 for c in s.constraints.values() if c.type == "coincident") == 8  # the copies stay a joined chain
+    editor, session = offset_rectangle()
+    editor.set_selection(["L6"])
+    editor.delete_selection()
+    s = editor.sketch
+    assert "L6" not in s.entities and not any(c.type == "offset" for c in s.constraints.values()) and not s.dimensions
+    assert all(e in s.entities for e in ("L5", "L7", "L8")) and editor.report.dof == 4 + 12 - 4  # three free lines, two joints left
+
+
+def test_the_cursors_side_chooses_the_direction_and_a_distance_of_zero_or_less_is_refused():
+    s = Sketch()
+    rectangle(s, 0, 0, 40, 20)
+    chain = off.chain_from(s, "L1")
+    assert chain == off.Chain(["L1", "L2", "L3", "L4"], [False, False, False, False], True)
+    assert off.side_of(s, chain, (20, -30)) == 1 and off.side_of(s, chain, (20, 10)) == -1  # outside, inside
+    editor, session = offset_rectangle(side=-1)
+    assert xs_ys(editor.sketch) == ([5.0, 35.0], [5.0, 15.0])  # inward
+    assert the_link(editor.sketch).params["side"] == -1
+    before = editor.sketch.to_params()
+    assert not editor.offset("L1", 0.0, 1) and editor.message == "The offset distance must be more than zero; the side chooses the direction"
+    assert editor.sketch.to_params() == before and len(session.pushed) == 1
+
+
+def test_two_sides_makes_two_links_and_symmetric_one_each_side_at_half_the_distance():
+    editor, _session = offset_rectangle(side=1, mode="two", distance=5.0, expr="5")
+    s = editor.sketch
+    links = [c for c in s.constraints.values() if c.type == "offset"]
+    assert sorted(c.params["side"] for c in links) == [-1, 1] and all(c.params["distance"] == 5.0 for c in links)
+    assert xs_ys(s) == ([-5.0, 5.0, 35.0, 45.0], [-5.0, 5.0, 15.0, 25.0])
+    assert sorted(d.value for d in s.dimensions.values()) == [5.0, 5.0] and len(s.dimensions) == 2 and editor.report.dof == 4
+    assert editor.message == "Offset this line's chain of 4 curves by 5 mm on both sides"
+    editor, _session = offset_rectangle(side=1, mode="symmetric", distance=6.0, expr="6")
+    s = editor.sketch
+    assert xs_ys(s) == ([-3.0, 3.0, 37.0, 43.0], [-3.0, 3.0, 17.0, 23.0])
+    assert sorted(d.value for d in s.dimensions.values()) == [3.0, 3.0] and editor.report.dof == 4
+    assert editor.message == "Offset this line's chain of 4 curves by 6 mm symmetrically, 3 mm each side"
+
+
+def test_a_construction_chain_offsets_to_a_construction_copy():
+    """U21: offsetting construction geometry is allowed; the copy takes the source's linetype."""
+    s = Sketch()
+    for line in rectangle(s, 0, 0, 40, 20):
+        line.linetype = "construction"
+    editor, _session = make(s)
+    assert editor.offset("L2", 5.0, 1), editor.message
+    copies = [e for e in editor.sketch.entities.values() if e.id not in SOURCE]
+    assert len(copies) == 4 and all(e.linetype == "construction" for e in copies)
+
+
+def test_nothing_left_is_refused_and_nothing_changes():
+    """A 20 x 10 rectangle inward by 5 or 7 (spike F: zero or negative area, Clipper2 returns no path); an open chain
+    whose offset would cross itself; a distance that empties an ellipse."""
+    s = Sketch()
+    rectangle(s, 0, 0, 20, 10)
+    editor, session = make(s)
+    before = editor.sketch.to_params()
+    for distance in (5.0, 7.0):
+        assert not editor.offset("L1", distance, -1)
+        assert editor.message == f"Nothing is left of the chain offset by {distance:g} mm on that side: the offset is larger than half its width"
+    assert editor.sketch.to_params() == before and session.pushed == []
+    s = Sketch()
+    s.add_line((0, 0), (20, 0))
+    s.add_line((20, 0), (20, 4))
+    s.add_line((20, 4), (0, 4))
+    s.add_constraint("coincident", ["L1.end", "L2.start"], badge=False)
+    s.add_constraint("coincident", ["L2.end", "L3.start"], badge=False)
+    editor, session = make(s)
+    assert not editor.offset("L1", 3.0, -1) and editor.message == "The chain cannot be offset by 3 mm on that side: the offset would cross itself"
+    s = Sketch()
+    e = s.add_ellipse((0, 0), 20.0, 10.0, 0.0)
+    editor, session = make(s)
+    assert not editor.offset(e.id, 6.0, -1) and editor.message == "The ellipse cannot be offset that far on that side: the offset curve would cross itself"
+
+
+def test_a_self_crossing_offset_is_cut_at_its_crossings_and_clipper2s_union_decides_what_survives():
+    """The dumbbell inward by 1.5 (spike F): the bridge's offsets cross; the surviving pieces are two 7 x 7 squares,
+    56 mm, the overlapping inner sides merged; the link's copies name their sources, and it solves clean."""
+    s = Sketch()
+    ids = dumbbell(s)
+    editor, _session = make(s)
+    assert editor.offset(ids[0], 1.5, -1), editor.message
+    s = editor.sketch
+    link = the_link(s)
+    copies = link.refs[12:]
+    assert len(copies) == 8 and total_length(s, copies) == pytest.approx(56.0, abs=1e-9)
+    xs, ys = xs_ys(s, skip=set(ids))
+    assert (xs, ys) == ([1.5, 8.5, 21.5, 28.5], [1.5, 8.5])
+    assert len(link.params["of"]) == 8 and set(link.params["of"]) < set(range(12))  # the bridge's pieces dropped, a merged side names its first source
+    assert editor.report.status == "ok" and editor.report.redundant == [] and editor.report.conflicting == []
+
+
+def test_an_open_chain_holds_its_copy_ends_on_the_normals_through_the_source_ends():
+    s = Sketch()
+    s.add_line((0, 0), (40, 0))
+    s.add_line((40, 0), (40, 30))
+    s.add_constraint("coincident", ["L1.end", "L2.start"], badge=False)
+    editor, _session = make(s)
+    assert editor.report.dof == 6
+    assert editor.offset("L1", 4.0, 1), editor.message
+    s = editor.sketch
+    assert (s.entities["L3"].start, s.entities["L3"].end, s.entities["L4"].end) == ((0.0, -4.0), (44.0, -4.0), (44.0, 30.0))
+    assert editor.report.dof == 6 and editor.report.redundant == []  # the ends are held, not free
+    dimension = next(iter(s.dimensions.values()))
+    assert editor.set_dimension_expression(dimension.id, "6"), editor.message
+    s = editor.sketch
+    assert (s.entities["L3"].start, s.entities["L4"].end) == ((0.0, -6.0), (46.0, 30.0))
+
+
+def test_a_circle_offsets_to_a_concentric_circle_and_an_ellipse_to_a_fit_point_spline_that_follows_its_source():
+    """U41: an ellipse's copy is a fit-point spline through equidistant points (spike F: within 2.2e-4 mm at 96
+    samples); held as constants it adds no dof and is re-fitted from the solved source, so it follows a drag."""
+    from OCP.Geom2d import Geom2d_Ellipse, Geom2d_OffsetCurve
+    from OCP.Geom2dAPI import Geom2dAPI_ProjectPointOnCurve
+    from OCP.gp import gp_Ax22d, gp_Dir2d, gp_Pnt2d
+
+    s = Sketch()
+    s.add_circle((0, 0), 10)
+    s.add_constraint("fix", ["C1"])
+    editor, _session = make(s)
+    assert editor.offset("C1", 3.0, 1), editor.message
+    copy = editor.sketch.entities["C2"]
+    assert copy.type == "circle" and copy.center == (0.0, 0.0) and copy.radius == 13.0 and editor.report.dof == 0
+    assert editor.message == "Offset this circle by 3 mm"
+
+    def worst(copy, source, d):
+        axes = gp_Ax22d(gp_Pnt2d(*source.center), gp_Dir2d(math.cos(source.angle), math.sin(source.angle)), gp_Dir2d(-math.sin(source.angle), math.cos(source.angle)))
+        true = Geom2d_OffsetCurve(Geom2d_Ellipse(axes, source.major, source.minor), d)
+        return max(Geom2dAPI_ProjectPointOnCurve(gp_Pnt2d(*p), true).LowerDistance() for p in copy.fit)
+
+    s = Sketch()
+    e = s.add_ellipse((0, 0), 20.0, 10.0, 0.0)
+    editor, _session = make(s)
+    assert editor.report.dof == 5
+    assert editor.offset(e.id, 3.0, 1), editor.message
+    copy = next(x for x in editor.sketch.entities.values() if x.type == "spline")
+    assert copy.closed and len(copy.fit) == off.SAMPLES and worst(copy, editor.sketch.entities[e.id], 3.0) < 2.2e-4
+    assert editor.report.dof == 5 and editor.report.constrained[copy.id] is False  # the copy holds nothing of its own; it is as free as its source
+    editor.begin_drag(f"{e.id}.center", (0, 0))
+    editor.drag_to((10, 5))
+    assert editor.end_drag().status == "ok"
+    source, copy = editor.sketch.entities[e.id], editor.sketch.entities[copy.id]
+    assert source.center == pytest.approx((10.0, 5.0), abs=1e-9)
+    assert worst(copy, source, 3.0) < 1e-9  # re-fitted on the moved ellipse
+
+
+def test_a_tangent_chain_offsets_with_nothing_redundant_and_its_dof_kept():
+    """Spike F's bracket with Tangents at its four line-arc joints: a joint coincident beside the parallel and
+    concentric forms is the double root of KB A1, so the link holds each tangent joint on the radius through the
+    source joint instead; dof 12 before and after, nothing named."""
+    s = Sketch()
+    ids = bracket(s, tangents=True)
+    editor, _session = make(s)
+    assert editor.report.dof == 12 and editor.report.redundant == []
+    for side in (1, -1):
+        assert editor.offset(ids[0], 3.0, side), editor.message
+        assert editor.report.dof == 12 and editor.report.redundant == [] and editor.report.conflicting == [] and editor.report.partially_redundant == []
+        assert editor.message == "Offset this line's chain of 7 curves by 3 mm"
+    s = editor.sketch
+    assert sum(1 for c in s.constraints.values() if c.type == "offset") == 2 and len(s.entities) == 21
+
+
+def test_the_badge_sits_midway_between_the_chains_and_the_dimension_runs_between_them():
+    editor, _session = offset_rectangle()
+    s = editor.sketch
+    link = the_link(s)
+    (anchor,) = [a for a in badge_anchors(s) if a.constraint_id == link.id]
+    assert anchor.badge == "offset" and anchor.at == pytest.approx((20.0, 22.5))  # between the top side (y 20) and its copy (y 25)
+    a, b = measured_points(s, next(iter(s.dimensions.values())))
+    assert (a, b) == ((20.0, 0.0), (20.0, -5.0))  # the first side's middle and its foot on the copy, 5 apart
+    assert off.measure(s, link) == 5.0
+
+
+def test_the_offset_of_a_200_segment_chain_is_quick(capsys):
+    """Timing with the two renderer tiers (a headless test keys its tier on the runner): spike F's rounded polygon of
+    100 lines and 100 arcs offset by 1 mm, the whole model operation; the better of two passes, printed and appended
+    to ``test-output/sketch_offset.txt``."""
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "spikes"))
+    try:
+        from sketch_offset import rounded_polygon
+    finally:
+        sys.path.pop(0)
+    pieces = [("line", p["a"], p["b"]) if p["kind"] == "line" else ("arc", p["c"], p["r"], p["t0"], p["t1"]) for p in rounded_polygon(200)]
+    best = float("inf")
+    for _ in range(2):
+        s = Sketch()
+        ids = draw(s, pieces)
+        t0 = time.perf_counter()
+        result = off.offset_entities(s, ids[0], 1.0, 1)
+        best = min(best, time.perf_counter() - t0)
+    assert len(result.copies) == 200
+    line = f"offset of a 200-segment chain: {best * 1000:.2f} ms (limit {MAX_OFFSET_S * 1000:.0f} ms)"
+    print(line)
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    with OUTPUT.open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+    assert best <= MAX_OFFSET_S, line

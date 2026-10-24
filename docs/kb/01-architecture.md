@@ -54,24 +54,25 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/selection.py` | 53 | Selection helpers shared by core, the viewer and the UI (no Qt). |
 | `jjcad/core/session.py` | 247 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
-| `jjcad/core/sketch/badges.py` | 282 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
+| `jjcad/core/sketch/badges.py` | 291 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
 | `jjcad/core/sketch/constraints.py` | 323 | The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt). |
 | `jjcad/core/sketch/curve_types.py` | 516 | The chunk 4 entity types: ellipse, fit-point spline, control-point B-spline and text (Phase 2 chunk 4 item 3; no Qt), and chunk 5's elliptical arc, what Trim and Break leave of an ellipse (item 2). Registered through the same ``EntitySpec`` table as the built-ins (``core.sketch.entity_types``) and, by the sketch plugin, through API 1.9 like an add-on's. |
-| `jjcad/core/sketch/describe.py` | 252 | Constraints and geometry named in plain English (Phase 2 chunk 3 item 5, chunk 2 finding 5; no Qt). |
-| `jjcad/core/sketch/dimension_display.py` | 467 | How a dimension is drawn (Phase 2 chunk 3 item 6, reference 3 and 10; no Qt). The screen geometry of a dimension's text, dimension line, extension lines, arrow heads and angle arc, the text's place in sketch coordinates, the label text, and the ``DimensionSpec`` a plugin registers through API 1.8 ``register_sketch_dimension(type, spec)``. |
-| `jjcad/core/sketch/dimensions.py` | 274 | Dimensions measured from the geometry, and the solver's view of them (Phase 2 chunk 3 item 4, reference section 10; no Qt, no solver). |
+| `jjcad/core/sketch/describe.py` | 256 | Constraints and geometry named in plain English (Phase 2 chunk 3 item 5, chunk 2 finding 5; no Qt). |
+| `jjcad/core/sketch/dimension_display.py` | 471 | How a dimension is drawn (Phase 2 chunk 3 item 6, reference 3 and 10; no Qt). The screen geometry of a dimension's text, dimension line, extension lines, arrow heads and angle arc, the text's place in sketch coordinates, the label text, and the ``DimensionSpec`` a plugin registers through API 1.8 ``register_sketch_dimension(type, spec)``. |
+| `jjcad/core/sketch/dimensions.py` | 278 | Dimensions measured from the geometry, and the solver's view of them (Phase 2 chunk 3 item 4, reference section 10; no Qt, no solver). |
 | `jjcad/core/sketch/display.py` | 93 | Which display style each sketch entity gets (no Qt, no OCCT). |
 | `jjcad/core/sketch/drag.py` | 142 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
-| `jjcad/core/sketch/editor.py` | 1079 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
+| `jjcad/core/sketch/editor.py` | 1139 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 282 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 545 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/hittest.py` | 175 | Picking, snapping and box selection on the projected 2D geometry (no Qt). |
 | `jjcad/core/sketch/model.py` | 784 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
 | `jjcad/core/sketch/modify.py` | 743 | Split, trim and extend a sketch curve, re-attaching what can survive (Phase 2 chunk 5 item 2; no Qt), and round a corner with a fillet (item 4, the last section). ``Sketch.split_entity``, ``Sketch.trim_entity`` and ``Sketch.extend_entity`` call these; Break, Trim, Extend (item 3) and Fillet (item 4) are the tools on top. The geometry is ``core.sketch.geometry2d``'s. |
+| `jjcad/core/sketch/offset.py` | 970 | The sketch Offset: the geometry and the model operation (Phase 2 chunk 5 item 5; reference 6.5, 14.13; U21, U36, U41; no Qt). |
 | `jjcad/core/sketch/profiles.py` | 518 | The 3D side of a sketch: its plane, its OCCT edges, closed profiles and stable element names. |
 | `jjcad/core/sketch/regions.py` | 794 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
 | `jjcad/core/sketch/snaps.py` | 539 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
-| `jjcad/core/sketch/solve.py` | 151 | Build the solver system from a ``Sketch``, run it and write the result back. |
+| `jjcad/core/sketch/solve.py` | 166 | Build the solver system from a ``Sketch``, run it and write the result back. |
 | `jjcad/core/sketch/splines.py` | 229 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
 | `jjcad/core/sketch/value_boxes.py` | 195 | ``ToolValueBoxes`` (API 1.8, Phase 2 chunk 3 item 9): the on-canvas value boxes a create tool shows while placing geometry (reference section 4, 14.4; U9, U10). No Qt: this is the state the tool reads and the host's widgets mirror. |
 | `jjcad/core/thumbnail.py` | 44 | Thumbnail helpers. |
@@ -106,7 +107,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/plugins/sketch/ellipse_tools.py` | 167 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
 | `jjcad/plugins/sketch/feature.py` | 98 | ``SketchFeature``: the one history feature that holds a whole sketch in its params (plan 2.1), registered through the public API like every other feature. |
 | `jjcad/plugins/sketch/modify_tools.py` | 444 | The Modify panel's Fillet (chunk 5 item 4; reference 6.1, 14.2; U19, U35), Trim (T), Extend and Break (Phase 2 chunk 5 item 3; reference 6.2 to 6.4, 14.15; API 1.6 sketch tools). |
-| `jjcad/plugins/sketch/painter.py` | 703 | The sketch plugin's canvas overlay painter (API 1.6): the rubber preview of the entity being drawn, the snap marker, the green check mark at a line chain's current endpoint, the constraint badges (chunk 2) and the dimensions (chunk 3), painted with QPainter in logical pixels over the canvas. Everything that is geometry lives in the OCCT view; this is screen-space only (plan 2.3). |
+| `jjcad/plugins/sketch/painter.py` | 707 | The sketch plugin's canvas overlay painter (API 1.6): the rubber preview of the entity being drawn, the snap marker, the green check mark at a line chain's current endpoint, the constraint badges (chunk 2) and the dimensions (chunk 3), painted with QPainter in logical pixels over the canvas. Everything that is geometry lives in the OCCT view; this is screen-space only (plan 2.3). |
 | `jjcad/plugins/sketch/palette.py` | 242 | The Sketch Palette (reference 2.1, plan 1.1 palette row, answer 9): a right-docked region shown while a sketch is open. |
 | `jjcad/plugins/sketch/parameters_panel.py` | 557 | Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): a modeless right-dock region like the Sketch Palette, so the sketch updates on screen while the table is open. On the Sketch tab's Modify panel and the Solid tab's Modify panel (parameters belong to the document). |
 | `jjcad/plugins/sketch/polygon_tools.py` | 240 | Chunk 4 item 10: Polygon in its three modes (reference 5.5; U14; spike C; departures 7 and 20). |
@@ -123,8 +124,8 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/plugins/viewer/navbar.py` | 73 | Navigation bar: the strip at the bottom centre of the canvas with orbit, pan and zoom modes, fit, home and the standard views. |
 | `jjcad/plugins/viewer/viewcube.py` | 57 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
-| `jjcad/solver/backend.py` | 161 | The sketch solver behind a small protocol, so the backend can be swapped. |
-| `jjcad/solver/planegcs_backend.py` | 1387 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
+| `jjcad/solver/backend.py` | 168 | The sketch solver behind a small protocol, so the backend can be swapped. |
+| `jjcad/solver/planegcs_backend.py` | 1559 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
 | `jjcad/ui/app.py` | 91 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/command_search.py` | 203 | The S-key command search, after Fusion 360's shortcut box. |
@@ -145,7 +146,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-114 modules, 30828 lines.
+115 modules, 32077 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

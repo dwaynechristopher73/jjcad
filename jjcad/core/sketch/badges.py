@@ -33,7 +33,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch
+from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
 
 BADGE_SIZE = 12.0  # the pictogram, pixels
 BADGE_HIT_PIXELS = 16.0  # the hit box, generous (6.8)
@@ -47,6 +47,7 @@ BADGE_OF = {
     "concentric": "concentric", "collinear": "collinear", "symmetric": "symmetric",
     "polygon": "polygon", "slot_arc": "slot", "ellipse_major": "coincident", "ellipse_minor": "coincident",
     "curvature": "curvature",
+    "offset": "offset",  # chunk 5 item 5: two parallel strokes with a tie, midway between the chains (6.5)
 }
 # every pictogram the painter draws: the badges, plus the padlock Fix shows at the cursor (9.1)
 BADGE_NAMES = frozenset(name for name in BADGE_OF.values() if name) | {"fix"}
@@ -209,6 +210,14 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
         elif kind == "polygon":  # one badge for the composite, at its centre point (U14)
             at, direction = _point_anchor(sketch, refs[0])
             place(constraint.id, badge, refs[0], at, direction)
+        elif kind == "offset":  # one badge for the offset link, midway between the chains (6.5)
+            from jjcad.core.sketch.offset import badge_anchor
+
+            try:
+                at, direction = badge_anchor(sketch, constraint)
+            except SketchError:
+                continue  # a link with no copy left shows nothing
+            place(constraint.id, badge, constraint.id, at, direction)
         elif kind == "slot_arc":  # one badge for the curved slot's composite, on its path arc
             at, direction = _curve_anchor(sketch, refs[0])
             place(constraint.id, badge, refs[0], at, direction)

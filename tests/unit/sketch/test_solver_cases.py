@@ -1,6 +1,6 @@
 """Table-driven solver cases (Phase 2 chunk 1: cases 1 to 32; chunk 2: 33 to 70; chunk 3: 71 to 100, dimensions;
 chunk 4: 101 to 140, the ellipse, the fit-point spline, the B-spline, text, the composites and the sweep; chunk 5:
-141 to 150, the shapes Break, Trim and Extend leave).
+141 to 150, the shapes Break, Trim and Extend leave; 151 to 156, the offset link).
 
 Each ``cases/NN_name.json`` holds entities, constraints and what to expect:
 the solve status, the degrees of freedom, the conflicting and redundant
@@ -69,7 +69,7 @@ def load_case(backend, case: dict) -> None:
     for constraint in case["constraints"]:
         backend.add_constraint(
             constraint["id"], constraint["type"], constraint["refs"],
-            constraint.get("value"), constraint.get("driving", True),
+            constraint.get("value"), constraint.get("driving", True), params=constraint.get("params"),
         )
 
 

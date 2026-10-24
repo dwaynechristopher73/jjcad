@@ -1,0 +1,129 @@
+{
+ "name": "153_open_chain_offset_holds_its_ends_on_the_source_ends_normals",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    40.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    30.0
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    -4.0
+   ],
+   "end": [
+    44.0,
+    -4.0
+   ]
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    44.0,
+    -4.0
+   ],
+   "end": [
+    44.0,
+    30.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "L4.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "offset",
+   "refs": [
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+   ],
+   "params": {
+    "sources": 2,
+    "of": [
+     0,
+     1
+    ],
+    "reversed": [
+     false,
+     false
+    ],
+    "closed": false,
+    "side": 1,
+    "distance": 4.0
+   }
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "K3"
+   ],
+   "value": 4.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "points": {
+   "L3.start": [
+    0.0,
+    -4.0
+   ],
+   "L3.end": [
+    44.0,
+    -4.0
+   ],
+   "L4.start": [
+    44.0,
+    -4.0
+   ],
+   "L4.end": [
+    44.0,
+    30.0
+   ]
+  }
+ }
+}

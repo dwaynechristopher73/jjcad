@@ -38,6 +38,8 @@ TYPE_NAMES = {
     "midpoint": "Midpoint", "concentric": "Concentric", "collinear": "Collinear", "symmetric": "Symmetry",
     # chunk 4: the composites and the ellipse's axis ends (spike C)
     "polygon": "Polygon", "slot_arc": "Slot", "ellipse_major": "Major axis", "ellipse_minor": "Minor axis",
+    # chunk 5 item 5: the offset link (core.sketch.offset)
+    "offset": "Offset",
 }
 ROLE_NAMES = {"start": "start", "end": "end", "center": "centre"}
 ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
@@ -140,6 +142,8 @@ def _where(namer: Namer, type_name: str, refs: Sequence[str]) -> str:
         if not sketch.is_point_ref(a):
             a, b = b, a
         return f"putting {namer.ref(a)} at the middle of {namer.ref(b)}"
+    if type_name == "offset" and refs:
+        return f"between {namer.entity(refs[0])} and its offset copy"
     if type_name == "symmetric" and len(refs) == 3:
         return f"mirroring {namer.ref(refs[0])} and {namer.ref(refs[1])} about {namer.ref(refs[2])}"
     if len(refs) == 2:

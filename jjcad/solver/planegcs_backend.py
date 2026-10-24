@@ -101,6 +101,9 @@ class PlaneGCSBackend:
         self._zero_param: int | None = None  # a fixed 0, shared by the difference relations
         self._slots: list[tuple[list[str], int]] = []  # curved slots: (path, outer, inner, start cap, end cap), the half-width parameter
         self._slots_seated = False
+        self._offsets: dict[str, int] = {}  # offset links (chunk 5 item 5): the shared distance parameter
+        self._offset_constants: list[str] = []  # offset copies held as constants (an ellipse's or a spline's fit-point copy)
+        self._constraint_params: dict[str, dict] = {}  # a composite's params (an offset link's chain), by constraint
         self._entity_tags: dict[str, list[int]] = {}  # entity id -> its own internal equations (a B-spline's ends on its poles)
         self._constant_params: set[int] = set()  # parameters held as constants (fixed geometry nothing else refers to)
         self.constant_entities: list[str] = []
@@ -341,9 +344,10 @@ class PlaneGCSBackend:
         return [f"{entity_id}.center", f"{entity_id}.start", f"{entity_id}.end"]
 
     # -- constraints ----------------------------------------------------------
-    def add_constraint(self, constraint_id: str, type: str, refs: list[str], value: float | None = None, driving: bool = True) -> None:
+    def add_constraint(self, constraint_id: str, type: str, refs: list[str], value: float | None = None, driving: bool = True, params: dict | None = None) -> None:
         if constraint_id in self._tags or any(c[0] == constraint_id for c in self._pending_tangents + self._pending_curvatures):
             raise SolverError(f"Constraint {constraint_id} was added twice")
+        self._constraint_params[constraint_id] = dict(params or {})
         if type not in CONSTRAINT_TYPES:
             raise SolverError(f"Unknown constraint type {type!r} on {constraint_id}")
         refs = list(refs)
@@ -564,6 +568,159 @@ class PlaneGCSBackend:
             tags.append(s.coincident(self._point_id(f"{cap}.center"), self._point_id(end), driving=driving))
         return tags
 
+    def _c_offset(self, cid, refs, value, driving) -> list[int]:
+        """[source curves..., copy curves...] with ``params`` ``sources`` (how many come first), ``of``
+        (each copy's source index) and ``distance`` (chunk 5 item 5; ``core.sketch.offset``): one shared
+        distance parameter. Each copy is tied to its source: a line copy parallel at the distance
+        (``p2l_distance`` of its start), an arc or circle copy concentric with its radius the distance
+        larger or smaller (``difference``), an ellipse's or a spline's fit-point copy held as constants
+        (``_hold_fixed_as_constants``) and re-fitted from the solved source afterwards. The joints between
+        the copies are the link's: the model's point-to-point coincidents between two copies are implied by
+        it and their equations cleared (a joint beside the parallel and concentric forms is the tangent
+        double root of KB A1, named redundant on the bracket's tangent joints), and each joint end is held
+        on the other copy's curve at a corner, or on the normal through the source joint at a tangent
+        joint (the radius through it for an arc, the perpendicular for two lines); an open end is held on
+        the normal through the source's end. A joint with a constant copy keeps its own equations (they pin
+        the free copy's end to the constant one) and that copy drops its distance equation, which the pin
+        gives. A closed loop's copy keeps one degree of freedom, the distance, which the offset dimension
+        fixes."""
+        p = self._constraint_params.get(cid, {})
+        n = int(p.get("sources", len(refs) // 2))
+        sources, copies = refs[:n], refs[n:]
+        of = [int(i) for i in p.get("of", range(len(copies)))]
+        if not copies or len(of) != len(copies) or any(i >= n for i in of):
+            raise SolverError(f"{cid}: an offset link's params do not match its references")
+        s = self._sketch
+        w = s.add_param(abs(float(p.get("distance", 1.0))))
+        self._internal_params.append(w)
+        self._offsets[cid] = w
+        source_of = {copy: sources[of[k]] for k, copy in enumerate(copies)}
+        joints = []
+        for jcid, type_, jrefs, _v, _d in self._constraints:  # the model's joints between two copies of this link
+            if type_ != "coincident" or len(jrefs) != 2 or not all(self._is_point(r) for r in jrefs):
+                continue
+            a, b = jrefs
+            ea, eb = a.split(".", 1)[0], b.split(".", 1)[0]
+            if ea != eb and ea in source_of and eb in source_of:
+                joints.append((jcid, a, b, ea, eb))
+        constant = {copy for copy in copies if self._curves[copy][0] == "spline"}
+        held = {copy: sum(1 for _j, _a, _b, ea, eb in joints if (ea == copy and eb in constant) or (eb == copy and ea in constant)) for copy in copies}
+        tags: list[int] = []
+        for copy, source in source_of.items():  # the carriers
+            (ks, sid), (kc, copy_sid) = self._curve(source), self._curve(copy)
+            if ks == "line" and kc == "line":
+                if held[copy] < 2:
+                    tags.append(s.parallel(copy_sid, sid, driving=driving))
+                if held[copy] == 0:
+                    tags.append(s.p2l_distance(self._point_id(f"{copy}.start"), sid, w, driving=driving))
+            elif ks in ("arc", "circle") and kc in ("arc", "circle"):
+                if held[copy] < 2:
+                    tags.append(s.coincident(self._point_id(f"{copy}.center"), self._point_id(f"{source}.center"), driving=driving))
+                if held[copy] != 1:
+                    rs, rc = self._params[source][2], self._params[copy][2]
+                    if float(s.get_param(rc)) >= float(s.get_param(rs)):
+                        tags.append(s.difference(rs, rc, w, driving=driving))
+                    else:
+                        tags.append(s.difference(rc, rs, w, driving=driving))
+            elif kc == "spline":
+                self._offset_constants.append(copy)
+            else:
+                raise SolverError(f"{cid}: an offset copy must be a line, an arc, a circle or a spline, not a {kc}")
+        joined: set[str] = set()
+        for jcid, a, b, ea, eb in joints:
+            joined.update((a, b))
+            if ea in constant and eb in constant:
+                self._clear(jcid)  # two constants meet by construction
+                continue
+            if ea in constant or eb in constant:
+                continue  # the joint's own equations pin the free copy's end to the constant one
+            self._clear(jcid)  # implied by the link while it exists
+            sa, sb = source_of[ea], source_of[eb]
+            joint = self.point(a)
+            if self._tangent_joint(sa, sb, joint):
+                for end_ref, source in ((a, sa), (b, sb)):
+                    tags.append(self._on_normal(end_ref, source, self._source_end_at(source, joint), driving))
+            else:
+                tags.append(self._on_curve(a, eb, driving))
+                tags.append(self._on_curve(b, ea, driving))
+        for copy, source in source_of.items():  # the open ends
+            kc, ks = self._curves[copy][0], self._curves[source][0]
+            if kc not in ("line", "arc") or ks not in ("line", "arc"):
+                continue
+            for role in ("start", "end"):
+                ref = f"{copy}.{role}"
+                end = None if ref in joined else self._offset_end(source, ref)
+                if end is not None:
+                    tags.append(self._on_normal(ref, source, end, driving))
+        return tags
+
+    def _clear(self, constraint_id: str) -> None:
+        """Take a constraint's equations out of the system (satisfied by construction or implied by a link)."""
+        for tag in self._tags.get(constraint_id, []):
+            self._sketch.clear_by_tag(tag)
+            self._tag_owner.pop(int(tag), None)
+        self._tags[constraint_id] = []
+
+    def _source_end_at(self, source: str, joint: tuple[float, float]) -> str:
+        """The source's end at a joint point (the nearer of its two)."""
+        return min((f"{source}.start", f"{source}.end"), key=lambda e: math.dist(self.point(e), joint))
+
+    def _direction_at(self, source: str, at: tuple[float, float]) -> tuple[float, float]:
+        """A line's direction, or an arc's tangent direction at ``at`` (up to sign)."""
+        if self._curves[source][0] == "line":
+            (x0, y0), (x1, y1) = self.point(f"{source}.start"), self.point(f"{source}.end")
+            dx, dy = x1 - x0, y1 - y0
+        else:
+            cx, cy = self.point(f"{source}.center")
+            dx, dy = -(at[1] - cy), at[0] - cx
+        n = math.hypot(dx, dy) or 1.0
+        return (dx / n, dy / n)
+
+    def _tangent_joint(self, sa: str, sb: str, joint: tuple[float, float]) -> bool:
+        """Two sources meet smoothly at ``joint`` (collinear lines, a line tangent to an arc, two tangent arcs)."""
+        (ax, ay), (bx, by) = self._direction_at(sa, joint), self._direction_at(sb, joint)
+        return abs(ax * by - ay * bx) <= 1e-6
+
+    def _on_normal(self, end_ref: str, source: str, source_end: str, driving: bool) -> int:
+        """Hold a copy's end on the normal of its source through the source's end: the perpendicular through it
+        for a line, the radius through it for an arc."""
+        s = self._sketch
+        if self._curves[source][0] == "line":
+            return s.perpendicular(s.add_line(self._point_id(source_end), self._point_id(end_ref)), self._curves[source][1], driving=driving)
+        radius = s.add_line(self._point_id(f"{source}.center"), self._point_id(source_end))
+        return s.point_on_line(self._point_id(end_ref), radius, driving=driving)
+
+    def _on_curve(self, point_ref: str, copy: str, driving: bool) -> int:
+        """Hold a point on a copy's curve as extended (a corner: the crossing of the two offset curves)."""
+        s = self._sketch
+        kind, sid = self._curves[copy]
+        pid = self._point_id(point_ref)
+        if kind == "line":
+            return s.point_on_line(pid, sid, driving=driving)
+        if kind == "circle":
+            return s.point_on_circle(pid, sid, driving=driving)
+        return s.point_on_arc(pid, sid, driving=driving)
+
+    def _offset_end(self, source: str, copy_end: str) -> str | None:
+        """The source's end an open copy end stands for: the nearer one, when the copy end lies on the normal
+        (or the radius) through it, the offset of that end; None for a copy end cut elsewhere."""
+        ends = [f"{source}.start", f"{source}.end"]
+        xy = self.point(copy_end)
+        end = min(ends, key=lambda e: math.dist(self.point(e), xy))
+        ex, ey = self.point(end)
+        if self._curves[source][0] == "line":
+            (x0, y0), (x1, y1) = self.point(ends[0]), self.point(ends[1])
+            ux, uy = x1 - x0, y1 - y0
+            along = abs((xy[0] - ex) * ux + (xy[1] - ey) * uy) / (math.hypot(ux, uy) or 1.0)
+            return end if along <= 1e-6 else None
+        cx, cy = self.point(f"{source}.center")
+        diff = (math.atan2(xy[1] - cy, xy[0] - cx) - math.atan2(ey - cy, ex - cx) + math.pi) % (2 * math.pi) - math.pi
+        return end if abs(diff) <= 1e-6 else None
+
+    def offset_distance(self, constraint_id: str) -> float:
+        """An offset link's shared distance as solved (``core.sketch.offset.after_solve``)."""
+        return float(self._sketch.get_param(self._offsets[constraint_id]))
+
     def _c_sweep(self, cid, refs, value, driving) -> list[int]:
         """An arc's included angle (radians). The end angle is set to the start
         plus the value before the solve: a jump from 45 to 300 degrees
@@ -733,7 +890,11 @@ class PlaneGCSBackend:
     def _c_distance(self, cid, refs, value, driving) -> list[int]:
         """The chunk 3 spike's forms: ``p2p_distance``, ``p2l_distance`` (a point and a line;
         two parallel lines through the second's start), ``c2l``, ``a2l``, ``p2c``, ``p2a`` and
-        ``c2c`` for the edge of a circle or arc (a ``.center`` reference is just a point)."""
+        ``c2c`` for the edge of a circle or arc (a ``.center`` reference is just a point); on an
+        offset link alone, the link's shared distance (chunk 5 item 5, the offset dimension)."""
+        if len(refs) == 1 and refs[0] in self._offsets:
+            param = self._value_param(cid, value, driving)
+            return [self._sketch.equal(self._offsets[refs[0]], param, driving=driving)]
         self._need(cid, refs, 2)
         param = self._value_param(cid, value, driving)
         a, b = refs
@@ -1023,7 +1184,6 @@ class PlaneGCSBackend:
         if self._constants_held:
             return
         self._constants_held = True
-        solver = self._sketch.solver
         fixes = {refs[0]: cid for cid, type_, refs, _value, _driving in self._constraints if type_ == "fix" and len(refs) == 1}
         constants = self._constant_entities()
         for cid in self._joints_by_construction():
@@ -1032,25 +1192,37 @@ class PlaneGCSBackend:
                 self._tag_owner.pop(int(tag), None)
             self._tags[cid] = []
         for entity_id in constants:
-            params = set(self._params.get(entity_id, ()))
-            for ref, pair in [*self._point_params.items(), *self._handle_params.items()]:
-                if ref == entity_id or ref.startswith(f"{entity_id}."):
-                    params.update(pair)
-            spline = self._splines.get(entity_id)
-            if spline is not None:  # the curve's own start and end points
-                for pid in (spline["start"], spline["end"]):
-                    params.update(solver.get_point_param_ids(pid))
-            for param in params:
-                solver.set_param_fixed(param, True)
-            self._constant_params.update(params)
+            self._hold_entity(entity_id)
             fix = fixes[entity_id]
-            internal = self._entity_tags.pop(entity_id, [])
-            for tag in [*self._tags[fix], *internal]:
+            for tag in self._tags[fix]:
                 self._sketch.clear_by_tag(tag)
                 self._tag_owner.pop(int(tag), None)
             self._tags[fix] = []
-            self._internal_tags = [t for t in self._internal_tags if t not in internal]
-            self.constant_entities.append(entity_id)
+        for entity_id in self._offset_constants:  # an offset link's fit-point copies (chunk 5 item 5), re-fitted after the solve
+            if entity_id not in self.constant_entities and entity_id in self._params:
+                self._hold_entity(entity_id)
+
+    def _hold_entity(self, entity_id: str) -> None:
+        """Hold every parameter of an entity as a constant and clear its own internal equations (a spline's fit
+        points on the curve, a B-spline's ends on its poles)."""
+        solver = self._sketch.solver
+        params = set(self._params.get(entity_id, ()))
+        for ref, pair in [*self._point_params.items(), *self._handle_params.items()]:
+            if ref == entity_id or ref.startswith(f"{entity_id}."):
+                params.update(pair)
+        spline = self._splines.get(entity_id)
+        if spline is not None:  # the curve's own start and end points
+            for pid in (spline["start"], spline["end"]):
+                params.update(solver.get_point_param_ids(pid))
+        for param in params:
+            solver.set_param_fixed(param, True)
+        self._constant_params.update(params)
+        internal = self._entity_tags.pop(entity_id, [])
+        for tag in internal:
+            self._sketch.clear_by_tag(tag)
+            self._tag_owner.pop(int(tag), None)
+        self._internal_tags = [t for t in self._internal_tags if t not in internal]
+        self.constant_entities.append(entity_id)
 
     def diagnose(self) -> SolveResult:
         self._realise_tangents()

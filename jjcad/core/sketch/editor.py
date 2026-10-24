@@ -535,6 +535,66 @@ class SketchEditor:
 
         return self._modify("Fillet", change)
 
+    # -- Offset (chunk 5 item 5; reference 6.5, 14.13; core.sketch.offset) ---------------------------------------
+    def offset_chain(self, entity_id: str):
+        """The chain a pick selects whole (6.5): for the tool's highlight and the cursor's side."""
+        from jjcad.core.sketch.offset import chain_from
+
+        return chain_from(self.sketch, entity_id)
+
+    def offset_side(self, entity_id: str, point: tuple[float, float]) -> int:
+        """+1 when ``point`` (the cursor) lies to the right of the chain's travel, else -1."""
+        from jjcad.core.sketch.offset import chain_from, side_of
+
+        return side_of(self.sketch, chain_from(self.sketch, entity_id), point)
+
+    def offset_preview(self, entity_id: str, distance: float, side: int) -> list:
+        """The copies an offset would make, as free-standing entities for the preview; [] when it cannot be made."""
+        from jjcad.core.sketch.offset import preview_entities
+
+        try:
+            return preview_entities(self.sketch, entity_id, distance, side)
+        except SketchError:
+            return []
+
+    def offset(self, entity_id: str, distance: float, side: int, mode: str = "one", expr: str = "") -> bool:
+        """Offset (6.5): the chain of ``entity_id`` by ``distance`` to ``side`` (+1 the right of its travel, -1 the
+        left; the tool takes the cursor's side) in ``mode`` "one" (One Side), "two" (Two Sides: a link each side at
+        the distance) or "symmetric" (a link each side at half the distance); ``expr`` is the typed text, the
+        dimension's expression; one commit. Nothing left, or a corner that cannot meet, is refused in plain English."""
+        from jjcad.core.sketch.offset import offset_entities
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            allocate = self.session.document.allocate_dimension_id
+            if mode == "two":
+                results = [offset_entities(sketch, entity_id, distance, side, allocate, expr), offset_entities(sketch, entity_id, distance, -side, allocate, expr)]
+                tail = " on both sides"
+            elif mode == "symmetric":
+                half = distance / 2
+                results = [offset_entities(sketch, entity_id, half, side, allocate), offset_entities(sketch, entity_id, half, -side, allocate)]
+                tail = f" symmetrically, {self._length(half)} each side"
+            else:
+                results = [offset_entities(sketch, entity_id, distance, side, allocate, expr)]
+                tail = ""
+            count = len(results[0].chain.ids)
+            what = describe_entities(before, [entity_id], [entity_id])
+            if count > 1:
+                what += f"'s chain of {count} curves"
+            return f"Offset {what} by {self._length(distance)}{tail}"
+
+        return self._modify("Offset", change)
+
+    def add_offset_dimension(self, link_id: str) -> bool:
+        """Right-click an offset badge, Add Offset Dimension (6.5): the link's dimension back at its distance."""
+        from jjcad.core.sketch.offset import add_offset_dimension
+
+        def change(sketch: Sketch) -> str:
+            made = add_offset_dimension(sketch, link_id, allocate=self.session.document.allocate_dimension_id)
+            return f"Added {made.id} ({self._length(made.value)}) to the offset"
+
+        return self._modify("Add Offset Dimension", change)
+
     # -- constraints (reference 9.1 to 9.3, chunk 2) ---------------------------------------------
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"
 

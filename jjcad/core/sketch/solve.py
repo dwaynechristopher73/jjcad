@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from jjcad.core.sketch.describe import conflict_words, report_message
 from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, apply_setting_dimensions, measure, solver_value
 from jjcad.core.sketch.entity_types import spec_of
+from jjcad.core.sketch.offset import after_solve, inherit_flags, seat
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.solver.backend import SketchSolverBackend, SolverError, create_backend
 
@@ -83,7 +84,7 @@ def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) ->
             raise SolverError(str(exc)) from None
         spec.add_to_solver(backend, entity)
     for constraint in sketch.constraints.values():
-        backend.add_constraint(constraint.id, constraint.type, constraint.refs)
+        backend.add_constraint(constraint.id, constraint.type, constraint.refs, params=constraint.params)
     for dimension in sketch.dimensions.values():
         # A driven dimension adds no equation and is measured in core afterwards: loaded
         # as a free parameter with a stale value it pulls the geometry (chunk 3 spike). A text
@@ -93,10 +94,22 @@ def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) ->
     return backend
 
 
-def write_back(sketch: Sketch, backend: SketchSolverBackend) -> None:
+def write_back(sketch: Sketch, backend: SketchSolverBackend, refit: bool = True) -> bool:
+    """The solved coordinates into the entities; then each offset link's distance follows the solver and its
+    constant copies are re-fitted from the solved sources (chunk 5 item 5). True when a copy changed, so the
+    caller seats the joints on it with one more solve."""
     for entity in sketch.entities.values():
         spec_of(entity).read_from_solver(backend, entity)
+    changed = after_solve(sketch, backend) if refit else False
     measure_driven(sketch)
+    return changed
+
+
+def _seat_again(sketch: Sketch) -> None:
+    """A re-fitted offset copy moved: one more solve, without a diagnosis, seats the joints on it."""
+    backend = build_backend(sketch)
+    if backend.solve(probe=False, diagnose=False).status == "ok":
+        write_back(sketch, backend, refit=False)
 
 
 def measure_driven(sketch: Sketch) -> None:
@@ -125,6 +138,7 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
     apply_setting_dimensions(sketch)
     if not sketch.entities:
         return SolveReport("empty", 0)
+    seat(sketch)  # an offset's copies at their dimension's distance before the solve (chunk 5 item 5)
     backend = build_backend(sketch)
     if previous is not None and previous.status == "ok":
         quick = backend.solve(probe=False, diagnose=False)
@@ -133,8 +147,8 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
                 "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
                 dict(previous.constrained), previous.probe_complete, quick.seconds, 0.0, previous.message, previous.conflict_words,
             )
-            if write:
-                write_back(sketch, backend)
+            if write and write_back(sketch, backend):
+                _seat_again(sketch)
             return report
         backend = build_backend(sketch)
     result = backend.solve(probe=probe)
@@ -145,7 +159,8 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
         {eid: result.constrained.get(eid, False) for eid in sketch.entities},
         result.probe_complete, result.seconds, result.probe_seconds,
     )
+    inherit_flags(sketch, report.constrained)
     word_report(report, sketch)
-    if write and result.status == "ok":
-        write_back(sketch, backend)
+    if write and result.status == "ok" and write_back(sketch, backend):
+        _seat_again(sketch)
     return report

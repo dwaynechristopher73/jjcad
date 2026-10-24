@@ -46,6 +46,11 @@ Constraint types a backend must accept (``type``, ``refs``, optional
     polygon        [centre point, line 1 ... line n]: every vertex (each line's start) as far
                    from the centre as the others and every side as long as the others, two
                    shared free parameters (chunk 4 spike C; the chain coincidents are separate)
+    offset         [source curves..., copy curves...] with ``params`` (``sources``: how many come
+                   first; ``of``: each copy's source index; ``distance``): one shared distance;
+                   a line copy parallel at it, an arc or circle copy concentric with its radius
+                   the distance apart, an open end on the normal through the source's end; an
+                   ellipse's or a spline's fit-point copy held as constants (chunk 5 item 5)
     slot_arc       [path arc, outer arc, inner arc, start cap, end cap]: a curved slot by one
                    shared half-width and linear relations, no joint coincidents (chunk 4
                    spike C: every joint form gave a false redundancy at the tangent joints)
@@ -103,6 +108,8 @@ GEOMETRIC_TYPES = (  # constraints without a value
     "ellipse_major", "ellipse_minor", "polygon", "slot_arc",
     # chunk 4 item 11: G2 between a spline's end and a line or an arc (spike E; departure 19)
     "curvature",
+    # chunk 5 item 5: the offset link, a composite over a chain and its copy (core.sketch.offset)
+    "offset",
 )
 DIMENSION_TYPES = ("distance", "radius", "diameter", "angle", "distance_x", "distance_y", "sweep")
 CONSTRAINT_TYPES = GEOMETRIC_TYPES + DIMENSION_TYPES
@@ -138,7 +145,7 @@ class SketchSolverBackend(Protocol):
     def add_line(self, entity_id: str, start: tuple[float, float], end: tuple[float, float]) -> None: ...
     def add_circle(self, entity_id: str, center: tuple[float, float], radius: float) -> None: ...
     def add_arc(self, entity_id: str, center: tuple[float, float], radius: float, start_angle: float, end_angle: float) -> None: ...
-    def add_constraint(self, constraint_id: str, type: str, refs: list[str], value: float | None = None, driving: bool = True) -> None: ...
+    def add_constraint(self, constraint_id: str, type: str, refs: list[str], value: float | None = None, driving: bool = True, params: dict | None = None) -> None: ...
     def solve(self, probe: bool = True, diagnose: bool = True, probe_budget_s: float = DEFAULT_PROBE_BUDGET_S) -> SolveResult: ...
     def diagnose(self) -> SolveResult: ...
     def pin(self, ref: str, pinned: bool = True) -> None: ...

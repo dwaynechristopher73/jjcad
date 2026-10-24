@@ -141,6 +141,10 @@ def measured_points(sketch: Sketch, dimension: Dimension) -> tuple[Point, Point]
         if len(refs) == 1 and isinstance(sketch.entities.get(refs[0]), Line):
             return sketch.point(f"{refs[0]}.start"), sketch.point(f"{refs[0]}.end")
         return sketch.point(refs[0]), sketch.point(refs[1])
+    if kind == "distance" and len(refs) == 1 and refs[0] in sketch.constraints:  # the offset dimension, between the chains (6.5)
+        from jjcad.core.sketch.offset import measured_points as offset_points
+
+        return offset_points(sketch, sketch.constraints[refs[0]])
     if kind != "distance" or len(refs) != 2:
         raise SketchError(f"{dimension.id} is not a linear dimension")
     a, b = refs

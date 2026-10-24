@@ -170,6 +170,10 @@ def measure(sketch: Sketch, dimension: Dimension) -> float:
         if not isinstance(arc, Arc):
             raise SketchError(f"{dimension.id}: an arc's angle needs an arc")
         return math.degrees(abs(arc.sweep))
+    if kind == "distance" and len(refs) == 1 and refs[0] in sketch.constraints:  # the offset dimension (chunk 5 item 5)
+        from jjcad.core.sketch.offset import measure as measure_offset
+
+        return measure_offset(sketch, sketch.constraints[refs[0]])
     if kind == "distance":
         distance = _measure_distance(sketch, dimension)
         return 2.0 * distance if dimension.diametral else distance  # Diameter mode to a centreline (reference 10.1)

@@ -1,0 +1,1330 @@
+[
+ {
+  "name": "card_holder",
+  "distance": 3.0,
+  "side": 1,
+  "source": [
+   {
+    "id": "L1",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     5.0,
+     0.0
+    ],
+    "end": [
+     85.0,
+     0.0
+    ]
+   },
+   {
+    "id": "A1",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     5.0
+    ],
+    "radius": 5.0,
+    "start_angle": -1.570796,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L2",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     90.0,
+     5.0
+    ],
+    "end": [
+     90.0,
+     50.0
+    ]
+   },
+   {
+    "id": "A2",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     50.0
+    ],
+    "radius": 5.0,
+    "start_angle": 0.0,
+    "end_angle": 1.570796
+   },
+   {
+    "id": "L3",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     85.0,
+     55.0
+    ],
+    "end": [
+     55.0,
+     55.0
+    ]
+   },
+   {
+    "id": "A3",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     45.0,
+     55.0
+    ],
+    "radius": 10.0,
+    "start_angle": -3.141593,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L4",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     35.0,
+     55.0
+    ],
+    "end": [
+     5.0,
+     55.0
+    ]
+   },
+   {
+    "id": "A4",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     50.0
+    ],
+    "radius": 5.0,
+    "start_angle": 1.570796,
+    "end_angle": 3.141593
+   },
+   {
+    "id": "L5",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     0.0,
+     50.0
+    ],
+    "end": [
+     0.0,
+     5.0
+    ]
+   },
+   {
+    "id": "A5",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     5.0
+    ],
+    "radius": 5.0,
+    "start_angle": 3.141593,
+    "end_angle": 4.712389
+   }
+  ],
+  "copies": [
+   {
+    "id": "L6",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     5.0,
+     -3.0
+    ],
+    "end": [
+     85.0,
+     -3.0
+    ]
+   },
+   {
+    "id": "A6",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     5.0
+    ],
+    "radius": 8.0,
+    "start_angle": -1.570796,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L7",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     93.0,
+     5.0
+    ],
+    "end": [
+     93.0,
+     50.0
+    ]
+   },
+   {
+    "id": "A7",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     50.0
+    ],
+    "radius": 8.0,
+    "start_angle": 0.0,
+    "end_angle": 1.570796
+   },
+   {
+    "id": "L8",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     85.0,
+     58.0
+    ],
+    "end": [
+     51.324555,
+     58.0
+    ]
+   },
+   {
+    "id": "A8",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     45.0,
+     55.0
+    ],
+    "radius": 7.0,
+    "start_angle": -3.584504,
+    "end_angle": 0.442911
+   },
+   {
+    "id": "L9",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     38.675445,
+     58.0
+    ],
+    "end": [
+     5.0,
+     58.0
+    ]
+   },
+   {
+    "id": "A9",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     50.0
+    ],
+    "radius": 8.0,
+    "start_angle": 1.570796,
+    "end_angle": 3.141593
+   },
+   {
+    "id": "L10",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     -3.0,
+     50.0
+    ],
+    "end": [
+     -3.0,
+     5.0
+    ]
+   },
+   {
+    "id": "A10",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     5.0
+    ],
+    "radius": 8.0,
+    "start_angle": 3.141593,
+    "end_angle": 4.712389
+   }
+  ],
+  "joints": [
+   [
+    "A10.end",
+    "L6.start"
+   ],
+   [
+    "A10.start",
+    "L10.end"
+   ],
+   [
+    "A6.end",
+    "L7.start"
+   ],
+   [
+    "A6.start",
+    "L6.end"
+   ],
+   [
+    "A7.end",
+    "L8.start"
+   ],
+   [
+    "A7.start",
+    "L7.end"
+   ],
+   [
+    "A8.end",
+    "L8.end"
+   ],
+   [
+    "A8.start",
+    "L9.start"
+   ],
+   [
+    "A9.end",
+    "L10.start"
+   ],
+   [
+    "A9.start",
+    "L9.end"
+   ]
+  ],
+  "params": {
+   "sources": 10,
+   "of": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "reversed": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "closed": true,
+   "side": 1,
+   "distance": 3.0
+  },
+  "dimension": 3.0
+ },
+ {
+  "name": "card_holder",
+  "distance": 3.0,
+  "side": -1,
+  "source": [
+   {
+    "id": "L1",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     5.0,
+     0.0
+    ],
+    "end": [
+     85.0,
+     0.0
+    ]
+   },
+   {
+    "id": "A1",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     5.0
+    ],
+    "radius": 5.0,
+    "start_angle": -1.570796,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L2",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     90.0,
+     5.0
+    ],
+    "end": [
+     90.0,
+     50.0
+    ]
+   },
+   {
+    "id": "A2",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     50.0
+    ],
+    "radius": 5.0,
+    "start_angle": 0.0,
+    "end_angle": 1.570796
+   },
+   {
+    "id": "L3",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     85.0,
+     55.0
+    ],
+    "end": [
+     55.0,
+     55.0
+    ]
+   },
+   {
+    "id": "A3",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     45.0,
+     55.0
+    ],
+    "radius": 10.0,
+    "start_angle": -3.141593,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L4",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     35.0,
+     55.0
+    ],
+    "end": [
+     5.0,
+     55.0
+    ]
+   },
+   {
+    "id": "A4",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     50.0
+    ],
+    "radius": 5.0,
+    "start_angle": 1.570796,
+    "end_angle": 3.141593
+   },
+   {
+    "id": "L5",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     0.0,
+     50.0
+    ],
+    "end": [
+     0.0,
+     5.0
+    ]
+   },
+   {
+    "id": "A5",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     5.0
+    ],
+    "radius": 5.0,
+    "start_angle": 3.141593,
+    "end_angle": 4.712389
+   }
+  ],
+  "copies": [
+   {
+    "id": "L6",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     5.0,
+     3.0
+    ],
+    "end": [
+     85.0,
+     3.0
+    ]
+   },
+   {
+    "id": "A6",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     5.0
+    ],
+    "radius": 2.0,
+    "start_angle": -1.570796,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L7",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     87.0,
+     5.0
+    ],
+    "end": [
+     87.0,
+     50.0
+    ]
+   },
+   {
+    "id": "A7",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     50.0
+    ],
+    "radius": 2.0,
+    "start_angle": 0.0,
+    "end_angle": 1.570796
+   },
+   {
+    "id": "L8",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     85.0,
+     52.0
+    ],
+    "end": [
+     57.649111,
+     52.0
+    ]
+   },
+   {
+    "id": "A8",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     45.0,
+     55.0
+    ],
+    "radius": 13.0,
+    "start_angle": -2.908724,
+    "end_angle": -0.232868
+   },
+   {
+    "id": "L9",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     32.350889,
+     52.0
+    ],
+    "end": [
+     5.0,
+     52.0
+    ]
+   },
+   {
+    "id": "A9",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     50.0
+    ],
+    "radius": 2.0,
+    "start_angle": 1.570796,
+    "end_angle": 3.141593
+   },
+   {
+    "id": "L10",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     3.0,
+     50.0
+    ],
+    "end": [
+     3.0,
+     5.0
+    ]
+   },
+   {
+    "id": "A10",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     5.0
+    ],
+    "radius": 2.0,
+    "start_angle": 3.141593,
+    "end_angle": 4.712389
+   }
+  ],
+  "joints": [
+   [
+    "A10.end",
+    "L6.start"
+   ],
+   [
+    "A10.start",
+    "L10.end"
+   ],
+   [
+    "A6.end",
+    "L7.start"
+   ],
+   [
+    "A6.start",
+    "L6.end"
+   ],
+   [
+    "A7.end",
+    "L8.start"
+   ],
+   [
+    "A7.start",
+    "L7.end"
+   ],
+   [
+    "A8.end",
+    "L8.end"
+   ],
+   [
+    "A8.start",
+    "L9.start"
+   ],
+   [
+    "A9.end",
+    "L10.start"
+   ],
+   [
+    "A9.start",
+    "L9.end"
+   ]
+  ],
+  "params": {
+   "sources": 10,
+   "of": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "reversed": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "closed": true,
+   "side": -1,
+   "distance": 3.0
+  },
+  "dimension": 3.0
+ },
+ {
+  "name": "card_holder",
+  "distance": 0.5,
+  "side": 1,
+  "source": [
+   {
+    "id": "L1",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     5.0,
+     0.0
+    ],
+    "end": [
+     85.0,
+     0.0
+    ]
+   },
+   {
+    "id": "A1",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     5.0
+    ],
+    "radius": 5.0,
+    "start_angle": -1.570796,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L2",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     90.0,
+     5.0
+    ],
+    "end": [
+     90.0,
+     50.0
+    ]
+   },
+   {
+    "id": "A2",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     50.0
+    ],
+    "radius": 5.0,
+    "start_angle": 0.0,
+    "end_angle": 1.570796
+   },
+   {
+    "id": "L3",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     85.0,
+     55.0
+    ],
+    "end": [
+     55.0,
+     55.0
+    ]
+   },
+   {
+    "id": "A3",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     45.0,
+     55.0
+    ],
+    "radius": 10.0,
+    "start_angle": -3.141593,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L4",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     35.0,
+     55.0
+    ],
+    "end": [
+     5.0,
+     55.0
+    ]
+   },
+   {
+    "id": "A4",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     50.0
+    ],
+    "radius": 5.0,
+    "start_angle": 1.570796,
+    "end_angle": 3.141593
+   },
+   {
+    "id": "L5",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     0.0,
+     50.0
+    ],
+    "end": [
+     0.0,
+     5.0
+    ]
+   },
+   {
+    "id": "A5",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     5.0
+    ],
+    "radius": 5.0,
+    "start_angle": 3.141593,
+    "end_angle": 4.712389
+   }
+  ],
+  "copies": [
+   {
+    "id": "L6",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     5.0,
+     -0.5
+    ],
+    "end": [
+     85.0,
+     -0.5
+    ]
+   },
+   {
+    "id": "A6",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     5.0
+    ],
+    "radius": 5.5,
+    "start_angle": -1.570796,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L7",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     90.5,
+     5.0
+    ],
+    "end": [
+     90.5,
+     50.0
+    ]
+   },
+   {
+    "id": "A7",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     50.0
+    ],
+    "radius": 5.5,
+    "start_angle": 0.0,
+    "end_angle": 1.570796
+   },
+   {
+    "id": "L8",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     85.0,
+     55.5
+    ],
+    "end": [
+     54.486833,
+     55.5
+    ]
+   },
+   {
+    "id": "A8",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     45.0,
+     55.0
+    ],
+    "radius": 9.5,
+    "start_angle": -3.194249,
+    "end_angle": 0.052656
+   },
+   {
+    "id": "L9",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     35.513167,
+     55.5
+    ],
+    "end": [
+     5.0,
+     55.5
+    ]
+   },
+   {
+    "id": "A9",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     50.0
+    ],
+    "radius": 5.5,
+    "start_angle": 1.570796,
+    "end_angle": 3.141593
+   },
+   {
+    "id": "L10",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     -0.5,
+     50.0
+    ],
+    "end": [
+     -0.5,
+     5.0
+    ]
+   },
+   {
+    "id": "A10",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     5.0
+    ],
+    "radius": 5.5,
+    "start_angle": 3.141593,
+    "end_angle": 4.712389
+   }
+  ],
+  "joints": [
+   [
+    "A10.end",
+    "L6.start"
+   ],
+   [
+    "A10.start",
+    "L10.end"
+   ],
+   [
+    "A6.end",
+    "L7.start"
+   ],
+   [
+    "A6.start",
+    "L6.end"
+   ],
+   [
+    "A7.end",
+    "L8.start"
+   ],
+   [
+    "A7.start",
+    "L7.end"
+   ],
+   [
+    "A8.end",
+    "L8.end"
+   ],
+   [
+    "A8.start",
+    "L9.start"
+   ],
+   [
+    "A9.end",
+    "L10.start"
+   ],
+   [
+    "A9.start",
+    "L9.end"
+   ]
+  ],
+  "params": {
+   "sources": 10,
+   "of": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "reversed": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "closed": true,
+   "side": 1,
+   "distance": 0.5
+  },
+  "dimension": 0.5
+ },
+ {
+  "name": "card_holder",
+  "distance": 4.0,
+  "side": 1,
+  "source": [
+   {
+    "id": "L1",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     5.0,
+     0.0
+    ],
+    "end": [
+     85.0,
+     0.0
+    ]
+   },
+   {
+    "id": "A1",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     5.0
+    ],
+    "radius": 5.0,
+    "start_angle": -1.570796,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L2",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     90.0,
+     5.0
+    ],
+    "end": [
+     90.0,
+     50.0
+    ]
+   },
+   {
+    "id": "A2",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     50.0
+    ],
+    "radius": 5.0,
+    "start_angle": 0.0,
+    "end_angle": 1.570796
+   },
+   {
+    "id": "L3",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     85.0,
+     55.0
+    ],
+    "end": [
+     55.0,
+     55.0
+    ]
+   },
+   {
+    "id": "A3",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     45.0,
+     55.0
+    ],
+    "radius": 10.0,
+    "start_angle": -3.141593,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L4",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     35.0,
+     55.0
+    ],
+    "end": [
+     5.0,
+     55.0
+    ]
+   },
+   {
+    "id": "A4",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     50.0
+    ],
+    "radius": 5.0,
+    "start_angle": 1.570796,
+    "end_angle": 3.141593
+   },
+   {
+    "id": "L5",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     0.0,
+     50.0
+    ],
+    "end": [
+     0.0,
+     5.0
+    ]
+   },
+   {
+    "id": "A5",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     5.0
+    ],
+    "radius": 5.0,
+    "start_angle": 3.141593,
+    "end_angle": 4.712389
+   }
+  ],
+  "copies": [
+   {
+    "id": "L6",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     5.0,
+     -4.0
+    ],
+    "end": [
+     85.0,
+     -4.0
+    ]
+   },
+   {
+    "id": "A6",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     5.0
+    ],
+    "radius": 9.0,
+    "start_angle": -1.570796,
+    "end_angle": 0.0
+   },
+   {
+    "id": "L7",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     94.0,
+     5.0
+    ],
+    "end": [
+     94.0,
+     50.0
+    ]
+   },
+   {
+    "id": "A7",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     85.0,
+     50.0
+    ],
+    "radius": 9.0,
+    "start_angle": 0.0,
+    "end_angle": 1.570796
+   },
+   {
+    "id": "L8",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     85.0,
+     59.0
+    ],
+    "end": [
+     49.472136,
+     59.0
+    ]
+   },
+   {
+    "id": "A8",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     45.0,
+     55.0
+    ],
+    "radius": 6.0,
+    "start_angle": -3.87132,
+    "end_angle": 0.729728
+   },
+   {
+    "id": "L9",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     40.527864,
+     59.0
+    ],
+    "end": [
+     5.0,
+     59.0
+    ]
+   },
+   {
+    "id": "A9",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     50.0
+    ],
+    "radius": 9.0,
+    "start_angle": 1.570796,
+    "end_angle": 3.141593
+   },
+   {
+    "id": "L10",
+    "type": "line",
+    "linetype": "normal",
+    "start": [
+     -4.0,
+     50.0
+    ],
+    "end": [
+     -4.0,
+     5.0
+    ]
+   },
+   {
+    "id": "A10",
+    "type": "arc",
+    "linetype": "normal",
+    "center": [
+     5.0,
+     5.0
+    ],
+    "radius": 9.0,
+    "start_angle": 3.141593,
+    "end_angle": 4.712389
+   }
+  ],
+  "joints": [
+   [
+    "A10.end",
+    "L6.start"
+   ],
+   [
+    "A10.start",
+    "L10.end"
+   ],
+   [
+    "A6.end",
+    "L7.start"
+   ],
+   [
+    "A6.start",
+    "L6.end"
+   ],
+   [
+    "A7.end",
+    "L8.start"
+   ],
+   [
+    "A7.start",
+    "L7.end"
+   ],
+   [
+    "A8.end",
+    "L8.end"
+   ],
+   [
+    "A8.start",
+    "L9.start"
+   ],
+   [
+    "A9.end",
+    "L10.start"
+   ],
+   [
+    "A9.start",
+    "L9.end"
+   ]
+  ],
+  "params": {
+   "sources": 10,
+   "of": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "reversed": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "closed": true,
+   "side": 1,
+   "distance": 4.0
+  },
+  "dimension": 4.0
+ }
+]

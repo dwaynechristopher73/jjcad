@@ -671,6 +671,10 @@ class SketchPainter:
                 p = QPointF(cx + s * math.cos(a), cy + s * math.sin(a))
                 path.moveTo(p) if i == 0 else path.lineTo(p)
             painter.drawPath(path)
+        elif badge == "offset":  # two parallel strokes with a tie between them (chunk 5 item 5, 6.5)
+            painter.drawLine(QPointF(cx - s, cy - s * 0.55), QPointF(cx + s, cy - s * 0.55))
+            painter.drawLine(QPointF(cx - s, cy + s * 0.55), QPointF(cx + s, cy + s * 0.55))
+            painter.drawLine(QPointF(cx, cy - s * 0.55), QPointF(cx, cy + s * 0.55))
         elif badge == "slot":  # a slot outline (departure 21)
             painter.drawRoundedRect(QRectF(cx - s, cy - s * 0.5, 2 * s, s), s * 0.5, s * 0.5)
         else:
