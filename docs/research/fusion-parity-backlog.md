@@ -33,6 +33,7 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 | P21 | A small icon beside the cursor showing the running sketch tool (one 2025 user report; no Autodesk source) | §4 (as added in session 4g) | open to the Phase 2 close-out audit |
 | P22 | A tangent circle's badges each near their own touch point (today a 3-Tangent Circle's tangent badges stack on one side of the circle) | §9.2 (one badge per entity near the tangent point); Dwayne's chunk 4 hands-on check, 2026-10-23 | placed: chunk 6b |
 | P23 | Document Settings: the document's display unit (mm or in) set from the Browser, as Fusion's Document Settings > Units (today the Browser shows 'Units: mm' only, jjcad/plugins/shell/browser.py; the model supports both) | reference §10.4, KB 06-user-manual-b §12 | open (chunk 6, Dwayne's decision 2026-10-23) |
+| P24 | Extend that meets a collinear curve merges the two into one curve (the Fusion API, `SketchCurve.extend`: "If the extend joins a curve to another, the two original curves are deleted and a new curve is returned"; JJ CAD's Extend moves the end and joins it, decision 6) | reference §6.3 (as added 2026-10-24), chunk 5 decisions 6 to 9 | open to the Phase 2 close-out audit |
 
 ## Phase 4: needs bodies or 3D (as planned)
 

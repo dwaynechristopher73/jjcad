@@ -240,18 +240,21 @@ General pattern: Trim, Extend and Break are hover-preview, click-commit, stay ac
 
 ### 6.2 Trim (T)
 
-- Hover: the portion that would be removed highlights red. Click: removed to the nearest **extended** intersections. Press-and-drag across several segments trims each one in a stroke. Enter ends; Esc also ends (UNCONFIRMED in help, standard).
+- Hover: the portion that would be removed highlights red. Click: removed to the nearest intersections with other curves as drawn (corrected 2026-10-24, below). Press-and-drag across several segments trims each one in a stroke. Enter ends; Esc also ends (UNCONFIRMED in help, standard).
 - No intersection: the whole curve is deleted (an isolated circle vanishes).
 - Lines meeting only at endpoints cannot be trimmed. Geometry in other sketches must be projected first. Projected (linked) geometry cannot be trimmed until Break Link.
 - Dimensions and offset constraints on the trimmed entity are removed (user report, unanswered by staff).
+- Corrected 2026-10-24 (decisions 6 and 7 of chunk 5, Dwayne, each checked against Autodesk's own words), replacing "removed to the nearest **extended** intersections": Trim cuts only where another curve is drawn; a crossing on another curve's extension does not count. Sources: Autodesk's help page SKT-TRIM-EXTEND ("Click geometry to trim to the next intersection."; "If no intersection exists, the sketch geometry is deleted."), and Brian Ekins of Autodesk in the forums.autodesk.com thread "Possible bug in trim" ("The trim operation finds all entities that intersect the entity you want to trim"). The cut end is joined to the curve it stopped at: the Fusion API's `SketchCurve.trim`, parameter `createConstraints`: "Constraints are created by default." Which constraint is not named there: U42 (a point-on-curve coincident).
 
 ### 6.3 Extend
 
 - Hover near the end to extend: the extension previews red. Click accepts; extends to the nearest extended intersection; nothing happens with no boundary. Chaining to the next boundary on a second click: UNCONFIRMED.
+- Added 2026-10-24 (decisions 6, 7 and 9 of chunk 5, Dwayne, each checked against Autodesk's own words): the extension reaches the nearest crossing with another curve as drawn, or with a line's infinite extension (a *virtual intersection*); the extensions of arcs, circles, ellipses and splines do not count. Sources: Autodesk's help page SKT-TRIM-EXTEND ("Click geometry to extend to the next intersection."; "If no intersection exists, you cannot extend the sketch geometry."); Jeff Strater of Autodesk in the forums.autodesk.com threads "extend tool in sketch" ("Fusion uses virtual intersections in Extend."; "the virtual intersections are not limited by proximity"; "I don't think we do virtual intersections to arcs/splines") and "Extend tedium" ("This is where we extend to the infinite extension of another curve in the sketch."). Strater's "I don't think" is not a flat statement: U43. The extended end is joined to the curve it reached (the Fusion API's `SketchCurve.extend`, `createConstraints`: "Constraints are created by default"; U42). An end joined to another curve's end (a corner) and any end of a fixed curve are refused; an end held only by an earlier Trim's or Extend's join is extended, that join replaced: no Autodesk source, U45. The API also says "If the extend joins a curve to another, the two original curves are deleted and a new curve is returned" (a collinear meeting merges the curves): backlog P24, not built in Phase 2 chunk 5.
 
 ### 6.4 Break
 
 - Hover shows where the curve will split; click splits at its intersections with other curves (a crossed circle becomes arcs). Breaking at an arbitrary point without crossing geometry: UNCONFIRMED (one report suggests not). Shift-click selects several.
+- Added 2026-10-24 (decisions 7 and 8 of chunk 5): Break, like Trim, splits only where another curve is drawn (6.2's sources); help SKT-BREAK says only "where it intersects other sketch geometry". What a broken circle's arcs carry is not in any Autodesk source: U44 (joined end to end, each with the circle's own constraints, its diameter on the first).
 
 ### 6.5 Offset (O)
 
@@ -522,6 +525,10 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U39 | Scale and the dimensions among the selection (added 2026-10-24, chunk 5; section 6.6 is silent; Dwayne's answer) | plain-number dimensions among the selection rescale with the geometry; an expression-driven one makes Scale refuse before anything changes, naming it; links to geometry outside the selection are dropped and named in the status bar, as Rotate's are |
 | U40 | What Move/Copy's Rotate drops and Translate keeps (added 2026-10-24, chunk 5; section 6.7) | Rotate drops the constraints that would forbid it and keeps those among the selection, naming the dropped ones in the status bar (JJ CAD's message, plan departure 41); Translate drops none |
 | U41 | The offset of an ellipse or a spline (added 2026-10-24, chunk 5; section 6.5 names the shape, not its representation) | a fit-point spline through equidistant points |
+| U42 | The constraint at a trimmed or extended end (added 2026-10-24, chunk 5 decision 6; sections 6.2 and 6.3: the Fusion API creates constraints by default and does not name them) | a point-on-curve coincident joining the end to the curve it stopped at, without a badge |
+| U43 | Which extensions Extend reaches (added 2026-10-24, chunk 5 decision 7; section 6.3) | a line's infinite extension (a virtual intersection), never an arc's, a circle's, an ellipse's or a spline's |
+| U44 | What a broken circle's arcs carry (added 2026-10-24, chunk 5 decision 8; section 6.4) | joined end to end, each carrying the circle's own constraints (Concentric, Equal, Fix), its diameter on the first, nothing added between the arcs |
+| U45 | Which ends Extend refuses (added 2026-10-24, chunk 5 decision 9; section 6.3) | an end joined to another curve's end (a corner) and any end of a fixed curve, with a plain message; an end held only by an earlier Trim's or Extend's join is extended, that join replaced by one to the new target |
 
 ---
 
