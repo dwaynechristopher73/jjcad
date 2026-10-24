@@ -131,9 +131,9 @@ def test_trim_removes_the_piece_with_the_trimmed_curves_dimensions_and_deletes_a
     assert sorted(result.removed) == ["d1", "d2"]  # the trimmed entity's dimensions (6.2)
     assert s.entities["L1"].end == pytest.approx((30, 0)) and s.entities["L5"].start == pytest.approx((70, 0))
     assert refs_of(s, "horizontal") == [["L1"], ["L5"]] and ["L1.start"] in refs_of(s, "fix")
-    assert refs_of(s, "coincident") == [["P1", "L5.end"]] and {"L1.end", "L5.start"} <= set(s.free_endpoints())  # the cut ends are free
+    assert refs_of(s, "coincident") == [["P1", "L5.end"], ["L1.end", "L2"], ["L5.start", "L3"]]  # the cut ends joined (decision 6)
     result = s.trim_entity("L5", None, (70, 0))  # from its start at the crossing to the start: nothing to keep
-    assert result.pieces == [] and "L5" not in s.entities and sorted(result.removed) == ["K3", "K7"]
+    assert result.pieces == [] and "L5" not in s.entities and sorted(result.removed) == ["K3", "K7", "K9"]
     s.add_circle((300, 0), 5)
     result = s.trim_entity("C1", None, None)  # an isolated circle vanishes (6.2)
     assert result.pieces == [] and "C1" not in s.entities
@@ -151,7 +151,8 @@ def test_extend_moves_a_free_end_drops_its_length_dimension_and_refuses_a_joined
     s.add_dimension("distance", ["L1.start", "L1.end"], 40.0)
     result = s.extend_entity("L1", "end", (60, 0))
     assert result.removed == ["d1"] and s.entities["L1"].end == pytest.approx((60, 0))
-    s.add_constraint("coincident", ["L1.end", "L2"])
+    assert [(c.refs, c.badge) for c in s.constraints.values()] == [(["L1.end", "L2"], False)]  # joined to L2 (decision 6)
+    s.add_constraint("coincident", ["L1.end", "L2"])  # a join the user made: still refused
     with pytest.raises(SketchError, match="That end of the line is joined to other geometry; Extend moves a free end"):
         s.extend_entity("L1", "end", (80, 0))
     s.add_constraint("fix", ["L2"])
@@ -160,3 +161,91 @@ def test_extend_moves_a_free_end_drops_its_length_dimension_and_refuses_a_joined
     arc = s.add_arc((0, 50), 10, 0.0, math.pi / 2)
     s.extend_entity(arc.id, "end", (-10, 50))
     assert arc.end == pytest.approx((-10, 50)) and arc.sweep == pytest.approx(math.pi)
+
+
+# -- decisions 6, 7 and 9 of 2026-10-24 (STATUS.md, chunk 5, "Decisions 6 to 9") ---------------------------
+
+
+def joins(sketch: Sketch) -> list[list[str]]:
+    return [c.refs for c in sketch.constraints.values() if c.type == "coincident" and not c.badge]
+
+
+def test_a_trimmed_end_is_joined_to_the_curve_it_stopped_at_and_follows_it_when_that_curve_moves():
+    s = Sketch()
+    s.add_line((0, 0), (100, 0))  # L1
+    s.add_line((30, -10), (30, 10))  # L2, crossing it
+    s.add_line((60, 0), (60, 30))  # L3, a T: its start held on L1
+    s.add_constraint("horizontal", ["L1"])
+    s.add_constraint("fix", ["L1.start"])
+    s.add_constraint("coincident", ["L3.start", "L1"])
+    result = s.trim_entity("L1", (30, 0), (60, 0))  # the piece between L2 and the T goes
+    assert result.pieces == ["L1", "L5"]
+    assert ["L1.end", "L2"] in joins(s) and ["L5.start", "L3"] in joins(s)  # each cut end joined, no badge (U42)
+    assert ["L3.start", "L5"] in refs_of(s, "coincident")  # the T's point stays on the piece that keeps the cut
+    for role in ("start", "end"):  # L2 moves 5 mm right and is held there: the trimmed end goes with it
+        x, y = s.entities["L2"].points()[role]
+        s.entities["L2"].set_point(role, x + 5, y)
+    s.add_constraint("fix", ["L2"])
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.redundant == [] and report.conflicting == []
+    assert s.entities["L1"].end == pytest.approx((35, 0), abs=1e-9)
+
+
+def test_trim_and_break_cut_only_where_the_other_curve_is_drawn_not_on_its_extension():
+    from jjcad.core.sketch import geometry2d as g2
+
+    s = Sketch()
+    s.add_line((0, 0), (100, 0))  # L1
+    s.add_line((50, 10), (50, 40))  # L2: continued down it would cross L1 at x = 50; as drawn it does not
+    s.add_line((80, -10), (80, 10))  # L3, crossing L1 as drawn
+    cache = g2.CrossingCache(s)
+    assert [c.other for c in cache.crossings("L1")] == ["L2", "L3"]  # geometry2d keeps every crossing
+    _u, below, above = cache.nearest("L1", (40, 0))
+    assert below is None and above.other == "L3"  # Trim's piece runs from the start to L3, past L2's extension
+    assert [c.other for c in cache.cuts("L1")] == ["L3"]  # Break splits at L3 only
+
+
+def extend_sketch() -> Sketch:
+    s = Sketch()
+    s.add_line((0, 0), (40, 0))  # L1, to be extended to the right
+    s.add_arc((50, 6), 10, 0.0, math.pi / 2)  # A1: its circle crosses L1's line at x = 42 and 58; the arc is above
+    s.add_line((70, 10), (70, 30))  # L2: its extension crosses L1's line at x = 70
+    s.add_circle((100, 0), 5)  # C1: crossed as drawn at x = 95
+    return s
+
+
+def test_extend_reaches_a_lines_extension_and_ignores_an_arcs():
+    from jjcad.core.sketch import geometry2d as g2
+
+    s = extend_sketch()
+    target = g2.CrossingCache(s).extension("L1", "end")
+    assert target.other == "L2" and target.point == pytest.approx((70, 0))  # the virtual intersection (U43)
+    s.extend_entity("L1", "end", target.point)
+    assert s.entities["L1"].end == pytest.approx((70, 0)) and joins(s) == [["L1.end", "L2"]]
+
+
+def test_extend_refuses_a_corner_and_a_fixed_curve_with_a_plain_message():
+    s = extend_sketch()
+    s.add_line((40, 0), (40, -20))  # L3, meeting L1's end at a corner
+    s.add_constraint("coincident", ["L1.end", "L3.start"], badge=False)
+    with pytest.raises(SketchError, match="^That end of the line meets the end of another curve; Extend moves a free end$"):
+        s.extend_entity("L1", "end", (70, 0))
+    s.add_line((0, 50), (30, 50))  # L4, fixed
+    s.add_constraint("fix", ["L4"])
+    with pytest.raises(SketchError, match="^The line is fixed, so it cannot be extended$"):
+        s.extend_entity("L4", "end", (70, 50))
+    assert s.entities["L1"].end == pytest.approx((40, 0)) and s.entities["L4"].end == pytest.approx((30, 50))  # nothing moved
+
+
+def test_a_chained_extend_replaces_the_earlier_join_with_one_to_the_next_curve():
+    from jjcad.core.sketch import geometry2d as g2
+
+    s = extend_sketch()
+    s.extend_entity("L1", "end", g2.CrossingCache(s).extension("L1", "end").point)  # to L2's extension
+    target = g2.CrossingCache(s).extension("L1", "end")  # a new cache after the commit, as the editor makes
+    assert target.other == "C1" and target.point == pytest.approx((95, 0))
+    s.extend_entity("L1", "end", target.point)  # the end held only by the first Extend's join: extended (U20, U45)
+    assert s.entities["L1"].end == pytest.approx((95, 0)) and joins(s) == [["L1.end", "C1"]]
+    s.add_constraint("fix", ["C1"])
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.redundant == [] and s.entities["L1"].end == pytest.approx((95, 0), abs=1e-9)

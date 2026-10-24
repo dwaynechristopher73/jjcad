@@ -126,11 +126,19 @@
    "refs": [
     "L5"
    ]
+  },
+  {
+   "id": "K12",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L5"
+   ]
   }
  ],
  "expect": {
   "status": "ok",
-  "dof": 6,
+  "dof": 5,
   "points": {
    "L1.end": [
     30.0,

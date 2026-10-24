@@ -49,11 +49,19 @@
    "refs": [
     "L2"
    ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L2"
+   ]
   }
  ],
  "expect": {
   "status": "ok",
-  "dof": 1,
+  "dof": 0,
   "points": {
    "L1.end": [
     50.0,

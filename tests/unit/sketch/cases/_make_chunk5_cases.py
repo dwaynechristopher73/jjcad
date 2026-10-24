@@ -54,13 +54,14 @@ s.split_entity("L1", [(25.0, 0.0)])
 case("141_broken_rectangle_side_keeps_horizontal_on_both_halves", s, {"status": "ok", "dof": 5})
 
 # 142: a fixed vertical line at x = 30 and the bottom trimmed from it to the corner: the corner joint goes with the
-# piece; 20 parameters - 4 (Fix) - 6 (three corners) - 4 (H, H, V, V): dof 6, every H and V kept
+# piece, the cut end joined to the fixed line (decision 6 of 2026-10-24); 20 parameters - 4 (Fix) - 6 (three
+# corners) - 4 (H, H, V, V) - 1 (the cut end on the line): dof 5, every H and V kept
 s = Sketch()
 rectangle(s)
 s.add_line((30.0, -10.0), (30.0, 30.0))
 s.add_constraint("fix", ["L5"])
 s.trim_entity("L1", (30.0, 0.0), None)
-case("142_trimmed_rectangle_keeps_its_horizontal_and_vertical_constraints", s, {"status": "ok", "dof": 6, "points": {"L1.end": [30.0, 0.0]}})
+case("142_trimmed_rectangle_keeps_its_horizontal_and_vertical_constraints", s, {"status": "ok", "dof": 5, "points": {"L1.end": [30.0, 0.0]}})
 
 # 143: a circle with its centre fixed and a 20 mm diameter (dof 0) broken at 60 and 240 degrees: two arcs, 10
 # parameters - 4 (two joints) - 2 (the Fix on the first's centre) - 1 (the diameter on the first): dof 3; nothing moves
@@ -130,8 +131,8 @@ s.add_constraint("concentric", ["C1", "C2"])
 s.trim_entity("C1", (10.0, 0.0), (0.0, 10.0))
 case("149_trimmed_circle_leaves_one_arc_still_concentric", s, {"status": "ok", "dof": 3, "points": {"A2.center": [0.0, 0.0]}})
 
-# 150: a horizontal line from a fixed start extended to a fixed vertical line at x = 50: 4 - 2 (Fix) - 1 (H): dof 1,
-# and the end stays where Extend put it
+# 150: a horizontal line from a fixed start extended to a fixed vertical line at x = 50, its end joined to that line
+# (decision 6 of 2026-10-24): 4 - 2 (Fix) - 1 (H) - 1 (the end on the line): dof 0, and the end stays where Extend put it
 s = Sketch()
 s.add_line((0.0, 0.0), (30.0, 0.0))
 s.add_constraint("horizontal", ["L1"])
@@ -139,7 +140,7 @@ s.add_constraint("fix", ["L1.start"])
 s.add_line((50.0, -10.0), (50.0, 10.0))
 s.add_constraint("fix", ["L2"])
 s.extend_entity("L1", "end", (50.0, 0.0))
-case("150_extended_line_keeps_its_horizontal", s, {"status": "ok", "dof": 1, "points": {"L1.end": [50.0, 0.0]}})
+case("150_extended_line_keeps_its_horizontal", s, {"status": "ok", "dof": 0, "points": {"L1.end": [50.0, 0.0]}})
 
 
 def main() -> None:

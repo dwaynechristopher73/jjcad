@@ -37,6 +37,17 @@ elliptical arc along the curve as extended; a dimension of its length or
 sweep is removed (it would pull the end back). Every operation returns the
 IDs of the constraints and dimensions it removed, for the message that
 names them (§6.2, departure 41).
+
+Decisions 6 and 9 of 2026-10-24 (STATUS.md, chunk 5, "Decisions 6 to 9"):
+a trimmed or extended end is joined to the curve it stopped at by a
+badge-less point-on-curve coincident (the Fusion API creates constraints by
+default; U42), a point held on the doomed piece at a cut goes to the piece
+that keeps that cut; Extend refuses an end joined to another curve's end (a
+corner) and any end of a fixed curve (U45), and an end whose only join is
+an earlier Trim's or Extend's is extended with that join replaced by one to
+the new curve (U20's chaining). Which crossings count (decision 7: Trim and
+Break at curves as drawn, Extend also at a line's infinite extension) is
+the callers' choice, ``geometry2d.CrossingCache``'s.
 """
 
 from __future__ import annotations
@@ -113,6 +124,42 @@ def _gap(entity: Entity, xy: tuple[float, float]) -> float:
 
 def _nearest_piece(pieces: list[Entity], xy: tuple[float, float]) -> Entity:
     return min(pieces, key=lambda p: _gap(p, xy))
+
+
+def _line_gap(line: Line, xy: tuple[float, float]) -> float:
+    """How far ``xy`` lies from the line continued both ways."""
+    (x0, y0), (x1, y1) = line.start, line.end
+    return abs((x1 - x0) * (xy[1] - y0) - (y1 - y0) * (xy[0] - x0)) / max(line.length, 1e-12)
+
+
+def _curve_through(sketch: Sketch, xy: tuple[float, float], skip: set[str], line_extensions: bool = False) -> str | None:
+    """The first curve, in entity order and not in ``skip``, that passes through ``xy`` as drawn, or with
+    ``line_extensions`` a line through it continued both ways (Extend's virtual intersection, decision 7)."""
+    for other_id, other in sketch.entities.items():
+        if other_id in skip or not g2.is_trimmable(other):
+            continue
+        gap = _line_gap(other, xy) if line_extensions and isinstance(other, Line) else _gap(other, xy)
+        if gap <= g2.END_TOLERANCE:
+            return other_id
+    return None
+
+
+def is_join(sketch: Sketch, constraint: Constraint) -> bool:
+    """The badge-less point-on-curve coincident a Trim or an Extend leaves at an end (decision 6)."""
+    return (constraint.type == "coincident" and not constraint.badge and len(constraint.refs) == 2
+            and sum(sketch.is_point_ref(r) for r in constraint.refs) == 1)
+
+
+def _curve_end(sketch: Sketch, ref: str) -> bool:
+    """Whether ``ref`` is an end of a curve (not a centre, a point or the origin): a join to it is a corner."""
+    entity_id, _sep, role = ref.partition(".")
+    other = sketch.entities.get(entity_id)
+    return other is not None and g2.is_trimmable(other) and role in _ends(other)
+
+
+def _join(sketch: Sketch, ref: str, curve_id: str | None) -> None:
+    if curve_id is not None:
+        sketch.add_constraint("coincident", [ref, curve_id], badge=False)
 
 
 def _shared_ends(sketch: Sketch, entity: Entity) -> dict[str, set[str]]:
@@ -272,6 +319,8 @@ def trim_entity(sketch: Sketch, entity_id: str, below: tuple[float, float] | Non
         return ModifyResult([], removed + [r for r in sketch.remove_entity(entity_id) if r != entity_id])
     before = set(sketch.constraints)
     start = None if below is None else g2.point_at(entity, g2._snap_to_ends(entity, g2.parameter_on(entity, below)))
+    cut_points = [g2.point_at(entity, u) for u in interior]
+    stops = {k: _curve_through(sketch, xy, {entity_id}) for k, xy in enumerate(cut_points)}  # the curves it stops at (decision 6)
     result = split_entity(sketch, entity_id, cuts)
     removed += result.removed
     pieces = [sketch.entities[p] for p in result.pieces]
@@ -285,27 +334,46 @@ def trim_entity(sketch: Sketch, entity_id: str, below: tuple[float, float] | Non
         doomed = pieces[0]  # from the start (``below`` none, or at the start) to the one cut
     else:
         doomed = pieces[-1]  # from the one cut to the end
+    kept = [p for p in pieces if p.id != doomed.id]
+    ends_at_cuts = {k: next(f"{p.id}.{role}" for p in kept for role in _ends(p) if math.dist(p.points()[role], xy) <= g2.END_TOLERANCE)
+                    for k, xy in enumerate(cut_points)}
+    for c in sketch.constraints.values():  # a point held on the doomed piece at a cut: the piece that keeps that cut
+        if c.type == "coincident" and doomed.id in c.refs:
+            point = next(r for r in c.refs if r != doomed.id)
+            k = next((k for k, xy in enumerate(cut_points) if math.dist(sketch.point(point), xy) <= g2.END_TOLERANCE), None)
+            if k is not None:
+                c.refs = [sketch.entity_of(ends_at_cuts[k]) if r == doomed.id else r for r in c.refs]
     gone = sketch.remove_entity(doomed.id)
     removed += [r for r in gone if r != doomed.id and r in before]
-    return ModifyResult([p.id for p in pieces if p.id != doomed.id], removed)
+    for k, ref in ends_at_cuts.items():
+        _join(sketch, ref, stops[k])
+    return ModifyResult([p.id for p in kept], removed)
 
 
 def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float, float]) -> ModifyResult:
-    """Move the free end ``role`` of a line, an arc or an elliptical arc to ``point`` along the curve as extended
-    (Extend, reference 6.3). A dimension of its length or sweep is removed; a joined end or a fixed curve is refused."""
+    """Move the end ``role`` of a line, an arc or an elliptical arc to ``point`` along the curve as extended (Extend,
+    reference 6.3) and join it to the curve it reaches there (decision 6). A dimension of its length or sweep is
+    removed; a corner, a fixed curve and any other join than an earlier Trim's or Extend's are refused (decision 9)."""
     entity = _check(sketch, entity_id)
     if not isinstance(entity, (Line, Arc, EllipseArc)):
         raise SketchError(f"Only a line, an arc or an elliptical arc can be extended, not a {g2._noun(entity)}")
     if role not in ("start", "end"):
         raise SketchError(f"{entity_id} has no end called {role!r}")
     ref = f"{entity_id}.{role}"
+    noun = g2._noun(entity)
     if any(c.type == "fix" and c.refs in ([entity_id], [ref]) for c in sketch.constraints.values()):
-        raise SketchError(f"The {g2._noun(entity)} is fixed, so it cannot be extended")
-    if any(c.type == "coincident" and ref in c.refs for c in sketch.constraints.values()):
-        raise SketchError(f"That end of the {g2._noun(entity)} is joined to other geometry; Extend moves a free end")
+        raise SketchError(f"The {noun} is fixed, so it cannot be extended")
+    held = [c for c in sketch.constraints.values() if c.type == "coincident" and ref in c.refs]
+    if any(_curve_end(sketch, r) for c in held if not is_join(sketch, c) for r in c.refs if r != ref):
+        raise SketchError(f"That end of the {noun} meets the end of another curve; Extend moves a free end")
+    if any(not is_join(sketch, c) for c in held):
+        raise SketchError(f"That end of the {noun} is joined to other geometry; Extend moves a free end")
     removed = [did for did, d in sketch.dimensions.items()
                if sorted(d.refs) == sorted([f"{entity_id}.start", f"{entity_id}.end"]) or (d.type == "sweep" and d.refs == [entity_id])]
     for did in removed:
         del sketch.dimensions[did]
+    for c in held:  # an earlier Trim's or Extend's join: replaced by one to the new curve
+        del sketch.constraints[c.id]
     g2.extended_to(entity, role, point)
+    _join(sketch, ref, _curve_through(sketch, point, {entity_id}, line_extensions=True))
     return ModifyResult([entity_id], removed)

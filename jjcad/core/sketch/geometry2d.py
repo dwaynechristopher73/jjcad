@@ -354,24 +354,43 @@ def extension(entity: Entity, found: list[Crossing], role: str) -> Crossing | No
 class CrossingCache:
     """Each curve's crossings, made on its first hover after a commit and kept until the next (spike G: never every
     curve's list per commit, which took 1,078 ms at 400 entities). The owner makes a new cache when the sketch changes;
-    ``nearest`` is then a bisection of the kept list."""
+    ``nearest`` is then a bisection of the kept list.
+
+    Which crossings count (decision 7 of 2026-10-24): Trim and Break cut only where the other curve is drawn
+    (``cuts``, ``nearest``); Extend reaches another curve as drawn or a line's infinite extension, a virtual
+    intersection, never an arc's, a circle's, an ellipse's or a spline's (``extension``)."""
 
     def __init__(self, sketch: Sketch) -> None:
         self.sketch = sketch
         self._carriers: dict[str, _Carrier] = {}
         self._lists: dict[str, list[Crossing]] = {}
+        self._cuts: dict[str, list[Crossing]] = {}
 
     def crossings(self, entity_id: str) -> list[Crossing]:
+        """Every crossing, both curves as extended, each with ``on_other``."""
         found = self._lists.get(entity_id)
         if found is None:
             found = self._lists[entity_id] = crossings(self.sketch, entity_id, self._carriers)
         return found
 
+    def cuts(self, entity_id: str) -> list[Crossing]:
+        """The crossings with other curves as drawn: where Trim and Break cut."""
+        found = self._cuts.get(entity_id)
+        if found is None:
+            found = self._cuts[entity_id] = [c for c in self.crossings(entity_id) if c.on_other]
+        return found
+
     def nearest(self, entity_id: str, point: tuple[float, float]) -> tuple[float, Crossing | None, Crossing | None]:
-        """(the place of ``point`` along the curve, the nearest crossing before it, after it)."""
+        """(the place of ``point`` along the curve, the nearest cut before it, after it): Trim's piece."""
         entity = self.sketch.entities[entity_id]
         u = parameter_on(entity, point)
-        return (u, *nearest_crossings(entity, self.crossings(entity_id), u))
+        return (u, *nearest_crossings(entity, self.cuts(entity_id), u))
+
+    def extension(self, entity_id: str, role: str) -> Crossing | None:
+        """The nearest crossing Extend reaches beyond the end ``role``: another curve as drawn, or a line continued."""
+        entity = self.sketch.entities[entity_id]
+        reach = [c for c in self.crossings(entity_id) if c.on_other or isinstance(self.sketch.entities[c.other], Line)]
+        return extension(entity, reach, role)
 
 
 # -- pieces ------------------------------------------------------------------------------------------------
