@@ -514,7 +514,10 @@ def break_points(sketch: Sketch, cache: g2.CrossingCache, entity_id: str) -> lis
 #   a radius dimension with the typed or dragged value.
 #
 # Refused in plain English before anything changes: a corner point picked instead of two curves (U19), two parallel
-# lines (U19), a line through a full circle ("trim it first", 6.1), a radius that does not fit.
+# lines (U19), a line through a full circle ("trim it first", 6.1), a radius that does not fit, and a fixed curve
+# (decision 14 of 2026-10-24, U51: one rule with Extend's decision 11; the hover takes the same rule). An exploded
+# letter's B-spline is accepted: measured with its Fix removed and a line crossing it (decision 14), the fillet is
+# tangent to both within 4.4e-16 mm and solves clean with nothing redundant (tests/unit/sketch/test_fillet.py).
 
 INITIAL_SHARE = 0.2  # the first radius offered: this share of the smaller curve (6.1: "proportional to the smaller curve")
 VERTEX_REFUSAL = "Fillet rounds the corner between two curves: click each of the two curves, not the corner point"
@@ -554,7 +557,7 @@ def curve_size(entity: Entity) -> float:
 
 def fillet_pick_refusal(sketch: Sketch, item: str) -> str:
     """Why ``item`` cannot be one of Fillet's two picks, in plain English (a corner point, U19; a centre, a point,
-    text), or "" for a curve."""
+    text; a fixed curve, decision 14, U51), or "" for a curve."""
     if item not in sketch.entities:
         owner = sketch.entities.get(sketch.entity_of(item))
         if owner is not None and g2.is_trimmable(owner) and item.partition(".")[2] in _ends(owner):
@@ -562,6 +565,8 @@ def fillet_pick_refusal(sketch: Sketch, item: str) -> str:
         return "Pick two curves to round the corner between them"
     if not g2.is_trimmable(sketch.entities[item]):
         return f"A {g2._noun(sketch.entities[item])} cannot be filleted; pick two curves"
+    if any(c.type == "fix" and c.refs == [item] for c in sketch.constraints.values()):  # decision 14, U51
+        return f"The {g2._noun(sketch.entities[item])} is fixed, so it cannot be filleted"
     return ""
 
 

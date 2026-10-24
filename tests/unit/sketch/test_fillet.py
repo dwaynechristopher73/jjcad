@@ -12,7 +12,10 @@ import math
 import pytest
 
 from jjcad.core.sketch import Sketch
-from jjcad.core.sketch.modify import first_fillet, plan_fillet, radius_toward
+from jjcad.core.sketch import geometry2d as g2
+from jjcad.core.sketch.curve_types import explode_text
+from jjcad.core.sketch.entity_types import spec_of
+from jjcad.core.sketch.modify import fillet_pick_refusal, first_fillet, plan_fillet, radius_toward
 from jjcad.core.sketch.solve import solve_sketch
 from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_constraints import make
@@ -169,3 +172,62 @@ def test_the_first_radius_is_in_proportion_to_the_smaller_curve_and_the_handle_d
     arc = plan_fillet(s, "L1", (30, 0), "L2", (40, 10), radius).arc
     middle = (arc.center[0] + radius * math.cos((arc.start_angle + arc.end_angle) / 2), arc.center[1] + radius * math.sin((arc.start_angle + arc.end_angle) / 2))
     assert math.dist(middle, target) < 1e-6 and radius == pytest.approx(r0 + 2 / (math.sqrt(2) - 1), abs=1e-6)
+
+
+def test_a_fixed_curve_is_refused_and_nothing_changes():
+    """Decision 14 of 2026-10-24 (U51): a fixed curve is refused with a plain message, one rule with Extend's
+    (decision 11); the hover takes the same rule, so a fixed curve never previews."""
+    s = corner(90.0)
+    s.add_constraint("fix", ["L2"])
+    editor, session = make(s)
+    before = editor.sketch.to_params()
+    assert not editor.fillet(("L1", (30, 0)), ("L2", (40, 20)), 5.0)
+    assert editor.message == "The line is fixed, so it cannot be filleted"
+    assert fillet_pick_refusal(editor.sketch, "L2") == "The line is fixed, so it cannot be filleted"
+    assert fillet_pick_refusal(editor.sketch, "L1") == ""
+    assert editor.sketch.to_params() == before and session.pushed == []
+
+
+def curve_gap(entity, xy) -> float:
+    """The distance from ``xy`` to a curve entity (OCCT's projection)."""
+    from OCP.Geom2dAPI import Geom2dAPI_ProjectPointOnCurve
+    from OCP.gp import gp_Pnt2d
+
+    projector = Geom2dAPI_ProjectPointOnCurve(gp_Pnt2d(*map(float, xy)), spec_of(entity).curve2d(entity))
+    return projector.LowerDistance() if projector.NbPoints() else float("inf")
+
+
+def test_an_exploded_letters_b_spline_unfixed_is_filleted_to_a_line_tangent_and_clean():
+    """Decision 14's measurement (2026-10-24): an exploded letter's B-spline with its Fix removed, filleted to a line
+    crossing it at 60 degrees: the arc is tangent to both within 1e-9 mm, its ends meet the line's end and the kept
+    piece's end, the solve is clean and nothing is redundant, so B-splines stay accepted. Measured before the test
+    was written: 4.4e-16 mm off the radius, dof 6, nothing named, on "D", "O" and "C" in Arial at R0.5, R1 and R2."""
+    s = Sketch()
+    text = s.add_text((0.0, 0.0), (40.0, 25.0), "D", {"height": 20.0, "font": "Arial"})
+    pieces = [s.entities[i] for i in explode_text(s, text.id)]
+    b = max((e for e in pieces if e.type == "bspline"), key=lambda e: g2.drawn_range(e)[1] - g2.drawn_range(e)[0])
+    for cid, c in list(s.constraints.items()):
+        if c.type == "fix" and c.refs == [b.id]:
+            del s.constraints[cid]  # UnFix (9.2): the letter's curve may move
+    lo, hi = g2.drawn_range(b)
+    mid = g2.point_at(b, (lo + hi) / 2)
+    ahead = g2.point_at(b, lo + (hi - lo) * 0.55)
+    tx, ty = ahead[0] - mid[0], ahead[1] - mid[1]
+    tx, ty = tx / math.hypot(tx, ty), ty / math.hypot(tx, ty)
+    a = math.radians(60)
+    dx, dy = tx * math.cos(a) - ty * math.sin(a), tx * math.sin(a) + ty * math.cos(a)
+    line = s.add_line((mid[0] - 15 * dx, mid[1] - 15 * dy), (mid[0] + 15 * dx, mid[1] + 15 * dy))
+    editor, _session = make(s)
+    assert editor.fillet((line.id, (mid[0] + 8 * dx, mid[1] + 8 * dy)), (b.id, g2.point_at(b, lo + (hi - lo) * 0.3)), 1.0), editor.message
+    sk = editor.sketch
+    arc = next(e for e in sk.entities.values() if e.type == "arc")
+    assert arc.radius == 1.0
+    kept = next(e for e in sk.entities.values() if e.type == "bspline" and any(math.dist(end, p) < 1e-9 for end in (arc.start, arc.end) for p in e.points().values()))
+    assert abs(line_gap(sk.entities[line.id], arc.center) - 1.0) < 1e-9  # tangent to the line
+    assert abs(curve_gap(kept, arc.center) - 1.0) < 1e-9  # tangent to the letter's curve
+    line_ends = (sk.entities[line.id].start, sk.entities[line.id].end)
+    assert min(math.dist(end, p) for end in (arc.start, arc.end) for p in line_ends) < 1e-9  # the line's cut end is at the arc
+    assert sorted(c.type for c in sk.constraints.values() if arc.id in {sk.entity_of(r) for r in c.refs}) == ["coincident", "coincident", "tangent", "tangent"]
+    report = solve_sketch(sk)
+    assert report.status == "ok" and report.redundant == [] and report.conflicting == [] and report.partially_redundant == []
+    assert abs(curve_gap(sk.entities[kept.id], sk.entities[arc.id].center) - 1.0) < 1e-9  # still tangent after the solve
