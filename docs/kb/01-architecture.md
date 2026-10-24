@@ -86,7 +86,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/plugins/shell/__init__.py` | 129 | Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar tabs and panels, and the file and edit commands. Registered through the same public API a third-party add-on uses (rule 2). |
 | `jjcad/plugins/shell/app_bar.py` | 70 | Application bar: file and edit buttons on the left, the document title, then the View and Help buttons at the right end (where Fusion keeps its help and profile buttons). |
 | `jjcad/plugins/shell/browser.py` | 167 | Browser tree: the document, its settings, origin, bodies and sketches. |
-| `jjcad/plugins/shell/command_dialogs.py` | 138 | Right-docked command dialog host. |
+| `jjcad/plugins/shell/command_dialogs.py` | 152 | Right-docked command dialog host. |
 | `jjcad/plugins/shell/command_line.py` | 218 | The command line (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box, which stays as it is). |
 | `jjcad/plugins/shell/file_commands.py` | 313 | File and edit commands for the app bar. Each takes the session. |
 | `jjcad/plugins/shell/layout_commands.py` | 58 | The View menu (right end of the app bar, where Fusion keeps File > View): show or hide the Browser, the Command panel and the command line, reset the layout. The commands talk to the window through ``session.ui``. |
@@ -142,7 +142,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-111 modules, 28588 lines.
+111 modules, 28602 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

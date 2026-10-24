@@ -28,6 +28,11 @@ from jjcad.api import Session
 from jjcad.api.ui import Region, icon
 
 DIALOG_MIN_BODY = 40  # px of the dialog's own rows kept in view under the header, above the buttons
+# The header with no dialog open: "No command dialog" while a sketch tool with no dialog runs (the
+# running tool is named by its toolbar highlight, Fusion's way), "No active command" otherwise
+# (question 3 of the chunk 5 build order, Dwayne's approval of 2026-10-24).
+NO_COMMAND = "No active command"
+NO_DIALOG = "No command dialog"
 
 
 class CommandDialogs(Region):
@@ -45,7 +50,7 @@ class CommandDialogs(Region):
         self.header = header
         header_row = QHBoxLayout(header)
         header_row.setContentsMargins(8, 4, 4, 4)
-        self.header_label = QLabel("No active command")
+        self.header_label = QLabel(NO_COMMAND)
         self.header_label.setObjectName("dialog_title")
         self.close_button = QToolButton(header)
         self.close_button.setObjectName("dialog_close")
@@ -116,10 +121,19 @@ class CommandDialogs(Region):
         self.scroll = None
         self.active_widget = None
         self.active_command = None
-        self.header_label.setText("No active command")
+        self.header_label.setText(self._idle_header())
         self.close_button.hide()
         self.stack.setCurrentWidget(self.empty)
         self.updateGeometry()
+
+    def _idle_header(self) -> str:
+        editor = self.session.active_sketch
+        running = self.session.mode == "sketch" and editor is not None and getattr(editor, "tool", None) is not None
+        return NO_DIALOG if running else NO_COMMAND
+
+    def on_session_event(self, event: str) -> None:
+        if event == "mode" and self.active_command is None:  # a sketch tool started or ended (``SketchEditor.set_tool``)
+            self.header_label.setText(self._idle_header())
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
         """The whole dialog with its header and buttons: the height the host gives the panel when a dialog opens."""
