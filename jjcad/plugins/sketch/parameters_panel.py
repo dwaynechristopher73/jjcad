@@ -187,6 +187,7 @@ class ParameterTree(QTreeWidget):
 
 class ParametersPanel(Region):
     region_id = REGION_ID
+    dock_hidden_hint = "Its toolbar button shows it again."  # not in the View menu (session 4g finding (a))
 
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(session, parent)

@@ -105,7 +105,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/plugins/sketch/feature.py` | 98 | ``SketchFeature``: the one history feature that holds a whole sketch in its params (plan 2.1), registered through the public API like every other feature. |
 | `jjcad/plugins/sketch/painter.py` | 678 | The sketch plugin's canvas overlay painter (API 1.6): the rubber preview of the entity being drawn, the snap marker, the green check mark at a line chain's current endpoint, the constraint badges (chunk 2) and the dimensions (chunk 3), painted with QPainter in logical pixels over the canvas. Everything that is geometry lives in the OCCT view; this is screen-space only (plan 2.3). |
 | `jjcad/plugins/sketch/palette.py` | 242 | The Sketch Palette (reference 2.1, plan 1.1 palette row, answer 9): a right-docked region shown while a sketch is open. |
-| `jjcad/plugins/sketch/parameters_panel.py` | 556 | Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): a modeless right-dock region like the Sketch Palette, so the sketch updates on screen while the table is open. On the Sketch tab's Modify panel and the Solid tab's Modify panel (parameters belong to the document). |
+| `jjcad/plugins/sketch/parameters_panel.py` | 557 | Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): a modeless right-dock region like the Sketch Palette, so the sketch updates on screen while the table is open. On the Sketch tab's Modify panel and the Solid tab's Modify panel (parameters belong to the document). |
 | `jjcad/plugins/sketch/polygon_tools.py` | 240 | Chunk 4 item 10: Polygon in its three modes (reference 5.5; U14; spike C; departures 7 and 20). |
 | `jjcad/plugins/sketch/shape_tools.py` | 824 | Chunk 4 item 8: the Create panel's other rectangles and circles, and Point (reference 5.2, 5.3, 5.10, 2.1 Feature Options; U12, U13, U16; departures 13, 14, 15). |
 | `jjcad/plugins/sketch/slot_tools.py` | 514 | Chunk 4 item 10: Slot in its five modes (reference 5.7; spike C; departure 8). |
@@ -129,7 +129,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/handson_probe.py` | 586 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 191 | Saved window and dock layout: ``<app data>/layout.json``. |
-| `jjcad/ui/main_window.py` | 1088 | The main window: a host of named slots, with no content of its own. |
+| `jjcad/ui/main_window.py` | 1090 | The main window: a host of named slots, with no content of its own. |
 | `jjcad/ui/marking_menu.py` | 342 | The marking menu: Fusion 360's right-click radial menu. |
 | `jjcad/ui/region.py` | 29 | Base class for UI regions. |
 | `jjcad/ui/shortcuts.py` | 152 | Keyboard shortcuts bound from the command registry. |
@@ -142,7 +142,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-111 modules, 28585 lines.
+111 modules, 28588 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

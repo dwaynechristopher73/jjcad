@@ -755,9 +755,10 @@ class MainWindow(QMainWindow):
     def set_dock_visible(self, region_id: str, visible: bool, announce: bool = False) -> None:
         """Show or hide a side dock (the View menu's entries, a panel showing
         or hiding itself). ``announce``: the user hid it (its X, the View
-        menu), so the status bar says where it comes back from; a panel that
-        hides itself (the Sketch Palette on Finish Sketch) says nothing
-        (session 4d Fix D)."""
+        menu), so the status bar says where it comes back from (the View
+        menu, or the region's ``dock_hidden_hint`` for one the View menu
+        does not list: Change Parameters); a panel that hides itself (the
+        Sketch Palette on Finish Sketch) says nothing (session 4d Fix D)."""
         dock = self.docks[region_id]
         if visible == (not dock.isHidden()):
             return  # already so: a repeated show must not resize the column again (the Sketch Palette asks on every mode event)
@@ -771,7 +772,8 @@ class MainWindow(QMainWindow):
         else:
             dock.hide()
             if announce:
-                self.statusBar().showMessage(f"{dock.windowTitle()} hidden. Show it again from the View menu.", 6000)
+                hint = getattr(self.regions.get(region_id), "dock_hidden_hint", "Show it again from the View menu.")
+                self.statusBar().showMessage(f"{dock.windowTitle()} hidden. {hint}", 6000)
         self._schedule_layout_save()
 
     def _fit_to_region(self, region_id: str) -> None:
