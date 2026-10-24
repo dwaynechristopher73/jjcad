@@ -173,6 +173,35 @@ def test_redundant_constraint_is_refused_with_the_approved_wording():
     assert editor.message == SketchEditor.REDUNDANT_MESSAGE
 
 
+@pytest.mark.parametrize("fix_first", [False, True], ids=["drawn mirrored", "first fixed"])
+def test_symmetric_on_two_half_turn_arcs_is_accepted_and_mirrors_them(fix_first):
+    """Chunk 5 decision 1 (spike J): chunk 2's arc form, both end pairs plus equal radius, met a double root at a
+    half-turn, so the tool refused two half-turn arcs (a slot's caps) as already satisfied, the second drawn as the
+    mirror, or as a conflict with the first one's Fix; centres, one end pair and a shared sweep are clean there."""
+    sketch = Sketch()
+    sketch.add_line((60, -40), (60, 40), linetype="construction")
+    sketch.add_constraint("fix", ["L1"])
+    sketch.add_arc((20, 0), 10, -math.pi / 2, math.pi / 2)
+    if fix_first:
+        sketch.add_arc((97, 3), 9, math.pi / 2 + 0.1, 3 * math.pi / 2 + 0.1)  # off the mirror
+        sketch.add_constraint("fix", ["A1"])
+    else:
+        sketch.add_arc((100, 0), 10, math.pi / 2, 3 * math.pi / 2)  # drawn as the mirror
+    editor, session = make(sketch)
+    before, pushed = editor.report.dof, len(session.pushed)
+    assert editor.add_constraint(spec_by_type("symmetric"), ["A1", "A2", "L1"]), editor.message
+    assert editor.message == "" and len(session.pushed) == pushed + 1
+    assert editor.report.dof == before - 5 and not editor.report.redundant
+    first, second = editor.sketch.entities["A1"], editor.sketch.entities["A2"]
+
+    def mirrored(point):
+        return (120 - point[0], point[1])
+
+    assert second.center == pytest.approx(mirrored(first.center), abs=1e-7) and second.radius == pytest.approx(first.radius, abs=1e-7)
+    assert second.start == pytest.approx(mirrored(first.end), abs=1e-7) and second.end == pytest.approx(mirrored(first.start), abs=1e-7)
+    assert second.sweep == pytest.approx(math.pi, abs=1e-7) and first.sweep == pytest.approx(math.pi, abs=1e-7)
+
+
 def test_delete_coincident_takes_a_joint_apart():
     editor, session = make(zigzag_and_circle())
     assert editor.coincident_at("L1.end") == ["K1"] and editor.coincident_at("L1.start") == []

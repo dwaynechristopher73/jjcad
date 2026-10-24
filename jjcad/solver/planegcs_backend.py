@@ -38,8 +38,8 @@ two lines is two point-to-point distances sharing one free length parameter
 (both FreeCAD's forms; PlaneGCS's ``equal_length`` hides the redundancy of a
 second equal dimension). Fix on an arc pins the centre, the start point and
 the sweep angle: five equations for five degrees of freedom. Symmetry pairs the points of the two entities (endpoints of lines,
-the endpoints plus equal radius for arcs, centres plus equal radius for
-circles) and picks the pairing, start with start or start with end, that the
+the centres, one end pair and a shared sweep for arcs, centres plus equal
+radius for circles) and picks the pairing, start with start or start with end, that the
 current geometry is nearest to, the way the tangent angle is read from the
 geometry. Redundancy that only shows at the solution ("collinear twice") is
 found by ``diagnose()`` after the solve (chunk 2 spike).
@@ -630,17 +630,39 @@ class PlaneGCSBackend:
         if "line" in (ka, kb):
             other = kb if ka == "line" else ka
             raise SolverError(f"{cid}: Symmetry needs two lines, or two circles or arcs, not a line and a {other}")
-        tags: list[int] = []
-        if ka == "circle" and kb == "circle":
-            tags.append(self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving))
-        elif ka == "arc" and kb == "arc":
-            # the two endpoint pairs plus equal radius: five independent equations (chunk 2 spike)
-            pairs = self._best_pairing(a, b, axis, ("start", "end"), ("end", "start"))
-            tags.extend(self._symmetric_points(p, q, axis, driving) for p, q in pairs)
-        else:
+        if ka == "arc" and kb == "arc":
+            return self._symmetric_arcs(a, b, axis, driving)
+        if ka != "circle" or kb != "circle":
             raise SolverError(f"{cid}: Symmetry needs two circles or two arcs, not a circle and an arc")
+        tags = [self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving)]
         tags.extend(self._c_equal(cid, [a, b], None, driving))
         return tags
+
+    def _symmetric_arcs(self, a: str, b: str, axis: str, driving: bool) -> list[int]:
+        """Two arcs mirrored: the centres mirrored, one end pair mirrored and a
+        shared sweep parameter, five equations (chunk 5 decision 1, spike J).
+        Chunk 2's form, both end pairs plus equal radius, was named redundant
+        at exactly a half-turn, where the chord is a diameter and the equal
+        radius meets a double root (KB A9's mechanism), so a slot's caps could
+        not be mirrored. The second arc's end angle is moved by whole turns
+        to the first's sweep before the solve, which leaves its points where
+        they are."""
+        first_pair = self._best_pairing(a, b, axis, ("start", "end"), ("end", "start"))[0]
+        pa, pb = self._params[a], self._params[b]
+        s = self._sketch
+        sweep_a = float(s.get_param(pa[4])) - float(s.get_param(pa[3]))
+        sweep_b = float(s.get_param(pb[4])) - float(s.get_param(pb[3]))
+        turns = round((sweep_a - sweep_b) / (2 * math.pi))
+        if turns:
+            s.set_param(pb[4], float(s.get_param(pb[4])) + turns * 2 * math.pi)
+        sweep = s.add_param(sweep_a)
+        self._internal_params.append(sweep)
+        return [
+            self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving),
+            self._symmetric_points(*first_pair, axis, driving),
+            s.difference(pa[3], pa[4], sweep, driving=driving),
+            s.difference(pb[3], pb[4], sweep, driving=driving),
+        ]
 
     def _best_pairing(self, a: str, b: str, axis: str, roles_a: tuple[str, str], roles_b: tuple[str, str]) -> list[tuple[str, str]]:
         """Pair the two points of ``a`` with those of ``b`` the way the current

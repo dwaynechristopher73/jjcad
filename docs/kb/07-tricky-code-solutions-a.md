@@ -106,7 +106,7 @@ A solve that passes PlaneGCS but lists a degenerate entity gets the status `"deg
 
 **Proof.** `tests/unit/sketch/test_solver_cases.py:459` (`test_degenerate_results_are_reported_not_committed`); the symmetry cases among 33 to 70 (`docs/status/phase-2-chunk-2.md`, "Chunk 2 decisions", "Solver cases 33 to 70"); `tests/unit/sketch/test_dimensions.py` for the refused values.
 
-**Pitfalls.** A zero value on a distance dimension collapses the line instead of failing, so the model's refusal is the only thing that stops it. Two arcs mirrored by centres plus radius plus one endpoint pair carry a redundant equation (a point on a known circle has one degree of freedom): the two endpoint pairs plus equal radius is the clean form (five equations). A spline's degeneracy is two fit points on top of each other, not a zero length.
+**Pitfalls.** A zero value on a distance dimension collapses the line instead of failing, so the model's refusal is the only thing that stops it. Two arcs mirrored by centres plus radius plus one endpoint pair carry a redundant equation (a point on a known circle has one degree of freedom): the two endpoint pairs plus equal radius is the clean form (five equations). Chunk 5 replaced that form too (decision 1, spike J): the two end pairs plus equal radius are named redundant at exactly a half-turn (a slot's caps, a double root as in A9), so two arcs are mirrored by their centres, one end pair and a shared sweep parameter, clean at every sweep (`_symmetric_arcs` in `planegcs_backend.py`; `tests/unit/sketch/test_constraints.py`, `test_symmetric_on_two_half_turn_arcs_is_accepted_and_mirrors_them`). A spline's degeneracy is two fit points on top of each other, not a zero length.
 
 ---
 
