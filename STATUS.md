@@ -17,7 +17,8 @@ Archived on 2026-10-24 (Dwayne's decision of 2026-10-23): this file had grown to
 | Phase 2 chunk 1: sketch foundations | 2026-10-17 | `phase-2-chunk-1` | fast-forward to `7a7578b`, 2026-10-17 | run 39075723685 on `7a7578b`, 408 passed in 373.86 s | [archive](docs/status/phase-2-chunk-1.md) |
 | Phase 2 chunk 2: selection, drag, constraints and feedback | 2026-10-17 to 2026-10-18 | `phase-2-chunk-2` | fast-forward to `8be9434`, 2026-10-18 | run 39128032099 on `8be9434`, 603 passed (its rerun); `ci-fix` then at `e799f29`, run 99, 603 passed | [archive](docs/status/phase-2-chunk-2.md) |
 | Phase 2 chunk 3: dimensions, expressions and parameters | 2026-10-18 to 2026-10-19 | `phase-2-chunk-3` | fast-forward to `209ed09`, 2026-10-19 | run 128 (39225491710) on `209ed09`, 878 passed | [archive](docs/status/phase-2-chunk-3.md) |
-| Phase 2 chunk 4: remaining geometry, snaps and the command line | 2026-10-19 to 2026-10-23 | `phase-2-chunk-4` | fast-forward to `55ad577`, 2026-10-23 | run 209 (39881566420), `f49613b`, 1217 passed | [archive](docs/status/phase-2-chunk-4.md), [decisions](docs/status/phase-2-chunk-4-decisions.md) |
+| Phase 2 chunk 4: remaining geometry, snaps and the command line | 2026-10-19 to 2026-10-23 | `phase-2-chunk-4` | fast-forward to `55ad577`, 2026-10-23 | run 211 (39936128006) on `55ad577`, 1217 passed in 886.62 s | [archive](docs/status/phase-2-chunk-4.md) and its decisions file |
+| Knowledge base (`docs/kb`) | 2026-10-23 to 2026-10-24 | `kb-build` | fast-forward to `68d0eba`, 2026-10-24 | run 223 (40040177963) on `68d0eba`, 1227 passed in 897.35 s | none; its record is under Records below |
 
 ## Phase 2: Sketcher (in progress; chunk 1 merged to `main` 2026-10-17, chunk 2 on 2026-10-18, chunk 3 on 2026-10-19, chunk 4 on 2026-10-23; plan `docs/PHASE2-PLAN.md`, target behaviour `docs/research/fusion-sketcher-reference.md`)
 
@@ -61,6 +62,7 @@ Chunks 1 to 4 are complete and merged to `main`; chunk 5 (modify tools) is next,
 - Built: the arcs and the sweep dimension, Polygon, Slot and Ellipse, Fit Point Spline with Curvature (G2), Text with Edit Text and Explode Text, the command line, the Parameters carry-overs (model parameters renamed), `test_api_1_9.py` and hands-on `p2c4`.
 - Then the `p2c4` fixes A to D (sessions 4c and 4d; the real-cursor fault fixed, the canvas-grab fault open), session 4e's three review fixes, and Dwayne's eight review fixes of 2026-10-22 (sessions 4f and 4g; the sketch origin built at his choice, departure 38, schema 5, backlog P20).
 - Runs 129 to 209 are listed one by one with attempt and cause in the archive ("Actions runs of chunk 4"); the final run on the branch is run 209 (39881566420) on `f49613b`, 1217 passed in 748.17 s, first attempt. The traced local run at `f49613b`: 1217 passed in 278.69 s, no skip, no trace.
+- After the fast-forward: run 211 (39936128006) on `main` at `55ad577`, attempt 1, green, 1217 passed in 886.62 s (read from its log in the Project review chat, 2026-10-23).
 - Hands-on: `p2c4` 13 PASS, 4 FAIL, 19 NEEDS-HUMAN (session 4b); 16, 1 and 20 (4e); 17 PASS, 0 FAIL, 22 NEEDS-HUMAN (4g). Dwayne's check passed on `f49613b` on 2026-10-23, every step as listed; one cosmetic finding, backlog P22.
 - Confirm rows: all 22 `p2c4` rows accepted as stated (U34 and departure 38 among them). Departures 1 to 38 reviewed: 24 withdrawn, 36 changed, 37 dropped, 38 accepted.
 - Session 3b ran in a cloud container by mistake (draft PR #2, closed in session 3c); every other session ran on Dwayne's PC.
@@ -124,6 +126,14 @@ Every archived known-issues section keeps its bullets as written. Here are the o
 - **Backlog rows opened in Phase 2 so far** (`docs/research/fusion-parity-backlog.md`): P20 the sketch origin drawn when selected and pickable for a dimension or a constraint (session 4g, 2026-10-22); P21 a small tool icon beside the cursor, research (session 4g).
 - P22 a tangent circle's badges each near their own touch point (Dwayne's chunk 4 check, 2026-10-23; Phase 2 polish, chunk 5 or 6). As the chunk 4 record has it, verbatim:
 - **Dwayne's hands-on check (2026-10-23), cosmetic, not fixed:** on a 3-Tangent Circle the circle's tangent badges stack on one side of it instead of each sitting near its own touch point (reference 9.2: one badge per entity near the tangent point). Backlog P22, Phase 2 polish (chunk 5 or 6).
+- **From the knowledge-base build (2026-10-23), with Dwayne's decisions of the same day:**
+  - The Show Dimensions palette option carries a stale tooltip (found in the KB's on-screen spot checks): fix in chunk 5.
+  - The `handson` extra lacks numpy and Pillow, which the hands-on scripts import: added in chunk 5's first commit, with matplotlib if a spike needs it.
+  - No test enforces architecture rule 1 (`core` never imports `ui`): it waits for Phase 2.5 with the CI gate.
+  - Built-in plugins import `core` and `ui` directly in 88 places across 24 files, while `CLAUDE.md` rule 2 says modules use the public API: rule 2 is reworded in chunk 5.
+  - The rewording: built-ins register through the API and may use `core` and `ui` directly; third-party plugins use the API only; the refactor is revisited in Phase 2.5 with the command registry.
+  - Rule 3's signature text is to read `execute(ctx)` as the code has it, and the stale "schema version 1" docstring in `fileformat.py` is fixed, both in chunk 5.
+  - The document's display unit has no on-screen control (the Browser shows "Units: mm" only): backlog P23, chunk 6.
 - **What the archived known-issues sections still hold**, counted as bullets whose own text does not say done, fixed or resolved (many are design limits, test notes or Fusion gaps the parity backlog lists by number):
   - Phase 1 "Known issues and shortcuts" (2026-10-11 to 2026-10-17): 23 of 23 bullets; [phase-1.md](docs/status/phase-1.md#known-issues-and-shortcuts).
   - Chunk 1 known issues (2026-10-17): 7 of 7 bullets, most of them chunk 2 and 3 items since built; [phase-2-chunk-1.md](docs/status/phase-2-chunk-1.md#chunk-1-known-issues).
@@ -131,13 +141,28 @@ Every archived known-issues section keeps its bullets as written. Here are the o
   - Chunk 3 known issues (2026-10-18): 18 of 19 bullets; [phase-2-chunk-3.md](docs/status/phase-2-chunk-3.md#chunk-3-known-issues).
   - Chunk 4 known issues (session 1, 2026-10-19 to 2026-10-23): 7 of 14 bullets, and 3 more say done in part while naming something still not built; [phase-2-chunk-4.md](docs/status/phase-2-chunk-4.md#chunk-4-known-issues-session-1).
 
+## Records since the chunk 4 close-out
+
+- **Run 211 after the chunk 4 fast-forward** (2026-10-23): run 211 (39936128006) on `main` at `55ad577`, attempt 1, green, 1217 passed in 886.62 s, read from its log in the Project review chat.
+- **The knowledge base** (branch `kb-build` from `55ad577`, 2026-10-23, six passes; its prompt from the Project review chat): `docs/kb/*` (INDEX, UPDATE and files 01 to 10, the long ones in two parts), `tools/kb_gen.py` with `tests/unit/test_kb_gen.py`, the `CLAUDE.md` Knowledge base block, backlog row P23.
+- Its runs, all green on attempt 1: 212 `9431b9a` 1224 passed; 213 `07482a0` 1225; 214 `c2bdcf6` 1225; 215 `b45f793` 1225; 216 `dbafa88` 1225; 217 `cd47c78` 1225; 218 `398d1e3` 1227; 219 `ec814c3` 1227; 220 `9f10bc0` 1227; 221 `5b7e93d` 1227; 222 `68d0eba` 1227.
+- Fast-forwarded into `main` on 2026-10-24 at `68d0eba`; run 223 (40040177963) on `main`, attempt 1, green, 1227 passed in 897.35 s. The KB's ten on-screen spot checks passed with one KB correction; nothing new was found in the app.
+- **KB findings on the records** (2026-10-23): the local `handson_out/p2c3/REPORT.md` totals (7 PASS, 14 NEEDS-HUMAN) differ from this file's record (8 and 13), probably a later partial rerun; this file is canonical, no rerun.
+- The commit message of `db23ada` (chunk 4 session 4b) carries the placeholder "FULL_COUNT" where the figure was 1180 passed; recorded here, the history is not rewritten.
+- **This archive** (branch `status-archive` from `main` at `68d0eba`, 2026-10-24; Dwayne's decision of 2026-10-23): STATUS.md went from 421,386 bytes and 952 lines (124 over 1,000 characters) to 24,512 bytes and 143 lines, with 422,722 bytes moved into six files under `docs/status/`.
+- The survival check (a scratch script outside the repo, its output in the message of commit `c55eefb`): every one of the 759 non-blank lines of STATUS.md at `68d0eba` appears verbatim in the new STATUS.md or an archive; 71 headings against 55, 137 table rows against 126, 0 missing lines.
+- Dwayne's decision of 2026-10-24: the archive session merges `status-archive` into `main` itself (fast-forward only) once the survival check has passed and the final run is green.
+
 ## Runs
 
 Every run of a completed phase or chunk is in its archive with its attempt and cause (chunk 4's "Actions runs of chunk 4" lists runs 129 to 209). Runs after run 209 are recorded here, each read from its log.
 
 - Run 209 (39881566420, `f49613b`): the last run recorded before this archive.
+- Run 211 (39936128006, `main` at `55ad577`, the chunk 4 close-out fast-forwarded), attempt 1, green, 1217 passed in 886.62 s.
+- Runs 212 to 222 on `kb-build` (`9431b9a` to `68d0eba`), each attempt 1, green, 1224 to 1227 passed (the list under Records); run 223 (40040177963, `main` at `68d0eba`), attempt 1, green, 1227 passed in 897.35 s.
+- Run 224 (40072260257, `status-archive` at `c55eefb`, the archive move, docs only), attempt 1, green, 1227 passed in 852.59 s.
 
 ## Next step
 
-**Phase 2 chunks 1 to 4 are complete and merged to `main`** (chunk 4 on 2026-10-23 at `55ad577`), the knowledge base `docs/kb` is merged (2026-10-24 at `68d0eba`, branch `kb-build`), and this file was archived on 2026-10-24 on the branch `status-archive`.
+**Phase 2 chunks 1 to 4 are complete and merged to `main`** (chunk 4 on 2026-10-23 at `55ad577`), the knowledge base `docs/kb` is merged (2026-10-24 at `68d0eba`, branch `kb-build`; its record is under Records above), and this file was archived on 2026-10-24 on the branch `status-archive`.
 **Next:** the planning of chunk 5 (modify tools); its prompt comes from the Project review chat. The canvas-grab fault stays open under the stop rule (above), the trace plugin on for every local full run.
