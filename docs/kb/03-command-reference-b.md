@@ -463,6 +463,32 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 - Fusion equivalent: Look At in the Sketch Palette: the camera faces the sketch plane (§2.1)
 - Label: **FUSION-REFERENCE §2.1**
 
+#### Offset (`sketch.offset`)
+
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Reached from: Sketch > Modify: a button; command line alias `O`; key O.
+- Tooltip: Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK
+- Sketch tool `offset`: handler `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:36`), repeats until Esc or Enter; value boxes: none.
+- Fusion equivalent: Modify > Offset, O (§6.5, §14.13): the chain selected whole, One Side / Two Sides / Symmetric, the distance typed or dragged, the cursor's side and Flip, OK; the copies, the offset link's badge and the offset dimension; delete the badge to detach, the dimension to free the distance (U21, U36, U41); the dialog's layout is plan departure 42
+- Label: **FUSION-REFERENCE §6.5**
+
+#### Add Offset Dimension (`sketch.offset.add_dimension`)
+
+- Category Sketch; owner `sketch`; callback `add_offset_dimension` (`jjcad/plugins/sketch/offset_tools.py:427`).
+- Reached from: marking menu context list, a sketch open, no tool running when `has_offset_badge`; marking menu context list, a sketch tool running when `has_offset_badge`.
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_offset_badge` says so.
+- Tooltip: Put a deleted offset dimension back on the selected offset badge
+- Fusion equivalent: Right-click an offset badge > Add Offset Dimension (§6.5): the deleted offset dimension put back
+- Label: **FUSION-REFERENCE §6.5**
+
+#### Offset (`sketch.offset.dialog`)
+
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/offset_tools.py:408`).
+- Reached from: a command dialog in the Command panel (right dock).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Fusion equivalent: The Offset dialog in the Command panel (§6.5; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
+- Label: **FUSION-REFERENCE §6.5**
+
 #### OK (`sketch.ok_tool`)
 
 - Category Sketch; owner `sketch`; callback `ok_tool` (`jjcad/plugins/sketch/__init__.py:139`).

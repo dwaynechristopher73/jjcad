@@ -26,7 +26,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import spline_tools, text_tools
+from jjcad.plugins.sketch import offset_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -57,8 +57,8 @@ COMMAND_ALIASES = (
     ("L", "sketch.line"), ("C", "sketch.circle"), ("REC", "sketch.rectangle"), ("A", "sketch.arc"), ("D", "sketch.dimension"),
     ("PO", "sketch.point"), ("POL", "sketch.polygon"), ("EL", "sketch.ellipse"), ("SPL", "sketch.spline"), ("T", "sketch.text"),
     ("SLOT", "sketch.slot"),
-    # the modify tools (chunk 5, plan departure 40): AutoCAD's FILLET F, TRIM TR, EXTEND EX, BREAK BR
-    ("F", "sketch.fillet"), ("TR", "sketch.trim"), ("EX", "sketch.extend"), ("BR", "sketch.break"),
+    # the modify tools (chunk 5, plan departure 40): AutoCAD's FILLET F, TRIM TR, EXTEND EX, BREAK BR, OFFSET O
+    ("F", "sketch.fillet"), ("TR", "sketch.trim"), ("EX", "sketch.extend"), ("BR", "sketch.break"), ("O", "sketch.offset"),
 )
 
 SUBTYPES = (
@@ -510,10 +510,19 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.break", "Break", _tool_command("break"), "Sketch", icon="sketch-break",
                              tooltip="Split a curve where other curves cross it; Shift-click to add more curves")
         ctx.register_sketch_tool("break", "sketch.break", BreakTool)
+        # Offset (chunk 5 item 5; reference 6.5, 11): key O, a one-shot dialog in the Command panel (departure 42)
+        ctx.register_command("sketch.offset", "Offset", _tool_command("offset"), "Sketch", icon="sketch-offset", shortcut="O",
+                             tooltip="Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK")
+        ctx.register_sketch_tool("offset", "sketch.offset", offset_tools.OffsetTool)
+        ctx.register_command(offset_tools.DIALOG, "Offset", offset_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command_dialog(offset_tools.DIALOG, offset_tools.offset_dialog)
+        ctx.register_command("sketch.offset.add_dimension", "Add Offset Dimension", offset_tools.add_offset_dimension, "Sketch", hidden=True, repeatable=False,
+                             enabled=offset_tools.has_offset_badge, tooltip="Put a deleted offset dimension back on the selected offset badge")
         ctx.add_to_panel("sketch.modify", "sketch.fillet", 0)
         ctx.add_to_panel("sketch.modify", "sketch.trim", 1)
         ctx.add_to_panel("sketch.modify", "sketch.extend", 2)
         ctx.add_to_panel("sketch.modify", "sketch.break", 3)
+        ctx.add_to_panel("sketch.modify", "sketch.offset", 4)
         ctx.add_to_panel("sketch.modify", "parameters.change", 20)
         ctx.add_to_panel("solid.modify", "parameters.change", 9)
         for alias, command_id in COMMAND_ALIASES:
@@ -524,6 +533,7 @@ class SketchPlugin(Plugin):
         ctx.register_marking_menu_item("s", "sketch.finish", context="sketch")
         ctx.register_marking_menu_item("list", "edit.delete", context="sketch")
         ctx.register_marking_menu_item("list", "sketch.delete_coincident", context="sketch", when=_has_joint_selected)
+        ctx.register_marking_menu_item("list", "sketch.offset.add_dimension", context="sketch", when=offset_tools.has_offset_badge)
         ctx.register_marking_menu_item("list", "sketch.toggle_construction", context="sketch", when=_has_entity_selected)
         ctx.register_marking_menu_item("list", "sketch.spline.open_close", context="sketch", when=spline_tools.has_one_spline)
         ctx.register_marking_menu_item("list", "sketch.spline.insert_fit_point", context="sketch", when=spline_tools.has_one_spline)

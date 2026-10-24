@@ -425,6 +425,7 @@ The aliases (any case):
 | `D` | Sketch Dimension | `sketch.dimension` |
 | `F` | Fillet | `sketch.fillet` |
 | `L` | Line | `sketch.line` |
+| `O` | Offset | `sketch.offset` |
 | `T` | Text | `sketch.text` |
 | `BR` | Break | `sketch.break` |
 | `EL` | Ellipse | `sketch.ellipse` |

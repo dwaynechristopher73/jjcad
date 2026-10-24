@@ -204,6 +204,7 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 | Trim | `sketch.trim` | button | T |  | Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces |
 | Extend | `sketch.extend` | button |  |  | Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on |
 | Break | `sketch.break` | button |  |  | Split a curve where other curves cross it; Shift-click to add more curves |
+| Offset | `sketch.offset` | button | O |  | Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK |
 | Change Parameters | `parameters.change` | button |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
 
 *Constraints* panel (`sketch.constraints`): 
@@ -304,6 +305,7 @@ Context list under the ring, a sketch open, no tool running (registration order;
 | Toggle Driven | `sketch.toggle_driven` | `_has_dimension_selected` | sketch |
 | Delete | `edit.delete` | always | sketch |
 | Delete Coincident | `sketch.delete_coincident` | `_has_joint_selected` | sketch |
+| Add Offset Dimension | `sketch.offset.add_dimension` | `has_offset_badge` | sketch |
 | Normal / Construction | `sketch.toggle_construction` | `_has_entity_selected` | sketch |
 | Close Spline | `sketch.spline.open_close` | `has_one_spline` | sketch |
 | Insert Fit Point | `sketch.spline.insert_fit_point` | `has_one_spline` | sketch |
@@ -338,6 +340,7 @@ Context list under the ring, a sketch tool running (registration order; an entry
 | Toggle Driven | `sketch.toggle_driven` | `_has_dimension_selected` | sketch |
 | Delete | `edit.delete` | always | sketch |
 | Delete Coincident | `sketch.delete_coincident` | `_has_joint_selected` | sketch |
+| Add Offset Dimension | `sketch.offset.add_dimension` | `has_offset_badge` | sketch |
 | Normal / Construction | `sketch.toggle_construction` | `_has_entity_selected` | sketch |
 | Close Spline | `sketch.spline.open_close` | `has_one_spline` | sketch |
 | Insert Fit Point | `sketch.spline.insert_fit_point` | `has_one_spline` | sketch |
@@ -375,6 +378,7 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Dialog | Command | Owner | Factory |
 |---|---|---|---|
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
+| Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:404`) |
 | Text | `sketch.text.dialog` | sketch | `new_dialog` (`jjcad/plugins/sketch/text_tools.py:331`) |
 | Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:335`) |
 <!-- kb:generated end:command-dialogs -->
@@ -471,6 +475,7 @@ A 30 px strip above the timeline, hidden until the View menu's Command line entr
 | `D` | Sketch Dimension | `sketch.dimension` |
 | `F` | Fillet | `sketch.fillet` |
 | `L` | Line | `sketch.line` |
+| `O` | Offset | `sketch.offset` |
 | `T` | Text | `sketch.text` |
 | `BR` | Break | `sketch.break` |
 | `EL` | Ellipse | `sketch.ellipse` |
@@ -527,6 +532,7 @@ Every command that declares a key gets a window-wide binding, so the key works w
 | D | Sketch Dimension | `sketch.dimension` | Sketch | sketch | bound |
 | X | Normal / Construction | `sketch.toggle_construction` | Sketch | sketch | bound |
 | T | Trim | `sketch.trim` | Sketch | sketch | bound |
+| O | Offset | `sketch.offset` | Sketch | sketch | bound |
 | F6 | Fit | `view.fit` | View | viewer | bound |
 | F4 | Orbit | `view.orbit` | View | viewer | bound |
 | F2 | Pan | `view.pan` | View | viewer | bound |

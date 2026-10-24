@@ -374,6 +374,7 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `trim` | Trim | `sketch.trim` | yes | `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:244`) | none |
 | `extend` | Extend | `sketch.extend` | yes | `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:335`) | none |
 | `break` | Break | `sketch.break` | yes | `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:383`) | none |
+| `offset` | Offset | `sketch.offset` | yes | `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:36`) | none |
 <!-- kb:generated end:sketch-tools -->
 
 How a typed value behaves (`jjcad/plugins/sketch/tools.py:39-51`; `jjcad/plugins/sketch/staged.py:1-17`): the first box takes digits with no click; Tab locks a typed value (a padlock beside the box) and moves on, Shift+Tab moves back; Enter commits the typed values and the rest follow the cursor; with every box locked Enter places the entity; a typed value becomes a driving dimension on the new geometry with the typed text as its expression; a click without typing leaves none; Esc exits the tool and drops the entity in progress. Evidence: `tests/ui/sketch/test_sketch_chunk3_tool_boxes.py`, `test_sketch_chunk3_value_box.py`; p2c3 steps 7 and 8 (local, 2026-10-18). **BUILT**; **FUSION-REFERENCE §4, §14.4**.
