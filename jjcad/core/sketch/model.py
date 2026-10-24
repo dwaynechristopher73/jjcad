@@ -334,18 +334,23 @@ class Constraint:
     type: str
     refs: list[str]
     badge: bool = True  # a chain's end-to-end coincident shows no badge (section 14.9)
+    # settings of a composite (schema 6, chunk 5: a pattern's counts and spacing, an offset's side);
+    # empty for every constraint type before chunk 5, and then not written
+    params: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"id": self.id, "type": self.type, "refs": list(self.refs)}
         if not self.badge:
             data["badge"] = False
+        if self.params:
+            data["params"] = dict(self.params)
         return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Constraint:
         try:
-            return cls(data["id"], data["type"], list(data["refs"]), bool(data.get("badge", True)))
-        except (KeyError, TypeError) as exc:
+            return cls(data["id"], data["type"], list(data["refs"]), bool(data.get("badge", True)), dict(data.get("params") or {}))
+        except (KeyError, TypeError, ValueError) as exc:
             raise SketchError(f"Constraint {data.get('id', '?')} is missing a value: {exc}") from None
 
 
@@ -496,8 +501,8 @@ class Sketch:
         return removed
 
     # -- constraints and dimensions ------------------------------------------
-    def add_constraint(self, type: str, refs: list[str], badge: bool = True) -> Constraint:
-        constraint = Constraint(self.new_id("constraint"), type, list(refs), badge)
+    def add_constraint(self, type: str, refs: list[str], badge: bool = True, params: dict[str, Any] | None = None) -> Constraint:
+        constraint = Constraint(self.new_id("constraint"), type, list(refs), badge, dict(params or {}))
         self._check_refs(constraint.id, constraint.refs)
         self.constraints[constraint.id] = constraint
         return constraint

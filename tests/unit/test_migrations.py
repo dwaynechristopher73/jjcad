@@ -57,9 +57,9 @@ def test_migration_chain_opens_older_sample(registry, tmp_path, monkeypatch):
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def test_schema_is_5():
-    assert fileformat.SCHEMA_VERSION == 5
-    assert {1, 2, 3, 4} <= set(fileformat.MIGRATIONS)
+def test_schema_is_6():
+    assert fileformat.SCHEMA_VERSION == 6
+    assert {1, 2, 3, 4, 5} <= set(fileformat.MIGRATIONS)
 
 
 def test_v1_box_sample_opens_and_regenerates_the_same_box(registry):
@@ -96,7 +96,7 @@ def test_v1_to_v2_renumbers_dimension_ids_that_clash_across_sketches():
         ],
     }
     manifest, migrated = fileformat.migrate({"schema_version": 1}, history)
-    assert manifest["schema_version"] == 5  # the chain runs on to schema 5 (chunk 4's sketch types, then the sketch origin)
+    assert manifest["schema_version"] == 6  # the chain runs on to schema 6 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params)
     assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}} and migrated["parameter_order"] == ["L"]
     first, second = migrated["features"]
     assert [d["id"] for d in first["params"]["dimensions"]] == ["d1"]
@@ -203,7 +203,7 @@ def test_schema_4_round_trips_every_chunk_4_kind_byte_for_byte(registry, tmp_pat
     assert [e["type"] for e in params["entities"]] == ["ellipse", "spline", "bspline", "text", "arc", "point", "line", "line", "line"]
     assert params["dimensions"][0]["name"] == "opening" and params["constraints"][0]["type"] == "polygon"
     with zipfile.ZipFile(first) as zf:
-        assert json.loads(zf.read("manifest.json"))["schema_version"] == 5
+        assert json.loads(zf.read("manifest.json"))["schema_version"] == fileformat.SCHEMA_VERSION
 
 
 # -- schema 5: the sketch origin as a point reference (Phase 2 chunk 4 session 4g, fix 6) ----------
@@ -257,3 +257,57 @@ def test_schema_5_keeps_a_point_joined_to_the_origin_through_a_round_trip(regist
     again = fileformat.load(path)
     assert [c["refs"] for c in again.features[0].params["constraints"]] == [["origin", "L1.start"]]
     assert again.sketches["Sketch1"].report.label("Sketch1") == "Sketch1: 2 degrees of freedom"
+
+
+# -- schema 6: a constraint's params (Phase 2 chunk 5 item 2) ----------------------------------------
+
+
+def test_v5_sketch_sample_opens_through_the_migration_with_every_constraint_params_empty(registry):
+    """``tests/data/sketch_v5.jjcad`` was written by the schema 5 code at e2aadbb
+    (``make_sketch_v5.py`` run before the bump, ``jjcad`` unchanged in the tree);
+    schema 6 reads every constraint in it with empty ``params`` and writes none."""
+    import sys
+
+    from jjcad.core.document import Document
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    _sketch_registry(registry)
+    with zipfile.ZipFile(DATA / "sketch_v5.jjcad") as zf:
+        assert json.loads(zf.read("manifest.json"))["schema_version"] == 5
+    doc = fileformat.load(DATA / "sketch_v5.jjcad")
+    result = doc.sketches["Sketch1"]
+    assert result.report.label("Sketch1") == "Sketch1: 30 degrees of freedom"  # as written by the schema 5 code
+    sys.path.insert(0, str(DATA))
+    try:
+        from make_sketch_v5 import build_sketch
+    finally:
+        sys.path.remove(str(DATA))
+    fresh = Document()
+    fresh.parameters["width"] = 40.0
+    fresh.features.append(SketchFeature("Sketch1", build_sketch().to_params()))
+    fresh.note_dimension_ids()
+    fresh.regenerate()
+    loaded, made = doc.features[-1].params, fresh.features[-1].params
+    assert loaded["entities"] == made["entities"] and loaded["constraints"] == made["constraints"]
+    assert [c["type"] for c in loaded["constraints"]].count("symmetric") == 1
+    assert not any("params" in c for c in loaded["constraints"])
+    assert all(c.params == {} for c in result.sketch.constraints.values())
+
+
+def test_schema_6_keeps_a_constraints_params_through_a_round_trip(registry, tmp_path):
+    from jjcad.core.document import Document
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    _sketch_registry(registry)
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (30.0, 20.0))
+    sketch.add_constraint("horizontal", ["L1"], params={"note": "kept", "counts": [3, 2]})
+    doc = Document()
+    doc.features.append(SketchFeature("Sketch1", sketch.to_params()))
+    doc.regenerate()
+    path = tmp_path / "params.jjcad"
+    fileformat.save(doc, path)
+    again = fileformat.load(path)
+    assert again.features[0].params["constraints"][0]["params"] == {"note": "kept", "counts": [3, 2]}
+    assert again.sketches["Sketch1"].sketch.constraints["K1"].params == {"note": "kept", "counts": [3, 2]}

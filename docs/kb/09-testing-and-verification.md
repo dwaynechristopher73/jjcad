@@ -133,7 +133,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_layout_store.py` | 6 | The layout file: atomic writes, validation, screen choice, fitting. |
 | `tests/unit/test_logging.py` | 4 | (no docstring) |
 | `tests/unit/test_meshes.py` | 2 | The benchmark mesh: at least one million triangles, built quickly, deterministic. |
-| `tests/unit/test_migrations.py` | 13 | The migration chain (rule 6). Version 1 had no predecessors, so the first test exercises the machinery with a stand-in version 0; chunk 3's bump to version 2 (expressions and parameters) opens the committed schema 1 samples ``tests/data/box_v1.jjcad`` and ``tests/data/unsolvable_sketch.jjcad``; chunk 4's bump to version 4 (the new sketch types) opens ``tests/data/sketch_v3.jjcad``. |
+| `tests/unit/test_migrations.py` | 15 | The migration chain (rule 6). Version 1 had no predecessors, so the first test exercises the machinery with a stand-in version 0; chunk 3's bump to version 2 (expressions and parameters) opens the committed schema 1 samples ``tests/data/box_v1.jjcad`` and ``tests/data/unsolvable_sketch.jjcad``; chunk 4's bump to version 4 (the new sketch types) opens ``tests/data/sketch_v3.jjcad``. |
 | `tests/unit/test_naming.py` | 6 | (no docstring) |
 | `tests/unit/test_parameters.py` | 11 | ``Document.parameters`` v2 (Phase 2 chunk 3 item 3): expression records with a dependency graph, the commands that set, rename and delete parameters, model parameters owned by sketch dimensions, document-wide d-numbers, and the Phase 0 numeric path still working. |
 | `tests/unit/test_plugins.py` | 8 | Plugin load, register a command, unload (Phase 0 roadmap test). |
@@ -147,7 +147,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_undo.py` | 7 | (no docstring) |
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 
-752 test functions in 115 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+754 test functions in 115 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->
