@@ -308,6 +308,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 | cadquery-ocp | cadquery-ocp>=7.8.1,<7.9 | `dependencies` |
 | PySide6 | PySide6>=6.7 | `dependencies` |
 | planegcs | planegcs==0.9.6 | `dependencies` |
+| pyclipr | pyclipr==0.1.8 | `dependencies` |
 | pytest | pytest>=8 | extra `dev` |
 | pytest-qt | pytest-qt>=4.4 | extra `dev` |
 | pyautogui | pyautogui>=0.9.54 | extra `handson` |

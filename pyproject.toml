@@ -12,6 +12,9 @@ dependencies = [
     "PySide6>=6.7",
     # Sketch constraint solver (FreeCAD's PlaneGCS); pinned, see docs/PHASE2-PLAN.md 2.2.
     "planegcs==0.9.6",
+    # Clipper2 (2D offsets and booleans): decides which pieces of a self-crossing sketch offset survive;
+    # pinned, see tools/spikes/sketch_offset.py (chunk 5 spike F).
+    "pyclipr==0.1.8",
 ]
 
 [project.optional-dependencies]

@@ -68,6 +68,17 @@ Chunks 1 to 4 are complete and merged to `main`; chunk 5 (modify tools) is being
 - Session 3b ran in a cloud container by mistake (draft PR #2, closed in session 3c); every other session ran on Dwayne's PC.
 - The first archive holds the build state and hand-offs, the runs, the two hands-on lists, the review finding, the known issues (14 bullets), the spikes and the "Next step" narrative of chunks 1 to 4; the second holds the fourteen decisions sections.
 
+### Chunk 5: modify tools (in progress; branch `phase-2-chunk-5` from `main` at `8dbc62a`; build order approved 2026-10-24, `docs/PHASE2-PLAN.md`, chunk 5)
+
+#### Chunk 5 spikes (2026-10-24, this PC, RTX 3060 Ti; measured before any chunk 5 test expectation; each script's docstring has the figures)
+
+- **F. Offset** (`tools/spikes/sketch_offset.py`). `pyclipr==0.1.8` installs from its cp312 Windows wheel (Clipper2 2.0.1; it needs numpy >= 1.21). The analytic offset (lines shifted, arcs concentric, tangent joints kept, a corner met at the crossing of the two offset curves as extended, nearest the joint) is within 7.1e-15 mm of the hand-computed answer for a bracket and a card holder at +3, -3, +0.5 and +4 mm.
+- F, Clipper2 alone: its lines exact (0 to 7e-15 mm, scale 1e6 or 1e8), its arcs polylines off the true offset arc by about the sagitta: 1.45e-2 mm at 16 segments per arc, 9.0e-4 at 64, 5.7e-5 at 256, 4.8e-6 at 1024; 1e-6 mm needs about 4,500 segments per turn on an R7 arc. It cannot give the golden files' 1e-6 mm.
+- F, self-crossing: a 20 x 10 rectangle inward by 5 or 7 leaves nothing (raw area 0 and -24 mm2, two sides reversed; Clipper2 returns no path). Cut at its crossings, a raw offset's piece is kept when exactly one of its side points (1e-3 mm off its midpoint) lies inside Clipper2's Positive-fill union of the raw offset: right in all four cases (a dumbbell's two 7 x 7 squares; a card holder at -8, the 74 x 39 rectangle less an R18 thumb, 233.719693 mm), once two kept pieces overlapping on one line are merged (58 mm before, 56 after). A hand-written winding count failed on reversed (negative-radius) arcs.
+- F, ellipse and spline: the equidistant curve fitted as a fit-point spline through 48, 96 and 192 samples is within 2.1e-3, 2.2e-4 and 1.5e-5 mm of the true one (ellipse 20 x 10, outward by 3); 2.7e-4, 9.9e-5 and 9.1e-6 (inward by 3); 6.1e-4, 3.2e-5 and 1.9e-6 (an S spline by 2). The sample count is item 5's choice against the solver cost of the copy (U41).
+- F, time: the analytic offset 0.01, 0.12 and 1.4 ms at 20, 200 and 2000 segments; the crossing check by a box sweep 0.02, 0.49 and 44 ms (all pairs: 9.2 ms at 200, quadratic); Clipper2's union of the raw offset (only for a self-crossing result) 0.8, 8.4 and 111 ms.
+- **F, the method chosen:** the analytic offset is the result; a box-sweep crossing check plus the reversed-piece test finds a self-crossing result; then Clipper2's union decides which pieces survive, overlaps merged; nothing left is refused with a message. **Stop rule: not met** (the wheel installs and the offset is exact), so `pyclipr==0.1.8` joins `dependencies` in `pyproject.toml` (correction D).
+
 ## Rules in force recorded here (with their origin)
 
 The standing and working rules live in `CLAUDE.md`. The rules below were set in a session's record and are still in force; each names its origin, and the archive holds the full text. A copied line is verbatim.

@@ -36,6 +36,7 @@ Every script below exists in the repo at `main @ 55ad577` (2026-10-23); each cla
 | `tools/spikes/sketch_drag.py` | 266 | Chunk 2 spike (docs/PHASE2-PLAN.md, chunk 2 scope): how should direct drag drive PlaneGCS so that the dragged point stays under the cursor? |
 | `tools/spikes/sketch_fixed_constants.py` | 273 | Chunk 4 session 3d spike: fixed geometry held as solver constants. |
 | `tools/spikes/sketch_hittest.py` | 104 | Chunk 2 spike (docs/PHASE2-PLAN.md 2.3, risk "Python hit testing on large sketches"): how long do the pure-Python hit test, point snap and a box test take on a 400-entity sketch? |
+| `tools/spikes/sketch_offset.py` | 723 | Chunk 5 spike F: the sketch Offset's geometry, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) F). |
 | `tools/spikes/sketch_parameters.py` | 236 | Chunk 3 spike: the ROADMAP's 50 ms pass criterion on the two hands-on sketches, and the cost of a parameter change at size. |
 | `tools/spikes/sketch_redisplay.py` | 220 | Chunk 1 spike (docs/PHASE2-PLAN.md 2.3): what does it cost to rebuild and redisplay a sketch's OCCT presentation on every frame, and how exact is the pick ray meeting the sketch plane at 100, 125 and 150 percent display scale? |
 | `tools/spikes/sketch_shapes.py` | 550 | Chunk 4 spike C: the constraint sets of the new shapes, measured in PlaneGCS before any solver case or test expectation is written. |
