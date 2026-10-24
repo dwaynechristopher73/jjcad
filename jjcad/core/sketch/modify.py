@@ -350,6 +350,22 @@ def trim_entity(sketch: Sketch, entity_id: str, below: tuple[float, float] | Non
     return ModifyResult([p.id for p in kept], removed)
 
 
+def extend_refusal(sketch: Sketch, entity_id: str, role: str) -> str:
+    """Why the end ``role`` cannot be extended, in plain English, or "" (decision 9, U45): a fixed curve or end, a
+    corner, any other join than an earlier Trim's or Extend's."""
+    entity = sketch.entities[entity_id]
+    noun = g2._noun(entity)
+    ref = f"{entity_id}.{role}"
+    if any(c.type == "fix" and c.refs in ([entity_id], [ref]) for c in sketch.constraints.values()):
+        return f"The {noun} is fixed, so it cannot be extended"
+    held = [c for c in sketch.constraints.values() if c.type == "coincident" and ref in c.refs]
+    if any(_curve_end(sketch, r) for c in held if not is_join(sketch, c) for r in c.refs if r != ref):
+        return f"That end of the {noun} meets the end of another curve; Extend moves a free end"
+    if any(not is_join(sketch, c) for c in held):
+        return f"That end of the {noun} is joined to other geometry; Extend moves a free end"
+    return ""
+
+
 def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float, float]) -> ModifyResult:
     """Move the end ``role`` of a line, an arc or an elliptical arc to ``point`` along the curve as extended (Extend,
     reference 6.3) and join it to the curve it reaches there (decision 6). A dimension of its length or sweep is
@@ -360,14 +376,10 @@ def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float,
     if role not in ("start", "end"):
         raise SketchError(f"{entity_id} has no end called {role!r}")
     ref = f"{entity_id}.{role}"
-    noun = g2._noun(entity)
-    if any(c.type == "fix" and c.refs in ([entity_id], [ref]) for c in sketch.constraints.values()):
-        raise SketchError(f"The {noun} is fixed, so it cannot be extended")
+    refusal = extend_refusal(sketch, entity_id, role)
+    if refusal:
+        raise SketchError(refusal)
     held = [c for c in sketch.constraints.values() if c.type == "coincident" and ref in c.refs]
-    if any(_curve_end(sketch, r) for c in held if not is_join(sketch, c) for r in c.refs if r != ref):
-        raise SketchError(f"That end of the {noun} meets the end of another curve; Extend moves a free end")
-    if any(not is_join(sketch, c) for c in held):
-        raise SketchError(f"That end of the {noun} is joined to other geometry; Extend moves a free end")
     removed = [did for did, d in sketch.dimensions.items()
                if sorted(d.refs) == sorted([f"{entity_id}.start", f"{entity_id}.end"]) or (d.type == "sweep" and d.refs == [entity_id])]
     for did in removed:
@@ -377,3 +389,100 @@ def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float,
     g2.extended_to(entity, role, point)
     _join(sketch, ref, _curve_through(sketch, point, {entity_id}, line_extensions=True))
     return ModifyResult([entity_id], removed)
+
+
+# -- what the tools would do at the cursor (chunk 5 item 3): the hover preview and the click share these ----------
+
+
+class TrimPlan(NamedTuple):
+    """The piece Trim removes for a cursor on a curve (reference 6.2)."""
+
+    entity_id: str
+    below: tuple[float, float] | None  # the cut points bounding the piece (None: it runs to that end)
+    above: tuple[float, float] | None
+    span: tuple[float, float]  # the piece's parameters along the curve (``geometry2d.parameter_on``), for the highlight
+    whole: bool  # nothing crosses the curve: it is deleted whole (an isolated circle vanishes)
+    refusal: str  # non-empty: it cannot be trimmed, in plain English
+
+
+def plan_trim(sketch: Sketch, cache: g2.CrossingCache, entity_id: str, point: tuple[float, float]) -> TrimPlan:
+    """The piece of ``entity_id`` from ``point`` to the nearest cuts either side, where other curves are drawn
+    (decision 7); the whole curve with no cut; refused when the curve meets others only at its ends (6.2)."""
+    entity = sketch.entities[entity_id]
+    lo, hi = g2.drawn_range(entity)
+    period = g2.periodic(entity)
+    cuts = cache.cuts(entity_id)
+    if not cuts:
+        return TrimPlan(entity_id, None, None, (lo, hi), True, "")
+    tol = g2.END_TOLERANCE / g2._length_scale(entity)
+    if period is None and not any(lo + tol < c.u < hi - tol for c in cuts):
+        return TrimPlan(entity_id, None, None, (lo, hi), False,
+                        f"The {g2._noun(entity)} meets other curves only at its ends, so there is nothing to trim")
+    u, below, above = cache.nearest(entity_id, point)
+    if period is not None:
+        if len({round(c.u / tol) for c in cuts}) < 2:  # one place: the piece would run all the way round
+            return TrimPlan(entity_id, None, None, (lo, hi), True, "")
+        end = above.u if above.u > below.u else above.u + period
+        return TrimPlan(entity_id, below.point, above.point, (below.u, end), False, "")
+    u0 = below.u if below is not None and below.u > lo + tol else lo
+    u1 = above.u if above is not None and above.u < hi - tol else hi
+    return TrimPlan(entity_id, below.point if u0 > lo else None, above.point if u1 < hi else None, (u0, u1), False, "")
+
+
+def apply_trim(sketch: Sketch, plan: TrimPlan) -> ModifyResult:
+    """Carry out a plan made on this sketch (``plan_trim``)."""
+    if plan.refusal:
+        raise SketchError(plan.refusal)
+    if plan.whole:
+        return trim_entity(sketch, plan.entity_id, None, None)
+    return trim_entity(sketch, plan.entity_id, plan.below, plan.above)
+
+
+class ExtendPlan(NamedTuple):
+    """Where Extend takes the end of a curve nearest the cursor (reference 6.3)."""
+
+    entity_id: str
+    role: str  # "start" or "end"
+    target: g2.Crossing | None  # the crossing it reaches; None: nothing to reach
+    refusal: str  # non-empty: it cannot be extended, in plain English
+
+
+def plan_extend(sketch: Sketch, cache: g2.CrossingCache, entity_id: str, point: tuple[float, float]) -> ExtendPlan:
+    """The end of ``entity_id`` nearer ``point`` and the nearest crossing its extension reaches (decision 7)."""
+    entity = sketch.entities[entity_id]
+    noun = g2._noun(entity)
+    if not isinstance(entity, (Line, Arc, EllipseArc)):
+        return ExtendPlan(entity_id, "", None, f"Only a line, an arc or an elliptical arc can be extended, not a {noun}")
+    ends = entity.points()
+    role = min(("start", "end"), key=lambda r: math.dist(ends[r], point))
+    refusal = extend_refusal(sketch, entity_id, role)
+    if refusal:
+        return ExtendPlan(entity_id, role, None, refusal)
+    target = cache.extension(entity_id, role)
+    if target is None:
+        return ExtendPlan(entity_id, role, None, f"The {noun}'s extension meets no other curve, so there is nothing to extend to")
+    return ExtendPlan(entity_id, role, target, "")
+
+
+def extension_piece(entity: Entity, plan: ExtendPlan) -> Entity:
+    """The curve Extend would add (the preview's highlight): from the end to the target along the curve as extended."""
+    if plan.target is None:
+        raise SketchError(plan.refusal or "Nothing to extend to")
+    if isinstance(entity, Line):
+        return Line("?", entity.linetype, start=entity.points()[plan.role], end=plan.target.point)
+    _lo, sweep = g2.drawn_range(entity)
+    span = (sweep, plan.target.u) if plan.role == "end" else (plan.target.u, g2.TAU)
+    return g2.piece(entity, *span, "?")
+
+
+def break_points(sketch: Sketch, cache: g2.CrossingCache, entity_id: str) -> list[tuple[float, float]]:
+    """Where Break splits a curve (reference 6.4): its cuts with other curves as drawn, not at its ends (decision 7)."""
+    entity = sketch.entities[entity_id]
+    lo, hi = g2.drawn_range(entity)
+    tol = g2.END_TOLERANCE / g2._length_scale(entity)
+    closed = g2.periodic(entity) is not None
+    out: list[tuple[float, float]] = []
+    for c in cache.cuts(entity_id):
+        if (closed or lo + tol < c.u < hi - tol) and all(math.dist(c.point, q) > g2.END_TOLERANCE for q in out):
+            out.append(c.point)
+    return out

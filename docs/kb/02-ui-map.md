@@ -200,6 +200,9 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
+| Trim | `sketch.trim` | button | T |  | Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces |
+| Extend | `sketch.extend` | button |  |  | Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on |
+| Break | `sketch.break` | button |  |  | Split a curve where other curves cross it; Shift-click to add more curves |
 | Change Parameters | `parameters.change` | button |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
 
 *Constraints* panel (`sketch.constraints`): 
@@ -467,8 +470,11 @@ A 30 px strip above the timeline, hidden until the View menu's Command line entr
 | `D` | Sketch Dimension | `sketch.dimension` |
 | `L` | Line | `sketch.line` |
 | `T` | Text | `sketch.text` |
+| `BR` | Break | `sketch.break` |
 | `EL` | Ellipse | `sketch.ellipse` |
+| `EX` | Extend | `sketch.extend` |
 | `PO` | Point | `sketch.point` |
+| `TR` | Trim | `sketch.trim` |
 | `POL` | Circumscribed Polygon | `sketch.polygon` |
 | `REC` | 2-Point Rectangle | `sketch.rectangle` |
 | `SPL` | Fit Point Spline | `sketch.spline` |
@@ -518,6 +524,7 @@ Every command that declares a key gets a window-wide binding, so the key works w
 | Return | Accept | `sketch.accept` | Sketch | sketch | bound |
 | D | Sketch Dimension | `sketch.dimension` | Sketch | sketch | bound |
 | X | Normal / Construction | `sketch.toggle_construction` | Sketch | sketch | bound |
+| T | Trim | `sketch.trim` | Sketch | sketch | bound |
 | F6 | Fit | `view.fit` | View | viewer | bound |
 | F4 | Orbit | `view.orbit` | View | viewer | bound |
 | F2 | Pan | `view.pan` | View | viewer | bound |

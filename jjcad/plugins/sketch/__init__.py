@@ -20,6 +20,7 @@ from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.constraint_tools import constraint_tool_factory
 from jjcad.plugins.sketch.dimension_tool import DimensionTool, active_dimension_tool
 from jjcad.plugins.sketch.feature import SketchFeature
+from jjcad.plugins.sketch.modify_tools import BreakTool, ExtendTool, TrimTool
 from jjcad.plugins.sketch.painter import SketchPainter
 from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
@@ -56,6 +57,8 @@ COMMAND_ALIASES = (
     ("L", "sketch.line"), ("C", "sketch.circle"), ("REC", "sketch.rectangle"), ("A", "sketch.arc"), ("D", "sketch.dimension"),
     ("PO", "sketch.point"), ("POL", "sketch.polygon"), ("EL", "sketch.ellipse"), ("SPL", "sketch.spline"), ("T", "sketch.text"),
     ("SLOT", "sketch.slot"),
+    # the modify tools (chunk 5, plan departure 40): AutoCAD's TRIM TR, EXTEND EX, BREAK BR
+    ("TR", "sketch.trim"), ("EX", "sketch.extend"), ("BR", "sketch.break"),
 )
 
 SUBTYPES = (
@@ -493,7 +496,21 @@ class SketchPlugin(Plugin):
         # Modify panel, since parameters belong to the document; a modeless right-dock region.
         ctx.register_command("parameters.change", "Change Parameters", change_parameters, "Modify", icon="parameters", tooltip="User and model parameters in a table: add, rename, edit expressions and comments", repeatable=False)
         ctx.register_panel("sketch.modify", "Modify", tab="sketch", order=1)
-        ctx.add_to_panel("sketch.modify", "parameters.change", 0)
+        # The modify tools (chunk 5, reference 6): Fillet, Trim, Extend, Break, Offset, Scale, Move/Copy, then
+        # Change Parameters at the end; Trim, Extend and Break repeat until Enter or Esc (U20).
+        ctx.register_command("sketch.trim", "Trim", _tool_command("trim"), "Sketch", icon="sketch-trim", shortcut="T",
+                             tooltip="Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces")
+        ctx.register_sketch_tool("trim", "sketch.trim", TrimTool)
+        ctx.register_command("sketch.extend", "Extend", _tool_command("extend"), "Sketch", icon="sketch-extend",
+                             tooltip="Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on")
+        ctx.register_sketch_tool("extend", "sketch.extend", ExtendTool)
+        ctx.register_command("sketch.break", "Break", _tool_command("break"), "Sketch", icon="sketch-break",
+                             tooltip="Split a curve where other curves cross it; Shift-click to add more curves")
+        ctx.register_sketch_tool("break", "sketch.break", BreakTool)
+        ctx.add_to_panel("sketch.modify", "sketch.trim", 1)
+        ctx.add_to_panel("sketch.modify", "sketch.extend", 2)
+        ctx.add_to_panel("sketch.modify", "sketch.break", 3)
+        ctx.add_to_panel("sketch.modify", "parameters.change", 20)
         ctx.add_to_panel("solid.modify", "parameters.change", 9)
         for alias, command_id in COMMAND_ALIASES:
             ctx.register_command_alias(alias, command_id)

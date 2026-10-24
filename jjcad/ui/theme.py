@@ -89,6 +89,7 @@ SKETCH_FIXED = (90, 200, 120)  # Fix constraint, green, no badge
 SKETCH_SELECTED = (0, 170, 255)  # selection: a saturated bright blue, 4 px (Dwayne's chunk 2 check: the accent read like the sketch blue)
 SKETCH_HOVER = (170, 220, 255)  # hover: whiter than the sketch blue, one pixel wider (chunk 2 check)
 SKETCH_CONFLICT = (230, 80, 80)  # a JJ CAD theme choice: geometry held by conflicting constraints
+SKETCH_TRIM_HIGHLIGHT = SKETCH_CONFLICT  # the piece Trim removes and the extension Extend adds (reference 6.2, 6.3: red; plan departure 39)
 SKETCH_DIMENSION_TEXT = (216, 216, 216)
 SKETCH_DIMENSION_LINE = (170, 170, 170)  # dimension, extension and leader lines, arrow heads
 SKETCH_DIMENSION_FONT_PX = 12  # the label's fixed screen size at every zoom (plan 2.3)

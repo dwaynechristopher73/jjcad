@@ -100,6 +100,7 @@ class SketchEditor:
         self._listeners: list[Callable[[str], None]] = []
         self._snap_context: SnapContext | None = None
         self.snap_context_builds = 0  # how often the snap tables were built (once per commit; the tests read it)
+        self._crossings: Any = None  # geometry2d.CrossingCache for the modify tools' hover (a new one per commit)
         self.combs: set[str] = set()  # splines showing their curvature comb (display only, departure 29)
         self.handle_hit: tuple[str, str] | None = None  # the spline handle a right-click landed on: (spline, t0/t1/k0/k1/f<i>a/f<i>b)
         session.subscribe(self._on_session_event)
@@ -137,6 +138,7 @@ class SketchEditor:
         """``"sketch"`` (geometry or report changed), ``"selection"``, ``"hover"``, ``"tool"``, ``"preview"``."""
         if event == "sketch":
             self._snap_context = None  # the geometry changed: the next snap query rebuilds the tables
+            self._crossings = None  # and the modify tools' crossing lists start again
         for callback in list(self._listeners):
             callback(event)
 
@@ -397,6 +399,110 @@ class SketchEditor:
         self.notify("selection")
         self.commit("Delete")
         return removed
+
+    # -- Trim, Extend and Break (chunk 5 item 3; reference 6.2 to 6.4; core.sketch.modify) ------------------------
+    def crossing_cache(self) -> Any:
+        """The crossing lists of the working copy (``geometry2d.CrossingCache``): made new after every change of the
+        sketch (a commit, undo, redo, a refused edit) and asked on every hover until the next (spike G)."""
+        from jjcad.core.sketch.geometry2d import CrossingCache
+
+        if self._crossings is None or self._crossings.sketch is not self.sketch:
+            self._crossings = CrossingCache(self.sketch)
+        return self._crossings
+
+    def _removed_words(self, before: Sketch, removed: Sequence[str]) -> str:
+        """The dimensions and offset links an edit removed, in words (departure 41), from the sketch before it."""
+        named = [i for i in removed if i in before.dimensions or (i in before.constraints and before.constraints[i].type == "offset")]
+        return describe_constraints(before, named, (), self._length) if named else ""
+
+    def _modify(self, label: str, change: Callable[[Sketch], str]) -> bool:
+        """Run one modify operation on the working copy and commit it (one undo step); ``change`` returns the
+        message. A refusal (``SketchError``) or a failed solve leaves the sketch as it was, with the message said."""
+        try:
+            message = change(self.sketch)
+        except SketchError as exc:
+            self.revert()
+            self.message = str(exc)
+            self.notify("message")
+            return False
+        report = self.commit(label)
+        if report.status in ("failed", "degenerate"):
+            self.notify("message")
+            return False
+        self.message = message if not report.message else f"{message}. {report.message}"
+        self.notify("message")
+        return True
+
+    def trim(self, picks: Sequence[tuple[str, tuple[float, float]]]) -> bool:
+        """Trim (reference 6.2): for each (curve, point on it), the piece between the nearest cuts where other curves
+        are drawn goes, or the whole curve when nothing crosses it; one commit for a click or a press-drag stroke.
+        The message names the dimensions and offset links removed (departure 41)."""
+        from jjcad.core.sketch import modify
+        from jjcad.core.sketch.geometry2d import CrossingCache, is_trimmable
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            removed: list[str] = []
+            trimmed: list[str] = []
+            refusals: list[str] = []
+            for entity_id, point in picks:
+                current = entity_id if entity_id in sketch.entities and modify._gap(sketch.entities[entity_id], point) <= 1e-6 else next(
+                    (e.id for e in sketch.entities.values() if is_trimmable(e) and modify._gap(e, point) <= 1e-6), None)
+                if current is None:
+                    continue  # its piece went with an earlier pick of the stroke
+                plan = modify.plan_trim(sketch, CrossingCache(sketch), current, point)
+                if plan.refusal:
+                    refusals.append(plan.refusal)
+                    continue
+                noun = describe_entities(sketch, [current], [current])
+                removed += modify.apply_trim(sketch, plan).removed
+                trimmed.append(f"deleted {noun}: nothing crosses it" if plan.whole else f"trimmed {noun}")
+            if not trimmed:
+                raise SketchError(refusals[0] if refusals else "Nothing to trim there")
+            words = self._removed_words(before, removed)
+            text = trimmed[0][0].upper() + trimmed[0][1:] if len(trimmed) == 1 else f"Trimmed {len(trimmed)} curves"
+            return f"{text}; removed {words}" if words else text
+
+        return self._modify("Trim", change)
+
+    def extend(self, entity_id: str, role: str) -> bool:
+        """Extend (reference 6.3): the end ``role`` goes on to the nearest crossing with another curve as drawn or a
+        line's extension (decision 7) and is joined there (decision 6); a second Extend goes on to the next (U20)."""
+        from jjcad.core.sketch import modify
+        from jjcad.core.sketch.geometry2d import CrossingCache
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            entity = sketch.entities[entity_id]
+            plan = modify.plan_extend(sketch, CrossingCache(sketch), entity_id, entity.points().get(role, (0.0, 0.0)))
+            if plan.refusal:
+                raise SketchError(plan.refusal)
+            removed = modify.extend_entity(sketch, entity_id, role, plan.target.point).removed
+            text = f"Extended {describe_entities(before, [entity_id], [entity_id])} to {describe_entities(before, [plan.target.other], [entity_id])}"
+            words = self._removed_words(before, removed)
+            return f"{text}; removed {words}" if words else text
+
+        return self._modify("Extend", change)
+
+    def break_at(self, entity_ids: Sequence[str]) -> bool:
+        """Break (reference 6.4): each curve is split where other curves cross it as drawn (decision 7); a curve
+        crossing nothing is refused (U20). One commit for the set."""
+        from jjcad.core.sketch import modify
+        from jjcad.core.sketch.geometry2d import CrossingCache
+
+        def change(sketch: Sketch) -> str:
+            cache = CrossingCache(sketch)  # every curve's breaks are read before any is split
+            points = {eid: modify.break_points(sketch, cache, eid) for eid in entity_ids}
+            what = describe_entities(sketch, list(entity_ids), list(entity_ids))
+            pieces = 0
+            for eid in entity_ids:
+                if not points[eid]:
+                    noun = describe_entities(sketch, [eid], [eid])
+                    raise SketchError(f"{noun[0].upper()}{noun[1:]} crosses no other curve, so there is nowhere to break it")
+                pieces += len(sketch.split_entity(eid, points[eid]).pieces)
+            return f"Broke {what} into {pieces} pieces"
+
+        return self._modify("Break", change)
 
     # -- constraints (reference 9.1 to 9.3, chunk 2) ---------------------------------------------
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"

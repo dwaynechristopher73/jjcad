@@ -1,0 +1,116 @@
+"""Chunk 5 item 3: Trim, Extend, Break and Delete through ``SketchEditor``
+(``trim``, ``extend``, ``break_at``; ``core.sketch.modify``'s plans),
+headless: each outcome, its one commit and its plain message (reference
+6.2 to 6.4, 6.8, 14.15; decisions 6 to 9 of 2026-10-24; departure 41;
+U20, U36). The real window's hover, click and stroke are
+``tests/ui/sketch/test_sketch_chunk5_trim.py``."""
+
+from __future__ import annotations
+
+import pytest
+
+from jjcad.core.sketch import Sketch
+from tests.unit.sketch.conftest import rectangle
+from tests.unit.sketch.test_constraints import make
+
+
+def refs_of(sketch: Sketch, type_: str) -> list[list[str]]:
+    return [c.refs for c in sketch.constraints.values() if c.type == type_]
+
+
+def crossed_line() -> Sketch:
+    s = Sketch()
+    s.add_line((0, 0), (100, 0))  # L1
+    s.add_line((30, -10), (30, 10))  # L2
+    s.add_line((70, -10), (70, 10))  # L3
+    s.add_constraint("horizontal", ["L1"])
+    s.add_dimension("distance", ["L1.start", "L1.end"], 100.0)
+    return s
+
+
+def test_trim_removes_exactly_the_hovered_piece_keeps_the_rest_and_names_the_removed_dimension():
+    editor, session = make(crossed_line())
+    assert editor.trim([("L1", (50, 0))])
+    sketch = editor.sketch
+    assert sorted(sketch.entities) == ["L1", "L2", "L3", "L5"] and len(session.pushed) == 1  # one undo step
+    assert sketch.entities["L1"].end == pytest.approx((30, 0)) and sketch.entities["L5"].start == pytest.approx((70, 0))
+    assert refs_of(sketch, "horizontal") == [["L1"], ["L5"]] and not sketch.dimensions
+    assert editor.message == "Trimmed this line; removed d1 (100 mm)"
+
+
+def test_trim_deletes_a_curve_nothing_crosses_and_refuses_a_line_that_meets_others_only_at_its_ends():
+    s = Sketch()
+    rectangle(s, 0, 0, 40, 20)
+    s.add_circle((100, 0), 5)  # C1, crossed by nothing
+    editor, session = make(s)
+    assert editor.trim([("C1", (105, 0))])
+    assert "C1" not in editor.sketch.entities and editor.message == "Deleted this circle: nothing crosses it"
+    assert not editor.trim([("L1", (20, 0))])  # a rectangle's side meets the others only at its corners (6.2)
+    assert editor.message == "The line meets other curves only at its ends, so there is nothing to trim"
+    assert "L1" in editor.sketch.entities and len(session.pushed) == 1
+
+
+def test_a_press_drag_stroke_trims_every_piece_it_crosses_in_one_commit():
+    s = Sketch()
+    s.add_line((0, 0), (40, 0))  # L1
+    s.add_line((20, -10), (20, 10))  # L2, crossing L1 at (20, 0)
+    s.add_line((0, 30), (40, 30))  # L3
+    s.add_line((20, 20), (20, 40))  # L4, crossing L3 at (20, 30)
+    editor, session = make(s)
+    assert editor.trim([("L1", (30, 0)), ("L3", (30, 30))])  # the stroke crossed L1 and L3 right of their crossings
+    sketch = editor.sketch
+    assert sketch.entities["L1"].end == pytest.approx((20, 0)) and sketch.entities["L3"].end == pytest.approx((20, 30))
+    assert len(session.pushed) == 1 and editor.message == "Trimmed 2 curves"
+
+
+def test_extend_reaches_the_next_curve_and_a_second_extend_goes_on_to_the_one_after():
+    s = Sketch()
+    s.add_line((0, 0), (40, 0))  # L1
+    s.add_line((60, -10), (60, 10))  # L2
+    s.add_line((80, -10), (80, 10))  # L3
+    editor, session = make(s)
+    assert editor.extend("L1", "end")
+    assert editor.sketch.entities["L1"].end == pytest.approx((60, 0)) and editor.message == "Extended this line to the second line"
+    assert editor.extend("L1", "end")  # U20: the chain
+    assert editor.sketch.entities["L1"].end == pytest.approx((80, 0)) and refs_of(editor.sketch, "coincident") == [["L1.end", "L3"]]
+    assert not editor.extend("L2", "end")  # straight up from (60, 10): nothing
+    assert editor.message == "The line's extension meets no other curve, so there is nothing to extend to"
+    assert len(session.pushed) == 2
+
+
+def test_break_splits_a_curve_at_every_crossing_and_refuses_a_curve_that_crosses_nothing():
+    s = Sketch()
+    s.add_circle((0, 0), 10)  # C1
+    s.add_line((-20, 0), (20, 0))  # L1, through it
+    s.add_line((0, -20), (0, 20))  # L2, through it and L1
+    s.add_line((100, 0), (120, 0))  # L3, alone
+    editor, session = make(s)
+    assert editor.break_at(["C1"])
+    arcs = [e for e in editor.sketch.entities.values() if e.type == "arc"]
+    assert "C1" not in editor.sketch.entities and len(arcs) == 4 and editor.message == "Broke this circle into 4 pieces"
+    assert editor.break_at(["L1"])  # at the circle twice and at L2
+    assert len([e for e in editor.sketch.entities.values() if e.type == "line"]) == 3 + 3
+    assert not editor.break_at(["L3"])
+    assert editor.message == "This line crosses no other curve, so there is nowhere to break it" and len(session.pushed) == 2
+
+
+def test_deleting_a_member_of_an_offset_or_pattern_group_removes_the_group_and_a_mirror_copy_only_its_own_symmetry():
+    """U36 (correction B): today's ``remove_entity`` rule, no new code path; the offset and pattern
+    composites (items 5 and 7) are records here, as they are to ``remove_entity``."""
+    s = Sketch()
+    for y in (0, 10, 20, 30):
+        s.add_line((0, y), (10, y))  # L1 to L4
+    s.add_line((50, -10), (50, 40), "construction")  # L5, a mirror line
+    s.add_line((90, 0), (100, 0))  # L6
+    s.add_line((90, 10), (100, 10))  # L7
+    offset = s.add_constraint("offset", ["L1", "L2"], params={"distance": "d1"})
+    pattern = s.add_constraint("pattern", ["L3", "L4"], params={"kind": "rectangular"})
+    mirror_a = s.add_constraint("symmetric", ["L1", "L6", "L5"])
+    mirror_b = s.add_constraint("symmetric", ["L2", "L7", "L5"])
+    removed = s.remove_entity("L2")  # an offset copy
+    assert offset.id in removed and "L1" in s.entities  # the link goes, the source stays as free geometry
+    removed = s.remove_entity("L3")  # a pattern's seed
+    assert pattern.id in removed and "L4" in s.entities  # the copy stays as free geometry
+    assert mirror_b.id not in s.constraints  # it referred to the deleted L2 (the ordinary rule)
+    s.remove_entity("L6")  # a mirror copy: its own symmetry only
+    assert mirror_a.id not in s.constraints and "L1" in s.entities and "L7" in s.entities

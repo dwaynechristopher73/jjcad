@@ -47,6 +47,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | 3-Point Arc | `sketch.arc` | Sketch > Create: a button; Sketch > Create: the 3-Point Arc button's menu; command line alias `A` | 3-Point Arc (§5.4; live bulge U15) | FUSION-REFERENCE §5.4 |
 | Center Point Arc | `sketch.arc.center` | Sketch > Create: the 3-Point Arc button's menu | Center Point Arc (§5.4; the sweep follows the cursor U15) | FUSION-REFERENCE §5.4 |
 | Tangent Arc | `sketch.arc.tangent` | Sketch > Create: the 3-Point Arc button's menu | Tangent Arc (§5.4) | FUSION-REFERENCE §5.4 |
+| Break | `sketch.break` | Sketch > Modify: a button; command line alias `BR` | Modify > Break (§6.4): at the crossings with curves as drawn, Shift-click for several; a broken circle's arcs (U44) | FUSION-REFERENCE §6.4 |
 | Cancel | `sketch.cancel_tool` | marking menu W (left) wedge, a sketch tool running | the W wedge reads Cancel while a command runs (§12) | FUSION-REFERENCE §12 |
 | Center Diameter Circle | `sketch.circle` | Sketch > Create: a button; Sketch > Create: the Center Diameter Circle button's menu; command line alias `C`; key C | Center Diameter Circle, C (§5.3) | FUSION-REFERENCE §5.3 |
 | 2-Point Circle | `sketch.circle.2point` | Sketch > Create: the Center Diameter Circle button's menu | 2-Point Circle (§5.3) | FUSION-REFERENCE §5.3 |
@@ -77,6 +78,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Radius/Diameter | `sketch.dimension.radius_diameter` | marking menu context list, a sketch tool running when `_offers.<locals>.when` | right-click Radius / Diameter before the placement click (§10.1, §14.12) | FUSION-REFERENCE §10.1 |
 | Edit Sketch | `sketch.edit` | no on-screen control | Edit Sketch from the Browser's or the timeline's right-click (§1); double-click on the timeline icon is U2 | FUSION-REFERENCE §1 (double-click: UNCONFIRMED U2) |
 | Ellipse | `sketch.ellipse` | Sketch > Create: a button; command line alias `EL` | Ellipse (§5.6); JJ CAD adds construction half-axis lines (plan departure 6) | FUSION-REFERENCE §5.6 |
+| Extend | `sketch.extend` | Sketch > Modify: a button; command line alias `EX` | Modify > Extend (§6.3): to another curve as drawn or a line's extension (U43), chaining on a second click (U20), the corner and Fix refusals (U45) | FUSION-REFERENCE §6.3 |
 | Finish Sketch | `sketch.finish` | marking menu S (bottom) wedge, a sketch open, no tool running; marking menu S (bottom) wedge, a sketch tool running; the Sketch tab's right end (the finish button, accent colour) | Finish Sketch at the right end of the Sketch tab in the accent colour; the S wedge while a sketch is open (§1, §12; plan 1.2) | FUSION-REFERENCE §1 |
 | Line | `sketch.line` | Sketch > Create: a button; command line alias `L`; key L | Line, L (§5.1) | FUSION-REFERENCE §5.1 |
 | Look At | `sketch.look_at` | no on-screen control | Look At in the Sketch Palette: the camera faces the sketch plane (§2.1) | FUSION-REFERENCE §2.1 |
@@ -105,6 +107,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Explode Text | `sketch.text.explode` | marking menu context list, a sketch open, no tool running when `has_one_text`; marking menu context list, a sketch tool running when `has_one_text` | Explode Text (§5.11); fixed lines and B-splines joined end to end (plan departure 10; backlog P18 built) | FUSION-REFERENCE §5.11 |
 | Normal / Construction | `sketch.toggle_construction` | key X; marking menu context list, a sketch open, no tool running when `_has_entity_selected`; marking menu context list, a sketch tool running when `_has_entity_selected` | Normal / Construction, X (§2.4, §11) | FUSION-REFERENCE §2.4, §11 |
 | Toggle Driven | `sketch.toggle_driven` | marking menu context list, a sketch open, no tool running when `_has_dimension_selected`; marking menu context list, a sketch tool running when `_has_dimension_selected` | Toggle Driven / Toggle Driving on a dimension's right-click (§10.3, §12) | FUSION-REFERENCE §10.3 |
+| Trim | `sketch.trim` | Sketch > Modify: a button; command line alias `TR`; key T | Modify > Trim, T (§6.2, §14.15): the piece to the nearest curves as drawn (chunk 5 decision 7), the cut ends joined (U42), a press-drag stroke; the red highlight is plan departure 39 | FUSION-REFERENCE §6.2 |
 | Box | `solid.box` | no on-screen control | Create > Box (Phase 4); today a registered command with no button, used by the sample document and the tests | PLANNED: Phase 4 |
 | Fillet | `solid.fillet` | no on-screen control | Modify > Fillet (Phase 4); today a registered command with no button, used by the sample document and the tests | PLANNED: Phase 4 |
 | Back | `view.back` | key Ctrl+2 | Back view; Ctrl+2 as above | UNCONFIRMED |
@@ -130,7 +133,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-98 commands: 4 BUILT, 69 FUSION-REFERENCE, 2 PLANNED, 23 UNCONFIRMED.
+101 commands: 4 BUILT, 72 FUSION-REFERENCE, 2 PLANNED, 23 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

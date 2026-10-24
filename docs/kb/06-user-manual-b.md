@@ -425,8 +425,11 @@ The aliases (any case):
 | `D` | Sketch Dimension | `sketch.dimension` |
 | `L` | Line | `sketch.line` |
 | `T` | Text | `sketch.text` |
+| `BR` | Break | `sketch.break` |
 | `EL` | Ellipse | `sketch.ellipse` |
+| `EX` | Extend | `sketch.extend` |
 | `PO` | Point | `sketch.point` |
+| `TR` | Trim | `sketch.trim` |
 | `POL` | Circumscribed Polygon | `sketch.polygon` |
 | `REC` | 2-Point Rectangle | `sketch.rectangle` |
 | `SPL` | Fit Point Spline | `sketch.spline` |

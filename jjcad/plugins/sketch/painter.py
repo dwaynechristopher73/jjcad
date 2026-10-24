@@ -358,6 +358,10 @@ class SketchPainter:
                 self._draw_polyline(painter, plane, spec_of(item[1]).sample(item[1]))
             elif kind == "polyline":
                 self._draw_polyline(painter, plane, item[1])
+            elif kind == "highlight":  # a curve piece Trim would remove or Extend would add (chunk 5 item 3; departure 39)
+                painter.setPen(QPen(QColor(*theme.SKETCH_TRIM_HIGHLIGHT), theme.SKETCH_HOVER_WIDTH))
+                self._draw_polyline(painter, plane, spec_of(item[1]).sample(item[1]))
+                painter.setPen(QPen(colour, 1.5))
             elif kind == "point":
                 p = self.to_screen(plane, *item[1])
                 painter.drawEllipse(p, 2.5, 2.5)
