@@ -40,7 +40,7 @@ from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 FILE_EXTENSION = ".jjcad"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -159,6 +159,19 @@ def migrate_v5_to_v6(manifest: dict[str, Any], history: dict[str, Any]) -> tuple
 
 
 MIGRATIONS[5] = migrate_v5_to_v6
+
+
+def migrate_v6_to_v7(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 7 (Phase 2 chunk 5 item 5): a sketch dimension may refer to an
+    offset link by its constraint ID (the offset distance is a ``distance``
+    dimension on the link, reference 6.5), where every reference was an
+    entity, a point, an axis or the origin before. An older reader refuses
+    such a file as a dangling reference, which is why the version moves; a
+    version 6 file has no such dimension, so nothing in it changes."""
+    return manifest, history
+
+
+MIGRATIONS[6] = migrate_v6_to_v7
 
 
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

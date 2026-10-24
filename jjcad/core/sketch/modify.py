@@ -290,8 +290,7 @@ def _reattach(sketch: Sketch, original: Entity, pieces: list[Entity], point_map:
         elif c.type in FIRST_PIECE and isinstance(pieces[0], EllipseArc):
             c.refs = [pieces[0].id if r == oid else remap(r) for r in c.refs]
             continue
-        del sketch.constraints[cid]
-        removed.append(cid)
+        removed += sketch.drop_constraint(cid)  # an offset link's dimension goes with it
     for did, d in list(sketch.dimensions.items()):
         if not any(sketch.entity_of(r) == oid for r in d.refs):
             continue

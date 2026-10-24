@@ -131,3 +131,31 @@ def test_arc_geometry_helpers():
         Sketch().add_circle((0, 0), 0)
     with pytest.raises(SketchError, match="non-zero sweep"):
         Sketch().add_arc((0, 0), 5, 1.0, 1.0)
+
+
+def test_a_dimension_may_refer_to_an_offset_link_and_goes_with_it():
+    """Schema 7 (chunk 5 item 5; reference 6.5): the offset distance is a ``distance`` dimension on the offset
+    link (a constraint ID, the only constraint a dimension may name). Deleting the link takes the dimension (the
+    copy is free geometry); deleting a source or copy curve takes the link and the dimension (U36); deleting the
+    dimension alone keeps the link; nothing else may be named."""
+    s = Sketch()
+    s.add_line((0, 0), (40, 0))
+    s.add_line((0, -5), (40, -5))
+    link = s.add_constraint("offset", ["L1", "L2"], params={"sources": 1, "of": [0], "side": 1, "distance": 5.0})
+    d = s.add_dimension("distance", [link.id], 5.0)
+    s.validate()
+    with pytest.raises(SketchError, match="not in the sketch"):
+        s.add_dimension("distance", ["K99"], 5.0)
+    joint = s.add_constraint("horizontal", ["L1"])
+    with pytest.raises(SketchError, match="not in the sketch"):
+        s.add_dimension("distance", [joint.id], 5.0)  # only an offset link may be named
+    s.remove_constraint(d.id)
+    assert link.id in s.constraints and d.id not in s.dimensions  # the dimension alone: the link stays
+    d = s.add_dimension("distance", [link.id], 5.0)
+    s.remove_constraint(link.id)
+    assert link.id not in s.constraints and d.id not in s.dimensions  # the badge: the dimension goes with it
+    link = s.add_constraint("offset", ["L1", "L2"], params={"sources": 1, "of": [0], "side": 1, "distance": 5.0})
+    d = s.add_dimension("distance", [link.id], 5.0)
+    removed = s.remove_entity("L2")
+    assert link.id in removed and d.id in removed and d.id not in s.dimensions and "L1" in s.entities
+    s.validate()

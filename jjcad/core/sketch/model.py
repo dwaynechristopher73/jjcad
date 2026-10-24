@@ -565,11 +565,24 @@ class Sketch:
             raise SketchError(f"{entity_id} is not in the sketch")
         removed = [entity_id]
         del self.entities[entity_id]
-        for table in (self.constraints, self.dimensions):
-            for cid, item in list(table.items()):
-                if any(self.entity_of(ref) == entity_id for ref in item.refs):
-                    del table[cid]
-                    removed.append(cid)
+        for cid, item in list(self.constraints.items()):
+            if any(self.entity_of(ref) == entity_id for ref in item.refs):
+                removed += self.drop_constraint(cid)  # an offset link takes its dimension with it (U36)
+        for did, item in list(self.dimensions.items()):
+            if did in self.dimensions and any(self.entity_of(ref) == entity_id for ref in item.refs):
+                del self.dimensions[did]
+                removed.append(did)
+        return removed
+
+    def drop_constraint(self, constraint_id: str) -> list[str]:
+        """Remove a constraint and every dimension that refers to it (the offset distance on an offset link,
+        reference 6.5: delete the badge and the dimension goes too). Returns the IDs removed."""
+        removed = [constraint_id]
+        del self.constraints[constraint_id]
+        for did, dimension in list(self.dimensions.items()):
+            if constraint_id in dimension.refs:
+                del self.dimensions[did]
+                removed.append(did)
         return removed
 
     # -- the modify operations (chunk 5 item 2; core.sketch.modify says what survives) ------------
@@ -616,7 +629,7 @@ class Sketch:
 
     def remove_constraint(self, constraint_id: str) -> None:
         if constraint_id in self.constraints:
-            del self.constraints[constraint_id]
+            self.drop_constraint(constraint_id)
         elif constraint_id in self.dimensions:
             del self.dimensions[constraint_id]
         else:
@@ -682,6 +695,8 @@ class Sketch:
         for ref in refs:
             if self.is_axis(ref) or self.is_origin(ref):
                 continue
+            if ref in self.constraints and self.constraints[ref].type == "offset":
+                continue  # the offset distance names its link (schema 7; the only constraint a dimension may name)
             entity_id, sep, role = ref.partition(".")
             entity = self.entities.get(entity_id)
             if entity is None:

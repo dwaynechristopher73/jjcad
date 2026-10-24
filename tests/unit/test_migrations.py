@@ -57,9 +57,9 @@ def test_migration_chain_opens_older_sample(registry, tmp_path, monkeypatch):
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def test_schema_is_6():
-    assert fileformat.SCHEMA_VERSION == 6
-    assert {1, 2, 3, 4, 5} <= set(fileformat.MIGRATIONS)
+def test_schema_is_7():
+    assert fileformat.SCHEMA_VERSION == 7
+    assert {1, 2, 3, 4, 5, 6} <= set(fileformat.MIGRATIONS)
 
 
 def test_v1_box_sample_opens_and_regenerates_the_same_box(registry):
@@ -96,7 +96,7 @@ def test_v1_to_v2_renumbers_dimension_ids_that_clash_across_sketches():
         ],
     }
     manifest, migrated = fileformat.migrate({"schema_version": 1}, history)
-    assert manifest["schema_version"] == 6  # the chain runs on to schema 6 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params)
+    assert manifest["schema_version"] == 7  # the chain runs on to schema 7 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params and the offset dimension's reference)
     assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}} and migrated["parameter_order"] == ["L"]
     first, second = migrated["features"]
     assert [d["id"] for d in first["params"]["dimensions"]] == ["d1"]
@@ -311,3 +311,36 @@ def test_schema_6_keeps_a_constraints_params_through_a_round_trip(registry, tmp_
     again = fileformat.load(path)
     assert again.features[0].params["constraints"][0]["params"] == {"note": "kept", "counts": [3, 2]}
     assert again.sketches["Sketch1"].sketch.constraints["K1"].params == {"note": "kept", "counts": [3, 2]}
+
+
+def test_v6_sketch_sample_opens_through_the_migration_with_its_elliptical_arcs(registry):
+    """``tests/data/sketch_v6.jjcad`` was written by the schema 6 code at f6923d7
+    (``make_sketch_v6.py`` run before the bump, ``jjcad`` imported from the repository);
+    schema 7 (chunk 5 item 5: a dimension may refer to an offset link) reads it through
+    ``migrate_v6_to_v7`` unchanged: the same entities, the two elliptical arcs among them,
+    the same constraints, nothing referring to a constraint."""
+    import sys
+
+    from jjcad.core.document import Document
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    _sketch_registry(registry)
+    with zipfile.ZipFile(DATA / "sketch_v6.jjcad") as zf:
+        assert json.loads(zf.read("manifest.json"))["schema_version"] == 6
+    doc = fileformat.load(DATA / "sketch_v6.jjcad")
+    result = doc.sketches["Sketch1"]
+    assert result.report.label("Sketch1") == "Sketch1: 40 degrees of freedom"  # as written by the schema 6 code
+    sys.path.insert(0, str(DATA))
+    try:
+        from make_sketch_v6 import build_sketch
+    finally:
+        sys.path.remove(str(DATA))
+    fresh = Document()
+    fresh.parameters["width"] = 40.0
+    fresh.features.append(SketchFeature("Sketch1", build_sketch().to_params()))
+    fresh.note_dimension_ids()
+    fresh.regenerate()
+    loaded, made = doc.features[-1].params, fresh.features[-1].params
+    assert loaded["entities"] == made["entities"] and loaded["constraints"] == made["constraints"]
+    assert [e["type"] for e in loaded["entities"]].count("ellipse_arc") == 2
+    assert all(ref in result.sketch.entities or "." in ref or ref == "origin" for d in result.sketch.dimensions.values() for ref in d.refs)

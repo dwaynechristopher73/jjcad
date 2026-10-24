@@ -42,7 +42,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/commands.py` | 406 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 263 | Document model: an ordered, replayable feature history. |
 | `jjcad/core/expressions.py` | 563 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
-| `jjcad/core/fileformat.py` | 281 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
+| `jjcad/core/fileformat.py` | 294 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/importers.py` | 205 | Importing geometry from outside files, in a subprocess. |
 | `jjcad/core/logging_setup.py` | 116 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 236 | Stable element naming. |
@@ -66,8 +66,8 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/sketch/entity_types.py` | 282 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 545 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/hittest.py` | 175 | Picking, snapping and box selection on the projected 2D geometry (no Qt). |
-| `jjcad/core/sketch/model.py` | 769 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
-| `jjcad/core/sketch/modify.py` | 744 | Split, trim and extend a sketch curve, re-attaching what can survive (Phase 2 chunk 5 item 2; no Qt), and round a corner with a fillet (item 4, the last section). ``Sketch.split_entity``, ``Sketch.trim_entity`` and ``Sketch.extend_entity`` call these; Break, Trim, Extend (item 3) and Fillet (item 4) are the tools on top. The geometry is ``core.sketch.geometry2d``'s. |
+| `jjcad/core/sketch/model.py` | 784 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
+| `jjcad/core/sketch/modify.py` | 743 | Split, trim and extend a sketch curve, re-attaching what can survive (Phase 2 chunk 5 item 2; no Qt), and round a corner with a fillet (item 4, the last section). ``Sketch.split_entity``, ``Sketch.trim_entity`` and ``Sketch.extend_entity`` call these; Break, Trim, Extend (item 3) and Fillet (item 4) are the tools on top. The geometry is ``core.sketch.geometry2d``'s. |
 | `jjcad/core/sketch/profiles.py` | 518 | The 3D side of a sketch: its plane, its OCCT edges, closed profiles and stable element names. |
 | `jjcad/core/sketch/regions.py` | 794 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
 | `jjcad/core/sketch/snaps.py` | 539 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
@@ -145,7 +145,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-114 modules, 30801 lines.
+114 modules, 30828 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -261,7 +261,7 @@ Rule 6. A `.jjcad` file is a ZIP (`jjcad/core/fileformat.py:3-8`):
 Saving is deterministic (fixed ZIP times and sorted JSON keys, lines 14-15, 45, 172-180), so an unchanged document saves to the same bytes, and atomic (a `.tmp` file beside the target, then `os.replace`, lines 216-223). A file newer than the build is refused in plain English; an older one is migrated step by step (`migrate`, lines 149-164).
 
 <!-- kb:generated start:schema -->
-`SCHEMA_VERSION` = 6 (`jjcad/core/fileformat.py`).
+`SCHEMA_VERSION` = 7 (`jjcad/core/fileformat.py`).
 
 | Migration | Function | Where | What it does |
 |---|---|---|---|
@@ -270,6 +270,7 @@ Saving is deterministic (fixed ZIP times and sorted JSON keys, lines 14-15, 45, 
 | 3 to 4 | `migrate_v3_to_v4` | `jjcad/core/fileformat.py:122` | Schema 4 (Phase 2 chunk 4 item 3): sketches may hold ellipses, fit-point splines, control-point B-splines and text; composite constraints (``polygon``, ``slot_arc``) and the internal ellipse axis constraints; the ``sweep`` dimension; and a dimension's ``name`` when it has been renamed. All are additions an older reader would refuse, which is why the version moves; a version 3 file holds none of them, so nothing in it changes. |
 | 4 to 5 | `migrate_v4_to_v5` | `jjcad/core/fileformat.py:136` | Schema 5 (Phase 2 chunk 4 session 4g, fix 6): a sketch's constraints and dimensions may refer to the sketch origin (``origin``), the fixed point a click or a typed point on it joins. An older reader would refuse the reference, which is why the version moves; a version 4 file has none, and its points that lie on the origin stay joined to nothing new, so nothing in it changes. |
 | 5 to 6 | `migrate_v5_to_v6` | `jjcad/core/fileformat.py:149` | Schema 6 (Phase 2 chunk 5 item 2): a sketch constraint may carry ``params``, a dict of settings for the chunk 5 composites (a pattern's counts and spacing, an offset's side), written only when not empty; and a sketch may hold elliptical arcs (``ellipse_arc``, what Trim and Break leave of an ellipse). An older reader would drop the one and refuse the other, which is why the version moves; a version 5 file has neither, and every constraint in it reads with empty ``params``, so nothing in it changes. |
+| 6 to 7 | `migrate_v6_to_v7` | `jjcad/core/fileformat.py:164` | Schema 7 (Phase 2 chunk 5 item 5): a sketch dimension may refer to an offset link by its constraint ID (the offset distance is a ``distance`` dimension on the link, reference 6.5), where every reference was an entity, a point, an axis or the origin before. An older reader refuses such a file as a dangling reference, which is why the version moves; a version 6 file has no such dimension, so nothing in it changes. |
 <!-- kb:generated end:schema -->
 
 Each schema change has a test that opens an older sample file (`tests/unit/test_migrations.py`); the samples in `tests/data/` (`box_v1.jjcad`, `params_v2.jjcad`, `sketch_v3.jjcad`, `sketch_v4.jjcad`) are written by the `make_*.py` scripts beside them, each run at the commit whose code had that schema ([05-scripts-and-tools.md](05-scripts-and-tools.md)). Other files the app keeps have their own schema numbers, separate from the project file's: `preferences.json` (schema 1, `jjcad/core/preferences.py:27-33`) and `layout.json` (schema 1, `jjcad/ui/layout_store.py`).
