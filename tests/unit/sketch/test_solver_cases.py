@@ -1,5 +1,6 @@
 """Table-driven solver cases (Phase 2 chunk 1: cases 1 to 32; chunk 2: 33 to 70; chunk 3: 71 to 100, dimensions;
-chunk 4: 101 to 140, the ellipse, the fit-point spline, the B-spline, text, the composites and the sweep).
+chunk 4: 101 to 140, the ellipse, the fit-point spline, the B-spline, text, the composites and the sweep; chunk 5:
+141 to 150, the shapes Break, Trim and Extend leave).
 
 Each ``cases/NN_name.json`` holds entities, constraints and what to expect:
 the solve status, the degrees of freedom, the conflicting and redundant
@@ -55,6 +56,8 @@ def load_case(backend, case: dict) -> None:
             backend.add_arc(entity["id"], tuple(entity["center"]), entity["radius"], entity["start_angle"], entity["end_angle"])
         elif kind == "ellipse":
             backend.add_ellipse(entity["id"], tuple(entity["center"]), entity["major"], entity["minor"], entity.get("angle", 0.0))
+        elif kind == "ellipse_arc":
+            backend.add_ellipse_arc(entity["id"], tuple(entity["center"]), entity["major"], entity["minor"], entity.get("angle", 0.0), entity["start_param"], entity["end_param"])
         elif kind == "spline":
             backend.add_spline(entity["id"], [tuple(p) for p in entity["fit"]], entity["params"], entity["knots"], entity["mults"], [tuple(p) for p in entity["poles"]], entity["degree"], entity.get("closed", False))
         elif kind == "bspline":
@@ -293,13 +296,14 @@ def test_set_splitting_probe_matches_the_per_parameter_probe(path: Path):
     fast, complete = backend._probe_constrained(result.dof, budget_s=10.0)
     slow = backend._probe_constrained_per_param(result.dof)
     assert complete
-    arcs = {e["id"] for e in case["entities"] if e["type"] == "arc"}
+    arcs = {e["id"] for e in case["entities"] if e["type"] in ("arc", "ellipse_arc")}
     for entity_id in backend.entity_ids():
         assert fast[entity_id] is slow[entity_id], (entity_id, fast, slow)
         for ref in backend._curve_points(entity_id):
             if entity_id in arcs and not ref.endswith(".center"):
-                # an arc's start and end follow its centre, radius and angles (the arc rules); the
-                # chunk 1 probe never fixed those points and read them as determined on a free arc
+                # an arc's start and end follow its centre, radius and angles (the arc rules; an elliptical
+                # arc's, its arc-of-ellipse rules, chunk 5); the chunk 1 probe never fixed those points and
+                # read them as determined on a free arc
                 assert fast[ref] is fast[entity_id] or fast[ref] is True, (ref, fast)
                 continue
             assert fast[ref] is slow[ref], (ref, fast, slow)

@@ -572,6 +572,25 @@ class Sketch:
                     removed.append(cid)
         return removed
 
+    # -- the modify operations (chunk 5 item 2; core.sketch.modify says what survives) ------------
+    def split_entity(self, entity_id: str, points: list[tuple[float, float]]):
+        """Split a curve at points on it (Break); returns the pieces and the constraints and dimensions removed."""
+        from jjcad.core.sketch.modify import split_entity
+
+        return split_entity(self, entity_id, points)
+
+    def trim_entity(self, entity_id: str, below: tuple[float, float] | None, above: tuple[float, float] | None):
+        """Remove the piece from ``below`` to ``above`` (None: to that end), or the whole curve with nothing to trim to (Trim)."""
+        from jjcad.core.sketch.modify import trim_entity
+
+        return trim_entity(self, entity_id, below, above)
+
+    def extend_entity(self, entity_id: str, role: str, point: tuple[float, float]):
+        """Move a free end of a line, an arc or an elliptical arc along the curve as extended to ``point`` (Extend)."""
+        from jjcad.core.sketch.modify import extend_entity
+
+        return extend_entity(self, entity_id, role, point)
+
     # -- constraints and dimensions ------------------------------------------
     def add_constraint(self, type: str, refs: list[str], badge: bool = True, params: dict[str, Any] | None = None) -> Constraint:
         constraint = Constraint(self.new_id("constraint"), type, list(refs), badge, dict(params or {}))

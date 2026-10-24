@@ -1,0 +1,64 @@
+{
+ "name": "150_extended_line_keeps_its_horizontal",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    50.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    50.0,
+    -10.0
+   ],
+   "end": [
+    50.0,
+    10.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "fix",
+   "refs": [
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "fix",
+   "refs": [
+    "L2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 1,
+  "points": {
+   "L1.end": [
+    50.0,
+    0.0
+   ]
+  }
+ }
+}

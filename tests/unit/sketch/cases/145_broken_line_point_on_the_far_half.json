@@ -1,0 +1,68 @@
+{
+ "name": "145_broken_line_point_on_the_far_half",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    20.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    20.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    0.0
+   ]
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "linetype": "construction",
+   "at": [
+    30.0,
+    0.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "P1",
+    "L2"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L2.start"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 7,
+  "points": {
+   "P1": [
+    30.0,
+    0.0
+   ]
+  }
+ }
+}

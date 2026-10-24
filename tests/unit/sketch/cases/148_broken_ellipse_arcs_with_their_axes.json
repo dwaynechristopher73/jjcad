@@ -1,0 +1,113 @@
+{
+ "name": "148_broken_ellipse_arcs_with_their_axes",
+ "entities": [
+  {
+   "id": "EA1",
+   "type": "ellipse_arc",
+   "linetype": "normal",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "major": 30.0,
+   "minor": 15.0,
+   "angle": 0.5235987755982988,
+   "start_param": 0.0,
+   "end_param": 1.5707963267948966
+  },
+  {
+   "id": "EA2",
+   "type": "ellipse_arc",
+   "linetype": "normal",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "major": 30.0,
+   "minor": 15.0,
+   "angle": 0.5235987755982988,
+   "start_param": 1.5707963267948966,
+   "end_param": 6.283185307179586
+  },
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "construction",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    25.98076211353316,
+    14.999999999999998
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "construction",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    -7.499999999999999,
+    12.99038105676658
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.start",
+    "EA1.center"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.start",
+    "EA1.center"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "ellipse_major",
+   "refs": [
+    "EA1",
+    "L1.end"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "ellipse_minor",
+   "refs": [
+    "EA1",
+    "L2.end"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "coincident",
+   "refs": [
+    "EA1.end",
+    "EA2.start"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "coincident",
+   "refs": [
+    "EA2.end",
+    "EA1.start"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 10
+ }
+}

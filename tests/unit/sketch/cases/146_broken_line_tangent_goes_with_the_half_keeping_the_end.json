@@ -1,0 +1,73 @@
+{
+ "name": "146_broken_line_tangent_goes_with_the_half_keeping_the_end",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    20.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    20.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    0.0
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    40.0,
+    10.0
+   ],
+   "radius": 10.0,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 0.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "A1.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "tangent",
+   "refs": [
+    "L2",
+    "A1"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L2.start"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 8
+ }
+}

@@ -1,0 +1,141 @@
+{
+ "name": "142_trimmed_rectangle_keeps_its_horizontal_and_vertical_constraints",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    30.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    40.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    20.0
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    40.0,
+    20.0
+   ],
+   "end": [
+    0.0,
+    20.0
+   ]
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    20.0
+   ],
+   "end": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L5",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    30.0,
+    -10.0
+   ],
+   "end": [
+    30.0,
+    30.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "L4.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "L4.end",
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "vertical",
+   "refs": [
+    "L2"
+   ]
+  },
+  {
+   "id": "K7",
+   "type": "horizontal",
+   "refs": [
+    "L3"
+   ]
+  },
+  {
+   "id": "K8",
+   "type": "vertical",
+   "refs": [
+    "L4"
+   ]
+  },
+  {
+   "id": "K9",
+   "type": "fix",
+   "refs": [
+    "L5"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "points": {
+   "L1.end": [
+    30.0,
+    0.0
+   ]
+  }
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "name": "149_trimmed_circle_leaves_one_arc_still_concentric",
+ "entities": [
+  {
+   "id": "A2",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 10.0,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 6.283185307179586
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 20.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "C2"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "concentric",
+   "refs": [
+    "A2",
+    "C2"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 3,
+  "points": {
+   "A2.center": [
+    0.0,
+    0.0
+   ]
+  }
+ }
+}

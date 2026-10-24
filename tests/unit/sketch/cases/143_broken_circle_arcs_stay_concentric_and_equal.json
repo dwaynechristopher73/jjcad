@@ -1,0 +1,80 @@
+{
+ "name": "143_broken_circle_arcs_stay_concentric_and_equal",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 10.0,
+   "start_angle": 1.0471975511965976,
+   "end_angle": 4.1887902047863905
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    0.0,
+    0.0
+   ],
+   "radius": 10.0,
+   "start_angle": 4.1887902047863905,
+   "end_angle": 7.330382858376184
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "A1.center"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "A1.end",
+    "A2.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "A2.end",
+    "A1.start"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "diameter",
+   "refs": [
+    "A1"
+   ],
+   "value": 20.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 3,
+  "points": {
+   "A2.center": [
+    0.0,
+    0.0
+   ],
+   "A1.center": [
+    0.0,
+    0.0
+   ]
+  },
+  "radius": {
+   "A1": 10.0,
+   "A2": 10.0
+  }
+ }
+}
