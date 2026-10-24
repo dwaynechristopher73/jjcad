@@ -34,6 +34,7 @@ Every script below exists in the repo at `main @ 55ad577` (2026-10-23); each cla
 | `tools/spikes/sketch_dimension_paint.py` | 192 | Chunk 3 spike: what does it cost to paint dimension labels (text, two arrow heads, two extension lines and a dimension line each) in the canvas overlay on every frame? |
 | `tools/spikes/sketch_dimensions.py` | 433 | Chunk 3 spike: PlaneGCS forms for every dimension type, and how the diagnosis tells an over-constraining dimension (to be created driven after a warning) from a conflicting geometric constraint (refused). |
 | `tools/spikes/sketch_drag.py` | 266 | Chunk 2 spike (docs/PHASE2-PLAN.md, chunk 2 scope): how should direct drag drive PlaneGCS so that the dragged point stays under the cursor? |
+| `tools/spikes/sketch_fillet.py` | 379 | Chunk 5 spike H: the sketch Fillet's geometry and what the solver makes of it, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) H). |
 | `tools/spikes/sketch_fixed_constants.py` | 273 | Chunk 4 session 3d spike: fixed geometry held as solver constants. |
 | `tools/spikes/sketch_hittest.py` | 104 | Chunk 2 spike (docs/PHASE2-PLAN.md 2.3, risk "Python hit testing on large sketches"): how long do the pure-Python hit test, point snap and a box test take on a 400-entity sketch? |
 | `tools/spikes/sketch_offset.py` | 723 | Chunk 5 spike F: the sketch Offset's geometry, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) F). |
