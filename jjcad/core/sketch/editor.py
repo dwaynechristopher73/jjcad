@@ -467,7 +467,8 @@ class SketchEditor:
 
     def extend(self, entity_id: str, role: str) -> bool:
         """Extend (reference 6.3): the end ``role`` goes on to the nearest crossing with another curve as drawn or a
-        line's extension (decision 7) and is joined there (decision 6); a second Extend goes on to the next (U20)."""
+        line's extension (decision 7) and is joined there (decision 6); a second Extend goes on to the next (U20).
+        The point-on-curve coincidents the end had are replaced, and the message names them (decision 11)."""
         from jjcad.core.sketch import modify
         from jjcad.core.sketch.geometry2d import CrossingCache
 
@@ -477,9 +478,11 @@ class SketchEditor:
             plan = modify.plan_extend(sketch, CrossingCache(sketch), entity_id, entity.points().get(role, (0.0, 0.0)))
             if plan.refusal:
                 raise SketchError(plan.refusal)
-            removed = modify.extend_entity(sketch, entity_id, role, plan.target.point).removed
+            result = modify.extend_entity(sketch, entity_id, role, plan.target.point)
             text = f"Extended {describe_entities(before, [entity_id], [entity_id])} to {describe_entities(before, [plan.target.other], [entity_id])}"
-            words = self._removed_words(before, removed)
+            if result.replaced:
+                text += f"; replaced {describe_constraints(before, list(result.replaced), [entity_id], self._length)}"
+            words = self._removed_words(before, result.removed)
             return f"{text}; removed {words}" if words else text
 
         return self._modify("Extend", change)

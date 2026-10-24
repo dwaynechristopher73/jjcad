@@ -1,5 +1,5 @@
 """Phase 2 chunk 5 item 3 on the real window: Trim (T), Extend and Break
-(reference 6.2 to 6.4, 14.15; decisions 6 to 9 of 2026-10-24; departure 39,
+(reference 6.2 to 6.4, 14.15; decisions 6 to 10 of 2026-10-24; departure 39,
 the trim highlight in the theme's conflict red). QTest presses, moves,
 releases and key clicks on the canvas and the Modify panel's buttons
 (scrolled into view by real clicks on the row's scroll bar on a small
@@ -131,6 +131,33 @@ def test_extend_previews_the_extension_and_a_click_reaches_the_crossing(window, 
         assert has_colour_near(image, ratio, at(canvas, session, x, 2.5), is_sketch_blue, 2), x
     assert ed.sketch.entities["L1"].end == (20.0, 2.5) or math.dist(ed.sketch.entities["L1"].end, (20, 2.5)) < 1e-6
     assert ed.tool_id == "extend"
+
+
+def test_a_trimmed_end_shows_the_coincident_badge_where_a_user_made_one_shows_it(window, canvas, session, qtbot):
+    """Decision 10 of 2026-10-24 (U42, U46): the join Trim leaves at the cut end is an ordinary point-on-curve
+    coincident, so its badge's pixels sit where a user-made one's sit for the same shape (reference 9.2)."""
+    from tests.ui.sketch.test_sketch_chunk2_badges import badge_centre, is_badge_grey
+
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    add_lines(ed, [((-40, 2.5), (-5, 2.5)), ((-30, -7.5), (-10, 12.5)),  # L1 crossing the slanted L2 at (-20, 2.5)
+                   ((5, 2.5), (20, 2.5)), ((10, -7.5), (30, 12.5))])  # L3 ending on the slanted L4 at (20, 2.5)
+    user = ed.sketch.add_constraint("coincident", ["L3.end", "L4"]).id  # the user's point-on-curve coincident
+    ed.commit("Test coincident")
+    move_to(canvas, at(canvas, session, -30, 30))
+    settle(qtbot, canvas, 3)
+    offset = badge_centre(window, user) - at(canvas, session, 20, 2.5)  # where the user's badge sits from its point
+    where = at(canvas, session, -20, 2.5) + offset  # the same place from the cut end to be
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, badge_centre(window, user), is_badge_grey, radius=7)
+    assert not has_colour_near(image, ratio, where, is_badge_grey, radius=7)  # nothing there before the trim
+    key(qtbot, window, Qt.Key.Key_T)
+    click(qtbot, canvas, at(canvas, session, -12.5, 2.5))  # L1's piece right of L2
+    move_to(canvas, at(canvas, session, -30, 30))  # off every curve: no highlight
+    settle(qtbot, canvas, 3)
+    assert ed.sketch.entities["L1"].end == (-20.0, 2.5) or math.dist(ed.sketch.entities["L1"].end, (-20, 2.5)) < 1e-6
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, where, is_badge_grey, radius=7), "no coincident badge at the trimmed end"
+    assert has_colour_near(image, ratio, badge_centre(window, user), is_badge_grey, radius=7)
 
 
 def test_break_on_a_crossed_circle_shows_the_split_points_and_gives_two_arcs(window, canvas, session, qtbot):

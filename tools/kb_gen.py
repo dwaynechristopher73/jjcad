@@ -163,9 +163,9 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "sketch.toggle_driven": ("Toggle Driven / Toggle Driving on a dimension's right-click (§10.3, §12)", "FUSION-REFERENCE §10.3"),
     "parameters.change": ("Modify > Change Parameters (§10.5); Favorites, search, sort and CSV are backlog P12", "FUSION-REFERENCE §10.5"),
     # sketch: modify tools (chunk 5; §6)
-    "sketch.trim": ("Modify > Trim, T (§6.2, §14.15): the piece to the nearest curves as drawn (chunk 5 decision 7), the cut ends joined (U42), a press-drag stroke; the red highlight is plan departure 39", "FUSION-REFERENCE §6.2"),
-    "sketch.extend": ("Modify > Extend (§6.3): to another curve as drawn or a line's extension (U43), chaining on a second click (U20), the corner and Fix refusals (U45)", "FUSION-REFERENCE §6.3"),
-    "sketch.break": ("Modify > Break (§6.4): at the crossings with curves as drawn, Shift-click for several; a broken circle's arcs (U44)", "FUSION-REFERENCE §6.4"),
+    "sketch.trim": ("Modify > Trim, T (§6.2, §14.15): the piece to the nearest curves as drawn (chunk 5 decision 7), the cut ends joined by a point-on-curve coincident with its badge (U42, U46), a press-drag stroke; the red highlight is plan departure 39", "FUSION-REFERENCE §6.2"),
+    "sketch.extend": ("Modify > Extend (§6.3): to another curve as drawn or a line's extension (U43), chaining on a second click (U20), an end joined point-to-point or on a fixed curve refused, a point-on-curve hold replaced (U45, chunk 5 decision 11)", "FUSION-REFERENCE §6.3"),
+    "sketch.break": ("Modify > Break (§6.4): at the crossings with curves as drawn, Shift-click for several, broken by the next click or Enter (U47); a broken circle's arcs (U44)", "FUSION-REFERENCE §6.4"),
     # sketch: constraints (§9.2 table; no default keys §11)
     "sketch.constraint.horizontal_vertical": ("Horizontal/Vertical, one tool, the nearer axis (§9.2, §14.10)", "FUSION-REFERENCE §9.2"),
     "sketch.constraint.coincident": ("Coincident (§9.2)", "FUSION-REFERENCE §9.2"),

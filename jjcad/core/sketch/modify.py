@@ -38,16 +38,19 @@ sweep is removed (it would pull the end back). Every operation returns the
 IDs of the constraints and dimensions it removed, for the message that
 names them (§6.2, departure 41).
 
-Decisions 6 and 9 of 2026-10-24 (STATUS.md, chunk 5, "Decisions 6 to 9"):
-a trimmed or extended end is joined to the curve it stopped at by a
-badge-less point-on-curve coincident (the Fusion API creates constraints by
-default; U42), a point held on the doomed piece at a cut goes to the piece
-that keeps that cut; Extend refuses an end joined to another curve's end (a
-corner) and any end of a fixed curve (U45), and an end whose only join is
-an earlier Trim's or Extend's is extended with that join replaced by one to
-the new curve (U20's chaining). Which crossings count (decision 7: Trim and
-Break at curves as drawn, Extend also at a line's infinite extension) is
-the callers' choice, ``geometry2d.CrossingCache``'s.
+Decisions 6, 10 and 11 of 2026-10-24 (STATUS.md, chunk 5, "Decisions 6 to
+9" and "Decisions 10 to 12"): a trimmed or extended end is joined to the
+curve it stopped at by an ordinary point-on-curve coincident, drawn with
+its badge like one the user makes (the Fusion API creates constraints by
+default; U42, U46), a point held on the doomed piece at a cut goes to the
+piece that keeps that cut; Extend has one rule with no "who made it": an
+end joined point-to-point to anything (another curve's end, a point, a
+centre, the origin) and any end of a fixed curve are refused, and an end
+held only by point-on-curve coincidents is extended with each of them
+replaced by one to the new curve (U20's chaining, U45), returned for the
+message. Which crossings count (decision 7: Trim and Break at curves as
+drawn, Extend also at a line's infinite extension) is the callers' choice,
+``geometry2d.CrossingCache``'s.
 """
 
 from __future__ import annotations
@@ -67,6 +70,7 @@ FIRST_PIECE_DIMENSIONS = ("radius", "diameter", "distance", "distance_x", "dista
 class ModifyResult(NamedTuple):
     pieces: list[str]  # the curves that stand for the original, in its order; empty when it was deleted
     removed: list[str]  # the constraints and dimensions removed (for the message)
+    replaced: tuple[str, ...] = ()  # Extend: the point-on-curve coincidents at the end, replaced by one to the new curve (decision 11)
 
 
 def _ends(entity: Entity) -> tuple[str, str]:
@@ -144,9 +148,10 @@ def _curve_through(sketch: Sketch, xy: tuple[float, float], skip: set[str], line
     return None
 
 
-def is_join(sketch: Sketch, constraint: Constraint) -> bool:
-    """The badge-less point-on-curve coincident a Trim or an Extend leaves at an end (decision 6)."""
-    return (constraint.type == "coincident" and not constraint.badge and len(constraint.refs) == 2
+def is_point_on_curve(sketch: Sketch, constraint: Constraint) -> bool:
+    """A coincident holding a point on a curve (drawn with its badge, reference 9.2), not a point-to-point join;
+    whoever made it, the user, a snap, Trim or Extend (decisions 10 and 11)."""
+    return (constraint.type == "coincident" and len(constraint.refs) == 2
             and sum(sketch.is_point_ref(r) for r in constraint.refs) == 1)
 
 
@@ -159,7 +164,7 @@ def _curve_end(sketch: Sketch, ref: str) -> bool:
 
 def _join(sketch: Sketch, ref: str, curve_id: str | None) -> None:
     if curve_id is not None:
-        sketch.add_constraint("coincident", [ref, curve_id], badge=False)
+        sketch.add_constraint("coincident", [ref, curve_id])  # an ordinary point-on-curve coincident, its badge shown (decision 10)
 
 
 def _shared_ends(sketch: Sketch, entity: Entity) -> dict[str, set[str]]:
@@ -351,17 +356,18 @@ def trim_entity(sketch: Sketch, entity_id: str, below: tuple[float, float] | Non
 
 
 def extend_refusal(sketch: Sketch, entity_id: str, role: str) -> str:
-    """Why the end ``role`` cannot be extended, in plain English, or "" (decision 9, U45): a fixed curve or end, a
-    corner, any other join than an earlier Trim's or Extend's."""
+    """Why the end ``role`` cannot be extended, in plain English, or "" (decision 11, U45): a fixed curve or end, or
+    an end joined point-to-point to anything (another curve's end: a corner; a point, a centre, the origin). An end
+    held only by point-on-curve coincidents, whoever made them, can be extended."""
     entity = sketch.entities[entity_id]
     noun = g2._noun(entity)
     ref = f"{entity_id}.{role}"
     if any(c.type == "fix" and c.refs in ([entity_id], [ref]) for c in sketch.constraints.values()):
         return f"The {noun} is fixed, so it cannot be extended"
-    held = [c for c in sketch.constraints.values() if c.type == "coincident" and ref in c.refs]
-    if any(_curve_end(sketch, r) for c in held if not is_join(sketch, c) for r in c.refs if r != ref):
+    joins = [c for c in sketch.constraints.values() if c.type == "coincident" and ref in c.refs and not is_point_on_curve(sketch, c)]
+    if any(_curve_end(sketch, r) for c in joins for r in c.refs if r != ref):
         return f"That end of the {noun} meets the end of another curve; Extend moves a free end"
-    if any(not is_join(sketch, c) for c in held):
+    if joins:
         return f"That end of the {noun} is joined to other geometry; Extend moves a free end"
     return ""
 
@@ -369,7 +375,8 @@ def extend_refusal(sketch: Sketch, entity_id: str, role: str) -> str:
 def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float, float]) -> ModifyResult:
     """Move the end ``role`` of a line, an arc or an elliptical arc to ``point`` along the curve as extended (Extend,
     reference 6.3) and join it to the curve it reaches there (decision 6). A dimension of its length or sweep is
-    removed; a corner, a fixed curve and any other join than an earlier Trim's or Extend's are refused (decision 9)."""
+    removed; a fixed curve and a point-to-point join are refused, and each point-on-curve coincident holding the end
+    is replaced by the new join and returned as ``replaced`` (decision 11)."""
     entity = _check(sketch, entity_id)
     if not isinstance(entity, (Line, Arc, EllipseArc)):
         raise SketchError(f"Only a line, an arc or an elliptical arc can be extended, not a {g2._noun(entity)}")
@@ -379,16 +386,16 @@ def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float,
     refusal = extend_refusal(sketch, entity_id, role)
     if refusal:
         raise SketchError(refusal)
-    held = [c for c in sketch.constraints.values() if c.type == "coincident" and ref in c.refs]
+    held = [c.id for c in sketch.constraints.values() if c.type == "coincident" and ref in c.refs]  # point-on-curve only, past the refusal
     removed = [did for did, d in sketch.dimensions.items()
                if sorted(d.refs) == sorted([f"{entity_id}.start", f"{entity_id}.end"]) or (d.type == "sweep" and d.refs == [entity_id])]
     for did in removed:
         del sketch.dimensions[did]
-    for c in held:  # an earlier Trim's or Extend's join: replaced by one to the new curve
-        del sketch.constraints[c.id]
+    for cid in held:  # each point-on-curve hold, the user's, Trim's or Extend's: replaced by one to the new curve
+        del sketch.constraints[cid]
     g2.extended_to(entity, role, point)
     _join(sketch, ref, _curve_through(sketch, point, {entity_id}, line_extensions=True))
-    return ModifyResult([entity_id], removed)
+    return ModifyResult([entity_id], removed, tuple(held))
 
 
 # -- what the tools would do at the cursor (chunk 5 item 3): the hover preview and the click share these ----------

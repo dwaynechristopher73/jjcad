@@ -151,10 +151,7 @@ def test_extend_moves_a_free_end_drops_its_length_dimension_and_refuses_a_joined
     s.add_dimension("distance", ["L1.start", "L1.end"], 40.0)
     result = s.extend_entity("L1", "end", (60, 0))
     assert result.removed == ["d1"] and s.entities["L1"].end == pytest.approx((60, 0))
-    assert [(c.refs, c.badge) for c in s.constraints.values()] == [(["L1.end", "L2"], False)]  # joined to L2 (decision 6)
-    s.add_constraint("coincident", ["L1.end", "L2"])  # a join the user made: still refused
-    with pytest.raises(SketchError, match="That end of the line is joined to other geometry; Extend moves a free end"):
-        s.extend_entity("L1", "end", (80, 0))
+    assert [(c.refs, c.badge) for c in s.constraints.values()] == [(["L1.end", "L2"], True)]  # joined to L2 (decision 6), its badge shown (decision 10)
     s.add_constraint("fix", ["L2"])
     with pytest.raises(SketchError, match="The line is fixed, so it cannot be extended"):
         s.extend_entity("L2", "end", (60, 30))
@@ -163,11 +160,14 @@ def test_extend_moves_a_free_end_drops_its_length_dimension_and_refuses_a_joined
     assert arc.end == pytest.approx((-10, 50)) and arc.sweep == pytest.approx(math.pi)
 
 
-# -- decisions 6, 7 and 9 of 2026-10-24 (STATUS.md, chunk 5, "Decisions 6 to 9") ---------------------------
+# -- decisions 6, 7 and 9 to 11 of 2026-10-24 (STATUS.md, chunk 5, "Decisions 6 to 9", "Decisions 10 to 12") ------
 
 
 def joins(sketch: Sketch) -> list[list[str]]:
-    return [c.refs for c in sketch.constraints.values() if c.type == "coincident" and not c.badge]
+    """The point-on-curve coincidents (the joins Trim and Extend leave among them)."""
+    from jjcad.core.sketch.modify import is_point_on_curve
+
+    return [c.refs for c in sketch.constraints.values() if is_point_on_curve(sketch, c)]
 
 
 def test_a_trimmed_end_is_joined_to_the_curve_it_stopped_at_and_follows_it_when_that_curve_moves():
@@ -180,7 +180,7 @@ def test_a_trimmed_end_is_joined_to_the_curve_it_stopped_at_and_follows_it_when_
     s.add_constraint("coincident", ["L3.start", "L1"])
     result = s.trim_entity("L1", (30, 0), (60, 0))  # the piece between L2 and the T goes
     assert result.pieces == ["L1", "L5"]
-    assert ["L1.end", "L2"] in joins(s) and ["L5.start", "L3"] in joins(s)  # each cut end joined, no badge (U42)
+    assert ["L1.end", "L2"] in joins(s) and ["L5.start", "L3"] in joins(s)  # each cut end joined (U42)
     assert ["L3.start", "L5"] in refs_of(s, "coincident")  # the T's point stays on the piece that keeps the cut
     for role in ("start", "end"):  # L2 moves 5 mm right and is held there: the trimmed end goes with it
         x, y = s.entities["L2"].points()[role]
@@ -249,3 +249,46 @@ def test_a_chained_extend_replaces_the_earlier_join_with_one_to_the_next_curve()
     s.add_constraint("fix", ["C1"])
     report = solve_sketch(s)
     assert report.status == "ok" and report.redundant == [] and s.entities["L1"].end == pytest.approx((95, 0), abs=1e-9)
+
+
+def test_a_trimmed_ends_join_has_the_badge_a_user_made_point_on_curve_coincident_has():
+    """Decision 10 (U42, U46): the join is an ordinary point-on-curve coincident, so the badge list places its
+    badge by the same rule as one the user makes for the same shape (reference 9.2's Coincident row)."""
+    from jjcad.core.sketch.badges import badge_anchors
+
+    s = Sketch()
+    s.add_line((0, 0), (100, 0))  # L1
+    s.add_line((30, -10), (30, 10))  # L2, crossing it
+    s.add_line((200, 0), (230, 0))  # L3
+    s.add_line((230, -10), (230, 10))  # L4: L3's end held on it by the user
+    user = s.add_constraint("coincident", ["L3.end", "L4"])
+    s.trim_entity("L1", (30, 0), None)  # the piece from L2 to the end goes; the cut end joined to L2
+    join = next(c for c in s.constraints.values() if c.refs == ["L1.end", "L2"])
+    anchors = {a.constraint_id: a for a in badge_anchors(s)}
+    assert join.id in anchors, "the trimmed end's join has no badge"
+    mine, theirs = anchors[join.id], anchors[user.id]
+    assert mine.badge == theirs.badge == "coincident" and mine.slot == theirs.slot == 0
+    assert mine.at == pytest.approx((30, 0)) and theirs.at == pytest.approx((230, 0)) and mine.direction == pytest.approx(theirs.direction)
+    assert "L1.end" in s.free_endpoints() and "L3.end" in s.free_endpoints()  # both keep the hollow dot (14.9, U46)
+
+
+def test_extend_refuses_an_end_joined_point_to_point_to_a_point_a_centre_or_the_origin():
+    """Decision 11 (U45): a point-to-point join to anything is refused, not only a corner; nothing moves."""
+    message = "^That end of the line is joined to other geometry; Extend moves a free end$"
+    for target in ("point", "centre", "origin"):
+        s = extend_sketch()
+        role = "end"
+        if target == "point":
+            point = s.add_point((40, 0))
+            s.add_constraint("coincident", [point.id, "L1.end"], badge=False)
+        elif target == "centre":
+            circle = s.add_circle((40, -30), 3)
+            s.entities["L1"].set_point("end", 40, -30)
+            s.add_constraint("coincident", ["L1.end", f"{circle.id}.center"], badge=False)
+        else:
+            role = "start"
+            s.add_constraint("coincident", ["origin", "L1.start"], badge=False)
+        before = s.entities["L1"].points()[role]
+        with pytest.raises(SketchError, match=message):
+            s.extend_entity("L1", role, (-50, 0) if role == "start" else (70, 0))
+        assert s.entities["L1"].points()[role] == before, target

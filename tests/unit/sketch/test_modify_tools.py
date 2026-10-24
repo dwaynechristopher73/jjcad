@@ -1,8 +1,8 @@
 """Chunk 5 item 3: Trim, Extend, Break and Delete through ``SketchEditor``
 (``trim``, ``extend``, ``break_at``; ``core.sketch.modify``'s plans),
 headless: each outcome, its one commit and its plain message (reference
-6.2 to 6.4, 6.8, 14.15; decisions 6 to 9 of 2026-10-24; departure 41;
-U20, U36). The real window's hover, click and stroke are
+6.2 to 6.4, 6.8, 14.15; decisions 6 to 11 of 2026-10-24; departure 41;
+U20, U36, U45). The real window's hover, click and stroke are
 ``tests/ui/sketch/test_sketch_chunk5_trim.py``."""
 
 from __future__ import annotations
@@ -76,6 +76,21 @@ def test_extend_reaches_the_next_curve_and_a_second_extend_goes_on_to_the_one_af
     assert not editor.extend("L2", "end")  # straight up from (60, 10): nothing
     assert editor.message == "The line's extension meets no other curve, so there is nothing to extend to"
     assert len(session.pushed) == 2
+
+
+def test_extend_replaces_a_user_made_point_on_curve_hold_and_the_message_names_it():
+    """Decision 11 (U45): an end held only by point-on-curve coincidents, whoever made them, is extended and each
+    of them is replaced by one to the new curve, the status bar naming what was replaced (departure 41)."""
+    s = Sketch()
+    s.add_line((0, 0), (40, 0))  # L1
+    s.add_line((40, -10), (40, 10))  # L2: L1's end held on it by the user
+    s.add_line((60, -10), (60, 10))  # L3
+    s.add_constraint("coincident", ["L1.end", "L2"])  # the user's point-on-curve coincident, with its badge
+    editor, session = make(s)
+    assert editor.extend("L1", "end")
+    assert editor.sketch.entities["L1"].end == pytest.approx((60, 0)) and refs_of(editor.sketch, "coincident") == [["L1.end", "L3"]]
+    assert editor.message == "Extended this line to the third line; replaced the Coincident constraint joining this line's end to the second line"
+    assert len(session.pushed) == 1
 
 
 def test_break_splits_a_curve_at_every_crossing_and_refuses_a_curve_that_crosses_nothing():
