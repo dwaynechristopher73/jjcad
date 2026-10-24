@@ -40,6 +40,7 @@ Every script below exists in the repo at `main @ 55ad577` (2026-10-23); each cla
 | `tools/spikes/sketch_move_rotate.py` | 265 | Chunk 5 spike I: Move/Copy's Rotate, which drops the constraints that would forbid the turn and keeps those among the selection (reference 6.7, 14.14), measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) I). |
 | `tools/spikes/sketch_offset.py` | 723 | Chunk 5 spike F: the sketch Offset's geometry, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) F). |
 | `tools/spikes/sketch_parameters.py` | 236 | Chunk 3 spike: the ROADMAP's 50 ms pass criterion on the two hands-on sketches, and the cost of a parameter change at size. |
+| `tools/spikes/sketch_pattern_mirror.py` | 401 | Chunk 5 spike J: the pattern and mirror composites in PlaneGCS, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) J). |
 | `tools/spikes/sketch_redisplay.py` | 220 | Chunk 1 spike (docs/PHASE2-PLAN.md 2.3): what does it cost to rebuild and redisplay a sketch's OCCT presentation on every frame, and how exact is the pick ray meeting the sketch plane at 100, 125 and 150 percent display scale? |
 | `tools/spikes/sketch_shapes.py` | 550 | Chunk 4 spike C: the constraint sets of the new shapes, measured in PlaneGCS before any solver case or test expectation is written. |
 | `tools/spikes/sketch_snaps.py` | 346 | Chunk 4 spike D: snap and intersection finding at 50 and 400 entities. |
