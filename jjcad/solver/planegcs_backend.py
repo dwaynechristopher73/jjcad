@@ -64,7 +64,7 @@ import planegcs
 
 from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, ORIGIN, SolveResult, SolverError
 
-CURVE_KINDS = ("line", "circle", "arc", "ellipse", "spline", "bspline")
+CURVE_KINDS = ("line", "circle", "arc", "ellipse", "ellipse_arc", "spline", "bspline")
 SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency
 RESIDUAL_TOLERANCE = 1e-6  # a constraint whose RMS error stays above this after a solve was not met
 _OK = (planegcs.SolveStatus.Success, planegcs.SolveStatus.Converged)
@@ -176,6 +176,50 @@ class PlaneGCSBackend:
         self._params[entity_id] = [*self._point_params[f"{entity_id}.center"], *self._sketch.solver.get_point_param_ids(focus), radmin]
         self._ellipses[entity_id] = {"focus": focus, "radmin": radmin, "angle": float(angle)}
         self._order.append(entity_id)
+
+    def add_ellipse_arc(self, entity_id: str, center: tuple[float, float], major: float, minor: float, angle: float, start_param: float, end_param: float) -> None:
+        """An elliptical arc (chunk 5 item 2, spike G): PlaneGCS's arc of
+        ellipse, a centre, a focus, the minor radius and two angles (the
+        ellipse's own parameter), 7 degrees of freedom; ``add_arc_of_ellipse``
+        makes the radius and the two angles as its own parameters, the three
+        IDs just before the next. The wheel's point-on-ellipse, internal
+        alignment and line tangent take ellipses only, so a hidden carrier
+        ellipse shares the arc's centre and focus, its minor radius tied to
+        the arc's by a difference (measured clean: dof 7 free, nothing named,
+        nothing moved); those constraints use the carrier."""
+        self._check_new(entity_id)
+        if minor <= 0 or major < minor:
+            raise SolverError(f"{entity_id} needs 0 < minor radius <= major radius, not {minor} and {major}")
+        s = self._sketch
+        cx, cy = center
+        ux, uy = math.cos(angle), math.sin(angle)
+
+        def at(t: float) -> tuple[float, float]:
+            a, b = major * math.cos(t), minor * math.sin(t)
+            return (cx + a * ux - b * uy, cy + a * uy + b * ux)
+
+        c = self._new_point(f"{entity_id}.center", cx, cy)
+        focal = math.sqrt(max(major * major - minor * minor, 0.0))
+        focus = s.add_point(cx + focal * ux, cy + focal * uy)
+        p0 = self._new_point(f"{entity_id}.start", *at(start_param))
+        p1 = self._new_point(f"{entity_id}.end", *at(end_param))
+        aid = s.add_arc_of_ellipse(c, focus, float(minor), float(start_param), float(end_param), p0, p1)
+        after = int(s.add_param(0.0, fixed=True))
+        radmin, t0, t1 = after - 3, after - 2, after - 1
+        carrier = s.add_ellipse(c, focus, float(minor))
+        carrier_radmin = int(s.add_param(0.0, fixed=True)) - 1
+        tie = s.difference(radmin, carrier_radmin, self._zero())
+        self._internal_tags.append(tie)
+        self._entity_tags[entity_id] = [tie]
+        self._curves[entity_id] = ("ellipse_arc", aid)
+        self._params[entity_id] = [*self._point_params[f"{entity_id}.center"], *s.solver.get_point_param_ids(focus), radmin, t0, t1]
+        self._ellipses[entity_id] = {"focus": focus, "radmin": radmin, "angle": float(angle), "carrier": carrier, "t0": t0, "t1": t1}
+        self._order.append(entity_id)
+
+    def _ellipse_id(self, ref: str) -> int:
+        """The PlaneGCS ellipse an ellipse-only constraint uses: the ellipse itself, or an elliptical arc's carrier."""
+        kind, sid = self._curve(ref, "ellipse", "ellipse_arc")
+        return self._ellipses[ref]["carrier"] if kind == "ellipse_arc" else sid
 
     def add_spline(self, entity_id: str, fit: list[tuple[float, float]], params: list[float], knots: list[float], mults: list[int], poles: list[tuple[float, float]], degree: int, closed: bool) -> None:
         """A fit-point spline (spike B, form 2): a PlaneGCS B-spline with the
@@ -357,8 +401,8 @@ class PlaneGCSBackend:
             return [self._sketch.point_on_line(pt, sid, driving=driving)]
         if kind == "circle":
             return [self._sketch.point_on_circle(pt, sid, driving=driving)]
-        if kind == "ellipse":
-            return [self._sketch.point_on_ellipse(pt, sid, driving=driving)]
+        if kind in ("ellipse", "ellipse_arc"):
+            return [self._sketch.point_on_ellipse(pt, self._ellipse_id(b), driving=driving)]
         if kind in ("spline", "bspline"):
             # on a B-spline at a free parameter, started at the nearest point of the curve as it is now
             u = self._sketch.add_param(self._nearest_parameter(b, self.point(a)))
@@ -418,6 +462,16 @@ class PlaneGCSBackend:
             value = self._sketch.add_param(self._sketch.get_param(data["radmin"]), fixed=True)
             tags.append(self._sketch.difference(value, data["radmin"], self._zero(), driving=driving))
             return tags
+        if kind == "ellipse_arc":
+            # the centre, the focus, the minor radius and both angles: seven equations for seven degrees of freedom
+            data = self._ellipses[ref]
+            for pid in (self._point_id(f"{ref}.center"), data["focus"]):
+                x, y = self._sketch.get_point(pid)
+                tags.extend(self._sketch.fix_point(pid, x, y, driving=driving))
+            for param in (data["radmin"], data["t0"], data["t1"]):
+                value = self._sketch.add_param(self._sketch.get_param(param), fixed=True)
+                tags.append(self._sketch.difference(value, param, self._zero(), driving=driving))
+            return tags
         if kind == "arc":
             # centre, start point and sweep: five equations for the arc's five degrees of
             # freedom (fixing all three points plus the radius wrote seven, two redundant)
@@ -453,7 +507,7 @@ class PlaneGCSBackend:
 
     def _ellipse_axis(self, cid: str, refs: list[str], driving: bool, which: str) -> list[int]:
         self._need(cid, refs, 2)
-        _kind, eid = self._curve(refs[0], "ellipse")
+        eid = self._ellipse_id(refs[0])
         pt = self._point_id(refs[1])
         t = planegcs.InternalAlignmentType
         return [
@@ -907,9 +961,12 @@ class PlaneGCSBackend:
         if kinds == {"circle", "arc"}:
             circle, arc = (sa, sb) if ka == "circle" else (sb, sa)
             return self._sketch.tangent_circle_arc(circle, arc, driving=driving)
-        if kinds == {"line", "ellipse"}:
-            line, ellipse = (sa, sb) if ka == "line" else (sb, sa)
-            return self._sketch.tangent_line_ellipse(line, ellipse, driving=driving)
+        if kinds in ({"line", "ellipse"}, {"line", "ellipse_arc"}):
+            line, other = (sa, sb) if ka == "line" else (sb, sa)
+            if "ellipse_arc" in kinds:  # the arc's carrier ellipse (add_ellipse_arc)
+                arc_id = next(e for e, (k, sid) in self._curves.items() if k == "ellipse_arc" and sid == other)
+                other = self._ellipses[arc_id]["carrier"]
+            return self._sketch.tangent_line_ellipse(line, other, driving=driving)
         raise SolverError(f"{cid}: a {ka} and a {kb} can be made tangent only where they meet; join them at a point first")
 
     # -- solving --------------------------------------------------------------
@@ -1136,6 +1193,10 @@ class PlaneGCSBackend:
             elif kind == "ellipse":
                 if self.ellipse(entity_id)[3] < DEGENERATE_LENGTH:
                     out.append(entity_id)
+            elif kind == "ellipse_arc":
+                values = self.ellipse_arc(entity_id)
+                if values[3] < DEGENERATE_LENGTH or abs(values[6] - values[5]) < DEGENERATE_LENGTH:
+                    out.append(entity_id)
             elif kind == "spline":
                 fit = [self.point(ref) for ref in self._splines[entity_id]["fit"]]
                 if any(math.dist(a, b) < DEGENERATE_LENGTH for a, b in zip(fit, fit[1:])):
@@ -1259,6 +1320,17 @@ class PlaneGCSBackend:
             data["angle"] = math.atan2(fy - cy, fx - cx)
         return (float(cx), float(cy), math.hypot(focal, minor), minor, data["angle"])
 
+    def ellipse_arc(self, entity_id: str) -> tuple[float, float, float, float, float, float, float]:
+        """Centre x, y, semi-major, semi-minor, the major axis's angle and the start and end parameters."""
+        _kind, sid = self._curve(entity_id, "ellipse_arc")
+        info = self._sketch.get_arc_of_ellipse(sid)
+        (cx, cy), (fx, fy), minor = info.center, info.focus1, float(info.radmin)
+        focal = math.hypot(fx - cx, fy - cy)
+        data = self._ellipses[entity_id]
+        if focal > 1e-12:
+            data["angle"] = math.atan2(fy - cy, fx - cx)
+        return (float(cx), float(cy), math.hypot(focal, minor), minor, data["angle"], float(info.start_angle), float(info.end_angle))
+
     def spline(self, entity_id: str) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
         """A fit-point spline's fit points and poles; a B-spline's fit list is empty."""
         self._curve(entity_id, "spline", "bspline")
@@ -1303,6 +1375,8 @@ class PlaneGCSBackend:
                 out["curves"][entity_id] = {"type": "line", "values": (*self.point(f"{entity_id}.start"), *self.point(f"{entity_id}.end"))}
             elif kind == "ellipse":
                 out["curves"][entity_id] = {"type": "ellipse", "values": self.ellipse(entity_id)}
+            elif kind == "ellipse_arc":
+                out["curves"][entity_id] = {"type": "ellipse_arc", "values": self.ellipse_arc(entity_id)}
             elif kind in ("spline", "bspline"):
                 fit, poles = self.spline(entity_id)
                 out["curves"][entity_id] = {"type": kind, "values": {"fit": fit, "poles": poles}}

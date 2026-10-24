@@ -1,5 +1,6 @@
 """The chunk 4 entity types: ellipse, fit-point spline, control-point
-B-spline and text (Phase 2 chunk 4 item 3; no Qt). Registered through the
+B-spline and text (Phase 2 chunk 4 item 3; no Qt), and chunk 5's elliptical
+arc, what Trim and Break leave of an ellipse (item 2). Registered through the
 same ``EntitySpec`` table as the built-ins (``core.sketch.entity_types``)
 and, by the sketch plugin, through API 1.9 like an add-on's.
 
@@ -20,7 +21,7 @@ from typing import Any
 
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.entity_types import EntitySpec
-from jjcad.core.sketch.model import TEXT_DEFAULTS, BSpline, Ellipse, Entity, SketchError, Spline, Text
+from jjcad.core.sketch.model import TEXT_DEFAULTS, BSpline, Ellipse, EllipseArc, Entity, SketchError, Spline, Text
 
 log = logging.getLogger(__name__)
 
@@ -75,6 +76,45 @@ ELLIPSE = EntitySpec(
     make_edge=lambda e, plane: _edge_from_curve2d(_ellipse_curve(e), plane), curve2d=_ellipse_curve,
     noun="ellipse", closed=True, role_names={"center": "centre"},
     drag=lambda e: {f"{e.id}.center": e.center},
+)
+
+
+# ---------------------------------------------------------------------------- elliptical arc (chunk 5 item 2)
+
+
+def _ellipse_arc_curve(e: EllipseArc) -> Any:
+    from OCP.Geom2d import Geom2d_TrimmedCurve
+
+    return Geom2d_TrimmedCurve(_ellipse_curve(e), e.start_param, e.end_param)
+
+
+def _ellipse_arc_sample(e: EllipseArc) -> list[tuple[float, float]]:
+    steps = max(8, int(ELLIPSE_SAMPLES * abs(e.sweep) / (2 * math.pi)) + 1)
+    return [e.at(e.start_param + e.sweep * i / steps) for i in range(steps + 1)]
+
+
+def _ellipse_arc_from(d: dict[str, Any]) -> Entity:
+    major, minor = float(d["major"]), float(d["minor"])
+    if minor <= 0 or major < minor:
+        raise ValueError(f"needs 0 < minor radius <= major radius, not {minor} and {major}")
+    t0, t1 = float(d["start_param"]), float(d["end_param"])
+    if not 0 < t1 - t0 < 2 * math.pi:
+        raise ValueError(f"needs a sweep between nothing and a full turn, not {t1 - t0}")
+    return EllipseArc(d["id"], d["linetype"], center=tuple(d["center"]), major=major, minor=minor, angle=float(d.get("angle", 0.0)), start_param=t0, end_param=t1)
+
+
+def _ellipse_arc_out(backend, e: EllipseArc) -> None:
+    cx, cy, major, minor, angle, t0, t1 = backend.ellipse_arc(e.id)
+    e.center, e.major, e.minor, e.angle, e.start_param, e.end_param = (cx, cy), major, minor, angle, t0, t1
+
+
+ELLIPSE_ARC = EntitySpec(
+    "ellipse_arc", "EA", EllipseArc, ("center", "start", "end"), 7, _ellipse_arc_from,
+    add_to_solver=lambda backend, e: backend.add_ellipse_arc(e.id, e.center, e.major, e.minor, e.angle, e.start_param, e.end_param),
+    read_from_solver=_ellipse_arc_out, sample=_ellipse_arc_sample,
+    make_edge=lambda e, plane: _edge_from_curve2d(_ellipse_arc_curve(e), plane), curve2d=_ellipse_arc_curve,
+    noun="elliptical arc", end_roles=("start", "end"), role_names={"center": "centre"},
+    drag=lambda e: {f"{e.id}.center": e.center, f"{e.id}.start": e.start, f"{e.id}.end": e.end},
 )
 
 
@@ -473,4 +513,4 @@ TEXT = EntitySpec(
     noun="text", role_names={"corner": "corner", "opposite": "opposite corner"}, pieces=_text_pieces_or_none,
 )
 
-CURVE_SPECS: dict[str, EntitySpec] = {s.type: s for s in (ELLIPSE, SPLINE, BSPLINE, TEXT)}
+CURVE_SPECS: dict[str, EntitySpec] = {s.type: s for s in (ELLIPSE, ELLIPSE_ARC, SPLINE, BSPLINE, TEXT)}

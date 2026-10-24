@@ -82,6 +82,72 @@ def test_new_curves_become_edges_whose_ends_lie_where_the_sketch_says_on_every_p
     assert curve.Value(curve.FirstParameter()).Distance(sketch_plane.pnt(*e.axis_end("major"))) < 1e-7
 
 
+def ellipse_arc_sketch() -> Sketch:
+    """An elliptical arc (chunk 5 item 2) with the ellipse tool's two half-axis lines held on it."""
+    s = Sketch()
+    e = s.add_ellipse_arc((10, 5), 30, 15, math.radians(30), 0.4, 2.6)
+    ux, uy = math.cos(e.angle), math.sin(e.angle)
+    major = s.add_line(e.center, (e.center[0] + 30 * ux, e.center[1] + 30 * uy), "construction")
+    minor = s.add_line(e.center, (e.center[0] - 15 * uy, e.center[1] + 15 * ux), "construction")
+    s.add_constraint("coincident", [f"{major.id}.start", "EA1.center"], badge=False)
+    s.add_constraint("coincident", [f"{minor.id}.start", "EA1.center"], badge=False)
+    s.add_constraint("ellipse_major", ["EA1", f"{major.id}.end"])
+    s.add_constraint("ellipse_minor", ["EA1", f"{minor.id}.end"])
+    return s
+
+
+def test_elliptical_arc_is_saved_validated_and_solves_in_place_with_its_axes_a_point_on_it_a_tangent_and_a_fix():
+    """Spike G: PlaneGCS's arc of ellipse solves free without moving, 7 degrees of freedom; the wheel's
+    point-on-ellipse, axis alignment and line tangent go through the hidden carrier ellipse."""
+    s = ellipse_arc_sketch()
+    assert Sketch.from_params(s.to_params()).to_params() == s.to_params()
+    e = s.entities["EA1"]
+    assert e.start == pytest.approx(e.at(0.4)) and s.point("EA1.end") == pytest.approx(e.at(2.6))
+    before = s.to_params()
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.dof == 7 and report.redundant == [] and report.conflicting == []
+    def values(entity):
+        return [*entity["center"], *(entity[k] for k in ("major", "minor", "angle", "start_param", "end_param"))]
+
+    assert values(s.to_params()["entities"][0]) == pytest.approx(values(before["entities"][0]), abs=1e-9)  # nothing moved
+    p = s.add_point(e.at(1.5))
+    s.add_constraint("coincident", [p.id, "EA1"])
+    line = s.add_line((-40, 40), (50, 40))
+    s.add_constraint("tangent", [line.id, "EA1"])
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.dof == 7 + 1 + 3 and report.redundant == []
+    assert math.dist(s.point(p.id), e.at(e.parameter_of(*s.point(p.id)))) < 1e-7  # the point on the ellipse
+    s.add_constraint("fix", ["EA1"])
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.dof == 1 + 3 and report.redundant == []
+    bad = s.to_params()
+    bad["entities"][0]["end_param"] = bad["entities"][0]["start_param"] + 7.0
+    with pytest.raises(SketchError, match="EA1 \\(ellipse_arc\\) is missing or has a bad value: needs a sweep between nothing and a full turn"):
+        Sketch.from_params(bad)
+
+
+def test_elliptical_arc_is_an_edge_and_closes_a_profile_with_its_chord():
+    """The segment between an elliptical arc and its chord has the area ab/2 (s - sin s) for a sweep s."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.TopoDS import TopoDS
+
+    from jjcad.core.sketch.regions import regions
+
+    s = Sketch()
+    e = s.add_ellipse_arc((10, 5), 30, 15, math.radians(30), 0.4, 2.6)
+    s.add_line(e.end, e.start)
+    s.add_constraint("coincident", ["EA1.end", "L1.start"], badge=False)
+    s.add_constraint("coincident", ["L1.end", "EA1.start"], badge=False)
+    plane = origin_plane("XY")
+    curve = BRepAdaptor_Curve(TopoDS.Edge_s(entity_spec("ellipse_arc").make_edge(e, plane)))
+    assert curve.Value(curve.FirstParameter()).Distance(plane.pnt(*e.start)) < 1e-7
+    assert curve.Value(curve.LastParameter()).Distance(plane.pnt(*e.end)) < 1e-7
+    found = regions(s)
+    assert len(found) == 1 and found[0].area == pytest.approx(30 * 15 / 2 * (2.2 - math.sin(2.2)), rel=1e-9)
+    assert s.free_endpoints() == [] and pick(s, project(*e.at(1.5)), project) == "EA1"
+    assert Namer(s, ["EA1"]).ref("EA1.center") == "this elliptical arc's centre"
+
+
 def test_spline_ends_drag_and_dof():
     s = Sketch()
     open_ = make_spline(s, [(0, 0), (20, 10), (40, -5), (60, 8)])

@@ -212,6 +212,68 @@ class Ellipse(Entity):
 
 
 @dataclass
+class EllipseArc(Entity):
+    """A piece of an ellipse, what Trim and Break leave of one (chunk 5 item
+    2, spike G): the ellipse's centre, semi-axes and major axis angle as
+    ``Ellipse`` has them, and the arc from ``start_param`` to ``end_param``
+    counter-clockwise in the ellipse's own parameter (the eccentric anomaly,
+    radians from the major axis). In the solver it is PlaneGCS's arc of
+    ellipse, 7 degrees of freedom."""
+
+    center: tuple[float, float] = (0.0, 0.0)
+    major: float = 2.0
+    minor: float = 1.0
+    angle: float = 0.0
+    start_param: float = 0.0
+    end_param: float = math.pi / 2
+    type: str = "ellipse_arc"
+
+    def at(self, t: float) -> tuple[float, float]:
+        """The point at the ellipse's parameter ``t``."""
+        ux, uy = math.cos(self.angle), math.sin(self.angle)
+        a, b = self.major * math.cos(t), self.minor * math.sin(t)
+        return (self.center[0] + a * ux - b * uy, self.center[1] + a * uy + b * ux)
+
+    def parameter_of(self, x: float, y: float) -> float:
+        """The ellipse's parameter of the point (x, y), read through the axes."""
+        dx, dy = x - self.center[0], y - self.center[1]
+        ux, uy = math.cos(self.angle), math.sin(self.angle)
+        return math.atan2((dx * -uy + dy * ux) / self.minor, (dx * ux + dy * uy) / self.major)
+
+    @property
+    def start(self) -> tuple[float, float]:
+        return self.at(self.start_param)
+
+    @property
+    def end(self) -> tuple[float, float]:
+        return self.at(self.end_param)
+
+    @property
+    def sweep(self) -> float:
+        return self.end_param - self.start_param
+
+    def points(self) -> dict[str, tuple[float, float]]:
+        return {"center": self.center, "start": self.start, "end": self.end}
+
+    def set_point(self, role: str, x: float, y: float) -> None:
+        if role == "center":
+            self.center = (float(x), float(y))
+            return
+        # an end moves along the ellipse to the parameter it stands for, as near the old one as it can
+        old = self.start_param if role == "start" else self.end_param
+        t = self.parameter_of(x, y)
+        t += 2 * math.pi * round((old - t) / (2 * math.pi))
+        if role == "start":
+            self.start_param = t
+        else:
+            self.end_param = t
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**super().to_dict(), "center": list(self.center), "major": self.major, "minor": self.minor, "angle": self.angle,
+                "start_param": self.start_param, "end_param": self.end_param}
+
+
+@dataclass
 class Spline(Entity):
     """A fit-point spline (reference 5.8): the curve passes through the fit
     points ``p0, p1...``. In the solver it is a PlaneGCS cubic B-spline whose
@@ -470,6 +532,16 @@ class Sketch:
         if not major >= minor > 0:
             raise SketchError(f"An ellipse needs semi-axes with major >= minor > 0, not {major} and {minor}")
         return self._add(Ellipse(self.new_id("ellipse"), linetype, center=(float(center[0]), float(center[1])), major=float(major), minor=float(minor), angle=float(angle)))  # type: ignore[return-value]
+
+    def add_ellipse_arc(self, center: tuple[float, float], major: float, minor: float, angle: float, start_param: float, end_param: float, linetype: str = "normal") -> EllipseArc:
+        """An elliptical arc (chunk 5 item 2): an ellipse's semi-axes with ``major >= minor > 0``, the major axis at
+        ``angle`` radians, from ``start_param`` to ``end_param`` counter-clockwise in the ellipse's parameter."""
+        if not major >= minor > 0:
+            raise SketchError(f"An elliptical arc needs semi-axes with major >= minor > 0, not {major} and {minor}")
+        if not 1e-12 < end_param - start_param < 2 * math.pi:
+            raise SketchError("An elliptical arc needs a sweep between nothing and a full turn")
+        return self._add(EllipseArc(self.new_id("ellipse_arc"), linetype, center=(float(center[0]), float(center[1])), major=float(major), minor=float(minor),  # type: ignore[return-value]
+                                    angle=float(angle), start_param=float(start_param), end_param=float(end_param)))
 
     def add_text(self, corner: tuple[float, float], opposite: tuple[float, float], string: str, settings: dict[str, Any] | None = None, linetype: str = "normal") -> Text:
         """Text in the frame from ``corner`` to ``opposite`` (chunk 4 item 12; reference 5.11)."""

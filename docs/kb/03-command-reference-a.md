@@ -444,6 +444,7 @@ An entity type (`register_sketch_entity`, API 1.9) is one kind of sketch geometr
 | `arc` | A | `Arc` | arc | center, start, end | 5 | yes | no | yes |
 | `circle` | C | `Circle` | circle | center | 3 | yes | yes | yes |
 | `ellipse` | E | `Ellipse` | ellipse | center | 5 | yes | yes | yes |
+| `ellipse_arc` | EA | `EllipseArc` | elliptical arc | center, start, end | 7 | yes | no | yes |
 | `spline` | S | `Spline` | spline | per entity | per entity (`<lambda>`) | yes | no | yes |
 | `bspline` | B | `BSpline` | curve | start, end | per entity (`<lambda>`) | yes | no | yes |
 | `text` | T | `Text` | text | corner, opposite | 4 | yes | no | yes |

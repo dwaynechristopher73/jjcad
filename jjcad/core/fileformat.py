@@ -149,10 +149,12 @@ MIGRATIONS[4] = migrate_v4_to_v5
 def migrate_v5_to_v6(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Schema 6 (Phase 2 chunk 5 item 2): a sketch constraint may carry
     ``params``, a dict of settings for the chunk 5 composites (a pattern's
-    counts and spacing, an offset's side), written only when not empty. An
-    older reader would drop it, which is why the version moves; a version 5
-    file has none, and every constraint in it reads with empty ``params``, so
-    nothing in it changes."""
+    counts and spacing, an offset's side), written only when not empty; and a
+    sketch may hold elliptical arcs (``ellipse_arc``, what Trim and Break
+    leave of an ellipse). An older reader would drop the one and refuse the
+    other, which is why the version moves; a version 5 file has neither, and
+    every constraint in it reads with empty ``params``, so nothing in it
+    changes."""
     return manifest, history
 
 

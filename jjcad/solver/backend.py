@@ -56,7 +56,10 @@ on a PlaneGCS B-spline with hidden poles, spike B), ``add_bspline`` (hidden pole
 ``.start`` and ``.end`` tied to the first and last), ``add_point_set`` (an entity
 that is only named points, such as text's frame corners). Coincident (point on
 curve) and Tangent at a shared point accept them; Tangent without a shared point
-accepts a line and an ellipse.
+accepts a line and an ellipse. Chunk 5: ``add_ellipse_arc`` (an ellipse's centre,
+semi-axes and angle plus the start and end parameters, ``.center``, ``.start`` and
+``.end``; a hidden focus and a hidden carrier ellipse), taken wherever an
+ellipse is, ``ellipse_major`` and ``ellipse_minor`` included.
 
 ``SolveResult.status`` is ``"ok"`` (solved), ``"failed"`` (the solver did not
 converge, usually because of the ``conflicting`` constraints) or
