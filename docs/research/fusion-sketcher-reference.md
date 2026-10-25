@@ -555,6 +555,7 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U61 | A seed point lying on the circular pattern's centre (added 2026-10-25, chunk 5 decision 29; section 7; Fusion documents no refusal) | each copy's point is joined to the seed's point there by a badge-less point-to-point coincident in place of the distance-and-angle tie; the pattern is made, not refused |
 | U62 | A negative Distance in a rectangular pattern (added 2026-10-25, chunk 5 decision 31; section 7; the API's negative `totalAngle` reverses a circular pattern) | the copies go the other way along that direction |
 | U63 | Where the pattern badges sit (added 2026-10-25, chunk 5 decision 31; section 7, from the two help pages) | the Rectangular Pattern badge beside the seed ("next to the original instance"), the Circular Pattern badge at the centre point ("at the center of the pattern") |
+| U64 | A Fix among a scaled or moved selection (added 2026-10-25, chunk 5 decision 39; sections 6.6 and 6.7; Autodesk's help SKT-SCALE gives only the steps and says nothing on constraints or fixed geometry; no forum source) | kept: the fixed entity moves with the selection and holds its new place (Scale, and Move/Copy's Translate, Free Move, Rotate, Point to Point and Point to Position; a Create Copy's copy keeps the Fix); a Fix on an entity outside the selection belongs to the rest and follows the drop rules |
 
 ---
 
