@@ -53,7 +53,7 @@ Canvas overlays (painted over the canvas each frame):
 
 | ID | Owner | Painter | Order |
 |---|---|---|---|
-| `sketch` | sketch | `SketchPainter` (`jjcad/plugins/sketch/painter.py:72`) | 0 |
+| `sketch` | sketch | `SketchPainter` (`jjcad/plugins/sketch/painter.py:79`) | 0 |
 <!-- kb:generated end:regions -->
 
 Fusion equivalent: the same arrangement (application bar, toolbar tabs with panels, Browser left, canvas with ViewCube and navigation bar, dialogs right, timeline below) is Phase 1's target in `ROADMAP.md` ("Fusion-style layout"); the sketcher reference describes only what a sketch adds to it (§1, "What appears"). **UNCONFIRMED** for the Phase 1 parts, **FUSION-REFERENCE §1** for the Sketch tab, the palette and the timeline marker of a sketch.

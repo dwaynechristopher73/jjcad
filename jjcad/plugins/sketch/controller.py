@@ -240,7 +240,7 @@ class SketchSelect:
             if not controller(self.session).dimension_box.is_open:  # a click while the value box is open inserts the name, never drags
                 self._drag_text(event)
             return True
-        if self.hit is not None and self.hit not in self.editor.sketch.constraints and event.plane_point is not None:
+        if self.hit is not None and self.hit not in self.editor.sketch.constraints and not self.editor.sketch.is_origin(self.hit) and event.plane_point is not None:
             if not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP and self.press_event.plane_point is not None:
                 self.dragging = True
                 self.editor.set_hover(None)

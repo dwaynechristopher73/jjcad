@@ -317,6 +317,8 @@ class SketchEditor:
         if item.startswith("profile:"):
             index = item.split(":", 1)[1]
             return index.isdigit() and int(index) < len(self.regions)
+        if sketch.is_origin(item):
+            return True  # the sketch origin: picked and selected like a point, never deleted or dragged (P20)
         return "." in item and item.split(".", 1)[0] in sketch.entities and sketch.is_point_ref(item)
 
     def kind_of(self, item: str) -> str:
@@ -327,7 +329,7 @@ class SketchEditor:
             return "dimension"
         if item.startswith("profile:"):
             return "profile"
-        if "." in item:
+        if "." in item or self.sketch.is_origin(item):
             return "point"
         return self.sketch.entities[item].type
 
@@ -387,6 +389,8 @@ class SketchEditor:
         if not entities and not constraints:
             if self.selected_profiles():
                 raise SketchError("A profile is the space between curves and cannot be deleted; delete the curves around it")
+            if any(self.sketch.is_origin(i) for i in self.selection):
+                raise SketchError("The sketch origin is part of every sketch and cannot be deleted")  # reference 2.3
             if self.selection:
                 raise SketchError("A line's end or a circle's centre cannot be deleted on its own; delete the line or circle")
             raise SketchError("Select a sketch line, arc, circle or point to delete")
@@ -706,7 +710,7 @@ class SketchEditor:
         """Fix on a pre-selection of several items (a box round everything,
         then Fix): every unfixed one gets a Fix in one commit; when all of
         them are fixed already the same call unfixes them all (UnFix)."""
-        items = [i for i in dict.fromkeys(items) if self.is_selectable(i) and i not in self.sketch.constraints and not i.startswith("profile:")]
+        items = [i for i in dict.fromkeys(items) if self.is_selectable(i) and i not in self.sketch.constraints and not i.startswith("profile:") and not self.sketch.is_origin(i)]
         if not items:
             raise SketchError("Select sketch geometry to fix")
         if len(items) == 1:
@@ -1118,6 +1122,8 @@ class SketchEditor:
                 self._drag_raised = raise_fit_knot(self.sketch.entities[spline_id], int(name[1:-1]))
             self.drag = DragSession(self.sketch, item, point)
             return self.drag
+        if self.sketch.is_origin(item):
+            raise SketchError("The sketch origin does not move")
         if not self.is_selectable(item) or item in self.sketch.constraints or item.startswith("profile:"):
             raise SketchError("Only sketch geometry and dimension text can be dragged")
         self.drag = DragSession(self.sketch, item, point)

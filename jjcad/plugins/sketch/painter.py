@@ -36,6 +36,12 @@ Grips (chunk 5 item 4, API 1.10): the running tool's ``handles()`` are
 drawn over everything as small filled dots in the handle colour with a
 dark rim (Fillet's radius handle half way along its arc, reference 6.1);
 ``grip_rects`` keeps where, for the tests and the probe.
+
+The sketch origin (backlog P20, chunk 5 decision 22; reference 2.3: drawn
+only when selected) is a small cross at (0, 0), in the hover colour while
+it is hovered and the selection colour while it is selected; nothing is
+drawn there otherwise. ``origin_rect`` keeps where, for the tests and the
+probe.
 """
 
 from __future__ import annotations
@@ -65,6 +71,7 @@ GLYPH_OFFSET = (16.0, -16.0)  # the inference glyph's centre from the cursor: ab
 FIT_POINT_RADIUS = 2.5
 HANDLE_SIZE = 7.0  # a spline handle's end, pixels across
 GRIP_RADIUS = 4.5  # a tool's grip (API 1.10: Fillet's radius handle), pixels
+ORIGIN_CROSS = 6.0  # the sketch origin's cross when hovered or selected (P20), half its size in pixels
 COMB_PIXELS = 40.0  # the curvature comb's longest tooth (departure 29)
 TANGENT_MARK = 4.0  # the X at a tangent point, half size
 
@@ -83,6 +90,7 @@ class SketchPainter:
         self.glyph_rect: QRectF | None = None  # the inference or tool pictogram beside the cursor, last frame (tests, the probe)
         self.marker_rect: QRectF | None = None  # the snap marker, last frame
         self.grip_rects: dict[str, QRectF] = {}  # the running tool's grips by name, last frame (tests, the probe)
+        self.origin_rect: QRectF | None = None  # the sketch origin's cross, last frame, when hovered or selected (P20)
         self.last_dimension_paint_s = 0.0  # the dimension paint of the last frame (the timing test)
         self._font: QFont | None = None
         session.subscribe(self._on_session_event)
@@ -167,6 +175,8 @@ class SketchPainter:
         if self.dimensions_shown() and editor.sketch.dimensions:
             return True
         if self.fit_points(editor):
+            return True
+        if editor.hover == "origin" or "origin" in editor.selection:  # the origin's cross (P20) follows the view
             return True
         return self.badges_shown() and any(c.badge and c.type not in ("fix",) and not (c.type == "coincident" and all(editor.sketch.is_point_ref(r) for r in c.refs)) for c in editor.sketch.constraints.values())
 
@@ -335,6 +345,7 @@ class SketchPainter:
         self._paint_handles(painter, editor)
         self._paint_badges(painter, editor)
         self._paint_dimensions(painter, editor)
+        self._paint_origin(painter, editor)
         tool = getattr(editor, "tool", None)
         self.preview_box = None
         self.glyph_rect = None
@@ -442,6 +453,20 @@ class SketchPainter:
             painter.drawLine(QPointF(x - s * 0.6, y - s * 0.6), QPointF(x + s * 0.6, y + s * 0.6))
             painter.drawLine(QPointF(x - s * 0.6, y + s * 0.6), QPointF(x + s * 0.6, y - s * 0.6))
         return QRectF(x - s - 1, y - s - 1, 2 * s + 2, 2 * s + 2)
+
+    def _paint_origin(self, painter, editor) -> None:
+        """The sketch origin as a small cross while it is hovered or selected (P20; reference 2.3)."""
+        self.origin_rect = None
+        selected = "origin" in editor.selection
+        if not selected and editor.hover != "origin":
+            return
+        p = self.to_screen(editor.plane, 0.0, 0.0)
+        s = ORIGIN_CROSS
+        painter.setPen(QPen(QColor(*(theme.SKETCH_SELECTED if selected else theme.SKETCH_HOVER)), 2.0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawLine(QPointF(p.x() - s, p.y()), QPointF(p.x() + s, p.y()))
+        painter.drawLine(QPointF(p.x(), p.y() - s), QPointF(p.x(), p.y() + s))
+        self.origin_rect = QRectF(p.x() - s - 1, p.y() - s - 1, 2 * s + 2, 2 * s + 2)
 
     def fit_points(self, editor) -> list[tuple[float, float]]:
         """A spline's interior fit points (every one on a closed spline), drawn grey (reference 3); none with Show Points off."""

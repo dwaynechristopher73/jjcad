@@ -10,6 +10,13 @@ takes the entities whose every point lies inside, a crossing box (right to
 left) every entity it touches, a line crossing the box with both ends
 outside included. Measured on 400 entities: 2.2 ms a pick, 1.9 ms a box
 (chunk 2 spike), so no vectorisation is needed.
+
+The sketch origin (``origin``, backlog P20, chunk 5 decision 22; reference
+2.3) is picked like any point wherever a point is accepted: by Select, the
+Dimension tool, the constraint tools, the patterns' Center Point and
+Scale's Point. A point of the geometry lying on it wins the tie (its
+distance is read ``ORIGIN_YIELD_PX`` longer, as the snaps do, departure
+38). A box never selects it.
 """
 
 from __future__ import annotations
@@ -18,10 +25,11 @@ import math
 from collections.abc import Callable
 
 from jjcad.core.sketch.entity_types import spec_of
-from jjcad.core.sketch.model import Sketch
+from jjcad.core.sketch.model import ORIGIN, Sketch
 
 PICK_PIXELS = 6.0  # how close the cursor must be to pick a curve
 SNAP_PIXELS = 8.0  # how close the cursor must be to snap onto an existing point
+ORIGIN_YIELD_PX = 1e-6  # the origin's distance is read this much longer: a point of the geometry on it wins the tie
 
 Project = Callable[[float, float], tuple[float, float]]
 
@@ -77,17 +85,27 @@ def hit_test(sketch: Sketch, screen: tuple[float, float], project: Project, tole
     return best[1] if best else None
 
 
-def pick(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS) -> str | None:
-    """What is under a screen point: the nearest point reference (``L1.end``,
-    ``C1.center``, ``P1``) within ``tolerance``, else the nearest curve's ID,
-    else None. Points come before curves (U23)."""
+def nearest_point(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS) -> str | None:
+    """The nearest point reference within ``tolerance`` pixels, the sketch origin among them (P20); a point of
+    the geometry on the origin is taken before it."""
     best: tuple[float, str] | None = None
     for ref in sketch.point_refs():
         d = math.dist(screen, project(*sketch.point(ref)))
         if d <= tolerance and (best is None or d < best[0]):
             best = (d, ref)
-    if best is not None:
-        return best[1]
+    d = math.dist(screen, project(0.0, 0.0)) + ORIGIN_YIELD_PX
+    if d <= tolerance and (best is None or d < best[0]):
+        best = (d, ORIGIN)
+    return best[1] if best is not None else None
+
+
+def pick(sketch: Sketch, screen: tuple[float, float], project: Project, tolerance: float = PICK_PIXELS) -> str | None:
+    """What is under a screen point: the nearest point reference (``L1.end``,
+    ``C1.center``, ``P1``, the sketch origin) within ``tolerance``, else the
+    nearest curve's ID, else None. Points come before curves (U23)."""
+    point = nearest_point(sketch, screen, project, tolerance)
+    if point is not None:
+        return point
     return hit_test(sketch, screen, project, tolerance)
 
 
@@ -96,13 +114,9 @@ def pick_kinds(sketch: Sketch, screen: tuple[float, float], project: Project, ki
     step: ``point`` (point references and point entities), ``line``,
     ``circle``, ``arc``. Points still come first when accepted."""
     if "point" in kinds:
-        best: tuple[float, str] | None = None
-        for ref in sketch.point_refs():
-            d = math.dist(screen, project(*sketch.point(ref)))
-            if d <= tolerance and (best is None or d < best[0]):
-                best = (d, ref)
-        if best is not None:
-            return best[1]
+        point = nearest_point(sketch, screen, project, tolerance)
+        if point is not None:
+            return point
     best_curve: tuple[float, str] | None = None
     for entity in sketch.entities.values():
         if entity.type not in kinds or not _is_curve(entity):

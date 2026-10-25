@@ -40,8 +40,8 @@ from typing import Any
 from jjcad.core.sketch import geometry2d as g2
 from jjcad.core.sketch import modify
 from jjcad.core.sketch.entity_types import spec_of
-from jjcad.core.sketch.hittest import PICK_PIXELS, pick, pick_kinds
-from jjcad.core.sketch.model import Arc, EllipseArc
+from jjcad.core.sketch.hittest import PICK_PIXELS, hit_test, pick, pick_kinds
+from jjcad.core.sketch.model import ORIGIN, Arc, EllipseArc
 from jjcad.core.sketch.value_boxes import ValueField
 from jjcad.plugins.sketch.tools import DIMENSION_GAP_PIXELS, SketchTool
 
@@ -111,8 +111,10 @@ class FilletTool(_ModifyTool):
         return "Fillet: click two curves to round the corner between them; Enter or Esc ends"
 
     def _curve_or_point(self, event) -> str | None:
-        """What a click picks: a curve, or a point reference (a corner point, refused, U19), points first (U23)."""
-        return pick(self.editor.sketch, event.xy, self.project, PICK_PIXELS)
+        """What a click picks: a curve, or a point reference (a corner point, refused, U19), points first (U23);
+        the sketch origin is not a Fillet pick, so a curve through it is taken there."""
+        item = pick(self.editor.sketch, event.xy, self.project, PICK_PIXELS)
+        return hit_test(self.editor.sketch, event.xy, self.project, PICK_PIXELS) if item == ORIGIN else item
 
     def _radius(self) -> float:
         typed = self.constrained("radius")

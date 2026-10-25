@@ -32,7 +32,7 @@ def kind_of(sketch: Sketch, item: str) -> str | None:
     """``point``, ``line``, ``circle``, ``arc``; None for a constraint ID or an unknown item."""
     if item in sketch.constraints:
         return None
-    if "." in item:
+    if "." in item or sketch.is_origin(item):  # the sketch origin is a point every sketch has (P20)
         return "point" if sketch.is_point_ref(item) else None
     entity = sketch.entities.get(item)
     if entity is None:
@@ -131,7 +131,17 @@ def validate_coincident(sketch: Sketch, items: list[str]) -> list[str] | None:
         a, b = b, a
     if _same_entity(sketch, a, b):
         return None  # a line's end onto its own line, or two points of one entity
+    if sketch.is_origin(b):
+        a, b = b, a  # the other point goes onto the sketch origin, which does not move (P20)
     return [a, b]
+
+
+def validate_fix(sketch: Sketch, items: list[str]) -> list[str] | None:
+    return None if sketch.is_origin(items[0]) else list(items)
+
+
+def explain_fix(sketch: Sketch, items: list[str]) -> str:
+    return "The sketch origin is fixed already; it cannot be fixed or unfixed" if sketch.is_origin(items[0]) else ""
 
 
 def validate_distinct(sketch: Sketch, items: list[str]) -> list[str] | None:
@@ -239,6 +249,8 @@ def prepare_coincident(sketch: Sketch, refs: list[str]) -> None:
         x, y = sketch.point(a)
         sketch.set_point(b, x, y)
         return
+    if sketch.is_origin(a):
+        return  # the sketch origin does not move: the solve brings the curve to it
     curve = sketch.entities[b]
     px, py = sketch.point(a)
     if isinstance(curve, Line):
@@ -263,6 +275,11 @@ def prepare_concentric(sketch: Sketch, refs: list[str]) -> None:
 def prepare_midpoint(sketch: Sketch, refs: list[str]) -> None:
     point, line_id = refs
     (x0, y0), (x1, y1) = _ends(sketch, line_id)
+    if sketch.is_origin(point):  # the origin does not move: the line is shifted onto it
+        dx, dy = -(x0 + x1) / 2, -(y0 + y1) / 2
+        sketch.set_point(f"{line_id}.start", x0 + dx, y0 + dy)
+        sketch.set_point(f"{line_id}.end", x1 + dx, y1 + dy)
+        return
     sketch.set_point(point, (x0 + x1) / 2, (y0 + y1) / 2)
 
 
@@ -297,7 +314,7 @@ BUILTIN_SPECS: tuple[ConstraintSpec, ...] = (
     ConstraintSpec("perpendicular", "Perpendicular", "constraint-perpendicular", "perpendicular", (("line",), ("line",)),
                    "Make two lines perpendicular", validate=validate_distinct),
     ConstraintSpec("fix", "Fix/UnFix", "sketch-locked", "", (("point", *CURVE),),
-                   "Pin a point or a curve where it is; the same tool on fixed geometry unpins it"),
+                   "Pin a point or a curve where it is; the same tool on fixed geometry unpins it", validate=validate_fix, explain=explain_fix),
     ConstraintSpec("midpoint", "Midpoint", "constraint-midpoint", "midpoint", (("point", "line"), ("point", "line")),
                    "Put a point at the middle of a line", validate=validate_midpoint, prepare=prepare_midpoint),
     ConstraintSpec("concentric", "Concentric", "constraint-concentric", "concentric", (ROUND, ROUND),
