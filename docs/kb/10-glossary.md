@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). Related: every other KB file; each term below points to the one that uses it most.
 
-How this page is made: hand-written from the KB files and their sources (`CLAUDE.md`, `STATUS.md`, `docs/PHASE2-PLAN.md`, `docs/research/fusion-sketcher-reference.md`, the code), read at `main @ 55ad577` (2026-10-23). A definition says what the word means in JJ CAD; where Fusion uses the same word the same way, it says so. A term for something not built yet is marked **PLANNED**. In the "Used most in" column, "reference §n" is a section of `docs/research/fusion-sketcher-reference.md`, and "07" is the proven-solutions library ([07-tricky-code-solutions.md](07-tricky-code-solutions.md), with its parts A and B).
+How this page is made: hand-written from the KB files and their sources (`CLAUDE.md`, `STATUS.md`, `docs/PHASE2-PLAN.md`, `docs/research/fusion-sketcher-reference.md`, the code), read at `phase-2-chunk-5 @ d684d0c` (2026-10-25). A definition says what the word means in JJ CAD; where Fusion uses the same word the same way, it says so. A term for something not built yet is marked **PLANNED**. In the "Used most in" column, "reference §n" is a section of `docs/research/fusion-sketcher-reference.md`, and "07" is the proven-solutions library ([07-tricky-code-solutions.md](07-tricky-code-solutions.md), with its parts A and B).
 
 ## A to C
 

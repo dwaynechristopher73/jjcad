@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). Related: [05-scripts-and-tools.md](05-scripts-and-tools.md) (the hands-on scripts, the spikes, the CI workflow file), [01-architecture.md](01-architecture.md) (what the tests exercise), [10-glossary.md](10-glossary.md), [07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md) (the problems several of these rules came from: entries B5 to B12).
 
-Facts here come from `CLAUDE.md` (working rules and standing rules), `STATUS.md`, `pyproject.toml`, `.github/workflows/tests.yml`, `tests/` and `tools/`, read at `main @ 55ad577` (2026-10-23); each names its file and line. The tables between `kb:generated` markers are written by `python tools/kb_gen.py`. Everything described is **BUILT** and in use.
+Facts here come from `CLAUDE.md` (working rules and standing rules), `STATUS.md`, `pyproject.toml`, `.github/workflows/tests.yml`, `tests/` and `tools/`, read at `phase-2-chunk-5 @ d684d0c` (2026-10-25); each names its file and line. The tables between `kb:generated` markers are written by `python tools/kb_gen.py`. Everything described is **BUILT** and in use.
 
 ## 1. What counts as evidence
 
@@ -280,6 +280,7 @@ The last line totals the verdicts. The reports on this PC (local, not in git; pa
 | `handson_out/p2c2/REPORT.md` | 2026-10-18 07:21 | 11 PASS, 0 FAIL, 10 NEEDS-HUMAN |
 | `handson_out/p2c3/REPORT.md` | 2026-10-18 20:42 | 7 PASS, 0 FAIL, 14 NEEDS-HUMAN |
 | `handson_out/p2c4/REPORT.md` | 2026-10-22 20:36 | 17 PASS, 0 FAIL, 22 NEEDS-HUMAN |
+| `handson_out/p2c5/REPORT.md` | 2026-10-25 18:15 | 12 PASS, 1 FAIL, 48 NEEDS-HUMAN (run 3; runs 1 and 2 kept beside it as `p2c5_run1_keep` and `p2c5_run2_keep`; the one FAIL is the Rectangular Pattern dialog's height, `STATUS.md` chunk 5 open point (xxxx)) |
 
 `handson_out/colours/` and `handson_out/diag_c2/` hold screenshots from diagnostic runs and no report. The local `p2c3` report's totals differ from `STATUS.md`'s chunk 3 record ("8 PASS, 0 FAIL, 13 NEEDS-HUMAN"); the report on disk may be from a later partial rerun. Unknown: check `handson_out/p2c3/REPORT.md` against `docs/status/phase-2-chunk-4.md`, "Next step", chunk 3 session 3.
 

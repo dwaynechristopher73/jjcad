@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). Related: [01-architecture.md](01-architecture.md) (the layers and the startup), [02-ui-map.md](02-ui-map.md) (where registrations appear on screen), [03-command-reference-a.md](03-command-reference-a.md) section 4 (the sketch tables a sketch plugin extends), [09-testing-and-verification.md](09-testing-and-verification.md) (how tests are written), [10-glossary.md](10-glossary.md).
 
-Everything on this page is **BUILT** at API 1.10.0 unless it says otherwise; the evidence is the API test modules named in section 2. Each claim names its file and line, read at `main @ 55ad577` (2026-10-23). The tables between `kb:generated` markers are written by `python tools/kb_gen.py` from `jjcad.api` itself.
+Everything on this page is **BUILT** at API 1.10.0 unless it says otherwise; the evidence is the API test modules named in section 2. Each claim names its file and line, read at `phase-2-chunk-5 @ d684d0c` (2026-10-25). The tables between `kb:generated` markers are written by `python tools/kb_gen.py` from `jjcad.api` itself.
 
 A *plugin* (Fusion and the roadmap also say *add-on*) is a Python package that adds things to JJ CAD: feature types, commands, toolbar buttons, docks, sketch tools, snaps and so on. Every built-in tool is a plugin too: the four in `jjcad/plugins/` (`shell`, `viewer`, `solid`, `sketch`) register through the same `PluginContext` a third party gets (`CLAUDE.md`, rule 2; `jjcad/core/registry.py:1-11`). One difference is recorded in [01-architecture.md](01-architecture.md) section 1: the built-in plugins' helper code also imports `jjcad.core` and `jjcad.ui` directly.
 
