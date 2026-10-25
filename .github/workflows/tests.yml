@@ -74,10 +74,25 @@ jobs:
           New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 2 -Force | Out-Null
           Get-ItemProperty -Path $key | Format-List DumpFolder, DumpCount, DumpType
 
-      - run: python -m pytest -v
+      # The runner's shell carries process error mode 0x8003, whose
+      # SEM_NOGPFAULTERRORBOX bit makes the system end a crashing child
+      # without Windows Error Reporting, so LocalDumps wrote nothing (run 272,
+      # the proof; run 273, the diagnostic of chunk 5 decision 34). A child
+      # inherits its parent's error mode: cleared here, python inherits 0 and
+      # the dump is written (run 273's trials g and h, the real pytest path
+      # among them).
+      - name: Run the tests
+        shell: pwsh
         timeout-minutes: 30
         env:
           GALLIUM_DRIVER: llvmpipe
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          Add-Type -Namespace Diag -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          $previous = [Diag.Native]::SetErrorMode(0)
+          Write-Host ("process error mode cleared for the tests: was 0x{0:X}" -f $previous)
+          python -m pytest -v
+          exit $LASTEXITCODE
 
       # Always: the end-to-end test writes a screenshot of the real window
       # (test-output/e2e_window.png); failures add actual and diff images.
