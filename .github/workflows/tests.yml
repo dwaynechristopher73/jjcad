@@ -10,14 +10,14 @@ env:
   # computed from the downloaded asset (the project publishes none). CI only.
   MESA_VERSION: "26.2.4"
   MESA_SHA256: "351fc8c8b695878ffb3eaa044b3ead08672a48b1a045e3c3e3975811df0f6695"
-  # Sysinternals ProcDump watches the test run and writes a full dump of the
-  # process at the first access violation (chunk 5 decision 25, runs 265 and
-  # 266: an access violation in OCCT's Redraw under llvmpipe that 30 local
-  # loops did not reproduce). Microsoft publishes one unversioned zip and no
-  # checksum: the value below was computed from the zip downloaded on
-  # 2026-10-25 (ProcDump 12.02). A new ProcDump release fails the verify step
-  # on purpose; update the value after checking the new zip.
-  PROCDUMP_SHA256: "5fe68e81632f13188930affff20a9a9910170bae654360850d3108cead708a2d"
+  # Crash dumps (chunk 5 decision 25; runs 265 to 267: an access violation in
+  # Mesa during OCCT's Redraw under llvmpipe, run 267's dump): Windows Error
+  # Reporting writes a full dump of a crashing process into this folder
+  # (LocalDumps, set below for the runner's lifetime). Sysinternals ProcDump
+  # attached as a debugger did the same in run 267 but slowed the run about
+  # twenty-fold (the differential run 40187319092: 162 tests in 30 minutes,
+  # then the step's timeout), so it is not used.
+  CRASH_DUMP_DIR: ${{ github.workspace }}\test-output\dumps
 
 jobs:
   test:
@@ -60,41 +60,24 @@ jobs:
       # A whole run takes about 11 minutes; a hang (run 117 waited 33 minutes on a
       # modal dialog) is stopped here instead of by hand. The UI tests' own
       # watchdog (tests/ui/watchdog.py) closes a modal box after 10 s first.
-      - name: Cache ProcDump archive
-        id: procdump-cache
-        uses: actions/cache@v6
-        with:
-          path: Procdump.zip
-          key: procdump-${{ env.PROCDUMP_SHA256 }}
-      - name: Download ProcDump
-        if: steps.procdump-cache.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: Invoke-WebRequest -Uri https://download.sysinternals.com/files/Procdump.zip -OutFile Procdump.zip
-      - name: Verify and unpack ProcDump
+      # A crashing process leaves a full dump in test-output/dumps (uploaded
+      # below): Windows Error Reporting's LocalDumps, a per-machine setting
+      # on this throwaway runner, no debugger attached, no cost to the run.
+      - name: Collect crash dumps with Windows Error Reporting
         shell: pwsh
         run: |
-          $actual = (Get-FileHash Procdump.zip -Algorithm SHA256).Hash.ToLower()
-          if ($actual -ne $env:PROCDUMP_SHA256) { throw "ProcDump checksum mismatch: $actual" }
-          Expand-Archive Procdump.zip -DestinationPath procdump -Force
+          New-Item -ItemType Directory -Force $env:CRASH_DUMP_DIR | Out-Null
+          $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps"
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpFolder -PropertyType ExpandString -Value $env:CRASH_DUMP_DIR -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpCount -PropertyType DWord -Value 2 -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 2 -Force | Out-Null
+          Get-ItemProperty -Path $key | Format-List DumpFolder, DumpCount, DumpType
 
-      # The tests run as before; ProcDump is attached to the pytest process
-      # (not started through it: procdump -x returns its own exit code, not
-      # the child's) and writes a full dump into test-output/dumps at the
-      # first access violation, first chance (-e 1), so a fault that
-      # something later handles is captured too. pytest's exit code is the
-      # step's.
-      - name: Run the tests under ProcDump
-        shell: pwsh
+      - run: python -m pytest -v
         timeout-minutes: 30
         env:
           GALLIUM_DRIVER: llvmpipe
-        run: |
-          New-Item -ItemType Directory -Force test-output\dumps | Out-Null
-          $tests = Start-Process -FilePath python -ArgumentList "-m", "pytest", "-v" -NoNewWindow -PassThru
-          $null = $tests.Handle
-          Start-Process -FilePath procdump\procdump64.exe -ArgumentList "-accepteula", "-ma", "-e", "1", "-f", "ACCESS_VIOLATION", "$($tests.Id)", "test-output\dumps" -NoNewWindow
-          $tests.WaitForExit()
-          exit $tests.ExitCode
 
       # Always: the end-to-end test writes a screenshot of the real window
       # (test-output/e2e_window.png); failures add actual and diff images.
@@ -107,7 +90,7 @@ jobs:
             test-output/
             !test-output/dumps/
           if-no-files-found: warn
-      # A crash dump, when ProcDump wrote one (kept a week: a full dump is large).
+      # A crash dump, when Windows Error Reporting wrote one (kept a week: a full dump is large).
       - name: Upload crash dumps
         if: always()
         uses: actions/upload-artifact@v7
