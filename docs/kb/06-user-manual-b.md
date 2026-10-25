@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). Related: [06-user-manual-a.md](06-user-manual-a.md) (Beginner), [03-command-reference-b.md](03-command-reference-b.md) (every sketch command with its evidence and Fusion section), [03-command-reference-a.md](03-command-reference-a.md) sections 4.1 to 4.6 (the tables of value boxes, snaps, constraints, dimension types, expression functions and units), [02-ui-map.md](02-ui-map.md) (where each control sits), [10-glossary.md](10-glossary.md).
 
-How this part is written: as part A, every task is numbered steps naming the control and its key, what the screen shows, the common mistake and the evidence (a test on the real window, or a step of a hands-on report on Dwayne's PC: `handson_out/p2c2/REPORT.md` of 2026-10-18, `p2c3` of 2026-10-18, `p2c4` of 2026-10-22, not in git). The three tables between `kb:generated` markers are written by `python tools/kb_gen.py` from the app itself. Every task is **BUILT**; the Fusion side is **FUSION-REFERENCE §n** or **UNCONFIRMED** as marked (a *Confirm row* is a behaviour built to the reference's stated expectation that research could not settle; Dwayne accepted every one as stated, having no Fusion install, so they stay UNCONFIRMED). Code is cited by file and line, read at `main @ 55ad577` (2026-10-23). Unbuilt features sit only in the "Coming in Phase N" boxes.
+How this part is written: as part A, every task is numbered steps naming the control and its key, what the screen shows, the common mistake and the evidence (a test on the real window, or a step of a hands-on report on Dwayne's PC: `handson_out/p2c2/REPORT.md` of 2026-10-18, `p2c3` of 2026-10-18, `p2c4` of 2026-10-22, not in git; the chunk 5 report `p2c5` is made at the chunk 5 close-out, so sections 7.11 to 7.18 cite its step numbers and the chunk 5 tests). The three tables between `kb:generated` markers are written by `python tools/kb_gen.py` from the app itself. Every task is **BUILT**; the Fusion side is **FUSION-REFERENCE §n** or **UNCONFIRMED** as marked (a *Confirm row* is a behaviour built to the reference's stated expectation that research could not settle; Dwayne accepted every one as stated, having no Fusion install, so they stay UNCONFIRMED). Code is cited by file and line, read at `main @ 55ad577` (2026-10-23). Unbuilt features sit only in the "Coming in Phase N" boxes.
 
 Words explained the first time they appear: *constraint*, *badge*, *degrees of freedom*, *hollow dot*, *padlock*, *driving* and *driven dimension*, *fx:*, *value box*, *snap*, *inference*, *construction geometry*, *profile*, *parameter*, *expression*, *alias*. The glossary has them all.
 
@@ -26,6 +26,7 @@ Inside a sketch the canvas tells you the state of every piece ([02-ui-map.md](02
 | a shaded area | a closed *profile* (the area a solid tool will use in Phase 4) |
 | the status bar's right end: "Sketch1: 5 degrees of freedom" | the number of independent ways the geometry can still move; "Sketch1: Fully constrained" when it is 0; "Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)" names a conflict |
 | the Browser's icon on the sketch row | a **padlock** when fully constrained, a quarter circle otherwise |
+| a small cross at the sketch origin | the origin is hovered (the hover colour) or selected (the selection colour); it is a point you can pick for a dimension, a constraint, a pattern's centre, Scale's point or Move/Copy's pivot (since chunk 5, backlog P20) |
 
 The grid's spacing follows the zoom (`jjcad/plugins/sketch/controller.py:54-58`); the palette's Show check boxes hide badges, points, dimensions, the fill and construction geometry (section 9).
 
@@ -33,7 +34,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk2_feedback.py::test_determined_curve
 
 ## 2. Selecting and dragging inside a sketch
 
-1. Move the cursor over a line: it brightens. **Click** it: it turns the selection blue and the status bar's right side counts it ("1 line selected"; "2 lines, 1 point selected"; `jjcad/core/sketch/editor.py:362-372`). **Ctrl + click** a second line: both; **Ctrl + click** the first again: only the second; **Shift + click** adds too. **Esc** clears; the sketch stays open.
+1. Move the cursor over a line: it brightens. **Click** it: it turns the selection blue and the status bar's right side counts it ("1 line selected"; "2 lines, 1 point selected"; `jjcad/core/sketch/editor.py:370-380`). **Ctrl + click** a second line: both; **Ctrl + click** the first again: only the second; **Shift + click** adds too. **Esc** clears; the sketch stays open.
 2. **Drag a box** right-to-left (dashed) across part of the drawing: every curve it touches is selected; left-to-right (solid): only curves wholly inside.
 3. **Press** on a free end (a hollow dot) and **drag**: the line stretches live under the cursor; the other end stays. Release, then **Ctrl+Z**: it goes back in one step. Press on a circle's edge and drag: its radius changes; on its centre: it moves.
 4. A point is picked before the curve under it (so a drag at a corner takes the corner); a point that is fully held does not move when dragged, and nothing is recorded.
@@ -96,14 +97,14 @@ Evidence: `tests/ui/sketch/test_sketch_chunk2_constraints.py::test_equal_resizes
 
 ### 3.5 The right-click list offers only what fits
 
-1. Click a line, **Ctrl + click** a second line, then **right-click** one of them: under the ring, after Delete, the list shows only the constraints valid for two lines (Equal, Parallel, Perpendicular, Collinear, Symmetry...) and none that needs a point or a circle (`jjcad/plugins/sketch/__init__.py:373-386`).
+1. Click a line, **Ctrl + click** a second line, then **right-click** one of them: under the ring, after Delete, the list shows only the constraints valid for two lines (Equal, Parallel, Perpendicular, Collinear, Symmetry...) and none that needs a point or a circle (`jjcad/plugins/sketch/__init__.py:379-393`).
 2. Click **Parallel** there: the two lines turn parallel, with a badge beside each.
 
 Evidence: `tests/ui/sketch/test_sketch_chunk2_constraints.py::test_preselect_then_right_click_lists_only_the_valid_constraints_and_delete_coincident_splits_a_chain` (line 168). **BUILT**; **FUSION-REFERENCE §8, §12**.
 
 ### 3.6 When a constraint is refused
 
-A constraint that cannot hold with the others is refused and nothing is added; the status bar names the constraints in the way, in plain English ("Vertical cannot be added: it conflicts with the Fix constraints on this line's two ends"; the form is `jjcad/core/sketch/editor.py:428`, the words `editor.py:116-118` and `jjcad/core/sketch/describe.py`, since chunk 3 item 5). One that the sketch already satisfies is refused with "Already satisfied by the existing constraints, so nothing was added" (`editor.py:402`) and gets no badge.
+A constraint that cannot hold with the others is refused and nothing is added; the status bar names the constraints in the way, in plain English ("Vertical cannot be added: it conflicts with the Fix constraints on this line's two ends"; the form is `jjcad/core/sketch/editor.py:822` onwards, the words `editor.py:110-119` and `jjcad/core/sketch/describe.py`, since chunk 3 item 5). One that the sketch already satisfies is refused with "Already satisfied by the existing constraints, so nothing was added" (`editor.py:820`) and gets no badge.
 
 1. Fix both ends of a line. Click **Horizontal/Vertical** and click the two fixed points: nothing moves and the status bar names the two Fix constraints.
 2. Click **Horizontal/Vertical** on a line that is already horizontal: the "Already satisfied" message, no badge.
@@ -227,13 +228,13 @@ A **parameter** is a named value: *user parameters* are the ones you add (the sa
 6. Select a user parameter row and click **Delete** (or press Del): refused in plain English while any expression uses it; otherwise removed.
 7. Untick **Automatic Compute**: edits are shown in italics and applied together on **Apply**.
 
-Common mistakes: a name already in use, or one that is not a plain word, is refused in the status bar and the cell goes back. Closing the table with its **x** and looking in the View menu as the status message says: it comes back from the **Change Parameters** button (the message is a known wrong text, part A section 3.1). A cell being edited keeps tool letters; a row merely clicked does not: pressing **L** then starts Line (`docs/status/phase-2-chunk-4-decisions.md`, departure 16).
+Common mistakes: a name already in use, or one that is not a plain word, is refused in the status bar and the cell goes back. Closing the table with its **x**: it comes back from the **Change Parameters** button, as the status message now says ("Change Parameters hidden. Its toolbar button shows it again.", fixed in chunk 5 item 0; `tests/ui/sketch/test_sketch_chunk5_wording.py:23`). A cell being edited keeps tool letters; a row merely clicked does not: pressing **L** then starts Line (`docs/status/phase-2-chunk-4-decisions.md`, departure 16).
 
 Evidence: `tests/ui/sketch/test_sketch_chunk3_parameters.py` (lines 134-298: the table from the Sketch tab, add by typing, expressions, rename, delete, Automatic Compute, tool letters in a cell, the Solid tab's button, the unsaved-changes prompt after an edit); `tests/ui/sketch/test_sketch_chunk4_parameters.py` (lines 57-132: a rename followed on screen, a row clicked then a tool letter); `handson_out/p2c3/REPORT.md` steps 4 and 5; `handson_out/p2c4/REPORT.md` step 15. **BUILT**; **FUSION-REFERENCE §10.4, §10.5**; Favorites, search, sort and CSV are **PLANNED** (backlog P12).
 
 ## 7. Every sketch tool
 
-The Create panel's buttons and their dropdowns, in order. A button with an arrow beside it holds a family; while one of them runs, the Sketch Palette's **Feature Options** drop-down lists the family and switching there starts the other type in place of the running one, dropping the picks so far (`jjcad/plugins/sketch/palette.py:188-218`). A tool started from a dropdown lights no toolbar button; a family's own button lights while its own tool runs (U34). Every create tool repeats until **Esc** or **Enter**; every click takes its snap's constraint (section 3.8); every typed value becomes a dimension (section 5). The evidence for each tool is the `p2c4` report (2026-10-22) and the chunk 4 UI tests; the full entries with Fusion sections and departures are [03-command-reference-b.md](03-command-reference-b.md) sections 2 to 10.
+The Create panel's drawing buttons and their dropdowns, in order (the Create panel's Mirror and the two patterns, and the Modify panel's tools, are sections 7.11 to 7.18). A button with an arrow beside it holds a family; while one of them runs, the Sketch Palette's **Feature Options** drop-down lists the family and switching there starts the other type in place of the running one, dropping the picks so far (`jjcad/plugins/sketch/palette.py:188-218`). A tool started from a dropdown lights no toolbar button; a family's own button lights while its own tool runs (U34). Every create tool repeats until **Esc** or **Enter**; every click takes its snap's constraint (section 3.8); every typed value becomes a dimension (section 5). The evidence for each tool is the `p2c4` report (2026-10-22) and the chunk 4 UI tests; the full entries with Fusion sections and departures are [03-command-reference-b.md](03-command-reference-b.md) sections 2 to 10 and, for the modify tools, section 13.
 
 <!-- kb:generated start:feature-options -->
 Group `arc`:
@@ -368,6 +369,103 @@ The height is a model parameter (`text_height`) in Change Parameters; the frame 
 
 Evidence: `tests/ui/sketch/test_sketch_chunk4_text.py` (lines 101-360); `tests/ui/sketch/test_sketch_window_fits_screen.py::test_the_text_dialog_shows_ok_cancel_and_its_first_fields_in_the_command_panel_and_the_window_stays_on_screen` (line 78); `handson_out/p2c4/REPORT.md` step 12. **BUILT**; **FUSION-REFERENCE §5.11**; the literal string, the height parameter, rotation by the Angle field and Explode's fixed curves are departures 9, 10 and 32 (**UNCONFIRMED**, accepted); letters in profiles U18; Text On Path **PLANNED** (backlog P9).
 
+### 7.11 Trim, Extend and Break
+
+The three tools that shorten, lengthen or cut curves at their crossings. Each shows what it will do while you hover, does it on a click, and stays active until **Esc** or **Enter** (`jjcad/plugins/sketch/modify_tools.py:81-90`).
+
+1. Draw two lines that cross (L). Press **T** (Trim). Hover the part of one line beyond the crossing: it turns red. Click: that part is gone, the rest stays, and the tool still runs (the prompt stays in the status bar). Draw two more crossing lines and press-drag a stroke across both: both pieces go. **Esc** ends Trim.
+2. Look at the cut end: a coincident badge (an L with a dot) marks that the end is now held on the line it stopped at, and the hollow dot stays, since the end is not joined to another *point*. Drag the other line: the cut end follows it.
+3. **Extend**: draw a line that stops short of another. Click **Extend** on the Modify panel, hover the short line near its free end: the extension previews in red up to the other line; click: the line reaches it and is held there by the same kind of coincident. Click the same end again: it goes on to the next line beyond, if there is one. A line with nothing ahead says "Nothing to extend to".
+4. **Break**: draw a circle and a line across it. Click **Break**, hover the circle: the split points show; click: the circle is now two arcs (the status bar's entity count rises by one). The arcs stay concentric and equal and the diameter dimension, if there was one, sits on the first. **Shift**-click several curves, then click: all of them are broken.
+
+Common mistakes: Trim and Break cut only where another curve is *drawn* across the hovered one (a crossing on a line's extension does not count), and a curve nothing crosses is deleted whole by Trim and refused by Break. Extend refuses an end that meets another curve's end (a corner) or any end of a fixed curve: "That end of the line meets the end of another curve; Extend moves a free end". A Trim or Extend removes the line's length dimension and says so in the status bar ("Trimmed this line; removed d1 (100 mm)").
+
+Evidence: `tests/unit/sketch/test_modify.py`, `tests/unit/sketch/test_modify_tools.py` (lines 31 to 96); `tests/ui/sketch/test_sketch_chunk5_trim.py` (lines 74 to 163: the highlight, the click, the stroke, the join's badge, Extend's preview and result, Break on a crossed circle); `p2c5` steps 1 to 3 (the report once it has run). **BUILT**; **FUSION-REFERENCE §6.2, §6.3, §6.4, §14.15**; the join at the cut end (U42, U46), a line's virtual intersection (U43), Extend's refusals (U45), a broken circle's arcs (U44) and Break's Shift-click set (U47) are **UNCONFIRMED**, decided by Dwayne (decisions 6 to 12). Fusion merges an extension that meets a collinear curve (backlog P24, **PLANNED**).
+
+### 7.12 Fillet
+
+1. Draw a 2-Point Rectangle (R). Click **Fillet** on the Modify panel. Click two sides at one corner: a preview arc appears at the corner with a Radius value box. Type `5`, **Enter**: a 5 mm arc with two tangent badges and a radius dimension reading 5; the two sides are cut back to it. The tool still runs: click the next corner's two sides and that corner rounds at 5 mm at once. **Enter** with nothing typed, or **Esc**, ends it.
+2. Instead of typing, drag the amber grip on the preview arc: the radius follows the cursor; **Enter** makes it. A click anywhere else while the pair is pending does nothing; **Esc** drops the pair.
+3. Dimension a side first (D, Enter) and then fillet its corner: the dimension survives, the shortened side obeys it, and the status bar names it.
+
+Common mistakes: clicking the corner *point* instead of the two curves ("Fillet rounds the corner between two curves: click each of the two curves, not the corner point"); picking two parallel lines ("Two parallel lines cannot be filleted"); a line through a full circle ("trim it first"); a fixed curve ("The line is fixed, so it cannot be filleted"). A radius too large for the corner is refused, and the first radius offered is a fifth of the smaller curve.
+
+Evidence: `tests/unit/sketch/test_fillet.py` (lines 40 to 200); `tests/ui/sketch/test_sketch_chunk5_fillet.py::test_fillet_rounds_a_corner_at_the_typed_radius_then_the_next_pair_at_once_and_enter_ends_it` (line 58), `::test_the_radius_grip_drags_the_pending_fillet_enter_makes_it_and_esc_drops_a_pending_pair` (line 85); `p2c5` step 4. **BUILT**; **FUSION-REFERENCE §6.1, §14.2**; the repeat with the carried radius (U35), the refusals of parallel lines and a corner pick (U19), the first radius, a pending click and the radius text (U48 to U50) and the fixed curve (U51) are **UNCONFIRMED**; the dimension kept on a filleted line is Dwayne's decision 4 and departure 44.
+
+### 7.13 Offset
+
+1. Draw a rectangle. Press **O**: the **Offset** dialog opens in the Command panel (Sketch curves, Offset position, Direction, Flip, then OK and Cancel always in view). Click one side: the whole loop is selected and a faint copy previews on the cursor's side at the cursor's distance. Move the cursor outside the rectangle, type `3` in Offset position, click **OK**: a loop 3 mm out, one **offset badge** (two parallel strokes with a tie) midway between the two loops, and an **offset dimension** reading 3.
+2. Double-click the dimension, type `4`, **Enter**: the copy moves out; the source stays where it is.
+3. Click the badge, **Del**: the dimension goes with it and the copy stays as free geometry. **Ctrl+Z**. Click the dimension, **Del**: the badge stays and the distance is free (drag the copy). Right-click the badge, **Add Offset Dimension**: the dimension is back.
+4. Set Direction to **Two Sides**: a copy on each side, two badges; **Symmetric**: one each side at half the distance. **Flip**, or a negative distance, changes side. Drag the amber grip on the preview: the distance follows.
+
+Common mistakes: an inward offset larger than half the shape's width is refused ("Nothing is left of the chain offset by 7 mm on that side: the offset is larger than half its width"); the outward offset of a corner where a spline meets a line is refused ("the corner at the line and the spline does not meet (offset the curve on its own)": backlog P25); a construction chain offsets to a dashed copy; an ellipse's or a spline's copy follows its source and cannot be dragged on its own.
+
+Evidence: `tests/unit/sketch/test_offset.py` (lines 53 to 269), `tests/golden/sketch/test_offset_goldens.py`; `tests/ui/sketch/test_sketch_chunk5_offset.py` (lines 66 and 120); `p2c5` step 5. **BUILT**; **FUSION-REFERENCE §6.5, §14.13**; a construction chain (U21), the ellipse's and spline's copy (U41, U52), where a chain stops (U53), where the dimension and badge sit (U54) and deleting a member (U36) are **UNCONFIRMED**; P25 **PLANNED** (the Phase 2 close-out audit).
+
+### 7.14 Mirror
+
+1. Draw a vertical line and make it construction (select it, **X**). Draw two circles on one side of it. Select both (click, **Ctrl**+click) and click **Mirror** on the Create panel: the **Mirror** dialog (Objects, Mirror Line, OK, Cancel) has the two circles as its Objects and the Mirror Line selector active. Click the construction line, **OK**: two mirrored circles with Symmetry badges.
+2. Drag an original: its mirror follows. Select one copy's Symmetry badge, **Del**: that copy is free; the other pair stays mirrored.
+
+Common mistakes: picking a curve as the mirror line is refused ("The mirror line must be a straight line, normal or construction; a curve cannot be a mirror line"). The copies carry only the joints among the objects, not their dimensions or other constraints: the Symmetry holds each copy whole. An original's end lying on the mirror line gets no joint to its copy's end there.
+
+Evidence: `tests/unit/sketch/test_mirror.py` (lines 38 to 115); `tests/ui/sketch/test_sketch_chunk5_mirror.py` (line 22); `p2c5` step 6. **BUILT**; **FUSION-REFERENCE §7, §14.13**; a mirrored spline and text (U37), an end on the mirror line (U58) and what is copied (U59) are **UNCONFIRMED**.
+
+### 7.15 Rectangular Pattern and Circular Pattern
+
+From Dwayne's item 7 checklist (`STATUS.md`, chunk 5, "Dwayne's hands-on checklist for item 7").
+
+1. Draw a circle (C) of about 5 mm. Click **Rectangular Pattern** on the Create panel: the dialog opens with Objects pressed, Direction 1 (X axis), Distance Type Extent, Quantity 1 = 3, Distance 1 = 10 mm, Direction Type 1 One Direction, then Direction 2 (Y axis) with the same three fields. Click the circle: two faint copies preview along X, a check box at each.
+2. Set Distance Type to **Spacing**, Distance 1 to `20`, Quantity 2 to `2`, Distance 2 to `15`: five previewed copies in a 3 x 2 grid, five check boxes ticked. Untick the far top-right one: that copy's preview goes. **OK**: four copies as solid geometry, one **pattern badge** (a grid of dots) beside the seed circle, the status bar "Made 4 copies of this circle in a rectangular pattern", the DOF label unchanged (a pattern adds no freedom).
+3. Drag a copy's centre: the seed and every copy move together. **Ctrl+Z**. **D** on the seed's radius, type `6`, Enter: every copy follows. **D** on a copy's radius, Enter: the dimension is created driven (in parentheses) with the message naming the pattern.
+4. **Double-click the badge**: the dialog reopens with the values and the Objects selector disabled; set Quantity 1 to `2`, **OK**: the far copies go, the others stay where they are. Click the badge, **Del**: the badge goes and the copies stay as free geometry. **Ctrl+Z**.
+5. Draw a circle of about 4 mm. Click **Circular Pattern**: Objects, Center Point "Select", Angular Spacing Full, Quantity 3, no Total Angle row. Click the circle, then **OK**: refused, "Pick the centre point of the pattern". Click the **Center Point** selector, then the sketch origin (a small cross shows as you hover it): "The sketch origin"; two faint copies at 120 degrees. Set Quantity to `6`, **OK**: five copies round the origin at 60 degrees and the badge (dots on a ring) at the origin.
+6. Double-click the badge, set Angular Spacing to **Angle**: the Total Angle row appears reading 90; **OK**: the copies spread over 90 degrees one way from the original. Double-click again, **Symmetric**, Total Angle `-90`, **OK**: spread both ways about the original, turned the other way.
+7. **Finish Sketch**, **Ctrl+S**, reopen: both patterns are there with their badges (the file is schema 8).
+
+Common mistakes: expecting a dimension on a copy to drive it (the pattern drives the copies from the seed, so it is created driven); expecting the copies to carry the seed's constraints (they carry none); Symmetric's Quantity counts the original. A pattern of more than about 800 copied points is refused with a message naming the copies and points asked for and allowed (departure 43).
+
+Evidence: `tests/unit/sketch/test_pattern.py` (lines 64 to 285), `tests/golden/sketch/test_pattern_goldens.py`; `tests/ui/sketch/test_sketch_chunk5_pattern.py` (lines 46, 102 and 152); `p2c5` steps 7 and 8. **BUILT**; **FUSION-REFERENCE §7, §14.13**; the check boxes and the badge's double-click (U38), a dimension or constraint on a copy (U55), dragging a copy (U56), Symmetric's count (U57), the opening values (U60), a seed point on the centre (U61), a negative Distance (U62), the badges' places (U63) and deleting a member (U36) are **UNCONFIRMED**.
+
+### 7.16 Scale
+
+From Dwayne's item 8 checklist (`STATUS.md`, chunk 5, "Dwayne's hands-on checklist for item 8").
+
+1. Draw a 2-Point Rectangle of about 20 x 20 mm. Click **Scale** on the Modify panel: the Scale dialog with Entities ("Select", pressed), Point ("Select") and Scale Factor ("1"). Click the four sides ("4 selected"). Click the **Point** selector, then the bottom-left corner: the selector names it and an amber grip appears on the far corner.
+2. Type `2` in Scale Factor: a faint preview twice the size about the corner, the grip on the preview's far corner. Drag the grip along the diagonal, out and back: the preview and the Scale Factor field follow. Type `2` again, **OK**: the rectangle twice the size, the corner in place, the dialog closed, the status bar "Scaled 4 objects by 2 about this line's start" (or "end"), the DOF label unchanged. **Ctrl+Z** puts it back in one step.
+3. **D** on the bottom side, Enter (a 20 mm dimension). Scale the four sides about the same corner by `0.5`: the rectangle half the size and the dimension reading 10; the status bar ends "; rescaled d1 (10 mm)".
+4. In Change Parameters add a user parameter `w` = 15; double-click the dimension, type `w`, Enter. Scale the four sides by 2: refused, "d1 is driven by the expression 'w'; make it a number or delete it before scaling", nothing changed.
+5. Draw a circle. Scale it, click the **Point** selector, click the sketch origin (the cross shows on hover), type `3`, **OK**: the circle three times the size and three times as far from the origin.
+
+Common mistakes: a factor with a unit ("A scale factor is a plain number, without a unit") or zero or less ("The scale factor must be more than zero"). A joint from a selected corner to a *fixed* outside line is dropped and named; to a free outside line it is kept and that line's end follows. A fixed entity among the selection moves with it and stays fixed.
+
+Evidence: `tests/unit/sketch/test_scale.py` (lines 33 to 132); `tests/ui/sketch/test_sketch_chunk5_scale.py` (line 31); `p2c5` step 9. **BUILT**; **FUSION-REFERENCE §6.6**; the labels (U21), the dimensions among the selection (U39) and a Fix among it (U64) are **UNCONFIRMED**.
+
+### 7.17 Move/Copy
+
+From Dwayne's item 9 checklist (`STATUS.md`, chunk 5, "Dwayne's hands-on checklist for item 9").
+
+1. Draw a 2-Point Rectangle of about 20 x 15 mm. Press **M**: the Move/Copy dialog with Move Object ("Select", pressed), Move Type "Free Move", Set Pivot "The centre of the selection", X Distance 0, Y Distance 0, Angle 0, Create Copy unticked. Click the four sides: at the rectangle's centre an amber **manipulator**, two arrows along X and Y with a grip at each tip and a ring with a grip.
+2. **Translate**: drag the X arrow's tip to the right: a faint preview follows, the manipulator moves with it, X Distance reads the distance. Click in Y Distance, type `10`, **Enter**: the rectangle moved, the dialog closed, the status bar "Moved 4 objects ... along X and 10 mm along Y", the DOF label unchanged (every constraint kept). **Ctrl+Z** puts it back in one step.
+3. **Rotate**: M, the four sides, Move Type **Rotate**: only Set Pivot and Angle remain of the value rows and only the ring shows. Press anywhere on the ring and drag round: the preview turns, Angle follows. **OK**: the rectangle turned; the status bar "Rotated 4 objects ... degrees about the centre of the selection; removed the Horizontal constraints on ... and the Vertical constraints on ...". **Ctrl+Z**.
+4. **A move held short**: draw a line from the rectangle's bottom-right corner outwards (its start joined to the corner) and Fix it. M, the four sides, Translate, X Distance `10`, OK: the rectangle slides as far as the joint to the fixed line allows; "Moved 4 objects as far as its constraints allow: ...; asked for 10 mm along X and 0 mm along Y"; nothing removed. **Ctrl+Z**.
+5. **A Free Move with a turn**: M, the four sides, Free Move, Angle `30`, OK: the rectangle turns and the status bar names the removed Horizontal and Vertical constraints, as Rotate does; with Angle 0 and a distance only, it slides as Translate does. **Ctrl+Z**.
+6. **Create Copy**: M, the four sides, Translate, tick **Create Copy**, X Distance `40`, OK: a copy 40 mm to the right, the original in place; "Copied 4 objects 40 mm along X and 0 mm along Y; the copy keeps 8 constraints"; drag a corner of the copy: it stays a rectangle. **Ctrl+Z**.
+7. **Point to Point**: draw a circle. M, click the circle, Move Type **Point to Point**: the rows Origin Point and Target Point. Click the circle's centre, then the sketch origin: a faint circle previews at the origin; **OK**: the circle is centred on the origin. **Point to Position**: M, the circle, Point to Position, click its centre, X Position `30`, Y Position `10`, OK: its centre at (30, 10).
+
+Common mistakes: OK with nothing set is refused ("Nothing to move: type a distance or an angle, or drag the manipulator"); a press on the ring let go without a drag is a click and selects what is under it, so the ring never blocks picking. A fixed entity among the selection moves with it and stays fixed (the Fix is kept); a Fix on something outside the selection holds it and the move slides or drops as above.
+
+Evidence: `tests/unit/sketch/test_move.py` (lines 45 to 243); `tests/ui/sketch/test_sketch_chunk5_move.py` (lines 66 and 117); `p2c5` step 10. **BUILT**; **FUSION-REFERENCE §6.7, §14.14**; what Rotate drops and Translate keeps (U40), a Fix among the selection (U64), a Free Move with a turn (U65), Point to Point and Point to Position (U66), the dialog's rows (U67), the default pivot (U68), a move that moves nothing (U69) and what Create Copy copies (U70) are **UNCONFIRMED**.
+
+### 7.18 Deleting a member of a pattern or an offset
+
+1. Make a rectangular pattern of a circle (7.15). Click one copy, **Del**: the pattern badge goes and the other copies stay as free geometry (drag one: it moves alone). **Ctrl+Z**. Click the seed, **Del**: the same. To hide one copy and keep the pattern, untick its check box in the pattern's dialog instead (double-click the badge).
+2. Offset a rectangle (7.13). Click one copy side, **Del**: the offset badge and the offset dimension go and the other three copy sides stay as free geometry.
+3. Dimension a line, select the line, **Del**: the line, its dimension and its constraints are gone.
+
+Evidence: `tests/unit/sketch/test_modify_tools.py::test_deleting_a_member_of_an_offset_or_pattern_group_removes_the_group_and_a_mirror_copy_only_its_own_symmetry` (line 112); `tests/unit/sketch/test_pattern.py` (line 141); `p2c5` step 11. **BUILT**; **FUSION-REFERENCE §6.8**; deleting a member (U36) and an entity's constraints and dimensions going with it (U22) are **UNCONFIRMED**.
+
 ## 8. Construction geometry and the centerline
 
 **Construction geometry** is drawn dashed, helps place other geometry, never bounds a profile and never becomes part of a solid. A **centerline** is dashed too but does split profiles, and a dimension from a point to it can be made twice the distance (Diameter to centreline).
@@ -400,7 +498,7 @@ The palette appears when a sketch opens and hides on Finish (`jjcad/plugins/sket
 1. Untick **Show Constraints**: the badges vanish; tick: back. Untick **Show Points**: the hollow dots vanish. Untick **Sketch Grid**: the grid goes; **Snap to grid** still works without it.
 2. Click the small chevron on the palette's title bar: the palette collapses to its title bar (minimized, as Fusion's does); click the title bar: it expands. **View > Reset layout** expands it too, and **View > Sketch Palette** is the backup (it opens a minimized palette and minimizes an open one). A minimized palette stays minimized across a restart.
 
-Common mistake: untick **Auto look at sketch** and then wonder why Create Sketch no longer turns the view: use **Look At**. The **Show Dimensions** box's tooltip still reads "nothing to show until chunk 3": a stale text, the box works.
+Common mistake: untick **Auto look at sketch** and then wonder why Create Sketch no longer turns the view: use **Look At**. The **Show Dimensions** box's tooltip reads "Show sketch dimensions" (the stale "nothing to show until chunk 3" text was fixed in chunk 5 item 0; `tests/unit/test_api_1_7.py` checks that no palette tooltip names a chunk).
 
 Evidence: `tests/ui/sketch/test_sketch_chunk2_palette.py` (lines 67-371); `handson_out/p2c2/REPORT.md` step 9; `handson_out/p2c4/REPORT.md` step 16 (the minimized palette, a Confirm row for departure 36 as changed). **BUILT**; **FUSION-REFERENCE §2.1**; the defaults are U6 (**UNCONFIRMED**, accepted); the two preferences sit here because a Preferences dialog is **PLANNED** (backlog A1, Phase 14).
 
@@ -415,7 +513,7 @@ A JJ CAD addition after AutoCAD's: a strip above the Timeline where you run tool
 5. Press **Enter** on the empty field: inside a tool it is Enter (ends the chain); with no tool it runs the last command again. **Esc** clears the field and ends the running tool. **Up** and **Down** step through what was typed.
 6. Type `s` in the field: an s (no search opens). Type `XYZ` Enter: "There is no command 'XYZ'. Commands: A (3-Point Arc), C (Center Diameter Circle)..." in the strip and the status bar. A point typed with no tool running: "No tool is waiting for a point: start one first, for example L for Line".
 
-The aliases (any case):
+The aliases (any case; the modify tools' F, TR, EX, BR, O, SC, M, MI, AR and ARP are departure 40, AutoCAD's names where it has them):
 
 <!-- kb:generated start:aliases -->
 | Alias (any case) | Runs | Command |
@@ -453,6 +551,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_command_line.py` (lines 100-284); 
 |---|---|
 | L, R, C | Line, 2-Point Rectangle, Center Diameter Circle (outside a sketch: Create Sketch first, the tool pending) |
 | D | Sketch Dimension |
+| T, O, M | Trim, Offset, Move/Copy (sections 7.11, 7.13, 7.17) |
 | X | Normal / Construction on the selection; with nothing selected, flips the Linetype for new geometry |
 | Esc | ends the tool (dropping the entity in progress), then clears the selection; never leaves the sketch |
 | Enter | ends the running tool (the chain so far stays); in a value box, commits |
@@ -463,18 +562,16 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_command_line.py` (lines 100-284); 
 | Ctrl (held) | no snap and no inference for that pick |
 | S | the command search; Ctrl+/ the shortcut list |
 
-`jjcad/ui/shortcuts.py` (every key is window-wide except inside a text field); [02-ui-map.md](02-ui-map.md) section 9. **FUSION-REFERENCE §11** for L, R, C, D, X, S, Esc, Enter, Tab, Del, Ctrl+Z/Y.
+`jjcad/ui/shortcuts.py` (every key is window-wide except inside a text field); [02-ui-map.md](02-ui-map.md) section 9. **FUSION-REFERENCE §11** for L, R, C, D, T, O, M, X, S, Esc, Enter, Tab, Del, Ctrl+Z/Y.
 
 ## 12. Coming in Phase N
 
-> **Phase 2 chunk 5, the modify tools** (`docs/PHASE2-PLAN.md`, "Chunk 5: modify tools"): Fillet, Trim (T), Extend, Break, Offset (O), Scale, Move/Copy (M) on the Modify panel; Mirror, Rectangular Pattern and Circular Pattern on the Create panel. Until then a corner is rounded by drawing a Tangent Arc or a 2-Tangent Circle and deleting by hand, and a line is shortened by dragging its end.
->
 > **Phase 2 chunk 6**: DXF and SVG import and export (Insert DXF, Insert SVG on the Sketch tab; Export under the File button), and the bracket and card-holder acceptance sketches.
 >
 > **Phase 4**: Extrude (and the E key that finishes the sketch, backlog F4), the other solid tools, picking a body's edges and faces inside a sketch (F1, F2), Measure (I), the Timeline's play buttons.
 >
 > **Phase 14**: a Preferences dialog (backlog A1), toolbar customization (A2), the add-on manager.
 >
-> **Sketch features Fusion has and JJ CAD does not yet**, each a row of `docs/research/fusion-parity-backlog.md` (the list there is canonical; these are the ones a user is likely to look for): Control Point spline (P7), Conic curve (P8), Text On Path (P9), the Freeform and Paint selections and the selection filters (P10, P11), Change Parameters' Favorites, search, sort and CSV (P12), Grid Settings (P14), Edit Polygon on the badge (P15), the sketch origin pickable for a dimension or a constraint (P20), 2-Tangent Circle on arcs (P4), Midpoint on arcs (P5), dimensioning an arc's sweep with D (P6).
+> **Sketch features Fusion has and JJ CAD does not yet**, each a row of `docs/research/fusion-parity-backlog.md` (the list there is canonical; these are the ones a user is likely to look for): Control Point spline (P7), Conic curve (P8), Text On Path (P9), the Freeform and Paint selections and the selection filters (P10, P11), Change Parameters' Favorites, search, sort and CSV (P12), Grid Settings (P14), Edit Polygon on the badge (P15), 2-Tangent Circle on arcs (P4), Midpoint on arcs (P5), dimensioning an arc's sweep with D (P6), an Extend that merges with a collinear curve (P24), the outward offset of a corner between a spline and its neighbour (P25). The sketch origin pickable for a dimension or a constraint (P20) was built in chunk 5.
 >
 > **Changing the document's unit on screen**: the Browser shows `Units: mm` (`jjcad/plugins/shell/browser.py:56`) and everything is stored in millimetres with display in mm or inches per document (`CLAUDE.md`, rule 9; `jjcad/core/document.py:135, 259-260`), but no control sets the display unit today; a file whose manifest says `in` shows inches. **PLANNED**: backlog row P23 in `docs/research/fusion-parity-backlog.md` (Phase 2 table, chunk 6; Dwayne's decision of 2026-10-23).

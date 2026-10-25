@@ -527,10 +527,10 @@ def ocr_words(image: Image.Image, scale: int = 2) -> list[tuple[str, tuple[int, 
 
 
 def main() -> int:
-    """Launcher: ``--chunk p2c4`` (default), ``p2c3``, ``p2c2``, ``p2c1`` or
-    ``chunk5``; the rest of the arguments go to the chunk's own parser."""
+    """Launcher: ``--chunk p2c5`` (default), ``p2c4``, ``p2c3``, ``p2c2``, ``p2c1``
+    or ``chunk5``; the rest of the arguments go to the chunk's own parser."""
     parser = argparse.ArgumentParser(description="Automated hands-on check (real OS input, verdicts from pixels)")
-    parser.add_argument("--chunk", default="p2c4", choices=("chunk5", "p2c1", "p2c2", "p2c3", "p2c4"), help="which chunk's checklist to run")
+    parser.add_argument("--chunk", default="p2c5", choices=("chunk5", "p2c1", "p2c2", "p2c3", "p2c4", "p2c5"), help="which chunk's checklist to run")
     args, rest = parser.parse_known_args()
     if args.chunk == "chunk5":
         from handson import chunk5
@@ -548,8 +548,12 @@ def main() -> int:
         from handson import p2c3
 
         return p2c3.main(rest)
-    from handson import p2c4
+    if args.chunk == "p2c4":
+        from handson import p2c4
 
-    return p2c4.main(rest)
+        return p2c4.main(rest)
+    from handson import p2c5
+
+    return p2c5.main(rest)
 
 

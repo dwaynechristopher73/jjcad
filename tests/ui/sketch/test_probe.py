@@ -100,6 +100,8 @@ def test_probe_lists_the_chunk_5_dialog_grips_manipulator_highlights_check_boxes
     data = probe.snapshot()
     assert data["modify_dialog"] is None and data["sketch"]["grips"] == {} and data["sketch"]["highlights"] == [] and data["sketch"]["manipulator"] is None
     assert data["sketch"]["origin_cross"] is None and data["sketch"]["pattern_checks"] == {}
+    bar = data["toolbar"]["scroll_bar"]  # the Sketch tab row's scroll bar: a rectangle while the row overflows the screen, else None
+    assert bar is None or (len(bar) == 4 and bar[2] > 0), bar
     # Trim: the highlight piece under the cursor (the piece of L5 right of its crossing with L6)
     key(qtbot, window, Qt.Key.Key_T)
     assert ed.tool_id == "trim"

@@ -11,9 +11,9 @@ Words explained the first time they appear: *sketch*, *plane*, *constraint*, *de
 
 ## 1. What JJ CAD is today
 
-JJ CAD is a Windows desktop CAD program laid out after Fusion 360, built in phases (`ROADMAP.md`). As of Phase 2 chunk 4 it has the Fusion-style shell (toolbar tabs, Browser, 3D canvas, dialogs panel, timeline) and a 2D **sketcher**: you draw lines, arcs, circles and the other shapes on a flat **plane**, hold them with **constraints** (rules such as "these two points are joined" or "this line is horizontal") and **dimensions** (sizes), and save the result in a `.jjcad` file. A sketch cannot be turned into a solid yet.
+JJ CAD is a Windows desktop CAD program laid out after Fusion 360, built in phases (`ROADMAP.md`). As of Phase 2 chunk 5 it has the Fusion-style shell (toolbar tabs, Browser, 3D canvas, dialogs panel, timeline) and a 2D **sketcher**: you draw lines, arcs, circles and the other shapes on a flat **plane**, hold them with **constraints** (rules such as "these two points are joined" or "this line is horizontal") and **dimensions** (sizes), change what you drew with the modify tools (fillet, trim, extend, break, offset, scale, move and copy, mirror, patterns; part B sections 7.11 to 7.18), and save the result in a `.jjcad` file. A sketch cannot be turned into a solid yet.
 
-> **Coming in Phase N.** Turning a sketch into a solid (Extrude, Revolve and the other solid tools) is Phase 4; the sketch *modify* tools (Fillet, Trim, Extend, Offset, Mirror, patterns) are Phase 2 chunk 5 and DXF/SVG import and export chunk 6; leather patterns are Phase 3; drawings Phase 8; CAM Phase 9; a Preferences dialog and an add-on manager Phase 14 (`ROADMAP.md`; `docs/PHASE2-PLAN.md`, chunks 5 and 6). The two solid features that exist today, Box and Fillet, build the sample part and have no button (**PLANNED: Phase 4**, [03-command-reference-a.md](03-command-reference-a.md) section 3).
+> **Coming in Phase N.** Turning a sketch into a solid (Extrude, Revolve and the other solid tools) is Phase 4; DXF/SVG import and export are Phase 2 chunk 6; leather patterns are Phase 3; drawings Phase 8; CAM Phase 9; a Preferences dialog and an add-on manager Phase 14 (`ROADMAP.md`; `docs/PHASE2-PLAN.md`, chunks 5 and 6). The two solid features that exist today, Box and Fillet, build the sample part and have no button (**PLANNED: Phase 4**, [03-command-reference-a.md](03-command-reference-a.md) section 3).
 
 ## 2. Starting the app
 
@@ -63,12 +63,12 @@ The window is one piece, with these parts from top to bottom ([02-ui-map.md](02-
 | Canvas | the 3D view in the middle | the model and the sketches; you pick, draw and navigate here |
 | ViewCube | top right of the canvas | click a face, edge or corner to turn the view there |
 | Navigation bar | the rounded strip at the bottom centre of the canvas | Orbit, Pan, Zoom, Fit, Home, Standard views |
-| Command panel | the right column | a command's dialog while one is open (Text, the shortcut list); "No active command" otherwise |
+| Command panel | the right column | a command's dialog while one is open (Text, the modify tools' dialogs, the shortcut list); "No command dialog" while a sketch tool without a dialog runs, "No active command" otherwise |
 | Sketch Palette | the right column, while a sketch is open | the sketch's options (Linetype, Look At, the Show check boxes) and the running tool's variants |
 | Timeline | the strip at the bottom | one marker per feature in the order they were made; the play buttons are disabled until Phase 4 |
 | Status bar | the bottom edge | messages at the left; at the right the selection ("1 face selected"), the renderer and, while a sketch is open, the sketch's state at the far right |
 
-The Browser, the Command panel, the Sketch Palette, Change Parameters, the command line and the Timeline are **docks**: panels with a title bar that can be dragged to the other side, floated or hidden with their **x**. A hidden dock comes back from the **View** menu; **View > Reset layout** puts everything back where it starts and says "Layout reset to the default" in the status bar (`jjcad/plugins/shell/layout_commands.py`; `jjcad/ui/main_window.py:978`).
+The Browser, the Command panel, the Sketch Palette, Change Parameters, the command line and the Timeline are **docks**: panels with a title bar that can be dragged to the other side, floated or hidden with their **x**. A hidden dock comes back from the **View** menu; **View > Reset layout** puts everything back where it starts and says "Layout reset to the default" in the status bar (`jjcad/plugins/shell/layout_commands.py`; `jjcad/ui/main_window.py:980`).
 
 ### 3.1 Hide a panel and bring it back
 
@@ -77,7 +77,7 @@ The Browser, the Command panel, the Sketch Palette, Change Parameters, the comma
 3. Click **Browser**: it is back, with its tick.
 4. Drag any panel by its title bar to the other side of the window and drop it: it docks there. Click **View > Reset layout**: everything returns to the default.
 
-Common mistake: closing **Change Parameters** with its x and looking for it in the View menu, as the status message says; it has no View entry and comes back from its own button, **Change Parameters** on the Solid or Sketch tab's Modify panel (the message is a known wrong text: `jjcad/ui/main_window.py:774`; `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4g)", the `p2c4` rerun's finding (a)).
+Common mistake: closing **Change Parameters** with its x and looking for it in the View menu; it has no View entry and comes back from its own button, **Change Parameters** on the Solid or Sketch tab's Modify panel, as the status message says since chunk 5 item 0 ("Change Parameters hidden. Its toolbar button shows it again.", `jjcad/plugins/sketch/parameters_panel.py:190`, `jjcad/ui/main_window.py:775`; the earlier "Show it again from the View menu" was wrong, `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4g)", the `p2c4` rerun's finding (a); `tests/ui/sketch/test_sketch_chunk5_wording.py:23`).
 
 Evidence: `tests/ui/test_menu_ticks.py::test_view_menu_shows_a_tick_for_shown_panels_and_none_for_hidden` (line 88); `tests/ui/test_layout.py` (lines 110-302); `handson_out/p2c4/REPORT.md` step 14 (the View menu's tick, 2026-10-22). **BUILT**; **UNCONFIRMED** (Fusion's panel handling is outside the reference; Reset layout matches Fusion's Reset to Default Layout, [03-command-reference-a.md](03-command-reference-a.md) section 1).
 
@@ -177,7 +177,7 @@ A **sketch** is a flat drawing on a **plane** (one of the three origin planes XY
 1. Start with the sample part (section 2.1). Click **Create Sketch** (Solid tab, Create panel, the first button). Three translucent squares appear at the origin (one per origin plane) and the status bar reads "Select a plane for the sketch: an origin plane or a flat face" (`jjcad/plugins/sketch/controller.py:47, 510-519`).
 2. Click the **XY** square (the flat one, lying in the box's base). The screen changes all at once: the view turns to look straight down at the plane (the option *Auto look at sketch* is on by default); the toolbar shows the **Sketch** tab alone, with **Finish Sketch** at its right end in the accent blue; a grid covers the plane with its two axes brighter, and the ViewCube shows its **TOP** face; the **Sketch Palette** appears in the right column; the Browser's Sketches folder reads **Sketches (1)** with **Sketch1** in it; the Timeline gets a Sketch1 marker; the status bar's right end reads **Sketch1: Fully constrained** (an empty sketch counts as fully constrained). While you edit it, the sketch is drawn on top of the body.
 
-Common mistakes: clicking the rounded (fillet) face of the box instead of a square: the status bar says "That is not a flat face. Pick one of the origin planes or a flat face of a body" and keeps asking. Clicking the box's flat top face: that is allowed and makes the sketch on that face, which is fine too. Pressing a tool key (L, R or C) *before* Create Sketch: that starts Create Sketch for you, with the tool ready once the plane is picked (`jjcad/plugins/sketch/__init__.py:120-129`).
+Common mistakes: clicking the rounded (fillet) face of the box instead of a square: the status bar says "That is not a flat face. Pick one of the origin planes or a flat face of a body" and keeps asking. Clicking the box's flat top face: that is allowed and makes the sketch on that face, which is fine too. Pressing a tool key (L, R or C) *before* Create Sketch: that starts Create Sketch for you, with the tool ready once the plane is picked (`jjcad/plugins/sketch/__init__.py:126-134`).
 
 Evidence: `test_create_sketch_plane_pick_camera_and_sketch_tab` (line 70), `test_tool_key_outside_a_sketch_starts_create_sketch_then_the_tool` (112); `handson_out/p2c1/REPORT.md` step 1. **BUILT**; **FUSION-REFERENCE §1**; the camera turn and its restore on Finish are U1 (**UNCONFIRMED**, accepted 2026-10-17).
 

@@ -9,7 +9,7 @@ The KB describes the app **as built on `main`**. It stays accurate by three mean
 
 ## 1. Between close-outs: two standing rules
 
-1. **A commit that changes commands, menus, toolbars, shortcuts or command-line aliases runs `python tools/kb_gen.py` before committing** (the block in `CLAUDE.md`). Otherwise `tests/unit/test_kb_gen.py::test_every_committed_block_is_fresh` turns the run red, and the fix is that same command plus a commit. A new command also needs its row in `FUSION_EQUIVALENTS` (`tools/kb_gen.py:67-178`), or `test_fusion_table_matches_the_registered_commands` fails: the row gives the command's Fusion equivalent and its label.
+1. **A commit that changes commands, menus, toolbars, shortcuts or command-line aliases runs `python tools/kb_gen.py` before committing** (the block in `CLAUDE.md`). Otherwise `tests/unit/test_kb_gen.py::test_every_committed_block_is_fresh` turns the run red, and the fix is that same command plus a commit. A new command also needs its row in `FUSION_EQUIVALENTS` (`tools/kb_gen.py:72-197`), or `test_fusion_table_matches_the_registered_commands` fails: the row gives the command's Fusion equivalent and its label.
 2. **A Fusion behaviour found missing goes to `docs/research/fusion-parity-backlog.md` by name**, never into the KB as if it existed; the KB links to the row. A departure, a Confirm row or a decision goes to its canonical record (`docs/PHASE2-PLAN.md`, the reference's section 15, `STATUS.md`) and the KB links to it.
 
 ## 2. The routine at a chunk close-out

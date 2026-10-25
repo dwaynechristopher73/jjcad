@@ -441,6 +441,8 @@ class HandsOnProbe(QObject):
                     out["visible"][button.command_id] = _visible_rect(button)  # chunk 4: None while scrolled out of view
                     if button.menu() is not None and not getattr(button, "menu_only", False) and hasattr(button, "arrow_rect"):
                         out["arrows"][button.command_id] = _global_rect(button, button.arrow_rect())
+            bar = getattr(getattr(row, "scroll", None), "horizontalScrollBar", lambda: None)()  # chunk 5: the row's scroll bar on a small screen (a real click on its end scrolls the row)
+            out["scroll_bar"] = _rect(bar) if isinstance(bar, QWidget) else None
             finish = getattr(toolbar, "finish_button", None)
             out["finish"] = _rect(finish) if finish is not None and shiboken6.isValid(finish) else None
             out["tabs"] = {toolbar.tabs.tabText(i): _global_rect(toolbar.tabs, toolbar.tabs.tabRect(i)) for i in range(toolbar.tabs.count())}

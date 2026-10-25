@@ -29,6 +29,12 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
 | A14 | Typed points join exact hits only (departure 33 as changed) | `jjcad/plugins/sketch/tools.py` |
 | A15 | Schema migrations and the old-schema sample makers | `jjcad/core/fileformat.py`, `tests/data/make_*.py` |
 | A16 | Replacing a built-in snap finder by its ID (API 1.9) | `jjcad/core/registry.py` |
+| A17 | Symmetric between two arcs: the half-turn double root and the shared-sweep form | `planegcs_backend.py` |
+| A18 | A composite that implies a joint: the copies' joints are cleared while it exists | `planegcs_backend.py` |
+| A19 | An ellipse's or a spline's offset copy is held as constants and re-fitted after the solve | `planegcs_backend.py`, `jjcad/core/sketch/offset.py` |
+| A20 | Fillet: the cut-back curves keep their IDs, the far-side radius, the fixed curve | `jjcad/core/sketch/modify.py` |
+| A21 | `relocate.settle`: the held solve, the boundary rule and the residuals as the second judge | `jjcad/core/sketch/relocate.py`, `planegcs_backend.py` |
+| A22 | The large-pattern cost (**OPEN**: Phase 2.5) | `jjcad/core/sketch/pattern.py` |
 
 ---
 
@@ -40,7 +46,7 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
 
 **What was tried.** The planning spike (`docs/PHASE2-PLAN.md` section 2.2) found the mechanism; chunk 1 built the rule (`ede7ad5`); chunk 2's case 57 showed that a line whose end is held *on* a circle by a point-on-curve coincident needs the same form, because the distance form is degenerate there too (`d4c91cf`; `docs/status/phase-2-chunk-2.md`, "Chunk 2 decisions", "Solver forms").
 
-**Proven solution.** Tangent constraints are realised at the first solve, not when they are added, so every coincident they depend on is known. `jjcad/solver/planegcs_backend.py:780-792`:
+**Proven solution.** Tangent constraints are realised at the first solve, not when they are added, so every coincident they depend on is known. `jjcad/solver/planegcs_backend.py:1337-1349`:
 
 ```python
     def _realise_tangents(self) -> None:
@@ -58,9 +64,9 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
             self._record(cid, tags)
 ```
 
-`_shared_point` (`planegcs_backend.py`, the position fallback at lines 747-757) finds the point through the coincidence groups first, then by position: two endpoints within `SHARED_POINT_TOLERANCE` (1e-6 mm, line 68) count as one point; centres never do. The module docstring states the rule (`planegcs_backend.py:1-14`).
+`_shared_point` (`planegcs_backend.py`, the position fallback at lines 747-757) finds the point through the coincidence groups first, then by position: two endpoints within `SHARED_POINT_TOLERANCE` (1e-6 mm, line 72) count as one point; centres never do. The module docstring states the rule (`planegcs_backend.py:1-14`).
 
-**Proof.** `tests/unit/sketch/test_solver_cases.py:439` (`test_tangent_formulation_follows_the_shared_point`) and `:427` (`test_tangent_to_a_curve_the_line_ends_on_uses_the_angle_form`); solver case 57 in `tests/unit/sketch/cases/`. The hands-on steps: `p2c1` step 4 (the press-drag tangent arc) and `p2c4` step 2 (a line started on an arc's end), `handson_out/p2c4/REPORT.md`, 2026-10-22 (local, not in git).
+**Proof.** `tests/unit/sketch/test_solver_cases.py:443` (`test_tangent_formulation_follows_the_shared_point`) and `:431` (`test_tangent_to_a_curve_the_line_ends_on_uses_the_angle_form`); solver case 57 in `tests/unit/sketch/cases/`. The hands-on steps: `p2c1` step 4 (the press-drag tangent arc) and `p2c4` step 2 (a line started on an arc's end), `handson_out/p2c4/REPORT.md`, 2026-10-22 (local, not in git).
 
 **Pitfalls.** Realising a Tangent before its coincident is added puts it on the distance form and the redundancy comes back. The angle must be snapped to 0 or pi: an angle read as 0.3 rad and used as is would hold the curves at 0.3 rad apart. Curvature (G2) is realised the same lazy way and starts from the same angle (`_realise_curvatures`, called beside `_realise_tangents` in `solve` and `diagnose`). A Tangent without a shared point accepts a line and an ellipse; any other pair of general curves is refused with "join them at a point first" (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 1)").
 
@@ -74,7 +80,7 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
 
 **What was tried.** The chunk 2 spike `tools/spikes/sketch_symmetry.py` tried three pairings for two arcs and both candidates for Collinear before any expectation was written (`docs/status/phase-2-chunk-2.md`, "Chunk 2 spikes"). The chunk 3 spike `tools/spikes/sketch_dimensions.py` measured what a negative or zero value does to each dimension form (a negative distance fails or collapses; 40 to -40 fails rather than flipping).
 
-**Proven solution.** Rule 2 of the backend: values derived from the geometry are computed, never assumed, and the solved result is checked for degeneracy before anything is written back (`planegcs_backend.py:15-17`). The check, `planegcs_backend.py:1099-1122`:
+**Proven solution.** Rule 2 of the backend: values derived from the geometry are computed, never assumed, and the solved result is checked for degeneracy before anything is written back (`planegcs_backend.py:15-17`). The check, `planegcs_backend.py:1688-1714`:
 
 ```python
     def _degenerate(self) -> list[str]:
@@ -95,6 +101,10 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
             elif kind == "ellipse":
                 if self.ellipse(entity_id)[3] < DEGENERATE_LENGTH:
                     out.append(entity_id)
+            elif kind == "ellipse_arc":
+                values = self.ellipse_arc(entity_id)
+                if values[3] < DEGENERATE_LENGTH or abs(values[6] - values[5]) < DEGENERATE_LENGTH:
+                    out.append(entity_id)
             elif kind == "spline":
                 fit = [self.point(ref) for ref in self._splines[entity_id]["fit"]]
                 if any(math.dist(a, b) < DEGENERATE_LENGTH for a, b in zip(fit, fit[1:])):
@@ -102,9 +112,9 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
         return out
 ```
 
-A solve that passes PlaneGCS but lists a degenerate entity gets the status `"degenerate"` (`planegcs_backend.py:1065-1068`), and the constraint tools treat a failed **or degenerate** solve as a conflict and refuse it (`jjcad/core/sketch/editor.py`, `add_constraint`, line 404 onwards; `docs/status/phase-2-chunk-2.md`, "Chunk 2 decisions", "Collapse instead of conflict"). Symmetry picks the pairing (start with start, or start with end) that the current geometry is nearest to (`_c_symmetric`, `planegcs_backend.py:617-639`; the docstring at lines 40-45). The model refuses a negative or zero distance, radius or angle before the solver sees it (`jjcad/core/sketch/dimensions.py`, `check_value`; a labelled departure, Confirm row).
+A solve that passes PlaneGCS but lists a degenerate entity gets the status `"degenerate"` (`planegcs_backend.py:1638-1641`), and the constraint tools treat a failed **or degenerate** solve as a conflict and refuse it (`jjcad/core/sketch/editor.py`, `add_constraint`, line 404 onwards; `docs/status/phase-2-chunk-2.md`, "Chunk 2 decisions", "Collapse instead of conflict"). Symmetry picks the pairing (start with start, or start with end) that the current geometry is nearest to (`_c_symmetric`, `planegcs_backend.py:1060-1083`; the docstring at lines 40-47; two arcs by the form of A17). The model refuses a negative or zero distance, radius or angle before the solver sees it (`jjcad/core/sketch/dimensions.py`, `check_value`; a labelled departure, Confirm row).
 
-**Proof.** `tests/unit/sketch/test_solver_cases.py:459` (`test_degenerate_results_are_reported_not_committed`); the symmetry cases among 33 to 70 (`docs/status/phase-2-chunk-2.md`, "Chunk 2 decisions", "Solver cases 33 to 70"); `tests/unit/sketch/test_dimensions.py` for the refused values.
+**Proof.** `tests/unit/sketch/test_solver_cases.py:463` (`test_degenerate_results_are_reported_not_committed`); the symmetry cases among 33 to 70 (`docs/status/phase-2-chunk-2.md`, "Chunk 2 decisions", "Solver cases 33 to 70"); `tests/unit/sketch/test_dimensions.py` for the refused values.
 
 **Pitfalls.** A zero value on a distance dimension collapses the line instead of failing, so the model's refusal is the only thing that stops it. Two arcs mirrored by centres plus radius plus one endpoint pair carry a redundant equation (a point on a known circle has one degree of freedom): the two endpoint pairs plus equal radius is the clean form (five equations). Chunk 5 replaced that form too (decision 1, spike J): the two end pairs plus equal radius are named redundant at exactly a half-turn (a slot's caps, a double root as in A9), so two arcs are mirrored by their centres, one end pair and a shared sweep parameter, clean at every sweep (`_symmetric_arcs` in `planegcs_backend.py`; `tests/unit/sketch/test_constraints.py`, `test_symmetric_on_two_half_turn_arcs_is_accepted_and_mirrors_them`). A spline's degeneracy is two fit points on top of each other, not a zero length.
 
@@ -120,7 +130,7 @@ A solve that passes PlaneGCS but lists a degenerate entity gets the status `"deg
 
 **Proven solution.** Four pieces.
 
-1. `solve()` diagnoses before the solve (for conflicts) and again after it, and takes the DOF and the redundant list from the solved geometry (`planegcs_backend.py:1048-1059`):
+1. `solve()` diagnoses before the solve (for conflicts) and again after it, and takes the DOF and the redundant list from the solved geometry (`planegcs_backend.py:1621-1632`):
 
 ```python
         if diagnose:
@@ -137,9 +147,9 @@ A solve that passes PlaneGCS but lists a degenerate entity gets the status `"deg
                         result.redundant.append(cid)
 ```
 
-2. A constraint tool compares the DOF before and after adding: unchanged means redundant, refused with `REDUNDANT_MESSAGE` ("Already satisfied by the existing constraints, so nothing was added", `jjcad/core/sketch/editor.py:402`, used by `add_constraint` from line 404). Fix is exempt (the end of a horizontal line with a fixed start has a determined y and a free x; Fusion adds the Fix).
+2. A constraint tool compares the DOF before and after adding: unchanged means redundant, refused with `REDUNDANT_MESSAGE` ("Already satisfied by the existing constraints, so nothing was added", `jjcad/core/sketch/editor.py:820`, used by `add_constraint` from line 822). Fix is exempt (the end of a horizontal line with a fixed start has a determined y and a free x; Fusion adds the Fix).
 
-3. Equal on two lines is two point-to-point distances sharing one free length parameter, FreeCAD's form (`planegcs_backend.py:555-565`, inside `_c_equal`):
+3. Equal on two lines is two point-to-point distances sharing one free length parameter, FreeCAD's form (`planegcs_backend.py:998-1008`, inside `_c_equal`):
 
 ```python
         if k1 == "line" and k2 == "line":
@@ -155,11 +165,11 @@ A solve that passes PlaneGCS but lists a degenerate entity gets the status `"deg
             ]
 ```
 
-   Fix on an arc pins the centre, the start point and the sweep angle, five equations for five degrees of freedom (`_c_fix`, `planegcs_backend.py:398` onwards); chunk 1's form fixed all three points plus the radius, seven equations, and PlaneGCS named the Fix itself redundant (cases 45, 52, 59, 61, 62).
+   Fix on an arc pins the centre, the start point and the sweep angle, five equations for five degrees of freedom (`_c_fix`, `planegcs_backend.py:454` onwards); chunk 1's form fixed all three points plus the radius, seven equations, and PlaneGCS named the Fix itself redundant (cases 45, 52, 59, 61, 62).
 
-4. A new dimension is created driving at the measured value; if it is named redundant **or the DOF does not drop**, it over-constrains and is created driven after the warning (`editor.py:548-585`, `add_dimension`; the test at line 585 reads `dimension.id in report.redundant or report.dof >= before.dof`).
+4. A new dimension is created driving at the measured value; if it is named redundant **or the DOF does not drop**, it over-constrains and is created driven after the warning (`editor.py:978-1016`, `add_dimension`; the test at line 1016 reads `if not driven and (on_copy or dimension.id in report.redundant or report.dof >= before.dof)`, where `on_copy` is chunk 5's rule that a dimension whose references include a pattern copy's geometry is driven always, decision 18, because the pattern's tie would let it drive the seed and the solver's test would not fire).
 
-**Proof.** `tests/unit/sketch/test_solver_cases.py:383` (`test_redundancy_that_only_shows_at_the_solution_is_reported`), `:399` (`test_equal_lines_report_a_second_equal_dimension_redundant`), `:418` (`test_fix_on_an_arc_writes_five_equations`); solver cases 28 (redundant) and 29 (conflicting) and 87 to 89 and 100 for the downgrade; `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py:288` (the dialog and Toggle Driving on screen). Hands-on: `p2c2` step 5, `handson_out/p2c2/REPORT.md`, 2026-10-18 (local).
+**Proof.** `tests/unit/sketch/test_solver_cases.py:387` (`test_redundancy_that_only_shows_at_the_solution_is_reported`), `:403` (`test_equal_lines_report_a_second_equal_dimension_redundant`), `:422` (`test_fix_on_an_arc_writes_five_equations`); solver cases 28 (redundant) and 29 (conflicting) and 87 to 89 and 100 for the downgrade; `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py:288` (the dialog and Toggle Driving on screen). Hands-on: `p2c2` step 5, `handson_out/p2c2/REPORT.md`, 2026-10-18 (local).
 
 **Pitfalls.** Comparing the redundant *IDs* before and after adding breaks as soon as PlaneGCS names an old member; compare the count or the DOF. A driven dimension is never named and leaves the DOF alone (A7). After a failed solve the second diagnosis is what names the conflicting set, so do not skip it on failure. A collapse is not a conflict in PlaneGCS's eyes (A2).
 
@@ -173,7 +183,7 @@ A solve that passes PlaneGCS but lists a degenerate entity gets the status `"deg
 
 **What was tried.** Chunk 1's per-parameter probe (`ede7ad5`); chunk 2 replaced it with the set-splitting probe (`d4c91cf`); run 140 (`a571bf2`) went red when the 20-point spline's probe stopped at the app's 50 ms budget on the runner (50.39 ms against 11.24 ms here), fixed in `d5e1c7f` by giving the probe its tier's limit as its budget; run 183 (`700f924`) went red when the fixed-constants test's *reference* path ran out of a fixed 10 s budget on the runner (10.69 s against 1.89 s here), fixed in `e19603a` with an unlimited budget for that reference path only.
 
-**Proven solution.** Fix every parameter of a *set of entities* at once and re-diagnose: an unchanged DOF proves the whole set determined (fixing a free parameter always lowers the DOF), a lower DOF splits the set in two and recurses. The probe stops at its budget and says so. `planegcs_backend.py:1123-1168`:
+**Proven solution.** Fix every parameter of a *set of entities* at once and re-diagnose: an unchanged DOF proves the whole set determined (fixing a free parameter always lowers the DOF), a lower DOF splits the set in two and recurses. The probe stops at its budget and says so. `planegcs_backend.py:1716-1761`:
 
 ```python
     def _probe_constrained(self, dof: int, budget_s: float = DEFAULT_PROBE_BUDGET_S) -> tuple[dict[str, bool], bool]:
@@ -226,7 +236,7 @@ A solve that passes PlaneGCS but lists a degenerate entity gets the status `"deg
 
 A fully constrained sketch costs one diagnosis, a mostly free one about two per entity; `SolveResult.probe_complete` and `SolveReport.probe_complete` say when the colouring is partial. The default budget is `DEFAULT_PROBE_BUDGET_S` in `jjcad/solver/backend.py` (50 ms).
 
-**Proof.** `tests/unit/sketch/test_solver_cases.py:283` (`test_set_splitting_probe_matches_the_per_parameter_probe`, the new probe against the old on every case), `:318` (`test_probe_stops_at_its_budget_and_says_so`), `:331` (`test_fully_constrained_sketch_probe_costs_one_diagnosis`); the tiers at `test_solver_cases.py:38-40` (`RUNNER`, `MAX_PROBE_S`).
+**Proof.** `tests/unit/sketch/test_solver_cases.py:286` (`test_set_splitting_probe_matches_the_per_parameter_probe`, the new probe against the old on every case), `:322` (`test_probe_stops_at_its_budget_and_says_so`), `:335` (`test_fully_constrained_sketch_probe_costs_one_diagnosis`); the tiers at `test_solver_cases.py:39-41` (`RUNNER`, `MAX_PROBE_S`).
 
 **Pitfalls.** A B-spline's start and end points are tied to its poles and must count among its parameters: the old probe never fixed them and read them as determined (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 1)", "Solver cases 101 to 140"). An arc's start and end follow the arc rules; the old probe read them as determined on a free arc too. A fixed budget in a *test's* reference path is a red run waiting for a slow runner (run 183): give a reference computation all the time it needs and time only the app's own path, in two tiers ([07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md), B7).
 
@@ -240,7 +250,7 @@ A fully constrained sketch costs one diagnosis, a mostly free one about two per 
 
 **What was tried.** The session 3d spike `tools/spikes/sketch_fixed_constants.py` (its docstring, lines 1-25, has the figures): `--dump` of all 142 solver cases and ten fixed-geometry sketches before and after, `--diff` between them; FreeCAD's literal approach changed 8 of 152 outcomes for the worse (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 3d)", step 0(b)). Built in `2131264`; session 4d's Fix C (`fc81766`) added the joints by construction so exploded letters joined end to end still stay constants.
 
-**Proven solution.** A fixed entity is held as constants only when a driving Fix on the entity itself is the only constraint or dimension naming it or any of its points, and no point of it is pinned by a drag. `planegcs_backend.py:919-932`:
+**Proven solution.** A fixed entity is held as constants only when a driving Fix on the entity itself is the only constraint or dimension naming it or any of its points, and no point of it is pinned by a drag. `planegcs_backend.py:1479-1492`:
 
 ```python
     def _constant_entities(self) -> list[str]:
@@ -259,7 +269,7 @@ A fully constrained sketch costs one diagnosis, a mostly free one about two per 
         return [e for e in self._order if uses.get(e) == [("fix", [e], True)] and e not in pinned]
 ```
 
-`_hold_fixed_as_constants` (`planegcs_backend.py:934-975`) runs once before the first solve, diagnosis, pin or point move: it fixes the entity's parameters with `set_param_fixed`, clears its Fix equations and its own internal ones (a B-spline's ends on its poles, a spline's fit points on the curve) by tag, and records the entity in `constant_entities`. A joint between two fixed pieces whose points already meet (within `SHARED_POINT_TOLERANCE`) is satisfied by construction: its equations are cleared with the Fix equations and it is not a use of either entity (`_joints_by_construction`, `planegcs_backend.py:902-917`); a joint whose points do not meet is solved as usual, so its conflict is still named.
+`_hold_fixed_as_constants` (`planegcs_backend.py:1494-1525`) runs once before the first solve, diagnosis, pin or point move, after clearing the joints a Mirror or a pattern implies (A18): it holds the entity's parameters as constants and clears its own internal equations (a B-spline's ends on its poles, a spline's fit points on the curve) in `_hold_entity` (lines 1527-1540, shared since chunk 5 with an offset link's constant copies, A19), clears its Fix equations by tag, and records the entity in `constant_entities`. A joint between two fixed pieces whose points already meet (within `SHARED_POINT_TOLERANCE`) is satisfied by construction: its equations are cleared with the Fix equations and it is not a use of either entity (`_joints_by_construction`, `planegcs_backend.py:1462-1477`); a joint whose points do not meet is solved as usual, so its conflict is still named.
 
 **Proof.** `tests/unit/sketch/test_fixed_constants.py:107` (the same report with and without the constants for seven sketches), `:112` (121 pieces held, DOF 0 unchanged), `:135` (a conflicting Horizontal on a piece is refused and names the Fix), `:147` (a joint that does not meet is solved and named), `:159` (the timed solve, two tiers: 50 ms here, 250 ms on the runner). Measured after: the solve with both diagnoses 0.23 ms, `solve_sketch` 6.68 ms.
 
@@ -275,7 +285,7 @@ A fully constrained sketch costs one diagnosis, a mostly free one about two per 
 
 **What was tried.** The chunk 2 spike `tools/spikes/sketch_drag.py` measured three strategies on six sketches (`docs/status/phase-2-chunk-2.md`, "Chunk 2 spikes", the drag table); the hybrid won. The per-move cost at size (solve 1.0 ms at 400 lines, diagnose 19 to 26 ms) decided that a drag keeps one backend and solves without diagnosing.
 
-**Proven solution.** `jjcad/core/sketch/drag.py:89-120`:
+**Proven solution.** `jjcad/core/sketch/drag.py:89-119`:
 
 ```python
     def move_to(self, cursor: tuple[float, float]) -> bool:
@@ -311,7 +321,7 @@ A fully constrained sketch costs one diagnosis, a mostly free one about two per 
             return False
 ```
 
-The residual check that makes a fully fixed line stay put, `planegcs_backend.py:1033-1040`:
+The residual check that makes a fully fixed line stay put, `planegcs_backend.py:1606-1613`:
 
 ```python
         status = self._sketch.solve()
@@ -324,9 +334,9 @@ The residual check that makes a fully fixed line stay put, `planegcs_backend.py:
             met = self.worst_residual() <= RESIDUAL_TOLERANCE
 ```
 
-`RESIDUAL_TOLERANCE` is 1e-6 (`planegcs_backend.py:69`). The diagnosis and the constrained probe run once, on the release; the release commits one undo step ("Drag"); an unmoved drag commits nothing.
+`RESIDUAL_TOLERANCE` is 1e-6 (`planegcs_backend.py:73`); chunk 5's `relocate.settle` reads the same residuals through the backend's `residuals()` (A21). The diagnosis and the constrained probe run once, on the release; the release commits one undo step ("Drag"); an unmoved drag commits nothing.
 
-**Proof.** `tests/unit/sketch/test_solver_cases.py:342` (`test_pinned_point_follows_the_cursor_and_the_rest_stretches`) and `:365` (`test_pinned_solve_fails_where_the_constraints_forbid_and_plain_slides`); `tests/unit/sketch/test_drag.py:36`, `:50`, `:62` (`test_fully_constrained_geometry_does_not_move`), `:148` (the move cost at size, two tiers); on screen `tests/ui/sketch/test_sketch_chunk2.py:261` (a free end stretches live and is one undo step). Hands-on: `p2c2` step 3 and the `diag_c2` run of 2026-10-18 (`handson_out/diag_c2/after_drag.png`, `after_undo.png`, local).
+**Proof.** `tests/unit/sketch/test_solver_cases.py:346` (`test_pinned_point_follows_the_cursor_and_the_rest_stretches`) and `:369` (`test_pinned_solve_fails_where_the_constraints_forbid_and_plain_slides`); `tests/unit/sketch/test_drag.py:36`, `:50`, `:62` (`test_fully_constrained_geometry_does_not_move`), `:148` (the move cost at size, two tiers); on screen `tests/ui/sketch/test_sketch_chunk2.py:261` (a free end stretches live and is one undo step). Hands-on: `p2c2` step 3 and the `diag_c2` run of 2026-10-18 (`handson_out/diag_c2/after_drag.png`, `after_undo.png`, local).
 
 **Pitfalls.** The second failure path must put the points back and re-solve, or the display shows a half-moved sketch. A spline's other fit points must be held during a drag of one, or they move too (A8; `DragSession.held`). Never recompute profiles per drag frame: the region split runs once per commit and the fill is hidden during a drag (Dwayne's design note, `docs/status/phase-2-chunk-2.md`, "Chunk 2 decisions", "Profiles are the regions"). A drag that moved nothing commits nothing, so the next Ctrl+Z undoes the step before it (chunk 2 finding 2).
 
@@ -340,11 +350,12 @@ The residual check that makes a fully fixed line stay put, `planegcs_backend.py:
 
 **What was tried.** The chunk 3 spikes `tools/spikes/sketch_dimensions.py` and `sketch_parameters.py` measured both before any limit was written (`docs/status/phase-2-chunk-3.md`, "Chunk 3 spikes": "Driven dimensions stay out of the solver" and "The 50 ms criterion").
 
-**Proven solution.** Driven dimensions add no equation to the backend and are measured in core from the geometry after every solve (`jjcad/core/sketch/dimensions.py`, `measure` and `measure_driven`); `Dimension.value` of a driven one is that measurement. A value-only change solves with the previous report's structure carried over, `jjcad/core/sketch/solve.py:112-140`:
+**Proven solution.** Driven dimensions add no equation to the backend and are measured in core from the geometry after every solve (`jjcad/core/sketch/dimensions.py`, `measure` and `measure_driven`); `Dimension.value` of a driven one is that measurement. A value-only change solves with the previous report's structure carried over, `jjcad/core/sketch/solve.py:125-154`:
 
 ```python
 def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previous: SolveReport | None = None) -> SolveReport:
     ...
+    seat(sketch)  # an offset's copies at their dimension's distance before the solve (chunk 5 item 5)
     backend = build_backend(sketch)
     if previous is not None and previous.status == "ok":
         quick = backend.solve(probe=False, diagnose=False)
@@ -353,8 +364,8 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
                 "ok", previous.dof, [], list(previous.redundant), list(previous.partially_redundant), [],
                 dict(previous.constrained), previous.probe_complete, quick.seconds, 0.0, previous.message, previous.conflict_words,
             )
-            if write:
-                write_back(sketch, backend)
+            if write and write_back(sketch, backend):
+                _seat_again(sketch)
             return report
         backend = build_backend(sketch)
     result = backend.solve(probe=probe)
@@ -362,7 +373,7 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
 
 `SketchEditor.commit(structural=False)` uses it for a dimension's value or text offset, and `SketchFeature.execute` uses it on regeneration whenever the sketch's structure key (entities, constraints, dimension types, references, driven flags and quadrants) matches the last good solve's (`jjcad/plugins/sketch/feature.py`). That path costs 5.4 ms at 50 segments and 1.15 s at 400, against 58 ms and 2.1 s.
 
-**Proof.** `tests/unit/sketch/test_solver_cases.py:483` (`test_driven_dimension_reads_back_the_measured_value`); `tests/unit/sketch/test_dimensions.py:426` (`test_a_parameter_change_takes_the_value_only_path_within_the_spike_limits`, two tiers: 50 ms here and 200 ms on the runner for 50 segments, a loose 10 s and 30 s for 400, the figures appended to `test-output/sketch_solve.txt`).
+**Proof.** `tests/unit/sketch/test_solver_cases.py:487` (`test_driven_dimension_reads_back_the_measured_value`); `tests/unit/sketch/test_dimensions.py:426` (`test_a_parameter_change_takes_the_value_only_path_within_the_spike_limits`, two tiers: 50 ms here and 200 ms on the runner for 50 segments, a loose 10 s and 30 s for 400, the figures appended to `test-output/sketch_solve.txt`).
 
 **Pitfalls.** A failed quick solve must fall back to the full solve, or the conflict is never named. The structure key must include the driven flags and the quadrant codes: toggling Driven or moving an angle's text to another quadrant is a structural change. The residual check of A6 is what judges the quick solve, so it needs `diagnose=False`, not a skipped check.
 
@@ -376,7 +387,7 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
 
 **What was tried.** Spike B (`tools/spikes/sketch_spline.py`, `70ad420`) measured both forms: form 2 (a PlaneGCS cubic B-spline whose poles and knots are the ones `Geom2dAPI_Interpolate` produces, each fit point held on it by `point_on_bspline` at a fixed chord-length parameter) takes everything the tools need, 0.86 ms at 20 points. `bab4e86` fixed the moving closed spline (an item 3 defect found by item 4's face-area test). The session 3c spike raised a knot to multiplicity two for the fit-point handle (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 3c)", step 0(b)).
 
-**Proven solution.** The curve's own start and end points begin on fit point 0 (and the last fit point when open), never on the first pole, `planegcs_backend.py:186-196`:
+**Proven solution.** The curve's own start and end points begin on fit point 0 (and the last fit point when open), never on the first pole, `planegcs_backend.py:242-251`:
 
 ```python
         fit_refs = [f"{entity_id}.p{i}" for i in range(len(fit))]
@@ -391,9 +402,9 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
         tags.append(s.coincident(bs["end"], fit_ids[0] if closed else fit_ids[-1]))
 ```
 
-`DragSession` pins a dragged spline's other fit points (`drag.py`, `held`). Fix on a spline fixes the poles, not the fit points, which follow from them (`_c_fix`, `planegcs_backend.py:407-410`). A clicked fit point's handle raises the knot at its parameter to multiplicity two (`jjcad/core/sketch/splines.py`, `tangent_knot`): the shape is kept to 1.4e-14 mm, one pole is added, and the point then depends on exactly two poles, so a handle can turn the tangent there.
+`DragSession` pins a dragged spline's other fit points (`drag.py`, `held`). Fix on a spline fixes the poles, not the fit points, which follow from them (`_c_fix`, `planegcs_backend.py:463-468`). A clicked fit point's handle raises the knot at its parameter to multiplicity two (`jjcad/core/sketch/splines.py`, `tangent_knot`): the shape is kept to 1.4e-14 mm, one pole is added, and the point then depends on exactly two poles, so a handle can turn the tangent there.
 
-**Proof.** Solver case 109 (the 20-point spline) in `tests/unit/sketch/test_solver_cases.py:242`; `tests/unit/sketch/test_spline_editing.py:204` (`test_a_fit_points_handle_raises_its_knot_without_moving_the_curve_and_a_drag_turns_it_there`); on screen `tests/ui/sketch/test_sketch_chunk4_spline.py:198` (Esc, Enter and Cancel) and the handle tests in the same module. Hands-on: `p2c4` step 10 (`handson_out/p2c4/REPORT.md`, 2026-10-22, local).
+**Proof.** Solver case 109 (the 20-point spline) in `tests/unit/sketch/test_solver_cases.py:245`; `tests/unit/sketch/test_spline_editing.py:204` (`test_a_fit_points_handle_raises_its_knot_without_moving_the_curve_and_a_drag_turns_it_there`); on screen `tests/ui/sketch/test_sketch_chunk4_spline.py:198` (Esc, Enter and Cancel) and the handle tests in the same module. Hands-on: `p2c4` step 10 (`handson_out/p2c4/REPORT.md`, 2026-10-22, local).
 
 **Pitfalls.** OCCT's `InsertKnot(u, 2)` *sets* the multiplicity to 2; `InsertKnot(u, 1)` changes nothing and `Add` is False, so the multiplicity is not raised by the argument. An open spline has 2N + 4 degrees of freedom and a closed one 2N + 2 (the end tangents are the extra four), and the DOF label counts them. Insert Fit Point, Close/Open Spline and Deactivate Curvature Handle interpolate again and drop a turned handle (a known issue). A spline that crosses itself is not cut at its own crossing (backlog P16).
 
@@ -407,7 +418,7 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
 
 **What was tried.** Spike C (`tools/spikes/sketch_shapes.py`, `d8e2658`) built and diagnosed every set (`docs/status/phase-2-chunk-4.md`, "Chunk 4 spikes", C: the curved-slot paragraph); item 10 (`e76eb21`) fixed the large-sweep move at its root instead of recording it as a limit (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 3)").
 
-**Proven solution.** One free half-width parameter and linear `difference` relations tie the five arcs (outer and inner concentric with the construction path, radius plus and minus the half-width, the same angles; the caps centred on the path's ends) with **no joint coincident**: the joints coincide by construction (at most 7e-15 mm apart), DOF 6, nothing redundant. Before the first solve every curved slot's members are put exactly where its path and half-width say, `planegcs_backend.py:993-1019`:
+**Proven solution.** One free half-width parameter and linear `difference` relations tie the five arcs (outer and inner concentric with the construction path, radius plus and minus the half-width, the same angles; the caps centred on the path's ends) with **no joint coincident**: the joints coincide by construction (at most 7e-15 mm apart), DOF 6, nothing redundant. Before the first solve every curved slot's members are put exactly where its path and half-width say, `planegcs_backend.py:1566-1592`:
 
 ```python
     def _seat_slots(self) -> None:
@@ -455,7 +466,7 @@ A `sweep` value is applied by setting the arc's end angle to start plus the valu
 
 **What was tried.** Session 4f measured the two root causes with a throwaway headless spike of step 6's own geometry (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4f)", fix 2); a merge of a circle's close cuts, tried first, changed no outcome and was taken out. The hash grid came in `bfb9fef` (chunk 2); the Gauss areas with item 4 (`b6e60fd`).
 
-**Proven solution.** A touching line is one cut, decided in millimetres, `jjcad/core/sketch/regions.py:402-420`:
+**Proven solution.** A touching line is one cut, decided in millimetres, `jjcad/core/sketch/regions.py:402-421`:
 
 ```python
 def _line_circle(line, curve) -> list[tuple[float, float]]:
@@ -494,7 +505,7 @@ Half-edges leaving a node in the same direction (within `ANGLE_TIE`, 1e-6 rad, l
 
 **Why it is tricky.** A badge is drawn 14 px beside the curve's midpoint on a 16 px hit box; a dimension text covers geometry; a double-click on a label that sits on a badge or a line end must select *that*, which the `p2c3` reruns saw (the script now tries the next plain label). The order has to be the same one the painter draws in, or a click lands on something that is not where it looks.
 
-**Proven solution.** `jjcad/plugins/sketch/controller.py:186-207`:
+**Proven solution.** `jjcad/plugins/sketch/controller.py:186-206`:
 
 ```python
     def _pick(self, event, regions: bool = True) -> str | None:
@@ -520,7 +531,7 @@ Half-edges leaving a node in the same direction (within `ANGLE_TIE`, 1e-6 rad, l
         return hit
 ```
 
-Inside the geometry, a point reference comes before any curve, `jjcad/core/sketch/hittest.py:80-92` (`pick`: the nearest point reference within `PICK_PIXELS`, 6 px, else the nearest curve). The badge rectangles are the same for the painter and the picker (`jjcad/core/sketch/badges.py:258`, `badge_rects`, and `:274`, `pick_badge`), so a click lands where the badge is drawn. Hidden construction geometry (Show Construction Geometries off) is excluded by `_visible`.
+Inside the geometry, a point reference comes before any curve, `jjcad/core/sketch/hittest.py:88-110` (`nearest_point` and `pick`: the nearest point reference within `PICK_PIXELS`, 6 px, the sketch origin among the candidates since chunk 5 (P20) with a point of the geometry on it taken first, else the nearest curve). The badge rectangles are the same for the painter and the picker (`jjcad/core/sketch/badges.py:277`, `badge_rects`, and `:293`, `pick_badge`), so a click lands where the badge is drawn. Hidden construction geometry (Show Construction Geometries off) is excluded by `_visible`.
 
 **Proof.** `tests/ui/sketch/test_sketch_chunk2.py:162` (`test_a_point_is_picked_before_its_curve_and_shows_as_a_marked_dot`); the badge tests in `tests/ui/sketch/test_sketch_chunk2_constraints.py`; the profile pick in the chunk 2 linetype tests. Hands-on: `p2c2` steps 1, 4 and 7 (`handson_out/p2c2/REPORT.md`, 2026-10-18, local); the `p2c3` step 10 note on badges picked before text (`handson_out/p2c3/REPORT.md`, 2026-10-18, local).
 
@@ -588,7 +599,7 @@ The module docstring (`text.py:1-27`) records the measurements. `letters` is cac
 
 **What was tried.** Session 4g fix 6 (`5f6af97`) measured first with a throwaway probe that a click joined nothing either, researched Fusion's behaviour, and built it on Dwayne's decision (the alternative was a backlog row). Schema 5, backlog P20 for the rest (drawn when selected, dimensionable).
 
-**Proven solution.** The reference `ORIGIN` (`jjcad/solver/backend.py:92-95`):
+**Proven solution.** The reference `ORIGIN` (`jjcad/solver/backend.py:101-104`):
 
 ```python
 # The sketch origin as a point reference (session 4g fix 6; reference 2.3, 6.9): every sketch
@@ -597,7 +608,7 @@ The module docstring (`text.py:1-27`) records the measurements. `letters` is cac
 ORIGIN = "origin"
 ```
 
-The PlaneGCS backend makes a fixed point for it on first use (`planegcs_backend.py:254-256`, `_point_id` calls `_origin_point`), as it does for the axes. The snap context adds it to the point table (`jjcad/core/sketch/snaps.py:165-167`) and the point finder reads its distance 1e-9 mm longer so that a point of the geometry on it wins the tie, `snaps.py:53` and `:279-285`:
+The PlaneGCS backend makes a fixed point for it on first use (`planegcs_backend.py:309-317`, `_point_id` calls `_origin_point`), as it does for the axes. The snap context adds it to the point table (`jjcad/core/sketch/snaps.py:165-167`) and the point finder reads its distance 1e-9 mm longer so that a point of the geometry on it wins the tie, `snaps.py:53` and `:279-285`:
 
 ```python
 ORIGIN_YIELD_MM = 1e-9  # the origin's distance is read this much longer: a point of the geometry on it wins the tie
@@ -615,9 +626,9 @@ ORIGIN_YIELD_MM = 1e-9  # the origin's distance is read this much longer: a poin
 
 The model reads it as a point at (0, 0), validates it in constraints and dimensions, refuses to move it and never lists it among the entities' points (`Sketch.point`, `is_point_ref`, `is_origin`, `point_refs` in `jjcad/core/sketch/model.py`), so it is never drawn, picked, dragged or ringed; messages call it "the sketch origin".
 
-**Proof.** `tests/unit/sketch/test_origin.py:31` (held there, not a free end), `:47` (a drag cannot pull a point off it), `:58` (the snap yields to a point of the geometry on it, also 7e-15 mm off), `:76` (the plain-English conflict); on screen `tests/ui/sketch/test_sketch_chunk4_command_line.py:235` (a click 3 px off the origin and a typed `0,0`, each one badge-less coincident, 2 degrees of freedom, no hollow dot at the origin on the grab); `tests/unit/test_migrations.py:212` and `:243` (schema 5). Hands-on: `p2c4` step 14 after fix 6 (local report, 2026-10-22) and Dwayne's check of 2026-10-23, step 6.
+**Proof.** `tests/unit/sketch/test_origin.py:33` (held there, not a free end), `:49` (a drag cannot pull a point off it), `:60` (the snap yields to a point of the geometry on it, also 7e-15 mm off), `:146` (the plain-English conflict); on screen `tests/ui/sketch/test_sketch_chunk4_command_line.py:235` (a click 3 px off the origin and a typed `0,0`, each one badge-less coincident, 2 degrees of freedom, no hollow dot at the origin on the grab); `tests/unit/test_migrations.py:212` and `:243` (schema 5). Hands-on: `p2c4` step 14 after fix 6 (local report, 2026-10-22) and Dwayne's check of 2026-10-23, step 6.
 
-**Pitfalls.** If the origin wins the tie, a curve's end lying on it loses its tangent inference and a typed chain cannot close on its own start there. The origin must stay out of `point_refs`, or it would be drawn and ringed. An older reader refuses the new reference, hence the schema bump (A15). Delete Coincident on the joined point frees it (`coincident_at` takes any point reference).
+**Pitfalls.** If the origin wins the tie, a curve's end lying on it loses its tangent inference and a typed chain cannot close on its own start there. The origin must stay out of `point_refs`, or it would be drawn and ringed. An older reader refuses the new reference, hence the schema bump (A15). Delete Coincident on the joined point frees it (`coincident_at` takes any point reference). Since chunk 5 (backlog P20, decision 22, `ccacfc6`) the origin *is* picked and drawn: `hittest.nearest_point` lists it after a point of the geometry on it, Select, the Dimension tool, the constraint tools, the patterns' Center Point, Scale's Point and Move/Copy's pivot take it, and the painter draws a small cross while it is hovered or selected; it is still never dragged, deleted or box-selected, and the snap and join rules above are unchanged (`tests/unit/sketch/test_origin.py:78, 112`; `tests/ui/sketch/test_sketch_chunk5_origin.py:30`; [03-command-reference-b.md](03-command-reference-b.md) section 13). The navigation test it broke on the runner is B24.
 
 ---
 
@@ -627,7 +638,7 @@ The model reads it as a point at (0, 0), validates it in constraints and dimensi
 
 **Why it is tricky.** Fusion's command line (AutoCAD's, which it copies) makes a typed point exact: no snap may move it, no inference may add a Horizontal, yet a point that lands *exactly* on another should join it as a click would. The pick is synthetic, so the dwell timer must not re-run it either (B18 in part B).
 
-**Proven solution.** While a typed point is placed, `find_snap` asks only the point finder with a tolerance of `EXACT_MM` = 1e-6 mm (`SketchTool.exact_hit`, `jjcad/plugins/sketch/tools.py:208` onwards), and the tool then does what a click on that snap does. The synthetic events still carry Ctrl, so nothing else snaps. `tools.py:179-206` (`typed_point`): a move, press and release at the point's projection with Ctrl held and the exact point as the plane point; `last_event` is put back afterwards so the dwell never re-runs the typed point.
+**Proven solution.** While a typed point is placed, `find_snap` asks only the point finder with a tolerance of `EXACT_MM` = 1e-6 mm (`SketchTool.exact_hit`, `jjcad/plugins/sketch/tools.py:210` onwards), and the tool then does what a click on that snap does. The synthetic events still carry Ctrl, so nothing else snaps. `tools.py:181-208` (`typed_point`): a move, press and release at the point's projection with Ctrl held and the exact point as the plane point; `last_event` is put back afterwards so the dwell never re-runs the typed point.
 
 **Proof.** `tests/unit/sketch/test_typed_points.py:42` (the tolerance), `:46` (a chain closes), `:63` (0.01 mm off joins nothing), `:87` (nothing but an exact hit is snapped to), `:101` (Concentric for a centre on a centre); `tests/ui/sketch/test_sketch_chunk4_command_line.py:284` (a rectangle typed back to its start closes without a badge). Hands-on: `p2c4` step 14 (local report, 2026-10-22).
 
@@ -641,12 +652,12 @@ The model reads it as a point at (0, 0), validates it in constraints and dimensi
 
 **Why it is tricky.** A JSON object's order is not part of the data; anything that depends on order must be stored on purpose. And `pip install -e` puts a finder (`.venv/Lib/site-packages/__editable___jjcad_0_0_1_finder.py`) on the path that resolves `jjcad` to the repository it was installed from, so a worktree or a clean checkout on `PYTHONPATH` still imports the main tree.
 
-**What was tried.** `545d083` (schema 3, `parameter_order`); `030d140` (schema 4, the sample written in a clean checkout of `70ad420` with the hook removed, the first attempt discarded); `5f6af97` (schema 5, `sketch_v4.jjcad` written by `make_sketch_v4.py` at `b5776d3` with `jjcad.__file__` printed from the repository).
+**What was tried.** `545d083` (schema 3, `parameter_order`); `030d140` (schema 4, the sample written in a clean checkout of `70ad420` with the hook removed, the first attempt discarded); `5f6af97` (schema 5, `sketch_v4.jjcad` written by `make_sketch_v4.py` at `b5776d3` with `jjcad.__file__` printed from the repository). Chunk 5 added three more the same way, each a migration that only records the version because an older reader would refuse the new content by an unknown field or constraint type rather than by its number (rule 6; decision 30): `e4f6297` (schema 6, `Constraint.params`; `sketch_v5.jjcad` by `make_sketch_v5.py` at `e2aadbb`), `ac5f031` (schema 7, a dimension that refers to an offset link; `sketch_v6.jjcad` at `f6923d7`) and `9a3449b` (schema 8, the `pattern` constraint type; `sketch_v7.jjcad` at `43af0fc`).
 
-**Proven solution.** The chain, `jjcad/core/fileformat.py:43-53` and `:149-165`:
+**Proven solution.** The chain, `jjcad/core/fileformat.py:43-53` and `:191-206`:
 
 ```python
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 8
 ...
 # version -> function(manifest, history) -> (manifest, history) for version+1
 MIGRATIONS: dict[int, Callable[[dict[str, Any], dict[str, Any]], tuple[dict[str, Any], dict[str, Any]]]] = {}
@@ -671,7 +682,7 @@ def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str
     return manifest, history
 ```
 
-The order fix, `fileformat.py:107-119` (`migrate_v2_to_v3`): the reader follows `parameter_order`, the names in creation order; a version 2 file holds only the sorted order, so that is what the migration records. A sample maker refuses to run at the wrong schema, `tests/data/make_sketch_v4.py:41-43`:
+The order fix, `fileformat.py:107-119` (`migrate_v2_to_v3`): the reader follows `parameter_order`, the names in creation order; a version 2 file holds only the sorted order, so that is what the migration records. A sample maker refuses to run at the wrong schema, `tests/data/make_sketch_v4.py:40-42`:
 
 ```python
 def main() -> None:
@@ -681,9 +692,9 @@ def main() -> None:
 
 The routine for a new sample: check out the last commit at the old schema into a clean folder, remove (or do not install) the editable finder there, print `jjcad.__file__` to prove which tree is imported, run the maker, then commit the file with the bump ([05-scripts-and-tools.md](05-scripts-and-tools.md) section 5 lists the makers).
 
-**Proof.** `tests/unit/test_migrations.py:35` (the chain opens an older sample), `:111` (the v2 sample keeps the order it has), `:118` (creation order through a round trip), `:140` (the v3 sample), `:212` (the v4 sample, nothing joined to the origin).
+**Proof.** `tests/unit/test_migrations.py:35` (the chain opens an older sample), `:111` (the v2 sample keeps the order it has), `:118` (creation order through a round trip), `:140` (the v3 sample), `:212` (the v4 sample, nothing joined to the origin), `:265` (the v5 sample, every constraint's `params` empty), `:316` (the v6 sample with its elliptical arcs), `:349` (the v7 sample with its offset dimension).
 
-**Pitfalls.** `_dump_json` writes with `sort_keys=True` (`fileformat.py:179-180`): never rely on the order of a saved object. A field saved only when set (`Dimension.diametral`, `show_dimensions_outside`) needs no bump because an old reader ignores it and an old file reads it as unset; a new *reference* (`origin`) does, because an old reader refuses it. A migration that changes nothing still needs its function and its sample (`migrate_v3_to_v4`, `migrate_v4_to_v5`). The memory note "old-schema samples need the editable hook removed" is this entry.
+**Pitfalls.** `_dump_json` writes with `sort_keys=True` (`fileformat.py:221-222`): never rely on the order of a saved object. A field saved only when set (`Dimension.diametral`, `show_dimensions_outside`) needs no bump because an old reader ignores it and an old file reads it as unset; a new *reference* (`origin`) does, because an old reader refuses it. A migration that changes nothing still needs its function and its sample (`migrate_v3_to_v4`, `migrate_v4_to_v5`). The memory note "old-schema samples need the editable hook removed" is this entry.
 
 ---
 
@@ -717,3 +728,219 @@ The routine for a new sample: check out the last commit at the old schema into a
 **Proof.** `tests/unit/sketch/test_snaps.py:231` (`test_an_add_on_finder_replaces_a_built_in_with_the_sketch_plugin_loaded_whichever_loads_first`); `tests/unit/test_api_1_9.py` (the typed-point case with an add-on finder that finds nothing).
 
 **Pitfalls.** A registry test for a plugin-facing promise must run with the built-in plugin loaded, as the app has it. Two add-ons under one ID are still refused. The commit message of `db23ada` reads "the full suite FULL_COUNT", a placeholder left by an edit that failed while the commit ran beside it; the figure is 1180 passed (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4b)"), and the pushed message was not rewritten.
+---
+
+## A17. Symmetric between two arcs: the half-turn double root and the shared-sweep form
+
+**Problem.** Chunk 2's Symmetric form for two arcs (both end pairs mirrored plus equal radius, five equations) was named redundant by PlaneGCS at exactly a 180 degree sweep, so the Symmetric tool refused two half-turn arcs with "Already satisfied by the existing constraints, so nothing was added", and a mirrored slot's end caps, which are half-turns, would have carried a false redundancy. Found by chunk 5 spike J (2026-10-24), whose stop rule it met.
+
+**Why it is tricky.** At a half-turn an arc's chord is a diameter: the two end pairs mirrored already fix the second arc's radius, so the equal-radius equation meets a double root exactly at the solution and is named redundant there and nowhere else (spike J measured 90, 120, 170, 179, 181 and 270 degrees clean). The mechanism is A9's (the slot's tangent joints) in another place, and no chunk 2 solver case mirrored a half-turn, so the form passed its tests for a week.
+
+**What was tried.** Spike J (`a15f705`, run 238) measured chunk 2's form at each sweep and, for the report only, the form "centres mirrored, one end pair mirrored, a shared sweep parameter": clean at every sweep, 180 included. The session stopped at the stop rule as the prompt said ("A stop rule met: STOP the session and report; do not work round it"); Dwayne decided the new form (decisions 1 and 5, 2026-10-24) and session 1b built it as item 2's first commit (`e2aadbb`, run 241, 1232 passed), re-running chunk 2's Symmetric cases 39 to 48 and 70 on it; the chunk 2 known issue closed with it.
+
+**Proven solution.** `jjcad/solver/planegcs_backend.py:1170-1198` (`_symmetric_arcs`, called from `_c_symmetric` at line 1082):
+
+```python
+        pairing = self._best_pairing(a, b, axis, ("start", "end"), ("end", "start"))
+        first_pair = pairing[0]
+        self._mirrored(axis, (f"{a}.center", f"{b}.center"), *pairing)
+        pa, pb = self._params[a], self._params[b]
+        s = self._sketch
+        sweep_a = float(s.get_param(pa[4])) - float(s.get_param(pa[3]))
+        sweep_b = float(s.get_param(pb[4])) - float(s.get_param(pb[3]))
+        turns = round((sweep_a - sweep_b) / (2 * math.pi))
+        if turns:
+            s.set_param(pb[4], float(s.get_param(pb[4])) + turns * 2 * math.pi)
+        sweep = s.add_param(sweep_a)
+        self._internal_params.append(sweep)
+        return [
+            self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving),
+            self._symmetric_points(*first_pair, axis, driving),
+            s.difference(pa[3], pa[4], sweep, driving=driving),
+            s.difference(pb[3], pb[4], sweep, driving=driving),
+        ]
+```
+
+The second arc's end angle is moved by whole turns to the first's sweep before the solve, which leaves its points where they are. Mirror (chunk 5 item 6) builds on this form; an elliptical arc mirrors by its centre, its focus, one end pair and a shared sweep the same way (the module docstring, lines 41-47).
+
+**Proof.** `tests/unit/sketch/test_constraints.py:177` (`test_symmetric_on_two_half_turn_arcs_is_accepted_and_mirrors_them`: two half-turn arcs, drawn mirrored or the first fixed, accepted with the dof down by 5; seen failing on chunk 2's form); solver cases 39 to 48 and 70 unchanged; cases 159 (`159_mirrored_half_turn_arc_adds_no_freedom.json`) and 160 (a mirrored slot with its joints) in `tests/unit/sketch/cases/`; `STATUS.md`, chunk 5, "Chunk 5 spikes", J, and "Open known issues", the closed bullet.
+
+**Pitfalls.** Any form that ties a quantity the geometry fixes already at one special configuration meets a double root there: measure a new composite at its special sweeps (a half-turn, a full circle) before trusting it. A form that is clean at every sweep but one passes every ordinary test; spike J's table of sweeps is the check.
+
+---
+
+## A18. A composite that implies a joint: the copies' joints are cleared while it exists
+
+**Problem.** The offset link, Mirror's Symmetry constraints and a pattern's ties each imply the joints between the copies when the sources are joined already. With the model's joint coincident loaded as well, PlaneGCS named the whole composite redundant: the bracket's offset link read dof 16 for 12, a mirrored slot's caps were named redundant (the stubbed K14 and K16), and spike J measured every point tied on a 3 x 2 pattern of a rectangle naming 32 equations.
+
+**Why it is tricky.** Two equations for one fact. At a tangent joint the joint's coincident and the parallel-and-distance (or concentric-and-radius) forms meet at the same point with dependent gradients, A1's double root; at a corner the Symmetry or the tie of each end already puts the two copy ends on one point. Yet the joints must stay in the model: delete the badge, the Symmetry or the pattern and the copies must still be a joined chain with no hollow ends.
+
+**What was tried.** Spike J (`a15f705`) measured the pattern forms with and without the copies' joints (a seed of joined curves must tie one point per joint). Item 5a built the offset link's rule (`3ac379e`, run 258; design point (t)), item 6 Mirror's (`1139db4`, run 262; design point (aa)) and item 7 the patterns' (`ff129f9`, run 278; design point (ww2)), each the same way: the joints cleared in the backend, kept in the model.
+
+**Proven solution.** For an offset link the backend clears the joint between two copies and holds each joint end itself, on the other copy's curve at a corner and on the normal through the source joint at a tangent joint (`jjcad/solver/planegcs_backend.py:638-653`, inside `_c_offset`):
+
+```python
+        for jcid, a, b, ea, eb in joints:
+            joined.update((a, b))
+            if ea in constant and eb in constant:
+                self._clear(jcid)  # two constants meet by construction
+                continue
+            if ea in constant or eb in constant:
+                continue  # the joint's own equations pin the free copy's end to the constant one
+            self._clear(jcid)  # implied by the link while it exists
+            sa, sb = source_of[ea], source_of[eb]
+            joint = self.point(a)
+            if self._tangent_joint(sa, sb, joint):
+                for end_ref, source in ((a, sa), (b, sb)):
+                    tags.append(self._on_normal(end_ref, source, self._source_end_at(source, joint), driving))
+            else:
+                tags.append(self._on_curve(a, eb, driving))
+                tags.append(self._on_curve(b, ea, driving))
+```
+
+For Mirror and the patterns the implied joint's equations are cleared before the first solve, the original's joint kept (`_clear_mirrored_joints`, lines 1136-1168; `_clear_pattern_joints`, lines 887-920, which also finds the pattern's seed-of relation by a union-find over the pairs), both called at the start of `_hold_fixed_as_constants` (lines 1504-1505) so nothing is solved before they run. The model keeps every joint, so deleting the badge brings them back into force.
+
+**Proof.** Solver cases 155 (`155_tangent_bracket_offset_keeps_its_dof_with_nothing_redundant.json`), 160 (the mirrored slot), 161 (a mirrored joined triangle) and 169 (`169_rectangular_2x2_of_a_joined_rectangle_adds_no_freedom.json`); `tests/unit/sketch/test_offset.py:242` (a tangent chain offsets with nothing redundant and its dof kept), `tests/unit/sketch/test_mirror.py:94` (a mirrored slot is a joined chain and deleting one copy's Symmetry frees that copy only), `tests/unit/sketch/test_pattern.py:141` (the badge deleted leaves the copies free, their joints back).
+
+**Pitfalls.** Clear the equations, never the model's constraint, or the copies come apart when the composite goes. A joint between a line or arc copy and a constant copy (A19) keeps its own equations, which pin the free copy's end, and that copy drops its distance equation. The clearing runs once per backend (`_mirror_joints_checked`, `_pattern_joints_checked`); a backend built before the composite was added does not see it, which is why these run inside `_hold_fixed_as_constants`, before any solve, diagnosis, pin or point move.
+
+---
+
+## A19. An ellipse's or a spline's offset copy is held as constants and re-fitted after the solve
+
+**Problem.** The offset of an ellipse, an elliptical arc, a spline or a B-spline is a fit-point spline through 96 equidistant samples (U41, spike F). PlaneGCS has no equidistant-curve constraint, so the copy could not be tied to its source by equations, and left free it would have added 192 degrees of freedom and read as unconstrained geometry.
+
+**Why it is tricky.** Tying 96 fit points to a curve they are not on is not a constraint PlaneGCS has; tying them to sampled points of the source would be 192 equations re-derived on every solve. What the user expects (reference 6.5) is a copy that follows its source and cannot be moved on its own.
+
+**What was tried.** Item 5a (`3ac379e`, run 258; design points (u) and (x)): the copy held as constants and recomputed from the solved source after every solve. Dwayne made the visible behaviour Confirm row U52 (decision 17, 2026-10-25).
+
+**Proven solution.** The backend lists such copies in `_offset_constants` while building the link (`jjcad/solver/planegcs_backend.py:614-634`) and holds their parameters as constants with the fixed geometry, `planegcs_backend.py:1523-1525`:
+
+```python
+        for entity_id in self._offset_constants:  # an offset link's fit-point copies (chunk 5 item 5), re-fitted after the solve
+            if entity_id not in self.constant_entities and entity_id in self._params:
+                self._hold_entity(entity_id)
+```
+
+After each solve `write_back` calls `after_solve`, which re-fits every held copy from its source as it is now (`jjcad/core/sketch/offset.py:850-886`, `refit`; the copies it holds, `constant_copies`, lines 838-848):
+
+```python
+    for k, copy in enumerate(copies):
+        if not any(c == copy for c, _s in held):
+            continue
+        piece = raw[of[k]]
+        fit = piece.samples(SAMPLES)
+        spline = sketch.entities[copy]
+        if len(fit) == len(spline.fit) and all(math.dist(a, b) <= 1e-9 for a, b in zip(fit, spline.fit)):
+            continue
+        try:
+            made = splines.interpolate(fit, piece.closed)
+        except ValueError:
+            continue
+        spline.fit, spline.closed, spline.params = list(fit), piece.closed, made.params
+        spline.knots, spline.mults, spline.poles, spline.degree = made.knots, made.mults, made.poles, made.degree
+        moved = True
+```
+
+The copy follows a dragged source exactly (4e-15 mm), adds no degrees of freedom, reads as constrained as its source and cannot be dragged on its own; a mixed chain keeps its dof (16 to 16 on three lines and a spline).
+
+**Proof.** `tests/unit/sketch/test_offset.py:205` (`test_a_circle_offsets_to_a_concentric_circle_and_an_ellipse_to_a_fit_point_spline_that_follows_its_source`); `STATUS.md`, chunk 5, "Session 2c hand-off", (u) and (x); Confirm row U52.
+
+**Pitfalls.** `refit` returns False and leaves the copy when the raw offset of the moved source fails (the corner no longer meets); the sample count 96 was chosen for the fit (2.2e-4 mm on a 20 x 10 ellipse by 3, spike F), since the solver cost of a constant is nil. The copies are also *seated* at the dimension's distance before every solve (`solve.seat`, A9's lesson), so editing the offset dimension moves the copy, not a free source (design point (v)).
+
+---
+
+## A20. Fillet: the cut-back curves keep their IDs, the far-side radius, the fixed curve
+
+**Problem.** Three findings. Spike H: a fully constrained 120 x 90 rectangle filleted at a corner kept dof 0, but its trimmed side's 90 mm length dimension pulled the geometry 5.0 mm on the solve, and reference 6.1 does not say what Fusion does with it. Found while building item 4: a 500 mm radius on a 40 mm corner was "found" on the far side of the picks and would have lengthened the lines' far ends. And Fusion's Fix "locks the geometry in place", with no source on Fillet itself.
+
+**Why it is tricky.** Fusion loses a dimension to the moved endpoints when it fillets (Jeff Strater of Autodesk: "If you dimension to the line itself, instead, the dimension should survive"); JJ CAD's stable references keep it, so the shortened line must obey it and the user must be told. The fillet's geometry (the centre where the two curves offset by the radius cross, the curves as extended) has a solution beyond a curve's far end too, which rounds no corner. A fixed curve whose end the tool moves conflicts with its own Fix at the next solve.
+
+**What was tried.** Spike H (`a8a83b7`, run 236; the 5.0 mm pull). Dwayne's decision 4 (2026-10-24): the dimension survives and the shortened line obeys it, the status bar naming it; dimensions to the moved endpoints stay attached (departure 44). Item 4 (`64c2637`, run 253) with the far-side refusal added when a draft "found" the 500 mm fillet (open point (q)). Decision 14 (`f6923d7`, run 257): a fixed curve refused with a plain message (U51), and an exploded letter's B-spline measured, not assumed: filleted to a line it is tangent within 4.4e-16 mm, clean, nothing redundant, so B-splines stay accepted.
+
+**Proven solution.** The curves' ends are moved in place, so their IDs and the dimensions on them survive (`jjcad/core/sketch/modify.py:682-709`, `_cut_back`: `entity.set_point(role, *touch)` for a line, the start or end angle for an arc, the parameter for an elliptical arc; only a spline is split and its far piece removed). The corner's own coincidents at the moved ends are removed, or they would pull the ends back, and the dimensions that now measure a shortened line are returned for the message (`modify.py:711-743`, `fillet_entities`, the `remeasured` list). The far-side rule, `modify.py:583-602`:
+
+```python
+    role = "end" if g2.parameter_on(entity, touch) > g2.parameter_on(entity, pick) else "start"
+    ends = entity.points()
+    far = "start" if role == "end" else "end"
+    if _gap(other, ends[role]) > _gap(other, ends[far]) + g2.END_TOLERANCE:
+        raise SketchError(f"The fillet does not fit on the {noun}: it would reach past its far end")
+    return role
+```
+
+The fixed curve, `modify.py:557-570` (`fillet_pick_refusal`, one rule with Extend's decision 11):
+
+```python
+    if any(c.type == "fix" and c.refs == [item] for c in sketch.constraints.values()):  # decision 14, U51
+        return f"The {g2._noun(sketch.entities[item])} is fixed, so it cannot be filleted"
+```
+
+**Proof.** `tests/unit/sketch/test_fillet.py:127` (a dimension on a filleted line survives, is obeyed and named, and one to a moved end stays attached), `:177` (a fixed curve refused, nothing changed), `:200` (an exploded letter's B-spline filleted tangent and clean), `:106` (parallel lines, a corner point and a line through a full circle refused); `tests/ui/sketch/test_sketch_chunk5_fillet.py:58` and `:85`; `STATUS.md`, chunk 5, "Chunk 5 spikes", H, and the session 2b hand-off, (q).
+
+**Pitfalls.** Departure 44 is a deliberate difference: JJ CAD keeps what Fusion loses, by Dwayne's decision; do not "fix" it towards Fusion. A spline's fillet splits it, so a dimension on a filleted spline does not survive (the piece has a new ID). The radius grip (`radius_toward`, lines 649-680) halves a radius that does not fit and keeps the last that fits (U48); a line is lengthened to its touch point rather than refused (spike H).
+
+---
+
+## A21. `relocate.settle`: the held solve, the boundary rule and the residuals as the second judge
+
+**Problem.** Scale and Move/Copy rewrite the selection in place and must then drop only the constraints that forbid the change, naming them, and keep every other (reference 6.7: Rotate drops what would forbid it, Translate honours everything). With every parameter of the selection held and nothing else free, PlaneGCS reported "ok" on a violated Horizontal: a Rotate of a whole slot kept its Horizontal and the commit's free solve turned the slot back (item 9's smoke run).
+
+**Why it is tricky.** A5 and A6 again: PlaneGCS skips a constraint whose parameters are all held when nothing else is free, instead of failing on it, so a held solve can say "ok" with a constraint unmet. And a failed solve's diagnosis names constraints without saying which cross the selection's boundary; the spike's first boundary rule dropped an outside line's own Fix, which is not the selection's to drop.
+
+**What was tried.** Spike I (`2709938`, run 237): the held solve and the drop loop end in two rounds in every case, 0.3 to 0.9 ms; the boundary rule corrected while measuring (a constraint touching nothing selected is never dropped); the residuals judged as a second method and found to drop the same constraints. Item 8 built `settle` with the diagnosis first and the residuals where it names nothing crossing (`bdec707`, run 283; design point (bbb)); item 9 made the residuals judge an "ok" solve too (`5c8c957`, run 286; design point (rrr)).
+
+**Proven solution.** `jjcad/core/sketch/relocate.py:47-56` (the boundary rule) and `:59-95` (`settle`); the heart of the loop:
+
+```python
+        result = backend.solve(probe=False, diagnose=True)
+        known = items(sketch)
+        unmet = [cid for cid, error in backend.residuals().items() if error > RESIDUAL and cid in known]
+        if result.status == "ok" and not unmet:
+            write_back(sketch, backend)
+            return SettleResult("ok", dropped, rounds)
+        # A solve that says "ok" with a constraint unmet: PlaneGCS skips a constraint whose parameters are all held
+        # when nothing else is free (KB A5, A6), so a Horizontal on a turned line reads "ok" with nothing named when
+        # the selection is the whole sketch (item 9's smoke run); the residuals judge an "ok" solve too.
+        if not drop:
+            return SettleResult(result.status if result.status != "ok" else "unmet", dropped, rounds)
+        named = [cid for cid in result.conflicting if cid in known]
+        crossing = [cid for cid in named if is_boundary(sketch, cid, held)]
+        if not crossing:  # the second judge: each constraint's residual after the held solve
+            named = unmet
+            crossing = [cid for cid in named if is_boundary(sketch, cid, held)]
+```
+
+`is_boundary` (lines 47-56): a constraint touches the selection and either holds it to the frame (Horizontal, Vertical, Fix, a horizontal or vertical distance) or reaches outside it (another entity, the origin, an axis); one that touches nothing selected belongs to the rest. The backend's `hold_entity` and `residuals` are API 1.10 additions (`jjcad/solver/backend.py:155-156`; `RESIDUAL_TOLERANCE` at `planegcs_backend.py:73`).
+
+**Proof.** `tests/unit/sketch/test_move.py:98` (a Rotate of a whole slot drops only its Horizontal and turns it), `:78` (Rotate drops exactly the links that forbid it and names them), `:61` (Translate held by a joint to a fixed outside line slides and drops nothing); `tests/unit/sketch/test_scale.py:64` and `:87` (a joint to a fixed outside line dropped and named, to a free one kept); `tests/unit/test_api_1_10.py:247`; solver cases 178 and 179.
+
+**Pitfalls.** With `drop` False (Translate, Point to Point, Point to Position, a Free Move with no turn) `settle` returns "unmet" and the caller slides instead (a plain solve from the moved position, A6's fallback). Never drop a constraint among the selection, one touching nothing selected, or a driven dimension (it holds nothing). `MAX_ROUNDS` is 20; the spike never needed more than two.
+
+---
+
+## A22. The large-pattern cost (**OPEN**: Phase 2.5)
+
+**Problem.** A 10 x 10 pattern of a four-line rectangle (792 copied points, within departure 43's cap of about 800) takes 2.1 s to solve and diagnose on Dwayne's PC against spike J's 532 ms for its raw form, and 2.8 s with the constrained probe, which stops at its 50 ms budget on patterns past about 5 x 5, so the copies are coloured as free until the next full solve. A 10 x 10 pattern of a circle takes 53 ms.
+
+**Why it is tricky.** The diagnosis is cubic in the equation count and runs before and after the solve (A3), a seed of joined curves ties one point per joint per copy (A18), and the probe's budget is fixed (A4), so the cost grows much faster than the copy count and the colouring gives up first.
+
+**What was tried.** Spike J measured 400 copies of a circle at 0.3 s and 99 copies of a four-line rectangle at 0.53 s, 399 of them at 32 s, so Dwayne's correction F (a cap of 400 copies) became decision 3 (a cap of about 800 copied points, whatever the seed). Item 7 built the cap and found the 2.1 s (`ff129f9`, design point (xx2)); Dwayne deferred the cost to Phase 2.5 with the cap (decision 38, 2026-10-25), recorded under `STATUS.md`'s open known issues because the close-out planning prompt is not in the repository.
+
+**What stands (not a solution).** The cap and its message, `jjcad/core/sketch/pattern.py:39` and `:211-215`:
+
+```python
+MAX_COPIED_POINTS = 800  # departure 43: spike J measured about half a second here for this many, whatever the seed
+```
+
+```python
+    points = copied_points(sketch, objects)
+    if copies * points > MAX_COPIED_POINTS:
+        allowed = max(1, MAX_COPIED_POINTS // max(1, points))
+        return (f"A pattern of {copies} copies of {points} point{'s' if points != 1 else ''} would add {copies * points} copied points; "
+                f"JJ CAD allows about {MAX_COPIED_POINTS}, so at most {allowed} cop{'ies' if allowed != 1 else 'y'} of this seed")
+```
+
+**Proof.** `tests/unit/sketch/test_pattern.py:249` (a pattern over the cap refused, naming the copies and points asked for and allowed), `:285` (a 10 x 10 pattern of a circle solves and diagnoses within the spike limits, two tiers, the figure printed); `STATUS.md`, "Open known issues", "The large-pattern cost".
+
+**Pitfalls.** Do not raise the cap without measuring a four-line seed again. The free colouring of the copies past about 5 x 5 is the probe's budget running out, not a failed solve; the next full solve colours them. Whether the budget should grow with the sketch is the Phase 2.5 question.

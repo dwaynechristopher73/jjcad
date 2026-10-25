@@ -21,9 +21,9 @@ Every statement about the code names its file and line, read at `main @ 55ad577`
 | plugins | `jjcad/plugins/<name>/` (four built-in: `shell`, `viewer`, `solid`, `sketch`) | every command, toolbar entry, dock and tool | the API (see the note below) |
 | companions | `jjcad/companions/` | launchers for outside programs | empty today: **PLANNED: Phase 12** (`ROADMAP.md`, Companion links) |
 
-How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` or `jjcad.plugins` import (at any indentation) under `jjcad/core`, `jjcad/kernel` and `jjcad/solver` finds none. Where Qt is unavoidable in core-side code it is imported inside a function in a plugin, never in core (the inference dwell timer, `jjcad/plugins/sketch/tools.py:96-103`). No test in `tests/` checks the rule; a grep of `tests/` for such a check finds none, so it holds by review only.
+How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` or `jjcad.plugins` import (at any indentation) under `jjcad/core`, `jjcad/kernel` and `jjcad/solver` finds none. Where Qt is unavoidable in core-side code it is imported inside a function in a plugin, never in core (the inference dwell timer, `jjcad/plugins/sketch/tools.py:97-103`). No test in `tests/` checks the rule; a grep of `tests/` for such a check finds none, so it holds by review only.
 
-**A disagreement found here (reported, not changed):** `CLAUDE.md` says modules call `core` and `ui` "through the public API", and `jjcad/api/__init__.py:3-5` says "This is the only module plugins import. Built-in modules use it too". The built-in plugins also import `jjcad.core`, `jjcad.ui`, `jjcad.kernel` and `jjcad.solver` directly: a search in this session counts 88 such import lines in 24 files under `jjcad/plugins/` (for example `jjcad/plugins/shell/file_commands.py:19-20` imports `jjcad.core.fileformat` and `jjcad.core.importers`). Every *registration* still goes through `PluginContext` (rule 2 holds for what appears in the app); it is the helper code that reaches past the API. Recorded for Dwayne in section 16.
+**A disagreement found here (reported, not changed):** `CLAUDE.md` says modules call `core` and `ui` "through the public API", and `jjcad/api/__init__.py:3-5` says "This is the only module plugins import. Built-in modules use it too". The built-in plugins also import `jjcad.core`, `jjcad.ui`, `jjcad.kernel` and `jjcad.solver` directly: a search in this session counts 88 such import lines in 24 files under `jjcad/plugins/` (for example `jjcad/plugins/shell/file_commands.py:19-20` imports `jjcad.core.fileformat` and `jjcad.core.importers`). Every *registration* still goes through `PluginContext` (rule 2 holds for what appears in the app); it is the helper code that reaches past the API. Recorded for Dwayne in section 16 and settled by his decision in chunk 5 item 0 (2026-10-24, `03058fe`): `CLAUDE.md` rule 2 now reads that built-in plugins may import `core` and `ui` directly while third-party plugins use the API only, the refactor revisited in Phase 2.5.
 
 ## 2. The module map
 
@@ -141,7 +141,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/app.py` | 91 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/command_search.py` | 203 | The S-key command search, after Fusion 360's shortcut box. |
 | `jjcad/ui/elided_label.py` | 74 | Text that never widens its window: the status bar's shortening (Dwayne's chunk 3 finding 4) and a one-line label that uses it. |
-| `jjcad/ui/handson_probe.py` | 654 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
+| `jjcad/ui/handson_probe.py` | 656 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 191 | Saved window and dock layout: ``<app data>/layout.json``. |
 | `jjcad/ui/main_window.py` | 1090 | The main window: a host of named slots, with no content of its own. |
@@ -157,7 +157,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-126 modules, 36072 lines.
+126 modules, 36074 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -201,9 +201,10 @@ A sketch is one feature whose whole content lives in its `params` (`jjcad/core/s
 
 | Piece | Where | What it does |
 |---|---|---|
-| `Sketch` and the entity classes | `jjcad/core/sketch/model.py` | the container and the line, arc, circle, point, ellipse, spline and text entities; entity types are registered (API 1.9), see `jjcad/core/sketch/entity_types.py` |
+| `Sketch` and the entity classes | `jjcad/core/sketch/model.py` | the container and the line, arc, circle, point, ellipse, spline and text entities, and since chunk 5 the elliptical arc (`ellipse_arc`, a cut ellipse, `jjcad/core/sketch/curve_types.py`; schema 6); entity types are registered (API 1.9), see `jjcad/core/sketch/entity_types.py`. A constraint record is `id`, `type`, `refs`, `badge` and, since schema 6, `params`, a dict of settings empty for every plain type and holding an offset link's distance and side or a pattern's directions, counts and suppressed copies (`model.py:394-410`) |
 | `solve_sketch`, `SolveReport` | `jjcad/core/sketch/solve.py:1-40` | builds the solver system, solves, writes the result back only on a good solve; the report carries the status, the DOF, the conflicting and redundant constraints, the degenerate entities, the per-entity "fully determined" flags and a plain-English message |
-| `SketchEditor`, `EditSketch` | `jjcad/core/sketch/editor.py:1-34`, `62`, `81` | the sketch being edited: a *working copy* that tools draw into; `commit` turns one completed action into one undoable `EditSketch` (section 8); a commit whose solve fails is refused and the working copy restored |
+| `SketchEditor`, `EditSketch` | `jjcad/core/sketch/editor.py:1-34`, `62`, `81` | the sketch being edited: a *working copy* that tools draw into; `commit` turns one completed action into one undoable `EditSketch` (section 8); a commit whose solve fails is refused and the working copy restored. The modify operations of chunk 5 are methods here, each one commit: `trim`, `extend`, `break_at`, `fillet`, `offset`, `mirror`, `pattern`, `edit_pattern`, `scale`, `move` (`editor.py:444-814`), with their refusals and previews |
+| the modify operations | `jjcad/core/sketch/geometry2d.py`, `modify.py`, `offset.py`, `mirror.py`, `pattern.py`, `scale.py`, `relocate.py`, `move.py`, `transform.py` | Phase 2 chunk 5, no Qt in any of them (API 1.10 exports them through `jjcad.api.sketch`): `geometry2d` finds the crossings of two curves as extended (OCCT's 2D curves and the analytic line, arc and circle cases), the pieces of a curve, an extension and the fillet arc, with a per-commit `CrossingCache` for the hover (spike G); `modify` splits, trims, extends and fillets, re-attaching what survives; `offset` is the chain, the analytic offset, Clipper2's union through `pyclipr` for a self-crossing loop, the offset link and its dimension (spike F); `transform` is the similarity map every copy uses; `mirror`, `pattern` and `scale` are the copying and scaling operations; `relocate.settle` holds a rewritten selection in the solver and drops only the links that forbid the change (spike I); `move` is Move/Copy's five move types. The composite constraint types `offset` and `pattern` join `polygon` and `slot_arc` in the four hand-kept tables (section 7) |
 | profiles and regions | `jjcad/core/sketch/profiles.py`, `regions.py` | the closed areas a sketch encloses (shaded when Show Profile is on, the input to Extrude in Phase 4); each face is checked with OCCT's checker and an invalid one is left out with a log line (`profiles.py:428-429`) |
 
 A sketch that cannot be solved still regenerates from its stored coordinates with the conflict named, so a saved file always opens (`docs/status/phase-2-chunk-1.md`, "Chunk 1 decisions").
@@ -243,11 +244,12 @@ The rules that backend holds (`planegcs_backend.py:1-55`; why each was needed is
 1. **Tangency at a shared point uses the angle-via-point form** (lines 6-14). When the two curves share a point, PlaneGCS's distance form has a degenerate gradient exactly at the solution: it reports the constraint redundant and the DOF come out wrong. FreeCAD's `angle_via_point`, with the angle read from the geometry and snapped to 0 or pi, is used there; the distance form elsewhere. Tangents are realised at the first solve, when all the coincidents are known (lines 19-20). Two endpoints within `SHARED_POINT_TOLERANCE`, 1e-6 mm, count as one point (line 68).
 2. **Values read from the geometry are computed, never assumed, and every result is checked for degeneracy** (zero-length lines, zero-radius circles, zero-sweep arcs) before anything is written back (lines 15-17).
 3. **"Fully determined" flags are probed** (lines 22-34): PlaneGCS does not say which curves are fully constrained, so the backend fixes every parameter of a set of entities and re-diagnoses, splitting the set while the DOF drop. The probe has a time budget; when it runs out the report says the colouring is partial (`SolveReport.probe_complete`, `solve.py:32`).
-4. **Composite forms** (lines 36-45): Collinear is parallel plus a point on the other line; Equal on two lines is two distances sharing one free length; Fix on an arc pins five equations for its five DOF; Symmetric pairs the entities' points the way the geometry is nearest to.
+4. **Composite forms** (lines 36-47): Collinear is parallel plus a point on the other line; Equal on two lines is two distances sharing one free length; Fix on an arc pins five equations for its five DOF; Symmetric pairs the entities' points the way the geometry is nearest to, and for two arcs mirrors the centres and one end pair with a shared sweep parameter (chunk 5 decision 1: chunk 2's form was redundant at exactly a half-turn; A17). Since chunk 5 two more composites are realised here: the **offset link** (`_c_offset`, line 579: the copies parallel or concentric at the shared distance, the joints between copies realised by the link itself and an ellipse's or a spline's copy held as constants, A18 and A19) and the **pattern** (`_c_pattern`, line 775: every parameter of each copy tied to the seed's by the pattern's fixed steps or turn, spike J). A joint the model holds between two copies that Mirror's Symmetries or a pattern's ties imply already is cleared before the first solve (`_clear_mirrored_joints`, `_clear_pattern_joints`), or it would be named redundant.
 5. **Fixed geometry nothing refers to is held as constants** (lines 47-54), so exploded text is not solved piece by piece; fixed geometry that something refers to keeps its Fix equations, because holding it as constants turned conflicts into silent successes.
 6. **The sketch origin and axes** are fixed references the backend creates on first use (`backend.py` `ORIGIN`, `AXES`; `docs/status/phase-2-chunk-4-decisions.md`, session 4g fix 6).
+7. **A held solve for Scale and Move/Copy** (chunk 5 items 8 and 9): `hold_entity` fixes every parameter of a selected entity where the tool put it and `residuals` reports each constraint's worst equation error after the solve (`backend.py:155-156`), because PlaneGCS reports "ok" on a violated constraint whose parameters are all held when nothing else is free; `relocate.settle` judges the solve by both (A21).
 
-The plain-English messages that name the culprits ("the Coincident constraint joining ... conflicts with ...") are written in `jjcad/core/sketch/describe.py`, from the report.
+The plain-English messages that name the culprits ("the Coincident constraint joining ... conflicts with ...") are written in `jjcad/core/sketch/describe.py`, from the report. The entries behind rules 1 to 7 are A1 to A5 and A17 to A21 in [07-tricky-code-solutions-a.md](07-tricky-code-solutions-a.md).
 
 ## 8. Undo and redo
 
@@ -286,7 +288,7 @@ Saving is deterministic (fixed ZIP times and sorted JSON keys, lines 14-15, 45, 
 | 7 to 8 | `migrate_v7_to_v8` | `jjcad/core/fileformat.py:177` | Schema 8 (Phase 2 chunk 5 item 7, decision 30 of 2026-10-25): the ``pattern`` constraint type (a rectangular or circular pattern's copies tied to their seed, its settings in the constraint's ``params``, reference 7). An older reader would refuse such a file by an unknown constraint type at its first solve rather than by its schema number, which is why the version moves (rule 6); a version 7 file has no pattern, so nothing in it changes. |
 <!-- kb:generated end:schema -->
 
-Each schema change has a test that opens an older sample file (`tests/unit/test_migrations.py`); the samples in `tests/data/` (`box_v1.jjcad`, `params_v2.jjcad`, `sketch_v3.jjcad`, `sketch_v4.jjcad`) are written by the `make_*.py` scripts beside them, each run at the commit whose code had that schema ([05-scripts-and-tools.md](05-scripts-and-tools.md)). Other files the app keeps have their own schema numbers, separate from the project file's: `preferences.json` (schema 1, `jjcad/core/preferences.py:27-33`) and `layout.json` (schema 1, `jjcad/ui/layout_store.py`).
+Each schema change has a test that opens an older sample file (`tests/unit/test_migrations.py`); the samples in `tests/data/` (`box_v1.jjcad`, `params_v2.jjcad`, `sketch_v3.jjcad`, `sketch_v4.jjcad`, and chunk 5's `sketch_v5.jjcad`, `sketch_v6.jjcad`, `sketch_v7.jjcad`) are written by the `make_*.py` scripts beside them, each run at the commit whose code had that schema ([05-scripts-and-tools.md](05-scripts-and-tools.md)). Chunk 5 moved the schema from 5 to 8 in three steps, each a no-op migration that records the version because an older reader would refuse the new content by an unknown field or constraint type rather than by its number (rule 6): 6 for `Constraint.params`, 7 for a dimension that refers to an offset link, 8 for the `pattern` constraint type (`STATUS.md`, chunk 5, the session 1b, 2c and 3c hand-offs; decision 30). Other files the app keeps have their own schema numbers, separate from the project file's: `preferences.json` (schema 1, `jjcad/core/preferences.py:27-33`) and `layout.json` (schema 1, `jjcad/ui/layout_store.py`).
 
 ## 10. The session, events and the app data folder
 
@@ -314,7 +316,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 | Waiting for that process | a background thread, `step-import`, so the window keeps painting (`importers.py:173`); the UI polls it with a `QTimer` and shows a Cancel button in the status bar (`jjcad/plugins/shell/file_commands.py:117-150`) | time limit 30 minutes, only to catch a hung worker (`importers.py:21-25`, `50`) |
 | Saving the layout | a single-shot `QTimer` after a dock change settles | `jjcad/ui/main_window.py:312-315` |
 | The frame-rate readout | a `QTimer` refreshing the label | `jjcad/ui/viewer/widget.py:126` |
-| The inference dwell | a single-shot `QTimer` per tool: the cursor resting on a point or curve adds it to the tracking set | `jjcad/plugins/sketch/tools.py:82-114` |
+| The inference dwell | a single-shot `QTimer` per tool: the cursor resting on a point or curve adds it to the tracking set | `jjcad/plugins/sketch/tools.py:83-118` |
 | The hands-on probe | a `QTimer` writing widget rectangles, only when `JJCAD_HANDSON_RECTS` is set | `jjcad/ui/handson_probe.py:88` |
 
 ## 13. Dependencies
@@ -348,7 +350,7 @@ The versions installed on a machine are read with `python tools/kb_gen.py --vers
 `jjcad.api.API_VERSION` = `1.10.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
-The stack table in `CLAUDE.md` names more libraries (Clipper2, OpenCAMLib, Manifold, lib3mf, Gmsh, CalculiX, Velopack); none is a dependency yet. Each arrives with the phase that needs it (**PLANNED**, `ROADMAP.md`), and a library that does not work on Windows with Python 3.12 is reported to Dwayne, never swapped silently (`CLAUDE.md`, working rules).
+The stack table in `CLAUDE.md` names more libraries; of those, Clipper2 arrived in chunk 5 as `pyclipr==0.1.8` (its cp312 Windows wheel installs; spike F measured it, `STATUS.md`, chunk 5 spikes, F: the analytic offset stays the result, Clipper2's union decides which pieces of a self-crossing offset survive). OpenCAMLib, Manifold, lib3mf, Gmsh, CalculiX and Velopack are not dependencies yet. Each arrives with the phase that needs it (**PLANNED**, `ROADMAP.md`), and a library that does not work on Windows with Python 3.12 is reported to Dwayne, never swapped silently (`CLAUDE.md`, working rules).
 
 ## 14. Set up, run, test and package
 
@@ -376,7 +378,7 @@ Packaging is **PLANNED: Phase 14** (`ROADMAP.md`: the Windows installer and auto
 | 3. The model is a replayable history | `jjcad/core/document.py` (`Feature`, `Document.regenerate`) | `tests/unit/test_document.py` |
 | 4. Stable element names | `jjcad/core/naming.py` | `tests/regen/test_box_fillet_naming.py`, `tests/regen/test_sketch_naming.py`, `tests/unit/test_naming.py` |
 | 5. Validate every feature result | `jjcad/kernel/validate.py`, called by `kernel/shapes.py:55, 85` and `kernel/step.py:103`; sketch faces `core/sketch/profiles.py:428`; text glyphs `kernel/text.py:157` | `tests/unit/test_kernel.py::test_validate_retries_with_healing_then_fails` |
-| 6. Versioned file format | `jjcad/core/fileformat.py:43-164` | `tests/unit/test_migrations.py`; `tests/unit/test_fileformat.py::test_newer_schema_is_refused` |
+| 6. Versioned file format | `jjcad/core/fileformat.py:43-206` | `tests/unit/test_migrations.py`; `tests/unit/test_fileformat.py::test_newer_schema_is_refused` |
 | 7. Versioned plugin API | `jjcad/api/__init__.py:132-134, 191-192`; the major-version check `jjcad/core/plugins.py:74-77` | `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused` |
 | 8. All commands undoable | `jjcad/core/commands.py`; `EditSketch` in `jjcad/core/sketch/editor.py:62` | `tests/unit/test_undo.py` |
 | 9. Units stored in mm | `jjcad/core/units.py:1-6`; `Document.display_unit` | `tests/unit/test_units.py` |
@@ -384,9 +386,9 @@ Packaging is **PLANNED: Phase 14** (`ROADMAP.md`: the Windows installer and auto
 
 ## 16. Where the code and the plan documents disagree
 
-Found while writing this page; none is changed here (the KB build changes no app code). For Dwayne's decision.
+Found while writing this page (2026-10-23); none was changed by the KB build. Dwayne decided the first three on 2026-10-23 and chunk 5 item 0 applied them (`03058fe`, 2026-10-24; `STATUS.md`, "Open known issues", "From the knowledge-base build"), so they are settled:
 
-1. **Rule 3's signature.** `CLAUDE.md` says each feature implements `execute(params, context) -> shape`. The code's is `Feature.execute(self, ctx: RegenContext) -> None`: the parameters are `self.params` and the feature writes bodies into `ctx.bodies` (or a sketch result into `ctx.sketches`) instead of returning a shape (`jjcad/core/document.py:96-98`).
-2. **The file format docstring.** `jjcad/core/fileformat.py:1` reads "The `.jjcad` project file, schema version 1"; the code's `SCHEMA_VERSION` is 5 (line 43).
-3. **Plugins and the API.** Built-in plugins import `core`, `ui`, `kernel` and `solver` directly (section 1), where `CLAUDE.md` and `jjcad/api/__init__.py:3-5` say they use the API.
+1. **Rule 3's signature.** `CLAUDE.md` said each feature implements `execute(params, context) -> shape`; the code's is `Feature.execute(self, ctx: RegenContext) -> None` (`jjcad/core/document.py:96-98`). Settled: `CLAUDE.md` now reads `execute(ctx)`.
+2. **The file format docstring.** `jjcad/core/fileformat.py:1` read "The `.jjcad` project file, schema version 1" while `SCHEMA_VERSION` was 5. Settled: it reads "The `.jjcad` project file at schema `SCHEMA_VERSION`; older files migrate through `MIGRATIONS`" (line 1), and `SCHEMA_VERSION` is 8 (line 43).
+3. **Plugins and the API.** Built-in plugins import `core`, `ui`, `kernel` and `solver` directly (section 1), where `CLAUDE.md` and `jjcad/api/__init__.py:3-5` said they use the API. Settled by rewording rule 2: built-ins register through the API and may use `core` and `ui` directly; third-party plugins use the API only; the refactor is revisited in Phase 2.5 (`api/__init__.py:3-5` still reads "Built-in modules use it too", which is true of the registrations).
 4. **Historical records** (labelled, not errors): `docs/HANDOFF.md` gives API 1.3.0 and an empty `solver/` (the 2026-10-11 state); `ROADMAP.md` Phase 0 lists "`.jjcad` file format, version 1" (the Phase 0 deliverable).

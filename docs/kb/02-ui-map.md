@@ -110,10 +110,10 @@ The View button opens its menu only; it runs nothing itself (`menu_only`, `jjcad
 |---|---|---|
 | Browser (tick) | shows or hides the Browser dock | `layout_commands.toggle_browser`, `jjcad/plugins/shell/layout_commands.py` |
 | Command panel (tick) | shows or hides the Command panel dock | `layout_commands.toggle_command_panel` |
-| Sketch Palette (tick while open) | inside a sketch only: expands a minimized or hidden palette, minimizes an open one; outside a sketch it is refused with "The Sketch Palette shows inside a sketch: create or edit a sketch first" | `toggle_palette`, `jjcad/plugins/sketch/__init__.py:163-180` |
+| Sketch Palette (tick while open) | inside a sketch only: expands a minimized or hidden palette, minimizes an open one; outside a sketch it is refused with "The Sketch Palette shows inside a sketch: create or edit a sketch first" | `toggle_palette`, `jjcad/plugins/sketch/__init__.py:166-180` |
 | Command line (tick) | shows or hides the command-line strip; the choice is kept in `preferences.json` | `layout_commands.toggle_command_line`; `jjcad/plugins/shell/command_line.py:36` |
 | Frame rate (tick) | shows or hides the frame-rate readout in the status bar | `toggle_fps`, `jjcad/plugins/viewer/__init__.py:146` |
-| Reset layout | puts every panel and the window back where they start, with the status message "Layout reset to the default" | `layout_commands.reset_layout`; `main_window.py:978` |
+| Reset layout | puts every panel and the window back where they start, with the status message "Layout reset to the default" | `layout_commands.reset_layout`; `main_window.py:980` |
 
 A tick is drawn as the entry's icon, because Qt's stylesheet renderer never draws its own check mark beside an icon (`jjcad/api/ui.py:29-39`, found at the chunk 4 hands-on check). Fusion: no equivalent in the sketcher reference for the panel toggles (**UNCONFIRMED**); Reset to Default Layout is how Fusion brings back a minimized Sketch Palette (the departure 36 note in `docs/PHASE2-PLAN.md`); the command line is a JJ CAD addition (**BUILT**, reference §16).
 
@@ -238,7 +238,9 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 **Simulate** workspace: no toolbar tabs registered.
 <!-- kb:generated end:toolbar-tabs -->
 
-Fusion: the Design workspace's Solid, Surface, Mesh, Sheet Metal and Utilities tabs with Create, Modify, Construct, Inspect, Insert and Select panels; the contextual Sketch tab with Create, Modify, Constraints, Inspect, Insert and Select panels and Finish Sketch at its right end (**FUSION-REFERENCE §1**, "What appears"). JJ CAD's Sketch tab has Create, Modify and Constraints today; its Inspect, Insert and Select panels and the Solid tab's other buttons are later phases (**PLANNED**: `ROADMAP.md` Phase 2 chunks 5 and 6 for the sketch modify tools, Phase 4 for the solid tools; the parity backlog has the Fusion details, rows P-, F- and A-).
+The Sketch tab's **Modify** panel (chunk 5, 2026-10-24 and 2026-10-25) holds, in order, Fillet, Trim (T), Extend, Break, Offset (O), Scale and Move/Copy (M), then Change Parameters at its end (`jjcad/plugins/sketch/__init__.py:560-567`; Fusion's Modify panel order, **FUSION-REFERENCE §6**). Its **Create** panel gained Mirror, Rectangular Pattern and Circular Pattern after Text and before Sketch Dimension, which moved to the end (`jjcad/plugins/sketch/__init__.py:504-519`; **FUSION-REFERENCE §7**). What each does is in [03-command-reference-b.md](03-command-reference-b.md) section 13.
+
+Fusion: the Design workspace's Solid, Surface, Mesh, Sheet Metal and Utilities tabs with Create, Modify, Construct, Inspect, Insert and Select panels; the contextual Sketch tab with Create, Modify, Constraints, Inspect, Insert and Select panels and Finish Sketch at its right end (**FUSION-REFERENCE §1**, "What appears"). JJ CAD's Sketch tab has Create, Modify and Constraints today; its Inspect, Insert and Select panels and the Solid tab's other buttons are later phases (**PLANNED**: `ROADMAP.md` Phase 2 chunk 6 for DXF and SVG under Insert, Phase 4 for the solid tools; the parity backlog has the Fusion details, rows P-, F- and A-).
 
 ## 4. The Browser (left dock)
 
@@ -371,13 +373,13 @@ Fusion: the eight-wedge ring with Repeat at N, Redo at E, Undo at W; Fusion's S 
 
 ### 5.5 What a sketch draws on the canvas
 
-Inside a sketch the plane gets a grid with brighter in-plane axes (spacing adapting to the zoom from the steps in `jjcad/plugins/sketch/controller.py:54-58`), and the sketch overlay (`SketchPainter`, `jjcad/plugins/sketch/painter.py:66`) paints over the 3D view every frame: the **badges** (small pictograms beside geometry showing its constraints), the **hollow dots** at free endpoints (a point that is not joined to anything), the dimension texts, the green check mark that ends a chain, the snap markers and dashed tracking lines, and the glyph beside the cursor that says which constraint a click would write. The sketch's own geometry is OCCT presentations coloured by state (`jjcad/ui/viewer/scene.py`; `docs/status/phase-2-chunk-1.md`, chunk 1, "Scene"): under-constrained, constrained, fixed (green), selected, conflicting (red, a JJ CAD theme choice, plan 1.2) and construction dashed. Fusion: **FUSION-REFERENCE §3** (visual states) for the colours' roles and §2.2 for the grid; the values are JJ CAD's (answer 4).
+Inside a sketch the plane gets a grid with brighter in-plane axes (spacing adapting to the zoom from the steps in `jjcad/plugins/sketch/controller.py:54-58`), and the sketch overlay (`SketchPainter`, `jjcad/plugins/sketch/painter.py:79`) paints over the 3D view every frame: the **badges** (small pictograms beside geometry showing its constraints; since chunk 5 also the **offset badge**, two parallel strokes with a tie midway between a chain and its offset copy, and the **pattern badge**, a grid of dots beside a rectangular pattern's seed or dots on a ring at a circular pattern's centre, `jjcad/core/sketch/badges.py:50-51`), the **hollow dots** at free endpoints (a point that is not joined to anything), the dimension texts, the green check mark that ends a chain, the snap markers and dashed tracking lines, and the glyph beside the cursor that says which constraint a click would write. Chunk 5 added four things the running tool asks for: the **grips**, small amber dots (`theme.SKETCH_HANDLE`, 4.5 px radius, `painter.py:73, 422-427`) that drag a tool's value (Fillet's radius, Offset's distance, Scale's factor, Move/Copy's arrow tips and ring; API 1.10 `SketchTool.handles`); the **highlight**, the piece Trim would remove or Extend would add, in the theme's conflict red (`theme.SKETCH_TRIM_HIGHLIGHT`, `jjcad/ui/theme.py:92`; `painter.py:390-397`; plan departure 39); Move/Copy's **manipulator**, two arrows along the sketch axes and a ring, 2 px wide in the handle amber (`painter.py:399-400, 430-441`; reference §6.7); and the **origin cross**, two 12 px strokes at the sketch origin while it is hovered (the hover colour) or selected (the selection colour) (`painter.py:495-505`; backlog P20 built, reference §2.3). While a pattern dialog is open a **check box** sits at each copy, an ordinary `QCheckBox` on the canvas host moved with every painted frame, 10 px right and up from the copy's anchor point (`jjcad/plugins/sketch/pattern_tools.py:42, 50-118`; U38). The sketch's own geometry is OCCT presentations coloured by state (`jjcad/ui/viewer/scene.py`; `docs/status/phase-2-chunk-1.md`, chunk 1, "Scene"): under-constrained, constrained, fixed (green), selected, conflicting (red, a JJ CAD theme choice, plan 1.2) and construction dashed. Fusion: **FUSION-REFERENCE §3** (visual states) for the colours' roles and §2.2 for the grid; the values are JJ CAD's (answer 4).
 
 ## 6. The right dock
 
 ### 6.1 The Command panel
 
-The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dialogs.py:33`): a header reading "No active command" or the running dialog's name with an X ("Cancel") at its right, the body "Pick a command from the toolbar" or the dialog itself in a scroll area, and, under the scrolling part, the dialog's OK and Cancel row, always in view (lines 43-105; session 4f fix 1, backlog P19). The panel asks for the dialog's whole height when it opens and never for more than the screen gives (lines 124-137). At least 260 px wide (line 39).
+The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dialogs.py:38`): a header reading "No active command", or "No command dialog" while a sketch tool without a dialog runs (chunk 5 item 0, question 3; `command_dialogs.py:31-35`; the running tool is named by its toolbar highlight, Fusion's way), or the running dialog's name with an X ("Cancel") at its right, the body "Pick a command from the toolbar" or the dialog itself in a scroll area, and, under the scrolling part, the dialog's OK and Cancel row, always in view (lines 43-105; session 4f fix 1, backlog P19). The panel asks for the dialog's whole height when it opens and never for more than the screen gives (lines 124-137). At least 260 px wide (line 39).
 
 <!-- kb:generated start:command-dialogs -->
 | Dialog | Command | Owner | Factory |
@@ -393,7 +395,7 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:335`) |
 <!-- kb:generated end:command-dialogs -->
 
-Fusion: command dialogs dock on the right and show whole (**FUSION-REFERENCE §5.11** for the Text dialog; the panel itself is Phase 1, **UNCONFIRMED**).
+The six **modify dialogs** of chunk 5 (Offset, Scale, Move/Copy, Mirror, Rectangular Pattern, Circular Pattern) use the Text dialog's layout: fields in rows, a message line for a refusal, OK and Cancel under the scrolling part and always in view (plan departure 42; backlog P19). Each is opened by its tool and is one-shot: OK makes the result and closes it, Cancel, the panel's X or Esc leave the sketch as it was (`jjcad/plugins/sketch/mirror_tools.py:149-237`, `SelectionDialog`, the base the Mirror, Scale, Move/Copy and pattern dialogs share; `offset_tools.py:260-402`). Their fields are in section 10's table. Fusion: command dialogs dock on the right and show whole (**FUSION-REFERENCE §5.11** for the Text dialog, **§6.5 to §7** for the modify dialogs' fields and their order; the panel itself is Phase 1, **UNCONFIRMED**).
 
 ### 6.2 The Sketch Palette
 
@@ -503,7 +505,7 @@ A 30 px strip above the timeline, hidden until the View menu's Command line entr
 | `SLOT` | Center to Center Slot | `sketch.slot` |
 <!-- kb:generated end:aliases -->
 
-Fusion has no command line; this is a JJ CAD addition after AutoCAD's (**BUILT**, reference §16; plan departures 1 to 3 and 33 to 35).
+Fusion has no command line; this is a JJ CAD addition after AutoCAD's (**BUILT**, reference §16; plan departures 1 to 3 and 33 to 35; the modify tools' aliases F, TR, EX, BR, O, SC, M, MI, AR and ARP, AutoCAD's names where it has them, are departure 40).
 
 ### 7.2 The Timeline
 
@@ -518,7 +520,7 @@ Left: messages (a refusal, "Layout reset to the default", "Looking at F:Box1:top
 | the selection | `selection` | "1 face selected", "F:Box1:top selected", or the sketch's selection while a sketch is edited (`jjcad/core/selection.py:39-45`; `jjcad/plugins/sketch/controller.py:715-720`) |
 | the frame rate | `fps` | hidden until View > Frame rate or the benchmark |
 | the renderer | `renderer` | the OpenGL renderer's name: NVIDIA on Dwayne's PC, Mesa llvmpipe on the Actions runner |
-| the **degrees of freedom** label | `sketch` | at the far right while a sketch is open: "Sketch1: Fully constrained", "Sketch1: 3 degrees of freedom" (how many ways the geometry can still move), "Sketch1: Over-constrained: d3 conflicts with d1" or a degenerate-geometry message (`jjcad/core/sketch/solve.py:47-55`; the key `STATUS_KEY`, `controller.py:59`) |
+| the **degrees of freedom** label | `sketch` | at the far right while a sketch is open: "Sketch1: Fully constrained", "Sketch1: 3 degrees of freedom" (how many ways the geometry can still move), "Sketch1: Over-constrained: d3 conflicts with d1" or a degenerate-geometry message (`jjcad/core/sketch/solve.py:48-58`; the key `STATUS_KEY`, `controller.py:59`) |
 
 A Cancel button appears at the left of the labels while a STEP file is being read (`file_commands.py:28, 97-130`). Fusion: Fusion has no numeric degrees-of-freedom readout; the label is a JJ CAD addition (**BUILT**, reference §16, plan 1.2); the rest is **UNCONFIRMED**.
 
@@ -565,7 +567,7 @@ Every command that declares a key gets a window-wide binding, so the key works w
 Keys work anywhere in the window except inside a text field (`jjcad/ui/shortcuts.py`, `TextEntryGuard`).
 <!-- kb:generated end:shortcuts -->
 
-Inside a sketch, Shift held forces the midpoint snap and makes a Line tangent to a clicked circle, and Ctrl held suppresses snapping and inference (reference §11; `jjcad/core/sketch/snaps.py`); Tab and Shift+Tab move between value boxes (section 9.3); Del deletes the selection; Enter ends the running tool (`sketch.accept`, bound to Return). Fusion: L, R, C, D, X, S, Esc, Enter, Tab, Del, Ctrl+Z/Y are the confirmed sketch keys (**FUSION-REFERENCE §11**); P, T (Trim), O, M, I and E are **PLANNED** (chunk 5 and Phase 4; backlog F1, F4, F7) and JJ CAD's T is Text (a command-line alias, not a key); F2/F3/F4, Ctrl+1 to 7, F6 and Ctrl+/ are Phase 1 choices (**UNCONFIRMED**, see 08).
+Inside a sketch, Shift held forces the midpoint snap and makes a Line tangent to a clicked circle, and Ctrl held suppresses snapping and inference (reference §11; `jjcad/core/sketch/snaps.py`); Tab and Shift+Tab move between value boxes (section 9.3); Del deletes the selection; Enter ends the running tool (`sketch.accept`, bound to Return). Fusion: L, R, C, D, X, T (Trim), O (Offset), M (Move/Copy), S, Esc, Enter, Tab, Del, Ctrl+Z/Y are the confirmed sketch keys and all are bound (**FUSION-REFERENCE §11**; T, O and M since chunk 5, `jjcad/plugins/sketch/__init__.py:529, 539, 555`); the T *alias* on the command line is Text, the T *key* is Trim. P, I and E are **PLANNED** (Phase 4; backlog F1, F4, F7); F2/F3/F4, Ctrl+1 to 7, F6 and Ctrl+/ are Phase 1 choices (**UNCONFIRMED**, see 08).
 
 ### 9.2 The S command search
 
@@ -587,17 +589,23 @@ The small text boxes beside the cursor while a create tool or the Dimension tool
 | JJ CAD crashed | an unhandled error | the error and where the crash report was written | `jjcad/ui/app.py:32-39` |
 | Over-constrained dimension | a dimension that would over-constrain the sketch | "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. Create it as a driven (reference) dimension instead?" with Create driven, Cancel | `jjcad/plugins/sketch/controller.py:48-52, 446-459` |
 | Text / Edit Text | the Text tool after its two corner clicks; Edit Text | in the Command panel: String (several lines), Font (an editable list of the installed fonts), Bold and Italic, Height, Spacing % (of the height), Flip H and Flip V, Horizontal and Vertical alignment, Angle, a message line, then OK and Cancel always in view | `TextDialog`, `jjcad/plugins/sketch/text_tools.py:147-246` |
+| Offset | O, or the Modify panel's Offset | in the Command panel: Sketch curves (the picked chain), Offset position (the distance; a negative value changes side), Direction (One Side, Two Sides, Symmetric), Flip, a message line, then OK and Cancel always in view | `OffsetDialog`, `jjcad/plugins/sketch/offset_tools.py:260-402` |
+| Scale | the Modify panel's Scale | in the Command panel: Entities, Point (the scale centre), Scale Factor (a plain number or an expression without a unit), a message line, OK and Cancel (U21's labels) | `ScaleDialog`, `jjcad/plugins/sketch/scale_tools.py:214-259` |
+| Move/Copy | M, or the Modify panel's Move/Copy | in the Command panel: Move Object, Move Type (Free Move, Translate, Rotate, Point to Point, Point to Position), then by type Set Pivot, X Distance, Y Distance, Angle, Origin Point, Target Point, X Position, Y Position (U67), Create Copy, a message line, OK and Cancel | `MoveDialog`, `jjcad/plugins/sketch/move_tools.py:322-433` |
+| Mirror | the Create panel's Mirror | in the Command panel: Objects, Mirror Line (a straight line, normal or construction), a message line, OK and Cancel | `MirrorDialog`, `jjcad/plugins/sketch/mirror_tools.py:239-265` |
+| Rectangular Pattern | the Create panel's Rectangular Pattern; a double-click on a pattern badge to edit | in the Command panel: Objects, Direction 1 and Direction 2 (the sketch axes, or a picked line), Distance Type (Extent, Spacing), per direction Quantity, Distance and Direction Type (One Direction, Symmetric), a message line, OK and Cancel; a check box at each copy on the canvas (U38); opens with Quantity 3, Distance 10 mm, Extent, One Direction (U60) | `RectangularPatternDialog`, `jjcad/plugins/sketch/pattern_tools.py:395-450` |
+| Circular Pattern | the Create panel's Circular Pattern; a double-click on its badge to edit | in the Command panel: Objects, Center Point (any point, the sketch origin included), Angular Spacing (Full, Angle, Symmetric), Quantity, Total Angle (shown for Angle and Symmetric), a message line, OK and Cancel; the check boxes as above; opens with Full and Quantity 3, Total Angle 90 once Angle or Symmetric is chosen (U60) | `CircularPatternDialog`, `pattern_tools.py:452-506` |
 | Keyboard shortcuts | Ctrl+/ or the Help button | in the Command panel: a filter and the list (section 1.4) | `jjcad/plugins/shell/shortcut_list.py` |
 | Command failed | a command raises an error | the command's ID and the error | `run_safely`, `jjcad/api/ui.py:42-56` |
 
 A *driven dimension* is a reference measure drawn in parentheses that follows the geometry instead of setting it (reference §10.3); a *driving* one sets it. `fx:` before a dimension's text means its value comes from an expression or a parameter (reference §10.4).
 
-Fusion: the over-constraint refusal and the driven downgrade are Fusion's rules with JJ CAD's plain-English texts (**FUSION-REFERENCE §9.3, §10.1**; U26 texts **UNCONFIRMED**); the Text dialog's fields follow Fusion's (**FUSION-REFERENCE §5.11**; Spacing's base is departure 32(b)); the file prompts are Phase 1 (**UNCONFIRMED**).
+Fusion: the over-constraint refusal and the driven downgrade are Fusion's rules with JJ CAD's plain-English texts (**FUSION-REFERENCE §9.3, §10.1**; U26 texts **UNCONFIRMED**); the Text dialog's fields follow Fusion's (**FUSION-REFERENCE §5.11**; Spacing's base is departure 32(b)); the six modify dialogs' fields and their order follow Fusion's (**FUSION-REFERENCE §6.5, §6.6, §6.7, §7**), their layout in the Command panel is departure 42, and the rows the Move/Copy dialog shows per type (U67), the opening values of the pattern dialogs (U60) and Scale's labels (U21) are **UNCONFIRMED**; the file prompts are Phase 1 (**UNCONFIRMED**).
 
 ## 11. Preferences and files the UI keeps
 
 - `layout.json` in the app data folder: the window frame, the screen, the dock state, the hidden and the minimized docks (`jjcad/ui/layout_store.py:1-23`).
-- `preferences.json` beside it: `auto_look_at_sketch`, `edit_dimension_when_created`, `show_command_line` (`jjcad/core/preferences.py`; `jjcad/plugins/sketch/__init__.py:305-318`; `jjcad/plugins/shell/command_line.py:36`).
+- `preferences.json` beside it: `auto_look_at_sketch`, `edit_dimension_when_created`, `show_command_line` (`jjcad/core/preferences.py`; `jjcad/plugins/sketch/__init__.py:311-320`; `jjcad/plugins/shell/command_line.py:36`).
 - A rotating log and crash reports in the same folder (`jjcad/core/logging_setup.py`); the `JJCAD_DATA_DIR` variable moves the folder (the tests use it, `tests/conftest.py:90-92`).
 
 Fusion: Preferences > General > Design holds Auto look at sketch, Auto hide sketch on feature creation, auto-project and Edit dimension when created (**FUSION-REFERENCE §13**); a Preferences dialog is **PLANNED** (backlog A1, Phase 14).

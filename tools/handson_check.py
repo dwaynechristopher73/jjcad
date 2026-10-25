@@ -2,11 +2,12 @@
 hands-on checklist with OS-level input (pyautogui), judging every step from
 screenshot pixels and Windows OCR. The code lives in ``tools/handson/``:
 ``driver.py`` (launch, input, OCR, pixels, report) and one module of steps
-per chunk (``chunk5.py``, ``p2c1.py``, ``p2c2.py``, ``p2c3.py``, ``p2c4.py``).
+per chunk (``chunk5.py``, ``p2c1.py``, ``p2c2.py``, ``p2c3.py``, ``p2c4.py``, ``p2c5.py``).
 
 Usage (from the repo root, inside .venv, with ``pip install -e .[handson]``)::
 
-    python tools/handson_check.py                    # Phase 2 chunk 4 (p2c4)
+    python tools/handson_check.py                    # Phase 2 chunk 5 (p2c5)
+    python tools/handson_check.py --chunk p2c4       # Phase 2 chunk 4
     python tools/handson_check.py --chunk p2c3       # Phase 2 chunk 3
     python tools/handson_check.py --chunk p2c2       # Phase 2 chunk 2
     python tools/handson_check.py --chunk p2c1       # Phase 2 chunk 1
