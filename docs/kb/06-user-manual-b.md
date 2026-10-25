@@ -425,6 +425,7 @@ The aliases (any case):
 | `D` | Sketch Dimension | `sketch.dimension` |
 | `F` | Fillet | `sketch.fillet` |
 | `L` | Line | `sketch.line` |
+| `M` | Move/Copy | `sketch.move` |
 | `O` | Offset | `sketch.offset` |
 | `T` | Text | `sketch.text` |
 | `AR` | Rectangular Pattern | `sketch.pattern.rectangular` |

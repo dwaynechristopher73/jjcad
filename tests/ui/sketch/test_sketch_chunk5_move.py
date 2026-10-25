@@ -1,0 +1,163 @@
+"""Phase 2 chunk 5 item 9 on the real window: Move/Copy (reference 6.7, 14.2, 14.14; U40, U64; P20; decision 39;
+departures 40 to 42). QTest key presses, clicks and press-drags on the canvas (a window box for the selection, the
+manipulator's X arrow and ring dragged), clicks on the dialog's check box, list and OK, never the real pointer; the
+verdicts from screen grabs and the status bar's full text. The model in detail is ``tests/unit/sketch/test_move.py``'s."""
+
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFormLayout
+
+from jjcad.core.sketch.dimension_display import value_text
+from jjcad.plugins.sketch.move_tools import RING_PIXELS
+from tests.ui.sketch.conftest import LEFT, at, click, drag, full_status, grab_canvas, has_colour_near, is_sketch_blue, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
+from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
+from tests.unit.sketch.cases._make_chunk5_move_cases import straight_slot
+from tests.unit.sketch.conftest import rectangle
+
+NONE = Qt.KeyboardModifier.NoModifier
+RECT = (-45.0, -12.0, 20.0, 15.0)  # x, y, width, height: L1 bottom, L2 right, L3 top, L4 left
+AWAY = (-60.0, 40.0)
+
+
+def dialogs(window):
+    return window.region("command_dialogs")
+
+
+def side_mids(x: float, y: float, w: float, h: float):
+    """The midpoints of a rectangle's four sides, 2.5 mm off the grid lines (KB B6)."""
+    return [(x + w / 2 + 2.5, y), (x + w, y + h / 2 + 2.5), (x + w / 2 + 2.5, y + h), (x, y + h / 2 + 2.5)]
+
+
+def visible_labels(dialog) -> list[str]:
+    form = dialog.form
+    return [form.itemAt(i, QFormLayout.ItemRole.LabelRole).widget().text() for i in range(form.rowCount()) if form.isRowVisible(i)]
+
+
+def choose_move_type(qtbot, dialog, label: str) -> None:
+    """The Move Type list by a real press, the arrow keys and Return (KB B17: a click on the open list is swallowed)."""
+    combo = dialog.move_type
+    qtbot.mousePress(combo, LEFT)
+    view = combo.view()
+    qtbot.waitUntil(lambda: view.isVisible(), timeout=3000)
+    QTest.qWait(250)
+    target = next(i for i in range(combo.count()) if combo.itemText(i) == label)
+    for _ in range(abs(target - combo.currentIndex())):
+        QTest.keyClick(view, Qt.Key.Key_Down if target > combo.currentIndex() else Qt.Key.Key_Up)
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    qtbot.waitUntil(lambda: not view.isVisible(), timeout=3000)
+    QApplication.instance().processEvents()
+
+
+def press_drag(qtbot, canvas, start: QPoint, points: list[QPoint]) -> None:
+    """A press at ``start``, moves through ``points`` with the button held, a release at the last."""
+    move_to(canvas, start)
+    qtbot.mousePress(canvas, LEFT, NONE, start)
+    for p in points:
+        move_to(canvas, p, LEFT)
+    qtbot.mouseRelease(canvas, LEFT, NONE, points[-1])
+    settle(qtbot, canvas, 3)
+
+
+def test_create_copy_of_a_rectangle_by_a_drag_of_the_x_arrow_by_real_input_leaves_the_original_and_draws_the_copy(window, canvas, session, qtbot):
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, *RECT)
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    key(qtbot, window, Qt.Key.Key_M)  # Move/Copy's key (reference 11; departure 40's alias is M too)
+    assert ed.tool_id == "move"
+    dialog = dialogs(window).active_widget
+    assert dialog is not None and dialog.objectName() == "move_dialog"
+    assert visible_labels(dialog) == ["Move Object", "Move Type", "Set Pivot", "X Distance", "Y Distance", "Angle", "Create Copy"]  # Free Move's rows (6.7)
+    assert dialog.move_type.currentText() == "Free Move" and dialog.objects.isChecked() and dialog.objects.text() == "Select"
+    assert painter(window).grip_rects == {}  # no manipulator before a selection
+    for m in side_mids(*RECT):
+        click(qtbot, canvas, at(canvas, session, *m))
+    assert sorted(ed.tool.objects) == ["L1", "L2", "L3", "L4"] and dialog.objects.text() == "4 selected"
+    assert dialog.pivot.text() == "The centre of the selection" and dialog.fields["dx"].text() == "0"
+    qtbot.mouseClick(dialog.copy_box, LEFT, NONE, QPoint(8, dialog.copy_box.height() // 2))  # the box's indicator (the row has no text of its own)
+    assert ed.tool.copy and dialog.copy_box.isChecked()
+    settle(qtbot, canvas, 3)
+    grips = painter(window).grip_rects
+    assert set(grips) == {"x", "y", "ring"}, grips
+    x_grip = grips["x"].center().toPoint()
+    hub = at(canvas, session, *ed.tool.hub())
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, x_grip, is_grip_amber, 1), "the X arrow's grip is not drawn"
+    assert has_colour_near(image, ratio, QPoint(hub.x() + (x_grip.x() - hub.x()) // 4, hub.y()), is_grip_amber, 1), "the X arrow's shaft is not drawn"
+    assert has_colour_near(image, ratio, QPoint(hub.x() + round(RING_PIXELS), hub.y()), is_grip_amber, 1), "the ring is not drawn"
+    target = QPoint(x_grip.x() + 100, x_grip.y())
+    press_drag(qtbot, canvas, x_grip, [x_grip + (target - x_grip) * i / 5 for i in range(1, 6)])
+    dx = ed.tool.dx
+    mm = 100.0 / (at(canvas, session, 50.0, 0.0).x() - at(canvas, session, -50.0, 0.0).x())  # millimetres per pixel, measured over 100 mm
+    assert abs(dx - 100 * mm) <= 2 * mm and ed.tool.dy == 0.0 and ed.tool.angle == 0.0, (dx, mm)  # the tip followed the pointer along X
+    assert dialog.fields["dx"].text() == value_text(dx, "mm") and len(ed.tool.preview) == 4  # the field follows the drag
+    assert painter(window).grip_rects["x"].center().toPoint().x() - x_grip.x() in range(98, 103)  # the manipulator moved with the preview
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert ed.tool is None and dialogs(window).active_widget is None  # one-shot: OK closes the dialog and the tool (14.2)
+    s = ed.sketch
+    assert len([e for e in s.entities.values() if e.type == "line"]) == 8 and s.entities["L1"].start == (RECT[0], RECT[1])  # the original stays
+    assert full_status(window).startswith("Copied 4 objects"), full_status(window)
+    copies = [e for i, e in s.entities.items() if i not in ("L1", "L2", "L3", "L4")]
+    assert sorted(round(e.start[0] - dx, 6) for e in copies) == sorted(round(s.entities[i].start[0], 6) for i in ("L1", "L2", "L3", "L4"))  # the copy dx to the right
+    move_to(canvas, at(canvas, session, *AWAY))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    for m in side_mids(*RECT):
+        assert has_colour_near(image, ratio, at(canvas, session, *m), is_sketch_blue, 1), f"the original's side at {m} is gone"
+    for m in side_mids(RECT[0] + dx, RECT[1], RECT[2], RECT[3])[1:3]:
+        assert has_colour_near(image, ratio, at(canvas, session, *m), is_sketch_blue, 1), f"no copy side drawn at {m}"
+
+
+def test_rotate_a_slot_30_degrees_by_a_drag_of_the_ring_by_real_input_turns_it_and_the_status_bar_names_the_dropped_horizontal(window, canvas, session, qtbot):
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ids = straight_slot(ed.sketch, (-20.0, -5.0), (20.0, -5.0), 5.0)  # L1 top, L2 bottom, A1 left cap, A2 right cap, L3 the construction centreline
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    drag(qtbot, canvas, at(canvas, session, -32.0, 5.0), at(canvas, session, 32.0, -15.0))  # a window box round the whole slot
+    assert sorted(ed.selection) == sorted(ids), ed.selection
+    key(qtbot, window, Qt.Key.Key_M)
+    assert ed.tool_id == "move" and ed.tool.objects == ed.tool.objects and len(ed.tool.objects) == 5
+    dialog = dialogs(window).active_widget
+    assert dialog is not None and dialog.objects.text() == "5 selected"
+    choose_move_type(qtbot, dialog, "Rotate")
+    assert ed.tool.move_type == "rotate" and visible_labels(dialog) == ["Move Object", "Move Type", "Set Pivot", "Angle", "Create Copy"]
+    settle(qtbot, canvas, 3)
+    grips = painter(window).grip_rects
+    assert set(grips) == {"ring"}, grips  # Rotate shows the ring alone
+    hub_mm = ed.tool.hub()
+    assert hub_mm == (0.0, -5.0)  # the centre of the selection
+    hub = at(canvas, session, *hub_mm)
+    ring_grip = grips["ring"].center().toPoint()
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, ring_grip, is_grip_amber, 1), "the ring's grip is not drawn"
+    assert has_colour_near(image, ratio, QPoint(hub.x() - round(RING_PIXELS), hub.y()), is_grip_amber, 1), "the ring is not drawn"
+    radius = RING_PIXELS * ed.tool.mm_per_pixel()
+    bottom = QPoint(hub.x(), hub.y() + round(RING_PIXELS))  # the ring's lowest point, no grip there: the ring is grabbed anywhere round it
+    path = [at(canvas, session, hub_mm[0] + radius * math.cos(a), hub_mm[1] + radius * math.sin(a)) for a in (math.radians(d) for d in (-85, -78, -70, -63, -60))]
+    press_drag(qtbot, canvas, bottom, path)  # from the bottom of the ring (-90 degrees) round to -60: a 30 degree turn
+    turned = math.degrees(ed.tool.angle)
+    assert 28.0 < turned < 32.0, turned
+    assert abs(float(dialog.fields["angle"].text()) - turned) < 0.05 and len(ed.tool.preview) == 5  # the Angle field follows the ring
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert ed.tool is None and dialogs(window).active_widget is None
+    status = full_status(window)
+    assert status.startswith("Rotated 5 objects") and "removed the Horizontal constraint on the third line" in status, status  # departure 41, U40
+    s = ed.sketch
+    assert not any(c.type == "horizontal" for c in s.constraints.values()) and sum(c.type == "tangent" for c in s.constraints.values()) == 4
+    line = s.entities["L3"]
+    assert math.isclose(math.degrees(math.atan2(line.end[1] - line.start[1], line.end[0] - line.start[0])), turned, abs_tol=1e-6)
+    a = math.radians(turned)
+    move_to(canvas, at(canvas, session, *AWAY))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    for x, y in ((25.0, 0.0), (0.0, 5.0), (0.0, -5.0)):  # the right cap's tip and the two sides' middles, relative to the centre, turned
+        turned_point = (hub_mm[0] + x * math.cos(a) - y * math.sin(a), hub_mm[1] + x * math.sin(a) + y * math.cos(a))
+        assert has_colour_near(image, ratio, at(canvas, session, *turned_point), is_sketch_blue, 1), f"the slot is not drawn at {turned_point}"
+    assert not has_colour_near(image, ratio, at(canvas, session, 25.0, -5.0), is_sketch_blue, 1), "the slot is still drawn where it was"

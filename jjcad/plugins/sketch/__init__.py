@@ -26,7 +26,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import mirror_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -57,9 +57,9 @@ COMMAND_ALIASES = (
     ("L", "sketch.line"), ("C", "sketch.circle"), ("REC", "sketch.rectangle"), ("A", "sketch.arc"), ("D", "sketch.dimension"),
     ("PO", "sketch.point"), ("POL", "sketch.polygon"), ("EL", "sketch.ellipse"), ("SPL", "sketch.spline"), ("T", "sketch.text"),
     ("SLOT", "sketch.slot"),
-    # the modify tools (chunk 5, plan departure 40): AutoCAD's FILLET F, TRIM TR, EXTEND EX, BREAK BR, OFFSET O, MIRROR MI, SCALE SC
+    # the modify tools (chunk 5, plan departure 40): AutoCAD's FILLET F, TRIM TR, EXTEND EX, BREAK BR, OFFSET O, MIRROR MI, SCALE SC, MOVE M
     ("F", "sketch.fillet"), ("TR", "sketch.trim"), ("EX", "sketch.extend"), ("BR", "sketch.break"), ("O", "sketch.offset"),
-    ("MI", "sketch.mirror"), ("SC", "sketch.scale"),
+    ("MI", "sketch.mirror"), ("SC", "sketch.scale"), ("M", "sketch.move"),
     # the patterns (chunk 5 item 7, departure 40): AutoCAD's ARRAY AR (rectangular) and ARRAYPOLAR ARP (circular)
     ("AR", "sketch.pattern.rectangular"), ("ARP", "sketch.pattern.circular"),
 )
@@ -550,12 +550,20 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("scale", "sketch.scale", scale_tools.ScaleTool)
         ctx.register_command(scale_tools.DIALOG, "Scale", scale_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
         ctx.register_command_dialog(scale_tools.DIALOG, scale_tools.scale_dialog)
+        # Move/Copy (chunk 5 item 9; reference 6.7, 14.14; U40, U64; decision 39): key M, a one-shot dialog in the
+        # Command panel (departure 42) with Fusion's five move types, the manipulator's arrows and ring on the selection
+        ctx.register_command("sketch.move", "Move/Copy", _tool_command("move"), "Sketch", icon="sketch-move", shortcut="M",
+                             tooltip="Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values")
+        ctx.register_sketch_tool("move", "sketch.move", move_tools.MoveTool)
+        ctx.register_command(move_tools.DIALOG, "Move/Copy", move_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command_dialog(move_tools.DIALOG, move_tools.move_dialog)
         ctx.add_to_panel("sketch.modify", "sketch.fillet", 0)
         ctx.add_to_panel("sketch.modify", "sketch.trim", 1)
         ctx.add_to_panel("sketch.modify", "sketch.extend", 2)
         ctx.add_to_panel("sketch.modify", "sketch.break", 3)
         ctx.add_to_panel("sketch.modify", "sketch.offset", 4)
         ctx.add_to_panel("sketch.modify", "sketch.scale", 5)
+        ctx.add_to_panel("sketch.modify", "sketch.move", 6)
         ctx.add_to_panel("sketch.modify", "parameters.change", 20)
         ctx.add_to_panel("solid.modify", "parameters.change", 9)
         for alias, command_id in COMMAND_ALIASES:

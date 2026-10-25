@@ -209,6 +209,7 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 | Break | `sketch.break` | button |  |  | Split a curve where other curves cross it; Shift-click to add more curves |
 | Offset | `sketch.offset` | button | O |  | Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK |
 | Scale | `sketch.scale` | button |  |  | Scale the selected entities about a point by a factor; plain-number dimensions among them follow |
+| Move/Copy | `sketch.move` | button | M |  | Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values |
 | Change Parameters | `parameters.change` | button |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
 
 *Constraints* panel (`sketch.constraints`): 
@@ -383,6 +384,7 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 |---|---|---|---|
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
 | Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:267`) |
+| Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:435`) |
 | Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:404`) |
 | Circular Pattern | `sketch.pattern.circular.dialog` | sketch | `circular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:512`) |
 | Rectangular Pattern | `sketch.pattern.rectangular.dialog` | sketch | `rectangular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:508`) |
@@ -483,6 +485,7 @@ A 30 px strip above the timeline, hidden until the View menu's Command line entr
 | `D` | Sketch Dimension | `sketch.dimension` |
 | `F` | Fillet | `sketch.fillet` |
 | `L` | Line | `sketch.line` |
+| `M` | Move/Copy | `sketch.move` |
 | `O` | Offset | `sketch.offset` |
 | `T` | Text | `sketch.text` |
 | `AR` | Rectangular Pattern | `sketch.pattern.rectangular` |
@@ -545,6 +548,7 @@ Every command that declares a key gets a window-wide binding, so the key works w
 | X | Normal / Construction | `sketch.toggle_construction` | Sketch | sketch | bound |
 | T | Trim | `sketch.trim` | Sketch | sketch | bound |
 | O | Offset | `sketch.offset` | Sketch | sketch | bound |
+| M | Move/Copy | `sketch.move` | Sketch | sketch | bound |
 | F6 | Fit | `view.fit` | View | viewer | bound |
 | F4 | Orbit | `view.orbit` | View | viewer | bound |
 | F2 | Pan | `view.pan` | View | viewer | bound |

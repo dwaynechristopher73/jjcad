@@ -387,6 +387,10 @@ class SketchPainter:
                 painter.setPen(QPen(QColor(*theme.SKETCH_TRIM_HIGHLIGHT), theme.SKETCH_HOVER_WIDTH))
                 self._draw_polyline(painter, plane, spec_of(item[1]).sample(item[1]))
                 painter.setPen(QPen(colour, 1.5))
+            elif kind == "manipulator":  # Move/Copy's arrows and ring on the selection (chunk 5 item 9; reference 6.7)
+                self._draw_manipulator(painter, plane, item)
+                painter.setPen(QPen(colour, 1.5))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
             elif kind == "point":
                 p = self.to_screen(plane, *item[1])
                 painter.drawEllipse(p, 2.5, 2.5)
@@ -413,6 +417,27 @@ class SketchPainter:
             painter.drawEllipse(p, GRIP_RADIUS, GRIP_RADIUS)
             self.grip_rects[name] = QRectF(p.x() - GRIP_RADIUS, p.y() - GRIP_RADIUS, 2 * GRIP_RADIUS, 2 * GRIP_RADIUS)
         painter.setBrush(Qt.BrushStyle.NoBrush)
+
+    def _draw_manipulator(self, painter, plane, item) -> None:
+        """Move/Copy's manipulator (chunk 5 item 9; reference 6.7): ``("manipulator", hub, tips, ring)``, the hub and
+        each arrow tip in sketch millimetres, the ring's radius in pixels (0 for none), all in the handle colour;
+        the grips at the tips and on the ring are drawn with the tool's grips, over everything."""
+        _kind, hub, tips, ring = item
+        centre = self.to_screen(plane, *hub)
+        painter.setPen(QPen(QColor(*theme.SKETCH_HANDLE), 2.0))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for tip in tips:
+            p = self.to_screen(plane, *tip)
+            painter.drawLine(centre, p)
+            dx, dy = p.x() - centre.x(), p.y() - centre.y()
+            length = math.hypot(dx, dy)
+            if length > 1e-9:  # the head: two strokes back from the tip
+                ux, uy = dx / length, dy / length
+                for side in (1.0, -1.0):
+                    painter.drawLine(p, QPointF(p.x() - 9 * ux - 5 * side * uy, p.y() - 9 * uy + 5 * side * ux))
+        if ring > 0:
+            painter.drawEllipse(centre, float(ring), float(ring))
+        painter.drawEllipse(centre, 2.5, 2.5)  # the hub: the pivot's image
 
     # -- inference on screen (chunk 4 item 7; reference 2.3, 9.1, 9.3, U25) ------------------------
     def draw_glyph(self, painter, name: str, cursor_xy, colour: QColor, rotate: bool = False) -> QRectF:

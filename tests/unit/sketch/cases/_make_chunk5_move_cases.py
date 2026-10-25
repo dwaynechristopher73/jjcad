@@ -29,13 +29,13 @@ CASES.clear()  # the offset maker's cases are its own
 TURN = math.radians(30)
 
 
-def straight_slot(s: Sketch) -> list[str]:
-    """A straight slot as the Slot tool draws it (spike I): two sides, two half-turn caps, badge-less joints, four
-    tangents, equal caps, a construction centreline from centre to centre made Horizontal, its length and a cap's
-    radius dimensioned (dof 3: the position and the direction less the Horizontal)."""
-    c1, c2, r = (0.0, 0.0), (40.0, 0.0), 5.0
-    top = s.add_line((0.0, r), (40.0, r))
-    bottom = s.add_line((40.0, -r), (0.0, -r))
+def straight_slot(s: Sketch, c1=(0.0, 0.0), c2=(40.0, 0.0), r: float = 5.0) -> list[str]:
+    """A straight slot as the Slot tool draws it (spike I), lying along X from ``c1`` to ``c2``: two sides, two
+    half-turn caps, badge-less joints, four tangents, equal caps, a construction centreline from centre to centre
+    made Horizontal, its length and a cap's radius dimensioned (dof 3: the position and the direction less the
+    Horizontal)."""
+    top = s.add_line((c1[0], c1[1] + r), (c2[0], c2[1] + r))
+    bottom = s.add_line((c2[0], c2[1] - r), (c1[0], c1[1] - r))
     a1 = s.add_arc(c1, r, math.pi / 2, 3 * math.pi / 2)
     a2 = s.add_arc(c2, r, -math.pi / 2, math.pi / 2)
     centre = s.add_line(c1, c2, linetype="construction")
@@ -47,7 +47,7 @@ def straight_slot(s: Sketch) -> list[str]:
     s.add_constraint("coincident", [f"{centre.id}.start", f"{a1.id}.center"], badge=False)
     s.add_constraint("coincident", [f"{centre.id}.end", f"{a2.id}.center"], badge=False)
     s.add_constraint("horizontal", [centre.id])
-    s.add_dimension("distance", [f"{centre.id}.start", f"{centre.id}.end"], 40.0)
+    s.add_dimension("distance", [f"{centre.id}.start", f"{centre.id}.end"], math.dist(c1, c2))
     s.add_dimension("radius", [a1.id], r)
     return [top.id, bottom.id, a1.id, a2.id, centre.id]
 
