@@ -194,6 +194,7 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 | Fit Point Spline | `sketch.spline` | button |  |  | Draw a spline through points; click its start to close it or the green check to finish, Enter ends |
 | Point | `sketch.point` | button |  |  | Place sketch points; each click places one, Esc ends |
 | Text | `sketch.text` | button |  |  | Place text: click two opposite corners of its frame, then type it in the dialog |
+| Mirror | `sketch.mirror` | button |  |  | Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint |
 | Sketch Dimension | `sketch.dimension` | button | D |  | Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type |
 
 *Modify* panel (`sketch.modify`): 
@@ -378,6 +379,7 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Dialog | Command | Owner | Factory |
 |---|---|---|---|
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
+| Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:267`) |
 | Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:404`) |
 | Text | `sketch.text.dialog` | sketch | `new_dialog` (`jjcad/plugins/sketch/text_tools.py:331`) |
 | Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:335`) |
@@ -480,6 +482,7 @@ A 30 px strip above the timeline, hidden until the View menu's Command line entr
 | `BR` | Break | `sketch.break` |
 | `EL` | Ellipse | `sketch.ellipse` |
 | `EX` | Extend | `sketch.extend` |
+| `MI` | Mirror | `sketch.mirror` |
 | `PO` | Point | `sketch.point` |
 | `TR` | Trim | `sketch.trim` |
 | `POL` | Circumscribed Polygon | `sketch.polygon` |

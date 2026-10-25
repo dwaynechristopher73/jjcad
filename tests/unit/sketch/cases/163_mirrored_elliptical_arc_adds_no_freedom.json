@@ -1,0 +1,68 @@
+{
+ "name": "163_mirrored_elliptical_arc_adds_no_freedom",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "construction",
+   "start": [
+    60.0,
+    -40.0
+   ],
+   "end": [
+    60.0,
+    40.0
+   ]
+  },
+  {
+   "id": "EA1",
+   "type": "ellipse_arc",
+   "linetype": "normal",
+   "center": [
+    25.0,
+    5.0
+   ],
+   "major": 12.0,
+   "minor": 6.0,
+   "angle": 0.4,
+   "start_param": 0.2,
+   "end_param": 2.5
+  },
+  {
+   "id": "EA2",
+   "type": "ellipse_arc",
+   "linetype": "normal",
+   "center": [
+    95.0,
+    4.999999999999996
+   ],
+   "major": 12.0,
+   "minor": 6.0,
+   "angle": 2.741592653589793,
+   "start_param": -2.5,
+   "end_param": -0.20000000000000018
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "symmetric",
+   "refs": [
+    "EA1",
+    "EA2",
+    "L1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 7
+ }
+}

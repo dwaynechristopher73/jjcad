@@ -1,0 +1,275 @@
+"""Mirror (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.2, 14.13; U36, U37; departures 40 and 42).
+
+**The tool:** the Mirror dialog opens in the Command panel (the Text dialog's layout, departure 42: fields in
+rows, OK and Cancel always in view, P19) with two selectors, as Fusion's dialog has them: Objects (the curves,
+points and texts to mirror; a click adds or removes one) and Mirror Line (a straight line, normal or
+construction; a curve is refused with a message, reference 7). The Objects selector is active first; with
+objects selected before the tool starts they are the Objects and the Mirror Line selector is active, so the
+next click picks the line. A selector is made active by its button. While both are set the copies are
+previewed. OK mirrors through the editor (one undo step: the copies, a Symmetry constraint per pair with its
+badges) and closes the dialog and the tool, one-shot (6, 14.2); Cancel, Esc or the panel's close button leave
+nothing; Enter is OK.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from jjcad.core.sketch.describe import describe_entities
+from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
+from jjcad.core.sketch.mirror import LINE_MESSAGE, MIRRORABLE, mirror_line_refusal, objects_of
+from jjcad.plugins.sketch.tools import SketchTool
+
+DIALOG = "sketch.mirror.dialog"
+CURVES = tuple(t for t in MIRRORABLE if t != "point")
+
+
+def object_at(editor, xy, project) -> str | None:
+    """The entity under a canvas point that a selection tool takes: a curve or a text, else a point entity."""
+    curve = pick_kinds(editor.sketch, xy, project, CURVES, PICK_PIXELS)
+    if curve is not None:
+        return curve
+    point = pick_kinds(editor.sketch, xy, project, ("point",), PICK_PIXELS)
+    return point if point is not None and point in editor.sketch.entities else None
+
+
+class MirrorTool(SketchTool):
+    tool_id = "mirror"
+    label = "Mirror"
+    repeats = False
+
+    def __init__(self, session: Any, editor) -> None:
+        super().__init__(session, editor)
+        self.objects: list[str] = objects_of(editor.sketch, editor.selection)
+        self.line_id: str | None = None
+        self.selector = "line" if self.objects else "objects"  # the selector a click answers
+        self.preview: list = []
+        self.dialog: MirrorDialog | None = None
+        editor.set_selection(list(self.objects))
+        if session.ui is not None:
+            self.dialog = session.ui.open_command_dialog(DIALOG)
+            self._update()
+
+    def prompt(self) -> str:
+        if self.selector == "objects":
+            return "Mirror: click the objects to mirror, then the Mirror Line selector and a straight line; OK"
+        return "Mirror: click a straight line, normal or construction, to mirror about; OK, or Esc to cancel"
+
+    def set_selector(self, which: str) -> None:
+        self.selector = which
+        self._update()
+
+    def _update(self) -> None:
+        self.preview = self.editor.mirror_preview(self.objects, self.line_id) if self.objects and self.line_id else []
+        self.editor.set_selection([*self.objects, *([self.line_id] if self.line_id else [])])
+        if self.dialog is not None:
+            self.dialog.sync(self)
+        self.changed()
+
+    def make(self) -> bool:
+        """OK: the mirror through the editor (one undo step); the tool then ends. False with a message when the
+        objects or the line are missing or the mirror is refused."""
+        if not self.objects:
+            self.say("Select the objects to mirror")
+            return False
+        if self.line_id is None:
+            self.say("Pick the mirror line: a straight line, normal or construction")
+            return False
+        if not self.editor.mirror(self.objects, self.line_id):
+            return False
+        self.preview = []
+        dialog, self.dialog = self.dialog, None
+        if dialog is not None:
+            dialog.close_quietly()
+        self.editor.set_tool(None)
+        self.editor.set_selection([])
+        return True
+
+    # -- canvas callbacks -------------------------------------------------------------------------------------------
+    def move(self, event) -> bool:
+        super().move(event)
+        self.editor.set_hover(object_at(self.editor, event.xy, self.project))
+        return True
+
+    def release(self, event) -> bool:
+        super().release(event)
+        click = self.press_pos is not None and not self.dragging
+        self.press_pos = None
+        if not click:
+            return True
+        picked = object_at(self.editor, event.xy, self.project)
+        if picked is None:
+            return True
+        if self.selector == "line":
+            refusal = mirror_line_refusal(self.editor.sketch, picked)
+            if refusal:
+                self.say(refusal)  # a curve: LINE_MESSAGE (reference 7, "curves rejected")
+                return True
+            self.line_id = picked
+            self.objects = [i for i in self.objects if i != picked]
+            self.say(f"Mirror line: {describe_entities(self.editor.sketch, [picked], [picked])}; OK mirrors {len(self.objects)} object{'s' if len(self.objects) != 1 else ''}")
+        elif picked in self.objects:
+            self.objects.remove(picked)
+        elif picked != self.line_id:
+            self.objects.append(picked)
+        self._update()
+        return True
+
+    def double_click(self, event) -> bool:
+        self.press_pos = None
+        return True
+
+    def consume_enter(self) -> bool:
+        """Enter from the canvas: OK."""
+        return self.make()
+
+    def preview_items(self) -> list[tuple]:
+        return [("entity", e) for e in self.preview]
+
+    def cancel(self) -> None:
+        self.preview = []
+        dialog, self.dialog = self.dialog, None
+        if dialog is not None:
+            dialog.close_quietly()
+        self.editor.set_selection([])
+        self.editor.set_hover(None)
+        super().cancel()
+
+    def stop(self) -> None:
+        self.preview = []
+        dialog, self.dialog = self.dialog, None
+        if dialog is not None:
+            dialog.close_quietly()
+        super().stop()
+
+
+class SelectionDialog(QWidget):
+    """A Command panel dialog with OK and Cancel under the scrolling part (API 1.9 ``button_row``, P19) for a
+    one-shot tool of class ``tool_class``: Mirror's here, the patterns' and Scale's alike (departure 42)."""
+
+    tool_class: type = SketchTool
+    name = ""
+
+    def __init__(self, session, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName(f"{self.name}_dialog")
+        self.session = session
+        self.region = parent
+        self._done = False
+        self.column = QVBoxLayout(self)
+        self.column.setContentsMargins(8, 8, 8, 8)
+        self.form = QFormLayout()
+        self.column.addLayout(self.form)
+        self.message = QLabel("", self)
+        self.message.setObjectName(f"{self.name}_message")
+        self.message.setWordWrap(True)
+        self.column.addWidget(self.message)
+        self.button_row = QWidget(self)
+        self.button_row.setObjectName(f"{self.name}_buttons")
+        buttons = QHBoxLayout(self.button_row)
+        buttons.setContentsMargins(8, 6, 8, 8)
+        buttons.addStretch(1)
+        self.ok = QPushButton("OK", self.button_row)
+        self.ok.setObjectName(f"{self.name}_ok")
+        self.ok.clicked.connect(self.accept)
+        self.cancel_button = QPushButton("Cancel", self.button_row)
+        self.cancel_button.setObjectName(f"{self.name}_cancel")
+        self.cancel_button.clicked.connect(self.reject)
+        buttons.addWidget(self.ok)
+        buttons.addWidget(self.cancel_button)
+        self.column.addWidget(self.button_row)
+        self.column.addStretch(1)
+        close = getattr(parent, "close_button", None)
+        if close is not None:
+            close.clicked.connect(self._closed_by_panel)  # the panel's x: the same as Cancel
+
+    def selector_button(self, name: str, tooltip: str) -> QPushButton:
+        """A selector: a checkable button showing what it holds; pressed, the canvas's next clicks answer it."""
+        button = QPushButton("Select", self)
+        button.setObjectName(f"{self.name}_{name}")
+        button.setCheckable(True)
+        button.setToolTip(tooltip)
+        return button
+
+    def _tool(self):
+        editor = self.session.active_sketch
+        tool = editor.tool if editor is not None else None
+        return tool if isinstance(tool, self.tool_class) else None
+
+    def accept(self) -> None:
+        tool = self._tool()
+        if tool is None:
+            return
+        if not tool.make():
+            editor = self.session.active_sketch
+            self.message.setText(editor.message if editor is not None else "Nothing was made")
+
+    def reject(self) -> None:
+        editor = self.session.active_sketch
+        self.close_quietly()
+        if editor is not None and isinstance(editor.tool, self.tool_class):
+            editor.escape()  # the tool goes; nothing is made
+
+    def _closed_by_panel(self) -> None:
+        if not self._done:
+            self._done = True
+            editor = self.session.active_sketch
+            if editor is not None and isinstance(editor.tool, self.tool_class):
+                editor.tool.dialog = None
+                editor.escape()
+
+    def close_quietly(self) -> None:
+        if self._done:
+            return
+        self._done = True
+        close = getattr(self.region, "close_command", None)
+        if callable(close) and getattr(self.region, "active_widget", None) is self:
+            close()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if event.key() == Qt.Key.Key_Escape:
+            self.reject()
+            return
+        super().keyPressEvent(event)
+
+
+class MirrorDialog(SelectionDialog):
+    """The Mirror dialog in the Command panel (reference 7; departure 42): Objects, Mirror Line, OK, Cancel."""
+
+    tool_class = MirrorTool
+    name = "mirror"
+
+    def __init__(self, session, parent=None) -> None:
+        super().__init__(session, parent)
+        self.objects = self.selector_button("objects", "The curves, points and texts to mirror: click one to add or remove it")
+        self.objects.clicked.connect(lambda: self._choose("objects"))
+        self.form.addRow("Objects", self.objects)
+        self.line = self.selector_button("line", "The mirror line: a straight line, normal or construction")
+        self.line.clicked.connect(lambda: self._choose("line"))
+        self.form.addRow("Mirror Line", self.line)
+
+    def _choose(self, which: str) -> None:
+        tool = self._tool()
+        if tool is not None:
+            tool.set_selector(which)
+
+    def sync(self, tool: MirrorTool) -> None:
+        n = len(tool.objects)
+        self.objects.setText(f"{n} selected" if n else "Select")
+        self.line.setText("1 selected" if tool.line_id else "Select")
+        self.objects.setChecked(tool.selector == "objects")
+        self.line.setChecked(tool.selector == "line")
+
+
+def mirror_dialog(session, parent=None) -> MirrorDialog:
+    return MirrorDialog(session, parent)
+
+
+def open_dialog(session) -> None:
+    """The dialog command runs through its registered dialog; called directly, nothing to do."""
+
+
+__all__ = ["DIALOG", "MirrorDialog", "MirrorTool", "SelectionDialog", "mirror_dialog", "object_at", "open_dialog"]

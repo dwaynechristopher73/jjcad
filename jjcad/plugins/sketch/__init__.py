@@ -26,7 +26,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import offset_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import mirror_tools, offset_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -57,8 +57,9 @@ COMMAND_ALIASES = (
     ("L", "sketch.line"), ("C", "sketch.circle"), ("REC", "sketch.rectangle"), ("A", "sketch.arc"), ("D", "sketch.dimension"),
     ("PO", "sketch.point"), ("POL", "sketch.polygon"), ("EL", "sketch.ellipse"), ("SPL", "sketch.spline"), ("T", "sketch.text"),
     ("SLOT", "sketch.slot"),
-    # the modify tools (chunk 5, plan departure 40): AutoCAD's FILLET F, TRIM TR, EXTEND EX, BREAK BR, OFFSET O
+    # the modify tools (chunk 5, plan departure 40): AutoCAD's FILLET F, TRIM TR, EXTEND EX, BREAK BR, OFFSET O, MIRROR MI
     ("F", "sketch.fillet"), ("TR", "sketch.trim"), ("EX", "sketch.extend"), ("BR", "sketch.break"), ("O", "sketch.offset"),
+    ("MI", "sketch.mirror"),
 )
 
 SUBTYPES = (
@@ -491,7 +492,15 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.create", "sketch.spline", 7)
         ctx.add_to_panel("sketch.create", "sketch.point", 8)
         ctx.add_to_panel("sketch.create", "sketch.text", 9)
-        ctx.add_to_panel("sketch.create", "sketch.dimension", 10)
+        # Mirror, then the patterns, then Sketch Dimension (reference 7; chunk 5 items 6 and 7): one-shot dialogs
+        # in the Command panel (departure 42)
+        ctx.register_command("sketch.mirror", "Mirror", _tool_command("mirror"), "Sketch", icon="sketch-mirror",
+                             tooltip="Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint")
+        ctx.register_sketch_tool("mirror", "sketch.mirror", mirror_tools.MirrorTool)
+        ctx.register_command(mirror_tools.DIALOG, "Mirror", mirror_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command_dialog(mirror_tools.DIALOG, mirror_tools.mirror_dialog)
+        ctx.add_to_panel("sketch.create", "sketch.mirror", 10)
+        ctx.add_to_panel("sketch.create", "sketch.dimension", 13)
         # Change Parameters (reference 10.5): the Sketch tab's Modify panel and the Solid tab's
         # Modify panel, since parameters belong to the document; a modeless right-dock region.
         ctx.register_command("parameters.change", "Change Parameters", change_parameters, "Modify", icon="parameters", tooltip="User and model parameters in a table: add, rename, edit expressions and comments", repeatable=False)

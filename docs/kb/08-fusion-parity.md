@@ -83,6 +83,8 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Finish Sketch | `sketch.finish` | marking menu S (bottom) wedge, a sketch open, no tool running; marking menu S (bottom) wedge, a sketch tool running; the Sketch tab's right end (the finish button, accent colour) | Finish Sketch at the right end of the Sketch tab in the accent colour; the S wedge while a sketch is open (§1, §12; plan 1.2) | FUSION-REFERENCE §1 |
 | Line | `sketch.line` | Sketch > Create: a button; command line alias `L`; key L | Line, L (§5.1) | FUSION-REFERENCE §5.1 |
 | Look At | `sketch.look_at` | no on-screen control | Look At in the Sketch Palette: the camera faces the sketch plane (§2.1) | FUSION-REFERENCE §2.1 |
+| Mirror | `sketch.mirror` | Sketch > Create: a button; command line alias `MI` | Create > Mirror (§7, §14.13): Objects, a straight Mirror Line (normal or construction; a curve refused), OK; each copy tied to its original by a Symmetry constraint with its badges, a spline by its points and handles, a text with Flip H (U37); deleting a copy removes its own Symmetry (U36); the dialog's layout is plan departure 42 | FUSION-REFERENCE §7 |
+| Mirror | `sketch.mirror.dialog` | a command dialog in the Command panel (right dock) | The Mirror dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view) | FUSION-REFERENCE §7 |
 | Offset | `sketch.offset` | Sketch > Modify: a button; command line alias `O`; key O | Modify > Offset, O (§6.5, §14.13): the chain selected whole, One Side / Two Sides / Symmetric, the distance typed or dragged, the cursor's side and Flip, OK; the copies, the offset link's badge and the offset dimension; delete the badge to detach, the dimension to free the distance (U21, U36, U41); the dialog's layout is plan departure 42 | FUSION-REFERENCE §6.5 |
 | Add Offset Dimension | `sketch.offset.add_dimension` | marking menu context list, a sketch open, no tool running when `has_offset_badge`; marking menu context list, a sketch tool running when `has_offset_badge` | Right-click an offset badge > Add Offset Dimension (§6.5): the deleted offset dimension put back | FUSION-REFERENCE §6.5 |
 | Offset | `sketch.offset.dialog` | a command dialog in the Command panel (right dock) | The Offset dialog in the Command panel (§6.5; plan departure 42: the Text dialog's layout, OK and Cancel always in view) | FUSION-REFERENCE §6.5 |
@@ -137,7 +139,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-105 commands: 4 BUILT, 76 FUSION-REFERENCE, 2 PLANNED, 23 UNCONFIRMED.
+107 commands: 4 BUILT, 78 FUSION-REFERENCE, 2 PLANNED, 23 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

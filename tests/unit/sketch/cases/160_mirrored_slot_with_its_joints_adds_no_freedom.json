@@ -1,0 +1,263 @@
+{
+ "name": "160_mirrored_slot_with_its_joints_adds_no_freedom",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "construction",
+   "start": [
+    60.0,
+    -40.0
+   ],
+   "end": [
+    60.0,
+    40.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    10.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    0.0
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    40.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 1.5707963267948966
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    40.0,
+    10.0
+   ],
+   "end": [
+    10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    10.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 4.71238898038469
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    110.0,
+    -5.880780558453649e-15
+   ],
+   "end": [
+    80.0,
+    -2.206840161011589e-15
+   ]
+  },
+  {
+   "id": "A3",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    80.0,
+    4.999999999999998
+   ],
+   "radius": 5.0,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 4.71238898038469
+  },
+  {
+   "id": "L5",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    80.0,
+    9.999999999999998
+   ],
+   "end": [
+    110.0,
+    9.999999999999995
+   ]
+  },
+  {
+   "id": "A4",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    110.0,
+    4.999999999999994
+   ],
+   "radius": 5.0,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 1.5707963267948966
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "A1.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "A1.end",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "A2.start"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "coincident",
+   "refs": [
+    "A2.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "tangent",
+   "refs": [
+    "L2",
+    "A1"
+   ]
+  },
+  {
+   "id": "K7",
+   "type": "tangent",
+   "refs": [
+    "A1",
+    "L3"
+   ]
+  },
+  {
+   "id": "K8",
+   "type": "tangent",
+   "refs": [
+    "L3",
+    "A2"
+   ]
+  },
+  {
+   "id": "K9",
+   "type": "tangent",
+   "refs": [
+    "A2",
+    "L2"
+   ]
+  },
+  {
+   "id": "K10",
+   "type": "symmetric",
+   "refs": [
+    "L2",
+    "L4",
+    "L1"
+   ]
+  },
+  {
+   "id": "K11",
+   "type": "symmetric",
+   "refs": [
+    "A1",
+    "A3",
+    "L1"
+   ]
+  },
+  {
+   "id": "K12",
+   "type": "symmetric",
+   "refs": [
+    "L3",
+    "L5",
+    "L1"
+   ]
+  },
+  {
+   "id": "K13",
+   "type": "symmetric",
+   "refs": [
+    "A2",
+    "A4",
+    "L1"
+   ]
+  },
+  {
+   "id": "K14",
+   "type": "coincident",
+   "refs": [
+    "L4.end",
+    "A3.end"
+   ]
+  },
+  {
+   "id": "K15",
+   "type": "coincident",
+   "refs": [
+    "A3.start",
+    "L5.start"
+   ]
+  },
+  {
+   "id": "K16",
+   "type": "coincident",
+   "refs": [
+    "L5.end",
+    "A4.end"
+   ]
+  },
+  {
+   "id": "K17",
+   "type": "coincident",
+   "refs": [
+    "A4.start",
+    "L4.start"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6
+ }
+}

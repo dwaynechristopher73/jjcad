@@ -430,6 +430,7 @@ The aliases (any case):
 | `BR` | Break | `sketch.break` |
 | `EL` | Ellipse | `sketch.ellipse` |
 | `EX` | Extend | `sketch.extend` |
+| `MI` | Mirror | `sketch.mirror` |
 | `PO` | Point | `sketch.point` |
 | `TR` | Trim | `sketch.trim` |
 | `POL` | Circumscribed Polygon | `sketch.polygon` |

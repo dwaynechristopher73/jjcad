@@ -85,7 +85,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 <!-- kb:generated start:commands/sketch -->
 #### Change Parameters (`parameters.change`)
 
-- Category Modify; owner `sketch`; callback `change_parameters` (`jjcad/plugins/sketch/__init__.py:324`).
+- Category Modify; owner `sketch`; callback `change_parameters` (`jjcad/plugins/sketch/__init__.py:325`).
 - Reached from: Sketch > Modify: a button; Solid > Modify: a button.
 - Not repeated by Repeat Last.
 - Tooltip: User and model parameters in a table: add, rename, edit expressions and comments
@@ -94,7 +94,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Accept (`sketch.accept`)
 
-- Category Sketch; owner `sketch`; callback `accept` (`jjcad/plugins/sketch/__init__.py:143`).
+- Category Sketch; owner `sketch`; callback `accept` (`jjcad/plugins/sketch/__init__.py:144`).
 - Reached from: key Return.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `in_sketch` says so.
 - Fusion equivalent: Enter commits the value and finishes the tool (§11)
@@ -102,7 +102,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### 3-Point Arc (`sketch.arc`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; Sketch > Create: the 3-Point Arc button's menu; command line alias `A`.
 - Tooltip: Draw an arc from its two ends and a point on it
 - Sketch tool `arc.3point`: handler `ThreePointArcTool` (`jjcad/plugins/sketch/arc_tools.py:65`), repeats until Esc or Enter; value boxes: Chord length (mm, distance).
@@ -112,7 +112,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Center Point Arc (`sketch.arc.center`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the 3-Point Arc button's menu.
 - Tooltip: Draw an arc from its centre and first end; the sweep follows the cursor
 - Sketch tool `arc.center`: handler `CenterPointArcTool` (`jjcad/plugins/sketch/arc_tools.py:217`), repeats until Esc or Enter; value boxes: Angle (deg, sweep).
@@ -122,7 +122,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Tangent Arc (`sketch.arc.tangent`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the 3-Point Arc button's menu.
 - Tooltip: Draw an arc leaving the end of a line or an arc along it
 - Sketch tool `arc.tangent`: handler `TangentArcTool` (`jjcad/plugins/sketch/arc_tools.py:379`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
@@ -132,7 +132,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Break (`sketch.break`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Modify: a button; command line alias `BR`.
 - Tooltip: Split a curve where other curves cross it; Shift-click to add more curves
 - Sketch tool `break`: handler `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:383`), repeats until Esc or Enter; value boxes: none.
@@ -141,7 +141,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Cancel (`sketch.cancel_tool`)
 
-- Category Sketch; owner `sketch`; callback `cancel_tool` (`jjcad/plugins/sketch/__init__.py:135`).
+- Category Sketch; owner `sketch`; callback `cancel_tool` (`jjcad/plugins/sketch/__init__.py:136`).
 - Reached from: marking menu W (left) wedge, a sketch tool running.
 - Not repeated by Repeat Last; available when `tool_running` says so.
 - Tooltip: Stop the running tool and drop the entity in progress
@@ -150,7 +150,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Center Diameter Circle (`sketch.circle`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; Sketch > Create: the Center Diameter Circle button's menu; command line alias `C`; key C.
 - Tooltip: Draw a circle from its centre and a point on it
 - Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1038`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
@@ -160,7 +160,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### 2-Point Circle (`sketch.circle.2point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Center Diameter Circle button's menu.
 - Tooltip: Draw a circle from the two ends of a diameter
 - Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:582`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
@@ -170,7 +170,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### 2-Tangent Circle (`sketch.circle.2tangent`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Center Diameter Circle button's menu.
 - Tooltip: Pick two lines, then a point or a radius: a circle touching both
 - Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:719`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
@@ -180,7 +180,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### 3-Point Circle (`sketch.circle.3point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Center Diameter Circle button's menu.
 - Tooltip: Draw a circle through three points
 - Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:619`), repeats until Esc or Enter; value boxes: none.
@@ -190,7 +190,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### 3-Tangent Circle (`sketch.circle.3tangent`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Center Diameter Circle button's menu.
 - Tooltip: Pick three lines: the circle touching all three nearest the picks
 - Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:766`), repeats until Esc or Enter; value boxes: none.
@@ -200,7 +200,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Coincident (`sketch.constraint.coincident`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Join two points, or put a point on a curve
@@ -210,7 +210,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Collinear (`sketch.constraint.collinear`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Put two lines in one line
@@ -220,7 +220,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Concentric (`sketch.constraint.concentric`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Give two circles or arcs one centre
@@ -230,7 +230,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Curvature (`sketch.constraint.curvature`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end
@@ -240,7 +240,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Equal (`sketch.constraint.equal`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Give the second entity the first one's length or radius
@@ -250,7 +250,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Fix/UnFix (`sketch.constraint.fix`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Pin a point or a curve where it is; the same tool on fixed geometry unpins it
@@ -260,7 +260,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Horizontal/Vertical (`sketch.constraint.horizontal_vertical`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make a line, or two points, horizontal or vertical, whichever is nearer
@@ -270,7 +270,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Midpoint (`sketch.constraint.midpoint`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Put a point at the middle of a line
@@ -280,7 +280,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Parallel (`sketch.constraint.parallel`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make two lines parallel
@@ -290,7 +290,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Perpendicular (`sketch.constraint.perpendicular`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make two lines perpendicular
@@ -300,7 +300,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Symmetry (`sketch.constraint.symmetric`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Mirror two entities about a line or a point: pick both, then the axis
@@ -310,7 +310,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Tangent (`sketch.constraint.tangent`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Constraints: a button; marking menu context list, a sketch open, no tool running when `_valid_for_selection.<locals>.when`; marking menu context list, a sketch tool running when `_valid_for_selection.<locals>.when`.
 - Available when `in_sketch` says so.
 - Tooltip: Make a curve tangent to a line or another curve
@@ -320,7 +320,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Create Sketch (`sketch.create`)
 
-- Category Sketch; owner `sketch`; callback `create_sketch` (`jjcad/plugins/sketch/__init__.py:97`).
+- Category Sketch; owner `sketch`; callback `create_sketch` (`jjcad/plugins/sketch/__init__.py:98`).
 - Reached from: Solid > Create: a button.
 - Tooltip: Start a sketch on an origin plane or a flat face
 - Fusion equivalent: Create Sketch: Solid tab, first Create button; Fusion also has it on the S wedge outside a sketch, where JJ CAD keeps Delete (§1, §12; plan 1.2)
@@ -328,7 +328,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Delete Coincident (`sketch.delete_coincident`)
 
-- Category Sketch; owner `sketch`; callback `delete_coincident` (`jjcad/plugins/sketch/__init__.py:149`).
+- Category Sketch; owner `sketch`; callback `delete_coincident` (`jjcad/plugins/sketch/__init__.py:150`).
 - Reached from: marking menu context list, a sketch open, no tool running when `_has_joint_selected`; marking menu context list, a sketch tool running when `_has_joint_selected`.
 - Not repeated by Repeat Last; available when `can_delete_coincident` says so.
 - Tooltip: Take a chain joint apart
@@ -337,7 +337,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Sketch Dimension (`sketch.dimension`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; command line alias `D`; key D.
 - Tooltip: Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type
 - Sketch tool `dimension`: handler `DimensionTool` (`jjcad/plugins/sketch/dimension_tool.py:89`), repeats until Esc or Enter; value boxes: none.
@@ -346,7 +346,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Pick Circle/Arc Center/Tangent (`sketch.dimension.center_tangent`)
 
-- Category Sketch; owner `sketch`; callback `dimension_center_tangent` (`jjcad/plugins/sketch/__init__.py:236`).
+- Category Sketch; owner `sketch`; callback `dimension_center_tangent` (`jjcad/plugins/sketch/__init__.py:237`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_center_tangent_label`).
 - Fusion equivalent: right-click Pick Circle/Arc Tangent or Center before the placement click (§10.1)
@@ -354,7 +354,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Diameter to centreline (`sketch.dimension.diametral`)
 
-- Category Sketch; owner `sketch`; callback `dimension_diametral` (`jjcad/plugins/sketch/__init__.py:254`).
+- Category Sketch; owner `sketch`; callback `dimension_diametral` (`jjcad/plugins/sketch/__init__.py:255`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_diametral_label`).
 - Fusion equivalent: right-click Diameter to centreline before the placement click (§10.1)
@@ -362,7 +362,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Driven/Driving (`sketch.dimension.driven`)
 
-- Category Sketch; owner `sketch`; callback `dimension_driven` (`jjcad/plugins/sketch/__init__.py:226`).
+- Category Sketch; owner `sketch`; callback `dimension_driven` (`jjcad/plugins/sketch/__init__.py:227`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_driven_label`).
 - Fusion equivalent: right-click Driven / Driving before the placement click (§10.1, §10.3)
@@ -370,7 +370,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Aligned (`sketch.dimension.lock_aligned`)
 
-- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:248`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: right-click Aligned before the placement click (§10.1)
@@ -378,7 +378,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Horizontal (`sketch.dimension.lock_horizontal`)
 
-- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:248`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: right-click Horizontal before the placement click (§10.1)
@@ -386,7 +386,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Vertical (`sketch.dimension.lock_vertical`)
 
-- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:247`).
+- Category Sketch; owner `sketch`; callback `_lock.<locals>.run` (`jjcad/plugins/sketch/__init__.py:248`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: right-click Vertical before the placement click (§10.1)
@@ -394,7 +394,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Radius/Diameter (`sketch.dimension.radius_diameter`)
 
-- Category Sketch; owner `sketch`; callback `dimension_radius_diameter` (`jjcad/plugins/sketch/__init__.py:217`).
+- Category Sketch; owner `sketch`; callback `dimension_radius_diameter` (`jjcad/plugins/sketch/__init__.py:218`).
 - Reached from: marking menu context list, a sketch tool running when `_offers.<locals>.when`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`_radius_diameter_label`).
 - Fusion equivalent: right-click Radius / Diameter before the placement click (§10.1, §14.12)
@@ -402,7 +402,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Edit Sketch (`sketch.edit`)
 
-- Category Sketch; owner `sketch`; callback `edit_sketch` (`jjcad/plugins/sketch/__init__.py:107`).
+- Category Sketch; owner `sketch`; callback `edit_sketch` (`jjcad/plugins/sketch/__init__.py:108`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Not repeated by Repeat Last; available when `can_edit_sketch` says so.
 - Tooltip: Edit the selected sketch
@@ -411,7 +411,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Ellipse (`sketch.ellipse`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; command line alias `EL`.
 - Tooltip: Draw an ellipse from its centre, an axis end and a point on it
 - Sketch tool `ellipse`: handler `EllipseTool` (`jjcad/plugins/sketch/ellipse_tools.py:62`), repeats until Esc or Enter; value boxes: stage 1: Major (mm, distance), Angle (deg, angle); stage 2: Minor (mm, distance).
@@ -420,7 +420,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Extend (`sketch.extend`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Modify: a button; command line alias `EX`.
 - Tooltip: Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on
 - Sketch tool `extend`: handler `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:335`), repeats until Esc or Enter; value boxes: none.
@@ -429,7 +429,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Fillet (`sketch.fillet`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Modify: a button; command line alias `F`.
 - Tooltip: Round the corner between two curves: click both, type the radius or drag its handle, Enter; the radius carries to the next pair
 - Sketch tool `fillet`: handler `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:92`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
@@ -438,7 +438,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Finish Sketch (`sketch.finish`)
 
-- Category Sketch; owner `sketch`; callback `finish_sketch` (`jjcad/plugins/sketch/__init__.py:101`).
+- Category Sketch; owner `sketch`; callback `finish_sketch` (`jjcad/plugins/sketch/__init__.py:102`).
 - Reached from: marking menu S (bottom) wedge, a sketch open, no tool running; marking menu S (bottom) wedge, a sketch tool running; the Sketch tab's right end (the finish button, accent colour).
 - Not repeated by Repeat Last; available when `in_sketch` says so.
 - Tooltip: Leave the sketch and keep it
@@ -447,7 +447,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Line (`sketch.line`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; command line alias `L`; key L.
 - Tooltip: Draw lines; click points, press-drag for a tangent arc
 - Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:607`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
@@ -456,16 +456,33 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Look At (`sketch.look_at`)
 
-- Category Sketch; owner `sketch`; callback `look_at` (`jjcad/plugins/sketch/__init__.py:186`).
+- Category Sketch; owner `sketch`; callback `look_at` (`jjcad/plugins/sketch/__init__.py:187`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Not repeated by Repeat Last; available when `in_sketch` says so.
 - Tooltip: Turn the camera to face the sketch plane
 - Fusion equivalent: Look At in the Sketch Palette: the camera faces the sketch plane (§2.1)
 - Label: **FUSION-REFERENCE §2.1**
 
+#### Mirror (`sketch.mirror`)
+
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
+- Reached from: Sketch > Create: a button; command line alias `MI`.
+- Tooltip: Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint
+- Sketch tool `mirror`: handler `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:39`), repeats until Esc or Enter; value boxes: none.
+- Fusion equivalent: Create > Mirror (§7, §14.13): Objects, a straight Mirror Line (normal or construction; a curve refused), OK; each copy tied to its original by a Symmetry constraint with its badges, a spline by its points and handles, a text with Flip H (U37); deleting a copy removes its own Symmetry (U36); the dialog's layout is plan departure 42
+- Label: **FUSION-REFERENCE §7**
+
+#### Mirror (`sketch.mirror.dialog`)
+
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/mirror_tools.py:271`).
+- Reached from: a command dialog in the Command panel (right dock).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Fusion equivalent: The Mirror dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
+- Label: **FUSION-REFERENCE §7**
+
 #### Offset (`sketch.offset`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Modify: a button; command line alias `O`; key O.
 - Tooltip: Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK
 - Sketch tool `offset`: handler `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:36`), repeats until Esc or Enter; value boxes: none.
@@ -491,7 +508,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### OK (`sketch.ok_tool`)
 
-- Category Sketch; owner `sketch`; callback `ok_tool` (`jjcad/plugins/sketch/__init__.py:139`).
+- Category Sketch; owner `sketch`; callback `ok_tool` (`jjcad/plugins/sketch/__init__.py:140`).
 - Reached from: marking menu E (right) wedge, a sketch tool running.
 - Not repeated by Repeat Last; available when `tool_running` says so.
 - Tooltip: End the running tool
@@ -500,7 +517,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Point (`sketch.point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; command line alias `PO`.
 - Tooltip: Place sketch points; each click places one, Esc ends
 - Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:788`), repeats until Esc or Enter; value boxes: none.
@@ -509,7 +526,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Circumscribed Polygon (`sketch.polygon`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; Sketch > Create: the Circumscribed Polygon button's menu; command line alias `POL`.
 - Tooltip: Draw a regular polygon from its centre; the radius reaches the middle of a side
 - Sketch tool `polygon.circumscribed`: handler `CircumscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:158`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, distance), Sides (count, no dimension).
@@ -519,7 +536,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Edge Polygon (`sketch.polygon.edge`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Circumscribed Polygon button's menu.
 - Tooltip: Draw a regular polygon from one side's two ends, then the side it goes
 - Sketch tool `polygon.edge`: handler `EdgePolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:169`), repeats until Esc or Enter; value boxes: stage 1: Length (mm, distance), Angle (deg, angle); stage 2: Sides (count, no dimension).
@@ -529,7 +546,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Inscribed Polygon (`sketch.polygon.inscribed`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Circumscribed Polygon button's menu.
 - Tooltip: Draw a regular polygon from its centre; the radius reaches a corner
 - Sketch tool `polygon.inscribed`: handler `InscribedPolygonTool` (`jjcad/plugins/sketch/polygon_tools.py:163`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, distance), Sides (count, no dimension).
@@ -539,7 +556,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### 2-Point Rectangle (`sketch.rectangle`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; Sketch > Create: the 2-Point Rectangle button's menu; command line alias `REC`; key R.
 - Tooltip: Draw a rectangle from two corners
 - Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:906`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
@@ -549,7 +566,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### 3-Point Rectangle (`sketch.rectangle.3point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the 2-Point Rectangle button's menu.
 - Tooltip: Draw a rectangle from a corner, the next corner (its turn) and its height
 - Sketch tool `rectangle.3point`: handler `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:152`), repeats until Esc or Enter; value boxes: Distance 1 (mm, distance); then Distance 2 (mm, distance).
@@ -559,7 +576,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Center Rectangle (`sketch.rectangle.center`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the 2-Point Rectangle button's menu.
 - Tooltip: Draw a rectangle from its centre and a corner, with construction diagonals and a centre point
 - Sketch tool `rectangle.center`: handler `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:347`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
@@ -569,7 +586,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Show Dimensions (`sketch.show_dimensions`)
 
-- Category Sketch; owner `sketch`; callback `show_dimensions` (`jjcad/plugins/sketch/__init__.py:334`).
+- Category Sketch; owner `sketch`; callback `show_dimensions` (`jjcad/plugins/sketch/__init__.py:335`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Tooltip: Show a sketch's dimensions outside the sketch (the Browser's right-click entry)
@@ -578,7 +595,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Center to Center Slot (`sketch.slot`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; Sketch > Create: the Center to Center Slot button's menu; command line alias `SLOT`.
 - Tooltip: Draw a slot from its two arc centres, then its width
 - Sketch tool `slot.center_to_center`: handler `CenterToCenterSlotTool` (`jjcad/plugins/sketch/slot_tools.py:216`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Distance (mm, distance) and Angle, stage 2 Width.
@@ -588,7 +605,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### 3-Point Arc Slot (`sketch.slot.3point_arc`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Center to Center Slot button's menu.
 - Tooltip: Draw a curved slot from its two end centres and a point on its arc, then its width
 - Sketch tool `slot.3point_arc`: handler `ThreePointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:348`), repeats until Esc or Enter; value boxes: stage 1: Distance (mm, distance); stage 3: Width (mm, distance).
@@ -598,7 +615,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Center Point Slot (`sketch.slot.center_point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Center to Center Slot button's menu.
 - Tooltip: Draw a slot from its centre and one arc centre, then its width
 - Sketch tool `slot.center_point`: handler `CenterPointSlotTool` (`jjcad/plugins/sketch/slot_tools.py:251`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Half-length (mm, distance) and Angle, stage 2 Width.
@@ -608,7 +625,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Center Point Arc Slot (`sketch.slot.center_point_arc`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Center to Center Slot button's menu.
 - Tooltip: Draw a curved slot from its arc centre and two end centres, then its width
 - Sketch tool `slot.center_point_arc`: handler `CenterPointArcSlotTool` (`jjcad/plugins/sketch/slot_tools.py:404`), repeats until Esc or Enter; value boxes: stage 1: Radius (mm, radius); stage 2: Angle (deg, sweep); stage 3: Width (mm, distance).
@@ -618,7 +635,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Overall Slot (`sketch.slot.overall`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: the Center to Center Slot button's menu.
 - Tooltip: Draw a slot from its two outer ends, then its width
 - Sketch tool `slot.overall`: handler `OverallSlotTool` (`jjcad/plugins/sketch/slot_tools.py:224`), repeats until Esc or Enter; value boxes: set in `__init__` (`jjcad/plugins/sketch/slot_tools.py:124`): stage 1 Overall length (mm, distance) and Angle, stage 2 Width.
@@ -628,7 +645,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Fit Point Spline (`sketch.spline`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; command line alias `SPL`.
 - Tooltip: Draw a spline through points; click its start to close it or the green check to finish, Enter ends
 - Sketch tool `spline`: handler `SplineTool` (`jjcad/plugins/sketch/spline_tools.py:33`), repeats until Esc or Enter; value boxes: none.
@@ -653,7 +670,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Insert Fit Point (`sketch.spline.insert_fit_point`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_one_spline` says so.
 - Sketch tool `spline_insert`: handler `InsertFitPointTool` (`jjcad/plugins/sketch/spline_tools.py:214`), repeats until Esc or Enter; value boxes: none.
@@ -670,7 +687,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Text (`sketch.text`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Create: a button; command line alias `T`.
 - Tooltip: Place text: click two opposite corners of its frame, then type it in the dialog
 - Sketch tool `text`: handler `TextTool` (`jjcad/plugins/sketch/text_tools.py:63`), repeats until Esc or Enter; value boxes: none.
@@ -703,7 +720,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Normal / Construction (`sketch.toggle_construction`)
 
-- Category Sketch; owner `sketch`; callback `toggle_construction` (`jjcad/plugins/sketch/__init__.py:156`).
+- Category Sketch; owner `sketch`; callback `toggle_construction` (`jjcad/plugins/sketch/__init__.py:157`).
 - Reached from: key X; marking menu context list, a sketch open, no tool running when `_has_entity_selected`; marking menu context list, a sketch tool running when `_has_entity_selected`.
 - Not repeated by Repeat Last; available when `in_sketch` says so.
 - Tooltip: Make the selected geometry construction (dashed, bounds no profile) or normal again; with nothing selected, flip the linetype for new geometry
@@ -712,7 +729,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Toggle Driven (`sketch.toggle_driven`)
 
-- Category Sketch; owner `sketch`; callback `toggle_driven` (`jjcad/plugins/sketch/__init__.py:272`).
+- Category Sketch; owner `sketch`; callback `toggle_driven` (`jjcad/plugins/sketch/__init__.py:273`).
 - Reached from: marking menu context list, a sketch open, no tool running when `_has_dimension_selected`; marking menu context list, a sketch tool running when `_has_dimension_selected`.
 - Not repeated by Repeat Last; available when `in_sketch` says so; label changes with the state (`_toggle_driven_label`).
 - Tooltip: Make the selected dimension driven (reference only, in parentheses) or driving again
@@ -721,7 +738,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Trim (`sketch.trim`)
 
-- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:124`).
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:125`).
 - Reached from: Sketch > Modify: a button; command line alias `TR`; key T.
 - Tooltip: Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces
 - Sketch tool `trim`: handler `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:244`), repeats until Esc or Enter; value boxes: none.
@@ -730,7 +747,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 #### Sketch Palette (`view.sketch_palette`)
 
-- Category View; owner `sketch`; callback `toggle_palette` (`jjcad/plugins/sketch/__init__.py:166`).
+- Category View; owner `sketch`; callback `toggle_palette` (`jjcad/plugins/sketch/__init__.py:167`).
 - Reached from: App bar (right) > View: the View button's menu.
 - Not repeated by Repeat Last; available when `SketchPlugin.activate.<locals>.<lambda>` says so; a toggle; its tick reads `palette_open`.
 - Tooltip: Open or minimize the Sketch Palette while a sketch is open

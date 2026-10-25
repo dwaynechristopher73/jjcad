@@ -170,6 +170,9 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "sketch.offset.dialog": ("The Offset dialog in the Command panel (§6.5; plan departure 42: the Text dialog's layout, OK and Cancel always in view)", "FUSION-REFERENCE §6.5"),
     "sketch.offset.add_dimension": ("Right-click an offset badge > Add Offset Dimension (§6.5): the deleted offset dimension put back", "FUSION-REFERENCE §6.5"),
     "sketch.break": ("Modify > Break (§6.4): at the crossings with curves as drawn, Shift-click for several, broken by the next click or Enter (U47); a broken circle's arcs (U44)", "FUSION-REFERENCE §6.4"),
+    # sketch: Mirror and the patterns (chunk 5; §7)
+    "sketch.mirror": ("Create > Mirror (§7, §14.13): Objects, a straight Mirror Line (normal or construction; a curve refused), OK; each copy tied to its original by a Symmetry constraint with its badges, a spline by its points and handles, a text with Flip H (U37); deleting a copy removes its own Symmetry (U36); the dialog's layout is plan departure 42", "FUSION-REFERENCE §7"),
+    "sketch.mirror.dialog": ("The Mirror dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)", "FUSION-REFERENCE §7"),
     # sketch: constraints (§9.2 table; no default keys §11)
     "sketch.constraint.horizontal_vertical": ("Horizontal/Vertical, one tool, the nearer axis (§9.2, §14.10)", "FUSION-REFERENCE §9.2"),
     "sketch.constraint.coincident": ("Coincident (§9.2)", "FUSION-REFERENCE §9.2"),

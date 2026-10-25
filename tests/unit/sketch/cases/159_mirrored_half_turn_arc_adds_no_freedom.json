@@ -1,0 +1,78 @@
+{
+ "name": "159_mirrored_half_turn_arc_adds_no_freedom",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "construction",
+   "start": [
+    60.0,
+    -40.0
+   ],
+   "end": [
+    60.0,
+    40.0
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    20.0,
+    0.0
+   ],
+   "radius": 10.0,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 1.5707963267948966
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    100.0,
+    -4.656133759306296e-15
+   ],
+   "radius": 10.0,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 4.71238898038469
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "symmetric",
+   "refs": [
+    "A1",
+    "A2",
+    "L1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 5,
+  "points": {
+   "A2.center": [
+    100.0,
+    0.0
+   ],
+   "A2.start": [
+    100.0,
+    10.0
+   ],
+   "A2.end": [
+    100.0,
+    -10.0
+   ]
+  }
+ }
+}

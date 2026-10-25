@@ -1,0 +1,76 @@
+{
+ "name": "157_mirrored_line_adds_no_freedom",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "construction",
+   "start": [
+    60.0,
+    -40.0
+   ],
+   "end": [
+    60.0,
+    40.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    10.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    15.0
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    110.0,
+    -5.880780558453649e-15
+   ],
+   "end": [
+    80.0,
+    14.999999999999998
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "symmetric",
+   "refs": [
+    "L2",
+    "L3",
+    "L1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 4,
+  "points": {
+   "L3.start": [
+    110.0,
+    0.0
+   ],
+   "L3.end": [
+    80.0,
+    15.0
+   ]
+  }
+ }
+}

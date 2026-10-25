@@ -27,7 +27,8 @@ Constraint types a backend must accept (``type``, ``refs``, optional
     midpoint       [point, line]
     collinear      [line, line]
     symmetric      [point, point, axis], [line, line, axis] or [circle | arc, circle | arc, axis],
-                   the axis a line (mirror) or a point (point symmetry)
+                   the axis a line (mirror) or a point (point symmetry); for Mirror's copies
+                   (chunk 5 item 6) also two ellipses, elliptical arcs, splines, B-splines or texts
     distance       [point, point], [point, line], [line, line] (parallel lines: the second's
                    start to the first), [point | line, circle | arc] (to the edge; use the
                    ``.center`` point reference for the centre) or [circle | arc, circle | arc]

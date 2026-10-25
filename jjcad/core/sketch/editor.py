@@ -595,6 +595,31 @@ class SketchEditor:
 
         return self._modify("Add Offset Dimension", change)
 
+    # -- Mirror (chunk 5 item 6; reference 7, 14.13; core.sketch.mirror) -------------------------------------------
+    def mirror_preview(self, entity_ids: Sequence[str], line_id: str) -> list:
+        """The copies a mirror would make, as free-standing entities for the preview; [] when it cannot be made."""
+        from jjcad.core.sketch.mirror import preview_entities
+
+        try:
+            return preview_entities(self.sketch, entity_ids, line_id)
+        except SketchError:
+            return []
+
+    def mirror(self, entity_ids: Sequence[str], line_id: str) -> bool:
+        """Mirror (7): a copy of each entity about the straight line ``line_id`` (normal or construction), each pair
+        tied by a Symmetry constraint with its badges; one commit. A curve as the line, or nothing to mirror, is
+        refused in plain English."""
+        from jjcad.core.sketch.mirror import mirror_entities
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            result = mirror_entities(sketch, entity_ids, line_id)
+            picked = list(result.copies)
+            what = describe_entities(before, picked, picked) if len(picked) == 1 else f"{len(picked)} objects"
+            return f"Mirrored {what} about the mirror line"
+
+        return self._modify("Mirror", change)
+
     # -- constraints (reference 9.1 to 9.3, chunk 2) ---------------------------------------------
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"
 

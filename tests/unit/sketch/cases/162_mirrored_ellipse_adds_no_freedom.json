@@ -1,0 +1,70 @@
+{
+ "name": "162_mirrored_ellipse_adds_no_freedom",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "construction",
+   "start": [
+    60.0,
+    -40.0
+   ],
+   "end": [
+    60.0,
+    40.0
+   ]
+  },
+  {
+   "id": "E1",
+   "type": "ellipse",
+   "linetype": "normal",
+   "center": [
+    25.0,
+    5.0
+   ],
+   "major": 12.0,
+   "minor": 6.0,
+   "angle": 0.4
+  },
+  {
+   "id": "E2",
+   "type": "ellipse",
+   "linetype": "normal",
+   "center": [
+    95.0,
+    4.999999999999996
+   ],
+   "major": 12.0,
+   "minor": 6.0,
+   "angle": 2.741592653589793
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "symmetric",
+   "refs": [
+    "E1",
+    "E2",
+    "L1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 5,
+  "points": {
+   "E2.center": [
+    95.0,
+    5.0
+   ]
+  }
+ }
+}

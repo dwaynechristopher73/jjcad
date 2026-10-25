@@ -41,7 +41,10 @@ the sweep angle: five equations for five degrees of freedom. Symmetry pairs the 
 the centres, one end pair and a shared sweep for arcs, centres plus equal
 radius for circles) and picks the pairing, start with start or start with end, that the
 current geometry is nearest to, the way the tangent angle is read from the
-geometry. Redundancy that only shows at the solution ("collinear twice") is
+geometry; Mirror's copies (chunk 5 item 6) add an ellipse (centre, focus, minor
+radius), an elliptical arc (centre, focus, one end pair, a shared sweep), a spline
+pole for pole and a text by its corners, and a joint between two copies that the
+Symmetries already imply is cleared. Redundancy that only shows at the solution ("collinear twice") is
 found by ``diagnose()`` after the solve (chunk 2 spike).
 
 A fixed entity that nothing else refers to (no other constraint or
@@ -65,6 +68,7 @@ import planegcs
 from jjcad.solver.backend import AXES, CONSTRAINT_TYPES, DEFAULT_PROBE_BUDGET_S, DEGENERATE_LENGTH, ORIGIN, SolveResult, SolverError
 
 CURVE_KINDS = ("line", "circle", "arc", "ellipse", "ellipse_arc", "spline", "bspline")
+MIRRORED_KINDS = ("ellipse", "ellipse_arc", "spline", "bspline", "text")  # Symmetry's forms for Mirror's copies (chunk 5 item 6)
 SHARED_POINT_TOLERANCE = 1e-6  # mm: endpoints this close count as one point for tangency
 RESIDUAL_TOLERANCE = 1e-6  # a constraint whose RMS error stays above this after a solve was not met
 _OK = (planegcs.SolveStatus.Success, planegcs.SolveStatus.Converged)
@@ -106,6 +110,8 @@ class PlaneGCSBackend:
         self._constraint_params: dict[str, dict] = {}  # a composite's params (an offset link's chain), by constraint
         self._entity_tags: dict[str, list[int]] = {}  # entity id -> its own internal equations (a B-spline's ends on its poles)
         self._constant_params: set[int] = set()  # parameters held as constants (fixed geometry nothing else refers to)
+        self._mirror_pairs: list[tuple[str, str, str]] = []  # (point, its mirror image, axis) for every Symmetry (chunk 5 item 6)
+        self._mirror_joints_checked = False
         self.constant_entities: list[str] = []
         self._constants_held = False
         self._last_dof: int = 0
@@ -831,12 +837,17 @@ class PlaneGCSBackend:
         if not self._is_point(axis):
             self._curve(axis, "line")
         if self._is_point(a) and self._is_point(b):
+            self._mirrored(axis, (a, b))
             return [self._symmetric_points(a, b, axis, driving)]
         if self._is_point(a) or self._is_point(b):
             raise SolverError(f"{cid}: Symmetry needs two points, two lines, or two circles or arcs, then the axis")
+        kind = self._curve(a)[0]
+        if kind == self._curve(b)[0] and kind in MIRRORED_KINDS:
+            return self._symmetric_copy(cid, a, b, axis, kind, driving)
         (ka, _sa), (kb, _sb) = self._curve(a, "line", "circle", "arc"), self._curve(b, "line", "circle", "arc")
         if ka == "line" and kb == "line":
             pairs = self._best_pairing(a, b, axis, ("start", "end"), ("start", "end"))
+            self._mirrored(axis, *pairs)
             return [self._symmetric_points(p, q, axis, driving) for p, q in pairs]
         if "line" in (ka, kb):
             other = kb if ka == "line" else ka
@@ -845,9 +856,90 @@ class PlaneGCSBackend:
             return self._symmetric_arcs(a, b, axis, driving)
         if ka != "circle" or kb != "circle":
             raise SolverError(f"{cid}: Symmetry needs two circles or two arcs, not a circle and an arc")
+        self._mirrored(axis, (f"{a}.center", f"{b}.center"))
         tags = [self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving)]
         tags.extend(self._c_equal(cid, [a, b], None, driving))
         return tags
+
+    def _symmetric_copy(self, cid: str, a: str, b: str, axis: str, kind: str, driving: bool) -> list[int]:
+        """Symmetry between two entities of one kind that chunk 2's forms do not take (chunk 5 item 6, Mirror's
+        copies): an ellipse by its centre and focus mirrored and an equal minor radius, five equations for its
+        five degrees of freedom; an elliptical arc by its centre, its focus, one end pair and a shared sweep of
+        its parameter (decision 1's arc form; the minor radius follows from the end on the curve, so an equal
+        radius as well would be a double root); a spline or a B-spline pole for pole (spike J: mirrored by its fit
+        points a spline kept its two end tangents free, by its poles it was held exactly with nothing named); a
+        text by its frame's two corners."""
+        s = self._sketch
+        line = None if self._is_point(axis) else self._curve(axis, "line")[1]
+
+        def mirror(pa: int, pb: int) -> int:
+            return s.symmetric_point(pa, pb, self._point_id(axis), driving=driving) if line is None else s.symmetric_line(pa, pb, line, driving=driving)
+
+        if kind in ("ellipse", "ellipse_arc"):
+            da, db = self._ellipses[a], self._ellipses[b]
+            pairs = [(f"{a}.center", f"{b}.center")]
+            tags = [self._symmetric_points(*pairs[0], axis, driving), mirror(da["focus"], db["focus"])]
+            if kind == "ellipse":
+                tags.append(s.difference(da["radmin"], db["radmin"], self._zero(), driving=driving))
+            else:
+                ends = self._best_pairing(a, b, axis, ("start", "end"), ("end", "start"))
+                tags.append(self._symmetric_points(*ends[0], axis, driving))
+                sweep = s.add_param(float(s.get_param(da["t1"])) - float(s.get_param(da["t0"])))
+                self._internal_params.append(sweep)
+                tags += [s.difference(da["t0"], da["t1"], sweep, driving=driving), s.difference(db["t0"], db["t1"], sweep, driving=driving)]
+                pairs += ends
+            self._mirrored(axis, *pairs)
+            return tags
+        if kind in ("spline", "bspline"):
+            pa, pb = self._splines[a]["poles"], self._splines[b]["poles"]
+            if len(pa) != len(pb):
+                raise SolverError(f"{cid}: Symmetry between two splines needs the same number of poles")
+            if kind == "spline":
+                self._mirrored(axis, *zip(self._splines[a]["fit"], self._splines[b]["fit"]))
+            else:
+                self._mirrored(axis, (f"{a}.start", f"{b}.start"), (f"{a}.end", f"{b}.end"))
+            return [mirror(p, q) for p, q in zip(pa, pb)]
+        pairs = [(f"{a}.{role}", f"{b}.{role}") for role in ("corner", "opposite")]  # a text's frame
+        self._mirrored(axis, *pairs)
+        return [self._symmetric_points(p, q, axis, driving) for p, q in pairs]
+
+    def _mirrored(self, axis: str, *pairs: tuple[str, str]) -> None:
+        """Record the point pairs a Symmetry holds mirrored about ``axis`` (``_clear_mirrored_joints`` reads them)."""
+        self._mirror_pairs.extend((p, q, axis) for p, q in pairs)
+
+    def _clear_mirrored_joints(self) -> None:
+        """Before the geometry is first solved or moved: a joint between two points whose mirror images about
+        one axis are joined already (Mirror copies the objects' joints, chunk 5 item 6) is implied by the
+        Symmetry constraints, and two equations for one fact are a redundancy, so its equations are cleared;
+        the earlier joint (the original's) is kept, in the order the constraints were made. Deleting a Symmetry
+        brings the copy's joint back into force, so the copy stays a joined chain."""
+        if self._mirror_joints_checked:
+            return
+        self._mirror_joints_checked = True
+        if not self._mirror_pairs:
+            return
+        partner: dict[tuple[str, str], str] = {}
+        for p, q, axis in self._mirror_pairs:
+            partner[(p, axis)] = q
+            partner[(q, axis)] = p
+        axes = list(dict.fromkeys(axis for _p, _q, axis in self._mirror_pairs))
+        parent: dict[str, str] = {}
+
+        def find(x: str) -> str:
+            while parent.get(x, x) != x:
+                x = parent[x]
+            return x
+
+        for cid, type_, refs, _value, driving in self._constraints:
+            if type_ != "coincident" or not driving or len(refs) != 2 or not all(self._is_point(r) for r in refs):
+                continue
+            a, b = refs
+            if any((a, axis) in partner and (b, axis) in partner and find(partner[(a, axis)]) == find(partner[(b, axis)]) for axis in axes):
+                self._clear(cid)
+                continue
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[ra] = rb
 
     def _symmetric_arcs(self, a: str, b: str, axis: str, driving: bool) -> list[int]:
         """Two arcs mirrored: the centres mirrored, one end pair mirrored and a
@@ -858,7 +950,9 @@ class PlaneGCSBackend:
         not be mirrored. The second arc's end angle is moved by whole turns
         to the first's sweep before the solve, which leaves its points where
         they are."""
-        first_pair = self._best_pairing(a, b, axis, ("start", "end"), ("end", "start"))[0]
+        pairing = self._best_pairing(a, b, axis, ("start", "end"), ("end", "start"))
+        first_pair = pairing[0]
+        self._mirrored(axis, (f"{a}.center", f"{b}.center"), *pairing)
         pa, pb = self._params[a], self._params[b]
         s = self._sketch
         sweep_a = float(s.get_param(pa[4])) - float(s.get_param(pa[3]))
@@ -1181,6 +1275,7 @@ class PlaneGCSBackend:
         something refers to keeps its equations, so a conflict with it still
         names its Fix (session 3d spike: "JJ CAD 42" exploded, 121 fixed
         pieces, took 351 ms to solve and diagnose as equations)."""
+        self._clear_mirrored_joints()
         if self._constants_held:
             return
         self._constants_held = True
