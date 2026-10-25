@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.9.0.
+"""JJ CAD public plugin API, version 1.10.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -128,6 +128,44 @@ Version history:
            ``Sketch.is_origin``): fixed at (0, 0) in every sketch, offered
            by the built-in point finder, and joined by a coincident to a
            point snapped or typed onto it (schema 5)
+    1.10.0 the modify tools (Phase 2 chunk 5): ``Constraint.params`` (a
+           dict, empty for every earlier type; schema 6) and the composite
+           types ``offset`` (schema 7: its dimension refers to the link) and
+           ``pattern`` (schema 8) whose ``params`` hold the link's side and
+           distance, or the pattern's kind, directions or centre, quantities,
+           distances or angle and suppressed copies; the modify operations'
+           modules through ``jjcad.api.sketch``: ``geometry2d`` (the
+           crossings of curves as extended, the nearest crossings either side
+           of a point, a curve's piece, an end's extension, the fillet arc),
+           ``modify`` (split, trim, extend and fillet on the model, with
+           what survives), ``offset``, ``mirror``, ``pattern``, ``scale``,
+           ``relocate`` (``settle``: the moved selection held and the rest
+           solved, the crossing constraints dropped round by round, or the
+           ``"unmet"`` status with ``drop`` False) and ``move``
+           (``MoveSpec``, ``MoveResult``, ``MOVE_TYPES``); the ``Sketch``
+           operations ``split_entity``, ``trim_entity`` and ``extend_entity``;
+           the ``SketchEditor`` operations a plugin or the command line can
+           call, each one ``EditSketch`` commit: ``trim``, ``extend``,
+           ``break_at``, ``fillet``, ``offset`` (and ``add_offset_dimension``),
+           ``mirror``, ``pattern`` (``edit_pattern``, ``pattern_params``,
+           ``on_pattern_copy``), ``scale`` (``evaluate_number``) and ``move``
+           (``move_centre``), each with its ``*_refusal`` and ``*_preview``;
+           the solver backend's ``hold_entity`` and ``residuals``; a sketch
+           tool's on-canvas grips: ``handles()`` (name and sketch point), the
+           host draws each and a press within ``HANDLE_PIXELS`` of one makes
+           the drag the grip's, routed to ``drag_handle(name, point)``;
+           ``handle_at(xy)`` as an override point (the Move/Copy ring is
+           grabbed anywhere round it); the rubber-band item kinds
+           ``("highlight", entity)`` (a curve piece in the trim highlight
+           colour) and ``("manipulator", hub, tips, ring)`` (Move/Copy's
+           arrows and ring); the modify tools' dialogs in the Command panel,
+           opened by a tool as a registered command dialog with a
+           ``button_row`` and ``ValueBox`` fields; the commands
+           ``sketch.fillet``, ``sketch.trim`` (T), ``sketch.extend``,
+           ``sketch.break``, ``sketch.offset`` (O), ``sketch.scale``,
+           ``sketch.move`` (M), ``sketch.mirror``, ``sketch.pattern.rectangular``
+           and ``sketch.pattern.circular`` with the aliases F, TR, EX, BR, O,
+           SC, M, MI, AR and ARP; ``register_tool_subtype`` unchanged
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -188,7 +226,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.9.0"
+API_VERSION = "1.10.0"
 API_MAJOR = 1
 
 __all__ = [

@@ -24,7 +24,7 @@ Last verified: `main @ 7661c76`, 2026-10-24 (the STATUS.md archive: 106 citation
 | [02-ui-map.md](02-ui-map.md) | every menu, toolbar tab, panel, dock, dialog, context menu, marking-menu wedge, shortcut, status-bar item and command-line alias, in screen order | pass 2 |
 | [03-command-reference-a.md](03-command-reference-a.md) | the file, edit, view and solid commands, and the sketch reference tables (tools and value boxes, snaps, constraints, dimension and entity types, expression functions) | pass 2 |
 | [03-command-reference-b.md](03-command-reference-b.md) | the sketch commands: what each tool draws, snaps to and writes, with its evidence, then one generated entry per command | pass 2 |
-| [04-plugin-api.md](04-plugin-api.md) | the plugin API 1.0 to 1.9, how to write, load and test a plugin | pass 3 |
+| [04-plugin-api.md](04-plugin-api.md) | the plugin API 1.0 to 1.10, how to write, load and test a plugin | pass 3 |
 | [05-scripts-and-tools.md](05-scripts-and-tools.md) | every script: the hands-on check, the spikes, the sample-file makers, the generator, the CI workflow | pass 3 |
 | [06-user-manual-a.md](06-user-manual-a.md) | Beginner: starting the app, finding your way round the window, navigating, selecting, a first sketch, save and open, getting unstuck | pass 4 |
 | [06-user-manual-b.md](06-user-manual-b.md) | Intermediate: reading the sketch screen, constraints, dimensions, typed values, expressions and parameters, every sketch tool, construction geometry, the palette, the command line, the keys | pass 4 |
