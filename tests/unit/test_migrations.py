@@ -57,9 +57,9 @@ def test_migration_chain_opens_older_sample(registry, tmp_path, monkeypatch):
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def test_schema_is_7():
-    assert fileformat.SCHEMA_VERSION == 7
-    assert {1, 2, 3, 4, 5, 6} <= set(fileformat.MIGRATIONS)
+def test_schema_is_8():
+    assert fileformat.SCHEMA_VERSION == 8
+    assert {1, 2, 3, 4, 5, 6, 7} <= set(fileformat.MIGRATIONS)
 
 
 def test_v1_box_sample_opens_and_regenerates_the_same_box(registry):
@@ -96,7 +96,7 @@ def test_v1_to_v2_renumbers_dimension_ids_that_clash_across_sketches():
         ],
     }
     manifest, migrated = fileformat.migrate({"schema_version": 1}, history)
-    assert manifest["schema_version"] == 7  # the chain runs on to schema 7 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params and the offset dimension's reference)
+    assert manifest["schema_version"] == 8  # the chain runs on to schema 8 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params, the offset dimension's reference and the pattern type)
     assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}} and migrated["parameter_order"] == ["L"]
     first, second = migrated["features"]
     assert [d["id"] for d in first["params"]["dimensions"]] == ["d1"]
@@ -344,3 +344,38 @@ def test_v6_sketch_sample_opens_through_the_migration_with_its_elliptical_arcs(r
     assert loaded["entities"] == made["entities"] and loaded["constraints"] == made["constraints"]
     assert [e["type"] for e in loaded["entities"]].count("ellipse_arc") == 2
     assert all(ref in result.sketch.entities or "." in ref or ref == "origin" for d in result.sketch.dimensions.values() for ref in d.refs)
+
+
+def test_v7_sketch_sample_opens_through_the_migration_with_its_offset_dimension(registry):
+    """``tests/data/sketch_v7.jjcad`` was written by the schema 7 code at 43af0fc
+    (``make_sketch_v7.py`` run before the bump, ``jjcad`` imported from the repository);
+    schema 8 (chunk 5 item 7, decision 30 of 2026-10-25: the ``pattern`` constraint type)
+    reads it through ``migrate_v7_to_v8`` unchanged: the same entities, the same
+    constraints with the offset link among them, the offset dimension still referring to
+    that link by its ID, and no pattern constraint."""
+    import sys
+
+    from jjcad.core.document import Document
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    _sketch_registry(registry)
+    with zipfile.ZipFile(DATA / "sketch_v7.jjcad") as zf:
+        assert json.loads(zf.read("manifest.json"))["schema_version"] == 7
+    doc = fileformat.load(DATA / "sketch_v7.jjcad")
+    result = doc.sketches["Sketch1"]
+    assert result.report.label("Sketch1") == "Sketch1: 48 degrees of freedom"  # as written by the schema 7 code
+    sys.path.insert(0, str(DATA))
+    try:
+        from make_sketch_v7 import build_sketch
+    finally:
+        sys.path.remove(str(DATA))
+    fresh = Document()
+    fresh.parameters["width"] = 40.0
+    fresh.features.append(SketchFeature("Sketch1", build_sketch().to_params()))
+    fresh.note_dimension_ids()
+    fresh.regenerate()
+    loaded, made = doc.features[-1].params, fresh.features[-1].params
+    assert loaded["entities"] == made["entities"] and loaded["constraints"] == made["constraints"] and loaded["dimensions"] == made["dimensions"]
+    links = [c["id"] for c in loaded["constraints"] if c["type"] == "offset"]
+    assert len(links) == 1 and [d["refs"] for d in loaded["dimensions"] if d["refs"] == links] == [links]
+    assert not [c for c in loaded["constraints"] if c["type"] == "pattern"]
