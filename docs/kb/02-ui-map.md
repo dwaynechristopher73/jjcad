@@ -208,6 +208,7 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 | Extend | `sketch.extend` | button |  |  | Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on |
 | Break | `sketch.break` | button |  |  | Split a curve where other curves cross it; Shift-click to add more curves |
 | Offset | `sketch.offset` | button | O |  | Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK |
+| Scale | `sketch.scale` | button |  |  | Scale the selected entities about a point by a factor; plain-number dimensions among them follow |
 | Change Parameters | `parameters.change` | button |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
 
 *Constraints* panel (`sketch.constraints`): 
@@ -385,6 +386,7 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:404`) |
 | Circular Pattern | `sketch.pattern.circular.dialog` | sketch | `circular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:512`) |
 | Rectangular Pattern | `sketch.pattern.rectangular.dialog` | sketch | `rectangular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:508`) |
+| Scale | `sketch.scale.dialog` | sketch | `scale_dialog` (`jjcad/plugins/sketch/scale_tools.py:261`) |
 | Text | `sketch.text.dialog` | sketch | `new_dialog` (`jjcad/plugins/sketch/text_tools.py:331`) |
 | Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:335`) |
 <!-- kb:generated end:command-dialogs -->
@@ -489,6 +491,7 @@ A 30 px strip above the timeline, hidden until the View menu's Command line entr
 | `EX` | Extend | `sketch.extend` |
 | `MI` | Mirror | `sketch.mirror` |
 | `PO` | Point | `sketch.point` |
+| `SC` | Scale | `sketch.scale` |
 | `TR` | Trim | `sketch.trim` |
 | `ARP` | Circular Pattern | `sketch.pattern.circular` |
 | `POL` | Circumscribed Polygon | `sketch.polygon` |

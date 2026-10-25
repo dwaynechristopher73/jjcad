@@ -618,6 +618,23 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 - Fusion equivalent: Center Rectangle (§5.2; no symmetric constraint U13)
 - Label: **FUSION-REFERENCE §5.2**
 
+#### Scale (`sketch.scale`)
+
+- Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
+- Reached from: Sketch > Modify: a button; command line alias `SC`.
+- Tooltip: Scale the selected entities about a point by a factor; plain-number dimensions among them follow
+- Sketch tool `scale`: handler `ScaleTool` (`jjcad/plugins/sketch/scale_tools.py:34`), repeats until Esc or Enter; value boxes: none.
+- Fusion equivalent: Modify > Scale (§6.6): Entities, Point (any point, the sketch origin included), Scale Factor typed or dragged by the grip, OK; the constraints among the selection kept, plain-number dimensions among them rescaled, an expression-driven one refused by name, the links to the rest the solve cannot keep dropped and named (U21, U39); the dialog's layout is plan departure 42
+- Label: **FUSION-REFERENCE §6.6**
+
+#### Scale (`sketch.scale.dialog`)
+
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/scale_tools.py:265`).
+- Reached from: a command dialog in the Command panel (right dock).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Fusion equivalent: The Scale dialog in the Command panel (§6.6; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
+- Label: **FUSION-REFERENCE §6.6**
+
 #### Show Dimensions (`sketch.show_dimensions`)
 
 - Category Sketch; owner `sketch`; callback `show_dimensions` (`jjcad/plugins/sketch/__init__.py:337`).

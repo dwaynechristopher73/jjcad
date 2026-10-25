@@ -1,0 +1,91 @@
+"""Relocating selected geometry rewritten in place (Phase 2 chunk 5 items 8 and 9: Scale, Move/Copy; reference 6.6,
+6.7, 14.14; U39, U40; departure 41; no Qt).
+
+Spike I's method (``tools/spikes/sketch_move_rotate.py``, measured 2026-10-24; ``STATUS.md``, chunk 5 spikes, I): the
+selected entities are already at their new places (scaled, turned or moved by ``core.sketch.transform``);
+``settle`` holds every parameter of each of them there (``backend.hold_entity``) and solves the rest of the sketch.
+A solve that fails names the constraints it cannot keep; of those, the ones that cross the selection's boundary
+(``is_boundary``: a constraint touching the selection that reaches outside it, the origin or an axis, or that holds
+the selection to the sketch's frame: Horizontal, Vertical, Fix, a horizontal or vertical distance) are dropped,
+never one among the selection and never one touching nothing selected (the spike's one correction: an outside
+line's own Fix belongs to the rest), and the solve is tried again; two rounds in every spike case. Where the
+diagnosis names nothing crossing, each constraint's residual after the held solve is the second judge (PlaneGCS
+skips a constraint whose parameters are all held, KB A5 and A6; the spike found both judges drop the same
+constraints). A constraint that still holds under the change (a Parallel to an outside line under a scale or a
+translation), or that the rest of the sketch can follow (a joint to a free outside line), is kept, as Fusion
+keeps what does not forbid the move (6.7). With ``drop`` False (Translate) nothing is dropped: the caller reads
+the status and slides instead.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import NamedTuple
+
+from jjcad.core.sketch.describe import describe_constraints
+from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.solve import build_backend, write_back
+from jjcad.solver.backend import AXES, ORIGIN
+
+FRAME_TYPES = ("horizontal", "vertical", "fix", "distance_x", "distance_y")
+RESIDUAL = 1e-6  # a constraint whose worst equation error is above this is not met (the second judge)
+MAX_ROUNDS = 20
+
+
+class SettleResult(NamedTuple):
+    status: str  # "ok", or the failed solve's status when ``drop`` is False
+    dropped: list[str]  # every ID removed: the crossing constraints and dimensions, and what went with them (an offset link's dimension)
+    rounds: int
+
+
+def items(sketch: Sketch) -> dict:
+    return {**sketch.constraints, **sketch.dimensions}
+
+
+def is_boundary(sketch: Sketch, cid: str, selection) -> bool:
+    """A constraint or dimension that touches the selection and either holds it to the frame or reaches outside it
+    (another entity, the origin, an axis). One that touches nothing selected belongs to the rest and is never dropped."""
+    item = items(sketch)[cid]
+    inside = [ref for ref in item.refs if ref != ORIGIN and ref not in AXES and sketch.entity_of(ref) in selection]
+    if not inside:
+        return False
+    if item.type in FRAME_TYPES:
+        return True
+    return len(inside) < len(item.refs)
+
+
+def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: str = "change") -> SettleResult:
+    """Hold the (already rewritten) ``selection`` where it is and solve the rest; with ``drop``, the crossing
+    constraints the solve cannot keep go, round by round, until it solves, and the solved rest is written back.
+    Raises ``SketchError`` when the solve names nothing crossing (``what`` names the operation in the message)."""
+    held = [i for i in dict.fromkeys(selection) if i in sketch.entities]
+    dropped: list[str] = []
+    for rounds in range(1, MAX_ROUNDS + 1):
+        backend = build_backend(sketch)
+        for eid in held:
+            backend.hold_entity(eid)
+        result = backend.solve(probe=False, diagnose=True)
+        if result.status == "ok":
+            write_back(sketch, backend)
+            return SettleResult("ok", dropped, rounds)
+        if not drop:
+            return SettleResult(result.status, dropped, rounds)
+        known = items(sketch)
+        named = [cid for cid in result.conflicting if cid in known]
+        crossing = [cid for cid in named if is_boundary(sketch, cid, held)]
+        if not crossing:  # the second judge: each constraint's residual after the held solve
+            named = [cid for cid, error in backend.residuals().items() if error > RESIDUAL and cid in known]
+            crossing = [cid for cid in named if is_boundary(sketch, cid, held)]
+        if not crossing:
+            words = describe_constraints(sketch, named) if named else "its constraints"
+            raise SketchError(f"The {what} cannot be made: {words} cannot be kept")
+        for cid in crossing:
+            if cid in sketch.constraints:
+                dropped += sketch.drop_constraint(cid)
+            elif cid in sketch.dimensions:
+                del sketch.dimensions[cid]
+                dropped.append(cid)
+    raise SketchError(f"The {what} cannot be made: the sketch did not settle in {MAX_ROUNDS} rounds")
+
+
+__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "is_boundary", "items", "settle"]

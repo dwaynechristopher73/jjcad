@@ -41,7 +41,7 @@ from typing import Any
 
 from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
-from jjcad.core.expressions import Quantity, evaluate, names_in, number_text
+from jjcad.core.expressions import PLAIN, Quantity, evaluate, names_in, number_text
 from jjcad.core.parameters import ModelParameter, evaluate_parameters
 from jjcad.core.sketch.describe import describe_constraints, describe_entities, describe_ref
 from jjcad.core.sketch.dimension_display import offset_for_text
@@ -683,6 +683,58 @@ class SketchEditor:
             return words
 
         return self._modify("Edit Pattern", change)
+
+    # -- Scale (chunk 5 item 8; reference 6.6; U21, U39; core.sketch.scale) ---------------------------------------
+    def scale_refusal(self, entity_ids: Sequence[str], point_ref: str | None, factor: float) -> str:
+        """Why the scale cannot be made ("" when it can), without changing anything."""
+        from jjcad.core.sketch.scale import refusal
+
+        try:
+            return refusal(self.sketch, entity_ids, point_ref, factor)
+        except SketchError as exc:
+            return str(exc)
+
+    def scale_preview(self, entity_ids: Sequence[str], point_ref: str | None, factor: float) -> list:
+        """The scaled images, as free-standing entities for the preview; [] when the scale cannot be made."""
+        from jjcad.core.sketch.scale import preview_entities
+
+        try:
+            return preview_entities(self.sketch, entity_ids, point_ref, factor)
+        except SketchError:
+            return []
+
+    def scale(self, entity_ids: Sequence[str], point_ref: str, factor: float) -> bool:
+        """Scale (6.6): the selected entities rewritten about ``point_ref`` by ``factor``, keeping their IDs; the
+        constraints among them kept, the plain-number length dimensions among them rescaled, an expression-driven
+        one refused by name, the links to the rest the solve cannot keep dropped and named (U39, departure 41);
+        one commit."""
+        from jjcad.core.sketch.scale import scale_entities
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            result = scale_entities(sketch, entity_ids, point_ref, float(factor))
+            picked = list(result.scaled)
+            what = describe_entities(before, picked, picked) if len(picked) == 1 else f"{len(picked)} objects"
+            words = f"Scaled {what} by {number_text(float(factor))} about {describe_ref(before, point_ref, [point_ref])}"
+            if result.rescaled:
+                words += f"; rescaled {describe_constraints(sketch, result.rescaled, picked, self._length)}"
+            if result.removed:
+                words += f"; removed {describe_constraints(before, result.removed, picked, self._length)}"
+            return words
+
+        return self._modify("Scale", change)
+
+    def evaluate_number(self, text: str) -> float:
+        """A plain number or an expression without a unit (a scale factor); the document's parameters and this
+        sketch's dimensions may be named. A length or an angle, or text that does not read, is refused in plain
+        English."""
+        text = text.strip()
+        if not text:
+            raise SketchError("Type a value or an expression")
+        quantity = evaluate(text, self.parameter_lookup(), self.session.document.display_unit)
+        if quantity.kind != PLAIN:
+            raise SketchError("A scale factor is a plain number, without a unit")
+        return float(quantity.value)
 
     # -- constraints (reference 9.1 to 9.3, chunk 2) ---------------------------------------------
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"

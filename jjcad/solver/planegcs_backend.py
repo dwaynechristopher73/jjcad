@@ -1646,6 +1646,11 @@ class PlaneGCSBackend:
             result.probe_seconds = time.perf_counter() - t1
         return result
 
+    def residuals(self) -> dict[str, float]:
+        """Each constraint's and dimension's worst equation error at the current parameters (the second judge of a
+        held solve beside the diagnosis, ``core.sketch.relocate``; spike I)."""
+        return {cid: max((abs(float(self._sketch.constraint_error(tag))) for tag in tags), default=0.0) for cid, tags in self._tags.items()}
+
     def worst_residual(self) -> float:
         """The largest RMS error over every constraint, at the current parameters."""
         worst = 0.0
@@ -1668,6 +1673,17 @@ class PlaneGCSBackend:
         for p in params:
             if p not in self._constant_params:  # a constant stays one when the pin is released
                 self._sketch.solver.set_param_fixed(p, pinned)
+
+    def hold_entity(self, entity_id: str, held: bool = True) -> None:
+        """Hold every parameter of an entity fixed where it is, or release them: its points and handles as ``pin``
+        does, then its other parameters (a radius, an arc's angles, an ellipse's axis). Scale and Move/Copy hold the
+        rewritten selection and solve the rest (chunk 5 items 8 and 9; ``core.sketch.relocate``)."""
+        for table in (self._point_params, self._handle_params):
+            for ref in [r for r in table if r.partition(".")[0] == entity_id]:
+                self.pin(ref, held)
+        for p in self._params.get(entity_id, []):
+            if p not in self._constant_params:
+                self._sketch.solver.set_param_fixed(p, held)
 
     def _degenerate(self) -> list[str]:
         out: list[str] = []

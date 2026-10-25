@@ -433,6 +433,7 @@ The aliases (any case):
 | `EX` | Extend | `sketch.extend` |
 | `MI` | Mirror | `sketch.mirror` |
 | `PO` | Point | `sketch.point` |
+| `SC` | Scale | `sketch.scale` |
 | `TR` | Trim | `sketch.trim` |
 | `ARP` | Circular Pattern | `sketch.pattern.circular` |
 | `POL` | Circumscribed Polygon | `sketch.polygon` |

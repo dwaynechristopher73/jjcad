@@ -26,7 +26,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import mirror_tools, offset_tools, pattern_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import mirror_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -57,9 +57,9 @@ COMMAND_ALIASES = (
     ("L", "sketch.line"), ("C", "sketch.circle"), ("REC", "sketch.rectangle"), ("A", "sketch.arc"), ("D", "sketch.dimension"),
     ("PO", "sketch.point"), ("POL", "sketch.polygon"), ("EL", "sketch.ellipse"), ("SPL", "sketch.spline"), ("T", "sketch.text"),
     ("SLOT", "sketch.slot"),
-    # the modify tools (chunk 5, plan departure 40): AutoCAD's FILLET F, TRIM TR, EXTEND EX, BREAK BR, OFFSET O, MIRROR MI
+    # the modify tools (chunk 5, plan departure 40): AutoCAD's FILLET F, TRIM TR, EXTEND EX, BREAK BR, OFFSET O, MIRROR MI, SCALE SC
     ("F", "sketch.fillet"), ("TR", "sketch.trim"), ("EX", "sketch.extend"), ("BR", "sketch.break"), ("O", "sketch.offset"),
-    ("MI", "sketch.mirror"),
+    ("MI", "sketch.mirror"), ("SC", "sketch.scale"),
     # the patterns (chunk 5 item 7, departure 40): AutoCAD's ARRAY AR (rectangular) and ARRAYPOLAR ARP (circular)
     ("AR", "sketch.pattern.rectangular"), ("ARP", "sketch.pattern.circular"),
 )
@@ -543,11 +543,19 @@ class SketchPlugin(Plugin):
         ctx.register_command_dialog(offset_tools.DIALOG, offset_tools.offset_dialog)
         ctx.register_command("sketch.offset.add_dimension", "Add Offset Dimension", offset_tools.add_offset_dimension, "Sketch", hidden=True, repeatable=False,
                              enabled=offset_tools.has_offset_badge, tooltip="Put a deleted offset dimension back on the selected offset badge")
+        # Scale (chunk 5 item 8; reference 6.6; U21, U39): a one-shot dialog in the Command panel (departure 42), the
+        # sketch origin pickable as its Point (P20), the factor typed or dragged by the grip
+        ctx.register_command("sketch.scale", "Scale", _tool_command("scale"), "Sketch", icon="sketch-scale",
+                             tooltip="Scale the selected entities about a point by a factor; plain-number dimensions among them follow")
+        ctx.register_sketch_tool("scale", "sketch.scale", scale_tools.ScaleTool)
+        ctx.register_command(scale_tools.DIALOG, "Scale", scale_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command_dialog(scale_tools.DIALOG, scale_tools.scale_dialog)
         ctx.add_to_panel("sketch.modify", "sketch.fillet", 0)
         ctx.add_to_panel("sketch.modify", "sketch.trim", 1)
         ctx.add_to_panel("sketch.modify", "sketch.extend", 2)
         ctx.add_to_panel("sketch.modify", "sketch.break", 3)
         ctx.add_to_panel("sketch.modify", "sketch.offset", 4)
+        ctx.add_to_panel("sketch.modify", "sketch.scale", 5)
         ctx.add_to_panel("sketch.modify", "parameters.change", 20)
         ctx.add_to_panel("solid.modify", "parameters.change", 9)
         for alias, command_id in COMMAND_ALIASES:

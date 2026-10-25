@@ -100,6 +100,8 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | 2-Point Rectangle | `sketch.rectangle` | Sketch > Create: a button; Sketch > Create: the 2-Point Rectangle button's menu; command line alias `REC`; key R | 2-Point Rectangle, R (§5.2; its constraint set U13) | FUSION-REFERENCE §5.2 |
 | 3-Point Rectangle | `sketch.rectangle.3point` | Sketch > Create: the 2-Point Rectangle button's menu | 3-Point Rectangle (§5.2; constraint set U13) | FUSION-REFERENCE §5.2 |
 | Center Rectangle | `sketch.rectangle.center` | Sketch > Create: the 2-Point Rectangle button's menu | Center Rectangle (§5.2; no symmetric constraint U13) | FUSION-REFERENCE §5.2 |
+| Scale | `sketch.scale` | Sketch > Modify: a button; command line alias `SC` | Modify > Scale (§6.6): Entities, Point (any point, the sketch origin included), Scale Factor typed or dragged by the grip, OK; the constraints among the selection kept, plain-number dimensions among them rescaled, an expression-driven one refused by name, the links to the rest the solve cannot keep dropped and named (U21, U39); the dialog's layout is plan departure 42 | FUSION-REFERENCE §6.6 |
+| Scale | `sketch.scale.dialog` | a command dialog in the Command panel (right dock) | The Scale dialog in the Command panel (§6.6; plan departure 42: the Text dialog's layout, OK and Cancel always in view) | FUSION-REFERENCE §6.6 |
 | Show Dimensions | `sketch.show_dimensions` | no on-screen control | the Browser's right-click Show Dimensions on a finished sketch (§1, the row added 2026-10-22) | FUSION-REFERENCE §1 |
 | Center to Center Slot | `sketch.slot` | Sketch > Create: a button; Sketch > Create: the Center to Center Slot button's menu; command line alias `SLOT` | Center to Center Slot (§5.7) | FUSION-REFERENCE §5.7 |
 | 3-Point Arc Slot | `sketch.slot.3point_arc` | Sketch > Create: the Center to Center Slot button's menu | 3-Point Arc Slot (§5.7; one badge on the path arc, plan departure 21) | FUSION-REFERENCE §5.7 |
@@ -143,7 +145,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-111 commands: 4 BUILT, 82 FUSION-REFERENCE, 2 PLANNED, 23 UNCONFIRMED.
+113 commands: 4 BUILT, 84 FUSION-REFERENCE, 2 PLANNED, 23 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover
