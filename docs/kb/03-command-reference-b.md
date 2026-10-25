@@ -486,7 +486,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 - Reached from: Sketch > Modify: a button; command line alias `M`; key M.
 - Tooltip: Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values
 - Sketch tool `move`: handler `MoveTool` (`jjcad/plugins/sketch/move_tools.py:54`), repeats until Esc or Enter; value boxes: none.
-- Fusion equivalent: Modify > Move/Copy (§6.7, §14.14): Move Object, Move Type (Free Move, Translate, Rotate, Point to Point, Point to Position), Set Pivot (any point, the sketch origin included), X Distance, Y Distance and Angle typed or dragged by the manipulator's arrows and ring, Create Copy, OK; Translate honours the constraints and slides when they hold it short, Rotate drops the links to the rest that forbid it and names them (U40), a Fix among the selection goes with it (U64); the dialog's layout is plan departure 42
+- Fusion equivalent: Modify > Move/Copy (§6.7, §14.14): Move Object, Move Type (Free Move, Translate, Rotate, Point to Point, Point to Position), Set Pivot (any point, the sketch origin included), X Distance, Y Distance and Angle typed or dragged by the manipulator's arrows and ring, Create Copy, OK; Translate honours the constraints and slides when they hold it short, Rotate and a Free Move with a turn drop the links to the rest that forbid it and name them (U40, U65), a Fix among the selection goes with it (U64); the dialog's layout is plan departure 42
 - Label: **FUSION-REFERENCE §6.7**
 
 #### Move/Copy (`sketch.move.dialog`)

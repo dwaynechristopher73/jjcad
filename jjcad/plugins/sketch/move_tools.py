@@ -12,8 +12,8 @@ sketch axes whose tips drag the X and Y distances (Free Move, Translate) and a r
 about the pivot, grabbed anywhere on it (Free Move, Rotate); the overlay draws it as ordinary Qt painting (the
 ``manipulator`` preview item) with the amber grips at the tips and on the ring. While the objects and a move are
 set the result is previewed. OK moves through the editor (one undo step; Translate honours the constraints, Rotate
-drops the links that forbid it and names them, a Fix among the selection goes with it, Create Copy leaves the
-originals) and closes the dialog and the tool, one-shot (14.2); Enter is OK; Cancel, Esc or the panel's close
+and a Free Move with a turn drop the links that forbid it and name them (decision 40, U65), a Fix among the
+selection goes with it, Create Copy leaves the originals) and closes the dialog and the tool, one-shot (14.2); Enter is OK; Cancel, Esc or the panel's close
 button leave nothing.
 """
 

@@ -7,7 +7,8 @@ and the dimensions among the selection, and turns a whole slot dropping only its
 copy of it keeps the Fix; Create Copy leaves the originals and copies the constraints and plain-number dimensions
 among the selection, not the links to the rest nor an expression-driven dimension, which is named; Point to Point
 and Point to Position land exactly, the sketch origin accepted as a pick; Free Move shifts and turns a free line
-exactly and slides a constrained one; the refusals change nothing; undo in one step. The solver's view of the
+exactly, and with a turn drops the constraints that forbid it as Rotate does while with no turn it keeps them
+(decision 40, U65); the refusals change nothing; undo in one step. The solver's view of the
 turned shapes is solver cases 178 and 179 (``cases/_make_chunk5_move_cases.py``); the dialog, the tool and the
 manipulator on the real window are ``tests/ui/sketch/test_sketch_chunk5_move.py``'s."""
 
@@ -179,7 +180,7 @@ def test_point_to_point_and_point_to_position_land_exactly_and_the_sketch_origin
     assert editor.move_refusal(IDS, mv.MoveSpec("point_to_point", from_ref="L1.start", to_ref="L4.end")) == "The two points are at the same place; nothing to move"
 
 
-def test_free_move_shifts_and_turns_a_free_line_exactly_and_slides_a_constrained_selection():
+def test_free_move_shifts_and_turns_a_free_line_exactly():
     editor, _session = make(Sketch())
     editor.sketch.add_line((0.0, 0.0), (10.0, 0.0))  # L1
     editor.commit("Test geometry")
@@ -188,12 +189,31 @@ def test_free_move_shifts_and_turns_a_free_line_exactly_and_slides_a_constrained
     assert close(((line.start[0] + line.end[0]) / 2, (line.start[1] + line.end[1]) / 2), (10.0, 5.0))
     assert math.isclose(math.atan2(line.end[1] - line.start[1], line.end[0] - line.start[0]), math.radians(45), abs_tol=1e-9)
     assert editor.message == "Moved this line 5 mm along X and 5 mm along Y, turned 45 degrees about the centre of the selection", editor.message
-    editor, _session = make(square())
-    assert editor.move(IDS, mv.MoveSpec("free", 0.0, 0.0, math.radians(45))), editor.message  # the Horizontals and Verticals forbid the turn: it slides
-    s = editor.sketch
-    assert types_of(s) == ["coincident"] * 4 + ["horizontal"] * 2 + ["vertical"] * 2 and editor.report.status == "ok"
-    assert math.isclose(s.entities["L1"].start[1], s.entities["L1"].end[1], abs_tol=1e-6)  # still horizontal
-    assert editor.message.startswith("Moved 4 objects as far as its constraints allow"), editor.message
+
+
+def test_a_free_move_with_a_turn_drops_the_constraints_that_forbid_it_as_rotate_does_and_one_with_no_turn_keeps_them():
+    """Decision 40, U65: a Free Move whose angle is not zero drops the blockers and names them (Rotate's rule); X and Y
+    alone honour the constraints as Translate does."""
+    editor, _session = make(Sketch())
+    editor.sketch.add_line((0.0, 0.0), (10.0, 0.0))  # L1, held horizontal by a constraint
+    editor.sketch.add_constraint("horizontal", ["L1"])
+    editor.commit("Test geometry")
+    assert editor.move(["L1"], mv.MoveSpec("free", 10.0, 0.0, TURN)), editor.message  # 30 degrees about its centre, then 10 mm along X
+    line = editor.sketch.entities["L1"]
+    assert types_of(editor.sketch) == []  # the Horizontal forbade the turn: dropped, as Rotate drops it (U40, U65)
+    assert close(((line.start[0] + line.end[0]) / 2, (line.start[1] + line.end[1]) / 2), (15.0, 0.0))
+    assert math.isclose(math.atan2(line.end[1] - line.start[1], line.end[0] - line.start[0]), TURN, abs_tol=1e-9)
+    assert editor.report.status == "ok" and editor.report.dof == 4
+    assert editor.message == "Moved this line 10 mm along X and 0 mm along Y, turned 30 degrees about the centre of the selection; removed the Horizontal constraint on this line", editor.message
+    editor, _session = make(Sketch())
+    editor.sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    editor.sketch.add_constraint("horizontal", ["L1"])
+    editor.commit("Test geometry")
+    assert editor.move(["L1"], mv.MoveSpec("free", 10.0, 0.0)), editor.message  # no turn: the constraints are honoured, as Translate does
+    line = editor.sketch.entities["L1"]
+    assert types_of(editor.sketch) == ["horizontal"] and line.start == (10.0, 0.0) and line.end == (20.0, 0.0)
+    assert editor.report.status == "ok" and editor.report.dof == 3
+    assert editor.message == "Moved this line 10 mm along X and 0 mm along Y", editor.message
 
 
 def test_the_refusals_are_plain_english_and_change_nothing():

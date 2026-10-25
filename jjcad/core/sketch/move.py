@@ -1,5 +1,5 @@
-"""The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64; P20;
-departure 41; decision 39; no Qt).
+"""The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64, U65; P20;
+departure 41; decisions 39 and 40; no Qt).
 
 ``move_entities`` rewrites every selected entity as its image under a rigid move (``core.sketch.transform``: a
 translation, a turn about a pivot, or both), keeping its ID, and then settles the rest of the sketch by the move
@@ -11,7 +11,9 @@ type (Fusion's five, 6.7):
   fails the selection slides instead, as a drag's fallback does (KB A6): the places are set and the sketch solved
   without holds, so the selection goes as far as its constraints allow and nothing is dropped;
 - **Free Move** (a shift and a turn about the pivot together, from the manipulator) honours the constraints the
-  same way;
+  same way when it has no turn (X and Y only); with a turn it drops the constraints that forbid the turn and keeps
+  those among the selection, as Rotate does, the dropped ones named (decision 40, U65: Jeff Strater of Autodesk,
+  "Rotate is the outlier", Translate and drag are constrained; he does not name Free Move);
 - **Rotate** (a turn about the pivot: any point, the sketch origin included, P20; the selection's centre when
   none is picked) drops the constraints that would forbid it and keeps those among the selection (6.7, 14.14;
   spike I's method in ``relocate.settle`` with ``drop`` True), the dropped ones named for the status bar
@@ -248,8 +250,8 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
     before = centre_of(sketch, objects)
     for eid in objects:
         sketch.entities[eid] = transformed(sketch.entities[eid], sim, eid)
-    if spec.move_type == "rotate":
-        settled = settle(sketch, objects, drop=True, what="rotation")
+    if spec.move_type == "rotate" or (spec.move_type == "free" and abs(sim.turn) >= TINY):  # a Free Move with a turn drops as Rotate does (decision 40, U65)
+        settled = settle(sketch, objects, drop=True, what="rotation" if spec.move_type == "rotate" else "move")
         after = centre_of(sketch, objects)
         return MoveResult(objects, {}, [], [], settled.dropped, False, (after[0] - before[0], after[1] - before[1]))
     settled = settle(sketch, objects, drop=False, what="move")
