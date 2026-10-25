@@ -59,7 +59,7 @@ Every script below exists in the repo at `main @ 55ad577` (2026-10-23); each cla
 | `tests/data/make_unsolvable_sketch.py` | 46 | Writes ``unsolvable_sketch.jjcad``: a document whose one sketch cannot be solved, for the chunk 2 feedback tests and the hands-on check (U8: red geometry and the "Over-constrained" label are JJ CAD's, on an unsolvable load only). Sketch1 on XY holds a 40 mm line with its start fixed and two distance dimensions on it, 40 and 45, which conflict (solver case 29). Run it to regenerate the fixture (``python tests/data/make_unsolvable_sketch.py`` from the repo root inside .venv). |
 | `tests/ui/_pick_at_scale.py` | 112 | Helper run by ``test_picking_scale.py`` in a subprocess with ``QT_SCALE_FACTOR`` set. It builds the real host window with the built-in plugins, hovers and clicks known positions in logical coordinates, and prints the picked and selected element IDs as JSON on the last line. |
 | `tests/ui/_relaunch_app.py` | 88 | Helper run by ``test_relaunch.py`` in a subprocess: the real launch path (``jjcad.ui.app.build``) with the layout file in ``JJCAD_DATA_DIR``. |
-| `.github/workflows/tests.yml` | 68 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
+| `.github/workflows/tests.yml` | 118 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
 <!-- kb:generated end:scripts -->
 
 ## 2. The hands-on check
