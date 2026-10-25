@@ -22,6 +22,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel, QMenu
 
 from jjcad.core.fileformat import load
+from jjcad.core.sketch.hittest import PICK_PIXELS
 from jjcad.plugins.sketch.controller import PLANE_PROMPT, controller
 from jjcad.plugins.sketch.tools import CLICK_SLOP
 from jjcad.ui import theme
@@ -568,8 +569,17 @@ def test_phase_1_navigation_and_selection_keep_working_inside_a_sketch(window, c
     session.run("view.top")
     settle(qtbot, canvas)
     # body elements are not pickable inside a sketch (chunk 2, plan 1.2 departure until
-    # Phase 4's Project tool): a click on the body's top face selects nothing
+    # Phase 4's Project tool): a click on the body's top face selects nothing. view.top
+    # leaves the body about 10 px wide on the runner's canvas, with the top-face point
+    # 5.8 px from the sketch origin, which P20 (chunk 5 decision 22) made pickable: runs
+    # 265 to 267 selected the origin here. Zoom in on the origin first, so the click lands
+    # on the face, clear of the origin, and say so.
+    origin_px = canvas.to_device(canvas.project_to_screen(0, 0, 0))
+    canvas.scene.zoom_at(origin_px[0], origin_px[1], 8.0)
+    settle(qtbot, canvas)
     top = canvas.project_to_screen(20, 10, 10).toPoint()
+    clearance = math.dist(top.toTuple(), canvas.project_to_screen(0, 0, 0).toTuple())
+    assert clearance > 4 * PICK_PIXELS, f"the top-face click is {clearance:.1f} px from the sketch origin"
     click(qtbot, canvas, top)
     assert session.selection == [] and editor(session).selection == [] and session.mode == "sketch"
     key(qtbot, window, Qt.Key.Key_Escape)
