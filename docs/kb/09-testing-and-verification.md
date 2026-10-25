@@ -156,13 +156,13 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_sample.py` | 3 | The sample part behind ``python -m jjcad --sample``. |
 | `tests/unit/test_selection.py` | 3 | Selection helpers (no Qt): kinds, descriptions, filters. |
 | `tests/unit/test_session.py` | 7 | Session: UI-invoked commands, undo events, document lifecycle. |
-| `tests/unit/test_step.py` | 16 | STEP import through the worker process (headless). |
+| `tests/unit/test_step.py` | 17 | STEP import through the worker process (headless). |
 | `tests/unit/test_thumbnail.py` | 3 | Thumbnail plumbing without a viewer: the placeholder is written, a given PNG is stored as is, and ``read_thumbnail`` gets it back. |
 | `tests/unit/test_tool_subtypes.py` | 1 | API 1.9 ``register_tool_subtype`` (Phase 2 chunk 4 item 8): the sketch plugin puts its rectangles and circles in groups through the public API, an add-on's tool joins a group in its order and leaves with its plugin, and a call without a group is refused. |
 | `tests/unit/test_undo.py` | 7 | (no docstring) |
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 
-849 test functions in 130 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+850 test functions in 130 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

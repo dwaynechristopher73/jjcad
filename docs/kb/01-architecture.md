@@ -84,7 +84,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/kernel/meshes.py` | 55 | Triangle meshes (no UI). |
 | `jjcad/kernel/shapes.py` | 86 | Primitive and modifying operations, each returning the shape plus the OCCT history needed for stable naming. |
 | `jjcad/kernel/step.py` | 115 | STEP reading (no UI, no subprocess logic here). |
-| `jjcad/kernel/step_worker.py` | 86 | The STEP import worker: a separate process that reads and validates a STEP file and writes the result to a directory, so a crash in OCCT's reader or checker takes down the worker, never the app (rule 10). |
+| `jjcad/kernel/step_worker.py` | 99 | The STEP import worker: a separate process that reads and validates a STEP file and writes the result to a directory, so a crash in OCCT's reader or checker takes down the worker, never the app (rule 10). |
 | `jjcad/kernel/text.py` | 216 | Text outlines from the system fonts through OCCT (Phase 2 chunk 4 item 4; no Qt, no ``core`` imports). |
 | `jjcad/kernel/topo.py` | 112 | Topology helpers over OCP: sub-shape enumeration, adjacency, identity. |
 | `jjcad/kernel/validate.py` | 53 | Shape validation and healing. |
@@ -152,7 +152,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-121 modules, 34508 lines.
+121 modules, 34521 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

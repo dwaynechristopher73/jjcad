@@ -36,6 +36,19 @@ def _fault(kind: str) -> None:
         # crash: SIGABRT on POSIX, exit status 3 on Windows. (A ctypes read
         # of address 0 is not a crash on Windows: ctypes catches the access
         # violation and raises OSError.)
+        if sys.platform == "win32":
+            # A deliberate test crash declares itself: with SEM_NOGPFAULTERRORBOX in the
+            # process error mode and the CRT's report-fault step off, Windows Error
+            # Reporting writes no dump of it. The Actions run's pytest step clears the
+            # error mode so a real crash does leave a dump (chunk 5 decision 34; run 275's
+            # crash-dumps-windows artifact held this worker's two aborts, 269 MB).
+            import ctypes
+
+            ctypes.windll.kernel32.SetErrorMode(0x0002)
+            try:
+                ctypes.cdll.ucrtbase._set_abort_behavior(0, 0x2)  # _CALL_REPORTFAULT off
+            except (AttributeError, OSError):
+                pass
         os.abort()
     elif kind == "hang":
         while True:

@@ -124,6 +124,31 @@ def test_worker_crash_is_reported_not_propagated(box_step, monkeypatch):
     assert "application was not affected" in str(info.value)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the process error mode is a Windows setting")
+def test_the_deliberate_crash_hides_itself_from_windows_error_reporting(monkeypatch):
+    """The Actions run's pytest step clears the process error mode so a real crash leaves a dump (chunk 5 decision 34);
+    the worker's forced crash sets SEM_NOGPFAULTERRORBOX first, so it leaves none (run 275's artifact held two)."""
+    import ctypes
+
+    from jjcad.kernel import step_worker
+
+    kernel32 = ctypes.windll.kernel32
+    before = kernel32.GetErrorMode()
+    try:
+        kernel32.SetErrorMode(before & ~0x0002)
+        assert not kernel32.GetErrorMode() & 0x0002
+
+        def abort():
+            raise SystemExit(3)
+
+        monkeypatch.setattr(step_worker.os, "abort", abort)
+        with pytest.raises(SystemExit):
+            step_worker._fault("crash")
+        assert kernel32.GetErrorMode() & 0x0002
+    finally:
+        kernel32.SetErrorMode(before)
+
+
 def test_worker_hang_hits_the_time_limit(box_step, monkeypatch):
     monkeypatch.setenv("JJCAD_STEP_WORKER_FAULT", "hang")
     started = time.perf_counter()
