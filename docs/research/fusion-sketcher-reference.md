@@ -266,6 +266,7 @@ General pattern: Trim, Extend and Break are hover-preview, click-commit, stay ac
 - Result: offset curves + an offset distance dimension + an **offset constraint badge** linking copy to source. Delete the badge to detach completely; delete only the dimension to keep the link but free the distance; right-click the badge → Add Offset Dimension to restore it. Edit by double-clicking the dimension.
 - One connected chain per command; separate loops need separate commands. Chain selection breaks across linked projected curves (untick Projection Link). Near an ellipse's axes the result is a true ellipse, elsewhere an equidistant oval. Offsetting construction geometry: UNCONFIRMED.
 - Built 2026-10-24 (chunk 5 item 5, as the register's expectations say): a construction chain offsets to a construction copy (U21); an ellipse's or a spline's copy is a fit-point spline through equidistant points (U41). The one case JJ CAD refuses with a message where this section names no exception: an outward offset of a convex corner between a spline (or an elliptical arc) and a neighbour, since a spline has no extension for the corner to meet on (backlog P25, open to the Phase 2 close-out audit). Where this section is silent JJ CAD built: the dimension between the first source's middle and its copy, the badge midway between the chains, a chain stopped at a branch (STATUS.md, chunk 5, "Session 2c hand-off", (t) to (z)).
+- 2026-10-25 (chunk 5 decisions 16 and 17): the spline corner stays refused with its message until the Phase 2 close-out audit researches Fusion's corner rule, since this section names none (P25); the three built behaviours this section is silent on are register rows U52 (an ellipse's or a spline's copy follows its source exactly and cannot be dragged on its own), U53 (a chain stops at a branch and at a free end) and U54 (where the dimension and the badge sit).
 
 ### 6.6 Sketch Scale
 
@@ -540,6 +541,9 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U49 | A click while a fillet pair is pending (added 2026-10-24, chunk 5 decision 13; section 6.1) | a click that is not on the radius grip does nothing; Enter makes the fillet, Esc drops it |
 | U50 | Where the fillet's radius dimension text sits (added 2026-10-24, chunk 5 decision 13; section 6.1) | just outside the arc, on the line from the centre through the arc's middle |
 | U51 | Fillet on a fixed curve (added 2026-10-24, chunk 5 decision 14; section 6.1; Fusion's Fix "locks the geometry in place", no source on Fillet itself) | refused with a plain message, nothing changed (one rule with Extend's, U45) |
+| U52 | An ellipse's or a spline's offset copy (added 2026-10-25, chunk 5 decision 17; section 6.5) | it follows its source exactly and cannot be dragged on its own |
+| U53 | Where an offset chain stops (added 2026-10-25, chunk 5 decision 17; section 6.5 says only "whole connected chain auto-selected") | at a branch (three curve ends in one joint) and at a free end; a circle, an ellipse or a closed spline is a chain of one |
+| U54 | Where the offset dimension and the offset badge sit (added 2026-10-25, chunk 5 decision 17; section 6.5 gives neither) | the dimension runs between the first measurable source's middle and its copy, its text on that line; the badge midway between the chains at the chain's middle source (a quarter along a lone curve) |
 
 ---
 
