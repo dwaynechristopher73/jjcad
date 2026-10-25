@@ -1,0 +1,106 @@
+{
+ "name": "168_circular_6_of_a_circle_about_the_origin_adds_no_freedom",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    30.0,
+    0.0
+   ],
+   "radius": 5.0
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    15.000000000000004,
+    25.980762113533157
+   ],
+   "radius": 5.0
+  },
+  {
+   "id": "C3",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    -14.999999999999993,
+    25.98076211353316
+   ],
+   "radius": 5.0
+  },
+  {
+   "id": "C4",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    -30.0,
+    3.67394039744206e-15
+   ],
+   "radius": 5.0
+  },
+  {
+   "id": "C5",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    -15.000000000000014,
+    -25.980762113533153
+   ],
+   "radius": 5.0
+  },
+  {
+   "id": "C6",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    14.99999999999998,
+    -25.98076211353317
+   ],
+   "radius": 5.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "pattern",
+   "refs": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6",
+    "origin"
+   ],
+   "params": {
+    "kind": "circular",
+    "center": "origin",
+    "spacing": "full",
+    "quantity": 6,
+    "angle": 1.5707963267948966,
+    "suppressed": [],
+    "seeds": 1,
+    "instances": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 3,
+  "points": {
+   "C4.center": [
+    -30.0,
+    0.0
+   ]
+  }
+ }
+}

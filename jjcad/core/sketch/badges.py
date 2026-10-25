@@ -48,9 +48,10 @@ BADGE_OF = {
     "polygon": "polygon", "slot_arc": "slot", "ellipse_major": "coincident", "ellipse_minor": "coincident",
     "curvature": "curvature",
     "offset": "offset",  # chunk 5 item 5: two parallel strokes with a tie, midway between the chains (6.5)
+    "pattern": "pattern",  # chunk 5 item 7: a grid of dots beside the seed, or dots on a ring at the centre (``pattern_circular``; 7, U63)
 }
-# every pictogram the painter draws: the badges, plus the padlock Fix shows at the cursor (9.1)
-BADGE_NAMES = frozenset(name for name in BADGE_OF.values() if name) | {"fix"}
+# every pictogram the painter draws: the badges, plus the padlock Fix shows at the cursor (9.1) and the circular pattern's ring
+BADGE_NAMES = frozenset(name for name in BADGE_OF.values() if name) | {"fix", "pattern_circular"}
 
 
 def tool_pictogram(constraint_type: str) -> str:
@@ -218,6 +219,15 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
             except SketchError:
                 continue  # a link with no copy left shows nothing
             place(constraint.id, badge, constraint.id, at, direction)
+        elif kind == "pattern":  # one badge beside the seed (rectangular) or at the centre point (circular): decision 31, U63
+            from jjcad.core.sketch.pattern import badge_anchor as pattern_anchor
+
+            try:
+                at, direction = pattern_anchor(sketch, constraint)
+            except SketchError:
+                continue  # a pattern with no seed left shows nothing
+            circular = constraint.params.get("kind") == "circular"
+            place(constraint.id, "pattern_circular" if circular else badge, constraint.id, at, direction)
         elif kind == "slot_arc":  # one badge for the curved slot's composite, on its path arc
             at, direction = _curve_anchor(sketch, refs[0])
             place(constraint.id, badge, refs[0], at, direction)

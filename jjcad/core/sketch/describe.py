@@ -40,6 +40,8 @@ TYPE_NAMES = {
     "polygon": "Polygon", "slot_arc": "Slot", "ellipse_major": "Major axis", "ellipse_minor": "Minor axis",
     # chunk 5 item 5: the offset link (core.sketch.offset)
     "offset": "Offset",
+    # chunk 5 item 7: the pattern composite (core.sketch.pattern)
+    "pattern": "Pattern",
 }
 ROLE_NAMES = {"start": "start", "end": "end", "center": "centre"}
 ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
@@ -144,6 +146,15 @@ def _where(namer: Namer, type_name: str, refs: Sequence[str]) -> str:
         return f"putting {namer.ref(a)} at the middle of {namer.ref(b)}"
     if type_name == "offset" and refs:
         return f"between {namer.entity(refs[0])} and its offset copy"
+    if type_name == "pattern" and refs:
+        constraint = next((c for c in sketch.constraints.values() if c.type == "pattern" and c.refs == list(refs)), None)
+        if constraint is not None:
+            from jjcad.core.sketch.pattern import members
+
+            seeds, copies, _extras = members(constraint)
+            kind = "circular" if constraint.params.get("kind") == "circular" else "rectangular"
+            return f"({kind}) tying {len(copies)} cop{'ies' if len(copies) != 1 else 'y'} to {namer.refs(seeds)}"
+        return f"on {namer.refs(refs)}"
     if type_name == "symmetric" and len(refs) == 3:
         return f"mirroring {namer.ref(refs[0])} and {namer.ref(refs[1])} about {namer.ref(refs[2])}"
     if len(refs) == 2:

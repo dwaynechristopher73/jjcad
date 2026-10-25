@@ -702,6 +702,20 @@ class SketchPainter:
             painter.drawLine(QPointF(cx, cy - s * 0.55), QPointF(cx, cy + s * 0.55))
         elif badge == "slot":  # a slot outline (departure 21)
             painter.drawRoundedRect(QRectF(cx - s, cy - s * 0.5, 2 * s, s), s * 0.5, s * 0.5)
+        elif badge == "pattern":  # a 2 x 2 grid of dots beside the seed (chunk 5 item 7, reference 7)
+            painter.setBrush(colour)
+            for dx in (-0.55, 0.55):
+                for dy in (-0.55, 0.55):
+                    painter.drawEllipse(QPointF(cx + s * dx, cy + s * dy), s * 0.3, s * 0.3)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+        elif badge == "pattern_circular":  # three dots on a ring about a centre dot, at the centre point (chunk 5 item 7)
+            painter.drawEllipse(centre, s * 0.9, s * 0.9)
+            painter.setBrush(colour)
+            painter.drawEllipse(centre, s * 0.2, s * 0.2)
+            for k in range(3):
+                a = -math.pi / 2 + k * 2 * math.pi / 3
+                painter.drawEllipse(QPointF(cx + s * 0.9 * math.cos(a), cy + s * 0.9 * math.sin(a)), s * 0.28, s * 0.28)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
         else:
             painter.drawRect(QRectF(cx - s, cy - s, 2 * s, 2 * s))
         painter.setBrush(Qt.BrushStyle.NoBrush)

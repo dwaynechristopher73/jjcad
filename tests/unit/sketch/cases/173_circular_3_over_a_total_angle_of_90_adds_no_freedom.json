@@ -1,0 +1,74 @@
+{
+ "name": "173_circular_3_over_a_total_angle_of_90_adds_no_freedom",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    30.0,
+    0.0
+   ],
+   "radius": 5.0
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    21.213203435596427,
+    21.213203435596427
+   ],
+   "radius": 5.0
+  },
+  {
+   "id": "C3",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    1.83697019872103e-15,
+    30.0
+   ],
+   "radius": 5.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "pattern",
+   "refs": [
+    "C1",
+    "C2",
+    "C3",
+    "origin"
+   ],
+   "params": {
+    "kind": "circular",
+    "center": "origin",
+    "spacing": "angle",
+    "quantity": 3,
+    "angle": 1.5707963267948966,
+    "suppressed": [],
+    "seeds": 1,
+    "instances": [
+     1,
+     2
+    ]
+   }
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 3,
+  "points": {
+   "C2.center": [
+    21.213203435596427,
+    21.213203435596427
+   ],
+   "C3.center": [
+    0.0,
+    30.0
+   ]
+  }
+ }
+}

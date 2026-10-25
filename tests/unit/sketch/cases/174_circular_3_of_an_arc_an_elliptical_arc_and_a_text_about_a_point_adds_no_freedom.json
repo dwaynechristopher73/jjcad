@@ -1,0 +1,205 @@
+{
+ "name": "174_circular_3_of_an_arc_an_elliptical_arc_and_a_text_about_a_point_adds_no_freedom",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    30.0,
+    0.0
+   ],
+   "radius": 5.0,
+   "start_angle": 0.3,
+   "end_angle": 2.0
+  },
+  {
+   "id": "EA1",
+   "type": "ellipse_arc",
+   "linetype": "normal",
+   "center": [
+    30.0,
+    20.0
+   ],
+   "major": 6.0,
+   "minor": 3.0,
+   "angle": 0.2,
+   "start_param": 0.1,
+   "end_param": 2.0
+  },
+  {
+   "id": "T1",
+   "type": "text",
+   "linetype": "normal",
+   "corner": [
+    40.0,
+    0.0
+   ],
+   "opposite": [
+    50.0,
+    4.0
+   ],
+   "string": "JJ",
+   "settings": {
+    "font": "Arial",
+    "height": 5.0,
+    "bold": false,
+    "italic": false,
+    "spacing": 0.0,
+    "flip_h": false,
+    "flip_v": false,
+    "h_align": "left",
+    "v_align": "bottom",
+    "angle": 0.0
+   }
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "linetype": "construction",
+   "at": [
+    2.0,
+    1.0
+   ]
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    -11.133974596215555,
+    25.74871130596428
+   ],
+   "radius": 5.0,
+   "start_angle": 2.394395102393195,
+   "end_angle": 4.094395102393195
+  },
+  {
+   "id": "EA2",
+   "type": "ellipse_arc",
+   "linetype": "normal",
+   "center": [
+    -28.454482671904326,
+    15.748711305964285
+   ],
+   "major": 6.0,
+   "minor": 3.0,
+   "angle": 2.2943951023931954,
+   "start_param": 0.1,
+   "end_param": 2.0
+  },
+  {
+   "id": "T2",
+   "type": "text",
+   "linetype": "normal",
+   "corner": [
+    -16.133974596215555,
+    34.408965343808674
+   ],
+   "opposite": [
+    -24.598076211353305,
+    41.06921938165306
+   ],
+   "string": "JJ",
+   "settings": {
+    "font": "Arial",
+    "height": 5.0,
+    "bold": false,
+    "italic": false,
+    "spacing": 0.0,
+    "flip_h": false,
+    "flip_v": false,
+    "h_align": "left",
+    "v_align": "bottom",
+    "angle": 2.0943951023931953
+   }
+  },
+  {
+   "id": "A3",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    -12.866025403784452,
+    -22.748711305964274
+   ],
+   "radius": 5.0,
+   "start_angle": -1.7943951023931959,
+   "end_angle": -0.0943951023931957
+  },
+  {
+   "id": "EA3",
+   "type": "ellipse_arc",
+   "linetype": "normal",
+   "center": [
+    4.454482671904319,
+    -32.748711305964285
+   ],
+   "major": 6.0,
+   "minor": 3.0,
+   "angle": -1.8943951023931955,
+   "start_param": 0.1,
+   "end_param": 2.0
+  },
+  {
+   "id": "T3",
+   "type": "text",
+   "linetype": "normal",
+   "corner": [
+    -17.866025403784455,
+    -31.408965343808664
+   ],
+   "opposite": [
+    -19.401923788646705,
+    -42.06921938165305
+   ],
+   "string": "JJ",
+   "settings": {
+    "font": "Arial",
+    "height": 5.0,
+    "bold": false,
+    "italic": false,
+    "spacing": 0.0,
+    "flip_h": false,
+    "flip_v": false,
+    "h_align": "left",
+    "v_align": "bottom",
+    "angle": -2.0943951023931957
+   }
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "pattern",
+   "refs": [
+    "A1",
+    "EA1",
+    "T1",
+    "A2",
+    "EA2",
+    "T2",
+    "A3",
+    "EA3",
+    "T3",
+    "P1"
+   ],
+   "params": {
+    "kind": "circular",
+    "center": "P1",
+    "spacing": "full",
+    "quantity": 3,
+    "angle": 1.5707963267948966,
+    "suppressed": [],
+    "seeds": 3,
+    "instances": [
+     1,
+     2
+    ]
+   }
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 18
+ }
+}

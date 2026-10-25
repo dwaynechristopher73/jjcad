@@ -1,0 +1,257 @@
+{
+ "name": "175_rectangular_2x2_of_an_ellipse_a_bspline_and_a_point_adds_no_freedom",
+ "entities": [
+  {
+   "id": "E1",
+   "type": "ellipse",
+   "linetype": "normal",
+   "center": [
+    30.0,
+    20.0
+   ],
+   "major": 6.0,
+   "minor": 3.0,
+   "angle": 0.2
+  },
+  {
+   "id": "B1",
+   "type": "bspline",
+   "linetype": "normal",
+   "poles": [
+    [
+     20.0,
+     0.0
+    ],
+    [
+     23.0,
+     4.0
+    ],
+    [
+     28.0,
+     1.0
+    ]
+   ],
+   "knots": [
+    0.0,
+    1.0
+   ],
+   "mults": [
+    3,
+    3
+   ],
+   "degree": 2
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "linetype": "construction",
+   "at": [
+    2.0,
+    1.0
+   ]
+  },
+  {
+   "id": "E2",
+   "type": "ellipse",
+   "linetype": "normal",
+   "center": [
+    50.0,
+    20.0
+   ],
+   "major": 6.0,
+   "minor": 3.0,
+   "angle": 0.2
+  },
+  {
+   "id": "B2",
+   "type": "bspline",
+   "linetype": "normal",
+   "poles": [
+    [
+     40.0,
+     0.0
+    ],
+    [
+     43.0,
+     4.0
+    ],
+    [
+     48.0,
+     1.0
+    ]
+   ],
+   "knots": [
+    0.0,
+    1.0
+   ],
+   "mults": [
+    3,
+    3
+   ],
+   "degree": 2
+  },
+  {
+   "id": "P2",
+   "type": "point",
+   "linetype": "construction",
+   "at": [
+    22.0,
+    1.0
+   ]
+  },
+  {
+   "id": "E3",
+   "type": "ellipse",
+   "linetype": "normal",
+   "center": [
+    30.0,
+    35.0
+   ],
+   "major": 6.0,
+   "minor": 3.0,
+   "angle": 0.2
+  },
+  {
+   "id": "B3",
+   "type": "bspline",
+   "linetype": "normal",
+   "poles": [
+    [
+     20.0,
+     15.0
+    ],
+    [
+     23.0,
+     19.0
+    ],
+    [
+     28.0,
+     16.0
+    ]
+   ],
+   "knots": [
+    0.0,
+    1.0
+   ],
+   "mults": [
+    3,
+    3
+   ],
+   "degree": 2
+  },
+  {
+   "id": "P3",
+   "type": "point",
+   "linetype": "construction",
+   "at": [
+    2.0,
+    16.0
+   ]
+  },
+  {
+   "id": "E4",
+   "type": "ellipse",
+   "linetype": "normal",
+   "center": [
+    50.0,
+    35.0
+   ],
+   "major": 6.0,
+   "minor": 3.0,
+   "angle": 0.2
+  },
+  {
+   "id": "B4",
+   "type": "bspline",
+   "linetype": "normal",
+   "poles": [
+    [
+     40.0,
+     15.0
+    ],
+    [
+     43.0,
+     19.0
+    ],
+    [
+     48.0,
+     16.0
+    ]
+   ],
+   "knots": [
+    0.0,
+    1.0
+   ],
+   "mults": [
+    3,
+    3
+   ],
+   "degree": 2
+  },
+  {
+   "id": "P4",
+   "type": "point",
+   "linetype": "construction",
+   "at": [
+    22.0,
+    16.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "pattern",
+   "refs": [
+    "E1",
+    "B1",
+    "P1",
+    "E2",
+    "B2",
+    "P2",
+    "E3",
+    "B3",
+    "P3",
+    "E4",
+    "B4",
+    "P4"
+   ],
+   "params": {
+    "kind": "rectangular",
+    "distance_type": "spacing",
+    "direction1": {
+     "line": null,
+     "quantity": 2,
+     "distance": 20.0,
+     "symmetric": false
+    },
+    "direction2": {
+     "line": null,
+     "quantity": 2,
+     "distance": 15.0,
+     "symmetric": false
+    },
+    "suppressed": [],
+    "seeds": 3,
+    "instances": [
+     [
+      1,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   }
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 13
+ }
+}

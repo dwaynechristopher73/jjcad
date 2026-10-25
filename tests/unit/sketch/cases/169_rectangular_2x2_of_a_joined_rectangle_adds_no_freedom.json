@@ -1,0 +1,429 @@
+{
+ "name": "169_rectangular_2x2_of_a_joined_rectangle_adds_no_freedom",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    8.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    8.0,
+    0.0
+   ],
+   "end": [
+    8.0,
+    6.0
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    8.0,
+    6.0
+   ],
+   "end": [
+    0.0,
+    6.0
+   ]
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    6.0
+   ],
+   "end": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L5",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    20.0,
+    0.0
+   ],
+   "end": [
+    28.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L6",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    28.0,
+    0.0
+   ],
+   "end": [
+    28.0,
+    6.0
+   ]
+  },
+  {
+   "id": "L7",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    28.0,
+    6.0
+   ],
+   "end": [
+    20.0,
+    6.0
+   ]
+  },
+  {
+   "id": "L8",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    20.0,
+    6.0
+   ],
+   "end": [
+    20.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L9",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    15.0
+   ],
+   "end": [
+    8.0,
+    15.0
+   ]
+  },
+  {
+   "id": "L10",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    8.0,
+    15.0
+   ],
+   "end": [
+    8.0,
+    21.0
+   ]
+  },
+  {
+   "id": "L11",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    8.0,
+    21.0
+   ],
+   "end": [
+    0.0,
+    21.0
+   ]
+  },
+  {
+   "id": "L12",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    21.0
+   ],
+   "end": [
+    0.0,
+    15.0
+   ]
+  },
+  {
+   "id": "L13",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    20.0,
+    15.0
+   ],
+   "end": [
+    28.0,
+    15.0
+   ]
+  },
+  {
+   "id": "L14",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    28.0,
+    15.0
+   ],
+   "end": [
+    28.0,
+    21.0
+   ]
+  },
+  {
+   "id": "L15",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    28.0,
+    21.0
+   ],
+   "end": [
+    20.0,
+    21.0
+   ]
+  },
+  {
+   "id": "L16",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    20.0,
+    21.0
+   ],
+   "end": [
+    20.0,
+    15.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "L4.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "L4.end",
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "horizontal",
+   "refs": [
+    "L1"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "vertical",
+   "refs": [
+    "L2"
+   ]
+  },
+  {
+   "id": "K7",
+   "type": "horizontal",
+   "refs": [
+    "L3"
+   ]
+  },
+  {
+   "id": "K8",
+   "type": "vertical",
+   "refs": [
+    "L4"
+   ]
+  },
+  {
+   "id": "K9",
+   "type": "coincident",
+   "refs": [
+    "L5.end",
+    "L6.start"
+   ]
+  },
+  {
+   "id": "K10",
+   "type": "coincident",
+   "refs": [
+    "L6.end",
+    "L7.start"
+   ]
+  },
+  {
+   "id": "K11",
+   "type": "coincident",
+   "refs": [
+    "L7.end",
+    "L8.start"
+   ]
+  },
+  {
+   "id": "K12",
+   "type": "coincident",
+   "refs": [
+    "L8.end",
+    "L5.start"
+   ]
+  },
+  {
+   "id": "K13",
+   "type": "coincident",
+   "refs": [
+    "L9.end",
+    "L10.start"
+   ]
+  },
+  {
+   "id": "K14",
+   "type": "coincident",
+   "refs": [
+    "L10.end",
+    "L11.start"
+   ]
+  },
+  {
+   "id": "K15",
+   "type": "coincident",
+   "refs": [
+    "L11.end",
+    "L12.start"
+   ]
+  },
+  {
+   "id": "K16",
+   "type": "coincident",
+   "refs": [
+    "L12.end",
+    "L9.start"
+   ]
+  },
+  {
+   "id": "K17",
+   "type": "coincident",
+   "refs": [
+    "L13.end",
+    "L14.start"
+   ]
+  },
+  {
+   "id": "K18",
+   "type": "coincident",
+   "refs": [
+    "L14.end",
+    "L15.start"
+   ]
+  },
+  {
+   "id": "K19",
+   "type": "coincident",
+   "refs": [
+    "L15.end",
+    "L16.start"
+   ]
+  },
+  {
+   "id": "K20",
+   "type": "coincident",
+   "refs": [
+    "L16.end",
+    "L13.start"
+   ]
+  },
+  {
+   "id": "K21",
+   "type": "pattern",
+   "refs": [
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "L5",
+    "L6",
+    "L7",
+    "L8",
+    "L9",
+    "L10",
+    "L11",
+    "L12",
+    "L13",
+    "L14",
+    "L15",
+    "L16"
+   ],
+   "params": {
+    "kind": "rectangular",
+    "distance_type": "spacing",
+    "direction1": {
+     "line": null,
+     "quantity": 2,
+     "distance": 20.0,
+     "symmetric": false
+    },
+    "direction2": {
+     "line": null,
+     "quantity": 2,
+     "distance": 15.0,
+     "symmetric": false
+    },
+    "suppressed": [],
+    "seeds": 4,
+    "instances": [
+     [
+      1,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   }
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 4
+ }
+}

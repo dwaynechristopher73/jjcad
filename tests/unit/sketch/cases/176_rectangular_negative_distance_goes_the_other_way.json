@@ -1,0 +1,88 @@
+{
+ "name": "176_rectangular_negative_distance_goes_the_other_way",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    10.0,
+    5.0
+   ],
+   "radius": 4.0
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    -10.0,
+    5.0
+   ],
+   "radius": 4.0
+  },
+  {
+   "id": "C3",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    -30.0,
+    5.0
+   ],
+   "radius": 4.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "pattern",
+   "refs": [
+    "C1",
+    "C2",
+    "C3"
+   ],
+   "params": {
+    "kind": "rectangular",
+    "distance_type": "spacing",
+    "direction1": {
+     "line": null,
+     "quantity": 3,
+     "distance": -20.0,
+     "symmetric": false
+    },
+    "direction2": {
+     "line": null,
+     "quantity": 1,
+     "distance": 0.0,
+     "symmetric": false
+    },
+    "suppressed": [],
+    "seeds": 1,
+    "instances": [
+     [
+      1,
+      0
+     ],
+     [
+      2,
+      0
+     ]
+    ]
+   }
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 3,
+  "points": {
+   "C2.center": [
+    -10.0,
+    5.0
+   ],
+   "C3.center": [
+    -30.0,
+    5.0
+   ]
+  }
+ }
+}

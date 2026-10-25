@@ -1,0 +1,129 @@
+{
+ "name": "167_rectangular_3x2_of_a_circle_adds_no_freedom",
+ "entities": [
+  {
+   "id": "C1",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    10.0,
+    5.0
+   ],
+   "radius": 4.0
+  },
+  {
+   "id": "C2",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    30.0,
+    5.0
+   ],
+   "radius": 4.0
+  },
+  {
+   "id": "C3",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    50.0,
+    5.0
+   ],
+   "radius": 4.0
+  },
+  {
+   "id": "C4",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    10.0,
+    20.0
+   ],
+   "radius": 4.0
+  },
+  {
+   "id": "C5",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    30.0,
+    20.0
+   ],
+   "radius": 4.0
+  },
+  {
+   "id": "C6",
+   "type": "circle",
+   "linetype": "normal",
+   "center": [
+    50.0,
+    20.0
+   ],
+   "radius": 4.0
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "pattern",
+   "refs": [
+    "C1",
+    "C2",
+    "C3",
+    "C4",
+    "C5",
+    "C6"
+   ],
+   "params": {
+    "kind": "rectangular",
+    "distance_type": "spacing",
+    "direction1": {
+     "line": null,
+     "quantity": 3,
+     "distance": 20.0,
+     "symmetric": false
+    },
+    "direction2": {
+     "line": null,
+     "quantity": 2,
+     "distance": 15.0,
+     "symmetric": false
+    },
+    "suppressed": [],
+    "seeds": 1,
+    "instances": [
+     [
+      1,
+      0
+     ],
+     [
+      2,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      1
+     ]
+    ]
+   }
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 3,
+  "points": {
+   "C6.center": [
+    50.0,
+    20.0
+   ]
+  }
+ }
+}

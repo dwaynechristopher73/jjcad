@@ -112,6 +112,8 @@ class PlaneGCSBackend:
         self._constant_params: set[int] = set()  # parameters held as constants (fixed geometry nothing else refers to)
         self._mirror_pairs: list[tuple[str, str, str]] = []  # (point, its mirror image, axis) for every Symmetry (chunk 5 item 6)
         self._mirror_joints_checked = False
+        self._pattern_pairs: list[tuple[str, str]] = []  # (a copy's point, the seed point it copies) for every pattern (chunk 5 item 7)
+        self._pattern_joints_checked = False
         self.constant_entities: list[str] = []
         self._constants_held = False
         self._last_dof: int = 0
@@ -727,6 +729,230 @@ class PlaneGCSBackend:
         """An offset link's shared distance as solved (``core.sketch.offset.after_solve``)."""
         return float(self._sketch.get_param(self._offsets[constraint_id]))
 
+    # -- the pattern composite (chunk 5 item 7; core.sketch.pattern; spike J) ------------------------------------
+    def _tie_points(self, entity_id: str) -> list[tuple[str, int, tuple[int, int]]]:
+        """The points a copy's tie covers, as (key, point id, (x, y) params): an entity's point references, an
+        ellipse's focus, and a spline's or a B-spline's poles alone (pole for pole, as Mirror's form: the fit
+        points, the curve's own start and end and a B-spline's ends follow the poles by the entity's own
+        equations, and tying them too named the tie redundant). An arc's or an elliptical arc's ends follow its
+        centre, radius and angles by its own rules, so they are left alone too."""
+        kind = self._curves[entity_id][0]
+        if kind == "point":
+            refs = [entity_id]
+        elif kind == "line":
+            refs = [f"{entity_id}.start", f"{entity_id}.end"]
+        elif kind in ("circle", "arc", "ellipse", "ellipse_arc"):
+            refs = [f"{entity_id}.center"]
+        elif kind in ("spline", "bspline"):
+            refs = []
+        else:
+            refs = list(self._point_sets.get(entity_id, []))
+        out = [(ref, self._points[ref], self._point_params[ref]) for ref in refs]
+        if kind in ("ellipse", "ellipse_arc"):
+            focus = self._ellipses[entity_id]["focus"]
+            out.append((f"{entity_id}#focus", focus, tuple(self._sketch.solver.get_point_param_ids(focus))))
+        if kind in ("spline", "bspline"):
+            for i, pid in enumerate(self._splines[entity_id]["poles"]):
+                out.append((f"{entity_id}.pole{i}", pid, tuple(self._sketch.solver.get_point_param_ids(pid))))
+        return out
+
+    def _tie_scalars(self, entity_id: str) -> list[tuple[str, int]]:
+        """(what, param) for an entity's parameters that are not points: ``length`` for a radius (equal in every
+        copy), ``angle`` for an arc's absolute angles (turned with a circular copy), ``param`` for an elliptical
+        arc's parameters (measured from its own axis, so equal)."""
+        kind = self._curves[entity_id][0]
+        p = self._params[entity_id]
+        if kind == "circle":
+            return [("length", p[2])]
+        if kind == "arc":
+            return [("length", p[2]), ("angle", p[3]), ("angle", p[4])]
+        if kind == "ellipse":
+            return [("length", p[4])]
+        if kind == "ellipse_arc":
+            return [("length", p[4]), ("param", p[5]), ("param", p[6])]
+        return []
+
+    def _c_pattern(self, cid, refs, value, driving) -> list[int]:
+        """[seeds..., copies..., the direction lines or the centre] with ``params`` ``kind``, ``seeds`` (how many
+        come first), ``instances`` (each copy instance's index) and the settings (``core.sketch.pattern``). Every
+        parameter of each copy is tied to its seed's by the pattern's own fixed steps (decision 19: a pattern adds
+        no freedom), spike J's form: a rectangular copy's points by ``difference`` relations along the sketch axes,
+        or, along a picked direction line, by a leg of fixed length at the line's angle (``p2p_angle`` on the line
+        and on the leg, their difference fixed; with Direction 1 picked and no Direction 2 line, Direction 2 is a
+        quarter turn on, decision 26); a circular copy's points at the seed point's distance from the centre
+        (one shared parameter per seed point) and its angle one fixed turn on. Radii and an elliptical arc's
+        parameters are equal; an arc's absolute angles turn with a circular copy. One point per joint: a point
+        the instance's own joints already hold is not tied again (spike J: every point tied named 32 equations
+        redundant on a 3 x 2 pattern of a rectangle). A seed point joined to its copy's point by a coincident (a
+        point on the circular centre, decision 29) is held by that joint, not tied."""
+        from jjcad.core.sketch.pattern import angle_step, step_of
+
+        p = self._constraint_params.get(cid, {})
+        kind = p.get("kind")
+        n = int(p.get("seeds", 0))
+        instances = list(p.get("instances", []))
+        seeds = refs[:n]
+        copies = [refs[n + k * n:n + (k + 1) * n] for k in range(len(instances))]
+        if kind not in ("rectangular", "circular") or not seeds or any(len(c) != n for c in copies):
+            raise SolverError(f"{cid}: a pattern's params do not match its references")
+        for eid in refs[:n + n * len(instances)]:
+            self._curve(eid)
+        s = self._sketch
+        zero = self._zero()
+        joined = set()
+        for _jcid, type_, jrefs, _v, _d in self._constraints:
+            if type_ == "coincident" and len(jrefs) == 2 and all(self._is_point(r) for r in jrefs):
+                joined.add((jrefs[0], jrefs[1]))
+                joined.add((jrefs[1], jrefs[0]))
+        tags: list[int] = []
+        for instance in copies:  # every copy point and the seed point it copies (``_clear_pattern_joints`` reads them)
+            for seed, copy in zip(seeds, instance):
+                for role in self._roles_of(seed):
+                    self._pattern_pairs.append((f"{copy}.{role}" if role else copy, f"{seed}.{role}" if role else seed))
+        if kind == "rectangular":
+            d1, d2 = p["direction1"], p["direction2"]
+            s1 = step_of(float(d1["distance"]), int(d1["quantity"]), p.get("distance_type", "extent"))
+            s2 = step_of(float(d2["distance"]), int(d2["quantity"]), p.get("distance_type", "extent"))
+            lines = [d.get("line") for d in (d1, d2)]
+            phi: dict[int, int] = {}  # direction -> the angle parameter of its line
+            for which, line in enumerate(lines):
+                if line:
+                    (x0, y0), (x1, y1) = self.point(f"{line}.start"), self.point(f"{line}.end")
+                    phi[which] = s.add_param(math.atan2(y1 - y0, x1 - x0))
+                    self._internal_params.append(phi[which])
+                    tags.append(s.p2p_angle(self._point_id(f"{line}.start"), self._point_id(f"{line}.end"), phi[which], driving=driving))
+            if lines[0] and not lines[1]:
+                phi[1] = phi[0]  # Direction 2 perpendicular to the picked Direction 1 (decision 26)
+            u1 = self._unit_of(lines[0]) if lines[0] else (1.0, 0.0)
+            u2 = self._unit_of(lines[1]) if lines[1] else ((-u1[1], u1[0]) if lines[0] else (0.0, 1.0))
+            for index, instance in zip(instances, copies):
+                i, j = int(index[0]), int(index[1])
+                legs = [(amount, which, u) for amount, which, u in ((i * s1, 0, u1), (j * s2, 1, u2)) if abs(amount) > 1e-12]
+                for seed, copy in zip(seeds, instance):
+                    for (sref, spid, sparams), (cref, cpid, cparams) in zip(self._tie_points(seed), self._tie_points(copy)):
+                        if (sref, cref) in joined:
+                            continue
+                        tags += self._translate_legs(spid, sparams, cpid, cparams, legs, phi, zero, driving)
+                    for (what, sp), (_w, cp) in zip(self._tie_scalars(seed), self._tie_scalars(copy)):
+                        tags.append(s.difference(sp, cp, zero, driving=driving))
+            return tags
+        centre_ref = p["center"]
+        centre = self._point_id(centre_ref)
+        cx, cy = self.point(centre_ref)
+        step = angle_step(p)
+        polar: dict[str, tuple[int, int]] = {}  # a seed point -> its (distance, angle) parameters about the centre
+        for index, instance in zip(instances, copies):
+            theta = int(index) * step
+            theta_param = self._constant(theta)
+            for seed, copy in zip(seeds, instance):
+                for (sref, spid, sparams), (cref, cpid, cparams) in zip(self._tie_points(seed), self._tie_points(copy)):
+                    if (sref, cref) in joined:
+                        continue
+                    sx, sy = s.get_point(spid)
+                    if math.hypot(sx - cx, sy - cy) <= 1e-9:  # on the centre with its joint deleted: held together
+                        tags.append(s.coincident(spid, cpid, driving=driving))
+                        continue
+                    if sref not in polar:
+                        rho = s.add_param(math.hypot(sx - cx, sy - cy))
+                        phi_s = s.add_param(math.atan2(sy - cy, sx - cx))
+                        self._internal_params += [rho, phi_s]
+                        tags += [s.p2p_distance(centre, spid, rho, driving=driving), s.p2p_angle(centre, spid, phi_s, driving=driving)]
+                        polar[sref] = (rho, phi_s)
+                    rho, phi_s = polar[sref]
+                    phi_c = s.add_param(float(s.get_param(phi_s)) + theta)
+                    self._internal_params.append(phi_c)
+                    tags += [s.p2p_distance(centre, cpid, rho, driving=driving), s.p2p_angle(centre, cpid, phi_c, driving=driving),
+                             s.difference(phi_s, phi_c, theta_param, driving=driving)]
+                for (what, sp), (_w, cp) in zip(self._tie_scalars(seed), self._tie_scalars(copy)):
+                    if what == "angle":  # the turn as the copy carries it: theta up to whole turns (an arc's angles are wrapped)
+                        tags.append(s.difference(sp, cp, self._constant(float(s.get_param(cp)) - float(s.get_param(sp))), driving=driving))
+                    else:
+                        tags.append(s.difference(sp, cp, zero, driving=driving))
+        return tags
+
+    def _roles_of(self, entity_id: str) -> list[str]:
+        """Every point reference role of an entity ("" for a point entity itself)."""
+        if self._curves[entity_id][0] == "point":
+            return [""]
+        prefix = f"{entity_id}."
+        return [ref[len(prefix):] for ref in self._point_params if ref.startswith(prefix)]
+
+    def _unit_of(self, line: str) -> tuple[float, float]:
+        (x0, y0), (x1, y1) = self.point(f"{line}.start"), self.point(f"{line}.end")
+        n = math.hypot(x1 - x0, y1 - y0)
+        if n < 1e-9:
+            raise SolverError(f"{line} has no length, so it cannot give a pattern its direction")
+        return ((x1 - x0) / n, (y1 - y0) / n)
+
+    def _clear_pattern_joints(self) -> None:
+        """Before the geometry is first solved or moved: a joint between two copy points of one pattern instance
+        whose seed points are joined already is implied by the ties (the copies' joints are the seed's, copied),
+        and two equations for one fact are a redundancy (spike J: every point tied named 32 equations on a 3 x 2
+        pattern of a rectangle), so its equations are cleared, as Mirror's are (``_clear_mirrored_joints``).
+        Deleting the pattern brings the copies' joints back into force, so each copy stays a joined chain."""
+        if self._pattern_joints_checked:
+            return
+        self._pattern_joints_checked = True
+        if not self._pattern_pairs:
+            return
+        seed_of = dict(self._pattern_pairs)
+        parent: dict[str, str] = {}
+
+        def find(x: str) -> str:
+            while parent.get(x, x) != x:
+                x = parent[x]
+            return x
+
+        for cid, type_, refs, _value, driving in self._constraints:  # the joints among the seeds (and everything else)
+            if type_ != "coincident" or not driving or len(refs) != 2 or not all(self._is_point(r) for r in refs):
+                continue
+            a, b = refs
+            if a in seed_of and b in seed_of:
+                continue  # a copy's joint: judged below
+            ra, rb = find(a), find(b)
+            if ra != rb:
+                parent[ra] = rb
+        for cid, type_, refs, _value, driving in self._constraints:
+            if type_ != "coincident" or not driving or len(refs) != 2 or not all(self._is_point(r) for r in refs):
+                continue
+            a, b = refs
+            if a in seed_of and b in seed_of and find(seed_of[a]) == find(seed_of[b]) and seed_of[a] != seed_of[b]:
+                self._clear(cid)
+
+    def _translate_legs(self, spid: int, sparams, cpid: int, cparams, legs, phi: dict[int, int], zero: int, driving: bool) -> list[int]:
+        """Tie a copy point to its seed point by the instance's legs: along a sketch axis a fixed ``difference`` on
+        each coordinate; along a picked line a leg of fixed length at the line's angle (plus the fixed quarter
+        turn of a perpendicular Direction 2). Two legs meet at a helper point."""
+        s = self._sketch
+        tags: list[int] = []
+        if not legs:
+            return [s.coincident(spid, cpid, driving=driving)]
+        cur_pid, cur_params = spid, sparams
+        for leg_index, (amount, which, u) in enumerate(legs):
+            last = leg_index == len(legs) - 1
+            if last:
+                nxt_pid, nxt_params = cpid, cparams
+            else:
+                x, y = s.get_point(cur_pid)
+                nxt_pid = s.add_point(x + amount * u[0], y + amount * u[1])
+                nxt_params = tuple(s.solver.get_point_param_ids(nxt_pid))
+                self._internal_params += list(nxt_params)
+            if which not in phi:  # a sketch axis: the step is a fixed shift
+                tags += [s.difference(cur_params[0], nxt_params[0], self._constant(amount * u[0]), driving=driving),
+                         s.difference(cur_params[1], nxt_params[1], self._constant(amount * u[1]), driving=driving)]
+            else:
+                (x0, y0), (x1, y1) = s.get_point(cur_pid), s.get_point(nxt_pid)
+                leg_angle = math.atan2(y1 - y0, x1 - x0)
+                phi_leg = s.add_param(leg_angle)
+                self._internal_params.append(phi_leg)
+                turn = leg_angle - float(s.get_param(phi[which]))
+                turn = (turn + math.pi) % (2 * math.pi) - math.pi
+                tags += [s.p2p_distance(cur_pid, nxt_pid, self._constant(abs(amount)), driving=driving),
+                         s.p2p_angle(cur_pid, nxt_pid, phi_leg, driving=driving),
+                         s.difference(phi[which], phi_leg, self._constant(turn), driving=driving)]
+            cur_pid, cur_params = nxt_pid, nxt_params
+        return tags
+
     def _c_sweep(self, cid, refs, value, driving) -> list[int]:
         """An arc's included angle (radians). The end angle is set to the start
         plus the value before the solve: a jump from 45 to 300 degrees
@@ -1276,6 +1502,7 @@ class PlaneGCSBackend:
         names its Fix (session 3d spike: "JJ CAD 42" exploded, 121 fixed
         pieces, took 351 ms to solve and diagnose as equations)."""
         self._clear_mirrored_joints()
+        self._clear_pattern_joints()
         if self._constants_held:
             return
         self._constants_held = True

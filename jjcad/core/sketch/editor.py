@@ -419,8 +419,8 @@ class SketchEditor:
         return self._crossings
 
     def _removed_words(self, before: Sketch, removed: Sequence[str]) -> str:
-        """The dimensions and offset links an edit removed, in words (departure 41), from the sketch before it."""
-        named = [i for i in removed if i in before.dimensions or (i in before.constraints and before.constraints[i].type == "offset")]
+        """The dimensions, offset links and patterns an edit removed, in words (departure 41), from the sketch before it."""
+        named = [i for i in removed if i in before.dimensions or (i in before.constraints and before.constraints[i].type in ("offset", "pattern"))]
         return describe_constraints(before, named, (), self._length) if named else ""
 
     def _modify(self, label: str, change: Callable[[Sketch], str]) -> bool:
@@ -624,6 +624,66 @@ class SketchEditor:
 
         return self._modify("Mirror", change)
 
+    # -- Rectangular and Circular Pattern (chunk 5 item 7; reference 7, 14.13; core.sketch.pattern) ----------------
+    def pattern_refusal(self, kind: str, entity_ids: Sequence[str], params: dict[str, Any]) -> str:
+        """Why the pattern cannot be made ("" when it can), without changing anything."""
+        from jjcad.core.sketch.pattern import refusal
+
+        try:
+            return refusal(self.sketch, kind, entity_ids, dict(params, kind=kind))
+        except SketchError as exc:
+            return str(exc)
+
+    def pattern_preview(self, kind: str, entity_ids: Sequence[str], params: dict[str, Any]) -> list:
+        """The copies a pattern would make, as free-standing entities for the preview; [] when it cannot be made."""
+        from jjcad.core.sketch.pattern import preview_entities
+
+        try:
+            return preview_entities(self.sketch, kind, entity_ids, dict(params, kind=kind))
+        except SketchError:
+            return []
+
+    def pattern(self, kind: str, entity_ids: Sequence[str], params: dict[str, Any]) -> bool:
+        """Rectangular or Circular Pattern (7): the copies of every instance with their joints, tied to the seed
+        by one ``pattern`` constraint with its badge; one commit. Refused in plain English (the cap of departure
+        43 among the reasons)."""
+        from jjcad.core.sketch.pattern import pattern_entities
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            result = pattern_entities(sketch, kind, entity_ids, params)
+            seeds = [i for i in entity_ids if i in before.entities]
+            what = describe_entities(before, seeds, seeds) if len(seeds) == 1 else f"{len(seeds)} objects"
+            n = len(result.copies)
+            return f"Made {n} cop{'ies' if n != 1 else 'y'} of {what} in a {kind} pattern"
+
+        return self._modify("Rectangular Pattern" if kind == "rectangular" else "Circular Pattern", change)
+
+    def pattern_params(self, constraint_id: str) -> dict[str, Any] | None:
+        """A pattern constraint's settings (the badge's dialog opens with them, U38), or None."""
+        constraint = self.sketch.constraints.get(constraint_id)
+        return dict(constraint.params) if constraint is not None and constraint.type == "pattern" else None
+
+    def edit_pattern(self, constraint_id: str, params: dict[str, Any]) -> bool:
+        """Change a pattern's settings through its badge (decision 21, U38): the copies that stay keep their IDs,
+        new ones get new IDs, removed ones take what referred to them, named in the status bar; one commit."""
+        from jjcad.core.sketch.pattern import edit_pattern
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            result = edit_pattern(sketch, constraint_id, params)
+            kind = sketch.constraints[constraint_id].params.get("kind", "rectangular")
+            words = f"Changed the {kind} pattern: {len(result.kept)} cop{'ies' if len(result.kept) != 1 else 'y'} kept, {len(result.added)} added"
+            gone = [i for i in result.removed if i in before.entities]
+            if gone:
+                words += f", {len(gone)} removed"
+                named = self._removed_words(before, [i for i in result.removed if i not in before.entities])
+                if named:
+                    words += f"; removed {named}"
+            return words
+
+        return self._modify("Edit Pattern", change)
+
     # -- constraints (reference 9.1 to 9.3, chunk 2) ---------------------------------------------
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"
 
@@ -770,6 +830,18 @@ class SketchEditor:
         "{id} would over-constrain the sketch: that measure is already set by the other constraints and "
         "dimensions, so it was created driven (shown in parentheses). Delete or change one of them, then Toggle Driving."
     )
+    # decision 18 (U55): a dimension on a pattern copy is driven, always; the pattern drives the copy from its seed
+    PATTERN_DRIVEN_MESSAGE = (
+        "{id} measures a pattern copy, which the pattern drives from its seed, so it was created driven (shown in "
+        "parentheses). Dimension the seed to change every copy."
+    )
+
+    def on_pattern_copy(self, refs: Sequence[str]) -> bool:
+        """Does any reference name a pattern copy's geometry (decision 18)?"""
+        from jjcad.core.sketch.pattern import pattern_copies
+
+        copies = pattern_copies(self.sketch)
+        return any(self.sketch.entity_of(r) in copies for r in refs)
 
     def add_dimension(self, type: str, refs: list[str], quadrant: int = 0, text_offset: tuple[float, float] | None = None, driven: bool = False, diametral: bool = False, confirm_driven: Callable[[], bool] | None = None) -> Dimension | None:
         """Create a dimension at the measured value. One that would
@@ -808,7 +880,8 @@ class SketchEditor:
             self.notify("message")
             return None
         warning = ""
-        if not driven and (dimension.id in report.redundant or report.dof >= before.dof):
+        on_copy = self.on_pattern_copy(refs)  # decision 18 (U55): the pattern drives a copy, so a dimension on one is driven, always
+        if not driven and (on_copy or dimension.id in report.redundant or report.dof >= before.dof):
             if confirm_driven is not None:
                 if not confirm_driven():
                     self.sketch = Sketch.from_params(snapshot)  # Cancel: nothing created, nothing pushed
@@ -817,7 +890,7 @@ class SketchEditor:
                     self.notify("sketch")
                     return None
             else:
-                warning = self.DRIVEN_MESSAGE.format(id=dimension.id)
+                warning = (self.PATTERN_DRIVEN_MESSAGE if on_copy else self.DRIVEN_MESSAGE).format(id=dimension.id)
             dimension.driven = True
             report = solve_sketch(sketch)
         self.report = self._word(report, refs)

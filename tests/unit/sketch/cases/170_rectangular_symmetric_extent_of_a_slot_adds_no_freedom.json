@@ -1,0 +1,345 @@
+{
+ "name": "170_rectangular_symmetric_extent_of_a_slot_adds_no_freedom",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    10.0,
+    0.0
+   ],
+   "end": [
+    40.0,
+    0.0
+   ]
+  },
+  {
+   "id": "A1",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    40.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 1.5707963267948966
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    40.0,
+    10.0
+   ],
+   "end": [
+    10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "A2",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    10.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 4.71238898038469
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    -10.0,
+    0.0
+   ],
+   "end": [
+    20.0,
+    0.0
+   ]
+  },
+  {
+   "id": "A3",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    20.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 1.5707963267948966
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    20.0,
+    10.0
+   ],
+   "end": [
+    -10.0,
+    10.0
+   ]
+  },
+  {
+   "id": "A4",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    -10.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 4.71238898038469
+  },
+  {
+   "id": "L5",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    30.0,
+    0.0
+   ],
+   "end": [
+    60.0,
+    0.0
+   ]
+  },
+  {
+   "id": "A5",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    60.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": -1.5707963267948966,
+   "end_angle": 1.5707963267948966
+  },
+  {
+   "id": "L6",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    60.0,
+    10.0
+   ],
+   "end": [
+    30.0,
+    10.0
+   ]
+  },
+  {
+   "id": "A6",
+   "type": "arc",
+   "linetype": "normal",
+   "center": [
+    30.0,
+    5.0
+   ],
+   "radius": 5.0,
+   "start_angle": 1.5707963267948966,
+   "end_angle": 4.71238898038469
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "A1.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "A1.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "A2.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "A2.end",
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "tangent",
+   "refs": [
+    "L1",
+    "A1"
+   ]
+  },
+  {
+   "id": "K6",
+   "type": "tangent",
+   "refs": [
+    "A1",
+    "L2"
+   ]
+  },
+  {
+   "id": "K7",
+   "type": "tangent",
+   "refs": [
+    "L2",
+    "A2"
+   ]
+  },
+  {
+   "id": "K8",
+   "type": "tangent",
+   "refs": [
+    "A2",
+    "L1"
+   ]
+  },
+  {
+   "id": "K9",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "A3.start"
+   ]
+  },
+  {
+   "id": "K10",
+   "type": "coincident",
+   "refs": [
+    "A3.end",
+    "L4.start"
+   ]
+  },
+  {
+   "id": "K11",
+   "type": "coincident",
+   "refs": [
+    "L4.end",
+    "A4.start"
+   ]
+  },
+  {
+   "id": "K12",
+   "type": "coincident",
+   "refs": [
+    "A4.end",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K13",
+   "type": "coincident",
+   "refs": [
+    "L5.end",
+    "A5.start"
+   ]
+  },
+  {
+   "id": "K14",
+   "type": "coincident",
+   "refs": [
+    "A5.end",
+    "L6.start"
+   ]
+  },
+  {
+   "id": "K15",
+   "type": "coincident",
+   "refs": [
+    "L6.end",
+    "A6.start"
+   ]
+  },
+  {
+   "id": "K16",
+   "type": "coincident",
+   "refs": [
+    "A6.end",
+    "L5.start"
+   ]
+  },
+  {
+   "id": "K17",
+   "type": "pattern",
+   "refs": [
+    "L1",
+    "A1",
+    "L2",
+    "A2",
+    "L3",
+    "A3",
+    "L4",
+    "A4",
+    "L5",
+    "A5",
+    "L6",
+    "A6"
+   ],
+   "params": {
+    "kind": "rectangular",
+    "distance_type": "extent",
+    "direction1": {
+     "line": null,
+     "quantity": 3,
+     "distance": 40.0,
+     "symmetric": true
+    },
+    "direction2": {
+     "line": null,
+     "quantity": 1,
+     "distance": 0.0,
+     "symmetric": false
+    },
+    "suppressed": [],
+    "seeds": 4,
+    "instances": [
+     [
+      -1,
+      0
+     ],
+     [
+      1,
+      0
+     ]
+    ]
+   }
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "points": {
+   "L3.start": [
+    -10.0,
+    0.0
+   ],
+   "L5.start": [
+    30.0,
+    0.0
+   ]
+  }
+ }
+}

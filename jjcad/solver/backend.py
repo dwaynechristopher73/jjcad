@@ -111,6 +111,8 @@ GEOMETRIC_TYPES = (  # constraints without a value
     "curvature",
     # chunk 5 item 5: the offset link, a composite over a chain and its copy (core.sketch.offset)
     "offset",
+    # chunk 5 item 7: a rectangular or circular pattern, a composite over the seeds and their copies (core.sketch.pattern)
+    "pattern",
 )
 DIMENSION_TYPES = ("distance", "radius", "diameter", "angle", "distance_x", "distance_y", "sweep")
 CONSTRAINT_TYPES = GEOMETRIC_TYPES + DIMENSION_TYPES

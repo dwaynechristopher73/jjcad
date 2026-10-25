@@ -1,0 +1,130 @@
+{
+ "name": "172_circular_4_of_a_spoke_from_the_origin_joins_the_centre_point",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    20.0,
+    0.0
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    1.2246467991473533e-15,
+    20.0
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    -20.0,
+    2.4492935982947065e-15
+   ]
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    0.0,
+    0.0
+   ],
+   "end": [
+    -3.673940397442059e-15,
+    -20.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.start",
+    "origin"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L1.start",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L1.start",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "L1.start",
+    "L4.start"
+   ]
+  },
+  {
+   "id": "K5",
+   "type": "pattern",
+   "refs": [
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "origin"
+   ],
+   "params": {
+    "kind": "circular",
+    "center": "origin",
+    "spacing": "full",
+    "quantity": 4,
+    "angle": 1.5707963267948966,
+    "suppressed": [],
+    "seeds": 1,
+    "instances": [
+     1,
+     2,
+     3
+    ]
+   }
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 2,
+  "points": {
+   "L2.end": [
+    0.0,
+    20.0
+   ],
+   "L3.end": [
+    -20.0,
+    0.0
+   ]
+  }
+ }
+}
