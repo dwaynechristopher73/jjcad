@@ -1,0 +1,159 @@
+{
+ "name": "179_rotated_dimensioned_rectangle_keeps_its_joints_and_dimensions",
+ "entities": [
+  {
+   "id": "L1",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    7.679491924311225,
+    -8.660254037844386
+   ],
+   "end": [
+    42.32050807568878,
+    11.339745962155611
+   ]
+  },
+  {
+   "id": "L2",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    42.32050807568878,
+    11.339745962155611
+   ],
+   "end": [
+    32.32050807568878,
+    28.660254037844386
+   ]
+  },
+  {
+   "id": "L3",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    32.32050807568878,
+    28.660254037844386
+   ],
+   "end": [
+    -2.320508075688773,
+    8.660254037844389
+   ]
+  },
+  {
+   "id": "L4",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    -2.320508075688773,
+    8.660254037844389
+   ],
+   "end": [
+    7.679491924311225,
+    -8.660254037844386
+   ]
+  },
+  {
+   "id": "L5",
+   "type": "line",
+   "linetype": "normal",
+   "start": [
+    80.0,
+    -30.0
+   ],
+   "end": [
+    40.0,
+    0.0
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "coincident",
+   "refs": [
+    "L1.end",
+    "L2.start"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "coincident",
+   "refs": [
+    "L2.end",
+    "L3.start"
+   ]
+  },
+  {
+   "id": "K3",
+   "type": "coincident",
+   "refs": [
+    "L3.end",
+    "L4.start"
+   ]
+  },
+  {
+   "id": "K4",
+   "type": "coincident",
+   "refs": [
+    "L4.end",
+    "L1.start"
+   ]
+  },
+  {
+   "id": "K10",
+   "type": "fix",
+   "refs": [
+    "L5"
+   ]
+  },
+  {
+   "id": "d1",
+   "type": "distance",
+   "refs": [
+    "L1.start",
+    "L1.end"
+   ],
+   "value": 40.0
+  },
+  {
+   "id": "d2",
+   "type": "distance",
+   "refs": [
+    "L2.start",
+    "L2.end"
+   ],
+   "value": 20.0
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 6,
+  "points": {
+   "L1.start": [
+    7.679491924,
+    -8.660254038
+   ],
+   "L1.end": [
+    42.320508076,
+    11.339745962
+   ],
+   "L2.end": [
+    32.320508076,
+    28.660254038
+   ],
+   "L3.end": [
+    -2.320508076,
+    8.660254038
+   ],
+   "L5.start": [
+    80.0,
+    -30.0
+   ],
+   "L5.end": [
+    40.0,
+    0.0
+   ]
+  }
+ }
+}

@@ -14,7 +14,9 @@ skips a constraint whose parameters are all held, KB A5 and A6; the spike found 
 constraints). A constraint that still holds under the change (a Parallel to an outside line under a scale or a
 translation), or that the rest of the sketch can follow (a joint to a free outside line), is kept, as Fusion
 keeps what does not forbid the move (6.7). With ``drop`` False (Translate) nothing is dropped: the caller reads
-the status and slides instead.
+the status and slides instead. The residuals also judge a held solve that reports "ok": with every parameter of
+the selection held and nothing else free, PlaneGCS skips a violated constraint instead of failing on it (KB A5,
+A6), so a Rotate of a whole sketch would keep its Horizontal and the commit's free solve would turn it back.
 """
 
 from __future__ import annotations
@@ -65,16 +67,20 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
         for eid in held:
             backend.hold_entity(eid)
         result = backend.solve(probe=False, diagnose=True)
-        if result.status == "ok":
+        known = items(sketch)
+        unmet = [cid for cid, error in backend.residuals().items() if error > RESIDUAL and cid in known]
+        if result.status == "ok" and not unmet:
             write_back(sketch, backend)
             return SettleResult("ok", dropped, rounds)
+        # A solve that says "ok" with a constraint unmet: PlaneGCS skips a constraint whose parameters are all held
+        # when nothing else is free (KB A5, A6), so a Horizontal on a turned line reads "ok" with nothing named when
+        # the selection is the whole sketch (item 9's smoke run); the residuals judge an "ok" solve too.
         if not drop:
-            return SettleResult(result.status, dropped, rounds)
-        known = items(sketch)
+            return SettleResult(result.status if result.status != "ok" else "unmet", dropped, rounds)
         named = [cid for cid in result.conflicting if cid in known]
         crossing = [cid for cid in named if is_boundary(sketch, cid, held)]
         if not crossing:  # the second judge: each constraint's residual after the held solve
-            named = [cid for cid, error in backend.residuals().items() if error > RESIDUAL and cid in known]
+            named = unmet
             crossing = [cid for cid in named if is_boundary(sketch, cid, held)]
         if not crossing:
             words = describe_constraints(sketch, named) if named else "its constraints"

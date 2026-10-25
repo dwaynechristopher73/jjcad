@@ -1,0 +1,231 @@
+"""Chunk 5 item 9: Move/Copy through ``SketchEditor.move`` and ``core.sketch.move``, headless (reference 6.7, 14.14;
+U40, U64; P20; departure 41; decision 39; spike I's method in ``core.sketch.relocate``). Translate keeps every
+constraint and lands exactly, slides as far as the constraints allow when a link to fixed geometry holds it and
+drops nothing; Rotate removes exactly the links to the rest that forbid the turn and names them, keeps the joints
+and the dimensions among the selection, and turns a whole slot dropping only its Horizontal (the held solve reads
+"ok" there and the residuals judge it); a fixed entity among the selection moves with it and stays fixed, and a
+copy of it keeps the Fix; Create Copy leaves the originals and copies the constraints and plain-number dimensions
+among the selection, not the links to the rest nor an expression-driven dimension, which is named; Point to Point
+and Point to Position land exactly, the sketch origin accepted as a pick; Free Move shifts and turns a free line
+exactly and slides a constrained one; the refusals change nothing; undo in one step. The solver's view of the
+turned shapes is solver cases 178 and 179 (``cases/_make_chunk5_move_cases.py``); the dialog, the tool and the
+manipulator on the real window are ``tests/ui/sketch/test_sketch_chunk5_move.py``'s."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from jjcad.core.sketch import Sketch
+from jjcad.core.sketch import move as mv
+from tests.unit.sketch.cases._make_chunk5_move_cases import dimensioned_rectangle, straight_slot
+from tests.unit.sketch.conftest import rectangle
+from tests.unit.sketch.test_constraints import make
+
+IDS = ["L1", "L2", "L3", "L4"]
+TURN = math.radians(30)
+
+
+def square() -> Sketch:
+    s = Sketch()
+    rectangle(s, 10.0, 10.0, 20.0, 20.0)  # L1 bottom, L2 right, L3 top, L4 left; joints, two Horizontals, two Verticals
+    return s
+
+
+def types_of(sketch: Sketch) -> list[str]:
+    return sorted(c.type for c in sketch.constraints.values())
+
+
+def close(a, b, tol: float = 1e-6) -> bool:
+    return math.dist(a, b) <= tol
+
+
+def test_translate_keeps_every_constraint_moves_the_selection_exactly_and_is_one_undo_step():
+    editor, session = make(square())
+    width = editor.add_dimension("distance", ["L1.start", "L1.end"])
+    assert width is not None and width.value == 20.0
+    before, pushed, constraints = editor.report.dof, len(session.pushed), types_of(editor.sketch)
+    assert editor.move(IDS, mv.MoveSpec("translate", 15.0, 5.0)), editor.message
+    s = editor.sketch
+    assert s.entities["L1"].start == (25.0, 15.0) and s.entities["L3"].start == (45.0, 35.0)  # exactly the shift
+    assert types_of(s) == constraints and s.dimensions[width.id].value == 20.0  # every constraint kept, the dimension unchanged (6.7, 14.14)
+    assert editor.report.status == "ok" and editor.report.dof == before and editor.report.redundant == []
+    assert editor.message == "Moved 4 objects 15 mm along X and 5 mm along Y", editor.message
+    assert len(session.pushed) == pushed + 1 and session.pushed[-1].label == "Move/Copy (Sketch1)"  # one undo step
+    session.pushed[-1].undo()
+    assert next(e for e in editor.feature.params["entities"] if e["id"] == "L1")["start"] == [10.0, 10.0]
+
+
+def test_translate_held_by_a_joint_to_a_fixed_outside_line_slides_as_far_as_the_constraints_allow_and_drops_nothing():
+    editor, _session = make(square())
+    s = editor.sketch
+    s.add_line((40.0, -10.0), (30.0, 10.0))  # L5, fixed, its end on the corner (30, 10)
+    s.add_constraint("coincident", ["L5.end", "L1.end"], badge=False)
+    s.add_constraint("fix", ["L5"])
+    editor.commit("Test geometry")
+    constraints = types_of(s)
+    assert editor.move(IDS, mv.MoveSpec("translate", 15.0, 5.0)), editor.message
+    s = editor.sketch
+    assert types_of(s) == constraints  # nothing dropped: Translate honours the constraints (U40)
+    assert close(s.entities["L1"].end, (30.0, 10.0)) and s.entities["L5"].start == (40.0, -10.0)  # the joined corner stays on the fixed line
+    assert s.entities["L1"].start[0] > 10.0 + 1e-6  # the rest of the selection slid, as a drag's fallback does (KB A6)
+    assert editor.report.status == "ok"
+    assert editor.message == "Moved 4 objects as far as its constraints allow: 7.5 mm along X and 2.5 mm along Y; asked for 15 mm along X and 5 mm along Y", editor.message
+
+
+def test_rotate_drops_exactly_the_links_that_forbid_it_names_them_and_keeps_the_constraints_and_dimensions_among_the_selection():
+    s = Sketch()
+    ids = dimensioned_rectangle(s)  # spike I's case: 40 x 20, H and V, width and height, a corner joined to a fixed outside line L5
+    editor, session = make(s)
+    pushed = len(session.pushed)
+    assert editor.move(ids, mv.MoveSpec("rotate", angle=TURN)), editor.message
+    s = editor.sketch
+    assert types_of(s) == ["coincident"] * 4 + ["fix"]  # the two Horizontals, two Verticals and the joint to L5 went; the corner joints and L5's own Fix stay
+    assert sorted(d.value for d in s.dimensions.values()) == [20.0, 40.0]  # both dimensions kept, unchanged
+    c, t = math.cos(TURN), math.sin(TURN)
+    cx, cy = 20.0, 10.0  # the centre of the selection, the default pivot
+    for ref, (x, y) in {"L1.start": (0.0, 0.0), "L1.end": (40.0, 0.0), "L2.end": (40.0, 20.0), "L3.end": (0.0, 20.0)}.items():
+        assert close(s.point(ref), (cx + c * (x - cx) - t * (y - cy), cy + t * (x - cx) + c * (y - cy))), ref
+    assert s.entities["L5"].start == (80.0, -30.0) and s.entities["L5"].end == (40.0, 0.0)  # the rest untouched
+    assert editor.report.status == "ok" and editor.report.dof == 6 and editor.report.redundant == []
+    assert editor.message.startswith("Rotated 4 objects 30 degrees about the centre of the selection; removed the Horizontal constraints"), editor.message
+    assert "the Vertical constraints" in editor.message and "the Coincident constraint joining" in editor.message  # departure 41, U40
+    assert len(session.pushed) == pushed + 1
+
+
+def test_rotate_of_a_whole_slot_drops_only_its_horizontal_and_turns_it():
+    """The selection is the whole sketch: with every parameter held PlaneGCS reports the held solve "ok" and skips
+    the violated Horizontal (KB A5, A6), so ``relocate.settle`` judges an "ok" solve by its residuals too."""
+    s = Sketch()
+    ids = straight_slot(s)
+    editor, _session = make(s)
+    before = types_of(editor.sketch)
+    assert editor.move(ids, mv.MoveSpec("rotate", angle=TURN, pivot_ref="L3.start")), editor.message
+    s = editor.sketch
+    assert types_of(s) == [t for t in before if t != "horizontal"] and before.count("horizontal") == 1
+    line = s.entities["L3"]
+    assert close(line.start, (0.0, 0.0)) and math.isclose(math.atan2(line.end[1] - line.start[1], line.end[0] - line.start[0]), TURN, abs_tol=1e-9)
+    assert editor.report.status == "ok" and editor.report.dof == 3 and editor.report.redundant == []
+    assert editor.message == "Rotated 5 objects 30 degrees about this line's start; removed the Horizontal constraint on the third line", editor.message
+
+
+def test_a_fixed_entity_among_the_selection_moves_with_it_and_stays_fixed_and_a_copy_of_it_keeps_the_fix():
+    """Decision 39, U64: a fixed entity the user selected goes with the selection and holds its new place."""
+    editor, _session = make(Sketch())
+    editor.sketch.add_line((0.0, 0.0), (10.0, 0.0))  # L1, free
+    editor.sketch.add_line((0.0, 20.0), (10.0, 25.0))  # L2, fixed
+    editor.sketch.add_constraint("fix", ["L2"])
+    editor.commit("Test geometry")
+    assert editor.report.dof == 4
+    assert editor.move(["L1", "L2"], mv.MoveSpec("translate", 10.0, 0.0)), editor.message
+    s = editor.sketch
+    assert s.entities["L2"].start == (10.0, 20.0) and s.entities["L2"].end == (20.0, 25.0) and types_of(s) == ["fix"]
+    assert editor.report.status == "ok" and editor.report.dof == 4 and "removed" not in editor.message  # the Fix holds the new place
+    assert editor.move(["L1", "L2"], mv.MoveSpec("rotate", angle=math.pi / 2, pivot_ref="origin")), editor.message
+    s = editor.sketch
+    assert close(s.entities["L2"].start, (-20.0, 10.0)) and close(s.entities["L2"].end, (-25.0, 20.0)) and types_of(s) == ["fix"]
+    assert editor.message == "Rotated 2 objects 90 degrees about the sketch origin", editor.message  # nothing removed: the Fix went with the line
+    assert editor.move(["L1", "L2"], mv.MoveSpec("translate", 0.0, -40.0, copy=True)), editor.message
+    s = editor.sketch
+    assert types_of(s) == ["fix", "fix"] and close(s.entities["L4"].start, (-20.0, -30.0))  # the copy of the fixed line is fixed too
+    assert close(s.entities["L2"].start, (-20.0, 10.0)) and editor.report.status == "ok"
+
+
+def test_create_copy_leaves_the_originals_and_copies_the_constraints_and_plain_dimensions_among_the_selection_not_the_links_to_the_rest():
+    editor, session = make(square())
+    s = editor.sketch
+    s.add_line((40.0, -10.0), (30.0, 10.0))  # L5, outside and free, joined to the corner: a link to the rest
+    s.add_constraint("coincident", ["L5.end", "L1.end"], badge=False)
+    s.add_line((40.0, 30.0), (60.0, 30.0))  # L6, outside, parallel to L1: a link to the rest
+    s.add_constraint("parallel", ["L1", "L6"])
+    editor.commit("Test geometry")
+    width = editor.add_dimension("distance", ["L1.start", "L1.end"])
+    height = editor.add_dimension("distance", ["L2.start", "L2.end"])
+    assert width is not None and height is not None and editor.set_dimension_expression(height.id, width.id), editor.message  # the height follows the width
+    before, pushed = editor.sketch.to_params(), len(session.pushed)
+    assert editor.move(IDS, mv.MoveSpec("translate", 40.0, 0.0, copy=True)), editor.message
+    s = editor.sketch
+    for e in before["entities"]:
+        assert s.entities[e["id"]].to_dict() == e  # the originals stay where they were
+    copies = [i for i in s.entities if i not in {e["id"] for e in before["entities"]}]
+    assert len(copies) == 4 and close(s.entities[copies[0]].start, (50.0, 10.0)) and close(s.entities[copies[2]].start, (70.0, 30.0))
+    own = [c for c in s.constraints.values() if all(s.entity_of(r) in copies for r in c.refs)]
+    assert sorted(c.type for c in own) == ["coincident"] * 4 + ["horizontal"] * 2 + ["vertical"] * 2  # the constraints among the selection
+    assert all(not c.badge for c in own if c.type == "coincident")  # the joints copied without their badges, as the originals
+    assert not any(c.type == "parallel" and any(s.entity_of(r) in copies for r in c.refs) for c in s.constraints.values())  # no link to the rest
+    assert not any("L5.end" in c.refs and any(s.entity_of(r) in copies for r in c.refs) for c in s.constraints.values())
+    new = [d for d in s.dimensions.values() if d.id not in (width.id, height.id)]
+    assert len(new) == 1 and new[0].type == "distance" and new[0].value == 20.0 and mv.plain_number(new[0].expr) is not None and new[0].id == "d3"
+    assert all(s.entity_of(r) in copies for r in new[0].refs)
+    assert editor.report.status == "ok"
+    assert editor.message == f"Copied 4 objects 40 mm along X and 0 mm along Y; the copy keeps 8 constraints and d3 (20 mm); {height.id} (20 mm) stays on the original only, driven by an expression", editor.message
+    assert len(session.pushed) == pushed + 1
+    session.pushed[-1].undo()
+    assert len(editor.feature.params["entities"]) == 6
+
+
+def test_point_to_point_and_point_to_position_land_exactly_and_the_sketch_origin_is_accepted_as_a_pick():
+    editor, _session = make(square())
+    assert editor.move(IDS, mv.MoveSpec("point_to_point", from_ref="L1.start", to_ref="origin")), editor.message
+    s = editor.sketch
+    assert s.entities["L1"].start == (0.0, 0.0) and s.entities["L3"].start == (20.0, 20.0)
+    assert editor.message == "Moved 4 objects from the first line's start onto the sketch origin: -10 mm along X and -10 mm along Y", editor.message
+    assert editor.move(IDS, mv.MoveSpec("point_to_position", from_ref="L2.end", position=(5.0, 7.0))), editor.message
+    s = editor.sketch
+    assert s.entities["L2"].end == (5.0, 7.0) and s.entities["L1"].start == (-15.0, -13.0)
+    assert editor.message == "Moved 4 objects so the second line's end lies at (5 mm, 7 mm)", editor.message
+    assert editor.report.status == "ok" and editor.report.dof == 4
+    assert editor.move_refusal(IDS, mv.MoveSpec("point_to_point", from_ref="L1.start", to_ref="L4.end")) == "The two points are at the same place; nothing to move"
+
+
+def test_free_move_shifts_and_turns_a_free_line_exactly_and_slides_a_constrained_selection():
+    editor, _session = make(Sketch())
+    editor.sketch.add_line((0.0, 0.0), (10.0, 0.0))  # L1
+    editor.commit("Test geometry")
+    assert editor.move(["L1"], mv.MoveSpec("free", 5.0, 5.0, math.radians(45))), editor.message  # the turn about the line's centre, then the shift
+    line = editor.sketch.entities["L1"]
+    assert close(((line.start[0] + line.end[0]) / 2, (line.start[1] + line.end[1]) / 2), (10.0, 5.0))
+    assert math.isclose(math.atan2(line.end[1] - line.start[1], line.end[0] - line.start[0]), math.radians(45), abs_tol=1e-9)
+    assert editor.message == "Moved this line 5 mm along X and 5 mm along Y, turned 45 degrees about the centre of the selection", editor.message
+    editor, _session = make(square())
+    assert editor.move(IDS, mv.MoveSpec("free", 0.0, 0.0, math.radians(45))), editor.message  # the Horizontals and Verticals forbid the turn: it slides
+    s = editor.sketch
+    assert types_of(s) == ["coincident"] * 4 + ["horizontal"] * 2 + ["vertical"] * 2 and editor.report.status == "ok"
+    assert math.isclose(s.entities["L1"].start[1], s.entities["L1"].end[1], abs_tol=1e-6)  # still horizontal
+    assert editor.message.startswith("Moved 4 objects as far as its constraints allow"), editor.message
+
+
+def test_the_refusals_are_plain_english_and_change_nothing():
+    editor, session = make(square())
+    before, pushed = editor.sketch.to_params(), len(session.pushed)
+    cases = [
+        (((), mv.MoveSpec("translate", 1.0, 0.0)), "Select the objects to move"),
+        ((tuple(IDS), mv.MoveSpec("slide", 1.0, 0.0)), "There is no move type called 'slide'"),
+        ((tuple(IDS), mv.MoveSpec("translate")), "Nothing to move: type a distance or an angle, or drag the manipulator"),
+        ((tuple(IDS), mv.MoveSpec("rotate")), "Nothing to rotate: type an angle or drag the ring"),
+        ((tuple(IDS), mv.MoveSpec("rotate", angle=1.0, pivot_ref="L1")), "The pivot must be a point: an end, a centre, a sketch point or the sketch origin"),
+        ((tuple(IDS), mv.MoveSpec("point_to_point")), "Pick the point to move"),
+        ((tuple(IDS), mv.MoveSpec("point_to_point", from_ref="L1.start")), "Pick the point to move it onto"),
+        ((tuple(IDS), mv.MoveSpec("point_to_point", from_ref="L1", to_ref="L2.end")), "The point to move must be a point: an end, a centre, a sketch point or the sketch origin"),
+        ((tuple(IDS), mv.MoveSpec("point_to_position", from_ref="L1.start")), "Type the X and Y position to move the point to"),
+        ((tuple(IDS), mv.MoveSpec("point_to_position", from_ref="L1.start", position=(10.0, 10.0))), "The point is already at that position; nothing to move"),
+    ]
+    for (ids, spec), expected in cases:
+        assert editor.move_refusal(list(ids), spec) == expected, spec
+        assert not editor.move(list(ids), spec) and editor.message == expected, spec
+        assert editor.move_preview(list(ids), spec) == []
+    assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+    assert len(editor.move_preview(IDS, mv.MoveSpec("translate", 1.0, 0.0))) == 4 and editor.move_centre(IDS) == (20.0, 20.0)
+    assert editor.move_centre([]) is None
+
+
+def test_the_preview_is_the_moved_images_and_leaves_the_sketch_alone():
+    editor, _session = make(square())
+    before = editor.sketch.to_params()
+    images = editor.move_preview(IDS, mv.MoveSpec("rotate", angle=math.pi / 2, pivot_ref="L1.start"))
+    assert [e.type for e in images] == ["line"] * 4 and close(images[0].end, (10.0, 30.0)) and all(e.id.startswith("?") for e in images)
+    assert editor.sketch.to_params() == before
+    assert mv.degrees_text(TURN) == "30" and mv.degrees_text(-math.pi / 2) == "-90" and mv.degrees_text(0.0) == "0"
+    with pytest.raises(mv.SketchError):
+        mv.centre_of(editor.sketch, [])

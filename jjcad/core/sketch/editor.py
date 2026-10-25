@@ -736,6 +736,86 @@ class SketchEditor:
             raise SketchError("A scale factor is a plain number, without a unit")
         return float(quantity.value)
 
+    # -- Move/Copy (chunk 5 item 9; reference 6.7, 14.14; U40, U64; decision 39; core.sketch.move) ----------------
+    def move_refusal(self, entity_ids: Sequence[str], spec: Any) -> str:
+        """Why the move cannot be made ("" when it can), without changing anything."""
+        from jjcad.core.sketch.move import refusal
+
+        try:
+            return refusal(self.sketch, entity_ids, spec)
+        except SketchError as exc:
+            return str(exc)
+
+    def move_preview(self, entity_ids: Sequence[str], spec: Any) -> list:
+        """The moved images, as free-standing entities for the preview; [] when the move cannot be made."""
+        from jjcad.core.sketch.move import preview_entities
+
+        try:
+            return preview_entities(self.sketch, entity_ids, spec)
+        except SketchError:
+            return []
+
+    def move_centre(self, entity_ids: Sequence[str]) -> tuple[float, float] | None:
+        """The selection's centre, the default pivot and the manipulator's seat; None with nothing movable selected."""
+        from jjcad.core.sketch.move import centre_of
+
+        try:
+            return centre_of(self.sketch, entity_ids)
+        except SketchError:
+            return None
+
+    def move(self, entity_ids: Sequence[str], spec: Any) -> bool:
+        """Move/Copy (6.7): the selected entities rewritten by the move ``spec`` describes (a ``MoveSpec``), keeping
+        their IDs; Translate, Free Move, Point to Point and Point to Position honour the constraints (the selection
+        slides when they hold it short), Rotate drops the links to the rest that forbid it and names them (U40,
+        departure 41); a Fix among the selection goes with it (decision 39); Create Copy leaves the originals and
+        copies the constraints and plain-number dimensions among the selection onto the copies; one commit."""
+        from jjcad.core.sketch.move import centre_of, degrees_text, move_entities, similarity
+
+        def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
+            result = move_entities(sketch, entity_ids, spec, allocate=self.session.document.allocate_dimension_id)
+            picked = [i for i in dict.fromkeys(entity_ids) if i in before.entities]
+            what = describe_entities(before, picked, picked) if len(picked) == 1 else f"{len(picked)} objects"
+            sim = similarity(before, picked, spec)
+            centre = centre_of(before, picked)
+            image = sim.point(centre)
+            shift = self._shift_words((image[0] - centre[0], image[1] - centre[1]))  # the move the selection's centre was asked to make
+            turn = f"{degrees_text(sim.turn)} degrees about {describe_ref(before, spec.pivot_ref, [spec.pivot_ref]) if spec.pivot_ref else 'the centre of the selection'}"
+            kind = spec.move_type
+            if kind == "rotate":
+                words = f"{'Copied' if spec.copy else 'Rotated'} {what} {'turned ' if spec.copy else ''}{turn}"
+            elif kind == "point_to_point":
+                words = f"{'Copied' if spec.copy else 'Moved'} {what} from {describe_ref(before, spec.from_ref)} onto {describe_ref(before, spec.to_ref)}: {shift}"
+            elif kind == "point_to_position":
+                x, y = spec.position
+                words = f"{'Copied' if spec.copy else 'Moved'} {what} so {describe_ref(before, spec.from_ref)} lies at ({self._length(x)}, {self._length(y)})"
+            else:
+                how = shift if abs(sim.turn) < 1e-9 else (turn if abs(sim.shift[0]) < 1e-9 and abs(sim.shift[1]) < 1e-9 else f"{shift}, turned {turn}")
+                words = f"{'Copied' if spec.copy else 'Moved'} {what} {how}"
+            if result.slid:
+                words = f"Moved {what} as far as its constraints allow: {self._shift_words(result.shift)}; asked for {shift}"
+            if result.removed:
+                words += f"; removed {describe_constraints(before, result.removed, picked, self._length)}"
+            if spec.copy:
+                constraints = [i for i in result.copied if i in sketch.constraints]
+                dimensions = [i for i in result.copied if i in sketch.dimensions]
+                kept = []
+                if constraints:
+                    kept.append(f"{len(constraints)} constraint{'s' if len(constraints) != 1 else ''}")
+                if dimensions:
+                    kept.append(describe_constraints(sketch, dimensions, result.moved, self._length))
+                if kept:
+                    words += f"; the copy keeps {' and '.join(kept)}"
+                if result.skipped:
+                    words += f"; {describe_constraints(before, result.skipped, picked, self._length)} stays on the original only, driven by an expression"
+            return words
+
+        return self._modify("Move/Copy", change)
+
+    def _shift_words(self, shift: tuple[float, float]) -> str:
+        return f"{self._length(shift[0])} along X and {self._length(shift[1])} along Y"
+
     # -- constraints (reference 9.1 to 9.3, chunk 2) ---------------------------------------------
     REDUNDANT_MESSAGE = "Already satisfied by the existing constraints, so nothing was added"
 

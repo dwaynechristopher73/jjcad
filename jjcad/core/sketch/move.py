@@ -1,0 +1,278 @@
+"""The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64; P20;
+departure 41; decision 39; no Qt).
+
+``move_entities`` rewrites every selected entity as its image under a rigid move (``core.sketch.transform``: a
+translation, a turn about a pivot, or both), keeping its ID, and then settles the rest of the sketch by the move
+type (Fusion's five, 6.7):
+
+- **Translate**, **Point to Point** (the shift between two picked points) and **Point to Position** (the shift
+  that puts a picked point at typed coordinates) honour the constraints as a drag does (6.7, 14.14): the moved
+  selection is held in the solver and the rest solved (``relocate.settle`` with ``drop`` False); when that solve
+  fails the selection slides instead, as a drag's fallback does (KB A6): the places are set and the sketch solved
+  without holds, so the selection goes as far as its constraints allow and nothing is dropped;
+- **Free Move** (a shift and a turn about the pivot together, from the manipulator) honours the constraints the
+  same way;
+- **Rotate** (a turn about the pivot: any point, the sketch origin included, P20; the selection's centre when
+  none is picked) drops the constraints that would forbid it and keeps those among the selection (6.7, 14.14;
+  spike I's method in ``relocate.settle`` with ``drop`` True), the dropped ones named for the status bar
+  (departure 41, U40).
+
+A Fix among the selection is kept and the fixed entity goes with the selection, holding its new place (decision
+39, U64): the solver's Fix pins the coordinates as they are when the backend is built. A Fix on an entity outside
+the selection belongs to the rest and follows the drop rules. A reference to the sketch origin is a link to the
+rest.
+
+**Create Copy** leaves the originals where they are and makes the moved copies with new IDs: the constraints
+among the selection are copied onto the copies (a joint without its badge as the original has it; a Fix too,
+decision 39; an offset link or a pattern only when everything it names, its direction line or centre included,
+is among the selection), the plain-number dimensions among the selection are copied with new d-numbers (the
+document's allocator, as ``add_offset_dimension`` takes one), and the links to the rest are not; a dimension
+driven by an expression is left on the original only and named. A move that moves nothing (no distance and no
+angle, two picks at one place) is refused in plain English.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Callable, NamedTuple
+
+from jjcad.core.sketch.describe import describe_constraints
+from jjcad.core.sketch.model import Entity, Sketch, SketchError
+from jjcad.core.sketch.relocate import settle
+from jjcad.core.sketch.scale import plain_number
+from jjcad.core.sketch.solve import build_backend, write_back
+from jjcad.core.sketch.transform import TRANSFORMABLE, Similarity, mapped_role, rotation_about, transformed, translation
+
+MOVABLE = TRANSFORMABLE
+MOVE_TYPES = ("free", "translate", "rotate", "point_to_point", "point_to_position")
+MOVE_LABELS = {"free": "Free Move", "translate": "Translate", "rotate": "Rotate", "point_to_point": "Point to Point", "point_to_position": "Point to Position"}
+COMPOSITE_TYPES = ("offset", "pattern")
+PARAM_REFS = (("direction1", "line"), ("direction2", "line"), ("center",))  # where a composite's params name geometry
+TINY = 1e-9
+
+
+class MoveSpec(NamedTuple):
+    """What the Move/Copy dialog holds: the move type and the values it uses."""
+
+    move_type: str = "free"
+    dx: float = 0.0  # Free Move and Translate: the shift, sketch millimetres
+    dy: float = 0.0
+    angle: float = 0.0  # Free Move and Rotate: the turn about the pivot, radians counter-clockwise
+    pivot_ref: str | None = None  # the point turned about (any point reference, the origin included); None: the selection's centre
+    from_ref: str | None = None  # Point to Point and Point to Position: the point that moves
+    to_ref: str | None = None  # Point to Point: the point it moves onto
+    position: tuple[float, float] | None = None  # Point to Position: where it moves to, sketch millimetres
+    copy: bool = False  # Create Copy
+
+
+class MoveResult(NamedTuple):
+    moved: list[str]  # the entities rewritten in place, or (Create Copy) the copies made
+    copies: dict[str, str]  # original ID -> its copy's ID (Create Copy only)
+    copied: list[str]  # the constraints and dimensions made on the copies (Create Copy only)
+    skipped: list[str]  # the expression-driven dimensions among the selection left on the originals (Create Copy only)
+    removed: list[str]  # the links to the rest Rotate dropped, with what went with them (departure 41)
+    slid: bool  # a translation the constraints held short: the selection went as far as they allow
+    shift: tuple[float, float]  # how far the selection's centre moved
+
+
+def objects_of(sketch: Sketch, ids) -> list[str]:
+    """The entities among ``ids`` that can be moved, in order."""
+    return [i for i in dict.fromkeys(ids) if i in sketch.entities and sketch.entities[i].type in MOVABLE]
+
+
+def centre_of(sketch: Sketch, ids) -> tuple[float, float]:
+    """The default pivot and the manipulator's seat: the centre of the box round the selection's points."""
+    points = [p for eid in objects_of(sketch, ids) for p in sketch.entities[eid].points().values()]
+    if not points:
+        raise SketchError("Select the objects to move")
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+
+
+def pivot_of(sketch: Sketch, ids, spec: MoveSpec) -> tuple[float, float]:
+    return sketch.point(spec.pivot_ref) if spec.pivot_ref else centre_of(sketch, ids)
+
+
+def similarity(sketch: Sketch, ids, spec: MoveSpec) -> Similarity:
+    """The rigid map the spec describes (``refusal`` must be empty first)."""
+    kind = spec.move_type
+    if kind == "translate":
+        return translation(spec.dx, spec.dy)
+    if kind == "rotate":
+        return rotation_about(pivot_of(sketch, ids, spec), spec.angle)
+    if kind == "free":
+        turn = rotation_about(pivot_of(sketch, ids, spec), spec.angle)
+        return turn._replace(shift=(turn.shift[0] + float(spec.dx), turn.shift[1] + float(spec.dy)))
+    start = sketch.point(spec.from_ref)
+    target = sketch.point(spec.to_ref) if kind == "point_to_point" else (float(spec.position[0]), float(spec.position[1]))
+    return translation(target[0] - start[0], target[1] - start[1])
+
+
+def _point_words(what: str) -> str:
+    return f"{what} must be a point: an end, a centre, a sketch point or the sketch origin"
+
+
+def refusal(sketch: Sketch, ids, spec: MoveSpec) -> str:
+    """Why the move cannot be made ("" when it can): an entity that cannot be moved, nothing selected, an unknown
+    move type, a pivot or a pick that is not a point, a missing pick or position, or a move that moves nothing."""
+    objects = objects_of(sketch, ids)
+    unknown = [i for i in dict.fromkeys(ids) if i in sketch.entities and i not in objects]
+    if unknown:
+        return f"A {sketch.entities[unknown[0]].type} cannot be moved"
+    if not objects:
+        return "Select the objects to move"
+    kind = spec.move_type
+    if kind not in MOVE_TYPES:
+        return f"There is no move type called {kind!r}"
+    if kind in ("free", "rotate") and spec.pivot_ref and not sketch.is_point_ref(spec.pivot_ref):
+        return _point_words("The pivot")
+    if kind in ("point_to_point", "point_to_position"):
+        if not spec.from_ref:
+            return "Pick the point to move"
+        if not sketch.is_point_ref(spec.from_ref):
+            return _point_words("The point to move")
+        if kind == "point_to_point":
+            if not spec.to_ref:
+                return "Pick the point to move it onto"
+            if not sketch.is_point_ref(spec.to_ref):
+                return _point_words("The point to move onto")
+        elif spec.position is None:
+            return "Type the X and Y position to move the point to"
+    sim = similarity(sketch, objects, spec)
+    if abs(sim.shift[0]) < TINY and abs(sim.shift[1]) < TINY and abs(sim.turn) < TINY:
+        if kind == "rotate":
+            return "Nothing to rotate: type an angle or drag the ring"
+        if kind == "point_to_point":
+            return "The two points are at the same place; nothing to move"
+        if kind == "point_to_position":
+            return "The point is already at that position; nothing to move"
+        return "Nothing to move: type a distance or an angle, or drag the manipulator"
+    return ""
+
+
+def preview_entities(sketch: Sketch, ids, spec: MoveSpec) -> list[Entity]:
+    """The moved images, free-standing, for the preview; [] when the move cannot be made."""
+    if refusal(sketch, ids, spec):
+        return []
+    sim = similarity(sketch, ids, spec)
+    return [transformed(sketch.entities[i], sim, f"?{k}") for k, i in enumerate(objects_of(sketch, ids))]
+
+
+def _inside(sketch: Sketch, ref: str, inside: set[str], copied: dict[str, str]) -> bool:
+    """Whether a reference belongs to the selection: an entity or one of its points among it, or a constraint
+    already copied; the origin and the axes are the rest."""
+    if sketch.is_origin(ref) or sketch.is_axis(ref):
+        return False
+    if ref in sketch.constraints:
+        return ref in copied
+    return sketch.entity_of(ref) in inside
+
+
+def _param_refs(params: dict[str, Any]) -> list[tuple[tuple[str, ...], str]]:
+    """The geometry a composite's params name, as (key path, ref)."""
+    out = []
+    for path in PARAM_REFS:
+        node: Any = params
+        for key in path:
+            node = node.get(key) if isinstance(node, dict) else None
+        if isinstance(node, str) and node:
+            out.append((path, node))
+    return out
+
+
+def _with_params(params: dict[str, Any], path: tuple[str, ...], value: str) -> dict[str, Any]:
+    out = dict(params)
+    if len(path) == 1:
+        out[path[0]] = value
+    else:
+        out[path[0]] = {**out[path[0]], path[1]: value}
+    return out
+
+
+def _copy(sketch: Sketch, objects: list[str], sim: Similarity, allocate: Callable[[], str] | None) -> MoveResult:
+    """Create Copy: the copies at the moved places with the constraints and plain-number dimensions among the
+    selection copied onto them; the links to the rest not."""
+    copies: dict[str, str] = {}
+    for eid in objects:
+        entity = sketch.entities[eid]
+        copy = transformed(entity, sim, sketch.new_id(entity.type))
+        sketch.entities[copy.id] = copy
+        copies[eid] = copy.id
+    inside = set(objects)
+    copied_constraints: dict[str, str] = {}
+
+    def image(ref: str) -> str:
+        if ref in copied_constraints:
+            return copied_constraints[ref]
+        eid, sep, role = ref.partition(".")
+        return f"{copies[eid]}.{mapped_role(sketch.entities[eid], role, sim)}" if sep else copies[eid]
+
+    made: list[str] = []
+    for constraint in list(sketch.constraints.values()):
+        if not all(_inside(sketch, r, inside, copied_constraints) for r in constraint.refs):
+            continue
+        params = dict(constraint.params)
+        if constraint.type in COMPOSITE_TYPES:
+            named = _param_refs(params)
+            if not all(_inside(sketch, r, inside, copied_constraints) for _path, r in named):
+                continue  # a pattern about the origin or along an outside line is tied to the rest
+            for path, r in named:
+                params = _with_params(params, path, image(r))
+        new = sketch.add_constraint(constraint.type, [image(r) for r in constraint.refs], badge=constraint.badge, params=params)
+        copied_constraints[constraint.id] = new.id
+        made.append(new.id)
+    skipped: list[str] = []
+    for dimension in list(sketch.dimensions.values()):
+        if not all(_inside(sketch, r, inside, copied_constraints) for r in dimension.refs):
+            continue
+        if not dimension.driven and dimension.expr and plain_number(dimension.expr) is None:
+            skipped.append(dimension.id)  # driven by an expression: the copy would share or break it; left on the original
+            continue
+        new = sketch.add_dimension(dimension.type, [image(r) for r in dimension.refs], dimension.value, driven=dimension.driven, expr=dimension.expr,
+                                   dimension_id=allocate() if allocate is not None else None, comment=dimension.comment, quadrant=dimension.quadrant,
+                                   diametral=dimension.diametral)
+        new.text_offset = tuple(dimension.text_offset)
+        made.append(new.id)
+    return MoveResult(list(copies.values()), copies, made, skipped, [], False, sim.shift)
+
+
+def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], str] | None = None) -> MoveResult:
+    """Move (or copy) the entities ``ids`` as ``spec`` says, in place, then settle the rest (6.7, 14.14)."""
+    why = refusal(sketch, ids, spec)
+    if why:
+        raise SketchError(why)
+    objects = objects_of(sketch, ids)
+    sim = similarity(sketch, objects, spec)
+    if spec.copy:
+        return _copy(sketch, objects, sim, allocate)
+    before = centre_of(sketch, objects)
+    for eid in objects:
+        sketch.entities[eid] = transformed(sketch.entities[eid], sim, eid)
+    if spec.move_type == "rotate":
+        settled = settle(sketch, objects, drop=True, what="rotation")
+        after = centre_of(sketch, objects)
+        return MoveResult(objects, {}, [], [], settled.dropped, False, (after[0] - before[0], after[1] - before[1]))
+    settled = settle(sketch, objects, drop=False, what="move")
+    slid = settled.status != "ok"
+    if slid:  # the constraints forbid the whole move: the selection slides as a drag does (KB A6), nothing dropped
+        backend = build_backend(sketch)
+        result = backend.solve(probe=False, diagnose=True)
+        if result.status != "ok":
+            named = [cid for cid in result.conflicting if cid in sketch.constraints or cid in sketch.dimensions]
+            words = describe_constraints(sketch, named) if named else "its constraints"
+            raise SketchError(f"The move cannot be made: {words} cannot be kept")
+        write_back(sketch, backend)
+    after = centre_of(sketch, objects)
+    return MoveResult(objects, {}, [], [], [], slid, (after[0] - before[0], after[1] - before[1]))
+
+
+def degrees_text(angle: float) -> str:
+    """An angle in radians as degrees for a message, three decimals at most."""
+    from jjcad.core.expressions import number_text
+
+    value = round(math.degrees(angle), 3)
+    return number_text(value if value != 0 else 0.0)
+
+
+__all__ = ["COMPOSITE_TYPES", "MOVABLE", "MOVE_LABELS", "MOVE_TYPES", "MoveResult", "MoveSpec", "centre_of", "degrees_text", "move_entities",
+           "objects_of", "pivot_of", "preview_entities", "refusal", "similarity"]
