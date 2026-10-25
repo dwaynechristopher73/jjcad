@@ -427,12 +427,14 @@ The aliases (any case):
 | `L` | Line | `sketch.line` |
 | `O` | Offset | `sketch.offset` |
 | `T` | Text | `sketch.text` |
+| `AR` | Rectangular Pattern | `sketch.pattern.rectangular` |
 | `BR` | Break | `sketch.break` |
 | `EL` | Ellipse | `sketch.ellipse` |
 | `EX` | Extend | `sketch.extend` |
 | `MI` | Mirror | `sketch.mirror` |
 | `PO` | Point | `sketch.point` |
 | `TR` | Trim | `sketch.trim` |
+| `ARP` | Circular Pattern | `sketch.pattern.circular` |
 | `POL` | Circumscribed Polygon | `sketch.polygon` |
 | `REC` | 2-Point Rectangle | `sketch.rectangle` |
 | `SPL` | Fit Point Spline | `sketch.spline` |

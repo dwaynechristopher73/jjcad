@@ -89,6 +89,10 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Add Offset Dimension | `sketch.offset.add_dimension` | marking menu context list, a sketch open, no tool running when `has_offset_badge`; marking menu context list, a sketch tool running when `has_offset_badge` | Right-click an offset badge > Add Offset Dimension (§6.5): the deleted offset dimension put back | FUSION-REFERENCE §6.5 |
 | Offset | `sketch.offset.dialog` | a command dialog in the Command panel (right dock) | The Offset dialog in the Command panel (§6.5; plan departure 42: the Text dialog's layout, OK and Cancel always in view) | FUSION-REFERENCE §6.5 |
 | OK | `sketch.ok_tool` | marking menu E (right) wedge, a sketch tool running | the E wedge reads OK while a command runs (§12) | FUSION-REFERENCE §12 |
+| Circular Pattern | `sketch.pattern.circular` | Sketch > Create: a button; command line alias `ARP` | Create > Circular Pattern (§7, §14.13): Objects, Center Point (any point, the sketch origin included), Angular Spacing Full / Angle / Symmetric, Quantity, Total Angle, a check box at each copy (U38), OK; the copies tied to the seed by one pattern constraint with its badge at the centre (U55 to U57, U60, U61, U63); double-click the badge to edit; the dialog's layout is plan departure 42, the cap plan departure 43 | FUSION-REFERENCE §7 |
+| Circular Pattern | `sketch.pattern.circular.dialog` | a command dialog in the Command panel (right dock) | The Circular Pattern dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view) | FUSION-REFERENCE §7 |
+| Rectangular Pattern | `sketch.pattern.rectangular` | Sketch > Create: a button; command line alias `AR` | Create > Rectangular Pattern (§7, §14.13): Objects, Direction 1 and 2 (the sketch axes or a picked line, Direction 2 perpendicular to a picked Direction 1), Distance Type Extent or Spacing, per direction Quantity, Distance and One Direction or Symmetric, a check box at each copy (U38), OK; the copies tied to the seed by one pattern constraint with its badge beside the seed (U55 to U57, U60, U62, U63); double-click the badge to edit; the dialog's layout is plan departure 42, the cap plan departure 43 | FUSION-REFERENCE §7 |
+| Rectangular Pattern | `sketch.pattern.rectangular.dialog` | a command dialog in the Command panel (right dock) | The Rectangular Pattern dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view) | FUSION-REFERENCE §7 |
 | Point | `sketch.point` | Sketch > Create: a button; command line alias `PO` | Point (§5.10; Esc exits U16) | FUSION-REFERENCE §5.10 |
 | Circumscribed Polygon | `sketch.polygon` | Sketch > Create: a button; Sketch > Create: the Circumscribed Polygon button's menu; command line alias `POL` | Circumscribed Polygon (§5.5; one composite constraint U14; plan departures 7 and 20) | FUSION-REFERENCE §5.5 |
 | Edge Polygon | `sketch.polygon.edge` | Sketch > Create: the Circumscribed Polygon button's menu | Edge Polygon (§5.5) | FUSION-REFERENCE §5.5 |
@@ -139,7 +143,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-107 commands: 4 BUILT, 78 FUSION-REFERENCE, 2 PLANNED, 23 UNCONFIRMED.
+111 commands: 4 BUILT, 82 FUSION-REFERENCE, 2 PLANNED, 23 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

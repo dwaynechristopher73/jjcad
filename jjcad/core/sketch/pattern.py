@@ -66,8 +66,8 @@ def default_params(kind: str, display_unit: str = "mm") -> dict[str, Any]:
     if kind == "rectangular":
         direction = {"line": None, "quantity": DEFAULT_QUANTITY, "distance": distance, "symmetric": False}
         return {"kind": kind, "distance_type": "extent", "direction1": dict(direction), "direction2": dict(direction), "suppressed": []}
-    if kind == "circular":
-        return {"kind": kind, "center": "origin", "spacing": "full", "quantity": DEFAULT_QUANTITY, "angle": DEFAULT_ANGLE, "suppressed": []}
+    if kind == "circular":  # the centre is picked, as Fusion's selector is empty until it is (any point, the sketch origin included)
+        return {"kind": kind, "center": None, "spacing": "full", "quantity": DEFAULT_QUANTITY, "angle": DEFAULT_ANGLE, "suppressed": []}
     raise SketchError(f"There is no pattern called {kind}")
 
 

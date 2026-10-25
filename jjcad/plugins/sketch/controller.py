@@ -290,6 +290,11 @@ class SketchSelect:
         if hit in self.editor.sketch.dimensions:
             controller(self.session).open_dimension_box(hit)
             return True
+        constraint = self.editor.sketch.constraints.get(hit) if hit is not None else None
+        if constraint is not None and constraint.type == "pattern":  # a pattern badge reopens its dialog with the values (chunk 5 item 7, U38)
+            self.editor.set_selection([hit])
+            self.session.invoke("sketch.pattern.circular" if constraint.params.get("kind") == "circular" else "sketch.pattern.rectangular")
+            return True
         text_id = self._text_at(event, hit)
         if text_id is not None:
             self.editor.set_selection([text_id])  # Edit Text works on the one selected text

@@ -26,7 +26,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import mirror_tools, offset_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import mirror_tools, offset_tools, pattern_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -60,6 +60,8 @@ COMMAND_ALIASES = (
     # the modify tools (chunk 5, plan departure 40): AutoCAD's FILLET F, TRIM TR, EXTEND EX, BREAK BR, OFFSET O, MIRROR MI
     ("F", "sketch.fillet"), ("TR", "sketch.trim"), ("EX", "sketch.extend"), ("BR", "sketch.break"), ("O", "sketch.offset"),
     ("MI", "sketch.mirror"),
+    # the patterns (chunk 5 item 7, departure 40): AutoCAD's ARRAY AR (rectangular) and ARRAYPOLAR ARP (circular)
+    ("AR", "sketch.pattern.rectangular"), ("ARP", "sketch.pattern.circular"),
 )
 
 SUBTYPES = (
@@ -500,6 +502,20 @@ class SketchPlugin(Plugin):
         ctx.register_command(mirror_tools.DIALOG, "Mirror", mirror_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
         ctx.register_command_dialog(mirror_tools.DIALOG, mirror_tools.mirror_dialog)
         ctx.add_to_panel("sketch.create", "sketch.mirror", 10)
+        # Rectangular Pattern and Circular Pattern (chunk 5 item 7; reference 7): one-shot dialogs in the Command panel
+        # with the copies tied to the seed by a pattern constraint; a double-click on the badge reopens the dialog (U38)
+        ctx.register_command("sketch.pattern.rectangular", "Rectangular Pattern", _tool_command("pattern.rectangular"), "Sketch", icon="sketch-pattern-rectangular",
+                             tooltip="Copy objects along one or two directions, each copy tied to the original by a pattern constraint")
+        ctx.register_sketch_tool("pattern.rectangular", "sketch.pattern.rectangular", pattern_tools.RectangularPatternTool)
+        ctx.register_command(pattern_tools.RECT_DIALOG, "Rectangular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command_dialog(pattern_tools.RECT_DIALOG, pattern_tools.rectangular_dialog)
+        ctx.add_to_panel("sketch.create", "sketch.pattern.rectangular", 11)
+        ctx.register_command("sketch.pattern.circular", "Circular Pattern", _tool_command("pattern.circular"), "Sketch", icon="sketch-pattern-circular",
+                             tooltip="Copy objects round a centre point, each copy tied to the original by a pattern constraint")
+        ctx.register_sketch_tool("pattern.circular", "sketch.pattern.circular", pattern_tools.CircularPatternTool)
+        ctx.register_command(pattern_tools.CIRC_DIALOG, "Circular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command_dialog(pattern_tools.CIRC_DIALOG, pattern_tools.circular_dialog)
+        ctx.add_to_panel("sketch.create", "sketch.pattern.circular", 12)
         ctx.add_to_panel("sketch.create", "sketch.dimension", 13)
         # Change Parameters (reference 10.5): the Sketch tab's Modify panel and the Solid tab's
         # Modify panel, since parameters belong to the document; a modeless right-dock region.

@@ -243,7 +243,7 @@ def test_the_dialogs_open_with_the_decided_values():
     assert r["distance_type"] == "extent" and r["direction1"] == {"line": None, "quantity": 3, "distance": 10.0, "symmetric": False} == r["direction2"]
     assert default_params("rectangular", "in")["direction1"]["distance"] == 12.7  # 0.5 in
     c = default_params("circular")
-    assert c["spacing"] == "full" and c["quantity"] == 3 and c["angle"] == pytest.approx(math.radians(90.0)) and c["center"] == "origin"  # U60
+    assert c["spacing"] == "full" and c["quantity"] == 3 and c["angle"] == pytest.approx(math.radians(90.0)) and c["center"] is None  # U60; the centre is picked
 
 
 def test_a_pattern_over_the_point_cap_is_refused_naming_the_copies_and_points_asked_for_and_allowed():

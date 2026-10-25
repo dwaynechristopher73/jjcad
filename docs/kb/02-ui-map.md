@@ -195,6 +195,8 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 | Point | `sketch.point` | button |  |  | Place sketch points; each click places one, Esc ends |
 | Text | `sketch.text` | button |  |  | Place text: click two opposite corners of its frame, then type it in the dialog |
 | Mirror | `sketch.mirror` | button |  |  | Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint |
+| Rectangular Pattern | `sketch.pattern.rectangular` | button |  |  | Copy objects along one or two directions, each copy tied to the original by a pattern constraint |
+| Circular Pattern | `sketch.pattern.circular` | button |  |  | Copy objects round a centre point, each copy tied to the original by a pattern constraint |
 | Sketch Dimension | `sketch.dimension` | button | D |  | Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type |
 
 *Modify* panel (`sketch.modify`): 
@@ -381,6 +383,8 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
 | Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:267`) |
 | Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:404`) |
+| Circular Pattern | `sketch.pattern.circular.dialog` | sketch | `circular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:512`) |
+| Rectangular Pattern | `sketch.pattern.rectangular.dialog` | sketch | `rectangular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:508`) |
 | Text | `sketch.text.dialog` | sketch | `new_dialog` (`jjcad/plugins/sketch/text_tools.py:331`) |
 | Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:335`) |
 <!-- kb:generated end:command-dialogs -->
@@ -479,12 +483,14 @@ A 30 px strip above the timeline, hidden until the View menu's Command line entr
 | `L` | Line | `sketch.line` |
 | `O` | Offset | `sketch.offset` |
 | `T` | Text | `sketch.text` |
+| `AR` | Rectangular Pattern | `sketch.pattern.rectangular` |
 | `BR` | Break | `sketch.break` |
 | `EL` | Ellipse | `sketch.ellipse` |
 | `EX` | Extend | `sketch.extend` |
 | `MI` | Mirror | `sketch.mirror` |
 | `PO` | Point | `sketch.point` |
 | `TR` | Trim | `sketch.trim` |
+| `ARP` | Circular Pattern | `sketch.pattern.circular` |
 | `POL` | Circumscribed Polygon | `sketch.polygon` |
 | `REC` | 2-Point Rectangle | `sketch.rectangle` |
 | `SPL` | Fit Point Spline | `sketch.spline` |
