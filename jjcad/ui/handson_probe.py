@@ -19,7 +19,12 @@ with their checked state, the toolbar's dropdown arrows and the part of
 each button not scrolled out of view, the Text dialog's fields and
 buttons, the inference glyph and snap marker rectangles, the spline
 handles drawn, and per entity a few points along each curve, a spline's
-poles, a text's frame corners and points inside its letters. The check script reads it to know *where* to send real
+poles, a text's frame corners and points inside its letters. Chunk 5 adds
+the modify dialogs' widgets and row labels (Offset, Scale, Move/Copy, Mirror,
+the two patterns), the running tool's grips, the trim and extend highlight
+pieces, Move/Copy's manipulator (its hub, arrow tips and ring), the pattern
+copies' check boxes on the canvas and the sketch origin's cross while it is
+hovered or selected. The check script reads it to know *where* to send real
 mouse and keyboard input; every verdict is judged from screenshots, never
 from anything written here.
 
@@ -37,7 +42,7 @@ from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QObject, QPoint, QRect, QTimer
-from PySide6.QtWidgets import QApplication, QLabel, QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu, QPushButton, QWidget
 
 log = logging.getLogger(__name__)
 
@@ -194,6 +199,7 @@ class HandsOnProbe(QObject):
         data["app_bar"] = self._app_bar(regions.get("app_bar"))
         data["popup_menu"] = self._popup_menu()
         data["text_dialog"] = self._text_dialog(dialogs)
+        data["modify_dialog"] = self._modify_dialog(dialogs)  # chunk 5
         focus = QApplication.focusWidget()
         data["focus"] = focus.objectName() if isinstance(focus, QWidget) else ""  # a note for the script, never a verdict
         return data
@@ -261,6 +267,41 @@ class HandsOnProbe(QObject):
             "font_text": font.currentText() if font is not None and hasattr(font, "currentText") else "",
             "height_text": height.text() if height is not None and hasattr(height, "text") else "",
         }
+
+    def _modify_dialog(self, dialogs) -> dict[str, Any] | None:
+        """A chunk 5 modify dialog in the Command panel while it is open (Offset, Scale, Move/Copy, Mirror, the two
+        patterns): its name, every named widget (its rectangle as far as it is in view, its text, a check box's or a
+        selector's state, whether it is enabled) and the form's row labels by their text."""
+        widget = getattr(dialogs, "active_widget", None) if dialogs is not None and shiboken6.isValid(dialogs) else None
+        if widget is None or not shiboken6.isValid(widget) or not widget.isVisible():
+            return None
+        name = widget.objectName()
+        if not name.endswith("_dialog") or name == "text_dialog":
+            return None
+        widgets: dict[str, Any] = {}
+        labels: dict[str, list[int] | None] = {}
+        row = getattr(widget, "button_row", None)  # OK and Cancel: the panel shows them under its scrolling part (P19), so they are not the dialog's children
+        roots = [widget] + ([row] if isinstance(row, QWidget) and shiboken6.isValid(row) else [])
+        for child in [c for root in roots for c in root.findChildren(QWidget)]:
+            if not shiboken6.isValid(child) or not child.isVisible():
+                continue
+            child_name = child.objectName()
+            if not child_name:
+                if isinstance(child, QLabel) and child.text():
+                    labels[child.text()] = _visible_rect(child)
+                continue
+            info: dict[str, Any] = {"kind": type(child).__name__, "rect": _visible_rect(child), "enabled": bool(child.isEnabled())}
+            if isinstance(child, QLineEdit):
+                info["text"] = child.text()  # a note for the script, never a verdict
+            elif isinstance(child, QComboBox):
+                info["text"] = child.currentText()
+            elif isinstance(child, (QCheckBox, QPushButton)):
+                info["text"] = child.text()
+                info["checked"] = bool(child.isChecked())
+            elif isinstance(child, QLabel):
+                info["text"] = child.text()
+            widgets[child_name] = info
+        return {"name": name, "rect": _rect(widget), "widgets": widgets, "labels": labels}
 
     def _letter_insides(self, editor, to_screen) -> dict[str, list[list[int]]]:
         """Per text entity, a point deep inside each of its letters' profiles (a
@@ -511,8 +552,10 @@ class HandsOnProbe(QObject):
                 dimension_texts = {did: overlay.painter("sketch").text_for(d) for did, d in editor.sketch.dimensions.items()}  # what the painter draws (a note for the script, never a verdict)
             except Exception:  # noqa: BLE001
                 badges = {}
-        glyph = marker = None
+        glyph = marker = origin_cross = manipulator = None
         handles: list[dict[str, Any]] = []
+        grips: dict[str, list[int]] = {}
+        highlights: list[list[int]] = []
         if overlay is not None and shiboken6.isValid(overlay):  # chunk 4: the inference glyph, the snap marker, the spline handles drawn
             try:
                 sketch_painter = overlay.painter("sketch")
@@ -521,8 +564,27 @@ class HandsOnProbe(QObject):
                 marker = _global_rect(canvas, m.toRect()) if m is not None else None
                 for spline_id, name, a, b in sketch_painter.handles(editor):
                     handles.append({"spline": spline_id, "name": name, "from": to_screen(*a), "to": to_screen(*b)})
+                # chunk 5 (item 11): the tool's grips, the trim and extend highlight pieces, Move/Copy's manipulator, the origin's cross
+                grips = {name: _global_rect(canvas, r.toRect()) for name, r in getattr(sketch_painter, "grip_rects", {}).items()}
+                highlights = [_global_rect(canvas, r.toRect()) for r in getattr(sketch_painter, "highlight_rects", [])]
+                o = getattr(sketch_painter, "origin_rect", None)
+                origin_cross = _global_rect(canvas, o.toRect()) if o is not None else None
+                man = getattr(sketch_painter, "manipulator", None)
+                if man is not None:
+                    def to_global(p) -> list[int]:
+                        q = canvas.mapToGlobal(QPoint(round(p[0]), round(p[1])))
+                        return [q.x(), q.y()]
+
+                    manipulator = {"hub": to_global(man["hub"]), "tips": [to_global(t) for t in man["tips"]], "ring": float(man["ring"])}
             except Exception:  # noqa: BLE001
                 pass
+        checks: dict[str, Any] = {}
+        boxes_by_index = getattr(getattr(getattr(editor, "tool", None), "checks", None), "widgets", None)
+        if isinstance(boxes_by_index, dict):  # chunk 5: the pattern copies' check boxes on the canvas host, by the copy's index
+            for index, box in boxes_by_index.items():
+                if shiboken6.isValid(box) and box.isVisible():
+                    key = "/".join(str(k) for k in (index if isinstance(index, tuple) else (index,)))
+                    checks[key] = {"rect": _rect(box), "checked": bool(box.isChecked())}
         return {
             "name": editor.name,
             "tool": editor.tool_id,
@@ -544,6 +606,12 @@ class HandsOnProbe(QObject):
             "y100": to_screen(0.0, 100.0),
             "constraint_types": {cid: c.type for cid, c in editor.sketch.constraints.items()},  # which badge rectangle to crop (chunk 4)
             "constraint_refs": {cid: list(c.refs) for cid, c in editor.sketch.constraints.items()},
+            # chunk 5 (item 11)
+            "grips": grips,
+            "highlights": highlights,
+            "manipulator": manipulator,
+            "origin_cross": origin_cross,
+            "pattern_checks": checks,
         }
 
     def _projected(self, canvas) -> dict[str, Any]:

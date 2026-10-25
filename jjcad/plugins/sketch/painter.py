@@ -90,6 +90,8 @@ class SketchPainter:
         self.glyph_rect: QRectF | None = None  # the inference or tool pictogram beside the cursor, last frame (tests, the probe)
         self.marker_rect: QRectF | None = None  # the snap marker, last frame
         self.grip_rects: dict[str, QRectF] = {}  # the running tool's grips by name, last frame (tests, the probe)
+        self.highlight_rects: list[QRectF] = []  # the trim and extend highlight pieces, last frame (the probe; chunk 5 item 11)
+        self.manipulator: dict[str, Any] | None = None  # Move/Copy's manipulator on screen, last frame: hub, tips, ring (the probe)
         self.origin_rect: QRectF | None = None  # the sketch origin's cross, last frame, when hovered or selected (P20)
         self.last_dimension_paint_s = 0.0  # the dimension paint of the last frame (the timing test)
         self._font: QFont | None = None
@@ -351,6 +353,8 @@ class SketchPainter:
         self.glyph_rect = None
         self.marker_rect = None
         self.grip_rects = {}
+        self.highlight_rects = []
+        self.manipulator = None
         if tool is None:
             return
         plane = tool.plane
@@ -385,7 +389,12 @@ class SketchPainter:
                 self._draw_polyline(painter, plane, item[1])
             elif kind == "highlight":  # a curve piece Trim would remove or Extend would add (chunk 5 item 3; departure 39)
                 painter.setPen(QPen(QColor(*theme.SKETCH_TRIM_HIGHLIGHT), theme.SKETCH_HOVER_WIDTH))
-                self._draw_polyline(painter, plane, spec_of(item[1]).sample(item[1]))
+                points = spec_of(item[1]).sample(item[1])
+                self._draw_polyline(painter, plane, points)
+                screen = [self.to_screen(plane, *p) for p in points]
+                if screen:  # where the piece lies, for the probe (item 11)
+                    xs, ys = [p.x() for p in screen], [p.y() for p in screen]
+                    self.highlight_rects.append(QRectF(min(xs) - 2, min(ys) - 2, max(xs) - min(xs) + 4, max(ys) - min(ys) + 4))
                 painter.setPen(QPen(colour, 1.5))
             elif kind == "manipulator":  # Move/Copy's arrows and ring on the selection (chunk 5 item 9; reference 6.7)
                 self._draw_manipulator(painter, plane, item)
@@ -424,10 +433,12 @@ class SketchPainter:
         the grips at the tips and on the ring are drawn with the tool's grips, over everything."""
         _kind, hub, tips, ring = item
         centre = self.to_screen(plane, *hub)
+        self.manipulator = {"hub": (centre.x(), centre.y()), "tips": [], "ring": float(ring)}  # for the probe (item 11)
         painter.setPen(QPen(QColor(*theme.SKETCH_HANDLE), 2.0))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         for tip in tips:
             p = self.to_screen(plane, *tip)
+            self.manipulator["tips"].append((p.x(), p.y()))
             painter.drawLine(centre, p)
             dx, dy = p.x() - centre.x(), p.y() - centre.y()
             length = math.hypot(dx, dy)

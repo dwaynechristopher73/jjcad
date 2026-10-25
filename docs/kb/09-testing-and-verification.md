@@ -40,7 +40,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/ui/sketch/conftest.py` | 0 | Fixtures and pixel helpers for the sketch UI tests (Phase 2). |
 | `tests/ui/sketch/test_dialog_hook.py` | 2 | The over-constraint dialog's test hook (Phase 2 chunk 4 item 6). |
 | `tests/ui/sketch/test_marking_menu_narrow_canvas.py` | 1 | The marking menu stays whole inside the canvas when the canvas is narrow (Phase 1 rule: the whole ring inside the canvas). With the Sketch Palette open the canvas is narrower; on the Actions runner's 440 px canvas a right click near the right edge must still show every wedge, E included, drawn on screen. Real right click; verdicts from a screen grab. |
-| `tests/ui/sketch/test_probe.py` | 1 | The hands-on probe (``jjcad.ui.handson_probe``) lists the sketch rectangles the check script clicks on: entity points, the green check mark, the Sketch tab buttons, Finish Sketch, the Browser's sketch rows, the timeline markers and the origin-plane squares. |
+| `tests/ui/sketch/test_probe.py` | 2 | The hands-on probe (``jjcad.ui.handson_probe``) lists the sketch rectangles the check script clicks on: entity points, the green check mark, the Sketch tab buttons, Finish Sketch, the Browser's sketch rows, the timeline markers and the origin-plane squares. |
 | `tests/ui/sketch/test_sketch_chunk1.py` | 23 | Phase 2 chunk 1: the sketch foundations on real input, judged on screen. |
 | `tests/ui/sketch/test_sketch_chunk2.py` | 10 | Phase 2 chunk 2: sketch selection on real input, judged on screen. |
 | `tests/ui/sketch/test_sketch_chunk2_badges.py` | 2 | Phase 2 chunk 2: constraint badges on screen (reference 9.2, 6.8, 14.9). |
@@ -167,7 +167,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_undo.py` | 7 | (no docstring) |
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 
-881 test functions in 135 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+882 test functions in 135 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

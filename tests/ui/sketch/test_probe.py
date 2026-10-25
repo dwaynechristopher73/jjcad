@@ -10,7 +10,7 @@ import json
 from PySide6.QtCore import Qt
 
 from jjcad.ui.handson_probe import HandsOnProbe
-from tests.ui.sketch.conftest import at, click, draw_lines, editor, key, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import at, click, draw_lines, editor, key, move_to, settle, start_sketch_on_xy
 
 
 def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path):
@@ -78,3 +78,78 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     settle(qtbot, canvas)
     qtbot.waitUntil(lambda: not window.dock_visible("sketch_palette"))
     assert probe.snapshot()["palette"] is None
+
+
+def test_probe_lists_the_chunk_5_dialog_grips_manipulator_highlights_check_boxes_and_origin_cross(window, canvas, session, qtbot, tmp_path):
+    """Chunk 5 item 11: where the ``p2c5`` script clicks and looks (the probe only says where; the verdicts are the
+    screenshots'): a modify dialog's widgets and row labels, the running tool's grips, Trim's highlight piece,
+    Move/Copy's manipulator, the sketch origin's cross and the pattern copies' check boxes."""
+    from jjcad.plugins.sketch.move_tools import RING_PIXELS
+    from tests.ui.sketch.test_sketch_chunk5_move import side_mids
+    from tests.unit.sketch.conftest import rectangle
+
+    probe = HandsOnProbe(window, tmp_path / "rects.json")
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rect = (-45.0, -12.0, 20.0, 15.0)
+    rectangle(ed.sketch, *rect)  # L1 to L4
+    ed.sketch.add_line((10.0, 10.0), (50.0, 10.0))  # L5
+    ed.sketch.add_line((30.0, 0.0), (30.0, 20.0))  # L6, crossing L5 at (30, 10)
+    ed.sketch.add_circle((-20.0, 30.0), 4.0)  # C1
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    data = probe.snapshot()
+    assert data["modify_dialog"] is None and data["sketch"]["grips"] == {} and data["sketch"]["highlights"] == [] and data["sketch"]["manipulator"] is None
+    assert data["sketch"]["origin_cross"] is None and data["sketch"]["pattern_checks"] == {}
+    # Trim: the highlight piece under the cursor (the piece of L5 right of its crossing with L6)
+    key(qtbot, window, Qt.Key.Key_T)
+    assert ed.tool_id == "trim"
+    move_to(canvas, at(canvas, session, 40.0, 10.0))
+    settle(qtbot, canvas, 3)
+    highlights = probe.snapshot()["sketch"]["highlights"]
+    piece = canvas.mapToGlobal(at(canvas, session, 40.0, 10.0))
+    assert len(highlights) == 1 and highlights[0][0] <= piece.x() <= highlights[0][0] + highlights[0][2] and highlights[0][1] <= piece.y() <= highlights[0][1] + highlights[0][3], highlights
+    key(qtbot, window, Qt.Key.Key_Escape)
+    # Move/Copy: the dialog's widgets and row labels, the grips and the manipulator
+    key(qtbot, window, Qt.Key.Key_M)
+    assert ed.tool_id == "move"
+    for m in side_mids(*rect):
+        click(qtbot, canvas, at(canvas, session, *m))
+    settle(qtbot, canvas, 3)
+    data = probe.snapshot()
+    dialog = data["modify_dialog"]
+    assert dialog is not None and dialog["name"] == "move_dialog" and len(dialog["rect"]) == 4
+    widgets = dialog["widgets"]
+    assert widgets["move_objects"]["text"] == "4 selected" and widgets["move_objects"]["checked"] is True and widgets["move_type"]["text"] == "Free Move"
+    assert widgets["move_dx"]["text"] == "0" and widgets["move_copy"]["checked"] is False and widgets["move_ok"]["kind"] == "QPushButton" and len(widgets["move_ok"]["rect"]) == 4
+    assert {"Move Object", "Move Type", "Set Pivot", "X Distance", "Y Distance", "Angle", "Create Copy"} <= set(dialog["labels"])
+    sketch = data["sketch"]
+    assert set(sketch["grips"]) == {"x", "y", "ring"} and all(len(r) == 4 for r in sketch["grips"].values())
+    hub = canvas.mapToGlobal(at(canvas, session, *ed.tool.hub()))
+    man = sketch["manipulator"]
+    assert man is not None and abs(man["hub"][0] - hub.x()) <= 1 and abs(man["hub"][1] - hub.y()) <= 1 and len(man["tips"]) == 2 and man["ring"] == RING_PIXELS
+    x_grip = sketch["grips"]["x"]
+    assert abs(man["tips"][0][0] - (x_grip[0] + x_grip[2] / 2)) <= 1.5  # the X tip is where the x grip is drawn
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas, 3)
+    data = probe.snapshot()
+    assert data["modify_dialog"] is None and data["sketch"]["grips"] == {} and data["sketch"]["manipulator"] is None
+    # the sketch origin's cross while the origin is selected (P20)
+    click(qtbot, canvas, at(canvas, session, 0.0, 0.0))
+    settle(qtbot, canvas, 3)
+    assert "origin" in ed.selection
+    origin = canvas.mapToGlobal(at(canvas, session, 0.0, 0.0))
+    cross = probe.snapshot()["sketch"]["origin_cross"]
+    assert cross is not None and cross[0] <= origin.x() <= cross[0] + cross[2] and cross[1] <= origin.y() <= cross[1] + cross[3], cross
+    key(qtbot, window, Qt.Key.Key_Escape)
+    # the pattern copies' check boxes on the canvas while the dialog is open
+    session.invoke("sketch.pattern.rectangular")
+    assert ed.tool_id == "pattern.rectangular"
+    click(qtbot, canvas, at(canvas, session, -16.0, 30.0))  # the circle's rim
+    settle(qtbot, canvas, 3)
+    data = probe.snapshot()
+    assert data["modify_dialog"] is not None and data["modify_dialog"]["name"].startswith("pattern")
+    checks = data["sketch"]["pattern_checks"]
+    assert len(checks) >= 2 and all(len(c["rect"]) == 4 and c["checked"] is True for c in checks.values()), checks
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas, 3)
+    assert probe.snapshot()["sketch"]["pattern_checks"] == {}
