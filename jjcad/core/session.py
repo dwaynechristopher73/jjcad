@@ -54,7 +54,7 @@ class Session:
         self.dirty = False
         self.workspace: str = ""
         self.view: Any = None  # the canvas region once a viewer exists; see jjcad.ui.viewer
-        self.ui: Any = None  # set by the main window; offers open_command_dialog(command_id)
+        self.ui: Any = None  # set by the main window; offers open_command_dialog(command_id) and command_starting(command_id)
         self.last_command: str | None = None  # the last repeatable command invoked from the UI (Repeat Last)
         # Editing mode (API 1.6): "" for modelling, "sketch" while a sketch is
         # edited; ``active_sketch`` is then the core ``SketchEditor``.
@@ -93,6 +93,9 @@ class Session:
             raise CommandDisabled(reason)
         if spec.repeatable:
             self.last_command = command_id
+        starting = getattr(self.ui, "command_starting", None)
+        if callable(starting):
+            starting(command_id)  # the window clears a message shown until the next command (decision 57)
         if self.registry.command_dialog(command_id) is not None and self.ui is not None:
             return self.ui.open_command_dialog(command_id)
         return spec.callback(self)

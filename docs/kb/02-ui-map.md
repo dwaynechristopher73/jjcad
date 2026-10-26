@@ -513,7 +513,7 @@ One marker per feature in history order, with the feature's icon and a tooltip "
 
 ## 8. The status bar
 
-Left: messages (a refusal, "Layout reset to the default", "Looking at F:Box1:top"…), shown for a few seconds and shortened to fit the bar with the whole text in a tooltip (`main_window.py:127-137`); at launch it reads `JJ CAD <version>` (line 343). Right, permanent labels, left to right (`jjcad/ui/viewer/widget.py:167-171`; `main_window.py:607-645`; a label joins at the right end when its key is first set, `main_window.py:616`, so the sketch's label, first set when a sketch opens, sits after the renderer):
+Left: messages (a refusal, "Layout reset to the default", "Looking at F:Box1:top"…), shortened to fit the bar with the whole text in a tooltip (`main_window.py:127-131, 145-149`). A sketch message (a modify tool's result, a refusal, "Sketch1 was undone, so the sketch was closed") has no timer: it stays until the next message replaces it or the next command starts, from the toolbar, a key, the S search, the strip, the marking menu or a double-click on the canvas (decision 57, Dwayne's finding F5; `show_until_next_command` and `command_started`, lines 133-143, the second called through `command_starting`, line 722, from `Session.invoke`, `jjcad/core/session.py:96-98`; the sketch's `_status`, `jjcad/plugins/sketch/controller.py:74-84`); the other messages go after a few seconds. At launch it reads `JJ CAD <version>` (line 360). Right, permanent labels, left to right (`jjcad/ui/viewer/widget.py:167-171`; `main_window.py:607-645`; a label joins at the right end when its key is first set, `main_window.py:616`, so the sketch's label, first set when a sketch opens, sits after the renderer):
 
 | Label | Key | Text |
 |---|---|---|

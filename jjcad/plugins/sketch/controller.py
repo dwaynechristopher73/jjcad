@@ -71,10 +71,17 @@ def controller(session) -> SketchController:
     return ctl
 
 
-def _status(session, text: str, ms: int = 4000) -> None:
+def _status(session, text: str, ms: int | None = None) -> None:
+    """A sketch message in the status bar. With no ``ms`` it stays until the next message replaces it or the next
+    command starts, never on a timer (decision 57: Rotate's 37 words were gone in the old 4 s, Dwayne's finding F5)."""
     bar = getattr(session.ui, "statusBar", None)
-    if callable(bar):
-        bar().showMessage(text, ms)
+    if not callable(bar):
+        return
+    until_command = getattr(bar(), "show_until_next_command", None)
+    if ms is None and callable(until_command):
+        until_command(text)
+    else:
+        bar().showMessage(text, ms or 0)
 
 
 class PlanePick:

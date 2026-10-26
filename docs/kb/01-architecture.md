@@ -52,7 +52,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/registry.py` | 737 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
 | `jjcad/core/selection.py` | 53 | Selection helpers shared by core, the viewer and the UI (no Qt). |
-| `jjcad/core/session.py` | 247 | The editing session: one open document, its undo stack, and the selection. |
+| `jjcad/core/session.py` | 250 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 301 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
 | `jjcad/core/sketch/constraints.py` | 340 | The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt). |
@@ -107,7 +107,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/plugins/sketch/__init__.py` | 601 | Built-in sketch plugin (Phase 2). Chunk 1: the ``Sketch`` feature with regeneration, profiles and stable edge names; Create Sketch with the plane pick; the contextual Sketch tab with Line (L), 2-Point Rectangle (R), Center Diameter Circle (C) and Finish Sketch; Edit Sketch; the marking menu's sketch wedges; the overlay painter. Chunk 2: the constraint tools, the palette options. Chunk 3: the dimension types (API 1.8), Sketch Dimension (D) with its right-click overrides, Toggle Driven / Driving. Registered through the public API like any add-on (rule 2). |
 | `jjcad/plugins/sketch/arc_tools.py` | 502 | Chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
 | `jjcad/plugins/sketch/constraint_tools.py` | 127 | The Constraints panel's tools as one canvas interaction (reference 9.1, 9.2, 14.10, 14.11; API 1.6 sketch tool, API 1.7 constraint spec). |
-| `jjcad/plugins/sketch/controller.py` | 758 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
+| `jjcad/plugins/sketch/controller.py` | 765 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
 | `jjcad/plugins/sketch/dimension_box.py` | 166 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
 | `jjcad/plugins/sketch/dimension_tool.py` | 376 | The Sketch Dimension tool (D), reference 10.1 (Phase 2 chunk 3 item 7). |
 | `jjcad/plugins/sketch/ellipse_tools.py` | 167 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
@@ -144,7 +144,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/handson_probe.py` | 656 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 191 | Saved window and dock layout: ``<app data>/layout.json``. |
-| `jjcad/ui/main_window.py` | 1155 | The main window: a host of named slots, with no content of its own. |
+| `jjcad/ui/main_window.py` | 1174 | The main window: a host of named slots, with no content of its own. |
 | `jjcad/ui/marking_menu.py` | 342 | The marking menu: Fusion 360's right-click radial menu. |
 | `jjcad/ui/region.py` | 29 | Base class for UI regions. |
 | `jjcad/ui/shortcuts.py` | 152 | Keyboard shortcuts bound from the command registry. |
@@ -157,7 +157,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-126 modules, 36239 lines.
+126 modules, 36268 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

@@ -130,6 +130,18 @@ class StatusBar(QStatusBar):
         self.setToolTip(text if shown != text else "")
         super().showMessage(shown, timeout)
 
+    def show_until_next_command(self, text: str) -> None:
+        """A message no timer clears (decision 57, Dwayne's finding F5: Rotate's 37 words were gone in 4 s): it stays
+        until the next message replaces it or the next command starts (``command_started``)."""
+        self.showMessage(text, 0)
+        self._until_command = text
+
+    def command_started(self) -> None:
+        """A command started: a message shown until then goes."""
+        if getattr(self, "_until_command", ""):
+            self._until_command = ""
+            self.clearMessage()
+
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)
         full = getattr(self, "_full", "")
@@ -706,6 +718,13 @@ class MainWindow(QMainWindow):
         if heights and dock in heights and self._column_heights(dock).keys() == heights.keys():  # the same docks as before
             QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
             self.resizeDocks(list(heights), list(heights.values()), Qt.Orientation.Vertical)
+
+    def command_starting(self, command_id: str) -> None:
+        """``Session.invoke`` says a command starts (a toolbar button, a key, the S search, the strip, the marking
+        menu or a double-click on the canvas): a message shown until the next command goes (decision 57)."""
+        bar = self.statusBar()
+        if isinstance(bar, StatusBar):
+            bar.command_started()
 
     # -- the keyboard (decision 53, Dwayne's finding F2) -------------------------------------------
     def command_started_from(self, place: str) -> None:

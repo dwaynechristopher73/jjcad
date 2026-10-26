@@ -582,11 +582,29 @@ def kb_gen():
         super().showMessage(shown, timeout)
 ```
 
-The shortening rule, shared with the command line's prompt, `jjcad/ui/elided_label.py:22-36` (`shorten`: whole, else the first sentence, else cut at a word with an ellipsis, never mid-word); `ElidedLabel` keeps its whole text, draws it shortened to its width with the whole text as its tooltip, and asks for an ellipsis's width as its minimum; the strip's field keeps a 240 px minimum (`FIELD_MIN_WIDTH`). The message is shortened again on resize (`resizeEvent`, `main_window.py:133`).
+The shortening rule, shared with the command line's prompt, `jjcad/ui/elided_label.py:22-36` (`shorten`: whole, else the first sentence, else cut at a word with an ellipsis, never mid-word); `ElidedLabel` keeps its whole text, draws it shortened to its width with the whole text as its tooltip, and asks for an ellipsis's width as its minimum; the strip's field keeps a 240 px minimum (`FIELD_MIN_WIDTH`). The message is shortened again on resize (`resizeEvent`, `main_window.py:145`).
 
-**Proof.** `tests/ui/test_status_bar.py:23` (`test_status_bar_labels_fit_without_overlap_at_1366_by_768`: the first sentence when it fits, a word cut with the ellipsis when it does not, and a third message whose first sentence is itself too long); `tests/ui/sketch/test_sketch_window_fits_screen.py:128` (a 30-letter unknown alias: the prompt shortened, the whole message in the tooltip, the window on screen; seen failing with a plain `QLabel`, frame (8, 8, 1813, 704)). Runs 124 and 187 green.
+How long a sketch message stays (decision 57, session 7c; Dwayne's finding F5: Rotate's 37-word message, about 9 s to read, was gone between 3 and 5 s, because `_status` showed every sketch message for a fixed 4000 ms): no timer. The sketch's `_status` (`jjcad/plugins/sketch/controller.py:74-84`) shows it with `show_until_next_command`, and `Session.invoke` (`jjcad/core/session.py:96-98`), the one path of a toolbar button, a key, the S search, the strip, the marking menu and a double-click on the canvas, tells the window a command starts, which clears it (`main_window.py:133-143, 722-727`):
 
-**Pitfalls.** The sketch UI tests read the *full* text through `full_status` (`tests/ui/sketch/conftest.py:260`), not the bar's shown text. Any new label that can carry a long message in a dock or a strip needs the elided form, or it grows the window. A message's first sentence may itself not fit on the runner's narrower window (run 123).
+```python
+    def show_until_next_command(self, text: str) -> None:
+        """A message no timer clears (decision 57, Dwayne's finding F5: Rotate's 37 words were gone in 4 s): it stays
+        until the next message replaces it or the next command starts (``command_started``)."""
+        self.showMessage(text, 0)
+        self._until_command = text
+
+    def command_started(self) -> None:
+        """A command started: a message shown until then goes."""
+        if getattr(self, "_until_command", ""):
+            self._until_command = ""
+            self.clearMessage()
+```
+
+A message with its own time (`_status(..., ms)`, the plane prompt with 0) is shown as before.
+
+**Proof.** `tests/ui/test_status_bar.py:23` (`test_status_bar_labels_fit_without_overlap_at_1366_by_768`: the first sentence when it fits, a word cut with the ellipsis when it does not, and a third message whose first sentence is itself too long); `tests/ui/sketch/test_sketch_window_fits_screen.py:128` (a 30-letter unknown alias: the prompt shortened, the whole message in the tooltip, the window on screen; seen failing with a plain `QLabel`, frame (8, 8, 1813, 704)). Runs 124 and 187 green. Decision 57: `tests/ui/sketch/test_sketch_chunk5_status.py:52` (Rotate's message still drawn in the bar's message area 8 s after OK, gone once L starts the Line tool; seen failing with the 4000 ms timer put back and with the clear on a command start taken out).
+
+**Pitfalls.** The sketch UI tests read the *full* text through `full_status` (`tests/ui/sketch/conftest.py:260`), not the bar's shown text. Any new label that can carry a long message in a dock or a strip needs the elided form, or it grows the window. A message's first sentence may itself not fit on the runner's narrower window (run 123). A sketch message has no timer since decision 57: a test that waits for one to go waits for ever; start a command or post another message. A command started outside `Session.invoke` (a plugin calling a callback itself) does not clear it.
 
 ---
 
