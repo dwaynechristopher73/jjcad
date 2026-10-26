@@ -92,6 +92,9 @@ class CommandSearch(QWidget):
         if self._closed:
             return
         self._closed = True
+        # closed by its own keys (Esc, or Enter running a row) the box still holds the keyboard, and the window gives
+        # it back where it was; closed because a click went elsewhere, the click's target keeps it (decision 53)
+        self.had_keyboard = self.field.hasFocus()
         self.hide()
         self.closed.emit()
         self.deleteLater()

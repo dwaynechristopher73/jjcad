@@ -298,6 +298,11 @@ class MainWindow(QMainWindow):
         self._minimized: set[str] = set()  # docks minimized to their title bar (the Sketch Palette; departure 36 as changed)
         self._open_heights: dict[str, dict[QDockWidget, int]] = {}  # a minimized dock's column as it was open, given back on expanding
         self._dialog_column: dict[QDockWidget, int] | None = None  # the Command panel's column before a dialog took its room, given back on close
+        # the keyboard (decision 53, Dwayne's finding F2): where the command being started came from ("strip" while the
+        # command line runs one, else the canvas), and where the keyboard goes back to when the open dialog closes
+        self._command_from = ""
+        self._dialog_home = "canvas"
+        self._keyboard_placed = False
         self._slots: dict[str, list[str]] = {}
         self._rebuild_pending = False
         # Layout persistence (see enable_layout_persistence): the file, the
@@ -661,12 +666,14 @@ class MainWindow(QMainWindow):
                 dock = self.docks[region_id]
                 if getattr(widget, "active_widget", None) is None:  # a dialog replacing another keeps the column the first one found
                     self._dialog_column = self._column_heights(dock) if not dock.isHidden() else None
+                    self._dialog_home = "strip" if self._command_from == "strip" else "canvas"  # and the keyboard's way back
                 dock.show()
                 dock.raise_()
                 dialog = opener(command_id)
                 if dialog is not None:
                     self._give_dialog_room(region_id)
                     dialog.destroyed.connect(lambda *_args, rid=region_id: self._dialog_closed(rid))
+                    self._dialog_takes_keyboard(dialog)
                 return dialog
         log.warning("No command dialog region to show %s", command_id)
         return None
@@ -700,6 +707,48 @@ class MainWindow(QMainWindow):
             QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
             self.resizeDocks(list(heights), list(heights.values()), Qt.Orientation.Vertical)
 
+    # -- the keyboard (decision 53, Dwayne's finding F2) -------------------------------------------
+    def command_started_from(self, place: str) -> None:
+        """The command line says it is running a command (``"strip"``) and that it is done (``""``): a dialog the
+        command opens gives the keyboard back to the strip when it closes, as a dialog started anywhere else gives it
+        back to the canvas."""
+        self._command_from = place
+
+    def command_dialog_open(self) -> bool:
+        return any(getattr(self.regions.get(rid), "active_widget", None) is not None for rid in self._slots.get("right_dock", []))
+
+    def _dialog_takes_keyboard(self, dialog: QWidget) -> None:
+        """A dialog that opens takes the keyboard, its first control in the Tab order, unless one of its own controls
+        has it already; a field the dialog focuses itself later (Offset's distance, the Text string) takes it then."""
+        focus = QApplication.focusWidget()
+        if focus is not None and (focus is dialog or dialog.isAncestorOf(focus)):
+            return
+        widget = dialog.nextInFocusChain()
+        while widget is not None and widget is not dialog:
+            if dialog.isAncestorOf(widget) and widget.isEnabled() and widget.isVisibleTo(dialog) and widget.focusPolicy() & Qt.FocusPolicy.TabFocus:
+                widget.setFocus(Qt.FocusReason.OtherFocusReason)
+                return
+            widget = widget.nextInFocusChain()
+
+    def command_dialog_closed(self) -> None:
+        """The Command panel closed its dialog (OK, Cancel, Esc or the panel's x), in the same call: the keyboard goes
+        back where the command was started, the command line strip if it was typed there, else the canvas. Qt alone
+        passes it down the Tab order from the hidden OK to the strip; the dialog's own deletion comes later."""
+        self._keyboard_home()
+
+    def _keyboard_home(self) -> None:
+        home = self._dialog_home
+        strip = self.regions.get("command_line")
+        if home == "strip" and strip is not None and shiboken6.isValid(strip) and strip.isVisible() and callable(getattr(strip, "take_keyboard", None)):
+            strip.take_keyboard()
+            return
+        self._canvas_takes_keyboard()
+
+    def _canvas_takes_keyboard(self) -> None:
+        view = self.session.view
+        if isinstance(view, QWidget) and shiboken6.isValid(view) and view.isVisible():
+            view.setFocus(Qt.FocusReason.OtherFocusReason)
+
     def _on_session_event(self, event: str) -> None:
         if event in ("document", "dirty"):
             self._update_title()
@@ -724,8 +773,10 @@ class MainWindow(QMainWindow):
         local = self._canvas_host.mapFromGlobal(QCursor.pos() if global_pos is None else global_pos)
         if not self._canvas_host.rect().contains(local):
             local = self._canvas_host.rect().center() - QPoint(command_search_width // 2, 0)
+        back = QApplication.focusWidget()  # where the keyboard goes back when the box closes by its own keys
         search = CommandSearch(self.session, self._canvas_host, self)
         search.closed.connect(self._popup_closed)
+        search.closed.connect(lambda s=search, w=back: self._search_closed(s, w))
         search.open_at(local)
         self.command_search = search
         return search
@@ -737,6 +788,17 @@ class MainWindow(QMainWindow):
                 closer()
         self.marking_menu = None
         self.command_search = None
+
+    def _search_closed(self, search: CommandSearch, back: QWidget | None) -> None:
+        """The S box closed by Esc or by running a row: the keyboard goes back to the widget that held it when S was
+        pressed (the canvas), not down the Tab order to the command line strip (decision 53, Dwayne's finding F2); a
+        command the row ran that opens a dialog then gives the dialog the keyboard."""
+        if not getattr(search, "had_keyboard", False):
+            return
+        if isinstance(back, QWidget) and shiboken6.isValid(back) and back.isVisible() and back.window() is self:
+            back.setFocus(Qt.FocusReason.PopupFocusReason)
+        else:
+            self._canvas_takes_keyboard()
 
     def _popup_closed(self) -> None:
         for name in ("marking_menu", "command_search"):
@@ -1033,6 +1095,9 @@ class MainWindow(QMainWindow):
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().showEvent(event)
+        if not self._keyboard_placed:  # at launch the canvas holds the keyboard, the command line strip shown or not
+            self._keyboard_placed = True  # (Qt would give it to the first control in the Tab order: the strip; F2)
+            self._canvas_takes_keyboard()
         if not self._fitted_with_frame:
             self._fitted_with_frame = True
             QTimer.singleShot(0, self._refit_with_frame)

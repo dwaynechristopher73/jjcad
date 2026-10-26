@@ -110,6 +110,7 @@ class CommandDialogs(Region):
         return widget
 
     def close_command(self) -> None:
+        had_dialog = self.active_widget is not None
         if self.button_row is not None:
             self.footer_layout.removeWidget(self.button_row)
             self.button_row.deleteLater()
@@ -125,6 +126,9 @@ class CommandDialogs(Region):
         self.close_button.hide()
         self.stack.setCurrentWidget(self.empty)
         self.updateGeometry()
+        closed = getattr(self.window(), "command_dialog_closed", None)
+        if had_dialog and callable(closed):  # the keyboard goes back where the command started, now (decision 53)
+            closed()
 
     def _idle_header(self) -> str:
         editor = self.session.active_sketch

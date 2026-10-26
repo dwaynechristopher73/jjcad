@@ -69,6 +69,10 @@ class PanelRow(QWidget):
         outer.setSpacing(2)
         self.scroll = QScrollArea(self)
         self.scroll.setObjectName("panel_scroll")
+        # a click on a toolbar button never takes the keyboard: a scroll area takes click focus by default, so the
+        # row held it after every button click and Qt passed it on to the command line strip when the tool started
+        # (Dwayne's finding F2, decision 53); the wheel still scrolls the row
+        self.scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)

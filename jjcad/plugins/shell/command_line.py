@@ -178,7 +178,8 @@ class CommandLine(QWidget):
             place(typed.point)
             self.last_point = typed.point
         self.refresh()
-        self.take_keyboard()
+        if not self._dialog_open():  # a command dialog that opened keeps the keyboard until it closes (decision 53)
+            self.take_keyboard()
 
     def _label(self, command_id: str) -> str:
         try:
@@ -186,10 +187,25 @@ class CommandLine(QWidget):
         except KeyError:
             return command_id
 
+    def _dialog_open(self) -> bool:
+        is_open = getattr(self.window(), "command_dialog_open", None)
+        return bool(is_open()) if callable(is_open) else False
+
     def _run(self, command_id: str) -> None:
-        run_safely(self.session, command_id, self)
+        # decision 53 (Dwayne's finding F2): a command typed here that opens no dialog (a draw tool) leaves the typing
+        # here (answer 1); one that opens a dialog gives the dialog the keyboard, and the dialog gives it back here
+        # when it closes (the window keeps where the command came from)
+        started = getattr(self.window(), "command_started_from", None)
+        if callable(started):
+            started("strip")
+        try:
+            run_safely(self.session, command_id, self)
+        finally:
+            if callable(started):
+                started("")
         self.refresh()
-        self.take_keyboard()  # a tool that starts leaves the typing here
+        if not self._dialog_open():  # a tool with no dialog leaves the typing here
+            self.take_keyboard()
 
     def escape(self) -> None:
         self.field.clear()
