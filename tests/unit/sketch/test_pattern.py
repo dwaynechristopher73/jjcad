@@ -271,6 +271,43 @@ def test_undo_and_redo_take_the_whole_pattern_in_one_step():
     assert len(feature.params["entities"]) == 6 and any(c["type"] == "pattern" for c in feature.params["constraints"])
 
 
+@pytest.mark.usefixtures("sketch_registry")
+def test_editing_a_patterns_settings_and_cancelling_leaves_the_sketch_and_its_history_as_they_were():
+    """Session 7, item B's second fault (the random-order test, seed 7, step 36): a pattern's direction settings are
+    nested dicts, and the model, ``pattern_params`` and the badge's dialog copied the params one level deep, so the
+    dialog's Quantity wrote into the working copy, the committed feature and the undo history; after Cancel the
+    sketch held Quantity 1 with two copies listed and no longer solved."""
+    import copy
+
+    from jjcad.plugins.sketch.pattern_tools import RectangularPatternTool
+    from tests.unit.sketch.test_modify_tool_fields import open_sketch
+
+    session, editor = open_sketch(circle_sketch())
+    assert editor.pattern("rectangular", ["C1"], rect(q1=3, q2=1)), editor.message
+    cid = the_pattern(editor.sketch).id
+    committed = copy.deepcopy(editor.feature.params)
+    working = Sketch.from_params(editor.feature.params)  # the model: a working copy shares nothing with its params
+    working.constraints[cid].params["direction1"]["quantity"] = 9
+    assert editor.feature.params == committed
+    written = working.to_params()
+    working.constraints[cid].params["direction1"]["quantity"] = 7
+    assert next(c for c in written["constraints"] if c["id"] == cid)["params"]["direction1"]["quantity"] == 9
+    params = editor.pattern_params(cid)  # the editor hands out a copy
+    params["direction1"]["quantity"] = 2
+    assert editor.sketch.constraints[cid].params["direction1"]["quantity"] == 3
+    editor.set_selection([cid])  # the badge's dialog: Quantity 2, then Cancel
+    tool = RectangularPatternTool(session, editor)
+    editor.set_tool(tool, "sketch.pattern.rectangular")
+    assert tool.editing == cid
+    tool.set_direction(1, quantity=2)
+    editor.escape()
+    assert editor.sketch.constraints[cid].params["direction1"]["quantity"] == 3
+    assert editor.feature.params == committed
+    session.do_undo()
+    session.do_redo()
+    assert editor.report.status == "ok" and len(editor.sketch.entities) == 3
+
+
 def test_the_badge_sits_beside_the_seed_or_at_the_centre_point():
     editor, _session = make(circle_sketch())
     assert editor.pattern("rectangular", ["C1"], rect()), editor.message

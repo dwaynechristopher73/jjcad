@@ -47,6 +47,17 @@ class SketchError(ValueError):
     """A sketch that cannot be used, said in plain English."""
 
 
+def plain_copy(value: Any) -> Any:
+    """A copy of a constraint's params all the way down (dicts and lists; numbers and strings are shared), so the
+    working copy, the committed feature and the undo history never share a pattern's nested direction settings
+    or its instance lists (session 7, item B: the pattern dialog's Quantity wrote into the committed sketch)."""
+    if isinstance(value, dict):
+        return {k: plain_copy(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [plain_copy(v) for v in value]
+    return value
+
+
 # ---------------------------------------------------------------------------
 # Entities
 # ---------------------------------------------------------------------------
@@ -405,13 +416,13 @@ class Constraint:
         if not self.badge:
             data["badge"] = False
         if self.params:
-            data["params"] = dict(self.params)
+            data["params"] = plain_copy(self.params)
         return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Constraint:
         try:
-            return cls(data["id"], data["type"], list(data["refs"]), bool(data.get("badge", True)), dict(data.get("params") or {}))
+            return cls(data["id"], data["type"], list(data["refs"]), bool(data.get("badge", True)), plain_copy(dict(data.get("params") or {})))
         except (KeyError, TypeError, ValueError) as exc:
             raise SketchError(f"Constraint {data.get('id', '?')} is missing a value: {exc}") from None
 

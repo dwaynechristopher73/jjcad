@@ -28,7 +28,7 @@ from jjcad.core.expressions import number_text
 from jjcad.core.sketch.describe import describe_entities, describe_ref
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
-from jjcad.core.sketch.model import SketchError
+from jjcad.core.sketch.model import SketchError, plain_copy
 from jjcad.core.sketch.pattern import PATTERNABLE, all_indices, default_params, extras_of, members, objects_of, similarity
 from jjcad.core.units import Unit
 from jjcad.plugins.sketch.mirror_tools import SelectionDialog, object_at
@@ -131,7 +131,9 @@ class PatternTool(SketchTool):
         if self.editing is not None:
             constraint = sketch.constraints[self.editing]
             self.objects: list[str] = list(members(constraint)[0])
-            self.params: dict[str, Any] = {k: v for k, v in constraint.params.items() if k not in ("seeds", "instances")}
+            # a copy all the way down: the Direction fields write into direction1 and direction2, which must not be the
+            # working copy's (a Cancel would leave the changed quantity in the sketch; session 7, item B)
+            self.params: dict[str, Any] = plain_copy({k: v for k, v in constraint.params.items() if k not in ("seeds", "instances")})
             self.params["suppressed"] = [list(i) if isinstance(i, (list, tuple)) else int(i) for i in constraint.params.get("suppressed", [])]
         else:
             self.params = default_params(self.kind, unit)

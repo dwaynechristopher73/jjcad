@@ -49,7 +49,7 @@ from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_ex
 from jjcad.solver.backend import DEGENERATE_LENGTH
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
-from jjcad.core.sketch.model import Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError
+from jjcad.core.sketch.model import Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, plain_copy
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.snaps import SnapContext
 from jjcad.core.sketch.snaps import build_context as build_snap_context
@@ -662,7 +662,8 @@ class SketchEditor:
     def pattern_params(self, constraint_id: str) -> dict[str, Any] | None:
         """A pattern constraint's settings (the badge's dialog opens with them, U38), or None."""
         constraint = self.sketch.constraints.get(constraint_id)
-        return dict(constraint.params) if constraint is not None and constraint.type == "pattern" else None
+        # a copy all the way down, so a caller that changes a direction's settings does not change the sketch
+        return plain_copy(constraint.params) if constraint is not None and constraint.type == "pattern" else None
 
     def edit_pattern(self, constraint_id: str, params: dict[str, Any]) -> bool:
         """Change a pattern's settings through its badge (decision 21, U38): the copies that stay keep their IDs,
