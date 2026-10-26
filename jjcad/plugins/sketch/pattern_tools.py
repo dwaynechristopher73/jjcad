@@ -198,6 +198,25 @@ class PatternTool(SketchTool):
         if self.editor.tool is self:
             self.checks.sync()
 
+    def sketch_changed(self) -> None:
+        """Undo, Redo or Delete changed the sketch under the open dialog (Dwayne's finding F1: the check boxes read a
+        copied circle Ctrl+Z had taken away, ``KeyError`` on every frame): what it took away leaves the Objects and
+        the direction lines (a direction goes back to its sketch axis, as its selector then reads), and the preview,
+        the check boxes and the dialog follow. A centre point taken away is left to the selector, which reads Select,
+        and to OK's plain refusal. A pattern being edited that the change removed closes the dialog with a plain
+        message."""
+        sketch = self.editor.sketch
+        if self.editing is not None and self.editing not in sketch.constraints:
+            self.say("The pattern this dialog was editing is gone (undone or deleted), so the dialog closed")
+            self.editor.escape()
+            return
+        self.objects = [i for i in self.objects if i in sketch.entities]
+        for name in ("direction1", "direction2"):
+            direction = self.params.get(name)
+            if isinstance(direction, dict) and direction.get("line") and direction["line"] not in sketch.entities:
+                direction["line"] = None  # back to the sketch axis
+        self._update()
+
     def make(self) -> bool:
         """OK: the pattern (or the edit) through the editor, one undo step; the tool then ends. False with a
         message when something is missing or the pattern is refused (the cap of departure 43 among the reasons)."""

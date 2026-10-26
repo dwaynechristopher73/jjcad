@@ -78,6 +78,18 @@ class OffsetTool(SketchTool):
         if self.dialog is not None:
             self.dialog.sync(self)
 
+    def sketch_changed(self) -> None:
+        """Undo, Redo or Delete changed the sketch under the open dialog (Dwayne's finding F1): a picked curve the
+        change took away is dropped (click a curve again), one that stays has its chain read again, and the preview
+        and the dialog follow."""
+        if self.chain_id is not None and self.chain_id not in self.editor.sketch.entities:
+            self.chain_id, self.chain = None, None
+            self.editor.set_selection([])
+        elif self.chain_id is not None:
+            self.chain = self.editor.offset_chain(self.chain_id)  # the chain may have lost or gained a curve
+            self.editor.set_selection(list(self.chain.ids))
+        self._update_preview()
+
     def _cursor_distance(self, xy: tuple[float, float]) -> float:
         """How far the cursor is from the chain (its nearest sampled point)."""
         best = float("inf")

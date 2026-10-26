@@ -153,6 +153,11 @@ class SketchEditor:
             kept = [i for i in self.selection if self.is_selectable(i)]
             pruned = kept != self.selection
             self.selection = kept
+            # the running tool hears of it before anything is drawn: a modify dialog's tool drops the names the
+            # change took away (Undo, Redo and Delete all land here; Dwayne's finding F1, session 7b)
+            heard = getattr(self.tool, "sketch_changed", None)
+            if callable(heard):
+                heard()
             self.notify("sketch")
             if pruned:  # what was selected went with the change (Explode Text takes the text): the selection label follows
                 self.notify("selection")

@@ -94,6 +94,13 @@ class ScaleTool(SketchTool):
             self.dialog.sync(self)
         self.changed()
 
+    def sketch_changed(self) -> None:
+        """Undo, Redo or Delete changed the sketch under the open dialog (Dwayne's finding F1): what it took away
+        leaves the Entities, and the preview, the grip and the dialog follow; a Point taken away is left to the
+        selector, which reads Select, and to OK's plain refusal."""
+        self.entities = [i for i in self.entities if i in self.editor.sketch.entities]
+        self._update()
+
     def make(self) -> bool:
         """OK: the scale through the editor (one undo step); the tool then ends. False with a message when the
         entities or the point are missing or the scale is refused (U39's expression-driven dimension among them)."""

@@ -62,6 +62,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/ui/sketch/test_sketch_chunk4_shapes.py` | 11 | Phase 2 chunk 4 item 8: the Create panel's dropdowns, the palette's Feature Options (API 1.9 sub-types), 3-Point and Center Rectangle, 2-Point, 3-Point, 2-Tangent and 3-Tangent Circle, and Point (reference 2.1, 5.2, 5.3, 5.10; U12, U13, U16; departures 13, 14, 15). |
 | `tests/ui/sketch/test_sketch_chunk4_spline.py` | 10 | Phase 2 chunk 4 item 11: Fit Point Spline on the real window (reference 5.8, 9.2; U16; spike B and E; departures 19 and 25 to 30; 24 withdrawn). |
 | `tests/ui/sketch/test_sketch_chunk4_text.py` | 7 | Phase 2 chunk 4 item 12: Text on the real window (reference 5.11, U18; departures 9, 10 and 32). |
+| `tests/ui/sketch/test_sketch_chunk5_dialog_changes.py` | 5 | Phase 2 chunk 5, Dwayne's finding F1 (session 7b, item C): the sketch changing under an open modify dialog. |
 | `tests/ui/sketch/test_sketch_chunk5_fillet.py` | 2 | Phase 2 chunk 5 item 4 on the real window: Fillet (reference 6.1, 14.2; correction A of 2026-10-24, U35; API 1.10 grips). QTest presses, moves, releases and key clicks on the canvas, the Modify panel's button (scrolled into view by real clicks on the row's scroll bar on a small screen) and the focused Radius box, never the real pointer; the verdicts from screen grabs. The geometry in detail is ``tests/unit/sketch/test_fillet.py``'s. |
 | `tests/ui/sketch/test_sketch_chunk5_mirror.py` | 1 | Phase 2 chunk 5 item 6 on the real window: Mirror (reference 7, 9.2, 14.2, 14.13; departures 40 and 42). QTest clicks on the Create panel's button, the canvas and the dialog's selectors and OK, never the real pointer; the verdicts from screen grabs. The geometry in detail is ``tests/unit/sketch/test_mirror.py``'s. |
 | `tests/ui/sketch/test_sketch_chunk5_move.py` | 2 | Phase 2 chunk 5 item 9 on the real window: Move/Copy (reference 6.7, 14.2, 14.14; U40, U64; P20; decision 39; departures 40 to 42). QTest key presses, clicks and press-drags on the canvas (a window box for the selection, the manipulator's X arrow and ring dragged), clicks on the dialog's check box, list and OK, never the real pointer; the verdicts from screen grabs and the status bar's full text. The model in detail is ``tests/unit/sketch/test_move.py``'s. |
@@ -168,7 +169,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_undo.py` | 7 | (no docstring) |
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 
-884 test functions in 136 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+889 test functions in 137 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

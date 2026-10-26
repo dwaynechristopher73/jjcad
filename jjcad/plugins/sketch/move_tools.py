@@ -160,6 +160,13 @@ class MoveTool(SketchTool):
             self.dialog.sync(self, force)
         self.changed()
 
+    def sketch_changed(self) -> None:
+        """Undo, Redo or Delete changed the sketch under the open dialog (Dwayne's finding F1): what it took away
+        leaves the Move Object selection, and the preview, the manipulator and the dialog follow; a pivot or a point
+        taken away is left to its selector, which reads its empty text, and to OK's plain refusal."""
+        self.objects = [i for i in self.objects if i in self.editor.sketch.entities]
+        self._update()
+
     def make(self) -> bool:
         """OK: the move through the editor (one undo step); the tool then ends. False with a message when the objects,
         a pick or a value are missing or the move is refused."""

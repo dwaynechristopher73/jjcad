@@ -69,6 +69,15 @@ class MirrorTool(SketchTool):
             self.dialog.sync(self)
         self.changed()
 
+    def sketch_changed(self) -> None:
+        """Undo, Redo or Delete changed the sketch under the open dialog (Dwayne's finding F1): what it took away
+        leaves the Objects and the Mirror Line, and the preview and the dialog follow."""
+        entities = self.editor.sketch.entities
+        self.objects = [i for i in self.objects if i in entities]
+        if self.line_id is not None and self.line_id not in entities:
+            self.line_id = None
+        self._update()
+
     def make(self) -> bool:
         """OK: the mirror through the editor (one undo step); the tool then ends. False with a message when the
         objects or the line are missing or the mirror is refused."""
