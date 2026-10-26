@@ -157,6 +157,32 @@ def test_a_closed_curve_touching_the_sides_of_a_rectangle_bounds_its_inside_and_
     assert pick_region(found, (0, 0)) == len(found) - 1
 
 
+@pytest.mark.parametrize("across", ["", "small", "big"], ids=["two circles", "and a line across the small one", "and a line across the big one"])
+def test_two_circles_held_tangent_a_hair_deep_bound_their_discs_and_their_faces_build(across):
+    """Fault 3 (session 7's random-order test, seeds 11 and 21; decision 50): a circular pattern's copy held tangent
+    to another circle, as the solver left them, the centres 15 mm apart less 1.4e-14 mm for radii 9 and 6 (seed 11's
+    C24 and C3). The overlap reads as two crossings about 3.3e-7 mm either side of the touch point, one node; the
+    split kept the pieces between them by angle (more than 1e-9 rad apart), so a piece began and ended on that node,
+    and building it raised ``GC_MakeArcOfCircle::Value() - no result`` in the commit. Crossings on a circle that land
+    on one node are one crossing (as a tangent line's are, A10). On the small circle the two lie either side of angle
+    pi, between a line's two crossings when one crosses it; on the big one either side of angle 0, the first and the
+    last of its crossings when a line crosses it too."""
+    from jjcad.core.sketch import build_result, origin_plane, solve_sketch
+
+    sketch = Sketch()
+    small = sketch.add_circle((-112.5, -105.0), 6.0)
+    big = sketch.add_circle((-127.49999999999999, -105.00000000000001), 9.0)
+    expected = {"": [36.0, 81.0], "small": [18.0, 18.0, 81.0], "big": [36.0, 40.5, 40.5]}[across]
+    if across:
+        x = -112.5 if across == "small" else -127.5
+        sketch.add_line((x, -120.0), (x, -90.0))  # through the circle's centre: its two halves
+    result = build_result("Sketch1", sketch, origin_plane("XY"), solve_sketch(sketch, write=False))  # raised
+    assert len(result.profiles) == len(expected)
+    found = regions(sketch)
+    assert sorted(areas(found)) == [pytest.approx(math.pi * a, abs=1e-6) for a in sorted(expected)], areas(found)
+    assert {small.id, big.id} <= entity_ids_in_regions(found)
+
+
 def random_sketch(count: int, seed: int) -> Sketch:
     """Lines, circles and arcs scattered over a 200 mm square (the hand-off's timing sketch)."""
     rng = random.Random(seed)

@@ -491,11 +491,27 @@ def _line_circle(line, curve) -> list[tuple[float, float]]:
         params = [foot - half, foot + half]
 ```
 
+Crossings on a circle or an arc that land on one node are one crossing (fault 3, decision 50, session 7c), as a line's (`_split_line`) and a general curve's (`_split_general`, "cuts closer than a node are one cut") already were. Two circles held tangent by the solver cross 1e-14 mm deep, which `_circle_circle` reads as two crossings about 3e-7 mm either side of the touch point, inside one node; `_split_circular` kept the pieces between crossings by their angle (more than 1e-9 rad apart), so a pattern of circles spaced at their diameter (session 7's random-order test, seeds 11 and 21) gave a sliver and a near-whole piece that began and ended on the same node, and the face builder raised `GC_MakeArcOfCircle::Value() - no result` inside the commit. `jjcad/core/sketch/regions.py:594-607`:
+
+```python
+    node_of = [nodes.get((cx + r * math.cos(b), cy + r * math.sin(b))) for b in ordered]
+    kept, kept_nodes = [ordered[0]], [node_of[0]]
+    for b, node in zip(ordered[1:], node_of[1:]):
+        if node != kept_nodes[-1]:
+            kept.append(b)
+            kept_nodes.append(node)
+    if full:
+        if len(kept) > 1 and kept_nodes[-1] == kept_nodes[0]:  # the last and the first a hair apart across angle 0
+            kept.pop()
+        kept.append(kept[0] + 2 * math.pi)  # one crossing left: the whole circle, a loop at it, as with a tangent line
+    ordered = kept
+```
+
 Half-edges leaving a node in the same direction (within `ANGLE_TIE`, 1e-6 rad, line 50) are ordered by their curvature leaving it, the one bending right first, `regions.py:682-700` (`_leaving_order`; `SubEdge.curvature_at_start` at lines 110-120 gives a line 0, an arc plus or minus one over its radius, a general curve OCCT's `D2`). Nodes are found through a hash grid of cells `NODE_TOLERANCE` wide (`_Nodes`, `regions.py:534-552`): 11 s became 118 ms at 400 entities. A piece's area against its chord is the Green integral by 4-point Gauss per polynomial span (`_spans`, `regions.py:197-206`; 16 fixed spans for a conic), so every face's OCCT area equals its region's net area to 1e-6.
 
-**Proof.** `tests/unit/sketch/test_regions.py:131` (`test_a_closed_curve_touching_the_sides_of_a_rectangle_bounds_its_inside_and_the_four_corners`: exactly tangent, 1e-13 mm short, 1e-14 mm past, and an ellipse; five regions each) and the timing test in the same module (limits 25 ms at 50 entities, 1.2 s at 400); on screen `tests/ui/sketch/test_sketch_chunk4_shapes.py:376` (`test_tangent_circles_shade_their_discs_and_the_regions_round_them`). Hands-on: `p2c4` step 6 after fix 2 (`handson_out/p2c4/REPORT.md`, 2026-10-22, local) and Dwayne's check of 2026-10-23 (`docs/status/phase-2-chunk-4.md`, "Dwayne's hands-on check of chunk 4").
+**Proof.** `tests/unit/sketch/test_regions.py:131` (`test_a_closed_curve_touching_the_sides_of_a_rectangle_bounds_its_inside_and_the_four_corners`: exactly tangent, 1e-13 mm short, 1e-14 mm past, and an ellipse; five regions each) and the timing test in the same module (limits 25 ms at 50 entities, 1.2 s at 400); on screen `tests/ui/sketch/test_sketch_chunk4_shapes.py:376` (`test_tangent_circles_shade_their_discs_and_the_regions_round_them`). Fault 3: `tests/unit/sketch/test_regions.py:161` (`test_two_circles_held_tangent_a_hair_deep_bound_their_discs_and_their_faces_build`: seed 11's two circles alone, with a line across the small one and with a line across the big one; the faces build and the areas are the discs' and halves' to 1e-6; seen failing with the split by angle, which raised fault 3's error in all three, and with each of the two merges taken out, a region about 2e-6 mm² off). Hands-on: `p2c4` step 6 after fix 2 (`handson_out/p2c4/REPORT.md`, 2026-10-22, local) and Dwayne's check of 2026-10-23 (`docs/status/phase-2-chunk-4.md`, "Dwayne's hands-on check of chunk 4").
 
-**Pitfalls.** The UI path's clicks land exactly tangent and cannot make the solver's 1e-14 mm residuals on demand, so the headless test is what covers them. Two circles held tangent come out right without any change to `_circle_circle` (its two cuts a hair apart give a sliver below the area floor); do not "fix" it. A face OCCT rejects is logged and left out rather than refusing the sketch (chunk 2's rule). The split runs once per commit, never per drag frame (A6). The hole rule compares areas with a 1e-9 relative margin.
+**Pitfalls.** The UI path's clicks land exactly tangent and cannot make the solver's 1e-14 mm residuals on demand, so the headless test is what covers them. Two circles held tangent come out right without any change to `_circle_circle` (its two cuts a hair apart give a sliver below the area floor when they are two nodes, and one cut when they are one node, since fault 3's fix); do not "fix" it there. A piece is kept or dropped by its ends' nodes, never by its angle or parameter span alone: an arc piece whose ends are one node cannot be built. An arc whose own two ends land on one node with no crossing between them now gives no piece, where it gave one that began and ended on that node (no case of it is known). A face OCCT rejects is logged and left out rather than refusing the sketch (chunk 2's rule). The split runs once per commit, never per drag frame (A6). The hole rule compares areas with a 1e-9 relative margin.
 
 ---
 

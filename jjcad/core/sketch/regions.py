@@ -588,10 +588,23 @@ def _split_circular(curve: _Curve, nodes: _Nodes, first_index: int) -> list[SubE
             node = nodes.points[nodes.get((cx + r, cy))]
             return [SubEdge(curve.entity_id, "arc", node, node, (cx, cy), r, 0.0, 2 * math.pi, first_index)]
         ordered = sorted(angles)
-        ordered.append(ordered[0] + 2 * math.pi)
     else:
         angles.update({a0, a1})
         ordered = sorted(angles)
+    # Crossings that land on one node are one crossing, as a line's are: two circles held tangent cross a hair deep
+    # (1e-14 mm), which reads as two crossings 3e-7 mm either side of the touch point, and the pieces kept between
+    # them by angle began and ended on that one node, which no arc can join (fault 3, decision 50).
+    node_of = [nodes.get((cx + r * math.cos(b), cy + r * math.sin(b))) for b in ordered]
+    kept, kept_nodes = [ordered[0]], [node_of[0]]
+    for b, node in zip(ordered[1:], node_of[1:]):
+        if node != kept_nodes[-1]:
+            kept.append(b)
+            kept_nodes.append(node)
+    if full:
+        if len(kept) > 1 and kept_nodes[-1] == kept_nodes[0]:  # the last and the first a hair apart across angle 0
+            kept.pop()
+        kept.append(kept[0] + 2 * math.pi)  # one crossing left: the whole circle, a loop at it, as with a tangent line
+    ordered = kept
     out = []
     index = first_index
     for k in range(len(ordered) - 1):
