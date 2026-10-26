@@ -71,7 +71,13 @@ class EditSketch(Command):
 
     def do(self) -> None:
         self.feature.params = dict(self.new)
-        self.document.regenerate()
+        try:
+            self.document.regenerate()
+        except Exception:
+            # decision 52: a regeneration that raises leaves the document as it was (the undo stack never takes this)
+            self.feature.params = dict(self.old)
+            self.document.regenerate()
+            raise
 
     def undo(self) -> None:
         self.feature.params = dict(self.old)
@@ -173,23 +179,45 @@ class SketchEditor:
         that fails or degenerates is refused: the working copy goes back to
         the feature's params and the report carries the message. A
         value-only change (``structural=False``: a dimension's value) keeps
-        the last report's dof and flags and skips the diagnosis."""
+        the last report's dof and flags and skips the diagnosis.
+
+        The commit safety net (decision 52; architecture rules 5 and 8): an
+        edit whose params do not solve again on their own (an undo, a redo
+        and a reload start from them) or whose regeneration raises is refused
+        the same way, the document and the undo stack as they were, with a
+        plain-English message and never the crash dialog."""
         report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report))
         if report.status in ("failed", "degenerate"):
-            self.sketch = Sketch.from_params(self.feature.params)
-            self.report = self._word(solve_sketch(self.sketch))
-            self.message = report.message
-            log.info("Sketch edit refused: %s", report.message)
-            self._refresh_regions()
-            self.notify("sketch")
-            return report
+            return self._refuse(report, report.message)
         self.report = report
         self.message = report.message
         new_params = self.sketch.to_params()
         if new_params != self.feature.params:
-            self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, new_params, label))
+            read_back = Sketch.from_params(new_params)
+            again = word_report(solve_sketch(read_back, write=False, probe=False, previous=report), read_back, (), self._length)
+            if again.status in ("failed", "degenerate"):
+                log.warning("The commit safety net refused %s: its params do not solve again: %s", label, again.message)
+                return self._refuse(again, f"{label} was not done, so nothing changed: the result would not solve again after an undo, a redo or a reload. {again.message}", said=True)
+            try:
+                self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, new_params, label))
+            except Exception:  # noqa: BLE001 - the safety net: whatever the regeneration raised, the edit is refused
+                log.exception("The commit safety net refused %s: the regeneration raised", label)
+                return self._refuse(SolveReport("failed", report.dof), f"{label} was not done, so nothing changed: the model could not be rebuilt with the result.", said=True)
         self._refresh_regions()
         self.notify("sketch")
+        return report
+
+    def _refuse(self, report: SolveReport, message: str, said: bool = False) -> SolveReport:
+        """The working copy back to the feature's params, the message kept (and said when ``said``: a caller that does
+        not read a refusal's status still shows it); ``report`` carries the message back."""
+        self.sketch = Sketch.from_params(self.feature.params)
+        self.report = self._word(solve_sketch(self.sketch))
+        self.message = report.message = message
+        log.info("Sketch edit refused: %s", message)
+        self._refresh_regions()
+        self.notify("sketch")
+        if said:
+            self.notify("message")
         return report
 
     def revert(self) -> None:

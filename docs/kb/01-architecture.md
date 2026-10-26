@@ -62,7 +62,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/sketch/dimensions.py` | 278 | Dimensions measured from the geometry, and the solver's view of them (Phase 2 chunk 3 item 4, reference section 10; no Qt, no solver). |
 | `jjcad/core/sketch/display.py` | 93 | Which display style each sketch entity gets (no Qt, no OCCT). |
 | `jjcad/core/sketch/drag.py` | 142 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
-| `jjcad/core/sketch/editor.py` | 1381 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
+| `jjcad/core/sketch/editor.py` | 1409 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 282 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 545 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/hittest.py` | 189 | Picking, snapping and box selection on the projected 2D geometry (no Qt). |
@@ -157,7 +157,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-126 modules, 36268 lines.
+126 modules, 36296 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -259,6 +259,7 @@ Rule 8: every change to a document is an undoable command (`jjcad/core/commands.
 - Each document command regenerates after it applies or reverts: `AddFeature` (and removes the feature again if the regeneration fails, lines 92-99), `RemoveFeature`, `SetParameter`, `SetParameterExpression`, `SetModelParameterExpression`, `RenameParameter`, `DeleteParameter`, `SetFeatureParams`, `SetSuppressed` (lines 85-406). The parameter commands refuse a bad change before anything moves, in plain English, and also refuse a value that leaves a sketch unsolvable (lines 214-229).
 - Plugins and the UI never call `UndoStack.push` directly: `Session.push` does, then marks the document dirty and sends the `history` event (`jjcad/core/session.py:100-104`); `do_undo` and `do_redo` likewise (lines 106-118).
 - Inside a sketch every completed action (a line chain's segment, a drag's release, a constraint) becomes one `EditSketch` holding the old and new `params`, so Ctrl+Z undoes one action (`jjcad/core/sketch/editor.py:1-15`; Fusion's behaviour, U11).
+- The commit safety net (decision 52, rules 5 and 8; session 7c): `SketchEditor.commit` solves the params it is about to commit once more on their own, as an undo, a redo or a reload would, and refuses the edit when they do not solve; `EditSketch.do` puts the old params back and regenerates when the regeneration raises, and the commit refuses that edit too. Either way the document and the undo stack stay as they were and the status bar says "<action> was not done, so nothing changed: ..." in plain English, never the crash dialog; each catch is logged as "The commit safety net refused ..." at warning or error level, since it means a fault was caught (`jjcad/core/sketch/editor.py:72-81, 177-222`; `tests/unit/sketch/test_commit_safety_net.py`).
 - Opening another document clears the stack (`session.py:215-226`).
 
 ## 9. The file format and schema migrations
@@ -380,7 +381,7 @@ Packaging is **PLANNED: Phase 14** (`ROADMAP.md`: the Windows installer and auto
 | 5. Validate every feature result | `jjcad/kernel/validate.py`, called by `kernel/shapes.py:55, 85` and `kernel/step.py:103`; sketch faces `core/sketch/profiles.py:428`; text glyphs `kernel/text.py:157` | `tests/unit/test_kernel.py::test_validate_retries_with_healing_then_fails` |
 | 6. Versioned file format | `jjcad/core/fileformat.py:43-206` | `tests/unit/test_migrations.py`; `tests/unit/test_fileformat.py::test_newer_schema_is_refused` |
 | 7. Versioned plugin API | `jjcad/api/__init__.py:132-134, 191-192`; the major-version check `jjcad/core/plugins.py:74-77` | `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused` |
-| 8. All commands undoable | `jjcad/core/commands.py`; `EditSketch` in `jjcad/core/sketch/editor.py:62` | `tests/unit/test_undo.py` |
+| 8. All commands undoable | `jjcad/core/commands.py`; `EditSketch` in `jjcad/core/sketch/editor.py:62`; the commit safety net (decision 52) in `SketchEditor.commit` | `tests/unit/test_undo.py`; `tests/unit/sketch/test_commit_safety_net.py` |
 | 9. Units stored in mm | `jjcad/core/units.py:1-6`; `Document.display_unit` | `tests/unit/test_units.py` |
 | 10. Untrusted imports in a subprocess | `jjcad/core/importers.py`, `jjcad/kernel/step_worker.py` | `tests/unit/test_step.py` (the worker crash, hang and cancel tests) |
 
