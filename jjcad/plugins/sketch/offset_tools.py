@@ -119,7 +119,7 @@ class OffsetTool(SketchTool):
             return
         try:
             value = self.editor.evaluate_text(text, "mm")
-        except SketchError:
+        except (SketchError, ValueError):  # ValueError: the expression's own error (ExpressionError), "d" half-typed
             self._update_preview()
             return
         if value < 0:
@@ -147,7 +147,7 @@ class OffsetTool(SketchTool):
         if text:
             try:
                 value = self.editor.evaluate_text(text, "mm")
-            except SketchError as exc:
+            except (SketchError, ValueError) as exc:  # ValueError: the expression's own error (ExpressionError)
                 self.say(str(exc))
                 return False
             if value < 0:

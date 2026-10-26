@@ -70,7 +70,7 @@ class ScaleTool(SketchTool):
             return ""
         try:
             value = self.editor.evaluate_number(text)
-        except SketchError as exc:
+        except (SketchError, ValueError) as exc:  # ValueError: the expression's own error (ExpressionError), "d" half-typed
             self._update()
             return str(exc)
         if not value > MIN_FACTOR:
