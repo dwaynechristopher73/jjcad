@@ -115,18 +115,24 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
 
 **What was tried.** Phase 1 chunk 4 built the guard on the shortcut list's filter field, the app's only text field then (`2263498`; `docs/status/phase-1.md`, "Phase 1", chunk 4, "Text entry (addition D)"), with the note that Phase 2 must re-run the check on its own fields; chunk 3's value boxes and chunk 4's command line did.
 
-**Proven solution.** `jjcad/ui/shortcuts.py:34-46` and `:72-84`:
+**Proven solution.** `jjcad/ui/shortcuts.py:34-52` and `:83-98`:
 
 ```python
 TEXT_ENTRY_TYPES = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
 TEXT_ENTRY_PROPERTY = "jjcad_text_entry"  # set to True on a custom widget that edits text
 KEEPS_KEYBOARD_PROPERTY = "jjcad_keeps_keyboard"  # a field the app must not take the keyboard from (the command line)
-# Keys a text field keeps for itself even when a command is bound to them.
-GUARDED_KEYS = {
-    (Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier),
+# A field whose Ctrl+Z and Ctrl+Y undo and redo the document while it is empty, its own text once something is typed
+# (the command line strip, decision 64; AutoCAD undoes from its command line, U74)
+UNDO_WHEN_EMPTY_PROPERTY = "jjcad_undo_when_empty"
+UNDO_KEYS = {
     (Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier),
     (Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier),
     (Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier),
+}
+# Keys a text field keeps for itself even when a command is bound to them.
+GUARDED_KEYS = {
+    (Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier),
+    *UNDO_KEYS,
     (Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
     (Qt.Key.Key_Enter, Qt.KeyboardModifier.NoModifier),
     (Qt.Key.Key_Enter, Qt.KeyboardModifier.KeypadModifier),
@@ -143,13 +149,16 @@ class TextEntryGuard(QObject):
             modifiers = key_event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
             plain = modifiers in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ShiftModifier)
             typing = plain and bool(key_event.text()) and key_event.text().isprintable()
+            if (key_event.key(), modifiers) in UNDO_KEYS and undoes_when_empty(watched) and not watched.text():
+                event.ignore()  # not the field's: the window's Undo or Redo takes the key (decision 64)
+                return True
             if typing or (key_event.key(), modifiers) in GUARDED_KEYS:
                 event.accept()
                 return True
         return False
 ```
 
-A custom editor sets the `jjcad_text_entry` property (`jjcad/ui/value_box.py:32`); the command line's field also carries `jjcad_keeps_keyboard` (`keeps_keyboard`, `shortcuts.py:55-58`), so the tools' value boxes leave the keyboard with it (B4). The Parameters table takes F2 the same way, by accepting that `ShortcutOverride` while it has a current cell and no editor open (F2 is the window's Pan key; `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4)", item 14).
+The command line strip's field also carries `jjcad_undo_when_empty` (`UNDO_WHEN_EMPTY_PROPERTY`, decision 64 of 2026-10-27, Confirm row U74): while it is empty the guard ignores Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z and filters the override out (`event.ignore()`, return True, so the field cannot accept it either), and the window's Undo and Redo take the keys; with text typed they stay the field's (`tests/ui/sketch/test_sketch_chunk5_keyboard.py`, three stubs). A custom editor sets the `jjcad_text_entry` property (`jjcad/ui/value_box.py:32`); the command line's field also carries `jjcad_keeps_keyboard` (`keeps_keyboard`, `shortcuts.py:55-58`), so the tools' value boxes leave the keyboard with it (B4). The Parameters table takes F2 the same way, by accepting that `ShortcutOverride` while it has a current cell and no editor open (F2 is the window's Pan key; `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4)", item 14).
 
 **Proof.** `tests/ui/test_shortcuts.py:208` (`test_text_field_keeps_typing_and_its_own_undo_redo_and_escape`); `tests/ui/sketch/test_sketch_chunk3_value_box.py:247` (tool letters typed into a box stay letters, no tool or search opens); `tests/ui/sketch/test_sketch_chunk4_command_line.py:172` (an `s` in the strip is an `s`, the canvas keeps the tool keys). Hands-on: Phase 1 chunk 5 step 8 (`handson_out/chunk5/REPORT.md`, 2026-10-17, local), `p2c4` step 14.
 

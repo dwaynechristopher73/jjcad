@@ -31,7 +31,7 @@ from jjcad.api import Session
 from jjcad.api.ui import run_safely
 from jjcad.core.command_line import CommandLineError, parse
 from jjcad.ui.elided_label import ElidedLabel
-from jjcad.ui.shortcuts import KEEPS_KEYBOARD_PROPERTY
+from jjcad.ui.shortcuts import KEEPS_KEYBOARD_PROPERTY, UNDO_WHEN_EMPTY_PROPERTY
 
 PREFERENCE = "show_command_line"
 REGION_ID = "command_line"
@@ -49,6 +49,7 @@ class CommandLineField(QLineEdit):
         self.strip = strip
         self.setObjectName("command_line_input")
         self.setProperty(KEEPS_KEYBOARD_PROPERTY, True)  # the value boxes leave the keyboard here (answer 1)
+        self.setProperty(UNDO_WHEN_EMPTY_PROPERTY, True)  # empty, Ctrl+Z and Ctrl+Y undo and redo the sketch (decision 64)
         self.setPlaceholderText("Type a command (L, C, REC, A, D...) or a point (x,y  @dx,dy  @r<angle)")
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt override

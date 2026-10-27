@@ -34,12 +34,18 @@ log = logging.getLogger(__name__)
 TEXT_ENTRY_TYPES = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
 TEXT_ENTRY_PROPERTY = "jjcad_text_entry"  # set to True on a custom widget that edits text
 KEEPS_KEYBOARD_PROPERTY = "jjcad_keeps_keyboard"  # a field the app must not take the keyboard from (the command line)
-# Keys a text field keeps for itself even when a command is bound to them.
-GUARDED_KEYS = {
-    (Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier),
+# A field whose Ctrl+Z and Ctrl+Y undo and redo the document while it is empty, its own text once something is typed
+# (the command line strip, decision 64; AutoCAD undoes from its command line, U74)
+UNDO_WHEN_EMPTY_PROPERTY = "jjcad_undo_when_empty"
+UNDO_KEYS = {
     (Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier),
     (Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier),
     (Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier),
+}
+# Keys a text field keeps for itself even when a command is bound to them.
+GUARDED_KEYS = {
+    (Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier),
+    *UNDO_KEYS,
     (Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
     (Qt.Key.Key_Enter, Qt.KeyboardModifier.NoModifier),
     (Qt.Key.Key_Enter, Qt.KeyboardModifier.KeypadModifier),
@@ -50,6 +56,11 @@ def is_text_entry(widget: QObject | None) -> bool:
     if not isinstance(widget, QWidget):
         return False
     return isinstance(widget, TEXT_ENTRY_TYPES) or bool(widget.property(TEXT_ENTRY_PROPERTY))
+
+
+def undoes_when_empty(widget: QObject | None) -> bool:
+    """True for a line field that leaves Ctrl+Z and Ctrl+Y to the document while it is empty (decision 64)."""
+    return isinstance(widget, QLineEdit) and bool(widget.property(UNDO_WHEN_EMPTY_PROPERTY))
 
 
 def keeps_keyboard(widget: QObject | None) -> bool:
@@ -78,6 +89,9 @@ class TextEntryGuard(QObject):
             modifiers = key_event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
             plain = modifiers in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ShiftModifier)
             typing = plain and bool(key_event.text()) and key_event.text().isprintable()
+            if (key_event.key(), modifiers) in UNDO_KEYS and undoes_when_empty(watched) and not watched.text():
+                event.ignore()  # not the field's: the window's Undo or Redo takes the key (decision 64)
+                return True
             if typing or (key_event.key(), modifiers) in GUARDED_KEYS:
                 event.accept()
                 return True

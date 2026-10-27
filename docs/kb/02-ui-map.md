@@ -37,7 +37,7 @@ Every dock is a `QDockWidget` titled with its region's label (`main_window.py:51
 | `center` | Canvas | `canvas` | viewer | `ViewerWidget` (`jjcad/ui/viewer/widget.py:100`) |
 | `overlay_top_right` | (empty) |  |  |  |
 | `overlay_bottom` | Navigation bar | `navbar` | viewer | `NavBar` (`jjcad/plugins/viewer/navbar.py:23`) |
-| `bottom_dock` | Command line | `command_line` | shell | `CommandLine` (`jjcad/plugins/shell/command_line.py:68`) |
+| `bottom_dock` | Command line | `command_line` | shell | `CommandLine` (`jjcad/plugins/shell/command_line.py:69`) |
 | `bottom_dock` | Timeline | `timeline` | shell | `Timeline` (`jjcad/plugins/shell/timeline.py:19`) |
 | `right_dock` | Command | `command_dialogs` | shell | `CommandDialogs` (`jjcad/plugins/shell/command_dialogs.py:44`) |
 | `right_dock` | Sketch Palette | `sketch_palette` | sketch | `SketchPalette` (`jjcad/plugins/sketch/palette.py:37`) |
@@ -528,7 +528,7 @@ A Cancel button appears at the left of the labels while a STEP file is being rea
 
 ### 9.1 Shortcuts
 
-Every command that declares a key gets a window-wide binding, so the key works wherever the focus is inside the window except in a text field, where typing and the field's own Esc, Enter, Ctrl+Z and Ctrl+Y stay with the field (`ShortcutBinder` and `TextEntryGuard`, `jjcad/ui/shortcuts.py:1-17, 72-84`). The first registration of a key wins; a later one is logged and listed as a conflict (lines 102-121). The list below is the binding order.
+Every command that declares a key gets a window-wide binding, so the key works wherever the focus is inside the window except in a text field, where typing and the field's own Esc, Enter, Ctrl+Z and Ctrl+Y stay with the field (`ShortcutBinder` and `TextEntryGuard`, `jjcad/ui/shortcuts.py`); the command line strip's field keeps Ctrl+Z and Ctrl+Y only while text is typed in it, and empty leaves them to Undo and Redo (decision 64 of 2026-10-27, Confirm row U74; `UNDO_WHEN_EMPTY_PROPERTY`; **BUILT**, `tests/ui/sketch/test_sketch_chunk5_keyboard.py`, `test_ctrl_z_and_ctrl_y_in_an_empty_strip_undo_and_redo_the_sketch_and_with_text_typed_the_text`). The first registration of a key wins; a later one is logged and listed as a conflict (lines 102-121). The list below is the binding order.
 
 <!-- kb:generated start:shortcuts -->
 | Key | Command | ID | Category | Owner | State |

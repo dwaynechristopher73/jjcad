@@ -183,3 +183,54 @@ def test_a_click_elsewhere_closes_the_search_box_and_the_clicked_field_keeps_the
     qtbot.waitUntil(lambda: window.command_search is None, timeout=2000)
     type_text(qtbot, "l")
     assert strip_text_appears(window, qtbot, empty, 2000), "the clicked strip lost the keyboard when the search box closed"
+
+
+def test_ctrl_z_and_ctrl_y_in_an_empty_strip_undo_and_redo_the_sketch_and_with_text_typed_the_text(window, canvas, session, qtbot):
+    """Decision 64 (Dwayne, 2026-10-27; Confirm row U74): with the command line strip's field empty, Ctrl+Z and Ctrl+Y
+    undo and redo the sketch; with text typed in it, they undo and redo the text (the text-entry guard, KB B3). MI typed
+    in the strip and the Mirror dialog's OK: the keyboard is back in the strip (decision 53); text typed there and
+    Ctrl+Z take the text and leave the mirror copy; then, the field empty, Ctrl+Z takes the copy off the canvas and
+    Ctrl+Y puts it back. Every key goes to the widget that holds the keyboard; the verdicts are screen grabs."""
+    ed = make_line_and_circle(qtbot, canvas, session)
+    bar = strip(window)
+    qtbot.mouseClick(bar.field, LEFT)  # the strip takes the keyboard by a click in it
+    empty = strip_text_pixels(window)
+    type_text(qtbot, "mi")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    dialog = window.region("command_dialogs").active_widget
+    assert dialog is not None and ed.tool_id == "mirror"
+    click(qtbot, canvas, at(canvas, session, CENTRE[0] + RADIUS, CENTRE[1]))  # Objects: C1
+    qtbot.mouseClick(dialog.line, LEFT)
+    click(qtbot, canvas, at(canvas, session, *ON_LINE))  # Mirror Line: L1
+    qtbot.mouseClick(dialog.ok, LEFT)
+    move_to(canvas, at(canvas, session, 30.0, 30.0))
+    settle(qtbot, canvas, 3)
+    assert ed.tool is None and window.region("command_dialogs").active_widget is None
+
+    def copy_drawn() -> bool:
+        image, ratio = grab_canvas(window, canvas)
+        return has_colour_near(image, ratio, at(canvas, session, *COPY_RIM), is_sketch_blue, 1)
+
+    def strip_empty() -> bool:
+        try:
+            qtbot.waitUntil(lambda: strip_text_pixels(window) <= empty, timeout=2000)
+        except Exception:  # noqa: BLE001 - pytest-qt's TimeoutError: the text stayed
+            return False
+        return True
+
+    assert copy_drawn(), "no mirror copy drawn"
+    # text typed in the strip: Ctrl+Z takes the text and leaves the sketch
+    type_text(qtbot, "ab")
+    assert strip_text_appears(window, qtbot, empty, 2000), "after the strip's dialog command's OK the typing did not go to the strip"
+    focused_key(qtbot, Qt.Key.Key_Z, CTRL)
+    settle(qtbot, canvas, 3)
+    assert strip_empty(), "Ctrl+Z with text typed in the strip did not take the text"
+    assert copy_drawn(), "Ctrl+Z with text typed in the strip undid the sketch"
+    # the field empty: Ctrl+Z undoes the sketch, Ctrl+Y redoes it, and the strip keeps the keyboard
+    focused_key(qtbot, Qt.Key.Key_Z, CTRL)
+    settle(qtbot, canvas, 3)
+    assert not copy_drawn(), "Ctrl+Z in the empty strip did not take the mirror copy off the canvas"
+    focused_key(qtbot, Qt.Key.Key_Y, CTRL)
+    settle(qtbot, canvas, 3)
+    assert copy_drawn(), "Ctrl+Y in the empty strip did not put the mirror copy back"
+    assert QApplication.focusWidget() is bar.field, f"the strip lost the keyboard to {QApplication.focusWidget()}"
