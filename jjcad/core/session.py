@@ -94,7 +94,7 @@ class Session:
         if spec.repeatable:
             self.last_command = command_id
         starting = getattr(self.ui, "command_starting", None)
-        if callable(starting):
+        if callable(starting) and not spec.within_command:  # Enter inside a running tool starts nothing (decision 77(c))
             starting(command_id)  # the window clears a message shown until the next command (decision 57)
         if self.registry.command_dialog(command_id) is not None and self.ui is not None:
             return self.ui.open_command_dialog(command_id)

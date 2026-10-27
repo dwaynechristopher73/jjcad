@@ -14,11 +14,13 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import LEFT, at, click, full_status, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, editor, full_status, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
-from tests.ui.sketch.test_sketch_chunk4_command_line import lit
+from tests.ui.sketch.test_sketch_chunk4_command_line import lit, strip, turn_on
 from tests.ui.sketch.test_sketch_chunk5_move import RECT, choose_move_type, side_mids
+from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.unit.sketch.conftest import rectangle
 
 CTRL = Qt.KeyboardModifier.ControlModifier
@@ -79,3 +81,46 @@ def test_rotates_message_is_still_on_screen_8_s_after_ok_and_goes_when_l_starts_
     focused_key(qtbot, Qt.Key.Key_L)  # the next command: the Line tool by its key
     assert ed.tool_id == "line"
     assert text_shown(window, qtbot, empty, False), "Rotate's message stayed after L started the Line tool"
+
+
+def fillet_a_corner(window, canvas, session, qtbot, first, second, radius: str) -> str:
+    """The Modify panel's Fillet, two clicks and a typed radius with Enter: the corner rounded, the tool still running."""
+    qtbot.mouseClick(modify_button(window, "sketch.fillet"), LEFT)
+    QApplication.instance().processEvents()
+    click(qtbot, canvas, at(canvas, session, *first))
+    click(qtbot, canvas, at(canvas, session, *second))
+    type_text(qtbot, radius)
+    focused_key(qtbot, Qt.Key.Key_Return)  # in the Radius box: the fillet is made and the tool stays (U35)
+    message = full_status(window)
+    assert message.startswith("Filleted") and editor(session).tool_id == "fillet", message
+    return message
+
+
+def test_the_message_stays_when_enter_ends_the_tool_from_the_canvas_and_from_the_command_line(window, canvas, session, qtbot):
+    """Decision 77(c) (Dwayne, 2026-10-27; decision 55's explore pass, finding 2): ending a tool with Enter is not the
+    next command starting, so a message shown until the next command stays (decision 57). A fillet made, then Enter
+    with nothing pending ends Fillet: "Filleted ..." stays on the status bar, from the canvas (where Enter is the
+    hidden Accept command; run through ``Session.invoke``, it cleared the message as a new command does) and from the
+    command line strip (which ends the tool directly and kept the message before the fix too)."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    empty = lit(message_area(window))
+    message = fillet_a_corner(window, canvas, session, qtbot, (15, -12.5), (30, 2.5), "5")
+    assert text_shown(window, qtbot, empty, True), "no message drawn after the fillet"
+    focused_key(qtbot, Qt.Key.Key_Return)  # Enter on the canvas with nothing pending: Fillet ends
+    assert ed.tool is None
+    assert full_status(window) == message, f"Enter on the canvas ended Fillet and the status bar reads {full_status(window)!r}"
+    assert text_shown(window, qtbot, empty, True), "the message went from the screen when Enter on the canvas ended Fillet"
+    turn_on(window, qtbot)  # the command line strip
+    settle(qtbot, canvas)
+    message = fillet_a_corner(window, canvas, session, qtbot, (-15, -12.5), (-30, 2.5), "4")
+    bar = strip(window)
+    qtbot.mouseClick(bar.field, LEFT)  # the strip takes the keyboard
+    assert QApplication.focusWidget() is bar.field
+    focused_key(qtbot, Qt.Key.Key_Return)  # an empty line: Enter inside the running tool, Fillet ends
+    assert ed.tool is None
+    assert full_status(window) == message, f"Enter in the strip ended Fillet and the status bar reads {full_status(window)!r}"
+    assert text_shown(window, qtbot, empty, True), "the message went from the screen when Enter in the strip ended Fillet"

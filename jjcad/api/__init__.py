@@ -165,7 +165,11 @@ Version history:
            ``sketch.break``, ``sketch.offset`` (O), ``sketch.scale``,
            ``sketch.move`` (M), ``sketch.mirror``, ``sketch.pattern.rectangular``
            and ``sketch.pattern.circular`` with the aliases F, TR, EX, BR, O,
-           SC, M, MI, AR and ARP; ``register_tool_subtype`` unchanged
+           SC, M, MI, AR and ARP; ``register_tool_subtype`` unchanged;
+           ``register_command(within_command=True)``: a command that acts
+           inside the running command rather than starting one (the
+           sketch's Enter) leaves a message shown until the next command
+           starts on the status bar (decisions 57 and 77(c))
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -316,6 +320,7 @@ class PluginContext:
         hidden: bool = False,
         repeatable: bool = True,
         dynamic_label: Callable[..., str] | None = None,
+        within_command: bool = False,
     ) -> None:
         """``shortcut`` is Qt key sequence text ("Ctrl+S", "F6"); the host
         binds it window-wide. ``checked(session) -> bool`` marks a toggle
@@ -328,12 +333,17 @@ class PluginContext:
         only lends its label and icon to a menu button out of the command
         search. ``repeatable=False`` keeps a command (Undo, Redo) out of
         Repeat Last. ``dynamic_label(session) -> str`` replaces ``label``
-        where the text depends on state ("Unisolate")."""
+        where the text depends on state ("Unisolate").
+
+        API 1.10: ``within_command=True`` marks a command that acts inside
+        the running command rather than starting one (the sketch's Enter):
+        a message shown until the next command starts stays through it."""
         self._registry.register_command(
             CommandSpec(
                 command_id, label, callback, category, owner=self.plugin_name,
                 icon=icon, tooltip=tooltip, shortcut=shortcut, checked=checked,
                 enabled=enabled, hidden=hidden, repeatable=repeatable, dynamic_label=dynamic_label,
+                within_command=within_command,
             )
         )
 

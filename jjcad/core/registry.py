@@ -47,6 +47,10 @@ class CommandSpec:
     # ``dynamic_label(session) -> str`` replaces ``label`` where the text
     # depends on state ("Repeat Fit", "Unisolate") (API 1.5).
     dynamic_label: Callable[..., str] | None = None
+    # A command that acts inside the running command rather than starting
+    # one (the sketch's Enter): a message shown until the next command
+    # starts outlives it (decision 57, decision 77(c); API 1.10).
+    within_command: bool = False
 
     def label_for(self, session: Any) -> str:
         """The label to show now: ``dynamic_label(session)`` if given, else ``label``."""

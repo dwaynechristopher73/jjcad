@@ -412,7 +412,8 @@ class SketchPlugin(Plugin):
         ctx.register_command("sketch.circle", "Center Diameter Circle", _tool_command("circle"), "Sketch", icon="sketch-circle", tooltip="Draw a circle from its centre and a point on it", shortcut="C")
         ctx.register_command("sketch.cancel_tool", "Cancel", cancel_tool, "Sketch", icon="x", tooltip="Stop the running tool and drop the entity in progress", enabled=tool_running, repeatable=False)
         ctx.register_command("sketch.ok_tool", "OK", ok_tool, "Sketch", icon="check", tooltip="End the running tool", enabled=tool_running, repeatable=False)
-        ctx.register_command("sketch.accept", "Accept", accept, "Sketch", hidden=True, repeatable=False, shortcut="Return", enabled=in_sketch)
+        ctx.register_command("sketch.accept", "Accept", accept, "Sketch", hidden=True, repeatable=False, shortcut="Return", enabled=in_sketch,
+                             within_command=True)  # Enter ends or answers the running tool: no new command (decision 77(c))
         ctx.register_sketch_tool("line", "sketch.line", LineTool)
         ctx.register_sketch_tool("rectangle", "sketch.rectangle", RectangleTool)
         ctx.register_sketch_tool("circle", "sketch.circle", CircleTool)
