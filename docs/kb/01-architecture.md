@@ -148,7 +148,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/marking_menu.py` | 342 | The marking menu: Fusion 360's right-click radial menu. |
 | `jjcad/ui/region.py` | 29 | Base class for UI regions. |
 | `jjcad/ui/shortcuts.py` | 166 | Keyboard shortcuts bound from the command registry. |
-| `jjcad/ui/theme.py` | 121 | Dark theme styled after Fusion 360. One stylesheet, one set of colours. |
+| `jjcad/ui/theme.py` | 122 | Dark theme styled after Fusion 360. One stylesheet, one set of colours. |
 | `jjcad/ui/value_box.py` | 185 | ``ValueBox``: the one on-canvas text box (Phase 2 chunk 3 item 8; reference 10.1, 14.4, 14.18; U9, U10, U27). |
 | `jjcad/ui/viewer/__init__.py` | 8 | The OCCT viewer: a Qt-free ``Scene`` over V3d/AIS and the ``ViewerWidget``, a ``QOpenGLWidget`` the scene renders into, so Qt composites the canvas like any other widget (overlays, docks and status bar included). |
 | `jjcad/ui/viewer/interaction.py` | 37 | What an interaction handler receives from the canvas (API 1.6). |
@@ -157,7 +157,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-126 modules, 36466 lines.
+126 modules, 36467 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

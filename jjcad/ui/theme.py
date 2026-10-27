@@ -46,6 +46,7 @@ QToolButton::menu-button:hover {{ background-color: {BG_HOVER}; }}
 QPushButton {{ background-color: {BG_RAISED}; border: 1px solid {BORDER}; border-radius: 3px; padding: 4px 12px; }}
 QPushButton:hover {{ background-color: {BG_HOVER}; }}
 QPushButton:default {{ background-color: {ACCENT}; color: white; }}
+QPushButton:checked {{ background-color: {ACCENT}; color: white; }}
 
 QTabBar::tab {{ background-color: {BG_PANEL}; color: {TEXT_DIM}; padding: 5px 14px; border: none; }}
 QTabBar::tab:selected {{ color: {TEXT}; border-bottom: 2px solid {ACCENT}; }}

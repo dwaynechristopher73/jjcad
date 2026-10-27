@@ -60,3 +60,61 @@ def test_three_lines_mirrored_about_a_vertical_construction_line_by_real_input_s
         anchor, rect = next((a, r) for a, r in rects if a.constraint_id == constraint.id and a.badge == "symmetric" and abs(a.at[0] - mirrored[int(constraint.refs[0][1:]) - 1][0]) < 1e-6)
         centre = QPoint(round((rect[0] + rect[2]) / 2), round((rect[1] + rect[3]) / 2))
         assert has_colour_near(image, ratio, centre, is_dimension_grey, 6), f"no Symmetry badge beside {copy}"
+
+
+def is_theme_accent(rgb) -> bool:
+    """The theme's accent (#2f8fd8: 47, 143, 216), the background a checked toolbar button takes."""
+    r, g, b = rgb
+    return abs(r - 47) <= 24 and abs(g - 143) <= 24 and abs(b - 216) <= 24
+
+
+def accent_share(window, widget) -> float:
+    """The share of the pixels on screen over ``widget`` that are the accent (a screen grab of the window there)."""
+    top_left = widget.mapTo(window, QPoint(0, 0))
+    image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), widget.width(), widget.height()).toImage()
+    hits = total = 0
+    for y in range(image.height()):
+        for x in range(image.width()):
+            c = image.pixelColor(x, y)
+            total += 1
+            hits += is_theme_accent((c.red(), c.green(), c.blue()))
+    return hits / max(1, total)
+
+
+def test_the_active_selector_is_drawn_pressed_with_the_accent_and_the_other_is_not(window, canvas, session, qtbot):
+    """Decision 72 (Dwayne, 2026-10-27; session 8c's (kkkkkk); Confirm row U75): the modify dialogs' active selector
+    is drawn pressed with the theme's accent, as a checked toolbar button is, and an inactive one is not. Mirror's
+    Objects selector is active when the dialog opens; a click on Mirror Line makes that one active. The verdicts are
+    screen grabs over each selector, polled (KB B8). Before the fix a checked selector drew as an unchecked one."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_line((-25.0, -15.0), (-10.0, -15.0))
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(modify_button(window, "sketch.mirror"), LEFT)
+    QApplication.instance().processEvents()
+    dialog = window.region("command_dialogs").active_widget
+    assert dialog is not None and dialog.objectName() == "mirror_dialog"
+    assert dialog.objects.isChecked() and not dialog.line.isChecked()
+    settle(qtbot, canvas, 2)
+    shares = {}
+
+    def drawn(active, inactive) -> bool:
+        shares["active"], shares["inactive"] = accent_share(window, active), accent_share(window, inactive)
+        return shares["active"] > 0.5 and shares["inactive"] < 0.05
+
+    try:
+        qtbot.waitUntil(lambda: drawn(dialog.objects, dialog.line), timeout=1000)
+    except Exception:  # noqa: BLE001 - pytest-qt's TimeoutError: the shares say what was drawn
+        pass
+    assert shares["active"] > 0.5, f"the active Objects selector is not drawn with the accent ({shares['active']:.0%} of its pixels)"
+    assert shares["inactive"] < 0.05, f"the inactive Mirror Line selector is drawn with the accent ({shares['inactive']:.0%})"
+    qtbot.mouseClick(dialog.line, LEFT)  # Mirror Line becomes the active selector
+    assert dialog.line.isChecked() and not dialog.objects.isChecked()
+    try:
+        qtbot.waitUntil(lambda: drawn(dialog.line, dialog.objects), timeout=1000)
+    except Exception:  # noqa: BLE001
+        pass
+    assert shares["active"] > 0.5, f"the active Mirror Line selector is not drawn with the accent ({shares['active']:.0%})"
+    assert shares["inactive"] < 0.05, f"the inactive Objects selector is still drawn with the accent ({shares['inactive']:.0%})"
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)
