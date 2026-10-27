@@ -51,7 +51,24 @@ import numpy as np
 import pyautogui
 from PIL import Image
 
-from handson.driver import ACCENT, OUT_ROOT, App, Result, countdown, crop, fraction_near, ocr, ocr_best, region_diff, text_matches
+from handson.driver import (
+    ACCENT,
+    OUT_ROOT,
+    App,
+    OutsideApp,
+    Result,
+    check_input,
+    countdown,
+    crop,
+    foreground_owner,
+    fraction_near,
+    guard_input,
+    ocr,
+    ocr_best,
+    region_diff,
+    text_matches,
+    unguard_input,
+)
 from handson.p2c1 import _click_word, _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
 from handson.p2c2 import circle_coverage, is_accent, is_badge_grey, is_hover, lattice_fraction, tick_state
 from handson.p2c3 import answer_over_constrained, caps_lock_on
@@ -535,6 +552,7 @@ def hwheel(delta: int) -> None:
     """A real horizontal wheel tilt (WM_MOUSEHWHEEL) at the pointer, one notch 120: pyautogui's ``hscroll`` sends a
     vertical wheel on Windows (its ``_hscroll`` calls ``_scroll``, read in .venv), so the tilt goes through ``mouse_event``
     itself, the same call pyautogui makes for the vertical wheel."""
+    check_input("the horizontal wheel", pyautogui.position())  # the input guard: never another program's window
     ctypes.windll.user32.mouse_event(0x01000, 0, 0, int(delta), 0)  # MOUSEEVENTF_HWHEEL
     time.sleep(0.05)
 
@@ -3220,6 +3238,11 @@ def main(argv: list[str] | None = None) -> int:
                 countdown(5)
                 app.activate()  # a second click on the title bar straight after the first would be a double-click (maximize)
             time.sleep(0.6)
+            pid, title = foreground_owner()
+            if "JJ CAD" not in title:
+                raise OutsideApp(f"the window in front after the countdown is '{title}', not JJ CAD; the run did not start")
+            guard_input(pid)  # every click and key from here on checks that JJ CAD is in front and under the pointer
+            notes.append(f"The input guard is on: every click, drag, scroll and key first checks that JJ CAD (process {pid}) owns the window in front and the window under the pointer, and stops the run if not.")
             run = SketchRun(app, results)
             run.base_undo = None
             for number in wanted:
@@ -3253,6 +3276,9 @@ def main(argv: list[str] | None = None) -> int:
                 notes.append(f"Crash reports that appeared after the last step's check: {[str(p) for p in late]}.")
         finally:
             app.close()
+            unguard_input()
+    except OutsideApp as exc:
+        notes.append(f"STOPPED by the input guard: {exc}.")
     except pyautogui.FailSafeException:
         notes.append("ABORTED by the mouse fail-safe (top-left corner).")
     report = write_views_report(results, notes, OUT_DIR)

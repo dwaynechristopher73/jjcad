@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ctypes
 import difflib
 import json
 import os
@@ -24,6 +25,7 @@ import sys
 import tempfile
 import time
 import tkinter as tk
+from ctypes import wintypes
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,6 +41,122 @@ PYTHON = sys.executable
 
 pyautogui.FAILSAFE = True  # mouse in the top-left corner aborts (pyautogui.FailSafeException)
 pyautogui.PAUSE = 0.05
+
+# ---------------------------------------------------------------------------
+# The input guard (session 8: in p2c5's first rebuilt run, step 19's clicks and
+# keys reached Windows Settings and opened its Rename your PC dialog; nothing
+# was renamed). Once on, every pyautogui click, drag, scroll and key first
+# checks that the app's process owns the foreground window and, for a pointer
+# action, the window under the point; else it raises OutsideApp, a fail-safe
+# exception, so every script stops its whole run there and says where.
+# ---------------------------------------------------------------------------
+
+GA_ROOT = 2
+_GUARDED: dict[str, int] = {}  # "pid": the app's process, once the guard is on
+
+
+class OutsideApp(pyautogui.FailSafeException):
+    """Input that would go to a window of another program: the run stops before it is sent."""
+
+
+def _user32():
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.WindowFromPoint.argtypes = [wintypes.POINT]
+    user32.WindowFromPoint.restype = wintypes.HWND
+    user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    user32.GetAncestor.restype = wintypes.HWND
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    return user32
+
+
+def window_owner(hwnd) -> tuple[int, str]:
+    """The process ID and the title of a window (0 and "" for none)."""
+    if not hwnd:
+        return 0, ""
+    user32 = _user32()
+    pid = wintypes.DWORD(0)
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    title = ctypes.create_unicode_buffer(256)
+    user32.GetWindowTextW(hwnd, title, 256)
+    return int(pid.value), title.value
+
+
+def foreground_owner() -> tuple[int, str]:
+    return window_owner(_user32().GetForegroundWindow())
+
+
+def _caller() -> str:
+    """The script line that made the call: the first frame outside this module and pyautogui."""
+    import traceback
+
+    for frame in reversed(traceback.extract_stack()[:-2]):
+        name = frame.filename.replace("\\", "/")
+        if not name.endswith("handson/driver.py") and "/pyautogui/" not in name:
+            return f"{Path(frame.filename).name}:{frame.lineno} ({frame.name})"
+    return "unknown"
+
+
+def check_input(what: str, point=None) -> None:
+    """Raise OutsideApp unless the app's process owns the foreground window and the window under ``point``."""
+    pid = _GUARDED.get("pid")
+    if not pid:
+        return
+    owner, title = foreground_owner()
+    if owner != pid:
+        raise OutsideApp(f"{what} from {_caller()} refused: the window in front is '{title}' (process {owner}), not the app's (process {pid}); the run stops here")
+    if point is not None:
+        user32 = _user32()
+        under = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(int(point[0]), int(point[1]))), GA_ROOT)
+        owner, title = window_owner(under)
+        if owner != pid:
+            raise OutsideApp(f"{what} at {tuple(int(v) for v in point)} from {_caller()} refused: the window there is '{title}' (process {owner}), not the app's (process {pid}); the run stops here")
+
+
+_POINTER = {"click", "doubleClick", "tripleClick", "rightClick", "middleClick", "mouseDown", "mouseUp", "dragTo", "drag", "scroll", "hscroll", "vscroll"}
+_KEYS = {"press", "hotkey", "write", "typewrite", "keyDown", "keyUp"}
+
+
+def _target(name: str, args, kwargs) -> list:
+    """Where a pointer call acts: its x, y (or the pointer's place), and for a drag its end too."""
+    here = tuple(pyautogui.position())
+    x, y = kwargs.get("x"), kwargs.get("y")
+    if args and isinstance(args[0], (tuple, list)):
+        x, y = args[0][0], args[0][1]
+    elif len(args) >= 2 and isinstance(args[0], (int, float)) and isinstance(args[1], (int, float)):
+        x, y = args[0], args[1]
+    if name in ("scroll", "hscroll", "vscroll"):  # scroll(clicks, x, y)
+        x, y = (args[1], args[2]) if len(args) >= 3 else (kwargs.get("x"), kwargs.get("y"))
+    if name == "drag" and x is not None:  # relative
+        return [here, (here[0] + x, here[1] + y)]
+    if name == "dragTo" and x is not None:
+        return [here, (x, y)]
+    return [(x, y) if x is not None and y is not None else here]
+
+
+def guard_input(app_pid: int) -> None:
+    """From now on every pyautogui click, drag, scroll and key is checked against the app's process first."""
+    _GUARDED["pid"] = int(app_pid)
+    for name in _POINTER | _KEYS:
+        original = getattr(pyautogui, name)
+        if getattr(original, "_guarded", False):
+            continue
+
+        def guarded(*args, _call=original, _name=name, **kwargs):
+            if _name in _POINTER:
+                for point in _target(_name, args, kwargs):
+                    check_input(f"pyautogui.{_name}", point)
+            else:
+                check_input(f"pyautogui.{_name}{args!r}")
+            return _call(*args, **kwargs)
+
+        guarded._guarded = True
+        setattr(pyautogui, name, guarded)
+
+
+def unguard_input() -> None:
+    _GUARDED.clear()
 
 # Theme colours (jjcad/ui/theme.py and the scene background), as they land on screen.
 CANVAS_BG = (40, 40, 40)
