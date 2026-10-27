@@ -37,7 +37,7 @@ import sys
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
-from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtGui import QCursor, QGuiApplication, QImage
 from PySide6.QtWidgets import QLabel
 from PySide6.QtTest import QTest
 
@@ -108,7 +108,7 @@ def _timeline_rect(window) -> QRect:
     return QRect(timeline.mapTo(window, QPoint(0, 0)), timeline.size())
 
 
-def test_window_survives_navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qapp):
+def _navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qapp):
     session.set_document(sample_document(session.registry))
     navbar = window.region("navbar")
     window.activateWindow()
@@ -277,6 +277,19 @@ def test_window_survives_navigation_dock_and_resize_interactions(canvas, window,
     # the renderer text stops short of the window edge
     text_right = renderer.mapTo(window, QPoint(renderer.contentsRect().right(), 0)).x()
     assert text_right <= window.width() - STATUS_LABEL_MARGIN + 1, (text_right, window.width())
+
+
+def test_window_survives_navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qapp):
+    """The interactions above, with the real pointer put back where the test found it when it ends, pass or
+    fail (decision 59, 2026-10-27): left on the canvas, it rested over the next test window's canvas, the lead
+    in session 7c's one unexplained local failure."""
+    start = QCursor.pos()
+    try:
+        _navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qapp)
+    finally:
+        QCursor.setPos(start)  # decision 59: where the test found it, pass or fail
+    back = QCursor.pos()
+    assert (back - start).manhattanLength() <= 1, f"the real pointer was left at {(back.x(), back.y())}, not put back at {(start.x(), start.y())}"
 
 
 def test_timeline_cannot_be_dragged_floated_or_closed(canvas, window, qapp):

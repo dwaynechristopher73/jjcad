@@ -414,7 +414,7 @@ def why_not_seen(canvas, target: QPoint, moved_to: QPoint | None, what: str = ""
 
 **Proof.** The on-demand proof `tools/spikes/canvas_grab/real_pointer_proof.py:65` (three cases: the pointer kept moving, the foreground taken, a window lying over; run with `.venv\Scripts\python.exe -m pytest -p tests.conftest -p tests.ui.conftest tools/spikes/canvas_grab/real_pointer_proof.py`, nobody at the mouse: 3 passed in session 4e); seen failing with the wait stubbed back to the bare `waitUntil`. Under the same interference the end-to-end test now fails with the sentence.
 
-**Pitfalls.** No new test moves the real pointer (the approved rule; every other UI test is `qtbot`/`QTest` input on the real window). The window system can put a new window on top a little after it is shown (run 192). The disturbed close-out run of chunk 4 (B8) is what the sentence looks like in practice: "the pointer moved 3 px during the test".
+**Pitfalls.** No new test moves the real pointer (the approved rule; every other UI test is `qtbot`/`QTest` input on the real window). The end-to-end test puts the real pointer back where it found it when it ends, pass or fail, and asserts it is back (decision 59, session 8: it used to leave it at screen (684, 308), over the next test window's canvas, the lead in session 7c's one unexplained local failure); a stub of the restore fails that assertion only when the pointer started elsewhere, so park it on the other monitor first. The window system can put a new window on top a little after it is shown (run 192). The disturbed close-out run of chunk 4 (B8) is what the sentence looks like in practice: "the pointer moved 3 px during the test".
 
 ---
 
