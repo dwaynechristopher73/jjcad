@@ -23,6 +23,9 @@ MENU_ARROW_WIDTH = 14  # the dropdown arrow beside a button with a menu (Save / 
 # dialogs, whose rows then sit at a 24 px pitch so they fit the Command panel with the command line strip shown at
 # 1366 x 768 (decision 62); their OK and Cancel sit in the panel's footer, outside the dialog, at the usual size
 COMPACT_ROWS_PROPERTY = "compact_rows"
+# A widget that sets this property True draws no background of its own: the pattern dialogs' copy check boxes over the
+# canvas, so a copy under a box still shows and only the tick covers it (decision 73)
+SEE_THROUGH_PROPERTY = "see_through"
 
 DARK_STYLESHEET = f"""
 QMainWindow, QWidget {{ background-color: {BG_BASE}; color: {TEXT}; font-size: {FONT_PT}pt; }}
@@ -64,6 +67,7 @@ QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
 QWidget[{COMPACT_ROWS_PROPERTY}="true"] QLineEdit, QWidget[{COMPACT_ROWS_PROPERTY}="true"] QComboBox,
 QWidget[{COMPACT_ROWS_PROPERTY}="true"] QSpinBox, QWidget[{COMPACT_ROWS_PROPERTY}="true"] QDoubleSpinBox {{ padding: 1px 6px; }}
 QWidget[{COMPACT_ROWS_PROPERTY}="true"] QPushButton {{ padding: 2px 12px; }}
+QWidget[{SEE_THROUGH_PROPERTY}="true"] {{ background-color: transparent; }}
 QMenu {{ background-color: {BG_RAISED}; border: 1px solid {BORDER}; }}
 QMenu::item {{ padding: 5px 24px 5px 12px; }}
 QMenu::item:selected {{ background-color: {ACCENT}; color: white; }}

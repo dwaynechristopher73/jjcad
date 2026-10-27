@@ -33,6 +33,7 @@ from jjcad.core.sketch.pattern import PATTERNABLE, all_indices, default_params, 
 from jjcad.core.units import Unit
 from jjcad.plugins.sketch.mirror_tools import SelectionDialog, object_at
 from jjcad.plugins.sketch.tools import SketchTool
+from jjcad.ui.theme import SEE_THROUGH_PROPERTY
 
 RECT_DIALOG = "sketch.pattern.rectangular.dialog"
 CIRC_DIALOG = "sketch.pattern.circular.dialog"
@@ -90,6 +91,7 @@ class CopyCheckBoxes:
             box = self.widgets.get(key)
             if box is None:
                 box = QCheckBox("", host)
+                box.setProperty(SEE_THROUGH_PROPERTY, True)  # a copy under the box still shows (decision 73)
                 box.setObjectName("pattern_copy_check")
                 box.setToolTip("Untick to leave this copy out of the pattern")
                 box.setFocusPolicy(Qt.FocusPolicy.NoFocus)
