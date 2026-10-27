@@ -188,13 +188,24 @@ def region_diff(a: Image.Image, b: Image.Image) -> float:
 # ---------------------------------------------------------------------------
 
 
+PREFERENCES_SCHEMA = 1  # jjcad/core/preferences.py SCHEMA_VERSION: a file of another schema is ignored (the defaults used)
+
+
 class App:
     """One launch of the real app with the rectangle probe on."""
 
-    def __init__(self, args: list[str], tag: str) -> None:
+    def __init__(self, args: list[str], tag: str, preferences: dict | None = None) -> None:
+        """``preferences`` (``p2c5``): written as ``preferences.json`` into the fresh data folder before the launch,
+        so the app starts with them; ``{"show_command_line": True}`` shows the command line strip, as on Dwayne's PC.
+        A key left out takes the app's default (``jjcad/core/preferences.py``, ``DEFAULTS``). None, as every other
+        script has it: no file is written and the app starts with its defaults."""
         self.tag = tag
         self.data_dir = Path(tempfile.mkdtemp(prefix="jjcad_handson_"))
         self.rects_path = self.data_dir / "rects.json"
+        self.preferences = dict(preferences) if preferences is not None else None
+        if self.preferences is not None:
+            prefs = {"schema_version": PREFERENCES_SCHEMA, **self.preferences}
+            (self.data_dir / "preferences.json").write_text(json.dumps(prefs, indent=2), encoding="utf-8")
         env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_DATA_DIR=str(self.data_dir))
         self.proc = subprocess.Popen([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
         self.rects: dict = {}
