@@ -377,7 +377,7 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `trim` | Trim | `sketch.trim` | yes | `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:246`) | none |
 | `extend` | Extend | `sketch.extend` | yes | `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:337`) | none |
 | `break` | Break | `sketch.break` | yes | `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:385`) | none |
-| `offset` | Offset | `sketch.offset` | yes | `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:38`) | none |
+| `offset` | Offset | `sketch.offset` | yes | `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:39`) | none |
 | `scale` | Scale | `sketch.scale` | yes | `ScaleTool` (`jjcad/plugins/sketch/scale_tools.py:34`) | none |
 | `move` | Move/Copy | `sketch.move` | yes | `MoveTool` (`jjcad/plugins/sketch/move_tools.py:54`) | none |
 <!-- kb:generated end:sketch-tools -->

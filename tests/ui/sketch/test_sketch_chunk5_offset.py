@@ -5,11 +5,13 @@ geometry in detail is ``tests/unit/sketch/test_offset.py``'s and the goldens'.""
 
 from __future__ import annotations
 
+import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.badges import badge_rects
+from jjcad.core.sketch.model import SketchError
 from tests.ui.sketch.conftest import (
     LEFT,
     at,
@@ -24,8 +26,10 @@ from tests.ui.sketch.conftest import (
     start_sketch_on_xy,
 )
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter, text_pixels
-from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
+from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
+from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
+from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
 from tests.unit.sketch.conftest import rectangle
 
 CTRL = Qt.KeyboardModifier.ControlModifier
@@ -154,3 +158,32 @@ def test_the_preview_takes_the_cursors_side_the_grip_drags_the_distance_two_side
     settle(qtbot, canvas, 3)
     assert ed.tool is None and dialogs(window).active_widget is None
     assert set(ed.sketch.entities) == {"L1", "L2", "L3", "L4"} and not ed.sketch.dimensions  # Cancel leaves nothing
+
+
+def test_a_half_typed_offset_distance_is_explained_as_soon_as_it_is_typed_and_the_message_goes_when_it_reads(window, canvas, session, qtbot):
+    """Decision 65 (Dwayne, 2026-10-27): Offset explains a half-typed value as soon as it is typed, as the other five
+    modify dialogs do, not only at OK. O, a click on the rectangle, "d" typed into Offset position (it has the
+    keyboard): the message line reads the same plain-English reason OK gives, at once, drawn beside OK (decision 63);
+    Backspace and "5": the line goes. Keys go to the field that holds the keyboard; the verdicts are screen grabs."""
+    ed = start_offset(window, canvas, session, qtbot)
+    dialog = offset_dialog(window)
+    click(qtbot, canvas, at(canvas, session, 0, -12.5))  # the bottom line: the loop
+    move_to(canvas, at(canvas, session, 0, -30))
+    settle(qtbot, canvas, 3)
+    assert QApplication.focusWidget() is dialog.distance
+    with pytest.raises((SketchError, ValueError)) as caught:
+        ed.evaluate_text("d", "mm")
+    reason = str(caught.value)
+    assert reason, "the expression error has no text"
+    type_text(qtbot, "d")
+    settle(qtbot, canvas)
+    assert dialog.message.text() == reason, f"typing 'd' showed '{dialog.message.text()}', not OK's reason '{reason}'"
+    assert shown_whole(window, dialog.message) and lit(grab(window, dialog.message)) > 20, "the reason is not drawn in view"
+    assert ed.tool is not None and dialogs(window).active_widget is dialog  # nothing made: the dialog stays
+    focused_key(qtbot, Qt.Key.Key_Backspace)
+    type_text(qtbot, "5")
+    settle(qtbot, canvas)
+    assert dialog.message.text() == "" and not dialog.message.isVisible(), "the reason stayed after the value read"
+    assert ed.tool.distance == 5.0
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)

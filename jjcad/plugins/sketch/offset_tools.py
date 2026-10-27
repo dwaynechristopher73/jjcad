@@ -33,6 +33,7 @@ DIALOG = "sketch.offset.dialog"
 OFFSETTABLE = ("line", "arc", "circle", "ellipse", "ellipse_arc", "spline", "bspline")
 DIRECTIONS = (("one", "One Side"), ("two", "Two Sides"), ("symmetric", "Symmetric"))
 MIN_DISTANCE = 1e-3  # mm: the cursor on the chain itself previews nothing
+ZERO_DISTANCE = "Type an offset distance greater than zero, or move the cursor off the chain"
 
 
 class OffsetTool(SketchTool):
@@ -122,26 +123,28 @@ class OffsetTool(SketchTool):
         self.changed()
 
     # -- the dialog's answers --------------------------------------------------------------------------------------
-    def set_distance_text(self, text: str) -> None:
+    def set_distance_text(self, text: str) -> str:
         """The Offset position field as typed: a value sets the distance (a negative one flips the side, 6.5); text
-        that does not read yet leaves the cursor's distance until OK says so."""
+        that does not read yet leaves the cursor's distance. Returns the plain-English reason the text does not make
+        an offset, the one OK gives, at once ("" when it does), as the other modify dialogs do (decision 65)."""
         text = text.strip()
         self.expr = text
         if not text:
             self.distance = None
             self._update_preview()
-            return
+            return ""
         try:
             value = self.editor.evaluate_text(text, "mm")
-        except (SketchError, ValueError):  # ValueError: the expression's own error (ExpressionError), "d" half-typed
+        except (SketchError, ValueError) as exc:  # ValueError: the expression's own error (ExpressionError), "d" half-typed
             self._update_preview()
-            return
+            return str(exc)
         if value < 0:
             self.flip = -self.flip
             self.expr = text.lstrip("-").strip() or text
             value = -value
         self.distance = value if value > 0 else None
         self._update_preview()
+        return "" if self.distance is not None else ZERO_DISTANCE
 
     def set_mode(self, mode: str) -> None:
         self.mode = mode
@@ -171,7 +174,7 @@ class OffsetTool(SketchTool):
         else:
             distance, expr = self.current_distance(), ""
         if distance is None or distance <= 0:
-            self.say("Type an offset distance greater than zero, or move the cursor off the chain")
+            self.say(ZERO_DISTANCE)
             return False
         chain_id, side, mode = self.chain_id, self.side, self.mode
         if not self.editor.offset(chain_id, distance, side, mode, expr):
@@ -370,7 +373,7 @@ class OffsetDialog(QWidget):
         self.typed = bool(text.strip())
         tool = self._tool()
         if tool is not None:
-            tool.set_distance_text(text)
+            self.message.setText(tool.set_distance_text(text))  # a half-typed value says why at once (decision 65)
 
     def _direction_changed(self, _index: int) -> None:
         tool = self._tool()
