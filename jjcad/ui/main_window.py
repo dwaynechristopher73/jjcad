@@ -277,6 +277,14 @@ class DockBody(QScrollArea):
         layout.addWidget(region)
         self.setWidget(holder)
 
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802 - Qt override
+        # The scroll area filters its widget's events (``setWidget``) but does not pass the widget's new hints up: a region
+        # that keeps its least height and whose least height grows while shown (the message line beside a dialog's OK,
+        # decision 63) would push OK under the dock's own scroll
+        if watched is self.widget() and event.type() == QEvent.Type.LayoutRequest and getattr(self.region, "dock_keeps_minimum", False):
+            self.updateGeometry()  # the dock takes the region's new least height from the docks beside it
+        return super().eventFilter(watched, event)
+
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
         return self.region.sizeHint().expandedTo(self.minimumSizeHint())
 

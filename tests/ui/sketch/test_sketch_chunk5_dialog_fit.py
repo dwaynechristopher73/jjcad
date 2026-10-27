@@ -26,7 +26,7 @@ from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, turn_on
 from tests.ui.sketch.test_sketch_chunk5_pattern import retype
 from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
-from tests.ui.sketch.test_sketch_window_fits_screen import assert_on_screen, shown_whole
+from tests.ui.sketch.test_sketch_window_fits_screen import assert_on_screen, drag_separator_below, shown_whole
 
 MODIFY_DIALOGS = ["sketch.offset", "sketch.mirror", "sketch.pattern.rectangular", "sketch.pattern.circular", "sketch.scale", "sketch.move"]
 ROW_SPACING = 2  # the compact 22 px controls 2 px apart: the 24 px pitch (decision 62)
@@ -187,3 +187,33 @@ def test_a_palette_the_user_minimized_stays_minimized_and_a_panel_with_no_minimi
     assert collapsed(window, palette)
     cancel(window, canvas, qtbot, dialog)
     assert collapsed(window, palette), "the palette the user minimized while the dialog was open came back expanded"
+
+
+@pytest.mark.parametrize("command_id", ["sketch.pattern.rectangular", "sketch.offset"])
+def test_a_refusal_shown_while_the_form_is_scrolled_is_in_view_beside_ok_and_cancel(window, canvas, session, qtbot, command_id):
+    """Decision 63 (Dwayne, 2026-10-27): a modify dialog's message line sits with OK and Cancel, out of the scrolling
+    form, so a refusal is in view however the form is scrolled. The Command panel is made short by a real drag of the
+    separator under it, so the form scrolls; the refusal is "Quantity must be a whole number" typed into the
+    Rectangular Pattern's Quantity 1 near the form's top, or Offset's OK with no curve picked (Offset's own form, the
+    other dialog class); the verdict from a screen grab of the message line."""
+    a_circle_in_a_sketch(window, canvas, session, qtbot)
+    command = window.docks["command_dialogs"]
+    dialog = open_modify_dialog(window, canvas, qtbot, command_id)
+    panel = window.region("command_dialogs")
+    drag_separator_below(window, command, -240)  # the palette under it takes the room: the panel at its least height, the form scrolls
+    settle(qtbot, canvas)
+    assert wait_until(qtbot, lambda: panel.scroll.verticalScrollBar().isVisible()), "the form does not scroll after the drag"
+    _last_label, last_field = form_rows(dialog)[-1]
+    assert not shown_whole(window, last_field), "the form's last row is still wholly in view: the form is not scrolled"
+    if command_id == "sketch.offset":
+        qtbot.mouseClick(dialog.ok, LEFT)
+        expected = "Click a curve to offset; its chain is selected whole"
+    else:
+        retype(qtbot, dialog.quantity[1], "x")
+        expected = "Quantity must be a whole number"
+    settle(qtbot, canvas)
+    assert dialog.message.text() == expected
+    assert shown_whole(window, dialog.message) and lit(grab(window, dialog.message)) > 20, "the refusal is not in view while the form scrolls"
+    for button in (dialog.ok, dialog.cancel_button):
+        assert shown_whole(window, button), f"{button.text()} went out of view with the message shown"
+    cancel(window, canvas, qtbot, dialog)

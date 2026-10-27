@@ -33,7 +33,8 @@ ROW_SPACING = 2
 
 
 class MessageLabel(QLabel):
-    """A dialog's message line, hidden while it has no text, so an empty line never makes the form scroll."""
+    """A dialog's message line, beside OK and Cancel (decision 63), hidden while it has no text, so an empty line takes
+    no room from the form."""
 
     def __init__(self, parent=None) -> None:
         super().__init__("", parent)
@@ -192,13 +193,16 @@ class SelectionDialog(QWidget):
         self.form = QFormLayout()
         self.form.setVerticalSpacing(ROW_SPACING)
         self.column.addLayout(self.form)
-        self.message = MessageLabel(self)
-        self.message.setObjectName(f"{self.name}_message")
-        self.column.addWidget(self.message)
         self.button_row = QWidget(self)
         self.button_row.setObjectName(f"{self.name}_buttons")
-        buttons = QHBoxLayout(self.button_row)
-        buttons.setContentsMargins(8, 6, 8, 8)
+        footer = QVBoxLayout(self.button_row)
+        footer.setContentsMargins(8, 6, 8, 8)
+        # decision 63: the message line sits with OK and Cancel, out of the scrolling form, so a refusal is always in view
+        self.message = MessageLabel(self.button_row)
+        self.message.setObjectName(f"{self.name}_message")
+        footer.addWidget(self.message)
+        buttons = QHBoxLayout()
+        footer.addLayout(buttons)
         buttons.addStretch(1)
         self.ok = QPushButton("OK", self.button_row)
         self.ok.setObjectName(f"{self.name}_ok")

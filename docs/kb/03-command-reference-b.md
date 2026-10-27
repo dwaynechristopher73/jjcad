@@ -514,13 +514,13 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: a button; command line alias `MI`.
 - Tooltip: Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint
-- Sketch tool `mirror`: handler `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:57`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `mirror`: handler `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:58`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Create > Mirror (§7, §14.13): Objects, a straight Mirror Line (normal or construction; a curve refused), OK; each copy tied to its original by a Symmetry constraint with its badges, a spline by its points and handles, a text with Flip H (U37); deleting a copy removes its own Symmetry (U36); the dialog's layout is plan departure 42
 - Label: **FUSION-REFERENCE §7**
 
 #### Mirror (`sketch.mirror.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/mirror_tools.py:299`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/mirror_tools.py:303`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Mirror dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -554,7 +554,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 
 #### Add Offset Dimension (`sketch.offset.add_dimension`)
 
-- Category Sketch; owner `sketch`; callback `add_offset_dimension` (`jjcad/plugins/sketch/offset_tools.py:442`).
+- Category Sketch; owner `sketch`; callback `add_offset_dimension` (`jjcad/plugins/sketch/offset_tools.py:445`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_offset_badge`; marking menu context list, a sketch tool running when `has_offset_badge`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_offset_badge` says so.
 - Tooltip: Put a deleted offset dimension back on the selected offset badge
@@ -563,7 +563,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 
 #### Offset (`sketch.offset.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/offset_tools.py:423`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/offset_tools.py:426`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Offset dialog in the Command panel (§6.5; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
