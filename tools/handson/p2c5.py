@@ -101,6 +101,7 @@ USER_CRASHES = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" /
 PREFERENCES = {"show_command_line": True}  # the command line strip shown, as on Dwayne's PC (jjcad/core/preferences.py)
 TITLE = "Phase 2 chunk 5 (p2c5)"
 TO_BE_READ = "(to be read)"
+ZOOM_FACTOR_PER_NOTCH = 1.15  # the canvas's zoom per wheel notch (jjcad/ui/viewer/scene.py, WHEEL_ZOOM_STEP)
 
 STEPS = [
     (0, "S with the pointer on the canvas at launch opens the search box and Esc closes it (decision 53: at launch, with the command line strip shown, the canvas holds the keyboard); Ctrl+N for a new document (the app launched without --sample), the command line strip shown above the timeline; Create Sketch on XY, Snap to grid off (the palette box clear); zoom in 17 notches; a sketch is open (the status label reads Sketch1), every place the steps draw at on the canvas."),
@@ -1050,6 +1051,7 @@ def step_0(run: SketchRun) -> None:
         time.sleep(0.12)
     time.sleep(0.8)
     ppm = run.px_per_mm()
+    run.step0_ppm = ppm  # the scale every later new sketch is zoomed to (zoom_to_step0)
     r.note(f"zoomed in {ZOOM_NOTCHES} notches at the canvas centre: {ppm:.2f} px per mm (probe)")
     run.park()
     shot1, origin1 = run.view(r, "step_00_sketch", "Sketch1 open on the XY plane and zoomed in: the sketch grid with the two axis lines crossing at the origin; the Sketch tab's toolbar; the Sketch Palette with Snap to grid unticked; the status bar's sketch label reading Sketch1 with its degrees of freedom; the strip still above the timeline.", settle=0.6)
@@ -2797,6 +2799,37 @@ def step_18(run: SketchRun) -> None:
 # ---------------------------------------------------------------------------
 
 
+def zoom_to_step0(run: SketchRun, r: Result) -> None:
+    """Wheel notches at the canvas centre, in or out, until the probe's scale is within half a notch of step 0's.
+    A new document opens at the camera the one before it had (the canvas frames a new document, and an empty one
+    has nothing to frame), so step 0's fixed notches from the launch camera are not the same zoom after step 12's
+    reopen: from that file's camera, about 5 px per mm, they gave about 55, and step 19's click on its construction
+    line at (2.5, -12.5) mm lay below the screen, clamped by Windows to (820, 767) on the taskbar."""
+    target = getattr(run, "step0_ppm", None) or 0.0
+    centre = run.canvas_point(0.5, 0.5)
+    start = run.px_per_mm()
+    if target <= 0:  # step 0 did not measure its scale: its own notches
+        for _ in range(ZOOM_NOTCHES):
+            pyautogui.moveTo(*centre)
+            pyautogui.scroll(120)
+            time.sleep(0.12)
+        time.sleep(0.8)
+        r.note(f"zoomed in {ZOOM_NOTCHES} notches from {start:.2f} px per mm (no scale of step 0's to match): {run.px_per_mm():.2f} px per mm (probe)")
+        return
+    half_notch = math.log(ZOOM_FACTOR_PER_NOTCH) / 2
+    notches = 0
+    for _ in range(60):
+        ppm = run.px_per_mm()
+        if ppm > 0 and abs(math.log(ppm / target)) <= half_notch:
+            break
+        pyautogui.moveTo(*centre)
+        pyautogui.scroll(120 if ppm < target else -120)
+        notches += 1 if ppm < target else -1
+        time.sleep(0.3)  # the probe writes every 100 ms
+    time.sleep(0.5)
+    r.note(f"zoomed from {start:.2f} to {run.px_per_mm():.2f} px per mm ({notches:+d} notches) to match step 0's {target:.2f} (probe)")
+
+
 def new_sketch(run: SketchRun, r: Result, tag: str) -> bool:
     """Finish the open sketch, Ctrl+N, Create Sketch on XY, zoom in as step 0 does; the new empty sketch is the base."""
     if run.sketch() is not None and not finish_sketch(run, r):
@@ -2823,12 +2856,7 @@ def new_sketch(run: SketchRun, r: Result, tag: str) -> bool:
     run.wait_sketch(True)
     time.sleep(0.8)
     run.base_undo = run.undo_count()
-    centre = run.canvas_point(0.5, 0.5)
-    for _ in range(ZOOM_NOTCHES):
-        pyautogui.moveTo(*centre)
-        pyautogui.scroll(120)
-        time.sleep(0.12)
-    time.sleep(0.8)
+    zoom_to_step0(run, r)
     run.park()
     shot, origin = run.view(r, f"{run.prefix()}_{tag}", "A new document with a new Sketch1 open on XY, zoomed in as in step 0, empty; the strip above the timeline.", settle=0.6)
     label = run.label_text(shot, origin)
