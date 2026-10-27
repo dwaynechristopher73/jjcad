@@ -6,8 +6,9 @@ a 28 px row pitch, so every row and OK and Cancel show at 1366 x 768 without scr
 QTest clicks on the toolbar, the palette's title bar and the dialog's Cancel, never the real pointer; the verdicts
 from screen grabs of the right column. On any screen OK and Cancel are whole and drawn and the form scrolls only when
 the column cannot hold it: either every row is whole and drawn with no scroll bar, or the dialog took everything the
-column could spare (the palette at its title bar) and the scroll bar holds the rest. Each run prints how many rows
-are in view, so the runner's 1024 x 728 log says it too.
+column could spare (the palette at its title bar) and the scroll bar holds the rest. Each run writes how many rows
+are in view to ``test-output/dialog_fit.txt``, which the Actions run uploads (``screenshots-windows``), so the
+runner's own 1024 x 728 count is kept too (pytest shows no print of a passing test).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import shiboken6
 from PySide6.QtWidgets import QCheckBox, QFormLayout
 
 from jjcad.ui.main_window import DOCK_TITLE_HEIGHT
+from tests.ui.conftest import OUTPUT_DIR
 from tests.ui.sketch.conftest import LEFT, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, turn_on
@@ -97,8 +99,12 @@ def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_
     gaps = [below - (top + height) for (top, height), (below, _h) in zip(tops, tops[1:])]
     assert all(0 <= gap <= ROW_SPACING + 1 for gap in gaps), f"the rows are {gaps} px apart, not the 28 px pitch's {ROW_SPACING}"
     area = window.available_geometry()
-    print(f"{command_id}{' with the command line strip' if strip else ''}: {shown} of {len(rows)} rows in view on a {area.width()} x {area.height()} screen, "
-          f"the palette {'at its title bar' if collapsed(window, palette) else 'open'}")
+    line = (f"{command_id}{' with the command line strip' if strip else ''}: {shown} of {len(rows)} rows in view on a {area.width()} x {area.height()} screen, "
+            f"the palette {'at its title bar' if collapsed(window, palette) else 'open'}")
+    print(line)
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    with open(OUTPUT_DIR / "dialog_fit.txt", "a", encoding="utf-8") as record:
+        record.write(line + "\n")
     scrolls = panel.scroll.verticalScrollBar().isVisible()
     if shown < len(rows):
         # the form scrolls only when the column cannot hold it: the dialog took all the palette could give
