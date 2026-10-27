@@ -13,7 +13,8 @@ from __future__ import annotations
 import json
 import sys
 
-from PySide6.QtCore import QPoint, Qt, qInstallMessageHandler
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, qInstallMessageHandler
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -28,7 +29,13 @@ def drag_title(dock, to_global: QPoint, steps: int = 12) -> None:
     QTest.mousePress(title, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start_local)
     for i in range(1, steps + 1):
         point = start_global + (to_global - start_global) * i / steps
-        QTest.mouseMove(title, title.mapFromGlobal(point), 25)
+        QTest.qWait(25)
+        # a synchronous move event, as tests/ui/conftest.py's move_mouse sends, never QTest.mouseMove, which can move the real pointer (decision 67)
+        event = QMouseEvent(
+            QEvent.Type.MouseMove, QPointF(title.mapFromGlobal(point)), QPointF(point),
+            Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+        )
+        QApplication.sendEvent(title, event)
     QTest.mouseRelease(title, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, title.mapFromGlobal(to_global), 25)
 
 

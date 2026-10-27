@@ -82,14 +82,17 @@ def _compare(actual: QImage, expected: QImage) -> tuple[float, float]:
 def _drag_title(dock, to_global: QPoint, steps: int = 12) -> None:
     """Drag a dock by its title bar with press, moves and release, the way
     the user does. Each move is addressed in the title bar's own
-    coordinates, which follow the dock while it floats."""
+    coordinates, which follow the dock while it floats. The moves are
+    synthesized (``move_mouse``), never ``QTest.mouseMove``, which can move
+    the real pointer, and only the end-to-end test may (decision 67)."""
     title = dock.titleBarWidget()
     start_local = QPoint(title.width() // 2, title.height() // 2)
     start_global = title.mapToGlobal(start_local)
     QTest.mousePress(title, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start_local)
     for i in range(1, steps + 1):
         point = start_global + (to_global - start_global) * i / steps
-        QTest.mouseMove(title, title.mapFromGlobal(point), 25)
+        QTest.qWait(25)
+        move_mouse(title, title.mapFromGlobal(point), Qt.MouseButton.LeftButton)
     QTest.mouseRelease(title, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, title.mapFromGlobal(to_global), 25)
 
 

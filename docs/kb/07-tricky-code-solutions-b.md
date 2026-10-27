@@ -74,7 +74,7 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
 
 `Scene.attach_external` (`jjcad/ui/viewer/scene.py:253-261`) wraps Qt's current context in an `OpenGl_Context` and gives an `Aspect_NeutralWindow` to `V3d_View.SetWindow`; the driver options `buffersNoSwap`, `useSystemBuffer=False` and `sRGBDisable=True` (`scene.py:215-222`) because Qt owns the swap and its framebuffer is plain RGBA8 (with an sRGB texture format the background showed 5 instead of 40). Every dock has a `DockTitleBar` (`jjcad/ui/main_window.py:140`), which keeps floating docks frameless and routes drag and drop through Qt. The standing rule in `CLAUDE.md` follows from this: anything drawn over the 3D canvas is an ordinary Qt widget, never a native child window (the marking menu, the command search, the value boxes, the rubber band, the overlay).
 
-**Proof.** `tests/ui/test_e2e_window.py:111` (real dock drags by press, move and release on the title bars; the navigation bar's on-screen pixels compared with its own `grab()`); `tests/ui/test_launch.py:29` (zero Qt warnings at launch); the renderer-tolerant screenshot golden (`tests/ui/imagecompare.py`). Hands-on: Dwayne's third check, `docs/status/phase-1.md` as above.
+**Proof.** `tests/ui/test_e2e_window.py:114` (dock drags by press, move and release on the title bars; the navigation bar's on-screen pixels compared with its own `grab()`); `tests/ui/test_launch.py:29` (zero Qt warnings at launch); the renderer-tolerant screenshot golden (`tests/ui/imagecompare.py`). Hands-on: Dwayne's third check, `docs/status/phase-1.md` as above.
 
 **Pitfalls.** `render_frame` takes a new canvas size only at the next paint (`scene.py:295-299`): between a resize and that paint, `at()` in a test and the app's own mouse mapping use the old size (the canvas-grab fault, B8, starts here). `QOpenGLWidget` adds one composited blit per frame; the benchmark figures include it. Qt's `TOC_RGB` colours are treated as linear by OCCT and lightened; use `Quantity_TOC_sRGB`.
 
@@ -385,7 +385,7 @@ def grab_canvas(window, canvas) -> tuple[QImage, float]:
 
 ## B9. Real-pointer tests: the helper that says what took the pointer
 
-**Problem.** `tests/ui/test_e2e_window.py:111` moves the real OS pointer with `QCursor.setPos` by design (Phase 1 chunk 2: hover events must travel through the window system) and timed out silently twice (`waitUntil timed out in 3000 milliseconds` at line 113) while waiting for the canvas to see the pointer. Dwayne made it a real fault under the stop rule (2026-10-22).
+**Problem.** `tests/ui/test_e2e_window.py:114` moves the real OS pointer with `QCursor.setPos` by design (Phase 1 chunk 2: hover events must travel through the window system) and timed out silently twice (`waitUntil timed out in 3000 milliseconds` at line 113) while waiting for the canvas to see the pointer. Dwayne made it a real fault under the stop rule (2026-10-22).
 
 **Why it is tricky.** The pointer and the foreground are shared with whoever sits at the PC and with every other window. A bare timeout says nothing about which of three causes it was, and the test passed 15 of 15 undisturbed.
 
@@ -423,7 +423,7 @@ def why_not_seen(canvas, target: QPoint, moved_to: QPoint | None, what: str = ""
 
 **Proof.** The on-demand proof `tools/spikes/canvas_grab/real_pointer_proof.py:65` (three cases: the pointer kept moving, the foreground taken, a window lying over; run with `.venv\Scripts\python.exe -m pytest -p tests.conftest -p tests.ui.conftest tools/spikes/canvas_grab/real_pointer_proof.py`, nobody at the mouse: 3 passed in session 4e); seen failing with the wait stubbed back to the bare `waitUntil`. Under the same interference the end-to-end test now fails with the sentence.
 
-**Pitfalls.** No new test moves the real pointer (the approved rule; every other UI test is `qtbot`/`QTest` input on the real window). The end-to-end test puts the real pointer back where it found it when it ends, pass or fail, and asserts it is back (decision 59, session 8: it used to leave it at screen (684, 308), over the next test window's canvas, the lead in session 7c's one unexplained local failure); a stub of the restore fails that assertion only when the pointer started elsewhere, so park it on the other monitor first. The window system can put a new window on top a little after it is shown (run 192). The disturbed close-out run of chunk 4 (B8) is what the sentence looks like in practice: "the pointer moved 3 px during the test".
+**Pitfalls.** No new test moves the real pointer (the approved rule; every other UI test is `qtbot`/`QTest` input on the real window). `QTest.mouseMove` on a widget with no button held moves the real pointer with PySide6 6.12 (measured per test in chunk 5 session 8c; with a button held by `QTest.mousePress` it did not), so a test sends the synthesized move, `move_mouse` (`tests/ui/conftest.py:139`), and a subprocess helper inlines the same event (decision 67). The end-to-end test puts the real pointer back where it found it when it ends, pass or fail, and asserts it is back (decision 59, session 8: it used to leave it at screen (684, 308), over the next test window's canvas, the lead in session 7c's one unexplained local failure); a stub of the restore fails that assertion only when the pointer started elsewhere, so park it on the other monitor first. The window system can put a new window on top a little after it is shown (run 192). The disturbed close-out run of chunk 4 (B8) is what the sentence looks like in practice: "the pointer moved 3 px during the test".
 
 ---
 
@@ -687,7 +687,7 @@ def choose_feature_type(qtbot, window, label: str) -> None:
     qtbot.waitUntil(lambda: not view.isVisible(), timeout=3000)
 ```
 
-A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sketch_chunk1.py:511`); a menu entry is clicked from a `QTimer.singleShot` scheduled before the menu opens (`tests/ui/test_save.py:37-42`); dock separator drags deliver press, move and release to the main window, which owns the separator, and dock title drags are press, move and release on the title bar (`tests/ui/test_e2e_window.py`); the shared UI fixture activates the window (`tests/ui/conftest.py:89`, `activate`), because Qt delivers window shortcuts only to the active window; the status bar keeps a 4 s message, so a test reads it right after the action it belongs to; a palette widget below the dock's visible part is scrolled to first (the test window is 673 px tall).
+A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sketch_chunk1.py:512`); a menu entry is clicked from a `QTimer.singleShot` scheduled before the menu opens (`tests/ui/test_save.py:37-42`); dock separator drags deliver press, move and release to the main window, which owns the separator, and dock title drags are press, move and release on the title bar (`tests/ui/test_e2e_window.py`); the shared UI fixture activates the window (`tests/ui/conftest.py:89`, `activate`), because Qt delivers window shortcuts only to the active window; the status bar keeps a 4 s message, so a test reads it right after the action it belongs to; a palette widget below the dock's visible part is scrolled to first (the test window is 673 px tall).
 
 **Proof.** The tests named above; `docs/status/phase-2-chunk-1.md`, "Chunk 1 decisions" ("Double-click in Qt"), `docs/status/phase-2-chunk-2.md`, "Chunk 2 build state" (the first-session lessons), `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 2b)" (item 8, "Test input"), `docs/status/phase-1.md`, "Decisions made in Phase 1 so far" (the dock separator drags, `before_close_func=discard_changes`).
 
@@ -923,7 +923,7 @@ The stop rule (`STATUS.md`, "Rules in force"): if the message shows in any run a
 
 **What was tried.** The fault session's differential on the runner (`79420fc`, run 268: the code before P20 passes the test) and the fix in the test, `2c113f1` (run 269, passed the point under ProcDump; run 270 green).
 
-**Proven solution.** `tests/ui/sketch/test_sketch_chunk1.py:571-582`:
+**Proven solution.** `tests/ui/sketch/test_sketch_chunk1.py:572-583`:
 
 ```python
     # body elements are not pickable inside a sketch (chunk 2, plan 1.2 departure until

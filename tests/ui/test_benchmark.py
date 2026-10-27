@@ -25,7 +25,7 @@ from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
-from tests.ui.conftest import OUTPUT_DIR, png_to_image
+from tests.ui.conftest import OUTPUT_DIR, move_mouse, png_to_image
 from tests.ui.test_viewer import _foreground_fraction
 
 MIN_FPS_HARDWARE = 30.0
@@ -101,9 +101,11 @@ def test_benchmark_navigation_frame_rate(canvas, window, session, qtbot, qapp, r
         _pump(qapp)
     centre = QPoint(canvas.width() // 2, (canvas.height() - canvas.reserved_bottom) // 2)
     shift = Qt.KeyboardModifier.ShiftModifier
+    middle = Qt.MouseButton.MiddleButton
+    # moves are synthesized (move_mouse), never QTest.mouseMove, which can move the real pointer (decision 67)
     QTest.mousePress(canvas, Qt.MouseButton.MiddleButton, shift, centre)
     for step in range(1, 4):
-        QTest.mouseMove(canvas, centre + QPoint(step * 6, step * 3), -1)
+        move_mouse(canvas, centre + QPoint(step * 6, step * 3), middle, shift)
         _pump(qapp)
     QTest.mouseRelease(canvas, Qt.MouseButton.MiddleButton, shift, centre + QPoint(18, 9))
     _pump(qapp)
@@ -112,7 +114,7 @@ def test_benchmark_navigation_frame_rate(canvas, window, session, qtbot, qapp, r
         _pump(qapp)
     QTest.mousePress(canvas, Qt.MouseButton.MiddleButton, Qt.KeyboardModifier.NoModifier, centre)
     for step in range(1, 4):
-        QTest.mouseMove(canvas, centre + QPoint(step * 4, 0), -1)
+        move_mouse(canvas, centre + QPoint(step * 4, 0), middle)
         _pump(qapp)
     QTest.mouseRelease(canvas, Qt.MouseButton.MiddleButton, Qt.KeyboardModifier.NoModifier, centre + QPoint(12, 0))
     _pump(qapp)
@@ -124,11 +126,11 @@ def test_benchmark_navigation_frame_rate(canvas, window, session, qtbot, qapp, r
     passes = []
     for _ in range(PASSES):
         QTest.mousePress(canvas, Qt.MouseButton.MiddleButton, shift, centre)
-        orbit = _timed(canvas, qapp, lambda step: QTest.mouseMove(canvas, centre + QPoint(step * 6, step * 3), -1))
+        orbit = _timed(canvas, qapp, lambda step: move_mouse(canvas, centre + QPoint(step * 6, step * 3), middle, shift))
         QTest.mouseRelease(canvas, Qt.MouseButton.MiddleButton, shift, centre + QPoint(MOVES * 6, MOVES * 3))
         zoom = _timed(canvas, qapp, lambda step: _wheel(canvas, centre, 1 if step % 2 else -1))
         QTest.mousePress(canvas, Qt.MouseButton.MiddleButton, Qt.KeyboardModifier.NoModifier, centre)
-        pan = _timed(canvas, qapp, lambda step: QTest.mouseMove(canvas, centre + QPoint(step * 4, 0), -1))
+        pan = _timed(canvas, qapp, lambda step: move_mouse(canvas, centre + QPoint(step * 4, 0), middle))
         QTest.mouseRelease(canvas, Qt.MouseButton.MiddleButton, Qt.KeyboardModifier.NoModifier, centre + QPoint(MOVES * 4, 0))
         passes.append((orbit, zoom, pan))
     painted = canvas.frame_count - frames_before

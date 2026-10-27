@@ -26,6 +26,7 @@ from jjcad.core.sketch.hittest import PICK_PIXELS
 from jjcad.plugins.sketch.controller import PLANE_PROMPT, controller
 from jjcad.plugins.sketch.tools import CLICK_SLOP
 from jjcad.ui import theme
+from tests.ui.conftest import move_mouse
 from tests.ui.sketch.conftest import (
     full_status,
     CTRL,
@@ -549,7 +550,7 @@ def test_phase_1_navigation_and_selection_keep_working_inside_a_sketch(window, c
     scene = canvas.scene
     scale = scene.camera_scale()
     centre = QPoint(canvas.width() // 2, canvas.height() // 2)
-    QTest.mouseMove(canvas, centre)  # not needed for the wheel event below; positions only
+    move_mouse(canvas, centre)  # not needed for the wheel event below; positions only (decision 67: no real pointer)
     from PySide6.QtGui import QWheelEvent
     from PySide6.QtWidgets import QApplication
 
