@@ -287,7 +287,7 @@ The last line totals the verdicts. The reports on this PC (local, not in git; pa
 | `handson_out/p2c2/REPORT.md` | 2026-10-18 07:21 | 11 PASS, 0 FAIL, 10 NEEDS-HUMAN |
 | `handson_out/p2c3/REPORT.md` | 2026-10-18 20:42 | 7 PASS, 0 FAIL, 14 NEEDS-HUMAN |
 | `handson_out/p2c4/REPORT.md` | 2026-10-22 20:36 | 17 PASS, 0 FAIL, 22 NEEDS-HUMAN |
-| `handson_out/p2c5/REPORT.md` | 2026-10-25 18:15 | 12 PASS, 1 FAIL, 48 NEEDS-HUMAN (run 3; runs 1 and 2 kept beside it as `p2c5_run1_keep` and `p2c5_run2_keep`; the one FAIL is the Rectangular Pattern dialog's height, `docs/status/phase-2-chunk-5.md`, open point (xxxx)) |
+| `handson_out/p2c5/REPORT.md` | 2026-10-27 12:53 | 11 PASS, 9 FAIL steps, 52 Confirm rows NEEDS-HUMAN (session 8c's full run of the rebuilt script, every screenshot read and finalized; `STATUS.md`, "Session 8c hand-off"; session 6's runs kept as `p2c5_run1_keep` and `p2c5_run2_keep`, its run 3 of 2026-10-25 18:15 read 12 PASS, 1 FAIL, 48 NEEDS-HUMAN, the FAIL the Rectangular Pattern dialog's height, `docs/status/phase-2-chunk-5.md`, open point (xxxx)) |
 
 `handson_out/colours/` and `handson_out/diag_c2/` hold screenshots from diagnostic runs and no report. The local `p2c3` report's totals differ from `STATUS.md`'s chunk 3 record ("8 PASS, 0 FAIL, 13 NEEDS-HUMAN"); the report on disk may be from a later partial rerun. Unknown: check `handson_out/p2c3/REPORT.md` against `docs/status/phase-2-chunk-4.md`, "Next step", chunk 3 session 3.
 
