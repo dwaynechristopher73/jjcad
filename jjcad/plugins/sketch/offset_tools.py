@@ -27,6 +27,7 @@ from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.tools import SketchTool
+from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
 
 DIALOG = "sketch.offset.dialog"
 OFFSETTABLE = ("line", "arc", "circle", "ellipse", "ellipse_arc", "spline", "bspline")
@@ -276,6 +277,7 @@ class OffsetDialog(QWidget):
     def __init__(self, session, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("offset_dialog")
+        self.setProperty(COMPACT_ROWS_PROPERTY, True)  # the 24 px pitch (decision 62)
         self.session = session
         self.region = parent
         self._done = False
@@ -283,7 +285,7 @@ class OffsetDialog(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(8, 8, 8, 8)
         form = QFormLayout()
-        form.setVerticalSpacing(ROW_SPACING)  # the modify dialogs' 28 px pitch (decision 43)
+        form.setVerticalSpacing(ROW_SPACING)  # the modify dialogs' 24 px pitch (decisions 43 and 62)
         self.curves = QLabel("Select a curve", self)
         self.curves.setObjectName("offset_curves")
         form.addRow("Sketch curves", self.curves)

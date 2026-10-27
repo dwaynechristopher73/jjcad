@@ -19,6 +19,10 @@ ACCENT_HOVER = "#45a0e6"
 FONT_PT = 9
 SMALL_FONT_PT = 8
 MENU_ARROW_WIDTH = 14  # the dropdown arrow beside a button with a menu (Save / Save As)
+# A dialog that sets this property True takes 22 px fields and buttons (1 to 2 px padding, not 3 to 4): the six modify
+# dialogs, whose rows then sit at a 24 px pitch so they fit the Command panel with the command line strip shown at
+# 1366 x 768 (decision 62); their OK and Cancel sit in the panel's footer, outside the dialog, at the usual size
+COMPACT_ROWS_PROPERTY = "compact_rows"
 
 DARK_STYLESHEET = f"""
 QMainWindow, QWidget {{ background-color: {BG_BASE}; color: {TEXT}; font-size: {FONT_PT}pt; }}
@@ -56,6 +60,9 @@ QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
     background-color: {BG_RAISED}; border: 1px solid {BORDER}; border-radius: 3px; padding: 3px 6px;
     selection-background-color: {ACCENT};
 }}
+QWidget[{COMPACT_ROWS_PROPERTY}="true"] QLineEdit, QWidget[{COMPACT_ROWS_PROPERTY}="true"] QComboBox,
+QWidget[{COMPACT_ROWS_PROPERTY}="true"] QSpinBox, QWidget[{COMPACT_ROWS_PROPERTY}="true"] QDoubleSpinBox {{ padding: 1px 6px; }}
+QWidget[{COMPACT_ROWS_PROPERTY}="true"] QPushButton {{ padding: 2px 12px; }}
 QMenu {{ background-color: {BG_RAISED}; border: 1px solid {BORDER}; }}
 QMenu::item {{ padding: 5px 24px 5px 12px; }}
 QMenu::item:selected {{ background-color: {ACCENT}; color: white; }}

@@ -22,11 +22,13 @@ from jjcad.core.sketch.describe import describe_entities
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.mirror import LINE_MESSAGE, MIRRORABLE, mirror_line_refusal, objects_of
 from jjcad.plugins.sketch.tools import SketchTool
+from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
 
 DIALOG = "sketch.mirror.dialog"
 CURVES = tuple(t for t in MIRRORABLE if t != "point")
-# The six modify dialogs' rows: the theme's 26 px controls 2 px apart, a 28 px pitch, so the Rectangular Pattern's ten
-# rows fit the Command panel at 1366 x 768 with the Sketch Palette at its title bar (decision 43, U71; 32 px before)
+# The six modify dialogs' rows: the theme's compact 22 px controls (COMPACT_ROWS_PROPERTY) 2 px apart, a 24 px pitch, so
+# the Rectangular Pattern's ten rows fit the Command panel at 1366 x 768 with the command line strip shown (decision 62;
+# 28 px with the theme's 26 px controls by decision 43, U71, which fitted it without the strip; 32 px before that)
 ROW_SPACING = 2
 
 
@@ -181,6 +183,7 @@ class SelectionDialog(QWidget):
     def __init__(self, session, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName(f"{self.name}_dialog")
+        self.setProperty(COMPACT_ROWS_PROPERTY, True)  # the 24 px pitch (decision 62)
         self.session = session
         self.region = parent
         self._done = False

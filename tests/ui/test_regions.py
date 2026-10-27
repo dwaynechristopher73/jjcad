@@ -243,10 +243,12 @@ def test_command_dialog_opens_and_closes(window, session, manager, qtbot):
     session.invoke("sample.dialog")
     assert module.calls == []  # the dialog opened instead of running the callback
     assert dialogs.active_command == "sample.dialog"
-    assert dialogs.header_label.text() == "With dialog"
+    title = window.docks["command_dialogs"].titleBarWidget()
+    assert title.label.text() == "With dialog" and not dialogs.header.isVisible()  # one title, the dock's (decision 62)
     assert isinstance(dialogs.active_widget, QLabel) and dialogs.active_widget.text() == "dialog body"
-    qtbot.mouseClick(dialogs.close_button, Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(title.close_button, Qt.MouseButton.LeftButton)  # the dock title's close button is the dialog's Cancel
     assert dialogs.active_command is None and dialogs.stack.currentWidget() is dialogs.empty
+    assert window.dock_visible("command_dialogs") and title.label.text() == "Command" and dialogs.header.isVisible()
     manager.unload("sample_ui")
 
 

@@ -1,7 +1,9 @@
 """Decision 43 (Dwayne, 2026-10-25 and 2026-10-26; P19 as extended; Confirm row U71) on the real window: while a
 command dialog needs more room than the Command panel has, the Sketch Palette collapses to its title bar and comes
 back expanded when the dialog closes (a palette the user minimized stays minimized), and the six modify dialogs take
-a 28 px row pitch, so every row and OK and Cancel show at 1366 x 768 without scrolling.
+a tighter row pitch, so every row and OK and Cancel show at 1366 x 768 without scrolling. Decision 62 (2026-10-27)
+makes that hold with the command line strip shown too: while a dialog is open the Command panel's own header folds
+into the dock's title bar (the title reads the dialog's name), and the rows take 22 px controls, a 24 px pitch.
 
 QTest clicks on the toolbar, the palette's title bar and the dialog's Cancel, never the real pointer; the verdicts
 from screen grabs of the right column. On any screen OK and Cancel are whole and drawn and the form scrolls only when
@@ -27,7 +29,7 @@ from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.ui.sketch.test_sketch_window_fits_screen import assert_on_screen, shown_whole
 
 MODIFY_DIALOGS = ["sketch.offset", "sketch.mirror", "sketch.pattern.rectangular", "sketch.pattern.circular", "sketch.scale", "sketch.move"]
-ROW_SPACING = 2  # the 26 px controls 2 px apart: the 28 px pitch
+ROW_SPACING = 2  # the compact 22 px controls 2 px apart: the 24 px pitch (decision 62)
 
 
 def form_rows(dialog):
@@ -88,6 +90,10 @@ def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_
     assert_on_screen(window, qtbot, f"the {command_id} dialog open")
     for button in (dialog.ok, dialog.cancel_button):
         assert shown_whole(window, button) and lit(grab(window, button)) > 20, f"{button.text()} is not wholly in view and drawn"
+    # decision 62: the dialog carries one title, the dock's, and the panel's own header takes no room
+    title = command.titleBarWidget()
+    assert title.label.text() == session.registry.command(command_id).label and lit(grab(window, title.label)) > 10, f"the dock's title reads '{title.label.text()}'"
+    assert not panel.header.isVisible(), "the panel's own header is still shown under the dock's title"
     rows = form_rows(dialog)
     whole = [shown_whole(window, field) and (label is None or shown_whole(window, label)) for label, field in rows]
     shown = whole.index(False) if False in whole else len(rows)
@@ -97,7 +103,9 @@ def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_
         assert texts and all(texts), f"the row {label.text() if label else ''} is in view but not drawn"  # a check box with no text: its label
     tops = [(field.mapTo(dialog, field.rect().topLeft()).y(), field.height()) for _label, field in rows]
     gaps = [below - (top + height) for (top, height), (below, _h) in zip(tops, tops[1:])]
-    assert all(0 <= gap <= ROW_SPACING + 1 for gap in gaps), f"the rows are {gaps} px apart, not the 28 px pitch's {ROW_SPACING}"
+    assert all(0 <= gap <= ROW_SPACING + 1 for gap in gaps), f"the rows are {gaps} px apart, not the 24 px pitch's {ROW_SPACING}"
+    fields = [field for _label, field in rows if field.inherits("QLineEdit") or field.inherits("QComboBox") or field.inherits("QPushButton")]
+    assert all(field.height() <= 22 for field in fields), f"the fields are {sorted({f.height() for f in fields})} px tall, not the compact 22 (decision 62)"
     area = window.available_geometry()
     line = (f"{command_id}{' with the command line strip' if strip else ''}: {shown} of {len(rows)} rows in view on a {area.width()} x {area.height()} screen, "
             f"the palette {'at its title bar' if collapsed(window, palette) else 'open'}")
@@ -105,20 +113,23 @@ def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_
     OUTPUT_DIR.mkdir(exist_ok=True)
     with open(OUTPUT_DIR / "dialog_fit.txt", "a", encoding="utf-8") as record:
         record.write(line + "\n")
+    # the right column as drawn, kept for reading the 22 px rows' 12 px labels by eye (decision 62)
+    grab(window, command).save(str(OUTPUT_DIR / f"dialog_fit_{command_id.replace('.', '_')}{'_strip' if strip else ''}.png"))
     scrolls = panel.scroll.verticalScrollBar().isVisible()
     if shown < len(rows):
         # the form scrolls only when the column cannot hold it: the dialog took all the palette could give
         assert scrolls and collapsed(window, palette), f"{shown} of {len(rows)} rows in view while the palette keeps its rows"
     else:
         assert not scrolls, "the form scrolls though every row is in view"
-    if area.height() >= 720 and not strip:  # Dwayne's 1366 x 768 and the runner's 1024 x 728
-        assert shown == len(rows), f"{shown} of {len(rows)} rows in view at {area.width()} x {area.height()}"
-        if command_id != "sketch.pattern.rectangular":  # the one dialog the column holds only with the palette collapsed
+    if area.height() >= 720:  # Dwayne's 1366 x 768 and the runner's 1024 x 728, with the strip shown too (decision 62)
+        assert shown == len(rows), f"{shown} of {len(rows)} rows in view at {area.width()} x {area.height()}{' with the command line strip' if strip else ''}"
+        if command_id != "sketch.pattern.rectangular" and not strip:  # the one dialog the column holds only with the palette collapsed
             assert not collapsed(window, palette) and lit(grab(window, palette.widget())) > 50, "the palette collapsed for a dialog that fits beside it"
     assert window.capture_layout()["minimized_docks"] == [], "a dock collapsed for a dialog is saved as minimized"
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas)
     assert panel.active_widget is None
+    assert title.label.text() == "Command" and panel.header.isVisible(), "the dock's own title and the panel's header did not come back"
     back = wait_until(qtbot, lambda: abs(command.height() - before[0]) <= 2 and abs(palette.height() - before[1]) <= 2)
     assert back, f"the column did not come back: {(command.height(), palette.height())} against {before[:2]}"
     assert not window.dock_minimized("sketch_palette") and palette.widget().height() >= before[2] - 2 and lit(grab(window, palette.widget())) > 50, "the palette did not come back with its rows"

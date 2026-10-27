@@ -172,6 +172,11 @@ class HandsOnProbe(QObject):
             data["shortcut_filter"] = _rect(field) if isinstance(field, QWidget) else None
             close_button = getattr(dialogs, "close_button", None)
             data["command_dialog_close"] = _rect(close_button) if isinstance(close_button, QWidget) else None
+            if data["command_dialog_close"] is None and widget is not None:  # decision 62: a dialog's Cancel is the dock title's close button
+                dock = getattr(window, "docks", {}).get("command_dialogs")
+                title = dock.titleBarWidget() if dock is not None and shiboken6.isValid(dock) else None
+                title_close = getattr(title, "close_button", None)
+                data["command_dialog_close"] = _rect(title_close) if isinstance(title_close, QWidget) else None
         data["projected"] = self._projected(canvas)
         data["toolbar"] = self._toolbar(regions.get("toolbar"))
         data["browser_sketches"] = self._browser_sketches(browser)

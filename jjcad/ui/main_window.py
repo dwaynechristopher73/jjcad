@@ -204,6 +204,13 @@ class DockTitleBar(QWidget):
             self.close_button.setToolTip(f"Hide {title} (the View menu brings it back)")
             layout.addWidget(self.close_button)
 
+    def show_dialog_title(self, text: str) -> None:
+        """A command dialog's name in place of the dock's title while it is open, the close button then its Cancel
+        (decision 62); "" gives the dock its own title back."""
+        self.label.setText(text or self.title)
+        if self.close_button is not None:
+            self.close_button.setToolTip("Cancel" if text else f"Hide {self.title} (the View menu brings it back)")
+
     def show_minimized(self, minimized: bool) -> None:
         """The minimize control's look: a chevron up to minimize, down to expand."""
         if self.minimize_button is None:
@@ -531,7 +538,10 @@ class MainWindow(QMainWindow):
             minimizable = bool(getattr(widget, "dock_minimizes", False))  # a region that minimizes rather than closes (the Sketch Palette)
             title = DockTitleBar(spec.label or spec.id, dock, closable=bool(features & QDockWidget.DockWidgetFeature.DockWidgetClosable), minimizable=minimizable)
             if title.close_button is not None:
-                title.close_button.clicked.connect(lambda _checked=False, rid=spec.id: self.hide_dock(rid))
+                title.close_button.clicked.connect(lambda _checked=False, rid=spec.id: self._dock_close_clicked(rid))
+            retitle = getattr(widget, "dock_title_changed", None)
+            if retitle is not None:  # the Command panel's dialog name in the dock's own title bar (decision 62)
+                retitle.connect(title.show_dialog_title)
             if title.minimize_button is not None:
                 title.minimize_button.clicked.connect(lambda _checked=False, rid=spec.id: self.set_dock_minimized(rid, not self.dock_minimized(rid)))
                 title.clicked.connect(lambda rid=spec.id: self.set_dock_minimized(rid, False))
@@ -691,6 +701,13 @@ class MainWindow(QMainWindow):
                 return dialog
         log.warning("No command dialog region to show %s", command_id)
         return None
+
+    def _dock_close_clicked(self, region_id: str) -> None:
+        """A dock title's close button: Cancel for the dialog the region shows (decision 62), else the dock hides."""
+        closer = getattr(self.regions.get(region_id), "close_from_dock", None)
+        if callable(closer) and closer():
+            return
+        self.hide_dock(region_id)
 
     def _give_dialog_room(self, region_id: str, column_total: int) -> None:
         dock, widget = self.docks[region_id], self.regions[region_id]

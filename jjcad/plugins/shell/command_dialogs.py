@@ -17,11 +17,17 @@ dialog whole). The panel asks for the dialog's whole height
 (``sizeHint``), which the host gives it when the dialog opens, and its
 least height is its header and button row (``dock_keeps_minimum``), so
 the dock's own scroll never takes OK away.
+
+While a dialog is open the panel's own header is hidden and folds into the
+dock's title bar (decision 62): the title reads the dialog's name
+(``dock_title_changed``) and the title's close button cancels the dialog
+(``close_from_dock``), so the dialog carries one title and its rows get the
+header's room.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
 from jjcad.api import Session
@@ -38,6 +44,7 @@ NO_DIALOG = "No command dialog"
 class CommandDialogs(Region):
     region_id = "command_dialogs"
     dock_keeps_minimum = True  # the host's dock body is never shorter than this region's minimum (its header and buttons)
+    dock_title_changed = Signal(str)  # the dock's title while a dialog is open; "" gives the dock its own title back
 
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(session, parent)
@@ -101,11 +108,14 @@ class CommandDialogs(Region):
         scroll.setWidget(widget)
         self.stack.addWidget(scroll)
         self.stack.setCurrentWidget(scroll)
-        self.header_label.setText(self.session.registry.command(command_id).label)
+        label = self.session.registry.command(command_id).label
+        self.header_label.setText(label)
         self.close_button.show()
+        self.header.hide()  # decision 62: the name and the close button are the dock title's while the dialog is open
         self.active_command = command_id
         self.active_widget = widget
         self.scroll = scroll
+        self.dock_title_changed.emit(label)
         self.updateGeometry()
         return widget
 
@@ -124,11 +134,25 @@ class CommandDialogs(Region):
         self.active_command = None
         self.header_label.setText(self._idle_header())
         self.close_button.hide()
+        self.header.show()
         self.stack.setCurrentWidget(self.empty)
+        if had_dialog:
+            self.dock_title_changed.emit("")
         self.updateGeometry()
         closed = getattr(self.window(), "command_dialog_closed", None)
         if had_dialog and callable(closed):  # the keyboard goes back where the command started, now (decision 53)
             closed()
+
+    def close_from_dock(self) -> bool:
+        """The dock title's close button: Cancel while a dialog is open (decision 62), as the header's was; False
+        with no dialog, and the dock hides as any dock's does."""
+        if self.active_widget is None:
+            return False
+        self.close_button.click()  # the dialogs answer the header button's click as their Cancel
+        return True
+
+    def _header_height(self) -> int:
+        return 0 if self.header.isHidden() else self.header.sizeHint().height()
 
     def _idle_header(self) -> str:
         editor = self.session.active_sketch
@@ -144,7 +168,7 @@ class CommandDialogs(Region):
         hint = super().sizeHint()
         if self.active_widget is None:
             return hint
-        height = self.header.sizeHint().height() + self.active_widget.sizeHint().height() + (self.footer.sizeHint().height() if self.button_row is not None else 0)
+        height = self._header_height() + self.active_widget.sizeHint().height() + (self.footer.sizeHint().height() if self.button_row is not None else 0)
         return QSize(hint.width(), height)
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
@@ -152,5 +176,5 @@ class CommandDialogs(Region):
         hint = super().minimumSizeHint()
         if self.button_row is None:
             return hint
-        return QSize(hint.width(), self.header.sizeHint().height() + self.footer.sizeHint().height() + DIALOG_MIN_BODY)
+        return QSize(hint.width(), self._header_height() + self.footer.sizeHint().height() + DIALOG_MIN_BODY)
 
