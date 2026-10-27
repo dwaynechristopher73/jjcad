@@ -177,9 +177,9 @@ class ScaleTool(SketchTool):
 
     def release(self, event) -> bool:
         super().release(event)
-        if self.let_go():
-            return True
         click = self.press_pos is not None and not self.dragging
+        if self.let_go() and not click:  # the grip dragged; a press on it let go without a drag is a click, and picks (KB B20)
+            return True
         self.press_pos = None
         if not click:
             return True

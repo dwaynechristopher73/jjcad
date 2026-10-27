@@ -5,9 +5,11 @@ Factor field, never the real pointer; the verdicts from screen grabs. The model 
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QFormLayout
 
 from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.test_sketch_chunk2 import is_accent
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
 from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
@@ -72,3 +74,46 @@ def test_scale_a_square_by_2_about_its_corner_by_real_input_draws_it_twice_the_s
     for m in mids(2 * SIDE):
         assert has_colour_near(image, ratio, at(canvas, session, *m), is_sketch_blue, 1), f"no side drawn at {m}"
     assert not has_colour_near(image, ratio, at(canvas, session, CORNER[0] + SIDE / 2 + 2.5, CORNER[1] + SIDE), is_sketch_blue, 1), "the old top side is still drawn"
+
+
+def test_a_click_on_the_factor_grip_over_another_curve_adds_that_curve_to_the_entities(window, canvas, session, qtbot):
+    """Decision 71 (Dwayne, 2026-10-27; session 8c's (jjjjjj)): a press on Scale's grip let go without a drag is a
+    click, and picks what is under it, as Move/Copy's is (KB B20). The square scaled by 2 about its corner puts the
+    grip on the far corner's image (10, 20), where a fifth line crosses; with the Entities selector active, a click on
+    the grip adds that line, drawn selected. Before the fix the release only let the grip go."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, CORNER[0], CORNER[1], SIDE, SIDE)  # L1 to L4
+    ed.sketch.add_line((4.0, 26.0), (16.0, 14.0))  # L5, across (10, 20), the far corner scaled by 2
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(modify_button(window, "sketch.scale"), LEFT)
+    QApplication.instance().processEvents()
+    dialog = dialogs(window).active_widget
+    assert dialog is not None and dialog.objectName() == "scale_dialog"
+    for m in mids(SIDE):
+        click(qtbot, canvas, at(canvas, session, *m))
+    qtbot.mouseClick(dialog.point, LEFT)
+    click(qtbot, canvas, at(canvas, session, *CORNER))
+    qtbot.mouseClick(dialog.factor, LEFT)
+    dialog.factor.selectAll()
+    type_text(qtbot, "2")
+    qtbot.mouseClick(dialog.entities, LEFT)  # the Entities selector active again
+    assert sorted(ed.tool.entities) == ["L1", "L2", "L3", "L4"] and ed.tool.factor == 2.0 and dialog.entities.isChecked()
+    move_to(canvas, at(canvas, session, -60.0, 40.0))
+    settle(qtbot, canvas, 3)
+    grip = painter(window).grip_rects.get("factor")
+    assert grip is not None, "no factor grip drawn"
+    centre = grip.center().toPoint()
+    target = at(canvas, session, 10.0, 20.0)
+    assert abs(centre.x() - target.x()) <= 1 and abs(centre.y() - target.y()) <= 1, "the grip is not on the far corner's image"
+    move_to(canvas, centre)
+    qtbot.mouseClick(canvas, LEFT, Qt.KeyboardModifier.NoModifier, centre)  # a press on the grip, let go without a drag
+    settle(qtbot, canvas)
+    assert "L5" in ed.tool.entities, f"the click on the grip did not pick the line under it: {ed.tool.entities}"
+    move_to(canvas, at(canvas, session, -60.0, 40.0))
+    settle(qtbot, canvas, 3)
+    assert dialog.entities.text() == "5 selected" and ed.tool.factor == 2.0
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, 13.0, 17.0), is_accent, 1), "the line under the grip is not drawn selected"
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)

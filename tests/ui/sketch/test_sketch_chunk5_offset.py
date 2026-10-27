@@ -25,6 +25,7 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
 )
+from tests.ui.sketch.test_sketch_chunk2 import is_accent
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter, text_pixels
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
@@ -185,5 +186,43 @@ def test_a_half_typed_offset_distance_is_explained_as_soon_as_it_is_typed_and_th
     settle(qtbot, canvas)
     assert dialog.message.text() == "" and not dialog.message.isVisible(), "the reason stayed after the value read"
     assert ed.tool.distance == 5.0
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)
+
+
+def test_a_click_on_the_distance_grip_over_another_curve_picks_that_curve(window, canvas, session, qtbot):
+    """Decision 71 (Dwayne, 2026-10-27; session 8c's (jjjjjj)): a press on Offset's grip let go without a drag is a
+    click, and picks the curve under it, as Move/Copy's is (KB B20). Two lines 10 mm apart: the upper one picked and
+    10 typed with the cursor below puts the grip on the lower one; a click on the grip picks the lower line, drawn
+    selected. Before the fix the release only let the grip go and the upper line stayed picked."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_line((-30.0, 2.5), (30.0, 2.5))  # L1
+    ed.sketch.add_line((-30.0, -7.5), (30.0, -7.5))  # L2: where L1's offset 10 mm down lies
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    key(qtbot, window, Qt.Key.Key_O)
+    QApplication.instance().processEvents()
+    dialog = offset_dialog(window)
+    click(qtbot, canvas, at(canvas, session, 12.5, 2.5))  # L1
+    move_to(canvas, at(canvas, session, 12.5, -20))  # the cursor below: the offset goes down
+    settle(qtbot, canvas, 3)
+    assert ed.tool.chain_id == "L1" and QApplication.focusWidget() is dialog.distance
+    type_text(qtbot, "10")
+    move_to(canvas, at(canvas, session, -45, -30))  # off both lines, still below
+    settle(qtbot, canvas, 3)
+    grip = painter(window).grip_rects.get("distance")
+    assert grip is not None, "no distance grip drawn"
+    centre = grip.center().toPoint()
+    assert abs(centre.y() - at(canvas, session, 0, -7.5).y()) <= 1, "the grip is not on the lower line"
+    move_to(canvas, centre)
+    qtbot.mouseClick(canvas, LEFT, Qt.KeyboardModifier.NoModifier, centre)  # a press on the grip, let go without a drag
+    settle(qtbot, canvas)
+    assert ed.tool.chain_id == "L2", f"the click on the grip picked {ed.tool.chain_id}, not the line under it"
+    move_to(canvas, at(canvas, session, -45, -30))
+    settle(qtbot, canvas, 3)
+    assert ed.selection == ["L2"] and dialog.curves.text() == "1 curve"
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, -20, -7.5), is_accent, 1), "the lower line is not drawn selected"
+    assert not has_colour_near(image, ratio, at(canvas, session, -20, 2.5), is_accent, 1), "the upper line is still drawn selected"
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas)
