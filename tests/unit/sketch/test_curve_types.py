@@ -200,7 +200,7 @@ def test_two_and_three_fit_points_make_a_spline_too():
         make_spline(s, fit)
         report = solve_sketch(s)
         assert report.status == "ok", (fit, report.message)
-        assert [s.point(f"S1.p{i}") for i in range(len(fit))] == pytest.approx([tuple(map(float, p)) for p in fit], abs=1e-9)
+        assert [c for i in range(len(fit)) for c in s.point(f"S1.p{i}")] == pytest.approx([float(c) for p in fit for c in p], abs=1e-9)  # flat: pytest 9.2 refuses nested data (run 329)
 
 
 def test_a_point_on_a_spline_between_its_fit_points():
