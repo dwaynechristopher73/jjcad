@@ -18,6 +18,7 @@ from tests.ui.sketch.conftest import (
     at,
     click,
     editor,
+    full_status,
     grab_canvas,
     has_colour_near,
     is_sketch_blue,
@@ -26,8 +27,10 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
 )
+from tests.ui.sketch.test_sketch_chunk2 import is_accent
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter, text_pixels
-from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
+from tests.ui.sketch.test_sketch_chunk3_tool_boxes import open_boxes
+from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, is_box_background, type_text
 from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.unit.sketch.conftest import rectangle
 
@@ -120,3 +123,37 @@ def test_the_radius_grip_drags_the_pending_fillet_enter_makes_it_and_esc_drops_a
     click(qtbot, canvas, at(canvas, session, -15, -12.5))  # the bottom line, then Esc before the second pick
     key(qtbot, window, Qt.Key.Key_Escape)
     assert ed.tool is None and len(ed.sketch.entities) == entities + 1
+
+
+def test_a_refused_radius_keeps_the_pending_pair_and_its_radius_box_and_the_next_radius_makes_the_fillet(window, canvas, session, qtbot):
+    """Decision 77(a) (Dwayne, 2026-10-27; decision 55's explore pass, finding 1): a typed radius the editor refuses
+    keeps the picked pair and its Radius box, as a zero radius does (U49: only Esc drops a pending fillet); the refusal
+    shows in the status bar; the next typed radius and Enter make the fillet. Before the fix ``FilletTool._make``
+    cleared the pair before ``editor.fillet`` refused, so the box went, the next radius went nowhere and Enter ended
+    the tool. Keys go to the widget that holds the keyboard; the verdicts are screen grabs."""
+    ed = start_fillet(window, canvas, session, qtbot)
+    click(qtbot, canvas, at(canvas, session, 15, -12.5))  # the bottom line
+    click(qtbot, canvas, at(canvas, session, 30, 2.5))  # the right line: the fillet waits with the Radius box open
+    type_text(qtbot, "1000")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert "does not fit" in full_status(window), full_status(window)
+    assert ed.tool_id == "fillet" and ed.tool.second is not None, "the refused radius dropped the pending pair"
+    (box,) = open_boxes(window).values()
+    top_left = box.mapTo(window, QPoint(0, 0))
+    shot = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), box.width(), box.height()).toImage()
+    field = sum(is_box_background((c.red(), c.green(), c.blue())) for c in (shot.pixelColor(x, y) for x in range(shot.width()) for y in range(shot.height())))
+    assert field >= 0.5 * shot.width() * shot.height(), f"the Radius box is not drawn ({field} of {shot.width() * shot.height()} pixels are the field's)"
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, 15, -12.5), is_accent, 1), "the first curve is no longer drawn picked"
+    assert has_colour_near(image, ratio, at(canvas, session, 30, -10), is_sketch_blue, 1), "the corner was changed by a refused radius"
+    focused_key(qtbot, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)  # the box keeps the keyboard: the next radius
+    type_text(qtbot, "5")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    move_to(canvas, at(canvas, session, *AWAY))
+    settle(qtbot, canvas, 3)
+    (radius,) = [d for d in ed.sketch.dimensions.values() if d.type == "radius"]
+    assert radius.value == 5.0 and ed.tool_id == "fillet"
+    image, ratio = grab_canvas(window, canvas)
+    assert arc_drawn(image, ratio, canvas, session, (25, -7.5), 5, (-80, -65, -25, -10)), "no R5 arc after the refused radius"
+    key(qtbot, window, Qt.Key.Key_Escape)

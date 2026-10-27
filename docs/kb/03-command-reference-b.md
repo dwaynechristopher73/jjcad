@@ -181,7 +181,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Modify: a button; command line alias `BR`.
 - Tooltip: Split a curve where other curves cross it; Shift-click to add more curves
-- Sketch tool `break`: handler `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:385`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `break`: handler `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:388`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Break (§6.4): at the crossings with curves as drawn, Shift-click for several, broken by the next click or Enter (U47); a broken circle's arcs (U44)
 - Label: **FUSION-REFERENCE §6.4**
 
@@ -469,7 +469,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Modify: a button; command line alias `EX`.
 - Tooltip: Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on
-- Sketch tool `extend`: handler `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:337`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `extend`: handler `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:340`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Extend (§6.3): to another curve as drawn or a line's extension (U43), chaining on a second click (U20), an end joined point-to-point or on a fixed curve refused, a point-on-curve hold replaced (U45, chunk 5 decision 11)
 - Label: **FUSION-REFERENCE §6.3**
 
@@ -855,7 +855,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Modify: a button; command line alias `TR`; key T.
 - Tooltip: Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces
-- Sketch tool `trim`: handler `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:246`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `trim`: handler `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:249`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Modify > Trim, T (§6.2, §14.15): the piece to the nearest curves as drawn (chunk 5 decision 7), the cut ends joined by a point-on-curve coincident with its badge (U42, U46), a press-drag stroke; the red highlight is plan departure 39
 - Label: **FUSION-REFERENCE §6.2**
 

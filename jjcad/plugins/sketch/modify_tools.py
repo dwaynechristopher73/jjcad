@@ -188,9 +188,12 @@ class FilletTool(_ModifyTool):
 
     def _make(self, second: tuple[str, tuple[float, float]], radius: float, expr: str) -> None:
         first = self.first
-        self._clear()
+        if self.second is None:
+            self._clear()  # a pair filleted at once with the carried radius (U35): the next pair is picked afresh either way
         if self.editor.fillet(first, second, radius, expr, text_gap=DIMENSION_GAP_PIXELS * self.mm_per_pixel()):
             self.carried = (radius, expr)
+            self._clear()
+        # refused: a pending pair keeps its curves and its Radius box, as for a zero radius (U49: only Esc drops it)
         self.changed()
 
     def refresh(self) -> None:
