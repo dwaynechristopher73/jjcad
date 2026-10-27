@@ -1,0 +1,172 @@
+"""Decision 43 (Dwayne, 2026-10-25 and 2026-10-26; P19 as extended; Confirm row U71) on the real window: while a
+command dialog needs more room than the Command panel has, the Sketch Palette collapses to its title bar and comes
+back expanded when the dialog closes (a palette the user minimized stays minimized), and the six modify dialogs take
+a 28 px row pitch, so every row and OK and Cancel show at 1366 x 768 without scrolling.
+
+QTest clicks on the toolbar, the palette's title bar and the dialog's Cancel, never the real pointer; the verdicts
+from screen grabs of the right column. On any screen OK and Cancel are whole and drawn and the form scrolls only when
+the column cannot hold it: either every row is whole and drawn with no scroll bar, or the dialog took everything the
+column could spare (the palette at its title bar) and the scroll bar holds the rest. Each run prints how many rows
+are in view, so the runner's 1024 x 728 log says it too.
+"""
+
+from __future__ import annotations
+
+import pytest
+import shiboken6
+from PySide6.QtWidgets import QCheckBox, QFormLayout
+
+from jjcad.ui.main_window import DOCK_TITLE_HEIGHT
+from tests.ui.sketch.conftest import LEFT, settle, start_sketch_on_xy
+from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
+from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, turn_on
+from tests.ui.sketch.test_sketch_chunk5_pattern import retype
+from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
+from tests.ui.sketch.test_sketch_window_fits_screen import assert_on_screen, shown_whole
+
+MODIFY_DIALOGS = ["sketch.offset", "sketch.mirror", "sketch.pattern.rectangular", "sketch.pattern.circular", "sketch.scale", "sketch.move"]
+ROW_SPACING = 2  # the 26 px controls 2 px apart: the 28 px pitch
+
+
+def form_rows(dialog):
+    """Each shown row of the dialog's form, top to bottom: its label (None for none) and its field (a row that is a
+    layout, Offset's Flip, by its first widget)."""
+    rows = []
+    for form in dialog.findChildren(QFormLayout):
+        for i in range(form.rowCount()):
+            field, label = form.itemAt(i, QFormLayout.ItemRole.FieldRole), form.itemAt(i, QFormLayout.ItemRole.LabelRole)
+            if field is None:
+                continue
+            widget = field.widget() or (field.layout().itemAt(0).widget() if field.layout() is not None and field.layout().count() else None)
+            if widget is not None and widget.isVisible():
+                rows.append((label.widget() if label is not None and label.widget() is not None and label.widget().text() else None, widget))
+    return rows
+
+
+def collapsed(window, dock) -> bool:
+    """A dock drawn as its title bar alone: its body has no height on screen and the title is drawn."""
+    return dock.height() <= DOCK_TITLE_HEIGHT + 1 and dock.widget().height() == 0 and lit(grab(window, dock.titleBarWidget())) > 10
+
+
+def wait_until(qtbot, condition, timeout: int = 1000) -> bool:
+    try:
+        qtbot.waitUntil(condition, timeout=timeout)
+    except Exception:  # noqa: BLE001 - pytest-qt's TimeoutError: the condition never held
+        return False
+    return True
+
+
+def a_circle_in_a_sketch(window, canvas, session, qtbot, strip: bool = False):
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_circle((-20.0, -10.0), 4.0)
+    ed.commit("Test geometry")
+    if strip:
+        turn_on(window, qtbot)
+    settle(qtbot, canvas, 3)
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    return ed
+
+
+def open_modify_dialog(window, canvas, qtbot, command_id: str):
+    qtbot.mouseClick(modify_button(window, command_id), LEFT)
+    settle(qtbot, canvas, 3)
+    dialog = window.region("command_dialogs").active_widget
+    assert dialog is not None, f"{command_id} opened no dialog"
+    return dialog
+
+
+@pytest.mark.parametrize("command_id, strip", [(c, False) for c in MODIFY_DIALOGS] + [("sketch.pattern.rectangular", True), ("sketch.move", True)])
+def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_column_cannot_hold_it(window, canvas, session, qtbot, command_id, strip):
+    a_circle_in_a_sketch(window, canvas, session, qtbot, strip)
+    palette, command = window.docks["sketch_palette"], window.docks["command_dialogs"]
+    assert not window.dock_minimized("sketch_palette")
+    before = (command.height(), palette.height(), palette.widget().height())
+    dialog = open_modify_dialog(window, canvas, qtbot, command_id)
+    panel = window.region("command_dialogs")
+    assert_on_screen(window, qtbot, f"the {command_id} dialog open")
+    for button in (dialog.ok, dialog.cancel_button):
+        assert shown_whole(window, button) and lit(grab(window, button)) > 20, f"{button.text()} is not wholly in view and drawn"
+    rows = form_rows(dialog)
+    whole = [shown_whole(window, field) and (label is None or shown_whole(window, label)) for label, field in rows]
+    shown = whole.index(False) if False in whole else len(rows)
+    assert not any(whole[shown:]), f"a row below one cut off is in view: {whole}"
+    for label, field in rows[:shown]:
+        texts = [lit(grab(window, w)) > 10 for w in (label, field) if w is not None and (w is label or not isinstance(w, QCheckBox) or w.text())]
+        assert texts and all(texts), f"the row {label.text() if label else ''} is in view but not drawn"  # a check box with no text: its label
+    tops = [(field.mapTo(dialog, field.rect().topLeft()).y(), field.height()) for _label, field in rows]
+    gaps = [below - (top + height) for (top, height), (below, _h) in zip(tops, tops[1:])]
+    assert all(0 <= gap <= ROW_SPACING + 1 for gap in gaps), f"the rows are {gaps} px apart, not the 28 px pitch's {ROW_SPACING}"
+    area = window.available_geometry()
+    print(f"{command_id}{' with the command line strip' if strip else ''}: {shown} of {len(rows)} rows in view on a {area.width()} x {area.height()} screen, "
+          f"the palette {'at its title bar' if collapsed(window, palette) else 'open'}")
+    scrolls = panel.scroll.verticalScrollBar().isVisible()
+    if shown < len(rows):
+        # the form scrolls only when the column cannot hold it: the dialog took all the palette could give
+        assert scrolls and collapsed(window, palette), f"{shown} of {len(rows)} rows in view while the palette keeps its rows"
+    else:
+        assert not scrolls, "the form scrolls though every row is in view"
+    if area.height() >= 720 and not strip:  # Dwayne's 1366 x 768 and the runner's 1024 x 728
+        assert shown == len(rows), f"{shown} of {len(rows)} rows in view at {area.width()} x {area.height()}"
+        if command_id != "sketch.pattern.rectangular":  # the one dialog the column holds only with the palette collapsed
+            assert not collapsed(window, palette) and lit(grab(window, palette.widget())) > 50, "the palette collapsed for a dialog that fits beside it"
+    assert window.capture_layout()["minimized_docks"] == [], "a dock collapsed for a dialog is saved as minimized"
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)
+    assert panel.active_widget is None
+    back = wait_until(qtbot, lambda: abs(command.height() - before[0]) <= 2 and abs(palette.height() - before[1]) <= 2)
+    assert back, f"the column did not come back: {(command.height(), palette.height())} against {before[:2]}"
+    assert not window.dock_minimized("sketch_palette") and palette.widget().height() >= before[2] - 2 and lit(grab(window, palette.widget())) > 50, "the palette did not come back with its rows"
+
+
+def cancel(window, canvas, qtbot, dialog) -> None:
+    """Cancel by its button, and wait until the dialog is gone (it is deleted later, and its column given back then)."""
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)
+    assert window.region("command_dialogs").active_widget is None
+    assert wait_until(qtbot, lambda: not shiboken6.isValid(dialog)), "the dialog was not deleted"
+    settle(qtbot, canvas)
+
+
+def test_a_palette_the_user_minimized_stays_minimized_and_a_panel_with_no_minimize_keeps_its_rows(window, canvas, session, qtbot):
+    """With the command line strip shown (Dwayne's setup), where the Rectangular Pattern needs more room than the
+    column has even with the palette minimized."""
+    a_circle_in_a_sketch(window, canvas, session, qtbot, strip=True)
+    palette = window.docks["sketch_palette"]
+    minimize = palette.titleBarWidget().minimize_button
+    # a dialog's message line shows while it has a message and takes no room when it has none
+    dialog = open_modify_dialog(window, canvas, qtbot, "sketch.pattern.circular")
+    assert not dialog.message.isVisible()
+    retype(qtbot, dialog.quantity, "0")
+    settle(qtbot, canvas)
+    assert dialog.message.text() == "Quantity must be 1 or more"
+    assert shown_whole(window, dialog.message) and lit(grab(window, dialog.message)) > 20, "the dialog's message is not shown"
+    retype(qtbot, dialog.quantity, "3")
+    settle(qtbot, canvas)
+    assert dialog.message.text() == "" and not dialog.message.isVisible(), "the empty message line still takes its room"
+    cancel(window, canvas, qtbot, dialog)
+    # minimized by the user before the dialog: still minimized after it
+    qtbot.mouseClick(minimize, LEFT)
+    settle(qtbot, canvas)
+    assert collapsed(window, palette)
+    cancel(window, canvas, qtbot, open_modify_dialog(window, canvas, qtbot, "sketch.pattern.rectangular"))
+    assert collapsed(window, palette), "a palette the user minimized came back expanded after the dialog"
+    # expanded by the user, Change Parameters shown in the same column: it has no minimize button and keeps its rows
+    qtbot.mouseClick(minimize, LEFT)
+    settle(qtbot, canvas)
+    assert not collapsed(window, palette)
+    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
+    settle(qtbot, canvas)
+    parameters = window.docks["parameters"]
+    assert parameters.isVisible() and window.dockWidgetArea(parameters) == window.dockWidgetArea(palette)
+    dialog = open_modify_dialog(window, canvas, qtbot, "sketch.pattern.rectangular")
+    assert parameters.widget().height() > 0 and lit(grab(window, parameters.widget())) > 20, "Change Parameters lost its rows to the dialog"
+    assert collapsed(window, palette)
+    # the user's own clicks on the palette's button while the dialog is open make it the user's: expanded, minimized
+    qtbot.mouseClick(minimize, LEFT)
+    settle(qtbot, canvas)
+    assert not collapsed(window, palette)
+    qtbot.mouseClick(minimize, LEFT)
+    settle(qtbot, canvas)
+    assert collapsed(window, palette)
+    cancel(window, canvas, qtbot, dialog)
+    assert collapsed(window, palette), "the palette the user minimized while the dialog was open came back expanded"

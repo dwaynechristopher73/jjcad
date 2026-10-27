@@ -310,6 +310,7 @@ class MainWindow(QMainWindow):
         self._minimized: set[str] = set()  # docks minimized to their title bar (the Sketch Palette; departure 36 as changed)
         self._open_heights: dict[str, dict[QDockWidget, int]] = {}  # a minimized dock's column as it was open, given back on expanding
         self._dialog_column: dict[QDockWidget, int] | None = None  # the Command panel's column before a dialog took its room, given back on close
+        self._minimized_for_dialog: set[str] = set()  # minimized while a dialog needs their room (decision 43), expanded again when it closes
         # the keyboard (decision 53, Dwayne's finding F2): where the command being started came from ("strip" while the
         # command line runs one, else the canvas), and where the keyboard goes back to when the open dialog closes
         self._command_from = ""
@@ -681,16 +682,17 @@ class MainWindow(QMainWindow):
                     self._dialog_home = "strip" if self._command_from == "strip" else "canvas"  # and the keyboard's way back
                 dock.show()
                 dock.raise_()
+                column_total = sum(self._column_heights(dock).values())
                 dialog = opener(command_id)
                 if dialog is not None:
-                    self._give_dialog_room(region_id)
+                    self._give_dialog_room(region_id, column_total)
                     dialog.destroyed.connect(lambda *_args, rid=region_id: self._dialog_closed(rid))
                     self._dialog_takes_keyboard(dialog)
                 return dialog
         log.warning("No command dialog region to show %s", command_id)
         return None
 
-    def _give_dialog_room(self, region_id: str) -> None:
+    def _give_dialog_room(self, region_id: str, column_total: int) -> None:
         dock, widget = self.docks[region_id], self.regions[region_id]
         if dock.isFloating() or self.dockWidgetArea(dock) not in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea):
             return
@@ -700,7 +702,20 @@ class MainWindow(QMainWindow):
         # for their least height gives this one all the column can spare, up to the dialog's whole height
         others = [d for d in self._column_heights(dock) if d is not dock]
         wanted = widget.sizeHint().height() + DOCK_TITLE_HEIGHT
-        self.resizeDocks([dock, *others], [wanted, *(d.minimumSizeHint().height() for d in others)], Qt.Orientation.Vertical)
+        # Decision 43 (P19 as extended, U71): a dialog the column cannot hold beside the others' least heights takes a
+        # minimizable dock's body too (the Sketch Palette down to its title bar), expanded again when the dialog closes.
+        # The column's height is the one before the dialog opened: just after, its dock reports its new least height
+        # while the docks beside it still report their old heights
+        if wanted > column_total - sum(self._least_height(d) for d in others):
+            for rid, other in self.docks.items():
+                if other in others and getattr(self.regions.get(rid), "dock_minimizes", False):
+                    self.set_dock_minimized(rid, True, for_dialog=True)  # one the user minimized stays the user's
+            QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+        self.resizeDocks([dock, *others], [wanted, *(self._least_height(d) for d in others)], Qt.Orientation.Vertical)
+
+    @staticmethod
+    def _least_height(dock: QDockWidget) -> int:
+        return min(dock.minimumSizeHint().height(), dock.maximumHeight())  # a minimized dock: its title bar
 
     def _dialog_closed(self, region_id: str) -> None:
         """The dialog is gone: give its column back as it was, unless another dialog took its place."""
@@ -711,6 +726,9 @@ class MainWindow(QMainWindow):
         if widget is None or getattr(widget, "active_widget", None) is not None:
             self._dialog_column = heights
             return
+        for rid in list(self._minimized_for_dialog):  # the docks it minimized come back expanded (decision 43)
+            if rid in self.docks and shiboken6.isValid(self.docks[rid]):
+                self.set_dock_minimized(rid, False)
         dock = self.docks.get(region_id)
         if dock is None or not shiboken6.isValid(dock):
             return
@@ -871,17 +889,23 @@ class MainWindow(QMainWindow):
     def dock_minimized(self, region_id: str) -> bool:
         return region_id in self._minimized
 
-    def set_dock_minimized(self, region_id: str, minimized: bool) -> None:
+    def set_dock_minimized(self, region_id: str, minimized: bool, for_dialog: bool = False) -> None:
         """Minimize a dock to its title bar, or expand it again (the Sketch
         Palette, as Fusion's: minimized rather than closed, back by expanding
         it or with Reset layout; session 4e, departure 36 as changed). A
         minimized dock keeps its place and gives its height to the docks
         beside it; it stays minimized while hidden and shown again, and
         across a restart (the layout file; session 4f fix 5, departure 37
-        dropped)."""
+        dropped). ``for_dialog``: minimized for a command dialog's room
+        (decision 43), so expanded again when the dialog closes and never
+        saved as minimized; the user's own click makes it the user's."""
         dock = self.docks[region_id]
+        if not for_dialog:
+            self._minimized_for_dialog.discard(region_id)
         if minimized == (region_id in self._minimized):
             return
+        if for_dialog:
+            self._minimized_for_dialog.add(region_id)
         # The body is squeezed to no height, not hidden: a hidden body leaves the dock only as wide as
         # its title's text (Qt takes a dock's widest from its content) and the column narrows
         body = dock.widget()
@@ -1016,7 +1040,7 @@ class MainWindow(QMainWindow):
             "screen": {"name": screen.name(), "geometry": layout_store.rect_list(screen.geometry())},
             "dock_state": layout_store.encode_state(self.saveState().data()),
             "hidden_docks": [rid for rid, dock in self.docks.items() if shiboken6.isValid(dock) and dock.isHidden()],
-            "minimized_docks": [rid for rid in self.docks if rid in self._minimized],
+            "minimized_docks": [rid for rid in self.docks if rid in self._minimized and rid not in self._minimized_for_dialog],
             "floating_docks": floating,
         }
 

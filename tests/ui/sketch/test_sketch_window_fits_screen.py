@@ -112,7 +112,12 @@ def test_the_text_dialog_shows_ok_cancel_and_its_first_fields_in_the_command_pan
         for name, field in (("String", dialog.string), ("Font", dialog.font_box), ("Height", dialog.height_field)):
             assert shown_whole(window, field) and shown_whole(window, labels[name]), f"{name} needs scrolling: {field.visibleRegion().boundingRect().getRect()} of {field.rect().getRect()}"
             assert lit(grab(window, labels[name])) > 10, f"the {name} label is not drawn"
-    # squeezed by its separator dragged far up, the panel keeps its header, OK and Cancel in view
+    # squeezed by its separator dragged far up, the panel keeps its header, OK and Cancel in view; a palette collapsed
+    # to its title bar for the dialog (decision 43) cannot take the room, so the user expands it by its button first
+    if window.dock_minimized("sketch_palette"):
+        qtbot.mouseClick(palette.titleBarWidget().minimize_button, Qt.MouseButton.LeftButton)
+        settle(qtbot, canvas)
+        assert not window.dock_minimized("sketch_palette")
     drag_separator_below(window, command, -400)
     settle(qtbot, canvas)
     assert command.height() < before[0] + 150, command.height()

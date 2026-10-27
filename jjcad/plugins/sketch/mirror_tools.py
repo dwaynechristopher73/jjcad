@@ -25,6 +25,22 @@ from jjcad.plugins.sketch.tools import SketchTool
 
 DIALOG = "sketch.mirror.dialog"
 CURVES = tuple(t for t in MIRRORABLE if t != "point")
+# The six modify dialogs' rows: the theme's 26 px controls 2 px apart, a 28 px pitch, so the Rectangular Pattern's ten
+# rows fit the Command panel at 1366 x 768 with the Sketch Palette at its title bar (decision 43, U71; 32 px before)
+ROW_SPACING = 2
+
+
+class MessageLabel(QLabel):
+    """A dialog's message line, hidden while it has no text, so an empty line never makes the form scroll."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__("", parent)
+        self.setWordWrap(True)
+        self.hide()
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt override
+        super().setText(text)
+        self.setVisible(bool(text))
 
 
 def object_at(editor, xy, project) -> str | None:
@@ -171,10 +187,10 @@ class SelectionDialog(QWidget):
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(8, 8, 8, 8)
         self.form = QFormLayout()
+        self.form.setVerticalSpacing(ROW_SPACING)
         self.column.addLayout(self.form)
-        self.message = QLabel("", self)
+        self.message = MessageLabel(self)
         self.message.setObjectName(f"{self.name}_message")
-        self.message.setWordWrap(True)
         self.column.addWidget(self.message)
         self.button_row = QWidget(self)
         self.button_row.setObjectName(f"{self.name}_buttons")
@@ -281,4 +297,4 @@ def open_dialog(session) -> None:
     """The dialog command runs through its registered dialog; called directly, nothing to do."""
 
 
-__all__ = ["DIALOG", "MirrorDialog", "MirrorTool", "SelectionDialog", "mirror_dialog", "object_at", "open_dialog"]
+__all__ = ["DIALOG", "ROW_SPACING", "MessageLabel", "MirrorDialog", "MirrorTool", "SelectionDialog", "mirror_dialog", "object_at", "open_dialog"]

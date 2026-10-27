@@ -370,14 +370,14 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `constraint.collinear` | Collinear | `sketch.constraint.collinear` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
 | `constraint.curvature` | Curvature | `sketch.constraint.curvature` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
 | `constraint.symmetric` | Symmetry | `sketch.constraint.symmetric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `mirror` | Mirror | `sketch.mirror` | yes | `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:39`) | none |
+| `mirror` | Mirror | `sketch.mirror` | yes | `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:55`) | none |
 | `pattern.rectangular` | Rectangular Pattern | `sketch.pattern.rectangular` | yes | `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:314`) | none |
 | `pattern.circular` | Circular Pattern | `sketch.pattern.circular` | yes | `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:321`) | none |
 | `fillet` | Fillet | `sketch.fillet` | yes | `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:92`) | Radius (mm, radius) |
 | `trim` | Trim | `sketch.trim` | yes | `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:246`) | none |
 | `extend` | Extend | `sketch.extend` | yes | `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:337`) | none |
 | `break` | Break | `sketch.break` | yes | `BreakTool` (`jjcad/plugins/sketch/modify_tools.py:385`) | none |
-| `offset` | Offset | `sketch.offset` | yes | `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:36`) | none |
+| `offset` | Offset | `sketch.offset` | yes | `OffsetTool` (`jjcad/plugins/sketch/offset_tools.py:37`) | none |
 | `scale` | Scale | `sketch.scale` | yes | `ScaleTool` (`jjcad/plugins/sketch/scale_tools.py:34`) | none |
 | `move` | Move/Copy | `sketch.move` | yes | `MoveTool` (`jjcad/plugins/sketch/move_tools.py:54`) | none |
 <!-- kb:generated end:sketch-tools -->

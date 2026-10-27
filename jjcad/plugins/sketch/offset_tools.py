@@ -25,6 +25,7 @@ from jjcad.core.sketch import offset as off
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.model import SketchError
+from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.tools import SketchTool
 
 DIALOG = "sketch.offset.dialog"
@@ -282,6 +283,7 @@ class OffsetDialog(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(8, 8, 8, 8)
         form = QFormLayout()
+        form.setVerticalSpacing(ROW_SPACING)  # the modify dialogs' 28 px pitch (decision 43)
         self.curves = QLabel("Select a curve", self)
         self.curves.setObjectName("offset_curves")
         form.addRow("Sketch curves", self.curves)
@@ -306,9 +308,8 @@ class OffsetDialog(QWidget):
         flip_row.addStretch(1)
         form.addRow("", flip_row)
         column.addLayout(form)
-        self.message = QLabel("", self)
+        self.message = MessageLabel(self)
         self.message.setObjectName("offset_message")
-        self.message.setWordWrap(True)
         column.addWidget(self.message)
         # OK and Cancel in their own row, shown under the scrolling part, always in view (API 1.9 ``button_row``, P19)
         self.button_row = QWidget(self)
