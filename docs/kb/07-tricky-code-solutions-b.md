@@ -377,7 +377,7 @@ def grab_canvas(window, canvas) -> tuple[QImage, float]:
     return pixmap.toImage().convertToFormat(QImage.Format.Format_RGB888), ratio
 ```
 
-**Proof that a local run is clean.** The close-out of chunk 4: a first traced run disturbed by Dwayne at the mouse with the Claude window in front of the test window failed 4 tests (the three `test_sketch_window_fits_screen.py` tests read 0.00 of the status bar's grey off the screen, and the real-cursor test named the pointer moved 3 px), and the untouched rerun was 1217 passed, no trace (`docs/status/phase-2-chunk-4.md`, "Actions runs of chunk 4", close-out). Every traced run since session 4d has passed with no trace written, the KB build's local runs of 2026-10-23 among them (the build's Actions runs are tabled in [09-testing-and-verification.md](09-testing-and-verification.md) section 11) and every chunk 5 session's of 2026-10-24 and 2026-10-25 (`STATUS.md`, chunk 5, each hand-off's opening paragraph; the only local failures were the KB's freshness tests, B25). The runner's own crash of runs 265 to 267 is a different fault with its own stop rule, B23.
+**Proof that a local run is clean.** The close-out of chunk 4: a first traced run disturbed by Dwayne at the mouse with the Claude window in front of the test window failed 4 tests (the three `test_sketch_window_fits_screen.py` tests read 0.00 of the status bar's grey off the screen, and the real-cursor test named the pointer moved 3 px), and the untouched rerun was 1217 passed, no trace (`docs/status/phase-2-chunk-4.md`, "Actions runs of chunk 4", close-out). Every traced run since session 4d has passed with no trace written, the KB build's local runs of 2026-10-23 among them (the build's Actions runs are tabled in [09-testing-and-verification.md](09-testing-and-verification.md) section 11) and every chunk 5 session's of 2026-10-24 and 2026-10-25 (`docs/status/phase-2-chunk-5.md`, each hand-off's opening paragraph; the only local failures were the KB's freshness tests, B25). The runner's own crash of runs 265 to 267 is a different fault with its own stop rule, B23.
 
 **Pitfalls.** A full local run needs the PC untouched: no mouse, no window over the test window (the memory note "full local run needs the PC untouched"). A grab compared for a *change* is polled for up to a second (the chunk 3 padlock lesson, `cadd13f`); a grab compared for a *position* must come after a `settle` that follows the last resize. Never call one of the three tests a flake. Session 4c's throwaway tools stay in the kit; `rep_canvas_grab.py` is copied into `tests/ui/sketch/` to run and deleted after.
 
@@ -831,7 +831,7 @@ The Create Copy test measures its millimetres per pixel over 100 mm for that rea
     assert abs(dx - 100 * mm) <= 2 * mm and ed.tool.dy == 0.0 and ed.tool.angle == 0.0, (dx, mm)  # the tip followed the pointer along X
 ```
 
-**Proof.** The two UI tests above pass at 1366 x 768 and at `JJCAD_TEST_SCREEN=1024x728` (run 287); `STATUS.md`, chunk 5, "Session 5 hand-off", the note after (ttt).
+**Proof.** The two UI tests above pass at 1366 x 768 and at `JJCAD_TEST_SCREEN=1024x728` (run 287); `docs/status/phase-2-chunk-5.md`, "Session 5 hand-off", the note after (ttt).
 
 **Pitfalls.** Measure a scale over a long base, or use the tool's own `mm_per_pixel`, never the nominal pixel size; the Scale grip and the Offset grip place themselves in millimetres and have the same rounding when a test converts them.
 
@@ -863,7 +863,7 @@ The Create Copy test measures its millimetres per pixel over 100 mm for that rea
 
 The grip sits on the anchor's image, `(px + (anchor - p) * factor)`, and a drag reads the factor as the grip's travel along the ray over the anchor's distance, floored at `MIN_FACTOR` (`drag_handle`, lines 143-158).
 
-**Proof.** `tests/ui/sketch/test_sketch_chunk5_scale.py:31` (a square by 2 about its corner, the grip on the far corner); Dwayne's item 8 checklist, step 3 ("an amber grip appears on the far corner"), `STATUS.md`, chunk 5, "Session 4 hand-off".
+**Proof.** `tests/ui/sketch/test_sketch_chunk5_scale.py:31` (a square by 2 about its corner, the grip on the far corner); Dwayne's item 8 checklist, step 3 ("an amber grip appears on the far corner"), `docs/status/phase-2-chunk-5.md`, "Session 4 hand-off".
 
 **Pitfalls.** An anchor that can coincide with the fixed point gives no grip and no error; the UI test, not a headless one, found it. A factor typed as an expression keeps the grip in step (`set_factor_text`); the dialog's `typed` flag is cleared by a grip drag so the field follows the grip.
 
@@ -907,7 +907,7 @@ The worker's deliberate crash declares itself so WER writes no dump of it, `jjca
         os.abort()
 ```
 
-The stop rule (`STATUS.md`, "Rules in force"): if the message shows in any run again, download that run's `crash-dumps-windows` artifact, read it with cdb and Mesa's debug-info PDBs (the recipe: cdb from the WinDbg appinstaller bundle, the PDBs from pal1000's `mesa3d-26.2.4-debug-info-msvc.7z`, `_NT_SYMBOL_PATH` with the Microsoft symbol server, `cdb -z <dump> -c ".exr -1; !analyze -v; .ecxr; kv 60; ~*k 40; lm; q"`; `STATUS.md`, chunk 5, "Fault session hand-off", "Reading a dump"), root cause first, a fix in its own commit naming the run; a rerun is not evidence; a run that shows it with no earlier failure is new information.
+The stop rule (`STATUS.md`, "Rules in force"): if the message shows in any run again, download that run's `crash-dumps-windows` artifact, read it with cdb and Mesa's debug-info PDBs (the recipe: cdb from the WinDbg appinstaller bundle, the PDBs from pal1000's `mesa3d-26.2.4-debug-info-msvc.7z`, `_NT_SYMBOL_PATH` with the Microsoft symbol server, `cdb -z <dump> -c ".exr -1; !analyze -v; .ecxr; kv 60; ~*k 40; lm; q"`; `docs/status/phase-2-chunk-5.md`, "Fault session hand-off", "Reading a dump"), root cause first, a fix in its own commit naming the run; a rerun is not evidence; a run that shows it with no earlier failure is new information.
 
 **Proof.** Run 273's trial (h): the real pytest path with the mode cleared wrote `python.exe.4820.dmp`, 131,692,205 bytes, where trials (a) to (f) under the inherited mode wrote none (decision 36); run 280 and every run since list `screenshots-windows` only; runs 269 to 287 passed the crash point. `tests/unit/test_step.py` (the worker's crash, hang and cancel tests still pass with the crash hidden from WER).
 
@@ -940,7 +940,7 @@ The stop rule (`STATUS.md`, "Rules in force"): if the message shows in any run a
     assert clearance > 4 * PICK_PIXELS, f"the top-face click is {clearance:.1f} px from the sketch origin"
 ```
 
-**Proof.** Runs 269 to 287 green on the runner; `STATUS.md`, chunk 5, "Fault session hand-off" (the table's navigation row) and decision 33.
+**Proof.** Runs 269 to 287 green on the runner; `docs/status/phase-2-chunk-5.md`, "Fault session hand-off" (the table's navigation row) and decision 33.
 
 **Pitfalls.** Any test that clicks near the sketch origin now picks it; assert the clearance, as this test does, rather than trusting the layout on one screen. `view.top` is not to be changed to fit (decision 33).
 
@@ -956,6 +956,6 @@ The stop rule (`STATUS.md`, "Rules in force"): if the message shows in any run a
 
 **Proven solution.** Two working rules, now memory notes as well: run `python tools/kb_gen.py` before *every* code commit, not only a command change (the diff of `docs/kb` then shows which block moved); and make no code edit in the working tree during a local full run, since the freshness test runs last and reads the tree as it is then. The fix for a red run is its own commit naming the run (`CLAUDE.md`).
 
-**Proof.** Run 276 (40200555706) green, 1378 passed; `STATUS.md`, chunk 5, "Session 3c hand-off" ("A process slip, recorded as it happened") and the session 2c and 4 hand-offs' opening paragraphs; `tests/unit/test_kb_gen.py` (`test_every_committed_block_is_fresh`).
+**Proof.** Run 276 (40200555706) green, 1378 passed; `docs/status/phase-2-chunk-5.md`, "Session 3c hand-off" ("A process slip, recorded as it happened") and the session 2c and 4 hand-offs' opening paragraphs; `tests/unit/test_kb_gen.py` (`test_every_committed_block_is_fresh`).
 
 **Pitfalls.** A registration added to the tree while a run goes fails that run's last tests even though the commit under test is clean. The generator writes LF (B12), so its diff on a CRLF working copy can look larger than it is; `git diff --stat docs/kb` names the files that really changed.

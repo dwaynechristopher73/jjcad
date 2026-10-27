@@ -414,7 +414,7 @@ Evidence: `tests/unit/sketch/test_mirror.py` (lines 38 to 115); `tests/ui/sketch
 
 ### 7.15 Rectangular Pattern and Circular Pattern
 
-From Dwayne's item 7 checklist (`STATUS.md`, chunk 5, "Dwayne's hands-on checklist for item 7").
+From Dwayne's item 7 checklist (`docs/status/phase-2-chunk-5.md`, "Dwayne's hands-on checklist for item 7").
 
 1. Draw a circle (C) of about 5 mm. Click **Rectangular Pattern** on the Create panel: the dialog opens with Objects pressed, Direction 1 (X axis), Distance Type Extent, Quantity 1 = 3, Distance 1 = 10 mm, Direction Type 1 One Direction, then Direction 2 (Y axis) with the same three fields. Click the circle: two faint copies preview along X, a check box at each.
 2. Set Distance Type to **Spacing**, Distance 1 to `20`, Quantity 2 to `2`, Distance 2 to `15`: five previewed copies in a 3 x 2 grid, five check boxes ticked. Untick the far top-right one: that copy's preview goes. **OK**: four copies as solid geometry, one **pattern badge** (a grid of dots) beside the seed circle, the status bar "Made 4 copies of this circle in a rectangular pattern", the DOF label unchanged (a pattern adds no freedom).
@@ -430,7 +430,7 @@ Evidence: `tests/unit/sketch/test_pattern.py` (lines 64 to 285), `tests/golden/s
 
 ### 7.16 Scale
 
-From Dwayne's item 8 checklist (`STATUS.md`, chunk 5, "Dwayne's hands-on checklist for item 8").
+From Dwayne's item 8 checklist (`docs/status/phase-2-chunk-5.md`, "Dwayne's hands-on checklist for item 8").
 
 1. Draw a 2-Point Rectangle of about 20 x 20 mm. Click **Scale** on the Modify panel: the Scale dialog with Entities ("Select", pressed), Point ("Select") and Scale Factor ("1"). Click the four sides ("4 selected"). Click the **Point** selector, then the bottom-left corner: the selector names it and an amber grip appears on the far corner.
 2. Type `2` in Scale Factor: a faint preview twice the size about the corner, the grip on the preview's far corner. Drag the grip along the diagonal, out and back: the preview and the Scale Factor field follow. Type `2` again, **OK**: the rectangle twice the size, the corner in place, the dialog closed, the status bar "Scaled 4 objects by 2 about this line's start" (or "end"), the DOF label unchanged. **Ctrl+Z** puts it back in one step.
@@ -444,7 +444,7 @@ Evidence: `tests/unit/sketch/test_scale.py` (lines 33 to 132); `tests/ui/sketch/
 
 ### 7.17 Move/Copy
 
-From Dwayne's item 9 checklist (`STATUS.md`, chunk 5, "Dwayne's hands-on checklist for item 9").
+From Dwayne's item 9 checklist (`docs/status/phase-2-chunk-5.md`, "Dwayne's hands-on checklist for item 9").
 
 1. Draw a 2-Point Rectangle of about 20 x 15 mm. Press **M**: the Move/Copy dialog with Move Object ("Select", pressed), Move Type "Free Move", Set Pivot "The centre of the selection", X Distance 0, Y Distance 0, Angle 0, Create Copy unticked. Click the four sides: at the rectangle's centre an amber **manipulator**, two arrows along X and Y with a grip at each tip and a ring with a grip.
 2. **Translate**: drag the X arrow's tip to the right: a faint preview follows, the manipulator moves with it, X Distance reads the distance. Click in Y Distance, type `10`, **Enter**: the rectangle moved, the dialog closed, the status bar "Moved 4 objects ... along X and 10 mm along Y", the DOF label unchanged (every constraint kept). **Ctrl+Z** puts it back in one step.
