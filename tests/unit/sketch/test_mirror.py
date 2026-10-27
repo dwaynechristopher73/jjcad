@@ -9,10 +9,14 @@ from __future__ import annotations
 
 import math
 
+import pytest
+
 from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.badges import badge_anchors
 from jjcad.core.sketch.curve_types import make_spline
+from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.mirror import LINE_MESSAGE
+from jjcad.core.sketch.solve import solve_sketch
 from tests.unit.sketch.cases._make_chunk5_mirror_cases import slot
 from tests.unit.sketch.test_constraints import make
 
@@ -64,6 +68,52 @@ def test_a_mirrored_line_circle_arc_slot_and_spline_lie_at_the_mirrored_places_e
     assert len(badges) == 3  # a bracket pair beside each mirrored entity and one on the axis (9.2)
     assert len(session.pushed) == 1 and session.pushed[0].label == "Mirror (Sketch1)"  # one undo step
     assert editor.message == "Mirrored 8 objects about the mirror line", editor.message
+
+
+@pytest.mark.usefixtures("sketch_registry")
+@pytest.mark.parametrize("held", [False, True], ids=["free", "held on the line"])
+@pytest.mark.parametrize("end_y", [20.0, 55.0], ids=["on the mirror line", "on its extension"])
+def test_a_mirror_of_a_line_whose_end_lies_on_the_mirror_line_or_its_extension_solves_after_undo_redo_and_reload(end_y, held, tmp_path):
+    """Fault 4 (session 7's random-order test, seed 33, step 41; decision 51): a Mirror of a line whose end lies on
+    the mirror line's extension committed with its own solve "ok", and the sketch read back from the committed params
+    could not be solved ("the Symmetry constraint mirroring the second line and the third line about the first line
+    cannot be satisfied"). PlaneGCS's pair symmetry about a line is a Perpendicular between the line and the segment
+    joining the pair, scaled by one over their lengths when the system is built: an end mirrored onto itself joins a
+    segment of no length (1e-14 mm in the working copy, a scale of about 1e14; none once the solve left the two
+    equal, 0 x inf). Expected: the sketch solves after undo, redo and reload, the copy stays the original's mirror
+    image, and the copies add no freedom and nothing redundant; U58 as widened: no joint is made to the copy's end at
+    the shared point, on the line or on its extension, and the copy's end is a hollow free end."""
+    from jjcad.core import fileformat
+    from jjcad.core.session import Session
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    s = with_axis()  # L1, x = 60 from y = -40 to 40
+    s.add_line((AXIS_X, end_y), (30.0, 10.0))  # L2, its start on the mirror line or 15 mm past its end
+    if held:
+        s.add_constraint("coincident", ["L2.start", "L1"])  # as seed 33's Extend left it
+    session = Session()
+    feature = SketchFeature("Sketch1", s.to_params())
+    session.document.features.append(feature)
+    session.document.regenerate()
+    editor = SketchEditor(session, feature)
+    session.set_mode("sketch", editor)
+    before_dof = editor.report.dof
+    assert editor.mirror(["L2"], "L1"), editor.message
+    s = editor.sketch
+    assert editor.report.status == "ok" and editor.report.dof == before_dof and editor.report.redundant == [], (editor.report.status, editor.report.dof, before_dof, editor.report.message)
+    assert math.dist(s.entities["L3"].start, s.entities["L2"].start) < 1e-9 and math.dist(s.entities["L3"].end, mirror_x(s.entities["L2"].end)) < 1e-9
+    assert not [c for c in s.constraints.values() if {"L2.start", "L3.start"} <= set(c.refs)]  # U58: no joint there
+    assert "L3.start" in s.free_endpoints()  # a hollow free end
+    after = (editor.report.dof, dict(s.entities["L3"].points()))
+    assert solve_sketch(Sketch.from_params(feature.params)).status == "ok"  # what an undo, a redo or a reload start from
+    session.do_undo()
+    assert "L3" not in editor.sketch.entities and editor.report.status == "ok"
+    session.do_redo()
+    assert editor.report.status == "ok" and (editor.report.dof, dict(editor.sketch.entities["L3"].points())) == after
+    loaded = fileformat.load(fileformat.save(session.document, tmp_path / "mirror.jjcad"))
+    again = Sketch.from_params(next(f for f in loaded.features if f.name == "Sketch1").params)
+    report = solve_sketch(again)
+    assert report.status == "ok" and report.dof == after[0] and math.dist(again.entities["L3"].start, again.entities["L2"].start) < 1e-9
 
 
 def test_a_curve_as_the_mirror_line_is_refused_with_a_message_and_nothing_changes():

@@ -173,6 +173,22 @@ def test_redundant_constraint_is_refused_with_the_approved_wording():
     assert editor.message == SketchEditor.REDUNDANT_MESSAGE
 
 
+def test_symmetric_on_a_v_whose_apex_lies_on_the_centreline_is_accepted():
+    """Fault 4's cause (session 7c, decision 51) in chunk 2's tool: two lines drawn as a V about a centreline, their
+    ends meeting on it, unjoined; PlaneGCS's pair symmetry is degenerate for the apex pair, which mirrors onto itself,
+    so Symmetric was refused as "the sketch cannot be solved with it". Held by the form for a pair on the line, the
+    two lines' four equations take four freedoms. (Joined at the apex, the joint and the Symmetry overlap: refused as
+    already satisfied, an open point of session 7c.)"""
+    sketch = Sketch()
+    sketch.add_line((0.0, -20.0), (0.0, 20.0), linetype="construction")  # L1
+    sketch.add_line((0.0, 10.0), (-10.0, 0.0))  # L2
+    sketch.add_line((0.0, 10.0), (10.0, 0.0))  # L3, its start on L2's, on the line
+    editor, session = make(sketch)
+    before, pushed = editor.report.dof, len(session.pushed)
+    assert editor.add_constraint(spec_by_type("symmetric"), ["L2", "L3", "L1"]), editor.message
+    assert editor.report.status == "ok" and editor.report.dof == before - 4 and not editor.report.redundant and len(session.pushed) == pushed + 1
+
+
 @pytest.mark.parametrize("fix_first", [False, True], ids=["drawn mirrored", "first fixed"])
 def test_symmetric_on_two_half_turn_arcs_is_accepted_and_mirrors_them(fix_first):
     """Chunk 5 decision 1 (spike J): chunk 2's arc form, both end pairs plus equal radius, met a double root at a

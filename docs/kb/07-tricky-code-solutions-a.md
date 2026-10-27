@@ -777,11 +777,31 @@ The routine for a new sample: check out the last commit at the old schema into a
         ]
 ```
 
-The second arc's end angle is moved by whole turns to the first's sweep before the solve, which leaves its points where they are. Mirror (chunk 5 item 6) builds on this form; an elliptical arc mirrors by its centre, its focus, one end pair and a shared sweep the same way (the module docstring, lines 41-47).
+The second arc's end angle is moved by whole turns to the first's sweep before the solve, which leaves its points where they are.
 
-**Proof.** `tests/unit/sketch/test_constraints.py:177` (`test_symmetric_on_two_half_turn_arcs_is_accepted_and_mirrors_them`: two half-turn arcs, drawn mirrored or the first fixed, accepted with the dof down by 5; seen failing on chunk 2's form); solver cases 39 to 48 and 70 unchanged; cases 159 (`159_mirrored_half_turn_arc_adds_no_freedom.json`) and 160 (a mirrored slot with its joints) in `tests/unit/sketch/cases/`; `STATUS.md`, chunk 5, "Chunk 5 spikes", J, and "Open known issues", the closed bullet.
+**A pair that mirrors onto itself** (fault 4, decision 51, session 7c). Every Symmetry about a line holds its point pairs by PlaneGCS's `symmetric_line`: a Perpendicular between the line and the segment joining the pair, scaled by one over the two lengths when the system is built, and the pair's midpoint on the line. A pair on the line or its extension (an end on the mirror line, U58; session 7's seed 33, an end on the extension held there by an Extend) joins a segment of no length: the copy lay 1e-14 mm off its original, a scale of about 1e14 and a residual of 0.7 before the first solve, which then left the two exactly equal, and the params read back (an undo, a redo, a reload) gave 0 x inf, so the solve failed with no residual over 1e-9; where the solve did pass, the Symmetry read as redundant (dof 11 for 4). A pair within `SHARED_POINT_TOLERANCE` (1e-6 mm) is held instead by a unit helper segment from the first point square to the line, the second point on it and the midpoint on the line: the same two equations, well conditioned there (`jjcad/solver/planegcs_backend.py:1060-1083`, `_symmetric_about_line`, used by every Symmetry form about a line):
 
-**Pitfalls.** Any form that ties a quantity the geometry fixes already at one special configuration meets a double root there: measure a new composite at its special sweeps (a half-turn, a full circle) before trusting it. A form that is clean at every sweep but one passes every ordinary test; spike J's table of sweeps is the check.
+```python
+        if math.hypot(x2 - x1, y2 - y1) > SHARED_POINT_TOLERANCE:
+            return [s.symmetric_line(pa, pb, line, driving=driving)]
+        ends = s.get_line(line)
+        (ax, ay), (bx, by) = ends.p1, ends.p2
+        length = math.hypot(bx - ax, by - ay) or 1.0
+        q = s.add_point(x1 - (by - ay) / length, y1 + (bx - ax) / length)
+        helper = s.add_line(pa, q)
+        return [
+            s.perpendicular(helper, line, driving=driving),
+            s.p2p_distance(pa, q, self._constant(1.0), driving=driving),
+            s.point_on_line(pb, helper, driving=driving),
+            s.midpoint_on_line(s.add_line(pa, pb), line, driving=driving),
+        ]
+```
+
+The same cause made a V drawn about its centreline, its apex on the line, unsolvable with Symmetric (chunk 2's tool); it now solves (dof 8 unjoined; joined at the apex, dof 7 with the Symmetry named redundant, an open point of session 7c). Mirror (chunk 5 item 6) builds on this form; an elliptical arc mirrors by its centre, its focus, one end pair and a shared sweep the same way (the module docstring, lines 41-47).
+
+**Proof.** `tests/unit/sketch/test_constraints.py:177` (`test_symmetric_on_two_half_turn_arcs_is_accepted_and_mirrors_them`: two half-turn arcs, drawn mirrored or the first fixed, accepted with the dof down by 5; seen failing on chunk 2's form); solver cases 39 to 48 and 70 unchanged; cases 159 (`159_mirrored_half_turn_arc_adds_no_freedom.json`) and 160 (a mirrored slot with its joints) in `tests/unit/sketch/cases/`; `STATUS.md`, chunk 5, "Chunk 5 spikes", J, and "Open known issues", the closed bullet. The pair on the line: `tests/unit/sketch/test_mirror.py:76` (a line's end on the mirror line and on its extension, free and held there: the copies add no freedom and nothing redundant, the copy's end is a hollow free end, and the sketch solves the same after undo, redo and reload; seen failing on PlaneGCS's form for every pair and with each of the four helper equations taken out).
+
+**Pitfalls.** Any form that ties a quantity the geometry fixes already at one special configuration meets a double root there: measure a new composite at its special sweeps (a half-turn, a full circle) before trusting it. A form that is clean at every sweep but one passes every ordinary test; spike J's table of sweeps is the check. PlaneGCS's Perpendicular (and so `symmetric_line`) is scaled by one over its segments' lengths when the system is built: a segment that can have no length (a pair on the axis) needs another form, and a read-back from the committed params is what shows it (the commit safety net, decision 52, refuses such an edit).
 
 ---
 

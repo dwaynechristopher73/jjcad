@@ -1051,11 +1051,36 @@ class PlaneGCSBackend:
         fx, fy = x0 + t * dx, y0 + t * dy
         return (2 * fx - px, 2 * fy - py)
 
-    def _symmetric_points(self, a: str, b: str, axis: str, driving: bool) -> int:
+    def _symmetric_points(self, a: str, b: str, axis: str, driving: bool) -> list[int]:
         pa, pb = self._point_id(a), self._point_id(b)
         if self._is_point(axis):
-            return self._sketch.symmetric_point(pa, pb, self._point_id(axis), driving=driving)
-        return self._sketch.symmetric_line(pa, pb, self._curve(axis, "line")[1], driving=driving)
+            return [self._sketch.symmetric_point(pa, pb, self._point_id(axis), driving=driving)]
+        return self._symmetric_about_line(pa, pb, self._curve(axis, "line")[1], driving)
+
+    def _symmetric_about_line(self, pa: int, pb: int, line: int, driving: bool) -> list[int]:
+        """Two points mirrored about a line. PlaneGCS's form is a Perpendicular between the line and the segment
+        joining the pair, scaled by one over their lengths when the system is built, and the pair's midpoint on the
+        line. A pair that mirrors onto itself (a point on the line or its extension: an end on the mirror line, U58)
+        joins a segment of no length, so the scale was about 1e14 for the 1e-14 mm a copy lies off its original, and
+        infinite once a solve had left the two equal: the Symmetry read as redundant (dof 11 for 4) or could not be
+        solved at all after an undo, a redo or a reload (fault 4, decision 51). Such a pair is held instead by a unit
+        helper segment from the first point square to the line, the second point on it, and the midpoint on the
+        line: the same two equations, well conditioned at the line."""
+        s = self._sketch
+        (x1, y1), (x2, y2) = s.get_point(pa), s.get_point(pb)
+        if math.hypot(x2 - x1, y2 - y1) > SHARED_POINT_TOLERANCE:
+            return [s.symmetric_line(pa, pb, line, driving=driving)]
+        ends = s.get_line(line)
+        (ax, ay), (bx, by) = ends.p1, ends.p2
+        length = math.hypot(bx - ax, by - ay) or 1.0
+        q = s.add_point(x1 - (by - ay) / length, y1 + (bx - ax) / length)
+        helper = s.add_line(pa, q)
+        return [
+            s.perpendicular(helper, line, driving=driving),
+            s.p2p_distance(pa, q, self._constant(1.0), driving=driving),
+            s.point_on_line(pb, helper, driving=driving),
+            s.midpoint_on_line(s.add_line(pa, pb), line, driving=driving),
+        ]
 
     def _c_symmetric(self, cid, refs, value, driving) -> list[int]:
         self._need(cid, refs, 3)
@@ -1064,7 +1089,7 @@ class PlaneGCSBackend:
             self._curve(axis, "line")
         if self._is_point(a) and self._is_point(b):
             self._mirrored(axis, (a, b))
-            return [self._symmetric_points(a, b, axis, driving)]
+            return self._symmetric_points(a, b, axis, driving)
         if self._is_point(a) or self._is_point(b):
             raise SolverError(f"{cid}: Symmetry needs two points, two lines, or two circles or arcs, then the axis")
         kind = self._curve(a)[0]
@@ -1074,7 +1099,7 @@ class PlaneGCSBackend:
         if ka == "line" and kb == "line":
             pairs = self._best_pairing(a, b, axis, ("start", "end"), ("start", "end"))
             self._mirrored(axis, *pairs)
-            return [self._symmetric_points(p, q, axis, driving) for p, q in pairs]
+            return [tag for p, q in pairs for tag in self._symmetric_points(p, q, axis, driving)]
         if "line" in (ka, kb):
             other = kb if ka == "line" else ka
             raise SolverError(f"{cid}: Symmetry needs two lines, or two circles or arcs, not a line and a {other}")
@@ -1083,7 +1108,7 @@ class PlaneGCSBackend:
         if ka != "circle" or kb != "circle":
             raise SolverError(f"{cid}: Symmetry needs two circles or two arcs, not a circle and an arc")
         self._mirrored(axis, (f"{a}.center", f"{b}.center"))
-        tags = [self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving)]
+        tags = self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving)
         tags.extend(self._c_equal(cid, [a, b], None, driving))
         return tags
 
@@ -1098,18 +1123,18 @@ class PlaneGCSBackend:
         s = self._sketch
         line = None if self._is_point(axis) else self._curve(axis, "line")[1]
 
-        def mirror(pa: int, pb: int) -> int:
-            return s.symmetric_point(pa, pb, self._point_id(axis), driving=driving) if line is None else s.symmetric_line(pa, pb, line, driving=driving)
+        def mirror(pa: int, pb: int) -> list[int]:
+            return [s.symmetric_point(pa, pb, self._point_id(axis), driving=driving)] if line is None else self._symmetric_about_line(pa, pb, line, driving)
 
         if kind in ("ellipse", "ellipse_arc"):
             da, db = self._ellipses[a], self._ellipses[b]
             pairs = [(f"{a}.center", f"{b}.center")]
-            tags = [self._symmetric_points(*pairs[0], axis, driving), mirror(da["focus"], db["focus"])]
+            tags = [*self._symmetric_points(*pairs[0], axis, driving), *mirror(da["focus"], db["focus"])]
             if kind == "ellipse":
                 tags.append(s.difference(da["radmin"], db["radmin"], self._zero(), driving=driving))
             else:
                 ends = self._best_pairing(a, b, axis, ("start", "end"), ("end", "start"))
-                tags.append(self._symmetric_points(*ends[0], axis, driving))
+                tags += self._symmetric_points(*ends[0], axis, driving)
                 sweep = s.add_param(float(s.get_param(da["t1"])) - float(s.get_param(da["t0"])))
                 self._internal_params.append(sweep)
                 tags += [s.difference(da["t0"], da["t1"], sweep, driving=driving), s.difference(db["t0"], db["t1"], sweep, driving=driving)]
@@ -1124,10 +1149,10 @@ class PlaneGCSBackend:
                 self._mirrored(axis, *zip(self._splines[a]["fit"], self._splines[b]["fit"]))
             else:
                 self._mirrored(axis, (f"{a}.start", f"{b}.start"), (f"{a}.end", f"{b}.end"))
-            return [mirror(p, q) for p, q in zip(pa, pb)]
+            return [tag for p, q in zip(pa, pb) for tag in mirror(p, q)]
         pairs = [(f"{a}.{role}", f"{b}.{role}") for role in ("corner", "opposite")]  # a text's frame
         self._mirrored(axis, *pairs)
-        return [self._symmetric_points(p, q, axis, driving) for p, q in pairs]
+        return [tag for p, q in pairs for tag in self._symmetric_points(p, q, axis, driving)]
 
     def _mirrored(self, axis: str, *pairs: tuple[str, str]) -> None:
         """Record the point pairs a Symmetry holds mirrored about ``axis`` (``_clear_mirrored_joints`` reads them)."""
@@ -1189,8 +1214,8 @@ class PlaneGCSBackend:
         sweep = s.add_param(sweep_a)
         self._internal_params.append(sweep)
         return [
-            self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving),
-            self._symmetric_points(*first_pair, axis, driving),
+            *self._symmetric_points(f"{a}.center", f"{b}.center", axis, driving),
+            *self._symmetric_points(*first_pair, axis, driving),
             s.difference(pa[3], pa[4], sweep, driving=driving),
             s.difference(pb[3], pb[4], sweep, driving=driving),
         ]

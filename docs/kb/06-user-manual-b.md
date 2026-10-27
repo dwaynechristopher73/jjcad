@@ -410,7 +410,7 @@ Evidence: `tests/unit/sketch/test_offset.py` (lines 53 to 269), `tests/golden/sk
 
 Common mistakes: picking a curve as the mirror line is refused ("The mirror line must be a straight line, normal or construction; a curve cannot be a mirror line"). The copies carry only the joints among the objects, not their dimensions or other constraints: the Symmetry holds each copy whole. An original's end lying on the mirror line gets no joint to its copy's end there.
 
-Evidence: `tests/unit/sketch/test_mirror.py` (lines 38 to 115); `tests/ui/sketch/test_sketch_chunk5_mirror.py` (line 22); `p2c5` step 6. **BUILT**; **FUSION-REFERENCE §7, §14.13**; a mirrored spline and text (U37), an end on the mirror line (U58) and what is copied (U59) are **UNCONFIRMED**.
+Evidence: `tests/unit/sketch/test_mirror.py` (lines 38 to 115); `tests/ui/sketch/test_sketch_chunk5_mirror.py` (line 22); `p2c5` step 6. **BUILT**; **FUSION-REFERENCE §7, §14.13**; a mirrored spline and text (U37), an end on the mirror line or its extension (U58) and what is copied (U59) are **UNCONFIRMED**.
 
 ### 7.15 Rectangular Pattern and Circular Pattern
 
