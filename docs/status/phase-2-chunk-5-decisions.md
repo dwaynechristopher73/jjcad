@@ -214,3 +214,17 @@ Decided by Dwayne through the Project review chat (the session 8f prompt, from s
 90. The `p2c5` re-run of decision 75 runs all 20 steps (about 15 minutes, about 270 screenshots), so the chunk-close report is one run on the final code.
 
 Decisions 1 to 90 stand.
+
+#### Decisions 91 to 95 (Dwayne, 2026-10-28): session 8f's open points (xxxxxx) to (ccccccc) and the hands-on check before the merge
+
+Decided by Dwayne through the Project review chat (the merge session's prompt, from session 8f's hand-off verified by that chat); recorded by the merge session in the commit "P2: chunk 5 decisions 91 to 95 recorded (docs only)" and applied in `docs/PHASE2-PLAN.md` (the decisions paragraph; chunk 6's first session gains decisions 91 and 94, chunk 6b's list decisions 92 and 93; Confirm row U77 widened in chunk 5 (e)), the reference's register (section 15, U1 gains its source, U77 widened) and `STATUS.md` (session 8f's open points marked decided). None changes code in chunk 5: decisions 91 and 94 are built in chunk 6's first session, decisions 92 and 93 in chunk 6b; decision 95 sets the merge's evidence.
+
+91. (xxxxxx) The `p2c5` script's OCR of the pressed selector (decision 72's white text on the accent) is fixed in chunk 6's first session, by item T3 (every hands-on script finds controls by name). Chunk 5 merges with its 6 FAIL steps, each explained: the app right, the script's reading wrong (session 8f opened all 29 views).
+92. (yyyyyy) and (aaaaaaa) Chunk 6b, with decision 60: a refusal shown on the status bar clears once the field that caused it holds a valid value, as the dialog's own message line does (decision 65); and the S search keeps a kept message until a command is chosen from it, not when the box opens.
+93. (zzzzzz) Chunk 6b: a drag on a lone pattern copy (its centre or its rim) leaves it where it is, with a plain message pointing to the seed, as Scale and Move/Copy refuse a lone copy (decisions 79 and 89) and as fully constrained geometry does not move (chunk 2). Today the drag moves the seed and every copy with no message, and a rim drag lags the pointer (radius 4.69 for a rim dragged to 8 mm, session 8f). Confirm row U77 widened now to say so; the build is chunk 6b's.
+94. (ccccccc) Chunk 6's first session, with T1 to T5: `tools/kb_gen.py --refs` learns the citation forms session 8f had to fix by hand (82), and `let_go`'s docstring in `jjcad/plugins/sketch/tools.py` is brought up to date.
+95. No hands-on check by Dwayne before the merge: decision 47's reading of the full `p2c5` run (session 8f) and decision 55's explore pass stand for it; his eyeball pass comes at the Phase 2 close-out (TA7).
+
+Also settled, no decision needed: (bbbbbbb) Finish Sketch returns to the pre-sketch view, as Fusion does with Auto look at sketch on. Autodesk Support (Ryan Bales, the accepted answer in the forums.autodesk.com thread "Go home after finished sketch"): "IIRC this is only true if you have Auto look-at Sketch enabled. But in general if you do, yes it will return to the previous view." Confirm row U1 gains this source; no change.
+
+Decisions 1 to 95 stand.
