@@ -495,8 +495,8 @@ class SketchTool:
         self.last_event = event  # every tool's move calls this: what the dwell re-runs (``resnap``)
         if self.press_pos is not None and not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP:
             self.dragging = True
-        if self.grabbed is not None and self.press_pos is not None and event.plane_point is not None:
-            self.drag_handle(self.grabbed, event.plane_point)  # the grip's drag (API 1.10)
+        if self.grabbed is not None and self.dragging and event.plane_point is not None:
+            self.drag_handle(self.grabbed, event.plane_point)  # the grip's drag (API 1.10), only past the click slop (decision 83)
         return True
 
     def release(self, event) -> bool:

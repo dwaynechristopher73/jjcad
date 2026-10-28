@@ -157,3 +157,33 @@ def test_a_refused_radius_keeps_the_pending_pair_and_its_radius_box_and_the_next
     image, ratio = grab_canvas(window, canvas)
     assert arc_drawn(image, ratio, canvas, session, (25, -7.5), 5, (-80, -65, -25, -10)), "no R5 arc after the refused radius"
     key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_a_press_on_the_radius_grip_moved_2_px_leaves_the_radius_and_6_px_drags_it(window, canvas, session, qtbot):
+    """Decision 83 (Dwayne, 2026-10-28; session 8d's (qqqqqq)): the radius grip drags only once the pointer has moved
+    more than the click slop (3 px) from the press; a press with a hand's 2 px of movement is a click, which leaves
+    the pending pair and its radius as they were (U49, decision 82). Before the fix every move while the grip was held
+    went to the grip."""
+    none = Qt.KeyboardModifier.NoModifier
+    ed = start_fillet(window, canvas, session, qtbot)
+    click(qtbot, canvas, at(canvas, session, 15, -12.5))
+    click(qtbot, canvas, at(canvas, session, 30, 2.5))  # pending at the first radius
+    move_to(canvas, at(canvas, session, *AWAY))
+    settle(qtbot, canvas, 3)
+    first = ed.tool.radius
+    centre = painter(window).grip_rects["radius"].center().toPoint()
+    nudge = centre + QPoint(-2, 0)  # a hand's 2 px, within the click slop
+    move_to(canvas, centre)
+    qtbot.mousePress(canvas, LEFT, none, centre)
+    move_to(canvas, nudge, LEFT)
+    assert ed.tool.radius == first, f"2 px with the grip held moved the radius from {first} to {ed.tool.radius}"
+    qtbot.mouseRelease(canvas, LEFT, none, nudge)
+    settle(qtbot, canvas)
+    assert ed.tool.radius == first and ed.tool.second is not None, (ed.tool.radius, ed.tool.second)  # still pending, as it was
+    move_to(canvas, centre)
+    qtbot.mousePress(canvas, LEFT, none, centre)
+    move_to(canvas, centre + QPoint(-6, 0), LEFT)  # 6 px: past the click slop, the grip's drag
+    qtbot.mouseRelease(canvas, LEFT, none, centre + QPoint(-6, 0))
+    settle(qtbot, canvas)
+    assert ed.tool.radius > first + 0.5 and ed.tool.second is not None, (first, ed.tool.radius)  # outwards along the bisector: a larger radius
+    key(qtbot, window, Qt.Key.Key_Escape)

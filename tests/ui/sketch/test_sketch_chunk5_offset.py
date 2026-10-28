@@ -226,3 +226,45 @@ def test_a_click_on_the_distance_grip_over_another_curve_picks_that_curve(window
     assert not has_colour_near(image, ratio, at(canvas, session, -20, 2.5), is_accent, 1), "the upper line is still drawn selected"
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas)
+
+
+def test_a_press_on_the_distance_grip_moved_2_px_is_a_click_that_picks_and_6_px_drags_the_distance(window, canvas, session, qtbot):
+    """Decision 83 (Dwayne, 2026-10-28; session 8d's (qqqqqq)): a grip's drag starts only once the pointer has moved
+    more than the click slop (3 px) from the press, so a real click on the grip, whose hand moves 1 to 3 px, leaves the
+    distance as it was and picks the line under the grip (decision 71); 6 px drags it. Before the fix every move while
+    a grip was held went to the grip, so the 2 px changed the distance before the click picked."""
+    none = Qt.KeyboardModifier.NoModifier
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_line((-30.0, 2.5), (30.0, 2.5))  # L1
+    ed.sketch.add_line((-30.0, -7.5), (30.0, -7.5))  # L2: where L1's offset 10 mm down lies
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    key(qtbot, window, Qt.Key.Key_O)
+    QApplication.instance().processEvents()
+    click(qtbot, canvas, at(canvas, session, 12.5, 2.5))  # L1
+    move_to(canvas, at(canvas, session, 12.5, -20))  # the cursor below: the offset goes down
+    settle(qtbot, canvas, 3)
+    type_text(qtbot, "10")
+    move_to(canvas, at(canvas, session, -45, -30))
+    settle(qtbot, canvas, 3)
+    centre = painter(window).grip_rects["distance"].center().toPoint()
+    nudge = centre + QPoint(0, 2)  # a hand's 2 px down, within the click slop
+    move_to(canvas, centre)
+    qtbot.mousePress(canvas, LEFT, none, centre)
+    move_to(canvas, nudge, LEFT)
+    assert ed.tool.distance == 10.0, f"2 px with the grip held moved the distance to {ed.tool.distance}"
+    qtbot.mouseRelease(canvas, LEFT, none, nudge)
+    settle(qtbot, canvas)
+    assert ed.tool.chain_id == "L2" and ed.tool.distance == 10.0, (ed.tool.chain_id, ed.tool.distance)  # a click: it picked the line under the grip
+    move_to(canvas, at(canvas, session, -45, -30))
+    settle(qtbot, canvas, 3)
+    centre = painter(window).grip_rects["distance"].center().toPoint()  # now on L2's offset, 10 mm below it
+    mm = 100.0 / (at(canvas, session, 50.0, 0.0).x() - at(canvas, session, -50.0, 0.0).x())  # millimetres per pixel
+    move_to(canvas, centre)
+    qtbot.mousePress(canvas, LEFT, none, centre)
+    move_to(canvas, centre + QPoint(0, 6), LEFT)  # 6 px: past the click slop, the grip's drag
+    qtbot.mouseRelease(canvas, LEFT, none, centre + QPoint(0, 6))
+    settle(qtbot, canvas)
+    assert ed.tool.chain_id == "L2" and abs(ed.tool.distance - (10.0 + 6 * mm)) <= 1.5 * mm, (ed.tool.distance, mm)
+    qtbot.mouseClick(offset_dialog(window).cancel_button, LEFT)
+    settle(qtbot, canvas)

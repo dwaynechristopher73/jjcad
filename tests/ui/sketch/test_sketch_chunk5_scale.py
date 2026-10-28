@@ -121,6 +121,57 @@ def test_a_click_on_the_factor_grip_over_another_curve_adds_that_curve_to_the_en
     settle(qtbot, canvas)
 
 
+def test_a_press_on_the_factor_grip_moved_2_px_is_a_click_that_picks_and_6_px_drags_the_factor(window, canvas, session, qtbot):
+    """Decision 83 (Dwayne, 2026-10-28; session 8d's (qqqqqq)): Scale's grip drags only once the pointer has moved
+    more than the click slop (3 px) from the press. The square scaled by 2 about its corner, its grip on the far
+    corner's image (10, 20) where a fifth line crosses: 6 px along X drags the factor; typed back to 2, a press with
+    2 px of movement leaves the factor at 2 and adds the line under the grip (decision 71). Before the fix every move
+    while the grip was held went to the grip."""
+    none = Qt.KeyboardModifier.NoModifier
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, CORNER[0], CORNER[1], SIDE, SIDE)  # L1 to L4
+    ed.sketch.add_line((4.0, 26.0), (16.0, 14.0))  # L5, across (10, 20), the far corner scaled by 2
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(modify_button(window, "sketch.scale"), LEFT)
+    QApplication.instance().processEvents()
+    dialog = dialogs(window).active_widget
+    for m in mids(SIDE):
+        click(qtbot, canvas, at(canvas, session, *m))
+    qtbot.mouseClick(dialog.point, LEFT)
+    click(qtbot, canvas, at(canvas, session, *CORNER))
+
+    def factor_typed(text: str):
+        qtbot.mouseClick(dialog.factor, LEFT)
+        dialog.factor.selectAll()
+        type_text(qtbot, text)
+        qtbot.mouseClick(dialog.entities, LEFT)  # the Entities selector active again
+        move_to(canvas, at(canvas, session, -60.0, 40.0))
+        settle(qtbot, canvas, 3)
+        return painter(window).grip_rects["factor"].center().toPoint()
+
+    centre = factor_typed("2")
+    mm = 100.0 / (at(canvas, session, 50.0, 0.0).x() - at(canvas, session, -50.0, 0.0).x())  # millimetres per pixel
+    move_to(canvas, centre)
+    qtbot.mousePress(canvas, LEFT, none, centre)
+    move_to(canvas, centre + QPoint(6, 0), LEFT)  # 6 px: past the click slop, the grip's drag
+    qtbot.mouseRelease(canvas, LEFT, none, centre + QPoint(6, 0))
+    settle(qtbot, canvas)
+    expected = 2.0 + 6 * mm * math.cos(math.pi / 4) / math.dist(CORNER, (-10.0, 0.0))  # the 6 px along the ray from the corner
+    assert abs(ed.tool.factor - expected) <= 0.01 and sorted(ed.tool.entities) == ["L1", "L2", "L3", "L4"], (ed.tool.factor, expected)
+    centre = factor_typed("2")
+    nudge = centre + QPoint(2, 0)  # a hand's 2 px, within the click slop
+    move_to(canvas, centre)
+    qtbot.mousePress(canvas, LEFT, none, centre)
+    move_to(canvas, nudge, LEFT)
+    assert ed.tool.factor == 2.0, f"2 px with the grip held moved the factor to {ed.tool.factor}"
+    qtbot.mouseRelease(canvas, LEFT, none, nudge)
+    settle(qtbot, canvas)
+    assert "L5" in ed.tool.entities and ed.tool.factor == 2.0, (ed.tool.entities, ed.tool.factor)  # a click: it added the line under the grip
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)
+
+
 def test_a_half_millimetre_circle_and_arc_beside_a_6_m_line_are_drawn_round(window, canvas, session, qtbot):
     """Decision 77(b) (Dwayne, 2026-10-27; the explore pass's row 4, found after a Scale by 1,000,000): a small circle
     and arc draw round whatever else is in the sketch. A 0.5 mm circle and a quarter arc of 0.25 mm radius beside a

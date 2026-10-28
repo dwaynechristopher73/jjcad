@@ -161,3 +161,30 @@ def test_rotate_a_slot_30_degrees_by_a_drag_of_the_ring_by_real_input_turns_it_a
         turned_point = (hub_mm[0] + x * math.cos(a) - y * math.sin(a), hub_mm[1] + x * math.sin(a) + y * math.cos(a))
         assert has_colour_near(image, ratio, at(canvas, session, *turned_point), is_sketch_blue, 1), f"the slot is not drawn at {turned_point}"
     assert not has_colour_near(image, ratio, at(canvas, session, 25.0, -5.0), is_sketch_blue, 1), "the slot is still drawn where it was"
+
+
+def test_a_press_on_the_x_arrow_moved_2_px_leaves_the_move_and_6_px_drags_it(window, canvas, session, qtbot):
+    """Decision 83 (Dwayne, 2026-10-28; session 8d's (qqqqqq)): the manipulator's grips drag only once the pointer has
+    moved more than the click slop (3 px) from the press; a press on the X arrow's tip with a hand's 2 px of movement
+    is a click and moves nothing, 6 px drags the tip. Before the fix every move while a grip was held went to it."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, *RECT)
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    key(qtbot, window, Qt.Key.Key_M)
+    for m in side_mids(*RECT):
+        click(qtbot, canvas, at(canvas, session, *m))
+    settle(qtbot, canvas, 3)
+    x_grip = painter(window).grip_rects["x"].center().toPoint()
+    nudge = x_grip + QPoint(2, 0)  # a hand's 2 px, within the click slop
+    move_to(canvas, x_grip)
+    qtbot.mousePress(canvas, LEFT, NONE, x_grip)
+    move_to(canvas, nudge, LEFT)
+    assert ed.tool.dx == 0.0, f"2 px with the X arrow held moved it {ed.tool.dx} mm"
+    qtbot.mouseRelease(canvas, LEFT, NONE, nudge)
+    settle(qtbot, canvas, 3)
+    assert ed.tool.dx == 0.0 and sorted(ed.tool.objects) == ["L1", "L2", "L3", "L4"], (ed.tool.dx, ed.tool.objects)
+    mm = 100.0 / (at(canvas, session, 50.0, 0.0).x() - at(canvas, session, -50.0, 0.0).x())  # millimetres per pixel
+    press_drag(qtbot, canvas, x_grip, [x_grip + QPoint(6, 0)])  # 6 px: past the click slop, the grip's drag
+    assert abs(ed.tool.dx - 6 * mm) <= 1.5 * mm, (ed.tool.dx, mm)
+    key(qtbot, window, Qt.Key.Key_Escape)
