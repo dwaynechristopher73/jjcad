@@ -210,9 +210,12 @@ def refusal(sketch: Sketch, kind: str, ids, params: dict[str, Any]) -> str:
         return "Every copy is unticked: a pattern needs at least one copy"
     points = copied_points(sketch, objects)
     if copies * points > MAX_COPIED_POINTS:
+        from jjcad.core.sketch.describe import describe_entities
+
         allowed = max(1, MAX_COPIED_POINTS // max(1, points))
-        return (f"A pattern of {copies} copies of {points} point{'s' if points != 1 else ''} would add {copies * points} copied points; "
-                f"JJ CAD allows about {MAX_COPIED_POINTS}, so at most {allowed} cop{'ies' if allowed != 1 else 'y'} of this seed")
+        what = describe_entities(sketch, objects, objects) if len(objects) == 1 else f"these {len(objects)} objects"  # the picked geometry (decision 77(d))
+        return (f"A pattern of {copies} copies of {what} would add {copies * points} copied points; "
+                f"JJ CAD allows about {MAX_COPIED_POINTS}, so at most {allowed} cop{'ies' if allowed != 1 else 'y'} of {what}")
     return ""
 
 

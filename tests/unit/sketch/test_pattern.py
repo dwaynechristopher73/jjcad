@@ -246,16 +246,18 @@ def test_the_dialogs_open_with_the_decided_values():
     assert c["spacing"] == "full" and c["quantity"] == 3 and c["angle"] == pytest.approx(math.radians(90.0)) and c["center"] is None  # U60; the centre is picked
 
 
-def test_a_pattern_over_the_point_cap_is_refused_naming_the_copies_and_points_asked_for_and_allowed():
+def test_a_pattern_over_the_point_cap_is_refused_naming_the_picked_geometry_and_the_copies_asked_for_and_allowed():
+    """Departure 43's cap; decision 77(d) (the explore pass's row 8): the refusal names the picked geometry ("this
+    circle", "these 4 objects"), not the points it counts ("1 point" read as if a point had been picked)."""
     editor, session = make(circle_sketch())
     assert not editor.pattern("rectangular", ["C1"], rect(29, 28))
-    assert editor.message == f"A pattern of 811 copies of 1 point would add 811 copied points; JJ CAD allows about {MAX_COPIED_POINTS}, so at most 800 copies of this seed"
+    assert editor.message == f"A pattern of 811 copies of this circle would add 811 copied points; JJ CAD allows about {MAX_COPIED_POINTS}, so at most 800 copies of this circle"
     assert not session.pushed and not [c for c in editor.sketch.constraints.values() if c.type == "pattern"]
     editor2, _s2 = make(Sketch())
     rectangle(editor2.sketch, 0.0, 0.0, 8.0, 6.0)
     editor2.commit("Test geometry")  # a refused pattern reverts the working copy to the committed sketch
     assert not editor2.pattern("rectangular", ["L1", "L2", "L3", "L4"], rect(11, 10))
-    assert editor2.message.startswith("A pattern of 109 copies of 8 points would add 872 copied points") and editor2.message.endswith("at most 100 copies of this seed")
+    assert editor2.message.startswith("A pattern of 109 copies of these 4 objects would add 872 copied points") and editor2.message.endswith("at most 100 copies of these 4 objects")
     assert not editor2.pattern("circular", ["L1"], circ(1)) and editor2.message == "A circular pattern needs a Quantity of 2 or more"
 
 

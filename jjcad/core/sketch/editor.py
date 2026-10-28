@@ -530,21 +530,28 @@ class SketchEditor:
 
     def break_at(self, entity_ids: Sequence[str]) -> bool:
         """Break (reference 6.4): each curve is split where other curves cross it as drawn (decision 7); a curve
-        crossing nothing is refused (U20). One commit for the set."""
+        crossing nothing is refused (U20). One commit for the set. The message names the dimensions, offset links and
+        patterns the split removed, as Trim's does (departure 41, decision 77(e))."""
         from jjcad.core.sketch import modify
         from jjcad.core.sketch.geometry2d import CrossingCache
 
         def change(sketch: Sketch) -> str:
+            before = Sketch.from_params(sketch.to_params())
             cache = CrossingCache(sketch)  # every curve's breaks are read before any is split
             points = {eid: modify.break_points(sketch, cache, eid) for eid in entity_ids}
             what = describe_entities(sketch, list(entity_ids), list(entity_ids))
             pieces = 0
+            removed: list[str] = []
             for eid in entity_ids:
                 if not points[eid]:
                     noun = describe_entities(sketch, [eid], [eid])
                     raise SketchError(f"{noun[0].upper()}{noun[1:]} crosses no other curve, so there is nowhere to break it")
-                pieces += len(sketch.split_entity(eid, points[eid]).pieces)
-            return f"Broke {what} into {pieces} pieces"
+                result = sketch.split_entity(eid, points[eid])
+                pieces += len(result.pieces)
+                removed += result.removed
+            gone = self._removed_words(before, removed)
+            text = f"Broke {what} into {pieces} pieces"
+            return f"{text}; removed {gone}" if gone else text
 
         return self._modify("Break", change)
 

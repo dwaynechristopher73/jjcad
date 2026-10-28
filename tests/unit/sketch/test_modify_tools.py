@@ -10,8 +10,10 @@ from __future__ import annotations
 import pytest
 
 from jjcad.core.sketch import Sketch
+from jjcad.core.sketch.pattern import members
 from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_constraints import make
+from tests.unit.sketch.test_pattern import circle_sketch, rect, the_pattern
 
 
 def refs_of(sketch: Sketch, type_: str) -> list[list[str]]:
@@ -107,6 +109,25 @@ def test_break_splits_a_curve_at_every_crossing_and_refuses_a_curve_that_crosses
     assert len([e for e in editor.sketch.entities.values() if e.type == "line"]) == 3 + 3
     assert not editor.break_at(["L3"])
     assert editor.message == "This line crosses no other curve, so there is nowhere to break it" and len(session.pushed) == 2
+
+
+def test_break_names_the_pattern_and_the_dimension_the_split_removed_as_trim_does():
+    """Decision 77(e) (departure 41; the explore pass's row 6): Break's message names the dimensions, offset links and
+    patterns the split removed, as Trim's does. A pattern copy broken takes its pattern with it (the split rule,
+    ``core.sketch.modify``'s module note: a composite on the whole curve goes), and a line broken loses the dimension
+    of its own length."""
+    editor, session = make(circle_sketch())  # C1, radius 4 at (10, 5)
+    assert editor.pattern("rectangular", ["C1"], rect(3, 1)), editor.message  # copies at (30, 5) and (50, 5)
+    copy = members(the_pattern(editor.sketch))[1][0][1][0]
+    editor.sketch.add_line((30.0, -10.0), (30.0, 20.0))  # through the first copy
+    editor.commit("Test geometry")
+    assert editor.break_at([copy])
+    assert not [c for c in editor.sketch.constraints.values() if c.type == "pattern"]
+    assert editor.message == "Broke this circle into 2 pieces; removed the Pattern constraint (rectangular) tying 2 copies to the first circle", editor.message
+    editor, session = make(crossed_line())  # L1 with d1 (100 mm), crossed by L2 and L3
+    assert editor.break_at(["L1"])
+    assert editor.message == "Broke this line into 3 pieces; removed d1 (100 mm)", editor.message
+    assert not editor.sketch.dimensions and len(session.pushed) == 1
 
 
 def test_deleting_a_member_of_an_offset_or_pattern_group_removes_the_group_and_a_mirror_copy_only_its_own_symmetry():
