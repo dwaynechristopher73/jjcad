@@ -5,7 +5,9 @@ Factor field, never the real pointer; the verdicts from screen grabs. The model 
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+import math
+
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QFormLayout
 
 from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy
@@ -117,3 +119,45 @@ def test_a_click_on_the_factor_grip_over_another_curve_adds_that_curve_to_the_en
     assert has_colour_near(image, ratio, at(canvas, session, 13.0, 17.0), is_accent, 1), "the line under the grip is not drawn selected"
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas)
+
+
+def test_a_half_millimetre_circle_and_arc_beside_a_6_m_line_are_drawn_round(window, canvas, session, qtbot):
+    """Decision 77(b) (Dwayne, 2026-10-27; the explore pass's row 4, found after a Scale by 1,000,000): a small circle
+    and arc draw round whatever else is in the sketch. A 0.5 mm circle and a quarter arc of 0.25 mm radius beside a
+    6 m line, zoomed in to about 240 px per mm: each rim is drawn between its quadrant points, and nothing is drawn on
+    the chords a diamond (the circle's four) or a single segment (the arc's) would draw. Before the fix the sketch's
+    curves were meshed as one compound at a deflection taken from the 6 m line, with BRepMesh's shortest segment a
+    tenth of it (2.4 mm), so the circle drew as a diamond and the arc as its chord."""
+    r, arc_centre = 0.25, (0.6, 0.0)
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_line((100.0, -3000.0), (100.0, 3000.0))  # the 6 m line, far outside the zoomed view
+    ed.sketch.add_circle((0.0, 0.0), r)
+    ed.sketch.add_arc(arc_centre, r, 0.0, math.pi / 2)
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    ratio = canvas.devicePixelRatioF()
+    middle, one_mm = at(canvas, session, 0.3, 0.0), at(canvas, session, 1.3, 0.0)
+    canvas.scene.zoom_at(round(middle.x() * ratio), round(middle.y() * ratio), 240.0 / max(1, one_mm.x() - middle.x()))
+    move_to(canvas, QPoint(5, 5))
+    settle(qtbot, canvas, 3)
+    scale = at(canvas, session, 1.3, 0.0).x() - at(canvas, session, 0.3, 0.0).x()
+    print(f"zoomed to {scale} px per mm")
+    assert 200 <= scale <= 280, scale
+
+    def on(centre, angle, k=1.0):
+        return at(canvas, session, centre[0] + k * r * math.cos(angle), centre[1] + k * r * math.sin(angle))
+
+    rim = [on((0.0, 0.0), math.radians(a)) for a in range(0, 360, 15) if a % 90]  # 20 points between the quadrant points
+    rim += [on(arc_centre, math.radians(a)) for a in (15, 30, 45, 60, 75)]
+    chords = []
+    for q in range(4):  # the diamond's four chords between the circle's quadrant points, and the arc's one chord
+        a, b = on((0.0, 0.0), q * math.pi / 2), on((0.0, 0.0), (q + 1) * math.pi / 2)
+        chords += [QPoint(round(a.x() + (b.x() - a.x()) * t), round(a.y() + (b.y() - a.y()) * t)) for t in (0.3, 0.5, 0.7)]
+    a, b = on(arc_centre, 0.0), on(arc_centre, math.pi / 2)
+    chords += [QPoint(round(a.x() + (b.x() - a.x()) * t), round(a.y() + (b.y() - a.y()) * t)) for t in (0.3, 0.5, 0.7)]
+    assert all(5 <= p.x() < canvas.width() - 5 and 5 <= p.y() < canvas.height() - 5 for p in rim + chords), "the zoomed shapes are off the canvas"
+    image, ratio = grab_canvas(window, canvas)
+    missing = [i for i, p in enumerate(rim) if not has_colour_near(image, ratio, p, is_sketch_blue, 1)]
+    assert not missing, f"{len(missing)} of the {len(rim)} rim points are not drawn (the circle drawn as a polygon): {missing}"
+    on_chords = [i for i, p in enumerate(chords) if has_colour_near(image, ratio, p, is_sketch_blue, 1)]
+    assert not on_chords, f"{len(on_chords)} of the {len(chords)} chord points are drawn (a diamond or a straight arc): {on_chords}"

@@ -81,9 +81,10 @@ from OCP.Graphic3d import (
 from OCP.Image import Image_AlienPixMap
 from OCP.OpenGl import OpenGl_Context, OpenGl_FrameBuffer, OpenGl_GraphicDriver
 from OCP.Poly import Poly_Triangulation
-from OCP.Prs3d import Prs3d_LineAspect, Prs3d_PointAspect, Prs3d_TypeOfHighlight
+from OCP.Prs3d import Prs3d_Drawer, Prs3d_LineAspect, Prs3d_PointAspect, Prs3d_TypeOfHighlight
 from OCP.Quantity import Quantity_Color, Quantity_TOC_sRGB
 from OCP.SelectMgr import SelectMgr_EntityOwner
+from OCP.StdPrs import StdPrs_ToolTriangulatedShape
 from OCP.StdSelect import StdSelect_BRepOwner
 from OCP.TCollection import TCollection_AsciiString
 from OCP.TColStd import TColStd_IndexedDataMapOfStringString
@@ -165,6 +166,19 @@ def _compound(shapes) -> TopoDS_Compound:
     for shape in shapes:
         builder.Add(compound, shape)
     return compound
+
+
+_MESH_DRAWER = Prs3d_Drawer()  # OCCT's defaults, as an AIS_Shape's: a deflection of 0.1 % relative to the shape's size, 20 degrees
+
+
+def _mesh_each(shapes) -> None:
+    """Mesh each sketch shape at its own size before the shapes go into one compound (decision 77(b)). OCCT meshes a
+    compound whole at a deflection taken from its largest side and BRepMesh drops segments shorter than a tenth of
+    that, so a 0.5 mm circle beside a 6 m line drew as a diamond (4 segments; 36 alone) and a small fillet arc as a
+    chord. A shape already meshed that finely is left as it is, and the compound's own meshing keeps these finer
+    meshes (measured: the circle draws round with the compound's auto-triangulation on)."""
+    for shape in shapes:
+        StdPrs_ToolTriangulatedShape.Tessellate_s(shape, _MESH_DRAWER)
 
 
 def _matte_material() -> Graphic3d_MaterialAspect:
@@ -477,6 +491,7 @@ class Scene:
             if style not in SKETCH_STYLES:
                 raise ValueError(f"Unknown sketch style {style!r}")
             rgb, dashed, width = SKETCH_STYLES[style]
+            _mesh_each(shapes)
             compound = _compound(shapes)
             ais = entry["styles"].get(style)
             if ais is None:
@@ -518,6 +533,7 @@ class Scene:
                     self.context.Remove(ais, False)
                     del entry["fill"][key]
                 continue
+            _mesh_each(shapes_)
             compound = _compound(shapes_)
             if ais is None:
                 ais = AIS_Shape(compound)
