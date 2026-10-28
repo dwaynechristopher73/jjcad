@@ -213,6 +213,29 @@ def test_a_corner_whose_moved_ends_a_mirror_symmetry_holds_is_filleted_and_the_m
     assert editor.message == "Filleted the first line and the second line with a 3 mm radius; removed the Symmetry constraints mirroring them about the fifth line", editor.message
 
 
+def test_a_point_symmetric_on_a_moved_corner_end_goes_with_the_fillet_named_and_the_cut_line_keeps_its_direction():
+    """Decision 88 (U76 widened; session 8e's open point (vvvvvv)): a point Symmetric the user put on a single corner
+    end held that end after the fillet had moved it along the line (L1's end to (35, 0)): the pair's middle sat at
+    (47.5, 0) against the line of symmetry at x = 50, and the solve met it by moving all the free geometry, L1 turned
+    1.7 degrees (its end at (35.17, 1.07)), the line of symmetry and the partner moved too. A fillet trims a line back
+    along itself and never turns it, so that Symmetric goes with the corner's Coincident, as Mirror's does (decision
+    78), and the message names it (departure 41)."""
+    s = corner(90.0)  # L1 along X to (40, 0), L2 up from there, joined
+    s.add_line((50.0, -20.0), (50.0, 40.0))  # L3, a free vertical line: the line of symmetry
+    s.add_line((60.0, 0.0), (80.0, 0.0))  # L4, its start the mirror of L1's end about L3
+    s.add_constraint("symmetric", ["L1.end", "L4.start", "L3"])
+    editor, session = make(s)
+    assert editor.fillet(("L1", (30, 0)), ("L2", (40, 20)), 5.0), editor.message
+    sk = editor.sketch
+    l1 = sk.entities["L1"]
+    assert math.dist(l1.start, (0.0, 0.0)) < 1e-6 and math.dist(l1.end, (35.0, 0.0)) < 1e-6, f"the cut line turned: {l1.start} to {l1.end}"
+    assert math.dist(sk.entities["L4"].start, (60.0, 0.0)) < 1e-6 and math.dist(sk.entities["L3"].start, (50.0, -20.0)) < 1e-6  # nothing else moved
+    assert not any(c.type == "symmetric" for c in sk.constraints.values())
+    assert editor.report.status == "ok" and editor.report.redundant == [] and len(session.pushed) == 1
+    assert editor.message == ("Filleted the first line and the second line with a 5 mm radius; removed the Symmetry constraint mirroring "
+                              "the first line's end and the fourth line's start about the third line"), editor.message
+
+
 def curve_gap(entity, xy) -> float:
     """The distance from ``xy`` to a curve entity (OCCT's projection)."""
     from OCP.Geom2dAPI import Geom2dAPI_ProjectPointOnCurve

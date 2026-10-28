@@ -575,13 +575,17 @@ class SketchEditor:
             text = f"Filleted {describe_entities(before, picked, picked)} with a {self._length(radius)} radius"
             remeasured = [f"{describe_constraints(before, [did], picked, self._length)} now measures {describe_entities(before, [curve], picked)} shortened"
                           for did, curve in result.remeasured]
-            symmetries = [i for i in result.removed if i in before.constraints and before.constraints[i].type == "symmetric"]
+            removed = [i for i in result.removed if i in before.constraints and before.constraints[i].type == "symmetric"]
+            points = [i for i in removed if any(before.is_point_ref(r) for r in before.constraints[i].refs[:2])]
+            symmetries = [i for i in removed if i not in points]
             dropped = []
             if symmetries:  # decision 78 (U76): a Symmetry held a moved end (Mirror's holds the whole curve), named by the picks
                 curves = list(dict.fromkeys(before.entity_of(r) for i in symmetries for r in before.constraints[i].refs[:2] if before.entity_of(r) in picked))
                 lines = list(dict.fromkeys(before.constraints[i].refs[2] for i in symmetries))
                 whom = "them" if len(curves) == 2 else describe_entities(before, curves, picked)
                 dropped = [f"removed the Symmetry constraint{'s' if len(symmetries) != 1 else ''} mirroring {whom} about {describe_entities(before, lines, picked)}"]
+            if points:  # decision 88 (U76): a point Symmetric held one moved corner end by itself, named with both its points
+                dropped.append(f"removed {describe_constraints(before, points, picked, self._length)}")
             return "; ".join([text, *remeasured, *dropped])
 
         return self._modify("Fillet", change)

@@ -724,8 +724,9 @@ def fillet_entities(sketch: Sketch, id1: str, pick1: tuple[float, float], id2: s
     moved_curves = {sketch.entity_of(j) for j in moved}
     for cid, c in list(sketch.constraints.items()):  # the corner's coincidents at the moved ends would pull them back
         held = c.type == "coincident" and any(r in moved for r in c.refs)
-        # so would a Symmetry on the whole cut curve (Mirror's, which holds both its ends; decision 78, U76)
-        held = held or (c.type == "symmetric" and any(r in moved_curves for r in c.refs[:2]))
+        # so would a Symmetry on the whole cut curve (Mirror's, which holds both its ends; decision 78, U76), and a point
+        # Symmetric on a moved end, which the solve kept by turning the cut line (a fillet never turns it; decision 88)
+        held = held or (c.type == "symmetric" and any(r in moved_curves or r in moved for r in c.refs[:2]))
         if held:
             del sketch.constraints[cid]
             removed.append(cid)
