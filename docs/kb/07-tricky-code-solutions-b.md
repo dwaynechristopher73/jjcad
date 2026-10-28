@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). The index page of this library is [07-tricky-code-solutions.md](07-tricky-code-solutions.md); the solver and geometry problems are in [07-tricky-code-solutions-a.md](07-tricky-code-solutions-a.md). Related: [09-testing-and-verification.md](09-testing-and-verification.md) (sections 6, 7 and 9), [05-scripts-and-tools.md](05-scripts-and-tools.md) (sections 2.2 and 4), [01-architecture.md](01-architecture.md) sections 11 and 12, [10-glossary.md](10-glossary.md).
 
-How this page is made: hand-written from `git log --stat`, `STATUS.md` and its archives under `docs/status/` (the decisions, the known issues, every red or cancelled run), the spikes in `tools/spikes/`, the tests and the local hands-on reports, read at `phase-2-chunk-5 @ d684d0c` (2026-10-25). Every code line below is copied from the repository with its path and lines, or was written and run in a KB session with its output shown. Every entry is **BUILT** unless its heading says otherwise (B8 is an **OPEN** fault); the proof names the test (with its line), the Actions run or the report that shows it.
+How this page is made: hand-written from `git log --stat`, `STATUS.md` and its archives under `docs/status/` (the decisions, the known issues, every red or cancelled run), the spikes in `tools/spikes/`, the tests and the local hands-on reports, read at `phase-2-chunk-5 @ d57fd1d` (2026-10-28). Every code line below is copied from the repository with its path and lines, or was written and run in a KB session with its output shown. Every entry is **BUILT** unless its heading says otherwise (B8 is an **OPEN** fault); the proof names the test (with its line), the Actions run or the report that shows it.
 
 **Words used on this page.** A *badge* is the small pictogram drawn beside a curve for a constraint (a rule the solver keeps). A *hollow dot* marks a free end. A *value box* is the small field beside the cursor that takes a typed length or angle while a tool runs; the *padlock* beside it shows the typed value is locked. A dimension's text reads *fx:* before its value when the value comes from an expression, and sits in parentheses when the dimension is *driven* (it only reads a measurement). The *Actions run* is the GitHub-hosted Windows test run; the *runner* is its machine, with a software renderer (Mesa llvmpipe) and a screen about 1044 px wide. A *grab* is a screenshot of the window taken by a test. ([10-glossary.md](10-glossary.md) has the rest.)
 
@@ -27,17 +27,19 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
 | B12 | PowerShell quoting, UTF-8, CRLF and commit messages through files | the working rules |
 | B13 | The KB generator dropped the text after an empty block | `tools/kb_gen.py` |
 | B14 | A dataclass in a module loaded from its file | `tools/kb_gen.py`, `tests/unit/test_kb_gen.py` |
-| B15 | Status-bar messages clipped at 1366 px; a label whose minimum width is its text | `jjcad/ui/main_window.py`, `jjcad/ui/elided_label.py` |
+| B15 | Status-bar messages clipped at 1366 px; a label whose minimum width is its text | `jjcad/ui/main_window.py`, `jjcad/ui/elided_label.py`, `jjcad/core/session.py`, `jjcad/plugins/sketch/controller.py` |
 | B16 | Qt dock sizing: a dialog's room, a minimized dock, the dock body | `jjcad/ui/main_window.py` |
 | B17 | Qt test input quirks: double-clicks, combo boxes, menus, dock drags | `tests/ui/` |
 | B18 | The dwell timer re-ran a stale event | `jjcad/plugins/sketch/tools.py` |
 | B19 | OCCT viewer quirks: Ctrl+box toggled, a near-white highlight, menu ticks, the first-body fit | `jjcad/ui/viewer/scene.py`, `widget.py`, `jjcad/api/ui.py` |
-| B20 | The Move/Copy ring's click-through: a press on a grip let go without a drag is a click | `jjcad/plugins/sketch/move_tools.py`, `tools.py` |
+| B20 | Grip clicks and the click slop: a press on a grip let go without a drag is a click | `jjcad/plugins/sketch/tools.py`, `move_tools.py`, `offset_tools.py`, `scale_tools.py` |
 | B21 | `mm_per_pixel` reads whole pixels: the manipulator is 3 to 6 per cent off its nominal size | `jjcad/plugins/sketch/tools.py`, `tests/ui/sketch/test_sketch_chunk5_move.py` |
 | B22 | The Scale grip's anchor: the point farthest from the scale point | `jjcad/plugins/sketch/scale_tools.py` |
 | B23 | The Redraw fault on the runner's Mesa (**OPEN**), and the crash capture that found its own blockers | `.github/workflows/tests.yml`, `jjcad/kernel/step_worker.py` |
 | B24 | The navigation test broken by P20 on the runner's canvas | `tests/ui/sketch/test_sketch_chunk1.py` |
 | B25 | The KB's generated blocks go stale on any edit made after the last `kb_gen` run | `tools/kb_gen.py`, the working rules |
+| B26 | A small circle drawn as a diamond beside a long line: each curved shape meshed alone, the lines not (run 346) | `jjcad/ui/viewer/scene.py`, `tests/ui/sketch/test_sketch_timing.py` |
+| B27 | An unpinned test tool turned a docs-only commit red: pytest 9.2 and `pytest.approx` over nested data (run 329) | `pyproject.toml`, `tests/unit/sketch/test_curve_types.py` |
 
 ---
 
@@ -72,11 +74,11 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
             self.update()  # a decoration animation wants the next frame
 ```
 
-`Scene.attach_external` (`jjcad/ui/viewer/scene.py:253-261`) wraps Qt's current context in an `OpenGl_Context` and gives an `Aspect_NeutralWindow` to `V3d_View.SetWindow`; the driver options `buffersNoSwap`, `useSystemBuffer=False` and `sRGBDisable=True` (`scene.py:215-222`) because Qt owns the swap and its framebuffer is plain RGBA8 (with an sRGB texture format the background showed 5 instead of 40). Every dock has a `DockTitleBar` (`jjcad/ui/main_window.py:140`), which keeps floating docks frameless and routes drag and drop through Qt. The standing rule in `CLAUDE.md` follows from this: anything drawn over the 3D canvas is an ordinary Qt widget, never a native child window (the marking menu, the command search, the value boxes, the rubber band, the overlay).
+`Scene.attach_external` (`jjcad/ui/viewer/scene.py:282-290`) wraps Qt's current context in an `OpenGl_Context` and gives an `Aspect_NeutralWindow` to `V3d_View.SetWindow`; the driver options `buffersNoSwap`, `useSystemBuffer=False` and `sRGBDisable=True` (`scene.py:244-251`) because Qt owns the swap and its framebuffer is plain RGBA8 (with an sRGB texture format the background showed 5 instead of 40). Every dock has a `DockTitleBar` (`jjcad/ui/main_window.py:152`), which keeps floating docks frameless and routes drag and drop through Qt. The standing rule in `CLAUDE.md` follows from this: anything drawn over the 3D canvas is an ordinary Qt widget, never a native child window (the marking menu, the command search, the value boxes, the rubber band, the overlay).
 
 **Proof.** `tests/ui/test_e2e_window.py:114` (dock drags by press, move and release on the title bars; the navigation bar's on-screen pixels compared with its own `grab()`); `tests/ui/test_launch.py:29` (zero Qt warnings at launch); the renderer-tolerant screenshot golden (`tests/ui/imagecompare.py`). Hands-on: Dwayne's third check, `docs/status/phase-1.md` as above.
 
-**Pitfalls.** `render_frame` takes a new canvas size only at the next paint (`scene.py:295-299`): between a resize and that paint, `at()` in a test and the app's own mouse mapping use the old size (the canvas-grab fault, B8, starts here). `QOpenGLWidget` adds one composited blit per frame; the benchmark figures include it. Qt's `TOC_RGB` colours are treated as linear by OCCT and lightened; use `Quantity_TOC_sRGB`.
+**Pitfalls.** `render_frame` takes a new canvas size only at the next paint (`scene.py:324-328`): between a resize and that paint, `at()` in a test and the app's own mouse mapping use the old size (the canvas-grab fault, B8, starts here). `QOpenGLWidget` adds one composited blit per frame; the benchmark figures include it. Qt's `TOC_RGB` colours are treated as linear by OCCT and lightened; use `Quantity_TOC_sRGB`.
 
 ---
 
@@ -103,7 +105,7 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
 
 **Proof.** `tests/ui/test_benchmark.py:78` (`test_benchmark_navigation_frame_rate`, 30 fps on a GPU); `tests/ui/sketch/test_sketch_timing.py:37` (`test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits`, build plus display of 400 edges in two tiers, 15 ms on a GPU and 60 ms on a software renderer, after runs 89 to 91) and `:84` (the dimension paint, 40 ms and 160 ms).
 
-**Pitfalls.** Inside a sketch the overlay always has content (badges), so the rate halves there by design; dimension text adds no new frame cost beyond its paint. A regrid or a redisplay that happens *inside* a painted-frame handler shows one or two frames later: a test settles again before it grabs (B8). `QWidget` already has a `painters` attribute, so the list is `overlay_painters`. The dimension paint test's figure is twice the spike's because it paints through the full layout path; its limit keeps the same headroom rule.
+**Pitfalls.** Inside a sketch the overlay always has content (badges), so the rate halves there by design; dimension text adds no new frame cost beyond its paint. A regrid or a redisplay that happens *inside* a painted-frame handler shows one or two frames later: a test settles again before it grabs (B8). `QWidget` already has a `painters` attribute, so the list is `overlay_painters`. The dimension paint test's figure is twice the spike's because it paints through the full layout path; its limit keeps the same headroom rule. Since decision 77(b) a shape with a curved edge is meshed alone before it joins its style's compound, which the 400-edge figure includes (B26).
 
 ---
 
@@ -158,7 +160,7 @@ class TextEntryGuard(QObject):
         return False
 ```
 
-The command line strip's field also carries `jjcad_undo_when_empty` (`UNDO_WHEN_EMPTY_PROPERTY`, decision 64 of 2026-10-27, Confirm row U74): while it is empty the guard ignores Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z and filters the override out (`event.ignore()`, return True, so the field cannot accept it either), and the window's Undo and Redo take the keys; with text typed they stay the field's (`tests/ui/sketch/test_sketch_chunk5_keyboard.py`, three stubs). A custom editor sets the `jjcad_text_entry` property (`jjcad/ui/value_box.py:32`); the command line's field also carries `jjcad_keeps_keyboard` (`keeps_keyboard`, `shortcuts.py:55-58`), so the tools' value boxes leave the keyboard with it (B4). The Parameters table takes F2 the same way, by accepting that `ShortcutOverride` while it has a current cell and no editor open (F2 is the window's Pan key; `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4)", item 14).
+The command line strip's field also carries `jjcad_undo_when_empty` (`UNDO_WHEN_EMPTY_PROPERTY`, decision 64 of 2026-10-27, Confirm row U74): while it is empty the guard ignores Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z and filters the override out (`event.ignore()`, return True, so the field cannot accept it either), and the window's Undo and Redo take the keys; with text typed they stay the field's (`tests/ui/sketch/test_sketch_chunk5_keyboard.py`, three stubs). A custom editor sets the `jjcad_text_entry` property (`jjcad/ui/value_box.py:32`); the command line's field also carries `jjcad_keeps_keyboard` (`keeps_keyboard`, `shortcuts.py:66-69`), so the tools' value boxes leave the keyboard with it (B4). The Parameters table takes F2 the same way, by accepting that `ShortcutOverride` while it has a current cell and no editor open (F2 is the window's Pan key; `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4)", item 14).
 
 **Proof.** `tests/ui/test_shortcuts.py:208` (`test_text_field_keeps_typing_and_its_own_undo_redo_and_escape`); `tests/ui/sketch/test_sketch_chunk3_value_box.py:247` (tool letters typed into a box stay letters, no tool or search opens); `tests/ui/sketch/test_sketch_chunk4_command_line.py:172` (an `s` in the strip is an `s`, the canvas keeps the tool keys). Hands-on: Phase 1 chunk 5 step 8 (`handson_out/chunk5/REPORT.md`, 2026-10-17, local), `p2c4` step 14.
 
@@ -211,7 +213,7 @@ The dimension box computes its layout on the spot instead of waiting for the pai
 
 **What was tried.** `48f8920` (the dialog), `1134838` (the hook, cleared too late in the dialog's test), `e1d8750` (the clear moved above the over-constraining action; its message does not say so), then chunk 4 item 6 (`ce03892`): the watchdog, the `real_dialog` marker and the Actions timeout.
 
-**Proven solution.** The hook, `jjcad/plugins/sketch/controller.py:63` (`DIALOG_ANSWER: Any = None`) and `:448-456`:
+**Proven solution.** The hook, `jjcad/plugins/sketch/controller.py:63` (`DIALOG_ANSWER: Any = None`) and `:455-463`:
 
 ```python
     def confirm_driven(self) -> bool:
@@ -266,11 +268,15 @@ The watchdog, `tests/ui/watchdog.py:46-64`, polls `QApplication.activeModalWidge
 
 **What was tried.** `3851c05` (the row scrolls), `0796c35` (`JJCAD_TEST_SCREEN`), `b37b07a` (the test geometry), `2f7b755` (compare with the circle actually drawn), `77f42fb` (scroll the button into view), `444f6e3` (the dock body, B16); the rules in [09-testing-and-verification.md](09-testing-and-verification.md) section 6.
 
-**Proven solution.** The panels sit in a horizontal scroll area and Finish Sketch stays outside it, `jjcad/plugins/shell/panels.py:1-10` (the module note) and `:70-75`:
+**Proven solution.** The panels sit in a horizontal scroll area and Finish Sketch stays outside it, `jjcad/plugins/shell/panels.py:1-10` (the module note) and `:70-79` (the row never takes the keyboard since decision 53: a scroll area takes click focus by default):
 
 ```python
         self.scroll = QScrollArea(self)
         self.scroll.setObjectName("panel_scroll")
+        # a click on a toolbar button never takes the keyboard: a scroll area takes click focus by default, so the
+        # row held it after every button click and Qt passed it on to the command line strip when the tool started
+        # (Dwayne's finding F2, decision 53); the wheel still scrolls the row
+        self.scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
@@ -293,7 +299,7 @@ def simulated_test_screen():
 
 A test that reads a toolbar button's pixels scrolls it into view first with real clicks on the scroll bar (`tests/ui/sketch/test_sketch_chunk2_constraints.py:49-63`, `constraint_button`). The rule since run 152: the whole UI suite is run at `JJCAD_TEST_SCREEN=1024x728` before any commit that changes a menu, dock, panel or toolbar, and every new UI test is run there before its commit.
 
-**Proof.** `tests/ui/sketch/test_toolbar_overflow.py:30` (`test_sketch_tab_row_scrolls_on_a_1024_screen_and_finish_stays_on_screen`, real clicks on the scroll bar, verdicts from the screen); `tests/ui/sketch/test_sketch_window_fits_screen.py:78`, `:128`, `:156` (the window and the status bar on screen at both sizes); `tests/ui/test_status_bar.py:23`. Runs 147, 153 and 39145837657 green after the fixes.
+**Proof.** `tests/ui/sketch/test_toolbar_overflow.py:30` (`test_sketch_tab_row_scrolls_on_a_1024_screen_and_finish_stays_on_screen`, real clicks on the scroll bar, verdicts from the screen); `tests/ui/sketch/test_sketch_window_fits_screen.py:78`, `:133`, `:161` (the window and the status bar on screen at both sizes); `tests/ui/test_status_bar.py:23`. Runs 147, 153 and 39145837657 green after the fixes.
 
 **Pitfalls.** Compare a result with the clicked coordinates, not the nominal ones. Pixel samples at whole-millimetre positions land on the adaptive grid's lines (5 mm apart at the test zoom): sample at 2.5 mm offsets or take the median over a 1 mm lattice. The simulated screen is clamped to the real one, never larger (the native window manager clamps oversized windows and Qt warns). A row that scrolls hides a button from a test that does not scroll. The toolbar rebuilds its rows on a mode change, so re-fetch its buttons afterwards.
 
@@ -349,7 +355,7 @@ Every figure is printed in the pytest output and appended to a file under `test-
 
 **Problem.** Three screen-grab tests have each failed once or twice reading no sketch blue where the geometry should be, and passed alone and in reruns: `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py:69` (`test_one_line_by_cursor_zone_...`) and `tests/ui/sketch/test_sketch_chunk4_arcs.py:127` (`test_center_point_arc_sweep_follows_the_cursor_both_ways`) in session 4's baseline run, and `test_sketch_chunk4_arcs.py:219` (`test_the_parameters_table_takes_a_sweep_as_an_angle`) in session 4c. Dwayne made the three one open fault under the stop rule (2026-10-22): the root cause is not found.
 
-**Why it is tricky.** The OCCT view takes a new canvas size only at the next paint (`jjcad/ui/viewer/scene.py:295-299`), so between a canvas resize and the next painted frame `at()` and the app's own mouse mapping both use the old size, and screen positions move by half the size change once painted; every sketch test's canvas is resized twice on entering a sketch and again when a dock opens. `grab_canvas` grabs by window handle, so a window lying over the canvas does not show in it (measured: a red tool-tip window over the centre left the grab's pixel unchanged).
+**Why it is tricky.** The OCCT view takes a new canvas size only at the next paint (`jjcad/ui/viewer/scene.py:324-328`), so between a canvas resize and the next painted frame `at()` and the app's own mouse mapping both use the old size, and screen positions move by half the size change once painted; every sketch test's canvas is resized twice on entering a sketch and again when a dock opens. `grab_canvas` grabs by window handle, so a window lying over the canvas does not show in it (measured: a red tool-tip window over the centre left the grab's pixel unchanged).
 
 **What was tried** (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4c)" and "(session 4d)"). The three tests 12 times each under CPU load with every grab compared to one 500 ms later (no grab differed); 12 more each logging every `at()`, mouse event and grab made while the view size was stale (none); 25 more each with a per-test trace; 30 fresh processes running the zone test first under load; 5 UI-suite and 4 full runs with the trace: no failure. Ruled out: a stale grab, a stale view size at the moments measured, a covering window for the grab, a camera animation, a second monitor. The dwell lead (run 181's mechanism) ruled out in session 4d: none of the three tests ever rests the cursor on a snap candidate, so the dwell never starts in them (15 runs under four stubs). The tools are kept in `tools/spikes/canvas_grab/` ([05-scripts-and-tools.md](05-scripts-and-tools.md) section 4): `trace_diag.py`, `grab_diag.py`, `stale_diag.py`, `rep_canvas_grab.py`, `burn.py`.
 
@@ -435,7 +441,7 @@ def why_not_seen(canvas, target: QPoint, moved_to: QPoint | None, what: str = ""
 
 **What was tried.** Three runs to settle `p2c1` (`c352064`; `docs/status/phase-2-chunk-1.md`, "Chunk 1", "Automated hands-on check"), four for `p2c3`, three for the session 4e `p2c4` and the fix 8 rerun (`b5776d3`: a before-pause shot taken before the app had caught up was a false pass).
 
-**Proven solution.** `tools/handson/driver.py:89-99` and `:406-412`:
+**Proven solution.** `tools/handson/driver.py:207-217` and `:535-541`:
 
 ```python
 def ocr_best(image: Image.Image, expected: str, scales=(2, 3, 4), threshold: float = 0.7) -> str:
@@ -465,7 +471,7 @@ A double-click is `pyautogui.click(clicks=2, interval=0.12)` (`tools/handson/p2c
 
 **Proof.** The reports on this PC (local, not in git), by path and run date: `handson_out/p2c1/REPORT.md` 2026-10-17 (10 PASS, 0 FAIL, 8 NEEDS-HUMAN), `handson_out/p2c2/REPORT.md` 2026-10-18, `handson_out/p2c3/REPORT.md` 2026-10-18, `handson_out/p2c4/REPORT.md` 2026-10-22 (17 PASS, 0 FAIL, 22 NEEDS-HUMAN); the totals `STATUS.md` records where a local file differs ([09-testing-and-verification.md](09-testing-and-verification.md) section 9.1). The step 4 rerun of fix 8: PASS, and FAIL with the dwell defect stubbed back.
 
-**Pitfalls.** A right click lands on whatever is under the pointer, so the script zooms out until the corner it right-clicks is empty canvas. A badge or a line end under a label is picked before the text, so a double-click aimed at a label may select that instead (`p2c3` step 10 tries the next plain label). The `handson` extra in `pyproject.toml` does not declare `numpy` or `Pillow` ([05-scripts-and-tools.md](05-scripts-and-tools.md) section 2.2). pyautogui's fail-safe stays on: the mouse in the top-left corner aborts. **Input can leave the app** (session 8: in the rebuilt `p2c5`'s first run, step 19's clicks and keys reached Windows Settings and opened its Rename your PC dialog; nothing was renamed): `driver.guard_input(pid)`, switched on by `p2c5` once JJ CAD is in front, makes every pyautogui click, drag, scroll and key first check that the app's process owns the window in front and, for a pointer action, the window under the point, and raises `OutsideApp` (a `FailSafeException`, so every script's handler stops the whole run) naming the window it found instead.
+**Pitfalls.** A right click lands on whatever is under the pointer, so the script zooms out until the corner it right-clicks is empty canvas. A badge or a line end under a label is picked before the text, so a double-click aimed at a label may select that instead (`p2c3` step 10 tries the next plain label). The `handson` extra in `pyproject.toml` does not declare `numpy` or `Pillow` ([05-scripts-and-tools.md](05-scripts-and-tools.md) section 2.2). pyautogui's fail-safe stays on: the mouse in the top-left corner aborts. **Input can leave the app** (session 8: in the rebuilt `p2c5`'s first run, step 19's clicks and keys reached Windows Settings and opened its Rename your PC dialog; nothing was renamed): `driver.guard_input(pid)`, switched on by `p2c5` once JJ CAD is in front, makes every pyautogui click, drag, scroll and key first check that the app's process owns the window in front and, for a pointer action, the window under the point, and raises `OutsideApp` (a `FailSafeException`, so every script's handler stops the whole run) naming the window it found instead. A new document keeps the camera of the one before it (backlog P28), so a step that zooms a fixed number of wheel notches after Ctrl+N lands at a different scale each time: `p2c5`'s step 19 put a click at (820, 767), off the canvas, until it zoomed to step 0's scale (`a8e083e`, session 8b).
 
 ---
 
@@ -593,7 +599,7 @@ def kb_gen():
 
 The shortening rule, shared with the command line's prompt, `jjcad/ui/elided_label.py:22-36` (`shorten`: whole, else the first sentence, else cut at a word with an ellipsis, never mid-word); `ElidedLabel` keeps its whole text, draws it shortened to its width with the whole text as its tooltip, and asks for an ellipsis's width as its minimum; the strip's field keeps a 240 px minimum (`FIELD_MIN_WIDTH`). The message is shortened again on resize (`resizeEvent`, `main_window.py:145`).
 
-How long a sketch message stays (decision 57, session 7c; Dwayne's finding F5: Rotate's 37-word message, about 9 s to read, was gone between 3 and 5 s, because `_status` showed every sketch message for a fixed 4000 ms): no timer. The sketch's `_status` (`jjcad/plugins/sketch/controller.py:74-84`) shows it with `show_until_next_command`, and `Session.invoke` (`jjcad/core/session.py:96-98`), the one path of a toolbar button, a key, the S search, the strip, the marking menu and a double-click on the canvas, tells the window a command starts, which clears it (`main_window.py:133-143, 722-727`):
+How long a sketch message stays (decision 57, session 7c; Dwayne's finding F5: Rotate's 37-word message, about 9 s to read, was gone between 3 and 5 s, because `_status` showed every sketch message for a fixed 4000 ms): no timer. The sketch's `_status` (`jjcad/plugins/sketch/controller.py:74-84`) shows it with `show_until_next_command`, and `Session.invoke` (`jjcad/core/session.py:96-98`), the one path of a toolbar button, a key, the S search, the strip, the marking menu and a double-click on the canvas, tells the window a command starts, which clears it (`main_window.py:133-143, 765-770`):
 
 ```python
     def show_until_next_command(self, text: str) -> None:
@@ -611,9 +617,19 @@ How long a sketch message stays (decision 57, session 7c; Dwayne's finding F5: R
 
 A message with its own time (`_status(..., ms)`, the plane prompt with 0) is shown as before.
 
-**Proof.** `tests/ui/test_status_bar.py:23` (`test_status_bar_labels_fit_without_overlap_at_1366_by_768`: the first sentence when it fits, a word cut with the ellipsis when it does not, and a third message whose first sentence is itself too long); `tests/ui/sketch/test_sketch_window_fits_screen.py:128` (a 30-letter unknown alias: the prompt shortened, the whole message in the tooltip, the window on screen; seen failing with a plain `QLabel`, frame (8, 8, 1813, 704)). Runs 124 and 187 green. Decision 57: `tests/ui/sketch/test_sketch_chunk5_status.py:52` (Rotate's message still drawn in the bar's message area 8 s after OK, gone once L starts the Line tool; seen failing with the 4000 ms timer put back and with the clear on a command start taken out).
+Ending a tool from inside it is not a command starting (decisions 77(c) and 85, sessions 8d and 8f; decision 55's explore pass, finding 2). Enter on the canvas is the window-wide shortcut of the hidden command `sketch.accept`, run through `run_safely` and `Session.invoke` like any command, so it cleared "Filleted ..." as it ended Fillet (traced by a scratchpad test that recorded every `StatusBar.clearMessage` with its stack); Esc (`select.clear`) and the marking menu's OK and Cancel (`sketch.ok_tool`, `sketch.cancel_tool`) did the same. A command registered with `within_command=True` (API 1.10; `CommandSpec.within_command`, `jjcad/core/registry.py:50-53`) is not announced, `jjcad/core/session.py:96-98`:
 
-**Pitfalls.** The sketch UI tests read the *full* text through `full_status` (`tests/ui/sketch/conftest.py:260`), not the bar's shown text. Any new label that can carry a long message in a dock or a strip needs the elided form, or it grows the window. A message's first sentence may itself not fit on the runner's narrower window (run 123). A sketch message has no timer since decision 57: a test that waits for one to go waits for ever; start a command or post another message. A command started outside `Session.invoke` (a plugin calling a callback itself) does not clear it.
+```python
+        starting = getattr(self.ui, "command_starting", None)
+        if callable(starting) and not spec.within_command:  # Enter inside a running tool starts nothing (decision 77(c))
+            starting(command_id)  # the window clears a message shown until the next command (decision 57)
+```
+
+The four register with it (`jjcad/plugins/sketch/__init__.py:413-419`, `jjcad/plugins/viewer/__init__.py:183-188`). Enter in the command line strip calls `editor.enter()` directly and kept the message before the fix too.
+
+**Proof.** `tests/ui/test_status_bar.py:23` (`test_status_bar_labels_fit_without_overlap_at_1366_by_768`: the first sentence when it fits, a word cut with the ellipsis when it does not, and a third message whose first sentence is itself too long); `tests/ui/sketch/test_sketch_window_fits_screen.py:133` (a 30-letter unknown alias: the prompt shortened, the whole message in the tooltip, the window on screen; seen failing with a plain `QLabel`, frame (8, 8, 1813, 704)). Runs 124 and 187 green. Decision 57: `tests/ui/sketch/test_sketch_chunk5_status.py:55` (Rotate's message still drawn in the bar's message area 8 s after OK, gone once L starts the Line tool; seen failing with the 4000 ms timer put back and with the clear on a command start taken out). Decisions 77(c) and 85: `tests/ui/sketch/test_sketch_chunk5_status.py:100` (a fillet made, then Enter with nothing pending ends Fillet: "Filleted ..." stays in the bar's text and on the screen, from the canvas and from the strip; seen failing with each part stubbed in turn, "Enter on the canvas ended Fillet and the status bar reads ''") and `:134` (the same for Esc and the marking menu's OK and Cancel, one case each; seen failing with each registration put back to `within_command=False`, and the pixel check shown to bite by a stub that kept the text only in the tooltip). Run 335 green; decision 85's tests passed in run 346, red on the timing test alone (B26), and run 347 is green.
+
+**Pitfalls.** The sketch UI tests read the *full* text through `full_status` (`tests/ui/sketch/conftest.py:260`), not the bar's shown text. Any new label that can carry a long message in a dock or a strip needs the elided form, or it grows the window. A message's first sentence may itself not fit on the runner's narrower window (run 123). A sketch message has no timer since decision 57: a test that waits for one to go waits for ever; start a command or post another message. A command started outside `Session.invoke` (a plugin calling a callback itself) does not clear it. A new command that acts inside the running tool (an answer, an end) registers with `within_command=True`, or it clears the message the user is reading; one that starts something new must not.
 
 ---
 
@@ -623,12 +639,12 @@ A message with its own time (`_status(..., ms)`, the plane prompt with 0) is sho
 
 **Why it is tricky.** Qt shares a single dock's resize its own way: asking for one dock's height alone left the palette 158 px (and 182 or 209 px of its 273 on expanding). A dock's widest comes from its content. A height-for-width layout (a word-wrapped label) tells a scroll area its *wanted* height, not its minimum.
 
-**What was tried.** Fix B roots 1 to 3 (`ff31540`, `89dd01e`, `444f6e3`), session 4e step 0(c) (`985d1e4`), session 4f fix 1 (`0919853`, backlog P19) and fix 5 (`f4f640d`), each measured first with a throwaway probe at both screen sizes (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4d)", "(session 4e)", "(session 4f)").
+**What was tried.** Fix B roots 1 to 3 (`ff31540`, `89dd01e`, `444f6e3`), session 4e step 0(c) (`985d1e4`), session 4f fix 1 (`0919853`, backlog P19) and fix 5 (`f4f640d`), chunk 5's decision 43 (`848b7f6`, session 8: the palette collapsed for a tall dialog) and decision 63 (`645065d`, session 8b: the dock grows with a dialog's message line), each measured first with a throwaway probe at both screen sizes (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4d)", "(session 4e)", "(session 4f)").
 
-**Proven solution.** Ask every dock of the column in one `resizeDocks` call, `jjcad/ui/main_window.py:674-684`:
+**Proven solution.** Ask every dock of the column in one `resizeDocks` call, `jjcad/ui/main_window.py:720-739`:
 
 ```python
-    def _give_dialog_room(self, region_id: str) -> None:
+    def _give_dialog_room(self, region_id: str, column_total: int) -> None:
         dock, widget = self.docks[region_id], self.regions[region_id]
         if dock.isFloating() or self.dockWidgetArea(dock) not in (Qt.DockWidgetArea.LeftDockWidgetArea, Qt.DockWidgetArea.RightDockWidgetArea):
             return
@@ -638,10 +654,19 @@ A message with its own time (`_status(..., ms)`, the plane prompt with 0) is sho
         # for their least height gives this one all the column can spare, up to the dialog's whole height
         others = [d for d in self._column_heights(dock) if d is not dock]
         wanted = widget.sizeHint().height() + DOCK_TITLE_HEIGHT
-        self.resizeDocks([dock, *others], [wanted, *(d.minimumSizeHint().height() for d in others)], Qt.Orientation.Vertical)
+        # Decision 43 (P19 as extended, U71): a dialog the column cannot hold beside the others' least heights takes a
+        # minimizable dock's body too (the Sketch Palette down to its title bar), expanded again when the dialog closes.
+        # The column's height is the one before the dialog opened: just after, its dock reports its new least height
+        # while the docks beside it still report their old heights
+        if wanted > column_total - sum(self._least_height(d) for d in others):
+            for rid, other in self.docks.items():
+                if other in others and getattr(self.regions.get(rid), "dock_minimizes", False):
+                    self.set_dock_minimized(rid, True, for_dialog=True)  # one the user minimized stays the user's
+            QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+        self.resizeDocks([dock, *others], [wanted, *(self._least_height(d) for d in others)], Qt.Orientation.Vertical)
 ```
 
-The column is given back as it was when the dialog closes (`_dialog_closed`, `main_window.py:686-701`). A minimized dock's body is squeezed to no height, not hidden, `main_window.py:804-811`:
+Since decision 43 (Confirm row U71) a dialog the column cannot hold beside the other docks' least heights also takes a minimizable dock's body: the Sketch Palette collapses to its title bar for it (`for_dialog=True`) and comes back expanded when the dialog closes, a palette the user minimized staying minimized (`_least_height`, lines 741-743, reads a minimized dock as its title bar). The column is given back as it was when the dialog closes (`_dialog_closed`, `main_window.py:745-763`). A minimized dock's body is squeezed to no height, not hidden, `main_window.py:934-941`:
 
 ```python
         # The body is squeezed to no height, not hidden: a hidden body leaves the dock only as wide as
@@ -656,7 +681,7 @@ The column is given back as it was when the dialog closes (`_dialog_closed`, `ma
 
 Every side dock's region sits in a `DockBody`, a frameless vertical scroll area whose least height is 40 px (`DOCK_BODY_MIN_HEIGHT`), so a column's minimum is never the sum of its panels' minimums (`main_window.py:234-270`); its holder layout reports no height-for-width (`_NoHeightForWidthLayout`, `:223-231`), so a region is sized by its own minimum as it was straight in its dock. The Command panel declares `dock_keeps_minimum`, so its header and a dialog's OK and Cancel (the `button_row`, under the scrolling part) never scroll away. A scroll area filters its widget's events (`setWidget` installs it) but never passes the widget's new hints up, so when such a region's least height grows while it is shown (a dialog's message line appearing beside OK, decision 63) `DockBody.eventFilter` answers the holder's `LayoutRequest` with `updateGeometry()`, and the dock takes the new least height from the docks beside it; without it OK went under the dock's own scroll (session 8b, the stub seen failing at both screen sizes). `set_dock_visible` is a no-op when the dock is already in that state (the palette asked on every mode event and squeezed the other right docks each time; chunk 3).
 
-**Proof.** `tests/ui/sketch/test_sketch_window_fits_screen.py:78` (OK and Cancel whole in view, the column back within 2 px after Cancel; five stubs), `:156` (the side docks never add up past the screen); `tests/ui/sketch/test_sketch_chunk2_palette.py:85` (the palette minimizes to its title bar across the whole column and comes back by a click, Reset layout or the View menu; ten stubs), `:208` (minimized across a restart). Hands-on: `p2c4` step 12 after fix 1 (local report, 2026-10-22); Dwayne's check of 2026-10-23, steps 1 and 5.
+**Proof.** `tests/ui/sketch/test_sketch_window_fits_screen.py:78` (OK and Cancel whole in view, the column back within 2 px after Cancel; five stubs), `:161` (the side docks never add up past the screen); `tests/ui/sketch/test_sketch_chunk2_palette.py:85` (the palette minimizes to its title bar across the whole column and comes back by a click, Reset layout or the View menu; ten stubs), `:208` (minimized across a restart); decision 43: `tests/ui/sketch/test_sketch_chunk5_dialog_fit.py:83` (each modify dialog's rows and OK and Cancel in view at both screen sizes, the palette collapsed only when the column cannot hold the dialog), `:147` (a palette the user minimized stays minimized; Change Parameters keeps its rows), `:193` (a refusal in view beside OK and Cancel, decision 63). Hands-on: `p2c4` step 12 after fix 1 (local report, 2026-10-22); Dwayne's check of 2026-10-23, steps 1 and 5.
 
 **Pitfalls.** Send the posted `LayoutRequest` events before `resizeDocks`, or Qt resizes against stale hints. The layout file gained `minimized_docks` as an optional list (its own `schema_version` stays 1; a file without it has none). Fusion's command dialogs float over the canvas; docked here, the palette gives way while a dialog is open, which is P19 built, not a departure. The window is fitted to the screen only when shown and on Reset layout, so a dock must never ask for more than the column has.
 
@@ -687,7 +712,7 @@ def choose_feature_type(qtbot, window, label: str) -> None:
     qtbot.waitUntil(lambda: not view.isVisible(), timeout=3000)
 ```
 
-A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sketch_chunk1.py:512`); a menu entry is clicked from a `QTimer.singleShot` scheduled before the menu opens (`tests/ui/test_save.py:37-42`); dock separator drags deliver press, move and release to the main window, which owns the separator, and dock title drags are press, move and release on the title bar (`tests/ui/test_e2e_window.py`); the shared UI fixture activates the window (`tests/ui/conftest.py:89`, `activate`), because Qt delivers window shortcuts only to the active window; the status bar keeps a 4 s message, so a test reads it right after the action it belongs to; a palette widget below the dock's visible part is scrolled to first (the test window is 673 px tall).
+A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sketch_chunk1.py:512`); a menu entry is clicked from a `QTimer.singleShot` scheduled before the menu opens (`tests/ui/test_save.py:37-42`); dock separator drags deliver press, move and release to the main window, which owns the separator, and dock title drags are press, move and release on the title bar (`tests/ui/test_e2e_window.py`); the shared UI fixture activates the window (`tests/ui/conftest.py:89`, `activate`), because Qt delivers window shortcuts only to the active window; the status bar keeps an ordinary message a few seconds, so a test reads it right after the action it belongs to (a sketch message stays until the next message or command since decision 57, B15); a palette widget below the dock's visible part is scrolled to first (the test window is 673 px tall).
 
 **Proof.** The tests named above; `docs/status/phase-2-chunk-1.md`, "Chunk 1 decisions" ("Double-click in Qt"), `docs/status/phase-2-chunk-2.md`, "Chunk 2 build state" (the first-session lessons), `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 2b)" (item 8, "Test input"), `docs/status/phase-1.md`, "Decisions made in Phase 1 so far" (the dock separator drags, `before_close_func=discard_changes`).
 
@@ -746,7 +771,7 @@ A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sket
 
 **Why it is tricky.** Each is a library default doing what it says: OCCT's `AIS_SelectionScheme_Add` in `SelectRectangle` toggles owners that are already selected; OCCT's default highlight styles carry a material with a strong specular term, so a face whose normal faces the camera catches the headlight's peak; Qt's stylesheet renderer draws a menu entry's icon in the indicator column and then never draws the check mark; and the Phase 1 "fit on the first body" rule read as "fit while the scene has no body".
 
-**Proven solution.** The union, `jjcad/ui/viewer/scene.py:887-895` (`select_rectangle` runs the rectangle with Replace and sets the selection to the previous IDs plus the new ones); the matte material, `scene.py:170-176`:
+**Proven solution.** The union, `jjcad/ui/viewer/scene.py:918-926` (`select_rectangle` runs the rectangle with Replace and sets the selection to the previous IDs plus the new ones); the matte material, `scene.py:199-205`:
 
 ```python
 def _matte_material() -> Graphic3d_MaterialAspect:
@@ -771,15 +796,38 @@ The tick is the entry's icon, `jjcad/api/ui.py:29-39` (`set_check_mark`: the bun
 **Pitfalls.** Look At uses `Graphic3d_Camera.SetEyeAndCenter`: `SetCenter` alone keeps the eye and turns the camera off the normal (direction off by 0.03, caught by the test). OCCT's rectangle selection selects through hidden geometry and tests triangles, segments and points, not bounding boxes (`docs/status/phase-1.md`, Phase 1 chunk 5, "What OCCT's rectangle selection does"). `Session.save` once sent the `"document"` event and made the viewer refit on every save; it sends only `"dirty"` now.
 ---
 
-## B20. The Move/Copy ring's click-through: a press on a grip let go without a drag is a click
+## B20. Grip clicks and the click slop: a press on a grip let go without a drag is a click
 
-**Problem.** With two sides of a rectangle selected, Move/Copy's ring round their centre ate the click on the third side: the ring covered the geometry it was there to move (found by item 9's first UI run, 2026-10-25).
+**Problem.** Three faults, one rule. With two sides of a rectangle selected, Move/Copy's ring round their centre ate the click on the third side: the ring covered the geometry it was there to move (item 9's first UI run, 2026-10-25). Offset's and Scale's grips ate a click meant for the curve under them: Offset's grip sits on the preview, which can lie on another curve, and Scale's on the image of the selection's far point (session 8c's `p2c5` reading, open point (jjjjjj), decision 71). And a real click on any grip changed its value before the release picked, since a hand moves 1 to 3 px between press and release (session 8d's open point (qqqqqq), decision 83): 2 px moved Offset's distance from 10 to 10.34 mm, Scale's factor from 2 to 2.008, Fillet's radius from 6.0 to 6.92 mm and Move/Copy's X arrow 0.38 mm.
 
-**Why it is tricky.** The manipulator sits at the centre of the selection, over the geometry, and the ring is grabbed anywhere round it, 8 px either side (`HANDLE_PIXELS`), so a press anywhere on its circumference is a grip press; a tool's grip press normally swallows the click, and the dialog's Objects selector must still take a click on an object the ring happens to cover.
+**Why it is tricky.** A grip is grabbed within 8 px (`HANDLE_PIXELS`) and the ring anywhere round it, so the grips sit over geometry the dialog must still let the user pick, and a tool's grip press normally swallows the click. `SketchTool.let_go` clears `press_pos` and `dragging` as it ends a grip's drag, so a release that asks `let_go` first can no longer tell a click from a drag. Every move with a grip held went to `drag_handle`, inside `CLICK_SLOP` too, and QTest's clicks have no movement between press and release, so no test met the hand's few pixels until the tests moved 2 px with the button held.
 
-**What was tried.** `c863863` (item 9b, run 287): the ring as a grip through the tool's own `handle_at`, and the release deciding between a drag and a click.
+**What was tried.** `c863863` (item 9b, run 287): the ring as a grip through the tool's own `handle_at`, and Move/Copy's release deciding between a drag and a click. `433269d` (session 8d, decision 71, run 331): Offset's and Scale's releases take Move/Copy's order; Fillet's was left as it was, since its grip exists only while a pair is pending, when a click does nothing (U49; decision 82 keeps it). `81e65d0` (session 8e, decision 83, run 343): the shared grip handling starts a grip's drag only past the click slop, for every grip.
 
-**Proven solution.** `jjcad/plugins/sketch/move_tools.py:221-229` (`handle_at`: a grip as any tool's, or the ring anywhere round it) and `:277-282` (`release`):
+**Proven solution.** A grip's drag waits for the click slop (3 px, `CLICK_SLOP`, `jjcad/plugins/sketch/tools.py:69`), `jjcad/plugins/sketch/tools.py:493-500` (`SketchTool.move`):
+
+```python
+    def move(self, event) -> bool:
+        self.track(event)
+        self.last_event = event  # every tool's move calls this: what the dwell re-runs (``resnap``)
+        if self.press_pos is not None and not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP:
+            self.dragging = True
+        if self.grabbed is not None and self.dragging and event.plane_point is not None:
+            self.drag_handle(self.grabbed, event.plane_point)  # the grip's drag (API 1.10), only past the click slop (decision 83)
+        return True
+```
+
+Each tool's release computes the click before `let_go` and returns only when a grip was dragged; Move/Copy's, `jjcad/plugins/sketch/move_tools.py:284-288`, and Offset's and Scale's the same way (`offset_tools.py:207-211`, `scale_tools.py:178-182`):
+
+```python
+    def release(self, event) -> bool:
+        super().release(event)
+        click = self.press_pos is not None and not self.dragging
+        if self.let_go() and not click:  # a grip or the ring dragged; a press on one let go without a drag is a click, and picks
+            return True
+```
+
+The ring is a grip through Move/Copy's own `handle_at`, `move_tools.py:228-236` (a grip as any tool's, or the ring anywhere round it):
 
 ```python
     def handle_at(self, xy: tuple[float, float]) -> str | None:
@@ -793,19 +841,11 @@ The tick is the entry's icon, `jjcad/api/ui.py:29-39` (`set_check_mark`: the bun
         return None
 ```
 
-```python
-    def release(self, event) -> bool:
-        super().release(event)
-        click = self.press_pos is not None and not self.dragging
-        if self.let_go() and not click:  # a grip or the ring dragged; a press on one let go without a drag is a click, and picks
-            return True
-```
+`SketchTool.let_go` (`jjcad/plugins/sketch/tools.py:349-356`) ends a grip's drag and says whether one was held; a press let go within the click slop is a click, which goes on to pick what is under it, the value unchanged. Fillet's release still returns on `let_go` (`jjcad/plugins/sketch/modify_tools.py:145-148`). The ring's drag turns the preview by the angle from the hub (`drag_handle`, `move_tools.py:249-263`).
 
-`SketchTool.let_go` (`jjcad/plugins/sketch/tools.py:349-356`) ends a grip's drag and says whether one was held; a press let go without travelling past the click slop is a click, which goes on to pick what is under it. The ring's drag turns the preview by the angle from the hub (`drag_handle`, lines 242-256).
+**Proof.** `tests/unit/test_api_1_10.py:316` (the ring is grabbed anywhere round it); `tests/ui/sketch/test_sketch_chunk5_move.py:66` (four sides clicked with the manipulator already showing after the first; Create Copy by a drag of the X arrow) and `:117` (Rotate a slot by a drag of the ring; the status bar names the dropped Horizontal). Decision 71: `tests/ui/sketch/test_sketch_chunk5_offset.py:193` (two lines 10 mm apart, the grip on the lower one: a click on it picks the lower line, drawn selected) and `tests/ui/sketch/test_sketch_chunk5_scale.py:81` (the grip at (10, 20), where a fifth line crosses: a click with Entities active adds it), each seen failing with its guard put back to `if self.let_go():`. Decision 83: a press on the grip, a 2 px move with the button held (the value checked during the hold) and a release, then a 6 px drag that moves the value, `test_sketch_chunk5_offset.py:231`, `test_sketch_chunk5_scale.py:124`, `tests/ui/sketch/test_sketch_chunk5_fillet.py:162` and `test_sketch_chunk5_move.py:166`, all four seen failing before the fix and with the old condition stubbed back (the four figures above). Runs 287, 331 and 343 green.
 
-**Proof.** `tests/unit/test_api_1_10.py:316` (the ring is grabbed anywhere round it); `tests/ui/sketch/test_sketch_chunk5_move.py:66` (four sides clicked with the manipulator already showing after the first; Create Copy by a drag of the X arrow) and `:117` (Rotate a slot by a drag of the ring; the status bar names the dropped Horizontal).
-
-**Pitfalls.** A test that drags the ring must press *on* the ring (`RING_PIXELS` from the hub, scaled by `mm_per_pixel`, B21) and travel past the click slop, or it is a click. The hub is not a grip. The arrows' tips are grips as any tool's (`HANDLE_PIXELS`), found by `super().handle_at` first.
+**Pitfalls.** Compute the click before `let_go()`, which clears `press_pos` and `dragging`. A test that drags a grip or the ring must press on it (`RING_PIXELS` from the hub, scaled by `mm_per_pixel`, B21) and travel past the click slop, or it is a click and picks; a drag follows the pointer from the press, so its first 3 px are not lost. A click on a grip picks what lies under it: with Scale at factor 1 and the Point selector active, the grip sits on the selection's far point and a click there picks that point as the scale point (decision 84, as built). The hub is not a grip. The arrows' tips are grips as any tool's (`HANDLE_PIXELS`), found by `super().handle_at` first. `let_go`'s docstring still says the tool's own release then does nothing else; Offset, Scale and Move/Copy go on to pick on a click.
 
 ---
 
@@ -845,7 +885,7 @@ The Create Copy test measures its millimetres per pixel over 100 mm for that rea
 
 **What was tried.** `bdec707` (item 8, run 283), the anchor changed before the commit.
 
-**Proven solution.** `jjcad/plugins/sketch/scale_tools.py:118-134` (`_anchor`) and `:136-141` (`handles`):
+**Proven solution.** `jjcad/plugins/sketch/scale_tools.py:125-141` (`_anchor`) and `:143-148` (`handles`):
 
 ```python
         px, py = sketch.point(self.point_ref)
@@ -861,9 +901,9 @@ The Create Copy test measures its millimetres per pixel over 100 mm for that rea
         return None
 ```
 
-The grip sits on the anchor's image, `(px + (anchor - p) * factor)`, and a drag reads the factor as the grip's travel along the ray over the anchor's distance, floored at `MIN_FACTOR` (`drag_handle`, lines 143-158).
+The grip sits on the anchor's image, `(px + (anchor - p) * factor)`, and a drag reads the factor as the grip's travel along the ray over the anchor's distance, floored at `MIN_FACTOR` (`drag_handle`, lines 150-165).
 
-**Proof.** `tests/ui/sketch/test_sketch_chunk5_scale.py:31` (a square by 2 about its corner, the grip on the far corner); Dwayne's item 8 checklist, step 3 ("an amber grip appears on the far corner"), `docs/status/phase-2-chunk-5.md`, "Session 4 hand-off".
+**Proof.** `tests/ui/sketch/test_sketch_chunk5_scale.py:35` (a square by 2 about its corner, the grip on the far corner); Dwayne's item 8 checklist, step 3 ("an amber grip appears on the far corner"), `docs/status/phase-2-chunk-5.md`, "Session 4 hand-off".
 
 **Pitfalls.** An anchor that can coincide with the fixed point gives no grip and no error; the UI test, not a headless one, found it. A factor typed as an expression keeps the grip in step (`set_factor_text`); the dialog's `typed` flag is cleared by a grip drag so the field follows the grip.
 
@@ -871,7 +911,7 @@ The grip sits on the anchor's image, `(px + (anchor - p) * factor)`, and a drag 
 
 ## B23. The Redraw fault on the runner's Mesa (**OPEN**), and the crash capture that found its own blockers
 
-**Problem.** Runs 265, 266 and 267 (2026-10-25; `ccacfc6`, `689c95b`, `6fde5ab`) each died with "Windows fatal exception: access violation" inside OCCT's `V3d_View::Redraw` (`jjcad/ui/viewer/scene.py:301`, from `ViewerWidget.paintGL`) during `tests/ui/sketch/test_sketch_chunk4_inference.py::test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits`, the 132nd test, at the first redraw after its 400-entity "Mix" commit, on the runner's Mesa 26.2.4 llvmpipe. Never on NVIDIA, never on this PC.
+**Problem.** Runs 265, 266 and 267 (2026-10-25; `ccacfc6`, `689c95b`, `6fde5ab`) each died with "Windows fatal exception: access violation" inside OCCT's `V3d_View::Redraw` (`jjcad/ui/viewer/scene.py:330`, from `ViewerWidget.paintGL`) during `tests/ui/sketch/test_sketch_chunk4_inference.py::test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits`, the 132nd test, at the first redraw after its 400-entity "Mix" commit, on the runner's Mesa 26.2.4 llvmpipe. Never on NVIDIA, never on this PC.
 
 **Why it is tricky.** The faulting frame is in Mesa, not JJ CAD: `libgallium_wgl!setup_arrays` (`st_atom_array.cpp:454`) in `glDrawElements` from OCCT's primitive-array draw, a null vertex-buffer binding on the buffer-object path; OCCT (OCP) and PySide carry export symbols only. Nothing reproduced on this PC under llvmpipe in 70 loops (the test alone 30 times, its file 30 times, the sketch files in run order 10 times). The three crashing runs each had the navigation test fail earlier in the same process (B24), and no run since that fix has crashed. Getting a dump at all took three attempts: ProcDump attached as a debugger slowed the suite about twenty-fold (runs 268 and 269 hit the 30-minute timeout at about 160 tests); Windows Error Reporting's LocalDumps wrote nothing (run 272) because the runner's shell carries process error mode 0x8003, whose `SEM_NOGPFAULTERRORBOX` bit makes the system end a crashing child without WER, and a child inherits its parent's mode; and once that was cleared the capture caught the step worker's deliberate test crashes too (run 275's 269 MB artifact), which would have fired the stop rule on every green run.
 
@@ -959,3 +999,74 @@ The stop rule (`STATUS.md`, "Rules in force"): if the message shows in any run a
 **Proof.** Run 276 (40200555706) green, 1378 passed; `docs/status/phase-2-chunk-5.md`, "Session 3c hand-off" ("A process slip, recorded as it happened") and the session 2c and 4 hand-offs' opening paragraphs; `tests/unit/test_kb_gen.py` (`test_every_committed_block_is_fresh`).
 
 **Pitfalls.** A registration added to the tree while a run goes fails that run's last tests even though the commit under test is clean. The generator writes LF (B12), so its diff on a CRLF working copy can look larger than it is; `git diff --stat docs/kb` names the files that really changed.
+
+---
+
+## B26. A small circle drawn as a diamond beside a long line: each curved shape meshed alone, the lines not (run 346)
+
+**Problem.** After a Scale by 1,000,000 a small circle drew as a diamond and a fillet arc as its chord (decision 55's explore pass; decision 77(b)): a 0.5 mm circle beside a 6 m line drew with 5 points. The first fix then made every redisplay of a sketch slower, and run 346 went red on the 400-edge redisplay limit.
+
+**Why it is tricky.** `show_sketch` draws each display style's edges, and the profile fills, as one `AIS_Shape` compound with OCCT's drawer defaults (a deflection relative to the shape's size, 0.001, and 20 degrees, auto-triangulation on). OCCT meshes the compound whole with BRepMesh at a deflection of 0.4 % of its largest side and drops segments shorter than a tenth of that, so a small curve's picture depends on the largest thing drawn in its style. Measured by a scratchpad spike of OCCT's own tessellation call: a 0.5 mm circle drew with 37 points alone, 21 beside a 200 mm line, 9 at 1000 mm and 5, a diamond, from 2000 mm on (the explore pass's 1e6 scale gave a deflection of 400 km); a small fillet arc drew as its chord or a few segments. Nothing fails: the geometry is exact, only its picture is coarse. And meshing more on every redisplay costs time, which the runner's software renderer feels first.
+
+**What was tried.** `5888c48` (session 8e item 1, run 339 green): `scene._mesh_each`, every sketch shape meshed alone with OCCT's default drawer before it joins its style's compound; the compound's own meshing keeps the finer meshes (37 points beside a 100 mm to 100 m line and in the 1e6 case; 800 shapes meshed in 14.8 ms the first time, 0.6 ms again). A second part, the compound's auto-triangulation off, passed the test alone too and was taken out (its stub failed nothing). It meshed straight lines too: the 400-edge figure `tests/ui/sketch/test_sketch_timing.py` appends to `test-output/sketch_redisplay.txt`, read from each run's `screenshots-windows` artifact, went from 18.48 and 19.47 ms in runs 337 and 338 to 31.55 to 34.19 ms in runs 339 to 345 (22.56 in run 341), the margin under the software tier's 60 ms down from about 3 times to 1.8. Run 346 (`9bbe845`, which changes only how three commands register) met a slow runner, its frame 114.96 ms against the usual 43, and went red at 72.63 ms. `10073b8` (run 346's fix): only a shape with a curved edge is meshed alone (`_curved`); a straight edge draws as its two ends at any deflection, and the compound's own meshing gives it that. On this PC, headless: 400 lines meshed in 6.45 ms before, 1.66 ms after; 400 circles 9.53 ms; the test's 400-edge figure on the RTX 3060 Ti 13.52 ms before, against the hardware tier's 15 ms, and 9.54 ms after. Run 347's figure: 25.23 ms. No limit was changed.
+
+**Proven solution.** `jjcad/ui/viewer/scene.py:173-195`:
+
+```python
+_MESH_DRAWER = Prs3d_Drawer()  # OCCT's defaults, as an AIS_Shape's: a deflection of 0.1 % relative to the shape's size, 20 degrees
+
+
+def _mesh_each(shapes) -> None:
+    """Mesh each sketch shape at its own size before the shapes go into one compound (decision 77(b)). OCCT meshes a
+    compound whole at a deflection taken from its largest side and BRepMesh drops segments shorter than a tenth of
+    that, so a 0.5 mm circle beside a 6 m line drew as a diamond (4 segments; 36 alone) and a small fillet arc as a
+    chord. A shape already meshed that finely is left as it is, and the compound's own meshing keeps these finer
+    meshes (measured: the circle draws round with the compound's auto-triangulation on). Only a shape with a curved
+    edge is meshed here: a straight edge draws as its two ends at any deflection, and meshing 400 lines alone took
+    6.5 ms a redisplay on this PC, which turned run 346's 400-edge redisplay limit red on the runner."""
+    for shape in shapes:
+        if _curved(shape):
+            StdPrs_ToolTriangulatedShape.Tessellate_s(shape, _MESH_DRAWER)
+
+
+def _curved(shape) -> bool:
+    """Whether a shape has an edge that is not a straight line (0.9 ms for 400 edges on this PC)."""
+    explorer = TopExp_Explorer(shape, TopAbs_EDGE)
+    while explorer.More():
+        if BRepAdaptor_Curve(TopoDS.Edge_s(explorer.Current())).GetType() != GeomAbs_Line:
+            return True
+        explorer.Next()
+```
+
+`show_sketch` calls it on each style's shapes before `_compound` (`scene.py:509`) and on the profile faces (`scene.py:551`).
+
+**Proof.** `tests/ui/sketch/test_sketch_chunk5_scale.py:175` (`test_a_half_millimetre_circle_and_arc_beside_a_6_m_line_are_drawn_round`: a 0.5 mm circle and a quarter arc of 0.25 mm radius beside a 6 m line at about 254 px per mm; on the screen grab 25 rim points drawn and none of 15 chord points; seen failing first, "22 of the 25 rim points are not drawn", and the chord check shown to bite with the rim check left out, "12 of the 15 chord points are drawn"); `tests/ui/sketch/test_sketch_timing.py:37` (`test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits`: 400 edges built and redisplayed within 15 ms on a GPU and 60 ms on a software renderer, B7, the figure printed and appended every run). Run 339 green with the first fix; run 346 red as above; run 347 (`10073b8`) green.
+
+**Pitfalls.** Read a timing test's figure across runs, not only its pass or fail: here it rose 13 ms three runs before the red one. Do not mesh straight lines alone again, and mesh each shape before `_compound`, not after: the compound keeps a finer mesh made before it is built. A shape already meshed that finely is left as it is, so a repeat costs little (0.6 ms for 800). A test of a coarse picture samples points on the true curve and off it (the rim and the chord) at a zoom where the difference is several pixels.
+
+---
+
+## B27. An unpinned test tool turned a docs-only commit red: pytest 9.2 and `pytest.approx` over nested data (run 329)
+
+**Problem.** Run 329 (`14b48dc`, decisions 70 to 81 recorded, docs only) went red: `tests/unit/sketch/test_curve_types.py::test_two_and_three_fit_points_make_a_spline_too` raised "TypeError: pytest.approx() does not support nested data structures: (0.0, 0.0) at index 0".
+
+**Why it is tricky.** Nothing in the commit touched code. The runner installs the `dev` extra fresh on every run and the extra said `pytest>=8`: run 328's log reads pytest 9.1.1, run 329's pytest 9.2.0, published between the two, which refuses `pytest.approx` over a list of tuples. This PC still had 9.1.1, so the local run passed.
+
+**What was tried.** `c1f88f9` (run 330, green): the assertion compares the fit points' coordinates as one flat list with the same 1e-9 mm tolerance, and this PC's `.venv` took pytest 9.2.0 to match the runner. Dwayne then had the test tools pinned (session 8d's open point (tttttt), decision 86): `7d38d6b` (run 338, green), the versions run 336's log shows.
+
+**Proven solution.** `pyproject.toml:22-23` (the `dev` extra):
+
+```toml
+    "pytest==9.2.0",
+    "pytest-qt==4.5.0",
+```
+
+and `tests/unit/sketch/test_curve_types.py:203`:
+
+```python
+        assert [c for i in range(len(fit)) for c in s.point(f"S1.p{i}")] == pytest.approx([float(c) for p in fit for c in p], abs=1e-9)  # flat: pytest 9.2 refuses nested data (run 329)
+```
+
+**Proof.** Run 330 green, 1511 passed, with the flat comparison; with the expected coordinates shifted by 1e-6 mm by a stub it fails, so the check still bites (`c1f88f9`'s message). Run 338 green on the pins. The dependency table in [01-architecture.md](01-architecture.md) section 13 regenerates from `pyproject.toml` and reads `pytest==9.2.0`.
+
+**Pitfalls.** An upgrade of pytest or pytest-qt is a deliberate commit of its own (decision 86), run on this PC first. Install with `.venv\Scripts\python.exe -m pip`: the system Python's `pip` can come first on the PATH, and session 8e's first install of the dev extra went there. Compare nested numbers with `pytest.approx` flattened, or element by element. A docs-only commit can still go red: read the failing log (`gh run view <id> --log-failed`) before calling it a flake.

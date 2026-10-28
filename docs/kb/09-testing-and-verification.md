@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). Related: [05-scripts-and-tools.md](05-scripts-and-tools.md) (the hands-on scripts, the spikes, the CI workflow file), [01-architecture.md](01-architecture.md) (what the tests exercise), [10-glossary.md](10-glossary.md), [07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md) (the problems several of these rules came from: entries B5 to B12).
 
-Facts here come from `CLAUDE.md` (working rules and standing rules), `STATUS.md`, `pyproject.toml`, `.github/workflows/tests.yml`, `tests/` and `tools/`, read at `phase-2-chunk-5 @ d684d0c` (2026-10-25); each names its file and line. The tables between `kb:generated` markers are written by `python tools/kb_gen.py`. Everything described is **BUILT** and in use.
+Facts here come from `CLAUDE.md` (working rules and standing rules), `STATUS.md`, `pyproject.toml`, `.github/workflows/tests.yml`, `tests/` and `tools/`, read at `phase-2-chunk-5 @ d57fd1d` (2026-10-28); each names its file and line. The tables between `kb:generated` markers are written by `python tools/kb_gen.py`. Everything described is **BUILT** and in use.
 
 ## 1. What counts as evidence
 
@@ -245,7 +245,7 @@ The Actions runner's screen is smaller than Dwayne's (about 1044 px wide, `docs/
 
 `.github/workflows/tests.yml`, on every push and pull request:
 
-1. `windows-latest`, Python 3.12, `pip install -e .[dev]` (lines 23-32).
+1. `windows-latest`, Python 3.12, `pip install -e .[dev]` (lines 23-32); the `dev` extra pins pytest and pytest-qt to exact versions since decision 86, after a pytest release between two runs turned run 329 red ([07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md) B27).
 2. Mesa (llvmpipe) 26.2.4 from pal1000/mesa-dist-win gives the GPU-less runner real OpenGL 4.5: the archive is cached, its SHA-256 checked against the pinned value (computed on 2026-10-11; the project publishes none) and its three DLLs copied next to `python.exe` (lines 7-12, 34-56).
 3. **Crash dumps** (chunk 5, after the Redraw fault of runs 265 to 267): Windows Error Reporting's LocalDumps is set for the runner's lifetime to write a full dump of any crashing process into `test-output/dumps` (lines 13-20, 66-75; `c940185`, run 270). Sysinternals ProcDump attached as a debugger did the same in run 267 but slowed the run about twenty-fold, so it is not used.
 4. `python -m pytest -v` with `GALLIUM_DRIVER=llvmpipe` and a 30-minute limit, so a hang is stopped by the runner, from a PowerShell step that first clears the process error mode with `SetErrorMode(0)` (lines 77-95): the runner's shell carries mode 0x8003, whose `SEM_NOGPFAULTERRORBOX` bit makes the system end a crashing child without Windows Error Reporting, so a dump was written only once the mode was cleared (run 272 the proof, run 273 the diagnostic, `b9e2859`; `docs/status/phase-2-chunk-5.md`, "Step 0a of session 3c"). The workflow's comment says a whole run takes about 11 minutes; run 216's tests took 887.97 s and the whole run 16 min 15 s; chunk 5's test steps took 612 to 970 s (runs 274 to 287, `docs/status/phase-2-chunk-5.md`, the hand-off tables).
@@ -259,14 +259,14 @@ The Actions runner's screen is smaller than Dwayne's (about 1044 px wide, `docs/
 
 The last test of each chunk, before Dwayne's own: `tools/handson_check.py` launches the real app and performs the chunk's checklist with real OS input, judging every step from screenshot pixels and Windows OCR (`tools/handson_check.py:1-16`; how to run it and its quirks are in [05-scripts-and-tools.md](05-scripts-and-tools.md)).
 
-- **The probe**: the app, started with `JJCAD_HANDSON_RECTS` naming a file, writes the screen rectangles of its widgets to it every 100 ms (`jjcad/ui/handson_probe.py:1-26`). Chunk 5 item 11a added the modify dialogs' widgets and row labels (Offset, Scale, Move/Copy, Mirror, the two patterns), the running tool's grips, the trim and extend highlight pieces, Move/Copy's manipulator (its hub, arrow tips and ring), the pattern copies' check boxes and the origin's cross (`handson_probe.py:22-29`, `_modify_dialog` at line 271; the painter's records they read, `jjcad/plugins/sketch/painter.py:92-95`; `tests/ui/sketch/test_probe.py:83`). The script reads it only to know *where* to click and what to crop; every verdict comes from the screenshots, never from the probe.
-- **Verdicts** (`tools/handson/driver.py:297-316`): a step starts PASS; any failed check makes it FAIL; a check that needs a person makes it NEEDS-HUMAN (and a FAIL does not override a NEEDS-HUMAN). **Confirm rows** (behaviours built to the reference's stated expectation that research could not settle) are NEEDS-HUMAN by design.
-- **The report**: `handson_out/<chunk>/REPORT.md` with every screenshot beside it (`driver.py:488-502`). `handson_out/` is not tracked by git; the reports live on Dwayne's PC only.
+- **The probe**: the app, started with `JJCAD_HANDSON_RECTS` naming a file, writes the screen rectangles of its widgets to it every 100 ms (`jjcad/ui/handson_probe.py:1-26`). Chunk 5 item 11a added the modify dialogs' widgets and row labels (Offset, Scale, Move/Copy, Mirror, the two patterns), the running tool's grips, the trim and extend highlight pieces, Move/Copy's manipulator (its hub, arrow tips and ring), the pattern copies' check boxes and the origin's cross (`handson_probe.py:22-29`, `_modify_dialog` at line 276; the painter's records they read, `jjcad/plugins/sketch/painter.py:92-95`; `tests/ui/sketch/test_probe.py:83`). The script reads it only to know *where* to click and what to crop; every verdict comes from the screenshots, never from the probe.
+- **Verdicts** (`tools/handson/driver.py:426-445`): a step starts PASS; any failed check makes it FAIL; a check that needs a person makes it NEEDS-HUMAN (and a FAIL does not override a NEEDS-HUMAN). **Confirm rows** (behaviours built to the reference's stated expectation that research could not settle) are NEEDS-HUMAN by design.
+- **The report**: `handson_out/<chunk>/REPORT.md` with every screenshot beside it (`driver.py:617-631`). `handson_out/` is not tracked by git; the reports live on Dwayne's PC only.
 - Before a chunk is called done, every verdict is reviewed screenshot by screenshot (`CLAUDE.md`, standing rules). Session 4e's review found a false PASS that way (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4e)", item 2: step 4's before-pause shot).
 
 ### 9.1 How to read a REPORT.md
 
-The head says when it ran and with what (screen size, fail-safe, notes such as "Confirm rows are NEEDS-HUMAN by design"). Then one table row per step with six columns (`driver.py:492-496`):
+The head says when it ran and with what (screen size, fail-safe, notes such as "Confirm rows are NEEDS-HUMAN by design"). Then one table row per step with six columns (`driver.py:621-625`):
 
 | Column | Holds |
 |---|---|
@@ -287,7 +287,7 @@ The last line totals the verdicts. The reports on this PC (local, not in git; pa
 | `handson_out/p2c2/REPORT.md` | 2026-10-18 07:21 | 11 PASS, 0 FAIL, 10 NEEDS-HUMAN |
 | `handson_out/p2c3/REPORT.md` | 2026-10-18 20:42 | 7 PASS, 0 FAIL, 14 NEEDS-HUMAN |
 | `handson_out/p2c4/REPORT.md` | 2026-10-22 20:36 | 17 PASS, 0 FAIL, 22 NEEDS-HUMAN |
-| `handson_out/p2c5/REPORT.md` | 2026-10-27 12:53 | 11 PASS, 9 FAIL steps, 52 Confirm rows NEEDS-HUMAN (session 8c's full run of the rebuilt script, every screenshot read and finalized; `STATUS.md`, "Session 8c hand-off"; session 6's runs kept as `p2c5_run1_keep` and `p2c5_run2_keep`, its run 3 of 2026-10-25 18:15 read 12 PASS, 1 FAIL, 48 NEEDS-HUMAN, the FAIL the Rectangular Pattern dialog's height, `docs/status/phase-2-chunk-5.md`, open point (xxxx)) |
+| `handson_out/p2c5/REPORT.md` | 2026-10-28 12:54 | 14 PASS, 6 FAIL steps, 53 Confirm rows NEEDS-HUMAN (session 8f's full run after decision 75's script fixes, decision 90: 274 screenshots, every one read and finalized, each read PASS; steps 14 to 19 FAIL only because the script's OCR misread the active selector's white text on the accent, decision 72, 29 views, the app right; `STATUS.md`, "Session 8f hand-off"); session 8c's run of 2026-10-27 12:53 kept as `p2c5_session8c`: 11 PASS, 9 FAIL steps, 52 Confirm rows NEEDS-HUMAN (`STATUS.md`, "Session 8c hand-off"; session 6's runs kept as `p2c5_run1_keep` and `p2c5_run2_keep`, its run 3 of 2026-10-25 18:15 read 12 PASS, 1 FAIL, 48 NEEDS-HUMAN, the FAIL the Rectangular Pattern dialog's height, `docs/status/phase-2-chunk-5.md`, open point (xxxx)) |
 
 `handson_out/colours/` and `handson_out/diag_c2/` hold screenshots from diagnostic runs and no report. The local `p2c3` report's totals differ from `STATUS.md`'s chunk 3 record ("8 PASS, 0 FAIL, 13 NEEDS-HUMAN"); the report on disk may be from a later partial rerun. Unknown: check `handson_out/p2c3/REPORT.md` against `docs/status/phase-2-chunk-4.md`, "Next step", chunk 3 session 3.
 
