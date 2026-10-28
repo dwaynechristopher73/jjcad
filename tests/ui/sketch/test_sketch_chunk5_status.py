@@ -12,11 +12,12 @@ are screen grabs of the status bar's message area (light pixels of text on the d
 
 from __future__ import annotations
 
+import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import LEFT, at, click, editor, full_status, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, move_to, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit, strip, turn_on
 from tests.ui.sketch.test_sketch_chunk5_move import RECT, choose_move_type, side_mids
@@ -124,3 +125,37 @@ def test_the_message_stays_when_enter_ends_the_tool_from_the_canvas_and_from_the
     assert ed.tool is None
     assert full_status(window) == message, f"Enter in the strip ended Fillet and the status bar reads {full_status(window)!r}"
     assert text_shown(window, qtbot, empty, True), "the message went from the screen when Enter in the strip ended Fillet"
+
+
+ENDINGS = {"esc": "Esc on the canvas", "ok": "the marking menu's OK", "cancel": "the marking menu's Cancel"}
+
+
+@pytest.mark.parametrize("ending", list(ENDINGS))
+def test_the_message_stays_when_esc_or_the_marking_menus_ok_or_cancel_ends_the_tool(ending, window, canvas, session, qtbot):
+    """Decision 85 (Dwayne, 2026-10-28; session 8d's open point (ssssss)): Esc and the marking menu's OK and Cancel end
+    a tool from inside it, as Enter does (decision 77(c)), so a message shown until the next command stays (decision
+    57). Each ran through ``Session.invoke``, which tells the window a command starts (``command_starting``) and so
+    cleared "Filleted ..."; ``select.clear``, ``sketch.ok_tool`` and ``sketch.cancel_tool`` now register with
+    ``within_command=True`` (API 1.10). A fillet made, then the ending with nothing pending ends Fillet."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    empty = lit(message_area(window))
+    message = fillet_a_corner(window, canvas, session, qtbot, (15, -12.5), (30, 2.5), "5")
+    assert text_shown(window, qtbot, empty, True), "no message drawn after the fillet"
+    if ending == "esc":
+        focused_key(qtbot, Qt.Key.Key_Escape)  # the canvas holds the keyboard: Esc is the window's Clear selection
+    else:
+        place = at(canvas, session, *EMPTY)
+        move_to(canvas, place)
+        qtbot.mouseClick(canvas, RIGHT, NONE, place)  # opens the marking menu, OK and Cancel beside its centre
+        menu = window.marking_menu
+        direction, label = ("e", "OK") if ending == "ok" else ("w", "Cancel")
+        assert menu is not None and menu.isVisible() and menu.items[direction].label == label
+        qtbot.mouseClick(menu, LEFT, NONE, menu.item_rect(direction).center())
+    settle(qtbot, canvas)
+    assert ed.tool is None, f"{ENDINGS[ending]} did not end Fillet"
+    assert full_status(window) == message, f"{ENDINGS[ending]} ended Fillet and the status bar reads {full_status(window)!r}"
+    assert text_shown(window, qtbot, empty, True), f"the message went from the screen when {ENDINGS[ending]} ended Fillet"

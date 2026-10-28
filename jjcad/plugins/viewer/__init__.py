@@ -182,8 +182,10 @@ class ViewerPlugin(Plugin):
             ctx.register_command(command_id, label, _view_command(view_name), "View", icon="cube", tooltip=f"{label} view", shortcut=shortcut)
         # Esc clears the selection (and ends a tool): a selection action, never what the marking menu's Repeat
         # repeats, which is the last command the user ran (reference 12; session 4f fix 4: after a spline and
-        # Esc the top wedge read "Repeat Clear selection")
-        ctx.register_command("select.clear", "Clear selection", clear_selection, "Select", icon="x", tooltip="Deselect everything (a navigation mode is cleared first)", shortcut="Esc", repeatable=False)
+        # Esc the top wedge read "Repeat Clear selection"); nor a new command, so a message shown until the next
+        # command stays (decision 85)
+        ctx.register_command("select.clear", "Clear selection", clear_selection, "Select", icon="x", tooltip="Deselect everything (a navigation mode is cleared first)", shortcut="Esc", repeatable=False,
+                             within_command=True)
         ctx.register_command("view.benchmark", "Benchmark", benchmark, "View", icon="bolt", tooltip="Load the one-million-triangle benchmark mesh and show the frame rate")
         ctx.register_command("view.fps", "Frame rate", toggle_fps, "View", icon="adjustments", tooltip="Show or hide the frame-rate readout", checked=fps_visible)
         ctx.register_command("view.look_at", "Look At", look_at, "View", icon="eye", tooltip="Look straight at the selected flat face", enabled=look_at_enabled)
