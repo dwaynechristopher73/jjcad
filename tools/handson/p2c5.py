@@ -13,7 +13,12 @@ of each modify dialog (Offset, Mirror, Rectangular Pattern, Circular Pattern, Sc
 of a line whose end lies on the mirror line's extension (fault 4, decision 51, U58 widened), undone, redone, saved and
 reopened. After every modify dialog's OK, ``after_ok`` presses S, Esc, Ctrl+Z and Ctrl+Y and checks where the keyboard
 went (decision 53). After every step: no new crash report (the launched app's data folder and
-``%LOCALAPPDATA%\\JJCAD\\crashes``) and the app still running; a dead app stops the run.
+``%LOCALAPPDATA%\\JJCAD\\crashes``) and the app still running; a dead app stops the run. Decision 75's fixes (session
+8f) keep the checks with the app: step 3 looks for its circle where the probe puts it (its centre snaps to the sketch
+origin), step 7 expects the general over-constraint warning (decision 74), step 13 Offset's message at once (decision
+65), step 15's K is a 6 mm circle (a 4 mm one is picked by its centre point, U23), step 19 counts only what lies on the
+visible canvas and bridges a dashed line's gaps, the active selectors are looked for in the accent (decision 72) and
+the copy check boxes' ticks are read through their see-through background (decision 73).
 
 The app is launched without ``--sample`` and with the command line strip shown (``preferences.json``,
 ``show_command_line``), as Dwayne has it; at launch the canvas holds the keyboard (decision 53). Step 0 makes a new
@@ -105,25 +110,25 @@ ZOOM_FACTOR_PER_NOTCH = 1.15  # the canvas's zoom per wheel notch (jjcad/ui/view
 
 STEPS = [
     (0, "S with the pointer on the canvas at launch opens the search box and Esc closes it (decision 53: at launch, with the command line strip shown, the canvas holds the keyboard); Ctrl+N for a new document (the app launched without --sample), the command line strip shown above the timeline; Create Sketch on XY, Snap to grid off (the palette box clear); zoom in 17 notches; a sketch is open (the status label reads Sketch1), every place the steps draw at on the canvas."),
-    (1, "Trim: two crossing lines drawn; T; hovering the piece of one line past the crossing shows it in the highlight red while the rest stays sketch blue; the click removes that piece and the rest stays, the tool still running; two more crossing lines and a press-drag stroke across both: both pieces go; Esc ends Trim (U20)."),
+    (1, "Trim: two crossing lines drawn; T; hovering the piece of one line past the crossing shows it in the highlight red while the rest stays sketch blue; the click removes that piece and the rest stays, the tool still running; two more crossing lines and a press-drag stroke across both: both pieces go; Esc ends Trim (U20), the stroke's message kept on the status bar (decision 85)."),
     (2, "Extend: a line short of another; hovering its end previews the extension in red; the click reaches the other line (sketch blue up to it); a second click reaches a third line beyond (U20); a line with nothing ahead gives a plain message."),
-    (3, "Break (Dwayne's unchecked step: Break once on a fresh crossed circle): a circle crossed by a line; Break, one click on the circle: two arcs (the entity count rises by one, a note) with the circle's pixels still drawn and 'Broke this circle into 2 pieces'; Break on a line that crosses nothing: refused with a message (U20)."),
-    (4, "Fillet two corner lines, type 5, Enter: a 5 mm arc with two tangent badges and a radius dimension reading R5, the corner trimmed, the tool still running; click the next corner's two lines: that corner rounds at 5 mm at once; Enter ends the tool (U35); Fillet on two parallel lines: refused (U19); a click on a corner vertex: refused (U19)."),
+    (3, "Break (Dwayne's unchecked step: Break once on a fresh crossed circle): a circle crossed by a line; Break, one click on the circle (looked for where the probe puts it: its centre snaps to the sketch origin): two arcs (the entity count rises by one, a note) with the circle's pixels still drawn and 'Broke this circle into 2 pieces'; Break on a line that crosses nothing: refused with a message (U20)."),
+    (4, "Fillet two corner lines, type 5, Enter: a 5 mm arc with two tangent badges and a radius dimension reading R5, the corner trimmed, the tool still running; click the next corner's two lines: that corner rounds at 5 mm at once; Enter ends the tool (U35), its message kept on the status bar (decision 77(c)); Fillet on two parallel lines: refused (U19); a click on a corner vertex: refused (U19)."),
     (5, "Click a rectangle's side, press O (the loop is the chain), One Side, cursor outside, type 3, OK: a loop 3 mm out, an offset dimension reading 3, one offset badge; after OK, S, Esc, Ctrl+Z and Ctrl+Y as decision 53 has them; double-click the dimension, type 4, Enter: it moves out; delete the badge: the dimension is gone, the loop stays; a construction line offsets too (U21)."),
-    (6, "Draw a vertical construction line, select two circles, Mirror, click the line, OK: mirrored circles with symmetry badges; after OK, S, Esc, Ctrl+Z, Ctrl+Y; drag an original: its mirror follows."),
-    (7, "Select a circle, Rectangular Pattern, Spacing 20 and 15, 3 and 2, OK: six circles, one badge; untick one copy through the badge's dialog: five circles; after each OK, S, Esc, Ctrl+Z, Ctrl+Y; Ctrl+Z twice removes the pattern; Ctrl+Y brings it back (U38); D on the seed changes every copy; D on a copy is created driven after the warning (U55)."),
-    (8, "Select a circle, Circular Pattern, click the Center Point selector and the sketch origin as the centre (Dwayne's unchecked step: the origin's cross shows on hover, P20), Full, 6, OK: six circles round the origin, the badge at the origin; after OK, S, Esc, Ctrl+Z, Ctrl+Y."),
+    (6, "Draw a vertical construction line, select two circles, Mirror (the Mirror Line selector drawn pressed in the accent, decision 72), click the line, OK: mirrored circles with symmetry badges; after OK, S, Esc, Ctrl+Z, Ctrl+Y; drag an original: its mirror follows."),
+    (7, "Select a circle, Rectangular Pattern, Spacing 20 and 15, 3 and 2, OK: six circles, one badge; untick one copy through the badge's dialog: five circles; after each OK, S, Esc, Ctrl+Z, Ctrl+Y; Ctrl+Z twice removes the pattern; Ctrl+Y brings it back (U38); D on the seed changes every copy; D on a copy is created driven after the general over-constraint warning (U55; decision 74: as Fusion's, no reason naming the pattern)."),
+    (8, "Select a circle, Circular Pattern, click the Center Point selector (drawn pressed in the accent, decision 72) and the sketch origin as the centre (Dwayne's unchecked step: the origin's cross shows on hover, P20), Full, 6, OK: six circles round the origin, the badge at the origin; after OK, S, Esc, Ctrl+Z, Ctrl+Y."),
     (9, "Select a square, Scale, click its corner, 2, OK: twice the size about that corner; the dialog's fields read Entities, Point, Scale Factor (U21); after OK, S, Esc, Ctrl+Z, Ctrl+Y."),
     (10, "Select a rectangle, press M, Rotate, drag the ring about 30 degrees, OK: the rectangle turned, the status bar names the dropped constraints (U40) and still shows that message 10 s after OK (decision 57); after OK, S, Esc, Ctrl+Z (Dwayne's unchecked step: Rotate, OK, Ctrl+Z restores the rectangle), Ctrl+Y; Ctrl+Z; M, Free Move, Angle 30 and X Distance 10, OK: turned and shifted, the message naming the removed constraints (decision 40, U65); Ctrl+Z; M, Translate, X Distance 10, OK: moved 10 mm, the DOF label unchanged (Dwayne's unchecked step); Ctrl+Z; M, Translate, tick Create Copy, drag the X arrow: a copy, the original in place (Dwayne's unchecked step); after every OK, S, Esc, Ctrl+Z, Ctrl+Y."),
     (11, "Dimension a line, select the line, Del: the line, its dimension and its constraints are gone (U22; Dwayne's unchecked step); delete one copy of a pattern: the pattern badge goes and the other copies stay as free geometry (U36; Dwayne's unchecked step); after the pattern's OK, S, Esc, Ctrl+Z, Ctrl+Y."),
     (12, "Finish Sketch, Ctrl+S, Ctrl+N, Ctrl+O the file and edit the sketch (Dwayne's unchecked step: save, Ctrl+N, reopen): everything is there (the file's schema is 8, a note)."),
-    (13, "Offset rough handling: a line and two circles (B, then C last); O with nothing selected; click C, then B (picked instead), then C again; d in Offset position, OK; d1, OK (each refused in plain English, the dialog open); 3; a click on the empty canvas, Ctrl+Z (C undone under the open dialog); click B, a click on the empty canvas, Del (B deleted); Esc; select the line, O, 3, OK: the line offset 3 mm; after OK, S, Esc, Ctrl+Z, Ctrl+Y; no crash at any point."),
-    (14, "Mirror rough handling: a dashed vertical construction line and three circles (K, B, then C last); Mirror from the toolbar with nothing selected; click B and C (2 selected), B again (1 selected); a click on the empty canvas, Ctrl+Z (C undone); click B, Del (B deleted); Esc; select K, Mirror, click the line, OK: K mirrored; after OK, S, Esc, Ctrl+Z, Ctrl+Y; no crash."),
-    (15, "Rectangular Pattern rough handling: three small circles (K, B, then C last); Rectangular Pattern from the toolbar with nothing selected; click B and C, B again; untick then re-tick a copy's check box; d and d1 in Quantity 1, Distance 1, Quantity 2 and Distance 2, each put back; a click on the empty canvas, Ctrl+Z (C undone); click B, Del; Esc; select K, Rectangular Pattern, OK: K patterned 3 x 3; after OK, S, Esc, Ctrl+Z, Ctrl+Y; no crash."),
-    (16, "Circular Pattern rough handling, started from the S search: three small circles (K, B, then C last); S, 'circular', its row; click B and C; Center Point, the sketch origin; Objects, B again; untick then re-tick a copy; d and d1 in Quantity; Angular Spacing Angle; d and d1 in Total Angle, each put back; a click on the empty canvas, Ctrl+Z; click B, Del; Esc; select K, S, Circular Pattern, Center Point, the origin, OK: K patterned round the origin; after OK, S, Esc, Ctrl+Z, Ctrl+Y; no crash."),
-    (17, "Scale rough handling, typed in the command line strip: a square and two circles (B, then C last); SC typed in the strip; click B and C, B again; d and d1 in Scale Factor, put back; a click on the empty canvas, Ctrl+Z; click B, Del; Esc (the keyboard goes back to the strip, decision 53); SC typed again, the square's four sides, Point, its corner, 2, OK: the square twice the size; after OK the keyboard is in the strip: S types an s there and opens no search box; Ctrl+Z and Ctrl+Y from the canvas; no crash."),
+    (13, "Offset rough handling: a line and two circles (B, then C last); O with nothing selected; click C, then B (picked instead, though the click lands on the distance grip: decision 71), then C again ('1 curve' read by a person when the OCR cannot, KB B10); d in Offset position, OK; d1, OK (each explained at once as typed, decision 65, and refused at OK in plain English, the dialog open); 3 (the message line cleared); a click on the empty canvas, Ctrl+Z (C undone under the open dialog); click B, a click on the empty canvas, Del (B deleted); Esc; select the line, O, 3, OK: the line offset 3 mm; after OK, S, Esc, Ctrl+Z, Ctrl+Y; no crash at any point."),
+    (14, "Mirror rough handling: a dashed vertical construction line and three circles (K, B, then C last); Mirror from the toolbar with nothing selected (Objects drawn pressed in the accent, decision 72); click B and C (2 selected), B again (1 selected); a click on the empty canvas, Ctrl+Z (C undone); click B, Del (B deleted); Esc; select K, Mirror, click the line, OK: K mirrored; after OK, S, Esc, Ctrl+Z, Ctrl+Y; no crash."),
+    (15, "Rectangular Pattern rough handling: a 6 mm circle K and two 4 mm circles B and C (C last; K 6 mm so a click on its rim picks the circle, not its centre point, U23); Rectangular Pattern from the toolbar with nothing selected; click B and C, B again (one check box per instance, each copy's preview showing through the see-through boxes, decision 73); untick then re-tick a copy's check box; d and d1 in Quantity 1, Distance 1, Quantity 2 and Distance 2, each put back; a click on the empty canvas, Ctrl+Z (C undone); click B, Del; Esc; select K, Rectangular Pattern, OK: K patterned 3 x 3; after OK, S, Esc, Ctrl+Z, Ctrl+Y; no crash."),
+    (16, "Circular Pattern rough handling, started from the S search: three small circles (K, B, then C last); S, 'circular', its row; click B and C; Center Point (drawn pressed in the accent, decision 72), the sketch origin (one check box per instance, not per copied circle); Objects, B again; untick then re-tick a copy; d and d1 in Quantity; Angular Spacing Angle; d and d1 in Total Angle, each put back; a click on the empty canvas, Ctrl+Z; click B, Del; Esc; select K, S, Circular Pattern, Center Point, the origin, OK: K patterned round the origin; after OK, S, Esc, Ctrl+Z, Ctrl+Y; no crash."),
+    (17, "Scale rough handling, typed in the command line strip: a square and two circles (B, then C last); SC typed in the strip (Entities drawn pressed in the accent, decision 72); click B and C, B again; d and d1 in Scale Factor, put back; a click on the empty canvas, Ctrl+Z; click B, Del; Esc (the keyboard goes back to the strip, decision 53); SC typed again, the square's four sides, Point, its corner, 2, OK: the square twice the size; after OK the keyboard is in the strip: S types an s there and opens no search box; Ctrl+Z and Ctrl+Y from the canvas; no crash."),
     (18, "Move/Copy rough handling: a rectangle and two circles (B, then C last); M with nothing selected; click B and C, B again; d and d1 in X Distance, Y Distance and Angle, each put back; a click on the empty canvas, Ctrl+Z; click B, Del; Esc; M, the rectangle's four sides, Translate, X Distance 10, OK: the rectangle moved 10 mm; after OK, S, Esc, Ctrl+Z, Ctrl+Y; no crash."),
-    (19, "Mirror of a line whose end lies on the mirror line's extension (fault 4, decision 51, U58 widened), typed in the command line strip: Finish Sketch, Ctrl+N, a new sketch on XY; a vertical construction line from (2.5, -25) to (2.5, 5) and a line from (2.5, 20), on its extension, to (-22.5, -5); MI typed in the strip, the line, Mirror Line, the construction line, OK: the copy is the line's mirror image, no joint at the shared end (a hollow free end), the DOF label unchanged; after OK the keyboard is in the strip; Ctrl+Z and Ctrl+Y: the sketch solves each time; Finish Sketch, Ctrl+S, Ctrl+N, Ctrl+O, edit the sketch: everything back and solved."),
+    (19, "Mirror of a line whose end lies on the mirror line's extension (fault 4, decision 51, U58 widened), typed in the command line strip: Finish Sketch, Ctrl+N, a new sketch on XY; a vertical construction line from (2.5, -25) to (2.5, 5) and a line from (2.5, 20), on its extension, to (-22.5, -5); MI typed in the strip, the line, Mirror Line, the construction line, OK: the copy is the line's mirror image, no joint at the shared end (a hollow free end), the DOF label unchanged; after OK the keyboard is in the strip; Ctrl+Z and Ctrl+Y: the sketch solves each time; Finish Sketch, Ctrl+S, Ctrl+N, Ctrl+O, edit the sketch: everything back and solved (looked for on the visible canvas only: at the file's own camera the dashed line's lower end lies under the navigation bar)."),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -163,6 +168,7 @@ CONFIRM = [
     ("U37", 6, "Mirror of a fit-point spline mirrors its fit points and handles as a spline; of a text, as a text with Flip H"),
     ("U58", 6, U58_TEXT),
     ("U59", 6, "Mirror copies only the joints among the objects (badge-less), no other constraint or dimension: the Symmetry holds each copy whole"),
+    ("U75", 6, "one selector of a modify dialog is active at a time and is drawn pressed with the theme's accent (the background a checked toolbar button takes); the others are drawn as plain buttons"),
     ("U36", 7, "deleting any member of a pattern or offset group, copy or seed, removes that group's constraint and leaves the other copies as free geometry; one copy is hidden only through the pattern dialog's check boxes (U38); deleting a mirror copy removes its own symmetry constraint only"),
     ("U38", 7, "a pattern copy is suppressed by a check box drawn at the copy while the dialog is open, and the badge's double-click reopens the dialog with the values"),
     ("U55", 7, "a dimension whose references include a pattern copy's geometry is created driven, always, through the over-constraint warning; a constraint put on a copy is allowed and goes through the conflict and redundancy refusal like any other"),
@@ -210,7 +216,6 @@ MSG_MIRRORED = "Mirrored 2 objects about the mirror line"  # editor.py:656; the 
 MSG_MIRRORED_ONE = "Mirrored this {what} about the mirror line"  # editor.py:655-656: one object is named, describe_entities' "this line", "this circle"
 MSG_PATTERN = "Made 5 copies of this circle"  # tests/unit/sketch/test_pattern.py:74 (its start)
 MSG_MADE = "Made {n} copies of this circle in a {kind} pattern"  # editor.py:691; tests/unit/sketch/test_pattern.py:74
-MSG_PATTERN_DRIVEN = "measures a pattern copy"  # editor.py:1001
 MSG_SCALED = "Scaled 4 objects by 2 about this line"  # tests/unit/sketch/test_scale.py:45 (its start); editor.py:752
 MSG_ROTATED = "Rotated 4 objects"  # tests/unit/sketch/test_move.py:93; tests/ui/sketch/test_sketch_chunk5_status.py:75
 MSG_FREE_MOVE = "Moved 4 objects 10 mm along X and 0 mm along Y, turned 30 degrees about the centre of the selection"  # the form of tests/unit/sketch/test_move.py:207
@@ -268,6 +273,24 @@ def changed_pixels(a: Image.Image, b: Image.Image, tol: int = 40) -> int:
     x = np.asarray(a.convert("RGB").crop((0, 0, w, h)), dtype=np.int16)
     y = np.asarray(b.convert("RGB").crop((0, 0, w, h)), dtype=np.int16)
     return int((np.abs(x - y).max(axis=2) > tol).sum())
+
+
+def copy_tick_state(shot, origin, rect) -> str:
+    """A pattern copy's check box through its see-through background (decision 73): the curves under the box (the
+    copy's own rim, a made copy in the badge's dialog, a neighbour's preview) now show inside it, and ``tick_state``
+    counts their sketch blue, selection or hover colour as a tick. Here the tick is looked for inside the indicator
+    only (5 px in from the box's corner, clear of its outline and of a neighbour's tick 14 px away) and only in pixels
+    brighter than 100 whose blue does not lead their red by more than 30 (the glyph's grey and ClearType fringes,
+    measured on session 8c's step 7, 15 and 16 views; a blue curve and its anti-aliasing always lead by more); the
+    empty box is its dark outline, as for ``tick_state``."""
+    x, y, w, h = rect
+    inner = crop(shot, origin, [x + 5, y + 5, 13, h - 10]).convert("RGB")
+    tick = sum(1 for px in inner.getdata() if max(px[:3]) >= 100 and px[2] <= px[0] + 30)
+    if tick >= 3:
+        return "ticked"
+    outline = crop(shot, origin, [x, y, 20, h]).convert("RGB")
+    dark = sum(1 for px in outline.getdata() if max(px[:3]) <= 35)
+    return "clear" if dark >= 20 else "unknown"
 
 
 def confirm_rows(results: list[Result], step: int) -> None:
@@ -744,10 +767,39 @@ def selector_matches(reading: str, expected: str) -> bool:
     return text_matches(reading, expected, 0.75)
 
 
+# Short labels Windows OCR read nothing from in session 8c's run (Offset's "1 curve"; KB B10: some 12 px labels defeat
+# it): a miss is a glyph-pixel check and a NEEDS-HUMAN line with the probe's text as a note, as ``SketchRun.reads`` does
+OCR_BLIND_LABELS = ("1 curve",)
+
+
 def selector_reads(run: SketchRun, r: Result, shot, origin, name: str, key: str, expected: str, what: str) -> bool:
     reading = widget_text(run, shot, origin, name, key, expected)
     ok = selector_matches(reading, expected)
-    r.check(ok, f"{what} reads {expected} (OCR '{reading}')")
+    if ok or expected not in OCR_BLIND_LABELS:
+        r.check(ok, f"{what} reads {expected} (OCR '{reading}')")
+        return ok
+    widget = run.widget(name, key) or {}
+    drawn = bool(widget.get("rect")) and run.text_drawn(shot, origin, widget["rect"])
+    r.check(drawn, f"{what}: glyphs are drawn in its label")
+    r.human(f"{what} should read {expected}: the OCR could not read the short label (got '{reading}'; KB B10); the probe's text '{widget.get('text')}' (a note), see the screenshot")
+    return drawn
+
+
+def selector_pressed(run: SketchRun, r: Result, shot, origin, name: str, active: str, others: tuple[str, ...], what: str) -> bool:
+    """The active selector drawn pressed in the theme's accent (decision 72: ``QPushButton:checked`` takes ACCENT
+    #2f8fd8, jjcad/ui/theme.py:52; driver.ACCENT (47, 143, 216)) and the dialog's other selectors not: more than half
+    of the active one's pixels in the accent, under 5 per cent of each other one's (the UI test's measure,
+    tests/ui/sketch/test_sketch_chunk5_mirror.py); the probe's checked states a note."""
+
+    def share(key: str) -> float:
+        rect = (run.widget(name, key) or {}).get("rect")
+        return fraction_near(crop(shot, origin, rect).convert("RGB"), ACCENT, 30) if rect else 0.0
+
+    on, off = share(active), {key: round(share(key), 2) for key in others}
+    ok = on > 0.5 and all(v < 0.05 for v in off.values())
+    r.check(ok, f"{what} is drawn pressed in the accent and the other selectors are not (decision 72; accent share {on:.2f}, the others {off})")
+    checked = {key: (run.widget(name, key) or {}).get("checked") for key in (active, *others)}
+    r.note(f"the probe's checked states {checked} (a note, never the verdict)")
     return ok
 
 
@@ -1124,9 +1176,10 @@ def step_1(run: SketchRun) -> None:
     run.status_check(r, shot2, origin2, MSG_TRIMMED_TWO, "the status bar reads the stroke's trim", 0.7)
     press("esc")
     time.sleep(0.4)
-    shot3, origin3 = run.view(r, "step_01_esc", "Esc ended Trim: the Trim button no longer lit; the drawing unchanged.", settle=0.4)
+    shot3, origin3 = run.view(r, "step_01_esc", "Esc ended Trim: the Trim button no longer lit; the drawing unchanged; the status bar still reads 'Trimmed 2 curves' (decision 85: Esc keeps a message shown until the next command, as Enter does).", settle=0.4)
     lit = run.tool_lit(shot3, origin3, "sketch.trim")
     r.check(lit is not True and run.tool() == "", f"Esc ends Trim (U20; the Trim button lit: {lit}; probe tool '{run.tool()}')")
+    run.status_check(r, shot3, origin3, MSG_TRIMMED_TWO, "Esc kept the stroke's message on the status bar (decision 85)", 0.7)
     confirm_rows(run.results, 1)
 
 
@@ -1188,29 +1241,49 @@ def step_2(run: SketchRun) -> None:
     confirm_rows(run.results, 2)
 
 
+def circle_crossings(hub, rim: float, a, b) -> list[tuple[int, int]]:
+    """Where the segment from ``a`` to ``b`` crosses the circle round ``hub`` of radius ``rim`` (screen pixels)."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    fx, fy = a[0] - hub[0], a[1] - hub[1]
+    qa, qb, qc = dx * dx + dy * dy, 2 * (fx * dx + fy * dy), fx * fx + fy * fy - rim * rim
+    disc = qb * qb - 4 * qa * qc
+    if qa == 0 or disc < 0:
+        return []
+    ts = ((-qb - math.sqrt(disc)) / (2 * qa), (-qb + math.sqrt(disc)) / (2 * qa))
+    return [(round(a[0] + t * dx), round(a[1] + t * dy)) for t in ts if 0.0 <= t <= 1.0]
+
+
 def step_3(run: SketchRun) -> None:
     r = run.begin("3", "C a circle, L a line across it; Break: hover the circle, one click; L a line that crosses nothing; Break: click it", STEP_TEXT[3])
     run.clear_to(run.base_undo)
     centre, radius = (2.5, 2.5), 15.0
-    draw_circle(run, centre, radius)
-    draw_line(run, [(-27.5, 2.5), (32.5, 2.5)])
+    cid = draw_circle(run, centre, radius)
+    ends = draw_line(run, [(-27.5, 2.5), (32.5, 2.5)])
     draw_line(run, [(-60.0, -40.0), (-30.0, -40.0)])  # crosses nothing
+    # the circle's centre snaps to the sketch origin, about 10 px from the click (session 8c's reading: the markers and the
+    # circle were sampled 7 to 9 px off), so the circle and the crossings are looked for where the probe puts them
+    pts = (run.entity(cid).get("points") or {}) if cid else {}
+    hub = tuple(pts.get("center") or run.at(*centre))
+    rim = math.dist(hub, pts["east"]) if pts.get("east") else radius * run.px_per_mm()
+    line = run.entity(lines_between(run, *ends) or "").get("points") or {}
+    crossings = circle_crossings(hub, rim, line["start"], line["end"]) if line else []
+    r.note(f"the circle's centre at {tuple(round(v, 2) for v in run.to_mm(hub))} mm, its radius {rim / run.px_per_mm():.2f} mm; the line crosses it at {crossings} (probe positions, where to look)")
     if not click_button(run, r, "sketch.break", "break"):
         return
     count0 = len(run.entities())
-    top = run.at(2.5, 17.5)
+    top = (round(hub[0]), round(hub[1] - rim))
     pyautogui.moveTo(top[0], top[1] - 25, duration=0.2)
     pyautogui.moveTo(*top, duration=0.2)
-    shot0, origin0 = run.view(r, "step_03_hover", "A fresh circle crossed by a level line, a lone line at the lower left; Break running; hovering the circle shows its two split points (small markers on the circle where the line crosses it).", settle=0.6)
-    markers = [count_near(shot0, origin0, run.at(x, 2.5), 7) for x in (-12.5, 17.5)]
-    r.check(all(m >= 6 for m in markers), f"hovered, the circle shows its split points where the line crosses it ({markers} blue-cyan marker pixels within 7 px of each crossing)")
+    shot0, origin0 = run.view(r, "step_03_hover", "A fresh circle (its centre snapped to the sketch origin) crossed by a level line, a lone line at the lower left; Break running; hovering the circle shows its two split points (small markers on the circle where the line crosses it).", settle=0.6)
+    markers = [count_near(shot0, origin0, p, 7) for p in crossings]
+    r.check(len(markers) == 2 and all(m >= 6 for m in markers), f"hovered, the circle shows its split points where the line crosses it ({markers} blue-cyan marker pixels within 7 px of each crossing, at {crossings})")
     run.click_at(top)
     run.park()
     shot1, origin1 = run.view(r, "step_03_broken", "Dwayne's unchecked step, one click on the fresh crossed circle: the circle is still drawn whole (now two arcs meeting at the crossings) and the status bar reads 'Broke this circle into 2 pieces' (his F4 expectation).", settle=0.6)
     count1 = len(run.entities())
     r.note(f"entities before the break {count0}, after {count1}; arcs now {run.entity_ids('arc')} (probe, a note)")
     r.check(count1 == count0 + 1, f"the entity count rose by one: the circle is two arcs ({count0} to {count1}, probe)")
-    cov = run.circle_at(shot1, origin1, centre, radius, 2)
+    cov = circle_coverage(shot1, origin1, hub, rim, 2)
     r.check(cov >= 0.85, f"the circle's pixels are all still drawn ({cov:.2f} of 48 points round it)")
     run.status_check(r, shot1, origin1, MSG_BROKE, "the status bar reads the break", 0.7)
     lone = run.at(-45.0, -40.0)
@@ -1275,9 +1348,10 @@ def step_4(run: SketchRun) -> None:
     r.note(f"dimensions now {dims2}, the app draws {[run.dimension_label(d) for d in dims2]} (a note)")
     press("enter")
     time.sleep(0.5)
-    shot3, origin3 = run.view(r, "step_04_enter_ends", "Enter with nothing pending ended Fillet: its button no longer lit; the two fillets stay.", settle=0.4)
+    shot3, origin3 = run.view(r, "step_04_enter_ends", "Enter with nothing pending ended Fillet: its button no longer lit; the two fillets stay; the status bar still reads the second fillet's 'Filleted ... with a 5 mm radius' (decision 77(c): Enter keeps a message shown until the next command).", settle=0.4)
     lit = run.tool_lit(shot3, origin3, "sketch.fillet")
     r.check(lit is not True and run.tool() == "", f"Enter with nothing pending ends the tool (U35; the Fillet button lit: {lit}; probe tool '{run.tool()}')")
+    run.status_check(r, shot3, origin3, MSG_FILLETED, "Enter kept the fillet's message on the status bar (decision 77(c))", 0.6)
     # parallel lines: refused
     if not click_button(run, r, "sketch.fillet", "fillet"):
         return
@@ -1463,11 +1537,12 @@ def step_6(run: SketchRun) -> None:
             if cid not in run.selection():
                 run.click_mm(c[0] + rad, c[1])
         click_widget(run, r, "mirror_dialog", "line")
-    shot0, origin0 = run.view(r, "step_06_dialog", "A dashed vertical construction line and two circles left of it, both in the selection colour. The Mirror dialog in the Command panel: Objects '2 selected', Mirror Line (its selector active), OK and Cancel, in view.", settle=0.4)
+    shot0, origin0 = run.view(r, "step_06_dialog", "A dashed vertical construction line and two circles left of it, both in the selection colour. The Mirror dialog in the Command panel: Objects '2 selected', Mirror Line (its selector active: drawn pressed in the accent blue, decision 72; Objects not), OK and Cancel, in view.", settle=0.4)
     dialog_in_view(run, r, "mirror_dialog", ("objects", "line"))
     objects = run.widget("mirror_dialog", "objects") or {}
     reading = ocr_best(crop(shot0, origin0, objects["rect"], pad=2), "2 selected", scales=(2, 3, 4), threshold=0.6) if objects.get("rect") else ""
     r.check(text_matches(reading, "2 selected", 0.6), f"Objects reads 2 selected (OCR '{reading}')")
+    selector_pressed(run, r, shot0, origin0, "mirror_dialog", "line", ("objects",), "the Mirror Line selector")
     run.click_mm(2.5, -20.0)  # the mirror line
     time.sleep(0.4)
     m1, m2 = (2 * 2.5 - c1[0], c1[1]), (2 * 2.5 - c2[0], c2[1])
@@ -1611,8 +1686,8 @@ def step_7(run: SketchRun) -> None:
     pyautogui.moveTo(far_box[0] + 7, far_box[1] + far_box[3] // 2, duration=0.25)
     pyautogui.click()
     time.sleep(0.5)
-    shot4, origin4 = run.view(r, "step_07_unticked", "The far (top right) copy's check box drawn unticked (in the badge's dialog the copy stays drawn until OK takes it out).", settle=0.4)
-    r.check(tick_state(shot4, origin4, far_box) == "clear", f"the far copy's check box is drawn unticked ({tick_state(shot4, origin4, far_box)})")
+    shot4, origin4 = run.view(r, "step_07_unticked", "The far (top right) copy's check box drawn unticked (in the badge's dialog the copy stays drawn until OK takes it out, and shows through the see-through box, decision 73).", settle=0.4)
+    r.check(copy_tick_state(shot4, origin4, far_box) == "clear", f"the far copy's check box is drawn unticked ({copy_tick_state(shot4, origin4, far_box)}; its tick read through the see-through box, decision 73)")
     r.note("in the badge's dialog the copy is made geometry already, so it stays drawn until OK takes it out (a note; the first run read that as a failed preview)")
     if not ok_dialog(run, r, name):
         run.fail(r, "ok_did_not_close_2", "OK did not close the dialog")
@@ -1661,7 +1736,7 @@ def step_7(run: SketchRun) -> None:
     pyautogui.moveTo(*place, duration=0.3)
     run.click_at(place)
     if _find_dialog("Over-constrained dimension", timeout=3.0) is not None:
-        warning = run.view_pending(r, "step_07_warning", "The over-constraint dialog (a separate window, grabbed alone): it asks in plain English whether the dimension 'would over-constrain the sketch' and offers a driven (reference) dimension instead, with Create driven and Cancel.")
+        warning = run.view_pending(r, "step_07_warning", "The over-constraint dialog (a separate window, grabbed alone): it asks in plain English whether the dimension 'would over-constrain the sketch' and offers a driven (reference) dimension instead, with Create driven and Cancel: the general warning (decision 74: as Fusion's, it does not name the pattern).")
         answered = answer_over_constrained(run, r, warning, "Create")
     else:
         run.view(r, "step_07_no_warning", "(the over-constraint warning was expected here, U55, and is not on the screen)", settle=0.2)
@@ -1673,7 +1748,7 @@ def step_7(run: SketchRun) -> None:
         time.sleep(0.5)
     press("esc")
     run.park()
-    shot9, origin9 = run.view(r, "step_07_copy_dimension", "A dimension on the first copy, created driven: its value drawn in parentheses (U55); the status bar says it measures a pattern copy, which the pattern drives from its seed, so it was created driven.", settle=0.6)
+    shot9, origin9 = run.view(r, "step_07_copy_dimension", "A dimension on the first copy, created driven: its value drawn in parentheses (U55), after the general over-constraint warning of the view before; no reason naming the pattern is expected on the screen (decision 74: the general warning stays, as Fusion's).", settle=0.6)
     new = [d for d in run.dimensions() if d not in dims0]
     if new:
         label = run.dimension_label(new[0])
@@ -1685,8 +1760,8 @@ def step_7(run: SketchRun) -> None:
         else:
             r.check(run.text_drawn(shot9, origin9, rect), "the copy's dimension's glyphs are drawn")
             r.human(f"the copy's dimension should read in parentheses (driven, U55): the OCR could not make out the brackets of the 12 px label (got '{reading}'); the app draws '{label}', see the screenshot")
-        r.check(answered, "the over-constraint warning appeared for the copy and was answered Create driven (U55)")
-        run.status_note(r, shot9, origin9, MSG_PATTERN_DRIVEN, "the status bar says the dimension measures a pattern copy")
+        r.check(answered, "the general over-constraint warning appeared for the copy and was answered Create driven (U55; decision 74: as Fusion's, it does not name the pattern)")
+        r.note(f"status OCR '{run.ocr_status(shot9, origin9)[:110]}' (a note: decision 74 keeps the general warning, so no reason naming the pattern is expected here)")
     else:
         r.check(False, "no dimension was made on the copy")
     confirm_rows(run.results, 7)
@@ -1720,10 +1795,11 @@ def step_8(run: SketchRun) -> None:
     origin_pt = run.at(0.0, 0.0)
     pyautogui.moveTo(origin_pt[0] + 25, origin_pt[1] + 25, duration=0.2)
     pyautogui.moveTo(origin_pt[0] + 2, origin_pt[1] + 1, duration=0.25)
-    shot1, origin1 = run.view(r, "step_08_origin_hover", "Dwayne's unchecked step: with the Center Point selector clicked (drawn pressed), the pointer on the sketch origin shows the origin's small cross in the hover colour (P20).", settle=0.6)
+    shot1, origin1 = run.view(r, "step_08_origin_hover", "Dwayne's unchecked step: with the Center Point selector clicked (drawn pressed in the accent blue, decision 72; Objects not), the pointer on the sketch origin shows the origin's small cross in the hover colour (P20).", settle=0.6)
     cross = (run.sketch() or {}).get("origin_cross")
     arms = [blue_near(shot1, origin1, (origin_pt[0] + dx, origin_pt[1] + dy), 1, is_hover) for dx, dy in ((4, 0), (-4, 0), (0, 4), (0, -4))]
     r.check(cross is not None and all(arms), f"hovered, the sketch origin shows its cross in the hover colour (P20; the four arms {arms}; the probe's cross {cross})")
+    selector_pressed(run, r, shot1, origin1, name, "center", ("objects",), "the Center Point selector")
     run.click_at((origin_pt[0] + 2, origin_pt[1] + 1))
     time.sleep(0.4)
     shot2, origin2 = run.view(r, "step_08_centre_picked", "The origin clicked: the Center Point selector reads 'The sketch origin'; a preview of three circles round it.", settle=0.4)
@@ -2125,7 +2201,8 @@ def shapes_in_mm(run: SketchRun) -> dict[str, tuple[str, list[tuple[float, float
     shapes = {}
     for eid, info in run.entities().items():
         if info.get("type") == "line":
-            shapes[eid] = ("line", [run.to_mm(info["points"]["start"]), run.to_mm(info["points"]["end"])])
+            kind = "dashed" if info.get("linetype") in ("construction", "centerline") else "line"  # both drawn dashed (jjcad/core/sketch/display.py:67)
+            shapes[eid] = (kind, [run.to_mm(info["points"]["start"]), run.to_mm(info["points"]["end"])])
         elif info.get("samples"):
             shapes[eid] = ("curve", [run.to_mm(p) for p in info["samples"]])
         else:
@@ -2137,13 +2214,26 @@ def shapes_drawn(run: SketchRun, shot, origin, shapes) -> dict[str, float]:
     def drawn_colour(c) -> bool:  # under-constrained blue, fully constrained white, a badge or a dimension on top
         return is_sketch_blue(c) or max(c[:3]) >= 150
 
+    # only what a person can see counts: a point past the canvas's edge or under the navigation bar is not looked for
+    # (session 8c's step 19: at the file's own camera the dashed line's lower end lay under both, about 18 per cent of
+    # it, which with the dashes' gaps read 0.75; the bar's own white icons also read as drawn there)
+    cx, cy, cw, ch = run.canvas()
+    nav = run.app.read().get("navbar")
+
+    def visible(p) -> bool:
+        on_nav = bool(nav) and nav[0] - 3 <= p[0] <= nav[0] + nav[2] + 3 and nav[1] - 3 <= p[1] <= nav[1] + nav[3] + 3
+        return cx + 3 <= p[0] <= cx + cw - 3 and cy + 3 <= p[1] <= cy + ch - 3 and not on_nav
+
     drawn = {}
     for eid, (kind, pts) in shapes.items():
         screen = [run.at(*q) for q in pts]
-        if kind == "line":
-            drawn[eid] = coverage(shot, origin, screen[0], screen[1], predicate=drawn_colour)
-        else:
-            drawn[eid] = samples_blue(shot, origin, screen, 2, drawn_colour)
+        if kind in ("line", "dashed"):  # coverage's 12 samples between the ends
+            (ax, ay), (bx, by) = screen
+            screen = [(round(ax + (bx - ax) * i / 13), round(ay + (by - ay) * i / 13)) for i in range(1, 13)]
+        seen = [p for p in screen if visible(p)]
+        # a dashed line is looked for within 3 px, not 2: its dashes are 10 px on and 6 off (session 8c's step 19 view),
+        # so a 5 px window misses a sample in the middle of a gap (2 of the 9 visible there) and a 7 px one never does
+        drawn[eid] = samples_blue(shot, origin, seen, 3 if kind == "dashed" else 2, drawn_colour) if seen else 0.0
     return drawn
 
 
@@ -2326,9 +2416,9 @@ def rough_undo_delete_esc(run: SketchRun, r: Result, name: str, key: str, what: 
 def half_typed(run: SketchRun, r: Result, name: str, key: str, field_label: str, row_label: str, typed_msgs: tuple[str, str], restore: str, after_restore: str,
                ok_msgs: tuple[str, str] | None = None, restored_msg: str | None = "") -> None:
     """A half-finished expression in a dialog field (the session's item (3)): d, then 1 typed after it (d1), each with a
-    view of the dialog and its message line; with ``ok_msgs`` OK is clicked after each (Offset says why only at OK);
-    then a valid value back. ``typed_msgs`` and ``ok_msgs``: the messages expected ("" none); ``restored_msg`` None: not
-    checked (Offset's line keeps its last OK's message)."""
+    view of the dialog and its message line; with ``ok_msgs`` OK is clicked after each (Offset: the reason it gives at
+    once, decision 65, said again at OK); then a valid value back. ``typed_msgs`` and ``ok_msgs``: the messages
+    expected ("" none); ``restored_msg`` None: not checked."""
     tag = f"{run.prefix()}_{key}"
     if "d1" in run.dimensions():
         r.note("a dimension named d1 is in this sketch, so d1 reads as its value (a note)")
@@ -2339,7 +2429,7 @@ def half_typed(run: SketchRun, r: Result, name: str, key: str, field_label: str,
         elif not append_field(run, r, name, key, "1"):
             return
         time.sleep(0.5)
-        words = f"the dialog's message line reads '{typed_msg}'" if typed_msg else "no message under the fields yet (this field says why only at OK)"
+        words = f"the dialog's message line reads '{typed_msg}'" if typed_msg else "no message under the fields"
         first = " (the first letter of d1)" if text == "d" else ""
         shot, origin = run.view(r, f"{tag}_{text}", f"The {field_label} field reads {text}{first}; {words}; the dialog still open and nothing else changed; no crash dialog.")
         dialog_drawn(run, r, shot, origin, name, row_label)
@@ -2372,14 +2462,14 @@ def toggle_copy(run: SketchRun, r: Result, prefer: str) -> None:
     time.sleep(0.5)
     shot, origin = run.view(r, f"{run.prefix()}_copy_unticked", f"The check box at copy {key} clicked: drawn unticked, and that copy gone from the preview; the other copies still previewed.")
     rect = (run.pattern_checks().get(key) or {}).get("rect") or rect
-    state = tick_state(shot, origin, rect)
-    r.check(state == "clear", f"the copy's check box is drawn unticked ({state})")
+    state = copy_tick_state(shot, origin, rect)
+    r.check(state == "clear", f"the copy's check box is drawn unticked ({state}; its tick read through the see-through box, decision 73)")
     pyautogui.moveTo(rect[0] + 7, rect[1] + rect[3] // 2, duration=0.25)
     pyautogui.click()
     time.sleep(0.5)
     shot, origin = run.view(r, f"{run.prefix()}_copy_reticked", f"Clicked again: the check box at copy {key} drawn ticked and the copy back in the preview.")
     rect = (run.pattern_checks().get(key) or {}).get("rect") or rect
-    state = tick_state(shot, origin, rect)
+    state = copy_tick_state(shot, origin, rect)
     r.check(state == "ticked", f"the copy's check box is drawn ticked again ({state})")
 
 
@@ -2405,7 +2495,7 @@ def step_13(run: SketchRun) -> None:
     dialog_in_view(run, r, name, ("curves", "distance", "direction", "flip"))
     selector_reads(run, r, shot, origin, name, "curves", "Select a curve", "Sketch curves")
     for rim, centre, label, words in ((c_rim, c, "c_picked", "C clicked: Sketch curves reads '1 curve', C in the selection colour, and a preview circle round C following the cursor."),
-                                      (b_rim, b, "b_instead", "B clicked: B picked instead (Offset holds one chain: a click on another curve picks it, nothing deselects), Sketch curves '1 curve', B in the selection colour, C sketch blue again, the preview round B."),
+                                      (b_rim, b, "b_instead", "B clicked: B picked instead (Offset holds one chain: a click on another curve picks it, nothing deselects; decision 71: the click lands on the preview's distance grip, which has followed the cursor onto B's rim, and a press let go without a drag is a click that picks), Sketch curves '1 curve', B in the selection colour, C sketch blue again, the preview round B."),
                                       (c_rim, c, "c_again", "C clicked again: C picked again, B sketch blue, the preview round C.")):
         run.click_mm(*rim)
         time.sleep(0.4)
@@ -2415,9 +2505,9 @@ def step_13(run: SketchRun) -> None:
         selector_reads(run, r, shot, origin, name, "curves", "1 curve", "Sketch curves")
         sel = run.circle_at(shot, origin, centre, rad, 1, is_accent)
         r.check(sel >= 0.5, f"the picked circle is drawn in the selection colour ({sel:.2f} of 48 points)")
-    half_typed(run, r, name, "distance", "Offset position", title, ("", MSG_NOT_A_NAME.format(name="d")), "3",
-               "a preview circle 3 mm from C, on the side where the cursor last was on the canvas; the message line still shows the last OK's message.",
-               ok_msgs=(MSG_NOT_A_NAME.format(name="d"), MSG_NOT_A_NAME.format(name="d1")), restored_msg=None)
+    half_typed(run, r, name, "distance", "Offset position", title, (MSG_NOT_A_NAME.format(name="d"), MSG_NOT_A_NAME.format(name="d1")), "3",
+               "a preview circle 3 mm from C, on the side where the cursor last was on the canvas; the message line gone (decision 65: a value that makes an offset clears it).",
+               ok_msgs=(MSG_NOT_A_NAME.format(name="d"), MSG_NOT_A_NAME.format(name="d1")))
     rough_undo_delete_esc(run, r, name, "curves", title, b, c, rad,
                           "A click on the empty canvas, then Ctrl+Z: C (the last thing drawn) is gone, under the open dialog; Sketch curves reads 'Select a curve', nothing previewed; the dialog still open; no crash dialog.",
                           "B clicked: Sketch curves '1 curve', B in the selection colour, a preview round it.",
@@ -2473,9 +2563,10 @@ def step_14(run: SketchRun) -> None:
         return
     time.sleep(0.4)
     run.park()
-    shot, origin = run.view(r, "step_14_dialog", "Mirror from the toolbar with nothing selected: the Mirror dialog with Objects 'Select' (its selector pressed) and Mirror Line 'Select', OK and Cancel.")
+    shot, origin = run.view(r, "step_14_dialog", "Mirror from the toolbar with nothing selected: the Mirror dialog with Objects 'Select' (its selector drawn pressed in the accent blue, decision 72; Mirror Line not) and Mirror Line 'Select', OK and Cancel.")
     dialog_in_view(run, r, name, ("objects", "line"))
     selector_reads(run, r, shot, origin, name, "objects", "Select", title)
+    selector_pressed(run, r, shot, origin, name, "objects", ("line",), "the Objects selector")
     rough_select(run, r, name, "objects", title, (b[0] + rad, b[1]), (c[0] + rad, c[1]),
                  "B and C clicked: Objects reads '2 selected', both in the selection colour; no preview yet (no mirror line).",
                  "B clicked again: it leaves the selection; Objects '1 selected', only C in the selection colour.")
@@ -2516,9 +2607,13 @@ def step_15(run: SketchRun) -> None:
     run.clear_to(run.base_undo)
     name, title = "pattern_rectangular_dialog", "Objects"
     k, b, c, rad = (-50.0, -25.0), (-40.0, 7.5), (-17.5, 7.5), 2.0
-    for centre in (k, b, c):
-        draw_circle(run, centre, rad)
-    geometry_view(run, r, "step_15_geometry", "Three 4 mm circles: K at the lower left, B and C above it in a row (C drawn last); nothing selected.", [], [(k, rad), (b, rad), (c, rad)])
+    # K a 6 mm circle (decision 75): at this zoom a click on a 4 mm circle's rim lies within PICK_PIXELS of its centre
+    # point, which Select picks first (U23), so session 8c's reopen took K's centre point and OK refused; step 14's
+    # 6 mm K picks the circle
+    k_rad = 3.0
+    for centre, radius in ((k, k_rad), (b, rad), (c, rad)):
+        draw_circle(run, centre, radius)
+    geometry_view(run, r, "step_15_geometry", "Three circles: K, 6 mm across, at the lower left, and B and C, 4 mm across, above it in a row (C drawn last); nothing selected.", [], [(k, k_rad), (b, rad), (c, rad)])
     if not click_button(run, r, "sketch.pattern.rectangular", "pattern.rectangular"):
         return
     if run.wait_dialog(name) is None:
@@ -2531,8 +2626,8 @@ def step_15(run: SketchRun) -> None:
     dialog_in_view(run, r, name, ("objects", "quantity1", "distance1", "quantity2", "distance2"))
     selector_reads(run, r, shot, origin, name, "objects", "Select", title)
     rough_select(run, r, name, "objects", title, (b[0] + rad, b[1]), (c[0] + rad, c[1]),
-                 "B and C clicked: Objects '2 selected'; each previewed 3 x 3 (copies 5 and 10 mm along X and Y), a check box drawn at each copy.",
-                 "B clicked again: Objects '1 selected'; only C's 3 x 3 preview and its eight check boxes left.")
+                 "B and C clicked: Objects '2 selected'; each previewed 3 x 3 (copies 5 and 10 mm along X and Y), one check box per instance (eight, each beside the first picked circle's copy, not one per copied circle), every copy's preview showing through the see-through boxes (decision 73).",
+                 "B clicked again: Objects '1 selected'; only C's 3 x 3 preview and its eight check boxes left, the copies showing through the boxes (decision 73).")
     toggle_copy(run, r, "2/2")
     row = "Objects"
     half_typed(run, r, name, "quantity1", "Quantity 1", row, (MSG_QUANTITY, MSG_QUANTITY), "3", "the message line gone; C's preview as before.")
@@ -2544,28 +2639,28 @@ def step_15(run: SketchRun) -> None:
                           "B clicked: Objects '1 selected'; B previewed 3 x 3 with its check boxes.",
                           "Del: B deleted, its preview and check boxes gone; Objects 'Select'; the dialog still open; no crash dialog.",
                           "Esc: the Rectangular Pattern dialog gone; only K left; nothing patterned.")
-    run.click_mm(k[0] + rad, k[1])
+    run.click_mm(k[0] + k_rad, k[1])
     time.sleep(0.3)
     if not click_button(run, r, "sketch.pattern.rectangular", "pattern.rectangular") or run.wait_dialog(name) is None:
         run.fail(r, "no_pattern_dialog_2", "the Rectangular Pattern dialog did not open again")
         return
     time.sleep(0.5)
     run.park()
-    shot, origin = run.view(r, "step_15_reopened", "K selected, Rectangular Pattern again: Objects '1 selected', K previewed 3 x 3 with eight check boxes.")
+    shot, origin = run.view(r, "step_15_reopened", "K selected (the click on its rim picked the circle, not its centre point), Rectangular Pattern again: Objects '1 selected', K previewed 3 x 3 with eight check boxes, one per instance, each copy's preview showing through the see-through boxes (decision 73).")
     selector_reads(run, r, shot, origin, name, "objects", "1 selected", title)
     if not ok_dialog(run, r, name):
         run.fail(r, "ok_did_not_close", "OK did not close the dialog")
         return
     run.park()
     copies = [(k[0] + i * 5.0, k[1] + j * 5.0) for j in (0, 1, 2) for i in (0, 1, 2) if (i, j) != (0, 0)]
-    shot, origin = run.view(r, "step_15_pattern", "OK: nine circles, K and eight copies 5 and 10 mm apart along X and Y; one pattern badge beside K; the status bar reads 'Made 8 copies of this circle in a rectangular pattern'.", settle=0.6)
-    cov = [run.circle_at(shot, origin, p, rad) for p in copies]
+    shot, origin = run.view(r, "step_15_pattern", "OK: nine 6 mm circles, K and eight copies 5 and 10 mm apart along X and Y (neighbours overlapping); one pattern badge beside K; the status bar reads 'Made 8 copies of this circle in a rectangular pattern'.", settle=0.6)
+    cov = [run.circle_at(shot, origin, p, k_rad) for p in copies]
     r.check(all(v >= 0.8 for v in cov), f"eight copies drawn ({[round(v, 2) for v in cov]})")
     run.status_check(r, shot, origin, MSG_MADE.format(n=8, kind="rectangular"), "the status bar reads the pattern", 0.6)
     after_ok(run, r, "step_15_pattern", "canvas",
              undone="Ctrl+Z: the eight copies and the badge gone; K alone.", redone="Ctrl+Y: nine circles and the badge back.",
-             undo_check=lambda s, o: (all(run.circle_at(s, o, p, rad, 1) <= 0.25 for p in copies), "the copies are gone"),
-             redo_check=lambda s, o: (all(run.circle_at(s, o, p, rad) >= 0.8 for p in copies), "the copies are back"))
+             undo_check=lambda s, o: (all(run.circle_at(s, o, p, k_rad, 1) <= 0.25 for p in copies), "the copies are gone"),
+             redo_check=lambda s, o: (all(run.circle_at(s, o, p, k_rad) >= 0.8 for p in copies), "the copies are back"))
 
 
 def origin_pick(run: SketchRun, r: Result, name: str, view_name: str) -> bool:
@@ -2579,10 +2674,11 @@ def origin_pick(run: SketchRun, r: Result, name: str, view_name: str) -> bool:
     run.click_at((o[0] + 2, o[1] + 1))
     time.sleep(0.5)
     run.park()
-    shot, origin = run.view(r, view_name, "The Center Point selector pressed and the sketch origin clicked: Center Point reads 'The sketch origin'; each selected circle previewed with its two copies round the origin, a check box at each copy.")
+    shot, origin = run.view(r, view_name, "The Center Point selector drawn pressed in the accent blue (decision 72; Objects not) and the sketch origin clicked: Center Point reads 'The sketch origin'; each selected circle previewed with its two copies round the origin, one check box per instance (two: Full, 3), each beside the first selected circle's copy, not one per copied circle.")
     reading = widget_text(run, shot, origin, name, "center", "The sketch origin")
     ok = text_matches(reading, "sketch origin", 0.6)
     r.check(ok, f"Center Point reads The sketch origin (OCR '{reading}')")
+    selector_pressed(run, r, shot, origin, name, "center", ("objects",), "the Center Point selector")
     return ok
 
 
@@ -2617,8 +2713,9 @@ def step_16(run: SketchRun) -> None:
     run.click_mm(b[0] + rad, b[1])
     time.sleep(0.4)
     run.park()
-    shot, origin = run.view(r, "step_16_one_selected", "The Objects selector pressed again and B clicked: B leaves; Objects '1 selected'; only C's two copies previewed, with their check boxes.")
+    shot, origin = run.view(r, "step_16_one_selected", "The Objects selector clicked again (drawn pressed in the accent blue, decision 72; Center Point not) and B clicked: B leaves; Objects '1 selected'; only C's two copies previewed, with their two check boxes (one per instance).")
     selector_reads(run, r, shot, origin, name, "objects", "1 selected", title)
+    selector_pressed(run, r, shot, origin, name, "objects", ("center",), "the Objects selector")
     toggle_copy(run, r, "2")
     half_typed(run, r, name, "quantity", "Quantity", title, (MSG_QUANTITY, MSG_QUANTITY), "3", "the message line gone; C's preview as before.")
     if not pick_combo(run, r, name, "spacing", 1, "Angle", "step_16_spacing_angle", "Angular Spacing reads Angle: a Total Angle row shown, reading 90 (U60); C's copies now over 90 degrees."):
@@ -2692,9 +2789,10 @@ def step_17(run: SketchRun) -> None:
         return
     time.sleep(0.4)
     run.park()
-    shot, origin = run.view(r, "step_17_dialog", "Enter: the Scale dialog open with Entities 'Select' (pressed), Point 'Select', Scale Factor 1, OK and Cancel; the strip's field empty again.")
+    shot, origin = run.view(r, "step_17_dialog", "Enter: the Scale dialog open with Entities 'Select' (drawn pressed in the accent blue, decision 72; Point not), Point 'Select', Scale Factor 1, OK and Cancel; the strip's field empty again.")
     dialog_in_view(run, r, name, ("entities", "point", "factor"))
     selector_reads(run, r, shot, origin, name, "entities", "Select", title)
+    selector_pressed(run, r, shot, origin, name, "entities", ("point",), "the Entities selector")
     rough_select(run, r, name, "entities", title, (b[0] + rad, b[1]), (c[0] + rad, c[1]),
                  "B and C clicked: Entities '2 selected', both in the selection colour; no preview (no Point yet).",
                  "B clicked again: Entities '1 selected', only C in the selection colour.")
@@ -2953,10 +3051,10 @@ def step_19(run: SketchRun) -> None:
         return
     if not new_then_open(run, r, target, "file"):
         return
-    shot, origin = run.view(r, "step_19_reopened", "Saved, Ctrl+N, reopened and edited: the dashed line, the original and its copy drawn where they were, the copy still the mirror image, the shared start a hollow free-end ring; the DOF label as after the Mirror; no 'cannot be solved' message (fault 4: the sketch solves after reload).", settle=0.8)
+    shot, origin = run.view(r, "step_19_reopened", "Saved, Ctrl+N, reopened and edited: the dashed line, the original and its copy drawn where they were (the dashed line's lower end may lie past the canvas's bottom edge, under the navigation bar, at the file's own camera: only the part on the visible canvas is looked for), the copy still the mirror image, the shared start a hollow free-end ring; the DOF label as after the Mirror; no 'cannot be solved' message (fault 4: the sketch solves after reload).", settle=0.8)
     drawn = shapes_drawn(run, shot, origin, shapes)
     poor = {eid: round(v, 2) for eid, v in drawn.items() if v < 0.8}
-    r.check(bool(drawn) and not poor, f"every entity is drawn where it was ({len(drawn)} looked for at their saved places in mm; under 0.8 drawn: {poor})")
+    r.check(bool(drawn) and not poor, f"every entity is drawn where it was ({len(drawn)} looked for at their saved places in mm, on the visible canvas only, the dashed line within 3 px; under 0.8 drawn: {poor})")
     dof_reload, text_reload = run.dof(shot, origin)
     r.check(dof_reload is not None and dof_reload == dof_after, f"the DOF label after the reload as after the Mirror ('{text_after}' then '{text_reload}')")
     status = run.ocr_status(shot, origin)
