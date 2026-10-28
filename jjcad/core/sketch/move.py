@@ -31,6 +31,10 @@ is among the selection), the plain-number dimensions among the selection are cop
 document's allocator, as ``add_offset_dimension`` takes one), and the links to the rest are not; a dimension
 driven by an expression is left on the original only and named. A move that moves nothing (no distance and no
 angle, two picks at one place) is refused in plain English.
+
+A pattern copy selected without its seed is refused for every move type, pointing to the seed: the pattern drives
+its copies from the seed (decision 18), as Scale refuses it (decision 79); with Create Copy on it goes ahead, the
+copy made being free geometry outside the pattern (decision 89, U77).
 """
 
 from __future__ import annotations
@@ -115,14 +119,23 @@ def _point_words(what: str) -> str:
 
 
 def refusal(sketch: Sketch, ids, spec: MoveSpec) -> str:
-    """Why the move cannot be made ("" when it can): an entity that cannot be moved, nothing selected, an unknown
-    move type, a pivot or a pick that is not a point, a missing pick or position, or a move that moves nothing."""
+    """Why the move cannot be made ("" when it can): an entity that cannot be moved, nothing selected, a pattern copy
+    without its seed unless copied (U77), an unknown move type, a pivot or a pick that is not a point, a missing pick
+    or position, or a move that moves nothing."""
+    from jjcad.core.sketch.describe import describe_entities
+    from jjcad.core.sketch.pattern import pattern_copies, seed_of
+
     objects = objects_of(sketch, ids)
     unknown = [i for i in dict.fromkeys(ids) if i in sketch.entities and i not in objects]
     if unknown:
         return f"A {sketch.entities[unknown[0]].type} cannot be moved"
     if not objects:
         return "Select the objects to move"
+    copies = pattern_copies(sketch)
+    lone = [i for i in objects if i in copies and seed_of(sketch.constraints[copies[i]], i) not in objects]
+    if lone and not spec.copy:  # decision 89 (U77): the pattern drives its copies from the seed; Create Copy makes a free copy
+        noun = describe_entities(sketch, lone[:1], objects)
+        return f"{noun[0].upper()}{noun[1:]} is a pattern copy, driven by its seed: move the seed to move every copy"
     kind = spec.move_type
     if kind not in MOVE_TYPES:
         return f"There is no move type called {kind!r}"

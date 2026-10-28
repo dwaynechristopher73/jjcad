@@ -69,7 +69,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/sketch/mirror.py` | 98 | The sketch Mirror: the model operation (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.13; U36, U37; decision 1 of 2026-10-24; no Qt). |
 | `jjcad/core/sketch/model.py` | 795 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
 | `jjcad/core/sketch/modify.py` | 748 | Split, trim and extend a sketch curve, re-attaching what can survive (Phase 2 chunk 5 item 2; no Qt), and round a corner with a fillet (item 4, the last section). ``Sketch.split_entity``, ``Sketch.trim_entity`` and ``Sketch.extend_entity`` call these; Break, Trim, Extend (item 3) and Fillet (item 4) are the tools on top. The geometry is ``core.sketch.geometry2d``'s. |
-| `jjcad/core/sketch/move.py` | 280 | The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64, U65; P20; departure 41; decisions 39 and 40; no Qt). |
+| `jjcad/core/sketch/move.py` | 293 | The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64, U65; P20; departure 41; decisions 39 and 40; no Qt). |
 | `jjcad/core/sketch/offset.py` | 970 | The sketch Offset: the geometry and the model operation (Phase 2 chunk 5 item 5; reference 6.5, 14.13; U21, U36, U41; no Qt). |
 | `jjcad/core/sketch/pattern.py` | 399 | The sketch patterns: the model operation (Phase 2 chunk 5 item 7; reference 7, 14.13; U36, U38, U55 to U57, U60 to U63; decisions 2, 3, 18 to 21 and 26 to 31; departure 43; no Qt). |
 | `jjcad/core/sketch/profiles.py` | 518 | The 3D side of a sketch: its plane, its OCCT edges, closed profiles and stable element names. |
@@ -157,7 +157,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-126 modules, 36564 lines.
+126 modules, 36577 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

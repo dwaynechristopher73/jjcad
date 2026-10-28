@@ -20,9 +20,11 @@ import pytest
 
 from jjcad.core.sketch import Sketch
 from jjcad.core.sketch import move as mv
+from jjcad.core.sketch.pattern import members
 from tests.unit.sketch.cases._make_chunk5_move_cases import dimensioned_rectangle, straight_slot
 from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_constraints import make
+from tests.unit.sketch.test_pattern import rect, the_pattern
 
 IDS = ["L1", "L2", "L3", "L4"]
 TURN = math.radians(30)
@@ -249,3 +251,53 @@ def test_the_preview_is_the_moved_images_and_leaves_the_sketch_alone():
     assert mv.degrees_text(TURN) == "30" and mv.degrees_text(-math.pi / 2) == "-90" and mv.degrees_text(0.0) == "0"
     with pytest.raises(mv.SketchError):
         mv.centre_of(editor.sketch, [])
+
+
+def patterned_circle():
+    """C1 (a 4 mm circle at (10, 5)) patterned 3 x 1 at 20 mm: its copies at (30, 5) and (50, 5)."""
+    editor, session = make(Sketch())
+    editor.sketch.add_circle((10.0, 5.0), 4.0)
+    editor.commit("Test geometry")
+    assert editor.pattern("rectangular", ["C1"], rect(q1=3, q2=1, d1=20.0, d2=15.0)), editor.message
+    copies = [c for _index, ids in members(the_pattern(editor.sketch))[1] for c in ids]
+    return editor, session, copies
+
+
+def lone_copy_spec(kind: str, copy: str, create_copy: bool = False) -> mv.MoveSpec:
+    return {
+        "free": mv.MoveSpec("free", dx=10.0, copy=create_copy),
+        "translate": mv.MoveSpec("translate", dx=10.0, copy=create_copy),
+        "rotate": mv.MoveSpec("rotate", angle=TURN, copy=create_copy),
+        "point_to_point": mv.MoveSpec("point_to_point", from_ref=f"{copy}.center", to_ref="C1.center", copy=create_copy),
+        "point_to_position": mv.MoveSpec("point_to_position", from_ref=f"{copy}.center", position=(30.0, 40.0), copy=create_copy),
+    }[kind]
+
+
+@pytest.mark.parametrize("kind", mv.MOVE_TYPES)
+def test_a_pattern_copy_selected_without_its_seed_is_refused_for_every_move_type_pointing_to_the_seed(kind):
+    """Decision 89 (U77 widened; session 8e's open point (wwwwww)): the pattern drives its copies from the seed
+    (decision 18), so Move/Copy with a copy selected without its seed is refused, as Scale is (decision 79), for every
+    move type, with a plain message that points to the seed; before, Translate moved the seed and every copy 10 mm
+    and the message named one circle. With the seed among the selection the pattern moves whole."""
+    editor, session, copies = patterned_circle()
+    before, pushed = editor.sketch.to_params(), len(session.pushed)
+    assert not editor.move([copies[0]], lone_copy_spec(kind, copies[0]))
+    assert editor.message == "This circle is a pattern copy, driven by its seed: move the seed to move every copy", editor.message
+    assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+    assert editor.move_preview([copies[0]], lone_copy_spec(kind, copies[0])) == []
+    assert editor.move_refusal(["C1", copies[0]], lone_copy_spec(kind, copies[0])) == ""  # the seed with a copy: allowed
+
+
+def test_create_copy_of_a_lone_pattern_copy_makes_a_free_circle_outside_the_pattern():
+    """Decision 89: with Create Copy on, a lone pattern copy is copied, as session 8e measured: the copy made is a free
+    circle outside the pattern (no constraint, three more degrees of freedom), the seed and its copies where they were."""
+    editor, session, copies = patterned_circle()
+    entities, dof, pattern = set(editor.sketch.entities), editor.report.dof, the_pattern(editor.sketch).params
+    assert editor.move([copies[0]], mv.MoveSpec("translate", dy=30.0, copy=True)), editor.message
+    sk = editor.sketch
+    (made,) = set(sk.entities) - entities
+    assert close(sk.entities[made].center, (30.0, 35.0)) and sk.entities[made].radius == 4.0
+    assert not any(sk.entity_of(r) == made for c in sk.constraints.values() for r in c.refs)
+    assert the_pattern(sk).params == pattern and [close(sk.entities[i].center, (10.0 + 20.0 * k, 5.0)) for k, i in enumerate(["C1", *copies])] == [True] * 3
+    assert editor.report.status == "ok" and editor.report.dof == dof + 3
+    assert editor.message == "Copied this circle 0 mm along X and 30 mm along Y", editor.message
