@@ -330,8 +330,8 @@ All Qt work and all solving run on the main thread. The exceptions:
 | PySide6 | PySide6>=6.7 | `dependencies` |
 | planegcs | planegcs==0.9.6 | `dependencies` |
 | pyclipr | pyclipr==0.1.8 | `dependencies` |
-| pytest | pytest>=8 | extra `dev` |
-| pytest-qt | pytest-qt>=4.4 | extra `dev` |
+| pytest | pytest==9.2.0 | extra `dev` |
+| pytest-qt | pytest-qt==4.5.0 | extra `dev` |
 | pyautogui | pyautogui>=0.9.54 | extra `handson` |
 | numpy | numpy>=2 | extra `handson` |
 | Pillow | Pillow>=10 | extra `handson` |
