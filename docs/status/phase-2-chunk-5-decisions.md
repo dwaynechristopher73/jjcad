@@ -204,3 +204,13 @@ Decided by Dwayne through the Project review chat (the session 8e prompt, from s
 87. (uuuuuu) The knowledge base catches up with chunk 5's changes since session 6's close-out (B20 the grip click, B15 the status bar, the glossary's "grip", and decisions 71 to 86's behaviours) by `docs/kb/UPDATE.md` in session 8f, after the `p2c5` re-run.
 
 Decisions 1 to 87 stand.
+
+#### Decisions 88 to 90 (Dwayne, 2026-10-28): session 8e's open points (vvvvvv) and (wwwwww) and the `p2c5` re-run
+
+Decided by Dwayne through the Project review chat (the session 8f prompt, from session 8e's hand-off verified and completed by that chat); recorded by session 8f in the commit "P2: chunk 5 decisions 88 to 90 recorded (docs only)" and applied in `docs/PHASE2-PLAN.md` (the decisions paragraph; Confirm rows U76 and U77 widened in chunk 5 (e)), the reference's register (section 15, U76 and U77 widened), `STATUS.md` (session 8e's open points marked decided) and `CLAUDE.md`'s next-step line. Decisions 88 and 89 change code in session 8f (items (2) and (3)); decision 90 sets the size of session 8f's `p2c5` run (item (4)).
+
+88. (vvvvvv) A Fillet also removes a Symmetric the user put on a single corner end (a point Symmetric whose moved end the fillet cuts back), as decision 78 removes Mirror's Symmetry, and the message names it (departure 41). Today the fillet is made and the solve keeps that Symmetric by tilting the cut line (its end at (35.19, 1.20) instead of (35, 0), session 8e's measurement): a fillet trims a line back along itself and never turns it. Confirm row U76 widened to say so. No Autodesk source settles it.
+89. (wwwwww) Move/Copy with a pattern copy selected without its seed is refused, as Scale is since decision 79, with a plain message that points to the seed (decision 18's model: the pattern drives the copies from the seed), for every Move Type (Free Move, Translate, Rotate, Point to Point, Point to Position); with Create Copy on it is allowed (the copy made is free geometry outside the pattern, as session 8e measured). Today Translate moves the seed and every copy and the message names one object. Confirm row U77 widened to say so. Session 8f also reports, without changing anything, what a direct drag of a lone pattern copy on the canvas does (an open point).
+90. The `p2c5` re-run of decision 75 runs all 20 steps (about 15 minutes, about 270 screenshots), so the chunk-close report is one run on the final code.
+
+Decisions 1 to 90 stand.
