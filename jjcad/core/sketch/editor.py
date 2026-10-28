@@ -575,7 +575,14 @@ class SketchEditor:
             text = f"Filleted {describe_entities(before, picked, picked)} with a {self._length(radius)} radius"
             remeasured = [f"{describe_constraints(before, [did], picked, self._length)} now measures {describe_entities(before, [curve], picked)} shortened"
                           for did, curve in result.remeasured]
-            return "; ".join([text, *remeasured])
+            symmetries = [i for i in result.removed if i in before.constraints and before.constraints[i].type == "symmetric"]
+            dropped = []
+            if symmetries:  # decision 78 (U76): a Symmetry held a moved end (Mirror's holds the whole curve), named by the picks
+                curves = list(dict.fromkeys(before.entity_of(r) for i in symmetries for r in before.constraints[i].refs[:2] if before.entity_of(r) in picked))
+                lines = list(dict.fromkeys(before.constraints[i].refs[2] for i in symmetries))
+                whom = "them" if len(curves) == 2 else describe_entities(before, curves, picked)
+                dropped = [f"removed the Symmetry constraint{'s' if len(symmetries) != 1 else ''} mirroring {whom} about {describe_entities(before, lines, picked)}"]
+            return "; ".join([text, *remeasured, *dropped])
 
         return self._modify("Fillet", change)
 

@@ -188,6 +188,31 @@ def test_a_fixed_curve_is_refused_and_nothing_changes():
     assert editor.sketch.to_params() == before and session.pushed == []
 
 
+@pytest.mark.parametrize("which", ["copy", "original"])
+def test_a_corner_whose_moved_ends_a_mirror_symmetry_holds_is_filleted_and_the_message_names_the_symmetries_removed(which):
+    """Decision 78 (U76; the explore pass's row 3): Mirror ties each copy to its original by a Symmetry on the whole
+    curve, which holds both its ends, so a fillet that moved a corner's ends failed to solve ("The sketch cannot be
+    solved from its current position"). The Symmetries holding a moved end go with the corner's Coincident, the
+    fillet is made and the message names them (departure 41); the other sides keep theirs. A rectangle mirrored
+    about a line to its right, filleted at the copy's top-left corner and at the original's top-right corner."""
+    s = Sketch()
+    rectangle(s, -100.0, -50.0, 40.0, 30.0)  # L1 bottom, L2 right, L3 top, L4 left
+    s.add_line((-50.0, -60.0), (-50.0, -110.0))  # L5, the mirror line
+    editor, session = make(s)
+    assert editor.mirror(["L1", "L2", "L3", "L4"], "L5"), editor.message  # L6 to L9, each tied to its original
+    if which == "copy":
+        first, second = ("L8", (-35.0, -20.0)), ("L7", (-40.0, -25.0))  # the copies of L3 and L2, the corner at (-40, -20)
+    else:
+        first, second = ("L3", (-65.0, -20.0)), ("L2", (-60.0, -25.0))  # the original's corner at (-60, -20)
+    assert editor.fillet(first, second, 3.0), editor.message
+    sk = editor.sketch
+    assert sorted(c.refs for c in sk.constraints.values() if c.type == "symmetric") == [["L1", "L6", "L5"], ["L4", "L9", "L5"]]
+    arc = next(e for e in sk.entities.values() if e.type == "arc")
+    assert arc.radius == 3.0 and abs(line_gap(sk.entities[first[0]], arc.center) - 3.0) < 1e-9 and abs(line_gap(sk.entities[second[0]], arc.center) - 3.0) < 1e-9
+    assert editor.report.status == "ok" and editor.report.redundant == [] and len(session.pushed) == 2  # the mirror, then the fillet
+    assert editor.message == "Filleted the first line and the second line with a 3 mm radius; removed the Symmetry constraints mirroring them about the fifth line", editor.message
+
+
 def curve_gap(entity, xy) -> float:
     """The distance from ``xy`` to a curve entity (OCCT's projection)."""
     from OCP.Geom2dAPI import Geom2dAPI_ProjectPointOnCurve
