@@ -191,3 +191,16 @@ Decided by Dwayne through the Project review chat (the session 8d prompt: 70 to 
 81. What the explore pass did not reach (Extend, Circular Pattern, the origin as a pick (P20), Offset's Esc and right-click, decision 65, Ctrl+Z with text in the strip, dimensioned and fixed geometry, a right-to-left selection box) goes into the Phase 2 close-out explore pass (150 screenshots). The `p2c5` script passed Extend, Circular Pattern and the origin pick.
 
 Decisions 1 to 81 stand.
+
+#### Decisions 82 to 87 (Dwayne, 2026-10-28): session 8d's open points (pppppp) to (uuuuuu)
+
+Decided by Dwayne through the Project review chat (the session 8e prompt, from session 8d's hand-off verified and completed by that chat); recorded by session 8e in the commit "P2: chunk 5 decisions 82 to 87 recorded (docs only)" and applied in `docs/PHASE2-PLAN.md` (the decisions paragraph), `STATUS.md` (session 8d's open points marked decided) and `CLAUDE.md`'s next-step line. Decision 86 changes `pyproject.toml` in session 8e's step 0b; decision 83 changes code in session 8e (item (5)); decisions 85 and 87 in session 8f; decisions 82 and 84 change nothing.
+
+82. (pppppp) Fillet's radius grip stays as built: a click on it while a pair is pending does nothing (U49), so decision 71's rule changes nothing a user can see there.
+83. (qqqqqq) A grip's drag starts only once the pointer has moved more than the click slop (`CLICK_SLOP`, 3 px, `jjcad/plugins/sketch/tools.py:69`, the app's rule for a click) from the press; a press on a grip released within it is a click and picks (decision 71), the grip's value unchanged. Every grip: Offset, Scale, Move/Copy and Fillet's radius grip. Built in session 8e as item (5). Decision 75's script fixes and `p2c5` re-run move to session 8f, so decision 70's two fix sessions become three (8d, 8e, 8f).
+84. (rrrrrr) With Scale at factor 1 and the Point selector active, a click on the grip picks the corner under it as the scale point, as built (decision 71's rule).
+85. (ssssss) Esc and the marking menu's OK and Cancel keep the status message, as Enter now does (decision 57): `select.clear`, `sketch.ok_tool` and `sketch.cancel_tool` register with `within_command=True` (API 1.10, session 8d's item 5). Session 8f.
+86. (tttttt) pytest and pytest-qt are pinned to exact versions in `pyproject.toml`'s dev extra, the versions run 336's log shows (pytest 9.2.0, pytest-qt 4.5.0), so this PC and the runner match; an upgrade is a deliberate commit of its own. Session 8e's step 0b.
+87. (uuuuuu) The knowledge base catches up with chunk 5's changes since session 6's close-out (B20 the grip click, B15 the status bar, the glossary's "grip", and decisions 71 to 86's behaviours) by `docs/kb/UPDATE.md` in session 8f, after the `p2c5` re-run.
+
+Decisions 1 to 87 stand.
