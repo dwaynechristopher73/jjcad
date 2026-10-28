@@ -155,3 +155,21 @@ def test_an_offset_group_and_a_pattern_scaled_whole_keep_their_links_with_the_di
     assert s.constraints[pattern.id].params["direction1"]["distance"] == pytest.approx(40.0)
     assert sorted(round(s.entities[c].center[0], 6) for c in copies) == [50.0, 90.0] and all(s.entities[c].radius == pytest.approx(8.0) for c in copies)
     assert editor.report.status == "ok" and editor.report.dof == dof and "removed" not in editor.message
+
+
+def test_a_pattern_copy_selected_without_its_seed_is_refused_pointing_to_the_seed_and_nothing_changes():
+    """Decision 79 (U77; the explore pass's row 5): the pattern drives its copies from the seed (decision 18), so
+    Scale with a copy selected without its seed is refused with a plain message that points to the seed; before, the
+    seed and every copy were resized and the message named one circle. With the seed among the selection the
+    pattern scales whole (the test above)."""
+    editor, session = make(Sketch())
+    editor.sketch.add_circle((10.0, 5.0), 4.0)  # C1, the seed
+    editor.commit("Test geometry")
+    assert editor.pattern("rectangular", ["C1"], rect(q1=3, q2=1, d1=20.0, d2=15.0)), editor.message
+    copies = [c for _index, ids in members(the_pattern(editor.sketch))[1] for c in ids]
+    before, pushed = editor.sketch.to_params(), len(session.pushed)
+    assert not editor.scale([copies[0]], f"{copies[0]}.center", 2.0)
+    assert editor.message == "This circle is a pattern copy, driven by its seed: scale the seed to change every copy", editor.message
+    assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+    assert editor.scale_refusal([copies[0], copies[1]], "C1.center", 2.0).startswith("The first circle is a pattern copy, driven by its seed")
+    assert editor.scale_refusal(["C1", copies[0]], "C1.center", 2.0) == ""  # the seed with a copy: allowed

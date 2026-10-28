@@ -14,6 +14,8 @@ follows U39 (Dwayne's answer of 2026-10-24, correction C):
   (``"1 in"`` becomes ``"2 in"``); an angle is unchanged; a driven dimension reads the new measurement;
 - an expression-driven length dimension among the selection (a parameter, another dimension, a formula) makes
   Scale refuse before anything changes, naming it;
+- a pattern copy selected without its seed makes Scale refuse, pointing to the seed: the pattern drives its copies
+  from the seed (decision 18), so a copy is scaled through its seed (decision 79, U77);
 - the constraints and dimensions between the selection and the rest are dropped as Rotate drops them
   (``core.sketch.relocate``, spike I's method): only those the solve cannot keep once the scaled selection is
   held in place, named in the status bar (departure 41); a Parallel to an outside line, or a joint the outside
@@ -79,14 +81,23 @@ def _among(sketch: Sketch, refs, inside: set[str], point_ref: str) -> bool:
 
 
 def refusal(sketch: Sketch, ids, point_ref: str | None, factor: float) -> str:
-    """Why the scale cannot be made ("" when it can): nothing selected, an entity that cannot be scaled, no point, a
-    factor of zero or less, an expression-driven length dimension among the selection (U39)."""
+    """Why the scale cannot be made ("" when it can): nothing selected, an entity that cannot be scaled, a pattern
+    copy without its seed (U77), no point, a factor of zero or less, an expression-driven length dimension among the
+    selection (U39)."""
+    from jjcad.core.sketch.describe import describe_entities
+    from jjcad.core.sketch.pattern import pattern_copies, seed_of
+
     objects = objects_of(sketch, ids)
     unknown = [i for i in dict.fromkeys(ids) if i in sketch.entities and i not in objects]
     if unknown:
         return f"A {sketch.entities[unknown[0]].type} cannot be scaled"
     if not objects:
         return "Select the entities to scale"
+    copies = pattern_copies(sketch)
+    lone = [i for i in objects if i in copies and seed_of(sketch.constraints[copies[i]], i) not in objects]
+    if lone:  # decision 79 (U77): the pattern drives its copies from the seed
+        noun = describe_entities(sketch, lone[:1], objects)
+        return f"{noun[0].upper()}{noun[1:]} is a pattern copy, driven by its seed: scale the seed to change every copy"
     if not point_ref:
         return "Pick the point to scale about"
     if not sketch.is_point_ref(point_ref):
