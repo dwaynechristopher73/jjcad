@@ -387,7 +387,7 @@ Packaging is **PLANNED: Phase 14** (`ROADMAP.md`: the Windows installer and auto
 
 ## 16. Where the code and the plan documents disagree
 
-Found while writing this page (2026-10-23); none was changed by the KB build. Dwayne decided the first three on 2026-10-23 and chunk 5 item 0 applied them (`03058fe`, 2026-10-24; `STATUS.md`, "Open known issues", "From the knowledge-base build"), so they are settled:
+Found while writing this page (2026-10-23); none was changed by the KB build. Dwayne decided the first three on 2026-10-23 and chunk 5 item 0 applied them (`03058fe`, 2026-10-24; `docs/status/known-issues-closed.md`, "From the knowledge-base build"), so they are settled:
 
 1. **Rule 3's signature.** `CLAUDE.md` said each feature implements `execute(params, context) -> shape`; the code's is `Feature.execute(self, ctx: RegenContext) -> None` (`jjcad/core/document.py:96-98`). Settled: `CLAUDE.md` now reads `execute(ctx)`.
 2. **The file format docstring.** `jjcad/core/fileformat.py:1` read "The `.jjcad` project file, schema version 1" while `SCHEMA_VERSION` was 5. Settled: it reads "The `.jjcad` project file at schema `SCHEMA_VERSION`; older files migrate through `MIGRATIONS`" (line 1), and `SCHEMA_VERSION` is 8 (line 43).

@@ -97,7 +97,7 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 - **A step's shot can come before the app catches up**: session 4e's review found a false PASS that way, and `p2c4` step 4 now waits for the probe's value box to read the expected angle (at most 1.5 s, a timing aid, never a verdict) before its shot (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4g)", fix 8).
 - **Native dialogs are typed into**: `p2c1` step 9 drives the Save As and Open dialogs by typing a path and Enter and reads them by OCR (`docs/status/phase-2-chunk-1.md`, "Chunk 1 known issues").
 - **One path is Dwayne's**: the Phase 1 timing run reads `C:\Users\dwayn\Downloads\M100.step` unless `--big` names another file (`driver.py:39`).
-- **numpy and Pillow are declared** since chunk 5 item 0 (2026-10-24; `pyproject.toml:27-30`): the KB build had found `tools/handson/driver.py:32-34` importing both with the `handson` extra listing neither (`STATUS.md`, "Open known issues", "From the knowledge-base build"). `matplotlib` did not join the extra, since nothing imports it.
+- **numpy and Pillow are declared** since chunk 5 item 0 (2026-10-24; `pyproject.toml:27-30`): the KB build had found `tools/handson/driver.py:32-34` importing both with the `handson` extra listing neither (`docs/status/known-issues-closed.md`, "From the knowledge-base build"). `matplotlib` did not join the extra, since nothing imports it.
 - **Confirm rows are NEEDS-HUMAN by design**, so a perfect run is never all PASS.
 
 ### 2.3 The other script in `tools/handson/`
