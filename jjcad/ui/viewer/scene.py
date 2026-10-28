@@ -65,7 +65,9 @@ from OCP.Aspect import (
     Aspect_TOM_PLUS,
 )
 from OCP.BRep import BRep_Builder
+from OCP.BRepAdaptor import BRepAdaptor_Curve
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeVertex
+from OCP.GeomAbs import GeomAbs_Line
 from OCP.gp import gp_Dir, gp_Pnt
 from OCP.Graphic3d import (
     Graphic3d_BT_RGB,
@@ -176,9 +178,22 @@ def _mesh_each(shapes) -> None:
     compound whole at a deflection taken from its largest side and BRepMesh drops segments shorter than a tenth of
     that, so a 0.5 mm circle beside a 6 m line drew as a diamond (4 segments; 36 alone) and a small fillet arc as a
     chord. A shape already meshed that finely is left as it is, and the compound's own meshing keeps these finer
-    meshes (measured: the circle draws round with the compound's auto-triangulation on)."""
+    meshes (measured: the circle draws round with the compound's auto-triangulation on). Only a shape with a curved
+    edge is meshed here: a straight edge draws as its two ends at any deflection, and meshing 400 lines alone took
+    6.5 ms a redisplay on this PC, which turned run 346's 400-edge redisplay limit red on the runner."""
     for shape in shapes:
-        StdPrs_ToolTriangulatedShape.Tessellate_s(shape, _MESH_DRAWER)
+        if _curved(shape):
+            StdPrs_ToolTriangulatedShape.Tessellate_s(shape, _MESH_DRAWER)
+
+
+def _curved(shape) -> bool:
+    """Whether a shape has an edge that is not a straight line (0.9 ms for 400 edges on this PC)."""
+    explorer = TopExp_Explorer(shape, TopAbs_EDGE)
+    while explorer.More():
+        if BRepAdaptor_Curve(TopoDS.Edge_s(explorer.Current())).GetType() != GeomAbs_Line:
+            return True
+        explorer.Next()
+    return False
 
 
 def _matte_material() -> Graphic3d_MaterialAspect:
