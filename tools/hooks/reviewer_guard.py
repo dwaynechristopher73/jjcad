@@ -10,11 +10,14 @@ The reviewer reads (Read, Grep, Glob) and may run one git command at a time that
   redirection, variable, substitution or PowerShell sub-expression (``;``, ``&``, ``|``, ``<``, ``>``, ``$``, a
   backtick, ``(``, ``)``, ``@``, ``{``, ``}``, a newline);
 - another program, or a git command that writes (``commit``, ``checkout``, ``push`` ...) or a global option before it;
-- an option that writes a file or runs a program, read with its quotes taken out (a shell joins ``--out''put`` into
-  ``--output``): a long option any of ``--output``, ``--open-files-in-pager``, ``--ext-diff``, ``--textconv`` or
-  ``--exec`` starts with (git takes a unique prefix), and a short-option bundle holding ``O`` (``-nOcalc`` is
-  ``-n -O calc``);
+- an option that writes a file or runs a program, read in every word as either shell forms it (POSIX splitting,
+  which joins ``"--"output`` and reads ``\\--output`` as ``--output``, and the words with every quote and backslash
+  taken out): a long option any of ``--output``, ``--open-files-in-pager``, ``--ext-diff``, ``--textconv`` or
+  ``--exec`` starts with (git takes a unique prefix; ``--text`` itself is an option of its own), a short-option bundle
+  holding ``O`` (``-nOcalc`` is ``-n -O calc``), and PowerShell's stop-parsing token ``--%``;
 - a command that cannot be read as words (an unclosed quote), and any fault of this script.
+
+A pathspec's exclusion is written ``":^docs/kb"``: the long form ``:(exclude)`` holds brackets, which are refused.
 
 The hook runs in exec form, ``.venv``'s python on this script, from the subagent's frontmatter.
 """
@@ -32,11 +35,13 @@ _ALLOWED = re.compile(r"^[A-Za-z0-9 ._/\\:=,^~+%*?\[\]'\"-]+$")
 
 
 def writing_option(word: str) -> bool:
-    """Whether a word, its quotes taken out, is an option that writes a file or runs a program."""
-    word = word.replace("'", "").replace('"', "")
+    """Whether a word, its quotes and backslashes taken out, is an option that writes a file or runs a program."""
+    word = word.replace("'", "").replace('"', "").replace("\\", "")
+    if word.startswith("--%"):
+        return True
     if word.startswith("--"):
         name = word[2:].split("=", 1)[0]
-        return bool(name) and any(blocked.startswith(name) for blocked in WRITING_OPTIONS)
+        return bool(name) and name != "text" and any(blocked.startswith(name) for blocked in WRITING_OPTIONS)
     return word.startswith("-") and "O" in word[1:]
 
 
@@ -48,9 +53,10 @@ def decide(payload: dict) -> str | None:
     if not _ALLOWED.match(command):
         return "The reviewer runs one git read command at a time: no chaining, pipe, redirection, variable, substitution or sub-expression."
     try:
-        words = shlex.split(command, posix=False)
+        words = shlex.split(command, posix=True)  # as bash forms them: adjacent quoted parts joined, backslash escapes
     except ValueError:
         return "The reviewer's command could not be read as one git command."
+    bare = command.replace("'", "").replace('"', "").replace("\\", "").split()  # every quote and backslash taken out
     if not words or words[0].lower() not in ("git", "git.exe"):
         return f"The reviewer only reads: {words[0] if words else command!r} is not git, so use Read, Grep or Glob instead."
     rest = words[1:]
@@ -58,7 +64,7 @@ def decide(payload: dict) -> str | None:
         rest = rest[1:]
     if not rest or rest[0] not in READ_COMMANDS:
         return f"The reviewer only reads: git {rest[0] if rest else ''} is not one of the read commands ({', '.join(sorted(READ_COMMANDS))})."
-    for word in rest[1:]:
+    for word in rest[1:] + bare[2:]:
         if writing_option(word):
             return f"The reviewer only reads: {word} writes a file or runs a program."
     return None

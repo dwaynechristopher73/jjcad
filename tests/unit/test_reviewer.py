@@ -44,6 +44,8 @@ def decide(command: str):
     'git grep -n "selector pressed" -- "*.py"',
     "git log --format=%h_%s -3 --no-ext-diff",
     "git diff --no-textconv HEAD~1 -- tools/hooks",
+    "git diff --text HEAD~1",
+    'git diff 9d2ea7c 009bf39 -- . ":^docs/kb"',
 ])
 def test_a_git_read_command_goes_through(command):
     assert decide(command) is None
@@ -71,7 +73,7 @@ def test_a_git_read_command_goes_through(command):
     ("git log `whoami`", "no chaining, pipe, redirection"),
     ("git log ${x}", "no chaining, pipe, redirection"),
     ("git log < x", "no chaining, pipe, redirection"),
-    ("git diff HEAD --out''put=x.diff", "--out''put=x.diff writes a file or runs a program"),
+    ("git diff HEAD --out''put=x.diff", "--output=x.diff writes a file or runs a program"),
     ("git diff HEAD '--out'put=x.diff", "writes a file or runs a program"),
     ("git diff HEAD --output x.diff", "--output writes a file or runs a program"),
     ("git grep -nOcalc foo", "-nOcalc writes a file or runs a program"),
@@ -82,6 +84,12 @@ def test_a_git_read_command_goes_through(command):
     ("git log --exec=x", "--exec=x writes a file or runs a program"),
     ("git -c core.pager=x log", "git -c is not one of the read commands"),
     ('git log "unclosed', "could not be read as one git command"),
+    # the review of B7's fix (finding 1): words formed as the shells form them
+    ('git diff HEAD "--"output=x.diff', "--output=x.diff writes a file or runs a program"),
+    ('git grep "-"Onotepad selector', "-Onotepad writes a file or runs a program"),
+    ("git diff HEAD \\--output=x.diff", "--output=x.diff writes a file or runs a program"),
+    ("git diff HEAD -\\-output=x.diff", "--output=x.diff writes a file or runs a program"),
+    ('git diff HEAD --% "--"output=x.diff', "--% writes a file or runs a program"),
 ])
 def test_anything_else_is_blocked_with_one_sentence(command, words):
     message = decide(command)
