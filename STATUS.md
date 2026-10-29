@@ -164,6 +164,8 @@ Every run of a completed phase or chunk is in its archive with its attempt and c
 - Chunk 5 session 8c to the merge session's setup (2026-10-27 to 2026-10-28): runs 325 to 352 and the traced local runs are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "Moved at the merge (2026-10-28): the runs of chunk 5 from session 8c to the merge session".
 - Run 353 and runs 354 to 357: moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) on 2026-10-29 (harness session A).
 - Chunk 6 session 0's runs 358 and 359, runs 360 and 361 and harness session A's setup run: moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) (2026-10-29); session A's runs are in its hand-off below.
+- Harness session B's setup (2026-10-29): runs 368 (40867493870, `9c33140`) and 369 (40870401206, `3a18e08`) read again with `tools/run_count.py`, each completed, success, attempt 1, 1576 passed, artifacts `headless-output-windows` and `screenshots-windows` only; run 369's figures are in the hand-off table below.
+- Harness session B's traced setup gate (`python tools/gate.py full` at `3a18e08`, 2026-10-29): 1576 passed in 422.65 s, no skip, no trace written, the real pointer at (1149, 585) before and after.
 
 ## Chunk 6 harness session A hand-off (2026-10-29)
 
@@ -178,8 +180,8 @@ Session A (decision 111) recorded decisions 105 to 111 (step 0) and built B1, B5
 | fix: the gate's summary | `6bdecd3` | quick: 41 passed; full (B2's item gate): 1559 passed in 424.02 s | 366 (40864726056), attempt 1, green, 1559 passed in 1255.84 s |
 | B3 two jobs | `6a5819f` | full: 1560 passed in 423.2 s | 367 (40867046738), attempt 1, green, 1560 passed (headless 1159 in 180.92 s, ui 401 in 790.8 s) |
 | B6 verifier, linter, hook | `9c33140` | quick: 84 passed in 19.32 s; full: 1576 passed in 423.44 s | 368 (40867493870), attempt 1, green, 1576 passed (headless 1175 in 192.6 s, ui 401 in 647.29 s) |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `3a18e08` | full on its tree (the report) | 369 (40870401206), attempt 1, green, 1576 passed (headless 1175 in 159.73 s, ui 401 in 966.13 s) |
 
 ## Next step
 
-Chunk 6 is on `phase-2-chunk-6`. Harness session A built B1, B5, B2, B3 and B6 (the hand-off above). **Next:** harness session B (decision 111: B7, B8, T1, T2, B9) from `docs/research/next-session-prompt.md`, checked by `tools/lint_prompt.py` and the planner chat; then session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.
+Chunk 6 is on `phase-2-chunk-6`. Harness session A built B1, B5, B2, B3 and B6 (the hand-off above); Dwayne decided its open points and the golden review on 2026-10-29 as decisions 112 to 115 ([phase-2-chunk-6-decisions.md](docs/status/phase-2-chunk-6-decisions.md)). **Now:** harness session B (decision 111: B7, B8, T1, T2, B9) is running from the planner chat's prompt (Project doc `jjcad/docs/research/session-6b-prompt.md`); then session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.
