@@ -14,6 +14,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF
 
+from jjcad.api import SetParameter
 from jjcad.ui import state_writer
 
 from .conftest import at, draw_lines, start_sketch_on_xy
@@ -56,6 +57,21 @@ def test_a_line_drawn_by_clicks_reaches_the_file_in_millimetres(qtbot, window, c
 
     qtbot.waitUntil(one_line_at_the_clicks, timeout=3000)
     assert writer.writes >= 3  # the model, the sketch entered, the line
+
+
+def test_an_undo_then_a_command_of_the_same_label_between_two_checks_is_written(qapp, session, tmp_path):
+    """Two ``Set W`` commands with an undo between them and no check in between leave the label lists as they were;
+    the writer's count of the session's history events still sees the change (review round 2, finding 2)."""
+    path = tmp_path / "state.json"
+    writer = state_writer.StateWriter(None, session, path)
+    writer._timer.stop()  # the checks below are the only ones
+    session.push(SetParameter(session.document, "W", 10.0))
+    writer.check()
+    session.do_undo()
+    session.push(SetParameter(session.document, "W", 20.0))
+    writer.check()
+    parameters = {p["name"]: p["value"] for p in _reader().read(path)["document"]["parameters"]}
+    assert parameters["W"] == 20.0
 
 
 def test_the_app_launched_with_the_variable_writes_the_dump(tmp_path):

@@ -2,7 +2,8 @@
 
 Installed at startup as the hands-on probe is (``jjcad/ui/app.py``) and off unless the variable is set; there is no
 on-screen control (decision 108: it is test tooling). Every 100 ms the writer reads a cheap revision key
-(``jjcad.core.state.revision``: values that change whenever the dump would) and, when it changed, writes
+(``jjcad.core.state.revision`` with the writer's count of the session's ``history`` and ``document`` events, which
+an undo followed by a command of the same label moves when the labels do not) and, when it changed, writes
 ``jjcad.api.state_dump`` to the file atomically (a temporary file beside it, then ``os.replace``), as the probe
 writes its own. It writes nothing during a direct drag: the dump waits for the release, so a drag frame never pays
 for it. The
@@ -35,6 +36,8 @@ class StateWriter(QObject):
         self.path = Path(path)
         self.writes = 0
         self._last: tuple | None = None
+        self._events = 0  # the session's history and document events: an undo then a same-labelled command moves it
+        session.subscribe(self._count)
         self._timer = QTimer(self)
         self._timer.setInterval(INTERVAL_MS)
         self._timer.timeout.connect(self.check)
@@ -47,13 +50,17 @@ class StateWriter(QObject):
             editor = self.session.active_sketch if self.session.mode == "sketch" else None
             if editor is not None and getattr(editor, "drag", None) is not None:
                 return
-            key = revision(self.session)
+            key = (self._events, revision(self.session))
             if key == self._last:
                 return
             self.write()
             self._last = key
         except Exception:  # noqa: BLE001 - test tooling must never take the app down
             log.exception("state writer could not write %s", self.path)
+
+    def _count(self, event: str) -> None:
+        if event in ("history", "document"):
+            self._events += 1
 
     def write(self) -> None:
         text = dumps(state_dump(self.session))

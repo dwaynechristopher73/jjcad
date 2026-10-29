@@ -32,7 +32,9 @@ The schema, ``jjcad.state/1`` (``tests/unit/test_state_dump.py`` keeps this tabl
 | ``sketch.profiles`` | how many profiles (closed regions) the sketch has, shown or not (Show Profile off) |
 
 ``revision(session)`` is the cheap key the writer compares every 100 ms: values only (never ``id()`` of objects,
-which Python may reuse once an object is freed), and it changes whenever the dump would.
+which Python may reuse once an object is freed), and it changes whenever the dump would between two reads, save one
+case: an undo followed by a command of the same label (a Drag after a Drag) leaves the label lists as they were, so
+the writer adds its count of the session's ``history`` and ``document`` events to the key.
 """
 
 from __future__ import annotations
@@ -121,7 +123,7 @@ def revision(session: Any) -> tuple:
         sketch = (editor.name, _report_key(editor.report), len(model.entities), len(model.constraints), len(model.dimensions), editor.message,
                   editor.tool_id if editor.tool is not None else None, tuple(editor.selection), len(_regions(editor)))
     labels, redo_labels = session.undo.labels()
-    return (document.path, document.view_only, document.source, session.dirty, document.display_unit, len(document.features),
+    return (document.path, document.view_only, session.dirty, document.display_unit, len(document.features),
             len(document.parameters), tuple(labels), tuple(redo_labels), session.mode, tuple(session.selection), sketch)
 
 
