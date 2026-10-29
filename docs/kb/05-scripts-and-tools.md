@@ -28,6 +28,7 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | `tools/hooks/edit_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): no edit to this worktree's files while a gate run reads them (chunk 6 item B5; the rule "no tracked-file edits during a local full run" enforced by code). |
 | `tools/hooks/push_gate.py` | 304 | PreToolUse hook (``Bash\|PowerShell``): the push gate (chunk 6 item B2, ``docs/research/test-harness-plan.md``, section 2; exec form with ``"onFailure": "block"``, decision 108). |
 | `tools/kb_gen.py` | 1022 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
+| `tools/run_count.py` | 72 | The count of an Actions run split in two jobs (chunk 6 item B3): each job's pytest summary line from the run's log, their sum and the run's artifacts, so a run line reads "N passed (headless A in X s, ui B in Y s)". |
 | `tools/spikes/canvas_grab/burn.py` | 20 | CPU load for the diagnosis: one spinning process per core but one, for the given seconds. |
 | `tools/spikes/canvas_grab/grab_diag.py` | 59 | pytest plugin (session 4c diagnosis, not committed): wrap each test module's ``grab_canvas`` so every grab is compared with a second grab taken after 500 ms more of painting. A grab whose sketch-blue pixel count differs from the later one is logged with the frame counts, so a failing pixel check can be told apart: the geometry there later (a grab taken too early) or never there (the app did not redisplay). |
 | `tools/spikes/canvas_grab/interfere.py` | 27 | Interference for the real-cursor proof (session 4c): ``pointer`` keeps moving the OS pointer to the screen's top-left corner area; ``window`` shows a topmost window titled "Interfering window" over the screen centre and brings it to the front. Both run for the given seconds after a delay. |
@@ -67,7 +68,7 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | `tests/data/make_unsolvable_sketch.py` | 46 | Writes ``unsolvable_sketch.jjcad``: a document whose one sketch cannot be solved, for the chunk 2 feedback tests and the hands-on check (U8: red geometry and the "Over-constrained" label are JJ CAD's, on an unsolvable load only). Sketch1 on XY holds a 40 mm line with its start fixed and two distance dimensions on it, 40 and 45, which conflict (solver case 29). Run it to regenerate the fixture (``python tests/data/make_unsolvable_sketch.py`` from the repo root inside .venv). |
 | `tests/ui/_pick_at_scale.py` | 112 | Helper run by ``test_picking_scale.py`` in a subprocess with ``QT_SCALE_FACTOR`` set. It builds the real host window with the built-in plugins, hovers and clicks known positions in logical coordinates, and prints the picked and selected element IDs as JSON on the last line. |
 | `tests/ui/_relaunch_app.py` | 95 | Helper run by ``test_relaunch.py`` in a subprocess: the real launch path (``jjcad.ui.app.build``) with the layout file in ``JJCAD_DATA_DIR``. |
-| `.github/workflows/tests.yml` | 116 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
+| `.github/workflows/tests.yml` | 177 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
 <!-- kb:generated end:scripts -->
 
 ## 2. The hands-on check

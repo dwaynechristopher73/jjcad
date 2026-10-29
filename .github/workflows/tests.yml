@@ -1,8 +1,13 @@
 name: tests
 
+# Two jobs side by side (chunk 6 item B3, docs/research/test-harness-plan.md section 2): the headless tier
+# (tests/unit, tests/golden, tests/regen; no display, no Mesa) reports in a few minutes, the UI tier (tests/ui)
+# keeps the Mesa setup and the crash capture. A run's count is the sum of the two jobs' "passed in" lines
+# (tools/run_count.py). Push and manual runs only, so a sha gets exactly one run; no concurrency group, so no
+# run is ever cancelled.
 on:
   push:
-  pull_request:
+  workflow_dispatch:
 
 env:
   # Mesa (llvmpipe) gives the GPU-less runner a real OpenGL 4.5 for the
@@ -20,7 +25,63 @@ env:
   CRASH_DUMP_DIR: ${{ github.workspace }}\test-output\dumps
 
 jobs:
-  test:
+  headless:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e .[dev]
+
+      # A crashing process leaves a full dump in test-output/dumps (uploaded
+      # below), as in the ui job.
+      - name: Collect crash dumps with Windows Error Reporting
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force $env:CRASH_DUMP_DIR | Out-Null
+          $key = "HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps"
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpFolder -PropertyType ExpandString -Value $env:CRASH_DUMP_DIR -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpCount -PropertyType DWord -Value 2 -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpType -PropertyType DWord -Value 2 -Force | Out-Null
+          Get-ItemProperty -Path $key | Format-List DumpFolder, DumpCount, DumpType
+
+      # The error mode is cleared for the same reason as in the ui job's step.
+      - name: Run the headless tests
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          Add-Type -Namespace Diag -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
+          $previous = [Diag.Native]::SetErrorMode(0)
+          Write-Host ("process error mode cleared for the tests: was 0x{0:X}" -f $previous)
+          python -m pytest tests/unit tests/golden tests/regen -v
+          exit $LASTEXITCODE
+
+      # Always: the headless tests' figures (sketch_solve.txt and the other
+      # timing files they append to).
+      - name: Upload the headless figures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: headless-output-windows
+          path: |
+            test-output/
+            !test-output/dumps/
+          if-no-files-found: warn
+      - name: Upload crash dumps
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: crash-dumps-headless-windows
+          path: test-output/dumps/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ui:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -57,7 +118,7 @@ jobs:
 
       # No QT_QPA_PLATFORM override: tests/conftest.py picks the native
       # "windows" platform on win32, which the runner's desktop session supports.
-      # A whole run takes about 11 minutes; a hang (run 117 waited 33 minutes on a
+      # The UI tests take about 13 minutes; a hang (run 117 waited 33 minutes on a
       # modal dialog) is stopped here instead of by hand. The UI tests' own
       # watchdog (tests/ui/watchdog.py) closes a modal box after 10 s first.
       # A crashing process leaves a full dump in test-output/dumps (uploaded
@@ -81,7 +142,7 @@ jobs:
       # inherits its parent's error mode: cleared here, python inherits 0 and
       # the dump is written (run 273's trials g and h, the real pytest path
       # among them).
-      - name: Run the tests
+      - name: Run the UI tests
         shell: pwsh
         timeout-minutes: 30
         env:
@@ -91,7 +152,7 @@ jobs:
           Add-Type -Namespace Diag -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           $previous = [Diag.Native]::SetErrorMode(0)
           Write-Host ("process error mode cleared for the tests: was 0x{0:X}" -f $previous)
-          python -m pytest -v
+          python -m pytest tests/ui -v
           exit $LASTEXITCODE
 
       # Always: the end-to-end test writes a screenshot of the real window

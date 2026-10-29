@@ -252,7 +252,7 @@ def dialog_answers(request):
     ctl.DIALOG_ANSWER = previous
 ```
 
-The watchdog, `tests/ui/watchdog.py:46-64`, polls `QApplication.activeModalWidget()` every 250 ms and closes a modal box still open 10 s after it was first seen (`JJCAD_MODAL_TIMEOUT`); the autouse fixture `modal_watchdog` (`tests/ui/conftest.py:27-38`) fails the test with the box's title and text. The Actions test step has `timeout-minutes: 30` (`.github/workflows/tests.yml:86`).
+The watchdog, `tests/ui/watchdog.py:46-64`, polls `QApplication.activeModalWidget()` every 250 ms and closes a modal box still open 10 s after it was first seen (`JJCAD_MODAL_TIMEOUT`); the autouse fixture `modal_watchdog` (`tests/ui/conftest.py:27-38`) fails the test with the box's title and text. The Actions UI test step has `timeout-minutes: 30` (`.github/workflows/tests.yml:147`), the headless one 15 (`.github/workflows/tests.yml:55`).
 
 **Proof.** `tests/ui/sketch/test_dialog_hook.py:15` and `:23` (the hook set for an unmarked test, cleared before a marked one's body); `tests/ui/test_modal_watchdog.py:37`, `:51`, `:62` (a child pytest at a 1 s timeout fails in seconds naming the box); `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py:288` (the real dialog clicked). Runs 121 onwards green (`docs/status/phase-2-chunk-3.md`, "Actions runs of the fix session").
 
@@ -917,10 +917,10 @@ The grip sits on the anchor's image, `(px + (anchor - p) * factor)`, and a drag 
 
 **What was tried.** The fault session (decisions 23 to 25): Mesa, ProcDump and cdb into the scratchpad and `.venv` only; `6fde5ab` (ProcDump in the workflow; run 267 crashed and left a 1.47 GB dump, read to the faulting frame); the differential `79420fc` on `fault-265-differential` (the code before P20 plus the capture: 162 passed, the crash test among them, no crash, run 268); `2c113f1` (the navigation test, run 269: 161 passed under ProcDump, no crash); `c940185` (WER LocalDumps in place of ProcDump, run 270 green in 882.90 s). Session 3c's step 0: `7e5535b` on `wer-proof` (run 272: a deliberate crash, no dump), `cdbfde3` on `wer-diag` (run 273: AeDebug, the WER keys, the error mode 0x8003, eight trials; (g) and (h) wrote dumps once `SetErrorMode(0)` ran first), `b9e2859` (the pytest step clears the mode; run 275, red for B25's reason), `1952dca` (the worker's crash hides itself; run 280's artifacts `screenshots-windows` only). Dwayne's decisions 32 to 37 (2026-10-25): the fault stays open, the Mesa-level cause not chased, the capture accepted on trial (h), the two deliberate-crash artifacts of runs 275 and 276 deleted.
 
-**What stands (not a solution).** The pytest step, `.github/workflows/tests.yml:84-95`:
+**What stands (not a solution).** The UI job's pytest step, `.github/workflows/tests.yml:145-156` (the headless job's step clears the mode the same way):
 
 ```yaml
-      - name: Run the tests
+      - name: Run the UI tests
         shell: pwsh
         timeout-minutes: 30
         env:
@@ -930,7 +930,7 @@ The grip sits on the anchor's image, `(px + (anchor - p) * factor)`, and a drag 
           Add-Type -Namespace Diag -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           $previous = [Diag.Native]::SetErrorMode(0)
           Write-Host ("process error mode cleared for the tests: was 0x{0:X}" -f $previous)
-          python -m pytest -v
+          python -m pytest tests/ui -v
           exit $LASTEXITCODE
 ```
 
