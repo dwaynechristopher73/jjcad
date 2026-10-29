@@ -41,7 +41,8 @@ def decide(command: str):
     "git blame -L 1,20 tools/gate.py",
     "git cat-file -p HEAD:tools/gate.py",
     "git status --short",
-    'git grep -n "selector pressed" -- "*.py"',
+    'git grep -n "selector pressed" -- jjcad',
+    "git --no-optional-locks status --short",
     "git log --format=%h_%s -3 --no-ext-diff",
     "git diff --no-textconv HEAD~1 -- tools/hooks",
     "git diff --text HEAD~1",
@@ -90,6 +91,16 @@ def test_a_git_read_command_goes_through(command):
     ("git diff HEAD \\--output=x.diff", "--output=x.diff writes a file or runs a program"),
     ("git diff HEAD -\\-output=x.diff", "--output=x.diff writes a file or runs a program"),
     ('git diff HEAD --% "--"output=x.diff', "--% writes a file or runs a program"),
+    # the third review (findings 1 to 3): PowerShell 5.1 splits a word that starts with a quoted part
+    ("git diff 'HEAD'--output=x.diff", "--output=x.diff writes a file or runs a program"),
+    ('git diff "HEAD"--output=x.diff', "--output=x.diff writes a file or runs a program"),
+    ("git grep -n 'x'-Onotepad", "-Onotepad writes a file or runs a program"),
+    ('git diff HEAD --src-prefix="a\\" --output=x.diff --dst-prefix=\\"b"', "--output=x.diff writes a file or runs a program"),
+    ("git cat-file --text HEAD:x", "--text writes a file or runs a program"),
+    ("git cat-file --filters HEAD:x", "--filters writes a file or runs a program"),
+    ("git log --show-signature -1", "--show-signature writes a file or runs a program"),
+    ("git log --format=%GS -3", "--format=%GS writes a file or runs a program"),
+    ("git grep foo -- *.py", "no chaining, pipe, redirection"),
 ])
 def test_anything_else_is_blocked_with_one_sentence(command, words):
     message = decide(command)
