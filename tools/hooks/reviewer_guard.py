@@ -4,25 +4,24 @@ commands only.
 The reviewer reads (Read, Grep, Glob) and may run one git command at a time that only reads the repository: ``diff``,
 ``show``, ``log``, ``status``, ``grep``, ``ls-files``, ``ls-tree``, ``rev-parse``, ``cat-file``, ``blame``,
 ``merge-base``, ``describe``, ``shortlog``, after the global options ``--no-pager``, ``-P`` or ``--no-optional-locks``
-alone. Anything else through Bash or PowerShell is blocked with one sentence (exit 2, the sentence on stderr):
+alone (``status`` only with ``--no-optional-locks``, so it never locks the index the builder may be using).
 
-- a character outside letters, digits, spaces, plain quotes and ``._/\\:=,^~+%-``: so no chaining, pipe, redirection,
-  variable, substitution, PowerShell sub-expression or glob (``;``, ``&``, ``|``, ``<``, ``>``, ``$``, a backtick,
-  ``(``, ``)``, ``@``, ``{``, ``}``, ``*``, ``?``, ``[``, ``]``, a newline);
-- another program, or a git command that writes (``commit``, ``checkout``, ``push`` ...) or another global option;
-- an option that writes a file or runs a program. The shells form words differently (bash joins ``"--"output`` and
-  reads ``\\--output`` as ``--output``; PowerShell 5.1 splits ``'HEAD'--output`` into ``HEAD`` and ``--output`` and
-  keeps a backslash), so rather than model either, the guard reads the command two coarse ways and checks every word
-  of both: with every quote and backslash taken out, split at spaces (whatever a shell joins), and split at every
-  space, quote and backslash (whatever a shell splits). A word is refused when it is a long option that any of
-  ``--output``, ``--open-files-in-pager``, ``--ext-diff``, ``--textconv``, ``--exec``, ``--filters`` or
-  ``--show-signature`` starts with (git takes a unique prefix; ``--text`` itself is an option of ``diff``, ``log``,
-  ``show`` and ``grep``, but ``cat-file`` reads it as ``--textconv``), a short-option bundle holding ``O``
-  (``-nOcalc`` is ``-n -O calc``), PowerShell's stop-parsing token ``--%``, or holds the signature placeholder ``%G``
-  (which runs gpg);
-- a command that cannot be read as words (an unclosed quote), and any fault of this script.
+Its words are plain: letters, digits, spaces and ``._/:=^~+%-`` only. No quote, backslash or comma, because bash and
+PowerShell 5.1 rewrite words holding them (bash joins ``"--"output`` and reads ``\\--output`` as ``--output``;
+PowerShell splits ``'HEAD'--output`` into two arguments and passes ``,--output`` as ``--output``), and none of the
+characters that chain, pipe, redirect, substitute, glob or start a sub-expression. With only these characters neither
+shell rewrites a word, so the words split at spaces are the arguments git receives, and they are checked as they are
+(the three earlier forms of this guard tried to predict each shell's rewriting and were beaten each time: the reviews
+of B7, ``docs/status/phase-2-chunk-6.md``). Anything else through Bash or PowerShell is blocked with one sentence
+(exit 2, the sentence on stderr): another program; a git command that writes (``commit``, ``checkout``, ``push`` ...)
+or another global option; an option that writes a file or runs a program, that is a long option any of ``--output``,
+``--open-files-in-pager``, ``--ext-diff``, ``--textconv``, ``--exec``, ``--filters`` or ``--show-signature`` starts
+with (git takes a unique prefix; ``--text`` itself is an option of ``diff``, ``log``, ``show`` and ``grep``, while
+``cat-file`` reads it as ``--textconv``), a short-option bundle holding ``O`` (``-nOcalc`` is ``-n -O calc``),
+PowerShell's stop-parsing token ``--%`` and the signature placeholder ``%G`` with or without a modifier (it runs
+gpg); and any fault of this script.
 
-A pathspec's exclusion is written ``":^docs/kb"``: the long form ``:(exclude)`` holds brackets, which are refused.
+So a pathspec's exclusion is written ``:^docs/kb``, a phrase is searched with Grep, and a line range read with Read.
 The hook runs in exec form, ``.venv``'s python on this script, from the subagent's frontmatter.
 """
 
@@ -30,22 +29,19 @@ from __future__ import annotations
 
 import json
 import re
-import shlex
 import sys
 
 READ_COMMANDS = {"diff", "show", "log", "status", "grep", "ls-files", "ls-tree", "rev-parse", "cat-file", "blame", "merge-base", "describe", "shortlog"}
 TEXT_COMMANDS = {"diff", "log", "show", "grep"}  # the read commands with a --text option of their own
 GLOBAL_OPTIONS = ("--no-pager", "-P", "--no-optional-locks")
 WRITING_OPTIONS = ("output", "open-files-in-pager", "ext-diff", "textconv", "exec", "filters", "show-signature")
-_ALLOWED = re.compile(r"^[A-Za-z0-9 ._/\\:=,^~+%'\"-]+$")
-_PIECES = re.compile(r"[\s'\"\\]+")
+_PLAIN = re.compile(r"^[A-Za-z0-9 ._/:=^~+%-]+$")
+_SIGNATURE = re.compile(r"%[-+]?G")
 
 
 def writing_option(word: str, command: str) -> bool:
     """Whether a word of a ``git <command>`` line is an option that writes a file or runs a program."""
-    if "%G" in word:
-        return True
-    if word.startswith("--%"):
+    if _SIGNATURE.search(word) or word.startswith("--%"):
         return True
     if word.startswith("--"):
         name = word[2:].split("=", 1)[0]
@@ -55,33 +51,27 @@ def writing_option(word: str, command: str) -> bool:
     return word.startswith("-") and "O" in word[1:]
 
 
-def readings(command: str) -> list[str]:
-    """Every word of the two coarse readings: quotes and backslashes taken out, then split at spaces; and split at
-    every space, quote and backslash."""
-    joined = command.replace("'", "").replace('"', "").replace("\\", "").split()
-    pieces = [piece for piece in _PIECES.split(command) if piece]
-    return joined + pieces
-
-
 def decide(payload: dict) -> str | None:
     """The sentence that blocks this command, or None to let it through."""
     command = ((payload.get("tool_input") or {}).get("command") or "").strip()
     if not command:
         return None
-    if not _ALLOWED.match(command):
-        return "The reviewer runs one git read command at a time: no chaining, pipe, redirection, variable, substitution, sub-expression or glob."
-    try:
-        words = shlex.split(command, posix=True)
-    except ValueError:
-        return "The reviewer's command could not be read as one git command."
-    if not words or words[0].lower() not in ("git", "git.exe"):
-        return f"The reviewer only reads: {words[0] if words else command!r} is not git, so use Read, Grep or Glob instead."
+    if not _PLAIN.match(command):
+        return ("The reviewer runs one git read command at a time, its words plain (letters, digits, spaces and ._/:=^~+%- only): "
+                "no quote, backslash, comma, chaining, pipe, redirection, variable, substitution, sub-expression or glob.")
+    words = command.split()
+    if words[0].lower() not in ("git", "git.exe"):
+        return f"The reviewer only reads: {words[0]!r} is not git, so use Read, Grep or Glob instead."
     rest = words[1:]
+    seen = set()
     while rest and rest[0] in GLOBAL_OPTIONS:
+        seen.add(rest[0])
         rest = rest[1:]
     if not rest or rest[0] not in READ_COMMANDS:
         return f"The reviewer only reads: git {rest[0] if rest else ''} is not one of the read commands ({', '.join(sorted(READ_COMMANDS))})."
-    for word in readings(command):
+    if rest[0] == "status" and "--no-optional-locks" not in seen:
+        return "The reviewer runs git status as git --no-optional-locks status, so it never locks the index the builder may be using."
+    for word in rest[1:]:
         if writing_option(word, rest[0]):
             return f"The reviewer only reads: {word} writes a file or runs a program."
     return None
