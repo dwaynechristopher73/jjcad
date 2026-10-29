@@ -18,6 +18,9 @@ preferences come from the isolated app data folder (``tests/conftest.py``). A go
 renderer, the screen size and the device pixel ratio match its golden's profile; elsewhere it is deselected at
 collection with one line naming both renderers (D1). With no approved golden yet, a software renderer (the runner's
 llvmpipe) deselects it: goldens are made on a GPU.
+
+The final compare settings (spike T2a, 2026-10-29, S33): the worst difference between repeats of one view was 0 pixels,
+even at threshold 0, over 20 fresh windows of each of five views, so T 16, P 0.1 % and A 40, the starting values.
 """
 
 from __future__ import annotations
@@ -35,7 +38,6 @@ from PySide6.QtGui import QImage, QRegion
 
 REPO = Path(__file__).resolve().parents[2]
 SIMULATED = (1024, 728)
-SOFTWARE_RENDERERS = ("llvmpipe", "softpipe", "swrast", "Microsoft Basic Render", "GDI Generic")
 
 
 def _tool():
@@ -121,45 +123,37 @@ def golden_profile(name: str, screen: Path | None = None) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
-def runs_here(name: str, here: dict) -> tuple[bool, str]:
-    """Whether the golden ``name`` runs on this machine, and the reason when it does not."""
-    profile = golden_profile(name)
-    if profile is not None:
-        ok, why = tool.profile_match(profile, here)
-        return ok, f"this machine's renderer {here['renderer']!r}, the goldens' {profile.get('renderer')!r} ({why})"
-    if any(s.lower() in here["renderer"].lower() for s in SOFTWARE_RENDERERS):
-        return False, f"this machine's renderer {here['renderer']!r} is a software renderer; goldens are made on a GPU"
-    return True, ""
-
-
-def deselect(config, items) -> None:
-    """``pytest_collection_modifyitems`` for the golden tests (called from ``tests/ui/conftest.py``)."""
+def deselect(config, items, here: dict | None = None, screen: Path | None = None) -> None:
+    """``pytest_collection_modifyitems`` for the golden tests (called from ``tests/ui/conftest.py``): each golden test
+    runs only where ``tools/golden.py``'s ``runs_here`` says (D1); the others are deselected, and one line gives the
+    counts, which ``tools/gate.py`` prints in its golden summary, with the first reason naming both renderers."""
     goldens = [item for item in items if item.get_closest_marker("golden")]
     if not goldens:
         return
-    from PySide6.QtWidgets import QApplication
+    if here is None:
+        from PySide6.QtWidgets import QApplication
 
-    if QApplication.instance() is None:  # the GL query needs the application; pytest-qt reuses this one
-        from jjcad.ui.viewer import configure_surface_format
+        if QApplication.instance() is None:  # the GL query needs the application; pytest-qt reuses this one
+            from jjcad.ui.viewer import configure_surface_format
 
-        configure_surface_format()
-        QApplication([])
-    here = machine_profile()
+            configure_surface_format()
+            QApplication([])
+        here = machine_profile()
     dropped, reasons = [], []
     for item in goldens:
-        ok, why = runs_here(item.get_closest_marker("golden").args[0], here)
+        ok, why = tool.runs_here(golden_profile(item.get_closest_marker("golden").args[0], screen), here)
         if not ok:
             dropped.append(item)
             reasons.append(why)
     if dropped:
         items[:] = [item for item in items if item not in dropped]
         config.hook.pytest_deselected(items=dropped)
-        reporter = config.pluginmanager.get_plugin("terminalreporter")
-        line = f"golden tests deselected ({len(dropped)}): {reasons[0]}"
-        if reporter is not None:
-            reporter.write_line(line)
-        else:
-            print(line)
+    line = f"golden tests: {len(goldens)} collected, {len(dropped)} deselected" + (f": {reasons[0]}" if reasons else "")
+    reporter = config.pluginmanager.get_plugin("terminalreporter")
+    if reporter is not None:
+        reporter.write_line(line)
+    else:
+        print(line)
 
 
 # ---------------------------------------------------------------------------- the fixtures
@@ -213,7 +207,11 @@ def check_golden(canvas, qtbot, name: str, masks=(), screen: Path | None = None,
     profile = golden_profile(name, screen) or {}
     settings.update({k: v for k, v in profile.get("compare_settings", {}).items() if k in ("T", "P", "A")})
     before_image = QImage(str(approved)).convertToFormat(QImage.Format.Format_RGB888)
-    result = tool.compare(rgb_bytes(before_image), after, width, height, settings["T"], settings["P"], settings["A"], masks)
+    if (before_image.width(), before_image.height()) != (width, height):
+        result = tool.Comparison(width, height, settings=settings)
+        result.size_mismatch = f"the sizes differ: the golden is {before_image.width()} x {before_image.height()}, the canvas {width} x {height}"
+    else:
+        result = tool.compare(rgb_bytes(before_image), after, width, height, settings["T"], settings["P"], settings["A"], masks)
     if result.ok:
         if folder.is_dir():
             shutil.rmtree(folder)

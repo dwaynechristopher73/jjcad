@@ -111,6 +111,7 @@ def test_promote_copies_only_the_approved_names_and_never_runs_without_one(tmp_p
     root, screen = tmp_path / "golden_pending", tmp_path / "screen"
     for name in ("part_home", "sketch_text"):
         _candidate(root, name)
+    golden.review(root)
     with pytest.raises(SystemExit, match="nothing was promoted"):
         golden.promote([], False, root, screen)
     assert not screen.exists()
@@ -124,9 +125,45 @@ def test_promote_copies_only_the_approved_names_and_never_runs_without_one(tmp_p
     assert [n for n, _i in golden.pending(root)] == ["sketch_text"]
 
 
+def test_promote_takes_only_the_picture_that_was_reviewed(tmp_path):
+    """Review finding (T2 round 1): every run rewrites a candidate's after.png, so promote refuses a picture that changed
+    since ``review`` recorded it (decision 115: Dwayne approves the pictures he saw) or was never reviewed."""
+    root, screen = tmp_path / "golden_pending", tmp_path / "screen"
+    _candidate(root, "part_home")
+    with pytest.raises(SystemExit, match="part_home is not the one reviewed"):
+        golden.promote(["part_home"], False, root, screen)  # never reviewed
+    golden.review(root)
+    (root / "part_home" / "after.png").write_bytes(b"png:a later run's picture")
+    with pytest.raises(SystemExit, match="part_home is not the one reviewed"):
+        golden.promote(["part_home"], False, root, screen)
+    assert not screen.exists()
+    golden.review(root)
+    assert golden.promote(["part_home"], False, root, screen) == ["part_home"]
+    assert (screen / "part_home.png").read_bytes() == b"png:a later run's picture"
+
+
+def test_a_golden_test_runs_only_where_its_profile_matches_and_with_no_golden_never_on_a_software_renderer():
+    """D1: deselected where the renderer, the screen size or the device pixel ratio differ, with a reason naming both
+    renderers; with no approved golden yet, a software renderer (the runner's llvmpipe) deselects it."""
+    nvidia = {"renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2", "screen": [1366, 768], "device_pixel_ratio": 1.0}
+    assert golden.runs_here(dict(nvidia), nvidia) == (
+        True,
+        "this machine's renderer 'NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2', the goldens' 'NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2' ()",
+    )
+    ok, why = golden.runs_here(dict(nvidia), dict(nvidia, renderer="Intel(R) UHD Graphics 630"))
+    assert not ok and "Intel(R) UHD Graphics 630" in why and "NVIDIA" in why
+    assert not golden.runs_here(dict(nvidia), dict(nvidia, device_pixel_ratio=1.25))[0]
+    assert not golden.runs_here(dict(nvidia), dict(nvidia, screen=[1024, 768]))[0]
+    ok, why = golden.runs_here(None, dict(nvidia, renderer="llvmpipe (LLVM 20.1.8, 256 bits)"))
+    assert not ok and "llvmpipe" in why and "software renderer" in why
+    assert golden.runs_here(None, nvidia) == (True, "")
+
+
 def test_review_writes_one_row_per_pending_golden_with_its_reading(tmp_path):
     root = tmp_path / "golden_pending"
     _candidate(root, "part_home")
     (root / "part_home" / "reading.txt").write_text("The part at home, shaded with edges.", encoding="utf-8")
     text = golden.review(root).read_text(encoding="utf-8")
-    assert "| `part_home` | NEW-VIEW | new | [after](part_home/after.png) | The part at home, shaded with edges. |" in text
+    sha = golden.sha256(root / "part_home" / "after.png")
+    assert f"| `part_home` | NEW-VIEW | new | [after](part_home/after.png) | The part at home, shaded with edges. | `{sha[:12]}` |" in text
+    assert golden.reviewed_shas(root) == {"part_home": sha}

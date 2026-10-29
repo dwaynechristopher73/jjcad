@@ -55,7 +55,9 @@ ASKED = [""]  # the level main() was asked for, when quick runs the full level i
 # pytest's last line, with its = borders (the default) or without them (-q): "81 passed in 27.38s".
 _SUMMARY = re.compile(r"^(?:=+ )?(?P<body>(?:\d+ [a-z]+(?:, )?)+|no tests ran) in (?P<seconds>[\d.]+)s(?: \([\d:]+\))?(?: =+)?$")
 # -rs's line for a golden test with no approved golden: "SKIPPED [1] tests\ui\golden.py:210: NEW-VIEW part_home: ...".
-_NEW_VIEW = re.compile(r"^SKIPPED \[(?P<n>\d+)\] \S+:\d+: NEW-VIEW (?P<name>[\w.-]+):")
+_NEW_VIEW = re.compile(r"^SKIPPED \[(?P<n>\d+)\] tests[\\/]ui[\\/]golden\.py:\d+: NEW-VIEW (?P<name>[\w.-]+):")
+# tests/ui/golden.py's collection line: "golden tests: 18 collected, 0 deselected[: the first reason]".
+_GOLDEN_LINE = re.compile(r"^golden tests: (?P<collected>\d+) collected, (?P<deselected>\d+) deselected(?:: (?P<why>.*))?$")
 
 
 class GateError(Exception):
@@ -72,6 +74,7 @@ class Outcome(NamedTuple):
     summary: str
     exit_code: int
     new_view: tuple = ()
+    goldens: str = ""  # the golden summary, when the run collected golden tests
 
 
 def git(repo: Path, *args: str, env: dict | None = None) -> str:
@@ -224,12 +227,29 @@ def outcome_of(text: str, code: int, elapsed: float) -> Outcome:
     counts, seconds, summary = parse_summary(text)
     names = new_views(text)
     ok = code == 0 and bool(summary) and not any(counts.get(k) for k in ("failed", "error")) and counts.get("skipped", 0) == len(names)
-    return Outcome(ok, counts, seconds or elapsed, summary or "no pytest summary line", code, tuple(names))
+    return Outcome(ok, counts, seconds or elapsed, summary or "no pytest summary line", code, tuple(names), golden_summary(text, names))
 
 
 def new_view_note(level: str, outcomes: list[Outcome]) -> list[str]:
     names = [name for o in outcomes for name in o.new_view]
     return [f"{level}: NEW-VIEW, no approved golden yet ({len(names)}, listed by name; decision 108): {', '.join(names)}"] if names else []
+
+
+def golden_summary(text: str, new_view: list[str]) -> str:
+    """The golden summary of a run that collected golden tests (B1's "once T2 exists, the golden summary"): how many
+    were collected, deselected (and why), NEW-VIEW and compared, the failed ones named; "" when it collected none."""
+    match = next((m for m in (_GOLDEN_LINE.match(line.strip()) for line in text.splitlines()) if m), None)
+    if match is None:
+        return ""
+    collected, deselected = int(match.group("collected")), int(match.group("deselected"))
+    failed = [line.split("::", 1)[1].split(" ")[0] for line in text.splitlines() if re.match(r"FAILED tests[\\/]ui[\\/]golden[\\/]", line) and "::" in line]
+    note = f"goldens: {collected} collected, {deselected} deselected, {len(new_view)} NEW-VIEW, {collected - deselected - len(new_view)} compared"
+    note += f" ({len(failed)} failed: {', '.join(failed)})" if failed else ""
+    return note + (f"; deselected because {match.group('why')}" if match.group("why") else "")
+
+
+def golden_note(level: str, outcomes: list[Outcome]) -> list[str]:
+    return [f"{level}: {o.goldens}" for o in outcomes if o.goldens]
 
 
 def traced_env(repo: Path, extra: dict | None = None) -> tuple[dict, Path]:
@@ -366,7 +386,7 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
         notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
     ok = all(o.ok for o in outcomes) and kb_check(repo)
     ok = static_check(repo, base) and ok
-    notes += new_view_note("quick", outcomes)
+    notes += golden_note("quick", outcomes) + new_view_note("quick", outcomes)
     notes.append("quick: " + ("no trace written" if not log.exists() else f"trace written: {log}"))
     return finish(repo, "quick", tree, base, outcomes, ok, notes)
 
@@ -408,7 +428,8 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
         before = pointer()
         outcome = runner(repo, [*args, "-p", "trace_diag", "-rs"], env)
         after = pointer()
-        notes = [f"{level}: {outcome.summary}", *new_view_note(level, [outcome]), f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
+        notes = [f"{level}: {outcome.summary}", *golden_note(level, [outcome]), *new_view_note(level, [outcome]),
+                 f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
         return finish(repo, level, tree, base, [outcome], outcome.ok, notes)

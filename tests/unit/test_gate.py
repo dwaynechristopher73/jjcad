@@ -226,3 +226,16 @@ def test_a_new_view_golden_skip_the_gate_names_passes_and_any_other_skip_still_f
     assert not gate.outcome_of(other, 0, 3.5).ok, "a skip that is not NEW-VIEW passed the level"
     unnamed = "..s\nSKIPPED [1] tests\\ui\\test_x.py:9: something NEW-VIEW-like\n2 passed, 1 skipped in 3.10s\n"
     assert not gate.outcome_of(unnamed, 0, 3.5).ok, "a skip whose reason only mentions NEW-VIEW passed the level"
+    elsewhere = "..s\nSKIPPED [1] tests\\ui\\test_x.py:9: NEW-VIEW part_home: no approved golden\n2 passed, 1 skipped in 3.10s\n"
+    assert not gate.outcome_of(elsewhere, 0, 3.5).ok, "a NEW-VIEW reason from outside tests/ui/golden.py passed the level"
+
+
+def test_a_level_that_collected_goldens_prints_their_summary():
+    """B1's "once T2 exists, the golden summary": collected, deselected and why, NEW-VIEW, compared, failed by name."""
+    text = ("golden tests: 18 collected, 0 deselected\n..F\n" + NEW_VIEW.format(name="part_home")
+            + "FAILED tests/ui/golden/test_goldens_sketch.py::test_sketch_text - Failed: golden sketch_text differs\n1 failed, 2 passed, 1 skipped in 3.10s\n")
+    outcome = gate.outcome_of(text, 1, 3.5)
+    assert gate.golden_note("full", [outcome]) == ["full: goldens: 18 collected, 0 deselected, 1 NEW-VIEW, 17 compared (1 failed: test_sketch_text)"]
+    runner = gate.outcome_of("golden tests: 18 collected, 18 deselected: this machine's renderer 'llvmpipe' is a software renderer\n3 passed in 1.00s\n", 0, 1.0)
+    assert gate.golden_note("full", [runner]) == ["full: goldens: 18 collected, 18 deselected, 0 NEW-VIEW, 0 compared; deselected because this machine's renderer 'llvmpipe' is a software renderer"]
+    assert gate.golden_note("full", [gate.outcome_of("3 passed in 1.00s\n", 0, 1.0)]) == []

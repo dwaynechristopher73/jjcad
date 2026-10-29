@@ -9,8 +9,10 @@ instead of waiting for the screen; and every screen grab of the canvas (``grab_c
     $env:PYTHONPATH = "tools\\spikes"; $env:OFFSCREEN_ROUTE = "1"
     python -m pytest -p offscreen_route <the sample's node ids>
 
-Its figures (how many of the sample pass, serially and in parallel processes, and the five spike views offscreen
-against on screen) go to the planner chat; migrating the window tests is a later decision (decision 109).
+Its figures (how many of the sample pass, serially and in parallel processes) go to the planner chat; the five spike
+views offscreen could not be compared with the on-screen captures by the golden rule, because the hidden window's
+canvas came out 440 x 454 against 440 x 423 on screen (S36). Migrating the window tests is a later decision
+(decision 109).
 """
 
 from __future__ import annotations

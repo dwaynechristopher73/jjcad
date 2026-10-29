@@ -19,7 +19,8 @@ The comparison: a pixel differs when any channel differs by more than ``T``; an 
 pass ``P`` per cent of the region or any eight-connected cluster of them passes ``A`` pixels (the cluster rule catches
 a missing badge that the percentage would hide). The starting values were T 16, P 0.1 % and A 40; the final values
 are four times the worst difference between repeats of one view in spike T2a or the starting value, whichever is
-larger (``tools/spikes/golden_capture.py``; S33 in ``docs/status/phase-2-chunk-6-decisions.md``). Images here are
+larger (``tools/spikes/golden_capture.py``; S33 in ``docs/status/phase-2-chunk-6-decisions.md``): the worst repeat
+was 0 pixels, so the final values are the starting ones. Images here are
 RGB bytes, three a pixel, row after row, so this module needs no Qt and its tests run headless.
 """
 
@@ -41,6 +42,7 @@ T = 16  # a channel difference above this makes a pixel differ
 P = 0.1  # per cent of the region
 A = 40  # pixels in one eight-connected cluster
 MATCH_KEYS = ("renderer", "screen", "device_pixel_ratio")  # a golden test runs only where these match (D1)
+SOFTWARE_RENDERERS = ("llvmpipe", "softpipe", "swrast", "Microsoft Basic Render", "GDI Generic")
 VERSION_KEYS = ("gl_version", "qt", "pyside6", "ocp")  # a change here still compares; a failure names it
 DIFF_COLOUR = (255, 0, 255)
 
@@ -169,6 +171,17 @@ def profile_match(golden: dict, here: dict) -> tuple[bool, str]:
     return (not differ, "; ".join(differ))
 
 
+def runs_here(golden: dict | None, here: dict) -> tuple[bool, str]:
+    """Whether a golden test runs on the machine ``here`` (D1): with an approved golden, where its profile matches;
+    with none yet, on any renderer but a software one (goldens are made on a GPU). The reason names both renderers."""
+    if golden is not None:
+        ok, why = profile_match(golden, here)
+        return ok, f"this machine's renderer {here.get('renderer')!r}, the goldens' {golden.get('renderer')!r} ({why})"
+    if any(s.lower() in str(here.get("renderer", "")).lower() for s in SOFTWARE_RENDERERS):
+        return False, f"this machine's renderer {here.get('renderer')!r} is a software renderer; goldens are made on a GPU"
+    return True, ""
+
+
 def version_changes(golden: dict, here: dict) -> str:
     """The library or driver versions that changed since the golden was approved ("" for none)."""
     return "; ".join(f"{key} {golden.get(key)} at approval, {here.get(key)} now" for key in VERSION_KEYS if golden.get(key) != here.get(key))
@@ -198,6 +211,13 @@ def promote(names: list[str], everything: bool, root: Path = PENDING, screen: Pa
     missing = [n for n in chosen if n not in found or not (root / n / "after.png").is_file()]
     if missing:
         raise SystemExit(f"no candidate in {root.name} for: {', '.join(missing)}; nothing was promoted")
+    reviewed = reviewed_shas(root)
+    unseen = [n for n in chosen if reviewed.get(n) != sha256(root / n / "after.png")]
+    if unseen:
+        raise SystemExit(
+            f"the picture of {', '.join(unseen)} is not the one reviewed (changed since `golden.py review`, or never reviewed): "
+            "run review again and have it approved; nothing was promoted"
+        )
     screen.mkdir(parents=True, exist_ok=True)
     done = []
     for name in chosen:
@@ -220,8 +240,15 @@ def discard(names: list[str], root: Path = PENDING) -> list[str]:
     return gone
 
 
+def reviewed_shas(root: Path = PENDING) -> dict:
+    """Each candidate's ``after.png`` sha256 as ``review`` last saw it (``reviewed.json``): what Dwayne approves."""
+    path = root / "reviewed.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
 def review(root: Path = PENDING) -> Path:
-    """``REVIEW.md``: one row per pending golden, with the session's reading from ``<name>/reading.txt``."""
+    """``REVIEW.md``: one row per pending golden, with the session's reading from ``<name>/reading.txt`` and the sha256
+    of the picture reviewed, kept in ``reviewed.json`` so ``promote`` takes only that picture."""
     rows = [
         "# Pending golden images",
         "",
@@ -229,10 +256,13 @@ def review(root: Path = PENDING) -> Path:
         "FAIL: the picture moved past the tolerance. Approve with `python tools/golden.py promote <name> ...` or `--all` "
         "(decision 115: Dwayne approves the batch through the planner chat). The contact sheet: `contact_sheet.png`.",
         "",
-        "| Name | State | Figures | Images | Reading |",
-        "|---|---|---|---|---|",
+        "| Name | State | Figures | Images | Reading | after.png sha256 |",
+        "|---|---|---|---|---|---|",
     ]
+    shas = {}
     for name, info in pending(root):
+        after = root / name / "after.png"
+        shas[name] = sha256(after) if after.is_file() else ""
         f = info.get("figures") or {}
         figures = "new" if info.get("state") == "NEW-VIEW" else f"{f.get('differing')} px ({f.get('percent')} %), cluster {f.get('largest_cluster')}"
         if info.get("versions"):
@@ -240,10 +270,11 @@ def review(root: Path = PENDING) -> Path:
         images = " ".join(f"[{p}]({name}/{p}.png)" for p in ("before", "after", "diff") if (root / name / f"{p}.png").is_file())
         reading_file = root / name / "reading.txt"
         reading = reading_file.read_text(encoding="utf-8").strip().replace("\n", " ").replace("|", "/") if reading_file.is_file() else ""
-        rows.append(f"| `{name}` | {info.get('state', '')} | {figures} | {images} | {reading} |")
+        rows.append(f"| `{name}` | {info.get('state', '')} | {figures} | {images} | {reading} | `{shas[name][:12]}` |")
     path = root / "REVIEW.md"
     root.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (root / "reviewed.json").write_text(json.dumps(shas, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return path
 
 
