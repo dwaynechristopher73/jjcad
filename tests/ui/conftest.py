@@ -23,6 +23,13 @@ from tests.conftest import QT_PLATFORM
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "test-output"  # actual images on failure, uploaded by CI
 
 
+def pytest_collection_modifyitems(config, items):
+    """The golden tests run only where the machine profile matches (chunk 6 item T2, ``tests/ui/golden.py``)."""
+    from tests.ui.golden import deselect
+
+    deselect(config, items)
+
+
 @pytest.fixture(autouse=True)
 def modal_watchdog(qapp):
     """Every UI test runs under the modal watchdog (chunk 4 item 6): a modal

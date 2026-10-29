@@ -37,8 +37,13 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/regen/test_box_fillet_naming.py` | 3 | Phase 0 naming test: a box with one edge filleted keeps the same face IDs after the box size changes, and each ID still points at the right face. |
 | `tests/regen/test_sketch_naming.py` | 2 | Phase 2 naming test (rule 4 for sketches): the sketch's edges and vertices keep their stable names ``E:Sketch1:L1`` / ``V:Sketch1:L1.start`` when the sketch's own coordinates change and when the face it sits on moves. |
 | `tests/ui/conftest.py` | 0 | UI fixtures: a registry with the built-in solid, shell and viewer plugins, a session, the host window, and the canvas with a live OpenGL scene. |
+| `tests/ui/golden/conftest.py` | 0 | The golden tests' fixtures (chunk 6 item T2): the golden window, canvas and fixture from ``tests/ui/golden.py``, the sample-part session and the over-constraint answer from the sketch fixtures. This folder has no ``__init__.py``, so ``tests.ui.golden`` stays the fixture module beside it. |
+| `tests/ui/golden/test_goldens_modify.py` | 7 | Golden images of the modify tools (Phase 2 chunk 6 item T2, goldens 12 to 18; chunk 5): Trim's hover highlight, a fillet, Offset's preview, a mirrored chain, the two patterns and the Move/Copy manipulator, each built by QTest input on the real window as the chunk 5 tests build them (never the real pointer); each setup checked through the state dump (API 1.11) before its picture is compared. |
+| `tests/ui/golden/test_goldens_part.py` | 3 | Golden images of the part (Phase 2 chunk 6 item T2, goldens 1 to 3; Phase 1's views): the sample part at home, with a face selected and after a crossing box selection. QTest input on the real window, never the real pointer; each view's setup checked through the state dump (API 1.11) before its picture is compared. |
+| `tests/ui/golden/test_goldens_sketch.py` | 8 | Golden images of the sketcher (Phase 2 chunk 6 item T2, goldens 4 to 11; chunks 1 to 4): entering a sketch, the feedback colours, badges, profiles, dimensions, a driven dimension, the curves and text. Each view built by QTest input on the real window where a tool draws it (never the real pointer) or on the sketch model where only its look is the point; each setup checked through the state dump (API 1.11) before its picture is compared. |
 | `tests/ui/sketch/conftest.py` | 0 | Fixtures and pixel helpers for the sketch UI tests (Phase 2). |
 | `tests/ui/sketch/test_dialog_hook.py` | 2 | The over-constraint dialog's test hook (Phase 2 chunk 4 item 6). |
+| `tests/ui/sketch/test_golden_harness.py` | 1 | The golden harness itself (Phase 2 chunk 6 item T2, ``tests/ui/golden.py``), in a temporary folder so no approved golden is touched: a view with no golden is NEW-VIEW with its candidate written, the same view passes once its candidate is promoted, and a changed view fails with its before, after and diff images. Not a golden test itself (no ``golden`` marker), so it runs on every machine, the runner included: both pictures come from one window. |
 | `tests/ui/sketch/test_marking_menu_narrow_canvas.py` | 1 | The marking menu stays whole inside the canvas when the canvas is narrow (Phase 1 rule: the whole ring inside the canvas). With the Sketch Palette open the canvas is narrower; on the Actions runner's 440 px canvas a right click near the right edge must still show every wedge, E included, drawn on screen. Real right click; verdicts from a screen grab. |
 | `tests/ui/sketch/test_probe.py` | 2 | The hands-on probe (``jjcad.ui.handson_probe``) lists the sketch rectangles the check script clicks on: entity points, the green check mark, the Sketch tab buttons, Finish Sketch, the Browser's sketch rows, the timeline markers and the origin-plane squares. |
 | `tests/ui/sketch/test_sketch_chunk1.py` | 23 | Phase 2 chunk 1: the sketch foundations on real input, judged on screen. |
@@ -157,7 +162,9 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_document.py` | 8 | (no docstring) |
 | `tests/unit/test_expressions.py` | 26 | The expression parser and evaluator (Phase 2 chunk 3 item 2, reference section 10.4): numbers, units, operators and precedence, ``;`` arguments, the function table, PI and E, names, ``Name=value`` and plain-English errors. Lengths come out in millimetres, angles in degrees. |
 | `tests/unit/test_fileformat.py` | 7 | (no docstring) |
-| `tests/unit/test_gate.py` | 9 | ``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree). |
+| `tests/unit/test_gate.py` | 10 | ``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree). |
+| `tests/unit/test_golden_budget.py` | 1 | The golden images' repository budget (Phase 2 chunk 6 item T2): ``tests/golden/screen/`` at most 3 MB in all and 200 KB a file, so approved goldens cannot bloat the repository's history. |
+| `tests/unit/test_golden_compare.py` | 9 | The golden comparison, the machine profile and ``promote`` (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): ``tools/golden.py`` on RGB bytes made here, so no Qt and no screen. |
 | `tests/unit/test_items.py` | 13 | The item list, the progress log and the decision queue (chunk 6 item B8): ``tools/items.py``. |
 | `tests/unit/test_kb_gen.py` | 10 | ``tools/kb_gen.py``: the generated blocks of ``docs/kb`` stay fresh and read the same on every machine. |
 | `tests/unit/test_kernel.py` | 8 | (no docstring) |
@@ -188,7 +195,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 3 | ``tools/verify_report.py`` (chunk 6 item B6), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. |
 
-1010 test functions in 156 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1040 test functions in 163 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->
@@ -212,7 +219,7 @@ From the repo root inside `.venv` (`CLAUDE.md`, "Commands"):
 | `addopts` | `--basetemp=.pytest_tmp` |
 | `qt_api` | `pyside6` |
 | `qt_log_level_fail` | `WARNING` |
-| `markers` | `real_dialog: the test answers the over-constraint dialog itself (tests/ui/sketch/conftest.py clears the auto-answer before the body)`; `ui: a UI-tier test, every test under tests/ui (added by tests/conftest.py; -m 'not ui' runs the headless tier)` |
+| `markers` | `real_dialog: the test answers the over-constraint dialog itself (tests/ui/sketch/conftest.py clears the auto-answer before the body)`; `ui: a UI-tier test, every test under tests/ui (added by tests/conftest.py; -m 'not ui' runs the headless tier)`; `golden(name): a golden-image test of the canvas against tests/golden/screen/<name>.png (tests/ui/golden.py); deselected where the machine profile does not match` |
 <!-- kb:generated end:pytest-options -->
 
 `--basetemp=.pytest_tmp` puts every temporary folder in the repo, wiped each run, because a folder an elevated process made under `%TEMP%\pytest-of-<user>` is unusable afterwards (`pyproject.toml:49-54`); screenshots go to `test-output/`. Both are ignored by git (`CLAUDE.md`, "Commands").

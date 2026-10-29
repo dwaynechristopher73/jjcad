@@ -17,7 +17,8 @@ A passing level writes ``.gate/records/<tree>.json``, keyed by the id of the wor
 tracked and untracked file git does not ignore, written as a tree through a copy of the index), so the push gate
 (``tools/hooks/push_gate.py``) can match a pushed commit's tree. A failing level writes none, and neither does a
 level whose tree changed while it ran (no edits during a local run, KB B25). Any failure, error or skip fails a
-level. The spec is ``docs/research/test-harness-plan.md``, section 2, B1.
+level, save a golden test skipped as NEW-VIEW (no approved golden yet, ``tests/ui/golden.py``), which the level lists
+by name and lets pass (decision 108, chunk 6 item T2). The spec is ``docs/research/test-harness-plan.md``, section 2, B1.
 
 Every level run, passing or not, adds one line to ``.gate/runs.jsonl`` (git-ignored): its level, result, count and
 minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its next event (decision 113, item B8).
@@ -53,6 +54,8 @@ RUN_START = [time.time()]  # when this gate run began (main() sets it), for its 
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
 # pytest's last line, with its = borders (the default) or without them (-q): "81 passed in 27.38s".
 _SUMMARY = re.compile(r"^(?:=+ )?(?P<body>(?:\d+ [a-z]+(?:, )?)+|no tests ran) in (?P<seconds>[\d.]+)s(?: \([\d:]+\))?(?: =+)?$")
+# -rs's line for a golden test with no approved golden: "SKIPPED [1] tests\ui\golden.py:210: NEW-VIEW part_home: ...".
+_NEW_VIEW = re.compile(r"^SKIPPED \[(?P<n>\d+)\] \S+:\d+: NEW-VIEW (?P<name>[\w.-]+):")
 
 
 class GateError(Exception):
@@ -60,13 +63,15 @@ class GateError(Exception):
 
 
 class Outcome(NamedTuple):
-    """One pytest run as the gate reads it: passed only with exit 0 and no failure, error or skip."""
+    """One pytest run as the gate reads it: passed only with exit 0 and no failure, error or skip, save the NEW-VIEW
+    golden tests it lists by name (chunk 6 item T2, decision 108)."""
 
     ok: bool
     counts: dict
     seconds: float
     summary: str
     exit_code: int
+    new_view: tuple = ()
 
 
 def git(repo: Path, *args: str, env: dict | None = None) -> str:
@@ -202,11 +207,29 @@ def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
     return outcome_of("".join(lines), proc.wait(), round(time.perf_counter() - start, 2))
 
 
+def new_views(text: str) -> list[str]:
+    """The golden tests ``-rs`` reports skipped as NEW-VIEW (no approved golden yet, ``tests/ui/golden.py``), by name,
+    one entry per skip."""
+    names: list[str] = []
+    for line in text.splitlines():
+        match = _NEW_VIEW.match(line.strip())
+        if match:
+            names += [match.group("name")] * int(match.group("n"))
+    return names
+
+
 def outcome_of(text: str, code: int, elapsed: float) -> Outcome:
-    """A pytest run's result as the gate judges it: passed only with exit 0, a summary line and no failure, error or skip."""
+    """A pytest run's result as the gate judges it: passed only with exit 0, a summary line and no failure, error or
+    skip; a skip passes only when it is a NEW-VIEW golden the run's ``-rs`` lines name (decision 108)."""
     counts, seconds, summary = parse_summary(text)
-    ok = code == 0 and bool(summary) and not any(counts.get(k) for k in ("failed", "error", "skipped"))
-    return Outcome(ok, counts, seconds or elapsed, summary or "no pytest summary line", code)
+    names = new_views(text)
+    ok = code == 0 and bool(summary) and not any(counts.get(k) for k in ("failed", "error")) and counts.get("skipped", 0) == len(names)
+    return Outcome(ok, counts, seconds or elapsed, summary or "no pytest summary line", code, tuple(names))
+
+
+def new_view_note(level: str, outcomes: list[Outcome]) -> list[str]:
+    names = [name for o in outcomes for name in o.new_view]
+    return [f"{level}: NEW-VIEW, no approved golden yet ({len(names)}, listed by name; decision 108): {', '.join(names)}"] if names else []
 
 
 def traced_env(repo: Path, extra: dict | None = None) -> tuple[dict, Path]:
@@ -343,6 +366,7 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
         notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
     ok = all(o.ok for o in outcomes) and kb_check(repo)
     ok = static_check(repo, base) and ok
+    notes += new_view_note("quick", outcomes)
     notes.append("quick: " + ("no trace written" if not log.exists() else f"trace written: {log}"))
     return finish(repo, "quick", tree, base, outcomes, ok, notes)
 
@@ -384,7 +408,7 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
         before = pointer()
         outcome = runner(repo, [*args, "-p", "trace_diag", "-rs"], env)
         after = pointer()
-        notes = [f"{level}: {outcome.summary}", f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
+        notes = [f"{level}: {outcome.summary}", *new_view_note(level, [outcome]), f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
         return finish(repo, level, tree, base, [outcome], outcome.ok, notes)

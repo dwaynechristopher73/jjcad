@@ -263,6 +263,7 @@ Lengths are always millimetres (the model's unit); `display_unit` says how the s
 
 - Session: harness B. Source: test-harness-plan.md, section 2, T2.
 - Amended by decision 115. T2's golden candidates reach the planner chat as one labelled contact sheet (`golden_pending\contact_sheet.png`, every candidate with its name) with `golden_pending\REVIEW.md`, which carries the session's own reading of each candidate (decision 47's method); Dwayne attaches both in the planner chat, the planner chat checks them, and Dwayne approves the batch before session C. Nothing is promoted in session B.
+- Session-settled entries: S33, S34 and S36 (session B3; S36 is decision 109's offscreen measurement) in [phase-2-chunk-6-decisions.md](../status/phase-2-chunk-6-decisions.md).
 
 <a id="b9"></a>
 

@@ -1,0 +1,310 @@
+"""The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine
+profile and the commands that review, promote and discard candidates.
+
+    python tools/golden.py review                 golden_pending/REVIEW.md (one row per pending golden: FAIL or NEW-VIEW,
+                                                  the figures, the images, the session's reading) and the labelled
+                                                  contact sheet golden_pending/contact_sheet.png (decision 115)
+    python tools/golden.py promote NAME [NAME ...] | --all
+                                                  each candidate's image to tests/golden/screen/<name>.png with its
+                                                  profile <name>.json; refuses to run without a name or --all
+    python tools/golden.py discard NAME [NAME ...]  a candidate leaves golden_pending
+
+A golden test (``tests/ui/golden.py``, the ``golden`` fixture) compares the canvas with ``tests/golden/screen/<name>.png``;
+nothing a test does writes there: ``promote`` is the only writer, run by Dwayne or by a session quoting his words.
+A failing golden writes ``golden_pending/<name>/before.png``, ``after.png``, ``diff.png`` and ``info.json``; a golden
+test with no approved golden writes ``after.png`` and ``info.json`` and reports NEW-VIEW. ``golden_pending/`` is
+git-ignored.
+
+The comparison: a pixel differs when any channel differs by more than ``T``; an image fails when the differing pixels
+pass ``P`` per cent of the region or any eight-connected cluster of them passes ``A`` pixels (the cluster rule catches
+a missing badge that the percentage would hide). The starting values were T 16, P 0.1 % and A 40; the final values
+are four times the worst difference between repeats of one view in spike T2a or the starting value, whichever is
+larger (``tools/spikes/golden_capture.py``; S33 in ``docs/status/phase-2-chunk-6-decisions.md``). Images here are
+RGB bytes, three a pixel, row after row, so this module needs no Qt and its tests run headless.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+SCREEN = REPO / "tests" / "golden" / "screen"
+PENDING = REPO / "golden_pending"
+T = 16  # a channel difference above this makes a pixel differ
+P = 0.1  # per cent of the region
+A = 40  # pixels in one eight-connected cluster
+MATCH_KEYS = ("renderer", "screen", "device_pixel_ratio")  # a golden test runs only where these match (D1)
+VERSION_KEYS = ("gl_version", "qt", "pyside6", "ocp")  # a change here still compares; a failure names it
+DIFF_COLOUR = (255, 0, 255)
+
+
+@dataclass
+class Comparison:
+    width: int
+    height: int
+    differing: int = 0
+    largest_cluster: int = 0
+    masked: int = 0
+    size_mismatch: str = ""
+    mask: bytearray = field(default_factory=bytearray, repr=False)  # 1 for each differing pixel, row after row
+    settings: dict = field(default_factory=dict)
+
+    @property
+    def percent(self) -> float:
+        return 100.0 * self.differing / max(1, self.width * self.height)
+
+    @property
+    def ok(self) -> bool:
+        if self.size_mismatch:
+            return False
+        return self.percent <= self.settings.get("P", P) and self.largest_cluster <= self.settings.get("A", A)
+
+    def figures(self) -> dict:
+        return {
+            "differing": self.differing,
+            "percent": round(self.percent, 4),
+            "largest_cluster": self.largest_cluster,
+            "masked": self.masked,
+            "size_mismatch": self.size_mismatch,
+            "settings": self.settings,
+            "ok": self.ok,
+        }
+
+    def reason(self) -> str:
+        if self.size_mismatch:
+            return self.size_mismatch
+        s = self.settings
+        why = []
+        if self.percent > s.get("P", P):
+            why.append(f"{self.differing} pixels differ ({self.percent:.3f} % of the region, over P = {s.get('P', P)} %)")
+        if self.largest_cluster > s.get("A", A):
+            why.append(f"a cluster of {self.largest_cluster} differing pixels (over A = {s.get('A', A)})")
+        return "; ".join(why) or "within the tolerance"
+
+
+def _masked_pixels(width: int, height: int, masks) -> set[int]:
+    hidden: set[int] = set()
+    for x, y, w, h in masks:
+        for row in range(max(0, y), min(height, y + h)):
+            hidden.update(range(row * width + max(0, x), row * width + min(width, x + w)))
+    return hidden
+
+
+def _largest_cluster(mask: bytearray, width: int, height: int) -> int:
+    seen = bytearray(len(mask))
+    best = 0
+    for start, value in enumerate(mask):
+        if not value or seen[start]:
+            continue
+        seen[start] = 1
+        stack, size = [start], 0
+        while stack:
+            i = stack.pop()
+            size += 1
+            y, x = divmod(i, width)
+            for ny in (y - 1, y, y + 1):
+                if 0 <= ny < height:
+                    for nx in (x - 1, x, x + 1):
+                        j = ny * width + nx
+                        if 0 <= nx < width and mask[j] and not seen[j]:
+                            seen[j] = 1
+                            stack.append(j)
+        best = max(best, size)
+    return best
+
+
+def compare(before: bytes, after: bytes, width: int, height: int, threshold: int = T, percent: float = P, cluster: int = A, masks=()) -> Comparison:
+    """Two RGB images of ``width`` x ``height`` compared by the rule above; ``masks`` are (x, y, w, h) rectangles whose
+    pixels never count."""
+    result = Comparison(width, height, settings={"T": threshold, "P": percent, "A": cluster, "masks": [list(m) for m in masks]})
+    if len(before) != width * height * 3 or len(after) != width * height * 3:
+        result.size_mismatch = f"the images differ in size ({len(before) // 3} and {len(after) // 3} pixels for {width} x {height})"
+        return result
+    mask = bytearray(width * height)
+    hidden = _masked_pixels(width, height, masks)
+    row_bytes = width * 3
+    for y in range(height):
+        start = y * row_bytes
+        a, b = before[start : start + row_bytes], after[start : start + row_bytes]
+        if a == b:
+            continue
+        for x in range(width):
+            k = 3 * x
+            if abs(a[k] - b[k]) > threshold or abs(a[k + 1] - b[k + 1]) > threshold or abs(a[k + 2] - b[k + 2]) > threshold:
+                i = y * width + x
+                if i in hidden:
+                    result.masked += 1
+                else:
+                    mask[i] = 1
+                    result.differing += 1
+    result.mask = mask
+    result.largest_cluster = _largest_cluster(mask, width, height) if result.differing else 0
+    return result
+
+
+def diff_image(after: bytes, comparison: Comparison) -> bytes:
+    """The differing pixels in magenta over a dimmed copy of ``after``."""
+    out = bytearray(len(after))
+    for i in range(comparison.width * comparison.height):
+        k = 3 * i
+        if comparison.mask and comparison.mask[i]:
+            out[k : k + 3] = bytes(DIFF_COLOUR)
+        else:
+            out[k], out[k + 1], out[k + 2] = after[k] // 3, after[k + 1] // 3, after[k + 2] // 3
+    return bytes(out)
+
+
+# ---------------------------------------------------------------------------- the machine profile
+def profile_match(golden: dict, here: dict) -> tuple[bool, str]:
+    """Whether a golden made on ``golden``'s machine runs on ``here``: the renderer, the screen size and the device
+    pixel ratio match; the reason names what differs."""
+    differ = [f"{key} {golden.get(key)!r} there, {here.get(key)!r} here" for key in MATCH_KEYS if golden.get(key) != here.get(key)]
+    return (not differ, "; ".join(differ))
+
+
+def version_changes(golden: dict, here: dict) -> str:
+    """The library or driver versions that changed since the golden was approved ("" for none)."""
+    return "; ".join(f"{key} {golden.get(key)} at approval, {here.get(key)} now" for key in VERSION_KEYS if golden.get(key) != here.get(key))
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# ---------------------------------------------------------------------------- the commands
+def pending(root: Path = PENDING) -> list[tuple[str, dict]]:
+    """The candidates in ``golden_pending``: (name, info) for each folder with an ``info.json``."""
+    out = []
+    for folder in sorted(p for p in root.glob("*") if p.is_dir()):
+        info = folder / "info.json"
+        if info.is_file():
+            out.append((folder.name, json.loads(info.read_text(encoding="utf-8"))))
+    return out
+
+
+def promote(names: list[str], everything: bool, root: Path = PENDING, screen: Path = SCREEN, today: str | None = None) -> list[str]:
+    """Each named candidate (or every one, with ``everything``) copied to ``screen/<name>.png`` with its profile."""
+    if not names and not everything:
+        raise SystemExit("promote needs the names Dwayne approved, or --all: nothing was promoted")
+    found = dict(pending(root))
+    chosen = sorted(found) if everything else names
+    missing = [n for n in chosen if n not in found or not (root / n / "after.png").is_file()]
+    if missing:
+        raise SystemExit(f"no candidate in {root.name} for: {', '.join(missing)}; nothing was promoted")
+    screen.mkdir(parents=True, exist_ok=True)
+    done = []
+    for name in chosen:
+        image = screen / f"{name}.png"
+        shutil.copyfile(root / name / "after.png", image)
+        profile = dict(found[name].get("profile", {}))
+        profile.update(compare_settings=found[name].get("settings", {}), sha256=sha256(image), approved=today or datetime.now().date().isoformat())
+        (screen / f"{name}.json").write_text(json.dumps(profile, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        shutil.rmtree(root / name)
+        done.append(name)
+    return done
+
+
+def discard(names: list[str], root: Path = PENDING) -> list[str]:
+    gone = []
+    for name in names:
+        if (root / name).is_dir():
+            shutil.rmtree(root / name)
+            gone.append(name)
+    return gone
+
+
+def review(root: Path = PENDING) -> Path:
+    """``REVIEW.md``: one row per pending golden, with the session's reading from ``<name>/reading.txt``."""
+    rows = [
+        "# Pending golden images",
+        "",
+        "One row per pending golden (`python tools/golden.py review`, chunk 6 item T2). NEW-VIEW: no approved golden yet; "
+        "FAIL: the picture moved past the tolerance. Approve with `python tools/golden.py promote <name> ...` or `--all` "
+        "(decision 115: Dwayne approves the batch through the planner chat). The contact sheet: `contact_sheet.png`.",
+        "",
+        "| Name | State | Figures | Images | Reading |",
+        "|---|---|---|---|---|",
+    ]
+    for name, info in pending(root):
+        f = info.get("figures") or {}
+        figures = "new" if info.get("state") == "NEW-VIEW" else f"{f.get('differing')} px ({f.get('percent')} %), cluster {f.get('largest_cluster')}"
+        if info.get("versions"):
+            figures += f"; versions changed: {info['versions']}"
+        images = " ".join(f"[{p}]({name}/{p}.png)" for p in ("before", "after", "diff") if (root / name / f"{p}.png").is_file())
+        reading_file = root / name / "reading.txt"
+        reading = reading_file.read_text(encoding="utf-8").strip().replace("\n", " ").replace("|", "/") if reading_file.is_file() else ""
+        rows.append(f"| `{name}` | {info.get('state', '')} | {figures} | {images} | {reading} |")
+    path = root / "REVIEW.md"
+    root.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def contact_sheet(root: Path = PENDING, columns: int = 3, scale: float = 0.75) -> Path:
+    """Every candidate's ``after.png`` on one sheet, each labelled with its name, drawn with Qt's QPainter (decision 115)."""
+    from PySide6.QtCore import QRect, Qt
+    from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter
+
+    app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])  # noqa: F841 - QPainter's text needs the application
+    items = [(name, QImage(str(root / name / "after.png"))) for name, _info in pending(root) if (root / name / "after.png").is_file()]
+    if not items:
+        raise SystemExit(f"no candidate in {root}")
+    cell_w = max(round(img.width() * scale) for _n, img in items)
+    cell_h = max(round(img.height() * scale) for _n, img in items)
+    label_h, pad = 26, 10
+    rows = (len(items) + columns - 1) // columns
+    sheet = QImage(columns * (cell_w + pad) + pad, rows * (cell_h + label_h + pad) + pad, QImage.Format.Format_RGB888)
+    sheet.fill(QColor(255, 255, 255))
+    painter = QPainter(sheet)
+    font = QFont("Segoe UI", 11)
+    font.setBold(True)
+    painter.setFont(font)
+    for n, (name, image) in enumerate(items):
+        x = pad + (n % columns) * (cell_w + pad)
+        y = pad + (n // columns) * (cell_h + label_h + pad)
+        painter.setPen(QColor(0, 0, 0))
+        painter.drawText(QRect(x, y, cell_w, label_h), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, f"{n + 1}. {name}")
+        painter.drawImage(QRect(x, y + label_h, round(image.width() * scale), round(image.height() * scale)), image)
+    painter.end()
+    path = root / "contact_sheet.png"
+    if not sheet.save(str(path)):
+        raise SystemExit(f"could not write {path}")
+    return path
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("review", help="golden_pending/REVIEW.md and the contact sheet")
+    p = sub.add_parser("promote", help="approved candidates into tests/golden/screen")
+    p.add_argument("names", nargs="*")
+    p.add_argument("--all", action="store_true")
+    d = sub.add_parser("discard", help="candidates out of golden_pending")
+    d.add_argument("names", nargs="+")
+    args = parser.parse_args(argv)
+    if args.command == "review":
+        path = review()
+        print(f"written: {path.relative_to(REPO)}")
+        if pending():
+            print(f"written: {contact_sheet().relative_to(REPO)}")
+        return 0
+    if args.command == "promote":
+        done = promote(args.names, args.all)
+        print("promoted (golden files change only when the change is intended; say so in the commit message):")
+        for name in done:
+            print(f"  tests/golden/screen/{name}.png")
+        return 0
+    for name in discard(args.names):
+        print(f"discarded: {name}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

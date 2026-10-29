@@ -13,8 +13,9 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
 | `tools/desktop_lock.py` | 187 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
-| `tools/gate.py` | 438 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 462 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_map.py` | 216 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
+| `tools/golden.py` | 310 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
 | `tools/handson/__init__.py` | 1 | Automated hands-on checks: the driver and one module of steps per chunk. |
 | `tools/handson/chunk5.py` | 669 | The Phase 1 chunk 5 hands-on steps (marking menu, S-key command search, box selection), unchanged in behaviour from the original single-file script; run with ``python tools/handson_check.py --chunk chunk5``. The twelve steps are the chunk 5 checklist in docs/status/phase-1.md. |
 | `tools/handson/diag_c2.py` | 90 | Diagnosis with real OS input for Dwayne's chunk 2 findings 2 and 4: a drag then Ctrl+Z (the undo stack's labels before and after, from the probe), and a right-click near the canvas's right edge with the palette open (is the E wedge drawn?). Screenshots go to handson_out/diag_c2/. |
@@ -42,6 +43,8 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | `tools/spikes/canvas_grab/rep_canvas_grab.py` | 18 | Throwaway (session 4c diagnosis, not committed): the three canvas-grab tests, repeated. |
 | `tools/spikes/canvas_grab/stale_diag.py` | 80 | pytest plugin (session 4c diagnosis, not committed): log every moment the canvas widget's size and the OCCT view's size disagree (the view takes the new size only at the next paint): an ``at()`` call, a mouse event reaching the canvas, a canvas grab; and each canvas resize with the frame count. |
 | `tools/spikes/canvas_grab/trace_diag.py` | 131 | pytest plugin (session 4c diagnosis, not committed): a per-test trace of the canvas: resizes, painted frames, the projection (where the origin and a 100 mm X point land) at every ``at()`` call, mouse event and grab, and the view-size staleness. The trace is written only for a test that fails. |
+| `tools/spikes/golden_capture.py` | 282 | Spike T2a (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): which capture method the golden images use. |
+| `tools/spikes/offscreen_route.py` | 87 | Decision 109's measurement (Phase 2 chunk 6 item T2's spike): the offscreen route on a sample of window tests. |
 | `tools/spikes/sketch_curvature.py` | 190 | Chunk 4 spike E: Curvature (G2) feasibility in PlaneGCS (plan question 17). |
 | `tools/spikes/sketch_dimension_paint.py` | 192 | Chunk 3 spike: what does it cost to paint dimension labels (text, two arrow heads, two extension lines and a dimension line each) in the canvas overlay on every frame? |
 | `tools/spikes/sketch_dimensions.py` | 433 | Chunk 3 spike: PlaneGCS forms for every dimension type, and how the diagnosis tells an over-constraining dimension (to be created driven after a warning) from a conflicting geometric constraint (refused). |

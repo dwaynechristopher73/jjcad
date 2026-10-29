@@ -210,3 +210,19 @@ def test_pytests_summary_is_read_with_or_without_its_borders_and_a_skip_fails_th
     skipped = gate.outcome_of("..s.\n3 passed, 1 skipped in 2.10s\n", 0, 2.5)
     assert not skipped.ok and skipped.counts == {"passed": 3, "skipped": 1}, skipped
     assert not gate.outcome_of("no summary here\n", 0, 1.0).ok, "a run with no summary line passed"
+
+
+NEW_VIEW = "SKIPPED [1] tests\\ui\\golden.py:210: NEW-VIEW {name}: no approved golden; candidate written to golden_pending/{name}\n"
+
+
+def test_a_new_view_golden_skip_the_gate_names_passes_and_any_other_skip_still_fails():
+    """Chunk 6 item T2 (decision 108): a golden test with no approved golden is skipped as NEW-VIEW; the level passes
+    and lists it by name. Every other skip still fails the level."""
+    text = "..ss\n" + NEW_VIEW.format(name="part_home") + NEW_VIEW.format(name="sketch_text") + "2 passed, 2 skipped in 3.10s\n"
+    outcome = gate.outcome_of(text, 0, 3.5)
+    assert outcome.ok and outcome.new_view == ("part_home", "sketch_text"), outcome
+    assert gate.new_view_note("full", [outcome]) == ["full: NEW-VIEW, no approved golden yet (2, listed by name; decision 108): part_home, sketch_text"]
+    other = "..ss\n" + NEW_VIEW.format(name="part_home") + "SKIPPED [1] tests\\ui\\test_x.py:9: no display\n2 passed, 2 skipped in 3.10s\n"
+    assert not gate.outcome_of(other, 0, 3.5).ok, "a skip that is not NEW-VIEW passed the level"
+    unnamed = "..s\nSKIPPED [1] tests\\ui\\test_x.py:9: something NEW-VIEW-like\n2 passed, 1 skipped in 3.10s\n"
+    assert not gate.outcome_of(unnamed, 0, 3.5).ok, "a skip whose reason only mentions NEW-VIEW passed the level"
