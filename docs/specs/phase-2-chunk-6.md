@@ -169,7 +169,7 @@ Every figure file the runs keep today stays kept: session A lists the files in t
 - Proof in the build session: the reviewer given a chunk 5 fix commit's diff with the fix stubbed out (for example `fb87a44`, decision 72) flags the missing behaviour; its output in the report.
 
 - Session: harness B. Source: build-method.md, section 5, B7.
-- Settled in the build session (decision 101): S19 to S21 in phase-2-chunk-6-decisions.md.
+- Settled in the build session (decision 101): S19 to S22 in phase-2-chunk-6-decisions.md.
 
 <a id="b8"></a>
 

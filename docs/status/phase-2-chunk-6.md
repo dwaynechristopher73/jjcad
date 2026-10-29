@@ -60,3 +60,48 @@ Chunk 6 is on `phase-2-chunk-6`. Harness session A built B1, B5, B2, B3 and B6 (
 From `CLAUDE.md` at `3a18e08`, line 7, as session A's hand-off wrote it; rewritten by harness session B's step 0. Nothing below is edited.
 
 Next step: Phase 2 chunks 1 to 5 are complete and merged to `main`, and chunk 6 is on `phase-2-chunk-6`. Session 0 (2026-10-29) recorded decisions 96 to 104 and wrote the plan `docs/research/test-harness-plan.md` (approved); the planner chat's `docs/research/build-method.md` brought decisions 105 to 111. Harness session A built B1, B5, B2, B3 and B6: `tools/gate.py` (quick, full, screen), the desktop and run locks, the push gate, the commit hook and the edit guard (live in `.claude/settings.json`), the CI in two jobs, `tools/verify_report.py` and `tools/lint_prompt.py` (STATUS.md, its hand-off). Next are harness session B (B7, B8, T1, T2, B9) and session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, then the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. Departures 1 to 44 are reviewed (24 withdrawn, 36 changed, 37 dropped; 39 to 44 came with chunk 5). The canvas-grab fault and the Redraw fault stay open under their stop rules, the trace plugin on for every local full run (`gate.py full`).
+
+## Moved at harness session B's hand-off (2026-10-29): harness session A's hand-off
+
+From `STATUS.md` at `a945bf6`, line 170 onward, as session B's step 0 left it. Nothing below is edited.
+
+## Chunk 6 harness session A hand-off (2026-10-29)
+
+Session A (decision 111) recorded decisions 105 to 111 (step 0) and built B1, B5, B2, B3 and B6, guards first, with one fix commit (the gate's summary reading, found by B2's gate); session-settled entries S1 to S15 in [phase-2-chunk-6-decisions.md](docs/status/phase-2-chunk-6-decisions.md). pytest-testmon is not kept (its tracing turned the 400-edge redisplay timing test red, 17.22 ms against 15) and pytest-xdist is not kept (solver figures to 89.7 % of their limit), both uninstalled; `quick` selects through `tools/gate_map.py`. Live proofs in this session through the PowerShell and Edit tools: the push of `dff0752` with no record blocked, then allowed after its gate; an edit of `.gitignore` blocked while gate run pid 784 held the run lock; a commit message holding a placeholder marker blocked. Every gate run was traced: no trace written, the real pointer at (1149, 585) before and after.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0, decisions 105 to 111 | `ffa45ae` | KB checks | 362 (40857989967), attempt 1, green, 1536 passed in 1177.64 s |
+| B1 tiers and gate | `50f3a0b` | full: 1543 passed in 414.02 s | 363 (40862017565), attempt 1, green, 1543 passed in 939.93 s |
+| B5 locks | `1defd4e` | full: 1551 passed in 423.13 s | 364 (40863728508), attempt 1, green, 1551 passed in 989.69 s |
+| B2 push gate | `dff0752` | quick: pytest's 81 passed in 27.38s (recorded as 0, the fix's defect) | 365 (40864304919), attempt 1, green, 1558 passed in 1162.63 s |
+| fix: the gate's summary | `6bdecd3` | quick: 41 passed; full (B2's item gate): 1559 passed in 424.02 s | 366 (40864726056), attempt 1, green, 1559 passed in 1255.84 s |
+| B3 two jobs | `6a5819f` | full: 1560 passed in 423.2 s | 367 (40867046738), attempt 1, green, 1560 passed (headless 1159 in 180.92 s, ui 401 in 790.8 s) |
+| B6 verifier, linter, hook | `9c33140` | quick: 84 passed in 19.32 s; full: 1576 passed in 423.44 s | 368 (40867493870), attempt 1, green, 1576 passed (headless 1175 in 192.6 s, ui 401 in 647.29 s) |
+| Hand-off | `3a18e08` | full on its tree (the report) | 369 (40870401206), attempt 1, green, 1576 passed (headless 1175 in 159.73 s, ui 401 in 966.13 s) |
+
+## Moved at harness session B's hand-off (2026-10-29): the Next step section
+
+From `STATUS.md`'s "Next step" at `a945bf6`, line 187, as session B's step 0 wrote it. Nothing below is edited.
+
+Chunk 6 is on `phase-2-chunk-6`. Harness session A built B1, B5, B2, B3 and B6 (the hand-off above); Dwayne decided its open points and the golden review on 2026-10-29 as decisions 112 to 115 ([phase-2-chunk-6-decisions.md](docs/status/phase-2-chunk-6-decisions.md)). **Now:** harness session B (decision 111: B7, B8, T1, T2, B9) is running from the planner chat's prompt (Project doc `jjcad/docs/research/session-6b-prompt.md`); then session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.
+
+## Moved at harness session B's hand-off (2026-10-29): `CLAUDE.md`'s next-step line (as it stood)
+
+From `CLAUDE.md` at `a945bf6`, line 7, as session B's step 0 wrote it. Nothing below is edited.
+
+Next step: Phase 2 chunks 1 to 5 are complete and merged to `main`, and chunk 6 is on `phase-2-chunk-6`. Session 0 (2026-10-29) recorded decisions 96 to 104 and wrote the plan `docs/research/test-harness-plan.md` (approved); the planner chat's `docs/research/build-method.md` brought decisions 105 to 111. Harness session A built B1, B5, B2, B3 and B6: `tools/gate.py` (quick, full, screen), the desktop and run locks, the push gate, the commit hook and the edit guard (live in `.claude/settings.json`), the CI in two jobs, `tools/verify_report.py` and `tools/lint_prompt.py` (STATUS.md, its hand-off). Dwayne decided session A's open points and the golden review as decisions 112 to 115 (`docs/status/phase-2-chunk-6-decisions.md`); harness session B (B7, B8, T1, T2, B9) is running from the planner chat's prompt (Project doc `jjcad/docs/research/session-6b-prompt.md`), then session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, then the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. Departures 1 to 44 are reviewed (24 withdrawn, 36 changed, 37 dropped; 39 to 44 came with chunk 5). The canvas-grab fault and the Redraw fault stay open under their stop rules, the trace plugin on for every local full run (`gate.py full`).
+
+## The six reviews of B7 (harness session B, 2026-10-29)
+
+Written by harness session B for the record the reviewer's guard (`tools/hooks/reviewer_guard.py`) cites. Each review ran in a fresh-context agent (model opus) given the reviewer's instructions (S20), on the item's diff after its full gate; each finding was fixed with its tests seen failing first (each commit's message lists them) or answered.
+
+| Review | Of | Blocker, major, minor | What it found | Fixed in |
+|---|---|---|---|---|
+| 0 (the proof) | `fb87a44`'s diff without its theme.py hunk | 2, 0, 2 | the missing `QPushButton:checked` rule (the stubbed-out fix) and the KB line count it left stale; two minors on chunk 5's mirror test (the white label unchecked; `except Exception` and a carried-over poll value) | not a fix: the proof; the two minors are open points |
+| 1 | `9d2ea7c` | 2, 1, 6 | PowerShell `(...)` and `@(...)` sub-expressions through a deny-list; the writing-option check beaten by inner quotes, `-nO` bundles and `--op` prefixes; untested vectors; the hook block not anchored under PreToolUse; S20 and S21; the routine's steps; the SPEC's settled lines | `009bf39` |
+| 2 | `009bf39` | 1, 0, 1 | bash joins `"--"output`, a backslash escape gives `--output`, PowerShell's `--%`; `--text` blocked | `6a96166` |
+| 3 | `6a96166` | 1, 1, 2 | PowerShell 5.1 splits `'HEAD'--output` into two arguments; the second reading untested; `cat-file --text` is `--textconv`, `--filters`, `--show-signature`, `%G`; `--no-optional-locks` refused | `e02fb47` |
+| 4 | `e02fb47` | 1, 0, 1 | PowerShell passes `,--output` as `--output`; `status` could lock the index | `5525f56`: only characters neither shell rewrites, words checked as git receives them |
+| 5 | `5525f56` | 1, 0, 4 | Git Bash's MSYS2 path conversion turns `-n/o` into `-nO:/`; Git for Windows' default text converter; a working-tree diff refreshes the index; PowerShell's dot split; `%-GS` untested | `a945bf6`: PowerShell only, `--no-textconv` on diff, log and show |
+| 6 | `a945bf6` | 0, 0, 2 | VERDICT: PASS; `--no-textconv` not positional and `blame` not covered (only the read-only `astextplain` converter could run, on PDFs no tracked file is); `describe --dirty` and `--remerge-diff` write git-internal state | answered (S22) |

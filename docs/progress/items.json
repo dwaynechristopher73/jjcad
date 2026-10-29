@@ -149,12 +149,32 @@
    "chunk": "phase-2-chunk-6",
    "title": "The reviewer subagent and the item routine",
    "spec": "docs/specs/phase-2-chunk-6.md#b7",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "B"
    ],
    "started": "2026-10-29",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "9d2ea7c",
+    "009bf39",
+    "6a96166",
+    "e02fb47",
+    "5525f56",
+    "a945bf6"
+   ],
+   "gate": {
+    "tree": "e9b0bea60132d28cab14680e045ab0a00cdf4868",
+    "full": {
+     "count": 1659,
+     "seconds": 424.42,
+     "head": "a945bf6",
+     "date": "2026-10-29T10:59:16"
+    }
+   },
+   "reviewer": "six rounds by a stand-in with the reviewer's instructions (S20): rounds 1 to 5 found 2, 2, 1, 1 and 1 blockers in the guard, each fixed (009bf39, 6a96166, e02fb47, 5525f56, a945bf6); round 6 VERDICT PASS with two minors answered, not fixed: --no-textconv not positional and blame not covered (only Git for Windows' read-only astextplain could run), describe --dirty and --remerge-diff write git-internal state",
+   "explore": "not run: not a UI item; T4's kit does not exist yet",
+   "passed": "2026-10-29"
   },
   {
    "id": "B8",
