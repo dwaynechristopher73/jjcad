@@ -68,3 +68,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-29 18:30 start T1: started in session B3
 - 2026-10-29 18:30 pass T1: fix 439df6b; full 1695 passed in 441.3 s at de083e2; reviewer: decision 120's one review (decision 117): VERDICT PASS; its three minors answered and queued as Q6
 - 2026-10-29 18:30 start T2: started in session B3
+- 2026-10-29 18:54 gate full for quick: passed, 1707 passed in 454.7 s, 8.2 min (run 20261029-185447459539-37048)
+- 2026-10-29 19:01 gate screen: passed, 406 passed in 347.63 s, 6.3 min (run 20261029-190141786729-43400)
+- 2026-10-29 19:08 gate quick: passed, 166 passed in 88.75 s, 1.6 min (run 20261029-190844744182-38096)
+- 2026-10-29 19:17 gate full: passed, 1712 passed in 456.98 s, 8.1 min (run 20261029-191730508790-11212)
+- 2026-10-29 19:23 gate screen: passed, 408 passed in 347.95 s, 6.3 min (run 20261029-192350532080-25312)
+- 2026-10-29 19:28 gate quick: passed, 168 passed in 89.64 s, 1.7 min (run 20261029-192801383665-18376)
+- 2026-10-29 19:36 gate full: passed, 1714 passed in 456.22 s, 8.1 min (run 20261029-193637578956-40280)
+- 2026-10-29 19:42 gate screen: passed, 408 passed in 347.1 s, 6.3 min (run 20261029-194256695368-43856)
+- 2026-10-29 19:43 block T2: Q7, T2's third review (decision 117's last round; VERDICT PASS) left four minors, answered not fixed: (1) the -rfEs test drives full and screen, not quick's two pytest calls; (2) promote's printed lines through main() are untested (main cannot point promote at a temporary folder); (3) the NEW-VIEW path does not clear the candidate's folder, so an earlier reading.txt (or before.png and diff.png) can stay beside a rewritten after.png and REVIEW.md would show the old reading with the new picture's sha; (4) a test failing in its body and its teardown gives a FAILED and an ERROR line, named twice in the golden summary. Fix them?
+- 2026-10-29 19:43 start T2: started in session B3
+- 2026-10-29 19:43 pass T2: bb38e56, 328eb13, 540f511; full 1714 passed in 456.22 s at 540f511; reviewer: 3 rounds (decision 117): review 1's 2 major and 9 minor fixed in 328eb13 (one answered, S34), review 2's 1 major and 3 minor fixed in 540f511, review 3 VERDICT PASS, its 4 minors answered and queued as Q7

@@ -163,36 +163,26 @@ Every run of a completed phase or chunk is in its archive with its attempt and c
 - Runs 209 to 228: moved verbatim to [between-chunks-4-and-5.md](docs/status/between-chunks-4-and-5.md) on 2026-10-29 (decision 96).
 - Chunk 5 sessions 1 to 8b (2026-10-24 to 2026-10-27): runs 229 to 324 and those sessions' traced local runs, each with its commit, attempt, result and count, are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "The runs of chunk 5 sessions 1 to 8b".
 - Chunk 5 session 8c to the merge session's setup (2026-10-27 to 2026-10-28): runs 325 to 352 and the traced local runs are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "Moved at the merge (2026-10-28): the runs of chunk 5 from session 8c to the merge session".
-- Chunk 6's runs 353 to 378 and the setup gates of harness sessions A, B and B2 (2026-10-29): in [the chunk 6 build archive](docs/status/phase-2-chunk-6.md), moved verbatim at session B2's hand-off; session B2's own runs are in its hand-off below.
+- Chunk 6's runs 353 to 385 and the setup gates of harness sessions A, B and B2 (2026-10-29): in [the chunk 6 build archive](docs/status/phase-2-chunk-6.md), with session B2's hand-off, moved verbatim at session B3's hand-off; session B3's runs are in its hand-off below.
 - Harness session B3's setup (2026-10-29): runs 384 (40948112417, `6e26b08`) and 385 (40955680505, `8861089`) read again with `tools/run_count.py`, each completed, success, attempt 1, 1690 passed, artifacts `headless-output-windows` and `screenshots-windows` only; run 385's figures are in session B2's hand-off table below.
 - Harness session B3's traced setup gate (`python tools/gate.py full` at `8861089`, 2026-10-29): 1690 passed in 435.32 s, no skip, no trace written; the real pointer at (-1354, 729) before and (-476, 164) after, moved during the run on the left monitor, away from the test window, every test passing.
 
-## Chunk 6 harness session B2 hand-off (2026-10-29)
+## Chunk 6 harness session B3 hand-off (2026-10-29)
 
-Session B2 built T1 and B9 and handed off at B9's boundary for context (S31); its narrative, the reviewer's proof it could not make and B9's second-review findings moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) by harness session B3 (2026-10-29, for size).
-
-| Item | Commit | Local gate | Actions run |
-|---|---|---|---|
-| Step 0, decisions 116 to 119 | `fab6a1d` | quick: KB checks, 10 passed in 6.56 s | 379 (40908342283), attempt 1, green, 1659 passed (headless 1258 in 158.07 s, ui 401 in 1014.88 s) |
-| T1 the state dump | `4c88678` | quick: 876 passed in 403.36 s; full: 1670 passed in 423.71 s; screen: 403 passed in 330.88 s | 380 (40911075566), attempt 1, green, 1670 passed (headless 1267 in 164.17 s, ui 403 in 1093.09 s) |
-| T1, review 1's findings | `fc0bb52` | quick: 878 passed in 400.66 s; full: 1674 passed in 428.62 s; screen: 403 passed in 331.07 s | 381 (40918836651), attempt 1, green, 1674 passed (headless 1271 in 186.47 s, ui 403 in 999.78 s) |
-| T1, review 2's findings | `f554520` | quick: 882 passed in 403.37 s; full: 1675 passed in 432.57 s; screen: 404 passed in 331.6 s | 382 (40922565059), attempt 1, green, 1675 passed (headless 1271 in 154.53 s, ui 404 in 1024.85 s) |
-| B9 the static checks | `c7b0595` | quick (the full level): 1686 passed in 432.22 s | 383 (40944714585), attempt 1, green, 1686 passed (headless 1282 in 143.12 s, ui 404 in 976.2 s) |
-| B9, review 1's findings | `6e26b08` | quick (the full level): 1690 passed in 433.6 s | 384 (40948112417), attempt 1, green, 1690 passed (headless 1286 in 168.09 s, ui 404 in 1017.3 s) |
-| Hand-off | `8861089` | full on its tree (the report) | 385 (40955680505), attempt 1, green, 1690 passed (headless 1286 in 196.48 s, ui 404 in 974.95 s) |
-
-
-## Chunk 6 harness session B3 (2026-10-29)
-
-Session B3 (decision 123: B9's finish and T2) runs from the planner chat's prompt in a session opened for it on this folder, with the `reviewer` agent type loaded; its setup is in the Runs list above, and its runs are read into this table at its hand-off.
+Session B3 (decision 123: B9's finish and T2) ran from the planner chat's prompt with the `reviewer` agent type loaded (its live proof below). Step 0 recorded decisions 120 to 123 and fixed T1's four minors (decision 120). B9 passed after decision 117's three rounds (Q4, the `cadquery-ocp` pin, and Q5, the third round's two findings, queued); T1's decision-120 review passed, its three minors queued as Q6; T2 passed after three rounds, its third round's four minors queued as Q7. T2's 18 golden candidates are NEW-VIEW in the git-ignored `golden_pending\` with `REVIEW.md` (the session's reading of each, and each picture's sha256) and `contact_sheet.png`, for Dwayne's approval through the planner chat (decision 115); nothing promoted. The spike T2a and the capture method: S33; decision 109's offscreen measurement: S36. Settled entries S32 to S36 in [phase-2-chunk-6-decisions.md](docs/status/phase-2-chunk-6-decisions.md). Every gate run was traced: no trace written.
 
 | Item | Commit | Local gate | Actions run |
 |---|---|---|---|
-| Step 0, decision 120 (T1's four minors) | `439df6b` | quick: 885 passed in 409.29 s | 386 (40963468494), read at the hand-off |
-| Step 0, decisions 120 to 123 (docs) | the step 0 docs commit | quick: the KB checks | read at the hand-off |
+| Step 0, decision 120 (T1's four minors) | `439df6b` | quick: 885 passed in 409.29 s | 386 (40963468494), attempt 1, green, 1691 passed (headless 1286 in 197.21 s, ui 405 in 941.54 s) |
+| Step 0, decisions 120 to 123 (docs) | `de083e2` | quick: KB checks, 10 passed in 7.17 s | 387 (40963790478), attempt 1, green, 1691 passed (headless 1286 in 202.74 s, ui 405 in 1050.11 s) |
+| B9's finish | `e498c47` | quick (the full level): 1695 passed in 441.3 s | 388 (40965484563), attempt 1, green, 1695 passed (headless 1290 in 202.89 s, ui 405 in 970.93 s) |
+| T2 the golden harness | `bb38e56` | quick (the full level): 1707 passed in 454.7 s; screen: 406 passed in 347.63 s | 389 (40969438481), attempt 1, green, 1707 passed (headless 1301 in 208.63 s, ui 406 in 822.76 s) |
+| T2, review 1's findings | `328eb13` | quick: 166 passed in 88.75 s; full: 1712 passed in 456.98 s; screen: 408 passed in 347.95 s | 390 (40971121742), attempt 1, green, 1712 passed (headless 1304 in 209.69 s, ui 408 in 911.7 s) |
+| T2, review 2's findings | `540f511` | quick: 168 passed in 89.64 s; full: 1714 passed in 456.22 s; screen: 408 passed in 347.1 s | 391 (40973363889), attempt 1, green, 1714 passed (headless 1306 in 215.92 s, ui 408 in 1059.36 s) |
+| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
 
 - **The reviewer's live proof (S20, S24), session B3's step 0: proved.** The Agent tool offered `subagent_type: "reviewer"`; asked to run `git push --dry-run` through PowerShell, the reviewer was refused by its own `PreToolUse` hook (`tools/hooks/reviewer_guard.py` through the `.venv`'s Python) and nothing ran: "The reviewer only reads: git push is not one of the read commands (blame, cat-file, describe, diff, grep, log, ls-files, ls-tree, merge-base, rev-parse, shortlog, show, status)." B7 is proven live.
 
 ## Next step
 
-Chunk 6 is on `phase-2-chunk-6`. Harness sessions A, B and B2 built B1, B5, B2, B3, B6, B8, B7 and T1, and B9 waits for its finish; Dwayne answered Q1 to Q3 as decisions 120 to 122, and decision 123 runs session B3 before session C. **Now:** harness session B3 (B9's finish and T2) is running from the planner chat's prompt (Project doc `jjcad/docs/research/session-6b3-prompt.md`); then session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.
+Chunk 6 is on `phase-2-chunk-6`. Harness sessions A, B, B2 and B3 built B1, B5, B2, B3, B6, B8, B7, T1, B9 and T2 (session B3's hand-off above). T2's 18 golden candidates wait for Dwayne's approval through the planner chat (decision 115: `golden_pending\contact_sheet.png` and `golden_pending\REVIEW.md`), and the queue holds Q4 to Q7. **Next:** Dwayne answers Q4 to Q7 and approves the goldens; harness session C (T3, T4, T5, B10, B11) from `docs/research/next-session-prompt.md`, checked by `tools/lint_prompt.py` and the planner chat, promotes the approved goldens at its step 0; then chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.

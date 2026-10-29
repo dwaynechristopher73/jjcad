@@ -245,12 +245,37 @@
    "chunk": "phase-2-chunk-6",
    "title": "The golden-image harness",
    "spec": "docs/specs/phase-2-chunk-6.md#t2",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "B3"
    ],
    "started": "2026-10-29",
-   "blocked_by": null
+   "blocked_by": null,
+   "questions": [
+    "Q7"
+   ],
+   "commits": [
+    "bb38e56",
+    "328eb13",
+    "540f511"
+   ],
+   "gate": {
+    "tree": "44a3f01819209a9432a2565b4db16741ca5e7d6e",
+    "full": {
+     "count": 1714,
+     "seconds": 456.22,
+     "head": "540f511",
+     "date": "2026-10-29T19:36:37"
+    },
+    "screen": {
+     "count": 408,
+     "seconds": 347.1,
+     "head": "540f511",
+     "date": "2026-10-29T19:42:56"
+    }
+   },
+   "reviewer": "3 rounds (decision 117): review 1's 2 major and 9 minor fixed in 328eb13 (one answered, S34), review 2's 1 major and 3 minor fixed in 540f511, review 3 VERDICT PASS, its 4 minors answered and queued as Q7",
+   "passed": "2026-10-29"
   },
   {
    "id": "B9",
