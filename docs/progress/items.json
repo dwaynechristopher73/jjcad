@@ -208,7 +208,12 @@
    "chunk": "phase-2-chunk-6",
    "title": "The state dump",
    "spec": "docs/specs/phase-2-chunk-6.md#t1",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "B2"
+   ],
+   "started": "2026-10-29",
+   "blocked_by": null
   },
   {
    "id": "T2",

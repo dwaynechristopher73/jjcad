@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.10.0.
+"""JJ CAD public plugin API, version 1.11.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -170,6 +170,17 @@ Version history:
            inside the running command rather than starting one (the
            sketch's Enter) leaves a message shown until the next command
            starts on the status bar (decisions 57 and 77(c))
+    1.11.0 the state dump (Phase 2 chunk 6 item T1): ``state_dump(session)``,
+           the session's state as one versioned JSON-ready dict keyed by
+           stable IDs (the document, its parameters and features, the mode,
+           the 3D selection, the undo stack's labels and the open sketch's
+           entities, constraints, dimensions, solve report, selection,
+           message and profile count, lengths in mm), with ``app.api`` this
+           version; ``STATE_SCHEMA`` (``"jjcad.state/1"``), the schema's
+           name, whose table is ``jjcad/core/state.py``'s docstring. The app
+           keeps it in the file ``JJCAD_STATE_DUMP`` names, for test tooling
+           (no on-screen control). Chunk 6's importers and exporters take
+           the same minor version
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -225,17 +236,28 @@ from jjcad.core.registry import (
     WorkspaceSpec,
 )
 from jjcad.core.session import Session
+from jjcad.core.state import STATE_SCHEMA
+from jjcad.core.state import state_dump as _core_state_dump
 from jjcad.core.units import Unit, format_length, from_mm, parse_length, to_mm
 from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.10.0"
+API_VERSION = "1.11.0"
 API_MAJOR = 1
+
+
+def state_dump(session: Session) -> dict[str, Any]:
+    """The session's state as one versioned JSON-ready dict (API 1.11; the schema is ``STATE_SCHEMA``, its table
+    ``jjcad/core/state.py``'s docstring); ``app.api`` is this API's version."""
+    return _core_state_dump(session, API_VERSION)
+
 
 __all__ = [
     "API_VERSION",
     "API_MAJOR",
+    "state_dump",
+    "STATE_SCHEMA",
     "Plugin",
     "PluginContext",
     "Feature",

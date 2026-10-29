@@ -12,7 +12,7 @@ from jjcad.core.plugins import plugin_manager
 from jjcad.core.preferences import Preferences
 from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
-from jjcad.ui import handson_probe
+from jjcad.ui import handson_probe, state_writer
 from jjcad.ui.layout_store import layout_path
 from jjcad.ui.main_window import MainWindow
 from jjcad.ui.theme import DARK_STYLESHEET, FONT_PT
@@ -79,6 +79,7 @@ def build(argv: list[str]) -> tuple[QApplication, MainWindow, Session]:
     window.enable_layout_persistence(layout_path())  # last layout back, or the default with a message
     window.show()
     handson_probe.install(window)  # test-only: writes widget screen rects when JJCAD_HANDSON_RECTS is set
+    state_writer.install(window, session)  # test-only: keeps the state dump in the file JJCAD_STATE_DUMP names
     if files:
         open_path(session, files[0])
     if benchmark:

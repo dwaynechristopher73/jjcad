@@ -28,3 +28,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-29 11:11 gate quick: passed, 10 passed in 6.89 s, 0.2 min (run 20261029-111103059159-17684)
 - 2026-10-29 11:19 gate full: passed, 1659 passed in 424.67 s, 7.6 min (run 20261029-111909122628-35980)
 - 2026-10-29 11:57 gate full: passed, 1659 passed in 424.27 s, 7.6 min (run 20261029-115754905058-37952)
+- 2026-10-29 12:04 gate quick: passed, 10 passed in 6.92 s, 0.2 min (run 20261029-120439079666-23836)
+- 2026-10-29 12:06 gate quick: passed, 10 passed in 6.56 s, 0.2 min (run 20261029-120629389098-35980)
+- 2026-10-29 12:07 start T1: started in session B2

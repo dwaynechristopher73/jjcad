@@ -179,6 +179,7 @@ Every sketch tool is registered through the public API, so a third party could a
 | 1.8 (chunk 3) | `register_sketch_dimension(type, spec)`, value-box API for tools (`ToolValueBoxes`), `Document.parameters` v2 structure, `SetParameterExpression` command, expression functions table. |
 | 1.9 (chunk 4) | `register_snap(id, finder)`, `register_command_alias(alias, command_id)` for the command line, tool sub-types for Feature Options; added at the chunk 4 approval: `register_sketch_entity(type, spec)` (listed under 1.7 above but never built in chunk 2), `SketchTool.typed_point(point)` for command-line coordinates, a count field in `ToolValueBoxes`. |
 | 1.10 (chunk 6) | `register_importer(suffixes, reader)` / `register_exporter` (DXF and SVG, reusable by Phase 3 for its outputs). |
+| 1.11 (chunk 6) | `state_dump(session)` and `STATE_SCHEMA` (`"jjcad.state/1"`), the state dump (item T1, harness session B2); `register_importer` / `register_exporter` (DXF and SVG) join the same minor version, as the 1.10 row above moved to 1.11 when chunk 5 took 1.10 (chunk 5, section (c)). |
 
 ### 2.6 Testing text entry and everything else on real input
 

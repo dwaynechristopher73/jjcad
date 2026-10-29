@@ -33,6 +33,8 @@ import numpy as np
 import pyautogui
 from PIL import Image, ImageChops
 
+from handson import state_file
+
 REPO = Path(__file__).resolve().parents[2]  # tools/handson/driver.py -> the repo root
 OUT_ROOT = REPO / "handson_out"
 TWO_BOXES = REPO / "tests" / "data" / "two_boxes.step"
@@ -320,13 +322,22 @@ class App:
         self.tag = tag
         self.data_dir = Path(tempfile.mkdtemp(prefix="jjcad_handson_"))
         self.rects_path = self.data_dir / "rects.json"
+        self.state_path = self.data_dir / "state.json"  # the state dump (T1), kept current by jjcad/ui/state_writer.py
         self.preferences = dict(preferences) if preferences is not None else None
         if self.preferences is not None:
             prefs = {"schema_version": PREFERENCES_SCHEMA, **self.preferences}
             (self.data_dir / "preferences.json").write_text(json.dumps(prefs, indent=2), encoding="utf-8")
-        env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_DATA_DIR=str(self.data_dir))
+        env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_STATE_DUMP=str(self.state_path), JJCAD_DATA_DIR=str(self.data_dir))
         self.proc = subprocess.Popen([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
         self.rects: dict = {}
+
+    def state(self) -> dict:
+        """The app's state dump as it is now (``jjcad/core/state.py``'s schema; {} until the app has written one)."""
+        return state_file.read(self.state_path)
+
+    def wait_state(self, predicate, timeout: float = 5.0) -> dict:
+        """The first state dump for which ``predicate(state)`` holds; ``TimeoutError`` after ``timeout`` seconds."""
+        return state_file.wait(self.state_path, predicate, timeout=timeout)
 
     def read(self) -> dict:
         for _ in range(20):
