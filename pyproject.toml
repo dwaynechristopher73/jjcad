@@ -21,6 +21,11 @@ dependencies = [
 dev = [
     "pytest==9.2.0",
     "pytest-qt==4.5.0",
+    # The static checks (chunk 6 item B9, tools/static_checks.py), each pinned exactly (decision 109);
+    # pyright's nodejs extra brings Node.js as a wheel (nodejs-wheel-binaries), not through nodeenv.
+    "ruff==0.17.3",
+    "import-linter==2.15",
+    "pyright[nodejs]==1.1.414",
 ]
 # tools/handson_check.py: real OS input and Windows OCR for the automated hands-on check;
 # numpy and Pillow read the screenshots (tools/handson/*).
@@ -45,6 +50,32 @@ include = ["jjcad*"]
 
 [tool.setuptools.package-data]
 "jjcad.ui" = ["assets/*.txt", "assets/tabler/*.svg"]
+
+# The static checks (chunk 6 item B9): tools/static_checks.py runs all three for gate.py quick, the headless CI job
+# and the PostToolUse hook; findings already in tools/static_baseline.json do not block, new ones do.
+[tool.ruff]
+line-length = 160
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.importlinter]
+root_packages = ["jjcad"]
+
+[[tool.importlinter.contracts]]
+name = "Architecture rule 1: jjcad.core, jjcad.kernel and jjcad.solver never import jjcad.ui"
+type = "layers"
+layers = [
+    "jjcad.ui",
+    "jjcad.core : jjcad.kernel : jjcad.solver",
+]
+
+[tool.pyright]
+include = ["jjcad/core"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -157,7 +157,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_document.py` | 8 | (no docstring) |
 | `tests/unit/test_expressions.py` | 26 | The expression parser and evaluator (Phase 2 chunk 3 item 2, reference section 10.4): numbers, units, operators and precedence, ``;`` arguments, the function table, PI and E, names, ``Name=value`` and plain-English errors. Lengths come out in millimetres, angles in degrees. |
 | `tests/unit/test_fileformat.py` | 7 | (no docstring) |
-| `tests/unit/test_gate.py` | 8 | ``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree). |
+| `tests/unit/test_gate.py` | 9 | ``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree). |
 | `tests/unit/test_items.py` | 12 | The item list, the progress log and the decision queue (chunk 6 item B8): ``tools/items.py``. |
 | `tests/unit/test_kb_gen.py` | 10 | ``tools/kb_gen.py``: the generated blocks of ``docs/kb`` stay fresh and read the same on every machine. |
 | `tests/unit/test_kernel.py` | 8 | (no docstring) |
@@ -179,6 +179,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_selection.py` | 3 | Selection helpers (no Qt): kinds, descriptions, filters. |
 | `tests/unit/test_session.py` | 7 | Session: UI-invoked commands, undo events, document lifecycle. |
 | `tests/unit/test_state_dump.py` | 11 | The state dump (Phase 2 chunk 6 item T1, ``docs/specs/phase-2-chunk-6.md``): ``jjcad.core.state.state_dump``, headless; and the hands-on scripts' reader of its file (``tools/handson/state_file.py``). |
+| `tests/unit/test_static_checks.py` | 10 | The static checks (chunk 6 item B9, ``docs/specs/phase-2-chunk-6.md``): ``tools/static_checks.py`` runs ruff, import-linter's layers contract and pyright on ``jjcad/core`` against ``tools/static_baseline.json``; today's tree passes, a new finding of each kind fails, an added unformatted file fails, and the PostToolUse hook reports and never fails. The tools run for real (each takes a second or three); the gate's wiring is in ``test_gate.py``. |
 | `tests/unit/test_step.py` | 17 | STEP import through the worker process (headless). |
 | `tests/unit/test_thumbnail.py` | 3 | Thumbnail plumbing without a viewer: the placeholder is written, a given PNG is stored as is, and ``read_thumbnail`` gets it back. |
 | `tests/unit/test_tiers.py` | 2 | The suite's two tiers stay split by folder (chunk 6 item B1): the headless folders (``tests/unit``, ``tests/golden``, ``tests/regen``) need no display, and every test under ``tests/ui`` carries the ``ui`` marker. |
@@ -187,7 +188,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 3 | ``tools/verify_report.py`` (chunk 6 item B6), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. |
 
-990 test functions in 155 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1001 test functions in 156 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

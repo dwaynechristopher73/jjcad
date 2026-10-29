@@ -31,3 +31,16 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-29 12:04 gate quick: passed, 10 passed in 6.92 s, 0.2 min (run 20261029-120439079666-23836)
 - 2026-10-29 12:06 gate quick: passed, 10 passed in 6.56 s, 0.2 min (run 20261029-120629389098-35980)
 - 2026-10-29 12:07 start T1: started in session B2
+- 2026-10-29 12:22 gate quick: passed, 876 passed in 403.36 s, 6.8 min (run 20261029-122253877253-16648)
+- 2026-10-29 12:54 gate full: passed, 1670 passed in 423.71 s, 7.6 min (run 20261029-125408183786-36696)
+- 2026-10-29 13:00 gate screen: passed, 403 passed in 330.88 s, 6.0 min (run 20261029-130011041879-39052)
+- 2026-10-29 13:10 gate quick: passed, 878 passed in 400.66 s, 6.8 min (run 20261029-131022532857-23692)
+- 2026-10-29 13:19 gate full: passed, 1674 passed in 428.62 s, 7.7 min (run 20261029-131931152916-39028)
+- 2026-10-29 13:25 gate screen: passed, 403 passed in 331.07 s, 6.0 min (run 20261029-132534239292-41840)
+- 2026-10-29 13:33 gate quick: passed, 882 passed in 403.37 s, 6.8 min (run 20261029-133335566111-40512)
+- 2026-10-29 14:53 gate full: passed, 1675 passed in 432.57 s, 7.7 min (run 20261029-145348595452-24028)
+- 2026-10-29 14:59 gate screen: passed, 404 passed in 331.6 s, 6.1 min (run 20261029-145952172489-2864)
+- 2026-10-29 15:00 block T1: Q1, T1's third review (decision 117's last round, VERDICT PASS) left four minors, answered not fixed: (1) tests/ui/sketch/test_state_writer.py's same-label test ends on W = 20.0, the sample document's own starting value, so a writer that writes only once would pass it (it does fail with the event count left out: 10.0 == 20.0); (2) no test fails without the 'document' half of the writer's event count (a file reopened at the same path after it changed on disk); (3) jjcad/core/state.py's revision docstring names one exception, but a full 200-command undo stack and a same-path reopen are two more, both caught by the writer's count; (4) test_state_writer.py's module docstring no longer describes its three tests. Fix them?
+- 2026-10-29 15:00 start T1: started in session B2
+- 2026-10-29 15:00 pass T1: 4c88678, fc0bb52, f554520; full 1675 passed in 432.57 s at f554520; reviewer: three rounds (decision 117): round 1 FINDINGS (0 blocker, 2 major, 3 minor), fixed in fc0bb52, the expression half of finding 4 answered (the model's own text); round 2 PASS with 2 minors, fixed in f554520; round 3 PASS with 4 minors, answered and queued as Q1
+- 2026-10-29 15:00 start B9: started in session B2

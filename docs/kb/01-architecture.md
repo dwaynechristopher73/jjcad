@@ -334,6 +334,9 @@ All Qt work and all solving run on the main thread. The exceptions:
 | pyclipr | pyclipr==0.1.8 | `dependencies` |
 | pytest | pytest==9.2.0 | extra `dev` |
 | pytest-qt | pytest-qt==4.5.0 | extra `dev` |
+| ruff | ruff==0.17.3 | extra `dev` |
+| import-linter | import-linter==2.15 | extra `dev` |
+| pyright[nodejs] | pyright[nodejs]==1.1.414 | extra `dev` |
 | pyautogui | pyautogui>=0.9.54 | extra `handson` |
 | numpy | numpy>=2 | extra `handson` |
 | Pillow | Pillow>=10 | extra `handson` |

@@ -2,9 +2,11 @@
 
     python tools/gate.py quick [--base REV]  the tests the change reaches (tools/gate_map.py), the smoke set
                                              (tools/gate_smoke.txt) and every changed test file, a changed UI
-                                             test again at JJCAD_TEST_SCREEN=1024x728, then kb_gen --check; a
-                                             docs-only change runs kb_gen --check, kb_gen --refs and the KB test;
-                                             a change that reaches the whole suite runs the full level instead
+                                             test again at JJCAD_TEST_SCREEN=1024x728, then kb_gen --check and
+                                             the static checks (tools/static_checks.py check, B9); a docs-only
+                                             change runs kb_gen --check, kb_gen --refs and the KB test; a change
+                                             that reaches the whole suite runs the static checks, then the full
+                                             level instead
     python tools/gate.py full                the whole suite as every local full run is made since chunk 4
                                              session 4d: the trace plugin on, a 30 s countdown with hands off the
                                              mouse and keyboard, the real pointer read before and after
@@ -302,6 +304,10 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
         from gate_map import reachable as select
     reached = select(repo, changed)
     if reached is None:
+        if not static_check(repo, base):  # the full level does not run them, so they run here first (B9)
+            print("quick: FAILED (the static checks): the full level was not started; no record written.")
+            log_run(repo, "quick", False, 0, 0.0, "the static checks failed")
+            return 1
         print("quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, and its record stands for quick")
         return full(repo, runner=runner, desktop=desktop)
     with run_lock(repo, "quick"):
@@ -336,8 +342,20 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
         outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", "-p", "trace_diag", "-rs"], small_env))
         notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
     ok = all(o.ok for o in outcomes) and kb_check(repo)
+    ok = static_check(repo, base) and ok
     notes.append("quick: " + ("no trace written" if not log.exists() else f"trace written: {log}"))
     return finish(repo, "quick", tree, base, outcomes, ok, notes)
+
+
+def static_check(repo: Path, base: str) -> bool:
+    """``tools/static_checks.py check``: ruff, the format check on added files, the layers contract and pyright on
+    jjcad/core, each against its baseline (chunk 6 item B9); its lines are printed for the session to read."""
+    proc = subprocess.run([sys.executable, "tools/static_checks.py", "check", "--base", base], cwd=repo, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    print(proc.stdout.strip())
+    if proc.returncode != 0 and proc.stderr.strip():
+        print(proc.stderr.strip())
+    return proc.returncode == 0
 
 
 def kb_check(repo: Path) -> bool:

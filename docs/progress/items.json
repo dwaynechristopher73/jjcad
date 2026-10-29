@@ -208,12 +208,34 @@
    "chunk": "phase-2-chunk-6",
    "title": "The state dump",
    "spec": "docs/specs/phase-2-chunk-6.md#t1",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "B2"
    ],
    "started": "2026-10-29",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "4c88678",
+    "fc0bb52",
+    "f554520"
+   ],
+   "gate": {
+    "tree": "69521ad08a2ef165e8cbaf096367eef0b55d914a",
+    "full": {
+     "count": 1675,
+     "seconds": 432.57,
+     "head": "f554520",
+     "date": "2026-10-29T14:53:48"
+    },
+    "screen": {
+     "count": 404,
+     "seconds": 331.6,
+     "head": "f554520",
+     "date": "2026-10-29T14:59:52"
+    }
+   },
+   "reviewer": "three rounds (decision 117): round 1 FINDINGS (0 blocker, 2 major, 3 minor), fixed in fc0bb52, the expression half of finding 4 answered (the model's own text); round 2 PASS with 2 minors, fixed in f554520; round 3 PASS with 4 minors, answered and queued as Q1",
+   "passed": "2026-10-29"
   },
   {
    "id": "T2",
@@ -227,7 +249,12 @@
    "chunk": "phase-2-chunk-6",
    "title": "Static checks",
    "spec": "docs/specs/phase-2-chunk-6.md#b9",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "B2"
+   ],
+   "started": "2026-10-29",
+   "blocked_by": null
   },
   {
    "id": "T3",

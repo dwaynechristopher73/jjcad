@@ -13,7 +13,7 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
 | `tools/desktop_lock.py` | 187 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
-| `tools/gate.py` | 420 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 438 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_map.py` | 216 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
 | `tools/handson/__init__.py` | 1 | Automated hands-on checks: the driver and one module of steps per chunk. |
 | `tools/handson/chunk5.py` | 669 | The Phase 1 chunk 5 hands-on steps (marking menu, S-key command search, box selection), unchanged in behaviour from the original single-file script; run with ``python tools/handson_check.py --chunk chunk5``. The twelve steps are the chunk 5 checklist in docs/status/phase-1.md. |
@@ -61,6 +61,7 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | `tools/spikes/sketch_symmetry.py` | 168 | Chunk 2 spike: which PlaneGCS formulations give Collinear and Symmetry the right degrees of freedom with no false redundancy? |
 | `tools/spikes/sketch_text.py` | 192 | Chunk 4 spike A: text building time and validity through OCCT. |
 | `tools/spikes/sketch_trim.py` | 447 | Chunk 5 spike G: the geometry of Trim, Extend and Break, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) G). |
+| `tools/static_checks.py` | 200 | The static checks (chunk 6 item B9, ``docs/specs/phase-2-chunk-6.md``): ruff, import-linter's layers contract and pyright on ``jjcad/core``, with a baseline so the findings the code already has do not block and new ones do. |
 | `tools/verify_report.py` | 180 | Checks a session's report against git and GitHub before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5). |
 | `tests/data/make_box_v1.py` | 32 | Writes ``box_v1.jjcad``: the Phase 0 sample part (a box with one filleted edge driven by the parameters L, W, H and R) saved by the schema version 1 code, before chunk 3 bumped the schema to 2 for expressions and parameters. The migration test opens it and regenerates the same box. Run from the repo root inside .venv at a commit whose ``SCHEMA_VERSION`` is 1 (``python tests/data/make_box_v1.py``); it refuses to run at any other. |
 | `tests/data/make_params_v2.py` | 36 | Writes ``params_v2.jjcad``: the Phase 0 sample part with a fifth user parameter ``width`` added after L, W, H and R, saved by the schema version 2 code, which wrote ``history.json`` with sorted keys and so lost the parameters' creation order (Dwayne's chunk 3 finding 5). The migration test opens it through ``migrate_v2_to_v3`` (the order of a v2 file is the sorted one, the best it has) and the round-trip test checks that schema 3 keeps the order. Run from the repo root inside .venv at a commit whose ``SCHEMA_VERSION`` is 2 (``python tests/data/make_params_v2.py``); it refuses to run at any other. |
@@ -74,7 +75,7 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | `tests/data/make_unsolvable_sketch.py` | 46 | Writes ``unsolvable_sketch.jjcad``: a document whose one sketch cannot be solved, for the chunk 2 feedback tests and the hands-on check (U8: red geometry and the "Over-constrained" label are JJ CAD's, on an unsolvable load only). Sketch1 on XY holds a 40 mm line with its start fixed and two distance dimensions on it, 40 and 45, which conflict (solver case 29). Run it to regenerate the fixture (``python tests/data/make_unsolvable_sketch.py`` from the repo root inside .venv). |
 | `tests/ui/_pick_at_scale.py` | 112 | Helper run by ``test_picking_scale.py`` in a subprocess with ``QT_SCALE_FACTOR`` set. It builds the real host window with the built-in plugins, hovers and clicks known positions in logical coordinates, and prints the picked and selected element IDs as JSON on the last line. |
 | `tests/ui/_relaunch_app.py` | 95 | Helper run by ``test_relaunch.py`` in a subprocess: the real launch path (``jjcad.ui.app.build``) with the layout file in ``JJCAD_DATA_DIR``. |
-| `.github/workflows/tests.yml` | 177 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
+| `.github/workflows/tests.yml` | 191 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
 <!-- kb:generated end:scripts -->
 
 ## 2. The hands-on check

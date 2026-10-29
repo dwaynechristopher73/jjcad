@@ -28,7 +28,10 @@ jobs:
   headless:
     runs-on: windows-latest
     steps:
+      # Two commits deep: the static checks' format check takes the files added since HEAD~1 (B9).
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
@@ -59,6 +62,17 @@ jobs:
           $previous = [Diag.Native]::SetErrorMode(0)
           Write-Host ("process error mode cleared for the tests: was 0x{0:X}" -f $previous)
           python -m pytest tests/unit tests/golden tests/regen -v
+          exit $LASTEXITCODE
+
+      # The static checks (chunk 6 item B9): ruff, the format check on added files, import-linter's layers
+      # contract and pyright on jjcad/core, each against tools/static_baseline.json; after the tests, so a
+      # failing test still leaves its count in the log, and run when they fail too.
+      - name: Run the static checks
+        if: success() || failure()
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          python tools/static_checks.py check --base HEAD~1
           exit $LASTEXITCODE
 
       # Always: the headless tests' figures (sketch_solve.txt and the other

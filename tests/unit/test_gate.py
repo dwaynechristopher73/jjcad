@@ -47,6 +47,7 @@ FILES = {
     "tests/unit/test_names.py": "from jjcad.core import names\n\n\ndef test_name():\n    assert names.name() == 'x'\n",
     "tools/gate_smoke.txt": "# the smoke set\ntests/unit/test_names.py::test_name\n",
     "tools/kb_gen.py": "import sys\nprint('1 file(s) checked, every generated block is fresh.')\nsys.exit(0)\n",
+    "tools/static_checks.py": "import sys\nprint('static checks: passed')\nsys.exit(0)\n",
     "docs/notes.md": "# Notes\n",
     ".gitignore": ".gate/\n",
 }
@@ -108,6 +109,19 @@ def test_a_changed_module_selects_the_tests_that_import_it_and_the_smoke_set(rep
     assert "tests/unit/test_shapes.py" in args, f"the test importing the changed module was not run: {args}"
     assert "tests/unit/test_names.py::test_name" in args, f"the smoke set was not run: {args}"
     assert "tests/unit/test_names.py" not in args, f"a test that cannot reach the change was run: {args}"
+
+
+def test_quick_fails_when_the_static_checks_fail_on_either_path(repo):
+    """B9: ``quick`` runs ``tools/static_checks.py check`` after its tests, and before the full level when the change
+    reaches the whole suite; a failure fails the level and writes no record."""
+    edit(repo, "tools/static_checks.py", "import sys\nprint('ruff: a new finding: jjcad/core/shapes.py|F401 (+1)')\nsys.exit(1)\n")
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # static\n")
+    tree = gate.tree_id(repo)
+    assert gate.quick(repo, base="HEAD", runner=FakeRunner(), desktop=NO_DESKTOP) == 1
+    whole = FakeRunner()
+    assert gate.quick(repo, base="HEAD", runner=whole, select=lambda repo, changed: None, desktop=NO_DESKTOP) == 1
+    assert whole.calls == [], "the full level ran although the static checks failed"
+    assert gate.read_record(repo, tree) == {}, "a level whose static checks failed wrote a record"
 
 
 def test_a_passing_level_writes_a_record_keyed_by_the_tree_and_a_failing_one_writes_none(repo):
