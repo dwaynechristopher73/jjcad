@@ -18,4 +18,12 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 
 Decisions 1 to 104 stand.
 
+#### The harness plan approved (Dwayne, 2026-10-29)
+
+Approved by Dwayne in chunk 6 session 0, in answer to the session's report (runs 358 and 359 green); recorded by session 0 in the commit "P2: chunk 6 session 0: the harness plan approved by Dwayne, open points 1 to 8 as recommended (docs only)" and applied in `docs/research/test-harness-plan.md` (its opening paragraphs), `docs/PHASE2-PLAN.md` (chunk 6, "Sessions"), `STATUS.md` (Next step) and `CLAUDE.md`'s next-step line. Like chunk 5's build-order approval it approves a plan, so it carries no decision number. The plan as written, with the recommended answer to each of its open points 1 to 8: (1) pywinauto 0.6.9, comtypes 1.4.17, pywin32 312 and six 1.17.0 pinned exactly in the `handson` extra; (2) pytest-testmon 2.2.0 with coverage 7.17.0 measured in session A, kept only if its selection is reliable; (3) pytest-xdist 3.8.0 with execnet 2.1.2 measured for the headless tier, kept only if it saves a quarter of it; (4) (a) the text of a Qt control read through UI Automation, every step's screenshot checked against its golden, OCR only for text painted on the canvas; (5) (a) the hands-on goldens in a git-ignored folder with a committed manifest; (6) (a) a golden test with no approved golden on the matching PC reports NEW-VIEW as a skip listed by the gate, and no chunk closes while any remain; (7) (a) the state dump through `JJCAD_STATE_DUMP` only, no on-screen control; (8) the split of section 3.
+
+- Open point 4 (a) changes the Phase 1 rule that the hands-on verdicts come from the screenshot pixels only (`STATUS.md`, "Rules in force", the hands-on tooling): from T3 on, the text of a Qt control may be read through UI Automation, each step's screenshot checked against its golden. `STATUS.md`'s rule is rewritten when T3 lands (item T5).
+- Open points 1 to 3 are dependency changes: pywinauto and its companions join the `handson` extra; pytest-testmon with coverage and pytest-xdist with execnet are installed into `.venv` for B1's measurement and pinned in `pyproject.toml` only if kept.
+- Open points 9 to 17 are the build sessions' under decision 101, each logged below as a session-settled entry.
+
 #### Session-settled entries (decision 101)

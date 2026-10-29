@@ -565,9 +565,9 @@ Found at planning: `register_sketch_entity` (2.5, API 1.7) was never built, so e
 
 | Session | What it does | When |
 |---|---|---|
-| 0 | Step 0 (decisions 96 to 104 recorded, `STATUS.md` under 40 KB, `CLAUDE.md`'s working rules for decisions 99 to 101) and the harness plan (T1 to T5, B1 to B3), plan only | 2026-10-29 |
-| Harness build session A | the approved plan's first build session, five items or fewer, with a planned hand-off | after Dwayne approves the plan |
-| Harness build session B | the approved plan's second build session, five items or fewer | after session A's hand-off |
+| 0 | Step 0 (decisions 96 to 104 recorded, `STATUS.md` under 40 KB, `CLAUDE.md`'s working rules for decisions 99 to 101) and the harness plan (T1 to T5, B1 to B3), plan only | 2026-10-29; the plan approved by Dwayne the same day, open points 1 to 8 as recommended |
+| Harness build session A | B1, B2, B3, T1, T2 (the approved plan's section 3), with a planned hand-off | next |
+| Harness build session B | T3, T4, T5, after the review chat's check and Dwayne's batch approval of session A's golden candidates | after session A's hand-off |
 | DXF and SVG sessions | the scope above, planned after harness session B: imported geometry diagnosed per connected piece, a spike measuring it before the plan sets limits (decision 104), and P23 (the document's display unit) | after harness session B |
 | Merge, Block C, chunk 6b | chunk 6's merge; then the Phase 2 close-out planning (Block C: Phase 2.5 and the roadmap update, decision 98), which places chunk 6b | after the DXF and SVG sessions |
 
