@@ -156,33 +156,21 @@ Every archived known-issues section keeps its bullets as written. Here are the o
 
 ## Records since the chunk 4 close-out
 
-- **Run 211 after the chunk 4 fast-forward** (2026-10-23): run 211 (39936128006) on `main` at `55ad577`, attempt 1, green, 1217 passed in 886.62 s, read from its log in the Project review chat.
-- **The knowledge base** (branch `kb-build` from `55ad577`, 2026-10-23, six passes; its prompt from the Project review chat): `docs/kb/*` (INDEX, UPDATE and files 01 to 10, the long ones in two parts), `tools/kb_gen.py` with `tests/unit/test_kb_gen.py`, the `CLAUDE.md` Knowledge base block, backlog row P23.
-- Its runs, all green on attempt 1: 212 `9431b9a` 1224 passed; 213 `07482a0` 1225; 214 `c2bdcf6` 1225; 215 `b45f793` 1225; 216 `dbafa88` 1225; 217 `cd47c78` 1225; 218 `398d1e3` 1227; 219 `ec814c3` 1227; 220 `9f10bc0` 1227; 221 `5b7e93d` 1227; 222 `68d0eba` 1227.
-- Fast-forwarded into `main` on 2026-10-24 at `68d0eba`; run 223 (40040177963) on `main`, attempt 1, green, 1227 passed in 897.35 s. The KB's ten on-screen spot checks passed with one KB correction; nothing new was found in the app.
-- **KB findings on the records** (2026-10-23): the local `handson_out/p2c3/REPORT.md` totals (7 PASS, 14 NEEDS-HUMAN) differ from this file's record (8 and 13), probably a later partial rerun; this file is canonical, no rerun.
-- The commit message of `db23ada` (chunk 4 session 4b) carries the placeholder "FULL_COUNT" where the figure was 1180 passed; recorded here, the history is not rewritten.
-- **This archive** (branch `status-archive` from `main` at `68d0eba`, 2026-10-24; Dwayne's decision of 2026-10-23): STATUS.md went from 421,386 bytes and 952 lines (124 over 1,000 characters) to 24,512 bytes and 143 lines, with 422,722 bytes moved into six files under `docs/status/`.
-- The survival check (a scratch script outside the repo, its output in the message of commit `c55eefb`): every one of the 759 non-blank lines of STATUS.md at `68d0eba` appears verbatim in the new STATUS.md or an archive; 71 headings against 55, 137 table rows against 126, 0 missing lines.
-- Dwayne's decision of 2026-10-24: the archive session merges `status-archive` into `main` itself (fast-forward only) once the survival check has passed and the final run is green.
+- Run 211, the KB build, the KB findings and the 2026-10-24 archive: moved verbatim to [between-chunks-4-and-5.md](docs/status/between-chunks-4-and-5.md) on 2026-10-29 (decision 96).
 
 ## Runs
 
 Every run of a completed phase or chunk is in its archive with its attempt and cause (chunk 4's "Actions runs of chunk 4" lists runs 129 to 209). Runs after run 209 are recorded here, each read from its log.
 
-- Run 209 (39881566420, `f49613b`): the last run recorded before this archive.
-- Run 211 (39936128006, `main` at `55ad577`, the chunk 4 close-out fast-forwarded), attempt 1, green, 1217 passed in 886.62 s.
-- Runs 212 to 222 on `kb-build` (`9431b9a` to `68d0eba`), each attempt 1, green, 1224 to 1227 passed (the list under Records); run 223 (40040177963, `main` at `68d0eba`), attempt 1, green, 1227 passed in 897.35 s.
-- Run 224 (40072260257, `status-archive` at `c55eefb`, the archive move, docs only), attempt 1, green, 1227 passed in 852.59 s.
-- Run 225 (40073336391, `status-archive` at `7661c76`, the records, docs only), attempt 1, green, 1227 passed in 913.09 s. The runs on the pointers commit and on `main` after the merge are in the archive session's report; the next session records them here.
-- Run 226 (40074479547, `status-archive` at `8dbc62a`, the pointers commit, docs only), attempt 1, green, 1227 passed in 709.14 s.
-- Run 227 (40075390041, `main` at `8dbc62a`, the archive fast-forwarded), attempt 1, green, 1227 passed in 889.97 s.
-- Run 228 (40078844738, `phase-2-chunk-5` at `91f8e5c`, the chunk 5 proposal, docs only), attempt 1, green, 1227 passed in 870.41 s. The traced local run at `91f8e5c` (session 1's setup, 2026-10-24): 1227 passed in 287.12 s, no skip, no trace written.
+- Runs 209 to 228: moved verbatim to [between-chunks-4-and-5.md](docs/status/between-chunks-4-and-5.md) on 2026-10-29 (decision 96).
 - Chunk 5 sessions 1 to 8b (2026-10-24 to 2026-10-27): runs 229 to 324 and those sessions' traced local runs, each with its commit, attempt, result and count, are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "The runs of chunk 5 sessions 1 to 8b".
 - Chunk 5 session 8c to the merge session's setup (2026-10-27 to 2026-10-28): runs 325 to 352 and the traced local runs are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "Moved at the merge (2026-10-28): the runs of chunk 5 from session 8c to the merge session".
 - The merge session (2026-10-28): run 353 (40771957922, `2dae282`, decisions 91 to 95, docs only), attempt 1, green, 1536 passed in 1095.86 s, `screenshots-windows` only. The trim commit's run and the run on `main` after the fast-forward are in the merge session's report; the next session records them here.
+- Run 354 (40774906665, `phase-2-chunk-5` at `5e80495`, the merge session's trim, docs only), attempt 1, green, 1536 passed in 1174.49 s, `screenshots-windows` only.
+- Run 355 (40777803259, `main` at `5e80495`, chunk 5 fast-forwarded), attempt 1, green, 1536 passed in 783.69 s, `screenshots-windows` only.
+- Run 356 (40788003473, `main` at `93baa62`, the three research docs, docs only), attempt 1, green, 1536 passed in 910.58 s, `screenshots-windows` only.
+- Run 357 (40843733388, `main` at `e18e190`, the build optimization review, docs only), attempt 1, green, 1536 passed in 780.08 s, `screenshots-windows` only.
 
 ## Next step
 
-**Phase 2 chunks 1 to 5 are complete and merged to `main`**: chunk 5 on 2026-10-28 by fast-forward at the trim commit (decision 49; the summary above). Chunk 5's "Next step" narrative is in [the build archive](docs/status/phase-2-chunk-5.md).
-**Next:** chunk 6 session 0, the test-harness plan (items T1 to T5, plan only; decisions 69, 91 and 94 among its items), from the Project review chat's prompt; then chunk 6 and chunk 6b (Phase 2 polish, with decisions 60, 92 and 93). The canvas-grab fault and the Redraw fault stay open under their stop rules, the trace plugin on for every local full run.
+Chunk 6 is on `phase-2-chunk-6`. Session 0 (2026-10-29) recorded decisions 96 to 104 (98 onward in [phase-2-chunk-6-decisions.md](docs/status/phase-2-chunk-6-decisions.md), explained in `docs/research/build-optimization-review.md`) and wrote the plan `docs/research/test-harness-plan.md` (T1 to T5, B1 to B3). **Next:** Dwayne's approval of the plan, its two build sessions, chunk 6's DXF and SVG items, then the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b.

@@ -561,6 +561,16 @@ Found at planning: `register_sketch_entity` (2.5, API 1.7) was never built, so e
 
 **First session: the test harness, items T1 to T5** (decision 55 of 2026-10-26). Among its items: decision 69 (`tools/handson/p2c4.py` reads a dialog's name where the Command panel's header used to be) and decision 91 (the `p2c5` script's OCR of the pressed selector's white text on the accent), both by item T3, every hands-on script finding controls by name; and decision 94 (`tools/kb_gen.py --refs` learns the citation forms session 8f had to fix by hand, and `let_go`'s docstring in `jjcad/plugins/sketch/tools.py` is brought up to date).
 
+**Sessions (decisions 98, 102 and 104 of 2026-10-29).** The first session's items grew by decision 102 to the test harness (T1 to T5) and the build-loop items (B1 to B3, B4 inside T5), planned in `docs/research/test-harness-plan.md` and split over two build sessions of five items or fewer (decision 54); the DXF and SVG items follow them (decision 98).
+
+| Session | What it does | When |
+|---|---|---|
+| 0 | Step 0 (decisions 96 to 104 recorded, `STATUS.md` under 40 KB, `CLAUDE.md`'s working rules for decisions 99 to 101) and the harness plan (T1 to T5, B1 to B3), plan only | 2026-10-29 |
+| Harness build session A | the approved plan's first build session, five items or fewer, with a planned hand-off | after Dwayne approves the plan |
+| Harness build session B | the approved plan's second build session, five items or fewer | after session A's hand-off |
+| DXF and SVG sessions | the scope above, planned after harness session B: imported geometry diagnosed per connected piece, a spike measuring it before the plan sets limits (decision 104), and P23 (the document's display unit) | after harness session B |
+| Merge, Block C, chunk 6b | chunk 6's merge; then the Phase 2 close-out planning (Block C: Phase 2.5 and the roadmap update, decision 98), which places chunk 6b | after the DXF and SVG sessions |
+
 **On-screen controls.** Sketch tab Insert panel: Insert DXF, Insert SVG; app bar File dropdown beside Save: Export DXF, Export SVG; the Phase 1 Open dialog also accepts `.dxf` and `.svg` (opens a new document with a sketch on XY).
 
 **Automated tests.** DXF export then import of the bracket, the card holder, a slot, a spline, a polygon and text matches every coordinate within 0.000001 mm (ROADMAP criterion); SVG round trip within 0.001 mm; files written by other programs (a committed AutoCAD-style R12 DXF and an Inkscape SVG under `tests/data/`, hand-written like `inch_box.step`) import with the expected entity counts; an inch DXF (`$INSUNITS`) is scaled; malformed files give plain-English messages; imported geometry is diagnosed, not solved, until constrained (timed). UI: Import a DXF through the stubbed dialog, the geometry appears on screen; the end-to-end acceptance test draws and fully dimensions the bracket by real input and asserts "Fully constrained", the padlock and the solve time.

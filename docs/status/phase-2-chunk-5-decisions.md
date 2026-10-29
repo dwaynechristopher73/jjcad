@@ -228,3 +228,12 @@ Decided by Dwayne through the Project review chat (the merge session's prompt, f
 Also settled, no decision needed: (bbbbbbb) Finish Sketch returns to the pre-sketch view, as Fusion does with Auto look at sketch on. Autodesk Support (Ryan Bales, the accepted answer in the forums.autodesk.com thread "Go home after finished sketch"): "IIRC this is only true if you have Auto look-at Sketch enabled. But in general if you do, yes it will return to the previous view." Confirm row U1 gains this source; no change.
 
 Decisions 1 to 95 stand.
+
+#### Decisions 96 and 97 (Dwayne, 2026-10-28): the merge session's open points
+
+Decided by Dwayne through the Project review chat (the chunk 6 session 0 prompt); recorded by chunk 6 session 0 in the commit "P2: chunk 6 session 0 step 0: decisions 96 to 104 recorded, STATUS.md under 40 KB, CLAUDE.md's working rules for decisions 99 to 101 (docs only)" and applied in `STATUS.md` (decision 96: the records and the runs 209 to 228 moved verbatim to [between-chunks-4-and-5.md](between-chunks-4-and-5.md), the survival check in that commit's message) and in `docs/research/` (decision 97, by the review chat in `93baa62`). Neither changes code.
+
+96. `STATUS.md` (42,371 bytes on disk after the merge's trim) goes under 40 KB: the older records under "Records since the chunk 4 close-out" (run 211, the KB build, the 2026-10-24 archive) and the Runs list's lines for runs 209 to 228 move verbatim to an archive, with the survival check. The rules in force and the open known issues stay.
+97. The three research documents that lived only in the Project go into `docs/research/` (done by the review chat in `93baa62`: `fusion-vs-solidcraft-gaps.md`, `scope-blender-electronics-cloud.md` and `test-automation-plan.md`).
+
+Decisions 1 to 97 stand; 98 onward are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md).

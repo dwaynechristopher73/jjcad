@@ -1,5 +1,3 @@
-[From: session 8f's hand-off | Step: Phase 2 chunk 5, the merge (decision 49) with decision 76's trim | main @ 8dbc62a, phase-2-chunk-5 @ HANDOFF_SHORT, run HANDOFF_RUN (HANDOFF_RUN_ID) green, HANDOFF_COUNT passed in HANDOFF_SECONDS s]
+# Next session prompt (a pointer)
 
-The next step is the merge of `phase-2-chunk-5` into `main` (decision 49), with decision 76's trim first: a docs-only commit that brings STATUS.md under 40 KB (the closed known issues and the older records moved to an archive under `docs/status/`, with the survival check), its run green, then the fast-forward. Its prompt is held by the Project review chat; this file is only a pointer to it.
-
-State at the hand-off: session 8f recorded decisions 88 to 90, built decisions 85, 88 and 89, fixed run 346, brought the `p2c5` script up to date, ran it in full on the final code (14 PASS, 6 FAIL steps, each FAIL the script's OCR of the pressed selector, the app right; `handson_out\p2c5\REPORT.md` on Dwayne's PC) and brought the KB up to date. Open points (xxxxxx) to (ccccccc) wait for Dwayne (docs/status/phase-2-chunk-5.md, "Session 8f hand-off"). The hand-off commit's row there reads "this hand-off commit": the merge session fills it in with the run above.
+Chunk 6 session 0 (2026-10-29) ran from the Project review chat's prompt: it recorded decisions 96 to 104 and wrote the plan `docs/research/test-harness-plan.md`. The prompts for the plan's build sessions follow Dwayne's approval of the plan; the Project review chat holds them. This file is only a pointer.
