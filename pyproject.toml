@@ -35,6 +35,10 @@ dev = [
     "mdurl==0.1.2",
     "nodeenv==1.11.0",
     "nodejs-wheel-binaries==24.19.0",
+    # and the two they share with the rest of the dev tools (B9's second review, finding 5): typing-extensions
+    # (import-linter's, pyright's and pytest-qt's) and Pygments (rich's and pytest's).
+    "typing-extensions==4.16.0",
+    "pygments==2.21.0",
 ]
 # tools/handson_check.py: real OS input and Windows OCR for the automated hands-on check;
 # numpy and Pillow read the screenshots (tools/handson/*).

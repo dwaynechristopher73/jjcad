@@ -235,7 +235,10 @@
     }
    },
    "reviewer": "three rounds (decision 117): round 1 FINDINGS (0 blocker, 2 major, 3 minor), fixed in fc0bb52, the expression half of finding 4 answered (the model's own text); round 2 PASS with 2 minors, fixed in f554520; round 3 PASS with 4 minors, answered and queued as Q1",
-   "passed": "2026-10-29"
+   "passed": "2026-10-29",
+   "questions": [
+    "Q1"
+   ]
   },
   {
    "id": "T2",
@@ -249,12 +252,18 @@
    "chunk": "phase-2-chunk-6",
    "title": "Static checks",
    "spec": "docs/specs/phase-2-chunk-6.md#b9",
-   "status": "blocked",
+   "status": "in-progress",
    "sessions": [
-    "B2"
+    "B2",
+    "B3"
    ],
    "started": "2026-10-29",
-   "blocked_by": "Q3"
+   "blocked_by": null,
+   "questions": [
+    "Q2",
+    "Q3",
+    "Q4"
+   ]
   },
   {
    "id": "T3",

@@ -17,7 +17,9 @@ pyright on ``jjcad/core``, with a baseline so the findings the code already has 
 
 The baseline counts findings, not lines: ruff's by file and rule, pyright's by file, rule and message, so an edit
 that moves a finding to another line does not count as new; a count above the baseline's is new. The format check
-takes only added files, since formatting an existing file rewrites lines the change never touched (S26). The tools
+takes only added files, since formatting an existing file rewrites lines the change never touched (S26, decision 121).
+The SPEC's other import rule, third-party plugins through ``jjcad.api`` only, is checked when a plugin loads, with the
+Phase 2.5 plugin refactor (decision 122): there is no third-party plugin in the repository to check here. The tools
 are pinned in ``pyproject.toml``'s ``dev`` extra and configured there (``[tool.ruff]``, ``[tool.importlinter]``,
 ``[tool.pyright]``).
 """
@@ -67,12 +69,15 @@ def ruff_findings(paths: list[str], repo: Path = REPO) -> Counter:
 
 def pyright_findings(repo: Path = REPO) -> Counter:
     """pyright's errors and warnings on ``[tool.pyright]``'s include, counted by (file, rule, message); imports resolved
-    through the interpreter running this check, the same one on this PC and on the runner."""
+    through the interpreter running this check, the same one on this PC and on the runner. A run that analysed no file
+    (an include that names nothing, a moved folder) is an error, never a clean result: pyright itself exits 0 then."""
     proc = _run([_tool("pyright"), "--outputjson", "--pythonpath", sys.executable], repo)
     try:
         report = json.loads(proc.stdout)
     except ValueError:
         raise RuntimeError(f"pyright could not run: {proc.stderr.strip() or proc.stdout.strip()[:300]}") from None
+    if not report.get("summary", {}).get("filesAnalyzed"):
+        raise RuntimeError("pyright analysed no file: check [tool.pyright]'s include in pyproject.toml")
     return Counter(
         f"{_rel(d['file'], repo)}|{d.get('rule', '')}|{d['message'].splitlines()[0]}"
         for d in report.get("generalDiagnostics", [])

@@ -344,6 +344,8 @@ All Qt work and all solving run on the main thread. The exceptions:
 | mdurl | mdurl==0.1.2 | extra `dev` |
 | nodeenv | nodeenv==1.11.0 | extra `dev` |
 | nodejs-wheel-binaries | nodejs-wheel-binaries==24.19.0 | extra `dev` |
+| typing-extensions | typing-extensions==4.16.0 | extra `dev` |
+| pygments | pygments==2.21.0 | extra `dev` |
 | pyautogui | pyautogui>=0.9.54 | extra `handson` |
 | numpy | numpy>=2 | extra `handson` |
 | Pillow | Pillow>=10 | extra `handson` |

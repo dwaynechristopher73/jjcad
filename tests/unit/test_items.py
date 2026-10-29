@@ -134,10 +134,23 @@ def test_block_queues_the_question_with_the_recommendation_first_and_refuses_a_f
     rows = items.queue_rows(repo)
     assert [r["id"] for r in rows] == ["Q1", "Q2", "Q3"]
     assert rows[0]["item"] == "I1" and rows[0]["options"] == "(1) keep it (recommended); (2) drop it" and rows[0]["answered"] == ""
-    assert status_of(repo, "I2")["blocked_by"] == "Q2"
+    assert status_of(repo, "I2")["blocked_by"] == ["Q2"]
     with pytest.raises(items.ItemsError, match="three items are blocked already"):
         items.cmd_block(repo, "I4", "and this?", ["yes"])
     assert len(items.queue_rows(repo)) == 3
+
+
+def test_a_second_question_on_a_blocked_item_keeps_the_first_and_the_item_keeps_every_question_it_raised(tmp_path):
+    """B9's second review, finding 6: B9 was blocked on Q2, then on Q3, and its entry named Q3 alone."""
+    repo = make_repo(tmp_path)
+    items.cmd_block(repo, "I1", "the scope?", ["as built", "wider"])
+    items.cmd_block(repo, "I1", "and the rule?", ["later", "never"])
+    item = status_of(repo, "I1")
+    assert item["blocked_by"] == ["Q1", "Q2"] and item["questions"] == ["Q1", "Q2"]
+    items.cmd_start(repo, "I1", "B")
+    items.cmd_block(repo, "I1", "a third, after the item was started again?", ["yes"])
+    item = status_of(repo, "I1")
+    assert item["blocked_by"] == ["Q3"] and item["questions"] == ["Q1", "Q2", "Q3"]
 
 
 def test_an_answer_gives_the_dwayne_minutes(tmp_path):

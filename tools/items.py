@@ -17,7 +17,8 @@
                                                                 Dwayne-minutes per item, every gate run's level and minutes
 
 ``docs/progress/items.json`` holds the items (id, chunk, title, SPEC section, status ``todo``, ``in-progress``,
-``passed`` or ``blocked``, the sessions that started it, its commits and the fix commits made after it first passed,
+``passed`` or ``blocked``, the queue rows blocking it now and every row it ever raised, the sessions that started it,
+its commits and the fix commits made after it first passed,
 its gate record, the reviewer's and the explore pass's verdicts, its dates) and the escaped defects.
 ``docs/progress/log.md`` gets one line per event, appended here and never edited by hand; every event first appends
 the gate runs ``tools/gate.py`` has listed in ``.gate/runs.jsonl`` (git-ignored) since the last one, so the
@@ -312,8 +313,10 @@ def cmd_block(repo: Path, item_id: str, question: str, options: list[str]) -> li
     qid = f"Q{max([int(r['id'][1:]) for r in rows] + [0]) + 1}"
     listed = "; ".join(f"({n}) {cell(o)}{' (recommended)' if n == 1 else ''}" for n, o in enumerate(options, 1))
     rows.append({"id": qid, "asked": now(), "item": item_id, "question": cell(question), "options": listed, "answered": "", "decision": ""})
+    open_rows = (item.get("blocked_by") or []) if item["status"] == "blocked" else []
     item["status"] = "blocked"
-    item["blocked_by"] = qid
+    item["blocked_by"] = [*([open_rows] if isinstance(open_rows, str) else open_rows), qid]  # a second question keeps the first
+    item["questions"] = [*item.get("questions", []), qid]  # every row raised for the item, kept once it is answered
     check_unlocked(repo)
     save(repo, data)
     write_queue(repo, rows)

@@ -56,3 +56,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-29 18:09 answer Q1: decision 120, answered 2026-10-29 18:09
 - 2026-10-29 18:09 answer Q2: decision 121, answered 2026-10-29 18:09
 - 2026-10-29 18:09 answer Q3: decision 122, answered 2026-10-29 18:09
+- 2026-10-29 18:10 gate quick: passed, 10 passed in 7.17 s, 0.2 min (run 20261029-181009631497-39388)
+- 2026-10-29 18:10 start B9: started in session B3
+- 2026-10-29 18:14 block B9: Q4, B9's second review, finding 7 (S27): pyright's baseline (tools/static_baseline.json) holds 141 findings that are cadquery-ocp's own stub messages ('... is unknown import symbol'), while pyproject.toml takes cadquery-ocp>=7.8.1,<7.9 (7.8.1.1.post1 today, the newest in the range, here and on the runner). A new 7.8 release with other stubs would fail the static checks on a change that never touched them. Pin cadquery-ocp?
+- 2026-10-29 18:14 start B9: started in session B3
