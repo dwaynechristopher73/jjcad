@@ -149,19 +149,39 @@
    "chunk": "phase-2-chunk-6",
    "title": "The reviewer subagent and the item routine",
    "spec": "docs/specs/phase-2-chunk-6.md#b7",
-   "status": "todo"
-  },
-  {
-   "id": "B8",
-   "chunk": "phase-2-chunk-6",
-   "title": "The item list, the progress log, the decision queue and the SPEC",
-   "spec": "docs/specs/phase-2-chunk-6.md#b8",
    "status": "in-progress",
    "sessions": [
     "B"
    ],
    "started": "2026-10-29",
    "blocked_by": null
+  },
+  {
+   "id": "B8",
+   "chunk": "phase-2-chunk-6",
+   "title": "The item list, the progress log, the decision queue and the SPEC",
+   "spec": "docs/specs/phase-2-chunk-6.md#b8",
+   "status": "passed",
+   "sessions": [
+    "B"
+   ],
+   "started": "2026-10-29",
+   "blocked_by": null,
+   "commits": [
+    "971071e"
+   ],
+   "gate": {
+    "tree": "cbfc477c76f7d12aa5946ca4b54ecd385c6d87f9",
+    "full": {
+     "count": 1589,
+     "seconds": 424.06,
+     "head": "971071e",
+     "date": "2026-10-29T09:40:32"
+    }
+   },
+   "reviewer": "not run: B8 was built before the reviewer (B7), in the prompt's order B8, B7, T1, B9, T2",
+   "explore": "not run: not a UI item; T4's kit does not exist yet",
+   "passed": "2026-10-29"
   },
   {
    "id": "T1",
