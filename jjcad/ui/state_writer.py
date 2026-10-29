@@ -1,12 +1,11 @@
 """Test-only: the state dump kept current in the file ``JJCAD_STATE_DUMP`` names (Phase 2 chunk 6 item T1).
 
 Installed at startup as the hands-on probe is (``jjcad/ui/app.py``) and off unless the variable is set; there is no
-on-screen control (decision 108: it is test tooling). Every 100 ms the writer reads a cheap revision key (the
-document's path, modified flag, unit and counts, the undo stack's labels, the mode, both selections, the open
-sketch's solve report, counts, message, running tool and profile count) and, when it changed, writes
+on-screen control (decision 108: it is test tooling). Every 100 ms the writer reads a cheap revision key
+(``jjcad.core.state.revision``: values that change whenever the dump would) and, when it changed, writes
 ``jjcad.api.state_dump`` to the file atomically (a temporary file beside it, then ``os.replace``), as the probe
-writes its own. The key holds values, never ``id()`` of objects, which Python may reuse once an object is freed. It
-writes nothing during a direct drag: the dump waits for the release, so a drag frame never pays for it. The
+writes its own. It writes nothing during a direct drag: the dump waits for the release, so a drag frame never pays
+for it. The
 hands-on scripts read the file through ``tools/handson/state_file.py`` (``App.state()`` and ``App.wait_state()``
 in ``tools/handson/driver.py``).
 """
@@ -21,31 +20,12 @@ from typing import Any
 from PySide6.QtCore import QObject, QTimer
 
 from jjcad.api import state_dump
-from jjcad.core.state import dumps
+from jjcad.core.state import dumps, revision
 
 log = logging.getLogger(__name__)
 
 ENV_VAR = "JJCAD_STATE_DUMP"
 INTERVAL_MS = 100
-
-
-def _report_key(report: Any) -> tuple:
-    return (report.status, report.dof, tuple(report.conflicting), tuple(report.redundant), tuple(report.partially_redundant),
-            tuple(report.degenerate), tuple(sorted(report.constrained.items())), report.probe_complete)
-
-
-def revision(session: Any) -> tuple:
-    """What changes whenever the dump would: cheap to read, compared every interval."""
-    document = session.document
-    editor = session.active_sketch if session.mode == "sketch" else None
-    sketch = None
-    if editor is not None:
-        model = editor.sketch
-        sketch = (editor.name, _report_key(editor.report), len(model.entities), len(model.constraints), len(model.dimensions), editor.message,
-                  editor.tool_id if editor.tool is not None else None, tuple(editor.selection), len(editor.regions))
-    labels, redo_labels = session.undo.labels()
-    return (document.path, session.dirty, document.display_unit, len(document.features), len(document.parameters), tuple(labels),
-            tuple(redo_labels), session.mode, tuple(session.selection), sketch)
 
 
 class StateWriter(QObject):

@@ -15,7 +15,10 @@ The schema, ``jjcad.state/1`` (``tests/unit/test_state_dump.py`` keeps this tabl
 |---|---|
 | ``schema`` | ``"jjcad.state/1"`` |
 | ``app`` | ``version`` (the app's), ``api`` (the plugin API's; empty from the core call) |
-| ``document`` | ``path``, ``modified``, ``display_unit``, ``file_schema``, ``view_only``, ``features`` (each ``name``, ``type``, ``suppressed``), ``parameters`` (each user parameter's ``name``, ``expression``, ``value``, ``unit``, ``comment``), ``model_parameters`` (each ``id``, ``name``, ``expression``, ``value``, ``unit``, ``driven``, ``feature``, ``comment``) |
+| ``document`` | ``path``, ``modified``, ``display_unit``, ``file_schema``, ``view_only``, ``features``, ``parameters`` (the user parameters), ``model_parameters`` (the sketch dimensions ``d1``...) |
+| ``document.features`` | each: ``name``, ``type``, ``suppressed`` |
+| ``document.parameters`` | each: ``name``, ``expression``, ``value``, ``unit``, ``comment`` |
+| ``document.model_parameters`` | each: ``id``, ``name``, ``expression``, ``value``, ``unit``, ``driven``, ``feature``, ``comment`` |
 | ``mode`` | ``"model"`` or ``"sketch"`` |
 | ``selection`` | the 3D selection by stable name (``F:Box1:top``) |
 | ``undo`` | ``depth``, ``redo_depth``, ``labels`` and ``redo_labels`` (oldest first) |
@@ -26,7 +29,10 @@ The schema, ``jjcad.state/1`` (``tests/unit/test_state_dump.py`` keeps this tabl
 | ``sketch.solve`` | ``status``, ``dof``, ``fully_constrained``, ``conflicting``, ``redundant``, ``partially_redundant``, ``degenerate``, ``constrained`` (per entity), ``probe_complete``, ``label`` (the status bar's text) |
 | ``sketch.selection`` | entity IDs, point references (``L1.end``) and constraint IDs |
 | ``sketch.message`` | the sketch's last plain-English message |
-| ``sketch.profiles`` | how many profiles (closed regions) the sketch has |
+| ``sketch.profiles`` | how many profiles (closed regions) the sketch has, shown or not (Show Profile off) |
+
+``revision(session)`` is the cheap key the writer compares every 100 ms: values only (never ``id()`` of objects,
+which Python may reuse once an object is freed), and it changes whenever the dump would.
 """
 
 from __future__ import annotations
@@ -80,7 +86,7 @@ def _sketch(editor: Any) -> dict[str, Any]:
     entities = {e.id: {"type": e.type, "linetype": e.linetype, "points": {role: list(p) for role, p in e.points().items()}, "params": e.to_dict()}
                 for e in sketch.entities.values()}
     constraints = {c.id: {"type": c.type, "refs": list(c.refs), "params": dict(c.params)} for c in sketch.constraints.values()}
-    dimensions = {d.id: {"type": d.type, "refs": list(d.refs), "value": d.value, "expression": d.expr or repr(float(d.value)), "driven": d.driven,
+    dimensions = {d.id: {"type": d.type, "refs": list(d.refs), "value": d.value, "expression": d.expr or repr(_plain(float(d.value))), "driven": d.driven,
                          "name": d.name, "unit": d.unit, "parameter": d.parameter_name} for d in sketch.dimensions.values()}
     solve = {
         "status": report.status, "dof": report.dof, "fully_constrained": report.fully_constrained,
@@ -90,8 +96,33 @@ def _sketch(editor: Any) -> dict[str, Any]:
     return {
         "name": editor.name, "plane": dict(sketch.plane), "tool": (editor.tool_id or None) if editor.tool is not None else None,
         "entities": entities, "constraints": constraints, "dimensions": dimensions, "solve": solve, "selection": list(editor.selection),
-        "message": editor.message, "profiles": len(editor.regions),
+        "message": editor.message, "profiles": len(_regions(editor)),
     }
+
+
+def _regions(editor: Any) -> list:
+    """The sketch's profiles from its regenerated result, which the editor's own list is not while Show Profile is off."""
+    result = editor.session.document.sketches.get(editor.name)
+    return list(result.regions) if result is not None else list(editor.regions)
+
+
+def _report_key(report: Any) -> tuple:
+    return (report.status, report.dof, tuple(report.conflicting), tuple(report.redundant), tuple(report.partially_redundant),
+            tuple(report.degenerate), tuple(sorted(report.constrained.items())), report.probe_complete)
+
+
+def revision(session: Any) -> tuple:
+    """What changes whenever the dump would: cheap to read, compared by the writer every interval."""
+    document = session.document
+    editor = session.active_sketch if session.mode == "sketch" else None
+    sketch = None
+    if editor is not None:
+        model = editor.sketch
+        sketch = (editor.name, _report_key(editor.report), len(model.entities), len(model.constraints), len(model.dimensions), editor.message,
+                  editor.tool_id if editor.tool is not None else None, tuple(editor.selection), len(_regions(editor)))
+    labels, redo_labels = session.undo.labels()
+    return (document.path, document.view_only, document.source, session.dirty, document.display_unit, len(document.features),
+            len(document.parameters), tuple(labels), tuple(redo_labels), session.mode, tuple(session.selection), sketch)
 
 
 def state_dump(session: Any, api_version: str = "") -> dict[str, Any]:

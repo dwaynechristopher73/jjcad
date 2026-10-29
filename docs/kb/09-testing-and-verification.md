@@ -178,7 +178,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_sample.py` | 3 | The sample part behind ``python -m jjcad --sample``. |
 | `tests/unit/test_selection.py` | 3 | Selection helpers (no Qt): kinds, descriptions, filters. |
 | `tests/unit/test_session.py` | 7 | Session: UI-invoked commands, undo events, document lifecycle. |
-| `tests/unit/test_state_dump.py` | 7 | The state dump (Phase 2 chunk 6 item T1, ``docs/specs/phase-2-chunk-6.md``): ``jjcad.core.state.state_dump``, headless; and the hands-on scripts' reader of its file (``tools/handson/state_file.py``). |
+| `tests/unit/test_state_dump.py` | 11 | The state dump (Phase 2 chunk 6 item T1, ``docs/specs/phase-2-chunk-6.md``): ``jjcad.core.state.state_dump``, headless; and the hands-on scripts' reader of its file (``tools/handson/state_file.py``). |
 | `tests/unit/test_step.py` | 17 | STEP import through the worker process (headless). |
 | `tests/unit/test_thumbnail.py` | 3 | Thumbnail plumbing without a viewer: the placeholder is written, a given PNG is stored as is, and ``read_thumbnail`` gets it back. |
 | `tests/unit/test_tiers.py` | 2 | The suite's two tiers stay split by folder (chunk 6 item B1): the headless folders (``tests/unit``, ``tests/golden``, ``tests/regen``) need no display, and every test under ``tests/ui`` carries the ``ui`` marker. |
@@ -187,7 +187,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 3 | ``tools/verify_report.py`` (chunk 6 item B6), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. |
 
-985 test functions in 155 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+989 test functions in 155 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->
