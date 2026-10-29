@@ -329,3 +329,11 @@ First, in a new terminal: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy B
 17. The names T3 adds, fixed from its spike's table; and the headless job gaining Mesa if its first run needs OpenGL.
 
 **Confirm rows:** none.
+
+## 7. Additions by decisions 108 to 111
+
+Recorded by harness build session A on 2026-10-29 (`docs/status/phase-2-chunk-6-decisions.md`, "Decisions 105 to 111"); the sections above are unchanged.
+
+- **The method items B5 to B11 and T2's offscreen measurement** are specified in `docs/research/build-method.md`, section 5 (decision 109): B5 the desktop lock and the run lock, B6 the report verifier, the prompt linter and the commit hook, B7 the reviewer subagent and the item routine, B8 the item list, the progress log, the decision queue and the SPEC, B9 the static checks, B10 the property tests and the nightly runs, B11 the side stream; T2's spike also measures the offscreen route on about 20 window tests.
+- **Every hook runs in exec form with `"onFailure": "block"`** (decision 108's correction to B2 and to open point 16): `command` is the `.venv`'s `python.exe` and `args` the script, so no shell (Git Bash or PowerShell) is involved, and section 2's shell-form example under B2 and its `"shell": "powershell"` fallback no longer apply; how `command` names the interpreter (an absolute path, or `${CLAUDE_PROJECT_DIR}`) is proved by the live test.
+- **The session split** of section 3 (open point 8) is replaced by decision 111: A (B1, B2, B5, B3, B6), B (B7, B8, T1, T2, B9), C (T3, T4, T5, B10, B11), each closing with the `full` gate, its runs green and the verifier's pass.
