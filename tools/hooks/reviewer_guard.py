@@ -1,20 +1,24 @@
 """PreToolUse hook of the reviewer subagent (``.claude/agents/reviewer.md``, chunk 6 item B7): its shell runs git read
 commands only.
 
-The reviewer reads (Read, Grep, Glob) and may run one git command at a time that only reads the repository: ``diff``,
-``show``, ``log``, ``status``, ``grep``, ``ls-files``, ``ls-tree``, ``rev-parse``, ``cat-file``, ``blame``,
-``merge-base``, ``describe``, ``shortlog``, after the global options ``--no-pager``, ``-P`` or ``--no-optional-locks``
-alone (``status`` only with ``--no-optional-locks``, so it never locks the index the builder may be using).
+The reviewer reads (Read, Grep, Glob) and may run one git command at a time through PowerShell that only reads the
+repository: ``diff``, ``show``, ``log``, ``status``, ``grep``, ``ls-files``, ``ls-tree``, ``rev-parse``, ``cat-file``,
+``blame``, ``merge-base``, ``describe``, ``shortlog``, after the global options ``--no-pager``, ``-P`` or
+``--no-optional-locks`` alone (``status`` only with ``--no-optional-locks``, so it never locks the index the builder
+may be using; ``diff``, ``log`` and ``show`` only with ``--no-textconv``, so no text converter runs: Git for Windows
+maps ``*.pdf`` and ``*.docx`` to its ``astextplain`` script by default).
 
-Its words are plain: letters, digits, spaces and ``._/:=^~+%-`` only. No quote, backslash or comma, because bash and
-PowerShell 5.1 rewrite words holding them (bash joins ``"--"output`` and reads ``\\--output`` as ``--output``;
-PowerShell splits ``'HEAD'--output`` into two arguments and passes ``,--output`` as ``--output``), and none of the
-characters that chain, pipe, redirect, substitute, glob or start a sub-expression. With only these characters neither
-shell rewrites a word, so the words split at spaces are the arguments git receives, and they are checked as they are
-(the three earlier forms of this guard tried to predict each shell's rewriting and were beaten each time: the reviews
-of B7, ``docs/status/phase-2-chunk-6.md``). Anything else through Bash or PowerShell is blocked with one sentence
-(exit 2, the sentence on stderr): another program; a git command that writes (``commit``, ``checkout``, ``push`` ...)
-or another global option; an option that writes a file or runs a program, that is a long option any of ``--output``,
+PowerShell only, not Bash: Git Bash rewrites words before git sees them (MSYS2's path conversion turns ``-n/o`` into
+``-nO:/``, which makes ``git grep`` run a program; ``~`` becomes the home folder), and the four reviews of this guard
+that tried to predict a shell's rewriting each found another (``docs/status/phase-2-chunk-6.md``). Its words are
+plain: letters, digits, spaces and ``._/:=^~+%-`` only, with no quote, backslash or comma, because PowerShell 5.1
+rewrites words holding them (``'HEAD'--output`` splits into two arguments, ``,--output`` passes as ``--output``), and
+none of the characters that chain, pipe, redirect, substitute, glob or start a sub-expression. PowerShell then passes
+the words split at spaces to git as they are, but for one split that cannot make an option: a single-dash word with a
+dot is split at its first dot (``-a.b`` reaches git as ``-a`` and ``.b``), whose first piece is a prefix of the word
+and whose second starts with a dot. Anything else is blocked with one sentence (exit 2, the sentence on stderr): the
+Bash tool or any other; another program; a git command that writes (``commit``, ``checkout``, ``push`` ...) or another
+global option; an option that writes a file or runs a program, that is a long option any of ``--output``,
 ``--open-files-in-pager``, ``--ext-diff``, ``--textconv``, ``--exec``, ``--filters`` or ``--show-signature`` starts
 with (git takes a unique prefix; ``--text`` itself is an option of ``diff``, ``log``, ``show`` and ``grep``, while
 ``cat-file`` reads it as ``--textconv``), a short-option bundle holding ``O`` (``-nOcalc`` is ``-n -O calc``),
@@ -33,6 +37,7 @@ import sys
 
 READ_COMMANDS = {"diff", "show", "log", "status", "grep", "ls-files", "ls-tree", "rev-parse", "cat-file", "blame", "merge-base", "describe", "shortlog"}
 TEXT_COMMANDS = {"diff", "log", "show", "grep"}  # the read commands with a --text option of their own
+TEXTCONV_COMMANDS = {"diff", "log", "show"}  # the read commands that run text converters unless told not to
 GLOBAL_OPTIONS = ("--no-pager", "-P", "--no-optional-locks")
 WRITING_OPTIONS = ("output", "open-files-in-pager", "ext-diff", "textconv", "exec", "filters", "show-signature")
 _PLAIN = re.compile(r"^[A-Za-z0-9 ._/:=^~+%-]+$")
@@ -56,6 +61,8 @@ def decide(payload: dict) -> str | None:
     command = ((payload.get("tool_input") or {}).get("command") or "").strip()
     if not command:
         return None
+    if payload.get("tool_name") != "PowerShell":
+        return f"The reviewer runs git through PowerShell only: {payload.get('tool_name')!r} rewrites words before git sees them."
     if not _PLAIN.match(command):
         return ("The reviewer runs one git read command at a time, its words plain (letters, digits, spaces and ._/:=^~+%- only): "
                 "no quote, backslash, comma, chaining, pipe, redirection, variable, substitution, sub-expression or glob.")
@@ -74,6 +81,8 @@ def decide(payload: dict) -> str | None:
     for word in rest[1:]:
         if writing_option(word, rest[0]):
             return f"The reviewer only reads: {word} writes a file or runs a program."
+    if rest[0] in TEXTCONV_COMMANDS and "--no-textconv" not in rest[1:]:
+        return f"The reviewer runs git {rest[0]} with --no-textconv, so no text converter runs."
     return None
 
 

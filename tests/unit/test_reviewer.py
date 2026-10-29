@@ -38,18 +38,18 @@ WRITES = "writes a file or runs a program"
 
 
 @pytest.mark.parametrize("command", [
-    "git diff 3a18e08..HEAD -- tools",
-    "git show --stat fb87a44",
-    "git log -5 --oneline",
-    "git --no-pager log -3 -- jjcad/ui/theme.py",
+    "git diff --no-textconv 3a18e08..HEAD -- tools",
+    "git show --no-textconv --stat fb87a44",
+    "git log --no-textconv -5 --oneline",
+    "git --no-pager log --no-textconv -3 -- jjcad/ui/theme.py",
     "git grep -n selector_pressed -- jjcad",
     "git blame tools/gate.py",
     "git cat-file -p HEAD:tools/gate.py",
     "git --no-optional-locks status --short",
-    "git log --format=%h_%s -3 --no-ext-diff",
+    "git log --no-textconv --format=%h_%s -3 --no-ext-diff",
     "git diff --no-textconv HEAD~1 -- tools/hooks",
-    "git diff --text HEAD~1",
-    "git --no-optional-locks diff 9d2ea7c 009bf39 -- . :^docs/kb",
+    "git diff --no-textconv --text HEAD~1 HEAD",
+    "git --no-optional-locks diff --no-textconv 9d2ea7c 009bf39 -- . :^docs/kb",
 ])
 def test_a_git_read_command_goes_through(command):
     assert decide(command) is None
@@ -76,8 +76,13 @@ def test_a_git_read_command_goes_through(command):
     ("git cat-file --filters HEAD:x", "--filters " + WRITES),
     ("git log --exec=x", "--exec=x " + WRITES),
     ("git log --show-signature -1", "--show-signature " + WRITES),
-    ("git log --format=%GS -3", "--format=%GS " + WRITES),
-    ("git log --format=%+GS -3", "--format=%+GS " + WRITES),
+    ("git log --no-textconv --format=%GS -3", "--format=%GS " + WRITES),
+    ("git log --no-textconv --format=%+GS -3", "--format=%+GS " + WRITES),
+    ("git log --no-textconv --format=%-GS -3", "--format=%-GS " + WRITES),
+    # the fifth review: no text converter runs
+    ("git diff 3a18e08..HEAD -- tools", "git diff with --no-textconv"),
+    ("git log -5 --oneline", "git log with --no-textconv"),
+    ("git show fb87a44", "git show with --no-textconv"),
     ("git diff HEAD --% --output=x.diff", "--% " + WRITES),
     # chaining, redirection, substitution, sub-expressions and globs
     ("git diff > out.diff", CHAIN),
@@ -114,16 +119,23 @@ def test_anything_else_is_blocked_with_one_sentence(command, words):
     assert message is not None and words in message, message
 
 
+def test_git_through_bash_is_blocked_whatever_its_words():
+    """Git Bash rewrites words before git sees them (the fifth review: -n/o reaches git as -nO:/)."""
+    message = guard.decide({"tool_name": "Bash", "tool_input": {"command": "git grep -n/o selector"}})
+    assert message is not None and "through PowerShell only" in message, message
+    assert guard.decide({"tool_name": "Bash", "tool_input": {"command": "git log --no-textconv -1"}}) is not None
+
+
 def test_the_hook_blocks_with_exit_2_and_its_sentence_on_stderr():
     def run(text):
         return subprocess.run([sys.executable, str(ROOT / "tools" / "hooks" / "reviewer_guard.py")], input=text, capture_output=True, text=True)
 
     def payload(command):
-        return json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+        return json.dumps({"tool_name": "PowerShell", "tool_input": {"command": command}})
 
     blocked = run(payload("git push origin HEAD"))
     assert blocked.returncode == 2 and "git push is not one of the read commands" in blocked.stderr
-    allowed = run(payload("git log -1"))
+    allowed = run(payload("git log --no-textconv -1"))
     assert allowed.returncode == 0 and allowed.stderr == ""
     unreadable = run("{not json")
     assert unreadable.returncode == 2 and "could not read the command" in unreadable.stderr
@@ -139,7 +151,7 @@ def test_the_reviewer_reads_only_and_its_shell_goes_through_the_guard():
     head = frontmatter(AGENT)
     assert re.search(r"^name: reviewer$", head, re.M) and re.search(r"^model: opus$", head, re.M)
     tools = {t.strip() for t in re.search(r"^tools: (.*)$", head, re.M).group(1).split(",")}
-    assert tools == {"Read", "Grep", "Glob", "Bash", "PowerShell"}, tools
+    assert tools == {"Read", "Grep", "Glob", "PowerShell"}, tools
     hook = "\n".join([
         "hooks:",
         "  PreToolUse:",
