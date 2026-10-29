@@ -149,6 +149,7 @@ Every archived known-issues section keeps its bullets as written. Here are the o
   - Chunk 2 known issues (2026-10-18): 7 of 9 bullets; [phase-2-chunk-2.md](docs/status/phase-2-chunk-2.md#chunk-2-known-issues).
   - Chunk 3 known issues (2026-10-18): 18 of 19 bullets; [phase-2-chunk-3.md](docs/status/phase-2-chunk-3.md#chunk-3-known-issues).
   - Chunk 4 known issues (session 1, 2026-10-19 to 2026-10-23): 7 of 14 bullets, and 3 more say done in part while naming something still not built; [phase-2-chunk-4.md](docs/status/phase-2-chunk-4.md#chunk-4-known-issues-session-1).
+- **Chunk 5's mirror selector test has two weak points** (the reviewer's proof of B7, harness session B, 2026-10-29; decision 119): `tests/ui/sketch/test_sketch_chunk5_mirror.py::test_the_active_selector_is_drawn_pressed_with_the_accent_and_the_other_is_not` (`fb87a44`) never checks the white label, and an over-broad `except` could let its second check pass unmeasured. Fixed in chunk 6b's polish as a test-only change.
 - **Closed entries moved at chunk 5's merge** (2026-10-28, decision 76), each title kept: [known-issues-closed.md](docs/status/known-issues-closed.md) and the chunk 5 build archive (Symmetric on two half-turn arcs).
 
 ## Records since the chunk 4 close-out
@@ -164,12 +165,13 @@ Every run of a completed phase or chunk is in its archive with its attempt and c
 - Chunk 5 session 8c to the merge session's setup (2026-10-27 to 2026-10-28): runs 325 to 352 and the traced local runs are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "Moved at the merge (2026-10-28): the runs of chunk 5 from session 8c to the merge session".
 - Run 353 and runs 354 to 357: moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) on 2026-10-29 (harness session A).
 - Chunk 6 session 0's runs 358 and 359, runs 360 and 361 and harness session A's setup run: moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) (2026-10-29); session A's runs are in its hand-off below.
-- Harness session B's setup (2026-10-29): runs 368 (40867493870, `9c33140`) and 369 (40870401206, `3a18e08`) read again with `tools/run_count.py`, each completed, success, attempt 1, 1576 passed, artifacts `headless-output-windows` and `screenshots-windows` only; run 369's figures are in the hand-off table below.
-- Harness session B's traced setup gate (`python tools/gate.py full` at `3a18e08`, 2026-10-29): 1576 passed in 422.65 s, no skip, no trace written, the real pointer at (1149, 585) before and after.
+- Harness session B's setup runs 368 and 369 and its traced setup gate: moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) (2026-10-29, harness session B2).
+- Harness session B2's setup (2026-10-29): runs 377 (40895671673, `a945bf6`) and 378 (40899014585, `3cc1945`) read again with `tools/run_count.py`, each completed, success, attempt 1, 1659 passed, artifacts `headless-output-windows` and `screenshots-windows` only; run 378's figures are in session B's hand-off table below.
+- Harness session B2's traced setup gate (`python tools/gate.py full` at `3cc1945`, 2026-10-29): 1659 passed in 424.27 s, no skip, no trace written, the real pointer at (1149, 585) before and after.
 
 ## Chunk 6 harness session B hand-off (2026-10-29)
 
-Session B (decision 111: B7, B8, T1, T2, B9) recorded decisions 112 to 115 (step 0), built B8 and B7, and handed off at that item boundary for context: B7's guard took six review rounds, each a fresh-context agent with the reviewer's instructions (S20), the first five each finding a way a shell rewrites a word around the guard ([the chunk 6 build archive](docs/status/phase-2-chunk-6.md), "The six reviews of B7"). T1, B9 and T2 move to session B2 (`docs/research/next-session-prompt.md`), before session C; T1's unreviewed drafts are in the git-ignored `.gate\drafts\t1\`. Settled entries S16 to S23 in [phase-2-chunk-6-decisions.md](docs/status/phase-2-chunk-6-decisions.md). Every gate run was traced: no trace written, the real pointer at (1149, 585) before and after. Still open: the reviewer's live load (S20), proved by session B2's step 0; the sixth review's two minors, answered (S22). The proof of B7 (fb87a44's diff without its theme.py hunk): 2 blockers, the first naming the missing `QPushButton:checked` rule.
+Session B built B8 and B7 and handed off at that item boundary for context; its narrative moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) by harness session B2 (2026-10-29, for size).
 
 | Item | Commit | Local gate | Actions run |
 |---|---|---|---|
@@ -181,8 +183,10 @@ Session B (decision 111: B7, B8, T1, T2, B9) recorded decisions 112 to 115 (step
 | B7, review 3's findings | `e02fb47` | quick: 90 passed in 19.92 s; full: 1651 passed in 424.98 s | 375 (40890465201), attempt 1, green, 1651 passed (headless 1250 in 150.19 s, ui 401 in 1016.77 s) |
 | B7, review 4's findings | `5525f56` | quick: 93 passed in 19.78 s; full: 1654 passed in 424.77 s | 376 (40892940364), attempt 1, green, 1654 passed (headless 1253 in 193.89 s, ui 401 in 1026.75 s) |
 | B7, review 5's findings | `a945bf6` | quick: 98 passed in 19.84 s; full: 1659 passed in 424.42 s | 377 (40895671673), attempt 1, green, 1659 passed (headless 1258 in 189.18 s, ui 401 in 1023.96 s) |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `3cc1945` | full on its tree (the report) | 378 (40899014585), attempt 1, green, 1659 passed (headless 1258 in 182.17 s, ui 401 in 1074.08 s) |
+
+- **The reviewer's live proof (S20), session B2's step 0:** not proved live. This session opened on 2026-10-28 at `14c3fc2`, before `.claude/settings.json` (`dff0752`) and `.claude/agents/reviewer.md` (`9d2ea7c`) existed, so the Agent tool answered "Agent type 'reviewer' not found" (the hooks are live: the commit guard refused a step 0 commit command); Dwayne: "Keep going here" (S24). The guard run by hand on the reviewer's `git push --dry-run` exits 2: "The reviewer only reads: git push is not one of the read commands (blame, cat-file, describe, diff, grep, log, ls-files, ls-tree, merge-base, rev-parse, shortlog, show, status)." The live load is session C's step 0.
 
 ## Next step
 
-Chunk 6 is on `phase-2-chunk-6`. Harness sessions A and B built B1, B5, B2, B3, B6, B8 and B7 (the hand-off above; session A's in [the chunk 6 build archive](docs/status/phase-2-chunk-6.md)). **Next:** harness session B2 (T1, B9, T2, session B's remaining items) from `docs/research/next-session-prompt.md`, checked by `tools/lint_prompt.py` and the planner chat; then session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.
+Chunk 6 is on `phase-2-chunk-6`. Harness sessions A and B built B1, B5, B2, B3, B6, B8 and B7 (session B's hand-off above; session A's in [the chunk 6 build archive](docs/status/phase-2-chunk-6.md)); Dwayne decided session B's open points as decisions 116 to 119. **Now:** harness session B2 (T1, B9, T2, decision 116) is running from the planner chat's prompt (Project doc `jjcad/docs/research/session-6b2-prompt.md`); then session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.

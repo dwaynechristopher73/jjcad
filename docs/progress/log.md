@@ -25,3 +25,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-29 10:51 gate quick: passed, 98 passed in 19.84 s, 0.4 min (run 20261029-105106942040-18796)
 - 2026-10-29 10:59 gate full: passed, 1659 passed in 424.42 s, 7.6 min (run 20261029-105916445588-36172)
 - 2026-10-29 11:06 pass B7: 9d2ea7c, 009bf39, 6a96166, e02fb47, 5525f56, a945bf6; full 1659 passed in 424.42 s at a945bf6; reviewer: six rounds by a stand-in with the reviewer's instructions (S20): rounds 1 to 5 found 2, 2, 1, 1 and 1 blockers in the guard, each fixed (009bf39, 6a96166, e02fb47, 5525f56, a945bf6); round 6 VERDICT PASS with two minors answered, not fixed: --no-textconv not positional and blame not covered (only Git for Windows' read-only astextplain could run), describe --dirty and --remerge-diff write git-internal state
+- 2026-10-29 11:11 gate quick: passed, 10 passed in 6.89 s, 0.2 min (run 20261029-111103059159-17684)
+- 2026-10-29 11:19 gate full: passed, 1659 passed in 424.67 s, 7.6 min (run 20261029-111909122628-35980)
+- 2026-10-29 11:57 gate full: passed, 1659 passed in 424.27 s, 7.6 min (run 20261029-115754905058-37952)
