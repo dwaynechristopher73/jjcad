@@ -41,6 +41,9 @@ def decide(command: str):
     "git blame -L 1,20 tools/gate.py",
     "git cat-file -p HEAD:tools/gate.py",
     "git status --short",
+    'git grep -n "selector pressed" -- "*.py"',
+    "git log --format=%h_%s -3 --no-ext-diff",
+    "git diff --no-textconv HEAD~1 -- tools/hooks",
 ])
 def test_a_git_read_command_goes_through(command):
     assert decide(command) is None
@@ -60,6 +63,25 @@ def test_a_git_read_command_goes_through(command):
     ("git diff HEAD --output=x.diff", "--output=x.diff writes a file or runs a program"),
     ("git diff --ext-diff HEAD", "--ext-diff writes a file or runs a program"),
     ("git grep -Onotepad selector", "-Onotepad writes a file or runs a program"),
+    # the review of B7 (findings 1 to 3): PowerShell sub-expressions, quotes inside an option, bundles and prefixes
+    ("git log (Remove-Item tools/gate.py)", "no chaining, pipe, redirection"),
+    ("git log @(Remove-Item x)", "no chaining, pipe, redirection"),
+    ("git log && git push", "no chaining, pipe, redirection"),
+    ("git log\ngit push", "no chaining, pipe, redirection"),
+    ("git log `whoami`", "no chaining, pipe, redirection"),
+    ("git log ${x}", "no chaining, pipe, redirection"),
+    ("git log < x", "no chaining, pipe, redirection"),
+    ("git diff HEAD --out''put=x.diff", "--out''put=x.diff writes a file or runs a program"),
+    ("git diff HEAD '--out'put=x.diff", "writes a file or runs a program"),
+    ("git diff HEAD --output x.diff", "--output writes a file or runs a program"),
+    ("git grep -nOcalc foo", "-nOcalc writes a file or runs a program"),
+    ("git grep --op=calc foo", "--op=calc writes a file or runs a program"),
+    ("git grep --open-files=calc foo", "--open-files=calc writes a file or runs a program"),
+    ("git grep --open-files-in-pager=vim foo", "writes a file or runs a program"),
+    ("git show --textconv HEAD", "--textconv writes a file or runs a program"),
+    ("git log --exec=x", "--exec=x writes a file or runs a program"),
+    ("git -c core.pager=x log", "git -c is not one of the read commands"),
+    ('git log "unclosed', "could not be read as one git command"),
 ])
 def test_anything_else_is_blocked_with_one_sentence(command, words):
     message = decide(command)
@@ -67,14 +89,18 @@ def test_anything_else_is_blocked_with_one_sentence(command, words):
 
 
 def test_the_hook_blocks_with_exit_2_and_its_sentence_on_stderr():
-    def run(command):
-        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
-        return subprocess.run([sys.executable, str(ROOT / "tools" / "hooks" / "reviewer_guard.py")], input=payload, capture_output=True, text=True)
+    def run(text):
+        return subprocess.run([sys.executable, str(ROOT / "tools" / "hooks" / "reviewer_guard.py")], input=text, capture_output=True, text=True)
 
-    blocked = run("git push origin HEAD")
+    def payload(command):
+        return json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+
+    blocked = run(payload("git push origin HEAD"))
     assert blocked.returncode == 2 and "git push is not one of the read commands" in blocked.stderr
-    allowed = run("git log -1")
+    allowed = run(payload("git log -1"))
     assert allowed.returncode == 0 and allowed.stderr == ""
+    unreadable = run("{not json")
+    assert unreadable.returncode == 2 and "could not read the command" in unreadable.stderr
 
 
 def frontmatter(path: Path) -> str:
@@ -88,8 +114,18 @@ def test_the_reviewer_reads_only_and_its_shell_goes_through_the_guard():
     assert re.search(r"^name: reviewer$", head, re.M) and re.search(r"^model: opus$", head, re.M)
     tools = {t.strip() for t in re.search(r"^tools: (.*)$", head, re.M).group(1).split(",")}
     assert tools == {"Read", "Grep", "Glob", "Bash", "PowerShell"}, tools
-    hook = re.search(r'matcher: "Bash\|PowerShell".*?command: "\$\{CLAUDE_PROJECT_DIR\}/\.venv/Scripts/python\.exe"\s+args: \["\$\{CLAUDE_PROJECT_DIR\}/tools/hooks/reviewer_guard\.py"\].*?onFailure: block', head, re.S)
-    assert hook, "the reviewer's Bash and PowerShell are not routed through reviewer_guard.py in exec form"
+    hook = "\n".join([
+        "hooks:",
+        "  PreToolUse:",
+        '    - matcher: "Bash|PowerShell"',
+        "      hooks:",
+        "        - type: command",
+        '          command: "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe"',
+        '          args: ["${CLAUDE_PROJECT_DIR}/tools/hooks/reviewer_guard.py"]',
+        "          timeout: 30",
+        "          onFailure: block",
+    ])
+    assert hook in head.replace("\r\n", "\n"), "the reviewer's Bash and PowerShell are not routed through reviewer_guard.py before they run, in exec form"
     body = AGENT.read_text(encoding="utf-8")
     for words in ("SPEC", "Fusion-first", "toothless", "Skip style", "VERDICT: PASS"):
         assert words in body, words

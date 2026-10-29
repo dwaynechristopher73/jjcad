@@ -4,9 +4,19 @@ commands only.
 The reviewer reads (Read, Grep, Glob) and may run one git command at a time that only reads the repository: ``diff``,
 ``show``, ``log``, ``status``, ``grep``, ``ls-files``, ``ls-tree``, ``rev-parse``, ``cat-file``, ``blame``,
 ``merge-base``, ``describe``, ``shortlog``. Anything else through Bash or PowerShell is blocked with one sentence (exit
-2, the sentence on stderr): another program, a git command that writes (``commit``, ``checkout``, ``push`` ...), an
-option that writes a file or runs one (``--output``, ``--ext-diff``, ``-O``), and any chaining, pipe, redirection or
-substitution. The hook runs in exec form, ``.venv``'s python on this script, from the subagent's frontmatter.
+2, the sentence on stderr):
+
+- a character outside letters, digits, spaces, plain quotes and ``._/\\:=,^~+%*?[]-``: so no chaining, pipe,
+  redirection, variable, substitution or PowerShell sub-expression (``;``, ``&``, ``|``, ``<``, ``>``, ``$``, a
+  backtick, ``(``, ``)``, ``@``, ``{``, ``}``, a newline);
+- another program, or a git command that writes (``commit``, ``checkout``, ``push`` ...) or a global option before it;
+- an option that writes a file or runs a program, read with its quotes taken out (a shell joins ``--out''put`` into
+  ``--output``): a long option any of ``--output``, ``--open-files-in-pager``, ``--ext-diff``, ``--textconv`` or
+  ``--exec`` starts with (git takes a unique prefix), and a short-option bundle holding ``O`` (``-nOcalc`` is
+  ``-n -O calc``);
+- a command that cannot be read as words (an unclosed quote), and any fault of this script.
+
+The hook runs in exec form, ``.venv``'s python on this script, from the subagent's frontmatter.
 """
 
 from __future__ import annotations
@@ -17,8 +27,17 @@ import shlex
 import sys
 
 READ_COMMANDS = {"diff", "show", "log", "status", "grep", "ls-files", "ls-tree", "rev-parse", "cat-file", "blame", "merge-base", "describe", "shortlog"}
-_SHELL = re.compile(r"[;&|<>`\r\n]|\$\(|\$\{|\$[A-Za-z_]")
-_WRITING_OPTION = re.compile(r"^(--output(=.*)?|--ext-diff|--textconv|-O.*|--open-files-in-pager(=.*)?|--exec(=.*)?)$")
+WRITING_OPTIONS = ("output", "open-files-in-pager", "ext-diff", "textconv", "exec")
+_ALLOWED = re.compile(r"^[A-Za-z0-9 ._/\\:=,^~+%*?\[\]'\"-]+$")
+
+
+def writing_option(word: str) -> bool:
+    """Whether a word, its quotes taken out, is an option that writes a file or runs a program."""
+    word = word.replace("'", "").replace('"', "")
+    if word.startswith("--"):
+        name = word[2:].split("=", 1)[0]
+        return bool(name) and any(blocked.startswith(name) for blocked in WRITING_OPTIONS)
+    return word.startswith("-") and "O" in word[1:]
 
 
 def decide(payload: dict) -> str | None:
@@ -26,8 +45,8 @@ def decide(payload: dict) -> str | None:
     command = ((payload.get("tool_input") or {}).get("command") or "").strip()
     if not command:
         return None
-    if _SHELL.search(command):
-        return "The reviewer runs one git read command at a time: no chaining, pipe, redirection, variable or substitution."
+    if not _ALLOWED.match(command):
+        return "The reviewer runs one git read command at a time: no chaining, pipe, redirection, variable, substitution or sub-expression."
     try:
         words = shlex.split(command, posix=False)
     except ValueError:
@@ -40,7 +59,7 @@ def decide(payload: dict) -> str | None:
     if not rest or rest[0] not in READ_COMMANDS:
         return f"The reviewer only reads: git {rest[0] if rest else ''} is not one of the read commands ({', '.join(sorted(READ_COMMANDS))})."
     for word in rest[1:]:
-        if _WRITING_OPTION.match(word.strip("'\"")):
+        if writing_option(word):
             return f"The reviewer only reads: {word} writes a file or runs a program."
     return None
 

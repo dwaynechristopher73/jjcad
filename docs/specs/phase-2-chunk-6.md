@@ -169,6 +169,7 @@ Every figure file the runs keep today stays kept: session A lists the files in t
 - Proof in the build session: the reviewer given a chunk 5 fix commit's diff with the fix stubbed out (for example `fb87a44`, decision 72) flags the missing behaviour; its output in the report.
 
 - Session: harness B. Source: build-method.md, section 5, B7.
+- Settled in the build session (decision 101): S19 to S21 in phase-2-chunk-6-decisions.md.
 
 <a id="b8"></a>
 
@@ -183,6 +184,7 @@ Every figure file the runs keep today stays kept: session A lists the files in t
 
 - Session: harness B. Source: build-method.md, section 5, B8.
 - Amended by decision 113. `gate.py quick` keeps the file-to-test map (S1) although a product-code change reaches most of the suite. The progress log records every gate run's level and minutes; if `quick` averages over 5 minutes during chunk 6's DXF and SVG work, the planner chat reopens test selection (for example testmon with the timing tests run outside it).
+- Settled in the build session (decision 101): S16 to S18 in phase-2-chunk-6-decisions.md.
 
 <a id="t1"></a>
 
