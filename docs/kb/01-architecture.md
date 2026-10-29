@@ -81,7 +81,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/sketch/splines.py` | 229 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
 | `jjcad/core/sketch/transform.py` | 127 | Copies and moves of sketch entities by a similarity map (Phase 2 chunk 5 items 6 to 8: Mirror, the patterns and Scale; reference 6.6, 7; no Qt). |
 | `jjcad/core/sketch/value_boxes.py` | 195 | ``ToolValueBoxes`` (API 1.8, Phase 2 chunk 3 item 9): the on-canvas value boxes a create tool shows while placing geometry (reference section 4, 14.4; U9, U10). No Qt: this is the state the tool reads and the host's widgets mirror. |
-| `jjcad/core/state.py` | 148 | The state dump: what the app holds, as one versioned JSON document (Phase 2 chunk 6 item T1). |
+| `jjcad/core/state.py` | 150 | The state dump: what the app holds, as one versioned JSON document (Phase 2 chunk 6 item T1). |
 | `jjcad/core/thumbnail.py` | 44 | Thumbnail helpers. |
 | `jjcad/core/units.py` | 83 | Length units. |
 | `jjcad/kernel/__init__.py` | 1 | jjcad.kernel |
@@ -159,7 +159,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-128 modules, 36827 lines.
+128 modules, 36829 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
