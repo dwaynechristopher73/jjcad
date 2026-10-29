@@ -173,3 +173,13 @@ def test_a_level_holds_the_run_lock_and_full_the_desktop_lock_while_the_suite_ru
     assert seen == [("full", os.getpid(), True), ("quick", os.getpid(), False)], seen
     assert desktop.purposes == ["gate.py full"]
     assert not (repo / ".gate" / "run.lock").exists(), "the run lock was left behind"
+
+
+def test_pytests_summary_is_read_with_or_without_its_borders_and_a_skip_fails_the_level():
+    bordered = gate.outcome_of("tests/unit/test_a.py ..\n==================== 1543 passed in 414.02s (0:06:54) ====================\n", 0, 9.0)
+    assert bordered.ok and bordered.counts == {"passed": 1543} and bordered.seconds == 414.02
+    quiet = gate.outcome_of("..........\n81 passed in 27.38s\n", 0, 28.7)
+    assert quiet.ok and quiet.counts == {"passed": 81} and quiet.seconds == 27.38, quiet
+    skipped = gate.outcome_of("..s.\n3 passed, 1 skipped in 2.10s\n", 0, 2.5)
+    assert not skipped.ok and skipped.counts == {"passed": 3, "skipped": 1}, skipped
+    assert not gate.outcome_of("no summary here\n", 0, 1.0).ok, "a run with no summary line passed"

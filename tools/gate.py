@@ -43,7 +43,8 @@ SMOKE_FILE = Path("tools") / "gate_smoke.txt"
 TRACE_PLUGIN = Path("tools") / "spikes" / "canvas_grab"
 RANDOM_ORDER = "tests/unit/sketch/test_modify_random_order.py"
 RUN_LOCK = Path(".gate") / "run.lock"
-_SUMMARY = re.compile(r"^=+ (?P<body>.+?) in (?P<seconds>[\d.]+)s(?: \([\d:]+\))? =+$")
+# pytest's last line, with its = borders (the default) or without them (-q): "81 passed in 27.38s".
+_SUMMARY = re.compile(r"^(?:=+ )?(?P<body>(?:\d+ [a-z]+(?:, )?)+|no tests ran) in (?P<seconds>[\d.]+)s(?: \([\d:]+\))?(?: =+)?$")
 
 
 class GateError(Exception):
@@ -190,10 +191,14 @@ def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
     for line in proc.stdout:
         lines.append(line)
         sys.stdout.write(line)
-    code = proc.wait()
-    counts, seconds, summary = parse_summary("".join(lines))
-    ok = code == 0 and not any(counts.get(k) for k in ("failed", "error", "skipped"))
-    return Outcome(ok, counts, seconds or round(time.perf_counter() - start, 2), summary, code)
+    return outcome_of("".join(lines), proc.wait(), round(time.perf_counter() - start, 2))
+
+
+def outcome_of(text: str, code: int, elapsed: float) -> Outcome:
+    """A pytest run's result as the gate judges it: passed only with exit 0, a summary line and no failure, error or skip."""
+    counts, seconds, summary = parse_summary(text)
+    ok = code == 0 and bool(summary) and not any(counts.get(k) for k in ("failed", "error", "skipped"))
+    return Outcome(ok, counts, seconds or elapsed, summary or "no pytest summary line", code)
 
 
 def traced_env(repo: Path, extra: dict | None = None) -> tuple[dict, Path]:
