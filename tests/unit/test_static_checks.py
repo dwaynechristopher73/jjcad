@@ -67,6 +67,73 @@ def test_the_hook_reports_a_new_finding_to_claude_and_stays_quiet_on_a_clean_fil
     assert static.hook(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(REPO / "STATUS.md")}})) == ""
 
 
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=repo, check=True, capture_output=True, text=True).stdout
+
+
+def test_the_added_files_come_from_git_and_a_base_git_cannot_read_is_an_error(tmp_path):
+    import pytest
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    (repo / "a.py").write_text("A = 1\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "one")
+    (repo / "b.py").write_text("B = 1\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "two")
+    (repo / "a.py").write_text("A = 2\n", encoding="utf-8")  # modified, not added
+    (repo / "c.py").write_text("C = 1\n", encoding="utf-8")  # untracked: added
+    assert static.added_python_files("HEAD~1", repo) == ["b.py", "c.py"]
+    with pytest.raises(RuntimeError, match="could not list the Python files added since HEAD~5"):
+        static.added_python_files("HEAD~5", repo)
+
+
+def test_check_fails_on_each_kind_of_problem_and_passes_with_none(monkeypatch, tmp_path, capsys):
+    clean = {
+        "added_python_files": lambda base, repo: [],
+        "format_check": lambda files, repo: [],
+        "ruff_findings": lambda paths, repo: Counter(),
+        "contract": lambda repo: (True, ""),
+        "pyright_findings": lambda repo: Counter(),
+    }
+    problems = {
+        "ruff format": ("format_check", lambda files, repo: ["new.py"]),
+        "ruff: a new finding": ("ruff_findings", lambda paths, repo: Counter({"x.py|F401": 1})),
+        "import-linter": ("contract", lambda repo: (False, "Broken contracts")),
+        "pyright: a new finding": ("pyright_findings", lambda repo: Counter({"jjcad/core/x.py|r|m": 1})),
+    }
+    for name, fake in clean.items():
+        monkeypatch.setattr(static, name, fake)
+    baseline = tmp_path / "baseline.json"
+    assert static.check("HEAD~1", tmp_path, baseline) == 0
+    for kind, (name, fake) in problems.items():
+        monkeypatch.setattr(static, name, fake)
+        capsys.readouterr()
+        assert static.check("HEAD~1", tmp_path, baseline) == 1, kind
+        assert kind in capsys.readouterr().out, kind
+        monkeypatch.setattr(static, name, clean[name])
+    monkeypatch.setattr(static, "ruff_findings", problems["ruff: a new finding"][1])
+    assert static.check("HEAD~1", tmp_path, baseline, format_only=True) == 0, "--format-only ran the lint"
+
+
+def test_the_hook_checks_the_contract_for_a_jjcad_file_only_and_reports_a_broken_one(monkeypatch):
+    calls = []
+    monkeypatch.setattr(static, "contract", lambda repo=static.REPO: calls.append(1) or (False, "Broken contracts: jjcad.core -> jjcad.ui"))
+    out = json.loads(static.hook(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(REPO / "jjcad" / "core" / "state.py")}})))
+    assert "import-linter" in out["hookSpecificOutput"]["additionalContext"] and calls == [1]
+    static.hook(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(REPO / "tests" / "unit" / "test_gate.py")}}))
+    assert calls == [1], "the hook ran the contract for a file outside jjcad/"
+
+
+def test_the_hook_is_quiet_on_a_file_whose_findings_are_all_in_the_baseline(monkeypatch):
+    monkeypatch.setattr(static, "contract", lambda repo=static.REPO: (True, ""))
+    baselined = sorted({key.split("|", 1)[0] for key in static.load_baseline()["ruff"]})[0]
+    assert static.ruff_findings([baselined]), f"{baselined} has no finding to be quiet about"
+    assert static.hook(json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(REPO / baselined)}})) == ""
+
+
 def test_the_hook_leaves_a_file_outside_the_repository_alone():
     import tempfile
 
@@ -102,4 +169,6 @@ def test_each_tool_is_pinned_exactly_in_the_dev_extra():
     import tomllib
 
     dev = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]["dev"]
-    assert {"ruff==0.17.3", "import-linter==2.15", "pyright[nodejs]==1.1.414"} <= set(dev)
+    tools = {"ruff==0.17.3", "import-linter==2.15", "pyright[nodejs]==1.1.414"}
+    brought = {"grimp==3.18", "click==8.5.0", "rich==15.0.0", "markdown-it-py==4.2.0", "mdurl==0.1.2", "nodeenv==1.11.0", "nodejs-wheel-binaries==24.19.0"}
+    assert tools | brought <= set(dev)

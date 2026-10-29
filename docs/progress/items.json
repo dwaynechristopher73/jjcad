@@ -249,12 +249,12 @@
    "chunk": "phase-2-chunk-6",
    "title": "Static checks",
    "spec": "docs/specs/phase-2-chunk-6.md#b9",
-   "status": "in-progress",
+   "status": "blocked",
    "sessions": [
     "B2"
    ],
    "started": "2026-10-29",
-   "blocked_by": null
+   "blocked_by": "Q3"
   },
   {
    "id": "T3",

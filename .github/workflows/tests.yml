@@ -64,15 +64,16 @@ jobs:
           python -m pytest tests/unit tests/golden tests/regen -v
           exit $LASTEXITCODE
 
-      # The static checks (chunk 6 item B9): ruff, the format check on added files, import-linter's layers
-      # contract and pyright on jjcad/core, each against tools/static_baseline.json; after the tests, so a
-      # failing test still leaves its count in the log, and run when they fail too.
-      - name: Run the static checks
+      # The static checks (chunk 6 item B9): ruff, import-linter's layers contract and pyright on jjcad/core
+      # run in the step above, as tests/unit/test_static_checks.py, each against tools/static_baseline.json;
+      # this step adds the format check on the files the commit adds. After the tests, so a failing test
+      # still leaves its count in the log, and run when they fail too.
+      - name: Run the static checks' format check
         if: success() || failure()
         shell: pwsh
         timeout-minutes: 10
         run: |
-          python tools/static_checks.py check --base HEAD~1
+          python tools/static_checks.py check --format-only --base HEAD~1
           exit $LASTEXITCODE
 
       # Always: the headless tests' figures (sketch_solve.txt and the other

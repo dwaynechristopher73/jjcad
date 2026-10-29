@@ -1,10 +1,12 @@
 """The static checks (chunk 6 item B9, ``docs/specs/phase-2-chunk-6.md``): ruff, import-linter's layers contract and
 pyright on ``jjcad/core``, with a baseline so the findings the code already has do not block and new ones do.
 
-    python tools/static_checks.py check [--base REV]   all three, for ``tools/gate.py quick`` and the headless CI
-                                                      job: ruff's lint on jjcad, tools and tests and its format
-                                                      check on the Python files added since REV (default HEAD~1),
-                                                      the contract, pyright; exit 1 on a new finding
+    python tools/static_checks.py check [--base REV]   all three, for ``tools/gate.py quick``: ruff's lint on jjcad,
+                                                      tools and tests and its format check on the Python files
+                                                      added since REV (default HEAD~1), the contract, pyright;
+                                                      exit 1 on a new finding
+    python tools/static_checks.py check --format-only  the format check alone, for the headless CI job, whose pytest
+                                                      step runs the other three (tests/unit/test_static_checks.py)
     python tools/static_checks.py hook                the PostToolUse hook (exec form, ``.claude/settings.json``):
                                                       reads the hook's JSON on stdin, runs ruff on the edited
                                                       Python file and the contract, and reports a new finding to
@@ -26,17 +28,18 @@ import argparse
 import json
 import subprocess
 import sys
+import sysconfig
 from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 BASELINE = REPO / "tools" / "static_baseline.json"
-SCRIPTS = Path(sys.executable).parent
+SCRIPTS = Path(sysconfig.get_path("scripts"))  # the running interpreter's console scripts: the .venv's here, the runner's Scripts in CI
 LINT_PATHS = ["jjcad", "tools", "tests"]
 
 
 def _tool(name: str) -> str:
-    """A tool's console script beside the running python (the ``.venv``), else its name on PATH."""
+    """A tool's console script from the running interpreter's scripts folder, else its name on PATH."""
     exe = SCRIPTS / f"{name}.exe"
     return str(exe) if exe.is_file() else name
 
@@ -63,8 +66,9 @@ def ruff_findings(paths: list[str], repo: Path = REPO) -> Counter:
 
 
 def pyright_findings(repo: Path = REPO) -> Counter:
-    """pyright's errors and warnings on ``[tool.pyright]``'s include, counted by (file, rule, message)."""
-    proc = _run([_tool("pyright"), "--outputjson"], repo)
+    """pyright's errors and warnings on ``[tool.pyright]``'s include, counted by (file, rule, message); imports resolved
+    through the interpreter running this check, the same one on this PC and on the runner."""
+    proc = _run([_tool("pyright"), "--outputjson", "--pythonpath", sys.executable], repo)
     try:
         report = json.loads(proc.stdout)
     except ValueError:
@@ -98,10 +102,15 @@ def format_check(files: list[str], repo: Path = REPO) -> list[str]:
 
 
 def added_python_files(base: str, repo: Path = REPO) -> list[str]:
-    """The Python files added since ``base``, committed or not (git's own view; untracked files count)."""
-    committed = _run(["git", "diff", "--name-only", "--diff-filter=A", base, "--", "*.py"], repo).stdout.split()
-    untracked = _run(["git", "ls-files", "--others", "--exclude-standard", "--", "*.py"], repo).stdout.split()
-    return sorted({p for p in committed + untracked if (repo / p).is_file()})
+    """The Python files added since ``base``, committed or not (git's own view; untracked files count). A base git
+    cannot read (a shallow checkout, a mistyped revision) is an error, never an empty list that passes."""
+    found = []
+    for args in (["git", "diff", "--name-only", "--diff-filter=A", base, "--", "*.py"], ["git", "ls-files", "--others", "--exclude-standard", "--", "*.py"]):
+        proc = _run(args, repo)
+        if proc.returncode != 0:
+            raise RuntimeError(f"the static checks could not list the Python files added since {base}: {proc.stderr.strip() or proc.stdout.strip()}")
+        found += proc.stdout.split()
+    return sorted({p for p in found if (repo / p).is_file()})
 
 
 # ---------------------------------------------------------------------------- the baseline
@@ -123,24 +132,32 @@ def write_baseline(repo: Path = REPO, path: Path = BASELINE) -> dict:
 
 
 # ---------------------------------------------------------------------------- the commands
-def check(base: str = "HEAD~1", repo: Path = REPO, baseline_path: Path = BASELINE) -> int:
+def check(base: str = "HEAD~1", repo: Path = REPO, baseline_path: Path = BASELINE, format_only: bool = False) -> int:
+    """All four checks (``format_only``: the format check alone, for the headless CI job, whose pytest step already
+    runs the other three through ``tests/unit/test_static_checks.py``); exit code 1 on any problem."""
     baseline = load_baseline(baseline_path)
     problems: list[str] = []
-    lint = new_findings(ruff_findings(LINT_PATHS, repo), baseline.get("ruff", {}))
-    problems += [f"ruff: a new finding: {item}" for item in lint]
     added = added_python_files(base, repo)
     problems += [f"ruff format: an added file is not formatted: {path} (run `ruff format {path}`)" for path in format_check(added, repo)]
-    kept, report = contract(repo)
-    if not kept:
-        problems.append(f"import-linter: a contract is broken:\n{report}")
-    types = new_findings(pyright_findings(repo), baseline.get("pyright", {}))
-    problems += [f"pyright: a new finding in jjcad/core: {item}" for item in types]
+    lint: list[str] = []
+    types: list[str] = []
+    kept = True
+    if not format_only:
+        lint = new_findings(ruff_findings(LINT_PATHS, repo), baseline.get("ruff", {}))
+        problems += [f"ruff: a new finding: {item}" for item in lint]
+        kept, report = contract(repo)
+        if not kept:
+            problems.append(f"import-linter: a contract is broken:\n{report}")
+        types = new_findings(pyright_findings(repo), baseline.get("pyright", {}))
+        problems += [f"pyright: a new finding in jjcad/core: {item}" for item in types]
     for line in problems:
         print(line)
-    print(
-        f"static checks: {'FAILED' if problems else 'passed'}: ruff {len(lint)} new, format {len(added)} added file(s) checked, "
-        f"contract {'kept' if kept else 'broken'}, pyright {len(types)} new"
+    summary = (
+        f"format {len(added)} added file(s) checked"
+        if format_only
+        else (f"ruff {len(lint)} new, format {len(added)} added file(s) checked, contract {'kept' if kept else 'broken'}, pyright {len(types)} new")
     )
+    print(f"static checks: {'FAILED' if problems else 'passed'}: {summary}")
     return 1 if problems else 0
 
 
@@ -178,11 +195,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     c = sub.add_parser("check", help="ruff, the format check on added files, the contract, pyright")
     c.add_argument("--base", default="HEAD~1")
+    c.add_argument("--format-only", action="store_true", help="the format check alone (the headless CI job's step)")
     sub.add_parser("hook", help="the PostToolUse hook: reads the hook JSON on stdin, always exits 0")
     sub.add_parser("baseline", help="rewrite tools/static_baseline.json from today's findings")
     args = parser.parse_args(argv)
     if args.command == "check":
-        return check(args.base)
+        return check(args.base, format_only=args.format_only)
     if args.command == "hook":
         try:
             out = hook(sys.stdin.read())

@@ -26,6 +26,15 @@ dev = [
     "ruff==0.17.3",
     "import-linter==2.15",
     "pyright[nodejs]==1.1.414",
+    # what they bring, pinned exactly too, so a new release cannot change a result between runs (as pytest 9.2.0
+    # did in run 329): import-linter's grimp, click, rich, markdown-it-py and mdurl; pyright's nodeenv and Node.js.
+    "grimp==3.18",
+    "click==8.5.0",
+    "rich==15.0.0",
+    "markdown-it-py==4.2.0",
+    "mdurl==0.1.2",
+    "nodeenv==1.11.0",
+    "nodejs-wheel-binaries==24.19.0",
 ]
 # tools/handson_check.py: real OS input and Windows OCR for the automated hands-on check;
 # numpy and Pillow read the screenshots (tools/handson/*).
@@ -71,11 +80,11 @@ layers = [
     "jjcad.core : jjcad.kernel : jjcad.solver",
 ]
 
+# Imports resolve through the interpreter that runs the check (tools/static_checks.py passes --pythonpath), the .venv
+# here and setup-python's on the runner.
 [tool.pyright]
 include = ["jjcad/core"]
 pythonVersion = "3.12"
-venvPath = "."
-venv = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

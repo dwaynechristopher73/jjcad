@@ -44,3 +44,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-29 15:00 start T1: started in session B2
 - 2026-10-29 15:00 pass T1: 4c88678, fc0bb52, f554520; full 1675 passed in 432.57 s at f554520; reviewer: three rounds (decision 117): round 1 FINDINGS (0 blocker, 2 major, 3 minor), fixed in fc0bb52, the expression half of finding 4 answered (the model's own text); round 2 PASS with 2 minors, fixed in f554520; round 3 PASS with 4 minors, answered and queued as Q1
 - 2026-10-29 15:00 start B9: started in session B2
+- 2026-10-29 15:57 gate full for quick: passed, 1686 passed in 432.22 s, 7.8 min (run 20261029-155702464811-376)
+- 2026-10-29 16:09 block B9: Q2, B9's format check: the SPEC says 'a format check on changed files'. As built (S26), it checks only the Python files a change adds, because ruff format at line length 160 would rewrite 213 of the 367 files today, so checking every changed file would force a whole-file reformat of each file touched (hundreds of lines a change never touched, the KB's line citations moved, ruff's style mixed into files written in another). Which scope?
+- 2026-10-29 16:09 start B9: started in session B2
+- 2026-10-29 16:09 block B9: Q3, B9's SPEC also names 'jjcad.api the only import of third-party plugins'. The repository holds no third-party plugin for import-linter to check, and nothing guards the rule today: the plugin loader checks API_MAJOR only, never what a plugin imports (S28, corrected after B9's first review). Should a third-party plugin's imports be checked when it loads?

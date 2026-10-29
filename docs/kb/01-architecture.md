@@ -337,6 +337,13 @@ All Qt work and all solving run on the main thread. The exceptions:
 | ruff | ruff==0.17.3 | extra `dev` |
 | import-linter | import-linter==2.15 | extra `dev` |
 | pyright[nodejs] | pyright[nodejs]==1.1.414 | extra `dev` |
+| grimp | grimp==3.18 | extra `dev` |
+| click | click==8.5.0 | extra `dev` |
+| rich | rich==15.0.0 | extra `dev` |
+| markdown-it-py | markdown-it-py==4.2.0 | extra `dev` |
+| mdurl | mdurl==0.1.2 | extra `dev` |
+| nodeenv | nodeenv==1.11.0 | extra `dev` |
+| nodejs-wheel-binaries | nodejs-wheel-binaries==24.19.0 | extra `dev` |
 | pyautogui | pyautogui>=0.9.54 | extra `handson` |
 | numpy | numpy>=2 | extra `handson` |
 | Pillow | Pillow>=10 | extra `handson` |
