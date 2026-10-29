@@ -141,6 +141,19 @@ def test_a_tree_changed_during_the_run_writes_none(repo):
     assert gate.read_record(repo, gate.tree_id(repo)) == {}
 
 
+def test_every_level_run_passing_or_not_is_logged_with_its_level_and_minutes(repo):
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # logged\n")
+    assert gate.full(repo, runner=FakeRunner(ok=True), countdown=0, pointer=lambda: None, desktop=NO_DESKTOP) == 0
+    assert gate.quick(repo, base="HEAD", runner=FakeRunner(ok=False), desktop=NO_DESKTOP) == 1
+    log = repo / gate.RUNS_LOG
+    assert log.is_file(), "no gate run was logged"
+    runs = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert [(r["level"], r["ok"], r["count"]) for r in runs] == [("full", True, 3), ("quick", False, 2)]
+    assert runs[1]["note"] == "1 failed, 2 passed in 1.00s"
+    assert all(isinstance(r["minutes"], float) and r["end"] for r in runs) and len({r["run"] for r in runs}) == 2
+    assert git(repo, "status", "--porcelain") == "M jjcad/core/shapes.py", "the run log is not git-ignored"
+
+
 class DesktopRecorder:
     """A stand-in for the desktop lock that records who took it and whether it is held."""
 

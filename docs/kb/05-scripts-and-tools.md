@@ -13,7 +13,7 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
 | `tools/desktop_lock.py` | 187 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
-| `tools/gate.py` | 397 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 420 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_map.py` | 216 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
 | `tools/handson/__init__.py` | 1 | Automated hands-on checks: the driver and one module of steps per chunk. |
 | `tools/handson/chunk5.py` | 669 | The Phase 1 chunk 5 hands-on steps (marking menu, S-key command search, box selection), unchanged in behaviour from the original single-file script; run with ``python tools/handson_check.py --chunk chunk5``. The twelve steps are the chunk 5 checklist in docs/status/phase-1.md. |
@@ -28,6 +28,7 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | `tools/hooks/commit_guard.py` | 99 | PreToolUse hook (``Bash\|PowerShell``): a commit whose message holds a placeholder marker is blocked (chunk 6 item B6, ``docs/research/build-method.md`` section 5). |
 | `tools/hooks/edit_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): no edit to this worktree's files while a gate run reads them (chunk 6 item B5; the rule "no tracked-file edits during a local full run" enforced by code). |
 | `tools/hooks/push_gate.py` | 304 | PreToolUse hook (``Bash\|PowerShell``): the push gate (chunk 6 item B2, ``docs/research/test-harness-plan.md``, section 2; exec form with ``"onFailure": "block"``, decision 108). |
+| `tools/items.py` | 487 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1022 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
 | `tools/lint_prompt.py` | 117 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
 | `tools/run_count.py` | 72 | The count of an Actions run split in two jobs (chunk 6 item B3): each job's pytest summary line from the run's log, their sum and the run's artifacts, so a run line reads "N passed (headless A in X s, ui B in Y s)". |

@@ -16,6 +16,9 @@ tracked and untracked file git does not ignore, written as a tree through a copy
 (``tools/hooks/push_gate.py``) can match a pushed commit's tree. A failing level writes none, and neither does a
 level whose tree changed while it ran (no edits during a local run, KB B25). Any failure, error or skip fails a
 level. The spec is ``docs/research/test-harness-plan.md``, section 2, B1.
+
+Every level run, passing or not, adds one line to ``.gate/runs.jsonl`` (git-ignored): its level, result, count and
+minutes, which ``tools/items.py`` copies into ``docs/progress/log.md`` at its next event (decision 113, item B8).
 """
 
 from __future__ import annotations
@@ -43,6 +46,9 @@ SMOKE_FILE = Path("tools") / "gate_smoke.txt"
 TRACE_PLUGIN = Path("tools") / "spikes" / "canvas_grab"
 RANDOM_ORDER = "tests/unit/sketch/test_modify_random_order.py"
 RUN_LOCK = Path(".gate") / "run.lock"
+RUNS_LOG = Path(".gate") / "runs.jsonl"
+RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
+ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
 # pytest's last line, with its = borders (the default) or without them (-q): "81 passed in 27.38s".
 _SUMMARY = re.compile(r"^(?:=+ )?(?P<body>(?:\d+ [a-z]+(?:, )?)+|no tests ran) in (?P<seconds>[\d.]+)s(?: \([\d:]+\))?(?: =+)?$")
 
@@ -250,21 +256,35 @@ def smoke_tests(repo: Path) -> list[str]:
 Runner = Callable[[Path, list[str], "dict | None"], Outcome]
 
 
+def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: str = "") -> None:
+    """One line in ``.gate/runs.jsonl`` for this run: level, result, count and minutes (decision 113)."""
+    end = datetime.now()
+    entry = {"run": f"{end:%Y%m%d-%H%M%S%f}-{os.getpid()}", "level": level, "asked": ASKED[0] or level, "ok": ok, "count": count, "seconds": seconds,
+             "minutes": round((time.time() - RUN_START[0]) / 60, 1), "end": f"{end:%Y-%m-%d %H:%M}", "note": note}
+    path = repo / RUNS_LOG
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(entry) + "\n")
+
+
 def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome], ok: bool, notes: list[str]) -> int:
-    """Print the level's result and write its record when it passed on an unchanged tree."""
+    """Print the level's result and write its record when it passed on an unchanged tree; log the run either way."""
     count, seconds = counted(outcomes)
     for note in notes:
         print(note)
     after = tree_id(repo)
     if ok and after != tree:
         print(f"{level}: {count} passed in {seconds} s, but the working tree changed during the run (tree {tree[:12]} before, {after[:12]} after): no record written.")
+        log_run(repo, level, False, count, seconds, "the working tree changed during the run")
         return 1
     if not ok:
         failed = "; ".join(o.summary for o in outcomes if not o.ok) or "a check failed"
         print(f"{level}: FAILED ({failed}): no record written.")
+        log_run(repo, level, False, count, seconds, failed)
         return 1
     entry = {"level": level, "head": git(repo, "rev-parse", "HEAD"), "tree": tree, "base": base, "count": count, "seconds": seconds, **versions(), "date": datetime.now().isoformat(timespec="seconds")}
     path = write_record(repo, tree, level, entry)
+    log_run(repo, level, True, count, seconds)
     print(f"{level}: {count} passed in {seconds} s; record written: {path.relative_to(repo)}")
     return 0
 
@@ -380,6 +400,7 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--countdown", type=int, default=COUNTDOWN, help="seconds of hands-off warning before the run")
     sub.add_parser("status")
     args = parser.parse_args(argv)
+    RUN_START[0], ASKED[0] = time.time(), args.level
     try:
         if args.level == "quick":
             return quick(REPO, args.base)
@@ -390,6 +411,8 @@ def main(argv: list[str] | None = None) -> int:
         return status(REPO)
     except GateError as exc:
         print(f"gate.py {args.level}: {exc}: no record written.")
+        if args.level != "status":
+            log_run(REPO, args.level, False, 0, 0.0, f"could not run: {exc}")
         return 1
 
 

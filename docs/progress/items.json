@@ -1,0 +1,224 @@
+{
+ "schema": 1,
+ "items": [
+  {
+   "id": "B1",
+   "chunk": "phase-2-chunk-6",
+   "title": "Test tiers and the local gate (tools/gate.py)",
+   "spec": "docs/specs/phase-2-chunk-6.md#b1",
+   "status": "passed",
+   "sessions": [
+    "A"
+   ],
+   "commits": [
+    "50f3a0b"
+   ],
+   "rework": [
+    "6bdecd3"
+   ],
+   "gate": {
+    "tree": null,
+    "full": {
+     "count": 1543,
+     "seconds": 414.02,
+     "head": "50f3a0b",
+     "date": "2026-10-29"
+    },
+    "source": "STATUS.md, harness session A's hand-off table (2026-10-29)"
+   },
+   "reviewer": "not run: the reviewer (B7) did not exist yet",
+   "explore": "not run: the explore kit (T4) does not exist yet",
+   "started": "2026-10-29",
+   "passed": "2026-10-29",
+   "fixed": "2026-10-29"
+  },
+  {
+   "id": "B5",
+   "chunk": "phase-2-chunk-6",
+   "title": "The desktop lock and the run lock",
+   "spec": "docs/specs/phase-2-chunk-6.md#b5",
+   "status": "passed",
+   "sessions": [
+    "A"
+   ],
+   "commits": [
+    "1defd4e"
+   ],
+   "rework": [],
+   "gate": {
+    "tree": null,
+    "full": {
+     "count": 1551,
+     "seconds": 423.13,
+     "head": "1defd4e",
+     "date": "2026-10-29"
+    },
+    "source": "STATUS.md, harness session A's hand-off table (2026-10-29)"
+   },
+   "reviewer": "not run: the reviewer (B7) did not exist yet",
+   "explore": "not run: the explore kit (T4) does not exist yet",
+   "started": "2026-10-29",
+   "passed": "2026-10-29"
+  },
+  {
+   "id": "B2",
+   "chunk": "phase-2-chunk-6",
+   "title": "The push gate (PreToolUse hook)",
+   "spec": "docs/specs/phase-2-chunk-6.md#b2",
+   "status": "passed",
+   "sessions": [
+    "A"
+   ],
+   "commits": [
+    "dff0752"
+   ],
+   "rework": [],
+   "gate": {
+    "tree": null,
+    "full": {
+     "count": 1559,
+     "seconds": 424.02,
+     "head": "6bdecd3",
+     "date": "2026-10-29"
+    },
+    "source": "STATUS.md, harness session A's hand-off table (2026-10-29)"
+   },
+   "reviewer": "not run: the reviewer (B7) did not exist yet",
+   "explore": "not run: the explore kit (T4) does not exist yet",
+   "started": "2026-10-29",
+   "passed": "2026-10-29"
+  },
+  {
+   "id": "B3",
+   "chunk": "phase-2-chunk-6",
+   "title": "The CI workflow in two jobs",
+   "spec": "docs/specs/phase-2-chunk-6.md#b3",
+   "status": "passed",
+   "sessions": [
+    "A"
+   ],
+   "commits": [
+    "6a5819f"
+   ],
+   "rework": [],
+   "gate": {
+    "tree": null,
+    "full": {
+     "count": 1560,
+     "seconds": 423.2,
+     "head": "6a5819f",
+     "date": "2026-10-29"
+    },
+    "source": "STATUS.md, harness session A's hand-off table (2026-10-29)"
+   },
+   "reviewer": "not run: the reviewer (B7) did not exist yet",
+   "explore": "not run: the explore kit (T4) does not exist yet",
+   "started": "2026-10-29",
+   "passed": "2026-10-29"
+  },
+  {
+   "id": "B6",
+   "chunk": "phase-2-chunk-6",
+   "title": "The report verifier, the prompt linter and the commit hook",
+   "spec": "docs/specs/phase-2-chunk-6.md#b6",
+   "status": "passed",
+   "sessions": [
+    "A"
+   ],
+   "commits": [
+    "9c33140"
+   ],
+   "rework": [],
+   "gate": {
+    "tree": null,
+    "full": {
+     "count": 1576,
+     "seconds": 423.44,
+     "head": "9c33140",
+     "date": "2026-10-29"
+    },
+    "source": "STATUS.md, harness session A's hand-off table (2026-10-29)"
+   },
+   "reviewer": "not run: the reviewer (B7) did not exist yet",
+   "explore": "not run: the explore kit (T4) does not exist yet",
+   "started": "2026-10-29",
+   "passed": "2026-10-29"
+  },
+  {
+   "id": "B7",
+   "chunk": "phase-2-chunk-6",
+   "title": "The reviewer subagent and the item routine",
+   "spec": "docs/specs/phase-2-chunk-6.md#b7",
+   "status": "todo"
+  },
+  {
+   "id": "B8",
+   "chunk": "phase-2-chunk-6",
+   "title": "The item list, the progress log, the decision queue and the SPEC",
+   "spec": "docs/specs/phase-2-chunk-6.md#b8",
+   "status": "in-progress",
+   "sessions": [
+    "B"
+   ],
+   "started": "2026-10-29",
+   "blocked_by": null
+  },
+  {
+   "id": "T1",
+   "chunk": "phase-2-chunk-6",
+   "title": "The state dump",
+   "spec": "docs/specs/phase-2-chunk-6.md#t1",
+   "status": "todo"
+  },
+  {
+   "id": "T2",
+   "chunk": "phase-2-chunk-6",
+   "title": "The golden-image harness",
+   "spec": "docs/specs/phase-2-chunk-6.md#t2",
+   "status": "todo"
+  },
+  {
+   "id": "B9",
+   "chunk": "phase-2-chunk-6",
+   "title": "Static checks",
+   "spec": "docs/specs/phase-2-chunk-6.md#b9",
+   "status": "todo"
+  },
+  {
+   "id": "T3",
+   "chunk": "phase-2-chunk-6",
+   "title": "The hands-on scripts find controls by name",
+   "spec": "docs/specs/phase-2-chunk-6.md#t3",
+   "status": "todo"
+  },
+  {
+   "id": "T4",
+   "chunk": "phase-2-chunk-6",
+   "title": "The explore-pass kit",
+   "spec": "docs/specs/phase-2-chunk-6.md#t4",
+   "status": "todo"
+  },
+  {
+   "id": "T5",
+   "chunk": "phase-2-chunk-6",
+   "title": "The close-out",
+   "spec": "docs/specs/phase-2-chunk-6.md#t5",
+   "status": "todo"
+  },
+  {
+   "id": "B10",
+   "chunk": "phase-2-chunk-6",
+   "title": "Property tests and nightly runs",
+   "spec": "docs/specs/phase-2-chunk-6.md#b10",
+   "status": "todo"
+  },
+  {
+   "id": "B11",
+   "chunk": "phase-2-chunk-6",
+   "title": "The side stream",
+   "spec": "docs/specs/phase-2-chunk-6.md#b11",
+   "status": "todo"
+  }
+ ],
+ "findings": []
+}

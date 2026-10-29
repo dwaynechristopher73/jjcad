@@ -1,0 +1,217 @@
+"""The item list, the progress log and the decision queue (chunk 6 item B8): ``tools/items.py``."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("items_tool", ROOT / "tools" / "items.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["items_tool"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+items = _load()
+TREE = "ab" * 20
+HEAD = "cd" * 20
+
+
+def make_repo(tmp_path: Path, ids=("I1", "I2", "I3", "I4", "I5", "I6", "I7")) -> Path:
+    data = {"schema": 1, "items": [{"id": i, "chunk": "c6", "title": f"item {i}", "spec": "docs/specs/c6.md", "status": "todo"} for i in ids], "findings": []}
+    (tmp_path / "docs" / "progress").mkdir(parents=True)
+    (tmp_path / "docs" / "progress" / "items.json").write_text(json.dumps(data), encoding="utf-8")
+    return tmp_path
+
+
+def fake_git(commits=("1111111aaaa", "2222222bbbb", "3333333cccc"), runs=None):
+    """A runner answering git rev-parse for the given commits and HEAD's tree, and gh run list from ``runs``."""
+    def runner(command):
+        if command[:2] == ["git", "rev-parse"]:
+            target = command[-1]
+            if target == "HEAD^{tree}":
+                return 0, TREE + "\n"
+            sha = target.split("^")[0]
+            for c in commits:
+                if c.startswith(sha) or sha.startswith(c[:7]):
+                    return 0, (c + "0" * 40)[:40] + "\n"
+            return 1, ""
+        if command[:3] == ["gh", "run", "list"]:
+            return 0, json.dumps((runs or {}).get(command[4][:7], []))
+        raise AssertionError(command)
+    return runner
+
+
+def full_record(repo: Path, count=100, seconds=12.5) -> None:
+    path = repo / ".gate" / "records" / f"{TREE}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entry = {"level": "full", "head": HEAD, "tree": TREE, "count": count, "seconds": seconds, "date": "2026-10-29T12:00:00"}
+    path.write_text(json.dumps({"tree": TREE, "levels": {"full": entry}}), encoding="utf-8")
+
+
+def status_of(repo: Path, item_id: str) -> dict:
+    return next(i for i in json.loads((repo / items.ITEMS).read_text(encoding="utf-8"))["items"] if i["id"] == item_id)
+
+
+def set_status(repo: Path, item_id: str, status: str) -> None:
+    path = repo / items.ITEMS
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for item in data["items"]:
+        if item["id"] == item_id:
+            item["status"] = status
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_start_refuses_a_sixth_item_in_one_session_but_not_a_fix_or_the_next_session(tmp_path):
+    repo = make_repo(tmp_path)
+    for n in range(1, 6):
+        items.cmd_start(repo, f"I{n}", "B")
+        set_status(repo, f"I{n}", "passed")
+    with pytest.raises(items.ItemsError, match="a sixth waits for the next session"):
+        items.cmd_start(repo, "I6", "B")
+    assert status_of(repo, "I6")["status"] == "todo"
+    items.cmd_start(repo, "I3", "B")  # a fix of an item this session started is not a sixth item
+    set_status(repo, "I3", "passed")
+    assert "in session C" in items.cmd_start(repo, "I6", "C")[0]
+
+
+def test_start_refuses_a_second_item_in_progress(tmp_path):
+    repo = make_repo(tmp_path)
+    items.cmd_start(repo, "I1", "B")
+    with pytest.raises(items.ItemsError, match="I1 is in progress: one item at a time"):
+        items.cmd_start(repo, "I2", "B")
+
+
+def test_pass_records_the_commits_the_full_gate_and_the_reviewer_and_logs_it(tmp_path):
+    repo = make_repo(tmp_path)
+    full_record(repo, 1576, 423.44)
+    items.cmd_start(repo, "I1", "B")
+    out = items.cmd_pass(repo, "I1", ["1111111", "2222222"], "no findings", None, runner=fake_git())
+    item = status_of(repo, "I1")
+    assert item["status"] == "passed" and item["commits"] == ["1111111", "2222222"]
+    assert item["gate"]["full"] == {"count": 1576, "seconds": 423.44, "head": HEAD[:7], "date": "2026-10-29T12:00:00"}
+    assert item["reviewer"] == "no findings" and item["sessions"] == ["B"]
+    log = (repo / items.LOG).read_text(encoding="utf-8")
+    assert "start I1: started in session B" in log
+    assert "pass I1: 1111111, 2222222; full 1576 passed in 423.44 s" in log and "reviewer: no findings" in log
+    assert out == ["I1 passed: 1111111, 2222222; full 1576 passed in 423.44 s"]
+
+
+def test_pass_refuses_an_item_with_no_full_gate_record_of_heads_tree(tmp_path):
+    repo = make_repo(tmp_path)
+    items.cmd_start(repo, "I1", "B")
+    with pytest.raises(items.ItemsError, match="has no `gate.py full` record"):
+        items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+    assert status_of(repo, "I1")["status"] == "in-progress"
+
+
+def test_a_fix_after_a_pass_counts_as_rework(tmp_path):
+    repo = make_repo(tmp_path)
+    full_record(repo)
+    items.cmd_start(repo, "I1", "B")
+    items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+    assert "reopened for a fix" in items.cmd_start(repo, "I1", "B")[0]
+    items.cmd_pass(repo, "I1", ["2222222"], "the fix reviewed", None, runner=fake_git())
+    item = status_of(repo, "I1")
+    assert item["commits"] == ["1111111"] and item["rework"] == ["2222222"]
+    metrics = items.cmd_metrics(repo, offline=True)
+    assert "rework: 1 fix commit(s) for an item already passed of 2 item commits (50 %; target under 20 %)" in metrics
+
+
+def test_block_queues_the_question_with_the_recommendation_first_and_refuses_a_fourth(tmp_path):
+    repo = make_repo(tmp_path)
+    for n in (1, 2, 3):
+        items.cmd_block(repo, f"I{n}", f"which way for I{n}?", ["keep it", "drop it"])
+    rows = items.queue_rows(repo)
+    assert [r["id"] for r in rows] == ["Q1", "Q2", "Q3"]
+    assert rows[0]["item"] == "I1" and rows[0]["options"] == "(1) keep it (recommended); (2) drop it" and rows[0]["answered"] == ""
+    assert status_of(repo, "I2")["blocked_by"] == "Q2"
+    with pytest.raises(items.ItemsError, match="three items are blocked already"):
+        items.cmd_block(repo, "I4", "and this?", ["yes"])
+    assert len(items.queue_rows(repo)) == 3
+
+
+def test_an_answer_gives_the_dwayne_minutes(tmp_path):
+    repo = make_repo(tmp_path)
+    full_record(repo)
+    items.cmd_block(repo, "I1", "which way?", ["keep it", "drop it"])
+    rows = items.queue_rows(repo)
+    rows[0]["asked"] = "2026-10-29 09:00"
+    items.write_queue(repo, rows)
+    items.cmd_answer(repo, "Q1", "116", "2026-10-29 09:12")
+    assert items.queue_rows(repo)[0]["decision"] == "116"
+    items.cmd_start(repo, "I1", "B")
+    items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=fake_git())
+    assert "Dwayne-minutes per item: 12.0 (1 answered question(s), 12 min from asked to answered; target under 10)" in items.cmd_metrics(repo, offline=True)
+
+
+def test_every_gate_run_reaches_the_log_once_with_its_level_and_minutes(tmp_path):
+    repo = make_repo(tmp_path)
+    runs = repo / items.RUNS
+    runs.parent.mkdir(parents=True)
+    entries = [
+        {"run": "20261029-100000-11", "level": "quick", "asked": "quick", "ok": True, "count": 81, "seconds": 27.38, "minutes": 1.2, "end": "2026-10-29 10:01"},
+        {"run": "20261029-101000-12", "level": "full", "asked": "quick", "ok": False, "count": 0, "seconds": 0, "minutes": 7.4, "end": "2026-10-29 10:18", "note": "1 failed"},
+    ]
+    runs.write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
+    items.cmd_start(repo, "I1", "B")
+    assert items.cmd_sync(repo) == ["0 gate run(s) appended to docs/progress/log.md"]
+    log = (repo / items.LOG).read_text(encoding="utf-8").splitlines()
+    assert "- 2026-10-29 10:01 gate quick: passed, 81 passed in 27.38 s, 1.2 min (run 20261029-100000-11)" in log
+    assert "- 2026-10-29 10:18 gate full for quick: failed, 1 failed, 7.4 min (run 20261029-101000-12)" in log
+    assert sum("gate " in line for line in log) == 2
+    metrics = items.cmd_metrics(repo, offline=True)
+    assert "gate full: 1 run(s), mean 7.4 min, longest 7.4 min" in metrics
+    assert "gate quick: 1 run(s), mean 1.2 min, longest 1.2 min" in metrics
+
+
+def test_quick_over_five_minutes_on_average_is_flagged(tmp_path):
+    repo = make_repo(tmp_path)
+    runs = repo / items.RUNS
+    runs.parent.mkdir(parents=True)
+    runs.write_text("".join(json.dumps({"run": f"r{n}", "level": "quick", "ok": True, "count": 5, "seconds": 1, "minutes": m, "end": "2026-10-29 10:00"}) + "\n" for n, m in enumerate((4.0, 6.5))), encoding="utf-8")
+    line = next(x for x in items.cmd_metrics(repo, offline=True) if x.startswith("gate quick"))
+    assert line == "gate quick: 2 run(s), mean 5.2 min, longest 6.5 min: over decision 113's 5 minutes on average, so the planner chat reopens test selection"
+
+
+def test_the_red_run_rate_is_read_from_each_commits_runs(tmp_path):
+    repo = make_repo(tmp_path)
+    full_record(repo)
+    runs = {"1111111": [{"number": 370, "databaseId": 40870000001, "status": "completed", "conclusion": "success", "attempt": 1}],
+            "2222222": [{"number": 371, "databaseId": 40870000002, "status": "completed", "conclusion": "failure", "attempt": 1}]}
+    runner = fake_git(runs=runs)
+    items.cmd_start(repo, "I1", "B")
+    items.cmd_pass(repo, "I1", ["1111111", "2222222"], "no findings", None, runner=runner)
+    line = next(x for x in items.cmd_metrics(repo, runner=runner) if x.startswith("red runs"))
+    assert line == "red runs: 1 of 2 completed runs on the items' commits (50 %; target under 10 %): run 371 (40870000002)"
+
+
+def test_nothing_is_written_while_a_gate_run_holds_the_run_lock(tmp_path):
+    repo = make_repo(tmp_path)
+    lock = repo / items.RUN_LOCK
+    lock.parent.mkdir(parents=True)
+    lock.write_text(json.dumps({"pid": os.getpid(), "level": "full", "start": "2026-10-29T10:00:00"}), encoding="utf-8")
+    with pytest.raises(items.ItemsError, match=r"a gate run \(full, pid \d+\) is reading the worktree"):
+        items.cmd_start(repo, "I1", "B")
+    assert status_of(repo, "I1")["status"] == "todo"
+    assert not (repo / items.LOG).exists()
+
+
+def test_the_committed_item_list_holds_session_as_items_as_passed():
+    data = json.loads((ROOT / items.ITEMS).read_text(encoding="utf-8"))
+    keys = {"id", "chunk", "title", "spec", "status"}
+    assert all(keys <= set(item) and item["status"] in items.STATUSES for item in data["items"])
+    by_id = {item["id"]: item for item in data["items"]}
+    for item_id in ("B1", "B5", "B2", "B3", "B6"):
+        assert by_id[item_id]["status"] == "passed" and by_id[item_id]["sessions"] == ["A"] and by_id[item_id]["commits"]
+    assert by_id["B1"]["rework"] == ["6bdecd3"]
+    assert len({item["id"] for item in data["items"]}) == len(data["items"])
