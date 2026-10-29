@@ -217,7 +217,9 @@ def check_golden(canvas, qtbot, name: str, masks=(), screen: Path | None = None,
             shutil.rmtree(folder)
         return result
     versions = tool.version_changes(profile, here)
-    folder.mkdir(parents=True, exist_ok=True)
+    if folder.is_dir():
+        shutil.rmtree(folder)  # no image from an earlier failure stays beside this one's (T2's second review)
+    folder.mkdir(parents=True)
     before_image.save(str(folder / "before.png"))
     image.save(str(folder / "after.png"))
     if not result.size_mismatch:
@@ -227,7 +229,7 @@ def check_golden(canvas, qtbot, name: str, masks=(), screen: Path | None = None,
     pytest.fail(
         f"golden {name} differs: {result.reason()}"
         + (f"; versions changed since its approval: {versions}" if versions else "")
-        + f"; before, after and diff in {pending.name}/{name}",
+        + f"; before, after{'' if result.size_mismatch else ' and diff'} in {pending.name}/{name}",
         pytrace=False,
     )
 

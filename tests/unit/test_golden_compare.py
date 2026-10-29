@@ -138,8 +138,22 @@ def test_promote_takes_only_the_picture_that_was_reviewed(tmp_path):
         golden.promote(["part_home"], False, root, screen)
     assert not screen.exists()
     golden.review(root)
+    sha = golden.reviewed_shas(root)["part_home"]
     assert golden.promote(["part_home"], False, root, screen) == ["part_home"]
     assert (screen / "part_home.png").read_bytes() == b"png:a later run's picture"
+    assert golden.promoted_lines(["part_home"], screen) == [f"  tests/golden/screen/part_home.png  sha256 {sha[:12]}"]  # the column Dwayne saw
+
+
+def test_review_shows_why_a_golden_failed_on_its_size(tmp_path):
+    root = tmp_path / "golden_pending"
+    (root / "part_home").mkdir(parents=True)
+    (root / "part_home" / "after.png").write_bytes(b"png")
+    info = {
+        "state": "FAIL",
+        "figures": {"differing": 0, "percent": 0.0, "largest_cluster": 0, "size_mismatch": "the sizes differ: the golden is 10 x 10, the canvas 440 x 423"},
+    }
+    (root / "part_home" / "info.json").write_text(json.dumps(info), encoding="utf-8")
+    assert "| `part_home` | FAIL | the sizes differ: the golden is 10 x 10, the canvas 440 x 423 |" in golden.review(root).read_text(encoding="utf-8")
 
 
 def test_a_golden_test_runs_only_where_its_profile_matches_and_with_no_golden_never_on_a_software_renderer():

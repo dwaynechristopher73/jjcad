@@ -46,8 +46,9 @@ def test_new_view_then_promoted_then_a_changed_canvas_fails_with_before_after_an
     small = QImage(10, 10, QImage.Format.Format_RGB888)
     small.fill(QColor(0, 0, 0))
     small.save(str(screen / "harness_selftest.png"))
-    with pytest.raises(pytest.fail.Exception, match=r"the sizes differ: the golden is 10 x 10, the canvas \d+ x \d+"):
+    with pytest.raises(pytest.fail.Exception, match=r"the sizes differ: the golden is 10 x 10, the canvas \d+ x \d+;.*; before, after in "):
         check_golden(canvas, qtbot, "harness_selftest", screen=screen, pending=pending)
+    assert {p.name for p in folder.iterdir()} == {"before.png", "after.png", "info.json"}  # the earlier failure's diff is gone
 
 
 class _Marker:

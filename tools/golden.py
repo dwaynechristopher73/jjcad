@@ -231,6 +231,12 @@ def promote(names: list[str], everything: bool, root: Path = PENDING, screen: Pa
     return done
 
 
+def promoted_lines(done: list[str], screen: Path = SCREEN) -> list[str]:
+    """One line per promoted golden with the first 12 characters of its sha256, the column of the ``REVIEW.md`` Dwayne
+    approved, for the commit message to quote against it."""
+    return [f"  tests/golden/screen/{name}.png  sha256 {sha256(screen / f'{name}.png')[:12]}" for name in done]
+
+
 def discard(names: list[str], root: Path = PENDING) -> list[str]:
     gone = []
     for name in names:
@@ -264,7 +270,12 @@ def review(root: Path = PENDING) -> Path:
         after = root / name / "after.png"
         shas[name] = sha256(after) if after.is_file() else ""
         f = info.get("figures") or {}
-        figures = "new" if info.get("state") == "NEW-VIEW" else f"{f.get('differing')} px ({f.get('percent')} %), cluster {f.get('largest_cluster')}"
+        if info.get("state") == "NEW-VIEW":
+            figures = "new"
+        elif f.get("size_mismatch"):
+            figures = str(f["size_mismatch"])
+        else:
+            figures = f"{f.get('differing')} px ({f.get('percent')} %), cluster {f.get('largest_cluster')}"
         if info.get("versions"):
             figures += f"; versions changed: {info['versions']}"
         images = " ".join(f"[{p}]({name}/{p}.png)" for p in ("before", "after", "diff") if (root / name / f"{p}.png").is_file())
@@ -329,8 +340,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "promote":
         done = promote(args.names, args.all)
         print("promoted (golden files change only when the change is intended; say so in the commit message):")
-        for name in done:
-            print(f"  tests/golden/screen/{name}.png")
+        for line in promoted_lines(done):
+            print(line)
         return 0
     for name in discard(args.names):
         print(f"discarded: {name}")

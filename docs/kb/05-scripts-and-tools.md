@@ -13,9 +13,9 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
 | `tools/desktop_lock.py` | 187 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
-| `tools/gate.py` | 483 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
+| `tools/gate.py` | 486 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_map.py` | 216 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
-| `tools/golden.py` | 341 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
+| `tools/golden.py` | 352 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
 | `tools/handson/__init__.py` | 1 | Automated hands-on checks: the driver and one module of steps per chunk. |
 | `tools/handson/chunk5.py` | 669 | The Phase 1 chunk 5 hands-on steps (marking menu, S-key command search, box selection), unchanged in behaviour from the original single-file script; run with ``python tools/handson_check.py --chunk chunk5``. The twelve steps are the chunk 5 checklist in docs/status/phase-1.md. |
 | `tools/handson/diag_c2.py` | 90 | Diagnosis with real OS input for Dwayne's chunk 2 findings 2 and 4: a drag then Ctrl+Z (the undo stack's labels before and after, from the probe), and a right-click near the canvas's right edge with the palette open (is the E wedge drawn?). Screenshots go to handson_out/diag_c2/. |

@@ -54,6 +54,9 @@ RUN_START = [time.time()]  # when this gate run began (main() sets it), for its 
 ASKED = [""]  # the level main() was asked for, when quick runs the full level instead (S6)
 # pytest's last line, with its = borders (the default) or without them (-q): "81 passed in 27.38s".
 _SUMMARY = re.compile(r"^(?:=+ )?(?P<body>(?:\d+ [a-z]+(?:, )?)+|no tests ran) in (?P<seconds>[\d.]+)s(?: \([\d:]+\))?(?: =+)?$")
+# pytest's short summary for every level: f and E name each failure and error (the golden summary names the failed
+# goldens), s gives each skip's reason (NEW-VIEW). A bare -rs would replace pytest's default -rfE (T2's second review).
+REPORT = "-rfEs"
 # -rs's line for a golden test with no approved golden: "SKIPPED [1] tests\ui\golden.py:210: NEW-VIEW part_home: ...".
 _NEW_VIEW = re.compile(r"^SKIPPED \[(?P<n>\d+)\] tests[\\/]ui[\\/]golden\.py:\d+: NEW-VIEW (?P<name>[\w.-]+):")
 # tests/ui/golden.py's collection line: "golden tests: 18 collected, 0 deselected[: the first reason]".
@@ -242,7 +245,7 @@ def golden_summary(text: str, new_view: list[str]) -> str:
     if match is None:
         return ""
     collected, deselected = int(match.group("collected")), int(match.group("deselected"))
-    failed = [line.split("::", 1)[1].split(" ")[0] for line in text.splitlines() if re.match(r"FAILED tests[\\/]ui[\\/]golden[\\/]", line) and "::" in line]
+    failed = [line.split("::", 1)[1].split(" ")[0] for line in text.splitlines() if re.match(r"(?:FAILED|ERROR) tests[\\/]ui[\\/]golden[\\/]", line) and "::" in line]
     note = f"goldens: {collected} collected, {deselected} deselected, {len(new_view)} NEW-VIEW, {collected - deselected - len(new_view)} compared"
     note += f" ({len(failed)} failed: {', '.join(failed)})" if failed else ""
     return note + (f"; deselected because {match.group('why')}" if match.group("why") else "")
@@ -378,11 +381,11 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
     env, log = traced_env(repo, {"JJCAD_RANDOM_ORDER_SEEDS": "1"} if one_seed else None)
     if one_seed:
         notes.append("quick: the random-order test runs one seed (JJCAD_RANDOM_ORDER_SEEDS=1); the change does not reach it")
-    outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", "-p", "trace_diag", "-rs"], env))
+    outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", "-p", "trace_diag", REPORT], env))
     ui_tests = [p for p in changed_tests if p.startswith("tests/ui/")]
     if ui_tests:
         small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
-        outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", "-p", "trace_diag", "-rs"], small_env))
+        outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", "-p", "trace_diag", REPORT], small_env))
         notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
     ok = all(o.ok for o in outcomes) and kb_check(repo)
     ok = static_check(repo, base) and ok
@@ -426,7 +429,7 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
         env, log = traced_env(repo, extra_env)
         hands_off(countdown)
         before = pointer()
-        outcome = runner(repo, [*args, "-p", "trace_diag", "-rs"], env)
+        outcome = runner(repo, [*args, "-p", "trace_diag", REPORT], env)
         after = pointer()
         notes = [f"{level}: {outcome.summary}", *golden_note(level, [outcome]), *new_view_note(level, [outcome]),
                  f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
