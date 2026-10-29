@@ -1,0 +1,133 @@
+"""``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a
+changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree).
+
+The pytest runs are faked (``runner``): these tests check the gate's own decisions, not the suite."""
+
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+
+
+def load(name: str):
+    """A tool module loaded from its file, entered in ``sys.modules`` first (KB B14)."""
+    spec = importlib.util.spec_from_file_location(name, REPO / "tools" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+gate = load("gate")
+gate_map = load("gate_map")
+
+FILES = {
+    "jjcad/__init__.py": "",
+    "jjcad/core/__init__.py": "",
+    "jjcad/core/shapes.py": "def area():\n    return 1\n",
+    "jjcad/core/names.py": "def name():\n    return 'x'\n",
+    "tests/__init__.py": "",
+    "tests/unit/__init__.py": "",
+    "tests/unit/test_shapes.py": "from jjcad.core.shapes import area\n\n\ndef test_area():\n    assert area() == 1\n",
+    "tests/unit/test_names.py": "from jjcad.core import names\n\n\ndef test_name():\n    assert names.name() == 'x'\n",
+    "tools/gate_smoke.txt": "# the smoke set\ntests/unit/test_names.py::test_name\n",
+    "tools/kb_gen.py": "import sys\nprint('1 file(s) checked, every generated block is fresh.')\nsys.exit(0)\n",
+    "docs/notes.md": "# Notes\n",
+    ".gitignore": ".gate/\n",
+}
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-c", "user.name=gate test", "-c", "user.email=gate@example.com", "-c", "core.autocrlf=false", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "repo"
+    for rel, text in FILES.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+    git(root, "init", "-q")
+    git(root, "config", "core.autocrlf", "false")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "start")
+    return root
+
+
+class FakeRunner:
+    """Stands in for ``run_pytest``: records each call and answers with the given result."""
+
+    def __init__(self, ok=True, during=None):
+        self.ok, self.during, self.calls = ok, during, []
+
+    def __call__(self, repo, args, env=None):
+        self.calls.append(args)
+        if self.during:
+            self.during()
+        counts = {"passed": 3} if self.ok else {"passed": 2, "failed": 1}
+        summary = "3 passed in 1.00s" if self.ok else "1 failed, 2 passed in 1.00s"
+        return gate.Outcome(self.ok, counts, 1.0, summary, 0 if self.ok else 1)
+
+
+def edit(repo: Path, rel: str, text: str) -> None:
+    (repo / rel).write_text(text, encoding="utf-8", newline="\n")
+
+
+def test_a_docs_only_change_is_classified_docs_only_and_a_py_change_is_not(repo):
+    edit(repo, "docs/notes.md", "# Notes, changed\n")
+    changed = gate.changed_files(repo, "HEAD")
+    assert changed == ["docs/notes.md"]
+    assert gate.is_docs_only(changed)
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 2\n")
+    changed = gate.changed_files(repo, "HEAD")
+    assert changed == ["docs/notes.md", "jjcad/core/shapes.py"]
+    assert not gate.is_docs_only(changed), "a .py change was classified docs only"
+
+
+def test_a_changed_module_selects_the_tests_that_import_it_and_the_smoke_set(repo):
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # changed\n")
+    runner = FakeRunner()
+    assert gate.quick(repo, base="HEAD", runner=runner) == 0
+    args = runner.calls[0]
+    assert "tests/unit/test_shapes.py" in args, f"the test importing the changed module was not run: {args}"
+    assert "tests/unit/test_names.py::test_name" in args, f"the smoke set was not run: {args}"
+    assert "tests/unit/test_names.py" not in args, f"a test that cannot reach the change was run: {args}"
+
+
+def test_a_passing_level_writes_a_record_keyed_by_the_tree_and_a_failing_one_writes_none(repo):
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # passes\n")
+    tree = gate.tree_id(repo)
+    assert gate.full(repo, runner=FakeRunner(ok=True), countdown=0, pointer=lambda: None) == 0
+    record = gate.read_record(repo, tree)
+    assert record["levels"]["full"]["count"] == 3 and record["levels"]["full"]["tree"] == tree
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # fails\n")
+    failing_tree = gate.tree_id(repo)
+    assert gate.full(repo, runner=FakeRunner(ok=False), countdown=0, pointer=lambda: None) == 1
+    assert gate.read_record(repo, failing_tree) == {}, "a failing level wrote a record"
+
+
+def test_the_record_s_tree_is_the_tree_a_commit_of_the_working_tree_holds(repo):
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # committed\n")
+    edit(repo, "jjcad/core/new.py", "VALUE = 1\n")
+    tree = gate.tree_id(repo)
+    assert git(repo, "status", "--porcelain"), "the change is not in the working tree"
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the change")
+    assert git(repo, "rev-parse", "HEAD^{tree}") == tree
+
+
+def test_a_tree_changed_during_the_run_writes_none(repo):
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # before\n")
+    tree = gate.tree_id(repo)
+    runner = FakeRunner(ok=True, during=lambda: edit(repo, "jjcad/core/names.py", "def name():\n    return 'edited during the run'\n"))
+    assert gate.full(repo, runner=runner, countdown=0, pointer=lambda: None) == 1
+    assert gate.read_record(repo, tree) == {}, "a run whose tree changed wrote a record"
+    assert gate.read_record(repo, gate.tree_id(repo)) == {}

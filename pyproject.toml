@@ -58,4 +58,5 @@ qt_api = "pyside6"
 qt_log_level_fail = "WARNING"
 markers = [
     "real_dialog: the test answers the over-constraint dialog itself (tests/ui/sketch/conftest.py clears the auto-answer before the body)",
+    "ui: a UI-tier test, every test under tests/ui (added by tests/conftest.py; -m 'not ui' runs the headless tier)",
 ]

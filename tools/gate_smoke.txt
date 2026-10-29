@@ -1,0 +1,23 @@
+# The smoke set of `python tools/gate.py quick` (chunk 6 item B1, docs/research/test-harness-plan.md section 2):
+# about 20 named tests run on every code change beside the tests the change reaches. One node id a line; `#` starts a
+# comment. The random-order test runs one seed here (JJCAD_RANDOM_ORDER_SEEDS=1) unless the change reaches it.
+tests/ui/test_launch.py::test_launch_emits_no_qt_warnings
+tests/unit/test_session.py::test_new_open_save_round_trip
+tests/unit/test_fileformat.py::test_box_with_fillet_round_trip_keeps_names_and_geometry
+tests/unit/sketch/test_feature.py::test_file_round_trip_is_byte_identical_and_regenerates_the_same
+tests/unit/test_migrations.py::test_migration_chain_opens_older_sample
+tests/unit/test_undo.py::test_set_parameter_undo_redo
+tests/unit/test_undo.py::test_add_and_remove_feature
+tests/unit/test_plugins.py::test_builtin_discovery_loads_solid
+tests/unit/sketch/test_modify_random_order.py::test_the_modify_tools_in_random_order_never_crash_dangle_or_degenerate_and_reload_the_same
+tests/unit/test_kb_gen.py::test_every_committed_block_is_fresh
+tests/ui/test_save.py::test_dropdown_save_entry_saves_in_place
+tests/ui/sketch/test_sketch_chunk1.py::test_create_sketch_plane_pick_camera_and_sketch_tab
+tests/ui/sketch/test_sketch_chunk1.py::test_three_lines_then_escape_leaves_the_lines_and_ends_the_tool
+tests/ui/sketch/test_sketch_chunk1.py::test_undo_removes_the_last_line_and_redo_brings_it_back
+tests/ui/sketch/test_sketch_chunk2.py::test_dragging_a_free_endpoint_stretches_the_line_live_and_is_one_undo_step
+tests/ui/sketch/test_sketch_chunk3_dimension_tool.py::test_circle_diameter_right_click_radius_before_placing_only_and_driven
+tests/ui/sketch/test_sketch_chunk5_trim.py::test_trim_highlights_the_hovered_piece_a_click_removes_it_and_the_tool_stays
+tests/ui/sketch/test_sketch_chunk5_fillet.py::test_fillet_rounds_a_corner_at_the_typed_radius_then_the_next_pair_at_once_and_enter_ends_it
+tests/unit/test_tiers.py
+tests/unit/test_gate.py

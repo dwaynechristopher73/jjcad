@@ -1,0 +1,352 @@
+"""The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1).
+
+    python tools/gate.py quick [--base REV]  the tests the change reaches (tools/gate_map.py), the smoke set
+                                             (tools/gate_smoke.txt) and every changed test file, a changed UI
+                                             test again at JJCAD_TEST_SCREEN=1024x728, then kb_gen --check; a
+                                             docs-only change runs kb_gen --check, kb_gen --refs and the KB test;
+                                             a change that reaches the whole suite runs the full level instead
+    python tools/gate.py full                the whole suite as every local full run is made since chunk 4
+                                             session 4d: the trace plugin on, a 30 s countdown with hands off the
+                                             mouse and keyboard, the real pointer read before and after
+    python tools/gate.py screen              tests/ui at JJCAD_TEST_SCREEN=1024x728, traced, after the countdown
+    python tools/gate.py status              each level's record for the working tree and for HEAD
+
+A passing level writes ``.gate/records/<tree>.json``, keyed by the id of the working tree as tested (every
+tracked and untracked file git does not ignore, written as a tree through a copy of the index), so the push gate
+(``tools/hooks/push_gate.py``) can match a pushed commit's tree. A failing level writes none, and neither does a
+level whose tree changed while it ran (no edits during a local run, KB B25). Any failure, error or skip fails a
+level. The spec is ``docs/research/test-harness-plan.md``, section 2, B1.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+from typing import NamedTuple
+
+REPO = Path(__file__).resolve().parents[1]
+LEVELS = ("quick", "screen", "full")
+SMALL_SCREEN = "1024x728"
+COUNTDOWN = 30
+SMOKE_FILE = Path("tools") / "gate_smoke.txt"
+TRACE_PLUGIN = Path("tools") / "spikes" / "canvas_grab"
+RANDOM_ORDER = "tests/unit/sketch/test_modify_random_order.py"
+_SUMMARY = re.compile(r"^=+ (?P<body>.+?) in (?P<seconds>[\d.]+)s(?: \([\d:]+\))? =+$")
+
+
+class GateError(Exception):
+    """A gate step that could not run (git failed, a file is missing); the level fails with this message."""
+
+
+class Outcome(NamedTuple):
+    """One pytest run as the gate reads it: passed only with exit 0 and no failure, error or skip."""
+
+    ok: bool
+    counts: dict
+    seconds: float
+    summary: str
+    exit_code: int
+
+
+def git(repo: Path, *args: str, env: dict | None = None) -> str:
+    proc = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    if proc.returncode:
+        raise GateError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
+    return proc.stdout.strip()
+
+
+def tree_id(repo: Path) -> str:
+    """The id of the working tree as a commit of it would hold it: every tracked and untracked file git does not
+    ignore, added to a copy of the index and written as a tree (the real index is not touched)."""
+    index = Path(git(repo, "rev-parse", "--git-path", "index"))
+    if not index.is_absolute():
+        index = repo / index
+    with tempfile.TemporaryDirectory() as tmp:
+        temp_index = Path(tmp) / "index"
+        if index.exists():
+            shutil.copyfile(index, temp_index)
+        env = dict(os.environ, GIT_INDEX_FILE=str(temp_index))
+        git(repo, "add", "-A", env=env)
+        return git(repo, "write-tree", env=env)
+
+
+def base_of(repo: Path) -> str:
+    """Where the change starts: HEAD's merge base with its upstream, else with origin/main, else HEAD."""
+    for upstream in ("@{u}", "origin/main"):
+        try:
+            return git(repo, "merge-base", "HEAD", upstream)
+        except GateError:
+            continue
+    return git(repo, "rev-parse", "HEAD")
+
+
+def changed_files(repo: Path, base: str) -> list[str]:
+    """Every file that differs between ``base`` and the working tree, untracked files git does not ignore included."""
+    tracked = git(repo, "diff", "--name-only", base).splitlines()
+    untracked = git(repo, "ls-files", "--others", "--exclude-standard").splitlines()
+    return sorted({p.strip() for p in tracked + untracked if p.strip()})
+
+
+def is_docs_only(paths: list[str]) -> bool:
+    """A change of Markdown files and files under ``docs/`` only (an empty change is one too)."""
+    return all(p.endswith(".md") or p.startswith("docs/") for p in paths)
+
+
+# ---------------------------------------------------------------------------- records
+def record_path(repo: Path, tree: str) -> Path:
+    return repo / ".gate" / "records" / f"{tree}.json"
+
+
+def read_record(repo: Path, tree: str) -> dict:
+    """The record of one tree: ``{"tree": ..., "levels": {level: entry}}``, empty when there is none."""
+    try:
+        return json.loads(record_path(repo, tree).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def write_record(repo: Path, tree: str, level: str, entry: dict) -> Path:
+    record = read_record(repo, tree) or {"tree": tree, "levels": {}}
+    record["levels"][level] = entry
+    path = record_path(repo, tree)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(record, indent=1), encoding="utf-8")
+    os.replace(temp, path)
+    return path
+
+
+def versions() -> dict:
+    from importlib import metadata
+
+    out = {"python": sys.version.split()[0]}
+    for dist in ("pytest", "PySide6"):
+        try:
+            out[dist] = metadata.version(dist)
+        except metadata.PackageNotFoundError:
+            out[dist] = "not installed"
+    return out
+
+
+# ---------------------------------------------------------------------------- running pytest
+def parse_summary(text: str) -> tuple[dict, float, str]:
+    """pytest's last summary line as counts (``passed``, ``failed``, ``error``, ``skipped``, ...) and seconds."""
+    for line in reversed(text.splitlines()):
+        match = _SUMMARY.match(line.strip())
+        if match:
+            counts = {}
+            for part in match.group("body").split(", "):
+                number, _, what = part.partition(" ")
+                if number.isdigit():
+                    counts[{"errors": "error", "warnings": "warning"}.get(what, what)] = int(number)
+            return counts, float(match.group("seconds")), line.strip(" =")
+    return {}, 0.0, ""
+
+
+def run_pytest(repo: Path, args: list[str], env: dict | None = None) -> Outcome:
+    """Run ``python -m pytest ARGS`` in the repo, echoing its output, and read its summary."""
+    command = [sys.executable, "-m", "pytest", *args]
+    print("$ python -m pytest " + " ".join(args), flush=True)
+    start = time.perf_counter()
+    proc = subprocess.Popen(command, cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    lines = []
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        lines.append(line)
+        sys.stdout.write(line)
+    code = proc.wait()
+    counts, seconds, summary = parse_summary("".join(lines))
+    ok = code == 0 and not any(counts.get(k) for k in ("failed", "error", "skipped"))
+    return Outcome(ok, counts, seconds or round(time.perf_counter() - start, 2), summary, code)
+
+
+def traced_env(repo: Path, extra: dict | None = None) -> tuple[dict, Path]:
+    """The environment of a traced run (the canvas-grab trace plugin, STATUS.md's recipe) and its log's path."""
+    log = repo / ".gate" / "trace" / f"{datetime.now():%Y%m%d-%H%M%S}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, **(extra or {}))
+    env["PYTHONPATH"] = os.pathsep.join([str(repo / TRACE_PLUGIN), *filter(None, [os.environ.get("PYTHONPATH")])])
+    env["TRACE_DIAG_LOG"] = str(log)
+    return env, log
+
+
+def read_pointer() -> tuple[int, int] | None:
+    """The real pointer's place on the screen (Windows), None elsewhere."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    point = wintypes.POINT()
+    ctypes.windll.user32.GetCursorPos(ctypes.byref(point))
+    return (point.x, point.y)
+
+
+def hands_off(seconds: int) -> None:
+    if seconds <= 0:
+        return
+    print(f"Hands off the mouse and keyboard: the run starts in {seconds} s (move the Claude window off the test monitor).", flush=True)
+    while seconds > 0:
+        step = min(10, seconds)
+        time.sleep(step)
+        seconds -= step
+        if seconds:
+            print(f"  {seconds} s", flush=True)
+
+
+def counted(outcomes: list[Outcome]) -> tuple[int, float]:
+    return sum(o.counts.get("passed", 0) for o in outcomes), round(sum(o.seconds for o in outcomes), 2)
+
+
+def smoke_tests(repo: Path) -> list[str]:
+    path = repo / SMOKE_FILE
+    if not path.is_file():
+        raise GateError(f"{SMOKE_FILE} is missing")
+    return [line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines() if line.split("#", 1)[0].strip()]
+
+
+# ---------------------------------------------------------------------------- levels
+Runner = Callable[[Path, list[str], "dict | None"], Outcome]
+
+
+def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome], ok: bool, notes: list[str]) -> int:
+    """Print the level's result and write its record when it passed on an unchanged tree."""
+    count, seconds = counted(outcomes)
+    for note in notes:
+        print(note)
+    after = tree_id(repo)
+    if ok and after != tree:
+        print(f"{level}: {count} passed in {seconds} s, but the working tree changed during the run (tree {tree[:12]} before, {after[:12]} after): no record written.")
+        return 1
+    if not ok:
+        failed = "; ".join(o.summary for o in outcomes if not o.ok) or "a check failed"
+        print(f"{level}: FAILED ({failed}): no record written.")
+        return 1
+    entry = {"level": level, "head": git(repo, "rev-parse", "HEAD"), "tree": tree, "base": base, "count": count, "seconds": seconds, **versions(), "date": datetime.now().isoformat(timespec="seconds")}
+    path = write_record(repo, tree, level, entry)
+    print(f"{level}: {count} passed in {seconds} s; record written: {path.relative_to(repo)}")
+    return 0
+
+
+def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, select: Callable | None = None) -> int:
+    base = base or base_of(repo)
+    changed = changed_files(repo, base)
+    tree = tree_id(repo)
+    outcomes: list[Outcome] = []
+    notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}"]
+    ok = True
+    if is_docs_only(changed):
+        notes.append("quick: docs only: kb_gen --check, kb_gen --refs and tests/unit/test_kb_gen.py")
+        ok = kb_check(repo) and kb_refs(repo, base)
+        outcomes.append(runner(repo, ["tests/unit/test_kb_gen.py", "-q", "-p", "no:cacheprovider"], None))
+        return finish(repo, "quick", tree, base, outcomes, ok and outcomes[-1].ok, notes)
+    if select is None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from gate_map import reachable as select
+    reached = select(repo, changed)
+    if reached is None:
+        print("quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, and its record stands for quick")
+        return full(repo, runner=runner)
+    changed_tests = [p for p in changed if re.match(r"tests/.*test_[^/]*\.py$", p) and (repo / p).is_file()]
+    smoke = smoke_tests(repo)
+    files = sorted(set(reached) | set(changed_tests))
+    targets = files + [node for node in smoke if node.split("::")[0] not in files]
+    notes.append(f"quick: {len(reached)} reachable test file(s), {len(changed_tests)} changed, {len(smoke)} smoke test(s)")
+    one_seed = RANDOM_ORDER not in files
+    env, log = traced_env(repo, {"JJCAD_RANDOM_ORDER_SEEDS": "1"} if one_seed else None)
+    if one_seed:
+        notes.append("quick: the random-order test runs one seed (JJCAD_RANDOM_ORDER_SEEDS=1); the change does not reach it")
+    outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", "-p", "trace_diag", "-rs"], env))
+    ui_tests = [p for p in changed_tests if p.startswith("tests/ui/")]
+    if ui_tests:
+        small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
+        outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", "-p", "trace_diag", "-rs"], small_env))
+        notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
+    ok = all(o.ok for o in outcomes) and kb_check(repo)
+    notes.append("quick: " + ("no trace written" if not log.exists() else f"trace written: {log}"))
+    return finish(repo, "quick", tree, base, outcomes, ok, notes)
+
+
+def kb_check(repo: Path) -> bool:
+    proc = subprocess.run([sys.executable, "tools/kb_gen.py", "--check"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    print(proc.stdout.strip())
+    return proc.returncode == 0
+
+
+def kb_refs(repo: Path, base: str) -> bool:
+    """``kb_gen --refs BASE``: printed for the session to read; a citation into a file that is gone or past its end fails."""
+    proc = subprocess.run([sys.executable, "tools/kb_gen.py", "--refs", base], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    print(proc.stdout.strip())
+    broken = [line for line in proc.stdout.splitlines() if "(the file is gone)" in line or "(past the end" in line]
+    for line in broken:
+        print(f"kb_gen --refs: a citation no longer points into its file: {line.strip()}")
+    return proc.returncode == 0 and not broken
+
+
+def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None, runner: Runner, countdown: int, pointer: Callable) -> int:
+    base = base_of(repo)
+    tree = tree_id(repo)
+    env, log = traced_env(repo, extra_env)
+    hands_off(countdown)
+    before = pointer()
+    outcome = runner(repo, [*args, "-p", "trace_diag", "-rs"], env)
+    after = pointer()
+    notes = [f"{level}: {outcome.summary}", f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
+    if before is not None:
+        notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
+    return finish(repo, level, tree, base, [outcome], outcome.ok, notes)
+
+
+def full(repo: Path, runner: Runner = run_pytest, countdown: int = COUNTDOWN, pointer: Callable = read_pointer) -> int:
+    return traced_level(repo, "full", [], None, runner, countdown, pointer)
+
+
+def screen(repo: Path, runner: Runner = run_pytest, countdown: int = COUNTDOWN, pointer: Callable = read_pointer) -> int:
+    return traced_level(repo, "screen", ["tests/ui"], {"JJCAD_TEST_SCREEN": SMALL_SCREEN}, runner, countdown, pointer)
+
+
+def status(repo: Path) -> int:
+    for label, tree in (("working tree", tree_id(repo)), ("HEAD", git(repo, "rev-parse", "HEAD^{tree}"))):
+        levels = read_record(repo, tree).get("levels", {})
+        print(f"{label} (tree {tree[:12]}):")
+        for level in LEVELS:
+            entry = levels.get(level)
+            print(f"  {level}: " + (f"{entry['count']} passed in {entry['seconds']} s, {entry['date']}" if entry else "none"))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="gate.py", description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="level", required=True)
+    q = sub.add_parser("quick", help="the tests the change reaches, the smoke set, kb_gen --check")
+    q.add_argument("--base", help="the revision the change starts from (default: the merge base with the upstream)")
+    for name in ("full", "screen"):
+        p = sub.add_parser(name)
+        p.add_argument("--countdown", type=int, default=COUNTDOWN, help="seconds of hands-off warning before the run")
+    sub.add_parser("status")
+    args = parser.parse_args(argv)
+    try:
+        if args.level == "quick":
+            return quick(REPO, args.base)
+        if args.level == "full":
+            return full(REPO, countdown=args.countdown)
+        if args.level == "screen":
+            return screen(REPO, countdown=args.countdown)
+        return status(REPO)
+    except GateError as exc:
+        print(f"gate.py {args.level}: {exc}: no record written.")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

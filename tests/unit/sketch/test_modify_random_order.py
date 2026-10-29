@@ -47,7 +47,8 @@ from jjcad.core.sketch.solve import solve_sketch
 from tests.unit.sketch.conftest import rectangle
 
 RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
-SEEDS = tuple(range(1, 13))
+# twelve seeds; tools/gate.py quick runs one in its smoke set (JJCAD_RANDOM_ORDER_SEEDS=1), every full run all twelve
+SEEDS = tuple(range(1, 1 + int(os.environ.get("JJCAD_RANDOM_ORDER_SEEDS", "12"))))
 STEPS = 45
 LIMIT_S = 300.0 if RUNNER else 120.0  # the whole run, every seed
 OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt"

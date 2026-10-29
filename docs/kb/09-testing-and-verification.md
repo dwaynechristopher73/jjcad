@@ -154,6 +154,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_document.py` | 8 | (no docstring) |
 | `tests/unit/test_expressions.py` | 26 | The expression parser and evaluator (Phase 2 chunk 3 item 2, reference section 10.4): numbers, units, operators and precedence, ``;`` arguments, the function table, PI and E, names, ``Name=value`` and plain-English errors. Lengths come out in millimetres, angles in degrees. |
 | `tests/unit/test_fileformat.py` | 7 | (no docstring) |
+| `tests/unit/test_gate.py` | 5 | ``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree). |
 | `tests/unit/test_kb_gen.py` | 10 | ``tools/kb_gen.py``: the generated blocks of ``docs/kb`` stay fresh and read the same on every machine. |
 | `tests/unit/test_kernel.py` | 8 | (no docstring) |
 | `tests/unit/test_kernel_text.py` | 8 | Text outlines through OCCT (``jjcad.kernel.text``, Phase 2 chunk 4 item 4). |
@@ -170,11 +171,12 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_session.py` | 7 | Session: UI-invoked commands, undo events, document lifecycle. |
 | `tests/unit/test_step.py` | 17 | STEP import through the worker process (headless). |
 | `tests/unit/test_thumbnail.py` | 3 | Thumbnail plumbing without a viewer: the placeholder is written, a given PNG is stored as is, and ``read_thumbnail`` gets it back. |
+| `tests/unit/test_tiers.py` | 2 | The suite's two tiers stay split by folder (chunk 6 item B1): the headless folders (``tests/unit``, ``tests/golden``, ``tests/regen``) need no display, and every test under ``tests/ui`` carries the ``ui`` marker. |
 | `tests/unit/test_tool_subtypes.py` | 1 | API 1.9 ``register_tool_subtype`` (Phase 2 chunk 4 item 8): the sketch plugin puts its rectangles and circles in groups through the public API, an add-on's tool joins a group in its order and leaves with its plugin, and a call without a group is refused. |
 | `tests/unit/test_undo.py` | 7 | (no docstring) |
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 
-924 test functions in 142 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+931 test functions in 144 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->
@@ -198,7 +200,7 @@ From the repo root inside `.venv` (`CLAUDE.md`, "Commands"):
 | `addopts` | `--basetemp=.pytest_tmp` |
 | `qt_api` | `pyside6` |
 | `qt_log_level_fail` | `WARNING` |
-| `markers` | `real_dialog: the test answers the over-constraint dialog itself (tests/ui/sketch/conftest.py clears the auto-answer before the body)` |
+| `markers` | `real_dialog: the test answers the over-constraint dialog itself (tests/ui/sketch/conftest.py clears the auto-answer before the body)`; `ui: a UI-tier test, every test under tests/ui (added by tests/conftest.py; -m 'not ui' runs the headless tier)` |
 <!-- kb:generated end:pytest-options -->
 
 `--basetemp=.pytest_tmp` puts every temporary folder in the repo, wiped each run, because a folder an elevated process made under `%TEMP%\pytest-of-<user>` is unusable afterwards (`pyproject.toml:49-54`); screenshots go to `test-output/`. Both are ignored by git (`CLAUDE.md`, "Commands").

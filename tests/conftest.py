@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -67,11 +68,22 @@ def platform_noise() -> list[str]:
     return list(PLATFORM_NOISE.get(QT_PLATFORM, []))
 
 
+UI_TESTS = Path(__file__).resolve().parent / "ui"
+
+
+def is_ui_test(path) -> bool:
+    """A test of the UI tier: any module under ``tests/ui``. The tiers split by folder (chunk 6 item B1): the
+    headless folders ``tests/unit``, ``tests/golden`` and ``tests/regen`` need no display (``tests/unit/test_tiers.py``)."""
+    return UI_TESTS in Path(path).resolve().parents
+
+
 def pytest_collection_modifyitems(items):
     noise = platform_noise()
-    if noise:
-        for item in items:
+    for item in items:
+        if noise:
             item.add_marker(pytest.mark.qt_log_ignore(*noise, extend=True))
+        if is_ui_test(item.path):
+            item.add_marker(pytest.mark.ui)
 
 
 def is_gl_test(item) -> bool:

@@ -11,3 +11,5 @@ dist/
 /*.jjcad
 test-output/
 handson_out/
+# tools/gate.py's pass records, run lock and trace logs (chunk 6 item B1).
+.gate/
