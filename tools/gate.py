@@ -30,6 +30,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -41,6 +42,7 @@ COUNTDOWN = 30
 SMOKE_FILE = Path("tools") / "gate_smoke.txt"
 TRACE_PLUGIN = Path("tools") / "spikes" / "canvas_grab"
 RANDOM_ORDER = "tests/unit/sketch/test_modify_random_order.py"
+RUN_LOCK = Path(".gate") / "run.lock"
 _SUMMARY = re.compile(r"^=+ (?P<body>.+?) in (?P<seconds>[\d.]+)s(?: \([\d:]+\))? =+$")
 
 
@@ -124,6 +126,30 @@ def write_record(repo: Path, tree: str, level: str, entry: dict) -> Path:
     temp.write_text(json.dumps(record, indent=1), encoding="utf-8")
     os.replace(temp, path)
     return path
+
+
+@contextmanager
+def run_lock(repo: Path, level: str):
+    """``.gate/run.lock`` (pid, level, start) while a level reads this worktree's files: the edit guard
+    (``tools/hooks/edit_guard.py``) blocks an edit to them meanwhile (chunk 6 item B5)."""
+    path = repo / RUN_LOCK
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"pid": os.getpid(), "level": level, "start": datetime.now().isoformat(timespec="seconds")}), encoding="utf-8")
+    try:
+        yield
+    finally:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def desktop_lock(purpose: str):
+    """The desktop lock (``tools/desktop_lock.py``): the pytest run a level starts runs inside it (chunk 6 item B5)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from desktop_lock import DesktopLock
+
+    return DesktopLock(purpose)
 
 
 def versions() -> dict:
@@ -238,25 +264,37 @@ def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome]
     return 0
 
 
-def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, select: Callable | None = None) -> int:
+def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, select: Callable | None = None, desktop: Callable = desktop_lock) -> int:
+    """The quick level, inside the run lock. Its pytest run takes the desktop lock itself when it collects a UI test
+    (``tests/conftest.py``)."""
     base = base or base_of(repo)
     changed = changed_files(repo, base)
-    tree = tree_id(repo)
-    outcomes: list[Outcome] = []
-    notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}"]
-    ok = True
     if is_docs_only(changed):
-        notes.append("quick: docs only: kb_gen --check, kb_gen --refs and tests/unit/test_kb_gen.py")
-        ok = kb_check(repo) and kb_refs(repo, base)
-        outcomes.append(runner(repo, ["tests/unit/test_kb_gen.py", "-q", "-p", "no:cacheprovider"], None))
-        return finish(repo, "quick", tree, base, outcomes, ok and outcomes[-1].ok, notes)
+        with run_lock(repo, "quick"):
+            return docs_quick(repo, base, changed, runner)
     if select is None:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from gate_map import reachable as select
     reached = select(repo, changed)
     if reached is None:
         print("quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, and its record stands for quick")
-        return full(repo, runner=runner)
+        return full(repo, runner=runner, desktop=desktop)
+    with run_lock(repo, "quick"):
+        return code_quick(repo, base, changed, reached, runner)
+
+
+def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner) -> int:
+    tree = tree_id(repo)
+    notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}, docs only: kb_gen --check, kb_gen --refs and tests/unit/test_kb_gen.py"]
+    ok = kb_check(repo) and kb_refs(repo, base)
+    outcome = runner(repo, ["tests/unit/test_kb_gen.py", "-q", "-p", "no:cacheprovider"], None)
+    return finish(repo, "quick", tree, base, [outcome], ok and outcome.ok, notes)
+
+
+def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], runner: Runner) -> int:
+    tree = tree_id(repo)
+    outcomes: list[Outcome] = []
+    notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}"]
     changed_tests = [p for p in changed if re.match(r"tests/.*test_[^/]*\.py$", p) and (repo / p).is_file()]
     smoke = smoke_tests(repo)
     files = sorted(set(reached) | set(changed_tests))
@@ -293,26 +331,28 @@ def kb_refs(repo: Path, base: str) -> bool:
     return proc.returncode == 0 and not broken
 
 
-def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None, runner: Runner, countdown: int, pointer: Callable) -> int:
+def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None, runner: Runner, countdown: int, pointer: Callable, desktop: Callable) -> int:
+    """A level that shows windows: inside the desktop lock and the run lock, after the hands-off countdown."""
     base = base_of(repo)
     tree = tree_id(repo)
-    env, log = traced_env(repo, extra_env)
-    hands_off(countdown)
-    before = pointer()
-    outcome = runner(repo, [*args, "-p", "trace_diag", "-rs"], env)
-    after = pointer()
-    notes = [f"{level}: {outcome.summary}", f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
-    if before is not None:
-        notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
-    return finish(repo, level, tree, base, [outcome], outcome.ok, notes)
+    with desktop(f"gate.py {level}"), run_lock(repo, level):
+        env, log = traced_env(repo, extra_env)
+        hands_off(countdown)
+        before = pointer()
+        outcome = runner(repo, [*args, "-p", "trace_diag", "-rs"], env)
+        after = pointer()
+        notes = [f"{level}: {outcome.summary}", f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
+        if before is not None:
+            notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
+        return finish(repo, level, tree, base, [outcome], outcome.ok, notes)
 
 
-def full(repo: Path, runner: Runner = run_pytest, countdown: int = COUNTDOWN, pointer: Callable = read_pointer) -> int:
-    return traced_level(repo, "full", [], None, runner, countdown, pointer)
+def full(repo: Path, runner: Runner = run_pytest, countdown: int = COUNTDOWN, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
+    return traced_level(repo, "full", [], None, runner, countdown, pointer, desktop)
 
 
-def screen(repo: Path, runner: Runner = run_pytest, countdown: int = COUNTDOWN, pointer: Callable = read_pointer) -> int:
-    return traced_level(repo, "screen", ["tests/ui"], {"JJCAD_TEST_SCREEN": SMALL_SCREEN}, runner, countdown, pointer)
+def screen(repo: Path, runner: Runner = run_pytest, countdown: int = COUNTDOWN, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
+    return traced_level(repo, "screen", ["tests/ui"], {"JJCAD_TEST_SCREEN": SMALL_SCREEN}, runner, countdown, pointer, desktop)
 
 
 def status(repo: Path) -> int:

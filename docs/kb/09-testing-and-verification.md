@@ -154,11 +154,12 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_document.py` | 8 | (no docstring) |
 | `tests/unit/test_expressions.py` | 26 | The expression parser and evaluator (Phase 2 chunk 3 item 2, reference section 10.4): numbers, units, operators and precedence, ``;`` arguments, the function table, PI and E, names, ``Name=value`` and plain-English errors. Lengths come out in millimetres, angles in degrees. |
 | `tests/unit/test_fileformat.py` | 7 | (no docstring) |
-| `tests/unit/test_gate.py` | 5 | ``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree). |
+| `tests/unit/test_gate.py` | 6 | ``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree). |
 | `tests/unit/test_kb_gen.py` | 10 | ``tools/kb_gen.py``: the generated blocks of ``docs/kb`` stay fresh and read the same on every machine. |
 | `tests/unit/test_kernel.py` | 8 | (no docstring) |
 | `tests/unit/test_kernel_text.py` | 8 | Text outlines through OCCT (``jjcad.kernel.text``, Phase 2 chunk 4 item 4). |
 | `tests/unit/test_layout_store.py` | 6 | The layout file: atomic writes, validation, screen choice, fitting. |
+| `tests/unit/test_locks.py` | 7 | The desktop lock and the run lock (chunk 6 item B5), headless: ``tools/desktop_lock.py`` makes a second holder wait, naming the first, then give up with a plain message; a process the holder starts runs inside its lock; a holder that dies leaves no stale lock; ``tools/hooks/edit_guard.py`` blocks an edit to the worktree while a live gate run holds ``.gate/run.lock`` and ignores a dead one. Each lock here has its own mutex name and record, so a real holder of the desktop (the gate run this test may be part of) is never touched. |
 | `tests/unit/test_logging.py` | 4 | (no docstring) |
 | `tests/unit/test_meshes.py` | 2 | The benchmark mesh: at least one million triangles, built quickly, deterministic. |
 | `tests/unit/test_migrations.py` | 17 | The migration chain (rule 6). Version 1 had no predecessors, so the first test exercises the machinery with a stand-in version 0; chunk 3's bump to version 2 (expressions and parameters) opens the committed schema 1 samples ``tests/data/box_v1.jjcad`` and ``tests/data/unsolvable_sketch.jjcad``; chunk 4's bump to version 4 (the new sketch types) opens ``tests/data/sketch_v3.jjcad``. |
@@ -176,7 +177,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_undo.py` | 7 | (no docstring) |
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 
-931 test functions in 144 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+939 test functions in 145 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

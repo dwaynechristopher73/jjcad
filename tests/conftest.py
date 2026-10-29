@@ -86,6 +86,36 @@ def pytest_collection_modifyitems(items):
             item.add_marker(pytest.mark.ui)
 
 
+_desktop = None
+
+
+def pytest_collection_finish(session):
+    """A run that will show windows (it collected a ``tests/ui`` test) holds the desktop lock until it ends
+    (``tools/desktop_lock.py``, chunk 6 item B5), so a hands-on check or a second run cannot share the screen with
+    it; a run started inside a holder's lock (the one ``tools/gate.py full`` starts) uses that lock instead."""
+    global _desktop
+    ui = sum(1 for item in session.items if is_ui_test(item.path))
+    if not ui or session.config.option.collectonly:
+        return
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("desktop_lock", Path(__file__).resolve().parents[1] / "tools" / "desktop_lock.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("desktop_lock", module)
+    spec.loader.exec_module(module)
+    lock = module.DesktopLock(f"pytest, {ui} UI test(s)")
+    try:
+        lock.acquire()
+    except module.DesktopLockTimeout as exc:
+        pytest.exit(str(exc), returncode=3)
+    _desktop = lock
+
+
+def pytest_unconfigure(config):
+    if _desktop is not None:
+        _desktop.release()
+
+
 def is_gl_test(item) -> bool:
     return item.module is not None and item.module.__name__.rsplit(".", 1)[-1] in GL_TEST_MODULES
 

@@ -23,7 +23,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from handson.driver import main  # noqa: E402
+from desktop_lock import DesktopLock, DesktopLockTimeout  # noqa: E402
+
+
+def run() -> int:
+    """The check inside the desktop lock (chunk 6 item B5): it waits while a test run or another check shows windows."""
+    try:
+        with DesktopLock(" ".join(["tools/handson_check.py", *sys.argv[1:]])):
+            from handson.driver import main
+
+            return main()
+    except DesktopLockTimeout as exc:
+        print(exc, file=sys.stderr)
+        return 3
+
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())

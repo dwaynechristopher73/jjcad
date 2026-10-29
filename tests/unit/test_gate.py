@@ -6,8 +6,11 @@ The pytest runs are faked (``runner``): these tests check the gate's own decisio
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import subprocess
 import sys
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import pytest
@@ -27,6 +30,11 @@ def load(name: str):
 
 gate = load("gate")
 gate_map = load("gate_map")
+
+
+def NO_DESKTOP(purpose):
+    """A stand-in for the desktop lock, so these tests never touch the real one."""
+    return nullcontext()
 
 FILES = {
     "jjcad/__init__.py": "",
@@ -105,12 +113,12 @@ def test_a_changed_module_selects_the_tests_that_import_it_and_the_smoke_set(rep
 def test_a_passing_level_writes_a_record_keyed_by_the_tree_and_a_failing_one_writes_none(repo):
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # passes\n")
     tree = gate.tree_id(repo)
-    assert gate.full(repo, runner=FakeRunner(ok=True), countdown=0, pointer=lambda: None) == 0
+    assert gate.full(repo, runner=FakeRunner(ok=True), countdown=0, pointer=lambda: None, desktop=NO_DESKTOP) == 0
     record = gate.read_record(repo, tree)
     assert record["levels"]["full"]["count"] == 3 and record["levels"]["full"]["tree"] == tree
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # fails\n")
     failing_tree = gate.tree_id(repo)
-    assert gate.full(repo, runner=FakeRunner(ok=False), countdown=0, pointer=lambda: None) == 1
+    assert gate.full(repo, runner=FakeRunner(ok=False), countdown=0, pointer=lambda: None, desktop=NO_DESKTOP) == 1
     assert gate.read_record(repo, failing_tree) == {}, "a failing level wrote a record"
 
 
@@ -128,6 +136,40 @@ def test_a_tree_changed_during_the_run_writes_none(repo):
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # before\n")
     tree = gate.tree_id(repo)
     runner = FakeRunner(ok=True, during=lambda: edit(repo, "jjcad/core/names.py", "def name():\n    return 'edited during the run'\n"))
-    assert gate.full(repo, runner=runner, countdown=0, pointer=lambda: None) == 1
+    assert gate.full(repo, runner=runner, countdown=0, pointer=lambda: None, desktop=NO_DESKTOP) == 1
     assert gate.read_record(repo, tree) == {}, "a run whose tree changed wrote a record"
     assert gate.read_record(repo, gate.tree_id(repo)) == {}
+
+
+class DesktopRecorder:
+    """A stand-in for the desktop lock that records who took it and whether it is held."""
+
+    def __init__(self):
+        self.purposes, self.held = [], False
+
+    def __call__(self, purpose):
+        @contextmanager
+        def lock():
+            self.purposes.append(purpose)
+            self.held = True
+            try:
+                yield
+            finally:
+                self.held = False
+
+        return lock()
+
+
+def test_a_level_holds_the_run_lock_and_full_the_desktop_lock_while_the_suite_runs(repo):
+    desktop, seen = DesktopRecorder(), []
+
+    def during():
+        lock = json.loads((repo / ".gate" / "run.lock").read_text(encoding="utf-8"))
+        seen.append((lock["level"], lock["pid"], desktop.held))
+
+    assert gate.full(repo, runner=FakeRunner(during=during), countdown=0, pointer=lambda: None, desktop=desktop) == 0
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # quick\n")
+    assert gate.quick(repo, base="HEAD", runner=FakeRunner(during=during), desktop=desktop) == 0
+    assert seen == [("full", os.getpid(), True), ("quick", os.getpid(), False)], seen
+    assert desktop.purposes == ["gate.py full"]
+    assert not (repo / ".gate" / "run.lock").exists(), "the run lock was left behind"
