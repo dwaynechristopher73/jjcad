@@ -151,6 +151,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_api_1_8.py` | 10 | Plugin API 1.8 (Phase 2 chunk 3): ``ToolValueBoxes`` and ``ValueField`` (item 9); ``register_sketch_dimension``, ``Document.parameters`` v2, ``SetParameterExpression``, ``RenameParameter``, ``DeleteParameter`` and the viewer's ``double_clicked`` signal (item 10). Headless. |
 | `tests/unit/test_api_1_9.py` | 10 | Plugin API 1.9 (Phase 2 chunk 4): ``register_sketch_entity`` and ``EntitySpec.pieces``, ``register_snap``, ``register_tool_subtype`` and the count field, ``register_command_alias``, ``SketchTool.typed_point`` and ``prompt``, ``ConstraintSpec.explain``, the text and B-spline sketch API, and session 4's model parameter renames (``Feature.set_model_parameter(..., new_name=)``, ``ModelParameter.id`` and ``dimension_id``, ``Document.dimension_ids()``, ``RenameParameter`` on a sketch dimension). Headless, as a plugin uses them: registered through ``PluginContext``, with the built-in sketch plugin loaded where the app has it. |
 | `tests/unit/test_command_line.py` | 12 | The command line's parser (Phase 2 chunk 4 item 13; departures 1 to 3, 33 and 34): aliases in any case, an unknown one refused in plain English; absolute ``x,y``, relative ``@dx,dy`` and polar ``@r<angle`` points in the display unit with an expression per part; the errors. |
+| `tests/unit/test_commit_guard.py` | 2 | The commit hook, ``tools/hooks/commit_guard.py`` (chunk 6 item B6), headless: ``decide(command, cwd)`` reads a commit's message from its ``-F`` file or ``-m`` text and blocks a placeholder marker, in a Bash or PowerShell chain. |
 | `tests/unit/test_document.py` | 8 | (no docstring) |
 | `tests/unit/test_expressions.py` | 26 | The expression parser and evaluator (Phase 2 chunk 3 item 2, reference section 10.4): numbers, units, operators and precedence, ``;`` arguments, the function table, PI and E, names, ``Name=value`` and plain-English errors. Lengths come out in millimetres, angles in degrees. |
 | `tests/unit/test_fileformat.py` | 7 | (no docstring) |
@@ -159,6 +160,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_kernel.py` | 8 | (no docstring) |
 | `tests/unit/test_kernel_text.py` | 8 | Text outlines through OCCT (``jjcad.kernel.text``, Phase 2 chunk 4 item 4). |
 | `tests/unit/test_layout_store.py` | 6 | The layout file: atomic writes, validation, screen choice, fitting. |
+| `tests/unit/test_lint_prompt.py` | 2 | ``tools/lint_prompt.py`` (chunk 6 item B6), headless: a next-session prompt checked against recorded ``git`` and ``gh`` outputs. A sound prompt passes; a stale main sha, a missing guard command, a lost END line, a sixth item, an idle session, a placeholder and standing rules without decision 101 each fail. |
 | `tests/unit/test_locks.py` | 7 | The desktop lock and the run lock (chunk 6 item B5), headless: ``tools/desktop_lock.py`` makes a second holder wait, naming the first, then give up with a plain message; a process the holder starts runs inside its lock; a holder that dies leaves no stale lock; ``tools/hooks/edit_guard.py`` blocks an edit to the worktree while a live gate run holds ``.gate/run.lock`` and ignores a dead one. Each lock here has its own mutex name and record, so a real holder of the desktop (the gate run this test may be part of) is never touched. |
 | `tests/unit/test_logging.py` | 4 | (no docstring) |
 | `tests/unit/test_meshes.py` | 2 | The benchmark mesh: at least one million triangles, built quickly, deterministic. |
@@ -178,8 +180,9 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_tool_subtypes.py` | 1 | API 1.9 ``register_tool_subtype`` (Phase 2 chunk 4 item 8): the sketch plugin puts its rectangles and circles in groups through the public API, an add-on's tool joins a group in its order and leaves with its plugin, and a call without a group is refused. |
 | `tests/unit/test_undo.py` | 7 | (no docstring) |
 | `tests/unit/test_units.py` | 7 | (no docstring) |
+| `tests/unit/test_verify_report.py` | 3 | ``tools/verify_report.py`` (chunk 6 item B6), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. |
 
-948 test functions in 147 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+955 test functions in 150 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

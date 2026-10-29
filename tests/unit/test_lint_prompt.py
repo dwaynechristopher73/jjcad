@@ -1,0 +1,71 @@
+"""``tools/lint_prompt.py`` (chunk 6 item B6), headless: a next-session prompt checked against recorded ``git`` and
+``gh`` outputs. A sound prompt passes; a stale main sha, a missing guard command, a lost END line, a sixth item,
+an idle session, a placeholder and standing rules without decision 101 each fail."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools"))
+spec = importlib.util.spec_from_file_location("lint_prompt", REPO / "tools" / "lint_prompt.py")
+lint_prompt = importlib.util.module_from_spec(spec)
+sys.modules["lint_prompt"] = lint_prompt
+spec.loader.exec_module(lint_prompt)
+
+PROMPT = """[From: CAD/CAM BUILD Project planner chat | Step: harness build session B | main @ e18e190, phase-2-chunk-6 @ 6bdecd3, run 366 (40865000000) on 6bdecd3]
+
+WHERE YOU RUN. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v` and `git worktree list`; stop on anything but this PC's checkout.
+
+BUILD ITEMS (decision 111)
+ITEM B7: the reviewer subagent and the item routine.
+ITEM B8: the item list, the progress log, the decision queue and the SPEC.
+ITEM T1: the state dump.
+
+STANDING RULES (CLAUDE.md applies in full)
+- Push every commit alone by sha (decision 100).
+- Open points: decision 101.
+
+END OF PROMPT. If this line did not reach you, STOP.
+"""
+
+
+def recorded(args):
+    table = {
+        ("git", "rev-parse", "origin/main"): "e18e190a1b2c3d4e5f60718293a4b5c6d7e8f901\n",
+        ("git", "merge-base", "--is-ancestor", "6bdecd3", "origin/phase-2-chunk-6"): "",
+        ("gh", "run", "view", "40865000000", "--json", "number,headSha"): json.dumps({"number": 366, "headSha": "6bdecd3ba42496455612577460ca91cdb683e5ff"}),
+    }
+    try:
+        return table[tuple(args)]
+    except KeyError:
+        raise RuntimeError("unknown") from None
+
+
+def test_a_sound_prompt_passes_every_check():
+    rows = lint_prompt.lint(PROMPT, runner=recorded)
+    assert all(r.ok for r in rows), lint_prompt.table(rows)
+
+
+@pytest.mark.parametrize(
+    "prompt, check",
+    [
+        (PROMPT.replace("main @ e18e190", "main @ 93baa62"), "main @"),
+        (PROMPT.replace(" and `git worktree list`", ""), "WHERE YOU RUN"),
+        (PROMPT + "\nOne more line.\n", "END line"),
+        (PROMPT.replace("ITEM T1: the state dump.", "\n".join(f"ITEM X{i}: item {i}." for i in range(6))), "BUILD ITEMS"),
+        (PROMPT.replace("stop on anything", "start an idle session, stop on anything"), "idle"),
+        (PROMPT.replace("the state dump.", "the state dump, [MAIN_SHA]."), "placeholder"),
+        (PROMPT.replace("- Open points: decision 101.\n", ""), "decisions 100 and 101"),
+    ],
+    ids=["a stale main sha", "a missing guard command", "a line after END", "six items", "an idle session", "a placeholder", "no decision 101"],
+)
+def test_each_planted_fault_fails_its_check(prompt, check):
+    rows = lint_prompt.lint(prompt, runner=recorded)
+    bad = [r for r in rows if not r.ok]
+    assert bad and any(check in r.claim for r in bad), lint_prompt.table(rows)
