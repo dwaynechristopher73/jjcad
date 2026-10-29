@@ -166,6 +166,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_naming.py` | 6 | (no docstring) |
 | `tests/unit/test_parameters.py` | 11 | ``Document.parameters`` v2 (Phase 2 chunk 3 item 3): expression records with a dependency graph, the commands that set, rename and delete parameters, model parameters owned by sketch dimensions, document-wide d-numbers, and the Phase 0 numeric path still working. |
 | `tests/unit/test_plugins.py` | 8 | Plugin load, register a command, unload (Phase 0 roadmap test). |
+| `tests/unit/test_push_gate.py` | 7 | The push gate, ``tools/hooks/push_gate.py`` (chunk 6 item B2), headless: ``decide(command, repo)`` against a stand-in repository state, for each of its six checks and for the ways a push hides in a command (after a commit in a Bash or PowerShell chain, behind ``git -C path``, a quoted ``git push`` that is not one). |
 | `tests/unit/test_registry_ui.py` | 7 | UI contributions in the registry: owner tracking, slots, listeners. |
 | `tests/unit/test_sample.py` | 3 | The sample part behind ``python -m jjcad --sample``. |
 | `tests/unit/test_selection.py` | 3 | Selection helpers (no Qt): kinds, descriptions, filters. |
@@ -177,7 +178,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_undo.py` | 7 | (no docstring) |
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 
-939 test functions in 145 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+946 test functions in 146 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

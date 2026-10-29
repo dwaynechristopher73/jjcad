@@ -13,3 +13,5 @@ test-output/
 handson_out/
 # tools/gate.py's pass records, run lock and trace logs (chunk 6 item B1).
 .gate/
+# Dwayne's own Claude Code settings; the committed .claude/settings.json holds the hooks (chunk 6 item B2).
+.claude/settings.local.json
