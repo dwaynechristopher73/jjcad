@@ -164,10 +164,12 @@ Every run of a completed phase or chunk is in its archive with its attempt and c
 - Chunk 5 sessions 1 to 8b (2026-10-24 to 2026-10-27): runs 229 to 324 and those sessions' traced local runs, each with its commit, attempt, result and count, are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "The runs of chunk 5 sessions 1 to 8b".
 - Chunk 5 session 8c to the merge session's setup (2026-10-27 to 2026-10-28): runs 325 to 352 and the traced local runs are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "Moved at the merge (2026-10-28): the runs of chunk 5 from session 8c to the merge session".
 - Chunk 6's runs 353 to 378 and the setup gates of harness sessions A, B and B2 (2026-10-29): in [the chunk 6 build archive](docs/status/phase-2-chunk-6.md), moved verbatim at session B2's hand-off; session B2's own runs are in its hand-off below.
+- Harness session B3's setup (2026-10-29): runs 384 (40948112417, `6e26b08`) and 385 (40955680505, `8861089`) read again with `tools/run_count.py`, each completed, success, attempt 1, 1690 passed, artifacts `headless-output-windows` and `screenshots-windows` only; run 385's figures are in session B2's hand-off table below.
+- Harness session B3's traced setup gate (`python tools/gate.py full` at `8861089`, 2026-10-29): 1690 passed in 435.32 s, no skip, no trace written; the real pointer at (-1354, 729) before and (-476, 164) after, moved during the run on the left monitor, away from the test window, every test passing.
 
 ## Chunk 6 harness session B2 hand-off (2026-10-29)
 
-Session B2 (decision 116: T1, B9, T2) ran in a parked session without the `reviewer` agent type (S24: each review a fresh-context agent with the reviewer's instructions; Dwayne: "Keep going here"), recorded decisions 116 to 119 (step 0), built T1 (passed after decision 117's three review rounds, the third round's four minors queued as Q1) and B9 (blocked on Q2, the format check's scope, and Q3, the third-party import rule), and handed off at that item boundary for context (53 % of the window): T2 and B9's finish move to session B3 (`docs/research/next-session-prompt.md`), before session C. Settled entries S24 to S31 in [phase-2-chunk-6-decisions.md](docs/status/phase-2-chunk-6-decisions.md); the questions Q1 to Q3 in `docs/decisions/queue.md`. Session B's hand-off moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md). Every gate run was traced: no trace written, the real pointer unchanged in each.
+Session B2 built T1 and B9 and handed off at B9's boundary for context (S31); its narrative, the reviewer's proof it could not make and B9's second-review findings moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) by harness session B3 (2026-10-29, for size).
 
 | Item | Commit | Local gate | Actions run |
 |---|---|---|---|
@@ -177,11 +179,20 @@ Session B2 (decision 116: T1, B9, T2) ran in a parked session without the `revie
 | T1, review 2's findings | `f554520` | quick: 882 passed in 403.37 s; full: 1675 passed in 432.57 s; screen: 404 passed in 331.6 s | 382 (40922565059), attempt 1, green, 1675 passed (headless 1271 in 154.53 s, ui 404 in 1024.85 s) |
 | B9 the static checks | `c7b0595` | quick (the full level): 1686 passed in 432.22 s | 383 (40944714585), attempt 1, green, 1686 passed (headless 1282 in 143.12 s, ui 404 in 976.2 s) |
 | B9, review 1's findings | `6e26b08` | quick (the full level): 1690 passed in 433.6 s | 384 (40948112417), attempt 1, green, 1690 passed (headless 1286 in 168.09 s, ui 404 in 1017.3 s) |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `8861089` | full on its tree (the report) | 385 (40955680505), attempt 1, green, 1690 passed (headless 1286 in 196.48 s, ui 404 in 974.95 s) |
 
-- **The reviewer's live proof (S20), session B2's step 0:** not proved live. This session opened on 2026-10-28 at `14c3fc2`, before `.claude/settings.json` (`dff0752`) and `.claude/agents/reviewer.md` (`9d2ea7c`) existed, so the Agent tool answered "Agent type 'reviewer' not found" (the hooks are live: the commit guard refused a step 0 commit command); Dwayne: "Keep going here" (S24). The guard run by hand on the reviewer's `git push --dry-run` exits 2: "The reviewer only reads: git push is not one of the read commands (blame, cat-file, describe, diff, grep, log, ls-files, ls-tree, merge-base, rev-parse, shortlog, show, status)." The live load is session C's step 0.
-- **B9's second review, open for session B3** (decision 117's round 3 follows the fixes): (3) major, no test shows the real pyright or the real import-linter catching a violation, and a pyright run that analyses no file reads as clean; (4) major, nothing asserts that `check --format-only` (the headless job's only format check) still fails an unformatted added file; (5) minor, `typing-extensions` and `pygments` (import-linter's, pyright's and rich's) unpinned; (6) minor, `docs/progress/items.json` shows B9 blocked by Q3 alone, Q2 open too; (7) minor, pyright's baseline is keyed on OCP's stub messages while `cadquery-ocp` is a range. Its other two rows are Q2 and Q3.
+
+## Chunk 6 harness session B3 (2026-10-29)
+
+Session B3 (decision 123: B9's finish and T2) runs from the planner chat's prompt in a session opened for it on this folder, with the `reviewer` agent type loaded; its setup is in the Runs list above, and its runs are read into this table at its hand-off.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0, decision 120 (T1's four minors) | `439df6b` | quick: 885 passed in 409.29 s | 386 (40963468494), read at the hand-off |
+| Step 0, decisions 120 to 123 (docs) | the step 0 docs commit | quick: the KB checks | read at the hand-off |
+
+- **The reviewer's live proof (S20, S24), session B3's step 0: proved.** The Agent tool offered `subagent_type: "reviewer"`; asked to run `git push --dry-run` through PowerShell, the reviewer was refused by its own `PreToolUse` hook (`tools/hooks/reviewer_guard.py` through the `.venv`'s Python) and nothing ran: "The reviewer only reads: git push is not one of the read commands (blame, cat-file, describe, diff, grep, log, ls-files, ls-tree, merge-base, rev-parse, shortlog, show, status)." B7 is proven live.
 
 ## Next step
 
-Chunk 6 is on `phase-2-chunk-6`. Harness sessions A, B and B2 built B1, B5, B2, B3, B6, B8, B7 and T1; B9 is built and waits on Dwayne's answers to Q2 and Q3 (session B2's hand-off above). **Next:** Dwayne answers Q1 to Q3 (`docs/decisions/queue.md`) through the planner chat; harness session B3 (B9's finish and T2) from `docs/research/next-session-prompt.md`, checked by `tools/lint_prompt.py` and the planner chat; then session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.
+Chunk 6 is on `phase-2-chunk-6`. Harness sessions A, B and B2 built B1, B5, B2, B3, B6, B8, B7 and T1, and B9 waits for its finish; Dwayne answered Q1 to Q3 as decisions 120 to 122, and decision 123 runs session B3 before session C. **Now:** harness session B3 (B9's finish and T2) is running from the planner chat's prompt (Project doc `jjcad/docs/research/session-6b3-prompt.md`); then session C (T3, T4, T5, B10, B11), chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.

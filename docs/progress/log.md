@@ -49,3 +49,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-29 16:09 start B9: started in session B2
 - 2026-10-29 16:09 block B9: Q3, B9's SPEC also names 'jjcad.api the only import of third-party plugins'. The repository holds no third-party plugin for import-linter to check, and nothing guards the rule today: the plugin loader checks API_MAJOR only, never what a plugin imports (S28, corrected after B9's first review). Should a third-party plugin's imports be checked when it loads?
 - 2026-10-29 16:19 gate full for quick: passed, 1690 passed in 433.6 s, 7.8 min (run 20261029-161950051585-38416)
+- 2026-10-29 16:40 gate quick: passed, 10 passed in 7.05 s, 0.2 min (run 20261029-164040161805-4980)
+- 2026-10-29 17:11 gate full: passed, 1690 passed in 437.57 s, 7.8 min (run 20261029-171115296019-19552)
+- 2026-10-29 17:59 gate full: passed, 1690 passed in 435.32 s, 7.8 min (run 20261029-175911411471-17988)
+- 2026-10-29 18:07 gate quick: passed, 885 passed in 409.29 s, 7.0 min (run 20261029-180744408110-42912)
+- 2026-10-29 18:09 answer Q1: decision 120, answered 2026-10-29 18:09
+- 2026-10-29 18:09 answer Q2: decision 121, answered 2026-10-29 18:09
+- 2026-10-29 18:09 answer Q3: decision 122, answered 2026-10-29 18:09

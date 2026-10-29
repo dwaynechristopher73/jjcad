@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 119 stand.
+Decisions 1 to 123 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -77,6 +77,15 @@ Decided by Dwayne through the Project planner chat, on session B's open points (
 117. The reviewer loop is capped at three rounds per item. After the third round, a blocker is still fixed (root cause first, a failing test first) and reviewed once more; every remaining major or minor finding is answered in writing in the report and entered in the decision queue for Dwayne (`python tools/items.py block`), and the item may pass. The item routine (`.claude/skills/item-done/SKILL.md`, step 3) states the cap and the report states each item's round count.
 118. The reviewer guard's two minor findings from session B's sixth review (where `--no-textconv` sits, and `describe --dirty` or `--remerge-diff` writing git-internal state) stay answered, not fixed: the only text converter reachable is Git for Windows' read-only `astextplain`, on PDFs no tracked file uses.
 119. The two weak points the reviewer's proof found in chunk 5's mirror selector test (the white label never checked; an over-broad `except` that could let the second check pass unmeasured) are fixed in chunk 6b's polish as a test-only change, recorded meanwhile as an open known issue.
+
+#### Decisions 120 to 123 (Dwayne, 2026-10-29): session B2's queue and the next session
+
+Decided by Dwayne through the Project planner chat, on session B2's queue rows Q1 to Q3 and the next session; each text below is copied verbatim from the DECISIONS section of the planner chat's prompt for harness session B3 (Project doc `jjcad/docs/research/session-6b3-prompt.md`). Recorded by harness build session B3 in its step 0 docs commit and applied in `docs/decisions/queue.md` (Q1 to Q3 answered by `tools/items.py answer`), `STATUS.md` (Next step), `CLAUDE.md`'s next-step line, the step 0 code commit `439df6b` (decision 120) and item B9 (decisions 121 and 122, in the SPEC's B9 section).
+
+120. (Q1) T1's four minor findings from its third review are fixed at session B3's step 0 in one test-and-docstring commit of their own, each test seen failing first, reviewed once (decision 117's one more review).
+121. (Q2) B9's format check takes only the Python files a change adds (S26 as built); ruff's lint, the layers contract and pyright still check every changed file. The SPEC's "a format check on changed files" is amended to "a format check on added files"; no tree-wide reformat.
+122. (Q3) The rule that third-party plugins import only `jjcad.api` is checked when a plugin loads, built with the Phase 2.5 plugin refactor and carried by the planner chat into the Phase 2 close-out planning's gap table; nothing is built for it in chunk 6, and B9's SPEC section records it as deferred by this decision.
+123. Session B3 (B9's finish and T2) runs before session C; session C keeps T3, T4, T5, B10 and B11 (decision 54's five-item limit kept).
 
 #### Session-settled entries of harness build session B (decision 101)
 
