@@ -199,7 +199,9 @@ def check_golden(canvas, qtbot, name: str, masks=(), screen: Path | None = None,
     folder = pending / name
     approved = screen / f"{name}.png"
     if not approved.is_file():
-        folder.mkdir(parents=True, exist_ok=True)
+        if folder.is_dir():
+            shutil.rmtree(folder)  # no earlier reading or image stays beside this picture (T2's third review)
+        folder.mkdir(parents=True)
         image.save(str(folder / "after.png"))
         info = {"name": name, "state": "NEW-VIEW", "profile": here, "settings": settings, "size": [width, height]}
         (folder / "info.json").write_text(json.dumps(info, indent=1, sort_keys=True) + "\n", encoding="utf-8")

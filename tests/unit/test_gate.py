@@ -241,13 +241,23 @@ def test_a_level_that_collected_goldens_prints_their_summary():
     assert gate.golden_note("full", [gate.outcome_of("3 passed in 1.00s\n", 0, 1.0)]) == []
     erred = gate.outcome_of("golden tests: 2 collected, 0 deselected\nERROR tests/ui/golden/test_goldens_part.py::test_part_home - boom\n1 passed, 1 error in 1.00s\n", 1, 1.0)
     assert gate.golden_note("full", [erred]) == ["full: goldens: 2 collected, 0 deselected, 0 NEW-VIEW, 2 compared (1 failed: test_part_home)"]
+    twice = gate.outcome_of(  # failed in its body and in its teardown: named once (T2's third review, decision 125)
+        "golden tests: 2 collected, 0 deselected\nFAILED tests/ui/golden/test_goldens_part.py::test_part_home - differs\n"
+        "ERROR tests/ui/golden/test_goldens_part.py::test_part_home - teardown\n1 failed, 1 passed, 1 error in 1.00s\n", 1, 1.0)
+    assert gate.golden_note("full", [twice]) == ["full: goldens: 2 collected, 0 deselected, 0 NEW-VIEW, 2 compared (1 failed: test_part_home)"]
 
 
 def test_every_level_asks_pytest_for_the_failed_errored_and_skipped_lines_the_gate_reads(repo):
     """T2's second review: the golden summary names failures from pytest's FAILED and ERROR lines and NEW-VIEW from its
-    skip lines, so each level's pytest command asks for all three (-rfEs; a bare -rs drops pytest's default -rfE)."""
+    skip lines, so each level's pytest command asks for all three (-rfEs; a bare -rs drops pytest's default -rfE):
+    full, screen and both of quick's calls, the reachable tests and a changed UI test again at 1024 x 728 (T2's third
+    review, decision 125)."""
     assert set("fEs") <= set(gate.REPORT[2:]) and gate.REPORT.startswith("-r")
     runner = FakeRunner()
     gate.full(repo, runner=runner, countdown=0, pointer=lambda: None, desktop=NO_DESKTOP)
     gate.screen(repo, runner=runner, countdown=0, pointer=lambda: None, desktop=NO_DESKTOP)
-    assert len(runner.calls) == 2 and all(gate.REPORT in call and "-rs" not in call for call in runner.calls), runner.calls
+    (repo / "tests" / "ui").mkdir()
+    edit(repo, "tests/ui/test_view.py", "def test_view():\n    assert True\n")
+    assert gate.quick(repo, base="HEAD", runner=runner, select=lambda repo, changed: [], desktop=NO_DESKTOP) == 0
+    assert len(runner.calls) == 4 and "tests/ui/test_view.py" in runner.calls[3], runner.calls
+    assert all(gate.REPORT in call and "-rs" not in call for call in runner.calls), runner.calls

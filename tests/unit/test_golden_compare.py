@@ -144,6 +144,24 @@ def test_promote_takes_only_the_picture_that_was_reviewed(tmp_path):
     assert golden.promoted_lines(["part_home"], screen) == [f"  tests/golden/screen/part_home.png  sha256 {sha[:12]}"]  # the column Dwayne saw
 
 
+def test_promote_through_the_command_line_prints_each_golden_with_its_reviewed_sha(tmp_path, capsys):
+    """T2's third review (decision 125): ``main`` gives promote's lines for the commit message, one per golden with the
+    sha256 column ``REVIEW.md`` showed, after the rule that golden files change only on purpose."""
+    root, screen = tmp_path / "golden_pending", tmp_path / "screen"
+    for name in ("part_home", "sketch_text"):
+        _candidate(root, name)
+    golden.review(root)  # not through main: its contact sheet would start a Qt application in this headless process
+    shas = golden.reviewed_shas(root)
+    capsys.readouterr()
+    assert golden.main(["promote", "--all"], root, screen) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "promoted (golden files change only when the change is intended; say so in the commit message):",
+        f"  tests/golden/screen/part_home.png  sha256 {shas['part_home'][:12]}",
+        f"  tests/golden/screen/sketch_text.png  sha256 {shas['sketch_text'][:12]}",
+    ]
+    assert sorted(p.name for p in screen.iterdir()) == ["part_home.json", "part_home.png", "sketch_text.json", "sketch_text.png"]
+
+
 def test_review_shows_why_a_golden_failed_on_its_size(tmp_path):
     root = tmp_path / "golden_pending"
     (root / "part_home").mkdir(parents=True)

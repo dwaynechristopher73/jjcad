@@ -1,9 +1,11 @@
 """The state writer (Phase 2 chunk 6 item T1, ``docs/specs/phase-2-chunk-6.md``): the app keeps the state dump current
 in the file ``JJCAD_STATE_DUMP`` names, as the hands-on scripts read it. The first test draws a line by QTest clicks on
-the real window (never the real pointer) and reads its ends in millimetres from the file; the next two drive the writer
-directly through the two changes its revision key alone cannot see, an undo followed by a command of the same label
-and a file reopened at its own path after it changed on disk, each caught by the writer's count of the session's
-events; the last launches the app as the hands-on scripts do (``tests/ui/test_relaunch.py`` does too)."""
+the real window (never the real pointer) and reads its ends in millimetres from the file; the next three drive the
+writer directly: it writes nothing while nothing changes and writes once a value does, and it writes through two of the
+three changes ``jjcad/core/state.py`` names that its revision key alone cannot see (an undo followed by a command of the
+same label, and a file reopened at its own path after it changed on disk; the third, a push onto a full undo stack,
+moves the same count and is not driven here), each caught by the writer's count of the session's events; the last
+launches the app as the hands-on scripts do (``tests/ui/test_relaunch.py`` does too)."""
 
 from __future__ import annotations
 
@@ -65,6 +67,22 @@ def test_a_line_drawn_by_clicks_reaches_the_file_in_millimetres(qtbot, window, c
 
 def _parameters(path) -> dict:
     return {p["name"]: p["value"] for p in _reader().read(path)["document"]["parameters"]}
+
+
+def test_the_writer_writes_nothing_while_nothing_changes_and_once_when_a_value_does(qapp, session, tmp_path):
+    """The quiet side (T1's decision-120 review, finding 3; decision 125): checks with no change between them write
+    nothing, so a writer that ignored its key and wrote on every check fails here; one change, one write."""
+    path = tmp_path / "state.json"
+    writer = state_writer.StateWriter(None, session, path)
+    writer._timer.stop()  # the checks below are the only ones
+    assert writer.writes == 1  # the first check, at the start
+    for _ in range(3):
+        writer.check()
+    assert writer.writes == 1, f"{writer.writes} writes with nothing changed"
+    session.push(SetParameter(session.document, "W", 30.0))
+    writer.check()
+    writer.check()
+    assert writer.writes == 2 and _parameters(path)["W"] == 30.0
 
 
 def test_an_undo_then_a_command_of_the_same_label_between_two_checks_is_written(qapp, session, tmp_path):

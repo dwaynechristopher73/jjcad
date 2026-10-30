@@ -321,7 +321,16 @@ def contact_sheet(root: Path = PENDING, columns: int = 3, scale: float = 0.75) -
     return path
 
 
-def main(argv: list[str] | None = None) -> int:
+def _shown(path: Path) -> str:
+    """A path relative to the repository when it is inside it, else whole."""
+    try:
+        return str(path.relative_to(REPO))
+    except ValueError:
+        return str(path)
+
+
+def main(argv: list[str] | None = None, root: Path = PENDING, screen: Path = SCREEN) -> int:
+    """The command line; ``root`` and ``screen`` are the two folders, given by the tests (T2's third review)."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("review", help="golden_pending/REVIEW.md and the contact sheet")
@@ -332,18 +341,18 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("names", nargs="+")
     args = parser.parse_args(argv)
     if args.command == "review":
-        path = review()
-        print(f"written: {path.relative_to(REPO)}")
-        if pending():
-            print(f"written: {contact_sheet().relative_to(REPO)}")
+        path = review(root)
+        print(f"written: {_shown(path)}")
+        if pending(root):
+            print(f"written: {_shown(contact_sheet(root))}")
         return 0
     if args.command == "promote":
-        done = promote(args.names, args.all)
+        done = promote(args.names, args.all, root, screen)
         print("promoted (golden files change only when the change is intended; say so in the commit message):")
-        for line in promoted_lines(done):
+        for line in promoted_lines(done, screen):
             print(line)
         return 0
-    for name in discard(args.names):
+    for name in discard(args.names, root):
         print(f"discarded: {name}")
     return 0
 

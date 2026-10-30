@@ -1,8 +1,9 @@
 """The static checks (chunk 6 item B9, ``docs/specs/phase-2-chunk-6.md``): ``tools/static_checks.py`` runs ruff,
 import-linter's layers contract and pyright on ``jjcad/core`` against ``tools/static_baseline.json``; today's tree
-passes, a new finding of each kind fails, the real import-linter and pyright each catch a violation in a throwaway
-project and a pyright run of no file is refused, an added unformatted file fails (also through the headless CI job's
-own command line), and the PostToolUse hook reports and never fails. The tools run for real (each takes a second or
+passes, a new finding of each kind fails, the real import-linter and pyright, run with the repository's own contract
+and pyright settings, catch the violations in a throwaway project and a pyright run of no file is refused, an added
+unformatted file fails (also through the headless CI job's own command line, read from the workflow), and the
+PostToolUse hook reports and never fails. The tools run for real (each takes a second or
 three); the gate's wiring is in ``test_gate.py``."""
 
 from __future__ import annotations
@@ -92,27 +93,42 @@ def test_the_added_files_come_from_git_and_a_base_git_cannot_read_is_an_error(tm
         static.added_python_files("HEAD~5", repo)
 
 
-def _throwaway(root: Path, include: str) -> Path:
-    """A throwaway project with one violation of each kind: its core imports its ui (the layers contract) and assigns
-    a string to an int (pyright); ``include`` is ``[tool.pyright]``'s folder."""
-    for package in ("throwaway", "throwaway/core", "throwaway/ui"):
+def _own_sections() -> str:
+    """The repository's own ``[tool.importlinter]`` tables and ``[tool.pyright]`` from ``pyproject.toml``, verbatim, with
+    ``jjcad`` renamed ``throwaway`` (a package named ``jjcad`` would resolve to the installed one)."""
+    import re
+
+    tables = re.split(r"(?m)^(?=\[)", (REPO / "pyproject.toml").read_text(encoding="utf-8"))
+    own = [t for t in tables if re.match(r"\[{1,2}tool\.(importlinter|pyright)[\].]", t)]
+    assert len(own) == 3, f"[tool.importlinter], its contract and [tool.pyright] not found: {[t.splitlines()[0] for t in own]}"
+    return "".join(own).replace("jjcad", "throwaway")
+
+
+def _throwaway(root: Path, include: str | None = None) -> Path:
+    """A throwaway project checked by the repository's own contract and pyright settings (``_own_sections``), with a
+    violation of each: its core and its kernel each import its ui (the layers contract) and its core assigns a string
+    to an int (pyright); ``include`` replaces ``[tool.pyright]``'s folder."""
+    for package in ("throwaway", "throwaway/core", "throwaway/kernel", "throwaway/solver", "throwaway/ui"):
         (root / package).mkdir(parents=True, exist_ok=True)
         (root / package / "__init__.py").write_text("", encoding="utf-8")
     (root / "throwaway" / "ui" / "widgets.py").write_text('NAME = "w"\n', encoding="utf-8")
     (root / "throwaway" / "core" / "model.py").write_text('from throwaway.ui import widgets\n\nCOUNT: int = "one"\n', encoding="utf-8")
-    (root / "pyproject.toml").write_text(
-        '[tool.importlinter]\nroot_packages = ["throwaway"]\n\n[[tool.importlinter.contracts]]\nname = "core never imports ui"\n'
-        f'type = "layers"\nlayers = ["throwaway.ui", "throwaway.core"]\n\n[tool.pyright]\ninclude = ["{include}"]\npythonVersion = "3.12"\n',
-        encoding="utf-8",
-    )
+    (root / "throwaway" / "kernel" / "shape.py").write_text("from throwaway.ui import widgets\n", encoding="utf-8")
+    sections = _own_sections()
+    if include is not None:
+        sections = sections.replace('include = ["throwaway/core"]', f'include = ["{include}"]')
+    (root / "pyproject.toml").write_text(sections, encoding="utf-8")
     return root
 
 
 def test_the_real_import_linter_and_pyright_each_catch_one_violation_in_a_throwaway_project(tmp_path):
-    """B9's second review, finding 3: the tools themselves, not fakes, find a broken layer and a type error."""
-    project = _throwaway(tmp_path / "project", "throwaway/core")
+    """B9's second review, finding 3, and its third review's finding 1 (decision 125): the tools themselves, not fakes,
+    run on the repository's own contract and pyright settings, find both broken layers (core and kernel each importing
+    ui) and the type error in core, so a layer dropped from the contract or pyright pointed away fails here."""
+    project = _throwaway(tmp_path / "project")
     kept, report = static.contract(project)
-    assert not kept and "throwaway.core.model -> throwaway.ui.widgets" in report, report
+    assert not kept, report
+    assert "throwaway.core.model -> throwaway.ui.widgets" in report and "throwaway.kernel.shape -> throwaway.ui.widgets" in report, report
     found = static.pyright_findings(project)
     assert list(found) == ["throwaway/core/model.py|reportAssignmentType|Type \"Literal['one']\" is not assignable to declared type \"int\""], found
 
@@ -126,12 +142,24 @@ def test_pyright_refuses_a_run_that_analysed_no_file(tmp_path):
         static.pyright_findings(project)
 
 
+def _ci_format_command() -> list[str]:
+    """The headless job's static-checks step as ``.github/workflows/tests.yml`` has it (B9's third review, finding 2,
+    decision 125): its one ``static_checks.py`` line, split into words."""
+    lines = [line.strip() for line in (REPO / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8").splitlines()]
+    (command,) = [line for line in lines if not line.startswith("#") and "tools/static_checks.py" in line]
+    words = command.split()
+    assert words[:2] == ["python", "tools/static_checks.py"], command
+    return words[2:]
+
+
 def test_the_ci_jobs_format_only_command_fails_an_unformatted_added_file_and_passes_once_it_is_formatted(tmp_path):
-    """B9's second review, finding 4: the headless job's own command line, ``python tools/static_checks.py check
-    --format-only --base HEAD~1``, run in a throwaway repository holding a copy of the script (its repository is the
-    folder above it); a file there before the base, unformatted, is left alone (decision 121)."""
+    """B9's second review, finding 4: the headless job's own command line, read from the workflow (today ``python
+    tools/static_checks.py check --format-only --base HEAD~1``), run in a throwaway repository holding a copy of the
+    script (its repository is the folder above it); a file there before the base, unformatted, is left alone (decision
+    121)."""
     import shutil
 
+    arguments = _ci_format_command()
     repo = tmp_path / "repo"
     (repo / "tools").mkdir(parents=True)
     shutil.copy(REPO / "tools" / "static_checks.py", repo / "tools" / "static_checks.py")
@@ -144,7 +172,7 @@ def test_the_ci_jobs_format_only_command_fails_an_unformatted_added_file_and_pas
     _git(repo, "commit", "-q", "-m", "two")
 
     def run():
-        command = [sys.executable, str(repo / "tools" / "static_checks.py"), "check", "--format-only", "--base", "HEAD~1"]
+        command = [sys.executable, str(repo / "tools" / "static_checks.py"), *arguments]
         return subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=120)
 
     proc = run()

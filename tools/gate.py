@@ -245,7 +245,10 @@ def golden_summary(text: str, new_view: list[str]) -> str:
     if match is None:
         return ""
     collected, deselected = int(match.group("collected")), int(match.group("deselected"))
-    failed = [line.split("::", 1)[1].split(" ")[0] for line in text.splitlines() if re.match(r"(?:FAILED|ERROR) tests[\\/]ui[\\/]golden[\\/]", line) and "::" in line]
+    # a test failing in its body and its teardown has a FAILED and an ERROR line: named once (T2's third review)
+    failed = list(dict.fromkeys(
+        line.split("::", 1)[1].split(" ")[0] for line in text.splitlines() if re.match(r"(?:FAILED|ERROR) tests[\\/]ui[\\/]golden[\\/]", line) and "::" in line
+    ))
     note = f"goldens: {collected} collected, {deselected} deselected, {len(new_view)} NEW-VIEW, {collected - deselected - len(new_view)} compared"
     note += f" ({len(failed)} failed: {', '.join(failed)})" if failed else ""
     return note + (f"; deselected because {match.group('why')}" if match.group("why") else "")

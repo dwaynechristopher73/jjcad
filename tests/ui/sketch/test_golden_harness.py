@@ -1,5 +1,6 @@
 """The golden harness itself (Phase 2 chunk 6 item T2, ``tests/ui/golden.py``), in a temporary folder so no approved
-golden is touched: a view with no golden is NEW-VIEW with its candidate written, the same view passes once its
+golden is touched: a view with no golden is NEW-VIEW with its candidate written alone (an earlier run's reading and
+images cleared), the same view passes once its
 reviewed candidate is promoted, and a changed view fails with its before, after and diff images, naming a version
 change; a golden of another size fails on the size; nothing is written to the golden folder but by ``promote``; the
 collection rule deselects by profile (D1); the contact sheet labels every candidate. Not golden tests themselves (no
@@ -23,9 +24,14 @@ def test_new_view_then_promoted_then_a_changed_canvas_fails_with_before_after_an
     ed.sketch.add_circle((-20.0, -10.0), 8.0)
     ed.commit("Harness geometry")
     settle(qtbot, canvas, 3)
+    stale = pending / "harness_selftest"  # an earlier run's reading and images (T2's third review, decision 125)
+    stale.mkdir(parents=True)
+    for leftover in ("reading.txt", "before.png", "diff.png"):
+        (stale / leftover).write_text("from an earlier run", encoding="utf-8")
     with pytest.raises(pytest.skip.Exception, match="NEW-VIEW harness_selftest: no approved golden"):
         check_golden(canvas, qtbot, "harness_selftest", screen=screen, pending=pending)
-    assert (pending / "harness_selftest" / "after.png").is_file() and not screen.exists()  # a test never writes a golden
+    assert sorted(p.name for p in stale.iterdir()) == ["after.png", "info.json"], "an earlier run's files stayed beside the new candidate"
+    assert not screen.exists()  # a test never writes a golden
     tool.review(pending)
     assert tool.promote(["harness_selftest"], False, pending, screen) == ["harness_selftest"]
     approved = tool.sha256(screen / "harness_selftest.png")

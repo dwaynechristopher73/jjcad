@@ -34,9 +34,9 @@ The schema, ``jjcad.state/1`` (``tests/unit/test_state_dump.py`` keeps this tabl
 ``revision(session)`` is the cheap key the writer compares every 100 ms: values only (never ``id()`` of objects,
 which Python may reuse once an object is freed), and it changes whenever the dump would between two reads, save three
 cases: an undo followed by a command of the same label (a Drag after a Drag) leaves the label lists as they were; a
-command pushed onto a full undo stack (200 commands) drops the oldest label, so the lists stay the same when the label
-dropped and the label added are alike; and a file reopened at its own path after it changed on disk keeps the path, the
-counts and the empty lists. So the writer adds its count of the session's ``history`` and ``document`` events to the key.
+command pushed onto a full undo stack (200 commands) drops the oldest label, so the lists stay the same when all 200
+labels and the new one are alike and nothing was undone (a push empties the redo list); and a file reopened at its own
+path after it changed on disk keeps the path, the counts and the empty lists. So the writer adds its count of the session's ``history`` and ``document`` events to the key.
 """
 
 from __future__ import annotations
