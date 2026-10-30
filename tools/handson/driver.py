@@ -155,6 +155,11 @@ def close_handle(handle) -> None:
     _kernel32().CloseHandle(handle)
 
 
+def process_ended(handle) -> bool:
+    """Whether the process a handle holds has ended (WAIT_OBJECT_0 at once)."""
+    return _kernel32().WaitForSingleObject(handle, 0) == 0
+
+
 def process_started(pid: int) -> int:
     """When a process started (its creation time in 100 ns units), or -1 when it cannot be read (gone, or denied)."""
     kernel32 = _kernel32()
@@ -223,7 +228,7 @@ def check_input(what: str, point=None) -> None:
     if not pid:
         return
     handle = _GUARDED.get("handle")
-    if handle and _kernel32().WaitForSingleObject(handle, 0) == 0:  # WAIT_OBJECT_0: the process has ended
+    if handle and process_ended(handle):
         raise OutsideApp(f"{what} from {_caller()} refused: the app (process {pid}) has exited; the run stops here")
     owner, title = foreground_owner()
     if owner != pid:
@@ -285,7 +290,7 @@ def guard_input(app_pid: int) -> None:
 def unguard_input() -> None:
     handle = _GUARDED.get("handle")
     if handle:
-        _kernel32().CloseHandle(handle)
+        close_handle(handle)
     _GUARDED.clear()
 
 # Theme colours (jjcad/ui/theme.py and the scene background), as they land on screen.
@@ -528,19 +533,24 @@ class App:
         """The processes below the launcher, deepest first: level by level, each process's children started at or after
         it (a dead parent's id is reused and never cleared, so an older process can name it as its parent; T3's review of
         S51, finding 1), so the interpreter's own children (a STEP worker, the launcher's grandchild) are reached too
-        (decision 131, Q11). Each child is opened before its start time is read, so its id cannot pass to another
-        process between the check and what the caller does with it; a child already gone is left out. The handles of
-        the processes kept go into ``held`` for the caller to close (``end``), else they are closed at once."""
+        (decision 131, Q11). Each child is opened before its start time is read, and kept only if the parent's children
+        listed again after the open still name it (an id held open cannot pass to another process, so a child that ended
+        and gave its id away between the first list and the open is dropped), so from its open until the caller is done
+        no id can stand for another process; a child already gone is left out. The handles of the processes kept go
+        into ``held`` for the caller to close (``end``), else they are closed at once."""
         levels, parents, seen = [], [int(self.proc.pid)], {int(self.proc.pid)}
         while parents:
             level = []
             for parent in parents:
                 started = process_started(parent)
+                opened = []
                 for child in child_pids(parent):
                     handle = None if child in seen else open_process(child)
-                    if not handle:
-                        continue
-                    kept = started >= 0 and process_started(child) >= started
+                    if handle:
+                        opened.append((child, handle, started >= 0 and process_started(child) >= started))
+                still = set(child_pids(parent)) if opened else set()
+                for child, handle, kept in opened:
+                    kept = kept and child in still
                     if kept:
                         level.append(child)
                     if kept and held is not None:
@@ -599,8 +609,9 @@ class App:
         """End exactly this app's processes, never a tree Windows builds from recorded parent ids (the focused review of
         S52, finding 2): ``descendants`` deepest first, then the launcher through its own Popen handle in a ``finally``,
         so it ends even when Windows gives no process list. It never raises: the script's ``unguard_input`` comes after
-        the close (decision 131, Q11). Each process stays open from the walk until after its kill, so no id can pass to
-        another process in between, and one kill that fails does not skip the rest (decision 131's review, finding 5)."""
+        the close (decision 131, Q11). Each process stays open from its open in the walk until after every kill, so no id
+        can pass to another process in between, and one kill that fails does not skip the rest (decision 131's review,
+        finding 5)."""
         held: list = []
         try:
             for pid in self.descendants(held):
@@ -618,8 +629,8 @@ class App:
                 self.proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 print(f"The app's launcher (process {self.proc.pid}) did not end within 10 s; end it in Task Manager before the next run.", file=sys.stderr)
-            except Exception:  # noqa: BLE001 - it has already exited
-                pass
+            except Exception as exc:  # noqa: BLE001 - Popen.kill returns quietly for an exited process, so it still runs
+                print(f"The app's launcher (process {self.proc.pid}) could not be ended ({exc}); end it in Task Manager before the next run.", file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------

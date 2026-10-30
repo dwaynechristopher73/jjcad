@@ -205,6 +205,7 @@ def semi_real_app(scripts, tmp_path, monkeypatch, under: str, front: str, guarde
     monkeypatch.setattr(scripts.driver, "kill_pid", killed.append)
     monkeypatch.setattr(scripts.driver, "open_process", lambda pid: f"handle {pid}")  # every fake process opens
     monkeypatch.setattr(scripts.driver, "close_handle", lambda handle: None)  # never a real CloseHandle on a fake handle
+    monkeypatch.setattr(scripts.driver, "process_ended", lambda handle: False)  # nor a real wait (the guard's check)
     return app, killed
 
 
@@ -319,11 +320,25 @@ def end_tree(scripts, root: subprocess.Popen, pids: dict, handles: dict) -> None
             kernel32().CloseHandle(handle)
 
 
-def fake_tree(scripts, monkeypatch, events: list | None = None) -> None:
+REUSED = 7474  # a process that took the id of a child which ended between the first list and the open
+
+
+def fake_tree(scripts, monkeypatch, events: list | None = None, reused: bool = False) -> None:
     """Below the launcher 77: the app's interpreter ``APP_PID`` and an orphan older than the launcher; below the
-    interpreter: a STEP worker started after it and an orphan started between the launcher and the interpreter."""
-    monkeypatch.setattr(scripts.driver, "child_pids", lambda parent: {77: [APP_PID, ORPHAN], APP_PID: [GRANDCHILD, ORPHAN2]}.get(parent, []))
-    monkeypatch.setattr(scripts.driver, "process_started", lambda pid: {77: 100, APP_PID: 150, ORPHAN: 50, GRANDCHILD: 200, ORPHAN2: 120}.get(pid, -1))
+    interpreter: a STEP worker started after it and an orphan started between the launcher and the interpreter. With
+    ``reused``, the interpreter's first list also names ``REUSED`` (started after it), which its later lists do not:
+    the child that had that id ended, and another process took the id before the open."""
+    lists = {77: [[APP_PID, ORPHAN]], APP_PID: [[GRANDCHILD, ORPHAN2, REUSED], [GRANDCHILD, ORPHAN2]] if reused else [[GRANDCHILD, ORPHAN2]]}
+    calls: dict[int, int] = {}
+
+    def child_pids(parent):
+        calls[parent] = calls.get(parent, 0) + 1
+        found = lists.get(parent, [[]])
+        return found[min(calls[parent], len(found)) - 1]
+
+    times = {77: 100, APP_PID: 150, ORPHAN: 50, GRANDCHILD: 200, ORPHAN2: 120, REUSED: 300}
+    monkeypatch.setattr(scripts.driver, "child_pids", child_pids)
+    monkeypatch.setattr(scripts.driver, "process_started", lambda pid: (events.append(("started", pid)) if events is not None else None) or times.get(pid, -1))
     if events is not None:
         monkeypatch.setattr(scripts.driver, "open_process", lambda pid: events.append(("open", pid)) or f"handle {pid}")
         monkeypatch.setattr(scripts.driver, "close_handle", lambda handle: events.append(("close", int(handle.split()[1]))))
@@ -340,10 +355,10 @@ def test_the_close_s_fallback_ends_the_app_s_grandchildren_first_and_its_launche
     assert killed == [GRANDCHILD, APP_PID, LAUNCHER], killed
 
 
-def test_each_process_the_close_ends_stays_open_from_the_walk_until_after_its_kill(scripts, tmp_path, monkeypatch):
+def test_each_process_the_close_ends_stays_open_from_the_walk_until_after_its_kill(scripts, tmp_path, monkeypatch, capsys):
     """Decision 131's review, finding 5: each process kept is opened before its start time is read and stays open until
     every kill is done, so its id cannot pass to another process in between; one kill that fails is said and the rest
-    are still ended."""
+    are still ended (the second review, finding 1: the order and the sentence checked)."""
     app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
     events: list = []
     fake_tree(scripts, monkeypatch, events)
@@ -363,6 +378,46 @@ def test_each_process_the_close_ends_stays_open_from_the_walk_until_after_its_ki
         assert opened < killed_at < closed, events
     assert max(events.index(("kill", pid)) for pid in kept) < min(events.index(("close", pid)) for pid in kept), events
     assert ("close", ORPHAN2) in events and ("kill", ORPHAN2) not in events, "a child left out is closed at once and never ended"
+    for pid in (APP_PID, ORPHAN, GRANDCHILD, ORPHAN2):
+        assert events.index(("open", pid)) < events.index(("started", pid)), f"process {pid}'s start time was read before it was opened: {events}"
+    assert f"The app's process {GRANDCHILD} could not be ended (taskkill could not be started)" in capsys.readouterr().err
+
+
+def test_the_app_s_processes_are_listed_with_every_handle_closed(scripts, tmp_path, monkeypatch):
+    """The second review, finding 2: ``pids`` (every ``owns`` check) opens each child to read it and closes each at once,
+    so no handle pins the app's ids for the rest of ``--all``."""
+    app, _killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+    events: list = []
+    fake_tree(scripts, monkeypatch, events)
+    assert app.pids() == {77, APP_PID, GRANDCHILD}
+    opened = sorted(pid for kind, pid in events if kind == "open")
+    assert opened and opened == sorted(pid for kind, pid in events if kind == "close"), events
+
+
+def test_a_child_that_gave_its_id_away_before_the_open_is_not_ended(scripts, tmp_path, monkeypatch):
+    """The second review, finding 3: a child named in the parent's first list can end and its id pass to another process
+    before the open; the parent's children listed again after the open no longer name it, so the process holding the
+    id now is closed and never ended, though it started after the parent."""
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+    events: list = []
+    fake_tree(scripts, monkeypatch, events, reused=True)
+    app.end()
+    assert killed == [GRANDCHILD, APP_PID, LAUNCHER], killed
+    assert ("open", REUSED) in events and ("close", REUSED) in events, events
+
+
+def test_a_launcher_that_cannot_be_ended_is_said(scripts, tmp_path, monkeypatch, capsys):
+    """The second review, finding 4: ``Popen.kill`` returns quietly for an exited process, so an error from it means
+    the launcher still runs: said in a plain sentence, never raised past ``unguard_input``."""
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+
+    def kill():
+        raise PermissionError(5, "Access is denied")
+
+    app.proc.kill = kill
+    app.end()
+    assert killed == [APP_PID], killed
+    assert "The app's launcher (process 77) could not be ended" in capsys.readouterr().err
 
 
 def test_the_close_never_raises_when_windows_gives_no_process_list(scripts, tmp_path, monkeypatch, capsys):
