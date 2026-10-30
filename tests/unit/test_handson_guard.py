@@ -728,6 +728,53 @@ def test_a_region_shot_is_compared_with_its_golden_unless_no_golden_can_hold_it(
     assert all((tmp_path / "p2c9" / f"step_0{n}_{s}.png").is_file() for n, s in ((1, "prompt"), (2, "screen"), (3, "save_dialog")))
 
 
+def test_no_older_script_clicks_a_toolbar_button_at_its_full_rectangle():
+    """T3D: chunk 5's tools pushed Horizontal/Vertical, Fix, Equal, Coincident and Change Parameters past the 1366 px
+    window's scrolled Sketch row, so a click at the probe's full rectangle (``run.button``) lands off the button; p2c1 to
+    p2c4 click every toolbar button through ``click_toolbar_button`` (``driver.show_button`` scrolls the row first)."""
+    import ast
+
+    found = []
+    for chunk in ("p2c1", "p2c2", "p2c3", "p2c4"):
+        path = REPO / "tools" / "handson" / f"{chunk}.py"
+        for func in (n for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))) if isinstance(n, ast.FunctionDef)):
+
+            def is_button(node) -> bool:
+                return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "button"
+
+            held = {t.id for n in ast.walk(func) if isinstance(n, ast.Assign) and is_button(n.value) for t in n.targets if isinstance(t, ast.Name)}
+            for call in (n for n in ast.walk(func) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "click_rect" and n.args):
+                if is_button(call.args[0]) or (isinstance(call.args[0], ast.Name) and call.args[0].id in held):
+                    found.append(f"{chunk}.py:{call.lineno} ({func.name})")
+    assert not found, f"toolbar buttons clicked at the probe's full rectangle, not through click_toolbar_button: {found}"
+
+
+def test_p2c1_s_camera_and_plane_checks_leave_out_what_is_not_the_part(scripts):
+    """T3D, p2c1 steps 8 and 10: the camera restored on a canvas 10 px taller than at launch draws the part's box scaled
+    by the heights' ratio about the canvas centre (decision 136; the figures measured on the app at fa61044); the
+    ViewCube's grey faces below part_mask's 130 px corner and the constraint badges' light grey are not the part."""
+    from PIL import Image, ImageDraw
+
+    p2c1 = scripts.modules["p2c1"]
+    expected = p2c1.box_on_canvas((463, 217, 902, 554), [292, 208, 782, 413], [292, 198, 782, 423])
+    assert [round(v, 1) for v in expected] == [457.7, 207.2, 907.3, 552.4], expected
+
+    canvas = [100, 50, 600, 400]
+    shot = Image.new("RGB", (800, 500), p2c1.CANVAS_BG)
+    draw = ImageDraw.Draw(shot)
+    draw.rectangle([300, 150, 450, 300], fill=(150, 155, 165))  # the part's face, square on
+    draw.rectangle([640, 120, 680, 200], fill=(170, 170, 170))  # the ViewCube, reaching 150 px below the canvas's top
+    draw.rectangle([150, 380, 165, 392], fill=(200, 200, 200))  # a badge
+    draw.rectangle([520, 330, 535, 342], fill=(200, 200, 200))  # another
+    assert p2c1.part_box(shot, (0, 0), canvas) == (150, 150, 535, 392), "the ViewCube's corner is left out, the badges are not yet"
+    draw.rectangle([640, 120, 680, 200], fill=p2c1.CANVAS_BG)  # step 10's top view: the ViewCube within part_mask's corner
+    probe = {"canvas": canvas, "sketch": {"badges": {"c1": [[150, 380, 16, 13]], "c2": [[520, 330, 16, 13]]}}}
+    run = p2c1.SketchRun(types.SimpleNamespace(read=lambda: probe), [])
+    bbox, fill = p2c1.part_fill(run.canvas_without_badges(shot, (0, 0)))
+    assert bbox == (200, 100, 350, 250) and fill > 0.99, (bbox, fill)
+    assert p2c1.part_fill(run.canvas_crop(shot, (0, 0)))[1] < 0.3  # the badges counted as part: step 10's failure
+
+
 def test_every_view_new_then_open_takes_leaves_the_status_bar_s_message_out_of_the_comparison(scripts, tmp_path, monkeypatch):
     """T3D: p2c5's ``step_12_file_new_document`` failed its golden on the status bar's "Saved p2c5.jjcad" alone, the
     view coming 4 to 5 s after the save, at the edge of the message's 4 s; every view ``new_then_open`` compares masks

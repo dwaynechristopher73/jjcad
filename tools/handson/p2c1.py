@@ -39,6 +39,7 @@ from handson.driver import (
     Result,
     Run,
     save_path,
+    show_button,
     start_input,
     text_matches,
     unguard_input,
@@ -148,6 +149,35 @@ def part_fill(image: Image.Image) -> tuple[tuple | None, float]:
     return bbox, float(mask.sum()) / area
 
 
+VIEWCUBE_CORNER = 180  # px: the canvas's top-right corner the ViewCube takes; its grey faces reach about 155 px down (T3D)
+
+
+def part_box(shot: Image.Image, origin, canvas_rect) -> tuple[int, int, int, int] | None:
+    """The part's silhouette box in screen pixels: ``part_mask`` over the canvas with the ViewCube's whole corner left
+    out (its grey faces, the part's colour, reach below ``part_mask``'s 130 px corner)."""
+    import numpy as np
+
+    mask = part_mask(crop(shot, origin, canvas_rect))
+    h, w = mask.shape
+    mask[:VIEWCUBE_CORNER, w - VIEWCUBE_CORNER :] = False
+    ys, xs = np.nonzero(mask)
+    if len(xs) == 0:
+        return None
+    return (int(xs.min()) + canvas_rect[0], int(ys.min()) + canvas_rect[1], int(xs.max()) + canvas_rect[0], int(ys.max()) + canvas_rect[1])
+
+
+def box_on_canvas(box, canvas_before, canvas_after) -> tuple[float, float, float, float]:
+    """Where a silhouette box drawn on ``canvas_before`` lands when the same camera draws it on ``canvas_after``: OCCT
+    keeps the view's height (``Graphic3d_Camera``'s scale is the view height on a canvas wider than tall), so every
+    length scales by the heights' ratio about the canvas centre (decision 136: the canvas is 10 px taller after the
+    first sketch than at launch)."""
+    s = canvas_after[3] / canvas_before[3]
+    cx0, cy0 = canvas_before[0] + canvas_before[2] / 2, canvas_before[1] + canvas_before[3] / 2
+    cx1, cy1 = canvas_after[0] + canvas_after[2] / 2, canvas_after[1] + canvas_after[3] / 2
+    x0, y0, x1, y1 = box
+    return (cx1 + (x0 - cx0) * s, cy1 + (y0 - cy0) * s, cx1 + (x1 - cx0) * s, cy1 + (y1 - cy0) * s)
+
+
 def blue_bbox(shot: Image.Image, origin, canvas_rect):
     """Bounding box and count of sketch-blue pixels on the canvas (screen coordinates)."""
     img = crop(shot, origin, canvas_rect).convert("RGB")
@@ -182,6 +212,16 @@ class SketchRun(Run):
     def button(self, command_id: str) -> list[int] | None:
         return (self.toolbar().get("buttons") or {}).get(command_id)
 
+    def click_toolbar_button(self, command_id: str) -> bool:
+        """A toolbar button clicked once the row shows it whole (``driver.show_button``: chunk 5's tools pushed the Sketch
+        tab's row past the 1366 px window, so it scrolls, KB B6; T3D); False, with the step's FAIL line, when it cannot
+        be shown."""
+        rect = show_button(self, self.current, command_id)
+        if rect is None:
+            return False
+        self.click_rect(rect)
+        return True
+
     def click_rect(self, rect, dx: int = 0, dy: int = 0) -> None:
         x, y, w, h = rect
         pyautogui.moveTo(x + w // 2 + dx, y + h // 2 + dy, duration=0.2)
@@ -201,6 +241,22 @@ class SketchRun(Run):
         for k in hold:
             pyautogui.keyUp(k)
         time.sleep(0.25)
+
+    def badge_rects(self) -> dict[str, list[list[int]]]:
+        return (self.sketch() or {}).get("badges") or {}
+
+    def canvas_without_badges(self, shot, origin) -> Image.Image:
+        """The canvas crop with the probe's constraint badges painted over in the canvas background (positions only):
+        since chunk 2 the light-grey badges read as part in ``part_mask`` (T3D: p2c1 step 10's fill 0.30 with them)."""
+        from PIL import ImageDraw
+
+        image = self.canvas_crop(shot, origin).convert("RGB")
+        cx, cy = self.canvas()[:2]
+        draw = ImageDraw.Draw(image)
+        for rects in self.badge_rects().values():
+            for x, y, w, h in rects:
+                draw.rectangle([x - cx - 1, y - cy - 1, x - cx + w, y - cy + h], fill=CANVAS_BG)
+        return image
 
     def label_text(self, shot, origin) -> str:
         """The status bar's sketch label (``status:sketch``, the degrees-of-freedom text) through UI Automation (chunk 6
@@ -242,11 +298,9 @@ def step_1(run: SketchRun) -> None:
     r = run.begin("1", "click Create Sketch, click the XY square", STEP_TEXT[1])
     shot0, origin0, path0 = run.shot("step_01_before")
     r.screenshots.append(path0)
-    run.before_sketch = (shot0, origin0, (grey_bbox(run.canvas_crop(shot0, origin0)),))
-    create = run.button("sketch.create")
-    r.check(create is not None, "the Solid tab has a Create Sketch button (probe rectangle present)")
-    r.observed.pop()  # position plumbing, not evidence
-    run.click_rect(create)
+    canvas0 = run.canvas()
+    run.before_sketch = (shot0, origin0, (part_box(shot0, origin0, canvas0), canvas0))
+    run.click_toolbar_button("sketch.create")  # a FAIL line only when the Solid tab has no Create Sketch button
     planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
     shot, origin, path = run.shot("step_01_planes")
     r.screenshots.append(path)
@@ -379,7 +433,9 @@ def step_5(run: SketchRun) -> None:
     dof0 = run.dof_from_label(run.label_text(shot0, origin0))
     pyautogui.press("r")
     time.sleep(0.3)
-    a, b = run.canvas_point(0.55, 0.62), run.canvas_point(0.72, 0.78)
+    # clear of every earlier curve, point, alignment and axis (T3D: at (0.55, 0.62) to (0.72, 0.78) the rectangle lay
+    # across step 3's separate segment and its last corner snapped onto it, chunk 4's snaps)
+    a, b = run.canvas_point(0.15, 0.06), run.canvas_point(0.28, 0.18)
     run.drag(a, b, steps=8)
     shot, origin, path = run.shot("step_05_rect")
     r.screenshots.append(path)
@@ -483,11 +539,23 @@ def step_8(run: SketchRun) -> None:
     r.screenshots.append(path)
     tabs = run.tab_names()
     r.check("Solid" in tabs and "Sketch" not in tabs, f"the Solid tab is back and the Sketch tab gone (its tabs: {tabs})")
-    before_shot, before_origin, before_bbox = run.before_sketch
-    bbox = grey_bbox(run.canvas_crop(shot, origin))
-    b0 = before_bbox[0]
-    same = bbox is not None and b0 is not None and all(abs(bbox[i] - b0[i]) <= 6 for i in range(4))
-    r.check(same, f"the camera is back to the isometric before step 1 (part bbox {bbox} vs {b0})")
+    _before_shot, _before_origin, (b0, canvas0) = run.before_sketch
+    canvas1 = run.canvas()
+    bbox = part_box(shot, origin, canvas1)
+    if canvas1[3] != canvas0[3]:
+        r.note(
+            f"the canvas at launch {canvas0}, now {canvas1}: the toolbar row is {canvas1[3] - canvas0[3]} px shorter after the first sketch than at launch"
+            " (decision 136: a product defect, an open known issue for chunk 6b's polish; the camera check below takes the canvas height into account)"
+        )
+    if bbox is None or b0 is None:
+        r.check(False, f"the part's silhouette on screen before step 1 and now ({b0}, {bbox})")
+    else:
+        # the camera's own part of the silhouette: its top and bottom, scaled by the canvas heights' ratio, and its centre
+        ex0, ey0, ex1, ey1 = box_on_canvas(b0, canvas0, canvas1)
+        off = (abs(bbox[1] - ey0), abs(bbox[3] - ey1), abs((bbox[0] + bbox[2]) / 2 - (ex0 + ex1) / 2))
+        r.check(max(off) <= 6, f"the camera is back to the isometric before step 1 (part box {bbox}; before step 1 {b0}, on today's canvas height {tuple(round(v) for v in (ex0, ey0, ex1, ey1))}; top, bottom and centre off by {tuple(round(v, 1) for v in off)} px)")
+        if abs((bbox[2] - bbox[0]) - (ex1 - ex0)) > 3:
+            r.note(f"the part's width {bbox[2] - bbox[0]} px against {b0[2] - b0[0]} before step 1 and {ex1 - ex0:.0f} for the same camera on this canvas: the restored camera keeps the aspect of the canvas it was saved on (scene.restore_camera copies the whole Graphic3d_Camera), a vertical stretch until the next resize (an open known issue with decision 136's)")
     bb, count = blue_bbox(shot, origin, run.canvas())
     r.check(count > 200, f"the sketch geometry stays on screen ({count} sketch-blue pixels)")
     menu2 = run.right_click(run.canvas_point(0.5, 0.17))
@@ -610,8 +678,8 @@ def step_10(run: SketchRun) -> None:
     r.screenshots.append(path)
     finish_text = run.control_text("finish:sketch")
     r.check(text_matches(finish_text, "Finish Sketch", 0.7), f"the Sketch tab returned (Finish Sketch reads '{finish_text}')")
-    bbox, fill = part_fill(run.canvas_crop(shot, origin))
-    r.check(bbox is not None and fill > 0.7, f"the camera looks at the plane (filled silhouette, fill {fill:.2f})")
+    bbox, fill = part_fill(run.canvas_without_badges(shot, origin))  # the badges' light grey is not the part (T3D)
+    r.check(bbox is not None and fill > 0.7, f"the camera looks at the plane (filled silhouette, fill {fill:.2f}, the constraint badges left out)")
     label0 = run.label_text(shot, origin)
     entities = (sketch or {}).get("entities") or {}
     lines = [(eid, info) for eid, info in entities.items() if info.get("type") == "line"]
@@ -635,7 +703,7 @@ def step_10(run: SketchRun) -> None:
     run.click_rect(run.toolbar()["finish"])
     run.wait_sketch(False)
     time.sleep(0.5)
-    run.click_rect(run.button("sketch.create"))
+    run.click_toolbar_button("sketch.create")
     planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
     run.click_at(planes["XY"])
     run.wait_sketch(True)

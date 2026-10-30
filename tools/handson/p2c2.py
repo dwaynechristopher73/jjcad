@@ -36,6 +36,7 @@ from handson.driver import (
     OutsideApp,
     region_diff,
     Result,
+    show_button,
     start_input,
     text_matches,
     unguard_input,
@@ -209,10 +210,10 @@ class SketchRun(_SketchRun):
         return self.app.read().get("palette")
 
     def select_tool(self, command_id: str) -> None:
-        rect = self.button(command_id)
-        if rect is None:
-            raise RuntimeError(f"no toolbar button for {command_id}")
-        self.click_rect(rect)
+        """The tool's toolbar button clicked once the row shows it whole (``click_toolbar_button``, T3D: Horizontal/Vertical,
+        Fix, Equal and Coincident sit past the 1366 px window's scrolled Sketch row since chunk 5)."""
+        if not self.click_toolbar_button(command_id):
+            raise RuntimeError(f"the toolbar button {command_id} could not be shown and clicked")
         time.sleep(0.3)
 
     def message_text(self, shot, origin) -> str:
@@ -253,7 +254,7 @@ def step_0(run: SketchRun) -> None:
     tinted = shot1.convert("RGB").getpixel((top[0] - origin1[0], top[1] - origin1[1]))
     text1 = run.selection_text(shot1, origin1)
     r.check(tinted[2] > plain[2] + 20 or "face" in text1.lower(), f"the face highlights (pixel {plain[:3]} -> {tinted[:3]}; selection label '{text1}')")
-    run.click_rect(run.button("sketch.create"))
+    run.click_toolbar_button("sketch.create")
     planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
     run.click_at(planes["XY"])
     run.wait_sketch(True)
@@ -452,8 +453,14 @@ def step_4(run: SketchRun) -> None:
         r.check(abs((by + bh / 2) - s[1]) <= 30, "the badge sits beside the line")
     dof1 = run.dof_from_label(run.label_text(shot, origin))
     r.check(dof0 is not None and dof1 == dof0 - 1, f"the label dropped by one degree of freedom ({dof0} -> {dof1})")
-    hv = run.button("sketch.constraint.horizontal_vertical")
-    r.check(hv is not None and fraction_near(crop(shot, origin, hv), ACCENT, 40) > 0.2, "the Horizontal/Vertical tool stayed active (button highlighted)")
+    # the row scrolls back to its start once the tool runs, taking the button out of view at 1366 px (T3D): scrolled
+    # back into view with the horizontal wheel over the row (no click), the button is read in a shot of its own
+    hv = show_button(run, r, "sketch.constraint.horizontal_vertical")
+    if hv is not None:
+        pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
+        shot_lit, origin_lit, path_lit = run.shot("step_04_tool_active", settle=0.4)
+        r.screenshots.append(path_lit)
+        r.check(fraction_near(crop(shot_lit, origin_lit, hv), ACCENT, 40) > 0.2, "the Horizontal/Vertical tool stayed active (button highlighted, scrolled into view)")
     run.click_at(mid(c, d))
     pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
     shot2, origin2, path2 = run.shot("step_04_vertical", settle=0.6)

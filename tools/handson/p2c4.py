@@ -46,6 +46,7 @@ from handson.driver import (
     region_diff,
     Result,
     save_path,
+    show_button,
     start_input,
     text_matches,
     unguard_input,
@@ -452,6 +453,8 @@ class SketchRun(_P3Run):
     def pick_dropdown(self, r: Result, button: str, entry: str, label: str, name: str) -> bool:
         """Open a Create button's dropdown with a real click on its arrow, read the entry's label through UI Automation
         (chunk 6 item T3), click it; the menu's grab is compared with its hands-on golden (``Run.shot_region``)."""
+        if show_button(self, r, button) is None:  # the row scrolled to show the button whole first (T3D)
+            return False
         arrow = (self.toolbar().get("arrows") or {}).get(button)
         if not arrow:
             r.check(False, f"no dropdown arrow on {button}")
@@ -547,7 +550,7 @@ def step_0(run: SketchRun) -> None:
     r.check(int(mask.sum()) < 50, f"a new document: no body on the canvas ({int(mask.sum())} part-grey pixels outside the ViewCube and the navigation bar)")
     title = run.control_text("MainWindow")
     r.note(f"title bar '{title}'")
-    run.click_rect(run.button("sketch.create"))
+    run.click_toolbar_button("sketch.create")
     planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
     run.click_at(planes["XY"])
     run.wait_sketch(True)
@@ -1000,7 +1003,7 @@ def step_4(run: SketchRun) -> None:
     r = run.begin("4", "3-Point Arc both bulges; Center Point Arc both sweeps and a typed 90; Change Parameters: deg, 60 deg", STEP_TEXT[4])
     run.clear_to(run.base_undo)
     # 3-Point Arc: the Arc button itself
-    run.click_rect(run.button("sketch.arc"))
+    run.click_toolbar_button("sketch.arc")
     run.wait_tool("arc.3point")
     r.note(f"the Arc button started '{run.tool()}' (probe, a note)")
     run.click_mm(-85.0, 12.0)
@@ -1120,7 +1123,7 @@ def step_4(run: SketchRun) -> None:
         return
     # the Parameters table: deg, then 60 deg
     old_samples = [tuple(p) for p in run.entity(arc).get("samples") or []]
-    run.click_rect(run.button("parameters.change"))
+    run.click_toolbar_button("parameters.change")  # past the 1366 px window's scrolled Sketch row (T3D)
     panel = run.app.wait_for("parameters", True, timeout=4.0)
     if panel is None:
         r.check(False, "the Change Parameters table did not open")
@@ -1391,7 +1394,7 @@ def step_7(run: SketchRun) -> None:
     run.park()
     shot0, origin0 = run.app.screenshot()
     dof0, text0 = run.dof(shot0, origin0)
-    run.click_rect(run.button("sketch.slot"))
+    run.click_toolbar_button("sketch.slot")
     run.wait_tool("slot.center_to_center")
     r.note(f"the Slot button started '{run.tool()}' (probe, a note)")
     run.click_mm(-45.0, 5.0)
@@ -1458,7 +1461,7 @@ def step_8(run: SketchRun) -> None:
     run.park()
     shot0, origin0 = run.app.screenshot()
     dof0, text0 = run.dof(shot0, origin0)
-    run.click_rect(run.button("sketch.polygon"))
+    run.click_toolbar_button("sketch.polygon")
     run.wait_tool("polygon.circumscribed")
     r.note(f"the Polygon button started '{run.tool()}' (probe, a note)")
     run.click_mm(-35.0, 6.0)
@@ -1519,7 +1522,7 @@ def step_8(run: SketchRun) -> None:
 def step_9(run: SketchRun) -> None:
     r = run.begin("9", "Ellipse: centre, 30, Tab, 30, click, 15, Enter", STEP_TEXT[9])
     run.clear_to(run.base_undo)
-    run.click_rect(run.button("sketch.ellipse"))
+    run.click_toolbar_button("sketch.ellipse")
     run.wait_tool("ellipse")
     r.note(f"probe tool '{run.tool()}' (a note)")
     centre = (-30.0, -5.0)
@@ -1628,7 +1631,7 @@ def choose_from_list(run: SketchRun, r: Result, at_point, command_id: str, label
 def step_10(run: SketchRun) -> None:
     r = run.begin("10", "Spline: four clicks, the green check; Enter; click the spline, click a fit point; a second spline, Esc; right-click Close Spline", STEP_TEXT[10])
     run.clear_to(run.base_undo)
-    run.click_rect(run.button("sketch.spline"))
+    run.click_toolbar_button("sketch.spline")
     run.wait_tool("spline")
     r.note(f"probe tool '{run.tool()}' (a note)")
     fit = [(-85.0, -12.0), (-62.0, 14.0), (-38.0, -6.0), (-14.0, 12.0)]
@@ -1695,7 +1698,7 @@ def step_10(run: SketchRun) -> None:
     run.click_at(run.away())
     # a second spline dropped by Esc
     count = len(run.entities())
-    run.click_rect(run.button("sketch.spline"))
+    run.click_toolbar_button("sketch.spline")
     run.wait_tool("spline")
     second = [run.click_mm(x, y) for x, y in ((25.0, -38.0), (45.0, -18.0), (65.0, -36.0))]
     pyautogui.moveTo(*second[-1], duration=0.2)
@@ -1738,7 +1741,7 @@ def amber_along(shot, origin, a, b, samples: int = 8) -> float:
 def step_11(run: SketchRun) -> None:
     r = run.begin("11", "Point: two clicks; Esc; a click", STEP_TEXT[11])
     run.clear_to(run.base_undo)
-    run.click_rect(run.button("sketch.point"))
+    run.click_toolbar_button("sketch.point")
     run.wait_tool("point")
     r.note(f"probe tool '{run.tool()}' (a note)")
     a = run.click_mm(-35.0, 15.0)
@@ -1838,7 +1841,7 @@ def step_12(run: SketchRun) -> None:
     run.click_mm(-85.0, -30.0)
     run.click_mm(45.0, 28.0)
     press("esc")
-    run.click_rect(run.button("sketch.text"))
+    run.click_toolbar_button("sketch.text")
     run.wait_tool("text")
     r.note(f"probe tool '{run.tool()}' (a note)")
     frame = ((-68.0, -14.0), (22.0, 14.0))
@@ -2348,7 +2351,7 @@ def step_15(run: SketchRun) -> None:
     b_id = b_id[0]
     r.note(f"dimensions {a_id} and {b_id} = {a_id} / 2 (probe ids)")
     run.reads(r, shot0, origin0, b_id, "fx: 20", f"{b_id} reads fx: 20 on the canvas")
-    run.click_rect(run.button("parameters.change"))
+    run.click_toolbar_button("parameters.change")  # past the 1366 px window's scrolled Sketch row (T3D)
     panel = run.app.wait_for("parameters", True, timeout=4.0)
     if panel is None:
         r.check(False, "the Change Parameters table did not open")

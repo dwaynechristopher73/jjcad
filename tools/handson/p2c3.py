@@ -61,7 +61,7 @@ STEPS = [
     (6, "Press D, click the circle, click to place: a diameter dimension; type 8, Enter. Press D, click the circle again, right-click, choose Radius, click to place: the over-constraint dialog asks (already sized); Create driven shows it in parentheses as a radius."),
     (7, "Press L, click a start point, type 30 (the digits appear in the length box with no click), press Tab (a padlock appears beside 30), move the cursor around (the length stays 30, the angle follows), click: a 30 mm line with a driving dimension. Press L again, click two points without typing: a line with no dimension. Esc."),
     (8, "Every chunk 1 drawing tool again with typed values: Line with 30, Tab, 45, Tab (length and angle both locked, a 30 mm line at 45 degrees with two dimensions); 2-Point Rectangle with 40, Tab, 25 (width and height dimensions, 40 x 25 by projected corners); Center Diameter Circle with 12 (a diameter dimension reading 12); the press-drag tangent arc from a line end with 10 typed during the drag (a radius dimension reading 10). After each, Esc exits the tool and the typed dimensions stay."),
-    (9, "Press Ctrl+S then Ctrl+N: no prompt (nothing changed since save). Reopen the file, edit a dimension from outside the sketch, press Ctrl+N: the prompt appears; click Don't Save: a new document opens."),
+    (9, "Right-click Sketch1 in the Browser, click Show Dimensions: the finished sketch's dimensions are drawn (reference 10.2: off until turned on, saved with the file). Press Ctrl+S then Ctrl+N: no prompt (nothing changed since save). Reopen the file, edit a dimension from outside the sketch, press Ctrl+N: the prompt appears; click Don't Save: a new document opens."),
     (10, "Confirm actions (section 15): drag the 60 text to a new place (U28); type 3/8 in into a dimension (U29, reads 9.525); type -5 into a dimension (refused, the box stays open); draw a second circle and dimension the two circles: centre to centre by default."),
 ]
 STEP_TEXT = dict(STEPS)
@@ -352,7 +352,7 @@ def dimension_rect_by_text(run: SketchRun, shot, origin, expected: str) -> tuple
 
 def step_0(run: SketchRun) -> None:
     r = run.begin("0", "Create Sketch, XY; zoom out; R press-drag a rectangle; C a circle", STEP_TEXT[0])
-    run.click_rect(run.button("sketch.create"))
+    run.click_toolbar_button("sketch.create")
     planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
     run.click_at(planes["XY"])
     run.wait_sketch(True)
@@ -515,11 +515,8 @@ def step_3(run: SketchRun) -> None:
 
 def step_4(run: SketchRun) -> None:
     r = run.begin("4", "Change Parameters; Add, width, Tab, 2 in, Enter; the 60 dimension = width / 2", STEP_TEXT[4])
-    button = run.button("parameters.change")
-    if not button:
-        r.check(False, "no Change Parameters button on the Sketch tab")
+    if not run.click_toolbar_button("parameters.change"):  # past the 1366 px window's scrolled Sketch row (T3D)
         return
-    run.click_rect(button)
     panel = run.app.wait_for("parameters", True, timeout=4.0)
     shot0, origin0, path0 = run.shot("step_04_panel", settle=0.7)
     r.screenshots.append(path0)
@@ -930,11 +927,49 @@ def step_8(run: SketchRun) -> None:
     r.check(run.value_box() is None and (run.sketch() or {}).get("tool") in (None, ""), "every tool was left with Esc; the typed dimensions stay")
 
 
+def show_dimensions(run: SketchRun, r: Result, name: str = "Sketch1") -> bool:
+    """The Browser's right-click Show Dimensions on a finished sketch (reference 10.2: the dimensions are edited "from the
+    model workspace" only "when the sketch's dimensions are shown (Browser right-click → Show Dimensions, saved with the
+    file)"; off until turned on since chunk 4 session 4f's fix 3, `7211235`, after this script was written; T3D). The
+    entry's label is read through UI Automation; the texts drawn outside the sketch are checked on the pixels."""
+    row = (run.app.read().get("browser_sketches") or {}).get(name)
+    if not row:
+        r.check(False, f"no {name} row in the Browser to right-click")
+        return False
+    pyautogui.moveTo(row[0] + row[2] // 2, row[1] + row[3] // 2, duration=0.2)
+    pyautogui.click(button="right")
+    menu = run.app.wait_for("popup_menu", True, timeout=3.0)
+    item = ((menu or {}).get("actions") or {}).get("action:sketch.show_dimensions")
+    if not menu or not item:
+        r.check(False, f"the Browser's right-click menu on {name} has no Show Dimensions ({list(((menu or {}).get('actions') or {}))})")
+        press("esc")
+        return False
+    _image, _origin, path = run.shot_region("step_09_show_dimensions_menu", menu["rect"], settle=0.3)
+    r.screenshots.append(path)
+    control = run.control("action:sketch.show_dimensions", within="browser_sketch_menu")
+    reading = control.name if control is not None else ""
+    r.check(text_matches(reading, "Show Dimensions", 0.7) and not item["checked"], f"the Browser's right-click menu on {name} lists Show Dimensions, not ticked ('{reading}', checked {item['checked']})")
+    if control is not None:
+        run.click_control(control)
+    else:
+        run.click_rect(item["rect"])
+    time.sleep(0.6)
+    shot, origin, path = run.shot("step_09_dimensions_shown", settle=0.5)
+    r.screenshots.append(path)
+    external = run.app.read().get("external_dimensions") or {}
+    drawn = sum(run.text_drawn(shot, origin, rect) for rect in external.values())
+    r.check(drawn > 0, f"Show Dimensions: the finished sketch's dimension texts are drawn ({drawn} of {len(external)} rectangles hold glyphs)")
+    return drawn > 0
+
+
 def step_9(run: SketchRun) -> None:
-    r = run.begin("9", "Ctrl+S, Ctrl+N (no prompt); reopen, edit a dimension, Ctrl+N (prompt), Don't Save", STEP_TEXT[9])
+    r = run.begin("9", "Show Dimensions; Ctrl+S, Ctrl+N (no prompt); reopen, edit a dimension, Ctrl+N (prompt), Don't Save", STEP_TEXT[9])
     run.click_rect(run.toolbar()["finish"])
     run.wait_sketch(False)
     time.sleep(0.5)
+    # turned on before the save, so the reopened file shows them (saved with the file) and only the edit makes it dirty
+    if not show_dimensions(run, r):
+        return
     target = save_path("p2c3", parent=run.app.data_dir)
     pyautogui.hotkey("ctrl", "s")
     save_dialog = _find_dialog("Save project as")

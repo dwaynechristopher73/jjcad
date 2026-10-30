@@ -38,7 +38,6 @@ launched) rewrites REPORT.md from the session's readings: ``{"<screenshot file n
 from __future__ import annotations
 
 import argparse
-import ctypes
 import json
 import math
 import os
@@ -59,7 +58,6 @@ from handson import report
 from handson.driver import (
     ACCENT,
     App,
-    check_input,
     crop,
     fraction_near,
     fresh_out_dir,
@@ -70,6 +68,7 @@ from handson.driver import (
     region_diff,
     Result,
     save_path,
+    show_button,
     start_input,
     stopped_by,
     text_matches,
@@ -394,7 +393,6 @@ class SketchRun(_P4Run):
     def __init__(self, app: App, results: list[Result]) -> None:
         super().__init__(app, results)
         self.out_dir = OUT_DIR
-        self.hscroll_sign = 1  # the sign of a horizontal wheel notch that reveals the toolbar row's right side (measured on the first use)
         self.used_names: set[str] = set()
 
     def begin(self, step: str, action: str, expected: str) -> StepResult:
@@ -592,58 +590,6 @@ class SketchRun(_P4Run):
 # ---------------------------------------------------------------------------
 # helpers: the toolbar, the dialogs, drawing
 # ---------------------------------------------------------------------------
-
-
-def hwheel(delta: int) -> None:
-    """A real horizontal wheel tilt (WM_MOUSEHWHEEL) at the pointer, one notch 120: pyautogui's ``hscroll`` sends a
-    vertical wheel on Windows (its ``_hscroll`` calls ``_scroll``, read in .venv), so the tilt goes through ``mouse_event``
-    itself, the same call pyautogui makes for the vertical wheel."""
-    check_input("the horizontal wheel", pyautogui.position())  # the input guard: never another program's window
-    ctypes.windll.user32.mouse_event(0x01000, 0, 0, int(delta), 0)  # MOUSEEVENTF_HWHEEL
-    time.sleep(0.05)
-
-
-def show_button(run: SketchRun, r: Result, command_id: str) -> list[int] | None:
-    """The button's on-screen rectangle, the Sketch tab's row scrolled with the horizontal wheel over it when the
-    button is clipped (KB B6: the row scrolls on a small screen; the probe gives the clipped part as None)."""
-    for _attempt in range(40):
-        toolbar = run.toolbar()
-        full = (toolbar.get("buttons") or {}).get(command_id)
-        visible = (toolbar.get("visible") or {}).get(command_id)
-        if full is None:
-            r.check(False, f"{command_id} is not on the Sketch tab's row (the probe lists no button)")
-            return None
-        if visible is not None and visible[2] >= full[2] - 2:
-            return visible
-        anchors = [v for v in (toolbar.get("visible") or {}).values() if v and v[2] >= 24]
-        if not anchors:
-            r.check(False, "no toolbar button is in view to put the wheel over")
-            return None
-        anchor = anchors[len(anchors) // 2]
-        ax, ay = anchor[0] + anchor[2] // 2, anchor[1] + anchor[3] // 2
-        want_right = full[0] + full[2] / 2 > ax
-        before = full[0]
-        # the horizontal wheel tilt over the row: 60 px a notch (measured offscreen on the app's PanelRow: a vertical wheel
-        # moves a horizontal-only scroll area not at all, a tilt notch moves it three single steps of 20 px)
-        pyautogui.moveTo(ax, ay, duration=0.15)
-        hwheel(run.hscroll_sign * 120 * (1 if want_right else -1))
-        time.sleep(0.35)
-        after = ((run.toolbar().get("buttons") or {}).get(command_id) or full)[0]
-        if after == before:
-            bar = toolbar.get("scroll_bar")
-            if bar:  # a real click near the bar's end pages the row a viewport's width that way (the UI tests' way, run 152)
-                r.note(f"the horizontal wheel tilt did not move the toolbar row; a click on its scroll bar is tried (bar {bar})")
-                pyautogui.moveTo(bar[0] + bar[2] - 3 if want_right else bar[0] + 3, bar[1] + bar[3] // 2, duration=0.15)
-                pyautogui.click()
-                time.sleep(0.35)
-                after = ((run.toolbar().get("buttons") or {}).get(command_id) or full)[0]
-            if after == before:
-                r.check(False, f"the toolbar row could not be scrolled to show {command_id} (neither the horizontal wheel tilt nor a click on its scroll bar moved it)")
-                return None
-        elif (after > before) == want_right:  # the tilt went the wrong way: the other sign from now on
-            run.hscroll_sign = -run.hscroll_sign
-    r.check(False, f"{command_id} could not be scrolled wholly into view")
-    return None
 
 
 def click_button(run: SketchRun, r: Result, command_id: str, tool: str) -> bool:
