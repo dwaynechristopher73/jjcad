@@ -99,3 +99,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-30 04:43 answer Q5: decision 125, answered 2026-10-30 04:43
 - 2026-10-30 04:43 answer Q6: decision 125, answered 2026-10-30 04:43
 - 2026-10-30 04:43 answer Q7: decision 125, answered 2026-10-30 04:43
+- 2026-10-30 04:43 gate quick: passed, 10 passed in 6.83 s, 0.2 min (run 20261030-044320710642-37120)
+- 2026-10-30 04:44 start T3: started in session C

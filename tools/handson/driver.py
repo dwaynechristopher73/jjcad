@@ -4,9 +4,12 @@ helpers, the step results and the report. One module of steps per chunk
 (``chunk5.py`` for Phase 1, ``p2c1.py`` for Phase 2 chunk 1, ...) uses
 these; ``tools/handson_check.py`` is the launcher.
 
-Every verdict is judged from screenshot pixels (colours at known places,
-silhouettes, OCR of labels); the probe file written by the app
-(``JJCAD_HANDSON_RECTS``) only says where to click and what to crop.
+Every verdict is judged from what is on the screen: screenshot pixels (colours
+at known places, silhouettes), the text of Qt controls as UI Automation reports
+it (``uia.py``, read only; chunk 6 item T3) and OCR only for text painted on the
+canvas; every view is also compared with its hands-on golden (``views.py``).
+The probe file written by the app (``JJCAD_HANDSON_RECTS``) only says where to
+click and what to crop.
 pyautogui's fail-safe stays on: the mouse in the top-left corner aborts.
 """
 
@@ -33,10 +36,12 @@ import numpy as np
 import pyautogui
 from PIL import Image, ImageChops
 
-from handson import state_file
+from handson import report, state_file
 
 REPO = Path(__file__).resolve().parents[2]  # tools/handson/driver.py -> the repo root
 OUT_ROOT = REPO / "handson_out"
+VIEWS: dict[str, dict[str, dict]] = {}  # chunk -> view -> its comparison with its hands-on golden (Run.compare_view)
+ALL_CHUNKS = ("p2c1", "p2c2", "p2c3", "p2c4", "p2c5")
 TWO_BOXES = REPO / "tests" / "data" / "two_boxes.step"
 DEFAULT_BIG = Path(r"C:\Users\dwayn\Downloads\M100.step")
 PYTHON = sys.executable
@@ -379,6 +384,14 @@ class App:
             time.sleep(0.2)
         raise RuntimeError(f"the document did not show {count} bodies in time")
 
+    def window_pid(self) -> int:
+        """The process that owns the app's window: ``self.proc`` is ``.venv``'s python.exe, a launcher that starts the
+        interpreter as a child (spike T3a found no window under the launcher's id), so it is read off the window."""
+        x, y, w, _h = self.read()["window_frame"]
+        user32 = _user32()
+        hwnd = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(x + w // 2, y + 12)), GA_ROOT)
+        return window_owner(hwnd)[0]
+
     def activate(self) -> None:
         """Bring the window to the front with a click on its title bar."""
         x, y, w, h = self.rects["window_frame"]
@@ -487,6 +500,26 @@ class Run:
         self.out_dir = Path(out_dir) if out_dir is not None else OUT_ROOT / "chunk5"
         self.shots = 0
         self.current: Result | None = None
+        self._uia = None  # handson.uia.Uia for the app's window, made at the first control read
+
+    # -- Qt controls by name (chunk 6 item T3: UI Automation, read only) ------
+    def uia(self):
+        if getattr(self, "_uia", None) is None:
+            from handson.uia import Uia
+
+            self._uia = Uia(self.app.window_pid())
+        return self._uia
+
+    def control(self, name: str, within: str | None = None, text: str | None = None, timeout: float = 3.0):
+        """The Qt control whose objectName is ``name`` (inside the widget named ``within``; showing ``text``) as UI
+        Automation reports it, or None after ``timeout`` seconds. It only reads: a click on it is pyautogui's, at its
+        rectangle, through the input guard."""
+        return self.uia().wait(name, within=within, text=text, timeout=timeout)
+
+    def control_text(self, name: str, within: str | None = None, timeout: float = 1.0) -> str:
+        """What the named control shows as text (a field's or a combo box's value, else its Name); "" if it is absent."""
+        control = self.control(name, within=within, timeout=timeout)
+        return control.text if control is not None else ""
 
     def begin(self, step: str, action: str, expected: str) -> Result:
         """Register a step's result before it runs, so partial observations
@@ -502,7 +535,31 @@ class Run:
         self.out_dir.mkdir(parents=True, exist_ok=True)
         path = self.out_dir / f"{name}.png"
         image.save(path)
+        self.compare_view(name, image, origin)
         return image, origin, str(path.relative_to(REPO))
+
+    # -- the hands-on goldens (chunk 6 item T3, D4) ---------------------------
+    def profile(self) -> dict:
+        """The machine profile a hands-on golden is made on: the renderer (the status bar's), the real screen's size and
+        its pixel ratio (the window is maximized on it)."""
+        if getattr(self, "_profile", None) is None:
+            dpi = ctypes.windll.user32.GetDpiForSystem()
+            self._profile = {"renderer": self.control_text("status:renderer"), "screen": list(pyautogui.size()), "device_pixel_ratio": round(dpi / 96, 2)}
+        return self._profile
+
+    def compare_view(self, name: str, image: Image.Image, origin) -> dict:
+        """The view against its hands-on golden (``views.py``): PASS, FAIL or NEW-VIEW, kept for the report's Views
+        section; the edit fields of the main window are masked (a caret blinks), found through UI Automation."""
+        from handson import views
+
+        try:
+            fields = [c.rect for c in self.uia().controls(within="MainWindow") if c.type == "Edit" and not c.offscreen]
+        except Exception:  # noqa: BLE001 - no mask is better than no comparison
+            fields = []
+        masks = [(x - origin[0], y - origin[1], w, h) for x, y, w, h in fields]
+        result = views.check_view(self.out_dir.name, name, image, self.profile(), masks).to_dict()
+        VIEWS.setdefault(self.out_dir.name, {})[name] = result
+        return result
 
     # -- positions (from the probe) --------------------------------------
     def canvas(self) -> list[int]:
@@ -588,12 +645,9 @@ class Run:
         return ocr(crop(shot, origin, rect)) if rect else ""
 
     def selection_text(self, shot: Image.Image, origin) -> str:
-        """The selection label, read at the scale that yields the most counts."""
-        rect = (self.app.read().get("status_labels") or {}).get("selection")
-        if not rect:
-            return ""
-        readings = [_digits(ocr(crop(shot, origin, rect, pad=4), scale)) for scale in (2, 3, 4)]
-        return max(readings, key=lambda t: (len(re.findall(r"\d+", t)), len(t)))
+        """The selection label's text through UI Automation (chunk 6 item T3: a Qt label's text is read as Windows
+        reports it, not by OCR); ``shot`` and ``origin`` stay for the callers, whose views the hands-on goldens check."""
+        return self.control_text("status:selection")
 
     def canvas_crop(self, shot: Image.Image, origin) -> Image.Image:
         return crop(shot, origin, self.canvas())
@@ -635,11 +689,19 @@ def write_report(results: list[Result], notes: list[str], out_dir: Path, title: 
         shots = "<br>".join(f"[{Path(p).name}]({Path(p).name})" for p in r.screenshots)
         lines.append(f"| {r.step} | {r.action} | {r.expected.replace('|', '\\|')} | {observed} | **{r.verdict}** | {shots} |")
     counts = {v: sum(1 for r in results if r.verdict == v) for v in ("PASS", "FAIL", "NEEDS-HUMAN")}
-    lines += ["", f"Totals: {counts['PASS']} PASS, {counts['FAIL']} FAIL, {counts['NEEDS-HUMAN']} NEEDS-HUMAN."]
+    lines += ["", f"Totals: {counts['PASS']} PASS, {counts['FAIL']} FAIL, {counts['NEEDS-HUMAN']} NEEDS-HUMAN.", ""]
+    views = list(VIEWS.get(out_dir.name, {}).values())
+    lines += report.views_section(views)  # only the FAIL and NEW-VIEW images (D4)
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "REPORT.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    report.write_summary(out_dir, out_dir.name, [r.verdict for r in results], views, stopped_by(notes))
     return path
+
+
+def stopped_by(notes: list[str]) -> str:
+    """Why a run stopped early: the input guard's or the fail-safe's note, or ""."""
+    return next((n for n in notes if n.startswith(("STOPPED by the input guard", "ABORTED by the mouse fail-safe"))), "")
 
 
 def ocr_words(image: Image.Image, scale: int = 2) -> list[tuple[str, tuple[int, int, int, int]]]:
@@ -666,12 +728,55 @@ def ocr_words(image: Image.Image, scale: int = 2) -> list[tuple[str, tuple[int, 
     return words
 
 
+def run_all(start: str, with_phase1: bool, rest: list[str]) -> int:
+    """Every chunk's script in one go (D6, chunk 6 item T3): p2c1 to p2c5 in order (from ``start``; Phase 1's chunk5
+    first with ``with_phase1``), each with a fresh app and its own report, one countdown at the start; a run the input
+    guard or the fail-safe stops ends the whole run. Then ``handson_out/all/REPORT.md`` from each chunk's summary."""
+    import importlib
+
+    chunks = (["chunk5"] if with_phase1 else []) + list(ALL_CHUNKS[ALL_CHUNKS.index(start) :])
+    rest = [a for a in rest if a != "--no-countdown"]
+    if any(a.startswith("--steps") for a in rest):
+        raise SystemExit("--all runs every step of every chunk: --steps is not taken")
+    if "--no-countdown" not in sys.argv:
+        countdown(5)
+    began, summaries, notes = time.time(), [], []
+    for chunk in chunks:
+        started = time.time()
+        summary_path = OUT_ROOT / chunk / "summary.json"
+        if summary_path.exists():
+            summary_path.unlink()
+        importlib.import_module(f"handson.{chunk}").main([*rest, "--no-countdown"])
+        if summary_path.is_file():
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        else:
+            summary = {"chunk": chunk, "steps": dict.fromkeys(report.VERDICTS, 0), "views": dict.fromkeys(report.STATES, 0), "shown": [], "stopped": "the script wrote no summary"}
+        summaries.append(summary)
+        notes.append(f"{chunk}: {(time.time() - started) / 60:.1f} min")
+        if summary.get("stopped"):
+            notes.append(f"The run stopped at {chunk}: {summary['stopped']}")
+            break
+    notes.append(f"In all: {(time.time() - began) / 60:.1f} min for {len(summaries)} of {len(chunks)} chunk(s).")
+    out = OUT_ROOT / "all"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / "REPORT.md"
+    path.write_text(report.combined(summaries, time.strftime("%Y-%m-%d %H:%M"), notes), encoding="utf-8")
+    print(f"report: {path}")
+    return 0 if all(not s.get("stopped") for s in summaries) else 1
+
+
 def main() -> int:
     """Launcher: ``--chunk p2c5`` (default), ``p2c4``, ``p2c3``, ``p2c2``, ``p2c1``
-    or ``chunk5``; the rest of the arguments go to the chunk's own parser."""
+    or ``chunk5``, or ``--all`` (``--from``, ``--with-phase1``); the rest of the
+    arguments go to the chunk's own parser."""
     parser = argparse.ArgumentParser(description="Automated hands-on check (real OS input, verdicts from pixels)")
-    parser.add_argument("--chunk", default="p2c5", choices=("chunk5", "p2c1", "p2c2", "p2c3", "p2c4", "p2c5"), help="which chunk's checklist to run")
+    parser.add_argument("--chunk", default="p2c5", choices=("chunk5", *ALL_CHUNKS), help="which chunk's checklist to run")
+    parser.add_argument("--all", action="store_true", help="every Phase 2 chunk's script in order (D6): handson_out/all/REPORT.md")
+    parser.add_argument("--from", dest="start", default=ALL_CHUNKS[0], choices=ALL_CHUNKS, help="with --all: resume at this chunk")
+    parser.add_argument("--with-phase1", action="store_true", help="with --all: Phase 1's chunk5 first")
     args, rest = parser.parse_known_args()
+    if args.all:
+        return run_all(args.start, args.with_phase1, rest)
     if args.chunk == "chunk5":
         from handson import chunk5
 

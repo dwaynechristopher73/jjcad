@@ -14,6 +14,13 @@ Usage (from the repo root, inside .venv, with ``pip install -e .[handson]``)::
     python tools/handson_check.py --chunk chunk5     # the Phase 1 chunk 5 list
     python tools/handson_check.py --steps 1,2,3      # some steps only
     python tools/handson_check.py --no-countdown
+    python tools/handson_check.py --all              # p2c1 to p2c5 in order (chunk 6 item T3, D6)
+    python tools/handson_check.py --all --from p2c3  # resume; --with-phase1 adds Phase 1's chunk5
+
+Every view is compared with its hands-on golden (``tools/handson/views.py``; the approved pictures in the git-ignored
+``handson_golden/``, their sha256s in ``tools/handson/goldens.json``); each REPORT.md lists only the FAIL and NEW-VIEW
+views, and ``--all`` writes ``handson_out/all/REPORT.md``. The text of Qt controls is read through UI Automation
+(``tools/handson/uia.py``, read only), OCR only for text painted on the canvas.
 """
 
 from __future__ import annotations

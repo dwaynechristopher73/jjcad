@@ -32,6 +32,7 @@ class WorkspaceSelector(Region):
         self.actions: dict[str, QAction] = {}
         for spec in session.registry.workspaces():
             action = QAction(spec.label, self.menu)
+            action.setObjectName(f"action:workspace.{spec.id}")  # found by name by the hands-on scripts (chunk 6 item T3)
             action.setData(spec.id)
             action.setEnabled(spec.enabled)
             action.setCheckable(True)

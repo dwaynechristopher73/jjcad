@@ -333,7 +333,12 @@
    "chunk": "phase-2-chunk-6",
    "title": "The hands-on scripts find controls by name",
    "spec": "docs/specs/phase-2-chunk-6.md#t3",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "C"
+   ],
+   "started": "2026-10-30",
+   "blocked_by": null
   },
   {
    "id": "T4",

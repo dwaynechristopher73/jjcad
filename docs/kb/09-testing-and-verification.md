@@ -90,6 +90,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/ui/test_box_selection.py` | 10 | Box selection by left drag (chunk 5), with real press, move and release events on the canvas. |
 | `tests/ui/test_command_search.py` | 10 | The S-key command search (chunk 5), driven by real key presses and clicks. |
 | `tests/ui/test_e2e_window.py` | 4 | End-to-end check of the real main window after the interactions that broke the chunk 2 hands-on check on Windows: every navigation button is clicked, faces are hovered with the real cursor, the docks are resized, the timeline's title bar is dragged (it must stay put), the window is maximized and restored. Then the on-screen pixels are inspected: |
+| `tests/ui/test_handson_names.py` | 3 | The names the hands-on scripts find controls by through UI Automation (Phase 2 chunk 6 item T3): spike T3a (``tools/spikes/uia_names.py``) found that UI Automation gives each Qt widget its objectName chain as its AutomationId, so a widget with no objectName shows only its class (``...QCheckBox``) and the script cannot tell Bold from Italic, or one message box button from another but by its text. These are the names the spike's table asked for; nothing on the screen changes. |
 | `tests/ui/test_launch.py` | 3 | The app starts with zero Qt warnings. |
 | `tests/ui/test_layout.py` | 8 | Saved window and dock layout (chunk 4). |
 | `tests/ui/test_marking_menu.py` | 11 | The right-click marking menu (chunk 5), driven by real input on the canvas. |
@@ -165,6 +166,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_gate.py` | 12 | ``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree). |
 | `tests/unit/test_golden_budget.py` | 1 | The golden images' repository budget (Phase 2 chunk 6 item T2): ``tests/golden/screen/`` at most 3 MB in all and 200 KB a file, so approved goldens cannot bloat the repository's history. |
 | `tests/unit/test_golden_compare.py` | 13 | The golden comparison, the machine profile and ``promote`` (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): ``tools/golden.py`` on RGB bytes made here, so no Qt and no screen. |
+| `tests/unit/test_handson_report.py` | 6 | The hands-on scripts' reports and goldens (Phase 2 chunk 6 item T3, ``docs/specs/phase-2-chunk-6.md``): a chunk's Views section lists only the FAIL and NEW-VIEW views and totals them (D4); the combined report of ``--all`` adds each chunk's totals (D6); ``tools/handson/uia.py`` loads no pywinauto input module (it reads, never sends input); and a hands-on view is NEW-VIEW, then PASS once promoted, then FAIL with its before, after and diff, by T2's rule, the approved folder checked against the committed manifest. Headless: no app, no screen. |
 | `tests/unit/test_items.py` | 13 | The item list, the progress log and the decision queue (chunk 6 item B8): ``tools/items.py``. |
 | `tests/unit/test_kb_gen.py` | 10 | ``tools/kb_gen.py``: the generated blocks of ``docs/kb`` stay fresh and read the same on every machine. |
 | `tests/unit/test_kernel.py` | 8 | (no docstring) |
@@ -195,7 +197,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 3 | ``tools/verify_report.py`` (chunk 6 item B6), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. |
 
-1050 test functions in 163 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1059 test functions in 165 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

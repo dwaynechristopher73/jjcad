@@ -1,11 +1,14 @@
 """Phase 2 chunk 1 hands-on steps (docs/PHASE2-PLAN.md, "Hands-on steps
 (p2c1)"), performed with real mouse and keyboard input and judged from
-screenshot pixels and OCR; the Confirm (section 15) rows are reported as
-NEEDS-HUMAN with "confirm against Fusion if available, else accept the
-stated expectation".
+screenshot pixels, UI Automation for the text of Qt controls and OCR for
+text painted on the canvas (chunk 6 item T3); the Confirm (section 15) rows
+are reported as NEEDS-HUMAN with "confirm against Fusion if available, else
+accept the stated expectation".
 
-Run with ``python tools/handson_check.py`` (``--steps 1,2`` for some steps,
-``--no-countdown``). The report goes to ``handson_out/p2c1/REPORT.md``.
+Run with ``python tools/handson_check.py --chunk p2c1`` (``--steps 1,2`` for
+some steps, ``--no-countdown``; plain ``python tools/handson_check.py`` runs
+p2c5, and ``--all`` every chunk). The report goes to
+``handson_out/p2c1/REPORT.md``, each view checked against its hands-on golden.
 """
 
 from __future__ import annotations
@@ -198,8 +201,9 @@ class SketchRun(Run):
         time.sleep(0.25)
 
     def label_text(self, shot, origin) -> str:
-        rect = (self.app.read().get("status_labels") or {}).get("sketch")
-        return ocr_best(crop(shot, origin, rect, pad=4), "degrees of freedom") if rect else ""
+        """The status bar's sketch label (``status:sketch``, the degrees-of-freedom text) through UI Automation (chunk 6
+        item T3); the view itself is checked against its hands-on golden."""
+        return self.control_text("status:sketch")
 
     def entity_points(self, entity_id: str) -> dict:
         sketch = self.sketch() or {}

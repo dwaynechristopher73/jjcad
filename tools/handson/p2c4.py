@@ -1920,23 +1920,12 @@ def step_12(run: SketchRun) -> None:
         if edit is None:
             r.check(False, "a double-click on a letter opened no dialog")
         else:
-            panel = ocr(crop(shot4, origin4, edit["rect"]), 2)
-            s_rect = edit["string"]
-            string = ocr_short(crop(shot4, origin4, [s_rect[0], s_rect[1], s_rect[2], min(s_rect[3], 24)]), "JJ")
-            header = ocr(crop(shot4, origin4, run.app.read().get("command_panel") or edit["rect"]), 2)
-            read = {}
-            for key in ("font", "height"):  # each read where it lies in view (the panel may show one row at a time)
-                rect = in_command_panel(run, r, key, f"{key.title()} field")
-                shot_k, origin_k = shot4, origin4
-                if rect != edit[key]:
-                    shot_k, origin_k, path_k = run.shot(f"step_12_edit_text_{key}", settle=0.4)
-                    r.screenshots.append(path_k)
-                read[key] = (crop(shot_k, origin_k, rect) if rect else None)
-            font = ocr_best(read["font"], "Arial", scales=(2, 3), threshold=0.7) if read["font"] is not None else ""
-            height = ocr_short(read["height"], "12") if read["height"] is not None else ""
-            r.note(f"the Command panel reads '{header[:60]}' (mode {edit.get('mode')!r} from the probe, a note)")
-            r.check(text_matches(panel, "String", 0.7), f"a double-click on a letter opens the Text dialog (OCR '{panel[:60]}')")
-            r.check(short_match(string, "JJ") and text_matches(font, "Arial", 0.7) and short_match(height, "12"), f"filled in: String JJ, Font Arial, Height 12 (OCR '{string}', '{font}', '{height}')")
+            # decision 69 (chunk 6 item T3): the dialog's name is read from the Command panel's dock title by name, and
+            # the fields' values through UI Automation, wherever each row lies in the panel's scroll
+            title = run.control_text("dock_title_label", within="dock:command_dialogs")
+            fields = {key: run.control_text(f"text_{key}", within="dock:command_dialogs") for key in ("string", "font", "height")}
+            r.check("Text" in title, f"a double-click on a letter opens the Text dialog: the Command panel's title reads '{title}' (UI Automation; mode {edit.get('mode')!r} from the probe, a note)")
+            r.check(fields == {"string": "JJ", "font": "Arial", "height": "12"}, f"filled in: String JJ, Font Arial, Height 12 (UI Automation {fields})")
             s_rect = in_command_panel(run, r, "string", "String field")
             pyautogui.click(s_rect[0] + 10, s_rect[1] + 12)
             time.sleep(0.2)

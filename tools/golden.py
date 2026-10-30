@@ -289,13 +289,18 @@ def review(root: Path = PENDING) -> Path:
     return path
 
 
-def contact_sheet(root: Path = PENDING, columns: int = 3, scale: float = 0.75) -> Path:
-    """Every candidate's ``after.png`` on one sheet, each labelled with its name, drawn with Qt's QPainter (decision 115)."""
+def contact_sheet(root: Path = PENDING, columns: int = 3, scale: float = 0.75, names: list[str] | None = None, path: Path | None = None) -> Path:
+    """Every candidate's ``after.png`` (or those named) on one sheet, each labelled with its name, drawn with Qt's
+    QPainter (decision 115); written to ``path`` (``root/contact_sheet.png`` unless given)."""
     from PySide6.QtCore import QRect, Qt
     from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter
 
     app = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])  # noqa: F841 - QPainter's text needs the application
-    items = [(name, QImage(str(root / name / "after.png"))) for name, _info in pending(root) if (root / name / "after.png").is_file()]
+    items = [
+        (name, QImage(str(root / name / "after.png")))
+        for name, _info in pending(root)
+        if (root / name / "after.png").is_file() and (names is None or name in names)
+    ]
     if not items:
         raise SystemExit(f"no candidate in {root}")
     cell_w = max(round(img.width() * scale) for _n, img in items)
@@ -315,7 +320,7 @@ def contact_sheet(root: Path = PENDING, columns: int = 3, scale: float = 0.75) -
         painter.drawText(QRect(x, y, cell_w, label_h), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, f"{n + 1}. {name}")
         painter.drawImage(QRect(x, y + label_h, round(image.width() * scale), round(image.height() * scale)), image)
     painter.end()
-    path = root / "contact_sheet.png"
+    path = path or root / "contact_sheet.png"
     if not sheet.save(str(path)):
         raise SystemExit(f"could not write {path}")
     return path
@@ -329,17 +334,46 @@ def _shown(path: Path) -> str:
         return str(path)
 
 
+def handson_main(args) -> int:
+    """``--handson``: the same three commands for the hands-on views (``tools/handson/views.py``): candidates in
+    ``golden_pending/handson/<chunk>.<view>``, approved pictures in the git-ignored ``handson_golden`` and their sha256,
+    profile and date in the committed manifest ``tools/handson/goldens.json`` (decision 108, open point 5)."""
+    sys.path.insert(0, str(REPO / "tools"))
+    from handson import views
+
+    root = views.PENDING
+    if args.command == "review":
+        print(f"written: {_shown(review(root))}")
+        for chunk in sorted({name.split(".", 1)[0] for name, _info in pending(root)}):
+            chosen = [name for name, _info in pending(root) if name.startswith(chunk + ".")]
+            print(f"written: {_shown(contact_sheet(root, columns=4, scale=0.3, names=chosen, path=root / f'contact_sheet_{chunk}.png'))}")
+        return 0
+    if args.command == "promote":
+        done = views.promote(args.names, args.all, root, reviewed=reviewed_shas(root), today=datetime.now().date().isoformat())
+        print(f"promoted into {views.STORE.name} ({len(done)}); commit tools/handson/goldens.json, saying the hands-on goldens changed on purpose:")
+        for name in done:
+            print(f"  {name}  sha256 {views.load_manifest()[name]['sha256'][:12]}")
+        return 0
+    for name in discard(args.names, root):
+        print(f"discarded: {name}")
+    return 0
+
+
 def main(argv: list[str] | None = None, root: Path = PENDING, screen: Path = SCREEN) -> int:
     """The command line; ``root`` and ``screen`` are the two folders, given by the tests (T2's third review)."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("review", help="golden_pending/REVIEW.md and the contact sheet")
+    r = sub.add_parser("review", help="golden_pending/REVIEW.md and the contact sheet")
     p = sub.add_parser("promote", help="approved candidates into tests/golden/screen")
     p.add_argument("names", nargs="*")
     p.add_argument("--all", action="store_true")
     d = sub.add_parser("discard", help="candidates out of golden_pending")
     d.add_argument("names", nargs="+")
+    for each in (r, p, d):
+        each.add_argument("--handson", action="store_true", help="the hands-on views' goldens (chunk 6 item T3), <chunk>.<view>")
     args = parser.parse_args(argv)
+    if args.handson:
+        return handson_main(args)
     if args.command == "review":
         path = review(root)
         print(f"written: {_shown(path)}")

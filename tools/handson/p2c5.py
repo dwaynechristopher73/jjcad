@@ -56,9 +56,11 @@ import numpy as np
 import pyautogui
 from PIL import Image
 
+from handson import report
 from handson.driver import (
     ACCENT,
     OUT_ROOT,
+    VIEWS,
     App,
     OutsideApp,
     Result,
@@ -71,6 +73,7 @@ from handson.driver import (
     ocr,
     ocr_best,
     region_diff,
+    stopped_by,
     text_matches,
     unguard_input,
 )
@@ -317,6 +320,7 @@ class View:
     path: str = ""
     observed: list[str] = field(default_factory=list)
     first_pass: str = "NONE"  # NONE (no check on it, notes only), PASS, FAIL or NEEDS-HUMAN
+    golden: str = ""  # PASS, FAIL or NEW-VIEW against its hands-on golden (chunk 6 item T3); "" when not compared
 
     def record(self, kind: str, text: str) -> None:
         if kind == "ok":
@@ -334,7 +338,7 @@ class View:
             self.observed.append(text)
 
     def to_dict(self) -> dict:
-        return {"step": self.step, "file": self.file, "path": self.path, "expected": self.expected, "first_pass": self.first_pass, "observed": list(self.observed)}
+        return {"step": self.step, "file": self.file, "path": self.path, "expected": self.expected, "first_pass": self.first_pass, "observed": list(self.observed), "golden": self.golden}
 
 
 @dataclass
@@ -418,6 +422,13 @@ class SketchRun(_P4Run):
             r.add_view(view)
         if add_shot:
             r.screenshots.append(path)
+        golden = VIEWS.get(self.out_dir.name, {}).get(name)  # the view against its hands-on golden (Run.shot, T3)
+        if golden is not None:
+            view.golden = golden["state"]
+            if golden["state"] == "NEW-VIEW":
+                r.note(f"NEW-VIEW: {golden['reason']} (its candidate in golden_pending/handson/{golden['name']})")
+            else:
+                r.check(golden["state"] == "PASS", "the view matches its hands-on golden" if golden["state"] == "PASS" else f"the view differs from its hands-on golden: {golden['reason']}")
         return view
 
     def view(self, r: Result, name: str, expected: str, settle: float = 0.45) -> tuple[Image.Image, tuple[int, int]]:
@@ -728,14 +739,19 @@ def pick_combo(run: SketchRun, r: Result, name: str, key: str, downs: int, label
     return ok
 
 
+def dialog_control(run: SketchRun, name: str, key: str):
+    """A modify dialog's control by its objectName (``<tool>_<key>``) in the Command panel, through UI Automation
+    (chunk 6 item T3); None when it is not there."""
+    return run.control(f"{name[: -len('_dialog')]}_{key}", within="dock:command_dialogs", timeout=1.0)
+
+
 def combo_reads(run: SketchRun, r: Result, shot, origin, name: str, key: str, label: str) -> bool:
-    rect = (run.widget(name, key) or {}).get("rect")
-    if rect is None:
+    control = dialog_control(run, name, key)
+    if control is None:
         r.check(False, f"the {key} list is not in view")
         return False
-    reading = ocr_best(crop(shot, origin, rect, pad=2), label, scales=(2, 3, 4), threshold=0.7)
-    ok = text_matches(reading, label, 0.7)
-    r.check(ok, f"the {key.replace('_', ' ')} list reads {label} (OCR '{reading}')")
+    ok = control.text == label
+    r.check(ok, f"the {key.replace('_', ' ')} list reads {label} (UI Automation '{control.text}')")
     return ok
 
 
@@ -748,10 +764,9 @@ def ok_dialog(run: SketchRun, r: Result, name: str) -> bool:
 
 
 def widget_text(run: SketchRun, shot, origin, name: str, key: str, expected: str) -> str:
-    rect = (run.widget(name, key) or {}).get("rect")
-    if not rect:
-        return ""
-    return ocr_best(crop(shot, origin, rect, pad=2), expected, scales=(2, 3, 4), threshold=0.6)
+    """A dialog control's text through UI Automation (chunk 6 item T3; decision 91's misread selector text gone)."""
+    control = dialog_control(run, name, key)
+    return control.text if control is not None else ""
 
 
 def selector_matches(reading: str, expected: str) -> bool:
@@ -767,22 +782,13 @@ def selector_matches(reading: str, expected: str) -> bool:
     return text_matches(reading, expected, 0.75)
 
 
-# Short labels Windows OCR read nothing from in session 8c's run (Offset's "1 curve"; KB B10: some 12 px labels defeat
-# it): a miss is a glyph-pixel check and a NEEDS-HUMAN line with the probe's text as a note, as ``SketchRun.reads`` does
-OCR_BLIND_LABELS = ("1 curve",)
-
-
 def selector_reads(run: SketchRun, r: Result, shot, origin, name: str, key: str, expected: str, what: str) -> bool:
+    """The selector's text through UI Automation (decision 91, D7: the OCR misread the active selector's white text on
+    the accent); whether it is drawn pressed stays a pixel check (``selector_pressed``), and the view its golden's."""
     reading = widget_text(run, shot, origin, name, key, expected)
     ok = selector_matches(reading, expected)
-    if ok or expected not in OCR_BLIND_LABELS:
-        r.check(ok, f"{what} reads {expected} (OCR '{reading}')")
-        return ok
-    widget = run.widget(name, key) or {}
-    drawn = bool(widget.get("rect")) and run.text_drawn(shot, origin, widget["rect"])
-    r.check(drawn, f"{what}: glyphs are drawn in its label")
-    r.human(f"{what} should read {expected}: the OCR could not read the short label (got '{reading}'; KB B10); the probe's text '{widget.get('text')}' (a note), see the screenshot")
-    return drawn
+    r.check(ok, f"{what} reads {expected} (UI Automation '{reading}')")
+    return ok
 
 
 def selector_pressed(run: SketchRun, r: Result, shot, origin, name: str, active: str, others: tuple[str, ...], what: str) -> bool:
@@ -837,28 +843,27 @@ def message_reads(run: SketchRun, r: Result, shot, origin, name: str, expected: 
         return True
     widget = run.widget(name, "message") or {}
     rect = widget.get("rect")
+    control = dialog_control(run, name, "message") if rect and rect[3] >= 6 else None
+    reading = control.text if control is not None else ""
     if expected == "":
-        reading = ocr(crop(shot, origin, rect, pad=2), 2) if rect and rect[3] >= 6 else ""
-        ok = not re.search(r"[A-Za-z]{3}", reading)
-        r.check(ok, f"{what}: no message shown under the fields (OCR '{reading}')")
+        ok = not reading.strip()
+        r.check(ok, f"{what}: no message shown under the fields (UI Automation '{reading}')")
         return ok
-    if not rect or rect[3] < 6:
+    if control is None:
         r.check(False, f"{what}: no message line is drawn (the probe lists it as {widget or 'absent'}; the message expected: '{expected}')")
         return False
-    reading = ocr_best(crop(shot, origin, rect, pad=2), expected, scales=(2, 3, 4), threshold=0.6)
-    ok = text_matches(reading, expected, 0.6)
-    r.check(ok, f"{what}: the message line reads '{expected}' (OCR '{reading}')")
+    ok = text_matches(reading, expected, 0.9)
+    r.check(ok, f"{what}: the message line reads '{expected}' (UI Automation '{reading}')")
     return ok
 
 
 def field_reads(run: SketchRun, r: Result, shot, origin, name: str, key: str, expected: str, what: str) -> bool:
-    rect = (run.widget(name, key) or {}).get("rect")
-    reading = ocr_short(crop(shot, origin, rect, pad=1), expected) if rect else ""
-    if short_match(reading, expected):
-        r.check(True, f"{what} reads {expected} (OCR '{reading}')")
-        return True
-    r.human(f"{what} should read {expected}: the OCR read '{reading}' (a field's short text); see the screenshot")
-    return False
+    """A field's value through UI Automation (chunk 6 item T3): what the field holds, not an OCR of a short text."""
+    control = dialog_control(run, name, key)
+    reading = control.text if control is not None else ""
+    ok = reading.strip() == expected
+    r.check(ok, f"{what} reads {expected} (UI Automation '{reading}')")
+    return ok
 
 
 def draw_rect(run: SketchRun, a_mm, b_mm) -> list[str]:
@@ -963,8 +968,8 @@ def search_start(run: SketchRun, r: Result, query: str, command_id: str, label: 
     shot, origin = run.view(r, view_name, f"The command search box over the canvas with '{query}' typed in its field, its list showing {label} among the matches.")
     rows = (run.app.read().get("command_search") or {}).get("rows") or {}
     rect = rows.get(command_id)
-    reading = ocr_best(crop(shot, origin, rect, pad=2), label, scales=(2, 3), threshold=0.6) if rect else ""
-    r.check(rect is not None and text_matches(reading, label, 0.6), f"the search lists {label} (its row OCR '{reading}'; the probe's rows {sorted(rows)})")
+    listed = [c.name for c in run.uia().all("command_search_list") if c.type == "TreeItem" and c.name]  # the rows' text (T3)
+    r.check(rect is not None and label in listed, f"the search lists {label} (its rows through UI Automation: {listed[:8]}; the probe's rows {sorted(rows)})")
     if rect is None:
         press("esc")
         return False
@@ -3163,7 +3168,8 @@ def results_data(results: list[Result], notes: list[str]) -> dict:
             row = {"code": r.step.replace("Confirm ", ""), "after": r.action, "text": r.expected, "verdict": "NEEDS-HUMAN"}
             if steps:
                 steps[-1]["confirm"].append(row)
-    return {"title": TITLE, "run_at": time.strftime("%Y-%m-%d %H:%M"), "notes": list(notes), "steps": steps, "views": views}
+    goldens = list(VIEWS.get(OUT_DIR.name, {}).values())  # every view against its hands-on golden (T3)
+    return {"title": TITLE, "run_at": time.strftime("%Y-%m-%d %H:%M"), "notes": list(notes), "steps": steps, "views": views, "goldens": goldens}
 
 
 def _cell(text: str) -> str:
@@ -3197,8 +3203,10 @@ def seen_problems(data: dict, seen: dict) -> list[str]:
 
 
 def view_verdict(view: dict, entry: dict | None) -> str:
+    """A view the session did not read is PASS when it matches its hands-on golden and its checks passed (the
+    comparison is its first pass, chunk 6 item T3), else NOT READ."""
     if entry is None:
-        return "NOT READ"
+        return "PASS" if view.get("golden") == "PASS" and view["first_pass"] == "PASS" else "NOT READ"
     first = view["first_pass"]
     if entry.get("verdict") == "FAIL" or (first in ("PASS", "FAIL") and entry.get("verdict") != first):
         return "FAIL"
@@ -3277,6 +3285,7 @@ def render(data: dict, seen: dict | None) -> str:
     else:
         first_counts = {k: sum(1 for s in data["steps"] if s["first_pass"] == k) for k in ("PASS", "FAIL", "NEEDS-HUMAN")}
         lines.append(f"The script's first pass: {first_counts['PASS']} PASS, {first_counts['FAIL']} FAIL, {first_counts['NEEDS-HUMAN']} NEEDS-HUMAN steps; Confirm rows: {confirm_count} NEEDS-HUMAN. {len(views)} screenshots {TO_BE_READ}.")
+    lines += ["", *report.views_section(data.get("goldens", []))]  # only the FAIL and NEW-VIEW images (D4)
     return "\n".join(lines) + "\n"
 
 
@@ -3286,6 +3295,7 @@ def write_views_report(results: list[Result], notes: list[str], out_dir: Path) -
     (out_dir / "views.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
     path = out_dir / "REPORT.md"
     path.write_text(render(data, None), encoding="utf-8")
+    report.write_summary(out_dir, out_dir.name, [s["first_pass"] for s in data["steps"]], data["goldens"], stopped_by(notes))
     return path
 
 

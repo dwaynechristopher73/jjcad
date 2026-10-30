@@ -55,6 +55,13 @@ handson = [
     "winrt-Windows.Foundation",
     "winrt-Windows.Foundation.Collections",
     "winrt-Windows.Globalization",
+    # The Qt controls found by name and read through UI Automation (chunk 6 item T3, tools/handson/uia.py), pinned
+    # exactly (decision 108): pywinauto for spike T3a (tools/spikes/uia_names.py), comtypes for uia.py itself, and
+    # pywinauto's own pywin32 and six.
+    "pywinauto==0.6.9",
+    "comtypes==1.4.17",
+    "pywin32==312",
+    "six==1.17.0",
 ]
 
 [project.entry-points."jjcad.plugins"]

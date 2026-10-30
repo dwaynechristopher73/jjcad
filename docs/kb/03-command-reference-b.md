@@ -810,7 +810,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 
 #### Text (`sketch.text.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:352`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:358`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: the Text dialog (§5.11, SKT-REF-TEXT-DIALOG); JJ CAD shows it in the Command panel (plan departure 32)
@@ -818,7 +818,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 
 #### Edit Text (`sketch.text.edit`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:352`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:358`).
 - Reached from: a command dialog in the Command panel (right dock); marking menu context list, a sketch open, no tool running when `has_one_text`; marking menu context list, a sketch tool running when `has_one_text`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_one_text` says so.
 - Fusion equivalent: Edit Text by double-click or right-click (§5.11 as changed 2026-10-21; plan departure 32(h))
@@ -826,7 +826,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 
 #### Explode Text (`sketch.text.explode`)
 
-- Category Sketch; owner `sketch`; callback `explode` (`jjcad/plugins/sketch/text_tools.py:356`).
+- Category Sketch; owner `sketch`; callback `explode` (`jjcad/plugins/sketch/text_tools.py:362`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_one_text`; marking menu context list, a sketch tool running when `has_one_text`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_one_text` says so.
 - Fusion equivalent: Explode Text (§5.11); fixed lines and B-splines joined end to end (plan departure 10; backlog P18 built)

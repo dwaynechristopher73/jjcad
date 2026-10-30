@@ -469,6 +469,8 @@ class SketchController:
         box.setText(OVER_CONSTRAINED_TEXT)
         create = box.addButton("Create driven", QMessageBox.ButtonRole.AcceptRole)
         cancel = box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        create.setObjectName("over_constrained_create_driven")  # found by name by the hands-on scripts (chunk 6 item T3)
+        cancel.setObjectName("over_constrained_cancel")
         box.setDefaultButton(create)
         box.setEscapeButton(cancel)
         box.exec()

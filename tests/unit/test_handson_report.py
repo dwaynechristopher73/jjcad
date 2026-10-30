@@ -1,0 +1,117 @@
+"""The hands-on scripts' reports and goldens (Phase 2 chunk 6 item T3, ``docs/specs/phase-2-chunk-6.md``): a chunk's
+Views section lists only the FAIL and NEW-VIEW views and totals them (D4); the combined report of ``--all`` adds each
+chunk's totals (D6); ``tools/handson/uia.py`` loads no pywinauto input module (it reads, never sends input); and a
+hands-on view is NEW-VIEW, then PASS once promoted, then FAIL with its before, after and diff, by T2's rule, the
+approved folder checked against the committed manifest. Headless: no app, no screen."""
+
+from __future__ import annotations
+
+import ast
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools"))
+
+from handson import report, views  # noqa: E402
+
+VIEWS = [
+    {"name": "p2c5.step_00_sketch", "state": "PASS", "figures": {}, "reason": ""},
+    {"name": "p2c5.step_01_line", "state": "FAIL", "figures": {}, "reason": "300 pixels differ"},
+    {"name": "p2c5.step_02_arc", "state": "NEW-VIEW", "figures": {}, "reason": "no approved golden"},
+    {"name": "p2c5.step_03_trim", "state": "PASS", "figures": {}, "reason": ""},
+]
+
+
+def test_the_views_section_lists_only_the_fail_and_new_view_views_and_totals_them():
+    lines = report.views_section(VIEWS)
+    assert "Views: 2 PASS, 1 FAIL, 1 NEW-VIEW" in lines
+    listed = [line for line in lines if line.startswith("- ")]
+    assert len(listed) == 2 and "p2c5.step_01_line" in listed[0] and "[diff]" in listed[0] and "p2c5.step_02_arc" in listed[1], listed
+    assert not any("step_00_sketch" in line or "step_03_trim" in line for line in lines), "a PASS view was listed"
+
+
+def test_the_combined_report_adds_each_chunk_s_totals(tmp_path):
+    report.write_summary(tmp_path, "p2c4", ["PASS", "PASS", "FAIL", "NEEDS-HUMAN"], VIEWS[:2])
+    first = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    report.write_summary(tmp_path, "p2c5", ["PASS", "NEEDS-HUMAN"], VIEWS[2:])
+    second = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    text = report.combined([first, second], "2026-10-30 12:00")
+    rows = {line.split(" | ")[0].lstrip("| "): line for line in text.splitlines() if line.startswith("| ")}
+    assert rows["p2c4"].startswith("| p2c4 | 2 | 1 | 1 | 1 | 1 | 0 |"), rows["p2c4"]
+    assert rows["p2c5"].startswith("| p2c5 | 1 | 0 | 1 | 1 | 0 | 1 |"), rows["p2c5"]
+    assert rows["**all**"].startswith("| **all** | 3 | 1 | 2 | 2 | 1 | 1 |"), rows["**all**"]
+    assert "Views: 2 PASS, 1 FAIL, 1 NEW-VIEW" in text
+    shown = [line for line in text.splitlines() if line.startswith("- **")]
+    assert [line.split("`")[1] for line in shown] == ["p2c5.step_01_line", "p2c5.step_02_arc"], shown
+
+
+def test_the_ui_automation_packages_are_pinned_exactly_in_the_handson_extra():
+    """Decision 108: pywinauto 0.6.9 with comtypes, pywin32 and six, pinned exactly in the handson extra (the runner
+    never installs it)."""
+    import tomllib
+
+    extras = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
+    assert {"pywinauto==0.6.9", "comtypes==1.4.17", "pywin32==312", "six==1.17.0"} <= set(extras["handson"])
+    assert not any(d.startswith(("pywinauto", "comtypes", "pywin32")) for d in extras["dev"])
+
+
+def test_uia_loads_no_pywinauto_input_module():
+    """The layer is read-only by construction: it imports no pywinauto module at all, since importing any loads
+    ``pywinauto.mouse`` and ``pywinauto.keyboard``; checked in its source and in a fresh interpreter."""
+    tree = ast.parse((REPO / "tools" / "handson" / "uia.py").read_text(encoding="utf-8"))
+    imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    imported |= {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    assert not [m for m in imported if m.split(".")[0] == "pywinauto"], imported
+    code = "import sys; sys.path.insert(0, r'%s'); import handson.uia; print(sorted(m for m in sys.modules if m.startswith('pywinauto')))" % (REPO / "tools")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0 and out.stdout.strip() == "[]", out.stdout + out.stderr
+
+
+def _image(changes: dict | None = None, size=(60, 40)) -> Image.Image:
+    pixels = np.full((size[1], size[0], 3), 40, dtype=np.uint8)
+    for (x, y), value in (changes or {}).items():
+        pixels[y, x] = value
+    return Image.fromarray(pixels)
+
+
+def test_the_hands_on_comparison_follows_t2_s_rule():
+    base = _image()
+    assert views.compare(base, _image({(5, 5): (57, 40, 40)}))["differing"] == 1  # 17 over 16 counts
+    assert views.compare(base, _image({(5, 5): (56, 40, 40)}))["differing"] == 0  # 16 does not
+    scattered = {(x, y): (200, 40, 40) for x in range(0, 60, 6) for y in range(0, 40, 8)}  # 50 of 2400 pixels, 2 %
+    assert not views.compare(base, _image(scattered))["ok"]
+    big = _image(size=(400, 300))
+    blob = {(x, y): (200, 40, 40) for x in range(10, 20) for y in range(10, 15)}  # 50 px together: 0.04 %, one cluster
+    figures = views.compare(big, _image(blob, size=(400, 300)))
+    assert figures["percent"] < views.P and figures["largest_cluster"] > views.A and not figures["ok"]
+    assert views.compare(big, _image(blob, size=(400, 300)), masks=[(10, 10, 10, 5)])["ok"]  # masked out
+
+
+def test_a_hands_on_view_is_new_view_then_passes_once_promoted_then_fails_with_its_images(tmp_path):
+    store, pending, manifest = tmp_path / "handson_golden", tmp_path / "pending", tmp_path / "goldens.json"
+    profile = {"renderer": "NVIDIA", "screen": [1366, 768], "device_pixel_ratio": 1.0}
+    kw = {"store": store, "pending": pending, "manifest": manifest}
+    first = views.check_view("p2c5", "step_00_sketch", _image(), profile, **kw)
+    assert first.state == "NEW-VIEW" and (pending / "p2c5.step_00_sketch" / "after.png").is_file()
+    with pytest.raises(SystemExit, match="not the one reviewed"):
+        views.promote([], True, pending, store, manifest, reviewed={})
+    reviewed = {"p2c5.step_00_sketch": views.sha256(pending / "p2c5.step_00_sketch" / "after.png")}
+    assert views.promote([], True, pending, store, manifest, reviewed=reviewed, today="2026-10-30") == ["p2c5.step_00_sketch"]
+    entry = json.loads(manifest.read_text(encoding="utf-8"))["p2c5.step_00_sketch"]
+    assert entry["sha256"] == views.sha256(store / "p2c5" / "step_00_sketch.png") and entry["approved"] == "2026-10-30" and entry["profile"] == profile
+    assert views.check_view("p2c5", "step_00_sketch", _image(), profile, **kw).state == "PASS"
+    assert not (pending / "p2c5.step_00_sketch").exists(), "a PASS left files behind"
+    blob = {(x, y): (200, 40, 40) for x in range(10, 30) for y in range(10, 20)}
+    failed = views.check_view("p2c5", "step_00_sketch", _image(blob), profile, **kw)
+    assert failed.state == "FAIL" and "differ" in failed.reason
+    assert sorted(p.name for p in (pending / "p2c5.step_00_sketch").iterdir()) == ["after.png", "before.png", "diff.png", "info.json"]
+    (store / "p2c5" / "step_00_sketch.png").unlink()  # the git-ignored folder lost: found by the manifest
+    lost = views.check_view("p2c5", "step_00_sketch", _image(), profile, **kw)
+    assert lost.state == "NEW-VIEW" and "missing" in lost.reason, lost

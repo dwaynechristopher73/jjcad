@@ -57,6 +57,8 @@ def confirm_close(session: Session) -> bool:
         QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel
     )
     box.button(QMessageBox.StandardButton.Discard).setText("Don't Save")
+    for button, name in ((QMessageBox.StandardButton.Save, "save"), (QMessageBox.StandardButton.Discard, "dont_save"), (QMessageBox.StandardButton.Cancel, "cancel")):
+        box.button(button).setObjectName(f"unsaved_changes_{name}")  # found by name by the hands-on scripts (chunk 6 item T3)
     box.setDefaultButton(QMessageBox.StandardButton.Save)
     box.setEscapeButton(QMessageBox.StandardButton.Cancel)
     answer = box.exec()
