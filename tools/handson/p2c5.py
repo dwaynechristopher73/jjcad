@@ -78,7 +78,7 @@ from handson.driver import (
 )
 from handson.p2c1 import _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
 from handson.p2c2 import circle_coverage, is_accent, is_badge_grey, is_hover, lattice_fraction, tick_state
-from handson.p2c3 import answer_over_constrained, caps_lock_on
+from handson.p2c3 import answer_over_constrained
 from handson.p2c4 import (
     ZOOM_NOTCHES,
     SketchRun as _P4Run,
@@ -3368,10 +3368,6 @@ def main(argv: list[str] | None = None) -> int:
         try:
             app.wait_ready()
             start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
-            if caps_lock_on():  # switched inside the guard, so the key goes to the app (T3's third review, finding 4)
-                pyautogui.press("capslock")
-                time.sleep(0.2)
-                notes.append("Caps Lock was on at the start and was switched off for the run.")
             run = SketchRun(app, results)
             run.base_undo = None
             for number in wanted:

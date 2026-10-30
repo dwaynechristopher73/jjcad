@@ -103,6 +103,12 @@ def test_uia_reaches_only_the_reading_calls_it_was_reviewed_with():
     tree = ast.parse((REPO / "tools" / "handson" / "uia.py").read_text(encoding="utf-8"))
     reached = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
     assert reached <= allowed, f"uia.py reaches a call not reviewed as reading only: {sorted(reached - allowed)}"
+    # a name looked up at run time would pass the list above (T3's review of S51, finding 5); so would a new import
+    dynamic = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} & {"getattr", "__getattribute__", "attrgetter", "methodcaller", "eval", "exec", "__import__"}
+    assert not dynamic, f"uia.py looks names up at run time: {sorted(dynamic)}"
+    imports = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    imports |= {f"{n.module}:{a.name}" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
+    assert imports <= {"ctypes", "time", "comtypes.client", "__future__:annotations", "ctypes:wintypes", "dataclasses:dataclass", "comtypes.gen:UIAutomationClient"}, sorted(imports)
 
 
 def _image(changes: dict | None = None, size=(60, 40)) -> Image.Image:

@@ -312,11 +312,6 @@ def _alnum_local(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-def caps_lock_on() -> bool:
-    """The keyboard's Caps Lock state (Windows): the script types parameter names and units in lower case."""
-    import ctypes
-
-    return bool(ctypes.windll.user32.GetKeyState(0x14) & 1)
 
 
 def confirm_rows(results: list[Result], step: int) -> None:
@@ -1187,10 +1182,6 @@ def main(argv: list[str] | None = None) -> int:
         try:
             app.wait_ready()
             start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
-            if caps_lock_on():  # switched inside the guard, so the key goes to the app (T3's third review, finding 4)
-                pyautogui.press("capslock")
-                time.sleep(0.2)
-                notes.append("Caps Lock was on at the start and was switched off for the run.")
             run = SketchRun(app, results)
             for number in wanted:
                 try:

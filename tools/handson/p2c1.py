@@ -22,6 +22,7 @@ import pyautogui
 from PIL import Image
 
 from handson.driver import (
+    _GUARDED,
     _alnum,
     ACCENT,
     App,
@@ -41,6 +42,7 @@ from handson.driver import (
     start_input,
     text_matches,
     unguard_input,
+    window_owner,
     write_report,
 )
 
@@ -510,8 +512,8 @@ def _find_dialog(title: str, timeout: float = 4.0):
     import pygetwindow
 
     deadline = time.time() + timeout
-    while time.time() < deadline:
-        wins = [w for w in pygetwindow.getWindowsWithTitle(title) if w.width > 0]
+    while time.time() < deadline:  # once the guard is on, only the app's own windows (T3's review of S51, finding 2)
+        wins = [w for w in pygetwindow.getWindowsWithTitle(title) if w.width > 0 and (not _GUARDED.get("pid") or window_owner(w._hWnd)[0] == _GUARDED["pid"])]
         if wins:
             return wins[0]
         time.sleep(0.1)

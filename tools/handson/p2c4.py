@@ -53,7 +53,7 @@ from handson.driver import (
 )
 from handson.p2c1 import _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
 from handson.p2c2 import circle_coverage, is_badge_grey, is_green, is_selected_fill, lattice_fraction, lattice_median, tick_state
-from handson.p2c3 import SketchRun as _P3Run, caps_lock_on, click_lowest_word, soft_invert, text_only
+from handson.p2c3 import SketchRun as _P3Run, click_lowest_word, soft_invert, text_only
 
 OUT_DIR = OUT_ROOT / "p2c4"
 REPO = Path(__file__).resolve().parents[2]
@@ -2569,10 +2569,6 @@ def main(argv: list[str] | None = None) -> int:
         try:
             app.wait_ready()
             start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
-            if caps_lock_on():  # switched inside the guard, so the key goes to the app (T3's third review, finding 4)
-                pyautogui.press("capslock")
-                time.sleep(0.2)
-                notes.append("Caps Lock was on at the start and was switched off for the run.")
             run = SketchRun(app, results)
             run.base_undo = None
             for number in wanted:

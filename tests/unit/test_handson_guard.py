@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
+import subprocess
 import sys
 import time
 import types
@@ -76,6 +78,7 @@ class Scripts:
         driver, scripts = self.driver, self
         monkeypatch.setattr(driver, "foreground_owner", lambda: (APP_PID, "Untitled - JJ CAD 0.0.1"))
         monkeypatch.setattr(driver, "countdown", lambda seconds=5: scripts.events.append(("countdown",)))
+        monkeypatch.setattr(driver, "caps_lock_on", lambda: True)  # read as on, so the switch's key press is sent and checked
         monkeypatch.setattr(time, "sleep", lambda seconds: None)
 
         class FakeApp:
@@ -91,6 +94,9 @@ class Scripts:
 
             def pids(self) -> set[int]:
                 return {1, APP_PID}
+
+            def owns(self, pid: int, title: str) -> bool:
+                return pid in self.pids() and "JJ CAD" in title
 
             def activate(self) -> None:
                 scripts.events.append(("activate", self.tag))
@@ -111,8 +117,6 @@ class Scripts:
         for chunk, module in self.modules.items():
             monkeypatch.setattr(module, "App", FakeApp)
             monkeypatch.setattr(module, "OUT_DIR", tmp_path / "handson_out" / chunk)
-            if hasattr(module, "caps_lock_on"):  # read as on, so the switch's key press is sent and checked
-                monkeypatch.setattr(module, "caps_lock_on", lambda: True)
             if hasattr(module, "SAMPLE_STEPS"):
                 monkeypatch.setattr(module, "SAMPLE_STEPS", {1: probe})
             else:
@@ -156,8 +160,7 @@ def test_every_step_runs_with_the_input_guard_on_and_one_title_bar_click_without
     assert summary["stopped"] == "", summary
     unguarded = [name for name, on in zip(scripts.sent, scripts.sent_guarded) if not on]
     assert not unguarded, f"{chunk}: input sent with the guard off: {unguarded} (T3's third review, finding 4: Caps Lock)"
-    if chunk in ("p2c3", "p2c4", "p2c5"):
-        assert "press" in scripts.sent, f"{chunk}: Caps Lock read as on, but no key was pressed to switch it off"
+    assert "press" in scripts.sent, f"{chunk}: Caps Lock read as on, but no key was pressed to switch it off (every chunk types paths)"
 
 
 @pytest.mark.parametrize("chunk", CHUNKS)
@@ -190,11 +193,52 @@ def semi_real_app(scripts, tmp_path, monkeypatch, under: str, front: str, guarde
     app.proc = types.SimpleNamespace(pid=77, poll=lambda: None, wait=lambda timeout=None: 0)
     killed: list[int] = []
     owner = {"under": APP_PID if "JJ CAD" in under and other_pid == 99 else other_pid, "front": APP_PID if "JJ CAD" in front and other_pid == 99 else other_pid}
-    monkeypatch.setattr(scripts.driver, "child_pids", lambda parent: [APP_PID] if parent == 77 else [])
+    monkeypatch.setattr(scripts.driver, "child_pids", lambda parent: [APP_PID, ORPHAN] if parent == 77 else [])
+    monkeypatch.setattr(scripts.driver, "process_started", lambda pid: {77: 100, APP_PID: 150, ORPHAN: 50}.get(pid, -1))
     monkeypatch.setattr(scripts.driver, "window_at", lambda point: (owner["under"], under))
     monkeypatch.setattr(scripts.driver, "foreground_owner", lambda: (owner["front"], front))
     monkeypatch.setattr(scripts.driver, "kill_tree", killed.append)
     return app, killed
+
+
+ORPHAN = 3030  # a process older than the launcher whose dead parent had the launcher's id (explorer.exe's userinit)
+
+
+def test_an_older_process_naming_the_launcher_as_its_parent_is_not_the_app(scripts, tmp_path, monkeypatch):
+    """T3's review of S51, finding 1: Windows never clears a dead parent's id and reuses ids, so an orphan started
+    before the launcher can name its id as parent; it is not this app's, so its window gets no click and no guard."""
+    driver = scripts.driver
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="File Explorer", front="File Explorer", other_pid=ORPHAN)
+    assert app.pids() == {77, APP_PID}, app.pids()
+    assert app.owns(APP_PID, "Untitled - JJ CAD 0.0.1") and not app.owns(APP_PID, "Console"), "a window of the app's process that is not JJ CAD's"
+    with pytest.raises(driver.OutsideApp, match=rf"'File Explorer' \(process {ORPHAN}\), not this app's; no click was sent"):
+        driver.start_input(app, [], countdown_first=False)
+    assert scripts.sent == [] and driver._GUARDED == {}
+
+
+def test_the_process_lookup_finds_a_real_child_started_after_its_parent(scripts):
+    """``child_pids`` and ``process_started`` on Windows itself (no stand-in): a child of this test's own process."""
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"])
+    try:
+        assert child.pid in scripts.driver.child_pids(os.getpid())
+        assert scripts.driver.process_started(child.pid) >= scripts.driver.process_started(os.getpid()) > 0
+    finally:
+        child.kill()
+        child.wait(timeout=10)
+
+
+def test_a_dialog_is_found_only_among_the_app_s_windows_once_the_guard_is_on(scripts, monkeypatch):
+    """T3's review of S51, finding 2: a dialog is found by its title, which another program's window may hold (a
+    browser tab "JJ CAD crashed ..."); with the guard on only the app's own windows count."""
+    windows = [types.SimpleNamespace(_hWnd=1, width=300, title="JJ CAD crashed - a browser tab"), types.SimpleNamespace(_hWnd=2, width=300, title="JJ CAD crashed")]
+    monkeypatch.setitem(sys.modules, "pygetwindow", types.SimpleNamespace(getWindowsWithTitle=lambda title: [w for w in windows if title.lower() in w.title.lower()]))
+    p2c1 = scripts.modules["p2c1"]
+    monkeypatch.setattr(p2c1, "window_owner", lambda hwnd: ({1: 5150, 2: APP_PID}[hwnd], ""))
+    assert p2c1._find_dialog("JJ CAD crashed", timeout=0.2) is windows[0]  # no guard yet: the first by title
+    monkeypatch.setitem(scripts.driver._GUARDED, "pid", APP_PID)
+    assert p2c1._find_dialog("JJ CAD crashed", timeout=0.2) is windows[1]
+    windows.pop()
+    assert p2c1._find_dialog("JJ CAD crashed", timeout=0.2) is None
 
 
 def test_another_jj_cad_on_the_pc_is_never_clicked_driven_or_closed(scripts, tmp_path, monkeypatch):

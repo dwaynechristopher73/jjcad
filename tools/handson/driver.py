@@ -109,12 +109,26 @@ class _ProcessEntry(ctypes.Structure):
     ]  # fmt: skip
 
 
-def child_pids(parent: int) -> list[int]:
-    """The processes whose parent is ``parent`` (a Toolhelp snapshot): ``.venv``'s python.exe is a launcher whose
-    child owns the app's window."""
+def _kernel32():
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
     kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.Process32FirstW.argtypes = kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_ProcessEntry)]
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE, *[ctypes.POINTER(wintypes.FILETIME)] * 4]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    return kernel32
+
+
+def child_pids(parent: int) -> list[int]:
+    """The processes whose recorded parent is ``parent`` (a Toolhelp snapshot): ``.venv``'s python.exe is a launcher
+    whose child owns the app's window. Windows never clears a dead parent's id and reuses ids, so a caller keeps only
+    the children started after the parent (``process_started``, T3's review of S51, finding 1)."""
+    kernel32 = _kernel32()
     snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if not snapshot or snapshot == wintypes.HANDLE(-1).value:
+        raise RuntimeError(f"Windows gave no list of the running processes (error {ctypes.get_last_error()}): the app's own processes cannot be told apart")
     entry, out = _ProcessEntry(), []
     entry.dwSize = ctypes.sizeof(entry)
     try:
@@ -126,6 +140,26 @@ def child_pids(parent: int) -> list[int]:
     finally:
         kernel32.CloseHandle(snapshot)
     return out
+
+
+def process_started(pid: int) -> int:
+    """When a process started (its creation time in 100 ns units), or -1 when it cannot be read (gone, or denied)."""
+    kernel32 = _kernel32()
+    handle = kernel32.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return -1
+    try:
+        times = [wintypes.FILETIME() for _ in range(4)]
+        if not kernel32.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+            return -1
+        return (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def caps_lock_on() -> bool:
+    """The keyboard's Caps Lock state: with it on, pyautogui types paths and names in the other case."""
+    return bool(ctypes.windll.user32.GetKeyState(0x14) & 1)
 
 
 def kill_tree(pid: int) -> None:
@@ -450,28 +484,36 @@ class App:
     def window_pid(self) -> int:
         """The process that owns the app's window: ``self.proc`` is ``.venv``'s python.exe, a launcher that starts the
         interpreter as a child (spike T3a found no window under the launcher's id), so it is read off the window: the
-        guard's process once ``start_input`` has run, else the window in front if its title is JJ CAD's. Never the
-        window under a point, which another window may cover (T3's first review, finding 10)."""
+        guard's process once ``start_input`` has run, else the window in front when it is this app's (``owns``). Never
+        the window under a point, which another window may cover (T3's first review, finding 10)."""
         if self.guarded_pid:
             return self.guarded_pid
         pid, title = foreground_owner()
-        if pid not in self.pids():
+        if not self.owns(pid, title):
             raise RuntimeError(f"the window in front is '{title}' (process {pid}), not this app's: its window process is not known yet")
         return pid
 
     def pids(self) -> set[int]:
-        """This app's processes: the one launched and its children. The app is told apart by its process, never by a
-        title, so another JJ CAD open on the PC (Dwayne's own) is never clicked or driven (T3's third review, finding 1)."""
-        return {int(self.proc.pid), *child_pids(int(self.proc.pid))}
+        """This app's processes: the one launched and its children started after it (a dead parent's id is reused and
+        never cleared, so an older process can name the launcher's id as its parent; T3's review of S51, finding 1)."""
+        launcher = int(self.proc.pid)
+        started = process_started(launcher)
+        return {launcher, *(c for c in child_pids(launcher) if started >= 0 and process_started(c) >= started)}
+
+    def owns(self, pid: int, title: str) -> bool:
+        """A window is this app's: its process one of the app's (``pids``), so another JJ CAD on the PC (Dwayne's own)
+        is never clicked or driven (T3's third review, finding 1), and its title JJ CAD's, so no other program's window
+        passes even if its process were taken for the app's."""
+        return pid in self.pids() and "JJ CAD" in title
 
     def activate(self) -> None:
         """Bring the window to the front with a click on its title bar, once the window under that point is this app's
-        (one of its processes): the click comes before the input guard is on, and another window over the title bar
-        would take it (T3's second and third reviews); else ``OutsideApp``, nothing sent."""
+        (``owns``): the click comes before the input guard is on, and another window over the title bar would take it
+        (T3's second and third reviews); else ``OutsideApp``, nothing sent."""
         x, y, w, h = self.rects["window_frame"]
         point = (x + w // 2, y + 12)
         pid, title = window_at(point)
-        if pid not in self.pids():
+        if not self.owns(pid, title):
             raise OutsideApp(f"the window under the app's title bar at {point} is '{title}' (process {pid}), not this app's; no click was sent")
         pyautogui.click(*point)
         time.sleep(0.4)
@@ -486,14 +528,14 @@ class App:
         return pyautogui.screenshot(region=(x0, y0, x1 - x0, y1 - y0)), (x0, y0)
 
     def close(self) -> None:
-        """Alt+F4 to the app, only once the window in front is JJ CAD's (the guard's process when it is on); else, or
-        when that fails, the app's processes are ended. A refused start leaves another window in front, which must never
-        get the Alt+F4 (T3's second review, finding 2)."""
+        """Alt+F4 to the app, only once the window in front is this app's (``owns``; the guard's process when it is on);
+        else, or when that fails, the app's processes are ended. A refused start leaves another window in front, which
+        must never get the Alt+F4 (T3's second review, finding 2)."""
         if self.proc.poll() is None:
             try:
                 self.activate()
                 pid, title = foreground_owner()
-                if pid not in self.pids() or (self.guarded_pid and pid != self.guarded_pid):
+                if not self.owns(pid, title) or (self.guarded_pid and pid != self.guarded_pid):
                     raise OutsideApp(f"the window in front is '{title}' (process {pid}), not this app's: no Alt+F4 sent")
                 pyautogui.hotkey("alt", "f4")
                 self.proc.wait(timeout=10)
@@ -539,11 +581,15 @@ def start_input(app: App, notes: list[str], countdown_first: bool = True) -> int
         app.activate()
     time.sleep(0.6)
     pid, title = foreground_owner()
-    if pid not in app.pids():
+    if not app.owns(pid, title):
         raise OutsideApp(f"the window in front after the start is '{title}' (process {pid}), not this app's; the run did not start")
     guard_input(pid)
     app.guarded_pid = pid
     notes.append(f"The input guard is on: every click, drag, scroll and key first checks that JJ CAD (process {pid}) owns the window in front and the window under the pointer, and stops the run if not.")
+    if caps_lock_on():  # every chunk types paths and names in lower case; switched inside the guard (T3's review of S51, finding 4)
+        pyautogui.press("capslock")
+        time.sleep(0.2)
+        notes.append("Caps Lock was on at the start and was switched off for the run.")
     return pid
 
 
