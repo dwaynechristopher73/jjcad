@@ -79,6 +79,8 @@ class Scripts:
         monkeypatch.setattr(driver, "foreground_owner", lambda: (APP_PID, "Untitled - JJ CAD 0.0.1"))
         monkeypatch.setattr(driver, "countdown", lambda seconds=5: scripts.events.append(("countdown",)))
         monkeypatch.setattr(driver, "caps_lock_on", lambda: True)  # read as on, so the switch's key press is sent and checked
+        self.open_process = driver.open_process  # the real one, for the test that guards a real process
+        monkeypatch.setattr(driver, "open_process", lambda pid: None)  # no handle on whatever real process has the fake id
         monkeypatch.setattr(time, "sleep", lambda seconds: None)
 
         class FakeApp:
@@ -197,7 +199,7 @@ def semi_real_app(scripts, tmp_path, monkeypatch, under: str, front: str, guarde
     monkeypatch.setattr(scripts.driver, "process_started", lambda pid: {77: 100, APP_PID: 150, ORPHAN: 50}.get(pid, -1))
     monkeypatch.setattr(scripts.driver, "window_at", lambda point: (owner["under"], under))
     monkeypatch.setattr(scripts.driver, "foreground_owner", lambda: (owner["front"], front))
-    monkeypatch.setattr(scripts.driver, "kill_tree", killed.append)
+    monkeypatch.setattr(scripts.driver, "kill_pid", killed.append)
     return app, killed
 
 
@@ -227,6 +229,36 @@ def test_the_process_lookup_finds_a_real_child_started_after_its_parent(scripts)
         child.wait(timeout=10)
 
 
+def test_the_guard_stops_the_run_once_the_app_s_process_has_exited(scripts, monkeypatch):
+    """The focused review of S52, finding 1: the guard holds a handle on the app's process, so its id is not reused
+    while the guard is on, and input after the app has exited is refused (a real process, no stand-in)."""
+    monkeypatch.setattr(scripts.driver, "open_process", scripts.open_process)
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(20)"])
+    monkeypatch.setattr(scripts.driver, "foreground_owner", lambda: (child.pid, "Untitled - JJ CAD 0.0.1"))
+    try:
+        scripts.driver.guard_input(child.pid)
+        assert scripts.driver._GUARDED.get("handle"), "no handle held on the guarded process"
+        scripts.driver.check_input("pyautogui.press('esc')")  # running: let through (the fake front window is the app's)
+    finally:
+        child.kill()
+        child.wait(timeout=10)
+    with pytest.raises(scripts.driver.OutsideApp, match=rf"the app \(process {child.pid}\) has exited; the run stops here"):
+        scripts.driver.check_input("pyautogui.press('esc')")
+    scripts.driver.unguard_input()
+    assert scripts.driver._GUARDED == {}
+
+
+def test_caps_lock_is_switched_at_most_once_a_process(scripts):
+    """The focused review of S52, finding 3: the script's own key state need not follow its press to the app, so a
+    second start in the same process (the next chunk of --all) does not read it again and switch it back on."""
+    app = types.SimpleNamespace(activate=lambda: None, owns=lambda pid, title: True, guarded_pid=0)
+    notes: list[str] = []
+    for _ in range(3):
+        scripts.driver.start_input(app, notes, countdown_first=False)
+        scripts.driver.unguard_input()
+    assert scripts.sent.count("press") == 1 and sum("Caps Lock" in n for n in notes) == 1, (scripts.sent, notes)
+
+
 def test_a_dialog_is_found_only_among_the_app_s_windows_once_the_guard_is_on(scripts, monkeypatch):
     """T3's review of S51, finding 2: a dialog is found by its title, which another program's window may hold (a
     browser tab "JJ CAD crashed ..."); with the guard on only the app's own windows count."""
@@ -249,7 +281,7 @@ def test_another_jj_cad_on_the_pc_is_never_clicked_driven_or_closed(scripts, tmp
     with pytest.raises(driver.OutsideApp, match=r"\(process 5150\), not this app's; no click was sent"):
         driver.start_input(app, [], countdown_first=False)
     app.close()
-    assert scripts.sent == [] and killed == [77], (scripts.sent, killed)
+    assert scripts.sent == [] and killed == [APP_PID, 77], (scripts.sent, killed)
     monkeypatch.setattr(driver, "window_at", lambda point: (APP_PID, "Untitled - JJ CAD 0.0.1"))  # the app's title bar, the other JJ CAD in front
     with pytest.raises(driver.OutsideApp, match=r"\(process 5150\), not this app's; the run did not start"):
         driver.start_input(app, [], countdown_first=False)
@@ -257,7 +289,7 @@ def test_another_jj_cad_on_the_pc_is_never_clicked_driven_or_closed(scripts, tmp
     scripts.sent.clear()
     killed.clear()
     app.close()  # its title bar takes the click, but the other JJ CAD stays in front: no Alt+F4 to it
-    assert scripts.sent == ["click"] and killed == [77], (scripts.sent, killed)
+    assert scripts.sent == ["click"] and killed == [APP_PID, 77], (scripts.sent, killed)
 
 
 def test_no_click_and_no_alt_f4_go_to_a_window_that_is_not_jj_cad(scripts, tmp_path, monkeypatch):
@@ -269,11 +301,11 @@ def test_no_click_and_no_alt_f4_go_to_a_window_that_is_not_jj_cad(scripts, tmp_p
     with pytest.raises(driver.OutsideApp, match=r"'Settings' \(process 99\), not this app's; no click was sent"):
         driver.start_input(app, [], countdown_first=False)
     app.close()
-    assert scripts.sent == [] and killed == [77], (scripts.sent, killed)
+    assert scripts.sent == [] and killed == [APP_PID, 77], (scripts.sent, killed)
     (tmp_path / "b").mkdir()
     app, killed = semi_real_app(scripts, tmp_path / "b", monkeypatch, under=jj, front="Settings")
     app.close()  # the title bar is JJ CAD's, but another window stays in front after the click
-    assert scripts.sent == ["click"] and killed == [77], (scripts.sent, killed)
+    assert scripts.sent == ["click"] and killed == [APP_PID, 77], (scripts.sent, killed)
     scripts.sent.clear()
     (tmp_path / "c").mkdir()
     app, killed = semi_real_app(scripts, tmp_path / "c", monkeypatch, under=jj, front=jj)

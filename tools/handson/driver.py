@@ -60,7 +60,8 @@ pyautogui.PAUSE = 0.05
 # ---------------------------------------------------------------------------
 
 GA_ROOT = 2
-_GUARDED: dict[str, int] = {}  # "pid": the app's process, once the guard is on
+_GUARDED: dict[str, int] = {}  # "pid": the app's process, once the guard is on; "handle": held on it until unguard_input
+_CAPS_CHECKED: list[bool] = []  # Caps Lock read (and switched off if on) by the first start_input of this process
 
 
 class OutsideApp(pyautogui.FailSafeException):
@@ -117,6 +118,8 @@ def _kernel32():
     kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     kernel32.OpenProcess.restype = wintypes.HANDLE
     kernel32.GetProcessTimes.argtypes = [wintypes.HANDLE, *[ctypes.POINTER(wintypes.FILETIME)] * 4]
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     return kernel32
 
@@ -142,6 +145,11 @@ def child_pids(parent: int) -> list[int]:
     return out
 
 
+def open_process(pid: int):
+    """A handle that can wait on the process (SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION), or None."""
+    return _kernel32().OpenProcess(0x00100000 | 0x1000, False, int(pid)) or None
+
+
 def process_started(pid: int) -> int:
     """When a process started (its creation time in 100 ns units), or -1 when it cannot be read (gone, or denied)."""
     kernel32 = _kernel32()
@@ -162,9 +170,10 @@ def caps_lock_on() -> bool:
     return bool(ctypes.windll.user32.GetKeyState(0x14) & 1)
 
 
-def kill_tree(pid: int) -> None:
-    """End a process and its children (``.venv``'s python.exe is a launcher whose child owns the window)."""
-    subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+def kill_pid(pid: int) -> None:
+    """End one process (``taskkill /F``, no ``/T``: a tree built from recorded parent ids could take in an older
+    process naming a dead parent's reused id; the focused review of S52, finding 2)."""
+    subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
 
 
 def save_path(chunk: str, tag: str = "", parent: Path | None = None) -> Path:
@@ -202,10 +211,15 @@ def _caller() -> str:
 
 
 def check_input(what: str, point=None) -> None:
-    """Raise OutsideApp unless the app's process owns the foreground window and the window under ``point``."""
+    """Raise OutsideApp unless the app's process owns the foreground window and the window under ``point``, and is
+    still running: the guard holds a handle on it, so its id is not given to another process while the guard is on,
+    and an app that has exited stops the run here (the focused review of S52, finding 1)."""
     pid = _GUARDED.get("pid")
     if not pid:
         return
+    handle = _GUARDED.get("handle")
+    if handle and _kernel32().WaitForSingleObject(handle, 0) == 0:  # WAIT_OBJECT_0: the process has ended
+        raise OutsideApp(f"{what} from {_caller()} refused: the app (process {pid}) has exited; the run stops here")
     owner, title = foreground_owner()
     if owner != pid:
         raise OutsideApp(f"{what} from {_caller()} refused: the window in front is '{title}' (process {owner}), not the app's (process {pid}); the run stops here")
@@ -239,8 +253,13 @@ def _target(name: str, args, kwargs) -> list:
 
 
 def guard_input(app_pid: int) -> None:
-    """From now on every pyautogui click, drag, scroll and key is checked against the app's process first."""
+    """From now on every pyautogui click, drag, scroll and key is checked against the app's process first; a handle on
+    that process is held until ``unguard_input``."""
+    unguard_input()
     _GUARDED["pid"] = int(app_pid)
+    handle = open_process(int(app_pid))
+    if handle:
+        _GUARDED["handle"] = handle
     for name in _POINTER | _KEYS:
         original = getattr(pyautogui, name)
         if getattr(original, "_guarded", False):
@@ -259,6 +278,9 @@ def guard_input(app_pid: int) -> None:
 
 
 def unguard_input() -> None:
+    handle = _GUARDED.get("handle")
+    if handle:
+        _kernel32().CloseHandle(handle)
     _GUARDED.clear()
 
 # Theme colours (jjcad/ui/theme.py and the scene background), as they land on screen.
@@ -540,8 +562,15 @@ class App:
                 pyautogui.hotkey("alt", "f4")
                 self.proc.wait(timeout=10)
             except Exception:  # noqa: BLE001
-                kill_tree(self.proc.pid)
+                self.end()
         shutil.rmtree(self.data_dir, ignore_errors=True)
+
+    def end(self) -> None:
+        """End exactly this app's processes (``pids``: its children first, then the launcher), never a tree Windows
+        builds from recorded parent ids (the focused review of S52, finding 2)."""
+        launcher = int(self.proc.pid)
+        for pid in sorted(self.pids() - {launcher}) + [launcher]:
+            kill_pid(pid)
 
 
 # ---------------------------------------------------------------------------
@@ -586,10 +615,11 @@ def start_input(app: App, notes: list[str], countdown_first: bool = True) -> int
     guard_input(pid)
     app.guarded_pid = pid
     notes.append(f"The input guard is on: every click, drag, scroll and key first checks that JJ CAD (process {pid}) owns the window in front and the window under the pointer, and stops the run if not.")
-    if caps_lock_on():  # every chunk types paths and names in lower case; switched inside the guard (T3's review of S51, finding 4)
+    if not _CAPS_CHECKED and caps_lock_on():  # every chunk types paths and names in lower case; switched inside the guard
         pyautogui.press("capslock")
         time.sleep(0.2)
         notes.append("Caps Lock was on at the start and was switched off for the run.")
+    _CAPS_CHECKED.append(True)  # once per process: this thread's key state need not follow the app's press (the focused review of S52, finding 3)
     return pid
 
 
