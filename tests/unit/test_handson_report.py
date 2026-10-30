@@ -94,6 +94,50 @@ def test_the_hands_on_comparison_follows_t2_s_rule():
     assert views.compare(big, _image(blob, size=(400, 300)), masks=[(10, 10, 10, 5)])["ok"]  # masked out
 
 
+def test_the_hands_on_comparison_gives_t2_s_figures_on_the_same_images():
+    """T3's first review, finding 11: the hands-on rule takes T, P and A from ``tools/golden.py``, and the two
+    comparisons give the same figures on the same images with a mask: a channel off by T + 1 counts, by T does not."""
+    import random
+
+    import golden
+
+    assert (views.T, views.P, views.A) == (golden.T, golden.P, golden.A)
+    width, height = 400, 300
+    rng = random.Random(128)
+    for block in (5, 7):  # one cluster of 25 pixels (within A) and one of 49 (over it)
+        changes = {(rng.randrange(width), rng.randrange(height)): (40 + golden.T + 1, 40, 40) for _ in range(40)}
+        changes.update({(rng.randrange(width), rng.randrange(height)): (40, 40 + golden.T, 40) for _ in range(20)})
+        changes.update({(300 + i, 200 + j): (140, 40, 40) for i in range(block) for j in range(block)})
+        before, after = _image(size=(width, height)), _image(changes, size=(width, height))
+        masks = [(0, 0, 60, 60)]
+        mine = views.compare(before, after, masks=masks)
+        theirs = golden.compare(before.tobytes(), after.tobytes(), width, height, masks=masks)
+        assert (mine["differing"], mine["largest_cluster"], mine["ok"]) == (theirs.differing, theirs.largest_cluster, theirs.ok), (block, mine, theirs.figures())
+        assert mine["percent"] == round(theirs.percent, 3)
+
+
+def test_the_cluster_walk_is_skipped_once_the_percentage_fails(monkeypatch):
+    """T3's first review, finding 9: a view whose differing pixels already pass P fails without the cluster walk, which
+    a driver update shifting most pixels would make visit about a million pixels per view."""
+
+    def walked(*_args):
+        raise AssertionError("the cluster walk ran on a view the percentage had already failed")
+
+    monkeypatch.setattr(views, "_largest_cluster", walked)
+    base = _image(size=(200, 100))
+    shifted = Image.fromarray(np.full((100, 200, 3), 80, dtype=np.uint8))  # every pixel 40 off
+    figures = views.compare(base, shifted)
+    assert not figures["ok"] and figures["differing"] == 20000 and figures["largest_cluster"] is None
+    assert "20000 pixels differ" in views.reason(figures)
+
+
+def test_promote_all_with_no_hands_on_candidate_says_so(tmp_path):
+    """T3's first review, finding 13: ``promote --handson --all`` with nothing pending names the empty folder, not a
+    missing --all."""
+    with pytest.raises(SystemExit, match="no hands-on candidate in golden_pending/handson: nothing was promoted"):
+        views.promote([], True, tmp_path / "golden_pending" / "handson", tmp_path / "store", tmp_path / "goldens.json")
+
+
 def test_a_hands_on_view_is_new_view_then_passes_once_promoted_then_fails_with_its_images(tmp_path):
     store, pending, manifest = tmp_path / "handson_golden", tmp_path / "pending", tmp_path / "goldens.json"
     profile = {"renderer": "NVIDIA", "screen": [1366, 768], "device_pixel_ratio": 1.0}

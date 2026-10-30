@@ -762,41 +762,70 @@ def ocr_words(image: Image.Image, scale: int = 2) -> list[tuple[str, tuple[int, 
     return words
 
 
-def run_all(start: str, with_phase1: bool, rest: list[str]) -> int:
-    """Every chunk's script in one go (D6, chunk 6 item T3): p2c1 to p2c5 in order (from ``start``; Phase 1's chunk5
-    first with ``with_phase1``), each with a fresh app and its own report, one countdown at the start; a run the input
-    guard or the fail-safe stops ends the whole run. Then ``handson_out/all/REPORT.md`` from each chunk's summary."""
+def _blank_summary(chunk: str, **why) -> dict:
+    return {"chunk": chunk, "steps": dict.fromkeys(report.VERDICTS, 0), "views": dict.fromkeys(report.STATES, 0), "shown": [], "stopped": "", **why}
+
+
+def run_all(start: str, with_phase1: bool, rest: list[str], countdown_first: bool = True) -> int:
+    """Every chunk's script in one go (D6, chunk 6 item T3): p2c1 to p2c5 in order, Phase 1's chunk5 first with
+    ``with_phase1``, each with a fresh app and its own report, one countdown at the start. ``start`` resumes at a
+    chunk: the chunks before it are not run (chunk5 runs only from the beginning) and their summaries from the earlier
+    run go into the table, marked so. A chunk the input guard or the fail-safe stops ends the whole run; a script that
+    raises (an app that never started) is recorded as failed and the run goes on with the next chunk, each having its
+    own app. ``handson_out/all/REPORT.md`` is written in every case, from what ran (T3's first review, findings 4
+    and 5). Returns 1 when a chunk stopped or failed, else 0."""
     import importlib
 
-    chunks = (["chunk5"] if with_phase1 else []) + list(ALL_CHUNKS[ALL_CHUNKS.index(start) :])
-    rest = [a for a in rest if a != "--no-countdown"]
     if any(a.startswith("--steps") for a in rest):
         raise SystemExit("--all runs every step of every chunk: --steps is not taken")
-    if "--no-countdown" not in sys.argv:
-        countdown(5)
-    began, summaries, notes = time.time(), [], []
-    for chunk in chunks:
-        started = time.time()
-        summary_path = OUT_ROOT / chunk / "summary.json"
-        if summary_path.exists():
-            summary_path.unlink()
-        importlib.import_module(f"handson.{chunk}").main([*rest, "--no-countdown"])
-        if summary_path.is_file():
-            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    rest = [a for a in rest if a != "--no-countdown"]
+    ordered = (["chunk5"] if with_phase1 else []) + list(ALL_CHUNKS)
+    first = 0 if start == ALL_CHUNKS[0] else ordered.index(start)
+    summaries, notes = [], []
+    for chunk in ordered[:first]:
+        path = OUT_ROOT / chunk / "summary.json"
+        if path.is_file():
+            summaries.append({**json.loads(path.read_text(encoding="utf-8")), "earlier": True})
         else:
-            summary = {"chunk": chunk, "steps": dict.fromkeys(report.VERDICTS, 0), "views": dict.fromkeys(report.STATES, 0), "shown": [], "stopped": "the script wrote no summary"}
-        summaries.append(summary)
-        notes.append(f"{chunk}: {(time.time() - started) / 60:.1f} min")
-        if summary.get("stopped"):
-            notes.append(f"The run stopped at {chunk}: {summary['stopped']}")
-            break
-    notes.append(f"In all: {(time.time() - began) / 60:.1f} min for {len(summaries)} of {len(chunks)} chunk(s).")
-    out = OUT_ROOT / "all"
-    out.mkdir(parents=True, exist_ok=True)
-    path = out / "REPORT.md"
-    path.write_text(report.combined(summaries, time.strftime("%Y-%m-%d %H:%M"), notes), encoding="utf-8")
-    print(f"report: {path}")
-    return 0 if all(not s.get("stopped") for s in summaries) else 1
+            notes.append(f"{chunk}: not run (the run resumed at {start}) and no summary of it from an earlier run.")
+    chunks = ordered[first:]
+    if countdown_first:
+        countdown(5)
+    began, ran, ended = time.time(), 0, False
+    try:
+        for chunk in chunks:
+            started = time.time()
+            summary_path = OUT_ROOT / chunk / "summary.json"
+            summary_path.unlink(missing_ok=True)
+            summary = None
+            try:
+                importlib.import_module(f"handson.{chunk}").main([*rest, "--no-countdown"])
+            except pyautogui.FailSafeException as exc:  # a guard's or the fail-safe's stop outside the script's own handler
+                summary = _blank_summary(chunk, stopped=f"{type(exc).__name__}: {exc}")
+            except Exception as exc:  # noqa: BLE001 - one chunk's failure is recorded; the next chunk has its own app
+                summary = _blank_summary(chunk, failed=f"the script raised {exc!r}")
+            if summary is None:
+                if summary_path.is_file():
+                    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+                else:
+                    summary = _blank_summary(chunk, failed="the script wrote no summary")
+            summaries.append(summary)
+            ran += 1
+            notes.append(f"{chunk}: {(time.time() - started) / 60:.1f} min")
+            if summary.get("stopped"):
+                notes.append(f"The run stopped at {chunk}: {summary['stopped']}")
+                break
+        ended = True
+    finally:
+        if not ended:
+            notes.append("The run was interrupted (the report holds the chunks that finished).")
+        notes.append(f"In all: {(time.time() - began) / 60:.1f} min for {ran} of {len(chunks)} chunk(s) run this time.")
+        out = OUT_ROOT / "all"
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / "REPORT.md"
+        path.write_text(report.combined(summaries, time.strftime("%Y-%m-%d %H:%M"), notes), encoding="utf-8")
+        print(f"report: {path}")
+    return 0 if all(not (s.get("stopped") or s.get("failed")) for s in summaries if not s.get("earlier")) else 1
 
 
 def main() -> int:
@@ -810,7 +839,7 @@ def main() -> int:
     parser.add_argument("--with-phase1", action="store_true", help="with --all: Phase 1's chunk5 first")
     args, rest = parser.parse_known_args()
     if args.all:
-        return run_all(args.start, args.with_phase1, rest)
+        return run_all(args.start, args.with_phase1, rest, countdown_first="--no-countdown" not in rest)
     if args.chunk == "chunk5":
         from handson import chunk5
 

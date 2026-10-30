@@ -21,7 +21,8 @@ from dataclasses import dataclass
 
 # UI Automation property ids (UIAutomationClient.h)
 BOUNDS, CONTROL_TYPE, NAME, AUTOMATION_ID, CLASS_NAME, OFFSCREEN, VALUE, TOGGLE = 30001, 30003, 30005, 30011, 30012, 30022, 30045, 30086
-SUBTREE = 7  # TreeScope_Subtree
+SUBTREE, DESCENDANTS = 7, 4  # TreeScope_Subtree, TreeScope_Descendants
+MATCH_SUBSTRING = 2  # PropertyConditionFlags_MatchSubstring (Windows 10 1809 and later)
 TYPES = {
     50000: "Button", 50002: "CheckBox", 50003: "ComboBox", 50004: "Edit", 50006: "Image", 50007: "ListItem", 50008: "List",
     50009: "Menu", 50011: "MenuItem", 50013: "RadioButton", 50017: "StatusBar", 50018: "Tab", 50019: "TabItem", 50020: "Text",
@@ -122,9 +123,22 @@ class Uia:
             offscreen=bool(get(OFFSCREEN)),
         )
 
+    def _scope(self, tops: list, within: str):
+        """The element of the widget named ``within`` (``dock:command_dialogs``), found by UI Automation's own search
+        for an AutomationId holding ``.within``, under the main window first: a popup menu's window holds thousands of
+        elements, and walking them in Python took a second (T3's first review, finding 9). None if it is nowhere."""
+        condition = self.automation.CreatePropertyConditionEx(AUTOMATION_ID, "." + within, MATCH_SUBSTRING)
+        mains = sorted(tops, key=lambda t: not self._control(t).automation_id.endswith("MainWindow"))
+        for top in mains:
+            element = top.FindFirstBuildCache(DESCENDANTS, condition, self.request)
+            if element and named(self._control(element).automation_id, within):
+                return element
+        return None
+
     def controls(self, within: str | None = None) -> list[Control]:
-        """Every control of the process's windows (each once), or of the top-level window named ``within`` when one is
-        (a popup menu, a message box): a menu's window holds thousands of elements, so a search is scoped when it can be."""
+        """Every control of the process's windows (each once), or of the widget named ``within`` and what it holds: a
+        top-level window of that name (a popup menu, a message box) or a widget inside one, searched from its own
+        element, so a scoped search never walks the other windows (none found: no controls)."""
         tops = []
         for hwnd in top_windows(self.pid):
             try:
@@ -133,7 +147,10 @@ class Uia:
                 continue
         if within:
             own = [t for t in tops if named(self._control(t).automation_id, within)]
-            tops = own or tops
+            if not own:
+                scope = self._scope(tops, within)
+                own = [scope] if scope is not None else []
+            tops = own
         seen, out = set(), []
         for top in tops:
             found = top.FindAllBuildCache(SUBTREE, self.automation.CreateTrueCondition(), self.request)

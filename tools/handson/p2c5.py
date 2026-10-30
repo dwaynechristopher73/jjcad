@@ -3255,8 +3255,11 @@ def render(data: dict, seen: dict | None) -> str:
             first = f"**{v['first_pass']}**" + ("<br>" + "<br>".join(_cell(o) for o in v["observed"]) if v["observed"] else "")
             if not final:
                 said, judged = TO_BE_READ, TO_BE_READ
-            elif entry is None:
-                said, judged = "(no reading)", "**NOT READ**"
+            elif entry is None:  # the row says what view_verdict gave the Totals (T3's first review, finding 6)
+                if verdicts[name] == "PASS":
+                    said, judged = "(no reading: it matches its hands-on golden and its checks passed)", "**PASS**"
+                else:
+                    said, judged = "(no reading)", f"**{verdicts[name]}**"
             else:
                 said = _cell(entry.get("seen", ""))
                 if str(entry.get("why", "")).strip():

@@ -55,6 +55,19 @@ def write_summary(out_dir: Path, chunk: str, verdicts: list[str], views: list[di
     return path
 
 
+def _state(summary: dict) -> str:
+    """What the chunk's row says beside its name: from an earlier run (``--from``), stopped (the input guard or the
+    fail-safe ended the whole run there), or failed (the script raised or wrote no summary)."""
+    said = []
+    if summary.get("earlier"):
+        said.append("from the earlier run")
+    if summary.get("stopped"):
+        said.append(f"stopped: {summary['stopped']}")
+    if summary.get("failed"):
+        said.append(f"failed: {summary['failed']}")
+    return f" ({'; '.join(said)})" if said else ""
+
+
 def combined(summaries: list[dict], when: str, notes: list[str] = ()) -> str:
     """``handson_out/all/REPORT.md``: one row per chunk and the totals, then only the FAIL and NEW-VIEW images."""
     lines = ["# Every chunk's hands-on check (--all)", "", f"Run on {when}; each chunk with a fresh app, each writing its own report.", ""]
@@ -64,7 +77,7 @@ def combined(summaries: list[dict], when: str, notes: list[str] = ()) -> str:
     for s in summaries:
         total_steps.update(s["steps"])
         total_views.update(s["views"])
-        stopped = f" (stopped: {s['stopped']})" if s.get("stopped") else ""
+        stopped = _state(s).replace("|", "/")
         lines.append(
             f"| {s['chunk']}{stopped} | {s['steps']['PASS']} | {s['steps']['FAIL']} | {s['steps']['NEEDS-HUMAN']} | "
             f"{s['views']['PASS']} | {s['views']['FAIL']} | {s['views']['NEW-VIEW']} | [REPORT.md](../{s['chunk']}/REPORT.md) |"

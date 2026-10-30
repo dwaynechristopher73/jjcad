@@ -267,16 +267,20 @@ def reviewed_shas(root: Path | None = None) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
-def review(root: Path | None = None) -> Path:
+def review(root: Path | None = None, handson: bool = False) -> Path:
     """``REVIEW.md``: one row per pending golden, with the session's reading from ``<name>/reading.txt`` and the sha256
-    of the picture reviewed, kept in ``reviewed.json`` so ``promote`` takes only that picture."""
+    of the picture reviewed, kept in ``reviewed.json`` so ``promote`` takes only that picture. ``handson``: the hands-on
+    views' candidates, whose commands take ``--handson`` (T3's first review, finding 13)."""
     root = _pending_dir(root)
+    flag = " --handson" if handson else ""
+    what = "hands-on view (`python tools/golden.py review --handson`, chunk 6 item T3, decision 130: approved per chunk)" if handson else "golden (`python tools/golden.py review`, chunk 6 item T2)"
     rows = [
         "# Pending golden images",
         "",
-        "One row per pending golden (`python tools/golden.py review`, chunk 6 item T2). NEW-VIEW: no approved golden yet; "
-        "FAIL: the picture moved past the tolerance. Approve with `python tools/golden.py promote <name> ...` or `--all` "
-        "(decision 115: Dwayne approves the batch through the planner chat). The contact sheet: `contact_sheet.png`.",
+        f"One row per pending {what}. NEW-VIEW: no approved golden yet; "
+        f"FAIL: the picture moved past the tolerance. Approve with `python tools/golden.py promote{flag} <name> ...` or `--all` "
+        "(decision 115: Dwayne approves the batch through the planner chat). The contact sheet: "
+        + ("`contact_sheet_<chunk>.png`, one per chunk." if handson else "`contact_sheet.png`."),
         "",
         "| Name | State | Figures | Images | Reading | after.png sha256 |",
         "|---|---|---|---|---|---|",
@@ -290,6 +294,8 @@ def review(root: Path | None = None) -> Path:
             figures = "new"
         elif f.get("size_mismatch"):
             figures = str(f["size_mismatch"])
+        elif f.get("largest_cluster") is None and "largest_cluster" in f:  # a hands-on view failed on the percentage alone
+            figures = f"{f.get('differing')} px ({f.get('percent')} %), clusters not walked"
         else:
             figures = f"{f.get('differing')} px ({f.get('percent')} %), cluster {f.get('largest_cluster')}"
         if info.get("versions"):
@@ -360,7 +366,7 @@ def handson_main(args) -> int:
 
     root = views.PENDING
     if args.command == "review":
-        print(f"written: {_shown(review(root))}")
+        print(f"written: {_shown(review(root, handson=True))}")
         for chunk in sorted({name.split(".", 1)[0] for name, _info in pending(root)}):
             chosen = [name for name, _info in pending(root) if name.startswith(chunk + ".")]
             print(f"written: {_shown(contact_sheet(root, columns=4, scale=0.3, names=chosen, path=root / f'contact_sheet_{chunk}.png'))}")

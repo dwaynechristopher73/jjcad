@@ -13,7 +13,10 @@ run). Candidates go to the git-ignored ``golden_pending/handson/<chunk>.<view>/`
 (its size and pixel ratio) and the renderer, read from the status bar.
 
 The comparison is numpy's (a window shot is about a million pixels, which ``tools/golden.py``'s per-pixel loop would
-take seconds over, 274 times in p2c5); ``tests/unit/test_handson_report.py`` holds it to the same rule.
+take seconds over, 274 times in p2c5), with T, P and A taken from ``tools/golden.py`` itself, so a re-measured value
+moves both rules at once; ``tests/unit/test_handson_report.py`` holds the two comparisons to the same figures. Once the
+differing pixels pass P the view fails whatever its clusters, so the cluster walk is skipped then: a driver update
+that shifts most pixels would otherwise walk about a million of them per view (T3's first review, finding 9).
 """
 
 from __future__ import annotations
@@ -25,13 +28,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+from golden import A, P, T  # tools/golden.py: tools/ is on sys.path wherever the handson package imports (S33's values)
 from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
 STORE = REPO / "handson_golden"
 PENDING = REPO / "golden_pending" / "handson"
 MANIFEST = REPO / "tools" / "handson" / "goldens.json"
-T, P, A = 16, 0.1, 40  # tools/golden.py's values (S33), the same rule
 MATCH_KEYS = ("renderer", "screen", "device_pixel_ratio")
 
 
@@ -101,8 +104,10 @@ def compare(before: Image.Image, after: Image.Image, masks=(), threshold: int = 
         differs[max(0, y) : max(0, y + h), max(0, x) : max(0, x + w)] = False
     count = int(differs.sum())
     share = 100.0 * count / differs.size
+    if share > percent:  # failed on the percentage: no cluster walk over what may be most of the view
+        return {"ok": False, "differing": count, "percent": round(share, 3), "largest_cluster": None, "T": threshold, "P": percent, "A": cluster, "_mask": differs}
     largest = _largest_cluster(differs, cluster) if count else 0
-    ok = share <= percent and largest <= cluster
+    ok = largest <= cluster
     return {"ok": ok, "differing": count, "percent": round(share, 3), "largest_cluster": largest, "T": threshold, "P": percent, "A": cluster, "_mask": differs}
 
 
@@ -112,7 +117,7 @@ def reason(figures: dict) -> str:
     why = []
     if figures["percent"] > figures["P"]:
         why.append(f"{figures['differing']} pixels differ ({figures['percent']} % of the view, over P = {figures['P']} %)")
-    if figures["largest_cluster"] > figures["A"]:
+    if figures["largest_cluster"] is not None and figures["largest_cluster"] > figures["A"]:
         why.append(f"a cluster of {figures['largest_cluster']}+ differing pixels (over A = {figures['A']})")
     return "; ".join(why)
 
@@ -179,6 +184,8 @@ def promote(
     in the manifest with its sha256, profile and approval date; only the picture ``review`` recorded (``reviewed``)."""
     found = sorted(p.name for p in pending.glob("*") if (p / "info.json").is_file() and (p / "after.png").is_file())
     chosen = found if everything else names
+    if everything and not found:
+        raise SystemExit(f"no hands-on candidate in {pending.parent.name}/{pending.name}: nothing was promoted")
     if not chosen:
         raise SystemExit("promote --handson needs the names Dwayne approved, or --all: nothing was promoted")
     missing = [n for n in chosen if n not in found]

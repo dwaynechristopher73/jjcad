@@ -236,6 +236,16 @@ def test_a_golden_test_runs_only_where_its_profile_matches_and_with_no_golden_ne
     assert golden.runs_here(None, nvidia) == (True, "")
 
 
+def test_review_of_the_hands_on_views_names_handson_in_its_approval_line(tmp_path):
+    """T3's first review, finding 13: ``review --handson`` writes a REVIEW.md whose approval line takes ``--handson``,
+    since ``promote`` without it finds no hands-on candidate."""
+    root = tmp_path / "golden_pending" / "handson"
+    _candidate(root, "p2c5.step_00_sketch")
+    text = golden.review(root, handson=True).read_text(encoding="utf-8")
+    assert "`python tools/golden.py promote --handson <name> ...`" in text and "contact_sheet_<chunk>.png" in text, text[:600]
+    assert "`python tools/golden.py promote <name> ...`" in golden.review(tmp_path / "golden_pending").read_text(encoding="utf-8")
+
+
 def test_review_writes_one_row_per_pending_golden_with_its_reading(tmp_path):
     root = tmp_path / "golden_pending"
     _candidate(root, "part_home")
