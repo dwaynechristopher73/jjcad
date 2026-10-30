@@ -161,6 +161,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_command_line.py` | 12 | The command line's parser (Phase 2 chunk 4 item 13; departures 1 to 3, 33 and 34): aliases in any case, an unknown one refused in plain English; absolute ``x,y``, relative ``@dx,dy`` and polar ``@r<angle`` points in the display unit with an expression per part; the errors. |
 | `tests/unit/test_commit_guard.py` | 2 | The commit hook, ``tools/hooks/commit_guard.py`` (chunk 6 item B6), headless: ``decide(command, cwd)`` reads a commit's message from its ``-F`` file or ``-m`` text and blocks a placeholder marker, in a Bash or PowerShell chain. |
 | `tests/unit/test_document.py` | 8 | (no docstring) |
+| `tests/unit/test_explore_evidence.py` | 2 | The explore pass's evidence helper (``tools/explore/evidence.py``, chunk 6 item T4): a name without its ``NN-`` number is refused, and the summary line is built from the saved dump; ``main`` with the capture replaced writes the two files and prints their paths and the line. Standard library only, so it runs on the runner. |
 | `tests/unit/test_expressions.py` | 26 | The expression parser and evaluator (Phase 2 chunk 3 item 2, reference section 10.4): numbers, units, operators and precedence, ``;`` arguments, the function table, PI and E, names, ``Name=value`` and plain-English errors. Lengths come out in millimetres, angles in degrees. |
 | `tests/unit/test_fileformat.py` | 7 | (no docstring) |
 | `tests/unit/test_gate.py` | 12 | ``tools/gate.py`` (chunk 6 item B1) on a throwaway git repository: which changes are docs only, which tests a changed module reaches, and when a level writes its pass record (only on a pass, only for an unchanged tree). |
@@ -199,7 +200,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 3 | ``tools/verify_report.py`` (chunk 6 item B6), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. |
 
-1106 test functions in 167 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1108 test functions in 168 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->
