@@ -37,6 +37,12 @@ def test_the_views_section_lists_only_the_fail_and_new_view_views_and_totals_the
     assert not any("step_00_sketch" in line or "step_03_trim" in line for line in lines), "a PASS view was listed"
 
 
+def test_a_views_section_with_no_view_says_none_was_taken():
+    """T3's second review, finding 9: a chunk stopped at its start took no view; its section does not claim a match."""
+    lines = report.views_section([])
+    assert "No view was taken." in lines and "Every view matches its hands-on golden." not in lines
+
+
 def test_the_views_section_names_each_view_no_golden_can_hold_with_its_reason():
     """T3's first review, finding 12: a view left out of the comparison (a native file dialog) is listed, not hidden."""
     lines = report.views_section(VIEWS, not_compared={"step_12_save_dialog": "a native file dialog"})
@@ -79,6 +85,18 @@ def test_uia_loads_no_pywinauto_input_module():
     code = "import sys; sys.path.insert(0, r'%s'); import handson.uia; print(sorted(m for m in sys.modules if m.startswith('pywinauto')))" % (REPO / "tools")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
     assert out.returncode == 0 and out.stdout.strip() == "[]", out.stdout + out.stderr
+
+
+def test_uia_calls_no_ui_automation_action_and_no_windows_input():
+    """T3's second review, finding 5: through comtypes, a read-only layer could still act: a control pattern's
+    Invoke, Toggle, SetValue, Select or Expand, SetFocus, or user32's input calls, all past the input guard. None of
+    those names appears in ``uia.py``."""
+    acting = {"SetFocus", "GetCurrentPattern", "GetCachedPattern", "Invoke", "Toggle", "SetValue", "Select", "AddToSelection", "Expand", "Collapse",
+              "ScrollIntoView", "DoDefaultAction", "SendInput", "mouse_event", "keybd_event", "SetCursorPos", "PostMessageW", "SendMessageW", "SetForegroundWindow"}  # fmt: skip
+    tree = ast.parse((REPO / "tools" / "handson" / "uia.py").read_text(encoding="utf-8"))
+    used = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} | {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
+    used |= {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    assert not used & acting, f"uia.py calls something that acts: {sorted(used & acting)}"
 
 
 def _image(changes: dict | None = None, size=(60, 40)) -> Image.Image:

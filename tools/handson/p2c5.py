@@ -45,7 +45,6 @@ import os
 import re
 import shutil
 import sys
-import tempfile
 import time
 import traceback
 import zipfile
@@ -59,21 +58,23 @@ from PIL import Image
 from handson import report
 from handson.driver import (
     ACCENT,
-    NOT_COMPARED,
-    OUT_ROOT,
-    VIEWS,
     App,
-    OutsideApp,
-    Result,
     check_input,
     crop,
     fraction_near,
+    fresh_out_dir,
+    NOT_COMPARED,
     ocr_best,
+    OUT_ROOT,
+    OutsideApp,
     region_diff,
+    Result,
+    save_path,
     start_input,
     stopped_by,
     text_matches,
     unguard_input,
+    VIEWS,
 )
 from handson.p2c1 import _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
 from handson.p2c2 import circle_coverage, is_accent, is_badge_grey, is_hover, lattice_fraction, tick_state
@@ -2331,7 +2332,7 @@ def step_12(run: SketchRun) -> None:
     accent = fraction_near(crop(shot1, origin1, finish).convert("RGB"), ACCENT, 30)
     tabs = run.tab_names()
     r.check(accent < 0.15 and "Solid" in tabs, f"Finish Sketch: the button is gone and the Solid tab is back (accent fraction {accent:.2f} where it was; its tabs: {tabs})")
-    target = Path(tempfile.gettempdir()) / f"jjcad_handson_p2c5_{int(time.time())}.jjcad"
+    target = save_path("p2c5")
     if not save_as(run, r, target, "file"):
         return
     run.saved = target
@@ -3050,7 +3051,7 @@ def step_19(run: SketchRun) -> None:
     shapes = shapes_in_mm(run)
     if not finish_sketch(run, r):
         return
-    target = Path(tempfile.gettempdir()) / f"jjcad_handson_p2c5_mirror_{int(time.time())}.jjcad"
+    target = save_path("p2c5", "mirror")
     if not save_as(run, r, target, "file"):
         return
     if not new_then_open(run, r, target, "file"):
@@ -3350,9 +3351,7 @@ def main(argv: list[str] | None = None) -> int:
         return finalize(Path(args.finalize))
     chosen = {int(s) for s in args.steps.split(",") if s.strip()} or set(ALL_STEPS)
     wanted = [n for n in ORDER if n in chosen or n == 0]
-    if OUT_DIR.exists():
-        shutil.rmtree(OUT_DIR)
-    OUT_DIR.mkdir(parents=True)
+    fresh_out_dir(OUT_DIR)  # the report folder and this chunk's earlier hands-on candidates cleared
     results: list[Result] = []
     notes: list[str] = []
     screen = pyautogui.size()

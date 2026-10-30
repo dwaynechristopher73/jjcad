@@ -15,30 +15,29 @@ from __future__ import annotations
 
 import argparse
 import math
-import shutil
 import sys
-import tempfile
 import time
-from pathlib import Path
 
 import pyautogui
 from PIL import Image
 
 from handson.driver import (
-    ACCENT,
-    CANVAS_BG,
-    OUT_ROOT,
-    App,
-    OutsideApp,
-    Result,
-    Run,
     _alnum,
+    ACCENT,
+    App,
+    CANVAS_BG,
     crop,
     fraction_near,
+    fresh_out_dir,
     ocr_best,
     ocr_words,
+    OUT_ROOT,
+    OutsideApp,
     part_mask_bbox,
     region_diff,
+    Result,
+    Run,
+    save_path,
     start_input,
     text_matches,
     unguard_input,
@@ -550,7 +549,7 @@ def step_9(run: SketchRun) -> None:
     r.screenshots.append(path1)
     bb1, count1 = blue_bbox(shot1, origin1, run.canvas())
     r.check(bb1 == bb0 and abs(count1 - count0) < 20, f"Cancel changed nothing ({count0} -> {count1} sketch pixels)")
-    target = Path(tempfile.gettempdir()) / f"jjcad_handson_{int(time.time())}.jjcad"
+    target = save_path("p2c1")
     pyautogui.hotkey("ctrl", "s")
     save_dialog = _find_dialog("Save project as")
     if save_dialog is None:
@@ -666,9 +665,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-countdown", action="store_true")
     args = parser.parse_args(argv)
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(SAMPLE_STEPS)
-    if OUT_DIR.exists():
-        shutil.rmtree(OUT_DIR)
-    OUT_DIR.mkdir(parents=True)
+    fresh_out_dir(OUT_DIR)  # the report folder and this chunk's earlier hands-on candidates cleared
     results: list[Result] = []
     notes: list[str] = []
     screen = pyautogui.size()

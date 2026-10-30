@@ -95,6 +95,39 @@ def foreground_owner() -> tuple[int, str]:
     return window_owner(_user32().GetForegroundWindow())
 
 
+def window_at(point) -> tuple[int, str]:
+    """The process ID and the title of the top-level window under a screen point."""
+    user32 = _user32()
+    return window_owner(user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(int(point[0]), int(point[1]))), GA_ROOT))
+
+
+def kill_tree(pid: int) -> None:
+    """End a process and its children (``.venv``'s python.exe is a launcher whose child owns the window)."""
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+
+
+def save_path(chunk: str, tag: str = "") -> Path:
+    """Where a script saves its document: the same file name on every run (``<chunk>[_<tag>].jjcad``) in a fresh
+    folder, since the name shows in the title bar, the Browser, the status bar and the unsaved-changes prompt, all in
+    compared views (T3's second review, finding 1: a time in the name made those views differ on every run)."""
+    return Path(tempfile.mkdtemp(prefix="jjcad_handson_")) / f"{chunk}{'_' + tag if tag else ''}.jjcad"
+
+
+def fresh_out_dir(out_dir: Path) -> None:
+    """A chunk's run starts clean: its report folder emptied, and its hands-on candidates from an earlier run removed,
+    so ``promote --handson --all`` never takes a view this run did not take (T3's second review, finding 7)."""
+    from handson import views
+
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+    for folder in views.PENDING.glob(f"{out_dir.name}.*"):
+        if folder.is_dir():
+            shutil.rmtree(folder)
+    VIEWS.pop(out_dir.name, None)
+    NOT_COMPARED.pop(out_dir.name, None)
+
+
 def _caller() -> str:
     """The script line that made the call: the first frame outside this module and pyautogui."""
     import traceback
@@ -399,9 +432,15 @@ class App:
         return pid
 
     def activate(self) -> None:
-        """Bring the window to the front with a click on its title bar."""
+        """Bring the window to the front with a click on its title bar, once the window under that point is JJ CAD's:
+        the click comes before the input guard is on, and another window over the title bar would take it (T3's
+        second review, finding 2); else ``OutsideApp``, nothing sent."""
         x, y, w, h = self.rects["window_frame"]
-        pyautogui.click(x + w // 2, y + 12)
+        point = (x + w // 2, y + 12)
+        _pid, title = window_at(point)
+        if "JJ CAD" not in title:
+            raise OutsideApp(f"the window under the app's title bar at {point} is '{title}', not JJ CAD; no click was sent")
+        pyautogui.click(*point)
         time.sleep(0.4)
         self.read()
 
@@ -414,13 +453,19 @@ class App:
         return pyautogui.screenshot(region=(x0, y0, x1 - x0, y1 - y0)), (x0, y0)
 
     def close(self) -> None:
+        """Alt+F4 to the app, only once the window in front is JJ CAD's (the guard's process when it is on); else, or
+        when that fails, the app's processes are ended. A refused start leaves another window in front, which must never
+        get the Alt+F4 (T3's second review, finding 2)."""
         if self.proc.poll() is None:
             try:
                 self.activate()
+                pid, title = foreground_owner()
+                if "JJ CAD" not in title or (self.guarded_pid and pid != self.guarded_pid):
+                    raise OutsideApp(f"the window in front is '{title}' (process {pid}), not the app's: no Alt+F4 sent")
                 pyautogui.hotkey("alt", "f4")
                 self.proc.wait(timeout=10)
             except Exception:  # noqa: BLE001
-                self.proc.kill()
+                kill_tree(self.proc.pid)
         shutil.rmtree(self.data_dir, ignore_errors=True)
 
 

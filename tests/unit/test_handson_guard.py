@@ -63,6 +63,8 @@ class Scripts:
         sys.modules["pyautogui"] = fake_pyautogui(self.sent)
         self.driver = importlib.import_module("handson.driver")
         self.modules = {c: importlib.import_module(f"handson.{c}") for c in CHUNKS}
+        self.views = importlib.import_module("handson.views")
+        monkeypatch.setattr(self.views, "PENDING", tmp_path / "golden_pending" / "handson")  # each main clears its chunk's candidates
         driver, scripts = self.driver, self
         monkeypatch.setattr(driver, "foreground_owner", lambda: (APP_PID, "Untitled - JJ CAD 0.0.1"))
         monkeypatch.setattr(driver, "countdown", lambda seconds=5: scripts.events.append(("countdown",)))
@@ -158,6 +160,69 @@ def test_with_the_countdown_the_second_title_bar_click_comes_after_it(scripts, c
     assert scripts.guard_seen and all(pid == APP_PID for pid in scripts.guard_seen)
 
 
+# ---------------------------------------------------------------------------- the app's first click and its close (round 2, finding 2)
+def semi_real_app(scripts, tmp_path, monkeypatch, under: str, front: str, guarded: int = 0):
+    """``driver.App`` as built, without a launch: its window frame known, the window under its title bar and the one in
+    front as given, the process ending recorded."""
+    app = scripts.driver.App.__new__(scripts.driver.App)
+    app.rects_path = tmp_path / "rects.json"
+    app.rects_path.write_text(json.dumps({"window_frame": [8, 0, 1350, 700]}), encoding="utf-8")
+    app.rects, app.data_dir, app.guarded_pid = json.loads(app.rects_path.read_text(encoding="utf-8")), tmp_path / "data", guarded
+    app.data_dir.mkdir()
+    app.proc = types.SimpleNamespace(pid=77, poll=lambda: None, wait=lambda timeout=None: 0)
+    killed: list[int] = []
+    monkeypatch.setattr(scripts.driver, "window_at", lambda point: (APP_PID if "JJ CAD" in under else 99, under))
+    monkeypatch.setattr(scripts.driver, "foreground_owner", lambda: (APP_PID if "JJ CAD" in front else 99, front))
+    monkeypatch.setattr(scripts.driver, "kill_tree", killed.append)
+    return app, killed
+
+
+def test_no_click_and_no_alt_f4_go_to_a_window_that_is_not_jj_cad(scripts, tmp_path, monkeypatch):
+    """T3's second review, finding 2: the first title-bar click comes before the guard is on and the close's Alt+F4
+    after it is off; neither may reach the window in front when that is not JJ CAD's (the window that made the
+    guard refuse the start): the click is refused, the Alt+F4 never sent, the app's processes ended instead."""
+    driver, jj = scripts.driver, "Untitled - JJ CAD 0.0.1"
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+    with pytest.raises(driver.OutsideApp, match="'Settings', not JJ CAD; no click was sent"):
+        driver.start_input(app, [], countdown_first=False)
+    app.close()
+    assert scripts.sent == [] and killed == [77], (scripts.sent, killed)
+    (tmp_path / "b").mkdir()
+    app, killed = semi_real_app(scripts, tmp_path / "b", monkeypatch, under=jj, front="Settings")
+    app.close()  # the title bar is JJ CAD's, but another window stays in front after the click
+    assert scripts.sent == ["click"] and killed == [77], (scripts.sent, killed)
+    scripts.sent.clear()
+    (tmp_path / "c").mkdir()
+    app, killed = semi_real_app(scripts, tmp_path / "c", monkeypatch, under=jj, front=jj)
+    app.close()
+    assert scripts.sent == ["click", "hotkey"] and killed == [], (scripts.sent, killed)
+
+
+# ---------------------------------------------------------------------------- the saved document's name, a chunk's fresh start (findings 1 and 7)
+def test_each_script_saves_under_the_same_name_on_every_run(scripts):
+    """T3's second review, finding 1: the saved file's name shows in the title bar, the Browser, the status bar and
+    the unsaved-changes prompt, all in compared views, so it holds no time: the same name each run, in a fresh folder."""
+    first, second = scripts.driver.save_path("p2c5", "mirror"), scripts.driver.save_path("p2c5", "mirror")
+    assert first.name == second.name == "p2c5_mirror.jjcad" and first.parent != second.parent and first.parent.is_dir()
+    timed = [f"{p.name}:{n}" for p in sorted((REPO / "tools" / "handson").glob("*.py")) for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if ".jjcad" in line and "time.time()" in line]
+    assert not timed, f"a document saved under a name holding the time: {timed}"
+
+
+def test_a_chunk_s_run_starts_with_its_earlier_candidates_cleared(scripts, tmp_path):
+    """T3's second review, finding 7: a view an earlier run took and this one did not (a failure-only view, a renamed
+    one) never stays among the candidates ``promote --handson --all`` would take."""
+    pending = scripts.views.PENDING
+    for name in ("p2c3.step_01_exception", "p2c3.step_02_line", "p2c4.step_01_arc"):
+        (pending / name).mkdir(parents=True)
+    out = tmp_path / "handson_out" / "p2c3"
+    out.mkdir(parents=True)
+    (out / "REPORT.md").write_text("an earlier run", encoding="utf-8")
+    scripts.driver.VIEWS["p2c3"] = {"step_01_exception": {}}
+    scripts.driver.fresh_out_dir(out)
+    assert out.is_dir() and not any(out.iterdir())
+    assert sorted(p.name for p in pending.iterdir()) == ["p2c4.step_01_arc"] and "p2c3" not in scripts.driver.VIEWS
+
+
 # ---------------------------------------------------------------------------- --all (findings 4 and 5)
 P2 = ["p2c1", "p2c2", "p2c3", "p2c4", "p2c5"]
 
@@ -232,14 +297,19 @@ def test_all_records_a_script_that_raised_and_goes_on_but_a_fail_safe_stops_it(s
     assert "(stopped: OutsideApp: the window in front is 'Settings')" in rows["p2c3"] and "p2c4" not in rows, rows
 
 
-def test_all_writes_its_table_when_the_run_is_interrupted_and_refuses_steps(scripts, monkeypatch, tmp_path):
+def test_all_writes_its_table_when_the_run_is_interrupted(scripts, monkeypatch, tmp_path):
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path, {"p2c2": KeyboardInterrupt()})
     with pytest.raises(KeyboardInterrupt):
         scripts.driver.run_all("p2c1", False, [], countdown_first=False)
     text = (out_root / "all" / "REPORT.md").read_text(encoding="utf-8")
     assert "| p2c1 |" in text and "The run was interrupted" in text, text
+
+
+def test_all_refuses_steps_and_runs_nothing(scripts, monkeypatch, tmp_path):
+    calls, _out_root = fake_mains(scripts, monkeypatch, tmp_path)
     with pytest.raises(SystemExit, match="--steps is not taken"):
         scripts.driver.run_all("p2c1", False, ["--steps", "1"], countdown_first=False)
+    assert calls == [], "a chunk ran with --steps"
 
 
 # ---------------------------------------------------------------------------- the readings by name (finding 1)

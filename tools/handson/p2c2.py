@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import shutil
 import statistics
 import sys
 import time
@@ -24,18 +23,19 @@ import pyautogui
 from PIL import Image
 
 from handson.driver import (
-    ACCENT,
-    CANVAS_BG,
-    OUT_ROOT,
-    App,
-    OutsideApp,
-    Result,
     _alnum,
+    ACCENT,
+    App,
+    CANVAS_BG,
     crop,
     fraction_near,
+    fresh_out_dir,
     ocr,
     ocr_best,
+    OUT_ROOT,
+    OutsideApp,
     region_diff,
+    Result,
     start_input,
     text_matches,
     unguard_input,
@@ -217,9 +217,6 @@ class SketchRun(_SketchRun):
 
     def message_text(self, shot, origin) -> str:
         return self.status_text(shot, origin)
-
-    def tab_names(self) -> list[str]:
-        return list((self.toolbar().get("tabs") or {}).keys())
 
     def sketch_icon(self, shot, origin, name: str = "Sketch1"):
         rows = self.app.read().get("browser_sketches") or {}
@@ -873,9 +870,7 @@ def main(argv: list[str] | None = None) -> int:
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(ALL_STEPS)
     if 0 not in wanted:
         wanted = [0, *wanted]
-    if OUT_DIR.exists():
-        shutil.rmtree(OUT_DIR)
-    OUT_DIR.mkdir(parents=True)
+    fresh_out_dir(OUT_DIR)  # the report folder and this chunk's earlier hands-on candidates cleared
     results: list[Result] = []
     notes: list[str] = []
     screen = pyautogui.size()

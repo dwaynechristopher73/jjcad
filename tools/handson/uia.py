@@ -130,9 +130,12 @@ class Uia:
         condition = self.automation.CreatePropertyConditionEx(AUTOMATION_ID, "." + within, MATCH_SUBSTRING)
         mains = sorted(tops, key=lambda t: not self._control(t).automation_id.endswith("MainWindow"))
         for top in mains:
-            element = top.FindFirstBuildCache(DESCENDANTS, condition, self.request)
-            if element and named(self._control(element).automation_id, within):
-                return element
+            try:
+                element = top.FindFirstBuildCache(DESCENDANTS, condition, self.request)
+                if element and named(self._control(element).automation_id, within):
+                    return element
+            except Exception:  # noqa: BLE001 - a box or a menu that closed during the search (T3's second review, finding 8)
+                continue
         return None
 
     def controls(self, within: str | None = None) -> list[Control]:
@@ -153,7 +156,10 @@ class Uia:
             tops = own
         seen, out = set(), []
         for top in tops:
-            found = top.FindAllBuildCache(SUBTREE, self.automation.CreateTrueCondition(), self.request)
+            try:
+                found = top.FindAllBuildCache(SUBTREE, self.automation.CreateTrueCondition(), self.request)
+            except Exception:  # noqa: BLE001 - a window that closed during the walk (T3's second review, finding 8)
+                continue
             for i in range(found.Length):
                 control = self._control(found.GetElement(i))
                 key = (control.automation_id, control.rect, control.name)

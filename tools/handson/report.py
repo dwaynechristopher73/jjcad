@@ -37,7 +37,9 @@ def views_section(views: list[dict], pending: str = "../../golden_pending/handso
     shown = [v for v in views if v["state"] in ("FAIL", "NEW-VIEW")]
     for v in shown:
         lines.append(f"- **{v['state']}** `{v['name']}`: {v.get('reason') or ''} ({_links(v['name'], v['state'], pending)})")
-    if not shown:
+    if not views:
+        lines.append("No view was taken.")  # a chunk stopped at its start (T3's second review, finding 9)
+    elif not shown:
         lines.append("Every view matches its hands-on golden.")
     return lines
 

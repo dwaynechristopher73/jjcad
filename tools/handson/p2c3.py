@@ -19,9 +19,7 @@ from __future__ import annotations
 import argparse
 import math
 import re
-import shutil
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -31,15 +29,17 @@ from PIL import Image
 
 from handson.driver import (
     ACCENT,
-    CANVAS_BG,
-    OUT_ROOT,
     App,
-    OutsideApp,
-    Result,
+    CANVAS_BG,
     crop,
     fraction_near,
+    fresh_out_dir,
     ocr,
     ocr_best,
+    OUT_ROOT,
+    OutsideApp,
+    Result,
+    save_path,
     start_input,
     text_matches,
     unguard_input,
@@ -940,7 +940,7 @@ def step_9(run: SketchRun) -> None:
     run.click_rect(run.toolbar()["finish"])
     run.wait_sketch(False)
     time.sleep(0.5)
-    target = Path(tempfile.gettempdir()) / f"jjcad_handson_p2c3_{int(time.time())}.jjcad"
+    target = save_path("p2c3")
     pyautogui.hotkey("ctrl", "s")
     save_dialog = _find_dialog("Save project as")
     if save_dialog is None:
@@ -1175,9 +1175,7 @@ def main(argv: list[str] | None = None) -> int:
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(ALL_STEPS)
     if 0 not in wanted:
         wanted = [0, *wanted]
-    if OUT_DIR.exists():
-        shutil.rmtree(OUT_DIR)
-    OUT_DIR.mkdir(parents=True)
+    fresh_out_dir(OUT_DIR)  # the report folder and this chunk's earlier hands-on candidates cleared
     results: list[Result] = []
     notes: list[str] = []
     screen = pyautogui.size()

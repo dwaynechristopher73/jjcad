@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import re
-import shutil
 import sys
 import time
 from pathlib import Path
@@ -17,28 +16,29 @@ import pyautogui
 from PIL import Image
 
 from handson.driver import (
-    ACCENT,
+    _alnum,
     _counts_by_kind,
     _counts_total,
     _digits,
-    CANVAS_BG,
-    OUT_ROOT,
-    PANEL_BG,
-    REPO,
-    App,
-    OutsideApp,
-    Result,
-    Run,
-    _alnum,
     _pixels,
+    ACCENT,
+    App,
+    CANVAS_BG,
     crop,
     fraction_near,
+    fresh_out_dir,
     is_blue,
     near,
     ocr,
     ocr_best,
+    OUT_ROOT,
+    OutsideApp,
+    PANEL_BG,
     part_mask_bbox,
     region_diff,
+    REPO,
+    Result,
+    Run,
     start_input,
     text_matches,
     unguard_input,
@@ -606,9 +606,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-countdown", action="store_true")
     args = parser.parse_args(argv)
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(SAMPLE_STEPS)
-    if OUT_DIR.exists():
-        shutil.rmtree(OUT_DIR)
-    OUT_DIR.mkdir(parents=True)
+    fresh_out_dir(OUT_DIR)  # the report folder and this chunk's earlier hands-on candidates cleared
     results: list[Result] = []
     notes: list[str] = []
     screen = pyautogui.size()
