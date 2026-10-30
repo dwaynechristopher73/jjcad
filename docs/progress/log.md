@@ -90,3 +90,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-30 04:25 start T2: reopened for a fix in session C-step0
 - 2026-10-30 04:25 block T2: Q8, Decision 125's one more review of 9796e7c (VERDICT PASS) left one minor finding, answered not fixed: tests/unit/test_golden_compare.py's new test calls golden.main(['promote', '--all'], root, screen), and main's and promote's folder defaults are bound when tools/golden.py loads as the real golden_pending and tests/golden/screen; if main ever stopped passing root and screen to promote, the test would promote every reviewed real candidate into the tracked tests/golden/screen (and remove it from golden_pending) before its own assertion failed. Nothing does that today (the review checked main passes both). Fix it?
 - 2026-10-30 04:25 start T2: started in session C-step0
+- 2026-10-30 04:35 gate full: passed, 1735 passed in 446.25 s, 8.0 min (run 20261030-043509949928-40112)
+- 2026-10-30 04:42 gate screen: passed, 427 passed in 341.91 s, 6.2 min (run 20261030-044236074329-26860)
+- 2026-10-30 04:42 block T2: Q9, The review of T2's last part (1ab0575, the 18 goldens promoted; VERDICT PASS, after T2's three rounds and decision 125's review) left a minor finding, answered not fixed: nothing reads a golden's profile sha256 now that real goldens exist, so a tests/golden/screen PNG replaced outside promote (an after.png copied over to quiet a failure) would be compared as if approved, and a PNG without its JSON runs with the default settings on any GPU; the SPEC's D3 rule (promote the only writer) is held by no test. Add a check?
+- 2026-10-30 04:42 start T2: started in session C-step0
+- 2026-10-30 04:42 pass T2: fix 9796e7c, 1ab0575; full 1735 passed in 446.25 s at 0ca7feb; reviewer: Decision 125's review of 9796e7c: VERDICT PASS, Q7's four findings fixed, one minor queued as Q8. The review of 1ab0575 (the 18 goldens promoted, decision 127): VERDICT PASS, two minors: Q8's doubled option labels corrected in the step 0 docs commit; the profile sha256 unchecked by any test queued as Q9.
+- 2026-10-30 04:43 answer Q4: decision 124, answered 2026-10-30 04:43
+- 2026-10-30 04:43 answer Q5: decision 125, answered 2026-10-30 04:43
+- 2026-10-30 04:43 answer Q6: decision 125, answered 2026-10-30 04:43
+- 2026-10-30 04:43 answer Q7: decision 125, answered 2026-10-30 04:43

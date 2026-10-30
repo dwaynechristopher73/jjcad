@@ -247,7 +247,7 @@
    "chunk": "phase-2-chunk-6",
    "title": "The golden-image harness",
    "spec": "docs/specs/phase-2-chunk-6.md#t2",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "B3",
     "C-step0"
@@ -256,7 +256,8 @@
    "blocked_by": null,
    "questions": [
     "Q7",
-    "Q8"
+    "Q8",
+    "Q9"
    ],
    "commits": [
     "bb38e56",
@@ -264,22 +265,27 @@
     "540f511"
    ],
    "gate": {
-    "tree": "44a3f01819209a9432a2565b4db16741ca5e7d6e",
+    "tree": "bdf5c401e2970d98a2d6cdbccf31e285e5fac6bd",
     "full": {
-     "count": 1714,
-     "seconds": 456.22,
-     "head": "540f511",
-     "date": "2026-10-29T19:36:37"
+     "count": 1735,
+     "seconds": 446.25,
+     "head": "0ca7feb",
+     "date": "2026-10-30T04:35:09"
     },
     "screen": {
-     "count": 408,
-     "seconds": 347.1,
-     "head": "540f511",
-     "date": "2026-10-29T19:42:56"
+     "count": 427,
+     "seconds": 341.91,
+     "head": "1ab0575",
+     "date": "2026-10-30T04:42:36"
     }
    },
-   "reviewer": "3 rounds (decision 117): review 1's 2 major and 9 minor fixed in 328eb13 (one answered, S34), review 2's 1 major and 3 minor fixed in 540f511, review 3 VERDICT PASS, its 4 minors answered and queued as Q7",
-   "passed": "2026-10-29"
+   "reviewer": "Decision 125's review of 9796e7c: VERDICT PASS, Q7's four findings fixed, one minor queued as Q8. The review of 1ab0575 (the 18 goldens promoted, decision 127): VERDICT PASS, two minors: Q8's doubled option labels corrected in the step 0 docs commit; the profile sha256 unchecked by any test queued as Q9.",
+   "passed": "2026-10-29",
+   "rework": [
+    "9796e7c",
+    "1ab0575"
+   ],
+   "fixed": "2026-10-30"
   },
   {
    "id": "B9",
