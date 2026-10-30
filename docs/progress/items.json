@@ -250,7 +250,8 @@
    "status": "passed",
    "sessions": [
     "B3",
-    "C-step0"
+    "C-step0",
+    "C2-step0"
    ],
    "started": "2026-10-29",
    "blocked_by": null,
@@ -265,25 +266,20 @@
     "540f511"
    ],
    "gate": {
-    "tree": "bdf5c401e2970d98a2d6cdbccf31e285e5fac6bd",
+    "tree": "112f3cb85a00cf0b2837ad0ac7d0ab2448292219",
     "full": {
-     "count": 1735,
-     "seconds": 446.25,
-     "head": "0ca7feb",
-     "date": "2026-10-30T04:35:09"
-    },
-    "screen": {
-     "count": 427,
-     "seconds": 341.91,
-     "head": "1ab0575",
-     "date": "2026-10-30T04:42:36"
+     "count": 1790,
+     "seconds": 450.37,
+     "head": "11415ec",
+     "date": "2026-10-30T08:50:10"
     }
    },
-   "reviewer": "Decision 125's review of 9796e7c: VERDICT PASS, Q7's four findings fixed, one minor queued as Q8. The review of 1ab0575 (the 18 goldens promoted, decision 127): VERDICT PASS, two minors: Q8's doubled option labels corrected in the step 0 docs commit; the profile sha256 unchecked by any test queued as Q9.",
+   "reviewer": "Decision 128 (Q8, Q9), its one more review in three rounds: round 1 1 major, 3 minors; round 2 PASS, 2 minors; round 3 PASS, 1 minor; every finding fixed in e9e6d11 (S42).",
    "passed": "2026-10-29",
    "rework": [
     "9796e7c",
-    "1ab0575"
+    "1ab0575",
+    "e9e6d11"
    ],
    "fixed": "2026-10-30"
   },
@@ -333,12 +329,39 @@
    "chunk": "phase-2-chunk-6",
    "title": "The hands-on scripts find controls by name",
    "spec": "docs/specs/phase-2-chunk-6.md#t3",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
-    "C"
+    "C",
+    "C2"
    ],
    "started": "2026-10-30",
-   "blocked_by": null
+   "blocked_by": null,
+   "questions": [
+    "Q10",
+    "Q11",
+    "Q12"
+   ],
+   "commits": [
+    "4a1343a",
+    "6b16df2",
+    "dcb1572",
+    "f87066f",
+    "64739f9",
+    "4fadf9a",
+    "30286c7",
+    "11415ec"
+   ],
+   "gate": {
+    "tree": "112f3cb85a00cf0b2837ad0ac7d0ab2448292219",
+    "full": {
+     "count": 1790,
+     "seconds": 450.37,
+     "head": "11415ec",
+     "date": "2026-10-30T08:50:10"
+    }
+   },
+   "reviewer": "Round 1 (session C, 4a1343a): 2 blockers, 5 majors, 6 minors, fixed in 6b16df2, dcb1572, f87066f. Round 2: 1 blocker, 2 majors, 6 minors, fixed in 64739f9 but the pins (Q10). Round 3: 0 blockers, 2 majors, 4 minors, fixed in 4fadf9a but the pins. Reviewed once more as input-path changes before the unattended runs (S51 to S53): 1 major, 5 minors fixed in 30286c7; PASS, 3 minors fixed in 11415ec; PASS, 3 minors queued (Q11). The SPEC's proof: p2c4 step 12 PASS (the dock title 'Text' read by name), p2c5 steps 14 to 19 PASS (selectors read by name), the first --all run 474 NEW-VIEW; p2c1 to p2c4's drift queued (Q12).",
+   "passed": "2026-10-30"
   },
   {
    "id": "T4",
