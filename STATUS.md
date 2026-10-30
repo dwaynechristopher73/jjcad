@@ -165,9 +165,10 @@ Every run of a completed phase or chunk is in its archive with its attempt and c
 - Chunk 5 session 8c to the merge session's setup (2026-10-27 to 2026-10-28): runs 325 to 352 and the traced local runs are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "Moved at the merge (2026-10-28): the runs of chunk 5 from session 8c to the merge session".
 - Chunk 6's runs 353 to 385 and the setup gates of harness sessions A, B and B2 (2026-10-29): in [the chunk 6 build archive](docs/status/phase-2-chunk-6.md), with session B2's hand-off, moved verbatim at session B3's hand-off; session B3's runs are in its hand-off below.
 - Harness session B3's setup runs 384 and 385 and its traced setup gate: moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) (2026-10-30, harness session C).
-- Harness session C's setup (2026-10-30): runs 391 (40973363889, `540f511`) and 392 (40976532840, `94bd465`) read again with `tools/run_count.py`, each completed, success, attempt 1, 1714 passed (the ui line with 18 deselected), artifacts `headless-output-windows` and `screenshots-windows` only.
+- Harness session C's setup runs and its traced setup gate: moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) (2026-10-30, harness session C2).
+- Harness session C2's setup (2026-10-30): runs 397 (41032154863, `4a1343a`) and 398 (41035348739, `1e06ad2`) read again with `tools/run_count.py`, each completed, success, attempt 1, 1726 passed (the ui line with 18 deselected), artifacts `headless-output-windows` and `screenshots-windows` only.
+- Harness session C2's traced setup gate (`python tools/gate.py full` at `1e06ad2`, 2026-10-30): 1744 passed in 453.67 s, the goldens 18 collected and 18 compared, 0 NEW-VIEW and no skip, no trace written; the real pointer at (-546, 367) before and after.
 - Harness session B3's hand-off and its table (runs 386 to 392): moved verbatim to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md) (2026-10-30, harness session C).
-- Harness session C's traced setup gate (`python tools/gate.py full` at `94bd465`, 2026-10-30): 1714 passed in 446.01 s, the 18 NEW-VIEW goldens listed by name and no other skip, no trace written; the real pointer at (-684, 669) before and after.
 
 ## Chunk 6 harness session C hand-off (2026-10-30)
 
@@ -180,8 +181,8 @@ Session C (decision 111: T3, T4, T5, B10, B11) ran from the planner chat's promp
 | Step 0, decision 127 (T2's goldens) | `1ab0575` | full: 1735 passed in 446.25 s; screen: 427 passed in 341.91 s | 395 (41027475439), attempt 1, green, 1717 passed (headless 1308 in 208.7 s, ui 409 in 979.91 s) |
 | Step 0, decisions 124 to 127 (docs) | `a736254` | quick: KB checks, 10 passed in 6.83 s | 396 (41028395468), attempt 1, green, 1717 passed (headless 1308 in 206.96 s, ui 409 in 1058.81 s) |
 | T3 (review round 1: findings, not fixed) | `4a1343a` | quick (the full level): 1744 passed in 448.92 s; screen: 430 passed in 345.06 s | 397 (41032154863), attempt 1, green, 1726 passed (headless 1314 in 206.66 s, ui 412 in 835.16 s) |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `1e06ad2` | full: 1744 passed in 449.42 s (its commit message) | 398 (41035348739), attempt 1, green, 1726 passed (headless 1314 in 141.08 s, ui 412 in 992.74 s, 18 deselected) |
 
 ## Next step
 
-Chunk 6 is on `phase-2-chunk-6`. Harness sessions A, B, B2, B3 and C built B1, B5, B2, B3, B6, B8, B7, T1, B9 and T2, and session C built T3 to its first review (session C's hand-off above). **Next:** harness session C2 from `docs/research/next-session-prompt.md`: T3's round-1 fixes (its first review's 13 findings), its real-app runs and the rest of its routine, then T4, T5, B10 and B11; Q8 and Q9 wait in the queue. Then chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.
+Chunk 6 is on `phase-2-chunk-6`. Harness sessions A, B, B2, B3 and C built B1, B5, B2, B3, B6, B8, B7, T1, B9 and T2, and session C built T3 to its first review (session C's hand-off above); Dwayne answered Q8 and Q9 and set session C2's load and the hands-on goldens' approval as decisions 128 to 130. **Now:** harness session C2 (T3's finish, T4) is running from the planner chat's prompt (Project doc `jjcad/docs/research/session-6c2-prompt.md`); its step 0 fixed Q8 and Q9 (`e9e6d11`, decision 128). Then session C3 (T5, B10, B11), chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.

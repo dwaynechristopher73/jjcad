@@ -104,3 +104,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-30 05:15 gate full for quick: passed, 1744 passed in 448.92 s, 8.1 min (run 20261030-051531983383-23876)
 - 2026-10-30 05:23 gate screen: passed, 430 passed in 345.06 s, 6.3 min (run 20261030-052306389769-3212)
 - 2026-10-30 05:41 gate full: passed, 1744 passed in 449.42 s, 8.0 min (run 20261030-054129865918-33364)
+- 2026-10-30 05:41 gate quick: passed, 10 passed in 7.17 s, 0.2 min (run 20261030-054153733282-5296)
+- 2026-10-30 06:29 gate full: passed, 1744 passed in 453.67 s, 8.1 min (run 20261030-062939138862-40908)
+- 2026-10-30 06:41 gate quick: passed, 54 passed in 24.35 s, 0.6 min (run 20261030-064116609910-7120)
+- 2026-10-30 06:46 gate quick: passed, 55 passed in 24.62 s, 0.6 min (run 20261030-064602535354-38412)
+- 2026-10-30 06:48 gate quick: passed, 55 passed in 24.16 s, 0.5 min (run 20261030-064827712954-39044)
+- 2026-10-30 06:50 answer Q8: decision 128, answered 2026-10-30 06:50
+- 2026-10-30 06:50 answer Q9: decision 128, answered 2026-10-30 06:50
