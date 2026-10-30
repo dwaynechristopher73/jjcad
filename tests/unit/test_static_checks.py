@@ -257,6 +257,15 @@ def test_the_hook_is_registered_in_exec_form_after_every_edit():
     assert hook["onFailure"] == "block" and hook["type"] == "command"
 
 
+def test_cadquery_ocp_is_pinned_exactly_since_pyright_s_baseline_holds_its_stub_messages():
+    """Decision 124 (Q4): 141 of pyright's baselined findings are OCP's own stub messages, so a new 7.8 release would
+    move them; ``cadquery-ocp`` is pinned at the version every run has used."""
+    import tomllib
+
+    dependencies = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    assert [d for d in dependencies if d.startswith("cadquery-ocp")] == ["cadquery-ocp==7.8.1.1.post1"]
+
+
 def test_each_tool_is_pinned_exactly_in_the_dev_extra():
     import tomllib
 

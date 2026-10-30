@@ -328,7 +328,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 | Package | Constraint | Where declared |
 |---|---|---|
 | Python | >=3.12,<3.13 | `requires-python` |
-| cadquery-ocp | cadquery-ocp>=7.8.1,<7.9 | `dependencies` |
+| cadquery-ocp | cadquery-ocp==7.8.1.1.post1 | `dependencies` |
 | PySide6 | PySide6>=6.7 | `dependencies` |
 | planegcs | planegcs==0.9.6 | `dependencies` |
 | pyclipr | pyclipr==0.1.8 | `dependencies` |
