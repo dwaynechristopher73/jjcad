@@ -188,25 +188,28 @@ def test_with_the_countdown_the_second_title_bar_click_comes_after_it(scripts, c
 def semi_real_app(scripts, tmp_path, monkeypatch, under: str, front: str, guarded: int = 0, other_pid: int = 99):
     """``driver.App`` as built, without a launch: its processes the launcher 77 and its child ``APP_PID``, its window
     frame known, the window under its title bar and the one in front as given (a JJ CAD title belongs to the app's
-    child unless ``other_pid`` says another process shows it), the process ending recorded (``kill_pid``'s and the
-    launcher's own ``kill``)."""
+    child unless ``other_pid`` says another process shows it), the process ending recorded (``kill_pid``'s ids and
+    ``LAUNCHER`` for the launcher's own ``kill``), every fake process opening to a fake handle."""
     app = scripts.driver.App.__new__(scripts.driver.App)
     app.rects_path = tmp_path / "rects.json"
     app.rects_path.write_text(json.dumps({"window_frame": [8, 0, 1350, 700]}), encoding="utf-8")
     app.rects, app.data_dir, app.guarded_pid = json.loads(app.rects_path.read_text(encoding="utf-8")), tmp_path / "data", guarded
     app.data_dir.mkdir()
-    killed: list[int] = []
-    app.proc = types.SimpleNamespace(pid=77, poll=lambda: None, wait=lambda timeout=None: 0, kill=lambda: killed.append(77))  # the launcher, ended by its own handle
+    killed: list = []
+    app.proc = types.SimpleNamespace(pid=77, poll=lambda: None, wait=lambda timeout=None: 0, kill=lambda: killed.append(LAUNCHER))
     owner = {"under": APP_PID if "JJ CAD" in under and other_pid == 99 else other_pid, "front": APP_PID if "JJ CAD" in front and other_pid == 99 else other_pid}
     monkeypatch.setattr(scripts.driver, "child_pids", lambda parent: [APP_PID, ORPHAN] if parent == 77 else [])
     monkeypatch.setattr(scripts.driver, "process_started", lambda pid: {77: 100, APP_PID: 150, ORPHAN: 50}.get(pid, -1))
     monkeypatch.setattr(scripts.driver, "window_at", lambda point: (owner["under"], under))
     monkeypatch.setattr(scripts.driver, "foreground_owner", lambda: (owner["front"], front))
     monkeypatch.setattr(scripts.driver, "kill_pid", killed.append)
+    monkeypatch.setattr(scripts.driver, "open_process", lambda pid: f"handle {pid}")  # every fake process opens
+    monkeypatch.setattr(scripts.driver, "close_handle", lambda handle: None)  # never a real CloseHandle on a fake handle
     return app, killed
 
 
 ORPHAN = 3030  # a process older than the launcher whose dead parent had the launcher's id (explorer.exe's userinit)
+LAUNCHER = "the launcher's own handle"  # what the fake launcher's kill records: App.end ends it through its Popen handle
 
 
 def test_an_older_process_naming_the_launcher_as_its_parent_is_not_the_app(scripts, tmp_path, monkeypatch):
@@ -262,9 +265,9 @@ def test_caps_lock_is_switched_at_most_once_a_process(scripts):
     assert scripts.sent.count("press") == 1 and sum("Caps Lock" in n for n in notes) == 1, (scripts.sent, notes)
 
 
-
 # ---------------------------------------------------------------------------- the close's fallback and the guard's handle (decision 131, Q11)
 GRANDCHILD = 5252  # a process the app's interpreter starts (a STEP worker): the launcher's grandchild
+ORPHAN2 = 6363  # a process older than the interpreter (yet newer than the launcher) naming the interpreter's reused id
 
 TREE = """
 import os, subprocess, sys, time
@@ -287,7 +290,10 @@ def kernel32():
 
 
 def ended(handle, timeout_ms: int = 10000) -> bool:
-    return kernel32().WaitForSingleObject(handle, timeout_ms) == 0  # WAIT_OBJECT_0: the process has ended
+    """Whether the process has ended; a wait that fails (no handle) fails the test rather than reading as running."""
+    result = kernel32().WaitForSingleObject(handle, timeout_ms)
+    assert result in (0, 0x102), f"the wait on handle {handle} failed ({result:#x})"  # WAIT_OBJECT_0, WAIT_TIMEOUT
+    return result == 0
 
 
 def real_tree(scripts, depth: int) -> tuple[subprocess.Popen, dict[int, int], dict[int, int]]:
@@ -298,7 +304,9 @@ def real_tree(scripts, depth: int) -> tuple[subprocess.Popen, dict[int, int], di
     for _ in range(depth + 1):
         level, pid = map(int, root.stdout.readline().split())
         pids[level] = pid
-    return root, pids, {level: scripts.open_process(pid) for level, pid in pids.items()}
+    handles = {level: scripts.open_process(pid) for level, pid in pids.items()}
+    assert all(handles.values()), f"no handle on a process of the tree: {handles} (by depth: {pids})"
+    return root, pids, handles
 
 
 def end_tree(scripts, root: subprocess.Popen, pids: dict, handles: dict) -> None:
@@ -311,15 +319,50 @@ def end_tree(scripts, root: subprocess.Popen, pids: dict, handles: dict) -> None
             kernel32().CloseHandle(handle)
 
 
+def fake_tree(scripts, monkeypatch, events: list | None = None) -> None:
+    """Below the launcher 77: the app's interpreter ``APP_PID`` and an orphan older than the launcher; below the
+    interpreter: a STEP worker started after it and an orphan started between the launcher and the interpreter."""
+    monkeypatch.setattr(scripts.driver, "child_pids", lambda parent: {77: [APP_PID, ORPHAN], APP_PID: [GRANDCHILD, ORPHAN2]}.get(parent, []))
+    monkeypatch.setattr(scripts.driver, "process_started", lambda pid: {77: 100, APP_PID: 150, ORPHAN: 50, GRANDCHILD: 200, ORPHAN2: 120}.get(pid, -1))
+    if events is not None:
+        monkeypatch.setattr(scripts.driver, "open_process", lambda pid: events.append(("open", pid)) or f"handle {pid}")
+        monkeypatch.setattr(scripts.driver, "close_handle", lambda handle: events.append(("close", int(handle.split()[1]))))
+
+
 def test_the_close_s_fallback_ends_the_app_s_grandchildren_first_and_its_launcher_last(scripts, tmp_path, monkeypatch):
-    """Q11 (1): ``App.end`` walks every process below the launcher by the start-time rule, deepest first, so a STEP
-    worker the app's interpreter starts is ended too, and an older process naming a reused id is not; the launcher goes
-    last, through its own Popen handle."""
+    """Q11 (1): ``App.end`` walks every process below the launcher, deepest first, so a STEP worker the app's
+    interpreter starts is ended too; at each level a child counts only when it started at or after its own parent, so
+    neither the orphan older than the launcher nor the one older than the interpreter is ended (S52's rule, every
+    level; decision 131's review, finding 1); the launcher goes last, through its own Popen handle (finding 2)."""
     app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
-    monkeypatch.setattr(scripts.driver, "child_pids", lambda parent: {77: [APP_PID, ORPHAN], APP_PID: [GRANDCHILD]}.get(parent, []))
-    monkeypatch.setattr(scripts.driver, "process_started", lambda pid: {77: 100, APP_PID: 150, ORPHAN: 50, GRANDCHILD: 200}.get(pid, -1))
+    fake_tree(scripts, monkeypatch)
     app.end()
-    assert killed == [GRANDCHILD, APP_PID, 77], killed
+    assert killed == [GRANDCHILD, APP_PID, LAUNCHER], killed
+
+
+def test_each_process_the_close_ends_stays_open_from_the_walk_until_after_its_kill(scripts, tmp_path, monkeypatch):
+    """Decision 131's review, finding 5: each process kept is opened before its start time is read and stays open until
+    every kill is done, so its id cannot pass to another process in between; one kill that fails is said and the rest
+    are still ended."""
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+    events: list = []
+    fake_tree(scripts, monkeypatch, events)
+
+    def kill(pid):
+        events.append(("kill", pid))
+        if pid == GRANDCHILD:
+            raise OSError("taskkill could not be started")
+        killed.append(pid)
+
+    monkeypatch.setattr(scripts.driver, "kill_pid", kill)
+    app.end()
+    assert killed == [APP_PID, LAUNCHER], killed
+    kept = [GRANDCHILD, APP_PID]
+    for pid in kept:
+        opened, killed_at, closed = events.index(("open", pid)), events.index(("kill", pid)), events.index(("close", pid))
+        assert opened < killed_at < closed, events
+    assert max(events.index(("kill", pid)) for pid in kept) < min(events.index(("close", pid)) for pid in kept), events
+    assert ("close", ORPHAN2) in events and ("kill", ORPHAN2) not in events, "a child left out is closed at once and never ended"
 
 
 def test_the_close_never_raises_when_windows_gives_no_process_list(scripts, tmp_path, monkeypatch, capsys):
@@ -332,17 +375,31 @@ def test_the_close_never_raises_when_windows_gives_no_process_list(scripts, tmp_
 
     monkeypatch.setattr(scripts.driver, "child_pids", no_list)
     app.close()
-    assert killed == [77], killed
+    assert killed == [LAUNCHER], killed
     assert "could not all be ended" in capsys.readouterr().err
 
 
-def test_the_close_s_fallback_ends_a_real_app_s_whole_tree(scripts):
+def test_a_launcher_that_does_not_end_in_time_is_said(scripts, tmp_path, monkeypatch, capsys):
+    """Decision 131's review, finding 4: the close's fallback says when the launcher outlives its 10 s, so the next
+    chunk of ``--all`` never starts beside a running app with nothing in the output to explain it."""
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+
+    def wait(timeout=None):
+        raise subprocess.TimeoutExpired("python -m jjcad", timeout)
+
+    app.proc.wait = wait
+    app.end()
+    assert killed == [APP_PID, LAUNCHER], killed
+    assert "The app's launcher (process 77) did not end within 10 s" in capsys.readouterr().err
+
+
+def test_the_close_s_fallback_ends_a_real_app_s_whole_tree(scripts, monkeypatch):
     """Q11 (1) on Windows itself: a launched python whose child starts a grandchild, each through ``.venv``'s launcher
     (the app's interpreter and a STEP worker would be the same); ``App.end`` leaves none of them running."""
+    monkeypatch.setattr(scripts.driver, "open_process", scripts.open_process)
     app = scripts.driver.App.__new__(scripts.driver.App)
     app.proc, pids, handles = real_tree(scripts, 2)
     try:
-        assert all(handles.values()), handles
         app.end()
         running = [pids[level] for level, handle in handles.items() if not ended(handle)]
         assert not running, f"processes of the app's tree still running after end(): {running} (by depth: {pids})"
@@ -409,7 +466,7 @@ def test_another_jj_cad_on_the_pc_is_never_clicked_driven_or_closed(scripts, tmp
     with pytest.raises(driver.OutsideApp, match=r"\(process 5150\), not this app's; no click was sent"):
         driver.start_input(app, [], countdown_first=False)
     app.close()
-    assert scripts.sent == [] and killed == [APP_PID, 77], (scripts.sent, killed)
+    assert scripts.sent == [] and killed == [APP_PID, LAUNCHER], (scripts.sent, killed)
     monkeypatch.setattr(driver, "window_at", lambda point: (APP_PID, "Untitled - JJ CAD 0.0.1"))  # the app's title bar, the other JJ CAD in front
     with pytest.raises(driver.OutsideApp, match=r"\(process 5150\), not this app's; the run did not start"):
         driver.start_input(app, [], countdown_first=False)
@@ -417,7 +474,7 @@ def test_another_jj_cad_on_the_pc_is_never_clicked_driven_or_closed(scripts, tmp
     scripts.sent.clear()
     killed.clear()
     app.close()  # its title bar takes the click, but the other JJ CAD stays in front: no Alt+F4 to it
-    assert scripts.sent == ["click"] and killed == [APP_PID, 77], (scripts.sent, killed)
+    assert scripts.sent == ["click"] and killed == [APP_PID, LAUNCHER], (scripts.sent, killed)
 
 
 def test_no_click_and_no_alt_f4_go_to_a_window_that_is_not_jj_cad(scripts, tmp_path, monkeypatch):
@@ -429,11 +486,11 @@ def test_no_click_and_no_alt_f4_go_to_a_window_that_is_not_jj_cad(scripts, tmp_p
     with pytest.raises(driver.OutsideApp, match=r"'Settings' \(process 99\), not this app's; no click was sent"):
         driver.start_input(app, [], countdown_first=False)
     app.close()
-    assert scripts.sent == [] and killed == [APP_PID, 77], (scripts.sent, killed)
+    assert scripts.sent == [] and killed == [APP_PID, LAUNCHER], (scripts.sent, killed)
     (tmp_path / "b").mkdir()
     app, killed = semi_real_app(scripts, tmp_path / "b", monkeypatch, under=jj, front="Settings")
     app.close()  # the title bar is JJ CAD's, but another window stays in front after the click
-    assert scripts.sent == ["click"] and killed == [APP_PID, 77], (scripts.sent, killed)
+    assert scripts.sent == ["click"] and killed == [APP_PID, LAUNCHER], (scripts.sent, killed)
     scripts.sent.clear()
     (tmp_path / "c").mkdir()
     app, killed = semi_real_app(scripts, tmp_path / "c", monkeypatch, under=jj, front=jj)

@@ -146,8 +146,13 @@ def child_pids(parent: int) -> list[int]:
 
 
 def open_process(pid: int):
-    """A handle that can wait on the process (SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION), or None."""
+    """A handle that can wait on the process (SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION), or None. While it is
+    open, Windows gives the process's id to no other process, even after the process ends."""
     return _kernel32().OpenProcess(0x00100000 | 0x1000, False, int(pid)) or None
+
+
+def close_handle(handle) -> None:
+    _kernel32().CloseHandle(handle)
 
 
 def process_started(pid: int) -> int:
@@ -519,17 +524,29 @@ class App:
         """This app's processes: the one launched and every process below it (``descendants``)."""
         return {int(self.proc.pid), *self.descendants()}
 
-    def descendants(self) -> list[int]:
+    def descendants(self, held: list | None = None) -> list[int]:
         """The processes below the launcher, deepest first: level by level, each process's children started at or after
         it (a dead parent's id is reused and never cleared, so an older process can name it as its parent; T3's review of
         S51, finding 1), so the interpreter's own children (a STEP worker, the launcher's grandchild) are reached too
-        (decision 131, Q11)."""
+        (decision 131, Q11). Each child is opened before its start time is read, so its id cannot pass to another
+        process between the check and what the caller does with it; a child already gone is left out. The handles of
+        the processes kept go into ``held`` for the caller to close (``end``), else they are closed at once."""
         levels, parents, seen = [], [int(self.proc.pid)], {int(self.proc.pid)}
         while parents:
             level = []
             for parent in parents:
                 started = process_started(parent)
-                level += [c for c in child_pids(parent) if c not in seen and started >= 0 and process_started(c) >= started]
+                for child in child_pids(parent):
+                    handle = None if child in seen else open_process(child)
+                    if not handle:
+                        continue
+                    kept = started >= 0 and process_started(child) >= started
+                    if kept:
+                        level.append(child)
+                    if kept and held is not None:
+                        held.append(handle)
+                    else:
+                        close_handle(handle)
             seen.update(level)
             levels.append(level)
             parents = level
@@ -582,17 +599,26 @@ class App:
         """End exactly this app's processes, never a tree Windows builds from recorded parent ids (the focused review of
         S52, finding 2): ``descendants`` deepest first, then the launcher through its own Popen handle in a ``finally``,
         so it ends even when Windows gives no process list. It never raises: the script's ``unguard_input`` comes after
-        the close (decision 131, Q11)."""
+        the close (decision 131, Q11). Each process stays open from the walk until after its kill, so no id can pass to
+        another process in between, and one kill that fails does not skip the rest (decision 131's review, finding 5)."""
+        held: list = []
         try:
-            for pid in self.descendants():
-                kill_pid(pid)
+            for pid in self.descendants(held):
+                try:
+                    kill_pid(pid)
+                except Exception as exc:  # noqa: BLE001 - said, and the next process is still ended
+                    print(f"The app's process {pid} could not be ended ({exc}); end it in Task Manager before the next run.", file=sys.stderr)
         except Exception as exc:  # noqa: BLE001 - said, and the launcher is still ended below
             print(f"The app's processes could not all be ended ({exc}); its launcher is ended through its own handle.", file=sys.stderr)
         finally:
+            for handle in held:
+                close_handle(handle)
             try:
                 self.proc.kill()
                 self.proc.wait(timeout=10)
-            except Exception:  # noqa: BLE001 - it has already exited, or would not end in time
+            except subprocess.TimeoutExpired:
+                print(f"The app's launcher (process {self.proc.pid}) did not end within 10 s; end it in Task Manager before the next run.", file=sys.stderr)
+            except Exception:  # noqa: BLE001 - it has already exited
                 pass
 
 
