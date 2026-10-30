@@ -1,0 +1,20 @@
+{
+ "approved": "2026-10-30",
+ "compare_settings": {
+  "A": 40,
+  "P": 0.1,
+  "T": 16
+ },
+ "device_pixel_ratio": 1.0,
+ "gl_version": "4.6.0 NVIDIA 610.88",
+ "ocp": "7.8.1.1.post1",
+ "pyside6": "6.12.0",
+ "qt": "6.12.0",
+ "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+ "screen": [
+  1366,
+  768
+ ],
+ "sha256": "c43e78a58aa77bfd4e94db3e3fbfad5d4a70a71919cc80bd6e5aa1cc97b881f0",
+ "simulated_screen": "1024x728"
+}

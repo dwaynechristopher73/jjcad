@@ -211,7 +211,8 @@
    "status": "passed",
    "sessions": [
     "B2",
-    "B3"
+    "B3",
+    "C-step0"
    ],
    "started": "2026-10-29",
    "blocked_by": null,
@@ -221,38 +222,41 @@
     "f554520"
    ],
    "gate": {
-    "tree": "5897fd40031874576beb8b6cea86172bf994eb3a",
+    "tree": "1a637c82368da9845ea57369a34702a80d4c3ca3",
     "full": {
-     "count": 1695,
-     "seconds": 441.3,
-     "head": "de083e2",
-     "date": "2026-10-29T18:22:56"
+     "count": 1717,
+     "seconds": 445.94,
+     "head": "9796e7c",
+     "date": "2026-10-30T04:24:29"
     }
    },
-   "reviewer": "decision 120's one review (decision 117): VERDICT PASS; its three minors answered and queued as Q6",
+   "reviewer": "Decision 125's one more review (decision 117) of 9796e7c: VERDICT PASS, Q6's three findings fixed (the quiet-side test seen failing against a STUB dropping the key check).",
    "passed": "2026-10-29",
    "questions": [
     "Q1",
     "Q6"
    ],
    "rework": [
-    "439df6b"
+    "439df6b",
+    "9796e7c"
    ],
-   "fixed": "2026-10-29"
+   "fixed": "2026-10-30"
   },
   {
    "id": "T2",
    "chunk": "phase-2-chunk-6",
    "title": "The golden-image harness",
    "spec": "docs/specs/phase-2-chunk-6.md#t2",
-   "status": "passed",
+   "status": "in-progress",
    "sessions": [
-    "B3"
+    "B3",
+    "C-step0"
    ],
    "started": "2026-10-29",
    "blocked_by": null,
    "questions": [
-    "Q7"
+    "Q7",
+    "Q8"
    ],
    "commits": [
     "bb38e56",
@@ -285,7 +289,8 @@
    "status": "passed",
    "sessions": [
     "B2",
-    "B3"
+    "B3",
+    "C-step0"
    ],
    "started": "2026-10-29",
    "blocked_by": null,
@@ -301,16 +306,21 @@
     "e498c47"
    ],
    "gate": {
-    "tree": "5897fd40031874576beb8b6cea86172bf994eb3a",
+    "tree": "1a637c82368da9845ea57369a34702a80d4c3ca3",
     "full": {
-     "count": 1695,
-     "seconds": 441.3,
-     "head": "de083e2",
-     "date": "2026-10-29T18:22:56"
+     "count": 1717,
+     "seconds": 445.94,
+     "head": "9796e7c",
+     "date": "2026-10-30T04:24:29"
     }
    },
-   "reviewer": "3 rounds (decision 117): review 1's findings fixed in 6e26b08, review 2's 3 to 7 fixed in e498c47 (7 queued as Q4), review 3's major and minor answered and queued as Q5",
-   "passed": "2026-10-29"
+   "reviewer": "Decision 125's one more review (decision 117) of 9796e7c: VERDICT PASS, Q5's two findings fixed; its one minor finding (on T2's new main test) answered and queued under T2. 0ca7feb is decision 124's pin (Q4), applied as decided, the static baseline unchanged.",
+   "passed": "2026-10-29",
+   "rework": [
+    "9796e7c",
+    "0ca7feb"
+   ],
+   "fixed": "2026-10-30"
   },
   {
    "id": "T3",
