@@ -731,7 +731,10 @@ def test_a_region_shot_is_compared_with_its_golden_unless_no_golden_can_hold_it(
 def test_no_older_script_clicks_a_toolbar_button_at_its_full_rectangle():
     """T3D: chunk 5's tools pushed Horizontal/Vertical, Fix, Equal, Coincident and Change Parameters past the 1366 px
     window's scrolled Sketch row, so a click at the probe's full rectangle (``run.button``) lands off the button; p2c1 to
-    p2c4 click every toolbar button through ``click_toolbar_button`` (``driver.show_button`` scrolls the row first)."""
+    p2c4 click every toolbar button through ``click_toolbar_button`` (``driver.show_button`` scrolls the row first). Its
+    reach: a ``click_rect`` of ``X.button(...)`` or of a name assigned from it in the same function; a click by
+    ``click_at`` or ``pyautogui`` at a rectangle read from the probe's toolbar is not seen (none is in the scripts today;
+    ``pick_dropdown``'s arrow click has its own test below)."""
     import ast
 
     found = []
@@ -747,6 +750,19 @@ def test_no_older_script_clicks_a_toolbar_button_at_its_full_rectangle():
                 if is_button(call.args[0]) or (isinstance(call.args[0], ast.Name) and call.args[0].id in held):
                     found.append(f"{chunk}.py:{call.lineno} ({func.name})")
     assert not found, f"toolbar buttons clicked at the probe's full rectangle, not through click_toolbar_button: {found}"
+
+
+def test_a_dropdown_arrow_is_clicked_only_once_its_button_is_shown(scripts, monkeypatch):
+    """T3D, round 1's finding 4: p2c4's ``pick_dropdown`` asks ``show_button`` for the button before it clicks the
+    arrow beside it, so an arrow scrolled out of the 1366 px row is never clicked where the probe's rectangle says."""
+    p2c4 = scripts.modules["p2c4"]
+    shown = []
+    monkeypatch.setattr(p2c4, "show_button", lambda run, r, command_id: shown.append(command_id))  # None: it cannot be shown
+    probe = {"toolbar": {"buttons": {"sketch.arc": [1300, 120, 80, 55]}, "visible": {"sketch.arc": None}, "arrows": {"sketch.arc": [1370, 120, 12, 55]}}}
+    run = p2c4.SketchRun(types.SimpleNamespace(read=lambda: probe, wait_for=lambda *_a, **_k: {"rect": [0, 0, 1, 1], "actions": {}}), [])
+    r = scripts.driver.Result("4", "", "")
+    assert run.pick_dropdown(r, "sketch.arc", "arc.center", "Center Point Arc", "step_04_arc_menu") is False
+    assert shown == ["sketch.arc"] and "click" not in scripts.sent, (shown, scripts.sent)
 
 
 def test_p2c1_s_camera_and_plane_checks_leave_out_what_is_not_the_part(scripts):
@@ -778,15 +794,16 @@ def test_p2c1_s_camera_and_plane_checks_leave_out_what_is_not_the_part(scripts):
 def test_every_view_new_then_open_takes_leaves_the_status_bar_s_message_out_of_the_comparison(scripts, tmp_path, monkeypatch):
     """T3D: p2c5's ``step_12_file_new_document`` failed its golden on the status bar's "Saved p2c5.jjcad" alone, the
     view coming 4 to 5 s after the save, at the edge of the message's 4 s; every view ``new_then_open`` compares masks
-    the message area, from the bar's left end to the renderer label, in the shot's own pixels."""
+    the message area alone, from the bar's left end to its first permanent widget (the probe's ``status_message``; the
+    selection label beside it stays compared, round 1's finding 3), in the shot's own pixels."""
     from PIL import Image
 
     p2c5 = scripts.modules["p2c5"]
     pyautogui = sys.modules["pyautogui"]
     monkeypatch.setattr(pyautogui, "screenshot", lambda region=None: Image.new("RGB", (1366, 768)), raising=False)
     probe = {
-        "canvas": [292, 208, 782, 413], "status_bar": [5, 700, 1366, 22], "status_labels": {"sketch": [1250, 702, 110, 18], "renderer": [1105, 702, 140, 18]},
-        "browser_sketches": {"Sketch1": [40, 400, 80, 18]},
+        "canvas": [292, 208, 782, 413], "status_bar": [5, 700, 1366, 22], "status_message": [5, 700, 1070, 22],
+        "status_labels": {"selection": [1075, 702, 30, 18], "renderer": [1105, 702, 140, 18]}, "browser_sketches": {"Sketch1": [40, 400, 80, 18]},
     }  # fmt: skip
     app = types.SimpleNamespace(
         read=lambda: probe, screenshot=lambda: (Image.new("RGB", (1366, 740)), (5, 10)), wait_for=lambda *_a, **_k: probe, activate=lambda: None,
@@ -799,7 +816,7 @@ def test_every_view_new_then_open_takes_leaves_the_status_bar_s_message_out_of_t
     monkeypatch.setattr(p2c5, "_find_dialog", lambda title, timeout=4.0: None if title == "Unsaved changes" else object())
     r = p2c5.StepResult("12", "", "")
     p2c5.new_then_open(run, r, tmp_path / "p2c5.jjcad", "file")
-    message = (0, 690, 1100, 22)  # the bar's left end (5, 700) less the shot's origin (5, 10), up to the renderer label at x 1105
+    message = (0, 690, 1070, 22)  # the message area (5, 700, 1070, 22) less the shot's origin (5, 10): the selection label at x 1075 outside it
     assert compared["step_xx_file_new_document"] == [message] and compared["step_xx_file_opened"] == [message], compared
     assert scripts.driver.NOT_COMPARED[run.out_dir.name] == {"step_xx_file_open_dialog": p2c5.NATIVE_FILE_DIALOG}
 

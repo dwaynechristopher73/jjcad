@@ -850,17 +850,22 @@ class Run:
         return image, origin, str(path.relative_to(REPO))
 
     def status_message_mask(self, origin) -> list[tuple[int, int, int, int]]:
-        """The status bar's message area, from the bar's left end to the ``status:renderer`` label (the probe's
-        positions), as a mask (x, y, width, height) in a shot taken at ``origin``; none when the probe lists neither. A
-        message that times out (``SAVED_MESSAGE_MS``, 4 s, in ``jjcad/plugins/shell/file_commands.py``) is on screen in
-        one run and gone in the next when a view comes at the edge of its time (T3D: p2c5's ``step_12_file_new_document``
-        failed its golden on the "Saved p2c5.jjcad" message alone)."""
-        data = self.app.read()
-        bar, renderer = data.get("status_bar"), (data.get("status_labels") or {}).get("renderer")
-        if not bar or not renderer:
+        """The status bar's message area, from the bar's left end to its first permanent widget (the probe's
+        ``status_message``; the selection label, the renderer and the sketch label stay compared), as a mask (x, y,
+        width, height) in a shot taken at ``origin``; none when the probe lists none. A message that times out
+        (``SAVED_MESSAGE_MS``, 4 s, in ``jjcad/plugins/shell/file_commands.py``) is on screen in one run and gone in the
+        next when a view comes at the edge of its time (T3D: p2c5's ``step_12_file_new_document`` failed its golden on
+        the "Saved p2c5.jjcad" message alone)."""
+        area = self.app.read().get("status_message")
+        if not area or area[2] <= 0:
             return []
-        x, y, _w, h = bar
-        return [(x - origin[0], y - origin[1], max(0, renderer[0] - x), h)]
+        x, y, w, h = area
+        return [(x - origin[0], y - origin[1], w, h)]
+
+    def toolbar(self) -> dict:
+        """The toolbar as the probe gives it: the current tab, each button's rectangle (``buttons``) and the part of it
+        in view (``visible``, None while the row is scrolled past it), the dropdown arrows, the row's scroll bar."""
+        return self.app.read().get("toolbar") or {}
 
     # -- the hands-on goldens (chunk 6 item T3, D4) ---------------------------
     def profile(self) -> dict:
@@ -1024,14 +1029,14 @@ def hwheel(delta: int) -> None:
 
 
 def show_button(run: Run, r: Result, command_id: str) -> list[int] | None:
-    """The button's on-screen rectangle, the Sketch tab's row scrolled with the horizontal wheel over it when the
-    button is clipped (KB B6: the row scrolls on a small screen; the probe gives the clipped part as None)."""
+    """The button's on-screen rectangle, the toolbar's row (the current tab's) scrolled with the horizontal wheel over it
+    when the button is clipped (KB B6: the row scrolls on a small screen; the probe gives the clipped part as None)."""
     for _attempt in range(40):
         toolbar = run.toolbar()
         full = (toolbar.get("buttons") or {}).get(command_id)
         visible = (toolbar.get("visible") or {}).get(command_id)
         if full is None:
-            r.check(False, f"{command_id} is not on the Sketch tab's row (the probe lists no button)")
+            r.check(False, f"{command_id} is not on the {toolbar.get('tab') or 'current'} tab's toolbar row (the probe lists no button)")
             return None
         if visible is not None and visible[2] >= full[2] - 2:
             return visible

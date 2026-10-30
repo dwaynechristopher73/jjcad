@@ -206,9 +206,6 @@ class SketchRun(Run):
     def wait_sketch(self, present: bool = True, timeout: float = 5.0) -> dict | None:
         return self.app.wait_for("sketch", present, timeout)
 
-    def toolbar(self) -> dict:
-        return self.app.read().get("toolbar") or {}
-
     def button(self, command_id: str) -> list[int] | None:
         return (self.toolbar().get("buttons") or {}).get(command_id)
 
@@ -555,7 +552,7 @@ def step_8(run: SketchRun) -> None:
         off = (abs(bbox[1] - ey0), abs(bbox[3] - ey1), abs((bbox[0] + bbox[2]) / 2 - (ex0 + ex1) / 2))
         r.check(max(off) <= 6, f"the camera is back to the isometric before step 1 (part box {bbox}; before step 1 {b0}, on today's canvas height {tuple(round(v) for v in (ex0, ey0, ex1, ey1))}; top, bottom and centre off by {tuple(round(v, 1) for v in off)} px)")
         if abs((bbox[2] - bbox[0]) - (ex1 - ex0)) > 3:
-            r.note(f"the part's width {bbox[2] - bbox[0]} px against {b0[2] - b0[0]} before step 1 and {ex1 - ex0:.0f} for the same camera on this canvas: the restored camera keeps the aspect of the canvas it was saved on (scene.restore_camera copies the whole Graphic3d_Camera), a vertical stretch until the next resize (an open known issue with decision 136's)")
+            r.note(f"the part's width {bbox[2] - bbox[0]} px against {b0[2] - b0[0]} before step 1 and {ex1 - ex0:.0f} for the same camera on this canvas: the restored camera keeps the aspect of the canvas it was saved on (scene.restore_camera copies the whole Graphic3d_Camera), a vertical stretch until the next resize (an open known issue in STATUS.md for chunk 6b, beside decision 136's)")
     bb, count = blue_bbox(shot, origin, run.canvas())
     r.check(count > 200, f"the sketch geometry stays on screen ({count} sketch-blue pixels)")
     menu2 = run.right_click(run.canvas_point(0.5, 0.17))

@@ -453,8 +453,9 @@ def step_4(run: SketchRun) -> None:
         r.check(abs((by + bh / 2) - s[1]) <= 30, "the badge sits beside the line")
     dof1 = run.dof_from_label(run.label_text(shot, origin))
     r.check(dof0 is not None and dof1 == dof0 - 1, f"the label dropped by one degree of freedom ({dof0} -> {dof1})")
-    # the row scrolls back to its start once the tool runs, taking the button out of view at 1366 px (T3D): scrolled
-    # back into view with the horizontal wheel over the row (no click), the button is read in a shot of its own
+    # the row scrolls back to its start once the tool runs (the toolbar rebuilds on the mode change), taking the button
+    # out of view at 1366 px: an open known issue in STATUS.md for chunk 6b (T3D); scrolled back into view with the
+    # horizontal wheel over the row (no click), the button is read in a shot of its own
     hv = show_button(run, r, "sketch.constraint.horizontal_vertical")
     if hv is not None:
         pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
