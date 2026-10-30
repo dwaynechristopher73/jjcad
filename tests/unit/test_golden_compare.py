@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -13,9 +15,9 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 
 
-def load(name: str):
-    """A tool module loaded from its file, entered in ``sys.modules`` first (KB B14)."""
-    spec = importlib.util.spec_from_file_location(name, REPO / "tools" / f"{name}.py")
+def load(name: str, path: Path | None = None):
+    """A tool module loaded from its file (``tools/<name>.py``, or ``path``), entered in ``sys.modules`` first (KB B14)."""
+    spec = importlib.util.spec_from_file_location(name, path or REPO / "tools" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     assert spec.loader is not None
@@ -25,6 +27,16 @@ def load(name: str):
 
 golden = load("golden")
 GREY = (40, 40, 40)
+
+
+@pytest.fixture(autouse=True)
+def own_folders(tmp_path, monkeypatch):
+    """Every test here on folders of its own (decision 128, Q8): ``golden.PENDING`` and ``golden.SCREEN`` point under
+    ``tmp_path``, so a call that drops its folder, or a body that reads the constant over its argument, never reaches
+    the real ``golden_pending`` or ``tests/golden/screen``; they are not the folders the tests pass, so such a body
+    still fails the test that passed its own."""
+    monkeypatch.setattr(golden, "PENDING", tmp_path / "default_pending")
+    monkeypatch.setattr(golden, "SCREEN", tmp_path / "default_screen")
 
 
 def image(width: int, height: int, changes: dict | None = None) -> bytearray:
@@ -144,22 +156,55 @@ def test_promote_takes_only_the_picture_that_was_reviewed(tmp_path):
     assert golden.promoted_lines(["part_home"], screen) == [f"  tests/golden/screen/part_home.png  sha256 {sha[:12]}"]  # the column Dwayne saw
 
 
-def test_promote_through_the_command_line_prints_each_golden_with_its_reviewed_sha(tmp_path, capsys):
+def test_promote_through_the_command_line_prints_each_golden_with_its_reviewed_sha(tmp_path, capsys, monkeypatch):
     """T2's third review (decision 125): ``main`` gives promote's lines for the commit message, one per golden with the
-    sha256 column ``REVIEW.md`` showed, after the rule that golden files change only on purpose."""
-    root, screen = tmp_path / "golden_pending", tmp_path / "screen"
+    sha256 column ``REVIEW.md`` showed, after the rule that golden files change only on purpose. Decision 128 (Q8): it
+    runs ``tools/golden.py`` from a copy at ``tmp_path/tools``, so the module's REPO, PENDING and SCREEN lie under
+    ``tmp_path`` from the moment it loads: a ``main`` whose folders are bound at load, or that drops them on the way to
+    ``promote``, still acts on the test's folders, and can never promote a real candidate into the tracked goldens."""
+    (tmp_path / "tools").mkdir()
+    shutil.copyfile(REPO / "tools" / "golden.py", tmp_path / "tools" / "golden.py")
+    monkeypatch.setitem(sys.modules, "golden_copy", None)  # restored after the test; load() enters the copy
+    copy = load("golden_copy", tmp_path / "tools" / "golden.py")
+    root, screen = copy.PENDING, copy.SCREEN
+    assert root.is_relative_to(tmp_path) and screen.is_relative_to(tmp_path), (root, screen)
     for name in ("part_home", "sketch_text"):
         _candidate(root, name)
-    golden.review(root)  # not through main: its contact sheet would start a Qt application in this headless process
-    shas = golden.reviewed_shas(root)
+    copy.review()  # not through main: its contact sheet would start a Qt application in this headless process
+    shas = copy.reviewed_shas()
     capsys.readouterr()
-    assert golden.main(["promote", "--all"], root, screen) == 0
+    assert copy.main(["promote", "--all"]) == 0
     assert capsys.readouterr().out.splitlines() == [
         "promoted (golden files change only when the change is intended; say so in the commit message):",
         f"  tests/golden/screen/part_home.png  sha256 {shas['part_home'][:12]}",
         f"  tests/golden/screen/sketch_text.png  sha256 {shas['sketch_text'][:12]}",
     ]
     assert sorted(p.name for p in screen.iterdir()) == ["part_home.json", "part_home.png", "sketch_text.json", "sketch_text.png"]
+
+
+def test_the_folder_defaults_are_read_when_the_call_is_made():
+    """Decision 128 (Q8): a function given no folder reads PENDING and SCREEN as they are when it runs (here the
+    autouse fixture's), never as they were when the module loaded. Checked through the two that only read."""
+    _candidate(golden.PENDING, "defaults_view")  # a name no real view has, so the real folders can never match it
+    assert [name for name, _info in golden.pending()] == ["defaults_view"]
+    golden.SCREEN.mkdir()
+    (golden.SCREEN / "defaults_view.png").write_bytes(b"png:the test's own golden")
+    sha = golden.sha256(golden.SCREEN / "defaults_view.png")
+    assert golden.promoted_lines(["defaults_view"]) == [f"  tests/golden/screen/defaults_view.png  sha256 {sha[:12]}"]
+
+
+def test_every_folder_argument_defaults_to_none():
+    """Decision 128 (Q8): every function of ``tools/golden.py`` that takes a ``root`` or a ``screen`` folder defaults it
+    to None, read at call time, so the fixture above covers the ones that write as well as those that read."""
+    taking = {}
+    for name, fn in vars(golden).items():
+        if inspect.isfunction(fn) and fn.__module__ == golden.__name__:
+            folders = {p: v.default for p, v in inspect.signature(fn).parameters.items() if p in ("root", "screen")}
+            if folders:
+                taking[name] = folders
+    assert {"pending", "promote", "promoted_lines", "discard", "reviewed_shas", "review", "contact_sheet", "main"} <= set(taking), sorted(taking)
+    bound = {name: f for name, f in taking.items() if any(d is not None and d is not inspect.Parameter.empty for d in f.values())}
+    assert not bound, f"a folder default bound when the module loads: {bound}"
 
 
 def test_review_shows_why_a_golden_failed_on_its_size(tmp_path):

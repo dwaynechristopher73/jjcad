@@ -21,3 +21,7 @@ tests/ui/sketch/test_sketch_chunk5_trim.py::test_trim_highlights_the_hovered_pie
 tests/ui/sketch/test_sketch_chunk5_fillet.py::test_fillet_rounds_a_corner_at_the_typed_radius_then_the_next_pair_at_once_and_enter_ends_it
 tests/unit/test_tiers.py
 tests/unit/test_gate.py
+# The approved goldens' budget and profiles (decision 128, Q9): a commit that only replaces a golden PNG reaches no
+# test of its own, so the check that it is the picture approved runs on every quick gate.
+tests/unit/test_golden_budget.py
+tests/unit/test_golden_profiles.py

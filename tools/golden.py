@@ -192,8 +192,20 @@ def sha256(path: Path) -> str:
 
 
 # ---------------------------------------------------------------------------- the commands
-def pending(root: Path = PENDING) -> list[tuple[str, dict]]:
+# Every folder argument defaults to None and is read from PENDING and SCREEN when the call is made, never bound when
+# this module loads: a test that points them at its own folders then covers every default, so a call that drops its
+# folder can never promote, write or discard into the real ones (decision 128, Q8).
+def _pending_dir(root: Path | None) -> Path:
+    return PENDING if root is None else root
+
+
+def _screen_dir(screen: Path | None) -> Path:
+    return SCREEN if screen is None else screen
+
+
+def pending(root: Path | None = None) -> list[tuple[str, dict]]:
     """The candidates in ``golden_pending``: (name, info) for each folder with an ``info.json``."""
+    root = _pending_dir(root)
     out = []
     for folder in sorted(p for p in root.glob("*") if p.is_dir()):
         info = folder / "info.json"
@@ -202,8 +214,9 @@ def pending(root: Path = PENDING) -> list[tuple[str, dict]]:
     return out
 
 
-def promote(names: list[str], everything: bool, root: Path = PENDING, screen: Path = SCREEN, today: str | None = None) -> list[str]:
+def promote(names: list[str], everything: bool, root: Path | None = None, screen: Path | None = None, today: str | None = None) -> list[str]:
     """Each named candidate (or every one, with ``everything``) copied to ``screen/<name>.png`` with its profile."""
+    root, screen = _pending_dir(root), _screen_dir(screen)
     if not names and not everything:
         raise SystemExit("promote needs the names Dwayne approved, or --all: nothing was promoted")
     found = dict(pending(root))
@@ -231,13 +244,15 @@ def promote(names: list[str], everything: bool, root: Path = PENDING, screen: Pa
     return done
 
 
-def promoted_lines(done: list[str], screen: Path = SCREEN) -> list[str]:
+def promoted_lines(done: list[str], screen: Path | None = None) -> list[str]:
     """One line per promoted golden with the first 12 characters of its sha256, the column of the ``REVIEW.md`` Dwayne
     approved, for the commit message to quote against it."""
+    screen = _screen_dir(screen)
     return [f"  tests/golden/screen/{name}.png  sha256 {sha256(screen / f'{name}.png')[:12]}" for name in done]
 
 
-def discard(names: list[str], root: Path = PENDING) -> list[str]:
+def discard(names: list[str], root: Path | None = None) -> list[str]:
+    root = _pending_dir(root)
     gone = []
     for name in names:
         if (root / name).is_dir():
@@ -246,15 +261,16 @@ def discard(names: list[str], root: Path = PENDING) -> list[str]:
     return gone
 
 
-def reviewed_shas(root: Path = PENDING) -> dict:
+def reviewed_shas(root: Path | None = None) -> dict:
     """Each candidate's ``after.png`` sha256 as ``review`` last saw it (``reviewed.json``): what Dwayne approves."""
-    path = root / "reviewed.json"
+    path = _pending_dir(root) / "reviewed.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
-def review(root: Path = PENDING) -> Path:
+def review(root: Path | None = None) -> Path:
     """``REVIEW.md``: one row per pending golden, with the session's reading from ``<name>/reading.txt`` and the sha256
     of the picture reviewed, kept in ``reviewed.json`` so ``promote`` takes only that picture."""
+    root = _pending_dir(root)
     rows = [
         "# Pending golden images",
         "",
@@ -289,9 +305,10 @@ def review(root: Path = PENDING) -> Path:
     return path
 
 
-def contact_sheet(root: Path = PENDING, columns: int = 3, scale: float = 0.75, names: list[str] | None = None, path: Path | None = None) -> Path:
+def contact_sheet(root: Path | None = None, columns: int = 3, scale: float = 0.75, names: list[str] | None = None, path: Path | None = None) -> Path:
     """Every candidate's ``after.png`` (or those named) on one sheet, each labelled with its name, drawn with Qt's
     QPainter (decision 115); written to ``path`` (``root/contact_sheet.png`` unless given)."""
+    root = _pending_dir(root)
     from PySide6.QtCore import QRect, Qt
     from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter
 
@@ -359,8 +376,10 @@ def handson_main(args) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None, root: Path = PENDING, screen: Path = SCREEN) -> int:
-    """The command line; ``root`` and ``screen`` are the two folders, given by the tests (T2's third review)."""
+def main(argv: list[str] | None = None, root: Path | None = None, screen: Path | None = None) -> int:
+    """The command line; ``root`` and ``screen`` are the two folders, PENDING and SCREEN unless given, read when it
+    runs."""
+    root, screen = _pending_dir(root), _screen_dir(screen)
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     r = sub.add_parser("review", help="golden_pending/REVIEW.md and the contact sheet")
