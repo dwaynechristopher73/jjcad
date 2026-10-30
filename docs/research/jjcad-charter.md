@@ -1,0 +1,65 @@
+# JJ CAD charter (2026-10-29; roles updated by decision 110; section 5 amended and section 8 added by decisions 137 to 148, 2026-10-30)
+
+One page that every chat on JJ CAD follows: the planner chat and the research assistant. It says what JJ CAD is, what comes first, and how it is built. It changes only by Dwayne's decision, recorded with a decision number. Claude Code follows the repo's `CLAUDE.md`, which carries the same rules for the build sessions. Since decision 148 (2026-10-30) the charter lives in the repository at `docs/research/jjcad-charter.md`, with a copy in the Project.
+
+## 1. What JJ CAD is
+- A Windows desktop CAD/CAM app in the class of Fusion 360, for Dwayne's own use (Jack James LLC). Not for sale.
+- Its work: every kind of product Dwayne makes, in 2D and in full 3D: leather goods and fashion accessories (front-pocket card holders, wallets, holsters, belts; bags and boots later), buckles and other hardware, holster gun forms, small high-detail metal and watch parts, and leather shown in 3D (thickness, folds, moulded leather). Made by 3D printing, casting, CNC milling, and cutting on CO2 laser, drag and tangential knife, plotter and clicker dies, up to a 10 x 20 ft gantry the app will drive.
+- **3D is core, not an extra** (decision 105): full Fusion-class solid modelling is as essential as 2D patterns.
+- Also wanted: toolpaths seen and edited before they run; 3D scan to part; AI control by any frontier model through an in-app assistant and an MCP server on one shared command layer; add-ons from other suppliers, as Fusion's add-ins.
+
+## 2. The goal and the rule that decides
+- **As good as or better than Fusion 360 with all its extensions.**
+- **Fusion-first.** Proven Fusion behaviour wins over JJ CAD-only ideas; for a tool Fusion lacks, the proven leader's behaviour (AutoCAD, Inkscape, LightBurn, Zünd). Every Fusion behaviour that shapes a build is checked against Autodesk's own words, with the source shown; what no source settles is a Confirm row, built to the reading that needs the least new mechanism.
+- A departure from Fusion is allowed only for a JJ CAD addition Dwayne asked for, a feature placed in a later phase (the parity backlog), or behaviour research cannot settle. Never as a workaround for a bug or a library limit. Every departure is labelled.
+
+## 3. Build order (Dwayne, 2026-10-29; an order of building, not of importance)
+1. Phase 2 close (DXF/SVG, the test harness), then the Phase 2.5 engine foundations.
+2. Leather patterns (2D, with printed 1:1 patterns, DXF and clicker-die outlines).
+3. Full 3D solid modelling, then 3D printing (decision 106). Its test parts come from four product families: buckles and hardware, holster gun forms, watch parts, leather in 3D (decision 107).
+4. Laser, knife and plotter output with machine connect, and CNC (CAM). The 3D printer, CO2 laser, CNC knife or plotter and CNC mill or router are expected within about three months (2026-10-29): the Phase 2.5 planning session states each phase's size and proposes a thin laser and knife output lane earlier if the machines would otherwise sit unused; Dwayne decides.
+Fusion parity is filled in along the way, phase by phase, from the parity backlog and the gap list; no backlog row is dropped without Dwayne's decision.
+
+## 4. Scope decisions
+- **S1 (2026-10-25):** Blender's abilities (organic shapes, sculpting, photoreal renders, animation) through Blender as a companion with a live bridge; no Blender inside JJ CAD.
+- **S2 (2026-10-25):** electronics at Fusion level, with KiCad as the engine behind a JJ CAD front door, in three stages; no schematic or PCB editors of our own.
+- **S3 (2026-10-25):** no cloud; files local, versions on the PC through Git.
+- **Stack:** Python 3.12, Open CASCADE through OCP, PySide6, PlaneGCS, Clipper2. Rust only through PyO3 where the best library is Rust. SolidCraft is a design reference, never a dependency. A stack change is Dwayne's decision.
+
+## 5. How it is built (the rules no session skips)
+- Claude Code builds in a fresh Local session on `C:\Users\dwayn\Documents\jjcad` with Worktree off, one main session at a time; once the side-stream tooling exists (B11), at most one side stream works beside it in its own registered worktree, on paths it owns, never on the core, the file format or the UI shell (decisions 109, 111). Five build items or fewer per session, with a planned hand-off. Window tests run one at a time under the desktop lock.
+- A plan before code; Dwayne approves it.
+- Tests: every new test seen failing first; window tests drive real input and are judged on pixels; no test moves the real pointer, except the end-to-end test, which puts it back (decisions 59, 67); plain-English messages.
+- The RTX PC's full local run is the main gate; GitHub's run is the clean-machine second check. Each commit pushed alone; a red run stops new pushes until its fix; merges only on green (decisions 99, 100).
+- Root cause first, then the fix.
+- Build sessions settle small points only when Autodesk's own words settle them, when nothing visible changes, or for a message's wording; they stop for scope, a Fusion departure, a risk to Dwayne's files, a stack change or unsettled Fusion behaviour (decision 101).
+- Every item passes the per-item gates before it counts as done: the full local run, a fresh-context reviewer against the chunk SPEC, the small-screen run for UI changes and a short explore pass for UI items (`docs/research/build-method.md`, section 4).
+- Every claim in a report is checked against GitHub, by `tools/verify_report.py` and the planner chat, before it is relayed.
+- **Amended 2026-10-30 by decisions 137 to 144 (`docs/research/build-method-autonomy.md`):** a build session may change a working rule, a method tool, a hook's behaviour or the prompt's shape on evidence, never an invariant (section 8), each change an M-entry the planner chat audits and Dwayne can revert (137); the reviewer runs one round per item, a second only on a blocker's fix, minors being the builder's notes (138); only decision 101's stop list and product-facing questions go to Dwayne, everything else is the builder's S-entry (139); setup is the guard, git status, the install, the renderer check and the quick gate, the full gate at each item's end and at hand-off (140); a session hands off at an item boundary past about 70 % of its context, with up to five items a prompt and no pre-splitting (141); parallel read-only subagents are allowed, edits and commits stay in the main session (142); Opus 5.5 xhigh builds chunk items, Fable 5.1 runs the method v2 session, Block C and fault root-cause sessions (143); the timing in 144.
+
+## 6. Who does what
+| Who | Does | Never does |
+|---|---|---|
+| Dwayne | Decides; approves plans, charter changes and merges | — |
+| Planner chat (CAD/CAM BUILD Project; the review chat and the plan mediator merged, decision 110) | Technical content and direction: each chunk's SPEC and every Claude Code prompt one chunk ahead, research checks against Autodesk, the decision queue with Dwayne, the audit of session-settled points and M-entries, the drift check against this charter at every chunk and phase end | Decide for Dwayne; the per-prompt and per-report checks the scripts do (`tools/lint_prompt.py`, `tools/verify_report.py`) |
+| Research assistant | Research documents in the Project | Prompts; the repo |
+| Claude Code | Builds, tests, reports; changes the method within the invariants, with an M-entry (decision 137) | Work outside its prompt's items; touch an invariant |
+When the planner chat and a build session disagree, each says why in one line and Dwayne decides.
+
+## 7. Where the truth lives
+- The repo: `CLAUDE.md`, `ROADMAP.md`, `STATUS.md`, `docs/PHASE2-PLAN.md`, `docs/status/*-decisions.md` (decisions 1 onward), `docs/research/*` (references, the parity backlog, the gap list, `build-optimization-review.md`, `build-method.md`, `build-method-autonomy.md`, this charter), and from session B on `docs/progress/items.json`, `docs/decisions/queue.md` and `docs/specs/`.
+- The Project: copies of those (they may lag `main`), `REVIEW-HANDOFF.md` (the planner chat's state and next steps), the research brief and this charter.
+
+## 8. Invariants (decision 148, 2026-10-30; verbatim from `docs/research/build-method-autonomy.md` section 3, invariant 4 as amended by decision 147)
+A build session may not change these; only Dwayne changes them, by a numbered decision. They are the fixed limit of decision 137, and the method v2 session M1 puts them in one marked block of `CLAUDE.md` that `tools/verify_report.py` checks unchanged against this section.
+
+1. The end goal: JJ CAD, a Windows desktop CAD/CAM program as good as or better than Fusion 360 with all its extensions, for every product family in the charter, 3D core (charter sections 1 to 3; decisions 105 to 107).
+2. Fusion-first, with departures labelled and never as a workaround for a bug or a library limit (charter section 2).
+3. The stack (charter section 4); a stack or dependency change is Dwayne's decision.
+4. Tests: every new test seen failing first; what the user sees is tested on rendered pixels with real input on the real window; no test moves the real pointer, except the end-to-end test, which puts it back (decisions 59, 67); plain-English messages.
+5. Evidence: a claim in a report carries its line (a command and its output, a run id, a sha); "passed" alone is not evidence; a rerun is not evidence.
+6. Git: one session in the folder at a time, in a fresh Local session with Worktree off; each commit pushed alone by sha with the gate's pass record; no force push; a merge only on a green run on the final commit; a red run stops new pushes until its fix.
+7. No risk to Dwayne's files or data; the input guard stays on for every real-input run.
+8. Decision 101's stop list: a scope change, a Fusion departure, a risk to his files or data, a stack or dependency change, or Fusion behaviour no Autodesk source settles stops the session and goes to Dwayne.
+9. The two stop rules (the canvas-grab fault and the Redraw fault) until Dwayne closes them.
+10. The committed hooks and the gate are fixed, never removed or bypassed; a hook that blocks wrongly is fixed (root cause, a failing test, an M-entry), not disabled.
