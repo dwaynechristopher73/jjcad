@@ -150,6 +150,7 @@ Every archived known-issues section keeps its bullets as written. Here are the o
   - Chunk 3 known issues (2026-10-18): 18 of 19 bullets; [phase-2-chunk-3.md](docs/status/phase-2-chunk-3.md#chunk-3-known-issues).
   - Chunk 4 known issues (session 1, 2026-10-19 to 2026-10-23): 7 of 14 bullets, and 3 more say done in part while naming something still not built; [phase-2-chunk-4.md](docs/status/phase-2-chunk-4.md#chunk-4-known-issues-session-1).
 - **Chunk 5's mirror selector test has two weak points** (the reviewer's proof of B7, harness session B, 2026-10-29; decision 119): `tests/ui/sketch/test_sketch_chunk5_mirror.py::test_the_active_selector_is_drawn_pressed_with_the_accent_and_the_other_is_not` (`fb87a44`) never checks the white label, and an over-broad `except` could let its second check pass unmeasured. Fixed in chunk 6b's polish as a test-only change.
+- **Decision 131's last Q11 review: three minors, answered not fixed** (harness session C3, 2026-10-30; decision 134: no run reaches them): `App.descendants`' handles when a second snapshot raises, the reused-id test's list order and `descendants`' docstring on the hold (`tools/handson/driver.py`), each in full in queue row Q13 (`docs/decisions/queue.md`). Fixed in chunk 6b's polish.
 - **Closed entries moved at chunk 5's merge** (2026-10-28, decision 76), each title kept: [known-issues-closed.md](docs/status/known-issues-closed.md) and the chunk 5 build archive (Symmetric on two half-turn arcs).
 
 ## Runs
@@ -159,9 +160,8 @@ Every run of a completed phase or chunk is in its archive with its attempt and c
 - Runs 209 to 228: moved verbatim to [between-chunks-4-and-5.md](docs/status/between-chunks-4-and-5.md) on 2026-10-29 (decision 96).
 - Chunk 5 sessions 1 to 8b (2026-10-24 to 2026-10-27): runs 229 to 324 and those sessions' traced local runs, each with its commit, attempt, result and count, are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "The runs of chunk 5 sessions 1 to 8b".
 - Chunk 5 session 8c to the merge session's setup (2026-10-27 to 2026-10-28): runs 325 to 352 and the traced local runs are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "Moved at the merge (2026-10-28): the runs of chunk 5 from session 8c to the merge session".
-- Chunk 6's runs 353 to 408 and the setup and hand-off records of harness sessions A to C2: in [the chunk 6 build archive](docs/status/phase-2-chunk-6.md), moved verbatim by sessions B3 to C3.
-- Harness session C3's setup (2026-10-30): runs 407 (41057294754, `11415ec`) and 408 (41066500695, `e232bf5`) read again with `tools/run_count.py`, each completed, success, attempt 1, 1772 passed (the ui line with 18 deselected), artifacts `headless-output-windows` and `screenshots-windows` only.
-- Harness session C3's traced setup gate (`python tools/gate.py full` at `e232bf5`, 2026-10-30): 1790 passed in 452.96 s, the goldens 18 collected and 18 compared, 0 NEW-VIEW and no skip, no trace written; the real pointer at (683, 20) before and after.
+- Chunk 6's runs 353 to 408 and the setup records of harness sessions A to C3 (with the hand-offs of A to C2): in [the chunk 6 build archive](docs/status/phase-2-chunk-6.md), moved verbatim by sessions B3 to C4.
+- Harness session C4's setup (2026-10-30): runs 415 (41102334393, `8328d32`) and 416 (41105644074, `fa61044`) read again with `tools/run_count.py`, each completed, success, attempt 1, 1783 passed (ui 412 with 18 deselected), the two artifacts only; the traced setup gate (`gate.py full` at `fa61044`): 1801 passed in 458.42 s, 18 goldens compared, 0 NEW-VIEW, no skip, no trace, the real pointer at (-109, 612) before and after.
 
 ## Chunk 6 harness session C3 hand-off (2026-10-30)
 
@@ -176,8 +176,8 @@ Session C3 (decision 132: T3D, T4) ran from the planner chat's prompt with the `
 | Step 0, Q11's first review | `e78e3e6` | quick: 77 passed in 26.65 s | 413 (41096741672), attempt 1, green, 1780 passed (headless 1368 in 207.02 s, ui 412 in 1047.63 s) |
 | Step 0, Q11's second review | `1816f9f` | quick: 80 passed in 26.82 s | 414 (41098039656), attempt 1, green, 1783 passed (headless 1371 in 138.99 s, ui 412 in 1021.65 s) |
 | Fix for run 411 | `8328d32` | quick: 38 passed in 30.54 s; full: 1801 passed in 455.11 s | 415 (41102334393), attempt 1, green, 1783 passed (headless 1371 in 241.77 s, ui 412 in 1006.62 s) |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `fa61044` | full on its tree (the report) | 416 (41105644074), attempt 1, green, 1783 passed (headless 1371 in 197.73 s, ui 412 in 1035.21 s, 18 deselected) |
 
 ## Next step
 
-Chunk 6 is on `phase-2-chunk-6`. Harness sessions A to C2 built B1, B5, B2, B3, B6, B8, B7, T1, B9, T2 and T3, and session C3 did decisions 131 to 133's step 0 (session C3's hand-off above); Q13 waits in the queue. **Next:** harness session C4 from `docs/research/next-session-prompt.md`: T3D (p2c1 to p2c4's drift and the second `--all`), then T4; T5, B10 and B11 after. Then chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.
+Chunk 6 is on `phase-2-chunk-6`. Harness sessions A to C2 built B1, B5, B2, B3, B6, B8, B7, T1, B9, T2 and T3; session C3 did step 0 (its hand-off above); decisions 134 to 136 answered Q13 and set session C4's load. **Now:** harness session C4 (T3D alone) runs from the planner chat's prompt (Project doc `jjcad/docs/research/session-6c4-prompt.md`). Then session C5 (T4, T5), B10 and B11, chunk 6's DXF and SVG items, and the Phase 2 close-out planning (Block C, decision 98), which places chunk 6b. The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.

@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 133 stand.
+Decisions 1 to 136 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -111,6 +111,14 @@ Decided by Dwayne through the Project planner chat, on session C2's queue rows Q
 131. (Q10, Q11) Both at session C3's step 0. Q10: numpy and Pillow pinned exactly at today's `.venv` versions (numpy 2.5.4, Pillow 12.3.0) in the `dev` and `handson` extras, and the `handson` extra's pyautogui and winrt-* packages pinned at today's `.venv` versions, in one dependency commit with the static checks' baseline checked unchanged (decision 124's way). Q11: the three leftovers on the input guard's process handling (`App.end` reaching the app's grandchildren and never raising past the script's `unguard_input`; a test of the real `kill_pid` on one process and not its children; a test that `unguard_input` releases the guard's handle) fixed in one test-and-code commit, each test seen failing first, reviewed once (decision 117's one more review).
 132. (Q12) Session C3 carries two items: first p2c1 to p2c4's drift (the 14 failing steps of the first `--all` run, each fixed against today's app with the cause named per step, a failing check first where one can be written; Change Parameters reached by a way that works at 1366 px) and a second `python tools/handson_check.py --all` with nobody at the PC, which writes a one-line reading of each candidate view into REVIEW.md (decision 47's method, as the p2c5 reports of sessions 8c and 8f did) for p2c1 to p2c4; then T4. T5, B10 and B11 move to session C4. Decision 111's items and order are otherwise unchanged.
 133. p2c5's 270 hands-on candidates from the first `--all` run (2026-10-30, at `11415ec`) are approved as a batch (Dwayne: "Approve all 270"), after the planner chat read every strip of its contact sheet and 30 candidates at full size. Two notes, both already on the backlog: `step_12_reopened` and `step_19_reopened` show the reopened document's camera (P28), and the Sketch toolbar's right end is cut off at 1366 px (P26); fixing either later changes its goldens on purpose. p2c1 to p2c4's 204 candidates are not approved: they are replaced by the second `--all` run's candidates and their readings, then put to Dwayne per chunk (decision 130).
+
+#### Decisions 134 to 136 (Dwayne, 2026-10-30): session C3's queue, session C4's load and p2c1 step 8
+
+Decided by Dwayne through the Project planner chat, on session C3's queue row Q13, session C4's load, the harness order and p2c1 step 8; each text below is copied verbatim from the DECISIONS section of the planner chat's prompt for harness session C4 (Project doc `jjcad/docs/research/session-6c4-prompt.md`). Recorded by harness build session C4 in its step 0 docs commit and applied in `docs/decisions/queue.md` (Q13 answered by `tools/items.py answer`), `STATUS.md` (decision 134's open known issue, Next step), `CLAUDE.md`'s next-step line, `docs/specs/phase-2-chunk-6.md` (the T3D section) and `docs/research/next-session-prompt.md`.
+
+134. (Q13) The three minor findings of decision 131's last Q11 review (`App.descendants`' handles when a second snapshot raises, and the two beside it) stay answered, not fixed: no run reaches them, and each step-0 fix so far has cost two or three review rounds. They are recorded as one open known issue in STATUS.md for chunk 6b's polish.
+135. Session C4 carries one item, T3D; T4 follows with T5 in session C5, then B10 and B11 (decision 111's order kept, decision 132's pairing of T3D with T4 undone): session C3 reached half its context at step 0's end, and T3D's by-eye reading of about 200 views cannot share a session with anything else. B10 and B11 stay before chunk 6's DXF and SVG items.
+136. p2c1 step 8's toolbar row: if session C4 measures that the Sketch row is shorter after the first sketch than at launch (session C3 read 10 px), that is a product defect logged as an open known issue for chunk 6b's polish, not changed in T3D; meanwhile the step's camera check takes the canvas height into account.
 
 #### Session-settled entries of harness build session B (decision 101)
 

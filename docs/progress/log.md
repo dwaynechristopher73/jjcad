@@ -148,3 +148,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-30 13:45 gate quick: passed, 38 passed in 30.54 s, 0.7 min (run 20261030-134516277369-39468)
 - 2026-10-30 13:54 gate full: passed, 1801 passed in 455.11 s, 8.1 min (run 20261030-135420488178-10188)
 - 2026-10-30 13:54 pass T3: fix 9b1e432, e78e3e6, 1816f9f; full 1801 passed in 455.11 s at 8328d32; reviewer: Decision 131's Q11 change, reviewed three times before the unattended run (S55): 9b1e432 FINDINGS (0 blocker, 1 major, 4 minor) fixed in e78e3e6; its review FINDINGS (0 blocker, 1 major, 4 minor) fixed in 1816f9f; its review FINDINGS (0 blocker, 0 major, 3 minor) queued as Q13. The proof: p2c5 at 1816f9f, views 269 PASS and 1 FAIL (step_12_file_new_document, the status bar's Saved message at its 4 s edge, a script timing flake moved to session C4).
+- 2026-10-30 14:16 gate quick: passed, 10 passed in 7.58 s, 0.2 min (run 20261030-141645324015-760)
+- 2026-10-30 15:25 gate full: passed, 1801 passed in 458.42 s, 8.2 min (run 20261030-152537750893-39880)
+- 2026-10-30 15:29 answer Q13: decision 134, answered 2026-10-30 15:29
