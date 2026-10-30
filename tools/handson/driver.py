@@ -516,11 +516,24 @@ class App:
         return pid
 
     def pids(self) -> set[int]:
-        """This app's processes: the one launched and its children started after it (a dead parent's id is reused and
-        never cleared, so an older process can name the launcher's id as its parent; T3's review of S51, finding 1)."""
-        launcher = int(self.proc.pid)
-        started = process_started(launcher)
-        return {launcher, *(c for c in child_pids(launcher) if started >= 0 and process_started(c) >= started)}
+        """This app's processes: the one launched and every process below it (``descendants``)."""
+        return {int(self.proc.pid), *self.descendants()}
+
+    def descendants(self) -> list[int]:
+        """The processes below the launcher, deepest first: level by level, each process's children started at or after
+        it (a dead parent's id is reused and never cleared, so an older process can name it as its parent; T3's review of
+        S51, finding 1), so the interpreter's own children (a STEP worker, the launcher's grandchild) are reached too
+        (decision 131, Q11)."""
+        levels, parents, seen = [], [int(self.proc.pid)], {int(self.proc.pid)}
+        while parents:
+            level = []
+            for parent in parents:
+                started = process_started(parent)
+                level += [c for c in child_pids(parent) if c not in seen and started >= 0 and process_started(c) >= started]
+            seen.update(level)
+            levels.append(level)
+            parents = level
+        return [pid for level in reversed(levels) for pid in level]
 
     def owns(self, pid: int, title: str) -> bool:
         """A window is this app's: its process one of the app's (``pids``), so another JJ CAD on the PC (Dwayne's own)
@@ -566,11 +579,21 @@ class App:
         shutil.rmtree(self.data_dir, ignore_errors=True)
 
     def end(self) -> None:
-        """End exactly this app's processes (``pids``: its children first, then the launcher), never a tree Windows
-        builds from recorded parent ids (the focused review of S52, finding 2)."""
-        launcher = int(self.proc.pid)
-        for pid in sorted(self.pids() - {launcher}) + [launcher]:
-            kill_pid(pid)
+        """End exactly this app's processes, never a tree Windows builds from recorded parent ids (the focused review of
+        S52, finding 2): ``descendants`` deepest first, then the launcher through its own Popen handle in a ``finally``,
+        so it ends even when Windows gives no process list. It never raises: the script's ``unguard_input`` comes after
+        the close (decision 131, Q11)."""
+        try:
+            for pid in self.descendants():
+                kill_pid(pid)
+        except Exception as exc:  # noqa: BLE001 - said, and the launcher is still ended below
+            print(f"The app's processes could not all be ended ({exc}); its launcher is ended through its own handle.", file=sys.stderr)
+        finally:
+            try:
+                self.proc.kill()
+                self.proc.wait(timeout=10)
+            except Exception:  # noqa: BLE001 - it has already exited, or would not end in time
+                pass
 
 
 # ---------------------------------------------------------------------------

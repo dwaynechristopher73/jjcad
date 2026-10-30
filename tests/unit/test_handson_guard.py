@@ -15,6 +15,7 @@ to ``tmp_path``."""
 
 from __future__ import annotations
 
+import ctypes
 import importlib
 import json
 import os
@@ -23,6 +24,7 @@ import sys
 import time
 import types
 from collections import namedtuple
+from ctypes import wintypes
 from pathlib import Path
 
 import pytest
@@ -186,14 +188,15 @@ def test_with_the_countdown_the_second_title_bar_click_comes_after_it(scripts, c
 def semi_real_app(scripts, tmp_path, monkeypatch, under: str, front: str, guarded: int = 0, other_pid: int = 99):
     """``driver.App`` as built, without a launch: its processes the launcher 77 and its child ``APP_PID``, its window
     frame known, the window under its title bar and the one in front as given (a JJ CAD title belongs to the app's
-    child unless ``other_pid`` says another process shows it), the process ending recorded."""
+    child unless ``other_pid`` says another process shows it), the process ending recorded (``kill_pid``'s and the
+    launcher's own ``kill``)."""
     app = scripts.driver.App.__new__(scripts.driver.App)
     app.rects_path = tmp_path / "rects.json"
     app.rects_path.write_text(json.dumps({"window_frame": [8, 0, 1350, 700]}), encoding="utf-8")
     app.rects, app.data_dir, app.guarded_pid = json.loads(app.rects_path.read_text(encoding="utf-8")), tmp_path / "data", guarded
     app.data_dir.mkdir()
-    app.proc = types.SimpleNamespace(pid=77, poll=lambda: None, wait=lambda timeout=None: 0)
     killed: list[int] = []
+    app.proc = types.SimpleNamespace(pid=77, poll=lambda: None, wait=lambda timeout=None: 0, kill=lambda: killed.append(77))  # the launcher, ended by its own handle
     owner = {"under": APP_PID if "JJ CAD" in under and other_pid == 99 else other_pid, "front": APP_PID if "JJ CAD" in front and other_pid == 99 else other_pid}
     monkeypatch.setattr(scripts.driver, "child_pids", lambda parent: [APP_PID, ORPHAN] if parent == 77 else [])
     monkeypatch.setattr(scripts.driver, "process_started", lambda pid: {77: 100, APP_PID: 150, ORPHAN: 50}.get(pid, -1))
@@ -257,6 +260,131 @@ def test_caps_lock_is_switched_at_most_once_a_process(scripts):
         scripts.driver.start_input(app, notes, countdown_first=False)
         scripts.driver.unguard_input()
     assert scripts.sent.count("press") == 1 and sum("Caps Lock" in n for n in notes) == 1, (scripts.sent, notes)
+
+
+
+# ---------------------------------------------------------------------------- the close's fallback and the guard's handle (decision 131, Q11)
+GRANDCHILD = 5252  # a process the app's interpreter starts (a STEP worker): the launcher's grandchild
+
+TREE = """
+import os, subprocess, sys, time
+depth = int(sys.argv[1])
+if depth:
+    subprocess.Popen([sys.executable, "-c", sys.argv[2], str(depth - 1), sys.argv[2]])
+print(depth, os.getpid(), flush=True)
+time.sleep(60)
+"""  # a real python at each depth, each started through .venv's launcher as the app is, printing its depth and id
+
+
+def kernel32():
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.GetProcessHandleCount.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    return kernel32
+
+
+def ended(handle, timeout_ms: int = 10000) -> bool:
+    return kernel32().WaitForSingleObject(handle, timeout_ms) == 0  # WAIT_OBJECT_0: the process has ended
+
+
+def real_tree(scripts, depth: int) -> tuple[subprocess.Popen, dict[int, int], dict[int, int]]:
+    """A real process tree ``depth`` + 1 pythons deep: the launched process, and each python's id and a handle on it
+    (opened at once, so a reused id can never stand in for an ended process) by its depth."""
+    root = subprocess.Popen([sys.executable, "-c", TREE, str(depth), TREE], stdout=subprocess.PIPE, text=True)
+    pids = {}
+    for _ in range(depth + 1):
+        level, pid = map(int, root.stdout.readline().split())
+        pids[level] = pid
+    return root, pids, {level: scripts.open_process(pid) for level, pid in pids.items()}
+
+
+def end_tree(scripts, root: subprocess.Popen, pids: dict, handles: dict) -> None:
+    for pid in pids.values():
+        scripts.driver.kill_pid(pid)
+    root.kill()
+    root.wait(timeout=10)
+    for handle in handles.values():
+        if handle:
+            kernel32().CloseHandle(handle)
+
+
+def test_the_close_s_fallback_ends_the_app_s_grandchildren_first_and_its_launcher_last(scripts, tmp_path, monkeypatch):
+    """Q11 (1): ``App.end`` walks every process below the launcher by the start-time rule, deepest first, so a STEP
+    worker the app's interpreter starts is ended too, and an older process naming a reused id is not; the launcher goes
+    last, through its own Popen handle."""
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+    monkeypatch.setattr(scripts.driver, "child_pids", lambda parent: {77: [APP_PID, ORPHAN], APP_PID: [GRANDCHILD]}.get(parent, []))
+    monkeypatch.setattr(scripts.driver, "process_started", lambda pid: {77: 100, APP_PID: 150, ORPHAN: 50, GRANDCHILD: 200}.get(pid, -1))
+    app.end()
+    assert killed == [GRANDCHILD, APP_PID, 77], killed
+
+
+def test_the_close_never_raises_when_windows_gives_no_process_list(scripts, tmp_path, monkeypatch, capsys):
+    """Q11 (1): a failed process snapshot in the close's fallback is said, not raised, so the script's ``unguard_input``
+    after ``close`` still runs; the launcher is still ended through its own handle."""
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+
+    def no_list(parent):
+        raise RuntimeError("Windows gave no list of the running processes (error 8)")
+
+    monkeypatch.setattr(scripts.driver, "child_pids", no_list)
+    app.close()
+    assert killed == [77], killed
+    assert "could not all be ended" in capsys.readouterr().err
+
+
+def test_the_close_s_fallback_ends_a_real_app_s_whole_tree(scripts):
+    """Q11 (1) on Windows itself: a launched python whose child starts a grandchild, each through ``.venv``'s launcher
+    (the app's interpreter and a STEP worker would be the same); ``App.end`` leaves none of them running."""
+    app = scripts.driver.App.__new__(scripts.driver.App)
+    app.proc, pids, handles = real_tree(scripts, 2)
+    try:
+        assert all(handles.values()), handles
+        app.end()
+        running = [pids[level] for level, handle in handles.items() if not ended(handle)]
+        assert not running, f"processes of the app's tree still running after end(): {running} (by depth: {pids})"
+    finally:
+        end_tree(scripts, app.proc, pids, handles)
+
+
+def test_kill_pid_ends_one_real_process_and_not_its_children(scripts):
+    """Q11 (2): ``kill_pid`` is ``taskkill /F`` without ``/T``: it ends the process it names and leaves its children (the
+    close ends each of the app's processes by its own id, deepest first; the focused review of S52, finding 2)."""
+    root, pids, handles = real_tree(scripts, 1)
+    try:
+        scripts.driver.kill_pid(pids[1])
+        assert ended(handles[1]), f"the process kill_pid named ({pids[1]}) is still running"
+        assert not ended(handles[0], 1000), f"kill_pid ended a child ({pids[0]}) of the process it named ({pids[1]})"
+    finally:
+        end_tree(scripts, root, pids, handles)
+
+
+def handle_count() -> int:
+    count = wintypes.DWORD()
+    assert kernel32().GetProcessHandleCount(kernel32().GetCurrentProcess(), ctypes.byref(count))
+    return count.value
+
+
+def test_unguard_input_releases_the_handle_the_guard_holds(scripts, monkeypatch):
+    """Q11 (3): the guard's handle on the app's process (the focused review of S52, finding 1) is closed by
+    ``unguard_input`` and by a second ``guard_input``, so a run of five chunks leaves no handle open in the script."""
+    monkeypatch.setattr(scripts.driver, "open_process", scripts.open_process)
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        before = handle_count()
+        for _ in range(40):
+            scripts.driver.guard_input(child.pid)
+            scripts.driver.guard_input(child.pid)  # a second guard releases the first one's handle
+            scripts.driver.unguard_input()
+        grown = handle_count() - before
+        assert grown < 20, f"{grown} more handles open after 40 rounds of guard_input twice and unguard_input (80 held without the release)"
+        assert scripts.driver._GUARDED == {}
+    finally:
+        child.kill()
+        child.wait(timeout=10)
 
 
 def test_a_dialog_is_found_only_among_the_app_s_windows_once_the_guard_is_on(scripts, monkeypatch):
