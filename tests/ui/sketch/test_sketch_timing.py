@@ -7,7 +7,10 @@ that a fixed 15 ms limit turned red), and a painted frame with it under
 60 ms on a hardware renderer, 400 ms on a software one. Every limit here
 has the benchmark's two tiers: a fixed wall-clock limit on a shared runner
 is not a valid test. The figure is printed every run and appended to
-``test-output/sketch_redisplay.txt``."""
+``test-output/sketch_redisplay.txt``. The redisplay is timed in two passes and
+the better kept (KB B7): run 411 failed the 400-edge build at 60.99 ms against
+60 on a commit that changed no code (its frame 85 ms), a slow runner, while a
+stall in the code path shows in both passes."""
 
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ MAX_BUILD_SOFTWARE_S = 0.060
 MAX_FRAME_HARDWARE_S = 0.060
 MAX_FRAME_SOFTWARE_S = 0.400
 EDGES = (50, 400)
+PASSES = 2  # each count timed twice, the better pass kept (KB B7, as the benchmark since run 185; run 411's runner ran slow)
 
 
 def _zigzag(sketch, n: int) -> None:
@@ -48,20 +52,26 @@ def test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits(
         _zigzag(ed.sketch, n)
         ed.commit("Zigzag")
         assert len(ed.sketch.entities) == n
-        builds, frames = [], []
-        for _ in range(15):
-            t0 = time.perf_counter()
-            ctl.show_active_sketch()
-            t1 = time.perf_counter()
-            target = canvas.frame_count + 1
-            canvas.update()
-            app.processEvents()
-            qtbot.waitUntil(lambda: canvas.frame_count >= target, timeout=5000)
-            t2 = time.perf_counter()
-            builds.append(t1 - t0)
-            frames.append(t2 - t0)
-        build, frame = statistics.median(builds), statistics.median(frames)
-        line = f"{n} edges: build+redisplay {build * 1000:.2f} ms, frame {frame * 1000:.2f} ms (worst {max(frames) * 1000:.1f} ms), renderer {canvas.renderer_info().get('renderer', '?')}"
+        passes = []
+        for _ in range(PASSES):
+            builds, frames = [], []
+            for _ in range(15):
+                t0 = time.perf_counter()
+                ctl.show_active_sketch()
+                t1 = time.perf_counter()
+                target = canvas.frame_count + 1
+                canvas.update()
+                app.processEvents()
+                qtbot.waitUntil(lambda: canvas.frame_count >= target, timeout=5000)
+                t2 = time.perf_counter()
+                builds.append(t1 - t0)
+                frames.append(t2 - t0)
+            passes.append((statistics.median(builds), statistics.median(frames), max(frames)))
+        build, frame = min(p[0] for p in passes), min(p[1] for p in passes)  # a slow code path is slow in both passes
+        line = (
+            f"{n} edges: build+redisplay {build * 1000:.2f} ms, frame {frame * 1000:.2f} ms (worst {max(p[2] for p in passes) * 1000:.1f} ms), "
+            f"the better of {PASSES} passes (medians {', '.join(f'{p[0] * 1000:.2f}' for p in passes)} ms), renderer {canvas.renderer_info().get('renderer', '?')}"
+        )
         print(line)
         lines.append(line)
         assert build <= (MAX_BUILD_SOFTWARE_S if software else MAX_BUILD_HARDWARE_S), line
