@@ -131,3 +131,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-30 09:38 pass T3: 4a1343a, 6b16df2, dcb1572, f87066f, 64739f9, 4fadf9a, 30286c7, 11415ec; full 1790 passed in 450.37 s at 11415ec; reviewer: Round 1 (session C, 4a1343a): 2 blockers, 5 majors, 6 minors, fixed in 6b16df2, dcb1572, f87066f. Round 2: 1 blocker, 2 majors, 6 minors, fixed in 64739f9 but the pins (Q10). Round 3: 0 blockers, 2 majors, 4 minors, fixed in 4fadf9a but the pins. Reviewed once more as input-path changes before the unattended runs (S51 to S53): 1 major, 5 minors fixed in 30286c7; PASS, 3 minors fixed in 11415ec; PASS, 3 minors queued (Q11). The SPEC's proof: p2c4 step 12 PASS (the dock title 'Text' read by name), p2c5 steps 14 to 19 PASS (selectors read by name), the first --all run 474 NEW-VIEW; p2c1 to p2c4's drift queued (Q12).
 - 2026-10-30 09:38 start T2: reopened for a fix in session C2-step0
 - 2026-10-30 09:38 pass T2: fix e9e6d11; full 1790 passed in 450.37 s at 11415ec; reviewer: Decision 128 (Q8, Q9), its one more review in three rounds: round 1 1 major, 3 minors; round 2 PASS, 2 minors; round 3 PASS, 1 minor; every finding fixed in e9e6d11 (S42).
+- 2026-10-30 09:49 gate full: passed, 1790 passed in 452.7 s, 8.1 min (run 20261030-094928448387-11744)
+- 2026-10-30 12:48 gate full: passed, 1790 passed in 452.96 s, 8.1 min (run 20261030-124844373136-24424)
+- 2026-10-30 12:58 gate full for quick: passed, 1791 passed in 451.42 s, 8.1 min (run 20261030-125821136493-14852)
+- 2026-10-30 13:01 gate quick: passed, 75 passed in 26.56 s, 0.6 min (run 20261030-130106832466-32136)
+- 2026-10-30 13:03 gate quick: passed, 87 passed in 26.99 s, 0.6 min (run 20261030-130300218333-25396)
+- 2026-10-30 13:06 answer Q10: decision 131, answered 2026-10-30 13:06
+- 2026-10-30 13:06 answer Q11: decision 131, answered 2026-10-30 13:06
+- 2026-10-30 13:06 answer Q12: decision 132, answered 2026-10-30 13:06

@@ -305,6 +305,16 @@ Lengths are always millimetres (the model's unit); `display_unit` says how the s
 
 - Session: harness C. Source: test-harness-plan.md, section 2, T3.
 
+<a id="t3d"></a>
+
+### T3D. T3 follow-up: the scripts' drift (decision 132)
+
+132. (Q12) Session C3 carries two items: first p2c1 to p2c4's drift (the 14 failing steps of the first `--all` run, each fixed against today's app with the cause named per step, a failing check first where one can be written; Change Parameters reached by a way that works at 1366 px) and a second `python tools/handson_check.py --all` with nobody at the PC, which writes a one-line reading of each candidate view into REVIEW.md (decision 47's method, as the p2c5 reports of sessions 8c and 8f did) for p2c1 to p2c4; then T4. T5, B10 and B11 move to session C4. Decision 111's items and order are otherwise unchanged.
+
+The 14 failing steps, as queue row Q12 lists them (the first `--all` run, 2026-10-30 09:35, at `11415ec`; `handson_out/all/REPORT.md`), verbatim: p2c1 steps 5, 8, 10 (a rectangle side and the DOF count, the camera's return within 4 to 8 px, Look At on re-edit); p2c2 steps 4 to 9 (a cascade from step 4's Horizontal/Vertical constraint); p2c3 steps 4, 5, 9 and p2c4 steps 4 and 15 (Change Parameters clicked at its probe rectangle while chunk 5's tools have pushed it past the 1366 px window's scrolled Sketch row; p2c5 scrolls the row with show_button, the older scripts never learned to).
+
+- Session: harness C3. Source: decision 132 and queue row Q12 (`docs/decisions/queue.md`).
+
 <a id="t4"></a>
 
 ### T4. The explore-pass kit
