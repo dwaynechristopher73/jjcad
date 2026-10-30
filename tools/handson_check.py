@@ -19,8 +19,10 @@ Usage (from the repo root, inside .venv, with ``pip install -e .[handson]``)::
 
 Every view is compared with its hands-on golden (``tools/handson/views.py``; the approved pictures in the git-ignored
 ``handson_golden/``, their sha256s in ``tools/handson/goldens.json``); each REPORT.md lists only the FAIL and NEW-VIEW
-views, and ``--all`` writes ``handson_out/all/REPORT.md``. The text of Qt controls is read through UI Automation
-(``tools/handson/uia.py``, read only), OCR only for text painted on the canvas.
+views, and ``--all`` writes ``handson_out/all/REPORT.md`` (``--from`` keeps the earlier run's rows). In p2c1 to p2c5
+the text of Qt controls is read through UI Automation (``tools/handson/uia.py``, read only), the status bar's message
+included, and OCR only for painted text: the canvas's dimension labels and letters, the marking menu (S43, S44). Every
+script starts its input with ``driver.start_input``, which switches the input guard on.
 """
 
 from __future__ import annotations

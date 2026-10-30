@@ -37,6 +37,13 @@ def test_the_views_section_lists_only_the_fail_and_new_view_views_and_totals_the
     assert not any("step_00_sketch" in line or "step_03_trim" in line for line in lines), "a PASS view was listed"
 
 
+def test_the_views_section_names_each_view_no_golden_can_hold_with_its_reason():
+    """T3's first review, finding 12: a view left out of the comparison (a native file dialog) is listed, not hidden."""
+    lines = report.views_section(VIEWS, not_compared={"step_12_save_dialog": "a native file dialog"})
+    assert "Not compared with a golden (1): `step_12_save_dialog.png` (a native file dialog)" in lines, lines
+    assert not any(line.startswith("Not compared") for line in report.views_section(VIEWS))
+
+
 def test_the_combined_report_adds_each_chunk_s_totals(tmp_path):
     report.write_summary(tmp_path, "p2c4", ["PASS", "PASS", "FAIL", "NEEDS-HUMAN"], VIEWS[:2])
     first = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))

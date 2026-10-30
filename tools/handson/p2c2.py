@@ -41,7 +41,7 @@ from handson.driver import (
     unguard_input,
     write_report,
 )
-from handson.p2c1 import SketchRun as _SketchRun, _click_word, _find_dialog, blue_near, coverage, is_sketch_blue, part_fill
+from handson.p2c1 import SketchRun as _SketchRun, _find_dialog, blue_near, coverage, is_sketch_blue, part_fill
 
 OUT_DIR = OUT_ROOT / "p2c2"
 REPO = Path(__file__).resolve().parents[2]
@@ -504,7 +504,7 @@ def step_5(run: SketchRun) -> None:
     shot2, origin2, path2 = run.shot("step_05_conflict", settle=0.3)
     r.screenshots.append(path2)
     message = run.message_text(shot2, origin2)
-    r.check("conflict" in message.lower() and "fix" in message.lower() or "K" in message, f"the status bar names the conflict (OCR '{message}')")
+    r.check("conflict" in message.lower() and "fix" in message.lower() or "K" in message, f"the status bar names the conflict ('{message}')")
     r.check(len(run.badge_rects()) == badges_before, "no badge was added")
     r.check(coverage(shot2, origin2, b, c, predicate=is_green) >= 0.5, "the fixed line is unchanged (still green between the same points)")
     pyautogui.press("esc")
@@ -514,7 +514,7 @@ def step_5(run: SketchRun) -> None:
     shot3, origin3, path3 = run.shot("step_05_redundant", settle=0.3)
     r.screenshots.append(path3)
     message3 = run.message_text(shot3, origin3)
-    r.check(text_matches(message3, "Already satisfied by the existing constraints, so nothing was added", 0.6), f"the status bar says the constraint adds nothing (OCR '{message3}')")
+    r.check(text_matches(message3, "Already satisfied by the existing constraints, so nothing was added", 0.6), f"the status bar says the constraint adds nothing ('{message3}')")
     r.check(len(run.badge_rects()) == badges_before, "no badge was added for the redundant constraint")
     pyautogui.press("esc")
     time.sleep(0.3)
@@ -663,7 +663,7 @@ def step_7(run: SketchRun) -> None:
     r.check(lattice_fraction(shot5, origin5, left_box, is_selected_fill) >= 0.6, "a click in the left half shades it in the selection colour")
     r.check(lattice_fraction(shot5, origin5, right_box, is_selected_fill) <= 0.1 and lattice_median(shot5, origin5, right_box) >= bg + 8, "the right half keeps the plain fill: two separate profiles")
     text = run.selection_text(shot5, origin5)
-    r.check("profile" in text.lower(), f"the selection label reads '1 profile selected' (OCR '{text}')")
+    r.check("profile" in text.lower(), f"the selection label reads '1 profile selected' ('{text}')")
     pyautogui.press("esc")
     run.click_rect(combo)
     time.sleep(0.4)
@@ -701,7 +701,7 @@ def step_8(run: SketchRun) -> None:
             checks.append((eid, circle_coverage(shot, origin, centre, radius, 2, predicate=is_green)))
     r.check(all(v >= 0.25 for _e, v in checks) and len(checks) >= 8, "every curve is green (" + ", ".join(f"{e} {v:.2f}" for e, v in checks) + "; the dashed centerline reads lower)")
     label = run.label_text(shot, origin)
-    r.check(text_matches(label, "Sketch1: Fully constrained", 0.7), f"the label reads 'Fully constrained' (OCR '{label}')")
+    r.check(text_matches(label, "Sketch1: Fully constrained", 0.7), f"the label reads 'Fully constrained' ('{label}')")
     icon1 = run.sketch_icon(shot, origin)
     r.check(icon0 is not None and icon1 is not None and region_diff(icon0, icon1) > 3.0, f"the Browser icon changed to the padlock (mean difference {region_diff(icon0, icon1) if icon0 and icon1 else 0:.1f})")
     if ab is not None:
@@ -714,7 +714,7 @@ def step_8(run: SketchRun) -> None:
         r.screenshots.append(path2)
         r.check(coverage(shot2, origin2, s, e, predicate=is_green) <= 0.2, "UnFix on the horizontal line: it loses the green")
         label2 = run.label_text(shot2, origin2)
-        r.check("degree" in label2.lower(), f"the label reverts to a degrees-of-freedom count (OCR '{label2}')")
+        r.check("degree" in label2.lower(), f"the label reverts to a degrees-of-freedom count ('{label2}')")
         icon2 = run.sketch_icon(shot2, origin2)
         r.check(icon2 is not None and icon0 is not None and region_diff(icon0, icon2) <= 3.0, "the Browser icon reverts to the quarter circle")
 
@@ -806,27 +806,24 @@ def step_10(run: SketchRun) -> None:
     pyautogui.hotkey("ctrl", "o")
     prompt = _find_dialog("Unsaved changes", timeout=5.0)
     if prompt is not None:
-        time.sleep(0.4)
-        dshot = pyautogui.screenshot(region=(prompt.left, prompt.top, prompt.width, prompt.height))
-        dpath = run.out_dir / "step_10_prompt.png"
-        dshot.save(dpath)
-        r.screenshots.append(str(dpath.relative_to(run.out_dir.parents[1])))
+        _dshot, _dorigin, dpath = run.shot_region("step_10_prompt", (prompt.left, prompt.top, prompt.width, prompt.height), settle=0.4)
+        r.screenshots.append(dpath)
         pyautogui.press("tab")  # Save has the focus; Don't Save is next
         pyautogui.press("space")
         time.sleep(0.8)
         if _find_dialog("Unsaved changes", timeout=0.5) is not None:
-            r.note("Tab and Space did not close the prompt; clicking Don't Save by OCR")
-            _click_word(dshot, (prompt.left, prompt.top), "Don't")
+            dont = run.control("unsaved_changes_dont_save", within="unsaved_changes")
+            r.note("Tab and Space did not close the prompt; clicking Don't Save, found through UI Automation" if dont else "Tab and Space did not close the prompt, and UI Automation found no Don't Save")
+            if dont is not None:
+                run.click_control(dont)
             time.sleep(0.8)
         r.check(_find_dialog("Unsaved changes", timeout=0.5) is None, "Don't Save closed the prompt")
     else:
         r.note("no unsaved-changes prompt appeared within 5 s")
     open_dialog = _find_dialog("Open", timeout=8.0)
     if open_dialog is None:
-        full = pyautogui.screenshot()
-        fpath = run.out_dir / "step_10_no_open_dialog.png"
-        full.save(fpath)
-        r.screenshots.append(str(fpath.relative_to(run.out_dir.parents[1])))
+        _full, _forigin, fpath = run.shot_region("step_10_no_open_dialog")  # the whole screen, the taskbar masked
+        r.screenshots.append(fpath)
         r.check(False, "the Open dialog did not appear")
         pyautogui.press("esc")
         return
@@ -852,7 +849,7 @@ def step_10(run: SketchRun) -> None:
     shot, origin, path = run.shot("step_10_unsolvable", settle=0.9)
     r.screenshots.append(path)
     label = run.label_text(shot, origin)
-    r.check(text_matches(label, "Sketch1: Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)", 0.6) or "over" in label.lower(), f"the label reads 'Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)' (OCR '{label}')")
+    r.check(text_matches(label, "Sketch1: Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)", 0.6) or "over" in label.lower(), f"the label reads 'Over-constrained: d2 (45 mm) conflicts with d1 (40 mm)' ('{label}')")
     entities = (sketch or {}).get("entities") or {}
     line = next((info for info in entities.values() if info.get("type") == "line"), None)
     if line is None:

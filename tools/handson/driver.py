@@ -41,6 +41,7 @@ from handson import report, state_file
 REPO = Path(__file__).resolve().parents[2]  # tools/handson/driver.py -> the repo root
 OUT_ROOT = REPO / "handson_out"
 VIEWS: dict[str, dict[str, dict]] = {}  # chunk -> view -> its comparison with its hands-on golden (Run.compare_view)
+NOT_COMPARED: dict[str, dict[str, str]] = {}  # chunk -> view -> why no golden can hold it (a native file dialog), listed in the report
 ALL_CHUNKS = ("p2c1", "p2c2", "p2c3", "p2c4", "p2c5")
 TWO_BOXES = REPO / "tests" / "data" / "two_boxes.step"
 DEFAULT_BIG = Path(r"C:\Users\dwayn\Downloads\M100.step")
@@ -548,6 +549,69 @@ class Run:
         control = self.control(name, within=within, timeout=timeout)
         return control.text if control is not None else ""
 
+    def controls_named(self, name: str, within: str | None = None, kind: str | None = None) -> list:
+        """Every control named ``name`` on the screen, of UI Automation type ``kind`` when given: the items of a list, a
+        tree, a table or a tab bar share their view's name (``toolbar_tabs``' TabItems, ``browser_tree``'s TreeItems)."""
+        return [c for c in self.uia().all(name, within) if (kind is None or c.type == kind) and not c.offscreen and c.rect[2] > 0]
+
+    def control_at(self, name: str, rect, within: str | None = None, kind: str | None = None):
+        """Of the controls named ``name`` (several share a name: the value boxes, a tree's cells), the one whose rectangle
+        overlaps the probe's ``rect`` [x, y, w, h] the most; None if none overlaps it."""
+        best, most = None, 0
+        for control in self.controls_named(name, within, kind):
+            cx, cy, cw, ch = control.rect
+            x, y, w, h = rect
+            area = max(0, min(cx + cw, x + w) - max(cx, x)) * max(0, min(cy + ch, y + h) - max(cy, y))
+            if area > most:
+                best, most = control, area
+        return best
+
+    def tab_names(self) -> list[str]:
+        """The toolbar's tabs as they read, left to right (``toolbar_tabs``' TabItems)."""
+        return [c.name for c in sorted(self.controls_named("toolbar_tabs", kind="TabItem"), key=lambda c: c.rect[0])]
+
+    def box_message(self, box: str, timeout: float = 3.0) -> str:
+        """The text of the message box whose objectName is ``box`` (``unsaved_changes``, ``over_constrained``): Qt's own
+        label ``qt_msgbox_label`` inside it; "" if the box is not on the screen."""
+        control = self.control("qt_msgbox_label", within=box, timeout=timeout)
+        return control.text if control is not None else ""
+
+    def click_control(self, control, double: bool = False) -> None:
+        """A click at the centre of a control found through UI Automation: pyautogui's, so the input guard checks it."""
+        x, y = control.centre
+        pyautogui.moveTo(x, y, duration=0.2)
+        if double:
+            pyautogui.click(clicks=2, interval=0.12)  # a zero-interval double-click is not seen as one by Windows (KB B10)
+        else:
+            pyautogui.click()
+
+    def shot_region(self, name: str, region=None, settle: float = 0.0, not_compared: str = "") -> tuple[Image.Image, tuple[int, int], str]:
+        """A screenshot of a screen region [x, y, w, h] (a dialog, a dropdown menu) or of the whole screen (None), saved
+        as ``name``.png and compared with its hands-on golden like a window shot (T3's first review, finding 12); in a
+        whole-screen shot the taskbar's band, outside the work area, is masked (its clock and buttons change). A view no
+        golden can hold (a native file dialog: its path holds the time, its list the folder's files) gives the reason in
+        ``not_compared`` and is listed as such in the report's Views section instead of being compared."""
+        time.sleep(settle)
+        masks = []
+        if region is None:
+            image, origin = pyautogui.screenshot(), (0, 0)
+            work = wintypes.RECT()
+            if ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(work), 0):  # SPI_GETWORKAREA
+                w, h = image.size
+                masks = [(0, 0, w, work.top), (0, work.bottom, w, h - work.bottom), (0, 0, work.left, h), (work.right, 0, w - work.right, h)]
+                masks = [m for m in masks if m[2] > 0 and m[3] > 0]
+        else:
+            x, y, w, h = region
+            image, origin = pyautogui.screenshot(region=(int(x), int(y), int(w), int(h))), (int(x), int(y))
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        path = self.out_dir / f"{name}.png"
+        image.save(path)
+        if not_compared:
+            NOT_COMPARED.setdefault(self.out_dir.name, {})[name] = not_compared
+        else:
+            self.compare_view(name, image, origin, extra_masks=masks)
+        return image, origin, str(path.relative_to(REPO))
+
     def begin(self, step: str, action: str, expected: str) -> Result:
         """Register a step's result before it runs, so partial observations
         survive an exception in the middle of the step."""
@@ -581,16 +645,17 @@ class Run:
             self._profile = profile
         return self._profile
 
-    def compare_view(self, name: str, image: Image.Image, origin) -> dict:
+    def compare_view(self, name: str, image: Image.Image, origin, extra_masks=()) -> dict:
         """The view against its hands-on golden (``views.py``): PASS, FAIL or NEW-VIEW, kept for the report's Views
-        section; the edit fields of the main window are masked (a caret blinks), found through UI Automation."""
+        section; the edit fields of the main window are masked (a caret blinks), found through UI Automation, and so are
+        ``extra_masks`` (x, y, width, height in the image's own pixels)."""
         from handson import views
 
         try:
             fields = [c.rect for c in self.uia().controls(within="MainWindow") if c.type == "Edit" and not c.offscreen]
         except Exception:  # noqa: BLE001 - no mask is better than no comparison
             fields = []
-        masks = [(x - origin[0], y - origin[1], w, h) for x, y, w, h in fields]
+        masks = [(x - origin[0], y - origin[1], w, h) for x, y, w, h in fields] + [tuple(m) for m in extra_masks]
         result = views.check_view(self.out_dir.name, name, image, self.profile(), masks).to_dict()
         VIEWS.setdefault(self.out_dir.name, {})[name] = result
         return result
@@ -675,8 +740,10 @@ class Run:
 
     # -- readings -------------------------------------------------------
     def status_text(self, shot: Image.Image, origin) -> str:
-        rect = self.app.read().get("status_message")
-        return ocr(crop(shot, origin, rect)) if rect else ""
+        """The status bar's message through UI Automation: QStatusBar's Name is its current message, the text it shows
+        (shortened as on the screen, KB B15; S43 corrects S40, which had it unreadable); ``shot`` and ``origin`` stay for
+        the callers, whose views the hands-on goldens check."""
+        return self.control_text("StatusBar", within="MainWindow")
 
     def selection_text(self, shot: Image.Image, origin) -> str:
         """The selection label's text through UI Automation (chunk 6 item T3: a Qt label's text is read as Windows
@@ -725,7 +792,7 @@ def write_report(results: list[Result], notes: list[str], out_dir: Path, title: 
     counts = {v: sum(1 for r in results if r.verdict == v) for v in ("PASS", "FAIL", "NEEDS-HUMAN")}
     lines += ["", f"Totals: {counts['PASS']} PASS, {counts['FAIL']} FAIL, {counts['NEEDS-HUMAN']} NEEDS-HUMAN.", ""]
     views = list(VIEWS.get(out_dir.name, {}).values())
-    lines += report.views_section(views)  # only the FAIL and NEW-VIEW images (D4)
+    lines += report.views_section(views, not_compared=NOT_COMPARED.get(out_dir.name, {}))  # only the FAIL and NEW-VIEW images (D4)
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "REPORT.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

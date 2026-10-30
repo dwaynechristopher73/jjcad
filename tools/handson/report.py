@@ -27,10 +27,13 @@ def _links(name: str, state: str, pending: str) -> str:
     return " ".join(f"[{f}]({pending}/{name}/{f}.png)" for f in files)
 
 
-def views_section(views: list[dict], pending: str = "../../golden_pending/handson") -> list[str]:
-    """The Views section: the totals line, then one line per FAIL or NEW-VIEW view with its reason and images."""
+def views_section(views: list[dict], pending: str = "../../golden_pending/handson", not_compared: dict | None = None) -> list[str]:
+    """The Views section: the totals line, then one line per FAIL or NEW-VIEW view with its reason and images, and the
+    views no golden can hold (``not_compared``: view -> why), each named with its reason (T3's first review, finding 12)."""
     counts = view_counts(views)
     lines = ["## Views", "", f"Views: {counts['PASS']} PASS, {counts['FAIL']} FAIL, {counts['NEW-VIEW']} NEW-VIEW", ""]
+    if not_compared:
+        lines += [f"Not compared with a golden ({len(not_compared)}): " + "; ".join(f"`{name}.png` ({why})" for name, why in not_compared.items()), ""]
     shown = [v for v in views if v["state"] in ("FAIL", "NEW-VIEW")]
     for v in shown:
         lines.append(f"- **{v['state']}** `{v['name']}`: {v.get('reason') or ''} ({_links(v['name'], v['state'], pending)})")

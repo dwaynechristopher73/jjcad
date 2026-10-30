@@ -242,6 +242,66 @@ def test_all_writes_its_table_when_the_run_is_interrupted_and_refuses_steps(scri
         scripts.driver.run_all("p2c1", False, ["--steps", "1"], countdown_first=False)
 
 
+# ---------------------------------------------------------------------------- the readings by name (finding 1)
+class FakeUia:
+    """UI Automation's answer as ``uia.Uia.all`` gives it, from a fixed list of controls."""
+
+    def __init__(self, uia, controls) -> None:
+        self.uia, self.list = uia, controls
+
+    def all(self, name, within=None):
+        return [c for c in self.list if self.uia.named(c.automation_id, name) and (within is None or self.uia.inside(c.automation_id, within))]
+
+    def wait(self, name, within=None, text=None, timeout=3.0):
+        found = [c for c in self.all(name, within) if not c.offscreen and (text is None or c.text == text)]
+        return found[0] if found else None
+
+
+def reading_run(scripts, controls):
+    uia = importlib.import_module("handson.uia")
+    run = scripts.driver.Run(types.SimpleNamespace(), [])
+    run._uia = FakeUia(uia, [uia.Control(t, n, a, r, v, None) for t, n, a, r, v in controls])
+    return run
+
+
+def test_the_readers_by_name_pick_the_control_the_probe_points_at_and_read_its_text(scripts):
+    main, dock = "QApplication.MainWindow", "QApplication.MainWindow.dock:command_dialogs"
+    run = reading_run(scripts, [
+        ("StatusBar", "Select a plane for the sketch", f"{main}.StatusBar", (8, 691, 1350, 21), ""),
+        ("Text", "Sketch1: Fully constrained", f"{main}.StatusBar.status:sketch", (1181, 694, 157, 16), ""),
+        ("Tab", "Solid", f"{main}.toolbar.toolbar_tabs", (95, 94, 1257, 28), ""),
+        ("TabItem", "Surface", f"{main}.toolbar.toolbar_tabs", (149, 94, 67, 28), ""),
+        ("TabItem", "Solid", f"{main}.toolbar.toolbar_tabs", (95, 94, 54, 28), ""),
+        ("Edit", "", f"{main}.canvas_host.value_box", (400, 300, 60, 20), "25"),
+        ("Edit", "", f"{main}.canvas_host.value_box", (400, 330, 60, 20), "90"),
+        ("Edit", "Distance 1", f"{dock}.dialog_body.pattern_rectangular_distance1", (1177, 324, 173, 22), "20"),
+        ("Text", "Save changes to Untitled?", "QApplication.unsaved_changes.qt_msgbox_label", (560, 330, 200, 20), ""),
+    ])  # fmt: skip
+    assert run.status_text(None, None) == "Select a plane for the sketch"  # the StatusBar's Name, not its label's
+    assert run.tab_names() == ["Solid", "Surface"]  # the TabItems left to right, not the bar
+    assert run.control_at("value_box", [405, 332, 40, 10]).text == "90" and run.control_at("value_box", [0, 0, 5, 5]) is None
+    assert run.control_text("pattern_rectangular_distance1", within="dock:command_dialogs") == "20"
+    assert run.box_message("unsaved_changes") == "Save changes to Untitled?" and run.box_message("over_constrained", timeout=0) == ""
+
+
+def test_a_region_shot_is_compared_with_its_golden_unless_no_golden_can_hold_it(scripts, tmp_path, monkeypatch):
+    """T3's first review, finding 12: a dialog's or the whole screen's shot goes through the hands-on comparison, the
+    whole screen with the band outside the work area masked; a native file dialog's is listed as not compared."""
+    from PIL import Image
+
+    pyautogui = sys.modules["pyautogui"]
+    monkeypatch.setattr(pyautogui, "screenshot", lambda region=None: Image.new("RGB", (region[2], region[3]) if region else (1366, 768)), raising=False)
+    run = scripts.driver.Run(types.SimpleNamespace(), [], tmp_path / "p2c9")
+    compared = []
+    monkeypatch.setattr(run, "compare_view", lambda name, image, origin, extra_masks=(): compared.append((name, image.size, origin, list(extra_masks))))
+    run.shot_region("step_01_prompt", (100, 200, 30, 20))
+    run.shot_region("step_02_screen")
+    run.shot_region("step_03_save_dialog", not_compared="a native file dialog")
+    assert [(n, size, origin) for n, size, origin, _m in compared] == [("step_01_prompt", (30, 20), (100, 200)), ("step_02_screen", (1366, 768), (0, 0))]
+    assert scripts.driver.NOT_COMPARED["p2c9"] == {"step_03_save_dialog": "a native file dialog"}
+    assert all((tmp_path / "p2c9" / f"step_0{n}_{s}.png").is_file() for n, s in ((1, "prompt"), (2, "screen"), (3, "save_dialog")))
+
+
 # ---------------------------------------------------------------------------- p2c5's finalized report (finding 6)
 def test_p2c5_s_finalized_report_shows_an_unread_view_that_matches_its_golden_as_pass_in_its_row(scripts):
     p2c5 = scripts.modules["p2c5"]

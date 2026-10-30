@@ -59,6 +59,7 @@ from PIL import Image
 from handson import report
 from handson.driver import (
     ACCENT,
+    NOT_COMPARED,
     OUT_ROOT,
     VIEWS,
     App,
@@ -67,7 +68,6 @@ from handson.driver import (
     check_input,
     crop,
     fraction_near,
-    ocr,
     ocr_best,
     region_diff,
     start_input,
@@ -75,7 +75,7 @@ from handson.driver import (
     text_matches,
     unguard_input,
 )
-from handson.p2c1 import _click_word, _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
+from handson.p2c1 import _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
 from handson.p2c2 import circle_coverage, is_accent, is_badge_grey, is_hover, lattice_fraction, tick_state
 from handson.p2c3 import answer_over_constrained, caps_lock_on
 from handson.p2c4 import (
@@ -106,6 +106,7 @@ REPO = Path(__file__).resolve().parents[2]
 USER_CRASHES = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "JJCAD" / "crashes"  # Dwayne's own app's reports (jjcad/core/logging_setup.py, app_data_dir)
 PREFERENCES = {"show_command_line": True}  # the command line strip shown, as on Dwayne's PC (jjcad/core/preferences.py)
 TITLE = "Phase 2 chunk 5 (p2c5)"
+NATIVE_FILE_DIALOG = "a native file dialog: its path holds the time and its list the folder's files, so no golden can hold it (S48)"
 TO_BE_READ = "(to be read)"
 ZOOM_FACTOR_PER_NOTCH = 1.15  # the canvas's zoom per wheel notch (jjcad/ui/viewer/scene.py, WHEEL_ZOOM_STEP)
 
@@ -420,14 +421,26 @@ class SketchRun(_P4Run):
             r.add_view(view)
         if add_shot:
             r.screenshots.append(path)
-        golden = VIEWS.get(self.out_dir.name, {}).get(name)  # the view against its hands-on golden (Run.shot, T3)
-        if golden is not None:
-            view.golden = golden["state"]
-            if golden["state"] == "NEW-VIEW":
-                r.note(f"NEW-VIEW: {golden['reason']} (its candidate in golden_pending/handson/{golden['name']})")
-            else:
-                r.check(golden["state"] == "PASS", "the view matches its hands-on golden" if golden["state"] == "PASS" else f"the view differs from its hands-on golden: {golden['reason']}")
+        self.golden_check(r, view, name)
         return view
+
+    def golden_check(self, r: Result, view: View, name: str) -> None:
+        """The view's comparison with its hands-on golden (Run.shot, T3) as a line on it: PASS an ok line, FAIL a FAIL
+        line, NEW-VIEW a note (S47); nothing while the view has no screenshot yet (``view_pending``)."""
+        golden = VIEWS.get(self.out_dir.name, {}).get(name)
+        if golden is None:
+            return
+        view.golden = golden["state"]
+        if golden["state"] == "NEW-VIEW":
+            r.note(f"NEW-VIEW: {golden['reason']} (its candidate in golden_pending/handson/{golden['name']})")
+        else:
+            r.check(golden["state"] == "PASS", "the view matches its hands-on golden" if golden["state"] == "PASS" else f"the view differs from its hands-on golden: {golden['reason']}")
+
+    def pending_golden(self, r: Result, name: str) -> None:
+        """A ``view_pending`` view's golden line, once its helper has taken the grab (the over-constraint dialog's)."""
+        view = next((v for v in getattr(r, "views", []) if v.file == f"{name}.png"), None)
+        if view is not None:
+            self.golden_check(r, view, name)
 
     def view(self, r: Result, name: str, expected: str, settle: float = 0.45) -> tuple[Image.Image, tuple[int, int]]:
         """A screenshot of the window, saved as ``name``.png, with the expected view beside it in the report; the
@@ -437,15 +450,13 @@ class SketchRun(_P4Run):
         self._add_view(r, name, path, expected)
         return image, origin
 
-    def view_screen(self, r: Result, name: str, expected: str, settle: float = 0.3) -> tuple[Image.Image, tuple[int, int]]:
-        """The whole screen (a native dialog, the crash dialog, a window off the screen)."""
+    def view_screen(self, r: Result, name: str, expected: str, settle: float = 0.3, not_compared: str = "") -> tuple[Image.Image, tuple[int, int]]:
+        """The whole screen (a native dialog, the crash dialog, a window off the screen), compared with its hands-on
+        golden like a window view (``Run.shot_region``: the taskbar's band masked), unless ``not_compared`` says why no
+        golden can hold it (a native file dialog), which the report's Views section then lists."""
         name = self.unique(name)
-        time.sleep(settle)
-        image = pyautogui.screenshot()
-        self.out_dir.mkdir(parents=True, exist_ok=True)
-        path = self.out_dir / f"{name}.png"
-        image.save(path)
-        self._add_view(r, name, str(path.relative_to(REPO)), expected)
+        image, _origin, path = self.shot_region(name, settle=settle, not_compared=not_compared)
+        self._add_view(r, name, path, expected)
         return image, (0, 0)
 
     def view_pending(self, r: Result, name: str, expected: str) -> str:
@@ -551,7 +562,7 @@ class SketchRun(_P4Run):
     def status_check(self, r: Result, shot, origin, expected: str, what: str, threshold: float = 0.6) -> tuple[bool, str]:
         reading = self.ocr_status(shot, origin, expected)
         ok = text_matches(reading, expected, threshold)
-        r.check(ok, f"{what} (status OCR '{reading[:110]}')")
+        r.check(ok, f"{what} (status bar '{reading[:110]}')")
         return ok, reading
 
     def status_note(self, r: Result, shot, origin, expected: str, what: str, threshold: float = 0.6) -> bool:
@@ -559,10 +570,10 @@ class SketchRun(_P4Run):
         reading = self.ocr_status(shot, origin, expected)
         ok = text_matches(reading, expected, threshold)
         if ok:
-            r.check(True, f"{what} (status OCR '{reading[:110]}')")
+            r.check(True, f"{what} (status bar '{reading[:110]}')")
         else:
-            r.note(f"status OCR '{reading[:110]}'")
-            r.human(f"{what}: the status bar shortens a long message at the window's width, so the OCR could not read that part; the whole text is the label's tooltip, see the screenshot")
+            r.note(f"status bar '{reading[:110]}'")
+            r.human(f"{what}: the status bar shortens a long message at the window's width, so the reading (the message as shown) does not hold that part; the whole text is the label's tooltip, see the screenshot")
         return ok
 
     def tool_lit(self, shot, origin, command_id: str) -> bool | None:
@@ -718,7 +729,8 @@ def append_field(run: SketchRun, r: Result, name: str, key: str, text: str) -> b
 
 
 def pick_combo(run: SketchRun, r: Result, name: str, key: str, downs: int, label: str, view_name: str | None = None, expected: str = "") -> bool:
-    """A dialog list: a real click opens it, the arrow keys move, Return picks (KB B17); the entry read back by OCR in a view."""
+    """A dialog list: a real click opens it, the arrow keys move, Return picks (KB B17); the entry read back through UI
+    Automation (``combo_reads``, chunk 6 item T3) with a view."""
     rect = widget_rect(run, r, name, key)
     if rect is None:
         return False
@@ -727,14 +739,10 @@ def pick_combo(run: SketchRun, r: Result, name: str, key: str, downs: int, label
     press("down", downs)
     press("enter")
     time.sleep(0.4)
-    rect = (run.widget(name, key) or {}).get("rect") or rect
     pretty = key.replace("_", " ")
     shot, origin = run.view(r, view_name or f"{run.prefix()}_{key}_{re.sub(r'[^a-z0-9]+', '_', label.lower())}",
                             expected or f"The {DIALOG_TITLES.get(name, name)}'s {pretty} list now reads {label}; the dialog still open.")
-    reading = ocr_best(crop(shot, origin, rect, pad=2), label, scales=(2, 3, 4), threshold=0.7)
-    ok = text_matches(reading, label, 0.7)
-    r.check(ok, f"the {pretty} list reads {label} (OCR '{reading}')")
-    return ok
+    return combo_reads(run, r, shot, origin, name, key, label)
 
 
 def dialog_control(run: SketchRun, name: str, key: str):
@@ -807,17 +815,24 @@ def selector_pressed(run: SketchRun, r: Result, shot, origin, name: str, active:
     return ok
 
 
+def row_labels(run: SketchRun, name: str) -> list[str]:
+    """The row labels of the modify dialog ``name`` on the screen, top to bottom, through UI Automation (chunk 6 item
+    T3): the form's unnamed Qt labels, ``QLabel`` at the end of their AutomationId."""
+    labels = sorted(run.controls_named("QLabel", within=name, kind="Text"), key=lambda c: c.rect[1])
+    return [c.name for c in labels if c.name]
+
+
 def dialog_drawn(run: SketchRun, r: Result, shot, origin, name: str, label: str) -> bool:
-    """The dialog still drawn in the Command panel: one of its row labels read off the screenshot."""
+    """The dialog still shown in the Command panel: one of its row labels found on the screen through UI Automation
+    (``row_labels``); the view is its golden's."""
     dialog = run.modify_dialog()
     title = DIALOG_TITLES.get(name, name)
     if not dialog or dialog.get("name") != name:
         r.check(False, f"the {title} is no longer open (the probe lists {dialog.get('name') if dialog else 'no dialog'})")
         return False
-    rect = (dialog.get("labels") or {}).get(label)
-    reading = ocr_best(crop(shot, origin, rect, pad=3), label, scales=(2, 3, 4), threshold=0.7) if rect else ""
-    ok = text_matches(reading, label, 0.7)
-    r.check(ok, f"the {title} is still drawn in the Command panel (its row label '{label}', OCR '{reading}')")
+    labels = row_labels(run, name)
+    ok = label in labels
+    r.check(ok, f"the {title} is still drawn in the Command panel (its row label '{label}' among its labels {labels})")
     return ok
 
 
@@ -826,11 +841,12 @@ def label_rect(run: SketchRun, name: str, label: str) -> list[int] | None:
     return ((dialog or {}).get("labels") or {}).get(label) if dialog and dialog.get("name") == name else None
 
 
-def dialog_gone(r: Result, shot, origin, rect: list[int] | None, label: str, title: str) -> bool:
-    """The dialog's row label no longer drawn where it was (the panel shows something else there now)."""
-    reading = ocr_best(crop(shot, origin, rect, pad=3), label, scales=(2, 3), threshold=0.8) if rect else ""
-    ok = rect is not None and not text_matches(reading, label, 0.8)
-    r.check(ok, f"the {title} is gone from the Command panel (OCR where its '{label}' row was: '{reading}')")
+def dialog_gone(run: SketchRun, r: Result, shot, origin, name: str, rect: list[int] | None, label: str, title: str) -> bool:
+    """The dialog's row label no longer on the screen (UI Automation finds no such label in the dialog, ``row_labels``);
+    ``rect``, the probe's place for it before, says it was shown then."""
+    labels = row_labels(run, name)
+    ok = rect is not None and label not in labels
+    r.check(ok, f"the {title} is gone from the Command panel (no '{label}' row label on the screen; its labels {labels})")
     return ok
 
 
@@ -930,6 +946,7 @@ def place_dimension(run: SketchRun, r: Result, pick_mm, place_mm, value: str | N
     run.click_at(place)
     if name and _find_dialog("Over-constrained dimension", timeout=1.5) is not None:
         answer_over_constrained(run, r, name, "Create")
+        run.pending_golden(r, name)
     box = run.wait_box("dimension:", timeout=3.0)
     if box is not None:
         if value:
@@ -1025,9 +1042,9 @@ def after_ok(run: SketchRun, r: Result, label: str, home: str = "canvas", undone
         r.check(run.app.read().get("command_search") is None and changed_pixels(crop(ref, ref_origin, canvas_rect), crop(shot, origin, canvas_rect)) <= 30,
                 "S opened no search box: the canvas is as after OK")
         if field_rect:
-            reading = ocr_short(crop(shot, origin, field_rect, pad=1), "s")
+            reading = run.control_text("command_line_input")
             typed_px = changed_pixels(crop(ref, ref_origin, field_rect), crop(shot, origin, field_rect))
-            r.check(short_match(reading, "s") or typed_px >= 40, f"the s landed in the strip's field (OCR '{reading}'; {typed_px} pixels changed there)")
+            r.check(short_match(reading, "s") or typed_px >= 40, f"the s landed in the strip's field ('{reading}'; {typed_px} pixels changed there)")
         else:
             r.check(False, "the command line strip is not on screen (the probe lists no field)")
         r.note(run.keyboard_note())
@@ -1090,9 +1107,9 @@ def step_0(run: SketchRun) -> None:
     mask = part_mask(crop(shot0, origin0, [cx, cy, cw - 230, ch - 70]))  # the canvas less the ViewCube's column and the navigation bar's strip
     r.check(int(mask.sum()) < 50, f"a new document: no body on the canvas ({int(mask.sum())} part-grey pixels outside the ViewCube and the navigation bar)")
     words = prompt_text(run, shot0, origin0, "Command:")
-    r.check(bool(run.strip()) and text_matches(words, "Command", 0.7), f"the command line strip is shown with its prompt (prompt OCR '{words}'; the probe's strip {run.strip().get('rect')})")
-    title = ocr(crop(shot0, origin0, [run.app.read()["window_frame"][0], run.app.read()["window_frame"][1], 400, 30]))
-    r.note(f"title bar OCR '{title}'")
+    r.check(bool(run.strip()) and text_matches(words, "Command", 0.7), f"the command line strip is shown with its prompt (prompt '{words}'; the probe's strip {run.strip().get('rect')})")
+    title = run.control_text("MainWindow")
+    r.note(f"title bar '{title}'")
     run.click_rect(run.button("sketch.create"))
     planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
     run.click_at(planes["XY"])
@@ -1113,7 +1130,7 @@ def step_0(run: SketchRun) -> None:
     box = ((run.palette() or {}).get("boxes") or {}).get("snap_grid")
     r.check(box is not None and tick_state(shot1, origin1, box) == "clear", f"Snap to grid is off: its palette box is drawn clear ({tick_state(shot1, origin1, box) if box else 'not on screen'})")
     label = run.label_text(shot1, origin1)
-    r.check(text_matches(label, "Sketch1", 0.7), f"a sketch is open (status label OCR '{label}')")
+    r.check(text_matches(label, "Sketch1", 0.7), f"a sketch is open (status label '{label}')")
     o = run.at(0, 0)
     axes = count_near(shot1, origin1, o, 3, lambda c: abs(c[0] - 104) <= 12 and abs(c[1] - 104) <= 12 and abs(c[2] - 104) <= 12)
     r.check(axes >= 10, f"the axes cross at the origin on screen ({axes} axis-grey pixels within 3 px of it)")
@@ -1399,8 +1416,8 @@ def step_5(run: SketchRun) -> None:
     dialog_in_view(run, r, "offset_dialog", ("curves", "distance", "direction", "flip"))
     combo_reads(run, r, shot0, origin0, "offset_dialog", "direction", "One Side")
     curves = run.widget("offset_dialog", "curves") or {}
-    reading = ocr_best(crop(shot0, origin0, curves["rect"], pad=2), "4 curves", scales=(2, 3, 4), threshold=0.6) if curves.get("rect") else ""
-    r.check(text_matches(reading, "4 curves", 0.6), f"Sketch curves reads the whole loop, 4 curves (OCR '{reading}'; the probe text '{curves.get('text')}')")
+    reading = run.control_text("offset_curves", within="dock:command_dialogs")
+    r.check(text_matches(reading, "4 curves", 0.6), f"Sketch curves reads the whole loop, 4 curves ('{reading}'; the probe text '{curves.get('text')}')")
     preview = [blue_near(shot0, origin0, run.at(x, y), 3, lambda c: max(c[:3]) >= 90 and not is_sketch_blue(c)) for x, y in ((2.5, -30.0),)]
     r.note(f"a preview under the cursor outside the rectangle (bright, not sketch blue, within 3 px: {preview}; a note)")
     grip = run.grips().get("distance")
@@ -1542,9 +1559,7 @@ def step_6(run: SketchRun) -> None:
         click_widget(run, r, "mirror_dialog", "line")
     shot0, origin0 = run.view(r, "step_06_dialog", "A dashed vertical construction line and two circles left of it, both in the selection colour. The Mirror dialog in the Command panel: Objects '2 selected', Mirror Line (its selector active: drawn pressed in the accent blue, decision 72; Objects not), OK and Cancel, in view.", settle=0.4)
     dialog_in_view(run, r, "mirror_dialog", ("objects", "line"))
-    objects = run.widget("mirror_dialog", "objects") or {}
-    reading = ocr_best(crop(shot0, origin0, objects["rect"], pad=2), "2 selected", scales=(2, 3, 4), threshold=0.6) if objects.get("rect") else ""
-    r.check(text_matches(reading, "2 selected", 0.6), f"Objects reads 2 selected (OCR '{reading}')")
+    selector_reads(run, r, shot0, origin0, "mirror_dialog", "objects", "2 selected", "Objects")
     selector_pressed(run, r, shot0, origin0, "mirror_dialog", "line", ("objects",), "the Mirror Line selector")
     run.click_mm(2.5, -20.0)  # the mirror line
     time.sleep(0.4)
@@ -1623,9 +1638,8 @@ def step_7(run: SketchRun) -> None:
     shot0, origin0 = run.view(r, "step_07_dialog", "A circle. The Rectangular Pattern dialog in the Command panel with its defaults (U60): Objects, Direction 1 'X axis', Distance Type 'Extent', Quantity 1 '3', Distance 1 '10 mm', Direction Type 1, Direction 2 'Y axis', Quantity 2 '3', Distance 2 '10 mm', Direction Type 2, OK and Cancel; every row in view with no scroll bar (decision 43; the Sketch Palette shrunk to its title bar while the dialog needs the room, U71).", settle=0.4)
     dialog_in_view(run, r, name, ("objects", "distance_type", "quantity1", "distance1", "quantity2", "distance2"))
     for key, expected in (("quantity1", "3"), ("distance1", "10"), ("quantity2", "3"), ("distance2", "10")):
-        rect = (run.widget(name, key) or {}).get("rect")
-        reading = ocr_short(crop(shot0, origin0, rect, pad=1), expected) if rect else ""
-        r.check(short_match(reading, expected), f"the dialog opens with {key.replace('quantity', 'Quantity ').replace('distance', 'Distance ')} {expected} (U60; OCR '{reading}')")
+        reading = widget_text(run, shot0, origin0, name, key, expected)
+        r.check(short_match(reading, expected), f"the dialog opens with {key.replace('quantity', 'Quantity ').replace('distance', 'Distance ')} {expected} (U60; '{reading}')")
     combo_reads(run, r, shot0, origin0, name, "distance_type", "Extent")
     run.click_mm(seed[0] + radius, seed[1])  # the circle: the Objects selector is active first
     time.sleep(0.3)
@@ -1677,9 +1691,8 @@ def step_7(run: SketchRun) -> None:
     time.sleep(0.6)
     shot3, origin3 = run.view(r, "step_07_edit_dialog", "The badge double-clicked: the Rectangular Pattern dialog reopens with the pattern's values (U38): Quantity 1 '3', Distance 1 '20 mm', Quantity 2 '2', Distance 2 '15 mm'; a check box at each copy.", settle=0.4)
     for key, expected in (("quantity1", "3"), ("distance1", "20"), ("quantity2", "2"), ("distance2", "15")):
-        rect = (run.widget(name, key) or {}).get("rect")
-        reading = ocr_short(crop(shot3, origin3, rect, pad=1), expected) if rect else ""
-        r.check(short_match(reading, expected), f"the reopened dialog shows {key.replace('quantity', 'Quantity ').replace('distance', 'Distance ')} {expected} (U38; OCR '{reading}')")
+        reading = widget_text(run, shot3, origin3, name, key, expected)
+        r.check(short_match(reading, expected), f"the reopened dialog shows {key.replace('quantity', 'Quantity ').replace('distance', 'Distance ')} {expected} (U38; '{reading}')")
     checks = run.pattern_checks()
     far_box = (checks.get("2/1") or {}).get("rect")
     if far_box is None:
@@ -1741,6 +1754,7 @@ def step_7(run: SketchRun) -> None:
     if _find_dialog("Over-constrained dimension", timeout=3.0) is not None:
         warning = run.view_pending(r, "step_07_warning", "The over-constraint dialog (a separate window, grabbed alone): it asks in plain English whether the dimension 'would over-constrain the sketch' and offers a driven (reference) dimension instead, with Create driven and Cancel: the general warning (decision 74: as Fusion's, it does not name the pattern).")
         answered = answer_over_constrained(run, r, warning, "Create")
+        run.pending_golden(r, warning)
     else:
         run.view(r, "step_07_no_warning", "(the over-constraint warning was expected here, U55, and is not on the screen)", settle=0.2)
         r.note("no over-constraint warning appeared within 3 s of the dimension's placing click")
@@ -1764,7 +1778,7 @@ def step_7(run: SketchRun) -> None:
             r.check(run.text_drawn(shot9, origin9, rect), "the copy's dimension's glyphs are drawn")
             r.human(f"the copy's dimension should read in parentheses (driven, U55): the OCR could not make out the brackets of the 12 px label (got '{reading}'); the app draws '{label}', see the screenshot")
         r.check(answered, "the general over-constraint warning appeared for the copy and was answered Create driven (U55; decision 74: as Fusion's, it does not name the pattern)")
-        r.note(f"status OCR '{run.ocr_status(shot9, origin9)[:110]}' (a note: decision 74 keeps the general warning, so no reason naming the pattern is expected here)")
+        r.note(f"status bar '{run.ocr_status(shot9, origin9)[:110]}' (a note: decision 74 keeps the general warning, so no reason naming the pattern is expected here)")
     else:
         r.check(False, "no dimension was made on the copy")
     confirm_rows(run.results, 7)
@@ -1786,9 +1800,8 @@ def step_8(run: SketchRun) -> None:
     shot0, origin0 = run.view(r, "step_08_dialog", "A circle right of the origin. The Circular Pattern dialog with its defaults (U60): Objects, Center Point 'Select', Angular Spacing 'Full', Quantity '3', no Total Angle row; OK and Cancel in view.", settle=0.4)
     dialog_in_view(run, r, name, ("objects", "center", "spacing", "quantity"))
     combo_reads(run, r, shot0, origin0, name, "spacing", "Full")
-    rect = (run.widget(name, "quantity") or {}).get("rect")
-    reading = ocr_short(crop(shot0, origin0, rect, pad=1), "3") if rect else ""
-    r.check(short_match(reading, "3"), f"the dialog opens with Quantity 3 (U60; OCR '{reading}')")
+    reading = widget_text(run, shot0, origin0, name, "quantity", "3")
+    r.check(short_match(reading, "3"), f"the dialog opens with Quantity 3 (U60; '{reading}')")
     angle = run.widget(name, "angle")
     r.check(angle is None or angle.get("rect") is None, f"no Total Angle row while Angular Spacing is Full (U60; the probe lists its field as {'absent' if angle is None else 'out of view'})")
     run.click_mm(centre0[0] + radius, centre0[1])  # the circle: Objects first
@@ -1806,9 +1819,8 @@ def step_8(run: SketchRun) -> None:
     run.click_at((origin_pt[0] + 2, origin_pt[1] + 1))
     time.sleep(0.4)
     shot2, origin2 = run.view(r, "step_08_centre_picked", "The origin clicked: the Center Point selector reads 'The sketch origin'; a preview of three circles round it.", settle=0.4)
-    centre_widget = run.widget(name, "center") or {}
-    reading = ocr_best(crop(shot2, origin2, centre_widget["rect"], pad=2), "The sketch origin", scales=(2, 3), threshold=0.6) if centre_widget.get("rect") else ""
-    r.check(text_matches(reading, "sketch origin", 0.6), f"the Center Point selector reads The sketch origin (OCR '{reading}')")
+    reading = widget_text(run, shot2, origin2, name, "center", "The sketch origin")
+    r.check(text_matches(reading, "sketch origin", 0.6), f"the Center Point selector reads The sketch origin ('{reading}')")
     type_field(run, r, name, "quantity", "6")
     time.sleep(0.4)
     if not ok_dialog(run, r, name):
@@ -1849,30 +1861,22 @@ def step_9(run: SketchRun) -> None:
     restore_window(run, r, "step 9, the Scale dialog open")
     shot0, origin0 = run.view(r, "step_09_dialog", "A 20 x 20 square. The Scale dialog in the Command panel: rows Entities, Point and Scale Factor (reading 1), OK and Cancel, in view (U21).", settle=0.4)
     dialog_in_view(run, r, name, ("entities", "point", "factor"))
-    labels = (run.modify_dialog() or {}).get("labels") or {}
-    readings = {}
-    for label in ("Entities", "Point", "Scale Factor"):
-        rect = labels.get(label)
-        readings[label] = ocr_best(crop(shot0, origin0, rect, pad=3), label, scales=(2, 3, 4), threshold=0.7) if rect else ""
-    r.check(all(text_matches(readings[k], k, 0.7) for k in readings), f"the dialog's rows read Entities, Point, Scale Factor (U21; OCR {readings})")
-    factor = (run.widget(name, "factor") or {}).get("rect")
-    reading = ocr_short(crop(shot0, origin0, factor, pad=1), "1") if factor else ""
-    r.check(short_match(reading, "1"), f"Scale Factor starts at 1 (OCR '{reading}')")
+    labels = row_labels(run, name)
+    r.check(all(k in labels for k in ("Entities", "Point", "Scale Factor")), f"the dialog's rows read Entities, Point, Scale Factor (U21; its row labels {labels})")
+    reading = widget_text(run, shot0, origin0, name, "factor", "1")
+    r.check(short_match(reading, "1"), f"Scale Factor starts at 1 ('{reading}')")
     for m in side_mids(corner[0], corner[1], side, side):
         run.click_mm(*m)
     time.sleep(0.3)
     shot1, origin1 = run.view(r, "step_09_entities", "The four sides clicked: Entities reads '4 selected', the sides in the selection colour.", settle=0.3)
-    entities = run.widget(name, "entities") or {}
-    reading = ocr_best(crop(shot1, origin1, entities["rect"], pad=2), "4 selected", scales=(2, 3, 4), threshold=0.6) if entities.get("rect") else ""
-    r.check(text_matches(reading, "4 selected", 0.6), f"Entities reads 4 selected (OCR '{reading}')")
+    selector_reads(run, r, shot1, origin1, name, "entities", "4 selected", "Entities")
     if not click_widget(run, r, name, "point"):
         return
     run.click_mm(*corner)
     time.sleep(0.4)
     shot2, origin2 = run.view(r, "step_09_point", "The Point selector clicked, then the bottom left corner: the Point selector names that corner ('This line's start' or 'This line's end').", settle=0.4)
-    point = run.widget(name, "point") or {}
-    reading = ocr_best(crop(shot2, origin2, point["rect"], pad=2), "This line's", scales=(2, 3), threshold=0.6) if point.get("rect") else ""
-    r.check(text_matches(reading, "This line", 0.6), f"the Point selector names the corner (OCR '{reading}')")
+    reading = widget_text(run, shot2, origin2, name, "point", "This line's")
+    r.check(text_matches(reading, "This line", 0.6), f"the Point selector names the corner ('{reading}')")
     type_field(run, r, name, "factor", "2")
     time.sleep(0.5)
     shot3, origin3 = run.view(r, "step_09_preview", "Factor 2 typed: a preview of the square twice the size from that corner, an amber grip on the preview's far corner.", settle=0.4)
@@ -1977,13 +1981,12 @@ def step_10(run: SketchRun) -> None:
         time.sleep(0.03)
     time.sleep(0.2)
     shot3, origin3 = run.view(r, "step_10_ring_drag", "Mid-drag on the ring (the button still down): the preview turned about 30 degrees and the Angle field following it, about 30.", settle=0.3)
+    reading = widget_text(run, shot3, origin3, name, "angle", "30")  # mid-drag, the button still down, as in the view
     pyautogui.mouseUp()
     time.sleep(0.4)
-    angle_rect = (run.widget(name, "angle") or {}).get("rect")
-    reading = ocr_short(crop(shot3, origin3, angle_rect, pad=1), "30") if angle_rect else ""
     number = re.search(r"-?\d+(?:\.\d+)?", reading.replace("O", "0").replace("o", "0"))
     turned = float(number.group()) if number else None
-    r.check(turned is not None and 25.0 <= turned <= 35.0, f"the Angle field follows the ring, about 30 degrees (OCR '{reading}')")
+    r.check(turned is not None and 25.0 <= turned <= 35.0, f"the Angle field follows the ring, about 30 degrees ('{reading}')")
     if not ok_dialog(run, r, name):
         run.fail(r, "ok_did_not_close", "OK did not close the dialog")
         return
@@ -2096,11 +2099,10 @@ def step_10(run: SketchRun) -> None:
     run.drag(start, (start[0] + 100, start[1]), steps=6)
     time.sleep(0.5)
     shot9, origin9 = run.view(r, "step_10_arrow_dragged", "Dwayne's unchecked step, Create Copy by dragging the X arrow 100 px right: a preview copy to the right of the rectangle, the X Distance field following (about 30 mm), the original still in place.", settle=0.4)
-    dx_rect = (run.widget(name, "dx") or {}).get("rect")
     expected_dx = 100 / run.px_per_mm()
-    reading = ocr_short(crop(shot9, origin9, dx_rect, pad=1), f"{expected_dx:.0f}") if dx_rect else ""
+    reading = widget_text(run, shot9, origin9, name, "dx", f"{expected_dx:.0f}")
     number = re.search(r"\d+(?:\.\d+)?", reading.replace("O", "0").replace("o", "0"))
-    r.check(number is not None and abs(float(number.group()) - expected_dx) <= max(3.0, 0.15 * expected_dx), f"the X Distance field follows the drag (OCR '{reading}'; about {expected_dx:.0f} mm for 100 px)")
+    r.check(number is not None and abs(float(number.group()) - expected_dx) <= max(3.0, 0.15 * expected_dx), f"the X Distance field follows the drag ('{reading}'; about {expected_dx:.0f} mm for 100 px)")
     if not ok_dialog(run, r, name):
         run.fail(r, "ok_did_not_close_4", "OK did not close the dialog")
         return
@@ -2249,7 +2251,7 @@ def save_as(run: SketchRun, r: Result, target: Path, tag: str) -> bool:
     time.sleep(0.5)
     pyautogui.typewrite(str(target), interval=0.01)
     time.sleep(0.3)
-    run.view_screen(r, f"{run.prefix()}_{tag}_save_dialog", f"The 'Save project as' dialog over the app with the path {target} typed in its file name field (the whole screen).")
+    run.view_screen(r, f"{run.prefix()}_{tag}_save_dialog", f"The 'Save project as' dialog over the app with the path {target} typed in its file name field (the whole screen).", not_compared=NATIVE_FILE_DIALOG)
     r.note(f"the path typed: {target}")
     pyautogui.press("enter")
     deadline = time.time() + 10
@@ -2290,7 +2292,7 @@ def new_then_open(run: SketchRun, r: Result, target: Path, tag: str) -> bool:
     time.sleep(0.5)
     pyautogui.typewrite(str(target), interval=0.01)
     time.sleep(0.3)
-    run.view_screen(r, f"{run.prefix()}_{tag}_open_dialog", f"The Open dialog over the app with the path {target} typed in its file name field (the whole screen).")
+    run.view_screen(r, f"{run.prefix()}_{tag}_open_dialog", f"The Open dialog over the app with the path {target} typed in its file name field (the whole screen).", not_compared=NATIVE_FILE_DIALOG)
     pyautogui.press("enter")
     run.app.wait_for("browser_sketches", True, timeout=10.0)
     time.sleep(1.0)
@@ -2301,8 +2303,8 @@ def new_then_open(run: SketchRun, r: Result, target: Path, tag: str) -> bool:
     if not row:
         r.check(False, f"no Sketch1 in the Browser after opening ({list(rows)})")
         return False
-    reading = ocr_best(crop(shot, origin, row, pad=2), "Sketch1", scales=(2, 3), threshold=0.7)
-    r.check(text_matches(reading, "Sketch1", 0.7), f"the Browser lists Sketch1 (OCR '{reading}')")
+    browser = [c.name for c in run.controls_named("browser_tree", kind="TreeItem")]
+    r.check("Sketch1" in browser, f"the Browser lists Sketch1 (its rows: {browser})")
     pyautogui.moveTo(row[0] + row[2] // 2, row[1] + row[3] // 2, duration=0.2)
     pyautogui.click(clicks=2, interval=0.12)
     run.wait_sketch(True)
@@ -2327,10 +2329,8 @@ def step_12(run: SketchRun) -> None:
         return
     shot1, origin1 = run.view(r, "step_12_finished", "Finish Sketch: the Finish Sketch button and the Sketch tab gone, the Solid tab back; the sketch drawn as a finished sketch.", settle=0.6)
     accent = fraction_near(crop(shot1, origin1, finish).convert("RGB"), ACCENT, 30)
-    tabs = run.toolbar().get("tabs") or {}
-    solid = tabs.get("Solid")
-    reading = ocr_best(crop(shot1, origin1, solid, pad=2), "Solid", scales=(2, 3)) if solid else ""
-    r.check(accent < 0.15 and text_matches(reading, "Solid", 0.7), f"Finish Sketch: the button is gone and the Solid tab is back (accent fraction {accent:.2f} where it was; tab OCR '{reading}')")
+    tabs = run.tab_names()
+    r.check(accent < 0.15 and "Solid" in tabs, f"Finish Sketch: the button is gone and the Solid tab is back (accent fraction {accent:.2f} where it was; its tabs: {tabs})")
     target = Path(tempfile.gettempdir()) / f"jjcad_handson_p2c5_{int(time.time())}.jjcad"
     if not save_as(run, r, target, "file"):
         return
@@ -2413,7 +2413,7 @@ def rough_undo_delete_esc(run: SketchRun, r: Result, name: str, key: str, what: 
     time.sleep(0.7)
     run.park()
     shot, origin = run.view(r, f"{run.prefix()}_esc", esc_view)
-    dialog_gone(r, shot, origin, where, what, title)
+    dialog_gone(run, r, shot, origin, name, where, what, title)
 
 
 def half_typed(run: SketchRun, r: Result, name: str, key: str, field_label: str, row_label: str, typed_msgs: tuple[str, str], restore: str, after_restore: str,
@@ -2680,7 +2680,7 @@ def origin_pick(run: SketchRun, r: Result, name: str, view_name: str) -> bool:
     shot, origin = run.view(r, view_name, "The Center Point selector drawn pressed in the accent blue (decision 72; Objects not) and the sketch origin clicked: Center Point reads 'The sketch origin'; each selected circle previewed with its two copies round the origin, one check box per instance (two: Full, 3), each beside the first selected circle's copy, not one per copied circle.")
     reading = widget_text(run, shot, origin, name, "center", "The sketch origin")
     ok = text_matches(reading, "sketch origin", 0.6)
-    r.check(ok, f"Center Point reads The sketch origin (OCR '{reading}')")
+    r.check(ok, f"Center Point reads The sketch origin ('{reading}')")
     selector_pressed(run, r, shot, origin, name, "center", ("objects",), "the Center Point selector")
     return ok
 
@@ -2760,10 +2760,9 @@ def strip_command(run: SketchRun, r: Result, alias: str, view_name: str, expecte
     typed(alias)
     time.sleep(0.3)
     shot, origin = run.view(r, view_name, expected, settle=0.2)
-    field_rect = run.strip().get("field")
-    reading = ocr_short(crop(shot, origin, field_rect, pad=1), alias) if field_rect else ""
+    reading = run.control_text("command_line_input")
     ok = short_match(reading, alias) and run.app.read().get("command_search") is None
-    r.check(ok, f"'{alias}' typed in the strip's field and no search box open (OCR '{reading}')")
+    r.check(ok, f"'{alias}' typed in the strip's field and no search box open ('{reading}')")
     r.note(run.keyboard_note())
     if not ok and run.app.read().get("command_search") is not None:  # the keys went to the canvas: S opened the box
         press("esc")
@@ -2938,11 +2937,13 @@ def new_sketch(run: SketchRun, r: Result, tag: str) -> bool:
     pyautogui.hotkey("ctrl", "n")
     time.sleep(1.0)
     if _find_dialog("Unsaved changes", timeout=1.0) is not None:
-        image, origin = run.view_screen(r, f"{run.prefix()}_{tag}_unsaved_prompt", "An unsaved-changes prompt after Ctrl+N (expected only when the document before had changes: after step 12's reopen it had none; after step 0 alone, its new sketch); the script answers Don't Save.")
+        run.view_screen(r, f"{run.prefix()}_{tag}_unsaved_prompt", "An unsaved-changes prompt after Ctrl+N (expected only when the document before had changes: after step 12's reopen it had none; after step 0 alone, its new sketch); the script answers Don't Save.")
         r.note("an unsaved-changes prompt appeared after Ctrl+N; answered Don't Save (a note: the session judges whether the document before had changes)")
-        if not _click_word(image, origin, "Don't"):
+        dont = run.control("unsaved_changes_dont_save", within="unsaved_changes")
+        if dont is None:  # UI Automation found no Don't Save button
             press("esc")
             return False
+        run.click_control(dont)
         time.sleep(1.0)
     create = run.button("sketch.create")
     if not create:
@@ -3028,7 +3029,7 @@ def step_19(run: SketchRun) -> None:
     r.check(dof_after is not None and dof_after == dof_before, f"the copy adds no freedom ('{text_before}' then '{text_after}')")
     run.status_check(r, shot, origin, MSG_MIRRORED_ONE.format(what="line"), "the status bar reads the mirror", 0.6)
     status = run.ocr_status(shot, origin)
-    r.check(not text_matches(status, MSG_CANNOT_SOLVE, 0.8), f"no 'cannot be solved' in the status bar (OCR '{status[:90]}')")
+    r.check(not text_matches(status, MSG_CANNOT_SOLVE, 0.8), f"no 'cannot be solved' in the status bar ('{status[:90]}')")
     copy_id = next((eid for eid in run.entity_ids("line") if eid != original and lines_between(run, run.at(*shared), run.at(*image_end), 6.0) == eid), None)
     joints = [cid for cid, refs in run.constraints().items() if original and copy_id and f"{original}.start" in refs and f"{copy_id}.start" in refs]
     r.note(f"the original {original}, its copy {copy_id}; constraints naming both starts (probe, a note; U58 expects none): {joints}")
@@ -3040,7 +3041,7 @@ def step_19(run: SketchRun) -> None:
         drawn_ok = cov >= 0.85 if want_copy else cov <= 0.15
         want_dof = dof_after if want_copy else dof_before
         ok = drawn_ok and dof is not None and dof == want_dof and not text_matches(status_now, MSG_CANNOT_SOLVE, 0.8)
-        return ok, f"the copy {'drawn' if want_copy else 'gone'} ({cov:.2f}), the DOF label '{text}' ({want_dof} expected), no 'cannot be solved' (status OCR '{status_now[:80]}')"
+        return ok, f"the copy {'drawn' if want_copy else 'gone'} ({cov:.2f}), the DOF label '{text}' ({want_dof} expected), no 'cannot be solved' (status bar '{status_now[:80]}')"
 
     after_ok(run, r, "step_19_mirror", "strip",
              undone="A click on the empty canvas, then Ctrl+Z: the copy gone, the original and the dashed line stay; the DOF label as before the Mirror; no 'cannot be solved' message (fault 4: the sketch solves after the undo).",
@@ -3061,7 +3062,7 @@ def step_19(run: SketchRun) -> None:
     dof_reload, text_reload = run.dof(shot, origin)
     r.check(dof_reload is not None and dof_reload == dof_after, f"the DOF label after the reload as after the Mirror ('{text_after}' then '{text_reload}')")
     status = run.ocr_status(shot, origin)
-    r.check(not text_matches(status, MSG_CANNOT_SOLVE, 0.8), f"no 'cannot be solved' in the status bar after the reload (OCR '{status[:90]}')")
+    r.check(not text_matches(status, MSG_CANNOT_SOLVE, 0.8), f"no 'cannot be solved' in the status bar after the reload ('{status[:90]}')")
     p = run.at(*shared)
     ring = blue_near(shot, origin, (p[0], p[1] - 4), 1)
     r.check(ring, f"after the reload the shared start keeps its free-end ring (sketch blue 4 px above it: {ring}; at {p} on screen, the file's own zoom; U58)")
@@ -3167,7 +3168,8 @@ def results_data(results: list[Result], notes: list[str]) -> dict:
             if steps:
                 steps[-1]["confirm"].append(row)
     goldens = list(VIEWS.get(OUT_DIR.name, {}).values())  # every view against its hands-on golden (T3)
-    return {"title": TITLE, "run_at": time.strftime("%Y-%m-%d %H:%M"), "notes": list(notes), "steps": steps, "views": views, "goldens": goldens}
+    not_compared = dict(NOT_COMPARED.get(OUT_DIR.name, {}))  # the views no golden can hold, listed with their reasons
+    return {"title": TITLE, "run_at": time.strftime("%Y-%m-%d %H:%M"), "notes": list(notes), "steps": steps, "views": views, "goldens": goldens, "not_compared": not_compared}
 
 
 def _cell(text: str) -> str:
@@ -3286,7 +3288,7 @@ def render(data: dict, seen: dict | None) -> str:
     else:
         first_counts = {k: sum(1 for s in data["steps"] if s["first_pass"] == k) for k in ("PASS", "FAIL", "NEEDS-HUMAN")}
         lines.append(f"The script's first pass: {first_counts['PASS']} PASS, {first_counts['FAIL']} FAIL, {first_counts['NEEDS-HUMAN']} NEEDS-HUMAN steps; Confirm rows: {confirm_count} NEEDS-HUMAN. {len(views)} screenshots {TO_BE_READ}.")
-    lines += ["", *report.views_section(data.get("goldens", []))]  # only the FAIL and NEW-VIEW images (D4)
+    lines += ["", *report.views_section(data.get("goldens", []), not_compared=data.get("not_compared", {}))]  # only the FAIL and NEW-VIEW images (D4)
     return "\n".join(lines) + "\n"
 
 

@@ -83,23 +83,27 @@ OVER_CONSTRAINED_TITLE = "Over-constrained dimension"
 
 
 def answer_over_constrained(run: SketchRun, r: Result, name: str, button: str = "Create") -> bool:
-    """The over-constraint dialog (reference 9.3, Dwayne's finding 1): wait for it,
-    read its text by OCR, click the named button for real, see it close."""
+    """The over-constraint dialog (reference 9.3, Dwayne's finding 1): wait for it, read its question and its
+    buttons through UI Automation (chunk 6 item T3), click the named button for real, see it close; its grab is
+    compared with its hands-on golden (``Run.shot_region``)."""
     dialog = _find_dialog(OVER_CONSTRAINED_TITLE, timeout=5.0)
     if dialog is None:
         r.check(False, "the over-constraint dialog did not appear")
         return False
-    time.sleep(0.4)
     region = (dialog.left, dialog.top, dialog.width, dialog.height)
-    dshot = pyautogui.screenshot(region=region)
-    dpath = run.out_dir / f"{name}.png"
-    dshot.save(dpath)
-    r.screenshots.append(str(dpath.relative_to(run.out_dir.parents[1])))
-    text = ocr(dshot, 2)
-    r.check(text_matches(text, OVERCONSTRAIN_WORDS, 0.6) and text_matches(text, "driven (reference) dimension instead", 0.6), f"the dialog asks in plain English (OCR '{text[:120]}')")
-    r.check(text_matches(text, "Create driven", 0.7) and text_matches(text, "Cancel", 0.7), "the buttons read Create driven and Cancel (OCR)")
-    clicked = click_lowest_word(dshot, (dialog.left, dialog.top), button)
-    r.check(clicked, f"clicked {button} (found by OCR)")
+    _dshot, _dorigin, dpath = run.shot_region(name, region, settle=0.4)
+    r.screenshots.append(dpath)
+    text = run.box_message("over_constrained")
+    r.check(text_matches(text, OVERCONSTRAIN_WORDS, 0.6) and text_matches(text, "driven (reference) dimension instead", 0.6), f"the dialog asks in plain English ('{text[:120]}')")
+    create = run.control("over_constrained_create_driven", within="over_constrained")
+    cancel = run.control("over_constrained_cancel", within="over_constrained")
+    create_name, cancel_name = (create.name if create is not None else ""), (cancel.name if cancel is not None else "")
+    r.check(text_matches(create_name, "Create driven", 0.7) and text_matches(cancel_name, "Cancel", 0.7), f"the buttons read Create driven and Cancel ('{create_name}', '{cancel_name}')")
+    target = cancel if button == "Cancel" else create
+    if target is not None:
+        run.click_control(target)
+    clicked = target is not None
+    r.check(clicked, f"clicked {button} (found through UI Automation)")
     time.sleep(0.6)
     r.check(_find_dialog(OVER_CONSTRAINED_TITLE, timeout=1.0) is None, "the dialog closed")
     return clicked
@@ -237,17 +241,18 @@ class SketchRun(_SketchRun):
             time.sleep(0.3)
         return None
 
+    def cell_text(self, rect) -> str:
+        """The Parameters table's cell over the probe's ``rect`` through UI Automation (chunk 6 item T3: every cell of
+        ``parameters_tree`` is a TreeItem named by its text); "" when none lies there."""
+        cell = self.control_at("parameters_tree", rect, kind="TreeItem")
+        return cell.name if cell is not None else ""
+
     def box_text(self, shot: Image.Image, origin, box: dict, expected: str) -> str:
-        """OCR of a value box: light text on the dark field, or white on the selection highlight; a text-only copy reads best."""
-        image = crop(shot, origin, box["rect"], pad=4)
-        readings: list[str] = []
-        for candidate in (text_only(image, 185), text_only(image, 215), image):
-            for scale in (3, 4, 5):
-                text = ocr(candidate, scale)
-                if expected and text_matches(text, expected, 0.6):
-                    return text
-                readings.append(text)
-        return max(readings, key=len) if readings else ""
+        """A value box's text through UI Automation (chunk 6 item T3: a field's value is read as Windows reports it, not
+        by OCR): the ``value_box`` field over the probe's rectangle; ``shot``, ``origin`` and ``expected`` stay for the
+        callers, whose views the hands-on goldens check."""
+        field = self.control_at("value_box", box["rect"], kind="Edit")
+        return field.text if field is not None else ""
 
     def button_highlighted(self, shot: Image.Image, origin, command_id: str) -> bool:
         rect = self.button(command_id)
@@ -414,7 +419,7 @@ def step_1(run: SketchRun) -> None:
     field = crop(shot, origin, box["rect"]).convert("RGB")
     r.check(fraction_near(field, ACCENT, 40) > 0.04, "the selected value is highlighted in the box (selection-colour pixels)")
     reading = run.box_text(shot, origin, box, box["text"])
-    r.check(text_matches(reading, box["text"], 0.6), f"the box on screen reads the measured width (OCR '{reading}', probe text '{box['text']}')")
+    r.check(text_matches(reading, box["text"], 0.6), f"the box on screen reads the measured width (UI Automation '{reading}', probe text '{box['text']}')")
     r.check(fraction_near(field, CANVAS_BG, 10) < 0.5, "the box is drawn over the canvas (not the canvas background)")
     if dims:
         did0 = next(iter(dims))
@@ -494,8 +499,8 @@ def step_3(run: SketchRun) -> None:
     shot1, origin1, path1 = run.shot("step_03_letters", settle=0.5)
     r.screenshots.append(path1)
     reading = run.box_text(shot1, origin1, box2 or box, "sldx")
-    r.check(box2 is not None and box2["text"] == "sldx", f"the letters went into the box (probe text '{(box2 or {}).get('text')}', OCR '{reading}')")
-    r.check(text_matches(reading, "sldx", 0.5), f"the box on screen shows the letters (OCR '{reading}')")
+    r.check(box2 is not None and box2["text"] == "sldx", f"the letters went into the box (probe text '{(box2 or {}).get('text')}', UI Automation '{reading}')")
+    r.check(text_matches(reading, "sldx", 0.5), f"the box on screen shows the letters ('{reading}')")
     r.check(run.app.read().get("command_search") is None, "no command search opened")
     r.check((run.sketch() or {}).get("tool") in (None, ""), "no tool started")
     after = run.toolbar_crop(shot1, origin1)
@@ -526,8 +531,9 @@ def step_4(run: SketchRun) -> None:
     if panel is None:
         r.check(False, "the Change Parameters dock did not appear")
         return
-    header = ocr(crop(shot0, origin0, panel["rect"]), 2)
-    r.check(text_matches(header, "Automatic Compute", 0.7) and text_matches(header, "User Parameters", 0.7), f"the table is on screen (OCR '{header[:80]}')")
+    auto = run.control_text("parameters_auto")
+    groups = [c.name for c in run.controls_named("parameters_tree", kind="TreeItem") if c.name]
+    r.check(text_matches(auto, "Automatic Compute", 0.7) and "User Parameters" in groups, f"the table is on screen (its check box '{auto}', its rows {groups[:8]})")
     r.check((run.sketch() or {}) != {}, "the sketch stays open while the table is shown (modeless)")
     run.click_rect(panel["add"])
     time.sleep(0.4)
@@ -543,10 +549,10 @@ def step_4(run: SketchRun) -> None:
     if not row or not row.get("value"):
         r.check(False, f"no width row wholly on screen in the table ({list(((run.parameters() or {}).get('rows') or {}))})")
     else:
-        reading = ocr_best(crop(shot1, origin1, row["value"], pad=3), "50.8 mm", scales=(3, 4), threshold=0.6)
-        r.check(text_matches(reading, "50.8", 0.6), f"the Value cell reads 50.8 mm (OCR '{reading}')")
-        expr = ocr_best(crop(shot1, origin1, row["expression"], pad=3), "2 in", scales=(3, 4), threshold=0.6)
-        r.note(f"expression cell OCR '{expr}'")
+        reading = run.cell_text(row["value"])
+        r.check(text_matches(reading, "50.8", 0.6), f"the Value cell reads 50.8 mm ('{reading}')")
+        expr = run.cell_text(row["expression"])
+        r.note(f"expression cell '{expr}'")
     did, rect = "d1", run.dimensions().get("d1")
     if rect is None:
         r.check(False, "no d1 text rectangle to edit")
@@ -574,8 +580,8 @@ def step_4(run: SketchRun) -> None:
     shot3, origin3, path3 = run.shot("step_04_model_row", settle=0.6)
     r.screenshots.append(path3)
     if row and row.get("expression"):
-        reading = ocr_best(crop(shot3, origin3, row["expression"], pad=3), "width / 2", scales=(3, 4), threshold=0.6)
-        r.check(text_matches(reading, "width/2", 0.6), f"the Model Parameters row for {did} shows the expression (OCR '{reading}')")
+        reading = run.cell_text(row["expression"])
+        r.check(text_matches(reading, "width/2", 0.6), f"the Model Parameters row for {did} shows the expression ('{reading}')")
     else:
         r.check(False, f"the Model Parameters row for {did} could not be scrolled onto the screen ({row})")
 
@@ -610,8 +616,8 @@ def step_5(run: SketchRun) -> None:
     shot_row, origin_row, path_row = run.shot("step_05_width_row", settle=0.5)
     r.screenshots.append(path_row)
     if row and row.get("value"):
-        reading = ocr_best(crop(shot_row, origin_row, row["value"], pad=3), "76.2 mm", scales=(3, 4), threshold=0.6)
-        r.check(text_matches(reading, "76.2", 0.6), f"the width row's Value reads 76.2 mm (OCR '{reading}')")
+        reading = run.cell_text(row["value"])
+        r.check(text_matches(reading, "76.2", 0.6), f"the width row's Value reads 76.2 mm ('{reading}')")
     else:
         r.check(False, "the width row could not be scrolled onto the screen")
 
@@ -704,14 +710,15 @@ def step_7(run: SketchRun) -> None:
     r.check(boxes["focused"] and boxes["selected"] == boxes["text"] != "", f"the Length box has the keyboard with its live value selected ('{boxes['text']}')")
     angle = run.value_box("tool:angle")
     r.check(angle is not None, "an Angle box stands under it")
-    caption = ocr_best(crop(shot0, origin0, boxes["caption"], pad=3), "Length") if boxes.get("caption") else ""
-    r.note(f"caption OCR '{caption}'")
+    caption_label = run.control_at("value_box_caption", boxes["caption"], kind="Text") if boxes.get("caption") else None
+    caption = caption_label.text if caption_label is not None else ""
+    r.note(f"caption '{caption}'")
     typed("30")
     box = run.value_box("tool:length")
     shot1, origin1, path1 = run.shot("step_07_typed", settle=0.5)
     r.screenshots.append(path1)
     reading = run.box_text(shot1, origin1, box, "30") if box else ""
-    r.check(box is not None and box["text"] == "30" and text_matches(reading, "30", 0.6), f"the digits went into the length box with no click (probe '{(box or {}).get('text')}', OCR '{reading}')")
+    r.check(box is not None and box["text"] == "30" and text_matches(reading, "30", 0.6), f"the digits went into the length box with no click (probe '{(box or {}).get('text')}', UI Automation '{reading}')")
     r.check(box is not None and not box["locked"], "not locked before Tab")
     press("tab")
     time.sleep(0.3)
@@ -739,7 +746,7 @@ def step_7(run: SketchRun) -> None:
     r.screenshots.append(path3)
     angle_box = run.value_box("tool:angle")
     reading = run.box_text(shot3, origin3, angle_box, angle_box["text"]) if angle_box else ""
-    r.note(f"angle box OCR '{reading}' (probe '{(angle_box or {}).get('text')}')")
+    r.note(f"angle box UI Automation '{reading}' (probe '{(angle_box or {}).get('text')}')")
     end_target = (start[0] + 90, start[1] - 40)
     run.click_at(end_target)
     dims = run.wait_dimension_count(before + 1)
@@ -1003,15 +1010,14 @@ def step_9(run: SketchRun) -> None:
     if dialog is None:
         r.check(False, "no unsaved-changes prompt appeared after the edit")
         return
-    region = (dialog.left, dialog.top, dialog.width, dialog.height)
-    dshot = pyautogui.screenshot(region=region)
-    dpath = run.out_dir / "step_09_prompt.png"
-    dshot.save(dpath)
-    r.screenshots.append(str(dpath.relative_to(run.out_dir.parents[1])))
-    text = ocr(dshot, 2)
-    r.check(text_matches(text, "Save changes to", 0.75), f"the prompt asks to save (OCR '{text[:80]}')")
-    clicked = click_lowest_word(dshot, (dialog.left, dialog.top), "Don't")  # the message above repeats the word; the button is the lowest
-    r.check(clicked, "clicked Don't Save (found by OCR, the lowest 'Don't')")
+    _dshot, _dorigin, dpath = run.shot_region("step_09_prompt", (dialog.left, dialog.top, dialog.width, dialog.height), settle=0.3)
+    r.screenshots.append(dpath)
+    text = run.box_message("unsaved_changes")
+    r.check(text_matches(text, "Save changes to", 0.75), f"the prompt asks to save ('{text[:80]}')")
+    dont = run.control("unsaved_changes_dont_save", within="unsaved_changes")
+    if dont is not None:
+        run.click_control(dont)
+    r.check(dont is not None, "clicked Don't Save (found through UI Automation)")
     time.sleep(0.8)
     r.check(_find_dialog("Unsaved changes", timeout=1.0) is None, "the prompt closed")
     shot2, origin2, path2 = run.shot("step_09_after_dont_save", settle=0.6)
@@ -1098,7 +1104,7 @@ def step_10(run: SketchRun) -> None:
             shot3, origin3, path3 = run.shot("step_10_negative_refused", settle=0.5)
             r.screenshots.append(path3)
             message = run.status_text(shot3, origin3)
-            r.check(text_matches(message, "must be greater than zero", 0.6), f"a negative value is refused in plain English (OCR '{message[:80]}')")
+            r.check(text_matches(message, "must be greater than zero", 0.6), f"a negative value is refused in plain English ('{message[:80]}')")
             r.check(run.value_box("dimension:") is not None, "the box stays open after the refusal")
             pyautogui.hotkey("ctrl", "a")
             typed("3/8 in")

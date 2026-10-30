@@ -295,23 +295,17 @@ def _alnum_word(text: str) -> str:
 
 
 def caption_check(run, r: Result, shot, origin, box: dict | None, caption: str) -> bool:
-    """A tool's value box is on screen: its caption reads ``caption`` (OCR) beside a field drawn over the canvas."""
+    """A tool's value box is on screen: its caption reads ``caption`` (through UI Automation, chunk 6 item T3: the
+    ``value_box_caption`` label over the probe's caption rectangle) beside a field drawn over the canvas (pixels)."""
     if not box:
         r.check(False, f"no {caption} box is open (the probe lists none)")
         return False
-    cap = box.get("caption") or box["rect"]
-    bx, by, bw, bh = box["rect"]
-    x0, y0 = min(cap[0], bx), min(cap[1], by)
-    x1, y1 = max(cap[0] + cap[2], bx + bw), max(cap[1] + cap[3], by + bh)
-    image = crop(shot, origin, [x0, y0, x1 - x0, y1 - y0], pad=4)  # the caption with its field: OCR reads the pair far better than the caption alone (measured)
-    reading = ""
-    for candidate in (image, soft_invert(image)):
-        reading = ocr_best(candidate, caption, scales=(2, 3, 4), threshold=0.7)
-        if text_matches(reading, caption, 0.7):
-            break
+    cap = box.get("caption")
+    label = run.control_at("value_box_caption", cap, kind="Text") if cap else None
+    reading = label.text if label is not None else ""
     field = fraction_near(crop(shot, origin, box["rect"]).convert("RGB"), CANVAS_BG, 10)
     ok = text_matches(reading, caption, 0.7) and field < 0.5
-    r.check(ok, f"a {caption} box is on screen (caption OCR '{reading}', its field drawn over the canvas)")
+    r.check(ok, f"a {caption} box is on screen (caption '{reading}', its field drawn over the canvas)")
     return ok
 
 
@@ -455,7 +449,8 @@ class SketchRun(_P3Run):
         time.sleep(0.3)
 
     def pick_dropdown(self, r: Result, button: str, entry: str, label: str, name: str) -> bool:
-        """Open a Create button's dropdown with a real click on its arrow, read the entry's label off the screen, click it."""
+        """Open a Create button's dropdown with a real click on its arrow, read the entry's label through UI Automation
+        (chunk 6 item T3), click it; the menu's grab is compared with its hands-on golden (``Run.shot_region``)."""
         arrow = (self.toolbar().get("arrows") or {}).get(button)
         if not arrow:
             r.check(False, f"no dropdown arrow on {button}")
@@ -471,27 +466,27 @@ class SketchRun(_P3Run):
             r.check(False, f"{label} is not in the dropdown ({list((menu.get('actions') or {}))})")
             press("esc")
             return False
-        mx, my, mw, mh = menu["rect"]
-        image = pyautogui.screenshot(region=(mx, my, mw, mh))
-        path = self.out_dir / f"{name}.png"
-        image.save(path)
-        r.screenshots.append(str(path.relative_to(REPO)))
-        x, y, w, h = item["rect"]
-        reading = ocr_best(image.crop((x - mx, y - my, x - mx + w, y - my + h)), label, scales=(2, 3, 4), threshold=0.7)
-        r.check(text_matches(reading, label, 0.7), f"the dropdown lists {label} (OCR '{reading}')")
-        pyautogui.moveTo(x + w // 2, y + h // 2, duration=0.2)
-        time.sleep(0.15)
-        pyautogui.click()
+        _image, _origin, path = self.shot_region(name, menu["rect"])
+        r.screenshots.append(path)
+        control = self.control(f"action:{entry}", within=f"menu:{button}")
+        if control is not None:
+            reading = control.name
+            r.check(text_matches(reading, label, 0.7), f"the dropdown lists {label} ('{reading}')")
+            self.click_control(control)
+        else:
+            r.check(False, f"the dropdown lists {label}: UI Automation found no {entry} entry in it (the probe's rectangle clicked instead)")
+            x, y, w, h = item["rect"]
+            pyautogui.moveTo(x + w // 2, y + h // 2, duration=0.2)
+            time.sleep(0.15)
+            pyautogui.click()
         self.app.wait_for("popup_menu", False, timeout=3.0)
         time.sleep(0.35)
         return True
 
     def ocr_status(self, shot, origin, expected: str = "") -> str:
-        rect = self.app.read().get("status_message")
-        if not rect:
-            return ""
-        image = crop(shot, origin, rect)
-        return ocr_best(image, expected, scales=(2, 3), threshold=0.6) if expected else ocr(image)
+        """The status bar's message through UI Automation (``Run.status_text``, chunk 6 item T3; the name stays for the
+        callers, and ``expected`` is no longer needed)."""
+        return self.status_text(shot, origin)
 
     def dof(self, shot, origin) -> tuple[int | None, str]:
         text = self.label_text(shot, origin)
@@ -504,7 +499,9 @@ class SketchRun(_P3Run):
         return ocr_short(crop(shot, origin, rect, pad=2), expected)
 
     def box_text(self, shot: Image.Image, origin, box: dict, expected: str) -> str:
-        return ocr_short(crop(shot, origin, box["rect"], pad=1), expected)
+        """A value box's text through UI Automation, as p2c3's (chunk 6 item T3)."""
+        field = self.control_at("value_box", box["rect"], kind="Edit")
+        return field.text if field is not None else ""
 
     def reads(self, r: Result, shot: Image.Image, origin, did: str, expected: str, what: str = "") -> bool:
         """A dimension label's verdict: OCR when it reads (``short_match``); else its glyph pixels are
@@ -547,8 +544,8 @@ def step_0(run: SketchRun) -> None:
     cx, cy, cw, ch = run.canvas()
     mask = part_mask(crop(shot0, origin0, [cx, cy, cw - 230, ch - 70]))  # the canvas less the ViewCube's column and the navigation bar's strip
     r.check(int(mask.sum()) < 50, f"a new document: no body on the canvas ({int(mask.sum())} part-grey pixels outside the ViewCube and the navigation bar)")
-    title = ocr(crop(shot0, origin0, [run.app.read()["window_frame"][0], run.app.read()["window_frame"][1], 400, 30]))
-    r.note(f"title bar OCR '{title}'")
+    title = run.control_text("MainWindow")
+    r.note(f"title bar '{title}'")
     run.click_rect(run.button("sketch.create"))
     planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
     run.click_at(planes["XY"])
@@ -569,7 +566,7 @@ def step_0(run: SketchRun) -> None:
     box = ((run.palette() or {}).get("boxes") or {}).get("snap_grid")
     r.check(box is not None and tick_state(shot1, origin1, box) == "clear", f"Snap to grid is off: its palette box is drawn clear ({tick_state(shot1, origin1, box) if box else 'not on screen'})")
     label = run.label_text(shot1, origin1)
-    r.check(text_matches(label, "Sketch1", 0.7), f"a sketch is open (status label OCR '{label}')")
+    r.check(text_matches(label, "Sketch1", 0.7), f"a sketch is open (status label '{label}')")
     # the patch that must not change: the axes' crossing and the grid round the origin, clear of the lines drawn below
     o = run.at(0, 0)
     patch = [o[0] - round(30 * ppm), o[1] - round(8 * ppm), round(36 * ppm), round(36 * ppm)]
@@ -646,7 +643,7 @@ def step_1(run: SketchRun) -> None:
     shot0, origin0, path0 = run.shot("step_01_empty_click", settle=0.4)
     r.screenshots.append(path0)
     message = run.ocr_status(shot0, origin0, "Tangent Arc starts on the end of a line or an arc")
-    r.check(text_matches(message, "Tangent Arc starts on the end of a line or an arc", 0.7), f"a first click in empty canvas reads a plain message (status OCR '{message}')")
+    r.check(text_matches(message, "Tangent Arc starts on the end of a line or an arc", 0.7), f"a first click in empty canvas reads a plain message (status bar '{message}')")
     r.note(f"U34 reading (session 4g fix 7): while Tangent Arc, picked from the dropdown, runs, the Arc button is drawn highlighted: {run.button_highlighted(shot0, origin0, 'sketch.arc')} (JJ CAD lights none)")
     end = tuple(run.entity(line)["points"]["end"]) if line else b
     run.click_at((end[0] + 2, end[1] + 1))
@@ -1076,7 +1073,7 @@ def step_4(run: SketchRun) -> None:
         box = run.value_box("tool:angle")
         shown = run.box_text(shot_p, origin_p, box, box["text"]) if box else ""
         r.check(box is not None and short_match(shown, box["text"]) and near_degrees(box["text"], 210.0),
-                f"{name}: the Angle box on screen reads the sweep at the pointer, about 210 degrees (OCR '{shown}', the box holds '{(box or {}).get('text', '')}')")
+                f"{name}: the Angle box on screen reads the sweep at the pointer, about 210 degrees (UI Automation '{shown}', the box holds '{(box or {}).get('text', '')}')")
         # 90 degrees, and 180 or the nearest 10 degrees to it clear of the box; 345 degrees: inside the
         # near-full circle the defect drew, above the Angle box (its blue text highlight covers the lower part)
         half = next((d for d in (180, 170, 190, 160, 200) if clear_of_boxes(run, on_circle(run, pause_centre, pause_r, d))), None)
@@ -1134,10 +1131,10 @@ def step_4(run: SketchRun) -> None:
     if not row:
         r.check(False, f"no row {key} wholly on screen in the table ({list(((run.parameters() or {}).get('rows') or {}))})")
         return
-    unit = ocr_best(crop(shot6, origin6, row["unit"], pad=3), "deg", scales=(3, 4, 5), threshold=0.6)
-    value = ocr_best(crop(shot6, origin6, row["value"], pad=3), "90 deg", scales=(3, 4), threshold=0.6)
-    r.check(text_matches(unit, "deg", 0.6), f"the sweep's row reads deg in its Unit cell (OCR '{unit}')")
-    r.check(text_matches(value, "90 deg", 0.6), f"its Value reads 90 deg (OCR '{value}')")
+    unit = run.cell_text(row["unit"])
+    value = run.cell_text(row["value"])
+    r.check(text_matches(unit, "deg", 0.6), f"the sweep's row reads deg in its Unit cell ('{unit}')")
+    r.check(text_matches(value, "90 deg", 0.6), f"its Value reads 90 deg ('{value}')")
     cell = row["expression"]
     pyautogui.moveTo(cell[0] + cell[2] // 2, cell[1] + cell[3] // 2, duration=0.25)
     pyautogui.click(clicks=2, interval=0.12)
@@ -1150,7 +1147,7 @@ def step_4(run: SketchRun) -> None:
     shot7, origin7, path7 = run.shot("step_04_sixty", settle=0.6)
     r.screenshots.append(path7)
     message = run.ocr_status(shot7, origin7)
-    r.check(not text_matches(message, "needs a length", 0.7), f"no refusal in the status bar (OCR '{message[:80]}')")
+    r.check(not text_matches(message, "needs a length", 0.7), f"no refusal in the status bar ('{message[:80]}')")
     inside, past = sweep_on_screen(run, shot7, origin7, arc, 60)
     r.check(inside >= 0.85 and past <= 0.2, f"the arc is 60 degrees on screen: drawn through 60 degrees from its start ({inside:.2f}) and not past them ({past:.2f})")
     new_samples = [tuple(p) for p in run.entity(arc).get("samples") or []]
@@ -1161,8 +1158,8 @@ def step_4(run: SketchRun) -> None:
     shot8, origin8, path8 = run.shot("step_04_parameters_sixty", settle=0.5)
     r.screenshots.append(path8)
     if row:
-        value = ocr_best(crop(shot8, origin8, row["value"], pad=3), "60 deg", scales=(3, 4), threshold=0.6)
-        r.check(text_matches(value, "60 deg", 0.6), f"the row's Value reads 60 deg (OCR '{value}')")
+        value = run.cell_text(row["value"])
+        r.check(text_matches(value, "60 deg", 0.6), f"the row's Value reads 60 deg ('{value}')")
     close = (run.app.read().get("dock_close") or {}).get("parameters")
     if close:
         run.click_rect(close)
@@ -1468,7 +1465,7 @@ def step_8(run: SketchRun) -> None:
     sides_box = run.wait_box("tool:sides")
     shot_sides, origin_sides = run.app.screenshot()
     first_reading = run.box_text(shot_sides, origin_sides, sides_box, "6") if sides_box else ""
-    r.check(sides_box is not None and short_match(first_reading, "6"), f"a Sides box starts at 6 (departure 20; OCR '{first_reading}')")
+    r.check(sides_box is not None and short_match(first_reading, "6"), f"a Sides box starts at 6 (departure 20; '{first_reading}')")
     press("tab")
     typed("6")
     pyautogui.moveTo(*run.at(-15.0, 8.0), duration=0.3)
@@ -1477,7 +1474,7 @@ def step_8(run: SketchRun) -> None:
     box = run.value_box("tool:sides")
     if box:
         reading = run.box_text(shot1, origin1, box, "6")
-        r.check(short_match(reading, "6"), f"the Sides box shows 6 (OCR '{reading}')")
+        r.check(short_match(reading, "6"), f"the Sides box shows 6 ('{reading}')")
     run.click_mm(-15.0, 8.0)
     press("esc")
     run.park()
@@ -1851,18 +1848,18 @@ def step_12(run: SketchRun) -> None:
     fits, rect, status = window_fits(run)
     shot0, origin0, path0 = run.shot("step_12_dialog", settle=0.4)
     r.screenshots.append(path0)
-    full = pyautogui.screenshot()
-    full_path = run.out_dir / "step_12_dialog_full_screen.png"
-    full.save(full_path)
-    r.screenshots.append(str(full_path.relative_to(REPO)))
+    _full, _forigin, full_path = run.shot_region("step_12_dialog_full_screen")  # the whole screen, the taskbar masked
+    r.screenshots.append(full_path)
     sw, sh = pyautogui.size()
-    r.check(fits, f"the window stays on the {sw} x {sh} screen with the Text dialog open (window frame {rect}; status bar {status}; the taskbar covers the bottom 48 px; see {full_path.name})")
+    r.check(fits, f"the window stays on the {sw} x {sh} screen with the Text dialog open (window frame {rect}; status bar {status}; the taskbar covers the bottom 48 px; see {Path(full_path).name})")
     if dialog is None:
         r.check(False, "the Text dialog did not open in the Command panel")
         return
     dialog = run.app.read().get("text_dialog") or dialog
-    title = ocr(crop(shot0, origin0, dialog["rect"]), 2)
-    r.check(text_matches(title, "String", 0.7) and text_matches(title, "Height", 0.7), f"the Text dialog is on screen in the Command panel (OCR '{title[:80]}')")
+    shown = run.control("text_dialog", within="dock:command_dialogs") is not None
+    title = run.control_text("dock_title_label", within="dock:command_dialogs")
+    row_labels = [c.name for c in run.controls_named("QLabel", within="text_dialog", kind="Text")]
+    r.check(shown and title == "Text" and "String" in row_labels and "Height" in row_labels, f"the Text dialog is on screen in the Command panel (the panel's title '{title}', its row labels {row_labels}; UI Automation)")
     # s types an s
     s_rect = dialog["string"]
     first_line = [s_rect[0], s_rect[1], s_rect[2], min(s_rect[3], 24)]
@@ -1873,9 +1870,9 @@ def step_12(run: SketchRun) -> None:
     shot1, origin1, path1 = run.shot("step_12_s_typed", settle=0.5)
     r.screenshots.append(path1)
     field1 = crop(shot1, origin1, first_line)
-    reading = ocr_short(field1, "s")
+    reading = run.control_text("text_string", within="dock:command_dialogs")
     change = region_diff(field0, field1)
-    r.check(change > 0.3 and short_match(reading, "s"), f"the s is drawn in the String field (OCR '{reading}', the field's first line changed by {change:.2f})")
+    r.check(change > 0.3 and short_match(reading, "s"), f"the s is drawn in the String field ('{reading}', the field's first line changed by {change:.2f})")
     cd, td = region_diff(canvas0, run.canvas_crop(shot1, origin1)), region_diff(toolbar0, run.toolbar_crop(shot1, origin1))
     r.check(cd <= 0.5, f"the canvas is unchanged: no search box, no letters per keystroke (difference {cd:.2f})")
     r.check(td <= 0.5, f"the toolbar is unchanged: no tool started (difference {td:.2f})")
@@ -1985,7 +1982,7 @@ def step_12(run: SketchRun) -> None:
     label_rect = (run.app.read().get("status_labels") or {}).get("selection")
     label = run.selection_text(shot_l, origin_l)
     label_lit = int((np.asarray(crop(shot_l, origin_l, label_rect).convert("L")) > 150).sum()) if label_rect else 0
-    r.check(label.strip() == "" and label_lit == 0, f"the selection label is empty straight after Explode Text (OCR '{label}', {label_lit} light pixels where it is drawn)")
+    r.check(label.strip() == "" and label_lit == 0, f"the selection label is empty straight after Explode Text ('{label}', {label_lit} light pixels where it is drawn)")
     run.click_at(run.away())
     run.park()
     shot7, origin7, path7 = run.shot("step_12_exploded", settle=0.8)
@@ -2009,8 +2006,8 @@ def step_12(run: SketchRun) -> None:
         r.screenshots.append(path8)
         after = crop(shot8, origin8, panel_rect) if panel_rect else None
         diff = region_diff(before, after) if before is not None and after is not None else 99
-        words = ocr(after, 2) if after is not None else ""
-        r.check(diff <= 1.0 and not text_matches(words, "String", 0.8), f"a double-click on an exploded letter opens nothing (the Command panel's pixels unchanged, difference {diff:.2f}; it reads '{words[:50]}')")
+        string_field = run.control("text_string", within="dock:command_dialogs", timeout=0.5)
+        r.check(diff <= 1.0 and string_field is None, f"a double-click on an exploded letter opens nothing (the Command panel's pixels unchanged, difference {diff:.2f}; {'no String field in it' if string_field is None else 'a String field in it'}, UI Automation)")
     press("esc")
     confirm_rows(run.results, 12)
 
@@ -2053,11 +2050,9 @@ def fit_check(run: SketchRun, r: Result, step: str) -> None:
     if fits:
         return
     sw, sh = pyautogui.size()
-    image = pyautogui.screenshot()
-    path = run.out_dir / f"step_{int(step):02d}_window_off_screen.png"
-    image.save(path)
-    r.screenshots.append(str(path.relative_to(REPO)))
-    r.check(False, f"the window grew past the {sw} x {sh} screen during this step (frame {rect}, status bar {status}; the full screen in {path.name})")
+    _image, _origin, path = run.shot_region(f"step_{int(step):02d}_window_off_screen")  # the whole screen, the taskbar masked
+    r.screenshots.append(path)
+    r.check(False, f"the window grew past the {sw} x {sh} screen during this step (frame {rect}, status bar {status}; the full screen in {Path(path).name})")
     restore_window(run, r, f"after step {step}")
 
 
@@ -2133,9 +2128,8 @@ def step_13(run: SketchRun) -> None:
 def menu_tick(run: SketchRun, menu: dict, entry: str, name: str) -> tuple[int, str]:
     """Pixels drawn in an open menu row's indicator column (the tick), from a screen grab of the menu."""
     mx, my, mw, mh = menu["rect"]
-    image = pyautogui.screenshot(region=(mx, my, mw, mh)).convert("RGB")
-    path = run.out_dir / f"{name}.png"
-    image.save(path)
+    image, _origin, path = run.shot_region(name, (mx, my, mw, mh))  # compared with its hands-on golden
+    image = image.convert("RGB")
     x, y, w, h = menu["actions"][entry]["rect"]
     bg = image.getpixel((x - mx + w - 4, y - my + h // 2))
     count = 0
@@ -2144,7 +2138,7 @@ def menu_tick(run: SketchRun, menu: dict, entry: str, name: str) -> tuple[int, s
             c = image.getpixel((px, py))
             if max(abs(c[i] - bg[i]) for i in range(3)) > 60:
                 count += 1
-    return count, str(path.relative_to(REPO))
+    return count, path
 
 
 def strip(run: SketchRun) -> dict:
@@ -2160,10 +2154,9 @@ def enter_line(text: str) -> None:
 
 
 def prompt_text(run: SketchRun, shot, origin, expected: str) -> str:
-    rect = strip(run).get("prompt")
-    if not rect:
-        return ""
-    return ocr_best(crop(shot, origin, rect, pad=2), expected, scales=(2, 3, 4), threshold=0.6)
+    """The command line strip's prompt through UI Automation (chunk 6 item T3: ``command_line_prompt``, a Qt label, as
+    it shows); ``shot``, ``origin`` and ``expected`` stay for the callers, whose views the hands-on goldens check."""
+    return run.control_text("command_line_prompt")
 
 
 def step_14(run: SketchRun) -> None:
@@ -2184,8 +2177,9 @@ def step_14(run: SketchRun) -> None:
         return
     off, path0 = menu_tick(run, menu, "action:view.command_line", "step_14_view_menu_before")
     r.screenshots.append(path0)
-    label = ocr_best(pyautogui.screenshot(region=tuple(menu["actions"]["action:view.command_line"]["rect"])), "Command line", scales=(2, 3), threshold=0.7)
-    r.check(text_matches(label, "Command line", 0.7) and off <= 2, f"the View menu lists Command line with no tick ({off} pixels in its indicator column; OCR '{label}')")
+    entry_control = run.control("action:view.command_line", within="menu:view.layout_menu")
+    label = entry_control.name if entry_control is not None else ""
+    r.check(text_matches(label, "Command line", 0.7) and off <= 2, f"the View menu lists Command line with no tick ({off} pixels in its indicator column; '{label}')")
     run.click_rect(menu["actions"]["action:view.command_line"]["rect"])
     time.sleep(0.8)
     bar = strip(run)
@@ -2196,11 +2190,14 @@ def step_14(run: SketchRun) -> None:
     if not bar or line_dock is None:
         r.check(False, f"the strip did not appear (docks {docks})")
         return
-    title = ocr(crop(shot1, origin1, [line_dock[0], line_dock[1], 240, 22]), 2)
-    below = ocr(crop(shot1, origin1, [line_dock[0], line_dock[1] + line_dock[3], 240, 22]), 2)
+    title_label = run.control("dock_title_label", within="dock:command_line")
+    below_label = run.control("dock_title_label", within="dock:timeline")
+    title = title_label.text if title_label is not None else ""
+    below = below_label.text if below_label is not None else ""
+    drop = below_label.rect[1] - title_label.rect[1] if title_label is not None and below_label is not None else None
     words = prompt_text(run, shot1, origin1, "Command:")
-    r.check(text_matches(title, "Command line", 0.7) and text_matches(words, "Command", 0.7), f"a Command line strip is on screen with its prompt (title OCR '{title}', prompt OCR '{words}')")
-    r.check(text_matches(below, "Timeline", 0.7), f"right under it the timeline (OCR of the band below the strip '{below}')")
+    r.check(text_matches(title, "Command line", 0.7) and text_matches(words, "Command", 0.7), f"a Command line strip is on screen with its prompt (title '{title}', prompt '{words}')")
+    r.check(text_matches(below, "Timeline", 0.7) and drop is not None and 0 < drop <= line_dock[3] + 22, f"right under it the timeline (its title '{below}', {drop} px below the strip's title; the strip {line_dock[3]} px tall)")
     run.click_rect(view)
     menu = run.app.wait_for("popup_menu", True, timeout=3.0)
     time.sleep(0.4)
@@ -2242,7 +2239,7 @@ def step_14(run: SketchRun) -> None:
     shot4, origin4, path4 = run.shot("step_14_repeat", settle=0.5)
     r.screenshots.append(path4)
     words = prompt_text(run, shot4, origin4, "Line:")
-    r.check(text_matches(words, "Line", 0.7) and run.button_highlighted(shot4, origin4, "sketch.line"), f"Enter on the empty strip repeats Line (prompt OCR '{words}'; the Line button highlighted)")
+    r.check(text_matches(words, "Line", 0.7) and run.button_highlighted(shot4, origin4, "sketch.line"), f"Enter on the empty strip repeats Line (prompt '{words}'; the Line button highlighted)")
     pyautogui.press("esc")
     time.sleep(0.4)
     # s in the strip
@@ -2251,8 +2248,8 @@ def step_14(run: SketchRun) -> None:
     typed("s")
     shot6, origin6, path6 = run.shot("step_14_s", settle=0.5)
     r.screenshots.append(path6)
-    reading = ocr_short(crop(shot6, origin6, field), "s")
-    r.check(short_match(reading, "s"), f"s typed in the strip shows an s (OCR '{reading}')")
+    reading = run.control_text("command_line_input")
+    r.check(short_match(reading, "s"), f"s typed in the strip shows an s ('{reading}')")
     cd, td = region_diff(canvas5, run.canvas_crop(shot6, origin6)), region_diff(toolbar5, run.toolbar_crop(shot6, origin6))
     r.check(cd <= 0.5 and td <= 0.5, f"no search box opened and no tool started (canvas difference {cd:.2f}, toolbar {td:.2f})")
     pyautogui.press("backspace")
@@ -2262,7 +2259,7 @@ def step_14(run: SketchRun) -> None:
     r.screenshots.append(path7)
     words = prompt_text(run, shot7, origin7, "There is no command 'XYZ'")
     status = run.ocr_status(shot7, origin7, "There is no command")
-    r.check(text_matches(words, "There is no command", 0.7) or text_matches(status, "There is no command", 0.7), f"an unknown alias reads a plain message (strip OCR '{words}', status bar OCR '{status[:80]}')")
+    r.check(text_matches(words, "There is no command", 0.7) or text_matches(status, "There is no command", 0.7), f"an unknown alias reads a plain message (strip '{words}', status bar '{status[:80]}')")
     # a rectangle typed back to 0,0
     run.park()
     shot8, origin8 = run.app.screenshot()
@@ -2284,7 +2281,7 @@ def step_14(run: SketchRun) -> None:
     grey_after = count_in(shot9, origin9, near_corner, is_badge_grey)
     r.check(grey_after <= grey_before + 3, f"no badge at the joint (badge-grey pixels within 30 px of (0, 0): {grey_before} before, {grey_after} after)")
     words = prompt_text(run, shot9, origin9, "Line:")
-    r.check(text_matches(words, "Line", 0.7), f"Line still runs after the chain closed (prompt OCR '{words}')")
+    r.check(text_matches(words, "Line", 0.7), f"Line still runs after the chain closed (prompt '{words}')")
     # 30<90 from the origin
     for text in ("L", "30<90", "@-15,0"):  # -15: clear of step 13's line, whose grid-snapped end is (-20, 30)
         enter_line(text)
@@ -2359,8 +2356,8 @@ def step_15(run: SketchRun) -> None:
     shot1, origin1, path1 = run.shot("step_15_table_before", settle=0.5)
     r.screenshots.append(path1)
     if row_b:
-        expr = ocr_best(crop(shot1, origin1, row_b["expression"], pad=3), f"{a_id} / 2", scales=(3, 4), threshold=0.6)
-        r.check(text_matches(expr, f"{a_id}/2", 0.6), f"before: {b_id}'s Expression reads {a_id} / 2 (OCR '{expr}')")
+        expr = run.cell_text(row_b["expression"])
+        r.check(text_matches(expr, f"{a_id}/2", 0.6), f"before: {b_id}'s Expression reads {a_id} / 2 ('{expr}')")
     row_a = run.show_row(f"model:{a_id}")
     if not row_a:
         r.check(False, f"no row for {a_id} on screen")
@@ -2383,16 +2380,16 @@ def step_15(run: SketchRun) -> None:
     shot2, origin2, path2 = run.shot("step_15_renamed", settle=0.5)
     r.screenshots.append(path2)
     if row_side:
-        name = ocr_best(crop(shot2, origin2, row_side["name"], pad=3), "side", scales=(3, 4), threshold=0.6)
-        r.check(text_matches(name, "side", 0.7), f"the row's Name reads side (OCR '{name}')")
+        name = run.cell_text(row_side["name"])
+        r.check(text_matches(name, "side", 0.7), f"the row's Name reads side ('{name}')")
     else:
         r.check(False, f"no row named side ({list(((run.parameters() or {}).get('rows') or {}))})")
     row_b = run.show_row(f"model:{b_id}")
     shot3, origin3, path3 = run.shot("step_15_expression_follows", settle=0.5)
     r.screenshots.append(path3)
     if row_b:
-        expr = ocr_best(crop(shot3, origin3, row_b["expression"], pad=3), "side / 2", scales=(3, 4), threshold=0.6)
-        r.check(text_matches(expr, "side/2", 0.7), f"{b_id}'s Expression now reads side / 2 (OCR '{expr}')")
+        expr = run.cell_text(row_b["expression"])
+        r.check(text_matches(expr, "side/2", 0.7), f"{b_id}'s Expression now reads side / 2 ('{expr}')")
     else:
         r.check(False, f"no row for {b_id} on screen")
     # a row clicked, then L
@@ -2518,14 +2515,14 @@ def step_16(run: SketchRun) -> None:
         r.check(False, "no unsaved-changes prompt after the edit")
     else:
         region = (prompt.left, prompt.top, prompt.width, prompt.height)
-        image = pyautogui.screenshot(region=region)
-        path = run.out_dir / "step_16_prompt.png"
-        image.save(path)
-        r.screenshots.append(str(path.relative_to(REPO)))
-        text = ocr(image, 2)
-        r.check(text_matches(text, "Save changes to", 0.75), f"the unsaved-changes prompt asks (OCR '{text[:80]}')")
-        clicked = click_lowest_word(image, (prompt.left, prompt.top), "Cancel")
-        r.check(clicked, "clicked Cancel (found by OCR)")
+        _image, _iorigin, path = run.shot_region("step_16_prompt", region, settle=0.3)
+        r.screenshots.append(path)
+        text = run.box_message("unsaved_changes")
+        r.check(text_matches(text, "Save changes to", 0.75), f"the unsaved-changes prompt asks ('{text[:80]}')")
+        cancel = run.control("unsaved_changes_cancel", within="unsaved_changes")
+        if cancel is not None:
+            run.click_control(cancel)
+        r.check(cancel is not None, "clicked Cancel (found through UI Automation)")
         time.sleep(0.8)
         shot_c, origin_c, path_c = run.shot("step_16_after_cancel", settle=0.5)
         r.screenshots.append(path_c)
@@ -2542,10 +2539,8 @@ def step_16(run: SketchRun) -> None:
     shot3, origin3, path3 = run.shot("step_16_finished", settle=0.6)
     r.screenshots.append(path3)
     accent = fraction_near(crop(shot3, origin3, finish).convert("RGB"), ACCENT, 30)
-    tabs = run.toolbar().get("tabs") or {}
-    solid = tabs.get("Solid")
-    reading = ocr_best(crop(shot3, origin3, solid, pad=2), "Solid", scales=(2, 3)) if solid else ""
-    r.check(accent < 0.15 and text_matches(reading, "Solid", 0.7), f"Finish Sketch: the button is gone and the Solid tab is back (accent fraction {accent:.2f} where it was; tab OCR '{reading}')")
+    tabs = run.tab_names()
+    r.check(accent < 0.15 and "Solid" in tabs, f"Finish Sketch: the button is gone and the Solid tab is back (accent fraction {accent:.2f} where it was; its tabs: {tabs})")
     confirm_rows(run.results, 16)
 
 

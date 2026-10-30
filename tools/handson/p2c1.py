@@ -35,7 +35,6 @@ from handson.driver import (
     _alnum,
     crop,
     fraction_near,
-    ocr,
     ocr_best,
     ocr_words,
     part_mask_bbox,
@@ -255,29 +254,27 @@ def step_1(run: SketchRun) -> None:
         r.check(not (abs(rgb[0] - CANVAS_BG[0]) < 12 and abs(rgb[2] - CANVAS_BG[2]) < 12) and rgb[2] > rgb[0], f"the {name} square is drawn (pixel {rgb[:3]} is not the canvas background and is bluish)")
     r.check(len(planes) == 3, f"three squares on screen ({len(planes)} found)")
     status = run.status_text(shot, origin)
-    r.check(text_matches(status, "Select a plane for the sketch", 0.75), f"status bar asks for a plane (OCR '{status}')")
+    r.check(text_matches(status, "Select a plane for the sketch", 0.75), f"status bar asks for a plane ('{status}')")
     run.click_at(planes["XY"])
     run.wait_sketch(True)
     shot2, origin2, path2 = run.shot("step_01_sketch", settle=0.7)
     r.screenshots.append(path2)
     bbox, fill = part_fill(run.canvas_crop(shot2, origin2))
     r.check(bbox is not None and fill > 0.7, f"the view looks straight down: the part's silhouette is a filled rectangle (fill {fill:.2f}; the grid lines cross it)")
-    tabs = run.toolbar().get("tabs") or {}
-    tab_rect = tabs.get("Sketch")
-    tab_text = ocr_best(crop(shot2, origin2, tab_rect, pad=6), "Sketch") if tab_rect else ""
-    r.check(text_matches(tab_text, "Sketch", 0.7) and "Solid" not in tabs, f"the toolbar shows the Sketch tab (OCR '{tab_text}'); the Solid tab is gone")
+    tabs = run.tab_names()
+    r.check("Sketch" in tabs and "Solid" not in tabs, f"the toolbar shows the Sketch tab and the Solid tab is gone (its tabs: {tabs})")
     finish = run.toolbar().get("finish")
     if finish:
-        finish_text = ocr_best(crop(shot2, origin2, finish, pad=4), "Finish Sketch")
+        finish_text = run.control_text("finish:sketch")
         fx, fy, fw, fh = finish
-        r.check(text_matches(finish_text, "Finish Sketch", 0.7), f"Finish Sketch reads at the right end (OCR '{finish_text}')")
+        r.check(text_matches(finish_text, "Finish Sketch", 0.7), f"Finish Sketch reads at the right end ('{finish_text}')")
         r.check(fraction_near(crop(shot2, origin2, [fx + 2, fy + 2, fw - 4, fh - 4]), ACCENT, 40) > 0.3, "Finish Sketch is drawn in the accent colour")
         cx, cy, cw, ch = run.canvas()
         r.check(fx + fw >= cx + cw - 20, f"Finish Sketch sits at the right end (x {fx + fw} of {cx + cw})")
     else:
         r.check(False, "no Finish Sketch button rectangle")
     label = run.label_text(shot2, origin2)
-    r.check(text_matches(label, "Sketch1: Fully constrained", 0.75), f"status bar label reads 'Sketch1: Fully constrained' (OCR '{label}')")
+    r.check(text_matches(label, "Sketch1: Fully constrained", 0.75), f"status bar label reads 'Sketch1: Fully constrained' ('{label}')")
     confirm_rows(run.results, 1)
 
 
@@ -309,7 +306,7 @@ def step_2(run: SketchRun) -> None:
         lit = fraction_near(crop(shot, origin, line_button), ACCENT, 40)
         r.check(lit < 0.05, f"after Esc the Line button is not highlighted (accent fraction {lit:.2f})")
     label = run.label_text(shot, origin)
-    r.check(text_matches(label, "Sketch1: 8 degrees of freedom", 0.75), f"label reads 'Sketch1: 8 degrees of freedom' (OCR '{label}')")
+    r.check(text_matches(label, "Sketch1: 8 degrees of freedom", 0.75), f"label reads 'Sketch1: 8 degrees of freedom' ('{label}')")
     # hollow dots: a ring around a free end where no line runs; nothing at a joint
     free = run.sketch().get("free_endpoints") or {}
     r.check(len(free) == 2, f"two free endpoints ({list(free)})")
@@ -483,10 +480,8 @@ def step_8(run: SketchRun) -> None:
     run.wait_sketch(False)
     shot, origin, path = run.shot("step_08_finished", settle=0.8)
     r.screenshots.append(path)
-    tabs = run.toolbar().get("tabs") or {}
-    solid_rect = tabs.get("Solid")
-    solid_text = ocr_best(crop(shot, origin, solid_rect, pad=6), "Solid") if solid_rect else ""
-    r.check(text_matches(solid_text, "Solid", 0.7) and "Sketch" not in tabs, f"the Solid tab is back and the Sketch tab gone (OCR '{solid_text}')")
+    tabs = run.tab_names()
+    r.check("Solid" in tabs and "Sketch" not in tabs, f"the Solid tab is back and the Sketch tab gone (its tabs: {tabs})")
     before_shot, before_origin, before_bbox = run.before_sketch
     bbox = grey_bbox(run.canvas_crop(shot, origin))
     b0 = before_bbox[0]
@@ -542,14 +537,14 @@ def step_9(run: SketchRun) -> None:
     if dialog is None:
         r.check(False, "no unsaved-changes prompt appeared after Ctrl+N")
         return
-    region = (dialog.left, dialog.top, dialog.width, dialog.height)
-    dshot = pyautogui.screenshot(region=region)
-    dpath = run.out_dir / "step_09_prompt.png"
-    dshot.save(dpath)
-    r.screenshots.append(str(dpath.relative_to(run.out_dir.parents[1])))
-    text = ocr(dshot, 2)
-    r.check(text_matches(text, "Save changes to", 0.75), f"the prompt asks to save (OCR '{text[:80]}')")
-    r.check(_click_word(dshot, (dialog.left, dialog.top), "Cancel"), "clicked Cancel (found by OCR)")
+    _dshot, _dorigin, dpath = run.shot_region("step_09_prompt", (dialog.left, dialog.top, dialog.width, dialog.height), settle=0.3)
+    r.screenshots.append(dpath)
+    text = run.box_message("unsaved_changes")
+    r.check(text_matches(text, "Save changes to", 0.75), f"the prompt asks to save ('{text[:80]}')")
+    cancel = run.control("unsaved_changes_cancel", within="unsaved_changes")
+    if cancel is not None:
+        run.click_control(cancel)
+    r.check(cancel is not None, "clicked Cancel (found through UI Automation)")
     time.sleep(0.5)
     shot1, origin1, path1 = run.shot("step_09_cancelled")
     r.screenshots.append(path1)
@@ -612,9 +607,8 @@ def step_10(run: SketchRun) -> None:
     sketch = run.wait_sketch(True)
     shot, origin, path = run.shot("step_10_edit", settle=0.8)
     r.screenshots.append(path)
-    finish = run.toolbar().get("finish")
-    finish_text = ocr_best(crop(shot, origin, finish, pad=4), "Finish Sketch") if finish else ""
-    r.check(text_matches(finish_text, "Finish Sketch", 0.7), f"the Sketch tab returned (OCR '{finish_text}')")
+    finish_text = run.control_text("finish:sketch")
+    r.check(text_matches(finish_text, "Finish Sketch", 0.7), f"the Sketch tab returned (Finish Sketch reads '{finish_text}')")
     bbox, fill = part_fill(run.canvas_crop(shot, origin))
     r.check(bbox is not None and fill > 0.7, f"the camera looks at the plane (filled silhouette, fill {fill:.2f})")
     label0 = run.label_text(shot, origin)
@@ -653,8 +647,8 @@ def step_10(run: SketchRun) -> None:
     rows = run.app.read().get("browser_sketches") or {}
     r.check("Sketch2" in markers2, f"Sketch2 has a timeline marker ({sorted(markers2)})")
     row2 = rows.get("Sketch2")
-    row_text = ocr_best(crop(shot3, origin3, row2, pad=4), "Sketch2") if row2 else ""
-    r.check(text_matches(row_text, "Sketch2", 0.7), f"the Browser lists Sketch2 (OCR '{row_text}')")
+    browser = [c.name for c in run.controls_named("browser_tree", kind="TreeItem")]
+    r.check("Sketch2" in browser, f"the Browser lists Sketch2 (its rows: {browser})")
     row1 = rows.get("Sketch1")
     if row1 and row2:
         icon1 = crop(shot3, origin3, [row1[0], row1[1], 22, row1[3]])
