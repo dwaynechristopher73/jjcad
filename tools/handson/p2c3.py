@@ -940,7 +940,7 @@ def step_9(run: SketchRun) -> None:
     run.click_rect(run.toolbar()["finish"])
     run.wait_sketch(False)
     time.sleep(0.5)
-    target = save_path("p2c3")
+    target = save_path("p2c3", parent=run.app.data_dir)
     pyautogui.hotkey("ctrl", "s")
     save_dialog = _find_dialog("Save project as")
     if save_dialog is None:
@@ -1180,10 +1180,6 @@ def main(argv: list[str] | None = None) -> int:
     notes: list[str] = []
     screen = pyautogui.size()
     notes.append(f"Screen {screen.width} x {screen.height}; pyautogui fail-safe on (top-left corner aborts).")
-    if caps_lock_on():  # a run with Caps Lock on typed WIDTH and 2 IN (the unit refused) and an upper-case save path
-        pyautogui.press("capslock")
-        time.sleep(0.2)
-        notes.append("Caps Lock was on at the start and was switched off for the run.")
     notes.append("Confirm (section 15) rows are NEEDS-HUMAN by design: " + CONFIRM_TEXT + ".")
     notes.append("Step 2's second dimension is placed in the horizontal-extent zone (up and to the right), which duplicates the aligned length of a horizontal side; step 6's Radius is chosen by right-click after the circle is picked (the overrides apply while placing).")
     try:
@@ -1191,6 +1187,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             app.wait_ready()
             start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
+            if caps_lock_on():  # switched inside the guard, so the key goes to the app (T3's third review, finding 4)
+                pyautogui.press("capslock")
+                time.sleep(0.2)
+                notes.append("Caps Lock was on at the start and was switched off for the run.")
             run = SketchRun(app, results)
             for number in wanted:
                 try:

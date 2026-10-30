@@ -107,7 +107,7 @@ REPO = Path(__file__).resolve().parents[2]
 USER_CRASHES = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "JJCAD" / "crashes"  # Dwayne's own app's reports (jjcad/core/logging_setup.py, app_data_dir)
 PREFERENCES = {"show_command_line": True}  # the command line strip shown, as on Dwayne's PC (jjcad/core/preferences.py)
 TITLE = "Phase 2 chunk 5 (p2c5)"
-NATIVE_FILE_DIALOG = "a native file dialog: its path holds the time and its list the folder's files, so no golden can hold it (S48)"
+NATIVE_FILE_DIALOG = "a native file dialog: its path holds a new temporary folder each run and its list that folder's files, so no golden can hold it (S48)"
 TO_BE_READ = "(to be read)"
 ZOOM_FACTOR_PER_NOTCH = 1.15  # the canvas's zoom per wheel notch (jjcad/ui/viewer/scene.py, WHEEL_ZOOM_STEP)
 
@@ -2332,7 +2332,7 @@ def step_12(run: SketchRun) -> None:
     accent = fraction_near(crop(shot1, origin1, finish).convert("RGB"), ACCENT, 30)
     tabs = run.tab_names()
     r.check(accent < 0.15 and "Solid" in tabs, f"Finish Sketch: the button is gone and the Solid tab is back (accent fraction {accent:.2f} where it was; its tabs: {tabs})")
-    target = save_path("p2c5")
+    target = save_path("p2c5", parent=run.app.data_dir)
     if not save_as(run, r, target, "file"):
         return
     run.saved = target
@@ -3051,7 +3051,7 @@ def step_19(run: SketchRun) -> None:
     shapes = shapes_in_mm(run)
     if not finish_sketch(run, r):
         return
-    target = save_path("p2c5", "mirror")
+    target = save_path("p2c5", "mirror", parent=run.app.data_dir)
     if not save_as(run, r, target, "file"):
         return
     if not new_then_open(run, r, target, "file"):
@@ -3356,10 +3356,6 @@ def main(argv: list[str] | None = None) -> int:
     notes: list[str] = []
     screen = pyautogui.size()
     notes.append(f"Screen {screen.width} x {screen.height}; pyautogui fail-safe on (top-left corner aborts).")
-    if caps_lock_on():
-        pyautogui.press("capslock")
-        time.sleep(0.2)
-        notes.append("Caps Lock was on at the start and was switched off for the run.")
     notes.append("Confirm rows are NEEDS-HUMAN by design: " + CONFIRM_TEXT + ".")
     notes.append("The app is launched without --sample and with the command line strip shown (preferences.json in its data folder: show_command_line true), as Dwayne has it; at launch the canvas holds the keyboard (decision 53).")
     notes.append("Step 0 opens the sketch and zooms in; each later step takes its own geometry back with Ctrl+Z at its start, after a click on the empty canvas (the strip keeps Ctrl+Z for its own text, KB B3); step 12 saves what step 11 left and reopens it; step 19 opens a new document of its own.")
@@ -3372,6 +3368,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             app.wait_ready()
             start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
+            if caps_lock_on():  # switched inside the guard, so the key goes to the app (T3's third review, finding 4)
+                pyautogui.press("capslock")
+                time.sleep(0.2)
+                notes.append("Caps Lock was on at the start and was switched off for the run.")
             run = SketchRun(app, results)
             run.base_undo = None
             for number in wanted:

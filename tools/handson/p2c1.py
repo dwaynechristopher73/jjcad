@@ -549,7 +549,7 @@ def step_9(run: SketchRun) -> None:
     r.screenshots.append(path1)
     bb1, count1 = blue_bbox(shot1, origin1, run.canvas())
     r.check(bb1 == bb0 and abs(count1 - count0) < 20, f"Cancel changed nothing ({count0} -> {count1} sketch pixels)")
-    target = save_path("p2c1")
+    target = save_path("p2c1", parent=run.app.data_dir)
     pyautogui.hotkey("ctrl", "s")
     save_dialog = _find_dialog("Save project as")
     if save_dialog is None:

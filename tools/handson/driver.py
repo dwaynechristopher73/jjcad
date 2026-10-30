@@ -101,16 +101,44 @@ def window_at(point) -> tuple[int, str]:
     return window_owner(user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(int(point[0]), int(point[1]))), GA_ROOT))
 
 
+class _ProcessEntry(ctypes.Structure):
+    _fields_ = [
+        ("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_void_p),
+        ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+        ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260),
+    ]  # fmt: skip
+
+
+def child_pids(parent: int) -> list[int]:
+    """The processes whose parent is ``parent`` (a Toolhelp snapshot): ``.venv``'s python.exe is a launcher whose
+    child owns the app's window."""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    entry, out = _ProcessEntry(), []
+    entry.dwSize = ctypes.sizeof(entry)
+    try:
+        more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            if entry.th32ParentProcessID == parent:
+                out.append(int(entry.th32ProcessID))
+            more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snapshot)
+    return out
+
+
 def kill_tree(pid: int) -> None:
     """End a process and its children (``.venv``'s python.exe is a launcher whose child owns the window)."""
     subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
 
 
-def save_path(chunk: str, tag: str = "") -> Path:
+def save_path(chunk: str, tag: str = "", parent: Path | None = None) -> Path:
     """Where a script saves its document: the same file name on every run (``<chunk>[_<tag>].jjcad``) in a fresh
     folder, since the name shows in the title bar, the Browser, the status bar and the unsaved-changes prompt, all in
-    compared views (T3's second review, finding 1: a time in the name made those views differ on every run)."""
-    return Path(tempfile.mkdtemp(prefix="jjcad_handson_")) / f"{chunk}{'_' + tag if tag else ''}.jjcad"
+    compared views (T3's second review, finding 1: a time in the name made those views differ on every run). The
+    scripts give ``parent`` as the app's data folder, which ``App.close`` removes (T3's third review, finding 6)."""
+    return Path(tempfile.mkdtemp(prefix="jjcad_handson_", dir=parent)) / f"{chunk}{'_' + tag if tag else ''}.jjcad"
 
 
 def fresh_out_dir(out_dir: Path) -> None:
@@ -427,19 +455,24 @@ class App:
         if self.guarded_pid:
             return self.guarded_pid
         pid, title = foreground_owner()
-        if "JJ CAD" not in title:
-            raise RuntimeError(f"the window in front is '{title}', not JJ CAD: the app's window process is not known yet")
+        if pid not in self.pids():
+            raise RuntimeError(f"the window in front is '{title}' (process {pid}), not this app's: its window process is not known yet")
         return pid
 
+    def pids(self) -> set[int]:
+        """This app's processes: the one launched and its children. The app is told apart by its process, never by a
+        title, so another JJ CAD open on the PC (Dwayne's own) is never clicked or driven (T3's third review, finding 1)."""
+        return {int(self.proc.pid), *child_pids(int(self.proc.pid))}
+
     def activate(self) -> None:
-        """Bring the window to the front with a click on its title bar, once the window under that point is JJ CAD's:
-        the click comes before the input guard is on, and another window over the title bar would take it (T3's
-        second review, finding 2); else ``OutsideApp``, nothing sent."""
+        """Bring the window to the front with a click on its title bar, once the window under that point is this app's
+        (one of its processes): the click comes before the input guard is on, and another window over the title bar
+        would take it (T3's second and third reviews); else ``OutsideApp``, nothing sent."""
         x, y, w, h = self.rects["window_frame"]
         point = (x + w // 2, y + 12)
-        _pid, title = window_at(point)
-        if "JJ CAD" not in title:
-            raise OutsideApp(f"the window under the app's title bar at {point} is '{title}', not JJ CAD; no click was sent")
+        pid, title = window_at(point)
+        if pid not in self.pids():
+            raise OutsideApp(f"the window under the app's title bar at {point} is '{title}' (process {pid}), not this app's; no click was sent")
         pyautogui.click(*point)
         time.sleep(0.4)
         self.read()
@@ -460,8 +493,8 @@ class App:
             try:
                 self.activate()
                 pid, title = foreground_owner()
-                if "JJ CAD" not in title or (self.guarded_pid and pid != self.guarded_pid):
-                    raise OutsideApp(f"the window in front is '{title}' (process {pid}), not the app's: no Alt+F4 sent")
+                if pid not in self.pids() or (self.guarded_pid and pid != self.guarded_pid):
+                    raise OutsideApp(f"the window in front is '{title}' (process {pid}), not this app's: no Alt+F4 sent")
                 pyautogui.hotkey("alt", "f4")
                 self.proc.wait(timeout=10)
             except Exception:  # noqa: BLE001
@@ -506,8 +539,8 @@ def start_input(app: App, notes: list[str], countdown_first: bool = True) -> int
         app.activate()
     time.sleep(0.6)
     pid, title = foreground_owner()
-    if "JJ CAD" not in title:
-        raise OutsideApp(f"the window in front after the start is '{title}', not JJ CAD; the run did not start")
+    if pid not in app.pids():
+        raise OutsideApp(f"the window in front after the start is '{title}' (process {pid}), not this app's; the run did not start")
     guard_input(pid)
     app.guarded_pid = pid
     notes.append(f"The input guard is on: every click, drag, scroll and key first checks that JJ CAD (process {pid}) owns the window in front and the window under the pointer, and stops the run if not.")
@@ -634,7 +667,7 @@ class Run:
         """A screenshot of a screen region [x, y, w, h] (a dialog, a dropdown menu) or of the whole screen (None), saved
         as ``name``.png and compared with its hands-on golden like a window shot (T3's first review, finding 12); in a
         whole-screen shot the taskbar's band, outside the work area, is masked (its clock and buttons change). A view no
-        golden can hold (a native file dialog: its path holds the time, its list the folder's files) gives the reason in
+        golden can hold (a native file dialog: its path holds a new folder each run, its list that folder's files) gives the reason in
         ``not_compared`` and is listed as such in the report's Views section instead of being compared."""
         time.sleep(settle)
         masks = []

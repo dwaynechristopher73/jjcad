@@ -2438,7 +2438,7 @@ def step_16(run: SketchRun) -> None:
     run.park()
     shot0, origin0, path0 = run.shot("step_16_before_save", settle=0.5)
     r.screenshots.append(path0)
-    target = save_path("p2c4")
+    target = save_path("p2c4", parent=run.app.data_dir)
     pyautogui.hotkey("ctrl", "s")
     dialog = _find_dialog("Save project as", timeout=5.0)
     if dialog is None:
@@ -2562,10 +2562,6 @@ def main(argv: list[str] | None = None) -> int:
     notes: list[str] = []
     screen = pyautogui.size()
     notes.append(f"Screen {screen.width} x {screen.height}; pyautogui fail-safe on (top-left corner aborts).")
-    if caps_lock_on():
-        pyautogui.press("capslock")
-        time.sleep(0.2)
-        notes.append("Caps Lock was on at the start and was switched off for the run.")
     notes.append("Confirm rows are NEEDS-HUMAN by design: " + CONFIRM_TEXT + ".")
     notes.append("The app is launched without --sample; step 0 opens the sketch and zooms in, and each step takes its own geometry back with Ctrl+Z at the start of the next, except steps 13 to 15, whose geometry step 16 saves and reopens.")
     try:
@@ -2573,6 +2569,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             app.wait_ready()
             start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
+            if caps_lock_on():  # switched inside the guard, so the key goes to the app (T3's third review, finding 4)
+                pyautogui.press("capslock")
+                time.sleep(0.2)
+                notes.append("Caps Lock was on at the start and was switched off for the run.")
             run = SketchRun(app, results)
             run.base_undo = None
             for number in wanted:

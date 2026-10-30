@@ -87,16 +87,22 @@ def test_uia_loads_no_pywinauto_input_module():
     assert out.returncode == 0 and out.stdout.strip() == "[]", out.stdout + out.stderr
 
 
-def test_uia_calls_no_ui_automation_action_and_no_windows_input():
-    """T3's second review, finding 5: through comtypes, a read-only layer could still act: a control pattern's
-    Invoke, Toggle, SetValue, Select or Expand, SetFocus, or user32's input calls, all past the input guard. None of
-    those names appears in ``uia.py``."""
-    acting = {"SetFocus", "GetCurrentPattern", "GetCachedPattern", "Invoke", "Toggle", "SetValue", "Select", "AddToSelection", "Expand", "Collapse",
-              "ScrollIntoView", "DoDefaultAction", "SendInput", "mouse_event", "keybd_event", "SetCursorPos", "PostMessageW", "SendMessageW", "SetForegroundWindow"}  # fmt: skip
+def test_uia_reaches_only_the_reading_calls_it_was_reviewed_with():
+    """T3's second and third reviews, finding 5 and 3: through comtypes and user32, a read-only layer could still act
+    (a control pattern's Invoke, Toggle, SetValue or Close, SetFocus, SendInput, ShowWindow, a posted message), all past
+    the input guard, and a list of forbidden names always misses one. So every attribute ``uia.py`` reaches is on this
+    list of the reading calls it uses and its own names; a new one fails here until a review adds it."""
+    allowed = {
+        "AddProperty", "BOOL", "CUIAutomation", "CreateCacheRequest", "CreateObject", "CreatePropertyConditionEx", "CreateTrueCondition", "DWORD",
+        "ElementFromHandleBuildCache", "EnumWindows", "FindAllBuildCache", "FindFirstBuildCache", "GetCachedPropertyValue", "GetElement", "GetModule",
+        "GetWindowThreadProcessId", "HWND", "IUIAutomation", "IsWindowVisible", "LPARAM", "Length", "WINFUNCTYPE", "WinDLL", "byref", "client",
+        "monotonic", "sleep",  # the libraries' reading calls and types
+        "_control", "_scope", "add", "all", "append", "automation", "automation_id", "controls", "endswith", "find", "get", "name", "offscreen",
+        "pid", "rect", "request", "startswith", "text", "toggle", "type", "value",  # its own names and plain Python
+    }  # fmt: skip
     tree = ast.parse((REPO / "tools" / "handson" / "uia.py").read_text(encoding="utf-8"))
-    used = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} | {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
-    used |= {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
-    assert not used & acting, f"uia.py calls something that acts: {sorted(used & acting)}"
+    reached = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    assert reached <= allowed, f"uia.py reaches a call not reviewed as reading only: {sorted(reached - allowed)}"
 
 
 def _image(changes: dict | None = None, size=(60, 40)) -> Image.Image:

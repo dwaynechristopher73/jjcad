@@ -34,9 +34,16 @@ INPUT = (
 )  # fmt: skip
 
 
-def fake_pyautogui(sent: list) -> types.ModuleType:
-    """A stand-in for pyautogui whose input functions only record their call."""
+def fake_pyautogui(sent: list, guarded: list | None = None) -> types.ModuleType:
+    """A stand-in for pyautogui whose input functions only record their call, and in ``guarded`` whether the driver's
+    input guard was on when it came."""
     fake = types.ModuleType("pyautogui")
+
+    def record(name):
+        driver = sys.modules.get("handson.driver")
+        sent.append(name)
+        if guarded is not None:
+            guarded.append(bool(driver is not None and driver._GUARDED.get("pid")))
 
     class FailSafeException(Exception):
         pass
@@ -47,7 +54,7 @@ def fake_pyautogui(sent: list) -> types.ModuleType:
     fake.size = lambda: size(1366, 768)
     fake.position = lambda: (683, 384)
     for name in INPUT:
-        setattr(fake, name, lambda *args, _name=name, **kwargs: sent.append(_name))
+        setattr(fake, name, lambda *args, _name=name, **kwargs: record(_name))
     return fake
 
 
@@ -59,8 +66,9 @@ class Scripts:
         self.guard_seen: list = []  # the guard's pid in each probe step
         self.apps: list = []
         self.sent: list[str] = []
+        self.sent_guarded: list[bool] = []  # for each input sent, whether the guard was on
         self.stop = False
-        sys.modules["pyautogui"] = fake_pyautogui(self.sent)
+        sys.modules["pyautogui"] = fake_pyautogui(self.sent, self.sent_guarded)
         self.driver = importlib.import_module("handson.driver")
         self.modules = {c: importlib.import_module(f"handson.{c}") for c in CHUNKS}
         self.views = importlib.import_module("handson.views")
@@ -81,6 +89,9 @@ class Scripts:
             def wait_ready(self, timeout: float = 60.0) -> dict:
                 return {}
 
+            def pids(self) -> set[int]:
+                return {1, APP_PID}
+
             def activate(self) -> None:
                 scripts.events.append(("activate", self.tag))
 
@@ -100,6 +111,8 @@ class Scripts:
         for chunk, module in self.modules.items():
             monkeypatch.setattr(module, "App", FakeApp)
             monkeypatch.setattr(module, "OUT_DIR", tmp_path / "handson_out" / chunk)
+            if hasattr(module, "caps_lock_on"):  # read as on, so the switch's key press is sent and checked
+                monkeypatch.setattr(module, "caps_lock_on", lambda: True)
             if hasattr(module, "SAMPLE_STEPS"):
                 monkeypatch.setattr(module, "SAMPLE_STEPS", {1: probe})
             else:
@@ -141,6 +154,10 @@ def test_every_step_runs_with_the_input_guard_on_and_one_title_bar_click_without
     assert ("countdown",) not in scripts.events
     assert scripts.driver._GUARDED == {}, f"{chunk}: the input guard is still on after main returned"
     assert summary["stopped"] == "", summary
+    unguarded = [name for name, on in zip(scripts.sent, scripts.sent_guarded) if not on]
+    assert not unguarded, f"{chunk}: input sent with the guard off: {unguarded} (T3's third review, finding 4: Caps Lock)"
+    if chunk in ("p2c3", "p2c4", "p2c5"):
+        assert "press" in scripts.sent, f"{chunk}: Caps Lock read as on, but no key was pressed to switch it off"
 
 
 @pytest.mark.parametrize("chunk", CHUNKS)
@@ -161,9 +178,10 @@ def test_with_the_countdown_the_second_title_bar_click_comes_after_it(scripts, c
 
 
 # ---------------------------------------------------------------------------- the app's first click and its close (round 2, finding 2)
-def semi_real_app(scripts, tmp_path, monkeypatch, under: str, front: str, guarded: int = 0):
-    """``driver.App`` as built, without a launch: its window frame known, the window under its title bar and the one in
-    front as given, the process ending recorded."""
+def semi_real_app(scripts, tmp_path, monkeypatch, under: str, front: str, guarded: int = 0, other_pid: int = 99):
+    """``driver.App`` as built, without a launch: its processes the launcher 77 and its child ``APP_PID``, its window
+    frame known, the window under its title bar and the one in front as given (a JJ CAD title belongs to the app's
+    child unless ``other_pid`` says another process shows it), the process ending recorded."""
     app = scripts.driver.App.__new__(scripts.driver.App)
     app.rects_path = tmp_path / "rects.json"
     app.rects_path.write_text(json.dumps({"window_frame": [8, 0, 1350, 700]}), encoding="utf-8")
@@ -171,10 +189,31 @@ def semi_real_app(scripts, tmp_path, monkeypatch, under: str, front: str, guarde
     app.data_dir.mkdir()
     app.proc = types.SimpleNamespace(pid=77, poll=lambda: None, wait=lambda timeout=None: 0)
     killed: list[int] = []
-    monkeypatch.setattr(scripts.driver, "window_at", lambda point: (APP_PID if "JJ CAD" in under else 99, under))
-    monkeypatch.setattr(scripts.driver, "foreground_owner", lambda: (APP_PID if "JJ CAD" in front else 99, front))
+    owner = {"under": APP_PID if "JJ CAD" in under and other_pid == 99 else other_pid, "front": APP_PID if "JJ CAD" in front and other_pid == 99 else other_pid}
+    monkeypatch.setattr(scripts.driver, "child_pids", lambda parent: [APP_PID] if parent == 77 else [])
+    monkeypatch.setattr(scripts.driver, "window_at", lambda point: (owner["under"], under))
+    monkeypatch.setattr(scripts.driver, "foreground_owner", lambda: (owner["front"], front))
     monkeypatch.setattr(scripts.driver, "kill_tree", killed.append)
     return app, killed
+
+
+def test_another_jj_cad_on_the_pc_is_never_clicked_driven_or_closed(scripts, tmp_path, monkeypatch):
+    """T3's third review, finding 1: the app is told apart by its own processes, not by "JJ CAD" in a title, so
+    Dwayne's own JJ CAD over the app's title bar or in front gets no click, no Alt+F4, and the start is refused."""
+    driver, mine = scripts.driver, "Sketch for the bench - JJ CAD 0.0.1"
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under=mine, front=mine, other_pid=5150)
+    with pytest.raises(driver.OutsideApp, match=r"\(process 5150\), not this app's; no click was sent"):
+        driver.start_input(app, [], countdown_first=False)
+    app.close()
+    assert scripts.sent == [] and killed == [77], (scripts.sent, killed)
+    monkeypatch.setattr(driver, "window_at", lambda point: (APP_PID, "Untitled - JJ CAD 0.0.1"))  # the app's title bar, the other JJ CAD in front
+    with pytest.raises(driver.OutsideApp, match=r"\(process 5150\), not this app's; the run did not start"):
+        driver.start_input(app, [], countdown_first=False)
+    assert scripts.sent == ["click"] and driver._GUARDED == {}, (scripts.sent, driver._GUARDED)
+    scripts.sent.clear()
+    killed.clear()
+    app.close()  # its title bar takes the click, but the other JJ CAD stays in front: no Alt+F4 to it
+    assert scripts.sent == ["click"] and killed == [77], (scripts.sent, killed)
 
 
 def test_no_click_and_no_alt_f4_go_to_a_window_that_is_not_jj_cad(scripts, tmp_path, monkeypatch):
@@ -183,7 +222,7 @@ def test_no_click_and_no_alt_f4_go_to_a_window_that_is_not_jj_cad(scripts, tmp_p
     guard refuse the start): the click is refused, the Alt+F4 never sent, the app's processes ended instead."""
     driver, jj = scripts.driver, "Untitled - JJ CAD 0.0.1"
     app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
-    with pytest.raises(driver.OutsideApp, match="'Settings', not JJ CAD; no click was sent"):
+    with pytest.raises(driver.OutsideApp, match=r"'Settings' \(process 99\), not this app's; no click was sent"):
         driver.start_input(app, [], countdown_first=False)
     app.close()
     assert scripts.sent == [] and killed == [77], (scripts.sent, killed)
@@ -199,11 +238,12 @@ def test_no_click_and_no_alt_f4_go_to_a_window_that_is_not_jj_cad(scripts, tmp_p
 
 
 # ---------------------------------------------------------------------------- the saved document's name, a chunk's fresh start (findings 1 and 7)
-def test_each_script_saves_under_the_same_name_on_every_run(scripts):
+def test_each_script_saves_under_the_same_name_on_every_run(scripts, tmp_path):
     """T3's second review, finding 1: the saved file's name shows in the title bar, the Browser, the status bar and
-    the unsaved-changes prompt, all in compared views, so it holds no time: the same name each run, in a fresh folder."""
-    first, second = scripts.driver.save_path("p2c5", "mirror"), scripts.driver.save_path("p2c5", "mirror")
-    assert first.name == second.name == "p2c5_mirror.jjcad" and first.parent != second.parent and first.parent.is_dir()
+    the unsaved-changes prompt, all in compared views, so it holds no time: the same name each run, in a fresh folder
+    inside the given parent (the app's data folder in the scripts)."""
+    first, second = scripts.driver.save_path("p2c5", "mirror", parent=tmp_path), scripts.driver.save_path("p2c5", "mirror", parent=tmp_path)
+    assert first.name == second.name == "p2c5_mirror.jjcad" and first.parent != second.parent and first.parent.parent == tmp_path
     timed = [f"{p.name}:{n}" for p in sorted((REPO / "tools" / "handson").glob("*.py")) for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if ".jjcad" in line and "time.time()" in line]
     assert not timed, f"a document saved under a name holding the time: {timed}"
 
