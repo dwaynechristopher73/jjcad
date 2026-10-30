@@ -266,6 +266,20 @@ def test_cadquery_ocp_is_pinned_exactly_since_pyright_s_baseline_holds_its_stub_
     assert [d for d in dependencies if d.startswith("cadquery-ocp")] == ["cadquery-ocp==7.8.1.1.post1"]
 
 
+def test_numpy_pillow_and_the_handson_extra_are_pinned_exactly():
+    """Decision 131 (Q10): numpy and Pillow, which the hands-on tests import on the runner, are pinned in ``dev`` and
+    ``handson`` at the versions every run has used, and so are the ``handson`` extra's pyautogui and winrt packages."""
+    import tomllib
+
+    extras = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
+    shared = {"numpy==2.5.4", "Pillow==12.3.0"}
+    winrt = ("runtime", "Windows.Media.Ocr", "Windows.Graphics.Imaging", "Windows.Storage.Streams", "Windows.Foundation",
+             "Windows.Foundation.Collections", "Windows.Globalization")  # fmt: skip
+    assert shared <= set(extras["dev"]), extras["dev"]
+    assert shared | {"pyautogui==0.9.54"} | {f"winrt-{name}==3.2.1" for name in winrt} <= set(extras["handson"]), extras["handson"]
+    assert [d for d in extras["handson"] if "==" not in d] == [], "every package of the handson extra is pinned exactly"
+
+
 def test_each_tool_is_pinned_exactly_in_the_dev_extra():
     import tomllib
 
