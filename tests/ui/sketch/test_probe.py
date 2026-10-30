@@ -80,6 +80,30 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     assert probe.snapshot()["palette"] is None
 
 
+def test_probe_status_message_ends_at_the_selection_label(window, canvas, session, qtbot, tmp_path):
+    """The probe's ``status_message`` is the status bar's message area: from the bar's left edge to the left edge
+    of its leftmost permanent widget, the selection label (``status_labels["selection"]``, present from launch).
+    p2c5's ``new_then_open`` views mask that rectangle as it comes (``Run.status_message_mask``, chunk 6 T3D), so a
+    rectangle reaching past the label would hide the selection text from the comparison (T3D's review round 2)."""
+    probe = HandsOnProbe(window, tmp_path / "rects.json")
+
+    def ends_at_the_selection_label() -> None:
+        data = probe.snapshot()
+        bar, message, labels = data["status_bar"], data["status_message"], data["status_labels"]
+        assert message[0] == bar[0] and message[1] == bar[1] and message[3] == bar[3]
+        assert message[0] + message[2] == labels["selection"][0]
+        assert all(message[0] + message[2] <= rect[0] for rect in labels.values() if rect)
+
+    ends_at_the_selection_label()  # the solid workspace: selection (empty) and renderer labels
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-30, 0), (10, 0)], window=window)
+    narrow = probe.snapshot()["status_message"][2]
+    click(qtbot, canvas, at(canvas, session, -10, 0))
+    qtbot.waitUntil(lambda: probe.snapshot()["sketch"]["selection_text"] == "1 line selected")
+    ends_at_the_selection_label()  # the sketch label added, the selection label widened by its text
+    assert probe.snapshot()["status_message"][2] < narrow
+
+
 def test_probe_lists_the_chunk_5_dialog_grips_manipulator_highlights_check_boxes_and_origin_cross(window, canvas, session, qtbot, tmp_path):
     """Chunk 5 item 11: where the ``p2c5`` script clicks and looks (the probe only says where; the verdicts are the
     screenshots'): a modify dialog's widgets and row labels, the running tool's grips, Trim's highlight piece,
