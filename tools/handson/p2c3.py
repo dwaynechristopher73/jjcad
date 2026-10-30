@@ -29,7 +29,22 @@ import numpy as np
 import pyautogui
 from PIL import Image
 
-from handson.driver import ACCENT, CANVAS_BG, OUT_ROOT, App, Result, countdown, crop, fraction_near, ocr, ocr_best, text_matches, write_report
+from handson.driver import (
+    ACCENT,
+    CANVAS_BG,
+    OUT_ROOT,
+    App,
+    OutsideApp,
+    Result,
+    crop,
+    fraction_near,
+    ocr,
+    ocr_best,
+    start_input,
+    text_matches,
+    unguard_input,
+    write_report,
+)
 from handson.p2c1 import SketchRun as _SketchRun, _click_word, _find_dialog, blue_bbox, blue_near, coverage, is_sketch_blue, part_fill
 from handson.p2c2 import circle_coverage, is_badge_grey
 
@@ -1171,10 +1186,7 @@ def main(argv: list[str] | None = None) -> int:
         app = App(["--sample"], "sample")
         try:
             app.wait_ready()
-            app.activate()
-            if not args.no_countdown:
-                countdown(5)
-            app.activate()
+            start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
             run = SketchRun(app, results)
             for number in wanted:
                 try:
@@ -1188,6 +1200,9 @@ def main(argv: list[str] | None = None) -> int:
                         pyautogui.press("esc")
         finally:
             app.close()
+            unguard_input()
+    except OutsideApp as exc:
+        notes.append(f"STOPPED by the input guard: {exc}.")
     except pyautogui.FailSafeException:
         notes.append("ABORTED by the mouse fail-safe (top-left corner).")
     report = write_report(results, notes, OUT_DIR, "Phase 2 chunk 3 (p2c3)")

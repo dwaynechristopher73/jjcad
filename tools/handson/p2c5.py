@@ -65,14 +65,12 @@ from handson.driver import (
     OutsideApp,
     Result,
     check_input,
-    countdown,
     crop,
-    foreground_owner,
     fraction_near,
-    guard_input,
     ocr,
     ocr_best,
     region_diff,
+    start_input,
     stopped_by,
     text_matches,
     unguard_input,
@@ -3369,16 +3367,7 @@ def main(argv: list[str] | None = None) -> int:
         watch = CrashWatch(app, user_snapshot)
         try:
             app.wait_ready()
-            app.activate()
-            if not args.no_countdown:
-                countdown(5)
-                app.activate()  # a second click on the title bar straight after the first would be a double-click (maximize)
-            time.sleep(0.6)
-            pid, title = foreground_owner()
-            if "JJ CAD" not in title:
-                raise OutsideApp(f"the window in front after the countdown is '{title}', not JJ CAD; the run did not start")
-            guard_input(pid)  # every click and key from here on checks that JJ CAD is in front and under the pointer
-            notes.append(f"The input guard is on: every click, drag, scroll and key first checks that JJ CAD (process {pid}) owns the window in front and the window under the pointer, and stops the run if not.")
+            start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
             run = SketchRun(app, results)
             run.base_undo = None
             for number in wanted:

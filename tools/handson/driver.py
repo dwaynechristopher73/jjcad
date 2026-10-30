@@ -335,6 +335,7 @@ class App:
         env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_STATE_DUMP=str(self.state_path), JJCAD_DATA_DIR=str(self.data_dir))
         self.proc = subprocess.Popen([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
         self.rects: dict = {}
+        self.guarded_pid = 0  # the app's window process once start_input has switched the input guard on
 
     def state(self) -> dict:
         """The app's state dump as it is now (``jjcad/core/state.py``'s schema; {} until the app has written one)."""
@@ -386,11 +387,15 @@ class App:
 
     def window_pid(self) -> int:
         """The process that owns the app's window: ``self.proc`` is ``.venv``'s python.exe, a launcher that starts the
-        interpreter as a child (spike T3a found no window under the launcher's id), so it is read off the window."""
-        x, y, w, _h = self.read()["window_frame"]
-        user32 = _user32()
-        hwnd = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(x + w // 2, y + 12)), GA_ROOT)
-        return window_owner(hwnd)[0]
+        interpreter as a child (spike T3a found no window under the launcher's id), so it is read off the window: the
+        guard's process once ``start_input`` has run, else the window in front if its title is JJ CAD's. Never the
+        window under a point, which another window may cover (T3's first review, finding 10)."""
+        if self.guarded_pid:
+            return self.guarded_pid
+        pid, title = foreground_owner()
+        if "JJ CAD" not in title:
+            raise RuntimeError(f"the window in front is '{title}', not JJ CAD: the app's window process is not known yet")
+        return pid
 
     def activate(self) -> None:
         """Bring the window to the front with a click on its title bar."""
@@ -439,6 +444,28 @@ def countdown(seconds: int = 5) -> None:
         root.update()
         time.sleep(1)
     root.destroy()
+
+
+def start_input(app: App, notes: list[str], countdown_first: bool = True) -> int:
+    """The start of every chunk's run (T3's first review, findings 2 and 3; KB B10): the app brought to the front with
+    one click on its title bar, the countdown unless ``countdown_first`` is False (``--no-countdown``, and every chunk
+    of ``--all``) and a second click after it, then the input guard on, so every click, drag, scroll and key from here
+    checks that the app's process owns the window in front and the window under the pointer, and stops the run if not.
+    Without the countdown there is no second click: one straight after the first would be a double-click on the title
+    bar, which maximizes or restores the window. Returns the app's window process (``App.window_pid``); the caller
+    switches the guard off with ``unguard_input`` in its ``finally``."""
+    app.activate()
+    if countdown_first:
+        countdown(5)
+        app.activate()
+    time.sleep(0.6)
+    pid, title = foreground_owner()
+    if "JJ CAD" not in title:
+        raise OutsideApp(f"the window in front after the start is '{title}', not JJ CAD; the run did not start")
+    guard_input(pid)
+    app.guarded_pid = pid
+    notes.append(f"The input guard is on: every click, drag, scroll and key first checks that JJ CAD (process {pid}) owns the window in front and the window under the pointer, and stops the run if not.")
+    return pid
 
 
 # ---------------------------------------------------------------------------
@@ -543,8 +570,15 @@ class Run:
         """The machine profile a hands-on golden is made on: the renderer (the status bar's), the real screen's size and
         its pixel ratio (the window is maximized on it)."""
         if getattr(self, "_profile", None) is None:
+            try:
+                renderer = self.control_text("status:renderer")
+            except Exception:  # noqa: BLE001 - UI Automation failed: no renderer, so the view is NEW-VIEW, not an error (finding 10)
+                renderer = ""
             dpi = ctypes.windll.user32.GetDpiForSystem()
-            self._profile = {"renderer": self.control_text("status:renderer"), "screen": list(pyautogui.size()), "device_pixel_ratio": round(dpi / 96, 2)}
+            profile = {"renderer": renderer, "screen": list(pyautogui.size()), "device_pixel_ratio": round(dpi / 96, 2)}
+            if not renderer:
+                return profile  # read again at the next view
+            self._profile = profile
         return self._profile
 
     def compare_view(self, name: str, image: Image.Image, origin) -> dict:

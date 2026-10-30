@@ -29,10 +29,10 @@ from handson.driver import (
     CANVAS_BG,
     OUT_ROOT,
     App,
+    OutsideApp,
     Result,
     Run,
     _alnum,
-    countdown,
     crop,
     fraction_near,
     ocr,
@@ -40,7 +40,9 @@ from handson.driver import (
     ocr_words,
     part_mask_bbox,
     region_diff,
+    start_input,
     text_matches,
+    unguard_input,
     write_report,
 )
 
@@ -682,10 +684,7 @@ def main(argv: list[str] | None = None) -> int:
         app = App(["--sample"], "sample")
         try:
             app.wait_ready()
-            app.activate()
-            if not args.no_countdown:
-                countdown(5)
-            app.activate()
+            start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
             run = SketchRun(app, results)
             run.circles = []
             run.before_sketch = None
@@ -701,6 +700,9 @@ def main(argv: list[str] | None = None) -> int:
                         pyautogui.press("esc")
         finally:
             app.close()
+            unguard_input()
+    except OutsideApp as exc:
+        notes.append(f"STOPPED by the input guard: {exc}.")
     except pyautogui.FailSafeException:
         notes.append("ABORTED by the mouse fail-safe (top-left corner).")
     report = write_report(results, notes, OUT_DIR, "Phase 2 chunk 1 (p2c1)")

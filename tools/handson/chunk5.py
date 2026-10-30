@@ -26,11 +26,11 @@ from handson.driver import (
     PANEL_BG,
     REPO,
     App,
+    OutsideApp,
     Result,
     Run,
     _alnum,
     _pixels,
-    countdown,
     crop,
     fraction_near,
     is_blue,
@@ -39,7 +39,9 @@ from handson.driver import (
     ocr_best,
     part_mask_bbox,
     region_diff,
+    start_input,
     text_matches,
+    unguard_input,
     write_report,
 )
 
@@ -615,10 +617,7 @@ def main(argv: list[str] | None = None) -> int:
         app = App(["--sample"], "sample")
         try:
             app.wait_ready()
-            app.activate()
-            if not args.no_countdown:
-                countdown(5)
-            app.activate()
+            start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
             run = Run(app, results, OUT_DIR)
             for number in wanted:
                 try:
@@ -632,33 +631,42 @@ def main(argv: list[str] | None = None) -> int:
                         pyautogui.press("esc")
         finally:
             app.close()
+            unguard_input()
         if not args.skip_extra:
             app = App([str(TWO_BOXES)], "two_boxes")
             try:
                 app.wait_ready()
-                app.activate()
+                start_input(app, notes, countdown_first=False)  # each app of the run is guarded (T3's first review, finding 2)
                 step_12(app, results)
+            except pyautogui.FailSafeException:
+                raise  # the input guard or the fail-safe stops the whole run
             except Exception as exc:  # noqa: BLE001
                 if not results or results[-1].step != "12":
                     results.append(Result("12", "", STEP_TEXT[12]))
                 results[-1].human(f"the step could not be completed by the script: {exc!r}")
             finally:
                 app.close()
+                unguard_input()
             big = Path(args.big)
             if big.is_file():
                 app = App([str(big)], "big")
                 try:
                     app.wait_ready()
-                    app.activate()
+                    start_input(app, notes, countdown_first=False)
                     big_part_timing(app, results, big)
+                except pyautogui.FailSafeException:
+                    raise
                 except Exception as exc:  # noqa: BLE001
                     if not results or results[-1].step != "M100":
                         results.append(Result("M100", "", "timing"))
                     results[-1].human(f"the timing run could not be completed: {exc!r}")
                 finally:
                     app.close()
+                    unguard_input()
             else:
                 notes.append(f"Big-part timing skipped: {big} not found.")
+    except OutsideApp as exc:
+        notes.append(f"STOPPED by the input guard: {exc}.")
     except pyautogui.FailSafeException:
         notes.append("ABORTED by the mouse fail-safe (top-left corner).")
     report = write_report(results, notes, OUT_DIR, "Chunk 5")
