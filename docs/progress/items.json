@@ -376,7 +376,12 @@
    "chunk": "phase-2-chunk-6",
    "title": "p2c1 to p2c4's drift and the second --all run",
    "spec": "docs/specs/phase-2-chunk-6.md#t3d",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "C4"
+   ],
+   "started": "2026-10-30",
+   "blocked_by": null
   },
   {
    "id": "T4",

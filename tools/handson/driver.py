@@ -799,12 +799,13 @@ class Run:
         else:
             pyautogui.click()
 
-    def shot_region(self, name: str, region=None, settle: float = 0.0, not_compared: str = "") -> tuple[Image.Image, tuple[int, int], str]:
+    def shot_region(self, name: str, region=None, settle: float = 0.0, not_compared: str = "", mask_status_message: bool = False) -> tuple[Image.Image, tuple[int, int], str]:
         """A screenshot of a screen region [x, y, w, h] (a dialog, a dropdown menu) or of the whole screen (None), saved
         as ``name``.png and compared with its hands-on golden like a window shot (T3's first review, finding 12); in a
         whole-screen shot the taskbar's band, outside the work area, is masked (its clock and buttons change). A view no
         golden can hold (a native file dialog: its path holds a new folder each run, its list that folder's files) gives the reason in
-        ``not_compared`` and is listed as such in the report's Views section instead of being compared."""
+        ``not_compared`` and is listed as such in the report's Views section instead of being compared;
+        ``mask_status_message`` masks the status bar's message area (``status_message_mask``)."""
         time.sleep(settle)
         masks = []
         if region is None:
@@ -817,6 +818,8 @@ class Run:
         else:
             x, y, w, h = region
             image, origin = pyautogui.screenshot(region=(int(x), int(y), int(w), int(h))), (int(x), int(y))
+        if mask_status_message:
+            masks += self.status_message_mask(origin)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         path = self.out_dir / f"{name}.png"
         image.save(path)
@@ -834,14 +837,29 @@ class Run:
         self.current = result
         return result
 
-    def shot(self, name: str, settle: float = 0.45) -> tuple[Image.Image, tuple[int, int], str]:
+    def shot(self, name: str, settle: float = 0.45, mask_status_message: bool = False) -> tuple[Image.Image, tuple[int, int], str]:
+        """A screenshot of the window, saved as ``name``.png and compared with its hands-on golden; with
+        ``mask_status_message`` the status bar's message area is left out of the comparison (``status_message_mask``)."""
         time.sleep(settle)
         image, origin = self.app.screenshot()
         self.out_dir.mkdir(parents=True, exist_ok=True)
         path = self.out_dir / f"{name}.png"
         image.save(path)
-        self.compare_view(name, image, origin)
+        self.compare_view(name, image, origin, extra_masks=self.status_message_mask(origin) if mask_status_message else ())
         return image, origin, str(path.relative_to(REPO))
+
+    def status_message_mask(self, origin) -> list[tuple[int, int, int, int]]:
+        """The status bar's message area, from the bar's left end to the ``status:renderer`` label (the probe's
+        positions), as a mask (x, y, width, height) in a shot taken at ``origin``; none when the probe lists neither. A
+        message that times out (``SAVED_MESSAGE_MS``, 4 s, in ``jjcad/plugins/shell/file_commands.py``) is on screen in
+        one run and gone in the next when a view comes at the edge of its time (T3D: p2c5's ``step_12_file_new_document``
+        failed its golden on the "Saved p2c5.jjcad" message alone)."""
+        data = self.app.read()
+        bar, renderer = data.get("status_bar"), (data.get("status_labels") or {}).get("renderer")
+        if not bar or not renderer:
+            return []
+        x, y, _w, h = bar
+        return [(x - origin[0], y - origin[1], max(0, renderer[0] - x), h)]
 
     # -- the hands-on goldens (chunk 6 item T3, D4) ---------------------------
     def profile(self) -> dict:

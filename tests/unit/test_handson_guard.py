@@ -728,6 +728,35 @@ def test_a_region_shot_is_compared_with_its_golden_unless_no_golden_can_hold_it(
     assert all((tmp_path / "p2c9" / f"step_0{n}_{s}.png").is_file() for n, s in ((1, "prompt"), (2, "screen"), (3, "save_dialog")))
 
 
+def test_every_view_new_then_open_takes_leaves_the_status_bar_s_message_out_of_the_comparison(scripts, tmp_path, monkeypatch):
+    """T3D: p2c5's ``step_12_file_new_document`` failed its golden on the status bar's "Saved p2c5.jjcad" alone, the
+    view coming 4 to 5 s after the save, at the edge of the message's 4 s; every view ``new_then_open`` compares masks
+    the message area, from the bar's left end to the renderer label, in the shot's own pixels."""
+    from PIL import Image
+
+    p2c5 = scripts.modules["p2c5"]
+    pyautogui = sys.modules["pyautogui"]
+    monkeypatch.setattr(pyautogui, "screenshot", lambda region=None: Image.new("RGB", (1366, 768)), raising=False)
+    probe = {
+        "canvas": [292, 208, 782, 413], "status_bar": [5, 700, 1366, 22], "status_labels": {"sketch": [1250, 702, 110, 18], "renderer": [1105, 702, 140, 18]},
+        "browser_sketches": {"Sketch1": [40, 400, 80, 18]},
+    }  # fmt: skip
+    app = types.SimpleNamespace(
+        read=lambda: probe, screenshot=lambda: (Image.new("RGB", (1366, 740)), (5, 10)), wait_for=lambda *_a, **_k: probe, activate=lambda: None,
+    )  # fmt: skip
+    run = p2c5.SketchRun(app, [])
+    compared = {}
+    monkeypatch.setattr(run, "compare_view", lambda name, image, origin, extra_masks=(): compared.setdefault(name, list(extra_masks)))
+    monkeypatch.setattr(run, "controls_named", lambda *_a, **_k: [])
+    monkeypatch.setattr(run, "park", lambda: None)
+    monkeypatch.setattr(p2c5, "_find_dialog", lambda title, timeout=4.0: None if title == "Unsaved changes" else object())
+    r = p2c5.StepResult("12", "", "")
+    p2c5.new_then_open(run, r, tmp_path / "p2c5.jjcad", "file")
+    message = (0, 690, 1100, 22)  # the bar's left end (5, 700) less the shot's origin (5, 10), up to the renderer label at x 1105
+    assert compared["step_xx_file_new_document"] == [message] and compared["step_xx_file_opened"] == [message], compared
+    assert scripts.driver.NOT_COMPARED[run.out_dir.name] == {"step_xx_file_open_dialog": p2c5.NATIVE_FILE_DIALOG}
+
+
 # ---------------------------------------------------------------------------- p2c5's finalized report (finding 6)
 def test_p2c5_s_finalized_report_shows_an_unread_view_that_matches_its_golden_as_pass_in_its_row(scripts):
     p2c5 = scripts.modules["p2c5"]

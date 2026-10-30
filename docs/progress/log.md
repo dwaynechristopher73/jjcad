@@ -151,3 +151,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-30 14:16 gate quick: passed, 10 passed in 7.58 s, 0.2 min (run 20261030-141645324015-760)
 - 2026-10-30 15:25 gate full: passed, 1801 passed in 458.42 s, 8.2 min (run 20261030-152537750893-39880)
 - 2026-10-30 15:29 answer Q13: decision 134, answered 2026-10-30 15:29
+- 2026-10-30 15:29 gate quick: passed, 10 passed in 7.49 s, 0.2 min (run 20261030-152942837596-11720)
+- 2026-10-30 15:30 start T3D: started in session C4

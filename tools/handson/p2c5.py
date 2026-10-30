@@ -443,20 +443,21 @@ class SketchRun(_P4Run):
         if view is not None:
             self.golden_check(r, view, name)
 
-    def view(self, r: Result, name: str, expected: str, settle: float = 0.45) -> tuple[Image.Image, tuple[int, int]]:
+    def view(self, r: Result, name: str, expected: str, settle: float = 0.45, mask_status_message: bool = False) -> tuple[Image.Image, tuple[int, int]]:
         """A screenshot of the window, saved as ``name``.png, with the expected view beside it in the report; the
-        checks made next are its first pass."""
+        checks made next are its first pass. ``mask_status_message``: the status bar's message area is left out of the
+        golden comparison (``Run.status_message_mask``)."""
         name = self.unique(name)
-        image, origin, path = self.shot(name, settle=settle)
+        image, origin, path = self.shot(name, settle=settle, mask_status_message=mask_status_message)
         self._add_view(r, name, path, expected)
         return image, origin
 
-    def view_screen(self, r: Result, name: str, expected: str, settle: float = 0.3, not_compared: str = "") -> tuple[Image.Image, tuple[int, int]]:
+    def view_screen(self, r: Result, name: str, expected: str, settle: float = 0.3, not_compared: str = "", mask_status_message: bool = False) -> tuple[Image.Image, tuple[int, int]]:
         """The whole screen (a native dialog, the crash dialog, a window off the screen), compared with its hands-on
         golden like a window view (``Run.shot_region``: the taskbar's band masked), unless ``not_compared`` says why no
         golden can hold it (a native file dialog), which the report's Views section then lists."""
         name = self.unique(name)
-        image, _origin, path = self.shot_region(name, settle=settle, not_compared=not_compared)
+        image, _origin, path = self.shot_region(name, settle=settle, not_compared=not_compared, mask_status_message=mask_status_message)
         self._add_view(r, name, path, expected)
         return image, (0, 0)
 
@@ -466,9 +467,9 @@ class SketchRun(_P4Run):
         self._add_view(r, name, str((self.out_dir / f"{name}.png").relative_to(REPO)), expected, add_shot=False)
         return name
 
-    def fail(self, r: Result, name: str, text: str) -> None:
+    def fail(self, r: Result, name: str, text: str, mask_status_message: bool = False) -> None:
         """The script cannot go on with the step: a screenshot of where things stand, its FAIL line beside it."""
-        self.view(r, f"{self.prefix()}_{name}", f"(no expected view: the script stopped the step here because {text})", settle=0.3)
+        self.view(r, f"{self.prefix()}_{name}", f"(no expected view: the script stopped the step here because {text})", settle=0.3, mask_status_message=mask_status_message)
         r.check(False, text)
 
     # -- the keyboard -----------------------------------------------------------------------------------
@@ -2272,23 +2273,25 @@ def save_as(run: SketchRun, r: Result, target: Path, tag: str) -> bool:
 
 
 def new_then_open(run: SketchRun, r: Result, target: Path, tag: str) -> bool:
-    """Ctrl+N (no prompt after saving), Ctrl+O, the path typed, Enter, then a double-click on Sketch1 in the Browser."""
+    """Ctrl+N (no prompt after saving), Ctrl+O, the path typed, Enter, then a double-click on Sketch1 in the Browser.
+    Every view here masks the status bar's message area: the first comes 4 to 5 s after the save, at the edge of the
+    "Saved ..." message's 4 s, so that message is on screen in one run and gone in the next (T3D)."""
     pyautogui.hotkey("ctrl", "n")
     time.sleep(1.0)
     prompt = _find_dialog("Unsaved changes", timeout=1.0)
     if prompt is not None:
-        run.view_screen(r, f"{run.prefix()}_{tag}_unsaved_prompt", "(no expected view: an unsaved-changes prompt appeared after Ctrl+N straight after a save)")
+        run.view_screen(r, f"{run.prefix()}_{tag}_unsaved_prompt", "(no expected view: an unsaved-changes prompt appeared after Ctrl+N straight after a save)", mask_status_message=True)
         r.check(False, "a prompt appeared after Ctrl+N though the document was just saved")
         press("esc")
         return False
-    shot, origin = run.view(r, f"{run.prefix()}_{tag}_new_document", "Ctrl+N straight after the save: no prompt; a new, empty document (an empty canvas, an empty timeline).", settle=0.6)
+    shot, origin = run.view(r, f"{run.prefix()}_{tag}_new_document", "Ctrl+N straight after the save: no prompt; a new, empty document (an empty canvas, an empty timeline).", settle=0.6, mask_status_message=True)
     r.check(True, "no prompt after saving: a new document")
     cx, cy, cw, ch = run.canvas()
     blue = lattice_fraction(shot, origin, [cx, cy, cw - 230, ch - 70], is_sketch_blue)  # the canvas less the ViewCube's column and the navigation bar's strip (step 0's area)
     r.check(blue < 0.002, f"nothing of the saved sketch on the canvas ({blue:.4f} of a lattice over the canvas sketch blue)")
     pyautogui.hotkey("ctrl", "o")
     if _find_dialog("Open", timeout=5.0) is None:
-        run.fail(r, f"{tag}_no_open_dialog", "the Open dialog did not appear")
+        run.fail(r, f"{tag}_no_open_dialog", "the Open dialog did not appear", mask_status_message=True)
         return False
     time.sleep(0.5)
     pyautogui.typewrite(str(target), interval=0.01)
@@ -2300,7 +2303,7 @@ def new_then_open(run: SketchRun, r: Result, target: Path, tag: str) -> bool:
     run.app.activate()
     rows = run.app.read().get("browser_sketches") or {}
     row = rows.get("Sketch1")
-    shot, origin = run.view(r, f"{run.prefix()}_{tag}_opened", "The file open: Sketch1 listed in the Browser, the finished sketch drawn on the canvas.", settle=0.4)
+    shot, origin = run.view(r, f"{run.prefix()}_{tag}_opened", "The file open: Sketch1 listed in the Browser, the finished sketch drawn on the canvas.", settle=0.4, mask_status_message=True)
     if not row:
         r.check(False, f"no Sketch1 in the Browser after opening ({list(rows)})")
         return False
