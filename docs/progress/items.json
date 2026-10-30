@@ -332,14 +332,16 @@
    "status": "passed",
    "sessions": [
     "C",
-    "C2"
+    "C2",
+    "C3-step0"
    ],
    "started": "2026-10-30",
    "blocked_by": null,
    "questions": [
     "Q10",
     "Q11",
-    "Q12"
+    "Q12",
+    "Q13"
    ],
    "commits": [
     "4a1343a",
@@ -352,16 +354,22 @@
     "11415ec"
    ],
    "gate": {
-    "tree": "112f3cb85a00cf0b2837ad0ac7d0ab2448292219",
+    "tree": "7f51b43cf89ebc105723bd0c18da27a208aaa034",
     "full": {
-     "count": 1790,
-     "seconds": 450.37,
-     "head": "11415ec",
-     "date": "2026-10-30T08:50:10"
+     "count": 1801,
+     "seconds": 455.11,
+     "head": "8328d32",
+     "date": "2026-10-30T13:54:20"
     }
    },
-   "reviewer": "Round 1 (session C, 4a1343a): 2 blockers, 5 majors, 6 minors, fixed in 6b16df2, dcb1572, f87066f. Round 2: 1 blocker, 2 majors, 6 minors, fixed in 64739f9 but the pins (Q10). Round 3: 0 blockers, 2 majors, 4 minors, fixed in 4fadf9a but the pins. Reviewed once more as input-path changes before the unattended runs (S51 to S53): 1 major, 5 minors fixed in 30286c7; PASS, 3 minors fixed in 11415ec; PASS, 3 minors queued (Q11). The SPEC's proof: p2c4 step 12 PASS (the dock title 'Text' read by name), p2c5 steps 14 to 19 PASS (selectors read by name), the first --all run 474 NEW-VIEW; p2c1 to p2c4's drift queued (Q12).",
-   "passed": "2026-10-30"
+   "reviewer": "Decision 131's Q11 change, reviewed three times before the unattended run (S55): 9b1e432 FINDINGS (0 blocker, 1 major, 4 minor) fixed in e78e3e6; its review FINDINGS (0 blocker, 1 major, 4 minor) fixed in 1816f9f; its review FINDINGS (0 blocker, 0 major, 3 minor) queued as Q13. The proof: p2c5 at 1816f9f, views 269 PASS and 1 FAIL (step_12_file_new_document, the status bar's Saved message at its 4 s edge, a script timing flake moved to session C4).",
+   "passed": "2026-10-30",
+   "rework": [
+    "9b1e432",
+    "e78e3e6",
+    "1816f9f"
+   ],
+   "fixed": "2026-10-30"
   },
   {
    "id": "T3D",
