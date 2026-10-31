@@ -41,7 +41,7 @@ Run from the repo root inside `.venv`, on the chunk's branch, after the close-ou
    3. Citations the mode cannot list, because they give the path once and the lines in prose ("`main`, lines 966-999", "lines 16-21"), are found by searching the KB for the changed file's name: `git grep -n "kb_gen.py" -- docs/kb`; citations into `STATUS.md` (and its archives under `docs/status/`), the plan and the reference are by section title, so a renamed section is found the same way with the old title.
    4. Say in the commit message how many citations were listed, how many checked and how many fixed.
    5. Set the commit each file's opening paragraph names ("read at `main @ ...`") to the new one once that file is re-checked: `git grep -n "main @" -- docs/kb` lists them.
-6. **Bump INDEX's "Last verified: `main @ <sha>` (<date>)"** to the commit the KB now describes, once every step above is done for it.
+6. **Bump INDEX's "Last verified: `main @ <sha>` (<date>)"** to the commit the KB now describes, once every step above is done for it, and copy the line it replaces into section 5 below (the verification history).
 7. **Run the checks and commit.** In this order, each shown in the session's record:
    1. `python tools/kb_gen.py --check`: "N file(s) checked, every generated block is fresh".
    2. `python tools/kb_gen.py` a second time: "N file(s), nothing to change".
@@ -87,7 +87,7 @@ KB refresh for <chunk> at main @ <sha>:
 [ ] 07 entries added: ...
 [ ] parity links checked: departures ..., Confirm rows ..., backlog rows ...
 [ ] python tools/kb_gen.py --refs <old sha>: N listed, N checked, N fixed; "read at" lines moved
-[ ] INDEX "Last verified" bumped
+[ ] INDEX "Last verified" bumped, the replaced line copied into UPDATE.md section 5
 [ ] --check fresh; second run no change; test_kb_gen passed; 0 missing links; largest file N lines
 [ ] full traced suite N passed; commit <sha>; run <number> green, "N passed"
 ```

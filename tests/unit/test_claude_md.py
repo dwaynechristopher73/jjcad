@@ -1,5 +1,6 @@
 """``CLAUDE.md`` and the rules folder (chunk 6 item M-A, decision 151), headless: CLAUDE.md under 200 lines, its INVARIANTS
-block equal to the charter's section 8 (decision 148), and each rules file scoped to its paths."""
+block (one, holding nothing but its numbered lines) equal to the charter's section 8 (decision 148), and each rules file
+scoped to its paths."""
 
 from __future__ import annotations
 
@@ -17,9 +18,10 @@ def numbered(lines: list[str]) -> list[str]:
 
 
 def claude_md_invariants(text: str) -> list[str]:
-    assert START in text and END in text, "CLAUDE.md has no INVARIANTS block"
-    block = text.split(START, 1)[1].split(END, 1)[0]
-    return numbered(block.splitlines())
+    assert text.count(START) == 1 and text.count(END) == 1, "CLAUDE.md has no INVARIANTS block, or more than one"
+    block = [line for line in text.split(START, 1)[1].split(END, 1)[0].splitlines() if line.strip()]
+    assert all(_NUMBERED.match(line) for line in block), f"the INVARIANTS block holds more than its numbered invariants: {block}"
+    return numbered(block)
 
 
 def charter_invariants(text: str) -> list[str]:

@@ -30,7 +30,7 @@ What the window shows (section 3 names every part): the application bar across t
 
 Common mistakes: running `python -m jjcad` before step 3, so Windows' own Python is used and reports `No module named jjcad`: the prompt must show `(.venv)`. Skipping step 2, so step 3 is refused ("running scripts is disabled"): the policy line lasts for that terminal only, so it is needed in every new terminal. Starting from another folder: step 3's path is relative to the repo root.
 
-Evidence: `tests/ui/test_viewer.py::test_sample_document_shows_one_body_with_the_fillet` (line 67) and `::test_canvas_shows_renderer_and_logs_it` (line 44); the launch path is `jjcad/ui/app.py:56-87`; every hands-on report starts the app this way (`handson_out/p2c1/REPORT.md`, 2026-10-17, head). The app launches with zero Qt warnings (`CLAUDE.md`, standing rules; [09-testing-and-verification.md](09-testing-and-verification.md) section 4). **BUILT**; **UNCONFIRMED** (outside the sketcher reference).
+Evidence: `tests/ui/test_viewer.py::test_sample_document_shows_one_body_with_the_fillet` (line 67) and `::test_canvas_shows_renderer_and_logs_it` (line 44); the launch path is `jjcad/ui/app.py:56-87`; every hands-on report starts the app this way (`handson_out/p2c1/REPORT.md`, 2026-10-17, head). The app launches with zero Qt warnings (`.claude/rules/ui-and-tests.md`; [09-testing-and-verification.md](09-testing-and-verification.md) section 4). **BUILT**; **UNCONFIRMED** (outside the sketcher reference).
 
 ### 2.2 Other ways to start
 
