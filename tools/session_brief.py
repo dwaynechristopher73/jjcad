@@ -58,7 +58,9 @@ def head(repo: Path) -> list[str]:
 def upstream(repo: Path) -> list[str]:
     try:
         name = git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}")
-    except RuntimeError:
+    except RuntimeError as exc:
+        if "no upstream" not in str(exc).lower():  # any other fault reaches the part's guard
+            raise
         return ["HEAD has no upstream branch: nothing is pushed yet, or the branch is not tracking origin."]
     ahead, behind = (int(n) for n in git(repo, "rev-list", "--left-right", "--count", f"HEAD...{name}").split())
     if not ahead and not behind:
@@ -150,7 +152,7 @@ def unfolded_nights(repo: Path) -> list[str]:
             night = json.loads(line)
         except ValueError:
             continue
-        if night.get("night") and night["night"] not in logged:
+        if night.get("night") and night.get("line") and night["night"] not in logged:  # the nights items.py folds
             pending.append(f"{night['night']} ({night.get('day', '?')}, {len(night.get('defects', []))} defect(s))")
     if not pending:
         return ["Nightly runs not yet folded into the progress log: none."]
@@ -200,6 +202,10 @@ def hook_output(text: str) -> str:
 def main(argv: list[str] | None = None, repo: Path | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     as_hook = "--hook" in args
+    try:
+        sys.stdout.reconfigure(errors="replace")  # a cp1252 pipe never raises on a non-ASCII subject or note
+    except Exception:  # noqa: BLE001, S110 - a stream without reconfigure prints as it is
+        pass
     try:
         repo = repo or Path(os.environ.get("CLAUDE_PROJECT_DIR") or REPO)
         if as_hook and not sys.stdin.isatty():

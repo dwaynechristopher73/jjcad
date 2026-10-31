@@ -185,7 +185,8 @@ def test_the_reviewer_reports_blockers_and_majors_and_lists_minors_as_notes():
     for words in ("decision 138", "once per item", "on the fix alone", "## Notes", "docs only", "VERDICT: FINDINGS (B blocker, M major)"):
         assert words in body, f"the reviewer's instructions lack {words!r}"
     assert "N minor" not in body, "the verdict line still counts minors as findings"
-    severity = next(line for line in body.splitlines() if line.startswith("Severity is "))
+    severity = next((line for line in body.splitlines() if line.startswith("Severity is ")), "")
+    assert severity, "the reviewer's instructions have no 'Severity is ...' line"
     assert "minor" not in severity, f"minor is still a finding severity: {severity}"
 
 

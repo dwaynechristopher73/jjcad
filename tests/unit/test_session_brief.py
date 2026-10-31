@@ -85,6 +85,8 @@ def repo(tmp_path) -> Path:
         json.dumps({"night": "20261030-2350", "day": "2026-10-30", "line": "- ...", "defects": []})
         + "\n"
         + json.dumps({"night": "20261031-2350", "day": "2026-10-31", "line": "- ...", "defects": [{"step": "deep", "key": "k"}]})
+        + "\n"
+        + json.dumps({"night": "20261101-0001", "day": "2026-11-01", "defects": []})  # no line: items.py never folds it
         + "\n",
     )
     write(
@@ -126,8 +128,14 @@ def test_the_brief_states_the_repository_s_state_in_plain_sentences(repo):
     )
     assert "No gate run holds .gate/run.lock." in text
     assert "Nightly runs not yet folded into the progress log (tools/items.py folds them at its next event): 20261031-2350 (2026-10-31, 1 defect(s))." in text
+    assert "20261101-0001" not in text, "a night without its line, which items.py never folds, is listed as pending"
     assert "The first lines of docs/progress/handoff.md:" in text and "  # Hand-off note: session M1" in text and "  - M-B passed." in text
     assert "Could not read" not in text, text
+    # pushed, the branch is level; with the upstream unset, the brief says so rather than guessing
+    git(repo, "push", "-q", "origin", "work")
+    assert "HEAD is level with origin/work." in brief.brief(repo)
+    git(repo, "branch", "--unset-upstream")
+    assert "HEAD has no upstream branch: nothing is pushed yet, or the branch is not tracking origin." in brief.brief(repo)
 
 
 def test_a_held_run_lock_names_its_level_and_pid_and_a_stale_one_is_said_to_be_stale(repo):
@@ -148,6 +156,10 @@ def test_a_part_it_cannot_read_is_one_line_and_the_rest_is_still_there(repo):
     assert "Could not read the items: " in text
     assert "No hand-off note (docs/progress/handoff.md)." in text and "No decision queue file (docs/decisions/queue.md)." in text
     assert "Branch work at " in text and "No gate run holds .gate/run.lock." in text
+    # no record for HEAD's tree: said, not an error
+    for record in (repo / ".gate" / "records").glob("*.json"):
+        record.unlink()
+    assert "No gate record for HEAD's tree " in brief.brief(repo) and "the tree has not passed a gate level since its last change." in brief.brief(repo)
     # no repository at all: one line per part, exit 0, still a brief
     text = brief.brief(repo.parent / "nowhere")
     assert text.count("Could not read ") >= 4 and f"Could not read the branch and HEAD: no folder {repo.parent / 'nowhere'}" in text
@@ -201,3 +213,4 @@ def test_the_hook_is_registered_at_session_start_in_exec_form_with_the_venv_s_py
     # the where line's prefix only: on the hosted runner (D:\a\jjcad\jjcad) and in a side-stream worktree the line is
     # not "main checkout ..." (run 456); that wording is tested on the temporary repository above
     assert "Branch " in context and "WHERE YOU RUN (tools/stream.py where): " in context and "Items (docs/progress/items.json):" in context
+    assert "Could not read tools/stream.py where" not in context, context
