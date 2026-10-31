@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 156 stand.
+Decisions 1 to 163 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -159,6 +159,18 @@ Decided by Dwayne through the Project planner chat on B10's mutation tool (Q14) 
 Decided by Dwayne through the Project planner chat (2026-10-31, about 14:55 ET) on session M1's first open point (S99, S102); copied verbatim from the DECISIONS section of the prompt Dwayne pasted to start the method v2 session M2 (the planner chat's delivery of `docs/research/next-session-prompt.md` at `6b77cfd` with this decision added; the committed prompt predates the decision). Recorded by session M2 in its first docs commit.
 
 156. (Invariant 6's wording, S99 and S102) Invariant 6 reads "one main session in the folder, in a fresh Local session with Worktree off; a side stream only in a worktree `docs/streams.md` registers (B11); each commit pushed alone by sha with the gate's pass record; no force push; a merge only on a green run on the final commit; a red run stops new pushes until its fix", as CLAUDE.md, the charter's section 8 and build-method-autonomy.md section 3 carry it since `6bd62b6`; this decision records that wording, so the invariants guard's two rows on `6bd62b6` close. Mutation-test survivors stay notes in the progress log, not queue rows (S96 stands).
+
+#### Decisions 157 to 163 (Dwayne, 2026-10-31): the DXF and SVG items
+
+Decided by Dwayne through the Project planner chat (decision 157 at 16:40 ET; decisions 158 to 163 put as multiple choice with the recommendation first and taken each time, about 16:50 to 16:55 ET); copied verbatim from section 6 of `docs/research/chunk-6-dxf-svg-spec.md` at `d5beb39`. Recorded by session M3 in its first docs commit.
+
+157. (The DXF and SVG SPEC by the planner) The planner chat writes chunk 6's DXF and SVG items into `docs/specs/phase-2-chunk-6.md` (SPEC sections) and `docs/progress/items.json` (item entries) itself, as one docs commit on `phase-2-chunk-6` (its write area widens to `docs/specs/` and `docs/progress/` for that), then runs `python tools/make_prompt.py` from its clone on the pushed green HEAD for session M3 and lints it.
+158. (Chunk 6's DXF and SVG build order) Items X1 to X10 as section 3 of `docs/research/chunk-6-dxf-svg-spec.md` words them, in that order: session M3 takes X1 to X5 (the per-piece diagnosis spike, the document unit P23, DXF reading, Insert DXF, Export DXF), session M4 X6 to X10 (SVG reading, Insert SVG, Export SVG, the Phase 2 gate, chunk 6's close-out); Opus 5.5 at xhigh builds them (decision 143).
+159. (ezdxf) `ezdxf==1.4.5` (MIT, released 2026-10-16, a cp312 Windows wheel) joins the runtime dependencies for X3 and X5, pinned exactly with its requirements: `numpy==2.5.4` and `typing-extensions==4.16.0` (the versions already pinned), `pyparsing==3.3.3` and `fonttools==4.67.0`; in its own dependency commit with the baseline checked, as decision 124's pin was. A conflict at install stops the session.
+160. (DXF text on import) Insert DXF skips TEXT and MTEXT, as Fusion is thought to (a hedged Autodesk staff answer, R1's DX5), and counts them in the plain-English message with the other skipped entities; importing DXF text as JJ CAD text becomes backlog row P32, a JJ CAD addition for a later phase. This replaces PHASE2-PLAN chunk 6's "the same entities" for text on import; export keeps writing text as letter outlines (D3 of 2026-10-27).
+161. (SVG text on import) Insert SVG skips `<text>` and counts it in the message, a labelled departure (one 2024 user report has Fusion importing it as a text object; no Autodesk page says so); SVG text import becomes backlog row P31, Fusion's behaviour researched first.
+162. (SVG size) Insert SVG and Open `.svg` honour the file's `width` and `height` units and its viewBox (the W3C rules, and Autodesk's stated intent in R1's [S21]: "we will always transform 1mm in SVG file to 1mm in Fusion"); a size with no unit is pixels at 96 to the inch (CSS). Confirm row DX14.
+163. (The Confirm rows) The thirteen rows of section 4 (DX1, DX2, DX3, DX4, DX8, DX10, DX13, DX14, DX15, DX18, DX19, DX21, DX22) are built to the expectations listed there and stay Confirm rows for the phase-close pass against Fusion.
 
 #### Session-settled entries of harness build session B (decision 101)
 

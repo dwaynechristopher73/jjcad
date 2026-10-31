@@ -94,7 +94,7 @@ jobs:
           name: crash-dumps-headless-windows
           path: test-output/dumps/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
 
   # The Actions cost (decision 153): the RTX PC's full local gate is the main gate (decision 99), so the hosted ui job
   # runs only on a hand-off commit, on a red run's fix ("fix run N" or "fix for run N") and by hand; on any other push
@@ -187,7 +187,7 @@ jobs:
             test-output/
             !test-output/dumps/
           if-no-files-found: warn
-      # A crash dump, when Windows Error Reporting wrote one (kept a week: a full dump is large).
+      # A crash dump, when Windows Error Reporting wrote one (kept two weeks, Dwayne's choice of 2026-10-31: a full dump is large).
       - name: Upload crash dumps
         if: always()
         uses: actions/upload-artifact@v7
@@ -195,4 +195,4 @@ jobs:
           name: crash-dumps-windows
           path: test-output/dumps/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
