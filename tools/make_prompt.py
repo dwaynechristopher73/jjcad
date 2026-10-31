@@ -5,16 +5,19 @@
 
 The template is ``docs/prompt-template.md``; its fields are filled from:
 
-- ``{{HEADER}}``: git and ``gh``: ``origin/main``'s tip, the branch's tip with its subject and its Actions run
-  (``gh run list --commit``, the run read, never counted);
+- ``{{HEADER}}``: git and ``gh``: ``origin/main``'s tip, the branch's tip with its subject and its green Actions run
+  (``gh run list --commit``, the run read, never counted), and the words "plus the closing commit on top of it": the
+  prompt is a tracked file that the session's closing (hand-off) commit carries, so it is made right before that
+  commit, on a pushed HEAD whose run is green, and the next session's setup checks that HEAD's parent is the header's
+  sha and reads the closing commit's own run;
 - ``{{DECISIONS}}``: the chunk's decisions file (``docs/status/<chunk>-decisions.md``): its last decision number, its
   last S-entry and its last M-entry;
 - ``{{ITEMS}}``: ``docs/progress/items.json``'s items with status ``todo`` in file order (the SPEC's order), five at
   most and as many as keep the prompt under ``tools/lint_prompt.py``'s word limit, each with its SPEC section's text
   (the first paragraph under its heading in ``docs/specs/<chunk>.md``);
 - ``{{OPEN_POINTS}}``: the "Open points for Dwayne" section of ``docs/progress/handoff.md``, the hand-off note a
-  session writes (the state in ten lines or fewer, the items left, the open points, the minors decided, the
-  M-entries);
+  session writes with its five headings (State, Items left, Open points for Dwayne, Minors decided, Method changes;
+  a note missing one is refused);
 - ``{{SESSION}}``, ``{{SESSION_LOWER}}``, ``{{BRANCH}}``, ``{{SPEC}}``: the next session's name (``--session``, else
   the letter after the last session in ``items.json``), the branch and the SPEC path.
 
@@ -49,8 +52,18 @@ _S_ENTRY = re.compile(r"^- \*\*S(\d+)\b")
 _M_ENTRY = re.compile(r"^- \*\*M(\d+)\b")
 
 
+HANDOFF_SECTIONS = ("State", "Items left", OPEN_POINTS_HEADING, "Minors decided", "Method changes")
+
+
 class PromptError(Exception):
     """The prompt cannot be written; the message is the sentence printed."""
+
+
+def read(repo: Path, rel: Path | str) -> str:
+    path = repo / rel
+    if not path.is_file():
+        raise PromptError(f"{Path(rel).as_posix()} is missing")
+    return path.read_text(encoding="utf-8")
 
 
 def section(text: str, title: str) -> list[str]:
@@ -125,15 +138,16 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
     found = placeholders_in(template)
     if found:
         raise PromptError(f"{TEMPLATE.as_posix()} holds a placeholder marker ({', '.join(found)}): fix the template first")
-    data = json.loads((repo / ITEMS).read_text(encoding="utf-8"))
+    data = json.loads(read(repo, ITEMS))
     todo = [i for i in data["items"] if i.get("status") == "todo"]
     if not todo:
         raise PromptError(f"no item with status todo in {ITEMS.as_posix()}: the planner chat adds the next items first")
     chunk = todo[0]["chunk"]
-    spec_path = todo[0].get("spec", f"docs/specs/{chunk}.md").split("#")[0]
-    spec = (repo / spec_path).read_text(encoding="utf-8")
+    specs = {i["id"]: i.get("spec", f"docs/specs/{chunk}.md").split("#")[0] for i in todo}
+    spec_texts = {path: read(repo, Path(path)) for path in set(specs.values())}
+    spec_path = specs[todo[0]["id"]]
     decisions_path = f"docs/status/{chunk}-decisions.md"
-    decisions = (repo / decisions_path).read_text(encoding="utf-8")
+    decisions = read(repo, Path(decisions_path))
     handoff_path = repo / HANDOFF
     if not handoff_path.is_file():
         raise PromptError(f"{HANDOFF.as_posix()} is missing: the last session's hand-off note is the prompt's open points")
@@ -141,6 +155,11 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
     found = placeholders_in(handoff)
     if found:
         raise PromptError(f"{HANDOFF.as_posix()} holds a placeholder marker ({', '.join(found)}): a hand-off note is finished before the prompt is made")
+    missing = [h for h in HANDOFF_SECTIONS if not re.search(rf"^#+\s*{re.escape(h)}\s*$", handoff, re.MULTILINE | re.IGNORECASE)]
+    if missing:
+        raise PromptError(
+            f"{HANDOFF.as_posix()} lacks the section(s) {', '.join(missing)}: the note has five sections, one per heading, so the prompt carries the open points as written"
+        )
     open_points = section(handoff, OPEN_POINTS_HEADING) or ["- none"]
 
     branch = branch or ask(["git", "rev-parse", "--abbrev-ref", "HEAD"])
@@ -150,13 +169,16 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
     subject = ask(["git", "log", "-1", "--format=%s", "HEAD"])
     runs = json.loads(ask(["gh", "run", "list", "--commit", head, "--json", "number,databaseId,status,conclusion"]) or "[]")
     if not runs:
-        raise PromptError(f"gh lists no run on {head[:7]}: push the hand-off commit and wait for its run before making the prompt")
+        raise PromptError(
+            f"gh lists no run on {head[:7]}: the prompt is made on a pushed commit whose run is green, right before the closing commit that carries it"
+        )
     run = runs[0]
-    state = "green" if run.get("conclusion") == "success" else (run.get("conclusion") or run.get("status") or "?")
-    header = f'[From: tools/make_prompt.py, {date.today().isoformat()} | Step: {chunk}, session {session}: {", ".join(i["id"] for i in todo[:max_items])} | main @ {main_sha}, {branch} @ {head[:7]} ("{subject}"), run {run["number"]} ({run["databaseId"]}) on {head[:7]} {state}]'
+    if run.get("conclusion") != "success":
+        raise PromptError(
+            f"run {run.get('number')} on {head[:7]} is {run.get('conclusion') or run.get('status')}, not green: wait for it, or fix it, before making the prompt"
+        )
 
     fields = {
-        "{{HEADER}}": header,
         "{{SESSION}}": session,
         "{{SESSION_LOWER}}": session.lower(),
         "{{BRANCH}}": branch,
@@ -168,11 +190,18 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
     text = ""
     for item in todo[:max_items]:
         candidate = taken + [item]
-        lines = [f"ITEM {i['id']}: {spec_text(spec, i['id'])}" for i in candidate]
+        lines = [f"ITEM {i['id']}: {spec_text(spec_texts[specs[i['id']]], i['id'])}" for i in candidate]
+        # The prompt is a tracked file the closing commit carries, so the header describes the state the next session
+        # sees: that commit on top of HEAD as it is now, with HEAD's run; the closing commit's own run is read at setup.
+        header = (
+            f"[From: tools/make_prompt.py, {date.today().isoformat()} | Step: {chunk}, session {session}: {', '.join(i['id'] for i in candidate)} | "
+            f'main @ {main_sha}, {branch} @ {head[:7]} ("{subject}", run {run["number"]} ({run["databaseId"]}) on {head[:7]} green) '
+            f"plus the closing commit on top of it, which carries this prompt and whose own run the setup reads]"
+        )
         filled = template
-        for key, value in {**fields, "{{ITEMS}}": "\n".join(lines)}.items():
+        for key, value in {**fields, "{{HEADER}}": header, "{{ITEMS}}": "\n".join(lines)}.items():
             filled = filled.replace(key, value)
-        if taken and word_count(filled) > MAX_WORDS:
+        if taken and word_count(filled) >= MAX_WORDS:
             break
         taken, text = candidate, filled
     left = [i["id"] for i in todo if i not in taken]
@@ -194,14 +223,14 @@ def main(argv: list[str] | None = None, repo: Path = REPO, runner=run_command) -
     except PromptError as exc:
         print(f"make_prompt: {exc}")
         return 1
-    out = repo / args.out
+    out = Path(args.out) if Path(args.out).is_absolute() else repo / args.out
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8", newline="\n")
     for note in notes:
         print(f"make_prompt: {note}")
     rows: list[Row] = lint(text, runner)
     print(table(rows))
-    print(f"make_prompt: written to {out.relative_to(repo).as_posix()} ({word_count(text)} words)")
+    print(f"make_prompt: written to {out.as_posix()} ({word_count(text)} words)")
     return 1 if any(not r.ok for r in rows) else 0
 
 

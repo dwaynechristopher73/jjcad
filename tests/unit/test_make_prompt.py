@@ -62,6 +62,10 @@ HANDOFF = """# Hand-off: session M1 (2026-10-31)
 ## Minors decided
 
 - none
+
+## Method changes
+
+- M2: the ui-job words as a commit-guard rule.
 """
 
 
@@ -103,7 +107,7 @@ def recorded(args):
         ("git", "rev-parse", "--abbrev-ref", "HEAD"): "phase-2-chunk-6\n",
         ("git", "rev-parse", "origin/main"): MAIN + "\n",
         ("git", "rev-parse", "HEAD"): HEAD + "\n",
-        ("git", "log", "-1", "--format=%s", "HEAD"): "P2: chunk 6 session M1 hand-off: M-A and M-B\n",
+        ("git", "log", "-1", "--format=%s", "HEAD"): "P2: chunk 6 M-C review round 1: the header names the closing commit\n",
         ("gh", "run", "list", "--commit", HEAD, "--json", "number,databaseId,status,conclusion"): json.dumps([RUN]),
         ("git", "merge-base", "--is-ancestor", HEAD[:7], "origin/phase-2-chunk-6"): "",
         ("gh", "run", "view", "41204625027", "--json", "number,headSha"): json.dumps({"number": 441, "headSha": HEAD}),
@@ -123,7 +127,8 @@ def test_the_prompt_is_built_from_the_records_with_five_items_and_passes_the_lin
         and f"main @ {MAIN[:7]}, phase-2-chunk-6 @ {HEAD[:7]}" in header
         and "run 441 (41204625027) on 3eb88f8 green" in header
     )
-    assert '("P2: chunk 6 session M1 hand-off: M-A and M-B")' in header and "session M2: M-C, M-D, M-E, D1, D2" in header
+    assert '("P2: chunk 6 M-C review round 1: the header names the closing commit", run 441' in header and "session M2: M-C, M-D, M-E, D1, D2 |" in header
+    assert header.endswith("plus the closing commit on top of it, which carries this prompt and whose own run the setup reads]")
     items = [line for line in text.splitlines() if line.startswith("ITEM ")]
     assert [line.split(":")[0] for line in items] == ["ITEM M-C", "ITEM M-D", "ITEM M-E", "ITEM D1", "ITEM D2"]
     assert items[0].startswith("ITEM M-C: word0 word1") and items[0].endswith(" of M-C.") and "second paragraph" not in text
@@ -148,6 +153,7 @@ def test_fewer_items_are_taken_when_the_word_limit_would_be_passed(tmp_path):
     text, notes = make_prompt.build(repo, recorded)
     assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM M-C", "ITEM M-D"]
     assert notes[0].startswith("items taken: M-C, M-D (2 of 7 todo") and notes[1] == "items left for a later prompt: M-E, D1, D2, D3, D4"
+    assert "session M2: M-C, M-D |" in text.splitlines()[0]  # the header names the items taken, not the five
     assert lint_prompt.word_count(text) <= lint_prompt.MAX_WORDS
     one = a_repo(tmp_path / "one", words_per_item=1500)  # one item always goes in, over the limit, and the linter says so
     text, _notes = make_prompt.build(one, recorded)
@@ -156,11 +162,17 @@ def test_fewer_items_are_taken_when_the_word_limit_would_be_passed(tmp_path):
 
 def test_a_hand_off_note_or_template_with_a_placeholder_is_refused_and_so_is_an_item_without_its_spec_section(tmp_path):
     repo = a_repo(tmp_path)
-    (repo / "docs" / "progress" / "handoff.md").write_text(HANDOFF + "\n## Method changes\n\n- TODO\n", encoding="utf-8")
+    (repo / "docs" / "progress" / "handoff.md").write_text(HANDOFF + "- TODO\n", encoding="utf-8")
     with pytest.raises(make_prompt.PromptError, match="handoff.md holds a placeholder marker \\(TODO\\)"):
         make_prompt.build(repo, recorded)
     assert make_prompt.main(["--out", "out/prompt.md"], repo=repo, runner=recorded) == 1 and not (repo / "out").exists()
+    (repo / "docs" / "progress" / "handoff.md").write_text(HANDOFF.replace("## Open points for Dwayne", "## Open points"), encoding="utf-8")
+    with pytest.raises(make_prompt.PromptError, match="lacks the section\\(s\\) Open points for Dwayne"):  # never a silent "- none"
+        make_prompt.build(repo, recorded)
     (repo / "docs" / "progress" / "handoff.md").write_text(HANDOFF, encoding="utf-8")
+    red = lambda args: json.dumps([{**RUN, "conclusion": "failure"}]) if args[:3] == ["gh", "run", "list"] else recorded(args)  # noqa: E731
+    with pytest.raises(make_prompt.PromptError, match="run 441 on 3eb88f8 is failure, not green"):
+        make_prompt.build(repo, red)
     (repo / "docs" / "prompt-template.md").write_text(TEMPLATE.replace("{{HEADER}}", "[From: planner | main @ <sha>]"), encoding="utf-8")
     with pytest.raises(make_prompt.PromptError, match="prompt-template.md holds a placeholder marker"):
         make_prompt.build(repo, recorded)
@@ -168,6 +180,20 @@ def test_a_hand_off_note_or_template_with_a_placeholder_is_refused_and_so_is_an_
     (repo / "docs" / "specs" / "c6.md").write_text("# SPEC\n", encoding="utf-8")
     with pytest.raises(make_prompt.PromptError, match="the SPEC has no section for M-C"):
         make_prompt.build(repo, recorded)
+
+
+def test_an_item_from_another_spec_file_is_read_from_that_file(tmp_path):
+    repo = a_repo(tmp_path)
+    items = json.loads((repo / "docs" / "progress" / "items.json").read_text(encoding="utf-8"))
+    for item in items["items"]:
+        if item["id"] == "M-D":
+            item["spec"] = "docs/specs/c6b.md#m-d"
+    (repo / "docs" / "progress" / "items.json").write_text(json.dumps(items), encoding="utf-8")
+    (repo / "docs" / "specs" / "c6b.md").write_text(
+        "# SPEC 6b\n\n### M-D. Elsewhere\n\n**M-D. Elsewhere.** The older bold form, read from the other file.\n", encoding="utf-8"
+    )
+    text, _notes = make_prompt.build(repo, recorded)
+    assert "ITEM M-D: The older bold form, read from the other file." in text
 
 
 def test_the_next_session_name_follows_the_last_one_and_no_todo_item_is_refused(tmp_path):
