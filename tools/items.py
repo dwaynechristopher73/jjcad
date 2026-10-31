@@ -198,7 +198,8 @@ def nights(repo: Path) -> list[dict]:
 
 def fold_nights(repo: Path) -> list[str]:
     """The nights not yet in the progress log, as log lines; each night's defects become queue rows here, their ids
-    added to the night's line. Called after ``check_unlocked``."""
+    added to the night's line, and a defect whose key is in an open nightly row's question is named again instead of
+    queued twice. Called after ``check_unlocked``."""
     path = repo / LOG
     logged = {m.group("night") for m in map(_NIGHT_LINE.match, path.read_text(encoding="utf-8").splitlines()) if m} if path.is_file() else set()
     lines: list[str] = []
@@ -210,6 +211,11 @@ def fold_nights(repo: Path) -> list[str]:
         added = []
         for defect in night.get("defects", []):
             rows = queue_rows(repo) if rows is None else rows
+            key = cell(defect.get("key", ""))
+            same = next((r for r in rows if key and r["item"] == "nightly" and not r["answered"] and key in r["question"]), None)
+            if same is not None:  # the same failure, still open (Hypothesis replays a kept example first): named, not queued twice
+                added.append(f"{same['id']} again")
+                continue
             qid = f"Q{max([int(r['id'][1:]) for r in rows] + [0]) + 1}"
             listed = "; ".join(f"({n}) {cell(o)}{' (recommended)' if n == 1 else ''}" for n, o in enumerate(defect.get("options", []), 1))
             rows.append({"id": qid, "asked": now(), "item": "nightly", "question": cell(defect.get("question", "")), "options": listed, "answered": "", "decision": ""})

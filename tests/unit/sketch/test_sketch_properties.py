@@ -41,6 +41,7 @@ from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.constraints import spec_by_type
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.model import SketchError
+from jjcad.core.sketch.move import MoveSpec
 from jjcad.core.sketch.solve import solve_sketch
 from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_modify_random_order import dangling
@@ -83,6 +84,7 @@ class SketchEditorMachine(RuleBasedStateMachine):
         self.session = Session()
         self.feature = SketchFeature("Sketch1", Sketch().to_params())
         self.session.document.features.append(self.feature)
+        self.session.document.regenerate()
         self.editor = SketchEditor(self.session, self.feature)
         self.session.set_mode("sketch", self.editor)
         self.done: list[dict] = []  # the params each pushed edit replaced, oldest first
@@ -226,6 +228,35 @@ class SketchEditorMachine(RuleBasedStateMachine):
         if objects:
             self.edit(lambda: self.editor.mirror([objects[other % len(objects)]], axis))
 
+    @precondition(lambda self: self.ids())
+    @rule(first=PICK, count=st.integers(1, 3), anchor=PICK, factor=st.sampled_from((0.5, 0.8, 1.5, 2.0)))
+    def scale(self, first, count, anchor, factor):
+        ids = self.ids()
+        objects = sorted({ids[(first + n) % len(ids)] for n in range(count)})
+        refs = ["origin", *self.editor.sketch.point_refs()]
+        self.edit(lambda: self.editor.scale(objects, refs[anchor % len(refs)], factor))
+
+    @precondition(lambda self: self.ids())
+    @rule(
+        first=PICK,
+        count=st.integers(1, 3),
+        kind=st.sampled_from(("translate", "rotate", "free")),
+        dx=COORD,
+        dy=COORD,
+        angle=st.sampled_from((0.3, 1.0, -2.0)),
+        make_copy=st.booleans(),
+    )
+    def move(self, first, count, kind, dx, dy, angle, make_copy):
+        ids = self.ids()
+        objects = sorted({ids[(first + n) % len(ids)] for n in range(count)})
+        if kind == "translate":
+            spec = MoveSpec(kind, dx=dx, dy=dy, copy=make_copy)
+        elif kind == "rotate":
+            spec = MoveSpec(kind, angle=angle, copy=make_copy)
+        else:
+            spec = MoveSpec(kind, dx=dx, dy=dy, angle=angle, copy=make_copy)
+        self.edit(lambda: self.editor.move(objects, spec))
+
     # -- undo, redo, save and reload --------------------------------------------------------------------------------
     @precondition(lambda self: self.session.undo.can_undo)
     @rule()
@@ -272,6 +303,14 @@ class SketchEditorMachine(RuleBasedStateMachine):
         assert (fresh.status, fresh.dof) == (report.status, report.dof), (
             f"a fresh solve of the committed params reads {fresh.status} {fresh.dof}, the editor {report.status} {report.dof}"
         )
+        # the regeneration's report, which colours the finished sketch, may carry a value-only change's dof over
+        # (SketchFeature.execute): it must read as a fresh solve does (B10's review, finding 4)
+        model = self.session.document.sketches["Sketch1"].report
+        assert (model.status, model.dof) == (fresh.status, fresh.dof), (
+            f"the model's sketch report reads {model.status} {model.dof}, a fresh solve of its params {fresh.status} {fresh.dof}"
+        )
+        if model.probe_complete and fresh.probe_complete:
+            assert model.constrained == fresh.constrained, "the model's per-entity flags differ from a fresh solve's"
 
     @invariant()
     def every_reference_names_something(self):

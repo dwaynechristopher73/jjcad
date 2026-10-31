@@ -7,6 +7,7 @@ source, a tangent chain with nothing redundant, and the 200-segment timing. The 
 
 from __future__ import annotations
 
+import copy
 import math
 import os
 import time
@@ -98,6 +99,35 @@ def test_an_offset_distance_that_collapses_the_copy_is_refused_with_the_collapse
     assert f"{dimension.parameter_name} cannot be 5: The solution would collapse" in editor.message and "to nothing" in editor.message, editor.message
     assert editor.feature.params == before and len(session.pushed) == pushed and editor.report.status == "ok"
     assert editor.sketch.dimensions[dimension.id].value == 1.0
+
+
+@pytest.mark.parametrize("source, radius", [("C1", 3.0), ("A1", 5.0)])
+def test_the_same_collapse_typed_in_change_parameters_is_refused_and_the_model_stays(sketch_registry, source, radius):
+    """B10's review, finding 5: the offset dimension set to 5 from the Parameters table regenerates the document, which
+    builds the sketch's edges; the collapse is refused with the plain message, the model as it was, and no error from
+    building a curve of radius zero or less."""
+    from jjcad.core.commands import ExpressionError, SetModelParameterExpression
+    from jjcad.core.session import Session
+    from jjcad.core.sketch.editor import SketchEditor
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    s = Sketch()
+    if source == "C1":
+        s.add_circle((0.0, 0.0), radius)
+    else:
+        s.add_arc((0.0, 0.0), radius, 0.0, 1.0)
+    session = Session()
+    feature = SketchFeature("Sketch1", s.to_params())
+    session.document.features.append(feature)
+    session.document.regenerate()
+    editor = SketchEditor(session, feature)
+    session.set_mode("sketch", editor)
+    assert editor.offset(source, 1.0, -1, "one"), editor.message
+    (name,) = [m.name for m in session.document.model_parameters()]
+    before = copy.deepcopy(feature.params)
+    with pytest.raises(ExpressionError, match=f"{name} cannot be 5"):
+        session.push(SetModelParameterExpression(session.document, name, expr="5"))
+    assert feature.params == before and session.document.sketches["Sketch1"].report.status == "ok"
 
 
 def test_deleting_the_badge_frees_the_copy_and_takes_the_dimension_deleting_the_dimension_keeps_the_link_and_add_offset_dimension_puts_it_back():

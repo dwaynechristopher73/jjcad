@@ -11,13 +11,14 @@ invalid geometry).
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 
 from jjcad.core.sketch.describe import conflict_words, report_message
 from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, apply_setting_dimensions, measure, solver_value
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.offset import after_solve, inherit_flags, seat
-from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.model import Arc, Circle, Sketch, SketchError
 from jjcad.solver.backend import SketchSolverBackend, SolverError, create_backend
 
 
@@ -138,11 +139,15 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
     apply_setting_dimensions(sketch)
     if not sketch.entities:
         return SolveReport("empty", 0)
+    unseated = copy.deepcopy(sketch.entities) if any(c.type == "offset" for c in sketch.constraints.values()) else None
     seat(sketch)  # an offset's copies at their dimension's distance before the solve (chunk 5 item 5)
     # an offset distance past a copy's radius seats it at zero or less, which the solver cannot load: the change
-    # would collapse that curve, so it is reported as a collapse and refused (chunk 6 item B10's property test)
-    collapsed = [e.id for e in sketch.entities.values() if getattr(e, "radius", 1.0) <= 0]
+    # would collapse that curve, so it is reported as a collapse and refused (chunk 6 item B10's property test), the
+    # geometry put back as it was before the seat so a regeneration still builds valid edges (B10's review, finding 5)
+    collapsed = [e.id for e in sketch.entities.values() if isinstance(e, (Circle, Arc)) and e.radius <= 0]
     if collapsed:
+        if unseated is not None:
+            sketch.entities.update(unseated)
         report = SolveReport("degenerate", 0, degenerate=collapsed, constrained={eid: False for eid in sketch.entities})
         return word_report(report, sketch)
     backend = build_backend(sketch)
