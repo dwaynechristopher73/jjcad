@@ -88,7 +88,7 @@ def lint(text: str, runner=run_command) -> list[Row]:
     parts = sections(text)
     guard = parts.get("WHERE YOU RUN", "")
     missing = [c for c in GUARD_COMMANDS if c not in guard]
-    rows.append(Row("WHERE YOU RUN guard with its four commands", bool(guard) and not missing, "missing: " + ", ".join(missing) if guard and missing else ("no WHERE YOU RUN section" if not guard else "all four")))
+    rows.append(Row("WHERE YOU RUN guard with its five commands", bool(guard) and not missing, "missing: " + ", ".join(missing) if guard and missing else ("no WHERE YOU RUN section" if not guard else "all five")))
     rows.append(Row("END line exact and last", bool(lines) and lines[-1].strip() == END_LINE, lines[-1][:80] if lines else "empty"))
     items = re.findall(r"^ITEM [\w.-]+:", parts.get("BUILD ITEMS", ""), re.MULTILINE)
     if not items:

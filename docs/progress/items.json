@@ -475,12 +475,27 @@
    "chunk": "phase-2-chunk-6",
    "title": "The side stream",
    "spec": "docs/specs/phase-2-chunk-6.md#b11",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "C6"
    ],
    "started": "2026-10-31",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "55b6953",
+    "cac7099"
+   ],
+   "gate": {
+    "tree": "5474f9ba5a297aa8fa9d46b66d907bac874e0bd6",
+    "full": {
+     "count": 1848,
+     "seconds": 482.6,
+     "head": "cac7099",
+     "date": "2026-10-31T09:02:10"
+    }
+   },
+   "reviewer": "round 1: FINDINGS 0 blocker, 6 major, 9 minor; the six majors fixed in cac7099 (renames, clones, the guard's stream.py where, the hook's run folders, merge's refusals tested, one stream and never the core or UI shell); minors 1 (run 438, 8ab110a), 2 in part and 8 fixed, the rest answered (S92)",
+   "passed": "2026-10-31"
   }
  ],
  "findings": []

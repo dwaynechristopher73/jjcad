@@ -195,3 +195,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 08:24 block B10: Q14, B10's mutation step: mutmut 3.8.1, the version decision 152 pinned, refuses native Windows ('To run mutmut on Windows, please use the WSL', upstream issue 397), and WSL is not installed on this PC, so tools/nightly.py's mutation step names the jjcad/core modules changed in the 24 hours before the run and runs nothing. mutmut 2.5.1 runs natively here (measured on a scratch project in its own venv: 2.2 s, its surviving mutants listed), but it mutates files in place and brings five more packages (glob2, junit-xml, parso, pony, toml). How should the nightly run mutation tests?
 - 2026-10-31 08:32 gate quick: passed, 1482 passed in 437.65 s, 7.4 min (run 20261031-083202209260-27860)
 - 2026-10-31 08:32 start B11: started in session C6
+- 2026-10-31 08:33 gate quick: passed, 125 passed in 46.49 s, 0.9 min (run 20261031-083334198621-38608)
+- 2026-10-31 08:42 gate full: passed, 1843 passed in 480.06 s, 8.5 min (run 20261031-084247141343-36540)
+- 2026-10-31 08:47 gate quick: passed, 41 passed in 29.2 s, 0.6 min (run 20261031-084707161583-43352)
+- 2026-10-31 08:53 gate quick: passed, 54 passed in 33.24 s, 0.7 min (run 20261031-085302023477-6992)
+- 2026-10-31 09:02 gate full: passed, 1848 passed in 482.6 s, 8.6 min (run 20261031-090210820427-2572)
+- 2026-10-31 09:02 pass B11: 55b6953, cac7099; full 1848 passed in 482.6 s at cac7099; reviewer: round 1: FINDINGS 0 blocker, 6 major, 9 minor; the six majors fixed in cac7099 (renames, clones, the guard's stream.py where, the hook's run folders, merge's refusals tested, one stream and never the core or UI shell); minors 1 (run 438, 8ab110a), 2 in part and 8 fixed, the rest answered (S92)
