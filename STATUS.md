@@ -126,7 +126,7 @@ Session M1 (Fable 5.1, decision 143) finished B10 under decision 154 (mutmut 2.5
 | M-B, review round 3 (passed) | `66db435` | quick: 48 passed in 22.97 s; full: 1861 passed in 490.98 s | 450 (41216254854), attempt 1, green, 1430 passed in 205.0 s, ui skipped |
 | M-C | `cdf09c4` | quick: 49 passed in 24.27 s; full: 1867 passed in 492.11 s | 451 (41217381593), attempt 1, green, 1436 passed in 189.43 s, ui skipped |
 | M-C, review round 1 (passed at round 2) | `2cc3d00` | quick: 40 passed in 24.11 s; full: 1868 passed in 492.3 s | 452 (41218587811), attempt 1, green, 1437 passed in 261.58 s, ui skipped |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `6b77cfd` | full on its tree: 1868 passed in 492.58 s (record `eb7c02d9`) | 453 (41220350511), attempt 1, green, 1850 passed (headless 1437 in 165.65 s, ui 413 in 727.97 s) |
 
 ## Next step
 

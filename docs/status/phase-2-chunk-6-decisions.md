@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 155 stand.
+Decisions 1 to 156 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -153,6 +153,12 @@ Decided by Dwayne through the Project planner chat on B10's mutation tool (Q14) 
 
 154. (Q14, B10's mutation tool) mutmut is pinned at 2.5.1 in place of 3.8.1, with the five packages it brings (glob2, junit-xml, parso, pony, toml) pinned at their installed versions, in one dependency commit; the nightly's mutation step runs it on a throwaway copy of `jjcad/core` and its tests under `.gate/nightly`, so the checkout is never mutated; built at session M1's step 0 as B10's last part, then B10 passes (`python tools/items.py answer Q14 --decision 154`, `items.py pass B10`).
 155. (Never compact) A build session never lets compaction happen: it reads its context with `mcp__ccd_session_mgmt__get_usage` before each item and hands off at an item boundary once it passes about 70 percent; if it would reach compaction mid-item, it stops at that item's last commit and hands off there. Replaces decision 141's "compaction is allowed between items, never mid-item" and the METHOD AMENDMENTS line that repeats it; `CLAUDE.md`'s hand-off rule says so (M-A), and the generated prompt (M-C) carries it.
+
+#### Decision 156 (Dwayne, 2026-10-31): invariant 6's wording
+
+Decided by Dwayne through the Project planner chat (2026-10-31, about 14:55 ET) on session M1's first open point (S99, S102); copied verbatim from the DECISIONS section of the method v2 session M2's prompt (`docs/research/next-session-prompt.md` at `6b77cfd`). Recorded by session M2 in its first docs commit.
+
+156. (Invariant 6's wording, S99 and S102) Invariant 6 reads "one main session in the folder, in a fresh Local session with Worktree off; a side stream only in a worktree `docs/streams.md` registers (B11); each commit pushed alone by sha with the gate's pass record; no force push; a merge only on a green run on the final commit; a red run stops new pushes until its fix", as CLAUDE.md, the charter's section 8 and build-method-autonomy.md section 3 carry it since `6bd62b6`; this decision records that wording, so the invariants guard's two rows on `6bd62b6` close. Mutation-test survivors stay notes in the progress log, not queue rows (S96 stands).
 
 #### Session-settled entries of harness build session B (decision 101)
 
