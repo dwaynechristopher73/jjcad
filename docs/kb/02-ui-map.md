@@ -33,7 +33,7 @@ Every dock is a `QDockWidget` titled with its region's label (`main_window.py:54
 | `app_bar` | Application bar | `app_bar` | shell | `AppBar` (`jjcad/plugins/shell/app_bar.py:23`) |
 | `workspace_selector` | Workspace | `workspace_selector` | shell | `WorkspaceSelector` (`jjcad/plugins/shell/workspace_selector.py:17`) |
 | `toolbar` | Toolbar | `toolbar` | shell | `Toolbar` (`jjcad/plugins/shell/toolbar.py:20`) |
-| `left_dock` | Browser | `browser` | shell | `Browser` (`jjcad/plugins/shell/browser.py:21`) |
+| `left_dock` | Browser | `browser` | shell | `Browser` (`jjcad/plugins/shell/browser.py:58`) |
 | `center` | Canvas | `canvas` | viewer | `ViewerWidget` (`jjcad/ui/viewer/widget.py:100`) |
 | `overlay_top_right` | (empty) |  |  |  |
 | `overlay_bottom` | Navigation bar | `navbar` | viewer | `NavBar` (`jjcad/plugins/viewer/navbar.py:23`) |
@@ -384,6 +384,7 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 <!-- kb:generated start:command-dialogs -->
 | Dialog | Command | Owner | Factory |
 |---|---|---|---|
+| Change Active Units | `document.units` | shell | `units_dialog` (`jjcad/plugins/shell/document_settings.py:91`) |
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
 | Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:299`) |
 | Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:442`) |

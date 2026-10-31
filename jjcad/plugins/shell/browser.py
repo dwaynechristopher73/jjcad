@@ -9,13 +9,50 @@ row for Edit Sketch; a double-click edits it too (U2).
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QMenu, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import Region, icon, run_safely
 
 ROLE_ID = Qt.ItemDataRole.UserRole
 SKETCH_PREFIX = "sketch:"
+UNITS_ID = "document:units"
+UNITS_COMMAND = "document.units"
+
+
+class UnitsRow(QWidget):
+    """Document Settings > Units: the unit's name, and the Change Active Units button, shown while the pointer is
+    over the row (Fusion: "Hover over Units in the browser tree to show the Change Active Units icon"; chunk 6 X2)."""
+
+    def __init__(self, text: str, can_change: bool, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("browser_units_row")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 4, 0)
+        row.setSpacing(4)
+        self.label = QLabel(text, self)
+        self.label.setObjectName("browser_units")
+        row.addWidget(self.label)
+        row.addStretch(1)
+        self.change = QToolButton(self)
+        self.change.setObjectName("browser_change_units")
+        self.change.setIcon(icon("ruler-measure"))
+        self.change.setToolTip("Change Active Units")
+        self.change.setAutoRaise(True)
+        policy = self.change.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)  # the row keeps its height and width with the button hidden
+        self.change.setSizePolicy(policy)
+        self.change.setVisible(False)
+        self.can_change = can_change
+        row.addWidget(self.change)
+
+    def enterEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self.change.setVisible(self.can_change)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802 - Qt override
+        self.change.setVisible(False)
+        super().leaveEvent(event)
 
 
 class Browser(Region):
@@ -53,7 +90,9 @@ class Browser(Region):
         self.tree.addTopLevelItem(root)
         settings = QTreeWidgetItem(["Document Settings"])
         settings.setIcon(0, icon("settings"))
-        settings.addChild(QTreeWidgetItem([f"Units: {doc.display_unit.value}"]))
+        units = QTreeWidgetItem([""])
+        units.setData(0, ROLE_ID, UNITS_ID)
+        settings.addChild(units)
         root.addChild(settings)
         origin = QTreeWidgetItem(["Origin"])
         origin.setIcon(0, icon("circle-dot"))
@@ -83,8 +122,19 @@ class Browser(Region):
             sketches.addChild(item)
         root.addChild(sketches)
         self.tree.expandAll()
+        self.units_row = UnitsRow(f"Units: {doc.display_unit.value}", self.session.registry.has_command(UNITS_COMMAND), self.tree)
+        self.units_row.change.clicked.connect(self._change_units)
+        self.tree.setItemWidget(units, 0, self.units_row)
         self._updating = False
         self._reflect_selection()
+
+    def _change_units(self) -> None:
+        try:
+            self.session.invoke(UNITS_COMMAND)
+        except Exception as exc:  # noqa: BLE001 - shown, never a crash
+            bar = getattr(self.window(), "statusBar", None)
+            if callable(bar):
+                bar().showMessage(str(exc), 4000)
 
     def body_items(self) -> list[QTreeWidgetItem]:
         root = self.tree.topLevelItem(0)

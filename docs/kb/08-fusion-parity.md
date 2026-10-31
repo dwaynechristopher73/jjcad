@@ -31,6 +31,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 <!-- kb:generated start:parity-table -->
 | Command | ID | Reached from | Fusion equivalent (source) | Label |
 |---|---|---|---|---|
+| Change Active Units | `document.units` | a command dialog in the Command panel (right dock) | Change Active Units: hover Units under the Browser's Document Settings, its icon opens the dialog's Unit Type (Autodesk support, 'How to change units in Fusion'; outside the sketcher reference; chunk 6 X2, S118) | UNCONFIRMED |
 | Delete | `edit.delete` | key Del; marking menu S (bottom) wedge, outside a sketch; marking menu context list, a sketch open, no tool running; marking menu context list, a sketch tool running | Delete: the Del key and the context list; Fusion's S wedge outside a sketch is Sketch (§6.8, §11, §12; plan 1.2 keeps Delete on S) | FUSION-REFERENCE §11, §12 |
 | Redo | `edit.redo` | App bar > Edit: a button; key Ctrl+Y; marking menu E (right) wedge, a sketch open, no tool running; marking menu E (right) wedge, outside a sketch | Redo, Ctrl+Y; the E wedge (§11, §12) | FUSION-REFERENCE §11, §12 |
 | Repeat Last | `edit.repeat` | marking menu N (top) wedge, a sketch open, no tool running; marking menu N (top) wedge, a sketch tool running; marking menu N (top) wedge, outside a sketch | Repeat <last command> at the N wedge (§12) | FUSION-REFERENCE §12 |
@@ -147,7 +148,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-115 commands: 4 BUILT, 86 FUSION-REFERENCE, 2 PLANNED, 23 UNCONFIRMED.
+116 commands: 4 BUILT, 86 FUSION-REFERENCE, 2 PLANNED, 24 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

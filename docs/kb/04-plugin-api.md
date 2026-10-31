@@ -73,6 +73,7 @@ From the version history in `jjcad/api/__init__.py:18-183`, which is the canonic
 | `evaluate_expression` | function | `jjcad.core.expressions` | Evaluate ``text`` (or an already parsed tree). ``names`` gives the value of a parameter or dimension by name and raises ``KeyError`` for an unknown one. A plain number that meets a length is read in ``default_unit``; the result's kind says what came out. |
 | `SetFeatureParams` | class | `jjcad.core.commands` |  |
 | `SetSuppressed` | class | `jjcad.core.commands` |  |
+| `SetDocumentUnit` | class | `jjcad.core.commands` | Change Active Units (chunk 6 item X2, backlog P23; Fusion's Browser > Document Settings > Units): the document's display unit, which every length on screen is shown in and a plain number typed later is read in. The model does not change: before the switch every user parameter's and driving dimension's expression has the old unit written after each plain number it reads in the document unit (``pin_units``), so ``25`` typed in millimetres becomes ``25 mm`` and stays 25 mm in inches; an expression that does not read one is left as typed. Undo puts the expressions and the unit back. |
 | `Session` | class | `jjcad.core.session` |  |
 | `CommandSpec` | class | `jjcad.core.registry` |  |
 | `WorkspaceSpec` | class | `jjcad.core.registry` |  |

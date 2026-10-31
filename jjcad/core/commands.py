@@ -11,9 +11,10 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from jjcad.core.document import Document, Feature
-from jjcad.core.expressions import LENGTH, ExpressionError, check_name, parse, rename_in_expression
+from jjcad.core.expressions import LENGTH, ExpressionError, Quantity, check_name, parse, pin_units, rename_in_expression
 from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, references_to
 from jjcad.core.sketch.dimensions import check_value
+from jjcad.core.units import Unit
 
 
 class Command(ABC):
@@ -387,6 +388,67 @@ class SetFeatureParams(Command):
     def undo(self) -> None:
         self.feature.params = dict(self.old)
         self.document.regenerate()
+
+
+class SetDocumentUnit(Command):
+    """Change Active Units (chunk 6 item X2, backlog P23; Fusion's Browser > Document Settings > Units): the
+    document's display unit, which every length on screen is shown in and a plain number typed later is read in.
+    The model does not change: before the switch every user parameter's and driving dimension's expression has the
+    old unit written after each plain number it reads in the document unit (``pin_units``), so ``25`` typed in
+    millimetres becomes ``25 mm`` and stays 25 mm in inches; an expression that does not read one is left as typed.
+    Undo puts the expressions and the unit back."""
+
+    def __init__(self, document: Document, unit: Unit) -> None:
+        self.document = document
+        self.new = Unit(unit)
+        self.old = document.display_unit
+        self.old_user: dict[str, dict[str, Any]] = {}
+        self.old_features: dict[str, dict[str, Any]] = {}
+        self.label = f"Change Active Units to {self.new.value}"
+
+    def do(self) -> None:
+        document = self.document
+        self.old = document.display_unit
+        self.old_user = {name: dict(record) for name, record in document.parameters.items()}
+        self.old_features = {f.name: f.params for f in document.features}
+        if self.new is not self.old:
+            model = document.model_parameters()
+            values, _errors = evaluate_parameters(document.parameters, model, self.old)
+            units = {name: record.get("unit", LENGTH) for name, record in document.parameters.items()} | {m.name: m.unit for m in model}
+
+            def lookup(name: str) -> Quantity:
+                return Quantity(values[name], units[name])
+
+            def pinned(expr: str, unit: str) -> str:
+                try:
+                    return pin_units(expr, lookup, self.old, length=unit == LENGTH)
+                except ExpressionError:
+                    return expr  # it does not evaluate now; it keeps its text and its error
+            for name, record in document.parameters.items():
+                record["expr"] = pinned(str(record["expr"]), record.get("unit", LENGTH))
+            by_feature = {f.name: f for f in document.features}
+            for m in model:
+                if not m.driven:
+                    expr = pinned(m.expr, m.unit)
+                    if expr != m.expr:
+                        by_feature[m.feature].set_model_parameter(m.name, expr=expr)
+        document.display_unit = self.new
+        try:
+            document.regenerate()
+        except Exception:
+            self.undo()  # nothing half done: the expressions and the unit as they were
+            raise
+
+    def undo(self) -> None:
+        document = self.document
+        for name, record in self.old_user.items():
+            if name in document.parameters:
+                document.parameters[name] = dict(record)
+        for feature in document.features:
+            if feature.name in self.old_features:
+                feature.params = self.old_features[feature.name]
+        document.display_unit = self.old
+        document.regenerate()
 
 
 class SetSuppressed(Command):

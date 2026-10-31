@@ -557,7 +557,103 @@ def display_unit_name(kind: str, default_unit: Unit) -> str:
     return default_unit.value if kind == LENGTH else ("deg" if kind == ANGLE else "")
 
 
+# ---------------------------------------------------------------------------
+# the document unit written in (chunk 6 item X2)
+# ---------------------------------------------------------------------------
+
+_PIN_PRECEDENCE = {"<": 0, "<=": 0, ">": 0, ">=": 0, "==": 0, "!=": 0, "+": 1, "-": 1, "*": 2, "/": 2, "%": 2, "^": 4}
+
+
+def _has_unit(n: tuple) -> bool:
+    if n[0] == "unit":
+        return True
+    if n[0] == "neg":
+        return _has_unit(n[1])
+    if n[0] == "bin":
+        return _has_unit(n[2]) or _has_unit(n[3])
+    return False  # a call's arguments are its own: written inside its brackets
+
+
+def _unparse(n: tuple, need: int = 0) -> str:
+    """The text of a tree, bracketed where the parser would read it otherwise: comparison 0, ``+ -`` 1,
+    ``* / %`` and a unit 2, unary minus 3, ``^`` 4, an atom 5."""
+    kind = n[0]
+    if kind == "num":
+        text, prec = number_text(n[1]), 5
+    elif kind == "name":
+        text, prec = n[1], 5
+    elif kind == "call":
+        text, prec = f"{n[1]}({'; '.join(_unparse(a) for a in n[2])})", 5
+    elif kind == "neg":
+        text, prec = f"-{_unparse(n[1], 3)}", 3
+    elif kind == "unit":
+        inner = n[1]
+        # "-4 mm" reads back as the unit on minus four, as a dimension's typed value does (its label shows no fx:)
+        bare = inner[0] in ("num", "name", "call") or (inner[0] == "neg" and inner[1][0] == "num") or (inner[0] == "bin" and inner[1] in ("*", "/", "%", "^") and not _has_unit(inner))
+        text, prec = f"{_unparse(inner, 2) if bare else '(' + _unparse(inner) + ')'} {n[2]}", 2
+    else:
+        op = n[1]
+        prec = _PIN_PRECEDENCE[op]
+        if op == "^":
+            text = f"{_unparse(n[2], 5)} ^ {_unparse(n[3], 3)}"
+        else:
+            # a unit on the right of * / % would wrap the whole run before it, so it is bracketed (need 3)
+            text = f"{_unparse(n[2], prec)} {op} {_unparse(n[3], prec + 1)}"
+    return f"({text})" if prec < need else text
+
+
+def pin_units(text: str, names: Lookup | Mapping[str, Quantity] | None = None, default_unit: Unit = Unit.MM, length: bool = False) -> str:
+    """``text`` with ``default_unit`` written after every plain number read in the document unit: one that joins a
+    length by ``+ - %`` or a comparison, and the whole result when ``length`` (the expression feeds a length) and it
+    comes out plain. The value is then the same whatever the document unit becomes (chunk 6 item X2: Change Active
+    Units changes what the screen shows, never the model, as Fusion's "3 in" is "always interpreted as 3 inches,
+    regardless of what the active unit is"). The text comes back unchanged when nothing in it is read that way."""
+    node = parse(text)
+    unit = default_unit.value
+    lookup: Lookup
+    if names is None:
+        lookup = _no_names
+    elif callable(names):
+        lookup = names
+    else:
+        mapping = names
+        lookup = lambda name: mapping[name]  # noqa: E731
+    changed = False
+
+    def pinned(n: tuple) -> tuple:
+        nonlocal changed
+        changed = True
+        return ("unit", n, unit)
+
+    def walk(n: tuple) -> tuple[tuple, Quantity]:
+        kind = n[0]
+        if kind == "bin":
+            left, a = walk(n[2])
+            right, b = walk(n[3])
+            if n[1] in ("+", "-", "%", "<", "<=", ">", ">=", "==", "!=") and a.kind != b.kind:
+                if a.kind == PLAIN and b.kind == LENGTH:
+                    left = pinned(left)
+                elif b.kind == PLAIN and a.kind == LENGTH:
+                    right = pinned(right)
+            return ("bin", n[1], left, right), _binary(n[1], a, b, default_unit)
+        if kind == "neg":
+            inner, q = walk(n[1])
+            return ("neg", inner), Quantity(-q.value, q.kind)
+        if kind == "unit":
+            inner, q = walk(n[1])
+            return ("unit", inner, n[2]), evaluate(("unit", ("num", q.value), n[2]))
+        if kind == "call":
+            args = [walk(a) for a in n[2]]
+            return ("call", n[1], [a[0] for a in args]), evaluate(n, lookup, default_unit)
+        return n, evaluate(n, lookup, default_unit)
+
+    tree, result = walk(node)
+    if length and result.kind == PLAIN:
+        tree = pinned(tree)
+    return _unparse(tree) if changed else text
+
+
 __all__ = [
     "ANGLE", "CONSTANTS", "ExpressionError", "FUNCTIONS", "LENGTH", "PLAIN", "Quantity", "UNITS",
-    "check_name", "evaluate", "format_number", "names_in", "number_text", "parse", "rename_in_expression", "split_assignment",
+    "check_name", "evaluate", "format_number", "names_in", "number_text", "parse", "pin_units", "rename_in_expression", "split_assignment",
 ]

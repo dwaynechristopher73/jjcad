@@ -11,7 +11,7 @@ and navigation bar.
 from __future__ import annotations
 
 from jjcad.api import Plugin, PluginContext
-from jjcad.plugins.shell import file_commands, layout_commands
+from jjcad.plugins.shell import document_settings, file_commands, layout_commands
 from jjcad.plugins.shell.app_bar import APP_BAR_RIGHT_TAB, APP_BAR_TAB, AppBar
 from jjcad.plugins.shell.browser import Browser
 from jjcad.plugins.shell.command_line import CommandLine
@@ -119,6 +119,13 @@ class ShellPlugin(Plugin):
             icon="search", tooltip="Find and run a command by typing its name", shortcut="S", repeatable=False,
         )
         ctx.register_close_check(file_commands.confirm_close)
+        # Document Settings > Units (chunk 6 item X2): the Browser's Units row shows its button on hover, as Fusion's
+        # does; the command search finds it by name, as Fusion's S menu does ("Change active units")
+        ctx.register_command(
+            document_settings.COMMAND, "Change Active Units", document_settings.change_units, "Document",
+            icon="ruler-measure", tooltip="The unit every length in this design is shown in (Document Settings > Units)", repeatable=False,
+        )
+        ctx.register_command_dialog(document_settings.COMMAND, document_settings.units_dialog)
 
         ctx.register_region("app_bar", "app_bar", AppBar, "Application bar", order=0)
         ctx.register_region("workspace_selector", "workspace_selector", WorkspaceSelector, "Workspace", order=0)

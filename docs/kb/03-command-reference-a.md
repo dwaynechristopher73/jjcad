@@ -25,6 +25,15 @@ What they do, with the evidence:
 - **Keyboard shortcuts** (Ctrl+/): the shortcut list as a command dialog (`jjcad/plugins/shell/shortcut_list.py`); **Command search** (S): the search box over the canvas (`jjcad/ui/command_search.py`). Evidence: `tests/ui/test_shortcuts.py`, `tests/ui/test_command_search.py`; chunk5 steps 7 and 8. **BUILT**.
 
 <!-- kb:generated start:commands/shell -->
+#### Change Active Units (`document.units`)
+
+- Category Document; owner `shell`; callback `change_units` (`jjcad/plugins/shell/document_settings.py:22`).
+- Reached from: a command dialog in the Command panel (right dock).
+- Not repeated by Repeat Last.
+- Tooltip: The unit every length in this design is shown in (Document Settings > Units)
+- Fusion equivalent: Change Active Units: hover Units under the Browser's Document Settings, its icon opens the dialog's Unit Type (Autodesk support, 'How to change units in Fusion'; outside the sketcher reference; chunk 6 X2, S118)
+- Label: **UNCONFIRMED**
+
 #### Delete (`edit.delete`)
 
 - Category Edit; owner `shell`; callback `delete` (`jjcad/plugins/shell/file_commands.py:303`).

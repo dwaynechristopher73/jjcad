@@ -90,6 +90,7 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "view.reset_layout": ("Reset to Default Layout, which also brings a minimized Sketch Palette back (the departure 36 note in docs/PHASE2-PLAN.md, from an Autodesk staff forum answer); the rest of Fusion's layout handling is outside the reference", "UNCONFIRMED"),
     "help.shortcuts": (UNKNOWN + " (Fusion lists keys under Preferences; no list dialog in it)", "UNCONFIRMED"),
     "help.search": ("S: the command search, Fusion's shortcuts toolbox (§11)", "FUSION-REFERENCE §11"),
+    "document.units": ("Change Active Units: hover Units under the Browser's Document Settings, its icon opens the dialog's Unit Type (Autodesk support, 'How to change units in Fusion'; outside the sketcher reference; chunk 6 X2, S118)", "UNCONFIRMED"),
     # viewer
     "view.fit": ("Fit on the navigation bar; the NE wedge is a JJ CAD placement (§12 lists no Fit wedge; U33)", "UNCONFIRMED (U33)"),
     "view.home": ("the ViewCube's Home (outside the reference); the NW wedge is a JJ CAD placement (U33)", "UNCONFIRMED (U33)"),

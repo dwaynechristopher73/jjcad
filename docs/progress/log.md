@@ -262,3 +262,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 19:10 gate quick: passed, 1414 passed in 431.95 s, 7.4 min (run 20261031-191058535062-43212)
 - 2026-10-31 19:20 gate full: passed, 1898 passed in 491.69 s, 8.7 min (run 20261031-192003059442-33724)
 - 2026-10-31 19:22 pass X1: 2b10e74, 4b1b733; full 1898 passed in 491.69 s at 4b1b733; reviewer: FINDINGS: 0 blocker, 2 major, 6 notes. Major 1 (the probes' budget counted earlier pieces' solves) fixed in 4b1b733; major 2 (the offset test could not see the link map) a new test in 4b1b733, seen failing with the map emptied; notes decided in S116
+- 2026-10-31 19:23 gate quick: passed, 406 passed in 23.33 s, 0.5 min (run 20261031-192314314614-2776)
+- 2026-10-31 19:23 start X2: started in session M3

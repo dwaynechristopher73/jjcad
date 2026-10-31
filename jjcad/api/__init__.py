@@ -180,7 +180,10 @@ Version history:
            name, whose table is ``jjcad/core/state.py``'s docstring. The app
            keeps it in the file ``JJCAD_STATE_DUMP`` names, for test tooling
            (no on-screen control). Chunk 6's importers and exporters take
-           the same minor version
+           the same minor version: ``SetDocumentUnit(document, unit)``
+           (Change Active Units, item X2: the display unit, undoable, every
+           plain number an expression reads in the old unit written in, so
+           no length changes) and the command ``document.units``
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -200,6 +203,7 @@ from jjcad.core.commands import (
     SetFeatureParams,
     SetModelParameterExpression,
     SetParameter,
+    SetDocumentUnit,
     SetParameterExpression,
     SetSuppressed,
     UndoStack,
@@ -282,6 +286,7 @@ __all__ = [
     "evaluate_expression",
     "SetFeatureParams",
     "SetSuppressed",
+    "SetDocumentUnit",
     "Session",
     "CommandSpec",
     "WorkspaceSpec",
