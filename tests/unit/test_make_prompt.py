@@ -1,0 +1,194 @@
+"""``tools/make_prompt.py`` (chunk 6 item M-C), headless: the next session's prompt built in a temporary repository from
+the template, ``items.json``, the SPEC, the decisions file and the hand-off note against recorded ``git`` and ``gh``
+output, and linted; five items at most with the rest named as left, fewer when the word limit would be passed; a
+hand-off note or template with a placeholder refused; ``tools/lint_prompt.py`` refusing a prompt over its word limit."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools"))
+spec = importlib.util.spec_from_file_location("make_prompt", REPO / "tools" / "make_prompt.py")
+make_prompt = importlib.util.module_from_spec(spec)
+sys.modules["make_prompt"] = make_prompt
+spec.loader.exec_module(make_prompt)
+lint_prompt = sys.modules["lint_prompt"]
+
+MAIN = "e18e190a1b2c3d4e5f60718293a4b5c6d7e8f901"
+HEAD = "3eb88f84f2e533120c24a17ff8ae987568565294"
+RUN = {"number": 441, "databaseId": 41204625027, "status": "completed", "conclusion": "success"}
+IDS = ("M-C", "M-D", "M-E", "D1", "D2", "D3", "D4")
+TEMPLATE = """{{HEADER}}
+
+WHERE YOU RUN. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v`, `git worktree list` and `.venv\\Scripts\\python.exe tools/stream.py where`; stop on anything but this PC's checkout.
+
+ROLE AND GOAL. You are JJ CAD build session {{SESSION}} on {{BRANCH}}; the report goes to .gate\\session-{{SESSION_LOWER}}-report.md.
+
+{{DECISIONS}}
+
+BUILD ITEMS (SPEC `{{SPEC}}`)
+{{ITEMS}}
+
+OPEN POINTS from the last hand-off:
+{{OPEN_POINTS}}
+
+STANDING RULES (CLAUDE.md applies in full)
+- Push every commit alone by sha (decision 100).
+- Open points: decision 101.
+
+END OF PROMPT. If this line did not reach you, STOP.
+"""
+HANDOFF = """# Hand-off: session M1 (2026-10-31)
+
+## State
+
+- M-A and M-B passed; M-C in progress.
+
+## Items left
+
+- M-C, M-D, M-E.
+
+## Open points for Dwayne
+
+- Invariant 6's wording awaits a numbered decision.
+- Run 447's ui job ran on a body word.
+
+## Minors decided
+
+- none
+"""
+
+
+def a_repo(tmp_path: Path, words_per_item: int = 20, todo=IDS) -> Path:
+    (tmp_path / "docs" / "progress").mkdir(parents=True)
+    (tmp_path / "docs" / "specs").mkdir()
+    (tmp_path / "docs" / "status").mkdir()
+    (tmp_path / "docs" / "prompt-template.md").write_text(TEMPLATE, encoding="utf-8")
+    items = [
+        {
+            "id": i,
+            "chunk": "c6",
+            "title": f"item {i}",
+            "spec": f"docs/specs/c6.md#{i.lower()}",
+            "status": "todo" if i in todo else "passed",
+            "sessions": [] if i in todo else ["M1"],
+        }
+        for i in IDS
+    ]
+    items.insert(0, {"id": "M-B", "chunk": "c6", "title": "done", "spec": "docs/specs/c6.md#m-b", "status": "passed", "sessions": ["M1"]})
+    (tmp_path / "docs" / "progress" / "items.json").write_text(json.dumps({"schema": 1, "items": items, "findings": []}), encoding="utf-8")
+    sections = "".join(
+        f'<a id="{i.lower()}"></a>\n\n### {i}. Item {i}\n\n**ITEM {i}:** '
+        + " ".join(f"word{n}" for n in range(words_per_item))
+        + f" of {i}.\n\nA second paragraph the prompt leaves out.\n\n- Session: M2.\n\n"
+        for i in IDS
+    )
+    (tmp_path / "docs" / "specs" / "c6.md").write_text("# SPEC\n\n## 8. Items\n\n" + sections, encoding="utf-8")
+    (tmp_path / "docs" / "status" / "c6-decisions.md").write_text(
+        "# decisions\n\n154. one.\n155. two.\n\n- **S102 (M-B):** a point.\n\n#### Method changes\n\n- **M1 (C5):** Before: a. After: b. Evidence: c. Risk: d. Commit `db73e28`.\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "docs" / "progress" / "handoff.md").write_text(HANDOFF, encoding="utf-8")
+    return tmp_path
+
+
+def recorded(args):
+    table = {
+        ("git", "rev-parse", "--abbrev-ref", "HEAD"): "phase-2-chunk-6\n",
+        ("git", "rev-parse", "origin/main"): MAIN + "\n",
+        ("git", "rev-parse", "HEAD"): HEAD + "\n",
+        ("git", "log", "-1", "--format=%s", "HEAD"): "P2: chunk 6 session M1 hand-off: M-A and M-B\n",
+        ("gh", "run", "list", "--commit", HEAD, "--json", "number,databaseId,status,conclusion"): json.dumps([RUN]),
+        ("git", "merge-base", "--is-ancestor", HEAD[:7], "origin/phase-2-chunk-6"): "",
+        ("gh", "run", "view", "41204625027", "--json", "number,headSha"): json.dumps({"number": 441, "headSha": HEAD}),
+    }
+    try:
+        return table[tuple(args)]
+    except KeyError:
+        raise RuntimeError(f"unknown: {' '.join(args)}") from None
+
+
+def test_the_prompt_is_built_from_the_records_with_five_items_and_passes_the_linter(tmp_path):
+    repo = a_repo(tmp_path)
+    text, notes = make_prompt.build(repo, recorded)
+    header = text.splitlines()[0]
+    assert (
+        header.startswith("[From: tools/make_prompt.py, ")
+        and f"main @ {MAIN[:7]}, phase-2-chunk-6 @ {HEAD[:7]}" in header
+        and "run 441 (41204625027) on 3eb88f8 green" in header
+    )
+    assert '("P2: chunk 6 session M1 hand-off: M-A and M-B")' in header and "session M2: M-C, M-D, M-E, D1, D2" in header
+    items = [line for line in text.splitlines() if line.startswith("ITEM ")]
+    assert [line.split(":")[0] for line in items] == ["ITEM M-C", "ITEM M-D", "ITEM M-E", "ITEM D1", "ITEM D2"]
+    assert items[0].startswith("ITEM M-C: word0 word1") and items[0].endswith(" of M-C.") and "second paragraph" not in text
+    assert (
+        "DECISIONS. Decisions 1 to 155 stand (`docs/status/c6-decisions.md`), with the session-settled entries S1 to S102 and the method changes M1 to M1 in force."
+        in text
+    )
+    assert (
+        "- Invariant 6's wording awaits a numbered decision.\n- Run 447's ui job ran on a body word.\n" in text
+        and "- none" not in text.split("OPEN POINTS")[1].split("STANDING")[0]
+    )
+    assert "session M2 on phase-2-chunk-6; the report goes to .gate\\session-m2-report.md" in text and "SPEC `docs/specs/c6.md`" in text
+    assert notes == ["items taken: M-C, M-D, M-E, D1, D2 (5 of 7 todo; 5 at most, under 1200 words)", "items left for a later prompt: D3, D4"]
+    rows = lint_prompt.lint(text, recorded)
+    assert all(r.ok for r in rows), lint_prompt.table(rows)
+    assert make_prompt.main(["--out", "out/prompt.md"], repo=repo, runner=recorded) == 0
+    assert (repo / "out" / "prompt.md").read_text(encoding="utf-8") == text
+
+
+def test_fewer_items_are_taken_when_the_word_limit_would_be_passed(tmp_path):
+    repo = a_repo(tmp_path, words_per_item=400)
+    text, notes = make_prompt.build(repo, recorded)
+    assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM M-C", "ITEM M-D"]
+    assert notes[0].startswith("items taken: M-C, M-D (2 of 7 todo") and notes[1] == "items left for a later prompt: M-E, D1, D2, D3, D4"
+    assert lint_prompt.word_count(text) <= lint_prompt.MAX_WORDS
+    one = a_repo(tmp_path / "one", words_per_item=1500)  # one item always goes in, over the limit, and the linter says so
+    text, _notes = make_prompt.build(one, recorded)
+    assert [r.ok for r in lint_prompt.lint(text, recorded) if "words" in r.claim] == [False]
+
+
+def test_a_hand_off_note_or_template_with_a_placeholder_is_refused_and_so_is_an_item_without_its_spec_section(tmp_path):
+    repo = a_repo(tmp_path)
+    (repo / "docs" / "progress" / "handoff.md").write_text(HANDOFF + "\n## Method changes\n\n- TODO\n", encoding="utf-8")
+    with pytest.raises(make_prompt.PromptError, match="handoff.md holds a placeholder marker \\(TODO\\)"):
+        make_prompt.build(repo, recorded)
+    assert make_prompt.main(["--out", "out/prompt.md"], repo=repo, runner=recorded) == 1 and not (repo / "out").exists()
+    (repo / "docs" / "progress" / "handoff.md").write_text(HANDOFF, encoding="utf-8")
+    (repo / "docs" / "prompt-template.md").write_text(TEMPLATE.replace("{{HEADER}}", "[From: planner | main @ <sha>]"), encoding="utf-8")
+    with pytest.raises(make_prompt.PromptError, match="prompt-template.md holds a placeholder marker"):
+        make_prompt.build(repo, recorded)
+    (repo / "docs" / "prompt-template.md").write_text(TEMPLATE, encoding="utf-8")
+    (repo / "docs" / "specs" / "c6.md").write_text("# SPEC\n", encoding="utf-8")
+    with pytest.raises(make_prompt.PromptError, match="the SPEC has no section for M-C"):
+        make_prompt.build(repo, recorded)
+
+
+def test_the_next_session_name_follows_the_last_one_and_no_todo_item_is_refused(tmp_path):
+    assert make_prompt.next_session([{"sessions": ["C6"]}, {"sessions": ["M1", "M1-step0"]}]) == "M2"
+    assert make_prompt.next_session([{"sessions": ["C5"]}, {"sessions": ["C6"]}]) == "C7"
+    assert make_prompt.next_session([]) == "A2"
+    repo = a_repo(tmp_path, todo=())
+    with pytest.raises(make_prompt.PromptError, match="no item with status todo"):
+        make_prompt.build(repo, recorded)
+
+
+def test_the_linter_refuses_a_prompt_over_its_word_limit():
+    sound = (
+        TEMPLATE.replace("{{HEADER}}", f"[From: planner | main @ {MAIN[:7]}]")
+        .replace("{{ITEMS}}", "ITEM M-C: a short item.")
+        .replace("{{DECISIONS}}", "DECISIONS. Decisions 1 to 155 stand.")
+        .replace("{{OPEN_POINTS}}", "- none")
+    )
+    for field in ("{{SESSION}}", "{{SESSION_LOWER}}", "{{BRANCH}}", "{{SPEC}}"):
+        sound = sound.replace(field, "x")
+    rows = lint_prompt.lint(sound, recorded)
+    assert all(r.ok for r in rows), lint_prompt.table(rows)
+    long = sound.replace("ITEM M-C: a short item.", "ITEM M-C: " + "word " * 1300)
+    assert [r.ok for r in lint_prompt.lint(long, recorded) if r.claim == f"under {lint_prompt.MAX_WORDS} words"] == [False]

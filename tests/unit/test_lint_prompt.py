@@ -1,6 +1,6 @@
-"""``tools/lint_prompt.py`` (chunk 6 item B6), headless: a next-session prompt checked against recorded ``git`` and
-``gh`` outputs. A sound prompt passes; a stale main sha, a missing guard command, a lost END line, a sixth item,
-an idle session, a placeholder and standing rules without decision 101 each fail."""
+"""``tools/lint_prompt.py`` (chunk 6 items B6 and M-C), headless: a next-session prompt checked against recorded ``git``
+and ``gh`` outputs. A sound prompt passes; a stale main sha, a missing guard command, a lost END line, a sixth item,
+an idle session, a placeholder, standing rules without decision 101 and a prompt over 1,200 words each fail."""
 
 from __future__ import annotations
 
@@ -63,8 +63,9 @@ def test_a_sound_prompt_passes_every_check():
         (PROMPT.replace("stop on anything", "start an idle session, stop on anything"), "idle"),
         (PROMPT.replace("the state dump.", "the state dump, [MAIN_SHA]."), "placeholder"),
         (PROMPT.replace("- Open points: decision 101.\n", ""), "decisions 100 and 101"),
+        (PROMPT.replace("ITEM T1: the state dump.", "ITEM T1: the state dump, " + "word " * 1250), "words"),
     ],
-    ids=["a stale main sha", "a missing guard command", "no stream check (B11)", "a line after END", "six items", "an idle session", "a placeholder", "no decision 101"],
+    ids=["a stale main sha", "a missing guard command", "no stream check (B11)", "a line after END", "six items", "an idle session", "a placeholder", "no decision 101", "over 1,200 words"],
 )
 def test_each_planted_fault_fails_its_check(prompt, check):
     rows = lint_prompt.lint(prompt, runner=recorded)

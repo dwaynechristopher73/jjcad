@@ -15,7 +15,8 @@ One row per check, PASS or FAIL, and exit 1 on any FAIL:
 - a ``BUILD ITEMS`` section with one ``ITEM <id>:`` line per build item, one to five of them;
 - no "idle" session (the word never appears);
 - decisions 100 and 101 named in the STANDING RULES section;
-- no placeholder marker (``tools/verify_report.py``'s list).
+- no placeholder marker (``tools/verify_report.py``'s list);
+- under 1,200 words (chunk 6 item M-C: a prompt describes the outcome; the rules live in CLAUDE.md).
 
 Standard library plus ``git`` and ``gh``; the command runner is injectable for the tests.
 """
@@ -34,7 +35,12 @@ from verify_report import Row, placeholders_in, run_command, table  # noqa: E402
 END_LINE = "END OF PROMPT. If this line did not reach you, STOP."
 GUARD_COMMANDS = ("pwd", "platform.platform()", "git remote -v", "git worktree list", "tools/stream.py where")
 MAX_ITEMS = 5
+MAX_WORDS = 1200
 _SECTION = re.compile(r"^(?!ITEM )([A-Z][A-Z0-9 -]{3,}?)(?:[.:(]|\s*$)")
+
+
+def word_count(text: str) -> int:
+    return len(text.split())
 
 
 def sections(text: str) -> dict[str, str]:
@@ -101,6 +107,8 @@ def lint(text: str, runner=run_command) -> list[Row]:
     rows.append(Row("decisions 100 and 101 in the STANDING RULES", named == [100, 101], f"named: {', '.join(map(str, named)) or 'neither'}" if rules else "no STANDING RULES section"))
     found = placeholders_in(text)
     rows.append(Row("no placeholder", not found, ", ".join(found) or "none"))
+    words = word_count(text)
+    rows.append(Row(f"under {MAX_WORDS} words", words < MAX_WORDS, f"{words} words"))
     return rows
 
 

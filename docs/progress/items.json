@@ -543,6 +543,35 @@
    "chunk": "phase-2-chunk-6",
    "title": "The M-entries and the invariants guard",
    "spec": "docs/specs/phase-2-chunk-6.md#m-b",
+   "status": "passed",
+   "sessions": [
+    "M1"
+   ],
+   "blocked_by": null,
+   "commits": [
+    "0ac8188",
+    "4561723",
+    "6561e04",
+    "66db435"
+   ],
+   "started": "2026-10-31",
+   "gate": {
+    "tree": "c22676952b0570f9a92d11cd288d952a38e8025d",
+    "full": {
+     "count": 1861,
+     "seconds": 490.98,
+     "head": "66db435",
+     "date": "2026-10-31T11:52:59"
+    }
+   },
+   "reviewer": "round 1: FINDINGS 1 blocker, 3 major, 8 minor (the base from message bodies; the decision escape; hooks weakened; the body word), fixed in 4561723 with minors 1 to 6 and 8 (S101); round 2 on the fix: FINDINGS 1 blocker, 1 major, 8 minor (the step 0 subject form; the body word again), fixed in 6561e04 with minors 1, 2, 4, 5 and 6 and the commit guard's rule as M2 (S103); round 3 on that fix: FINDINGS 0 blocker, 1 major, 5 minor (the here-string subject), fixed in 66db435 with minors 2 and 3 (S104); no round on the fourth commit (decision 138)",
+   "passed": "2026-10-31"
+  },
+  {
+   "id": "M-C",
+   "chunk": "phase-2-chunk-6",
+   "title": "The prompt template and the short hand-off",
+   "spec": "docs/specs/phase-2-chunk-6.md#m-c",
    "status": "in-progress",
    "sessions": [
     "M1"
@@ -550,16 +579,6 @@
    "blocked_by": null,
    "commits": [],
    "started": "2026-10-31"
-  },
-  {
-   "id": "M-C",
-   "chunk": "phase-2-chunk-6",
-   "title": "The prompt template and the short hand-off",
-   "spec": "docs/specs/phase-2-chunk-6.md#m-c",
-   "status": "todo",
-   "sessions": [],
-   "blocked_by": null,
-   "commits": []
   },
   {
    "id": "M-D",

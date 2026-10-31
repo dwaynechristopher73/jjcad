@@ -218,3 +218,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 10:59 gate full: passed, 1855 passed in 489.85 s, 8.7 min (run 20261031-105917823904-42644)
 - 2026-10-31 10:59 pass M-A: 6bd62b6, 660c647; full 1855 passed in 489.85 s at 660c647; reviewer: round 1: FINDINGS 0 blocker, 4 major, 9 minor; the four majors fixed in 660c647 (the reading list at decision 140's, the timing rule and decision 143 back in CLAUDE.md, the invariants test refusing a second block or an unnumbered line), minors 1, 2, 4, 5, 8 and 9 fixed there too, 3, 6 and 7 answered (S100); no second round (no blocker, decision 138)
 - 2026-10-31 11:00 start M-B: started in session M1
+- 2026-10-31 11:04 gate quick: passed, 139 passed in 29.1 s, 0.6 min (run 20261031-110416182193-36476)
+- 2026-10-31 11:13 gate full: passed, 1859 passed in 491.36 s, 8.7 min (run 20261031-111338828266-35904)
+- 2026-10-31 11:19 gate quick: passed, 140 passed in 29.25 s, 0.6 min (run 20261031-111922722314-24840)
+- 2026-10-31 11:28 gate full: passed, 1860 passed in 490.28 s, 8.7 min (run 20261031-112841561398-6456)
+- 2026-10-31 11:32 gate quick: passed, 48 passed in 23.17 s, 0.5 min (run 20261031-113232043141-13868)
+- 2026-10-31 11:41 gate full: passed, 1861 passed in 489.94 s, 8.7 min (run 20261031-114154905408-38620)
+- 2026-10-31 11:43 gate quick: passed, 48 passed in 22.97 s, 0.5 min (run 20261031-114355518605-8276)
+- 2026-10-31 11:52 gate full: passed, 1861 passed in 490.98 s, 8.7 min (run 20261031-115259761199-26980)
+- 2026-10-31 11:53 pass M-B: 0ac8188, 4561723, 6561e04, 66db435; full 1861 passed in 490.98 s at 66db435; reviewer: round 1: FINDINGS 1 blocker, 3 major, 8 minor (the base from message bodies; the decision escape; hooks weakened; the body word), fixed in 4561723 with minors 1 to 6 and 8 (S101); round 2 on the fix: FINDINGS 1 blocker, 1 major, 8 minor (the step 0 subject form; the body word again), fixed in 6561e04 with minors 1, 2, 4, 5 and 6 and the commit guard's rule as M2 (S103); round 3 on that fix: FINDINGS 0 blocker, 1 major, 5 minor (the here-string subject), fixed in 66db435 with minors 2 and 3 (S104); no round on the fourth commit (decision 138)
+- 2026-10-31 11:53 method M2 (session M1, 6561e04): the ui-job words as a commit-guard rule. Before: decision 153 and S79 as a rule in prose (keep "hand-off" and "fix run N" out of other commits' messages) while 
+- 2026-10-31 11:53 start M-C: started in session M1
