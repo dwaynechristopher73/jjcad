@@ -250,3 +250,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 15:44 gate quick: passed, 111 passed in 29.0 s, 0.6 min (run 20261031-154402723834-37188)
 - 2026-10-31 15:53 gate full: passed, 1876 passed in 500.77 s, 8.9 min (run 20261031-155348489351-34932)
 - 2026-10-31 15:54 pass M-E: 8c812f7, cd211d0, 2a791a2; full 1876 passed in 500.77 s at 2a791a2; reviewer: round 1 (decision 138): FINDINGS 1 blocker, 0 major, 5 notes; the blocker (the registration test asserting the main-checkout wording on the real checkout, red on the runner: run 456) fixed in cd211d0, its own commit naming the run; round 2 on the fix alone: PASS, 1 note; all six notes taken in 2a791a2 (the nights match items.py's fold, the upstream error reaches the guard, a safe print, three test cases, the where fallback asserted).
+- 2026-10-31 16:07 gate full: passed, 1876 passed in 501.26 s, 8.9 min (run 20261031-160741151051-31840)
+- 2026-10-31 17:19 gate quick: passed, 13 passed in 7.96 s, 0.2 min (run 20261031-171931864358-37568)
+- 2026-10-31 17:24 gate quick: passed, 50 passed in 23.2 s, 0.6 min (run 20261031-172420626558-23688)
+- 2026-10-31 17:48 gate quick: passed, 13 passed in 8.04 s, 0.2 min (run 20261031-174853549193-3792)
+- 2026-10-31 17:59 gate full for quick: passed, 1876 passed in 503.28 s, 9.0 min (run 20261031-175907633402-13760)
+- 2026-10-31 17:59 start X1: started in session M3

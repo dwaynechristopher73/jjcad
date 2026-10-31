@@ -61,6 +61,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ db73e28` (2026-10-28
 | `tools/spikes/sketch_fillet.py` | 379 | Chunk 5 spike H: the sketch Fillet's geometry and what the solver makes of it, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) H). |
 | `tools/spikes/sketch_fixed_constants.py` | 273 | Chunk 4 session 3d spike: fixed geometry held as solver constants. |
 | `tools/spikes/sketch_hittest.py` | 104 | Chunk 2 spike (docs/PHASE2-PLAN.md 2.3, risk "Python hit testing on large sketches"): how long do the pure-Python hit test, point snap and a box test take on a 400-entity sketch? |
+| `tools/spikes/sketch_import_pieces.py` | 430 | Chunk 6 item X1 spike: imported geometry solved and diagnosed per connected piece (decision 104). |
 | `tools/spikes/sketch_move_rotate.py` | 265 | Chunk 5 spike I: Move/Copy's Rotate, which drops the constraints that would forbid the turn and keeps those among the selection (reference 6.7, 14.14), measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) I). |
 | `tools/spikes/sketch_offset.py` | 723 | Chunk 5 spike F: the sketch Offset's geometry, measured before any test expectation is written (docs/PHASE2-PLAN.md, chunk 5, (b) F). |
 | `tools/spikes/sketch_parameters.py` | 236 | Chunk 3 spike: the ROADMAP's 50 ms pass criterion on the two hands-on sketches, and the cost of a parameter change at size. |

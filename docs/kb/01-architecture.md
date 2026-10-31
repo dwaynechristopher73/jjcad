@@ -77,7 +77,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/sketch/relocate.py` | 97 | Relocating selected geometry rewritten in place (Phase 2 chunk 5 items 8 and 9: Scale, Move/Copy; reference 6.6, 6.7, 14.14; U39, U40; departure 41; no Qt). |
 | `jjcad/core/sketch/scale.py` | 152 | The sketch Scale: the model operation (Phase 2 chunk 5 item 8; reference 6.6; U21, U39; P20; departure 41; no Qt). |
 | `jjcad/core/sketch/snaps.py` | 539 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
-| `jjcad/core/sketch/solve.py` | 177 | Build the solver system from a ``Sketch``, run it and write the result back. |
+| `jjcad/core/sketch/solve.py` | 299 | Build the solver system from a ``Sketch``, run it and write the result back. |
 | `jjcad/core/sketch/splines.py` | 229 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
 | `jjcad/core/sketch/transform.py` | 127 | Copies and moves of sketch entities by a similarity map (Phase 2 chunk 5 items 6 to 8: Mirror, the patterns and Scale; reference 6.6, 7; no Qt). |
 | `jjcad/core/sketch/value_boxes.py` | 195 | ``ToolValueBoxes`` (API 1.8, Phase 2 chunk 3 item 9): the on-canvas value boxes a create tool shows while placing geometry (reference section 4, 14.4; U9, U10). No Qt: this is the state the tool reads and the host's widgets mirror. |
@@ -137,7 +137,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/plugins/viewer/viewcube.py` | 57 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
 | `jjcad/solver/backend.py` | 173 | The sketch solver behind a small protocol, so the backend can be swapped. |
-| `jjcad/solver/planegcs_backend.py` | 1922 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
+| `jjcad/solver/planegcs_backend.py` | 1937 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
 | `jjcad/ui/app.py` | 92 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/command_search.py` | 206 | The S-key command search, after Fusion 360's shortcut box. |
@@ -159,7 +159,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-128 modules, 36855 lines.
+128 modules, 36992 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

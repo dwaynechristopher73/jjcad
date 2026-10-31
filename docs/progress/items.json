@@ -653,10 +653,13 @@
    "chunk": "phase-2-chunk-6",
    "title": "Imported geometry diagnosed per connected piece (decision 104)",
    "spec": "docs/specs/phase-2-chunk-6.md#x1",
-   "status": "todo",
-   "sessions": [],
+   "status": "in-progress",
+   "sessions": [
+    "M3"
+   ],
    "blocked_by": null,
-   "commits": []
+   "commits": [],
+   "started": "2026-10-31"
   },
   {
    "id": "X2",

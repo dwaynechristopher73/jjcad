@@ -83,6 +83,9 @@ class PlaneGCSBackend:
         self._curves: dict[str, tuple[str, int]] = {}  # entity id -> (kind, solver id)
         self._params: dict[str, list[int]] = {}  # entity id or point ref -> owned param ids
         self._point_params: dict[str, tuple[int, int]] = {}
+        # entity id -> its point and handle refs: holding one entity looked them up by prefix among every ref, 1.0 s
+        # at 2,000 fixed imported segments (chunk 6 item X1's spike)
+        self._refs_by_entity: dict[str, list[str]] = {}
         self._tags: dict[str, list[int]] = {}  # constraint id -> solver tags
         self._tag_owner: dict[int, str] = {}
         self._values: dict[str, int] = {}  # constraint id -> value param id
@@ -125,6 +128,7 @@ class PlaneGCSBackend:
         pid = self._sketch.add_point(float(x), float(y))
         self._points[ref] = pid
         self._point_params[ref] = tuple(self._sketch.solver.get_point_param_ids(pid))
+        self._refs_by_entity.setdefault(ref.split(".", 1)[0], []).append(ref)
         return pid
 
     def add_point(self, ref: str, x: float, y: float) -> None:
@@ -254,6 +258,7 @@ class PlaneGCSBackend:
         for i, pid in enumerate(pole_ids):
             self._handles[f"{entity_id}.pole{i}"] = pid
             self._handle_params[f"{entity_id}.pole{i}"] = tuple(s.solver.get_point_param_ids(pid))
+            self._refs_by_entity.setdefault(entity_id, []).append(f"{entity_id}.pole{i}")
         self._curves[entity_id] = ("spline", bs["id"])
         self._params[entity_id] = [p for ref in fit_refs for p in self._point_params[ref]] + [p for pid in pole_ids for p in s.solver.get_point_param_ids(pid)]
         self._splines[entity_id] = {**bs, "poles": pole_ids, "knots": list(knots), "mults": list(mults), "degree": int(degree), "periodic": bool(closed), "fit": fit_refs}
@@ -1554,9 +1559,8 @@ class PlaneGCSBackend:
         points on the curve, a B-spline's ends on its poles)."""
         solver = self._sketch.solver
         params = set(self._params.get(entity_id, ()))
-        for ref, pair in [*self._point_params.items(), *self._handle_params.items()]:
-            if ref == entity_id or ref.startswith(f"{entity_id}."):
-                params.update(pair)
+        for ref in self._refs_by_entity.get(entity_id, ()):
+            params.update(self._point_params.get(ref) or self._handle_params[ref])
         spline = self._splines.get(entity_id)
         if spline is not None:  # the curve's own start and end points
             for pid in (spline["start"], spline["end"]):
@@ -1703,9 +1707,8 @@ class PlaneGCSBackend:
         """Hold every parameter of an entity fixed where it is, or release them: its points and handles as ``pin``
         does, then its other parameters (a radius, an arc's angles, an ellipse's axis). Scale and Move/Copy hold the
         rewritten selection and solve the rest (chunk 5 items 8 and 9; ``core.sketch.relocate``)."""
-        for table in (self._point_params, self._handle_params):
-            for ref in [r for r in table if r.partition(".")[0] == entity_id]:
-                self.pin(ref, held)
+        for ref in list(self._refs_by_entity.get(entity_id, ())):
+            self.pin(ref, held)
         for p in self._params.get(entity_id, []):
             if p not in self._constant_params:
                 self._sketch.solver.set_param_fixed(p, held)
@@ -1738,6 +1741,18 @@ class PlaneGCSBackend:
                     out.append(entity_id)  # two fit points on top of each other
         return out
 
+    def _anchored(self) -> bool:
+        """Whether anything can hold this system in place: a Fix, a constant, a pinned or held parameter, a reference
+        to the origin or an axis, or an offset link or a pattern (kept here to be safe). Without one every equation
+        is unchanged by a translation, so every point moves with it and no entity is determined: the probe has
+        nothing to find (chunk 6 item X1's spike: a free imported piece's probe ran past its budget to say so)."""
+        solver = self._sketch.solver
+        for _cid, type_, refs, _value, _driving in self._constraints:
+            if type_ in ("fix", "offset", "pattern") or any(ref == ORIGIN or ref in AXES for ref in refs):
+                return True
+        params = [p for ps in (*self._params.values(), *self._point_params.values(), *self._handle_params.values()) for p in ps]
+        return any(solver.is_param_fixed(p) for p in params)
+
     def _probe_constrained(self, dof: int, budget_s: float = DEFAULT_PROBE_BUDGET_S) -> tuple[dict[str, bool], bool]:
         """Which entities and points are fully determined (see the module note).
         Returns the flags and whether the probe finished inside its budget."""
@@ -1749,7 +1764,7 @@ class PlaneGCSBackend:
             for ref in list(self._params) + list(self._point_params):
                 out[ref] = True
             return out, True
-        if dof >= len(all_params) and not self._internal_params:
+        if (dof >= len(all_params) and not self._internal_params) or not self._anchored():
             for ref in list(self._params) + list(self._point_params):
                 out[ref] = False
             return out, True

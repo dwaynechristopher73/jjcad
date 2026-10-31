@@ -7,19 +7,34 @@ plain-English message naming the culprits. On a good solve the coordinates
 go back into the entities and driven dimensions take their measured value;
 on a failed or degenerate solve nothing is written (rule: never commit
 invalid geometry).
+
+Each independent connected piece is solved and diagnosed on its own backend
+(decision 104, chunk 6 item X1): entities joined by a constraint or a
+dimension are one piece (an offset distance joins its link's curves; the
+sketch origin and axes join nothing, each backend makes its own fixed copy).
+The pieces share no equation, so the dof is their sum and their conflicts and
+redundancies are the whole sketch's (spike ``tools/spikes/sketch_import_pieces.py``:
+191 solver cases and sketches, every outcome the same; a failed solve's dof is
+the one exception, S115), while the diagnosis, which grows about cubically with
+the equations, runs on each piece's few: 500 free slots of four segments solve
+in 0.15 s against 52.7 s on one backend. The constrained probe shares one
+budget across the pieces. One large free piece still costs its own diagnosis
+(47 s at 2,000 segments): the split cannot help it (S115, an open known issue).
 """
 
 from __future__ import annotations
 
 import copy
+import time
 from dataclasses import dataclass, field
+from typing import Iterable, NamedTuple
 
 from jjcad.core.sketch.describe import conflict_words, report_message
 from jjcad.core.sketch.dimensions import SETTING_DIMENSIONS, apply_setting_dimensions, measure, solver_value
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.offset import after_solve, inherit_flags, seat
-from jjcad.core.sketch.model import Arc, Circle, Sketch, SketchError
-from jjcad.solver.backend import SketchSolverBackend, SolverError, create_backend
+from jjcad.core.sketch.model import Arc, Circle, Constraint, Dimension, Sketch, SketchError
+from jjcad.solver.backend import AXES, DEFAULT_PROBE_BUDGET_S, ORIGIN, SketchSolverBackend, SolveResult, SolverError, create_backend
 
 
 @dataclass
@@ -75,18 +90,83 @@ def word_report(report: SolveReport, sketch: Sketch, picked=(), format_length=No
     return report
 
 
+def _owners(sketch: Sketch, refs: list[str]) -> list[str]:
+    """The entities a constraint's or a dimension's references name (an offset distance names its link, whose
+    curves it joins; the origin and the axes name none)."""
+    out: list[str] = []
+    for ref in refs:
+        if ref == ORIGIN or ref in AXES:
+            continue
+        link = sketch.constraints.get(ref)
+        if link is not None:
+            out += _owners(sketch, link.refs)
+        else:
+            out.append(sketch.entity_of(ref))
+    return out
+
+
+class _Piece(NamedTuple):
+    entities: list[str]
+    constraints: list[Constraint]
+    dimensions: list[Dimension]
+
+
+def _split(sketch: Sketch) -> list[_Piece]:
+    """The pieces with the constraints and dimensions each holds, in one pass over each (a pass per piece took
+    0.7 s at 500 pieces in X1's spike). A constraint naming no entity of the sketch goes with the first piece,
+    where the backend refuses it as it did before the split."""
+    parent = {e: e for e in sketch.entities}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    items = [*sketch.constraints.values(), *sketch.dimensions.values()]
+    owners = [[e for e in _owners(sketch, item.refs) if e in parent] for item in items]
+    for named in owners:
+        for other in named[1:]:
+            a, b = find(named[0]), find(other)
+            if a != b:
+                parent[b] = a
+    out: dict[str, _Piece] = {}
+    for e in sketch.entities:
+        out.setdefault(find(e), _Piece([], [], [])).entities.append(e)
+    if not out:
+        return []
+    first = next(iter(out.values()))
+    for item, named in zip(items, owners):
+        piece = out[find(named[0])] if named else first
+        if isinstance(item, Constraint):
+            piece.constraints.append(item)
+        else:
+            piece.dimensions.append(item)
+    return list(out.values())
+
+
+def pieces(sketch: Sketch) -> list[list[str]]:
+    """The sketch's independent connected pieces (decision 104): entities joined by a constraint or a dimension,
+    each piece in the sketch's order, the pieces in the order of their first entity."""
+    return [piece.entities for piece in _split(sketch)]
+
+
 def build_backend(sketch: Sketch, backend: SketchSolverBackend | None = None) -> SketchSolverBackend:
     """Load every entity, constraint and dimension of ``sketch`` into a backend."""
-    backend = backend or create_backend()
-    for entity in sketch.entities.values():
+    return _load(backend or create_backend(), sketch, list(sketch.entities), sketch.constraints.values(), sketch.dimensions.values())
+
+
+def _load(backend: SketchSolverBackend, sketch: Sketch, entities: Iterable[str], constraints: Iterable[Constraint], dimensions: Iterable[Dimension]) -> SketchSolverBackend:
+    for entity_id in entities:
+        entity = sketch.entities[entity_id]
         try:
             spec = spec_of(entity)
         except SketchError as exc:
             raise SolverError(str(exc)) from None
         spec.add_to_solver(backend, entity)
-    for constraint in sketch.constraints.values():
+    for constraint in constraints:
         backend.add_constraint(constraint.id, constraint.type, constraint.refs, params=constraint.params)
-    for dimension in sketch.dimensions.values():
+    for dimension in dimensions:
         # A driven dimension adds no equation and is measured in core afterwards: loaded
         # as a free parameter with a stale value it pulls the geometry (chunk 3 spike). A text
         # height holds no geometry: apply_setting_dimensions sets it before the solve.
@@ -104,6 +184,42 @@ def write_back(sketch: Sketch, backend: SketchSolverBackend, refit: bool = True)
     changed = after_solve(sketch, backend) if refit else False
     measure_driven(sketch)
     return changed
+
+
+class _Links:
+    """The pieces' backends as one for ``after_solve``: an offset link's distance from the backend that holds it."""
+
+    def __init__(self, by_link: dict[str, SketchSolverBackend]) -> None:
+        self._by_link = by_link
+
+    def offset_distance(self, link_id: str) -> float:
+        return self._by_link[link_id].offset_distance(link_id)  # type: ignore[attr-defined]
+
+
+def _write_pieces(sketch: Sketch, solved: list[tuple[_Piece, SketchSolverBackend]]) -> bool:
+    """``write_back`` for the pieces: each entity from its piece's backend, then the offset links once."""
+    by_link: dict[str, SketchSolverBackend] = {}
+    for piece, backend in solved:
+        for entity_id in piece.entities:
+            entity = sketch.entities[entity_id]
+            spec_of(entity).read_from_solver(backend, entity)
+        by_link.update((link.id, backend) for link in piece.constraints if link.type == "offset")
+    changed = after_solve(sketch, _Links(by_link))
+    measure_driven(sketch)
+    return changed
+
+
+def _merge(results: list[SolveResult]) -> SolveResult:
+    """The pieces' results as the sketch's: failed when one failed, degenerate when one collapsed, the dof their
+    sum; the constrained flags only when every piece solved (a failed solve probes nothing)."""
+    status = "failed" if any(r.status == "failed" for r in results) else "degenerate" if any(r.status == "degenerate" for r in results) else "ok"
+    return SolveResult(
+        status, sum(r.dof for r in results),
+        [c for r in results for c in r.conflicting], [c for r in results for c in r.redundant],
+        [c for r in results for c in r.partially_redundant], [e for r in results for e in r.degenerate],
+        {k: v for r in results for k, v in r.constrained.items()} if status == "ok" else {},
+        all(r.probe_complete for r in results), sum(r.seconds for r in results), sum(r.probe_seconds for r in results),
+    )
 
 
 def _seat_again(sketch: Sketch) -> None:
@@ -150,8 +266,8 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
             sketch.entities.update(unseated)
         report = SolveReport("degenerate", 0, degenerate=collapsed, constrained={eid: False for eid in sketch.entities})
         return word_report(report, sketch)
-    backend = build_backend(sketch)
     if previous is not None and previous.status == "ok":
+        backend = build_backend(sketch)  # one backend for the whole sketch: no diagnosis runs on this path
         quick = backend.solve(probe=False, diagnose=False)
         if quick.status == "ok":
             report = SolveReport(
@@ -161,8 +277,14 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
             if write and write_back(sketch, backend):
                 _seat_again(sketch)
             return report
-        backend = build_backend(sketch)
-    result = backend.solve(probe=probe)
+    solved: list[tuple[_Piece, SketchSolverBackend]] = []
+    results: list[SolveResult] = []
+    deadline = time.perf_counter() + DEFAULT_PROBE_BUDGET_S  # one probe budget for the whole sketch
+    for piece in _split(sketch):
+        backend = _load(create_backend(), sketch, *piece)
+        results.append(backend.solve(probe=probe, probe_budget_s=max(0.0, deadline - time.perf_counter())))
+        solved.append((piece, backend))
+    result = _merge(results)
     redundant = list(result.redundant)
     report = SolveReport(
         result.status, result.dof, list(result.conflicting), redundant,
@@ -172,6 +294,6 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
     )
     inherit_flags(sketch, report.constrained)
     word_report(report, sketch)
-    if write and result.status == "ok" and write_back(sketch, backend):
+    if write and result.status == "ok" and _write_pieces(sketch, solved):
         _seat_again(sketch)
     return report
