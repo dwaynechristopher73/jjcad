@@ -12,7 +12,8 @@
     python tools/items.py answer QID --decision N [--at "YYYY-MM-DD HH:MM"]
                                                                 a queue entry answered by a numbered decision
     python tools/items.py finding CHUNK TEXT [--item ID]        an escaped defect: a finding at the chunk's end
-    python tools/items.py sync                                  the gate runs not yet in the progress log, appended
+    python tools/items.py sync                                  the gate runs and nights not yet in the progress log,
+                                                                appended (a night's defects queued)
     python tools/items.py metrics [--chunk C] [--offline]       items per day, rework, red runs, escaped defects,
                                                                 Dwayne-minutes per item, every gate run's level and minutes
 
@@ -22,7 +23,9 @@ its commits and the fix commits made after it first passed,
 its gate record, the reviewer's and the explore pass's verdicts, its dates) and the escaped defects.
 ``docs/progress/log.md`` gets one line per event, appended here and never edited by hand; every event first appends
 the gate runs ``tools/gate.py`` has listed in ``.gate/runs.jsonl`` (git-ignored) since the last one, so the
-committed log holds every gate run's level and minutes (decision 113) without a gate run ever writing a tracked file.
+committed log holds every gate run's level and minutes (decision 113) without a gate run ever writing a tracked file;
+the nights ``tools/nightly.py`` listed in ``.gate/nightly/nights.jsonl`` are folded the same way, each night's line
+into the log and each of its defects into the queue (chunk 6 item B10).
 ``docs/decisions/queue.md`` is the decision queue: one row per question for Dwayne (id, asked, the item it blocks,
 the question, the options with the recommendation first, answered, the decision). Nothing here writes while a gate run
 holds ``.gate/run.lock``: the run's tree would change under it (decision 114).
@@ -48,6 +51,7 @@ ITEMS = Path("docs") / "progress" / "items.json"
 LOG = Path("docs") / "progress" / "log.md"
 QUEUE = Path("docs") / "decisions" / "queue.md"
 RUNS = Path(".gate") / "runs.jsonl"
+NIGHTS = Path(".gate") / "nightly" / "nights.jsonl"
 RUN_LOCK = Path(".gate") / "run.lock"
 STATUSES = ("todo", "in-progress", "passed", "blocked")
 MAX_ITEMS_A_SESSION = 5
@@ -55,6 +59,7 @@ MAX_BLOCKED = 3
 QUICK_MINUTES_LIMIT = 5.0
 _GATE_LINE = re.compile(r"^- (?P<at>[\d-]+ [\d:]+) gate (?P<level>\w+)(?: for (?P<asked>\w+))?: (?P<result>passed|failed)\b.*, (?P<minutes>[\d.]+) min \(run (?P<run>[\w-]+)\)$")
 _QUEUE_ROW = re.compile(r"^\| (?P<id>Q\d+) \|")
+_NIGHT_LINE = re.compile(r"^- [\d-]+ [\d:]+ nightly [\d-]+ \(night (?P<night>[\w-]+)\):")
 
 LOG_HEAD = """# Progress log
 
@@ -177,9 +182,47 @@ def sync(repo: Path) -> list[str]:
     return [gate_line(e) for e in gate_runs(repo) if e.get("run") and e["run"] not in seen]
 
 
+def nights(repo: Path) -> list[dict]:
+    """The nights ``tools/nightly.py`` listed in ``.gate/nightly/nights.jsonl``, oldest first (a line it cannot read is
+    skipped)."""
+    path = repo / NIGHTS
+    out = []
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                continue
+    return out
+
+
+def fold_nights(repo: Path) -> list[str]:
+    """The nights not yet in the progress log, as log lines; each night's defects become queue rows here, their ids
+    added to the night's line. Called after ``check_unlocked``."""
+    path = repo / LOG
+    logged = {m.group("night") for m in map(_NIGHT_LINE.match, path.read_text(encoding="utf-8").splitlines()) if m} if path.is_file() else set()
+    lines: list[str] = []
+    rows: list[dict] | None = None
+    for night in nights(repo):
+        if not night.get("night") or night["night"] in logged or not night.get("line"):
+            continue
+        logged.add(night["night"])
+        added = []
+        for defect in night.get("defects", []):
+            rows = queue_rows(repo) if rows is None else rows
+            qid = f"Q{max([int(r['id'][1:]) for r in rows] + [0]) + 1}"
+            listed = "; ".join(f"({n}) {cell(o)}{' (recommended)' if n == 1 else ''}" for n, o in enumerate(defect.get("options", []), 1))
+            rows.append({"id": qid, "asked": now(), "item": "nightly", "question": cell(defect.get("question", "")), "options": listed, "answered": "", "decision": ""})
+            added.append(qid)
+        lines.append(night["line"] + (f" ({', '.join(added)} in the queue)" if added else ""))
+    if rows is not None:
+        write_queue(repo, rows)
+    return lines
+
+
 def record(repo: Path, event: list[str]) -> None:
-    """Append the pending gate runs, then this event's lines."""
-    append_log(repo, sync(repo) + event)
+    """Append the pending gate runs and nights, then this event's lines."""
+    append_log(repo, sync(repo) + fold_nights(repo) + event)
 
 
 # ---------------------------------------------------------------------------- the queue
@@ -355,8 +398,9 @@ def cmd_finding(repo: Path, chunk: str, text: str, item_id: str | None) -> list[
 def cmd_sync(repo: Path) -> list[str]:
     lines = sync(repo)
     check_unlocked(repo)
-    append_log(repo, lines)
-    return [f"{len(lines)} gate run(s) appended to {LOG.as_posix()}"]
+    folded = fold_nights(repo)
+    append_log(repo, lines + folded)
+    return [f"{len(lines)} gate run(s) appended to {LOG.as_posix()}" + (f", and {len(folded)} night(s)" if folded else "")]
 
 
 def minutes_between(start: str, end: str) -> float:

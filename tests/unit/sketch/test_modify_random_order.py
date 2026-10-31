@@ -47,10 +47,12 @@ from jjcad.core.sketch.solve import solve_sketch
 from tests.unit.sketch.conftest import rectangle
 
 RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
-# twelve seeds; tools/gate.py quick runs one in its smoke set (JJCAD_RANDOM_ORDER_SEEDS=1), every full run all twelve
-SEEDS = tuple(range(1, 1 + int(os.environ.get("JJCAD_RANDOM_ORDER_SEEDS", "12"))))
+# twelve seeds; tools/gate.py quick runs one in its smoke set (JJCAD_RANDOM_ORDER_SEEDS=1), every full run all twelve,
+# the nightly run (tools/nightly.py, chunk 6 item B10) a new block of many from JJCAD_RANDOM_ORDER_FIRST
+FIRST = int(os.environ.get("JJCAD_RANDOM_ORDER_FIRST", "1"))
+SEEDS = tuple(range(FIRST, FIRST + int(os.environ.get("JJCAD_RANDOM_ORDER_SEEDS", "12"))))
 STEPS = 45
-LIMIT_S = 300.0 if RUNNER else 120.0  # the whole run, every seed
+LIMIT_S = (300.0 if RUNNER else 120.0) * max(1.0, len(SEEDS) / 12)  # the whole run, every seed: twelve seeds' budget, scaled past twelve
 OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt"
 HALF_TYPED = ("d", "o", "s", "1+", "d1*", "2*(", "x", "-", "abc", "10 mm", "3", "-4", "1/0")
 
