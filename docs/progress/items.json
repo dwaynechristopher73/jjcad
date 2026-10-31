@@ -516,6 +516,33 @@
    "chunk": "phase-2-chunk-6",
    "title": "CLAUDE.md under 200 lines and a rules folder",
    "spec": "docs/specs/phase-2-chunk-6.md#m-a",
+   "status": "passed",
+   "sessions": [
+    "M1"
+   ],
+   "blocked_by": null,
+   "commits": [
+    "6bd62b6",
+    "660c647"
+   ],
+   "started": "2026-10-31",
+   "gate": {
+    "tree": "c28849f8645bb3e9e5e99dc62138bb6be59739d9",
+    "full": {
+     "count": 1855,
+     "seconds": 489.85,
+     "head": "660c647",
+     "date": "2026-10-31T10:59:17"
+    }
+   },
+   "reviewer": "round 1: FINDINGS 0 blocker, 4 major, 9 minor; the four majors fixed in 660c647 (the reading list at decision 140's, the timing rule and decision 143 back in CLAUDE.md, the invariants test refusing a second block or an unnumbered line), minors 1, 2, 4, 5, 8 and 9 fixed there too, 3, 6 and 7 answered (S100); no second round (no blocker, decision 138)",
+   "passed": "2026-10-31"
+  },
+  {
+   "id": "M-B",
+   "chunk": "phase-2-chunk-6",
+   "title": "The M-entries and the invariants guard",
+   "spec": "docs/specs/phase-2-chunk-6.md#m-b",
    "status": "in-progress",
    "sessions": [
     "M1"
@@ -523,16 +550,6 @@
    "blocked_by": null,
    "commits": [],
    "started": "2026-10-31"
-  },
-  {
-   "id": "M-B",
-   "chunk": "phase-2-chunk-6",
-   "title": "The M-entries and the invariants guard",
-   "spec": "docs/specs/phase-2-chunk-6.md#m-b",
-   "status": "todo",
-   "sessions": [],
-   "blocked_by": null,
-   "commits": []
   },
   {
    "id": "M-C",

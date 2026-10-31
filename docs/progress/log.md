@@ -212,3 +212,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 10:25 pass B10: 092a317, 755c6e9; full 1852 passed in 489.24 s at 755c6e9; reviewer: C6's round 1 (a88099a) and decision 154's last part: the pins and the mutation step, test-only and dependency commits (no review round, decision 138); mutmut 2.5.1 seen running on a throwaway copy in tests/unit/test_nightly.py
 - 2026-10-31 10:27 gate quick: passed, 13 passed in 8.37 s, 0.2 min (run 20261031-102716908626-37532)
 - 2026-10-31 10:29 start M-A: started in session M1
+- 2026-10-31 10:37 gate quick: passed, 37 passed in 22.71 s, 0.5 min (run 20261031-103757895902-37716)
+- 2026-10-31 10:47 gate full: passed, 1855 passed in 490.38 s, 8.7 min (run 20261031-104745785719-22960)
+- 2026-10-31 10:50 gate quick: passed, 37 passed in 22.82 s, 0.5 min (run 20261031-105022772943-25012)
+- 2026-10-31 10:59 gate full: passed, 1855 passed in 489.85 s, 8.7 min (run 20261031-105917823904-42644)
+- 2026-10-31 10:59 pass M-A: 6bd62b6, 660c647; full 1855 passed in 489.85 s at 660c647; reviewer: round 1: FINDINGS 0 blocker, 4 major, 9 minor; the four majors fixed in 660c647 (the reading list at decision 140's, the timing rule and decision 143 back in CLAUDE.md, the invariants test refusing a second block or an unnumbered line), minors 1, 2, 4, 5, 8 and 9 fixed there too, 3, 6 and 7 answered (S100); no second round (no blocker, decision 138)
+- 2026-10-31 11:00 start M-B: started in session M1

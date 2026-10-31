@@ -12,6 +12,12 @@
     python tools/items.py answer QID --decision N [--at "YYYY-MM-DD HH:MM"]
                                                                 a queue entry answered by a numbered decision
     python tools/items.py finding CHUNK TEXT [--item ID]        an escaped defect: a finding at the chunk's end
+    python tools/items.py method TEXT --session S [--commit SHA] [--chunk C]
+                                                                an M-entry (decision 137) appended to the chunk's
+                                                                decisions file with the date, the session and the
+                                                                commit (HEAD when none is given); TEXT carries its
+                                                                parts "Before:", "After:", "Evidence:" and "Risk:"
+                                                                (with the guard that still covers it), or it is refused
     python tools/items.py sync                                  the gate runs and nights not yet in the progress log,
                                                                 appended (a night's defects queued)
     python tools/items.py metrics [--chunk C] [--offline]       items per day, rework, red runs, escaped defects,
@@ -54,6 +60,14 @@ RUNS = Path(".gate") / "runs.jsonl"
 NIGHTS = Path(".gate") / "nightly" / "nights.jsonl"
 RUN_LOCK = Path(".gate") / "run.lock"
 STATUSES = ("todo", "in-progress", "passed", "blocked")
+M_PARTS = ("Before:", "After:", "Evidence:", "Risk:")
+M_HEADING = "#### Method changes (M-entries, decision 137)"
+M_PREAMBLE = (
+    "A build session that changes a working rule, a method tool, a script, a hook's behaviour or the session prompt's shape (the invariants of "
+    "`docs/research/build-method-autonomy.md` section 3 out of its reach) logs it here as M1, M2 and so on: the rule before and after, the evidence, "
+    "the risk and the guard that still covers it, the commit."
+)
+_M_LINE = re.compile(r"^- \*\*M(\d+)\b")
 MAX_ITEMS_A_SESSION = 5
 MAX_BLOCKED = 3
 QUICK_MINUTES_LIMIT = 5.0
@@ -401,6 +415,43 @@ def cmd_finding(repo: Path, chunk: str, text: str, item_id: str | None) -> list[
     return [f"escaped defect recorded for {chunk}"]
 
 
+def decisions_file(repo: Path, chunk: str | None) -> Path:
+    """The chunk's decisions file: ``--chunk``, else the in-progress item's chunk, else the last item's."""
+    if not chunk:
+        data = load(repo)
+        current = [i for i in data["items"] if i["status"] == "in-progress"] or data["items"][-1:]
+        if not current:
+            raise ItemsError("no item to take the chunk from: pass --chunk")
+        chunk = current[0]["chunk"]
+    return repo / "docs" / "status" / f"{chunk}-decisions.md"
+
+
+def cmd_method(repo: Path, text: str, session: str, commit: str | None, chunk: str | None, runner: Runner = run) -> list[str]:
+    missing = [p for p in M_PARTS if p not in text]
+    if missing:
+        raise ItemsError(f"an M-entry carries the rule before and after, the evidence, and the risk with the guard that still covers it: missing {', '.join(missing)}")
+    code, out = runner(["git", "rev-parse", "--verify", "--quiet", f"{commit or 'HEAD'}^{{commit}}"])
+    if code:
+        raise ItemsError(f"{commit or 'HEAD'} is not a commit here")
+    sha = out.strip()[:7]
+    path = decisions_file(repo, chunk)
+    if not path.is_file():
+        raise ItemsError(f"{path.relative_to(repo).as_posix()} is missing: the chunk's decisions file holds the M-entries")
+    lines = path.read_text(encoding="utf-8").split("\n")
+    numbers = [int(m.group(1)) for m in map(_M_LINE.match, lines) if m]
+    name = f"M{max(numbers, default=0) + 1}"
+    entry = f"- **{name} (session {session}, {now()[:10]}):** {' '.join(text.split())} Commit: `{sha}`."
+    if M_HEADING not in lines:
+        lines = [*("\n".join(lines).rstrip("\n").split("\n")), "", M_HEADING, "", M_PREAMBLE, ""]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    lines += [entry, ""]
+    check_unlocked(repo)
+    path.write_text("\n".join(lines), encoding="utf-8")
+    record(repo, [f"- {now()} method {name} (session {session}, {sha}): {cell(text)[:160]}"])
+    return [f"{name} appended to {path.relative_to(repo).as_posix()} (session {session}, commit {sha})"]
+
+
 def cmd_sync(repo: Path) -> list[str]:
     lines = sync(repo)
     check_unlocked(repo)
@@ -507,6 +558,11 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
     p.add_argument("chunk")
     p.add_argument("text")
     p.add_argument("--item")
+    p = sub.add_parser("method")
+    p.add_argument("text", help="the M-entry: Before: ... After: ... Evidence: ... Risk: ... (with the guard that still covers it)")
+    p.add_argument("--session", required=True)
+    p.add_argument("--commit", help="the commit that made the change (default HEAD)")
+    p.add_argument("--chunk", help="the chunk whose decisions file takes it (default: the in-progress item's)")
     sub.add_parser("sync")
     p = sub.add_parser("metrics")
     p.add_argument("--chunk")
@@ -525,6 +581,8 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
             lines = cmd_answer(repo, args.qid, args.decision, args.at)
         elif args.command == "finding":
             lines = cmd_finding(repo, args.chunk, args.text, args.item)
+        elif args.command == "method":
+            lines = cmd_method(repo, args.text, args.session, args.commit, args.chunk)
         elif args.command == "sync":
             lines = cmd_sync(repo)
         else:

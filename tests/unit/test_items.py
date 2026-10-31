@@ -219,6 +219,31 @@ def test_nothing_is_written_while_a_gate_run_holds_the_run_lock(tmp_path):
     assert not (repo / items.LOG).exists()
 
 
+def test_method_appends_an_m_entry_with_the_date_the_session_and_the_commit_and_refuses_one_missing_a_part(tmp_path):
+    repo = make_repo(tmp_path)
+    set_status(repo, "I1", "in-progress")
+    decisions = repo / "docs" / "status" / "c6-decisions.md"
+    decisions.parent.mkdir(parents=True)
+    decisions.write_text("# c6 decisions\n\n#### Session-settled entries\n\n- **S1:** a point.\n\n" + items.M_HEADING + "\n\n" + items.M_PREAMBLE + "\n\n- **M1 (session C5, T4): the untracked-file check.** Before: a. After: b. Evidence: c. Risk: d. Commit `db73e28`.\n", encoding="utf-8")
+    text = "the reviewer at one round. Before: three rounds per item (decision 117). After: one round, a second only on a blocker's fix. Evidence: T3's nine review passes. Risk: a missed major; the guard that still covers it: the full gate and the hands-on check."
+    out = items.cmd_method(repo, text, "M1", "1111111", None, runner=fake_git())
+    assert out == ["M2 appended to docs/status/c6-decisions.md (session M1, commit 1111111)"]
+    lines = decisions.read_text(encoding="utf-8").splitlines()
+    assert lines[-1].startswith(f"- **M2 (session M1, {items.now()[:10]}):** the reviewer at one round. Before: three rounds") and lines[-1].endswith("the full gate and the hands-on check. Commit: `1111111`.")
+    assert lines.index(lines[-1]) == len(lines) - 1 and lines[-2].startswith("- **M1 ")
+    (line,) = [x for x in (repo / items.LOG).read_text(encoding="utf-8").splitlines() if " method M2 " in x]
+    assert "(session M1, 1111111): the reviewer at one round." in line
+    with pytest.raises(items.ItemsError, match="missing Risk:"):
+        items.cmd_method(repo, "Before: a. After: b. Evidence: c.", "M1", "1111111", None, runner=fake_git())
+    with pytest.raises(items.ItemsError, match="is not a commit here"):
+        items.cmd_method(repo, text, "M1", "9999999", None, runner=fake_git())
+    # a decisions file without the heading gets it, and --chunk picks the file
+    other = repo / "docs" / "status" / "c7-decisions.md"
+    other.write_text("# c7 decisions\n\n- **S1:** a point.\n", encoding="utf-8")
+    assert items.cmd_method(repo, text, "M2", "2222222", "c7", runner=fake_git()) == ["M1 appended to docs/status/c7-decisions.md (session M2, commit 2222222)"]
+    assert other.read_text(encoding="utf-8").splitlines()[-4:-1] == [items.M_HEADING, "", items.M_PREAMBLE]
+
+
 def test_the_committed_item_list_holds_session_as_items_as_passed():
     data = json.loads((ROOT / items.ITEMS).read_text(encoding="utf-8"))
     keys = {"id", "chunk", "title", "spec", "status"}
