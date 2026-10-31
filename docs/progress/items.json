@@ -475,7 +475,12 @@
    "chunk": "phase-2-chunk-6",
    "title": "The side stream",
    "spec": "docs/specs/phase-2-chunk-6.md#b11",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "C6"
+   ],
+   "started": "2026-10-31",
+   "blocked_by": null
   }
  ],
  "findings": []

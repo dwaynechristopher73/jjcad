@@ -193,3 +193,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 07:56 gate quick: passed, 123 passed in 62.32 s, 1.2 min (run 20261031-075610834400-13784)
 - 2026-10-31 08:05 gate full: passed, 1832 passed in 468.83 s, 8.3 min (run 20261031-080531710741-27028)
 - 2026-10-31 08:24 block B10: Q14, B10's mutation step: mutmut 3.8.1, the version decision 152 pinned, refuses native Windows ('To run mutmut on Windows, please use the WSL', upstream issue 397), and WSL is not installed on this PC, so tools/nightly.py's mutation step names the jjcad/core modules changed in the 24 hours before the run and runs nothing. mutmut 2.5.1 runs natively here (measured on a scratch project in its own venv: 2.2 s, its surviving mutants listed), but it mutates files in place and brings five more packages (glob2, junit-xml, parso, pony, toml). How should the nightly run mutation tests?
+- 2026-10-31 08:32 gate quick: passed, 1482 passed in 437.65 s, 7.4 min (run 20261031-083202209260-27860)
+- 2026-10-31 08:32 start B11: started in session C6

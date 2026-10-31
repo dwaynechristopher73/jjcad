@@ -1,0 +1,18 @@
+# Streams
+
+The side streams beside the main build (chunk 6 item B11, `docs/specs/phase-2-chunk-6.md`; `docs/research/build-method.md`, the side builder's row). The main stream is the chunk's branch in the main checkout, `C:\Users\dwayn\Documents\jjcad`; a side stream is one more Claude Code session in its own git worktree beside it, on its own branch, with its own `.venv`, and it edits only its owned paths. `tools/stream.py` reads the table below (one row per stream, the cells in backticks); its rows change only in the main checkout.
+
+| Name | Branch | Worktree | Owned paths | State | What it is for |
+|---|---|---|---|---|---|
+| `closeout` | `phase-2-closeout` | `..\jjcad-closeout` | `docs/research/phase-2-closeout/` | planned | The Phase 2 close-out planning (Block C, decision 98: Phase 2.5 and the roadmap update), docs only, beside chunk 6's DXF and SVG build. Its plan and notes go under its owned folder; the main builder carries any change to `ROADMAP.md` or `STATUS.md` from it. |
+
+An owned path ending in `/` is a folder and everything under it; any other is one file, or a pattern with `*` (`fnmatch`). Git-ignored files (`.gate/`, `.pytest_tmp/`, `.tmp/`, `.venv/`) are the stream's own and always editable there.
+
+## The rules
+
+1. **Start.** `python tools/stream.py new <name>`, from the main checkout, makes the worktree `..\jjcad-<name>` on the stream's branch (from the main stream's branch when the branch is new), its own `.venv` from the same `pyproject.toml` (`pip install -e ".[dev,handson]"`), and its `.claude/settings.local.json` (git-ignored) with `TMP` and `TEMP` at its own `.tmp\`; pytest's `.pytest_tmp` and the gate's `.gate\` are inside the worktree already. The stream's session is opened on that folder; its hooks run from its own `.venv`.
+2. **Where.** A session's WHERE YOU RUN guard runs `python tools/stream.py where`, which accepts the main checkout and the worktrees this table registers (each on its own branch), nothing else: any other worktree, a clone or a folder under `.claude\worktrees` stops the session.
+3. **Ownership.** In a stream worktree the hook `tools/hooks/stream_guard.py` (`PreToolUse` on edits, exec form, beside the edit guard in `.claude/settings.json`) blocks an edit outside the stream's owned paths and any edit inside another worktree of this repository (the main checkout included); outside the repository nothing is blocked (Claude's scratchpad). In the main checkout it blocks nothing.
+4. **Window tests** in any worktree run only under the desktop lock: it is one Windows mutex (`Local\JJCAD_DESKTOP`) with its record under `%LOCALAPPDATA%\JJCAD`, so every worktree's gate run, hands-on script and explore pass waits for the same lock.
+5. **The side branch stays local**: it is never pushed. Its commits are gated in its worktree (`python tools/gate.py quick`), not run on GitHub; they reach `origin` through the merge.
+6. **The merge.** At its own item boundary the main builder runs `python tools/stream.py merge <name>` in the main checkout: both trees clean, the side branch rebased on the main stream's branch in the stream's worktree (a conflict stops it there for the stream's session), every file the side changed inside its owned paths, then the side's changes staged in the main checkout as one squashed change. The main builder runs `python tools/gate.py full`, commits with `-F` (the message names the stream and its commits, which `merge` prints) and pushes that one commit by sha (decision 100), then `python tools/stream.py rejoin <name>` moves the side branch to the merged commit so the stream goes on from there.

@@ -29,6 +29,13 @@
             "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/edit_guard.py"],
             "timeout": 30,
             "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe",
+            "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/stream_guard.py"],
+            "timeout": 30,
+            "onFailure": "block"
           }
         ]
       }
