@@ -139,6 +139,12 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
     if not sketch.entities:
         return SolveReport("empty", 0)
     seat(sketch)  # an offset's copies at their dimension's distance before the solve (chunk 5 item 5)
+    # an offset distance past a copy's radius seats it at zero or less, which the solver cannot load: the change
+    # would collapse that curve, so it is reported as a collapse and refused (chunk 6 item B10's property test)
+    collapsed = [e.id for e in sketch.entities.values() if getattr(e, "radius", 1.0) <= 0]
+    if collapsed:
+        report = SolveReport("degenerate", 0, degenerate=collapsed, constrained={eid: False for eid in sketch.entities})
+        return word_report(report, sketch)
     backend = build_backend(sketch)
     if previous is not None and previous.status == "ok":
         quick = backend.solve(probe=False, diagnose=False)

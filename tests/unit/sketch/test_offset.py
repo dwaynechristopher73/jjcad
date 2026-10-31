@@ -79,6 +79,27 @@ def test_the_dimensions_value_moves_the_copy_and_leaves_the_source_where_it_is()
     assert the_link(editor.sketch).params["distance"] == 2.0
 
 
+@pytest.mark.parametrize("source, copy, radius", [("C1", "C2", 3.0), ("A1", "A2", 5.0)])
+def test_an_offset_distance_that_collapses_the_copy_is_refused_with_the_collapse_in_words(source, copy, radius):
+    """Chunk 6 item B10's property test found it: a circle of radius 3 (an arc of radius 5) offset 1 inward, then its
+    offset dimension set to 5, seated the copy at radius -2 (0) and the solver raised; the value is refused as a
+    collapse (decision 52: never the crash dialog) and nothing changes."""
+    s = Sketch()
+    if source == "C1":
+        s.add_circle((0.0, 0.0), radius)
+    else:
+        s.add_arc((0.0, 0.0), radius, 0.0, 1.0)
+    editor, session = make(s)
+    assert editor.offset(source, 1.0, -1, "one"), editor.message
+    assert editor.sketch.entities[copy].radius == pytest.approx(radius - 1.0)  # inward
+    dimension = next(iter(editor.sketch.dimensions.values()))
+    before, pushed = editor.feature.params, len(session.pushed)
+    assert editor.set_dimension_expression(dimension.id, "5") is False
+    assert f"{dimension.parameter_name} cannot be 5: The solution would collapse" in editor.message and "to nothing" in editor.message, editor.message
+    assert editor.feature.params == before and len(session.pushed) == pushed and editor.report.status == "ok"
+    assert editor.sketch.dimensions[dimension.id].value == 1.0
+
+
 def test_deleting_the_badge_frees_the_copy_and_takes_the_dimension_deleting_the_dimension_keeps_the_link_and_add_offset_dimension_puts_it_back():
     """Reference 6.5, 14.13; U36: deleting a copy curve removes the link and its dimension and leaves the rest."""
     editor, session = offset_rectangle()
