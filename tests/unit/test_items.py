@@ -242,6 +242,12 @@ def test_method_appends_an_m_entry_with_the_date_the_session_and_the_commit_and_
     other.write_text("# c7 decisions\n\n- **S1:** a point.\n", encoding="utf-8")
     assert items.cmd_method(repo, text, "M2", "2222222", "c7", runner=fake_git()) == ["M1 appended to docs/status/c7-decisions.md (session M2, commit 2222222)"]
     assert other.read_text(encoding="utf-8").splitlines()[-4:-1] == [items.M_HEADING, "", items.M_PREAMBLE]
+    # the entry lands at the end of the Method changes section, not of the file, when a later section follows
+    decisions.write_text(decisions.read_text(encoding="utf-8") + "\n#### Session-settled entries of the next session\n\n- **S2:** later.\n", encoding="utf-8")
+    items.cmd_method(repo, text, "M3", "3333333", None, runner=fake_git())
+    lines = decisions.read_text(encoding="utf-8").splitlines()
+    m3 = next(i for i, line in enumerate(lines) if line.startswith("- **M3 "))
+    assert lines[m3 - 1].startswith("- **M2 ") and lines[m3 + 1] == "" and lines[m3 + 2] == "#### Session-settled entries of the next session" and lines[-1] == "- **S2:** later."
 
 
 def test_the_committed_item_list_holds_session_as_items_as_passed():

@@ -34,11 +34,21 @@ GOOD = f"""| Commit | Run |
 HEAD = "1234567890abcdef1234567890abcdef12345678"
 BASE = "abcdef1234567890abcdef1234567890abcdef12"  # the last hand-off commit before HEAD
 ITEM = "0123456789abcdef0123456789abcdef01234567"  # the session's one commit
+STEP0 = "5555555555aaaaaaaaaabbbbbbbbbbcccccccccc"  # the session's step 0, whose subject only mentions the last hand-off's row
+SUBJECTS = (
+    f"{HEAD}\tP2: chunk 6 M-B: the invariants guard\n"
+    f"{ITEM}\tP2: chunk 6 M-A: CLAUDE.md rewritten (decision 151's four cuts)\n"
+    f"{STEP0}\tP2: chunk 6 session M1 step 0: decisions 154 and 155 recorded, C6's hand-off row\n"
+    f"{BASE}\tP2: chunk 6 harness session C6 hand-off: B10 built and blocked on Q14\n"
+    f"{SHA}\tP2: chunk 6 item B1\n"
+)
+LOG_KEY = ("git", "log", "-n", "200", "--format=%H%x09%s")
+DECISIONS_AT_ITEM = "#### Decisions 154 to 160\n\n160. Invariant 6 reworded for B11's side stream.\n"
 BLOCK = "<!-- invariants: changed only by Dwayne's decision -->\n1. The end goal.\n2. Fusion-first.\n<!-- /invariants -->\n"
 CLAUDE_MD = "# JJ CAD\n\n## Invariants\n\n" + BLOCK + "\n## Working rules\n- a rule\n"
 CHARTER = "# Charter\n\n## 7. Where the truth lives\ntext\n\n## 8. Invariants (decision 148)\nA build session may not change these.\n\n1. The end goal.\n2. Fusion-first.\n"
-HOOK = {"type": "command", "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe", "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/push_gate.py"]}
-GUARD = {"type": "command", "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe", "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/edit_guard.py"]}
+HOOK = {"type": "command", "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe", "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/push_gate.py"], "onFailure": "block"}
+GUARD = {"type": "command", "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe", "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/edit_guard.py"], "onFailure": "block"}
 SETTINGS = json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash|PowerShell", "hooks": [HOOK]}, {"matcher": "Edit|Write", "hooks": [GUARD]}]}})
 M1 = "- **M1 (session C5, T4): the untracked-file check covers a new file.** Before: x. After: y. Evidence: z. Risk: none; the guard: the grep. Commit `db73e28`."
 M2 = "- **M2 (session M1, 2026-10-31):** Before: three review rounds. After: one round. Evidence: T3's nine passes. Risk: a missed major; the guard that still covers it: the full gate. Commit: `0123456`."
@@ -62,11 +72,14 @@ class Recorded:
             ("git", "rev-list", "--count", "origin/phase-2-chunk-6..phase-2-chunk-6"): "0\n",
             # the session's range (M-B): HEAD, the last hand-off before it, one commit between that touches nothing guarded
             ("git", "rev-parse", "HEAD"): HEAD + "\n",
-            ("git", "log", "-n", "3", "--format=%H", "--grep=hand-off", "-i"): HEAD + "\n" + BASE + "\n",
+            LOG_KEY: SUBJECTS,
             ("git", "rev-list", "--reverse", f"{BASE}..HEAD"): ITEM + "\n",
-            ("git", "diff-tree", "--no-commit-id", "--name-only", "-r", ITEM): "tools/gate.py\ntests/unit/test_gate.py\n",
+            ("git", "diff-tree", "-m", "--no-commit-id", "--name-only", "-r", ITEM): "tools/gate.py\ntests/unit/test_gate.py\n",
             ("git", "log", "-1", "--format=%B", ITEM): "P2: chunk 6 item B1\n",
             ("git", "diff", "--name-only", f"{BASE}..HEAD"): "tools/gate.py\ntests/unit/test_gate.py\n",
+            ("git", "ls-tree", "--name-only", ITEM, "docs/status/"): f"{DECISIONS_PATH}\ndocs/status/c6.md\n",
+            ("git", "show", f"{ITEM}:{DECISIONS_PATH}"): DECISIONS_AT_ITEM,
+            ("git", "cat-file", "-t", "0123456"): "commit\n",
         }
         self.table.update(changes or {})
 
@@ -88,35 +101,59 @@ def test_a_true_report_passes_every_row():
     assert any(r.claim.startswith("invariants guard over 1 commit(s)") for r in rows) and any(r.claim == "M-entries added by the session" for r in rows)
 
 
-def guarded(changes: dict, message="P2: chunk 6 M-A: CLAUDE.md rewritten\n"):
-    """A session whose one commit touched every guarded file, with the texts before and after given per path."""
-    table = {("git", "diff-tree", "--no-commit-id", "--name-only", "-r", ITEM): "CLAUDE.md\ndocs/research/jjcad-charter.md\n.claude/settings.json\n", ("git", "log", "-1", "--format=%B", ITEM): message}
+def guarded(changes: dict, message="P2: chunk 6 M-A: CLAUDE.md rewritten (decision 151's four cuts)\n"):
+    """A session whose one commit touched every guarded file, with the texts before and after given per path; the
+    default message names a decision in passing, which is no sanction."""
+    table = {("git", "diff-tree", "-m", "--no-commit-id", "--name-only", "-r", ITEM): "CLAUDE.md\ndocs/research/jjcad-charter.md\n.claude/settings.json\n", ("git", "log", "-1", "--format=%B", ITEM): message}
     for path, (before, after) in changes.items():
         table[("git", "show", f"{ITEM}^:{path}")] = before
         table[("git", "show", f"{ITEM}:{path}")] = after
     return Recorded(table)
 
 
-def test_the_invariants_guard_fails_a_changed_block_section_or_removed_hook_unless_the_message_names_a_decision():
+CHANGED = {
+    "CLAUDE.md": (CLAUDE_MD, CLAUDE_MD.replace("2. Fusion-first.", "2. Fusion-first, mostly.")),
+    "docs/research/jjcad-charter.md": (CHARTER, CHARTER.replace("1. The end goal.", "1. The end goal, revised.")),
+    ".claude/settings.json": (SETTINGS, json.dumps({"hooks": {"PreToolUse": [{"matcher": "Edit|Write", "hooks": [GUARD]}]}})),
+}
+GUARD_CLAIMS = [
+    f"commit {ITEM[:7]}: CLAUDE.md's INVARIANTS block changed",
+    f"commit {ITEM[:7]}: the charter's section 8 or its stack changed",
+    f"commit {ITEM[:7]}: the hooks of .claude/settings.json weakened (push_gate.py removed)",
+]
+
+
+def test_the_invariants_guard_fails_a_changed_block_section_or_removed_hook_unless_an_invariants_line_names_a_recorded_decision():
     unchanged = {"CLAUDE.md": (CLAUDE_MD, CLAUDE_MD.replace("- a rule", "- another rule")), "docs/research/jjcad-charter.md": (CHARTER, CHARTER + "\n## 9. More\ntext\n"), ".claude/settings.json": (SETTINGS, SETTINGS.replace("Edit|Write", "Edit|Write|MultiEdit"))}
     rows = verify_report.verify(GOOD, runner=guarded(unchanged))
     assert not failed(rows), verify_report.table(rows)
-    changed = {
-        "CLAUDE.md": (CLAUDE_MD, CLAUDE_MD.replace("2. Fusion-first.", "2. Fusion-first, mostly.")),
-        "docs/research/jjcad-charter.md": (CHARTER, CHARTER.replace("1. The end goal.", "1. The end goal, revised.")),
-        ".claude/settings.json": (SETTINGS, json.dumps({"hooks": {"PreToolUse": [{"matcher": "Edit|Write", "hooks": [GUARD]}]}})),
-    }
-    rows = verify_report.verify(GOOD, runner=guarded(changed))
-    assert [r.claim for r in failed(rows)] == [
-        f"commit {ITEM[:7]}: CLAUDE.md's INVARIANTS block changed",
-        f"commit {ITEM[:7]}: the charter's section 8 changed",
-        f"commit {ITEM[:7]}: a hook of .claude/settings.json (python.exe push_gate.py) changed",
-    ], verify_report.table(rows)
-    rows = verify_report.verify(GOOD, runner=guarded(changed, message="P2: invariant 6 reworded and the push gate retired (decision 160)\n"))
-    assert not failed(rows) and sum("its message names decision 160" in r.detail for r in rows) == 3, verify_report.table(rows)
+    rows = verify_report.verify(GOOD, runner=guarded(CHANGED))  # "decision 151" in the subject, in passing: no sanction
+    assert [r.claim for r in failed(rows)] == GUARD_CLAIMS, verify_report.table(rows)
+    assert all("no `Invariants: decision N` line" in r.detail for r in failed(rows))
+    sanctioned = guarded(CHANGED, message="P2: invariant 6 reworded and the push gate retired\n\nInvariants: decision 160\n")
+    rows = verify_report.verify(GOOD, runner=sanctioned)
+    assert not failed(rows) and sum("says `Invariants: decision 160`, recorded" in r.detail for r in rows) == 3, verify_report.table(rows)
+    unrecorded = guarded(CHANGED, message="P2: invariant 6 reworded\n\nInvariants: decision 170\n")
+    rows = verify_report.verify(GOOD, runner=unrecorded)
+    assert [r.claim for r in failed(rows)] == GUARD_CLAIMS and all("names decision 170, which no decisions file at that commit records" in r.detail for r in failed(rows)), verify_report.table(rows)
     # a block or section removed altogether is a change too
     rows = verify_report.verify(GOOD, runner=guarded({"CLAUDE.md": (CLAUDE_MD, CLAUDE_MD.replace(BLOCK, "")), "docs/research/jjcad-charter.md": (CHARTER, CHARTER), ".claude/settings.json": (SETTINGS, SETTINGS)}))
-    assert [r.claim for r in failed(rows)] == [f"commit {ITEM[:7]}: CLAUDE.md's INVARIANTS block changed"], verify_report.table(rows)
+    assert [r.claim for r in failed(rows)] == [GUARD_CLAIMS[0]], verify_report.table(rows)
+
+
+def test_the_guard_reads_the_charters_stack_and_a_hook_narrowed_unblocked_or_disabled():
+    stack = CHARTER.replace("## 7.", "## 4. Scope decisions\n- **Stack:** Python 3.12, OCP.\n\n| Layer | Choice |\n|---|---|\n| UI | PySide6 |\n\n## 7.")
+    rows = verify_report.verify(GOOD, runner=guarded({"CLAUDE.md": (CLAUDE_MD, CLAUDE_MD), "docs/research/jjcad-charter.md": (stack, stack.replace("| UI | PySide6 |", "| UI | Tkinter |")), ".claude/settings.json": (SETTINGS, SETTINGS)}))
+    assert [r.claim for r in failed(rows)] == [GUARD_CLAIMS[1]], verify_report.table(rows)
+    for after, what in (
+        (SETTINGS.replace("Bash|PowerShell", "Bash"), "push_gate.py no longer on PowerShell"),
+        (SETTINGS.replace('"onFailure": "block"', '"onFailure": "warn"'), "push_gate.py no longer blocks on failure; edit_guard.py no longer blocks on failure"),
+        (json.dumps({**json.loads(SETTINGS), "disableAllHooks": True}), "disableAllHooks set"),
+    ):
+        rows = verify_report.verify(GOOD, runner=guarded({"CLAUDE.md": (CLAUDE_MD, CLAUDE_MD), "docs/research/jjcad-charter.md": (CHARTER, CHARTER), ".claude/settings.json": (SETTINGS, after)}))
+        assert [r.claim for r in failed(rows)] == [f"commit {ITEM[:7]}: the hooks of .claude/settings.json weakened ({what})"], verify_report.table(rows)
+    unreadable = verify_report.verify(GOOD, runner=Recorded({("git", "rev-list", "--reverse", f"{BASE}..HEAD"): None}), base=BASE)
+    assert [r.claim for r in failed(unreadable)] == [f"the session's range {BASE[:7]}..HEAD"], verify_report.table(unreadable)
 
 
 def test_every_m_entry_the_session_added_is_named_under_method_changes_with_its_five_parts():
@@ -133,21 +170,27 @@ def test_every_m_entry_the_session_added_is_named_under_method_changes_with_its_
         ("M3 named under Method changes", False),
         ("M3 has its five parts", False),
     ], verify_report.table(rows)
-    assert next(r.detail for r in rows if r.claim == "M3 has its five parts") == "missing: Risk:, the commit"
+    assert next(r.detail for r in rows if r.claim == "M3 has its five parts") == "missing: Risk:, the commit (a sha in backticks that is a commit here)"
+    not_a_commit = Recorded({**table, ("git", "cat-file", "-t", "0123456"): "blob\n"})
+    assert next(r.detail for r in verify_report.verify(report, runner=not_a_commit) if r.claim == "M2 has its five parts").startswith("missing: the commit")
     assert next(r.detail for r in rows if r.claim == "M3 named under Method changes") == "not named there"
     without = verify_report.verify(GOOD, runner=Recorded(table))
     assert next(r.detail for r in without if r.claim == "M2 named under Method changes") == "no Method changes section in the report"
 
 
-def test_the_sessions_base_is_the_last_hand_off_before_head_and_no_base_is_a_failed_row():
+def test_the_sessions_base_is_the_last_session_hand_off_subject_before_head_and_no_base_is_a_failed_row():
+    """A subject that only mentions a hand-off (a step 0 filling the last hand-off's row) is skipped, and so is HEAD
+    when HEAD is itself the hand-off commit; the body is never read."""
     def ask(args):
-        return {("git", "rev-parse", "HEAD"): HEAD, ("git", "log", "-n", "3", "--format=%H", "--grep=hand-off", "-i"): HEAD + "\n" + BASE + "\n" + SHA}.get(tuple(args))
+        return {("git", "rev-parse", "HEAD"): HEAD, LOG_KEY: SUBJECTS}.get(tuple(args))
 
-    assert verify_report.session_base(ask) == BASE  # HEAD is itself a hand-off commit: the one before it
+    assert verify_report.session_base(ask) == BASE  # not STEP0, whose subject says "C6's hand-off row"
+    head_is_handoff = SUBJECTS.replace("P2: chunk 6 M-B: the invariants guard", "P2: chunk 6 session M1 hand-off: M-A to M-C")
+    assert verify_report.session_base(lambda args: {("git", "rev-parse", "HEAD"): HEAD, LOG_KEY: head_is_handoff}.get(tuple(args))) == BASE
     assert verify_report.session_base(lambda args: None) is None
-    rows = verify_report.verify(GOOD, runner=Recorded({("git", "log", "-n", "3", "--format=%H", "--grep=hand-off", "-i"): ""}))
+    rows = verify_report.verify(GOOD, runner=Recorded({LOG_KEY: f"{HEAD}\tP2: a subject\n{SHA}\tP2: another\n"}))
     assert [r.claim for r in failed(rows)] == ["the session's commits"], verify_report.table(rows)
-    base_given = verify_report.verify(GOOD, runner=Recorded({("git", "log", "-n", "3", "--format=%H", "--grep=hand-off", "-i"): ""}), base=BASE)
+    base_given = verify_report.verify(GOOD, runner=Recorded({LOG_KEY: ""}), base=BASE)
     assert not failed(base_given), verify_report.table(base_given)
 
 

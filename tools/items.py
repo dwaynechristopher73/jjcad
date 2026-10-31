@@ -437,17 +437,22 @@ def cmd_method(repo: Path, text: str, session: str, commit: str | None, chunk: s
     path = decisions_file(repo, chunk)
     if not path.is_file():
         raise ItemsError(f"{path.relative_to(repo).as_posix()} is missing: the chunk's decisions file holds the M-entries")
-    lines = path.read_text(encoding="utf-8").split("\n")
+    lines = path.read_text(encoding="utf-8").rstrip("\n").split("\n")
     numbers = [int(m.group(1)) for m in map(_M_LINE.match, lines) if m]
     name = f"M{max(numbers, default=0) + 1}"
     entry = f"- **{name} (session {session}, {now()[:10]}):** {' '.join(text.split())} Commit: `{sha}`."
-    if M_HEADING not in lines:
-        lines = [*("\n".join(lines).rstrip("\n").split("\n")), "", M_HEADING, "", M_PREAMBLE, ""]
-    while lines and not lines[-1].strip():
-        lines.pop()
-    lines += [entry, ""]
+    heading = next((i for i, line in enumerate(lines) if line.startswith(M_HEADING.split(" (")[0])), None)
+    if heading is None:
+        lines += ["", M_HEADING, "", M_PREAMBLE]
+        heading = len(lines) - 3
+    end = next((i for i in range(heading + 1, len(lines)) if lines[i].startswith("#")), len(lines))  # the section's end, before a later heading
+    while end > heading + 1 and not lines[end - 1].strip():
+        end -= 1
+    lines[end:end] = [entry] if lines[end - 1].strip() else ["", entry]
+    if end + 1 < len(lines) and lines[end + 1].strip():
+        lines.insert(end + 1, "")
     check_unlocked(repo)
-    path.write_text("\n".join(lines), encoding="utf-8")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     record(repo, [f"- {now()} method {name} (session {session}, {sha}): {cell(text)[:160]}"])
     return [f"{name} appended to {path.relative_to(repo).as_posix()} (session {session}, commit {sha})"]
 

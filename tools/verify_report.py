@@ -18,9 +18,12 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
 - every crash line (``fatal exception``, ``access violation``) in a named run's log is named in the report on a line
   with that run against a known issue;
 - the invariants guard (chunk 6 item M-B, decision 137): no commit of the session (``base..HEAD``; the base is
-  ``--base`` or the last commit before HEAD whose subject names a hand-off) changed the INVARIANTS block of
-  ``CLAUDE.md`` or the charter's section 8 (``docs/research/jjcad-charter.md``), or removed a hook from
-  ``.claude/settings.json``, unless its message names a decision number;
+  ``--base`` or the last commit before HEAD whose subject reads ``session <name> hand-off``) changed the INVARIANTS
+  block of ``CLAUDE.md``, the charter's section 8 or its stack (``docs/research/jjcad-charter.md``), or removed,
+  narrowed (a tool dropped from a matcher, ``onFailure`` no longer ``block``) or disabled a hook of
+  ``.claude/settings.json``, unless its message carries a line ``Invariants: decision N`` whose N is recorded in a
+  ``docs/status/*-decisions.md`` at that commit (a decision named elsewhere in the message does not count, S101);
+  an unreadable range or commit is a FAIL;
 - the M-entries: every M-entry the session's commits added to a decisions file (``docs/status/*-decisions.md``) is
   named in the report's "Method changes" section and has its five parts (``Before:``, ``After:``, ``Evidence:``,
   ``Risk:`` with the guard, and a commit sha).
@@ -61,7 +64,8 @@ CHARTER = "docs/research/jjcad-charter.md"
 SETTINGS = ".claude/settings.json"
 GUARDED = ("CLAUDE.md", CHARTER, SETTINGS)
 M_PARTS = ("Before:", "After:", "Evidence:", "Risk:")
-_DECISION_NAMED = re.compile(r"\bdecisions? \d+\b")
+_INVARIANTS_LINE = re.compile(r"^Invariants: decisions? ([\d, ]+(?:and \d+)?)\s*\.?\s*$", re.IGNORECASE | re.MULTILINE)
+_HANDOFF_SUBJECT = re.compile(r"\bsession \S+ hand-off\b", re.IGNORECASE)
 _M_ENTRY = re.compile(r"^- \*\*M(\d+)\b")
 _DECISIONS_FILE = re.compile(r"^docs/status/.*-decisions\.md$")
 _HEADING = re.compile(r"^(#+)\s")
@@ -102,7 +106,8 @@ def invariants_block(text: str | None) -> str | None:
 
 
 def charter_invariants(text: str | None) -> str | None:
-    """The charter's section 8 (``## 8. Invariants`` to the next ``## ``), its numbered lines."""
+    """The charter's guarded text: section 8 (``## 8. Invariants`` to the next ``## ``) whole, and section 4's stack
+    (its ``- **Stack`` bullet and the table rows under it, the stack being invariant 3)."""
     if text is None:
         return None
     lines = text.splitlines()
@@ -110,56 +115,119 @@ def charter_invariants(text: str | None) -> str | None:
     if start is None:
         return None
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-    return "\n".join(line.rstrip() for line in lines[start:end] if re.match(r"^\d+\. ", line))
+    kept = [line.rstrip() for line in lines[start:end] if line.strip()]
+    four = next((i for i, line in enumerate(lines) if line.startswith("## 4.")), None)
+    if four is not None:
+        end4 = next((i for i in range(four + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+        kept += [line.rstrip() for line in lines[four:end4] if line.startswith(("- **Stack", "|"))]
+    return "\n".join(kept)
 
 
-def hooks_in(text: str | None) -> set[tuple]:
-    """Every hook of a settings file as (event, command, args), so a removed one is a difference (a matcher's wording
-    is not a hook's identity)."""
+def hooks_in(text: str | None) -> tuple[dict[tuple, tuple], bool]:
+    """Every hook of a settings file, keyed by (event, command, args), with the tools its matcher names and its
+    ``onFailure``; and whether ``disableAllHooks`` is set."""
     try:
         data = json.loads(text or "{}")
     except ValueError:
-        return set()
-    found = set()
+        return {}, False
+    found: dict[tuple, tuple] = {}
     for event, groups in (data.get("hooks") or {}).items():
         for group in groups or []:
+            tools = frozenset(t.strip() for t in str(group.get("matcher", "")).split("|") if t.strip())
             for hook in group.get("hooks") or []:
-                found.add((event, hook.get("command", ""), tuple(hook.get("args") or [])))
-    return found
+                key = (event, hook.get("command", ""), tuple(hook.get("args") or []))
+                old_tools = found.get(key, (frozenset(), ""))[0]
+                found[key] = (old_tools | tools, hook.get("onFailure", ""))
+    return found, bool(data.get("disableAllHooks"))
+
+
+def hook_changes(before: str | None, after: str | None) -> list[str]:
+    """What a settings change took away: a hook removed, a tool dropped from its matcher, ``onFailure`` no longer
+    ``block``, or every hook disabled; each named by the hook's script."""
+    old, _ = hooks_in(before)
+    new, disabled = hooks_in(after)
+    out = []
+    for key, (tools, failure) in old.items():
+        script = (key[2][-1] if key[2] else key[1]).rsplit("/", 1)[-1]
+        if key not in new:
+            out.append(f"{script} removed")
+            continue
+        new_tools, new_failure = new[key]
+        if tools - new_tools:
+            out.append(f"{script} no longer on {', '.join(sorted(tools - new_tools))}")
+        if failure == "block" and new_failure != "block":
+            out.append(f"{script} no longer blocks on failure")
+    if disabled:
+        out.append("disableAllHooks set")
+    return out
 
 
 def session_base(ask: Callable[[list[str]], str | None]) -> str | None:
-    """The session's first commit's parent: the last commit before HEAD whose subject names a hand-off."""
+    """The session's first commit's parent: the last commit before HEAD whose subject reads ``session <name> hand-off``
+    (a body or a subject that only mentions a hand-off, such as a step 0 filling the last hand-off's row, is not one)."""
     head = (ask(["git", "rev-parse", "HEAD"]) or "").strip()
-    listed = (ask(["git", "log", "-n", "3", "--format=%H", "--grep=hand-off", "-i"]) or "").split()
-    return next((sha for sha in listed if sha != head), None)
+    for line in (ask(["git", "log", "-n", "200", "--format=%H%x09%s"]) or "").splitlines():
+        sha, _tab, subject = line.partition("\t")
+        if sha and sha != head and _HANDOFF_SUBJECT.search(subject):
+            return sha
+    return None
+
+
+def decisions_recorded(sha: str, numbers: list[int], ask: Callable[[list[str]], str | None]) -> list[int]:
+    """The decision numbers among ``numbers`` that no ``docs/status/*-decisions.md`` at ``sha`` records as ``N. ``."""
+    files = [p for p in (ask(["git", "ls-tree", "--name-only", sha, "docs/status/"]) or "").split() if _DECISIONS_FILE.match(p)]
+    recorded: set[int] = set()
+    for path in files:
+        for line in (ask(["git", "show", f"{sha}:{path}"]) or "").splitlines():
+            m = re.match(r"^(\d+)\. ", line)
+            if m:
+                recorded.add(int(m.group(1)))
+    return [n for n in numbers if n not in recorded]
+
+
+def sanction(sha: str, message: str, ask: Callable[[list[str]], str | None]) -> tuple[bool, str]:
+    """Whether the commit's message carries ``Invariants: decision N`` with every N recorded at that commit."""
+    m = _INVARIANTS_LINE.search(message)
+    if not m:
+        return False, "its message has no `Invariants: decision N` line: an invariant changed, or a hook weakened, without Dwayne's decision"
+    numbers = [int(n) for n in re.findall(r"\d+", m.group(1))]
+    missing = decisions_recorded(sha, numbers, ask)
+    if missing:
+        return False, f"its `Invariants:` line names decision {', '.join(map(str, missing))}, which no decisions file at that commit records"
+    return True, f"its message says `{m.group(0).strip()}`, recorded"
 
 
 def guard_rows(base: str, ask: Callable[[list[str]], str | None]) -> list[Row]:
     """The invariants guard: for each commit in base..HEAD that touched a guarded file, the block, the charter's
-    section 8 or the hook set must be unchanged, or the commit's message must name a decision number."""
+    guarded text and the hooks must be intact, or the commit's message must carry the sanctioning decision."""
     rows: list[Row] = []
-    shas = (ask(["git", "rev-list", "--reverse", f"{base}..HEAD"]) or "").split()
+    listed = ask(["git", "rev-list", "--reverse", f"{base}..HEAD"])
+    if listed is None:
+        return [Row(f"the session's range {base[:7]}..HEAD", False, "git cannot list it: the invariants guard did not run")]
+    shas = listed.split()
     for sha in shas:
-        changed = set((ask(["git", "diff-tree", "--no-commit-id", "--name-only", "-r", sha]) or "").split())
-        touched = [f for f in GUARDED if f in changed]
+        names = ask(["git", "diff-tree", "-m", "--no-commit-id", "--name-only", "-r", sha])
+        if names is None:
+            rows.append(Row(f"commit {sha[:7]}: its files", False, "git cannot list them: the invariants guard did not read this commit"))
+            continue
+        touched = [f for f in GUARDED if f in set(names.split())]
         if not touched:
             continue
         message = ask(["git", "log", "-1", "--format=%B", sha]) or ""
-        named = _DECISION_NAMED.search(message)
+        ok, why = sanction(sha, message, ask)
         for path in touched:
             before, after = ask(["git", "show", f"{sha}^:{path}"]), ask(["git", "show", f"{sha}:{path}"])
             if path == "CLAUDE.md":
-                differs, what = invariants_block(before) != invariants_block(after), "CLAUDE.md's INVARIANTS block"
+                differs, what = invariants_block(before) != invariants_block(after), "CLAUDE.md's INVARIANTS block changed"
             elif path == CHARTER:
-                differs, what = charter_invariants(before) != charter_invariants(after), "the charter's section 8"
+                differs, what = charter_invariants(before) != charter_invariants(after), "the charter's section 8 or its stack changed"
             else:
-                removed = hooks_in(before) - hooks_in(after)
-                differs, what = bool(removed), "a hook of .claude/settings.json" + (f" ({', '.join(sorted(h[1].rsplit('/', 1)[-1] + ' ' + ' '.join(h[2]).rsplit('/', 1)[-1] for h in removed))})" if removed else "")
+                taken = hook_changes(before, after)
+                differs, what = bool(taken), "the hooks of .claude/settings.json weakened" + (f" ({'; '.join(taken)})" if taken else "")
             if differs:
-                rows.append(Row(f"commit {sha[:7]}: {what} changed", bool(named), f"its message names {named.group(0)}" if named else "its message names no decision: an invariant changed, or a hook removed, without Dwayne's decision"))
+                rows.append(Row(f"commit {sha[:7]}: {what}", ok, why))
     if not rows:
-        rows.append(Row(f"invariants guard over {len(shas)} commit(s) since {base[:7]}", True, "no commit changed the INVARIANTS block, the charter's section 8 or the hook set"))
+        rows.append(Row(f"invariants guard over {len(shas)} commit(s) since {base[:7]}", True, "no commit changed the INVARIANTS block, the charter's section 8 or stack, or the hooks"))
     return rows
 
 
@@ -185,7 +253,8 @@ def new_m_entries(base: str, ask: Callable[[list[str]], str | None]) -> dict[str
         before = {line for line in (ask(["git", "show", f"{base}:{path}"]) or "").splitlines() if _M_ENTRY.match(line)}
         for line in (ask(["git", "show", f"HEAD:{path}"]) or "").splitlines():
             if _M_ENTRY.match(line) and line not in before:
-                entries[f"M{_M_ENTRY.match(line).group(1)}"] = line
+                name = f"M{_M_ENTRY.match(line).group(1)}"
+                entries[name if name not in entries else f"{name} ({path})"] = line
     return entries
 
 
@@ -197,10 +266,12 @@ def method_rows(text: str, base: str, ask: Callable[[list[str]], str | None]) ->
         return [Row("M-entries added by the session", True, "none" + ("; the report's Method changes section says so" if section else ""))]
     rows = []
     for name, line in entries.items():
-        rows.append(Row(f"{name} named under Method changes", bool(section) and bool(re.search(rf"\b{name}\b", section)), "named" if section and re.search(rf"\b{name}\b", section) else ("no Method changes section in the report" if not section else "not named there")))
+        short = name.split(" ")[0]
+        rows.append(Row(f"{name} named under Method changes", bool(section) and bool(re.search(rf"\b{short}\b", section)), "named" if section and re.search(rf"\b{short}\b", section) else ("no Method changes section in the report" if not section else "not named there")))
         missing = [p for p in M_PARTS if p not in line]
-        if not re.search(r"\b[0-9a-f]{7,40}\b", line):
-            missing.append("the commit")
+        tokens = [t for t in re.findall(r"`([0-9a-f]{7,40})`", line) if is_sha(t)]
+        if not any((ask(["git", "cat-file", "-t", t]) or "").strip() == "commit" for t in tokens):
+            missing.append("the commit (a sha in backticks that is a commit here)")
         rows.append(Row(f"{name} has its five parts", not missing, "Before, After, Evidence, Risk and the guard, the commit" if not missing else "missing: " + ", ".join(missing)))
     return rows
 
