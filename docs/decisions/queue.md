@@ -1,10 +1,12 @@
 # Decision queue
 
-Open questions for Dwayne (build-method.md, section 5, item B8): one row per question, added by
-`tools/items.py block`, the first option the recommendation. The builder moves on to the next unblocked item, with at
-most three items blocked at once; the planner chat clears the queue with Dwayne in his three daily windows, each
-answer becomes a numbered decision, and the session that records it runs `tools/items.py answer`. Decision 101's stop
-list still stops a session.
+Open questions for Dwayne (build-method.md, section 5, item B8; decision 139's threshold): only decision 101's stop
+list and a product-facing question (what the user sees or does) reach him. One row per question, added by
+`tools/items.py block`, the first option the recommendation. A reviewer leftover, a test's shape or any other
+engineering call is the builder's, settled and logged as an S-entry in the chunk's decisions file, never a row here.
+The builder moves on to the next unblocked item, with at most three items blocked at once; the planner chat clears the
+queue with Dwayne in his three daily windows, each answer becomes a numbered decision, and the session that records it
+runs `tools/items.py answer`. Decision 101's stop list still stops a session.
 
 | ID | Asked | Item | Question | Options (recommended first) | Answered | Decision |
 |---|---|---|---|---|---|---|

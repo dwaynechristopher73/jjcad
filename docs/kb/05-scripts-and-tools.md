@@ -37,7 +37,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ db73e28` (2026-10-28
 | `tools/hooks/push_gate.py` | 304 | PreToolUse hook (``Bash\|PowerShell``): the push gate (chunk 6 item B2, ``docs/research/test-harness-plan.md``, section 2; exec form with ``"onFailure": "block"``, decision 108). |
 | `tools/hooks/reviewer_guard.py` | 103 | PreToolUse hook of the reviewer subagent (``.claude/agents/reviewer.md``, chunk 6 item B7): its shell runs git read commands only. |
 | `tools/hooks/stream_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): a side stream edits only its owned paths (chunk 6 item B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``). |
-| `tools/items.py` | 603 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
+| `tools/items.py` | 605 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1125 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
 | `tools/lint_prompt.py` | 126 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
 | `tools/make_prompt.py` | 238 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |

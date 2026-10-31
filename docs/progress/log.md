@@ -236,3 +236,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 12:12 gate quick: passed, 40 passed in 24.11 s, 0.5 min (run 20261031-121241252334-16188)
 - 2026-10-31 12:22 gate full: passed, 1868 passed in 492.3 s, 8.7 min (run 20261031-122202095295-38848)
 - 2026-10-31 12:22 pass M-C: cdf09c4, 2cc3d00; full 1868 passed in 492.3 s at 2cc3d00; reviewer: round 1: FINDINGS 1 blocker, 2 major, 0 minor with ten notes (the header named the closing commit's parent; decision 140's condition; a missing heading as a quiet none), all fixed or decided in 2cc3d00 (S106); round 2 on the fix: PASS with six notes, 1, 2, 3 and 6 taken in the closing commit's template wording, 4 and 5 answered (S107)
+- 2026-10-31 12:33 gate full: passed, 1868 passed in 492.58 s, 8.7 min (run 20261031-123336126172-32180)
+- 2026-10-31 15:05 gate quick: passed, 13 passed in 7.9 s, 0.2 min (run 20261031-150500850733-38080)
+- 2026-10-31 15:06 gate quick: passed, 13 passed in 7.98 s, 0.2 min (run 20261031-150636186765-34644)
+- 2026-10-31 15:07 start M-D: started in session M2

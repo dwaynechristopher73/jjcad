@@ -140,6 +140,21 @@ def test_block_queues_the_question_with_the_recommendation_first_and_refuses_a_f
     assert len(items.queue_rows(repo)) == 3
 
 
+def test_the_queue_s_header_states_decision_139_s_threshold(tmp_path):
+    """Chunk 6 item M-D: the queue's header, in the repository's file and in the one ``write_queue`` writes for a new
+    repository, says only decision 101's stop list and a product-facing question reach Dwayne (decision 139); a
+    reviewer leftover is the builder's S-entry, never a row."""
+    repo = make_repo(tmp_path)
+    items.write_queue(repo, [])
+    written = (repo / "docs" / "decisions" / "queue.md").read_text(encoding="utf-8")
+    committed = (ROOT / "docs" / "decisions" / "queue.md").read_text(encoding="utf-8")
+    for name, text in (("the new file", written), ("docs/decisions/queue.md", committed)):
+        header = text.split("| ID |")[0]
+        for words in ("decision 139", "product-facing", "S-entry", "stop list"):
+            assert words in header, f"{name}'s header lacks {words!r}"
+        assert "reviewer leftover" in header, f"{name}'s header does not say a reviewer leftover is not a row"
+
+
 def test_a_second_question_on_a_blocked_item_keeps_the_first_and_the_item_keeps_every_question_it_raised(tmp_path):
     """B9's second review, finding 6: B9 was blocked on Q2, then on Q3, and its entry named Q3 alone."""
     repo = make_repo(tmp_path)

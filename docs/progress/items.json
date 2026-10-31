@@ -599,10 +599,13 @@
    "chunk": "phase-2-chunk-6",
    "title": "The reviewer at one round",
    "spec": "docs/specs/phase-2-chunk-6.md#m-d",
-   "status": "todo",
-   "sessions": [],
+   "status": "in-progress",
+   "sessions": [
+    "M2"
+   ],
    "blocked_by": null,
-   "commits": []
+   "commits": [],
+   "started": "2026-10-31"
   },
   {
    "id": "M-E",

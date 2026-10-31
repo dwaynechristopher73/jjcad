@@ -176,3 +176,25 @@ def test_the_item_routine_runs_the_gates_in_the_method_s_order():
     steps = ["python tools/gate.py full", 'subagent_type: "reviewer"', "python tools/gate.py screen", "explore pass", "python tools/items.py pass"]
     places = [body.find(step) for step in steps]
     assert all(p >= 0 for p in places) and places == sorted(places), list(zip(steps, places))
+
+
+def test_the_reviewer_reports_blockers_and_majors_and_lists_minors_as_notes():
+    """Decision 138 (chunk 6 item M-D): the findings table holds blockers and majors; minors are a short Notes list
+    the builder decides; a docs-only diff gets no finding and the one note "docs only"; the verdict counts no minors."""
+    body = AGENT.read_text(encoding="utf-8")
+    for words in ("decision 138", "once per item", "on the fix alone", "## Notes", "docs only", "VERDICT: FINDINGS (B blocker, M major)"):
+        assert words in body, f"the reviewer's instructions lack {words!r}"
+    assert "N minor" not in body, "the verdict line still counts minors as findings"
+    assert "**minor**" not in body.split("## Notes")[0], "minor is still a finding severity above the Notes list"
+
+
+def test_the_item_routine_calls_the_reviewer_once_per_item():
+    """Decision 138 (chunk 6 item M-D): one round per item after its full gate, a second only on a blocker's fix and on
+    the fix alone, none for a docs-only or test-only change or a message's wording; the Notes are the builder's to
+    decide, never a step 0 fix or a queue row; decision 117's three-round loop and its queue path are gone (decision
+    139: only the stop list and a product-facing question reach Dwayne)."""
+    body = SKILL.read_text(encoding="utf-8")
+    for words in ("decision 138", "once per item", "on the fix alone", "docs-only", "test-only", "Notes", "decision 139", "product-facing", "S-entry"):
+        assert words in body, f"the item routine lacks {words!r}"
+    for words in ("decision 117", "three review rounds", "entered in the decision queue", "round count"):
+        assert words not in body, f"the item routine still holds {words!r}"
