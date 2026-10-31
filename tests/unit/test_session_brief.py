@@ -198,4 +198,6 @@ def test_the_hook_is_registered_at_session_start_in_exec_form_with_the_venv_s_py
     )
     assert proc.returncode == 0, proc.stderr
     context = json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
-    assert "Branch " in context and "WHERE YOU RUN (tools/stream.py where): main checkout" in context and "Items (docs/progress/items.json):" in context
+    # the where line's prefix only: on the hosted runner (D:\a\jjcad\jjcad) and in a side-stream worktree the line is
+    # not "main checkout ..." (run 456); that wording is tested on the temporary repository above
+    assert "Branch " in context and "WHERE YOU RUN (tools/stream.py where): " in context and "Items (docs/progress/items.json):" in context
