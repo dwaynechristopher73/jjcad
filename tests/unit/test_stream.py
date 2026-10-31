@@ -56,6 +56,10 @@ def repo(tmp_path) -> Path:
     write(main / ".gitignore", ".claude/settings.local.json\n/.tmp/\n.gate/\n")
     write(main / "README.md", "main\n")
     git(main, "init", "-q", "-b", "chunk")
+    # the repository's own identity, which its worktrees share: the runner has no global one, and stream.py's rebase
+    # commits (run 438)
+    git(main, "config", "user.name", "t")
+    git(main, "config", "user.email", "t@example.invalid")
     git(main, "add", "-A")
     git(main, "commit", "-q", "-m", "start")
     return main
