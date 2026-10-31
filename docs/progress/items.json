@@ -376,26 +376,68 @@
    "chunk": "phase-2-chunk-6",
    "title": "p2c1 to p2c4's drift and the second --all run",
    "spec": "docs/specs/phase-2-chunk-6.md#t3d",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "C4"
    ],
    "started": "2026-10-30",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "31c41b2",
+    "751cd5a",
+    "5ab2540",
+    "2ba25c6"
+   ],
+   "gate": {
+    "tree": "a1d81666bb36dcbab99bdf0e0414c4e2c5b7306d",
+    "full": {
+     "count": 1810,
+     "seconds": 463.81,
+     "head": "db73e28",
+     "date": "2026-10-30T20:13:49"
+    }
+   },
+   "reviewer": "Session C4: round 1 FINDINGS (0 blocker, 2 major, 3 minor) fixed in 5ab2540; round 2 PASS with two minors: the Runs pointer fixed in 1e52a45, the probe status_message test added in 2ba25c6 (test only, no round, decision 138). Session C5: the 223 readings of p2c1 to p2c4 written by four read-only subagents, a tenth of each chunk spot-checked at full size, REVIEW.md and the four contact sheets rewritten, 15 views flagged for Dwayne's batch, nothing promoted; full gates 1806 (2ba25c6's tree before the reorder), 1808 (0e890eb) and the fixed tree, no trace. The pushes of 3cd18eb and 2ba25c6 wait for the Actions block (runs 41144526782 and 423) to be lifted.",
+   "passed": "2026-10-30"
   },
   {
    "id": "T4",
    "chunk": "phase-2-chunk-6",
    "title": "The explore-pass kit",
    "spec": "docs/specs/phase-2-chunk-6.md#t4",
-   "status": "todo"
+   "status": "passed",
+   "sessions": [
+    "C5"
+   ],
+   "started": "2026-10-30",
+   "blocked_by": null,
+   "commits": [
+    "0e890eb",
+    "db73e28"
+   ],
+   "gate": {
+    "tree": "a1d81666bb36dcbab99bdf0e0414c4e2c5b7306d",
+    "full": {
+     "count": 1810,
+     "seconds": 463.81,
+     "head": "db73e28",
+     "date": "2026-10-30T20:13:49"
+    }
+   },
+   "reviewer": "Round 1 FINDINGS (0 blocker, 4 major, 5 minor): the four majors fixed in db73e28 (the capture refuses a covered or minimized window and takes one process's windows together; the template's folder and dump path; desktop_lock.py hold and release); the five minors decided fixed in the same commit (the window rule's test, the dump copied before the grab and a non-JSON dump refused, DWM bounds and an all-monitor grab, ImportError and OSError as sentences, the item pass's values in the template). No second round (no blocker, decision 138). Full gate on the fixed tree green. The pushes wait for the Actions block (runs 41144526782 and 423) to be lifted.",
+   "passed": "2026-10-30"
   },
   {
    "id": "T5",
    "chunk": "phase-2-chunk-6",
    "title": "The close-out",
    "spec": "docs/specs/phase-2-chunk-6.md#t5",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "C5"
+   ],
+   "started": "2026-10-30",
+   "blocked_by": null
   },
   {
    "id": "B10",

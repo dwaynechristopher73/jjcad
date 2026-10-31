@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). The index page of this library is [07-tricky-code-solutions.md](07-tricky-code-solutions.md); the solver and geometry problems are in [07-tricky-code-solutions-a.md](07-tricky-code-solutions-a.md). Related: [09-testing-and-verification.md](09-testing-and-verification.md) (sections 6, 7 and 9), [05-scripts-and-tools.md](05-scripts-and-tools.md) (sections 2.2 and 4), [01-architecture.md](01-architecture.md) sections 11 and 12, [10-glossary.md](10-glossary.md).
 
-How this page is made: hand-written from `git log --stat`, `STATUS.md` and its archives under `docs/status/` (the decisions, the known issues, every red or cancelled run), the spikes in `tools/spikes/`, the tests and the local hands-on reports, read at `phase-2-chunk-5 @ d57fd1d` (2026-10-28). Every code line below is copied from the repository with its path and lines, or was written and run in a KB session with its output shown. Every entry is **BUILT** unless its heading says otherwise (B8 is an **OPEN** fault); the proof names the test (with its line), the Actions run or the report that shows it.
+How this page is made: hand-written from `git log --stat`, `STATUS.md` and its archives under `docs/status/` (the decisions, the known issues, every red or cancelled run), the spikes in `tools/spikes/`, the tests and the local hands-on reports, read at `phase-2-chunk-6 @ db73e28` (2026-10-28). Every code line below is copied from the repository with its path and lines, or was written and run in a KB session with its output shown. Every entry is **BUILT** unless its heading says otherwise (B8 is an **OPEN** fault); the proof names the test (with its line), the Actions run or the report that shows it.
 
 **Words used on this page.** A *badge* is the small pictogram drawn beside a curve for a constraint (a rule the solver keeps). A *hollow dot* marks a free end. A *value box* is the small field beside the cursor that takes a typed length or angle while a tool runs; the *padlock* beside it shows the typed value is locked. A dimension's text reads *fx:* before its value when the value comes from an expression, and sits in parentheses when the dimension is *driven* (it only reads a measurement). The *Actions run* is the GitHub-hosted Windows test run; the *runner* is its machine, with a software renderer (Mesa llvmpipe) and a screen about 1044 px wide. A *grab* is a screenshot of the window taken by a test. ([10-glossary.md](10-glossary.md) has the rest.)
 
@@ -103,7 +103,7 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
 
 `SketchPainter.has_content` (`jjcad/plugins/sketch/painter.py:169`) is true while a tool has a preview, a grip or a manipulator to draw, or badges or dimensions are drawn. The sketch itself is one `AIS_Shape` per display style, updated with `SetShape` plus `Redisplay` on every change (the spike measured a new `AIS_Shape` per frame and `SetShape` at the same cost, 0.5 ms for 50 edges and 3.0 ms for 400 on top of the 16.6 ms frame).
 
-**Proof.** `tests/ui/test_benchmark.py:78` (`test_benchmark_navigation_frame_rate`, 30 fps on a GPU); `tests/ui/sketch/test_sketch_timing.py:37` (`test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits`, build plus display of 400 edges in two tiers, 15 ms on a GPU and 60 ms on a software renderer, after runs 89 to 91) and `:84` (the dimension paint, 40 ms and 160 ms).
+**Proof.** `tests/ui/test_benchmark.py:78` (`test_benchmark_navigation_frame_rate`, 30 fps on a GPU); `tests/ui/sketch/test_sketch_timing.py:41` (`test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits`, build plus display of 400 edges in two tiers, 15 ms on a GPU and 60 ms on a software renderer, after runs 89 to 91) and `:94` (the dimension paint, 40 ms and 160 ms).
 
 **Pitfalls.** Inside a sketch the overlay always has content (badges), so the rate halves there by design; dimension text adds no new frame cost beyond its paint. A regrid or a redisplay that happens *inside* a painted-frame handler shows one or two frames later: a test settles again before it grabs (B8). `QWidget` already has a `painters` attribute, so the list is `overlay_painters`. The dimension paint test's figure is twice the spike's because it paints through the full layout path; its limit keeps the same headroom rule. Since decision 77(b) a shape with a curved edge is meshed alone before it joins its style's compound, which the 400-edge figure includes (B26).
 
@@ -252,7 +252,7 @@ def dialog_answers(request):
     ctl.DIALOG_ANSWER = previous
 ```
 
-The watchdog, `tests/ui/watchdog.py:46-64`, polls `QApplication.activeModalWidget()` every 250 ms and closes a modal box still open 10 s after it was first seen (`JJCAD_MODAL_TIMEOUT`); the autouse fixture `modal_watchdog` (`tests/ui/conftest.py:27-38`) fails the test with the box's title and text. The Actions UI test step has `timeout-minutes: 30` (`.github/workflows/tests.yml:147`), the headless one 15 (`.github/workflows/tests.yml:55`).
+The watchdog, `tests/ui/watchdog.py:46-64`, polls `QApplication.activeModalWidget()` every 250 ms and closes a modal box still open 10 s after it was first seen (`JJCAD_MODAL_TIMEOUT`); the autouse fixture `modal_watchdog` (`tests/ui/conftest.py:34-45`) fails the test with the box's title and text. The Actions UI test step has `timeout-minutes: 30` (`.github/workflows/tests.yml:162`), the headless one 15 (`.github/workflows/tests.yml:58`).
 
 **Proof.** `tests/ui/sketch/test_dialog_hook.py:15` and `:23` (the hook set for an unmarked test, cleared before a marked one's body); `tests/ui/test_modal_watchdog.py:37`, `:51`, `:62` (a child pytest at a 1 s timeout fails in seconds naming the box); `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py:288` (the real dialog clicked). Runs 121 onwards green (`docs/status/phase-2-chunk-3.md`, "Actions runs of the fix session").
 
@@ -429,7 +429,7 @@ def why_not_seen(canvas, target: QPoint, moved_to: QPoint | None, what: str = ""
 
 **Proof.** The on-demand proof `tools/spikes/canvas_grab/real_pointer_proof.py:65` (three cases: the pointer kept moving, the foreground taken, a window lying over; run with `.venv\Scripts\python.exe -m pytest -p tests.conftest -p tests.ui.conftest tools/spikes/canvas_grab/real_pointer_proof.py`, nobody at the mouse: 3 passed in session 4e); seen failing with the wait stubbed back to the bare `waitUntil`. Under the same interference the end-to-end test now fails with the sentence.
 
-**Pitfalls.** No new test moves the real pointer (the approved rule; every other UI test is `qtbot`/`QTest` input on the real window). `QTest.mouseMove` on a widget with no button held moves the real pointer with PySide6 6.12 (measured per test in chunk 5 session 8c; with a button held by `QTest.mousePress` it did not), so a test sends the synthesized move, `move_mouse` (`tests/ui/conftest.py:139`), and a subprocess helper inlines the same event (decision 67). The end-to-end test puts the real pointer back where it found it when it ends, pass or fail, and asserts it is back (decision 59, session 8: it used to leave it at screen (684, 308), over the next test window's canvas, the lead in session 7c's one unexplained local failure); a stub of the restore fails that assertion only when the pointer started elsewhere, so park it on the other monitor first. The window system can put a new window on top a little after it is shown (run 192). The disturbed close-out run of chunk 4 (B8) is what the sentence looks like in practice: "the pointer moved 3 px during the test".
+**Pitfalls.** No new test moves the real pointer (the approved rule; every other UI test is `qtbot`/`QTest` input on the real window). `QTest.mouseMove` on a widget with no button held moves the real pointer with PySide6 6.12 (measured per test in chunk 5 session 8c; with a button held by `QTest.mousePress` it did not), so a test sends the synthesized move, `move_mouse` (`tests/ui/conftest.py:146`), and a subprocess helper inlines the same event (decision 67). The end-to-end test puts the real pointer back where it found it when it ends, pass or fail, and asserts it is back (decision 59, session 8: it used to leave it at screen (684, 308), over the next test window's canvas, the lead in session 7c's one unexplained local failure); a stub of the restore fails that assertion only when the pointer started elsewhere, so park it on the other monitor first. The window system can put a new window on top a little after it is shown (run 192). The disturbed close-out run of chunk 4 (B8) is what the sentence looks like in practice: "the pointer moved 3 px during the test".
 
 ---
 
@@ -441,7 +441,7 @@ def why_not_seen(canvas, target: QPoint, moved_to: QPoint | None, what: str = ""
 
 **What was tried.** Three runs to settle `p2c1` (`c352064`; `docs/status/phase-2-chunk-1.md`, "Chunk 1", "Automated hands-on check"), four for `p2c3`, three for the session 4e `p2c4` and the fix 8 rerun (`b5776d3`: a before-pause shot taken before the app had caught up was a false pass).
 
-**Proven solution.** `tools/handson/driver.py:207-217` and `:535-541`:
+**Proven solution.** `tools/handson/driver.py:342-352` and `:940-946`:
 
 ```python
 def ocr_best(image: Image.Image, expected: str, scales=(2, 3, 4), threshold: float = 0.7) -> str:
@@ -467,7 +467,7 @@ def ocr_best(image: Image.Image, expected: str, scales=(2, 3, 4), threshold: flo
         time.sleep(0.3)
 ```
 
-A double-click is `pyautogui.click(clicks=2, interval=0.12)` (`tools/handson/p2c1.py:337`, the same in `p2c3.py`); `p2c3.py:295` (`caps_lock_on`) switches Caps Lock off at the start and says so in the report. A 12 px label the OCR cannot read gets a glyph-pixel check and a NEEDS-HUMAN row with the screenshot (`SketchRun.reads`, `p2c3`). A shot that must show the app caught up waits for the probe's value first, then settles 0.1 s, and samples clear of every open value box, its caption and its padlock (`p2c4.py` step 4, fix 8). Verdicts from pixels only; `JJCAD_HANDSON_RECTS` gives the script the widgets' rectangles for click points and crops ([05-scripts-and-tools.md](05-scripts-and-tools.md) sections 2.1 and 2.2).
+A double-click is `pyautogui.click(clicks=2, interval=0.12)` (`tools/handson/p2c1.py:392`, the same in `p2c3.py`); the driver's `caps_lock_on` (`tools/handson/driver.py:178`) switches Caps Lock off for every chunk inside `start_input` (`driver.py:678`) and says so in the report. A 12 px label the OCR cannot read gets a glyph-pixel check and a NEEDS-HUMAN row with the screenshot (`SketchRun.reads`, `p2c3`). A shot that must show the app caught up waits for the probe's value first, then settles 0.1 s, and samples clear of every open value box, its caption and its padlock (`p2c4.py` step 4, fix 8). Verdicts from pixels only; `JJCAD_HANDSON_RECTS` gives the script the widgets' rectangles for click points and crops ([05-scripts-and-tools.md](05-scripts-and-tools.md) sections 2.1 and 2.2).
 
 **Proof.** The reports on this PC (local, not in git), by path and run date: `handson_out/p2c1/REPORT.md` 2026-10-17 (10 PASS, 0 FAIL, 8 NEEDS-HUMAN), `handson_out/p2c2/REPORT.md` 2026-10-18, `handson_out/p2c3/REPORT.md` 2026-10-18, `handson_out/p2c4/REPORT.md` 2026-10-22 (17 PASS, 0 FAIL, 22 NEEDS-HUMAN); the totals `STATUS.md` records where a local file differs ([09-testing-and-verification.md](09-testing-and-verification.md) section 9.1). The step 4 rerun of fix 8: PASS, and FAIL with the dwell defect stubbed back.
 
@@ -547,7 +547,7 @@ def rewrite_text(text: str, ctx: Context) -> tuple[str, list[str]]:
 
 **Why it is tricky.** `tests/unit/test_kb_gen.py` loads `tools/kb_gen.py` from its file with `importlib.util.spec_from_file_location` and never registers the module in `sys.modules`. The module uses `from __future__ import annotations`, so a dataclass's field annotations are strings, and `dataclasses` resolves them through `sys.modules[cls.__module__].__dict__`, which is `None` for a module loaded that way.
 
-**Proven solution.** The record is a `NamedTuple`, `tools/kb_gen.py:895-904`:
+**Proven solution.** The record is a `NamedTuple`, `tools/kb_gen.py:911-922`:
 
 ```python
 class LineReference(NamedTuple):
@@ -712,7 +712,7 @@ def choose_feature_type(qtbot, window, label: str) -> None:
     qtbot.waitUntil(lambda: not view.isVisible(), timeout=3000)
 ```
 
-A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sketch_chunk1.py:512`); a menu entry is clicked from a `QTimer.singleShot` scheduled before the menu opens (`tests/ui/test_save.py:37-42`); dock separator drags deliver press, move and release to the main window, which owns the separator, and dock title drags are press, move and release on the title bar (`tests/ui/test_e2e_window.py`); the shared UI fixture activates the window (`tests/ui/conftest.py:89`, `activate`), because Qt delivers window shortcuts only to the active window; the status bar keeps an ordinary message a few seconds, so a test reads it right after the action it belongs to (a sketch message stays until the next message or command since decision 57, B15); a palette widget below the dock's visible part is scrolled to first (the test window is 673 px tall).
+A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sketch_chunk1.py:512`); a menu entry is clicked from a `QTimer.singleShot` scheduled before the menu opens (`tests/ui/test_save.py:37-42`); dock separator drags deliver press, move and release to the main window, which owns the separator, and dock title drags are press, move and release on the title bar (`tests/ui/test_e2e_window.py`); the shared UI fixture activates the window (`tests/ui/conftest.py:96`, `activate`), because Qt delivers window shortcuts only to the active window; the status bar keeps an ordinary message a few seconds, so a test reads it right after the action it belongs to (a sketch message stays until the next message or command since decision 57, B15); a palette widget below the dock's visible part is scrolled to first (the test window is 673 px tall).
 
 **Proof.** The tests named above; `docs/status/phase-2-chunk-1.md`, "Chunk 1 decisions" ("Double-click in Qt"), `docs/status/phase-2-chunk-2.md`, "Chunk 2 build state" (the first-session lessons), `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 2b)" (item 8, "Test input"), `docs/status/phase-1.md`, "Decisions made in Phase 1 so far" (the dock separator drags, `before_close_func=discard_changes`).
 
@@ -728,7 +728,7 @@ A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sket
 
 **What was tried.** Run 181 (`710c049`) was fixed on the test side first (`799c2db`: the wrapper records only the move each `move_to` sent); session 4d found the app defect on the way and reported it; Dwayne decided; session 4e step 0(b) (`ef0bbd1`) fixed the root, measured first with a throwaway probe (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4e)").
 
-**Proven solution.** `tools.py:493-495`, `:264-271` and `:199-207`:
+**Proven solution.** `tools.py:497-499`, `:264-271` and `:199-207`:
 
 ```python
     def move(self, event) -> bool:
@@ -804,7 +804,7 @@ The tick is the entry's icon, `jjcad/api/ui.py:29-39` (`set_check_mark`: the bun
 
 **What was tried.** `c863863` (item 9b, run 287): the ring as a grip through the tool's own `handle_at`, and Move/Copy's release deciding between a drag and a click. `433269d` (session 8d, decision 71, run 331): Offset's and Scale's releases take Move/Copy's order; Fillet's was left as it was, since its grip exists only while a pair is pending, when a click does nothing (U49; decision 82 keeps it). `81e65d0` (session 8e, decision 83, run 343): the shared grip handling starts a grip's drag only past the click slop, for every grip.
 
-**Proven solution.** A grip's drag waits for the click slop (3 px, `CLICK_SLOP`, `jjcad/plugins/sketch/tools.py:69`), `jjcad/plugins/sketch/tools.py:493-500` (`SketchTool.move`):
+**Proven solution.** A grip's drag waits for the click slop (3 px, `CLICK_SLOP`, `jjcad/plugins/sketch/tools.py:69`), `jjcad/plugins/sketch/tools.py:497-504` (`SketchTool.move`):
 
 ```python
     def move(self, event) -> bool:
@@ -841,7 +841,7 @@ The ring is a grip through Move/Copy's own `handle_at`, `move_tools.py:228-236` 
         return None
 ```
 
-`SketchTool.let_go` (`jjcad/plugins/sketch/tools.py:349-356`) ends a grip's drag and says whether one was held; a press let go within the click slop is a click, which goes on to pick what is under it, the value unchanged. Fillet's release still returns on `let_go` (`jjcad/plugins/sketch/modify_tools.py:145-148`). The ring's drag turns the preview by the angle from the hub (`drag_handle`, `move_tools.py:249-263`).
+`SketchTool.let_go` (`jjcad/plugins/sketch/tools.py:349-360`) ends a grip's drag and says whether one was held; a press let go within the click slop is a click, which goes on to pick what is under it, the value unchanged. Fillet's release still returns on `let_go` (`jjcad/plugins/sketch/modify_tools.py:145-148`). The ring's drag turns the preview by the angle from the hub (`drag_handle`, `move_tools.py:249-263`).
 
 **Proof.** `tests/unit/test_api_1_10.py:316` (the ring is grabbed anywhere round it); `tests/ui/sketch/test_sketch_chunk5_move.py:66` (four sides clicked with the manipulator already showing after the first; Create Copy by a drag of the X arrow) and `:117` (Rotate a slot by a drag of the ring; the status bar names the dropped Horizontal). Decision 71: `tests/ui/sketch/test_sketch_chunk5_offset.py:193` (two lines 10 mm apart, the grip on the lower one: a click on it picks the lower line, drawn selected) and `tests/ui/sketch/test_sketch_chunk5_scale.py:81` (the grip at (10, 20), where a fifth line crosses: a click with Entities active adds it), each seen failing with its guard put back to `if self.let_go():`. Decision 83: a press on the grip, a 2 px move with the button held (the value checked during the hold) and a release, then a 6 px drag that moves the value, `test_sketch_chunk5_offset.py:231`, `test_sketch_chunk5_scale.py:124`, `tests/ui/sketch/test_sketch_chunk5_fillet.py:162` and `test_sketch_chunk5_move.py:166`, all four seen failing before the fix and with the old condition stubbed back (the four figures above). Runs 287, 331 and 343 green.
 
@@ -917,7 +917,7 @@ The grip sits on the anchor's image, `(px + (anchor - p) * factor)`, and a drag 
 
 **What was tried.** The fault session (decisions 23 to 25): Mesa, ProcDump and cdb into the scratchpad and `.venv` only; `6fde5ab` (ProcDump in the workflow; run 267 crashed and left a 1.47 GB dump, read to the faulting frame); the differential `79420fc` on `fault-265-differential` (the code before P20 plus the capture: 162 passed, the crash test among them, no crash, run 268); `2c113f1` (the navigation test, run 269: 161 passed under ProcDump, no crash); `c940185` (WER LocalDumps in place of ProcDump, run 270 green in 882.90 s). Session 3c's step 0: `7e5535b` on `wer-proof` (run 272: a deliberate crash, no dump), `cdbfde3` on `wer-diag` (run 273: AeDebug, the WER keys, the error mode 0x8003, eight trials; (g) and (h) wrote dumps once `SetErrorMode(0)` ran first), `b9e2859` (the pytest step clears the mode; run 275, red for B25's reason), `1952dca` (the worker's crash hides itself; run 280's artifacts `screenshots-windows` only). Dwayne's decisions 32 to 37 (2026-10-25): the fault stays open, the Mesa-level cause not chased, the capture accepted on trial (h), the two deliberate-crash artifacts of runs 275 and 276 deleted.
 
-**What stands (not a solution).** The UI job's pytest step, `.github/workflows/tests.yml:145-156` (the headless job's step clears the mode the same way):
+**What stands (not a solution).** The UI job's pytest step, `.github/workflows/tests.yml:160-171` (the headless job's step clears the mode the same way):
 
 ```yaml
       - name: Run the UI tests
@@ -1040,7 +1040,7 @@ def _curved(shape) -> bool:
 
 `show_sketch` calls it on each style's shapes before `_compound` (`scene.py:509`) and on the profile faces (`scene.py:551`).
 
-**Proof.** `tests/ui/sketch/test_sketch_chunk5_scale.py:175` (`test_a_half_millimetre_circle_and_arc_beside_a_6_m_line_are_drawn_round`: a 0.5 mm circle and a quarter arc of 0.25 mm radius beside a 6 m line at about 254 px per mm; on the screen grab 25 rim points drawn and none of 15 chord points; seen failing first, "22 of the 25 rim points are not drawn", and the chord check shown to bite with the rim check left out, "12 of the 15 chord points are drawn"); `tests/ui/sketch/test_sketch_timing.py:37` (`test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits`: 400 edges built and redisplayed within 15 ms on a GPU and 60 ms on a software renderer, B7, the figure printed and appended every run). Run 339 green with the first fix; run 346 red as above; run 347 (`10073b8`) green.
+**Proof.** `tests/ui/sketch/test_sketch_chunk5_scale.py:175` (`test_a_half_millimetre_circle_and_arc_beside_a_6_m_line_are_drawn_round`: a 0.5 mm circle and a quarter arc of 0.25 mm radius beside a 6 m line at about 254 px per mm; on the screen grab 25 rim points drawn and none of 15 chord points; seen failing first, "22 of the 25 rim points are not drawn", and the chord check shown to bite with the rim check left out, "12 of the 15 chord points are drawn"); `tests/ui/sketch/test_sketch_timing.py:41` (`test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits`: 400 edges built and redisplayed within 15 ms on a GPU and 60 ms on a software renderer, B7, the figure printed and appended every run). Run 339 green with the first fix; run 346 red as above; run 347 (`10073b8`) green.
 
 **Pitfalls.** Read a timing test's figure across runs, not only its pass or fail: here it rose 13 ms three runs before the red one. Do not mesh straight lines alone again, and mesh each shape before `_compound`, not after: the compound keeps a finer mesh made before it is built. A shape already meshed that finely is left as it is, so a repeat costs little (0.6 ms for 800). A test of a coarse picture samples points on the true curve and off it (the rim and the chord) at a zoom where the difference is several pixels.
 
@@ -1054,7 +1054,7 @@ def _curved(shape) -> bool:
 
 **What was tried.** `c1f88f9` (run 330, green): the assertion compares the fit points' coordinates as one flat list with the same 1e-9 mm tolerance, and this PC's `.venv` took pytest 9.2.0 to match the runner. Dwayne then had the test tools pinned (session 8d's open point (tttttt), decision 86): `7d38d6b` (run 338, green), the versions run 336's log shows.
 
-**Proven solution.** `pyproject.toml:22-23` (the `dev` extra):
+**Proven solution.** `pyproject.toml:24-25` (the `dev` extra):
 
 ```toml
     "pytest==9.2.0",
@@ -1070,3 +1070,199 @@ and `tests/unit/sketch/test_curve_types.py:203`:
 **Proof.** Run 330 green, 1511 passed, with the flat comparison; with the expected coordinates shifted by 1e-6 mm by a stub it fails, so the check still bites (`c1f88f9`'s message). Run 338 green on the pins. The dependency table in [01-architecture.md](01-architecture.md) section 13 regenerates from `pyproject.toml` and reads `pytest==9.2.0`.
 
 **Pitfalls.** An upgrade of pytest or pytest-qt is a deliberate commit of its own (decision 86), run on this PC first. Install with `.venv\Scripts\python.exe -m pip`: the system Python's `pip` can come first on the PATH, and session 8e's first install of the dev extra went there. Compare nested numbers with `pytest.approx` flattened, or element by element. A docs-only commit can still go red: read the failing log (`gh run view <id> --log-failed`) before calling it a flake.
+
+## B28. The golden capture: the canvas host rendered into a 64-bit image, not `canvas.grab()` (spike T2a)
+
+**Problem.** T2's golden images need one capture of the canvas that shows what the user sees (the OpenGL view, the sketch overlay's dimensions and badges, the value boxes and check boxes over the canvas), gives the same pixels every run, and never goes through the screen grab of the canvas-grab fault (B8). The SPEC named `canvas.grab()` as the expected choice (`docs/specs/phase-2-chunk-6.md`, T2, "Expected choice: (1), never (3)").
+
+**Why it is tricky.** The overlay and the widgets over the canvas are children of the canvas *host*, not of the canvas (`jjcad/ui/viewer/sketch_overlay.py`), so `canvas.grab()` renders the canvas's framebuffer and leaves them out. The host's own `grab` shows them but paints every text with ClearType's coloured fringes, where the screen draws the overlay's text (a translucent layer over the GL texture) in greyscale, so its pictures differ from the screen by over a hundred pixels a view. And the tolerance has to be measured, not guessed: a threshold too loose hides a missing badge, too tight makes goldens flap.
+
+**What was tried.** Spike T2a, `tools/spikes/golden_capture.py` (session B3, `bb38e56`; S33): five views (the part at home, a sketch in mixed constraint colours, dimensions, a 3 x 2 pattern with its copy check boxes, the Move/Copy manipulator), each built in 20 fresh windows at the simulated 1024 x 728 screen (canvas 440 x 423) and captured by five methods (`grab`, `host`, `render64`, `framebuffer`, `screen`; `golden_capture.py:7-12, 38`), the differing pixels counted at thresholds 0, 8 and 16 between repeats and between methods (`golden_capture.py:231-272`); then the three canvas-grab fault tests 12 times each by the chosen method under `burn.py`'s load. Measured: `grab` equals `framebuffer` and is 0.47 to 1.35 % of the canvas off the screen grab at 16 (the widgets missing); `host` is 106 to 173 px off (ClearType), and under load it failed `test_the_parameters_table_takes_a_sweep_as_an_angle` 12 of 12 on its grey-glyph count (the arc's blue present each time, so not the fault's symptom); `render64`, the host rendered over the canvas rectangle into a transparent `Format_RGBA64_Premultiplied` image, draws every text greyscale and is at most 6 px (0.003 %) off the screen grab, the fault tests 36 of 36 under load with no trace written. Repeats differed by 0 px even at threshold 0 for every view and method, so T 16, P 0.1 % and A 40 stay at their starting values (the rule: four times the worst repeat or the start, whichever is larger). No stop rule fired. Recorded beside it: no method gives the screen's mix exactly (an opaque widget's text, a value box's, is ClearType on the screen).
+
+**Proven solution.** `tests/ui/golden.py:59-66`:
+
+```python
+def capture(canvas) -> QImage:
+    """The canvas as the user sees it, as RGB888 (spike T2a's ``render64``)."""
+    ratio = canvas.devicePixelRatioF()
+    image = QImage(round(canvas.width() * ratio), round(canvas.height() * ratio), QImage.Format.Format_RGBA64_Premultiplied)
+    image.setDevicePixelRatio(ratio)
+    image.fill(Qt.GlobalColor.transparent)
+    canvas.parentWidget().render(image, QPoint(0, 0), QRegion(canvas.geometry()))
+    return image.convertToFormat(QImage.Format.Format_RGB888)
+```
+
+The comparison's settings and the profile keys, `tools/golden.py:41-46`:
+
+```python
+T = 16  # a channel difference above this makes a pixel differ
+P = 0.1  # per cent of the region
+A = 40  # pixels in one eight-connected cluster
+MATCH_KEYS = ("renderer", "screen", "device_pixel_ratio")  # a golden test runs only where these match (D1)
+SOFTWARE_RENDERERS = ("llvmpipe", "softpipe", "swrast", "Microsoft Basic Render", "GDI Generic")
+VERSION_KEYS = ("gl_version", "qt", "pyside6", "ocp")  # a change here still compares; a failure names it
+```
+
+A pixel differs when any channel differs by more than T; an image fails when the differing pixels pass P % of the region or any eight-connected cluster passes A pixels (`tools/golden.py:125-151`; the cluster rule catches a missing badge the percentage would hide: 0.1 % of the 440 x 423 canvas is about 190 pixels). Mesa against NVIDIA is not tolerated, it is excluded: the profile `tests/golden/screen/<name>.json` (`tests/ui/golden.py:98-118`) holds the GL renderer and version strings, the screen size, the pixel ratio, the simulated screen and the Qt, PySide6 and OCP versions, and a golden test runs only where the renderer, the screen and the ratio match (`tools/golden.py:174-182`); on the runner's llvmpipe the 18 are deselected at collection with one line naming both renderers (`tests/ui/golden.py:126-156`). A changed Qt, driver or OCP version still compares, and a failure names the change (`tools/golden.py:185-187`). The window is built for the simulated 1024 x 728 screen whatever the display (`tests/ui/golden.py:160-174`), so the canvas has one size every run.
+
+**Proof.** `tests/unit/test_golden_compare.py:57` (a channel off by 17 counts at T 16, one off by 16 does not), `:65` (0.2 % scattered fails on P), `:73` (a 50-pixel cluster at 0.02 % fails on A), `:81` (a mask hides a difference), `:101` (the profile match and a named version change), `:222` (no golden yet: never on a software renderer); `tests/ui/sketch/test_golden_harness.py:21` (NEW-VIEW, promotion, a pass, then a changed canvas fails with before, after and diff), `:81` (the collection rule); each seen failing against the comparison stubbed to pass, the mask stubbed out and a channel equal to T counted (`bb38e56`'s message). Run 389 green (1707 passed) with the 18 as NEW-VIEW; the 18 approved as one batch (decision 127, `1ab0575`, run 395 green); from session C2's setup gate on, "18 collected and 18 compared, 0 NEW-VIEW" on every local full run, and the runner's ui job "412 with 18 deselected" (run 415; `docs/status/phase-2-chunk-6.md`, the setup gates).
+
+**Pitfalls.** Capture through the *host*, over the canvas's rectangle: `canvas.grab()` and `grabFramebuffer()` miss the overlay, and the host's `grab()` gives ClearType text the screen does not. Never the screen grab (B8). The golden region is the canvas alone, so a value typed into a dock's field is outside it (S34). The pending folder is rewritten every run, so `promote` takes only a picture whose sha256 `review` recorded (`tools/golden.py:217-229`); nothing a test does writes under `tests/golden/screen/`. The offscreen route (a hidden window) is not a shortcut: 4 of 20 sample tests passed, shortcuts never fire on a window that was never active and the canvas came out 31 px taller (S36, decision 126).
+
+## B29. Qt under UI Automation: a widget's AutomationId is its objectName chain, read through comtypes, never pywinauto's input (spike T3a)
+
+**Problem.** The hands-on scripts read Qt controls' text by OCR, which misread selectors and fields (p2c5's steps 14 to 19 failed only on OCR in session 8f). T3 moves those readings to UI Automation, but the layer must never send input past the input guard (B10), and whether Qt 6.12 exposes a usable AutomationId and Name at all had to be measured first (SPEC T3, "still to be measured for Qt 6.12").
+
+**Why it is tricky.** Three things about the environment, none visible from the docs. `.venv\Scripts\python.exe` is a launcher: the window belongs to its child process, so a UI Automation client scoped to the launched pid finds nothing. Importing *any* pywinauto module runs its package `__init__`, which loads `pywinauto.mouse` and `pywinauto.keyboard` (27 modules), so a "read-only" layer built on pywinauto would carry the input functions the SPEC's unit test forbids. And a UI Automation walk is not scoped by default: a popup menu's window holds 2,552 elements and walking it took 1,116 ms, where the main window takes about 40.
+
+**What was tried.** Spike T3a, `tools/spikes/uia_names.py` (three runs on this PC; `4a1343a`; S38): raw UI Automation through pywinauto's `IUIA` with a cache request, run beside p2c5's own steps under the input guard, one table row per control (type, Name, AutomationId, rectangle, the probe's rectangle, the find time; `uia_names.py:112-136`). The first run found nothing (the launcher's pid, S38). Measured: Qt 6.12 gives each widget an AutomationId of its objectName chain from `QApplication` down (`QApplication.MainWindow.StatusBar.status:sketch`; an unnamed widget adds its class name) and a Name from its text (a form field's from its row label); a toolbar button is a Button named by its label; a dropdown is a Window `menu:<id>` holding MenuItems `action:<id>`; the dock title label names the dialog ('Rectangular Pattern', 'Text'); a selector is a CheckBox whose toggle state is its pressed state ('Select' 1, 'X axis' 0); a field an Edit with its value, a combo box its current item, a command-search row a TreeItem; the native file dialog keeps Windows' own ids (1148 the file name, 2 Cancel). A cached walk of the main window took 34 to 58 ms, one find by AutomationId 1 to 11 ms (about 60 in the file dialog); rectangles equal the probe's. Attaching changed nothing: no stderr line, p2c5's step 0 PASS, the window in front unchanged by a read; pywinauto 0.6.9 imports on Python 3.12.10. Wrong first: S40 kept OCR for the status bar's message because "UI Automation gives the StatusBar no Name"; a read-only probe found the StatusBar element named by its current message ('JJ CAD 0.0.1' at launch), so `Run.status_text` reads it by name and OCR stays only for painted text (S43). T3's first review (finding 9) found `controls(within=...)` walking every window and filtering in Python; `dcb1572` scopes the search from the named element (19 controls in `dock:browser` in 9 ms, the whole tree 121 in 33 ms, an absent name none in 7 ms).
+
+**Proven solution.** `tools/handson/uia.py:90-103, 126-139`: comtypes' `UIAutomationCore`, no pywinauto, a cache request for eight properties, and a `within` scope found by UI Automation's own substring condition under the main window first:
+
+```python
+class Uia:
+    def __init__(self, pid: int) -> None:
+        import comtypes.client
+
+        comtypes.client.GetModule("UIAutomationCore.dll")
+        from comtypes.gen import UIAutomationClient as client
+
+        self.pid = pid
+        self.automation = comtypes.client.CreateObject(client.CUIAutomation, interface=client.IUIAutomation)
+        self.request = self.automation.CreateCacheRequest()
+        for prop in (BOUNDS, CONTROL_TYPE, NAME, AUTOMATION_ID, CLASS_NAME, OFFSCREEN, VALUE, TOGGLE):
+            self.request.AddProperty(prop)
+    ...
+    def _scope(self, tops: list, within: str):
+        condition = self.automation.CreatePropertyConditionEx(AUTOMATION_ID, "." + within, MATCH_SUBSTRING)
+        mains = sorted(tops, key=lambda t: not self._control(t).automation_id.endswith("MainWindow"))
+        for top in mains:
+            try:
+                element = top.FindFirstBuildCache(DESCENDANTS, condition, self.request)
+                if element and named(self._control(element).automation_id, within):
+                    return element
+            except Exception:  # noqa: BLE001 - a box or a menu that closed during the search (T3's second review, finding 8)
+                continue
+        return None
+```
+
+A control is "named" when its chain ends with the objectName (`uia.py:63-65`; objectNames may hold dots, `cmd:sketch.line`); the windows come from `EnumWindows` for the window owner's pid (`uia.py:73-87`; `App.window_pid`). The driver reads through `Run.control`, `control_text`, `controls_named` and `control_at` (`tools/handson/driver.py:749-777`); every click stays pyautogui at the found rectangle through `guard_input`.
+
+**Proof.** `tests/unit/test_handson_report.py:78` (`uia.py` imports no pywinauto module, and a fresh interpreter importing it loads none; seen failing with a `STUB` import of `pywinauto.mouse`), `:90` (every attribute `uia.py` reaches is on the reviewed list of reading calls; no `getattr`, no new import), `:68` (the four pins in the `handson` extra); `tests/unit/test_handson_guard.py:693` (the readers by name pick the control the probe points at; `status_text` reads the StatusBar's Name, `tab_names` the TabItems not the bar); `tests/ui/test_handson_names.py:14, 23, 44` (the names the spike asked for, open point 17). On the real app with nobody at the PC: p2c5 `--steps 14` read 'Select', '1 selected', '2 selected' by name and FAIL against a `STUB` leaving the selector unpressed (`4a1343a`); p2c4 step 12 read the Command panel's title 'Text' and the Text dialog's fields; p2c5 in full 20 of 20 steps PASS in 14.0 min against about 15 before; the second `--all` run, p2c5's 270 views PASS against their goldens (`docs/status/phase-2-chunk-6.md`, session C2's and C4's hand-offs).
+
+**Pitfalls.** Scope to the window owner's pid, not the launcher's. Do not import pywinauto in the read-only layer; it stays pinned for the spike only (S39). Search a scope from its own element, never walk a popup's window and filter after. A read-only layer through comtypes and user32 can still act (Invoke, SetValue, SetFocus, SendInput), so the allowed-calls test lists what it may reach and a new call fails until a review adds it. No `setAccessibleName`: it would replace the very text the script reads (SPEC T3). Another JJ CAD on the PC must not be taken for the app: ownership is by process and title, the processes those started after the launcher (S51, S52). Text painted by QPainter or on the GL canvas (dimension labels, badges, the marking menu, a Text entity's letters) has no element and stays OCR (S44).
+
+## B30. The push hook on Windows: exec form with no shell, the `Bash|PowerShell` matcher, fail-closed for a push only
+
+**Problem.** Decision 100's push rule (one commit per push, by sha, after its local gate; no push on a red branch until its fix) was a working rule only, and a two-commit push had given the first commit no run (the memory note). B2 makes it a `PreToolUse` hook that blocks a `git push` the gate has not passed, and the hook must fire for every shell tool this PC's sessions push through, cost nothing on every other command, and never block ordinary work when it breaks.
+
+**Why it is tricky.** The plan's hook was a shell string, `"$CLAUDE_PROJECT_DIR/.venv/Scripts/python.exe" ".../push_gate.py"`, to run under Git Bash (installed here but not on the PATH), with a `"shell": "powershell"` fallback and `&` call syntax if the live test showed PowerShell instead (`docs/research/test-harness-plan.md:67`; the SPEC's B2 text, `docs/specs/phase-2-chunk-6.md:82-101`): two shells, two quoting rules (B12) and a path placeholder each expands differently. The prompt's text named the matcher `Bash`, and this PC's sessions push through the PowerShell tool, so half the pushes would have gone ungated (the plan's open point 9, `test-harness-plan.md:321`). A hook that reads the command text sees it before the shell expands it, so `git push origin $sha:refs/heads/x` names no commit the hook can find. And a hook that exits 2 on its own fault would block every shell command the moment `gh` or git misbehaves.
+
+**What was tried.** Decision 108 corrected B2 before the build: every hook in exec form, `command` the `.venv`'s `python.exe` and `args` the script, so no shell is involved, with `"onFailure": "block"` (`test-harness-plan.md:338`; S10). The hooks reference (read 2026-10-29) says exec form resolves `command` as an executable and substitutes `${CLAUDE_PROJECT_DIR}` into `command` and each `args` element as plain strings, that `onFailure` needs Claude Code 2.1.295 or later (this PC's 2.1.309), and to match `Bash|PowerShell` in hooks that inspect shell commands; hook edits apply to the running session, so the live proof ran in session A (S10). `dff0752` was committed before its gate on purpose: the first push, through the PowerShell tool, was blocked with the hook's sentence; `python tools/gate.py quick` ran on exactly that tree and the same push went (`docs/status/phase-2-chunk-6.md`, session A's hand-off). That gate run found the gate's own defect: pytest's `-q` prints "81 passed in 27.38s" without the `=` borders, the summary pattern missed it and the record said 0 passed (`6bdecd3`, run 366 green). Cost on a command with no push: 69 ms median, 72 at most, over ten starts (S10).
+
+**Proven solution.** `.claude/settings.json:3-13`:
+
+```json
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe",
+            "args": ["${CLAUDE_PROJECT_DIR}/tools/hooks/push_gate.py"],
+            "timeout": 60,
+            "onFailure": "block"
+          },
+```
+
+`tools/hooks/push_gate.py:279-300`, fail-closed only once a push is found:
+
+```python
+def main() -> int:
+    try:
+        payload = json.loads(sys.stdin.read() or "{}")
+        command = (payload.get("tool_input") or {}).get("command") or ""
+        push = find_push(command)
+    except Exception:
+        return 0
+    if push is None:
+        return 0
+    try:
+        start = Path(os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd())
+        if push.repo:
+            start = (Path(payload.get("cwd") or start) / push.repo).resolve()
+        root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=start, capture_output=True, text=True, check=True).stdout.strip())
+        message = decide(command, GitRepo(root), warn=lambda text: print(text, file=sys.stderr))
+    except Exception as exc:
+        print(f"push_gate: the push could not be checked ({type(exc).__name__}: {exc}); fix that, then push again.", file=sys.stderr)
+        return 2
+    if message:
+        print(f"push_gate: {message}", file=sys.stderr)
+        return 2
+    return 0
+```
+
+`find_push` splits the command at `;`, `&&`, `||`, `|` and new lines outside quotes, skips `&`, `call` and `exec`, takes `git` after any `-C path` or `-c key=value`, and treats `2>&1` and `> file` as redirections, not refspecs (`push_gate.py:54-132`). A refspec naming a shell variable is blocked asking for the sha itself (`push_gate.py:213`). The six checks are `_check_push` (`push_gate.py:234-276`): a gate record for the pushed tree (`full` for `main`), a clean tree, one commit ahead, the red-run stop (a fix naming "run N" on the branch or in this commit; `gh` unreachable warns and lets a branch push go, blocks a push to `main`), a green run before a merge, no force push or remote delete ("ask Dwayne").
+
+**Proof.** `tests/unit/test_push_gate.py:97-160` on a stand-in repository: `:97` a quoted "git push" inside a commit message is not a push; `:102` no record blocked, a record on a clean tree passes; `:109` a dirty tree, two commits, `-f`, `--force`, `--force-with-lease`, `+sha`, `--delete` and `:branch` each blocked; `:122` a red run blocks until a commit naming it; `:134` `main` needs `full` and a green run, and `gh` down blocks there; `:148` a push after `git commit -F msg.txt &&` (Bash), after `; ... 2>&1 | Out-String` (PowerShell) and behind `git -C path -c key=value` is found; `:155` `gh` down lets a branch push go with a warning. Seen failing against `decide` returning None for every command (6 of 7 failed) and against the splitter keeping only the first command of a chain (`dff0752`'s message). Live: the push of `dff0752` blocked then allowed (run 365 green); the commit hook beside it refused a step 0 command in session B2 (S24), proof the entries load in a running session.
+
+**Pitfalls.** Exec form: a shell string would need Git Bash's or PowerShell's quoting and neither is on every path. Match both shell tools. Write the sha itself in the push command, never `$sha`. Fail closed only after a push is found: an error before that exits 0, so a broken hook never blocks ordinary work, and an error after it names itself. A push to `main` is a fast-forward of several commits, each already pushed and run on its chunk branch, so there the rule is "every commit already on origin", not "one ahead" (S11). The gate's record is keyed by the tested *tree*, so a commit made from the gated files matches it, and any edit after the gate (a new file too) needs the gate again (B5's edit guard, decision 114). Two hooks on one matcher are written one at a time, the push gate first, so a hook that cannot start never blocks the shell and the edit tools at once (S10).
+
+## B31. Test selection for `gate.py quick`: the file-to-test map kept, pytest-testmon dropped (its tracing turned a timing test red)
+
+**Problem.** `gate.py quick` (B1) runs "the tests the change can reach" before every mid-session push, and the plan's first choice was pytest-testmon 2.2.0 (coverage-based selection), kept only if reliable beside the trace plugin, OCCT and Qt (decision 102; `docs/specs/phase-2-chunk-6.md`, B1, "Which tests a change can reach"), else a file-to-test map, `tools/gate_map.py`.
+
+**Why it is tricky.** testmon selects by coverage, which means `sys.settrace` on every test, and the suite has timing tests with hardware-tier limits (B7): tracing slows the measured code, not only the harness. Its measurement protocol also had a trap: the measuring script passed `-p no:cacheprovider` (as every run here does) and testmon 2.2.0 then stops with `KeyError: 'lf'`, so no database was built. A static map, on the other hand, has to follow more than `import` lines: a conftest fixture's imports count only for the tests that ask for it, plugins are loaded by name (`"jjcad.plugins.sketch"`, `f"jjcad.plugins.{name}"`), `discover_builtin` reaches every plugin, and data files, assets and scripts run as subprocesses are imported by nothing.
+
+**What was tried.** Session A, S1: measurement (1), the traced full run with `--testmon` at `ffa45ae` (coverage 7.17.0): 1 failed, 1535 passed in 432.30 s, 5 % over the plain traced run's 411.81 s at `fb9e3c5` the same morning (within the 20 % ceiling), but `tests/ui/sketch/test_sketch_timing.py::test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits` failed: "400 edges: build+redisplay 17.22 ms" against the hardware tier's 15 ms, under the tracing (the plain run passed it). A gate level with testmon could never pass on this PC, whatever its selection, so it failed decision 102's "reliable" and the five-commit replay (measurement 2, about 70 minutes of Dwayne's desktop) was not run again after its `KeyError` stop. The map was checked against the same five chunk 5 fix commits instead (`433269d`, `fb87a44`, `e4b82fc`, `aa8af0f`, `10073b8`), each tree extracted with `git archive`: the test files each commit added or changed (seen failing first against the fix) and, for `10073b8`, the timing test run 346 turned red are all among the files its code changes reach. pytest-xdist 3.8.0 was measured and dropped too (S2): the headless tier 79.5 to 80.0 s serial, 42.3 to 42.9 s with `-n 8`, but the solver figures rose from 71.3 % of their 50 ms limit to 89.7 %, past the plan's 70 % ceiling. Both uninstalled, nothing pinned. Dwayne confirmed as decisions 112 and 113.
+
+**Proven solution.** `tools/gate.py:351-363`, `quick` selects through the map and runs the full level when a change reaches the whole suite (S6):
+
+```python
+    if select is None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from gate_map import reachable as select
+    reached = select(repo, changed)
+    if reached is None:
+        if not static_check(repo, base):  # the full level does not run them, so they run here first (B9)
+            print("quick: FAILED (the static checks): the full level was not started; no record written.")
+            log_run(repo, "quick", False, 0, 0.0, "the static checks failed")
+            return 1
+        print("quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, and its record stands for quick")
+        return full(repo, runner=runner, desktop=desktop)
+    with run_lock(repo, "quick"):
+        return code_quick(repo, base, changed, reached, runner)
+```
+
+`tools/gate_map.py:178-209`, the rules in order (the whole suite, docs, assets, golden data, a conftest, a test module, then imports):
+
+```python
+def reachable(repo: Path, changed: list[str]) -> list[str] | None:
+    """The test files (repo paths) the changed files can reach; None when a change reaches the whole suite."""
+    imports = ImportMap(repo)
+    tests = {name: imports.files[name] for name in imports.test_modules()}
+    ...
+    for rel in changed:
+        rel = rel.replace("\\", "/")
+        if rel in ("pyproject.toml", "tests/conftest.py") or rel.startswith(".github/"):
+            return None
+        if rel.endswith(".md") or rel.startswith("docs/"):
+            continue
+        ...
+        if rel.startswith("jjcad/ui/assets/"):
+            selected.update(n for n in tests if n.startswith("tests.ui."))
+            continue
+        if rel.startswith("tests/golden/") and not rel.endswith(".py"):
+            selected.update(n for n in tests if n.startswith("tests.golden."))
+            continue
+        ...
+        if name:
+            hits = {t for t in tests if name in imports.reach(t)}
+```
+
+`ImportMap.reach` (`gate_map.py:130-155`) is a test module's import closure plus each conftest above it and the imports of every fixture it asks for (through other fixtures, `usefixtures`, `autouse`; `qtbot` asks for `qapp_args`). `code_quick` (`gate.py:374-397`) adds every changed test file and the smoke set `tools/gate_smoke.txt`, runs a changed UI test again at 1024x728, and gives the random-order test one seed when the change does not reach it (S4).
+
+**Proof.** `tests/unit/test_gate.py:104` (a changed module selects the test importing it and the smoke set, and not a test that cannot reach it; seen failing against `reachable` returning `[]`), `:93` (docs-only against a `.py` change; seen failing against `is_docs_only` returning True), `tests/unit/test_tiers.py:44, 54` (the tiers by folder); `50f3a0b`'s message, run 363 green (1543 passed). Measured reach on that tree: `tests/unit/test_units.py`'s module 4 test files; a change to the sketch plugin, `jjcad/ui/theme.py`, `jjcad/ui/viewer/scene.py` or `jjcad/core/sketch` reaches 83 to 127 of the 140 test files (S1).
+
+**Pitfalls.** Any coverage-tracing or parallel tool is measured against the timing tests' figures before it is kept, not only against its count: both candidates passed the count and failed the figures. A product-code change reaches most of the suite, so `quick` after one is near a full run; decision 113 reopens selection if `quick` averages over 5 minutes in chunk 6's DXF and SVG work (for example testmon with the timing tests run outside it), and the progress log records every gate run's level and minutes. A new kind of data file or a script run as a subprocess needs a rule, or the text search for its file name (`gate_map.py:210-215`) is what finds it. `pyproject.toml`, `.github/**` and `tests/conftest.py` mean the full level, which opens windows for about 7 minutes (S6). `.testmondata` is not in `.gitignore` because nothing writes it.

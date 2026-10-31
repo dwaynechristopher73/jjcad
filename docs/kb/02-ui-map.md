@@ -517,12 +517,12 @@ Left: messages (a refusal, "Layout reset to the default", "Looking at F:Box1:top
 
 | Label | Key | Text |
 |---|---|---|
-| the selection | `selection` | "1 face selected", "F:Box1:top selected", or the sketch's selection while a sketch is edited (`jjcad/core/selection.py:39-45`; `jjcad/plugins/sketch/controller.py:727-732`) |
+| the selection | `selection` | "1 face selected", "F:Box1:top selected", or the sketch's selection while a sketch is edited (`jjcad/core/selection.py:39-45`; `jjcad/plugins/sketch/controller.py:729-734`) |
 | the frame rate | `fps` | hidden until View > Frame rate or the benchmark |
 | the renderer | `renderer` | the OpenGL renderer's name: NVIDIA on Dwayne's PC, Mesa llvmpipe on the Actions runner |
 | the **degrees of freedom** label | `sketch` | at the far right while a sketch is open: "Sketch1: Fully constrained", "Sketch1: 3 degrees of freedom" (how many ways the geometry can still move), "Sketch1: Over-constrained: d3 conflicts with d1" or a degenerate-geometry message (`jjcad/core/sketch/solve.py:48-58`; the key `STATUS_KEY`, `controller.py:59`) |
 
-A Cancel button appears at the left of the labels while a STEP file is being read (`file_commands.py:28, 97-130`). Fusion: Fusion has no numeric degrees-of-freedom readout; the label is a JJ CAD addition (**BUILT**, reference §16, plan 1.2); the rest is **UNCONFIRMED**.
+A Cancel button appears at the left of the labels while a STEP file is being read (`file_commands.py:28, 99-132`). Fusion: Fusion has no numeric degrees-of-freedom readout; the label is a JJ CAD addition (**BUILT**, reference §16, plan 1.2); the rest is **UNCONFIRMED**.
 
 ## 9. Keyboard
 
@@ -581,14 +581,14 @@ The small text boxes beside the cursor while a create tool or the Dimension tool
 
 | Dialog | When | Buttons and text | Code |
 |---|---|---|---|
-| Unsaved changes | New, Open or closing the window with unsaved changes | "Save changes to name.jjcad?" with Save (default), Don't Save, Cancel (Esc) | `confirm_close`, `jjcad/plugins/shell/file_commands.py:39-65` |
-| Open | Ctrl+O | the native file dialog titled "Open" | `file_commands.py:77` |
-| Save project as | Ctrl+Shift+S, or Save on a document with no file | the native file dialog titled "Save project as" | `file_commands.py:221` |
-| Cannot open STEP file / Save failed / Import running | a STEP read fails; a save fails; a second STEP is opened while one is still being read | a plain message | `file_commands.py:122, 145, 201` |
+| Unsaved changes | New, Open or closing the window with unsaved changes | "Save changes to name.jjcad?" with Save (default), Don't Save, Cancel (Esc) | `confirm_close`, `jjcad/plugins/shell/file_commands.py:39-67` |
+| Open | Ctrl+O | the native file dialog titled "Open" | `file_commands.py:79` |
+| Save project as | Ctrl+Shift+S, or Save on a document with no file | the native file dialog titled "Save project as" | `file_commands.py:223` |
+| Cannot open STEP file / Save failed / Import running | a STEP read fails; a save fails; a second STEP is opened while one is still being read | a plain message | `file_commands.py:124, 147, 203` |
 | Cannot open file | a file named on the command line cannot be opened | the path and the reason | `jjcad/ui/app.py:42-53` |
 | JJ CAD crashed | an unhandled error | the error and where the crash report was written | `jjcad/ui/app.py:32-39` |
 | Over-constrained dimension | a dimension that would over-constrain the sketch | "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. Create it as a driven (reference) dimension instead?" with Create driven, Cancel | `jjcad/plugins/sketch/controller.py:48-52, 458-471` |
-| Text / Edit Text | the Text tool after its two corner clicks; Edit Text | in the Command panel: String (several lines), Font (an editable list of the installed fonts), Bold and Italic, Height, Spacing % (of the height), Flip H and Flip V, Horizontal and Vertical alignment, Angle, a message line, then OK and Cancel always in view | `TextDialog`, `jjcad/plugins/sketch/text_tools.py:147-246` |
+| Text / Edit Text | the Text tool after its two corner clicks; Edit Text | in the Command panel: String (several lines), Font (an editable list of the installed fonts), Bold and Italic, Height, Spacing % (of the height), Flip H and Flip V, Horizontal and Vertical alignment, Angle, a message line, then OK and Cancel always in view | `TextDialog`, `jjcad/plugins/sketch/text_tools.py:147-252` |
 | Offset | O, or the Modify panel's Offset | in the Command panel: Sketch curves (the picked chain), Offset position (the distance; a negative value changes side), Direction (One Side, Two Sides, Symmetric), Flip, a message line, then OK and Cancel always in view | `OffsetDialog`, `jjcad/plugins/sketch/offset_tools.py:277-422` |
 | Scale | the Modify panel's Scale | in the Command panel: Entities, Point (the scale centre), Scale Factor (a plain number or an expression without a unit), a message line, OK and Cancel (U21's labels) | `ScaleDialog`, `jjcad/plugins/sketch/scale_tools.py:221-266` |
 | Move/Copy | M, or the Modify panel's Move/Copy | in the Command panel: Move Object, Move Type (Free Move, Translate, Rotate, Point to Point, Point to Position), then by type Set Pivot, X Distance, Y Distance, Angle, Origin Point, Target Point, X Position, Y Position (U67), Create Copy, a message line, OK and Cancel | `MoveDialog`, `jjcad/plugins/sketch/move_tools.py:329-440` |
@@ -606,6 +606,6 @@ Fusion: the over-constraint refusal and the driven downgrade are Fusion's rules 
 
 - `layout.json` in the app data folder: the window frame, the screen, the dock state, the hidden and the minimized docks (`jjcad/ui/layout_store.py:1-23`).
 - `preferences.json` beside it: `auto_look_at_sketch`, `edit_dimension_when_created`, `show_command_line` (`jjcad/core/preferences.py`; `jjcad/plugins/sketch/__init__.py:311-320`; `jjcad/plugins/shell/command_line.py:36`).
-- A rotating log and crash reports in the same folder (`jjcad/core/logging_setup.py`); the `JJCAD_DATA_DIR` variable moves the folder (the tests use it, `tests/conftest.py:90-92`).
+- A rotating log and crash reports in the same folder (`jjcad/core/logging_setup.py`); the `JJCAD_DATA_DIR` variable moves the folder (the tests use it, `tests/conftest.py:132-134`).
 
 Fusion: Preferences > General > Design holds Auto look at sketch, Auto hide sketch on feature creation, auto-project and Edit dimension when created (**FUSION-REFERENCE §13**); a Preferences dialog is **PLANNED** (backlog A1, Phase 14).

@@ -210,3 +210,110 @@ def test_cli_refs_prints_the_report_for_the_files_git_names(kb_gen, tmp_path, mo
     assert asked == ["abc123"]
     out = capsys.readouterr().out
     assert "3 reference(s)" in out and "three = 3" in out
+
+
+def test_refs_reads_several_spans_a_span_after_the_path_and_lines_in_prose(kb_gen, tmp_path):
+    """D8 (decision 94): the citation forms session 8f fixed by hand. Several spans in one citation
+    (`path:12-20, 31-40`, `path:12, 40`), a span after a backticked path (`path`:a-b) and "lines a-b" or "line a"
+    after the path in the same sentence are each listed as references with the KB line they sit on."""
+    page = tmp_path / "page.md"
+    page.write_text(
+        "# Page\n\n"
+        "Two spans `src/thing.py:1-2, 4` and two lines `src/thing.py:3, 5`.\n"
+        "A span after the path `src/thing.py`:2-3 and a line after it `src/thing.py`:4.\n"
+        "The helpers in `src/thing.py`, lines 1-2, and its guard (`src/thing.py`, line 5) hold. Next sentence, lines 9-9, cites nothing.\n"
+        "A bare name `thing.py`:1 and `thing.py` lines 4-5.\n"
+        "Lists and ranges in prose: `src/thing.py` (lines 1, 2 and 4), `src/thing.py` lines 40 to 48, and `src/thing.py`, whose guard sits a long way into the sentence, at line 5.\n"
+        "| `data/thing.jjcad` | made by `src/thing.py`, lines 2-3 | and `os.replace` at line 9 is no path |\n",
+        encoding="utf-8",
+    )
+    refs = kb_gen.line_references(page.read_text(encoding="utf-8"), "page.md")
+    assert [(r.path, r.first, r.last, r.kb_line) for r in refs] == [
+        ("src/thing.py", 1, 2, 3),
+        ("src/thing.py", 4, 4, 3),
+        ("src/thing.py", 3, 3, 3),
+        ("src/thing.py", 5, 5, 3),
+        ("src/thing.py", 2, 3, 4),
+        ("src/thing.py", 4, 4, 4),
+        ("src/thing.py", 1, 2, 5),
+        ("src/thing.py", 5, 5, 5),
+        ("thing.py", 1, 1, 6),
+        ("thing.py", 4, 5, 6),
+        ("src/thing.py", 1, 1, 7),
+        ("src/thing.py", 2, 2, 7),
+        ("src/thing.py", 4, 4, 7),
+        ("src/thing.py", 40, 48, 7),
+        ("src/thing.py", 5, 5, 7),
+        ("src/thing.py", 2, 3, 8),
+    ]
+
+
+def test_refs_lists_test_counts_ambiguous_bare_names_and_the_cited_text_at_rev(kb_gen, tmp_path, monkeypatch):
+    """D8's other forms and the two gaps the reading found: a KB line naming a changed test file with "N tests" or
+    "N passed" is listed with today's count of its test functions; a bare name that two changed files share is listed
+    as ambiguous, naming both; with a revision, each reference shows the cited line's text at that revision beside
+    today's and, when today's line no longer reads the same, where that text sits now ("moved: now line M")."""
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    (tmp_path / "a" / "thing.py").write_text("one\nnew line\ntwo\nthree = 3\n", encoding="utf-8")
+    (tmp_path / "b" / "thing.py").write_text("x\ny\n", encoding="utf-8")
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tests_dir / "test_thing.py").write_text("def test_a():\n    pass\n\n\ndef test_b():\n    pass\n\n\ndef helper():\n    pass\n", encoding="utf-8")
+    page = tmp_path / "page.md"
+    page.write_text(
+        "# Page\n\n"
+        "`tests/test_thing.py` has 3 tests and `test_thing.py` reads 2 passed.\n"
+        "Cites `a/thing.py:3` and a bare `thing.py:1`.\n",
+        encoding="utf-8",
+    )
+    changed = ["a/thing.py", "b/thing.py", "tests/test_thing.py"]
+    counts = kb_gen.count_references(page.read_text(encoding="utf-8"), "page.md")
+    assert [(r.path, r.count, r.kb_line) for r in counts] == [("tests/test_thing.py", "3 tests", 3), ("test_thing.py", "2 passed", 3)]
+    old = {"a/thing.py": "one\ntwo\nthree = 3\n"}
+    monkeypatch.setattr(kb_gen, "rev_lines", lambda rev, path, root=None: old[path].splitlines() if path in old else None)
+    report = kb_gen.refs_report(changed, [page], root=tmp_path, rev="abc123")
+    assert "page.md:3  `tests/test_thing.py` 3 tests  ->  2 test function(s) today" in report
+    assert "page.md:3  `test_thing.py` 2 passed  ->  2 test function(s) today (a run's count: run the file again)" in report
+    assert "page.md:4  `a/thing.py:3`  ->  two  |  at abc123: three = 3  |  moved: now line 4" in report
+    assert "page.md:4  `thing.py:1`  ->  (ambiguous: a bare name 2 changed files share: a/thing.py, b/thing.py)" in report
+    report = kb_gen.refs_report(["a/thing.py"], [page], root=tmp_path)
+    assert "page.md:4  `a/thing.py:3`  ->  two\n" in report + "\n" and "at abc123" not in report
+    # a partial path (`api/__init__.py:306` for jjcad/api/__init__.py) is matched by its tail; a count's ambiguity names the count
+    (tmp_path / "pkg" / "a").mkdir(parents=True)
+    (tmp_path / "pkg" / "a" / "thing.py").write_text("p1\np2\n", encoding="utf-8")
+    page.write_text("Partial `a/thing.py:2` and a count `test_thing.py` with 3 tests.\n", encoding="utf-8")
+    report = kb_gen.refs_report(["pkg/a/thing.py", "other/a/thing.py", "b/test_thing.py", "tests/test_thing.py"], [page], root=tmp_path)
+    assert "page.md:1  `a/thing.py:2`  ->  (ambiguous: a partial path 2 changed files share: other/a/thing.py, pkg/a/thing.py)" in report
+    assert "page.md:1  `test_thing.py` 3 tests  ->  (ambiguous: a bare name 2 changed files share: b/test_thing.py, tests/test_thing.py)" in report
+    assert "`a/thing.py:2`  ->  new line" in kb_gen.refs_report(["pkg/a/thing.py", "a/thing.py"], [page], root=tmp_path)  # the path itself changed: it wins
+    report = kb_gen.refs_report(["pkg/a/thing.py"], [page], root=tmp_path, rev="abc123")
+    assert "page.md:1  `a/thing.py:2`  ->  p2  |  at abc123: (no such file)" in report
+
+
+def test_rev_lines_reads_a_file_at_a_commit_and_the_cli_shows_the_text_at_rev(kb_gen, tmp_path, monkeypatch, capsys):
+    """The real ``rev_lines``: a file's lines at a commit through ``git show REV:path`` (a byte that is not UTF-8
+    replaced, never an error), None for a path that did not exist there; and ``--refs REV`` shows the text at REV
+    (the left side of a range) beside today's."""
+    import subprocess
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git = ["git", "-c", "user.name=kb test", "-c", "user.email=kb@example.com", "-c", "core.autocrlf=false"]
+    subprocess.run([*git, "init", "-q"], cwd=repo, check=True)
+    (repo / "thing.py").write_bytes(b"one\ntwo \xff bad byte\n")
+    subprocess.run([*git, "add", "."], cwd=repo, check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "first"], cwd=repo, check=True)
+    sha = subprocess.run([*git, "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+    assert kb_gen.rev_lines(sha, "thing.py", root=repo) == ["one", "two � bad byte"]
+    assert kb_gen.rev_lines(sha, "later.py", root=repo) is None
+    assert kb_gen.rev_lines(f"{sha}..HEAD", "thing.py", root=repo) == ["one", "two � bad byte"]
+    _source, page = _refs_fixture(tmp_path)
+    monkeypatch.setattr(kb_gen, "changed_files", lambda revision: ["src/thing.py"])
+    monkeypatch.setattr(kb_gen, "kb_files", lambda: [page])
+    monkeypatch.setattr(kb_gen, "REPO", tmp_path)
+    monkeypatch.setattr(kb_gen, "rev_lines", lambda rev, path, root=None: ["one", "two", "three was here", "four", "five"] if rev == "abc123" else None)
+    assert kb_gen.main(["--refs", "abc123"]) == 0
+    out = capsys.readouterr().out
+    assert "`src/thing.py:3`  ->  three = 3  |  at abc123: three was here  |  moved: that text is gone" in out
+    assert "`src/thing.py:9`  ->  (past the end: the file has 5 lines)  |  at abc123: beyond its 5 lines then" in out

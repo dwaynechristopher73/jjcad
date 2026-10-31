@@ -70,6 +70,9 @@ Run everything from the repo root inside the project virtual environment (`.venv
 | Install | `pip install -e ".[dev]"` |
 | Run all tests | `pytest` |
 | Fast headless tests only | `pytest tests/unit tests/golden tests/regen` |
+| The local gate (before a commit; at an item's end and the hand-off; the UI at the runner's screen) | `python tools/gate.py quick`, `python tools/gate.py full`, `python tools/gate.py screen` |
+| The golden images (review the candidates; approve a batch) | `python tools/golden.py review`, `python tools/golden.py promote <name> ...` (each with `--handson` for the hands-on views) |
+| Every chunk's hands-on script in one go | `python tools/handson_check.py --all` |
 | Run the app | `python -m jjcad` |
 | Run with the sample part | `python -m jjcad --sample` |
 | Open a file at launch | `python -m jjcad <file.jjcad or .step>` |
@@ -84,7 +87,7 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - Open points (decision 101): settle a small open point yourself when Autodesk's own words settle it (record the link and the quoted words), when it is an implementation or test-design choice with no visible behaviour change, or when it is the wording of a plain-English message; log each as a session-settled entry (S1, S2 and so on) with its source in the chunk's decisions file and list it in your report. Stop and ask Dwayne for a scope change, a Fusion departure, a risk to his files or data, a stack or dependency change, or Fusion behaviour no Autodesk source settles.
 - Work on a branch per chunk (`phase-1-chunk-5`, and so on). Merge to `main` when the chunk passes Dwayne's hands-on check.
 - Before the first commit of a session, print `git branch --show-current` and confirm it is the chunk's branch; push after every commit and check the branch is not ahead of origin before reporting it pushed.
-- Push each commit alone, by sha, once its local gate has passed, without waiting for the previous commit's Actions run (decision 100). Every commit gets its own run, read by number and id from `gh run list`. A red run stops new pushes until its fix commit, which names the run, is pushed. The hand-off commit and any merge wait for green on the final commit. Until `tools/gate.py` exists, the local gate is the change's own tests, with the full local run before the hand-off commit.
+- Push each commit alone, by sha, once its local gate has passed, without waiting for the previous commit's Actions run (decision 100). Every commit gets its own run, read by number and id from `gh run list`. A red run stops new pushes until its fix commit, which names the run, is pushed. The hand-off commit and any merge wait for green on the final commit. The local gate is `python tools/gate.py quick`, `full` or `screen`; the push hook enforces it.
 - A fix for a red run is its own commit, and its message names the run. It is never folded into a feature commit.
 - `STATUS.md` records every red or cancelled run with its cause, checked against `gh run view <id> --log-failed` (or the full log for a cancelled run).
 - Run the tests on this machine first. Keep the Windows GitHub Actions run green as a second check on a clean machine. The full local run on this PC is the main gate (decision 99).
@@ -98,6 +101,7 @@ Run everything from the repo root inside the project virtual environment (`.venv
 - Add tests in the same commit as the feature they cover.
 - A new test counts only once it has been seen failing, with the fix reverted or the feature stubbed out, and the commit message says so. (The chunk 2 undo test checked an attribute that did not exist and passed for a week without testing anything.)
 - Golden files change only when the change is intended. Say so in the commit message.
+- Golden images: a test run never overwrites an approved golden; candidates go to `golden_pending/`, the review chat checks them, Dwayne approves in a batch, `python tools/golden.py promote` moves them, and the commit says so.
 - Commit small and often, one logical change per commit, with messages that name the phase (for example `P2: add tangent constraint`).
 - Keep explanations to Dwayne short: what changed, what passed, what he needs to check.
 - If a library in the stack table turns out not to work on Windows with Python 3.12, stop and report the options instead of swapping it silently.

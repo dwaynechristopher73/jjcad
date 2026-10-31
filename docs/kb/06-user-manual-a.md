@@ -30,7 +30,7 @@ What the window shows (section 3 names every part): the application bar across t
 
 Common mistakes: running `python -m jjcad` before step 3, so Windows' own Python is used and reports `No module named jjcad`: the prompt must show `(.venv)`. Skipping step 2, so step 3 is refused ("running scripts is disabled"): the policy line lasts for that terminal only, so it is needed in every new terminal. Starting from another folder: step 3's path is relative to the repo root.
 
-Evidence: `tests/ui/test_viewer.py::test_sample_document_shows_one_body_with_the_fillet` (line 67) and `::test_canvas_shows_renderer_and_logs_it` (line 44); the launch path is `jjcad/ui/app.py:56-86`; every hands-on report starts the app this way (`handson_out/p2c1/REPORT.md`, 2026-10-17, head). The app launches with zero Qt warnings (`CLAUDE.md`, standing rules; [09-testing-and-verification.md](09-testing-and-verification.md) section 4). **BUILT**; **UNCONFIRMED** (outside the sketcher reference).
+Evidence: `tests/ui/test_viewer.py::test_sample_document_shows_one_body_with_the_fillet` (line 67) and `::test_canvas_shows_renderer_and_logs_it` (line 44); the launch path is `jjcad/ui/app.py:56-87`; every hands-on report starts the app this way (`handson_out/p2c1/REPORT.md`, 2026-10-17, head). The app launches with zero Qt warnings (`CLAUDE.md`, standing rules; [09-testing-and-verification.md](09-testing-and-verification.md) section 4). **BUILT**; **UNCONFIRMED** (outside the sketcher reference).
 
 ### 2.2 Other ways to start
 
@@ -41,7 +41,7 @@ Evidence: `tests/ui/test_viewer.py::test_sample_document_shows_one_body_with_the
 | `python -m jjcad C:\path\to\file.jjcad` | that project |
 | `python -m jjcad C:\path\to\file.step` | that STEP file, for viewing only (section 8.4) |
 
-A file that cannot be opened shows a box titled "Cannot open file" with the path and the reason, and the app stays up with an empty document (`jjcad/ui/app.py:42-53`). Evidence: `jjcad/ui/app.py:61-66, 82-83`; `tests/ui/test_relaunch.py` runs the real launch path. **BUILT**.
+A file that cannot be opened shows a box titled "Cannot open file" with the path and the reason, and the app stays up with an empty document (`jjcad/ui/app.py:42-53`). Evidence: `jjcad/ui/app.py:61-66, 83-84`; `tests/ui/test_relaunch.py` runs the real launch path. **BUILT**.
 
 ### 2.3 Close the app
 
@@ -174,7 +174,7 @@ A **sketch** is a flat drawing on a **plane** (one of the three origin planes XY
 
 ### 7.1 Create the sketch and pick its plane
 
-1. Start with the sample part (section 2.1). Click **Create Sketch** (Solid tab, Create panel, the first button). Three translucent squares appear at the origin (one per origin plane) and the status bar reads "Select a plane for the sketch: an origin plane or a flat face" (`jjcad/plugins/sketch/controller.py:47, 522-531`).
+1. Start with the sample part (section 2.1). Click **Create Sketch** (Solid tab, Create panel, the first button). Three translucent squares appear at the origin (one per origin plane) and the status bar reads "Select a plane for the sketch: an origin plane or a flat face" (`jjcad/plugins/sketch/controller.py:47, 524-533`).
 2. Click the **XY** square (the flat one, lying in the box's base). The screen changes all at once: the view turns to look straight down at the plane (the option *Auto look at sketch* is on by default); the toolbar shows the **Sketch** tab alone, with **Finish Sketch** at its right end in the accent blue; a grid covers the plane with its two axes brighter, and the ViewCube shows its **TOP** face; the **Sketch Palette** appears in the right column; the Browser's Sketches folder reads **Sketches (1)** with **Sketch1** in it; the Timeline gets a Sketch1 marker; the status bar's right end reads **Sketch1: Fully constrained** (an empty sketch counts as fully constrained). While you edit it, the sketch is drawn on top of the body.
 
 Common mistakes: clicking the rounded (fillet) face of the box instead of a square: the status bar says "That is not a flat face. Pick one of the origin planes or a flat face of a body" and keeps asking. Clicking the box's flat top face: that is allowed and makes the sketch on that face, which is fine too. Pressing a tool key (L, R or C) *before* Create Sketch: that starts Create Sketch for you, with the tool ready once the plane is picked (`jjcad/plugins/sketch/__init__.py:126-134`).
@@ -211,7 +211,7 @@ Evidence: `test_rectangle_by_press_drag_has_horizontal_and_vertical_sides_and_th
 2. Click a line: it turns a brighter, thicker blue (selected) and the status bar's right side names it. Press **Del**: it is gone and the degrees-of-freedom count drops.
 3. Press **Esc** to clear a selection.
 
-Common mistakes: Ctrl+Z with nothing left to undo only says "Nothing to undo" in the status bar. Del on an endpoint alone (a hollow dot clicked by itself) is refused: "A line's end or a circle's centre cannot be deleted on its own; delete the line or circle" (`jjcad/plugins/shell/file_commands.py:283`).
+Common mistakes: Ctrl+Z with nothing left to undo only says "Nothing to undo" in the status bar. Del on an endpoint alone (a hollow dot clicked by itself) is refused: "A line's end or a circle's centre cannot be deleted on its own; delete the line or circle" (`jjcad/plugins/shell/file_commands.py:285`).
 
 Evidence: `test_undo_removes_the_last_line_and_redo_brings_it_back` (line 323), `test_click_selects_an_entity_and_delete_removes_it` (341); `handson_out/p2c1/REPORT.md` steps 6 and 10. **BUILT**; **FUSION-REFERENCE §11** (Ctrl+Z, Ctrl+Y, Del); one step per action is U11 (**UNCONFIRMED**, accepted).
 
@@ -244,13 +244,13 @@ Evidence: `test_finish_restores_the_camera_when_auto_look_at_is_on_and_not_when_
 2. Make a change and press **Ctrl+S** again: it saves in place, with no dialog.
 3. To save a copy under another name: click the small **arrow** beside the Save button and choose **Save As** (or press **Ctrl+Shift+S**): the dialog again, and the document switches to the new file.
 
-Common mistake: looking for Save As as a button of its own: it lives under the Save button's arrow, as in Fusion. A save that fails (a read-only file, a folder that does not exist, a full disk) shows a plain-English box titled "Save failed" and keeps the document (`jjcad/plugins/shell/file_commands.py:176-204`).
+Common mistake: looking for Save As as a button of its own: it lives under the Save button's arrow, as in Fusion. A save that fails (a read-only file, a folder that does not exist, a full disk) shows a plain-English box titled "Save failed" and keeps the document (`jjcad/plugins/shell/file_commands.py:178-206`).
 
 Evidence: `tests/ui/test_save.py::test_save_on_a_never_saved_document_opens_save_as` (line 104), `::test_dropdown_save_as_switches_the_document_to_the_new_file` (67), `::test_dropdown_save_entry_saves_in_place` (95), `::test_save_shows_a_status_message_that_times_out` (119), `::test_failed_save_shows_a_plain_english_message` (127); `handson_out/p2c1/REPORT.md` step 9. **BUILT**; **UNCONFIRMED** (outside the sketcher reference).
 
 ### 8.2 New, and the unsaved-changes prompt
 
-1. With unsaved changes (a `*` after the name), press **Ctrl+N** (or click **New**, the first File button): a box titled **Unsaved changes** asks "Save changes to name?" with "Your changes will be lost if you don't save them." and three buttons: **Save** (the default, Enter), **Don't Save**, **Cancel** (Esc) (`jjcad/plugins/shell/file_commands.py:42-65`).
+1. With unsaved changes (a `*` after the name), press **Ctrl+N** (or click **New**, the first File button): a box titled **Unsaved changes** asks "Save changes to name?" with "Your changes will be lost if you don't save them." and three buttons: **Save** (the default, Enter), **Don't Save**, **Cancel** (Esc) (`jjcad/plugins/shell/file_commands.py:42-67`).
 2. Click **Cancel**: nothing changes. Press **Ctrl+S**, save, then **Ctrl+N**: no prompt, because nothing changed since the save, and an empty document named Untitled opens: no body, the Timeline reading "Empty history".
 3. The same box appears before **Open** and before the window closes.
 
@@ -272,7 +272,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk1.py::test_save_reopen_gives_the_sam
 A STEP file (`.step`, `.stp`) is the common exchange format between CAD programs. JJ CAD opens one to look at; it cannot be edited or saved until Phase 4.
 
 1. Press **Ctrl+O** and pick `tests\data\two_boxes.step` (in the repo). The status bar reads "Reading two_boxes.step..." with a **Cancel** button beside it while the file is read in a separate process; the window keeps responding. Then: "two_boxes.step: 2 bodies in 0.3 s (view only)" (the time varies), two bodies in the canvas, **Bodies (2)** in the Browser.
-2. Look at the **Save** button: it is greyed, and its tooltip reads "A file opened for viewing cannot be saved" (`jjcad/plugins/shell/app_bar.py:55-62`). Pressing Ctrl+S shows a box titled "View only": "two_boxes.step was opened for viewing. Import it into a design (Phase 4) to save it." (`file_commands.py:166-173`).
+2. Look at the **Save** button: it is greyed, and its tooltip reads "A file opened for viewing cannot be saved" (`jjcad/plugins/shell/app_bar.py:55-62`). Pressing Ctrl+S shows a box titled "View only": "two_boxes.step was opened for viewing. Import it into a design (Phase 4) to save it." (`file_commands.py:168-175`).
 3. Click **Body2** in the Browser, right-click the canvas and click **Isolate** (bottom left of the ring): the other body is hidden and the status bar says so; right-click, **Unisolate**: it is back.
 
 Common mistakes: a damaged STEP file shows "Cannot open STEP file" with the reason and keeps the document you had. Opening a second STEP while one is still being read is refused with "Another file is still being read."

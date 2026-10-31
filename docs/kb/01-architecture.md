@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). Related: [02-ui-map.md](02-ui-map.md) (the window, control by control), [04-plugin-api.md](04-plugin-api.md) (how a plugin registers things), [05-scripts-and-tools.md](05-scripts-and-tools.md) (the scripts), [09-testing-and-verification.md](09-testing-and-verification.md) (the tests), [10-glossary.md](10-glossary.md) (the words), [07-tricky-code-solutions.md](07-tricky-code-solutions.md) (the proven fixes behind several sections here).
 
-Every statement about the code names its file and line, read at `phase-2-chunk-5 @ d57fd1d` (2026-10-28). The tables between `kb:generated` markers are written by `python tools/kb_gen.py` from the code itself. Everything on this page describes code that exists, so its label is **BUILT** unless a line says otherwise; the evidence for each rule is named in section 15. Where the code and a plan document disagree, both paths are given (section 16).
+Every statement about the code names its file and line, read at `phase-2-chunk-6 @ db73e28` (2026-10-28). The tables between `kb:generated` markers are written by `python tools/kb_gen.py` from the code itself. Everything on this page describes code that exists, so its label is **BUILT** unless a line says otherwise; the evidence for each rule is named in section 15. Where the code and a plan document disagree, both paths are given (section 16).
 
 > **Background: B-rep and constraint solving.** A *B-rep* (boundary representation) describes a solid by its skin: *faces* (bounded surfaces), the *edges* where faces meet and the *vertices* where edges meet. JJ CAD's B-rep kernel is Open CASCADE (OCCT), reached through the `cadquery-ocp` bindings (the `OCP` package); its shape type is `TopoDS_Shape`. A *constraint solver* takes a sketch's geometry as unknowns (each point's x and y, each circle's radius) and its rules as equations (this line horizontal, these two points joined, this distance 40 mm) and moves the geometry until every equation holds. The number of unknowns the equations leave free is the sketch's *degrees of freedom* (DOF); zero means *fully constrained*. JJ CAD's solver is PlaneGCS, the one inside FreeCAD's sketcher, through the `planegcs` wheel. JJ CAD keeps both behind its own thin layers (sections 6 and 7), so nothing above them names an OCCT or PlaneGCS type it does not have to.
 
@@ -129,7 +129,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/plugins/sketch/staged.py` | 243 | A create tool placed by a fixed sequence of clicks, each with its own value boxes (chunk 4 item 10: Polygon, Slot, Ellipse; reference 5.5 to 5.7). |
 | `jjcad/plugins/sketch/text_tools.py` | 367 | Text (Phase 2 chunk 4 item 12; reference 5.11, U18; departures 9, 10 and 32). |
 | `jjcad/plugins/sketch/tool_boxes.py` | 146 | The create tools' value boxes on screen (Phase 2 chunk 3 item 9): one ``ValueBox`` widget per field of the running tool's ``ToolValueBoxes`` (API 1.8), drawn beside the cursor on the canvas host and kept in step with the tool's state after every move, keystroke and placement. |
-| `jjcad/plugins/sketch/tools.py` | 1143 | Chunk 1 sketch tools as canvas interaction handlers (API 1.6): Line (L), 2-Point Rectangle (R), Center Diameter Circle (C). |
+| `jjcad/plugins/sketch/tools.py` | 1147 | Chunk 1 sketch tools as canvas interaction handlers (API 1.6): Line (L), 2-Point Rectangle (R), Center Diameter Circle (C). |
 | `jjcad/plugins/solid/__init__.py` | 31 | Built-in solid-modelling plugin. Phase 0 provides Box and Fillet; Phase 4 adds the rest. Registered through the public API like any third-party add-on. |
 | `jjcad/plugins/solid/features.py` | 42 | Box and Fillet features. |
 | `jjcad/plugins/viewer/__init__.py` | 203 | Built-in viewer plugin: the canvas (OCCT view), the ViewCube, the navigation bar and the view commands. Registered through the public API like any add-on (rule 2). |
@@ -159,7 +159,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-128 modules, 36840 lines.
+128 modules, 36844 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -168,7 +168,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 
 1. **The STEP worker check, before any Qt import** (`jjcad/__main__.py:14-19`). If the arguments hold `--step-worker`, the process is the STEP import worker (section 12), not the app: it runs `jjcad.kernel.step_worker.main` and exits. Dispatching here means a frozen executable (Phase 14) can serve as its own worker (`__main__.py:3-6`).
 2. **Logging** (`__main__.py:20-22`; `jjcad/core/logging_setup.py:62`): a rotating log at `<app data>/logs/jjcad.log` (2 MB, five old files, lines 67-69).
-3. **`jjcad.ui.app.run`** (`__main__.py:23-25`) calls `build` (`jjcad/ui/app.py:56-86`), which:
+3. **`jjcad.ui.app.run`** (`__main__.py:23-25`) calls `build` (`jjcad/ui/app.py:56-87`), which:
    1. splits the arguments: `--sample`, `--benchmark` and the first file name (lines 64-67);
    2. sets the default OpenGL surface format, depth 24 and stencil 8, which must happen before the `QApplication` exists (line 68; `jjcad/ui/viewer/scene.py:208-216`);
    3. creates the `QApplication` named "JJ CAD" (lines 69-70) and applies the dark theme and the point-sized font (line 71; `apply_theme`, lines 24-29);
@@ -181,7 +181,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
    10. shows the window (line 80) and installs the hands-on probe, which does nothing unless `JJCAD_HANDSON_RECTS` is set (line 81; [05-scripts-and-tools.md](05-scripts-and-tools.md));
    11. opens a file given on the command line, a `.jjcad` project or a STEP file for viewing (lines 82-83; `open_path`, lines 42-53);
    12. with `--benchmark`, loads the one-million-triangle mesh (lines 84-85).
-4. **The event loop** (`app.py:89-91`): `app.exec()` until the window closes. Every close check a plugin registered (the unsaved-changes prompt) is asked first ([04-plugin-api.md](04-plugin-api.md), `register_close_check`).
+4. **The event loop** (`app.py:90-92`): `app.exec()` until the window closes. Every close check a plugin registered (the unsaved-changes prompt) is asked first ([04-plugin-api.md](04-plugin-api.md), `register_close_check`).
 
 ## 4. The document, its history and regeneration
 
@@ -239,7 +239,7 @@ The module map in section 2 has every file's first docstring line.
 
 ## 7. The PlaneGCS solver as used
 
-`jjcad/solver/backend.py:1-59` defines a small protocol, `SketchSolverBackend`, that takes the sketch's entities and constraints by JJ CAD's own IDs (`L1`, `L1.end`, `K3`, `d1`), solves, diagnoses and hands the coordinates back; nothing above it knows which library solves. Its docstring lists every constraint type a backend must accept and its references (lines 15-51). `jjcad/solver/planegcs_backend.py` is the one backend; `planegcs==0.9.6` is pinned (`pyproject.toml:13-14`; `docs/PHASE2-PLAN.md` 2.2).
+`jjcad/solver/backend.py:1-59` defines a small protocol, `SketchSolverBackend`, that takes the sketch's entities and constraints by JJ CAD's own IDs (`L1`, `L1.end`, `K3`, `d1`), solves, diagnoses and hands the coordinates back; nothing above it knows which library solves. Its docstring lists every constraint type a backend must accept and its references (lines 15-51). `jjcad/solver/planegcs_backend.py` is the one backend; `planegcs==0.9.6` is pinned (`pyproject.toml:15-16`; `docs/PHASE2-PLAN.md` 2.2).
 
 The rules that backend holds (`planegcs_backend.py:1-55`; why each was needed is in [07-tricky-code-solutions-a.md](07-tricky-code-solutions-a.md), entries A1 to A5):
 
@@ -299,13 +299,15 @@ Each schema change has a test that opens an older sample file (`tests/unit/test_
 
 The app data folder is `%LOCALAPPDATA%\JJCAD` on Windows, or the folder in `JJCAD_DATA_DIR` when set (the tests set it per test, [09-testing-and-verification.md](09-testing-and-verification.md)) (`jjcad/core/logging_setup.py:32-41`). It holds `logs/jjcad.log`, `crashes/`, `plugins/` (user plugins, line 56-59), `preferences.json` (`jjcad/core/preferences.py:1-12`: Auto look at sketch, Edit dimension when created, Show command line; atomic writes; a bad file falls back to the defaults) and `layout.json` (the docks, written 750 ms after a change settles and on close; `docs/status/phase-1.md`, Phase 1 known issues). Nothing is uploaded anywhere (`logging_setup.py:5`).
 
+**The state dump** (chunk 6 item T1, API 1.11): `jjcad/core/state.py` assembles what the session already holds (the document's features and parameters, the undo labels, the selections, the open sketch's entities, constraints, dimensions and solve report, keyed by today's stable IDs, lengths in millimetres, floats to nine decimals, the keys sorted) as one JSON document under the schema `jjcad.state/1` (the table in its docstring), with no Qt and no new model code; `revision(session)` is the cheap key the writer compares. `jjcad/ui/state_writer.py`, installed by `jjcad/ui/app.py` only when `JJCAD_STATE_DUMP` names a file, rewrites that file atomically every 100 ms when the key or its count of `history` and `document` events changed; the hands-on scripts read it through `tools/handson/state_file.py` and the explore pass through `tools/explore/evidence.py`. Nothing on screen shows it (decision 108).
+
 ## 11. The Qt UI
 
 - **The host window** (`jjcad/ui/main_window.py:1-32`) has no content of its own: it reads the registry, calls each region's factory and puts the widget in its slot; when a plugin loads or unloads it rebuilds. The nine slots and what fills them are in [02-ui-map.md](02-ui-map.md) section 0.
 - **The 3D canvas** (`jjcad/ui/viewer/widget.py:1-62`) is a `QOpenGLWidget` that OCCT draws into through Qt's own OpenGL context. It is not a native child window: the first build gave OCCT its own window, and on Windows the overlays above it smeared and the status bar vanished after a dock drag (lines 11-14; `docs/HANDOFF.md`, the canvas row). Everything drawn over the canvas (the navigation bar, the marking menu, the command search, value boxes, the sketch overlay) is an ordinary Qt widget (`CLAUDE.md`, standing rules).
 - **The scene** (`jjcad/ui/viewer/scene.py`) is Qt-free code over OCCT's viewer: bodies, sketches, the grid, fit and standard views, picking and dumps to PNG. It never redraws by itself; it asks the widget to (`docs/status/phase-1.md`, Phase 1 decisions, "Scene and host GL contract").
 - **The sketch overlay** paints badges, dimensions, snap markers and the like on every painted frame, only while it has something to draw (`docs/status/phase-2-chunk-1.md`, chunk 1 decisions, "Overlay").
-- **Theme and icons**: colours and point sizes in `jjcad/ui/theme.py`; a Tabler Icons subset (v3.31.0, MIT) in `jjcad/ui/assets/tabler`, shipped as package data (`pyproject.toml:46-47`; `docs/status/phase-1.md`, Phase 1 decisions, "Theme").
+- **Theme and icons**: colours and point sizes in `jjcad/ui/theme.py`; a Tabler Icons subset (v3.31.0, MIT) in `jjcad/ui/assets/tabler`, shipped as package data (`pyproject.toml:77-78`; `docs/status/phase-1.md`, Phase 1 decisions, "Theme").
 - **Keys**: every command's shortcut is a window-wide action owned by `jjcad/ui/shortcuts.py` (`ShortcutBinder`); a text field keeps its keys through `TextEntryGuard` ([02-ui-map.md](02-ui-map.md) section 9).
 - **The renderer**: Dwayne's PC has an NVIDIA and an AMD GPU and Windows picks one per executable; how to force NVIDIA for the venv's `python.exe` is in `docs/status/phase-1.md`, Phase 1 decisions, "Two GPUs on Dwayne's PC". The status bar names the renderer in use.
 
@@ -316,7 +318,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 | What | Kind | Where |
 |---|---|---|
 | The STEP import | a separate process (`python -m jjcad --step-worker`, or the frozen app with that flag), so a malformed file that crashes OCCT's reader cannot take the app down (rule 10) | `jjcad/core/importers.py:1-26`; `jjcad/kernel/step_worker.py` |
-| Waiting for that process | a background thread, `step-import`, so the window keeps painting (`importers.py:173`); the UI polls it with a `QTimer` and shows a Cancel button in the status bar (`jjcad/plugins/shell/file_commands.py:117-150`) | time limit 30 minutes, only to catch a hung worker (`importers.py:21-25`, `50`) |
+| Waiting for that process | a background thread, `step-import`, so the window keeps painting (`importers.py:173`); the UI polls it with a `QTimer` and shows a Cancel button in the status bar (`jjcad/plugins/shell/file_commands.py:119-152`) | time limit 30 minutes, only to catch a hung worker (`importers.py:21-25`, `50`) |
 | Saving the layout | a single-shot `QTimer` after a dock change settles | `jjcad/ui/main_window.py:345-348` |
 | The frame-rate readout | a `QTimer` refreshing the label | `jjcad/ui/viewer/widget.py:126` |
 | The inference dwell | a single-shot `QTimer` per tool: the cursor resting on a point or curve adds it to the tracking set | `jjcad/plugins/sketch/tools.py:83-118` |
@@ -400,7 +402,7 @@ Packaging is **PLANNED: Phase 14** (`ROADMAP.md`: the Windows installer and auto
 | 4. Stable element names | `jjcad/core/naming.py` | `tests/regen/test_box_fillet_naming.py`, `tests/regen/test_sketch_naming.py`, `tests/unit/test_naming.py` |
 | 5. Validate every feature result | `jjcad/kernel/validate.py`, called by `kernel/shapes.py:55, 85` and `kernel/step.py:103`; sketch faces `core/sketch/profiles.py:428`; text glyphs `kernel/text.py:157` | `tests/unit/test_kernel.py::test_validate_retries_with_healing_then_fails` |
 | 6. Versioned file format | `jjcad/core/fileformat.py:43-206` | `tests/unit/test_migrations.py`; `tests/unit/test_fileformat.py::test_newer_schema_is_refused` |
-| 7. Versioned plugin API | `jjcad/api/__init__.py:174-176, 233-234`; the major-version check `jjcad/core/plugins.py:74-77` | `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused` |
+| 7. Versioned plugin API | `jjcad/api/__init__.py:185-187, 246-247`; the major-version check `jjcad/core/plugins.py:74-77` | `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused` |
 | 8. All commands undoable | `jjcad/core/commands.py`; `EditSketch` in `jjcad/core/sketch/editor.py:62`; the commit safety net (decision 52) in `SketchEditor.commit` | `tests/unit/test_undo.py`; `tests/unit/sketch/test_commit_safety_net.py` |
 | 9. Units stored in mm | `jjcad/core/units.py:1-6`; `Document.display_unit` | `tests/unit/test_units.py` |
 | 10. Untrusted imports in a subprocess | `jjcad/core/importers.py`, `jjcad/kernel/step_worker.py` | `tests/unit/test_step.py` (the worker crash, hang and cancel tests) |

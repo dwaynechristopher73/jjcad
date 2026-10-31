@@ -28,7 +28,11 @@ Usage, from the repo root inside .venv::
     python tools/kb_gen.py --print NAME print one block
     python tools/kb_gen.py --versions   installed versions on this machine (never written to the KB)
     python tools/kb_gen.py --refs REV   the hand-written ``path:line`` references into files changed
-                                        since REV, each with what the line reads now (UPDATE.md step 5)
+                                        since REV (several spans, a span or "lines a-b" after the path, a
+                                        test count named beside a test file), each with what the line
+                                        reads now, what it read at REV and "moved: now line M" when that
+                                        text sits elsewhere; a bare or partial path several changed files
+                                        share is listed as ambiguous (UPDATE.md step 5; D8, decision 94)
 """
 
 from __future__ import annotations
@@ -886,22 +890,36 @@ def rewrite(paths: list[Path], ctx: Context) -> dict[Path, list[str]]:
 
 
 # ---------------------------------------------------------------------------- file:line references
-# A hand-written citation: `jjcad/ui/app.py:56`, `app.py:42-53` (a bare name, the folder named earlier
-# in the text) or `.github/workflows/tests.yml:15-24`; the line numbers were read at a commit and must
-# be looked at again when the file changes (docs/kb/UPDATE.md, step 5).
-_REF = re.compile(r"`(?P<path>[\w.-]+(?:/[\w.-]+)*\.[A-Za-z0-9]+):(?P<first>\d+)(?:-(?P<last>\d+))?`")
+# A hand-written citation: `jjcad/ui/app.py:56`, `app.py:42-53` (a bare name, matched to any changed
+# file of that name; two changed files sharing it are reported as ambiguous) or
+# `.github/workflows/tests.yml:15-24`; the line numbers were read at a commit and must be looked at
+# again when the file changes (docs/kb/UPDATE.md, step 5). The forms session 8f fixed by hand (D8,
+# decision 94) are read too: several spans in one citation (`path:12-20, 31-40`, `path:12, 40`), a span
+# after a backticked path (`path`:a-b) and "lines a-b" or "line a" after the path in the same sentence,
+# and a KB line naming a changed test file with "N tests" or "N passed" (a count to check again).
+_PATH = r"(?P<path>[\w.-]+(?:/[\w.-]+)*\.[A-Za-z0-9]+)"
+_SOURCE = r"(?P<path>[\w.-]+(?:/[\w.-]+)*\.(?:py|pyi|yml|yaml|json|toml|md|txt|ps1|cfg|ini|rst))"  # the prose forms: a source file, not `os.replace`
+_SPAN = r"\d+(?:\s*(?:-|to)\s*\d+)?"
+_SPANS = rf"(?P<spans>{_SPAN}(?:(?:,\s*|,?\s+and\s+){_SPAN})*)"
+_REF = re.compile(rf"`{_PATH}:{_SPANS}`")
+_REF_AFTER = re.compile(rf"`{_SOURCE}`:{_SPANS}")
+_REF_PROSE = re.compile(rf"`{_SOURCE}`(?P<between>[^`.\n|]{{0,100}}?)\blines?\s+{_SPANS}")
+_COUNT = re.compile(r"`(?P<path>(?:[\w.-]+/)*test_[\w.-]*\.py)`[^`\n]{0,80}?\b(?P<count>\d+ (?:tests|passed))\b")
+_TEST_DEF = re.compile(r"^\s*(?:async\s+)?def\s+test_\w+", re.MULTILINE)
 
 
 class LineReference(NamedTuple):
     """One ``path:line`` or ``path:first-last`` citation in the hand-written text
     (a NamedTuple, not a dataclass: the test loads this module from its file
-    without a ``sys.modules`` entry, which a dataclass's string annotations need)."""
+    without a ``sys.modules`` entry, which a dataclass's string annotations need);
+    with ``count`` set, a test count ("3 tests", "2 passed") named beside a test file instead of a line."""
 
     kb_line: int
     path: str  # as written: a repo path, or a bare file name
     first: int
     last: int
     kb_file: str = ""
+    count: str = ""
 
 
 def hand_written_text(text: str) -> str:
@@ -917,48 +935,132 @@ def hand_written_text(text: str) -> str:
     return "".join(out)
 
 
+def _spans(text: str) -> list[tuple[int, int]]:
+    """``"12-20, 31-40"``, ``"12, 40"``, ``"1, 2 and 4"`` or ``"40 to 48"`` as (first, last) pairs."""
+    pairs = []
+    for span in re.split(r",\s*|\s+and\s+", text):
+        first, _, last = re.sub(r"\s*(?:-|to)\s*", "-", span.strip()).partition("-")
+        if first:
+            pairs.append((int(first), int(last or first)))
+    return pairs
+
+
 def line_references(text: str, kb_file: str = "") -> list[LineReference]:
-    """Every citation in the hand-written text, in order."""
+    """Every line citation in the hand-written text, in order: the backticked ``path:spans`` form first, then a span
+    after the path (``path``:a-b) and "lines a-b" after the path in the same sentence."""
     refs: list[LineReference] = []
     for kb_line, line in enumerate(hand_written_text(text).splitlines(), 1):
-        for match in _REF.finditer(line):
-            first = int(match["first"])
-            refs.append(LineReference(kb_line, match["path"], first, int(match["last"] or first), kb_file))
+        for pattern in (_REF, _REF_AFTER, _REF_PROSE):
+            for match in pattern.finditer(line):
+                for first, last in _spans(match["spans"]):
+                    refs.append(LineReference(kb_line, match["path"], first, last, kb_file))
     return refs
+
+
+def count_references(text: str, kb_file: str = "") -> list[LineReference]:
+    """Every KB line that names a test file beside a count ("3 tests", "2 passed"), as a reference with ``count`` set
+    and no line: the count is checked again when the file changes."""
+    refs: list[LineReference] = []
+    for kb_line, line in enumerate(hand_written_text(text).splitlines(), 1):
+        for match in _COUNT.finditer(line):
+            refs.append(LineReference(kb_line, match["path"], 0, 0, kb_file, match["count"]))
+    return refs
+
+
+def candidates_for(ref_path: str, changed: list[str]) -> list[str]:
+    """The changed repo paths a citation's path can mean: the path itself, a changed path ending in it (a partial
+    path such as ``api/__init__.py`` for ``jjcad/api/__init__.py``), or any changed file of a bare name."""
+    if ref_path in changed:
+        return [ref_path]
+    if "/" in ref_path:
+        return sorted(c for c in changed if c.endswith("/" + ref_path))
+    return sorted(c for c in changed if Path(c).name == ref_path)
 
 
 def references_into(changed: list[str], kb_paths: list[Path], root: Path = REPO) -> list[LineReference]:
     """The citations of ``kb_paths`` that point into one of the ``changed``
-    repo paths: by the full path, or by a bare file name of the same name."""
+    repo paths (``candidates_for``); the test counts after the line citations of each file."""
     changed = [c.replace("\\", "/") for c in changed]
-    names = {Path(c).name for c in changed}
     found: list[LineReference] = []
     for kb in kb_paths:
         rel = kb.relative_to(root).as_posix() if kb.is_absolute() and kb.is_relative_to(root) else kb.as_posix()
-        for ref in line_references(kb.read_text(encoding="utf-8"), rel):
-            if ref.path in changed or ("/" not in ref.path and ref.path in names):
+        text = kb.read_text(encoding="utf-8")
+        for ref in line_references(text, rel) + count_references(text, rel):
+            if candidates_for(ref.path, changed):
                 found.append(ref)
     return found
 
 
-def refs_report(changed: list[str], kb_paths: list[Path], root: Path = REPO) -> str:
+def rev_lines(rev: str, path: str, root: Path = REPO) -> list[str] | None:
+    """The file's lines at a revision (``git show REV:path``; the left side of a range ``A..B``); None when it did not
+    exist there; a byte that is not UTF-8 is replaced, never an error."""
+    import subprocess
+
+    done = subprocess.run(["git", "show", f"{rev.split('..')[0]}:{path}"], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return done.stdout.splitlines() if done.returncode == 0 else None
+
+
+def _where_now(old: str, lines: list[str], first: int) -> str:
+    """"moved: now line M" when the cited line's text at the revision sits elsewhere today (once), else nothing."""
+    old = old.strip()
+    if not old:
+        return ""
+    hits = [number for number, line in enumerate(lines, 1) if line.strip() == old and number != first]
+    return f"  |  moved: now line {hits[0]}" if len(hits) == 1 else ("  |  moved: that text is at several lines now" if hits else "  |  moved: that text is gone")
+
+
+def refs_report(changed: list[str], kb_paths: list[Path], root: Path = REPO, rev: str | None = None) -> str:
     """The review list: one line per citation into a changed file, with the
     KB line it sits on and what the cited source line reads now (the person
-    re-checking the KB confirms it still says what the text claims)."""
+    re-checking the KB confirms it still says what the text claims); with
+    ``rev``, the line's text at that revision beside it and, when today's
+    line reads differently, where that text sits now, so a hand fix is
+    mechanical. A test count shows today's number of test functions."""
     changed = [c.replace("\\", "/") for c in changed]
-    by_name = {Path(c).name: c for c in changed}
     found = references_into(changed, kb_paths, root)
     lines = [f"{len(changed)} changed file(s); {len(found)} reference(s) into them in the hand-written text:"]
+    old_cache: dict[str, list[str] | None] = {}
     for ref in found:
-        source = root / (ref.path if "/" in ref.path else by_name[ref.path])
+        candidates = candidates_for(ref.path, changed)
+        cited = f"`{ref.path}` {ref.count}" if ref.count else f"`{ref.path}:{_span_text(ref)}`"
+        if len(candidates) > 1:
+            kind = "a partial path" if "/" in ref.path else "a bare name"
+            lines.append(f"  {ref.kb_file}:{ref.kb_line}  {cited}  ->  (ambiguous: {kind} {len(candidates)} changed files share: {', '.join(candidates)})")
+            continue
+        rel = candidates[0]
+        source = root / rel
+        if ref.count:
+            if source.is_file():
+                today = len(_TEST_DEF.findall(source.read_text(encoding="utf-8", errors="replace")))
+                now = f"{today} test function(s) today" + (" (a run's count: run the file again)" if ref.count.endswith("passed") else "")
+            else:
+                now = "(the file is gone)"
+            lines.append(f"  {ref.kb_file}:{ref.kb_line}  `{ref.path}` {ref.count}  ->  {now}")
+            continue
         if not source.is_file():
-            now = "(the file is gone)"
+            now, text = "(the file is gone)", []
         else:
             text = source.read_text(encoding="utf-8", errors="replace").splitlines()
             now = text[ref.first - 1].strip() if ref.first <= len(text) else f"(past the end: the file has {len(text)} lines)"
-        span = f"{ref.first}" if ref.last == ref.first else f"{ref.first}-{ref.last}"
-        lines.append(f"  {ref.kb_file}:{ref.kb_line}  `{ref.path}:{span}`  ->  {now}")
+        was = ""
+        if rev:
+            if rel not in old_cache:
+                old_cache[rel] = rev_lines(rev, rel, root)
+            old = old_cache[rel]
+            if old is None:
+                was = f"  |  at {rev}: (no such file)"
+            elif ref.first <= len(old):
+                was = f"  |  at {rev}: {old[ref.first - 1].strip()}"
+                if old[ref.first - 1].strip() != now:
+                    was += _where_now(old[ref.first - 1], text, ref.first)
+            else:
+                was = f"  |  at {rev}: beyond its {len(old)} lines then"  # not "(past the end", which the docs-only gate reads as today's failure
+        lines.append(f"  {ref.kb_file}:{ref.kb_line}  `{ref.path}:{_span_text(ref)}`  ->  {now}{was}")
     return "\n".join(lines)
+
+
+def _span_text(ref: LineReference) -> str:
+    return f"{ref.first}" if ref.last == ref.first else f"{ref.first}-{ref.last}"
 
 
 def changed_files(revision: str) -> list[str]:
@@ -993,7 +1095,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{dist} {version}")
         return 0
     if "--refs" in argv:
-        print(refs_report(changed_files(argv[argv.index("--refs") + 1]), kb_files(), REPO))
+        rev = argv[argv.index("--refs") + 1]
+        print(refs_report(changed_files(rev), kb_files(), REPO, rev=rev))
         return 0
     ctx = Context()
     if "--print" in argv:

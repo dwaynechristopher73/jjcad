@@ -417,3 +417,7 @@ Next step: Phase 2 chunks 1 to 5 are complete and merged to `main`, and chunk 6 
 - Runs 209 to 228: moved verbatim to [between-chunks-4-and-5.md](docs/status/between-chunks-4-and-5.md) on 2026-10-29 (decision 96).
 - Chunk 5 sessions 1 to 8b (2026-10-24 to 2026-10-27): runs 229 to 324 and those sessions' traced local runs, each with its commit, attempt, result and count, are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "The runs of chunk 5 sessions 1 to 8b".
 - Chunk 5 session 8c to the merge session's setup (2026-10-27 to 2026-10-28): runs 325 to 352 and the traced local runs are in [the chunk 5 build archive](docs/status/phase-2-chunk-5.md), "Moved at the merge (2026-10-28): the runs of chunk 5 from session 8c to the merge session".
+
+## Moved at harness session C5 (2026-10-30, item T5): the `p2c4` known issue, closed by item T3 (the dock title read by name, decision 69)
+
+- **`tools/handson/p2c4.py` reads a dialog's name where the Command panel's header used to be** (chunk 5 session 8b, 2026-10-27, open point (hhhhhh); decision 69 of 2026-10-27): decision 62 folded the panel's header (the dialog's name and its X) into the dock's title bar, about 22 px higher, and `tools/handson/p2c4.py:1926` OCRs the panel's top for the name. Fixed with chunk 6's first session (item T3, every hands-on script finding controls by name), before the Phase 2 close-out re-runs every chunk's script; no change in chunk 5.

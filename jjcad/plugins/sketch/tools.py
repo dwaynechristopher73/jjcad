@@ -347,7 +347,11 @@ class SketchTool:
         return best[1] if best is not None else None
 
     def let_go(self) -> bool:
-        """A release ends a grip's drag: True when one was held (the tool's own release then does nothing else)."""
+        """A release lets a held grip go: True when one was held. The caller reads its click first (``press_pos``
+        set and ``dragging`` False: the press never moved past the 3 px click slop, ``CLICK_SLOP``), since this
+        clears both; Move/Copy, Offset and Scale then treat that click as a pick (decisions 71 and 83, KB B20) and
+        Fillet does nothing with it (decision 82). Past the slop the drag's moves have already changed the
+        preview, and the release only clears the grip and the press."""
         held, self.grabbed = self.grabbed is not None, None
         if held:
             self.press_pos = None

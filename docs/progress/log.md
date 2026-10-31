@@ -158,3 +158,23 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-30 16:39 gate full: passed, 1804 passed in 462.99 s, 8.2 min (run 20261030-163948287397-536)
 - 2026-10-30 16:52 gate quick: passed, 84 passed in 32.85 s, 0.7 min (run 20261030-165256027956-25544)
 - 2026-10-30 17:02 gate full: passed, 1805 passed in 463.59 s, 8.3 min (run 20261030-170208692987-15728)
+- 2026-10-30 17:18 gate full: passed, 1805 passed in 470.72 s, 8.4 min (run 20261030-171855520437-37248)
+- 2026-10-30 19:14 gate quick: passed, 10 passed in 7.09 s, 0.2 min (run 20261030-191433078415-35016)
+- 2026-10-30 19:25 gate quick: passed, 10 passed in 7.01 s, 0.2 min (run 20261030-192513880842-35016)
+- 2026-10-30 19:32 gate quick: passed, 40 passed in 29.2 s, 0.7 min (run 20261030-193207887591-19504)
+- 2026-10-30 19:40 gate full: passed, 1806 passed in 460.55 s, 8.2 min (run 20261030-194043851031-6832)
+- 2026-10-30 19:42 gate quick: passed, 10 passed in 7.39 s, 0.2 min (run 20261030-194233325230-5204)
+- 2026-10-30 19:43 gate quick: passed, 10 passed in 6.93 s, 0.2 min (run 20261030-194301181912-38228)
+- 2026-10-30 19:43 gate quick: passed, 10 passed in 6.94 s, 0.2 min (run 20261030-194334371976-43596)
+- 2026-10-30 19:44 gate quick: passed, 10 passed in 6.92 s, 0.2 min (run 20261030-194401464058-36292)
+- 2026-10-30 19:44 gate quick: passed, 10 passed in 6.91 s, 0.2 min (run 20261030-194440066067-11120)
+- 2026-10-30 19:45 gate quick: passed, 40 passed in 29.3 s, 0.7 min (run 20261030-194531163825-12140)
+- 2026-10-30 19:50 gate quick: failed, 68 passed in 35.22 s, a check failed, 0.8 min (run 20261030-195032327286-39400)
+- 2026-10-30 19:51 gate quick: passed, 68 passed in 35.44 s, 0.8 min (run 20261030-195126964600-10252)
+- 2026-10-30 20:00 gate full: passed, 1808 passed in 460.73 s, 8.2 min (run 20261030-200017094705-35904)
+- 2026-10-30 20:05 gate quick: passed, 77 passed in 45.0 s, 0.9 min (run 20261030-200511341216-36152)
+- 2026-10-30 20:13 gate full: passed, 1810 passed in 463.81 s, 8.3 min (run 20261030-201349076698-41664)
+- 2026-10-30 20:14 pass T3D: 31c41b2, 751cd5a, 5ab2540, 2ba25c6; full 1810 passed in 463.81 s at db73e28; reviewer: Session C4: round 1 FINDINGS (0 blocker, 2 major, 3 minor) fixed in 5ab2540; round 2 PASS with two minors: the Runs pointer fixed in 1e52a45, the probe status_message test added in 2ba25c6 (test only, no round, decision 138). Session C5: the 223 readings of p2c1 to p2c4 written by four read-only subagents, a tenth of each chunk spot-checked at full size, REVIEW.md and the four contact sheets rewritten, 15 views flagged for Dwayne's batch, nothing promoted; full gates 1806 (2ba25c6's tree before the reorder), 1808 (0e890eb) and the fixed tree, no trace. The pushes of 3cd18eb and 2ba25c6 wait for the Actions block (runs 41144526782 and 423) to be lifted.
+- 2026-10-30 20:14 start T4: started in session C5
+- 2026-10-30 20:14 pass T4: 0e890eb, db73e28; full 1810 passed in 463.81 s at db73e28; reviewer: Round 1 FINDINGS (0 blocker, 4 major, 5 minor): the four majors fixed in db73e28 (the capture refuses a covered or minimized window and takes one process's windows together; the template's folder and dump path; desktop_lock.py hold and release); the five minors decided fixed in the same commit (the window rule's test, the dump copied before the grab and a non-JSON dump refused, DWM bounds and an all-monitor grab, ImportError and OSError as sentences, the item pass's values in the template). No second round (no blocker, decision 138). Full gate on the fixed tree green. The pushes wait for the Actions block (runs 41144526782 and 423) to be lifted.
+- 2026-10-30 20:14 start T5: started in session C5
