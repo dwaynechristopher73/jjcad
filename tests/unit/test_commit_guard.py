@@ -37,6 +37,14 @@ def test_the_ui_job_words_are_refused_outside_the_subject(tmp_path):
     assert commit_guard.decide("git commit -q -F fix.txt", tmp_path) is None
     assert "'hand-off'" in commit_guard.decide('git commit -m "P2: step 0: the row filled" -m "session C6 hand-off row"', tmp_path)
     assert commit_guard.decide('git commit -m "P2: step 0: C6 hand-off row filled"', tmp_path) is None  # the subject says it: the run keeps the ui job, decision 153
+    # a subject with either word already runs the ui job, so a body with the other kind costs nothing more
+    (tmp_path / "cross.txt").write_text("P2: chunk 6 session M1 hand-off: M-A to M-C\n\nThe fix for run 448 is in.\n", encoding="utf-8")
+    assert commit_guard.decide("git commit -q -F cross.txt", tmp_path) is None
+    # a PowerShell here-string: its opener and closer are not the subject
+    here = "git commit -m @'\nP2: chunk 6 session M1 hand-off: M-A to M-C\n\nThe hand-off table is filled.\n'@"
+    assert commit_guard.decide(here, tmp_path) is None
+    assert commit_guard.decide("git commit -m @'\nP2: fix run 448: the gate\n\nThe fix for run 448.\n'@", tmp_path) is None
+    assert "'hand-off'" in commit_guard.decide("git commit -m @'\nP2: chunk 6 M-C: the template\n\nThe last hand-off note.\n'@", tmp_path)
 
 
 def test_a_message_file_named_by_a_shell_variable_is_refused_and_a_command_with_no_commit_goes(tmp_path):

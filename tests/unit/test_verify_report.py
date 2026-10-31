@@ -141,6 +141,7 @@ def test_the_invariants_guard_fails_a_changed_block_section_or_removed_hook_unle
     assert [r.claim for r in failed(rows)] == GUARD_CLAIMS and all("names decision 170, which no decisions file before that commit records" in r.detail for r in failed(rows)), verify_report.table(rows)
     # the decision is read before the commit, so a commit recording "170." itself gains nothing; and a line without a number is no line
     self_recorded = guarded(CHANGED, message="P2: invariant 6 reworded\n\nInvariants: decision 170\n")
+    self_recorded.table[("git", "ls-tree", "--name-only", ITEM, "docs/status/")] = f"{DECISIONS_PATH}\n"
     self_recorded.table[("git", "show", f"{ITEM}:{DECISIONS_PATH}")] = DECISIONS_AT_ITEM + "170. Invariant 6 reworded.\n"
     assert [r.claim for r in failed(verify_report.verify(GOOD, runner=self_recorded))] == GUARD_CLAIMS
     digitless = verify_report.verify(GOOD, runner=guarded(CHANGED, message="P2: invariant 6 reworded\n\nInvariants: decision ,\n"))

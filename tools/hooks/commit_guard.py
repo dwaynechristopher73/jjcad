@@ -82,13 +82,12 @@ def decide(command: str, cwd: Path) -> str | None:
         markers = placeholders_in(text)
         if markers:
             return f"The commit message ({where}) still holds a placeholder ({', '.join(markers)}): fill it in, then commit."
-        subject, _nl, body = text.lstrip().partition("\n")
-
-        def kinds(part: str) -> set[str]:
-            return {"hand-off" if m.group(0).lower().startswith("hand") else "fix run" for m in UI_JOB_WORDS.finditer(part)}
-
-        words = sorted(kinds(body) - kinds(subject))
-        if words:
+        lines = text.strip().splitlines()
+        if lines and lines[0].strip() in ("@", "@'", '@"'):  # a PowerShell here-string: its opener and closer are not the message
+            lines = [line for line in lines[1:] if line.strip() not in ("@", "'@", '"@')]
+        subject, body = (lines[0] if lines else ""), "\n".join(lines[1:])
+        words = sorted({"hand-off" if m.group(0).lower().startswith("hand") else "fix run" for m in UI_JOB_WORDS.finditer(body)})
+        if words and not UI_JOB_WORDS.search(subject):
             return f"The commit message ({where}) names {', '.join(repr(w) for w in words)} in its body, which runs the hosted ui job (decision 153 reads the whole message): a closing commit or a run's fix says so in its subject, any other message rewords it."
     return None
 
