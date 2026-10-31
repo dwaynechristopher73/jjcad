@@ -351,7 +351,13 @@ All Qt work and all solving run on the main thread. The exceptions:
 | numpy | numpy==2.5.4 | extra `dev` |
 | Pillow | Pillow==12.3.0 | extra `dev` |
 | hypothesis | hypothesis==6.170.14 | extra `dev` |
-| mutmut | mutmut==3.8.1 | extra `dev` |
+| mutmut | mutmut==2.5.1 | extra `dev` |
+| glob2 | glob2==0.7 | extra `dev` |
+| junit-xml | junit-xml==1.9 | extra `dev` |
+| parso | parso==0.8.7 | extra `dev` |
+| pony | pony==0.7.20 | extra `dev` |
+| toml | toml==0.10.2 | extra `dev` |
+| six | six==1.17.0 | extra `dev` |
 | pyautogui | pyautogui==0.9.54 | extra `handson` |
 | numpy | numpy==2.5.4 | extra `handson` |
 | Pillow | Pillow==12.3.0 | extra `handson` |
