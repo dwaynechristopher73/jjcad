@@ -36,9 +36,13 @@ OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt
 # 11.24 ms on Dwayne's PC, about 4.5 times less), so the probe's completeness failed there.
 # The PC tier keeps the ROADMAP's 50 ms; the runner gets 250 ms; the probe is given its tier's
 # limit as its budget, so a slow runner still completes it and the timing check judges it.
+# Run 464 (41251457052): the runner drew a machine about 2.2 times slower over every case it
+# recorded (1,488.9 ms against run 463's 667.8 for the same 80), and case 174's probe, 72 to
+# 118 ms on runs 461 to 463 and 33 ms on this PC, ran into its 250 ms budget; the runner's
+# probe tier is 500 ms, ten times the PC's (S117). The solve keeps 250 ms (9.64 ms there).
 RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
 MAX_SOLVE_S = 0.250 if RUNNER else 0.050  # ROADMAP: a fully constrained sketch solves in under 50 ms (on a PC)
-MAX_PROBE_S = 0.250 if RUNNER else 0.050  # the constrained-flag probe on these small sketches
+MAX_PROBE_S = 0.500 if RUNNER else 0.050  # the constrained-flag probe on these small sketches
 TOL = 1e-9  # mm, the plan's coordinate tolerance
 
 

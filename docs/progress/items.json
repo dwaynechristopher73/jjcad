@@ -653,13 +653,27 @@
    "chunk": "phase-2-chunk-6",
    "title": "Imported geometry diagnosed per connected piece (decision 104)",
    "spec": "docs/specs/phase-2-chunk-6.md#x1",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M3"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-10-31"
+   "commits": [
+    "2b10e74",
+    "4b1b733"
+   ],
+   "started": "2026-10-31",
+   "gate": {
+    "tree": "19fcdbaed7d7558efd9e4a5587d28a1964fbb6c6",
+    "full": {
+     "count": 1898,
+     "seconds": 491.69,
+     "head": "4b1b733",
+     "date": "2026-10-31T19:20:03"
+    }
+   },
+   "reviewer": "FINDINGS: 0 blocker, 2 major, 6 notes. Major 1 (the probes' budget counted earlier pieces' solves) fixed in 4b1b733; major 2 (the offset test could not see the link map) a new test in 4b1b733, seen failing with the map emptied; notes decided in S116",
+   "passed": "2026-10-31"
   },
   {
    "id": "X2",

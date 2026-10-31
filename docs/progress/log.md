@@ -256,3 +256,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 17:48 gate quick: passed, 13 passed in 8.04 s, 0.2 min (run 20261031-174853549193-3792)
 - 2026-10-31 17:59 gate full for quick: passed, 1876 passed in 503.28 s, 9.0 min (run 20261031-175907633402-13760)
 - 2026-10-31 17:59 start X1: started in session M3
+- 2026-10-31 18:33 gate quick: failed, 1412 passed in 430.67 s, a check failed, 7.3 min (run 20261031-183344579226-2592)
+- 2026-10-31 18:41 gate quick: passed, 1412 passed in 430.8 s, 7.3 min (run 20261031-184125490667-42612)
+- 2026-10-31 18:50 gate full: passed, 1896 passed in 490.59 s, 8.7 min (run 20261031-185038936583-6808)
+- 2026-10-31 19:10 gate quick: passed, 1414 passed in 431.95 s, 7.4 min (run 20261031-191058535062-43212)
+- 2026-10-31 19:20 gate full: passed, 1898 passed in 491.69 s, 8.7 min (run 20261031-192003059442-33724)
+- 2026-10-31 19:22 pass X1: 2b10e74, 4b1b733; full 1898 passed in 491.69 s at 4b1b733; reviewer: FINDINGS: 0 blocker, 2 major, 6 notes. Major 1 (the probes' budget counted earlier pieces' solves) fixed in 4b1b733; major 2 (the offset test could not see the link map) a new test in 4b1b733, seen failing with the map emptied; notes decided in S116
