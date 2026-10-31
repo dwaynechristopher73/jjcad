@@ -9,7 +9,14 @@ starts) runs inside its parent's lock instead of waiting on it: the holder names
 ``JJCAD_DESKTOP_LOCK_HOLDER``, which its children inherit, and a child whose named holder is alive and is the one
 the JSON file records takes no lock of its own. On a platform other than Windows the lock does nothing.
 
-    python tools/desktop_lock.py        who holds the desktop now
+    python tools/desktop_lock.py                      who holds the desktop now
+    python tools/desktop_lock.py hold "explore pass"  hold the desktop from a shell, in the background, until released
+    python tools/desktop_lock.py release              release a held desktop (the holder exits)
+
+``hold`` is for an explore pass, which runs from a shell and not from one process (chunk 6 item T4): the holder takes
+the lock, prints its pid and waits; ``release`` writes a release file beside the lock's record and the holder lets go
+and exits (so does ending the holder's process). The hold uses the same mutex, so ``gate.py full`` and the hands-on
+scripts wait for the pass as they wait for each other.
 """
 
 from __future__ import annotations
@@ -174,8 +181,53 @@ class DesktopLock:
         self.release()
 
 
-def main() -> int:
-    info = read_info(default_info_path())
+def info_path() -> Path:
+    return Path(os.environ[INFO_ENV]) if os.environ.get(INFO_ENV) else default_info_path()
+
+
+def release_path(info: Path) -> Path:
+    """The file ``release`` writes beside the lock's record for ``hold`` to see."""
+    return info.with_suffix(".release")
+
+
+def hold(purpose: str, poll: float = 0.2, out=None) -> int:
+    """Take the desktop and keep it until the release file appears (``release``) or this process ends."""
+    out = out or sys.stdout
+    lock = DesktopLock(purpose)
+    release = release_path(lock.info)
+    release.unlink(missing_ok=True)
+    lock.acquire()
+    print(f"The desktop is held by pid {os.getpid()} ({purpose}); release it with: python tools/desktop_lock.py release", file=out, flush=True)
+    try:
+        while not release.exists():
+            time.sleep(poll)
+        release.unlink(missing_ok=True)
+    finally:
+        lock.release()
+    print("The desktop is released.", file=out, flush=True)
+    return 0
+
+
+def release(out=None) -> int:
+    """Ask a live ``hold`` to let go; nothing to do when no live holder is recorded."""
+    out = out or sys.stdout
+    info = info_path()
+    record = read_info(info)
+    if not (record and pid_alive(int(record.get("pid", 0)))):
+        print("Nothing holds the desktop (no live holder recorded).", file=out)
+        return 0
+    release_path(info).write_text(str(record["pid"]), encoding="utf-8")
+    print(f"Release asked of {describe(record)}.", file=out)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args and args[0] == "hold":
+        return hold(" ".join(args[1:]) or "a hold from the shell")
+    if args and args[0] == "release":
+        return release()
+    info = read_info(info_path())
     if info and pid_alive(int(info.get("pid", 0))):
         print(f"The desktop is held by {describe(info)}.")
     else:

@@ -2,9 +2,11 @@
 
 The chunk 5 explore pass's prompt (`docs/research/test-automation-plan.md`, section 7, decision 55) as a template. The
 review chat fills the bracketed blanks, pastes the prompt into a fresh Claude Code session with computer use on, and
-checks every finding against Autodesk's sources before anything is built. The item routine (`.claude/skills/item-done/SKILL.md`,
-step 5) runs a pass of about 10 minutes for a UI item, inside the desktop lock; a chunk gets a pass with a cap of 50
-screenshots and a phase close-out one of 150 (test-harness-plan.md, D4).
+checks every finding against Autodesk's sources before anything is built. A chunk gets a pass with a cap of 50
+screenshots and a phase close-out one of 150 (test-harness-plan.md, D4). The item routine (`.claude/skills/item-done/SKILL.md`,
+step 5) runs a pass of about 10 minutes for a UI item with the same prompt and `[CAP]` 15, `[MINUTES]` 10, the item's
+tools alone in SCOPE, and WHERE YOU RUN step 2 read as "the item's commits are pushed; their runs may still be going"
+(the builder's own run is usually in progress then); every other step holds.
 
 The blanks: `[CHUNK]` (p2c6), `[BRANCH]` (phase-2-chunk-6), `[HEAD SHA]`, `[RUN NUMBER]` and `[RUN ID]` (the green
 run on that sha, read from `gh run list`), `[CAP]` (50 for a chunk, 150 for a phase close-out), `[MINUTES]` (45 for a
@@ -37,7 +39,7 @@ WHERE YOU RUN (stop if any check fails)
 2. Run gh run list --branch [BRANCH] -L 3. The newest run must be completed and successful on the HEAD sha: run [RUN NUMBER] ([RUN ID]). Read its number and id from the output, never count them. A run still in progress means another session is working: STOP.
 3. Confirm the computer-use tools are available to you. If not, STOP and tell Dwayne to turn on Settings > This computer > System > Enable computer use in the Claude desktop app.
 4. The approval prompt for the app names it "Python 3.12 (64-bit)": approve only that, with Allow for this session; approve nothing else.
-5. Take the desktop lock before the app starts (python tools/handson_check.py takes it for a check; the pass takes it the same way, tools/desktop_lock.py) and release it at the end; a lock held by a test run means wait, not STOP.
+5. Hold the desktop lock before the app starts, from a background shell command that keeps running: python tools/desktop_lock.py hold "explore pass" (it prints its pid once it holds the desktop; a lock held by a test run makes it wait, not STOP). At the end, python tools/desktop_lock.py release ends it. A gate run or a hands-on check started meanwhile waits for the pass.
 6. Ask Dwayne to confirm: monitors on Extend, sleep and screen lock off, hands off the mouse and keyboard until you report. Wait for his "go".
 
 READ FIRST (only these, to keep the session small)
@@ -57,12 +59,12 @@ WHAT TO TRY (edge cases the script does not cover)
 - Save, close and reopen after the edits, saving only into handson_out\[CHUNK]\explore\files\.
 
 HOW TO WORK EFFICIENTLY (token budget)
-- Start the app from your shell in the background with the state dump on: $env:JJCAD_STATE_DUMP = "handson_out\[CHUNK]\explore\state.json"; .venv\Scripts\python.exe -m jjcad --sample. Maximize it on the main monitor. Do not click terminals or File Explorer.
+- Create the pass's folder, then start the app from your shell in the background with the state dump in it: New-Item -ItemType Directory -Force handson_out\[CHUNK]\explore; then $env:JJCAD_STATE_DUMP = "handson_out\[CHUNK]\explore\state.json"; .venv\Scripts\python.exe -m jjcad --sample (one command; the variable lives in that shell only, and the helper below reads the same file by default). Maximize it on the main monitor and keep it in front. Do not click terminals or File Explorer.
 - Hard cap: [CAP] computer-use screenshots and [MINUTES] minutes. Keep a running count at the top of FINDINGS.md. At the cap, stop and report. The tools come in their priority order with their shares; a tool past its share waits for what is left at the end.
 - Reach tools with the S-key command search and shortcuts, not by hunting through menus. Take a screenshot only where you must see a result; skip it when the next action does not depend on it.
 - Zoom so the geometry fills the view before judging a result.
 - Type values and expressions through the clipboard: Set-Clipboard "<the text>" from your shell, then Ctrl+V into the field.
-- Save each evidence image from your shell with the helper: python tools/explore/evidence.py NN-short-name --chunk [CHUNK] (NN is the finding's number). It captures the JJ CAD window only, copies the state dump beside it and prints the two paths and one summary line (mode, tool, entity count, the degrees-of-freedom label). Read numbers from that line and from the copied dump, never from the image, and do not open saved images again.
+- Save each evidence image from your shell with the helper: python tools/explore/evidence.py NN-short-name --chunk [CHUNK] (NN is the finding's number). It captures the JJ CAD window only (the app must be in front and not minimized, else it refuses and nothing is saved; a crash box is captured with the window), copies the state dump from handson_out\[CHUNK]\explore\state.json beside it and prints the two paths and one summary line (mode, tool, entity count, the degrees-of-freedom label). Read numbers from that line and from the copied dump, never from the image, and do not open saved images again.
 - Where the app shows numbers (dimensions, the constraint list, a status or log line), the state dump has them: read them there.
 
 STOP RULES

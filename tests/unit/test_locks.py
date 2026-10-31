@@ -99,6 +99,30 @@ def test_a_holder_that_dies_leaves_no_stale_lock_and_its_record_is_ignored(lock_
     assert "STATE acquired" in proc.stdout and seconds(proc.stdout, "STATE") < 1.0, proc.stdout + proc.stderr
 
 
+def test_a_shell_holds_the_desktop_with_hold_until_release(lock_args):
+    """An explore pass runs from a shell, not one process (chunk 6 item T4): ``desktop_lock.py hold`` takes the lock
+    in a background process and prints its pid, a second holder waits meanwhile, and ``release`` makes it let go and
+    exit, after which the lock is free at once."""
+    env = held_env(lock_args)
+    holder = subprocess.Popen([sys.executable, str(TOOLS / "desktop_lock.py"), "hold", "explore", "pass"], stdout=subprocess.PIPE, text=True, env=env)
+    try:
+        first = holder.stdout.readline()
+        held = re.fullmatch(r"The desktop is held by pid (\d+) \(explore pass\); release it with: python tools/desktop_lock.py release\n", first)
+        assert held, first  # the pid is the interpreter's own (the venv's python.exe is a launcher, so not holder.pid)
+        waiting = another_process(lock_args, timeout=1.0)
+        assert waiting.returncode == 3 and f"pid {held.group(1)} (explore pass, since" in waiting.stderr, waiting.stdout + waiting.stderr
+        released = subprocess.run([sys.executable, str(TOOLS / "desktop_lock.py"), "release"], capture_output=True, text=True, env=env, timeout=30)
+        assert f"Release asked of pid {held.group(1)} (explore pass" in released.stdout, released.stdout + released.stderr
+        assert holder.wait(timeout=5) == 0
+        assert "The desktop is released." in holder.stdout.read()
+    finally:
+        if holder.poll() is None:
+            holder.kill()
+    proc = another_process(lock_args, timeout=2.0)
+    assert "STATE acquired" in proc.stdout and seconds(proc.stdout, "STATE") < 1.0, proc.stdout + proc.stderr
+    assert "Nothing holds the desktop" in subprocess.run([sys.executable, str(TOOLS / "desktop_lock.py"), "release"], capture_output=True, text=True, env=env, timeout=30).stdout
+
+
 def held_env(lock_args, **extra) -> dict:
     """A child's environment pointed at this test's lock, waiting at most a second."""
     env = {k: v for k, v in os.environ.items() if k != HOLDER_ENV}

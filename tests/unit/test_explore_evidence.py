@@ -59,10 +59,48 @@ def test_the_summary_line_is_built_from_the_saved_dump(tmp_path, monkeypatch, ca
         str(folder / "03-fillet-undo.state.json"),
         "sketch: Sketch1, sketch.line, 3 entities, Sketch1: 7 degrees of freedom",
     ]
-    # the refusals go through main as exit code 2 with the sentence on stderr, and nothing is captured
+    # the refusals go through main as exit code 2 with the sentence on stderr, and nothing is captured or left behind
     assert evidence.main(["fillet-undo", "--state", str(state_path)], grab=grab) == 2
     assert evidence.main(["04-no-dump", "--state", str(tmp_path / "missing.json")], grab=grab) == 2
     monkeypatch.delenv("JJCAD_STATE_DUMP", raising=False)
-    assert evidence.main(["05-no-dump-named"], grab=grab) == 2
+    assert evidence.main(["05-default-dump", "--chunk", "p2c7"], grab=grab) == 2  # the template's default path, not written yet
+    (tmp_path / "bad.json").write_text("{not json", encoding="utf-8")
+    assert evidence.main(["06-bad-dump", "--state", str(tmp_path / "bad.json")], grab=grab) == 2
+
+    def refusing(dest: Path, pid: int | None) -> tuple[int, str]:
+        raise evidence.Refused("The window in front belongs to process 1, not to JJ CAD (process 2)")
+
+    assert evidence.main(["07-covered", "--state", str(state_path)], grab=refusing) == 2
     err = capsys.readouterr().err
-    assert "NN-short-name" in err and "No state dump at" in err and "No state dump named" in err and len(grabbed) == 1
+    assert "NN-short-name" in err and "No state dump at" in err and "could not be read as JSON" in err and "in front" in err
+    assert str(evidence.OUT_ROOT / "p2c7" / "explore" / "state.json") in err
+    assert len(grabbed) == 1 and sorted(p.name for p in folder.iterdir()) == ["03-fillet-undo.png", "03-fillet-undo.state.json"]
+
+
+def window(pid: int, title: str = "Untitled - JJ CAD 0.0.1", rect=(100, 50, 1200, 700), minimized: bool = False) -> evidence.Window:
+    return evidence.Window(hwnd=pid * 10, pid=pid, title=title, rect=rect, minimized=minimized)
+
+
+def test_the_app_to_capture_is_one_process_in_front_and_not_minimized():
+    """The input guard's rule for the capture (the SPEC's named risk: another program's window saved as evidence):
+    no window, two apps without --pid, a minimized window or another process in front are refused; one process's
+    windows (the main window and a crash box) are captured together as the union of their frames."""
+    main, box = window(7), window(7, "JJ CAD crashed", rect=(500, 300, 400, 200))
+    assert evidence.choose([main], None, 7) == (7, "Untitled - JJ CAD 0.0.1", (100, 50, 1200, 700))
+    assert evidence.choose([main, box], None, 7) == (7, "Untitled - JJ CAD 0.0.1 + JJ CAD crashed", (100, 50, 1200, 700))
+    assert evidence.choose([main, window(7, "JJ CAD crashed", rect=(1200, 600, 400, 300))], None, 7)[2] == (100, 50, 1500, 850)
+    assert evidence.choose([main, window(9)], 9, 9)[0] == 9
+    for windows, pid, front, words in (
+        ([], None, 7, "No JJ CAD window is open"),
+        ([main], 9, 9, "for process 9"),
+        ([main, window(9)], None, 7, "2 JJ CAD apps are open"),
+        ([window(7, minimized=True)], None, 7, "is minimized"),
+        ([main], None, 4242, "belongs to process 4242, not to JJ CAD (process 7)"),
+    ):
+        with pytest.raises(evidence.Refused) as caught:
+            evidence.choose(windows, pid, front)
+        assert words in caught.value.sentence
+    assert evidence.clip((-20, -10, 1400, 800), (0, 0, 1366, 768)) == (0, 0, 1366, 768)
+    assert evidence.clip((1366, 0, 1920, 1080), (0, 0, 3286, 1080)) == (1366, 0, 1920, 1080)
+    with pytest.raises(evidence.Refused):
+        evidence.clip((-32000, -32000, 160, 28), (0, 0, 1366, 768))

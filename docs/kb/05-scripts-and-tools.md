@@ -12,9 +12,9 @@ Every script below exists in the repo at `phase-2-chunk-5 @ d57fd1d` (2026-10-28
 <!-- kb:generated start:scripts -->
 | Script | Lines | What it is (first docstring line) |
 |---|---|---|
-| `tools/desktop_lock.py` | 187 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
+| `tools/desktop_lock.py` | 239 | The desktop lock: one holder at a time for anything that shows windows on the desktop (chunk 6 item B5). |
 | `tools/explore/__init__.py` | 1 | The explore-pass kit (Phase 2 chunk 6 item T4): the evidence helper the pass runs from its shell. |
-| `tools/explore/evidence.py` | 153 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
+| `tools/explore/evidence.py` | 248 | Evidence for an explore pass (Phase 2 chunk 6 item T4): one screenshot of the JJ CAD window and the state dump beside it, named by the finding. |
 | `tools/gate.py` | 489 | The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1). |
 | `tools/gate_map.py` | 216 | Which tests a change can reach, for ``tools/gate.py quick`` (chunk 6 item B1, the file-to-test map). |
 | `tools/golden.py` | 420 | The golden images (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): the comparison, the machine profile and the commands that review, promote and discard candidates. |
