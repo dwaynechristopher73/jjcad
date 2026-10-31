@@ -13,19 +13,20 @@ Each independent connected piece is solved and diagnosed on its own backend
 dimension are one piece (an offset distance joins its link's curves; the
 sketch origin and axes join nothing, each backend makes its own fixed copy).
 The pieces share no equation, so the dof is their sum and their conflicts and
-redundancies are the whole sketch's (spike ``tools/spikes/sketch_import_pieces.py``:
-191 solver cases and sketches, every outcome the same; a failed solve's dof is
-the one exception, S115), while the diagnosis, which grows about cubically with
-the equations, runs on each piece's few: 500 free slots of four segments solve
-in 0.15 s against 52.7 s on one backend. The constrained probe shares one
-budget across the pieces. One large free piece still costs its own diagnosis
-(47 s at 2,000 segments): the split cannot help it (S115, an open known issue).
+redundancies are the whole sketch's (the spike ``tools/spikes/sketch_import_pieces.py``
+ran its prototype of this split on 191 solver cases and sketches, every outcome
+the same; ``tests/unit/sketch/test_pieces.py`` holds this code to one backend's
+reports; a failed solve's dof is the one exception, S115), while the diagnosis,
+which grows about cubically with the equations, runs on each piece's few: 500
+free slots of four segments solve in 0.15 s against 52.7 s on one backend. The
+probes share one 50 ms budget, spent by the probes' own time. One large free
+piece still costs its own diagnosis (47 s at 2,000 segments): the split cannot
+help it (S115, an open known issue).
 """
 
 from __future__ import annotations
 
 import copy
-import time
 from dataclasses import dataclass, field
 from typing import Iterable, NamedTuple
 
@@ -279,10 +280,12 @@ def solve_sketch(sketch: Sketch, write: bool = True, probe: bool = True, previou
             return report
     solved: list[tuple[_Piece, SketchSolverBackend]] = []
     results: list[SolveResult] = []
-    deadline = time.perf_counter() + DEFAULT_PROBE_BUDGET_S  # one probe budget for the whole sketch
     for piece in _split(sketch):
         backend = _load(create_backend(), sketch, *piece)
-        results.append(backend.solve(probe=probe, probe_budget_s=max(0.0, deadline - time.perf_counter())))
+        # one probe budget for the whole sketch, spent by the probes alone: the pieces' loads and solves before
+        # a piece never count against it (X1's review, finding 1: a line after 500 fixed slots went unprobed)
+        spent = sum(r.probe_seconds for r in results)
+        results.append(backend.solve(probe=probe, probe_budget_s=max(0.0, DEFAULT_PROBE_BUDGET_S - spent)))
         solved.append((piece, backend))
     result = _merge(results)
     redundant = list(result.redundant)

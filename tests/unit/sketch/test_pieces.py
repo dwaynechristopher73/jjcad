@@ -183,6 +183,40 @@ def test_every_piece_is_written_back_and_an_offset_link_is_one_piece_with_its_co
     assert sketch.constraints[made.constraint_id].params["distance"] == pytest.approx(6.0, abs=1e-9)
 
 
+def test_an_offset_links_distance_the_solver_sets_is_read_from_its_own_pieces_backend():
+    """X1's review, finding 2: with no offset dimension the link's shared distance is the solver's, and
+    ``after_solve`` reads it from the backend that holds the link, here the second piece's."""
+    sketch = Sketch()
+    first = sketch.add_line((0.0, 0.0), (10.0, 0.0))
+    sketch.add_dimension("distance", [f"{first.id}.start", f"{first.id}.end"], 12.0)
+    source = sketch.add_line((0.0, 80.0), (20.0, 80.0))
+    sketch.add_constraint("fix", [source.id])
+    made = offset_entities(sketch, source.id, 4.0, 1, dimension=False)
+    copy = made.copies[0]
+    sketch.add_dimension("distance", [f"{source.id}.start", f"{copy}.start"], 6.0)  # moves the copy: the solver sets the distance
+    assert pieces(sketch) == [[first.id], [source.id, copy]]
+    report = solve_sketch(sketch)
+    assert report.status == "ok"
+    assert abs(sketch.entities[copy].start[1] - 80.0) == pytest.approx(6.0, abs=1e-9)
+    assert sketch.constraints[made.constraint_id].params["distance"] == pytest.approx(6.0, abs=1e-9)
+
+
+def test_a_piece_after_a_large_import_gets_the_whole_probe_budget():
+    """X1's review, finding 1: the 50 ms the probe has is the probe's own time, never the earlier pieces' solves:
+    a line drawn from the origin after 500 fixed slots is probed and coloured determined."""
+    sketch = Sketch()
+    slots(sketch, 500)
+    line = sketch.add_line((0.0, -50.0), (30.0, -50.0))
+    sketch.add_constraint("coincident", [f"{line.id}.start", "origin"])
+    sketch.add_constraint("horizontal", [line.id])
+    sketch.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 30.0)
+    free = sketch.add_line((30.0, 0.0), (45.0, 10.0))
+    sketch.add_constraint("coincident", [f"{line.id}.end", f"{free.id}.start"])
+    report = solve_sketch(sketch, write=False)
+    assert report.status == "ok" and report.probe_complete
+    assert report.constrained[line.id] and not report.constrained[free.id]
+
+
 @pytest.mark.parametrize("segments, case", sorted(SPIKE_MS), ids=[f"{n}-{c.replace(' ', '_')}" for n, c in sorted(SPIKE_MS)])
 def test_an_imported_sketch_solves_and_diagnoses_within_the_spike_limits(segments, case):
     sketch, determined = imported(segments, case)
@@ -231,4 +265,4 @@ def test_a_free_imported_piece_is_free_everywhere_without_a_probe():
     slots(sketch, 500, fixed=False)
     report = solve_sketch(sketch, write=False)
     assert report.status == "ok" and report.dof == 500 * 10
-    assert report.probe_complete and not any(report.constrained.values())  # the probe ran out of its budget (spike)
+    assert report.probe_complete and not any(report.constrained.values())  # before X1 the probe ran out of its budget here (spike)
