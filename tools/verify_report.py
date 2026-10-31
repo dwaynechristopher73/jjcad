@@ -10,6 +10,8 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
 - a run called green on its line is completed and successful, at the attempt the line names; one called red is not;
 - every ``N passed in X s`` after a run pair on its line is one of that run's log lines, and
   ``N passed (headless A in X s, ui B in Y s)`` matches both jobs' lines and their sum (``tools/run_count.py``);
+- a named run whose ui job was skipped (decision 153) is a push whose commit subject names neither a hand-off nor a
+  red run's fix: such a run is accepted with its headless line as its count, a hand-off's or a fix's is a FAIL;
 - with ``--branch``, the branch is not ahead of ``origin``;
 - no placeholder marker in the report, in the messages of the commits it names or, with ``--base``, of every commit
   in ``base..HEAD``;
@@ -43,6 +45,8 @@ _COUNT = re.compile(r"\b(\d+) passed in ([\d.]+) ?s\b")
 _SPLIT_COUNT = re.compile(r"\b(\d+) passed \(headless (\d+) in ([\d.]+) ?s, ui (\d+) in ([\d.]+) ?s\)")
 _CRASH = re.compile(r"fatal exception|access violation", re.IGNORECASE)
 _KNOWN = re.compile(r"access violation|fatal exception|Redraw fault|known issue", re.IGNORECASE)
+_RUNS_UI = re.compile(r"hand-off|fix (?:for )?run \d", re.IGNORECASE)  # decision 153: the subjects whose run keeps its ui job
+_FIELDS = "number,databaseId,attempt,status,conclusion,headSha,event,displayTitle,jobs"
 
 
 class Row(NamedTuple):
@@ -100,13 +104,14 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
 
     runs: dict[str, dict | None] = {}
     logs: dict[str, str | None] = {}
+    skips: set[str] = set()
     for line in text.splitlines():
         pairs = list(_RUN.finditer(line))
         for index, pair in enumerate(pairs):
             number, run_id = pair.group(1), pair.group(2)
             segment = line[pair.start() : pairs[index + 1].start() if index + 1 < len(pairs) else len(line)]
             if run_id not in runs:
-                raw = ask(["gh", "run", "view", run_id, "--json", "number,databaseId,attempt,status,conclusion,headSha"])
+                raw = ask(["gh", "run", "view", run_id, "--json", _FIELDS])
                 runs[run_id] = json.loads(raw) if raw else None
             info = runs[run_id]
             if info is None:
@@ -119,6 +124,13 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
                 rows.append(Row(f"run {number} green" + (f" at attempt {attempt.group(1)}" if attempt else ""), good, f"{info.get('status')} {info.get('conclusion')}, attempt {info.get('attempt')}"))
             elif re.search(r"\bred\b", segment):
                 rows.append(Row(f"run {number} red", info.get("status") == "completed" and info.get("conclusion") != "success", f"{info.get('status')} {info.get('conclusion')}"))
+            skipped = [j.get("name") for j in info.get("jobs") or [] if j.get("conclusion") == "skipped"]
+            if skipped and run_id not in skips:
+                skips.add(run_id)
+                title = info.get("displayTitle") or ""
+                allowed = skipped == ["ui"] and info.get("event") == "push" and not _RUNS_UI.search(title)
+                why = "decision 153: a push that is not a hand-off or a red run's fix" if allowed else f"decision 153 keeps the ui job on this run ({info.get('event')}: {title})"
+                rows.append(Row(f"run {number} ({run_id}): {', '.join(map(str, skipped))} skipped", allowed, why))
             claims = list(_SPLIT_COUNT.finditer(segment))
             plain = [m for m in _COUNT.finditer(segment) if not any(c.start() <= m.start() < c.end() for c in claims)]
             if claims or plain or run_id not in logs:

@@ -3,8 +3,9 @@ log, their sum and the run's artifacts, so a run line reads "N passed (headless 
 
     python tools/run_count.py <run id>
 
-It reads ``gh run view <id> --log`` and the run's artifacts through ``gh api``. A run of the one-job workflow
-(before B3) has one line, named ``test``; it is counted the same way. ``tools/verify_report.py`` uses ``count_lines``.
+It reads ``gh run view <id> --log``, the run's jobs and its artifacts through ``gh``. A run of the one-job workflow
+(before B3) has one line, named ``test``; it is counted the same way, and so is a push whose ui job was skipped by
+decision 153 (the job named on a line of its own). ``tools/verify_report.py`` uses ``count_lines``.
 """
 
 from __future__ import annotations
@@ -46,6 +47,12 @@ def describe(counts: list[JobCount]) -> str:
     return f"{total} passed (" + ", ".join(f"{c.job} {c.passed} in {c.seconds} s" for c in counts) + ")"
 
 
+def skipped_jobs(jobs: list[dict]) -> list[str]:
+    """The names of the jobs GitHub skipped (``gh run view <id> --json jobs``): the ui job on a push that is not a
+    hand-off or a red run's fix (decision 153)."""
+    return [j.get("name", "?") for j in jobs if j.get("conclusion") == "skipped"]
+
+
 def gh(*args: str) -> str:
     return subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
 
@@ -58,8 +65,11 @@ def main(argv: list[str] | None = None) -> int:
     run_id = argv[0]
     counts = count_lines(gh("run", "view", run_id, "--log"))
     artifacts = [a["name"] for a in json.loads(gh("api", f"repos/{REPOSITORY}/actions/runs/{run_id}/artifacts")).get("artifacts", [])]
+    skipped = skipped_jobs(json.loads(gh("run", "view", run_id, "--json", "jobs")).get("jobs", []))
     for c in counts:
         print(f"{c.job}: {c.line}")
+    for name in skipped:
+        print(f"{name}: skipped (decision 153: not a hand-off commit, a red run's fix or a manual run)")
     if not counts:
         print(f"run {run_id}: no pytest summary line in its log")
         return 1

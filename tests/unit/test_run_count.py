@@ -27,3 +27,12 @@ def test_a_split_runs_count_is_the_sum_of_both_jobs_lines():
     assert run_count.describe(counts) == "1542 passed (headless 1142 in 131.25 s, ui 400 in 760.08 s)"
     one = run_count.count_lines(ONE_JOB_LOG)
     assert run_count.describe(one) == "1536 passed in 1177.64 s"
+
+
+def test_a_push_whose_ui_job_was_skipped_counts_its_headless_line_and_names_the_skip():
+    """Decision 153: a push that is not a hand-off or a red run's fix skips the ui job; its count is the headless line."""
+    headless_only = run_count.count_lines(SPLIT_LOG.split("ui\t", 1)[0])
+    assert run_count.describe(headless_only) == "1142 passed in 131.25 s"
+    jobs = [{"name": "headless", "conclusion": "success"}, {"name": "ui", "conclusion": "skipped"}]
+    assert run_count.skipped_jobs(jobs) == ["ui"]
+    assert run_count.skipped_jobs([{"name": "headless", "conclusion": "success"}, {"name": "ui", "conclusion": "failure"}]) == []

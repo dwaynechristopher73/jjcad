@@ -4,7 +4,7 @@ name: tests
 # (tests/unit, tests/golden, tests/regen; no display, no Mesa) reports in a few minutes, the UI tier (tests/ui)
 # keeps the Mesa setup and the crash capture. A run's count is the sum of the two jobs' "passed in" lines
 # (tools/run_count.py). Push and manual runs only, so a sha gets exactly one run; no concurrency group, so no
-# run is ever cancelled.
+# run is ever cancelled. The ui job runs only where decision 153 says (its if: below).
 on:
   push:
   workflow_dispatch:
@@ -96,7 +96,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The Actions cost (decision 153): the RTX PC's full local gate is the main gate (decision 99), so the hosted ui job
+  # runs only on a hand-off commit, on a red run's fix ("fix run N" or "fix for run N") and by hand; on any other push
+  # it is skipped and the run's count is the headless line alone (tests/unit/test_ci_ui_rule.py evaluates this line).
+  # contains() ignores case and reads the whole message (an expression cannot take the subject alone), so a body
+  # naming a hand-off runs it too: the rule errs towards running.
   ui:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'hand-off') || contains(github.event.head_commit.message, 'fix run ') || contains(github.event.head_commit.message, 'fix for run ')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
