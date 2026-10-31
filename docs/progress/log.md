@@ -229,3 +229,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 11:53 pass M-B: 0ac8188, 4561723, 6561e04, 66db435; full 1861 passed in 490.98 s at 66db435; reviewer: round 1: FINDINGS 1 blocker, 3 major, 8 minor (the base from message bodies; the decision escape; hooks weakened; the body word), fixed in 4561723 with minors 1 to 6 and 8 (S101); round 2 on the fix: FINDINGS 1 blocker, 1 major, 8 minor (the step 0 subject form; the body word again), fixed in 6561e04 with minors 1, 2, 4, 5 and 6 and the commit guard's rule as M2 (S103); round 3 on that fix: FINDINGS 0 blocker, 1 major, 5 minor (the here-string subject), fixed in 66db435 with minors 2 and 3 (S104); no round on the fourth commit (decision 138)
 - 2026-10-31 11:53 method M2 (session M1, 6561e04): the ui-job words as a commit-guard rule. Before: decision 153 and S79 as a rule in prose (keep "hand-off" and "fix run N" out of other commits' messages) while 
 - 2026-10-31 11:53 start M-C: started in session M1
+- 2026-10-31 11:56 gate quick: failed, 49 passed in 24.31 s, a check failed, 0.6 min (run 20261031-115653639767-41580)
+- 2026-10-31 11:58 gate quick: passed, 49 passed in 24.27 s, 0.6 min (run 20261031-115801376206-23464)
+- 2026-10-31 12:07 gate full: passed, 1867 passed in 492.11 s, 8.7 min (run 20261031-120730866414-42304)
+- 2026-10-31 12:10 gate quick: passed, 40 passed in 23.95 s, 0.5 min (run 20261031-121056986805-32564)
+- 2026-10-31 12:12 gate quick: passed, 40 passed in 24.11 s, 0.5 min (run 20261031-121241252334-16188)
+- 2026-10-31 12:22 gate full: passed, 1868 passed in 492.3 s, 8.7 min (run 20261031-122202095295-38848)
+- 2026-10-31 12:22 pass M-C: cdf09c4, 2cc3d00; full 1868 passed in 492.3 s at 2cc3d00; reviewer: round 1: FINDINGS 1 blocker, 2 major, 0 minor with ten notes (the header named the closing commit's parent; decision 140's condition; a missing heading as a quiet none), all fixed or decided in 2cc3d00 (S106); round 2 on the fix: PASS with six notes, 1, 2, 3 and 6 taken in the closing commit's template wording, 4 and 5 answered (S107)

@@ -107,6 +107,27 @@ Session C6 pushed session C5's six commits (runs 425 to 430, decision 149; S77),
 | B11, review round 1 (passed) | `cac7099` | quick: 54 passed in 33.24 s; full: 1848 passed in 482.6 s | 440 (41203092287), attempt 1, green, 1417 passed in 269.84 s, ui skipped |
 | Hand-off | `3eb88f8` | full on its tree (the report) | 441 (41204625027), attempt 1, green, 1830 passed (headless 1417 in 163.92 s, ui 413 in 983.04 s) |
 
+Session C6's hand-off narrative and table stay here until session M2's hand-off moves them to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md), as session M1's hand-off will move in turn (one hand-off section kept live at a time from here on; decision 151's reading cut).
+
+## Chunk 6 method v2 session M1 hand-off (2026-10-31)
+
+Session M1 (Fable 5.1, decision 143) finished B10 under decision 154 (mutmut 2.5.1 on a throwaway copy under `.gate/nightly`), recorded decisions 154 and 155, and built, reviewed and passed M-A (CLAUDE.md at 91 lines with its INVARIANTS block, `.claude/rules/`, decision 151's four cuts), M-B (`verify_report.py`'s invariants guard and M-entry check, `items.py method`; the commit guard keeps the ui-job words in the subject, M2) and M-C (`docs/prompt-template.md`, `tools/make_prompt.py`, the linter's 1,200-word limit, `docs/progress/handoff.md`); M-D and M-E go to session M2 under the generated prompt `docs/research/next-session-prompt.md`. One reviewer round per item plus a round on each blocker's fix (M-B three rounds, M-C two); S95 to S107; M2. No red run; runs 442, 444, 447 and 448 ran the ui job on a body word (S98, S101, S103). No trace written.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0, B10's pins (decision 154) | `092a317` | quick at the full level: 1848 passed in 484.90 s | 442 (41208859846), attempt 1, green, 1830 passed (headless 1417 in 244.7 s, ui 413 in 1022.34 s); ui on a body word (S98) |
+| Step 0, B10's mutation step | `755c6e9` | quick: 46 passed in 69.16 s; full: 1852 passed in 489.24 s | 443 (41209370278), attempt 1, green, 1421 passed in 237.77 s, ui skipped |
+| Step 0, decisions 154 and 155, C6's row, B10 passed | `3ebb3f7` | quick: 13 passed in 8.37 s | 444 (41210211935), attempt 1, green, 1834 passed (headless 1421 in 248.15 s, ui 413 in 1074.87 s); ui on a body word (S98) |
+| M-A | `6bd62b6` | quick: 37 passed in 22.71 s; full: 1855 passed in 490.38 s | 445 (41211102348), attempt 1, green, 1424 passed in 232.28 s, ui skipped |
+| M-A, review round 1 | `660c647` | quick: 37 passed in 22.82 s; full: 1855 passed in 489.85 s | 446 (41212004338), attempt 1, green, 1424 passed in 165.95 s, ui skipped |
+| M-B | `0ac8188` | quick: 139 passed in 29.1 s; full: 1859 passed in 491.36 s | 447 (41213089963), attempt 1, green, 1841 passed (headless 1428 in 257.67 s, ui 413 in 888.41 s); ui on a body word (S101) |
+| M-B, review round 1 | `4561723` | quick: 140 passed in 29.25 s; full: 1860 passed in 490.28 s | 448 (41214312386), attempt 1, green, 1842 passed (headless 1429 in 260.92 s, ui 413 in 1046.46 s); ui on a body word (S103) |
+| M-B, review round 2 (M2) | `6561e04` | quick: 48 passed in 23.17 s; full: 1861 passed in 489.94 s | 449 (41215368433), attempt 1, green, 1430 passed in 210.9 s, ui skipped |
+| M-B, review round 3 (passed) | `66db435` | quick: 48 passed in 22.97 s; full: 1861 passed in 490.98 s | 450 (41216254854), attempt 1, green, 1430 passed in 205.0 s, ui skipped |
+| M-C | `cdf09c4` | quick: 49 passed in 24.27 s; full: 1867 passed in 492.11 s | 451 (41217381593), attempt 1, green, 1436 passed in 189.43 s, ui skipped |
+| M-C, review round 1 (passed at round 2) | `2cc3d00` | quick: 40 passed in 24.11 s; full: 1868 passed in 492.3 s | 452 (41218587811), attempt 1, green, 1437 passed in 261.58 s, ui skipped |
+| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+
 ## Next step
 
-Chunk 6 is on `phase-2-chunk-6`: B1 to B11 and T1 to T5 built and passed (sessions A to C6; B10's last part, mutmut 2.5.1 on a throwaway copy, by session M1's step 0 under decision 154), build method v2 in force (decisions 137 to 148), decisions 149 to 155 recorded. **Now running:** the method v2 session M1 on Fable 5.1 (its prompt `docs/research/session-m1-prompt.md` in the Project; decisions 144, 151, 154 and 155), items M-A to M-E. **Then:** chunk 6's DXF and SVG items, with the Phase 2 close-out planning (Block C, decision 98) as the first side stream beside them (`docs/streams.md`, `closeout`). The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.
+Chunk 6 is on `phase-2-chunk-6`: B1 to B11 and T1 to T5 built and passed (sessions A to C6; B10's last part by session M1's step 0 under decision 154), build method v2 in force (decisions 137 to 148, 154 and 155), M-A, M-B and M-C passed (session M1). **Next:** session M2 on Fable 5.1 (decision 143) from the generated prompt `docs/research/next-session-prompt.md`, items M-D (the reviewer at one round) and M-E (the session brief); the open points for Dwayne are in `docs/progress/handoff.md`. **Then:** chunk 6's DXF and SVG items under the generated prompt, with the Phase 2 close-out planning (Block C, decision 98) as the first side stream beside them (`docs/streams.md`, `closeout`). The canvas-grab fault and the Redraw fault stay open under their stop rules; every gate run is traced.

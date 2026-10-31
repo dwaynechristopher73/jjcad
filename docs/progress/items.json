@@ -572,13 +572,27 @@
    "chunk": "phase-2-chunk-6",
    "title": "The prompt template and the short hand-off",
    "spec": "docs/specs/phase-2-chunk-6.md#m-c",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M1"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-10-31"
+   "commits": [
+    "cdf09c4",
+    "2cc3d00"
+   ],
+   "started": "2026-10-31",
+   "gate": {
+    "tree": "6e0c0ee06496d5e2b0e2d6c625af91c9fe5186cb",
+    "full": {
+     "count": 1868,
+     "seconds": 492.3,
+     "head": "2cc3d00",
+     "date": "2026-10-31T12:22:02"
+    }
+   },
+   "reviewer": "round 1: FINDINGS 1 blocker, 2 major, 0 minor with ten notes (the header named the closing commit's parent; decision 140's condition; a missing heading as a quiet none), all fixed or decided in 2cc3d00 (S106); round 2 on the fix: PASS with six notes, 1, 2, 3 and 6 taken in the closing commit's template wording, 4 and 5 answered (S107)",
+   "passed": "2026-10-31"
   },
   {
    "id": "M-D",
