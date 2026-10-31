@@ -350,6 +350,8 @@ All Qt work and all solving run on the main thread. The exceptions:
 | pygments | pygments==2.21.0 | extra `dev` |
 | numpy | numpy==2.5.4 | extra `dev` |
 | Pillow | Pillow==12.3.0 | extra `dev` |
+| hypothesis | hypothesis==6.170.14 | extra `dev` |
+| mutmut | mutmut==3.8.1 | extra `dev` |
 | pyautogui | pyautogui==0.9.54 | extra `handson` |
 | numpy | numpy==2.5.4 | extra `handson` |
 | Pillow | Pillow==12.3.0 | extra `handson` |

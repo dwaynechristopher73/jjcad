@@ -45,6 +45,10 @@ dev = [
     # test_handson_guard.py), named and pinned at the versions every run has used (decision 131, Q10).
     "numpy==2.5.4",
     "Pillow==12.3.0",
+    # The property tests and the nightly runs (chunk 6 item B10), pinned exactly at the versions pip brought into
+    # .venv at session C6 (decision 152): Hypothesis (MPL-2.0) and mutmut (BSD-3-Clause), the two alone.
+    "hypothesis==6.170.14",
+    "mutmut==3.8.1",
 ]
 # tools/handson_check.py: real OS input and Windows OCR for the automated hands-on check;
 # numpy and Pillow read the screenshots (tools/handson/*). Every package pinned exactly (decision 131, Q10).

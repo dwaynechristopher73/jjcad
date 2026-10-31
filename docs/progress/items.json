@@ -458,7 +458,12 @@
    "chunk": "phase-2-chunk-6",
    "title": "Property tests and nightly runs",
    "spec": "docs/specs/phase-2-chunk-6.md#b10",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "C6"
+   ],
+   "started": "2026-10-31",
+   "blocked_by": null
   },
   {
    "id": "B11",

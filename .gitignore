@@ -17,5 +17,9 @@ handson_out/
 golden_pending/
 # the approved hands-on goldens (chunk 6 item T3, decision 108): their sha256s are in tools/handson/goldens.json.
 handson_golden/
+# Hypothesis's example database and mutmut's working copies (chunk 6 item B10): the nightly runs' leftovers.
+.hypothesis/
+mutants/
+.mutmut-cache
 # Dwayne's own Claude Code settings; the committed .claude/settings.json holds the hooks (chunk 6 item B2).
 .claude/settings.local.json

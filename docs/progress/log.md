@@ -181,3 +181,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-30 20:42 gate quick: passed, 715 passed in 346.34 s, 5.9 min (run 20261030-204207500125-10308)
 - 2026-10-30 20:52 gate full: passed, 1813 passed in 464.45 s, 8.3 min (run 20261030-205214866562-40080)
 - 2026-10-30 20:52 pass T5: ae7a037; full 1813 passed in 464.45 s at ae7a037; reviewer: Round 1 on the code (D8 and let_go's docstring): FINDINGS (0 blocker, 2 major, 8 minor); both majors fixed in ae7a037 (the and/to prose forms; rev_lines and the CLI's REV column tested end to end), minors 3 to 8 and 10 fixed there too, minor 9 (tools.py's shifted citations) by the KB re-check in the same commit. No second round (no blocker, decision 138). The docs part (the KB refresh by UPDATE.md, CLAUDE.md, STATUS.md, PHASE2-PLAN) is docs only: no round. Full gate on ae7a037's tree 1813 passed in 464.45 s, no trace. B4's cuts proposed to Dwayne, nothing cut. The pushes wait for the Actions block (runs 41144526782 and 423).
+- 2026-10-30 20:59 gate quick: passed, 715 passed in 347.33 s, 6.0 min (run 20261030-205954330259-41756)
+- 2026-10-31 06:39 gate full: passed, 1813 passed in 465.72 s, 8.3 min (run 20261031-063917054279-13100)
+- 2026-10-31 06:50 gate full for quick: passed, 1824 passed in 472.36 s, 8.5 min (run 20261031-065049343780-4340)
+- 2026-10-31 06:52 gate quick: passed, 96 passed in 33.25 s, 0.7 min (run 20261031-065250652468-36344)
+- 2026-10-31 07:06 gate quick: passed, 96 passed in 33.04 s, 0.7 min (run 20261031-070645864941-39432)
+- 2026-10-31 07:07 start B10: started in session C6
