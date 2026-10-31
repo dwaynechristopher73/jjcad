@@ -625,13 +625,28 @@
    "chunk": "phase-2-chunk-6",
    "title": "The session brief",
    "spec": "docs/specs/phase-2-chunk-6.md#m-e",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M2"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-10-31"
+   "commits": [
+    "8c812f7",
+    "cd211d0",
+    "2a791a2"
+   ],
+   "started": "2026-10-31",
+   "gate": {
+    "tree": "a21879c9bff59cfac0efe057663e5e247c080a3c",
+    "full": {
+     "count": 1876,
+     "seconds": 500.77,
+     "head": "2a791a2",
+     "date": "2026-10-31T15:53:48"
+    }
+   },
+   "reviewer": "round 1 (decision 138): FINDINGS 1 blocker, 0 major, 5 notes; the blocker (the registration test asserting the main-checkout wording on the real checkout, red on the runner: run 456) fixed in cd211d0, its own commit naming the run; round 2 on the fix alone: PASS, 1 note; all six notes taken in 2a791a2 (the nights match items.py's fold, the upstream error reaches the guard, a safe print, three test cases, the where fallback asserted).",
+   "passed": "2026-10-31"
   }
  ],
  "findings": []
