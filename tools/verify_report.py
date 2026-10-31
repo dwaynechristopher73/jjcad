@@ -56,6 +56,9 @@ _SPLIT_COUNT = re.compile(r"\b(\d+) passed \(headless (\d+) in ([\d.]+) ?s, ui (
 _CRASH = re.compile(r"fatal exception|access violation", re.IGNORECASE)
 _KNOWN = re.compile(r"access violation|fatal exception|Redraw fault|known issue", re.IGNORECASE)
 _RUNS_UI = re.compile(r"hand-off|fix (?:for )?run \d", re.IGNORECASE)  # decision 153: the subjects whose run keeps its ui job
+# The words .github/workflows/tests.yml reads anywhere in a commit message to run the ui job (decision 153); the commit
+# guard keeps them in the subject (M2).
+UI_JOB_WORDS = re.compile(r"hand-off|fix (?:for )?run ", re.IGNORECASE)
 _FIELDS = "number,databaseId,attempt,status,conclusion,headSha,event,displayTitle,jobs"
 # The invariants guard and the M-entries (chunk 6 item M-B, decision 137).
 INVARIANTS_START = "<!-- invariants: changed only by Dwayne's decision -->"
@@ -64,8 +67,9 @@ CHARTER = "docs/research/jjcad-charter.md"
 SETTINGS = ".claude/settings.json"
 GUARDED = ("CLAUDE.md", CHARTER, SETTINGS)
 M_PARTS = ("Before:", "After:", "Evidence:", "Risk:")
-_INVARIANTS_LINE = re.compile(r"^Invariants: decisions? ([\d, ]+(?:and \d+)?)\s*\.?\s*$", re.IGNORECASE | re.MULTILINE)
-_HANDOFF_SUBJECT = re.compile(r"\bsession \S+ hand-off\b", re.IGNORECASE)
+_INVARIANTS_LINE = re.compile(r"^Invariants: decisions? (\d+(?:, \d+)*(?:,? and \d+)?)\s*\.?\s*$", re.IGNORECASE | re.MULTILINE)
+# A closing commit's subject: "... session C6 hand-off: ..."; a step 0's "session C4's hand-off row" is not one.
+HANDOFF_SUBJECT = re.compile(r"\bsession [A-Za-z0-9]+ hand-off\b", re.IGNORECASE)
 _M_ENTRY = re.compile(r"^- \*\*M(\d+)\b")
 _DECISIONS_FILE = re.compile(r"^docs/status/.*-decisions\.md$")
 _HEADING = re.compile(r"^(#+)\s")
@@ -148,7 +152,7 @@ def hook_changes(before: str | None, after: str | None) -> list[str]:
     new, disabled = hooks_in(after)
     out = []
     for key, (tools, failure) in old.items():
-        script = (key[2][-1] if key[2] else key[1]).rsplit("/", 1)[-1]
+        script = next((a for a in reversed(key[2]) if a.endswith(".py")), key[2][-1] if key[2] else key[1]).rsplit("/", 1)[-1]
         if key not in new:
             out.append(f"{script} removed")
             continue
@@ -168,17 +172,18 @@ def session_base(ask: Callable[[list[str]], str | None]) -> str | None:
     head = (ask(["git", "rev-parse", "HEAD"]) or "").strip()
     for line in (ask(["git", "log", "-n", "200", "--format=%H%x09%s"]) or "").splitlines():
         sha, _tab, subject = line.partition("\t")
-        if sha and sha != head and _HANDOFF_SUBJECT.search(subject):
+        if sha and sha != head and HANDOFF_SUBJECT.search(subject):
             return sha
     return None
 
 
 def decisions_recorded(sha: str, numbers: list[int], ask: Callable[[list[str]], str | None]) -> list[int]:
-    """The decision numbers among ``numbers`` that no ``docs/status/*-decisions.md`` at ``sha`` records as ``N. ``."""
-    files = [p for p in (ask(["git", "ls-tree", "--name-only", sha, "docs/status/"]) or "").split() if _DECISIONS_FILE.match(p)]
+    """The decision numbers among ``numbers`` that no ``docs/status/*-decisions.md`` at ``sha``'s parent records as
+    ``N. `` (the parent, so a commit cannot record the decision it leans on)."""
+    files = [p for p in (ask(["git", "ls-tree", "--name-only", f"{sha}^", "docs/status/"]) or "").split() if _DECISIONS_FILE.match(p)]
     recorded: set[int] = set()
     for path in files:
-        for line in (ask(["git", "show", f"{sha}:{path}"]) or "").splitlines():
+        for line in (ask(["git", "show", f"{sha}^:{path}"]) or "").splitlines():
             m = re.match(r"^(\d+)\. ", line)
             if m:
                 recorded.add(int(m.group(1)))
@@ -186,14 +191,14 @@ def decisions_recorded(sha: str, numbers: list[int], ask: Callable[[list[str]], 
 
 
 def sanction(sha: str, message: str, ask: Callable[[list[str]], str | None]) -> tuple[bool, str]:
-    """Whether the commit's message carries ``Invariants: decision N`` with every N recorded at that commit."""
+    """Whether the commit's message carries ``Invariants: decision N`` with every N recorded before that commit."""
     m = _INVARIANTS_LINE.search(message)
     if not m:
         return False, "its message has no `Invariants: decision N` line: an invariant changed, or a hook weakened, without Dwayne's decision"
     numbers = [int(n) for n in re.findall(r"\d+", m.group(1))]
     missing = decisions_recorded(sha, numbers, ask)
     if missing:
-        return False, f"its `Invariants:` line names decision {', '.join(map(str, missing))}, which no decisions file at that commit records"
+        return False, f"its `Invariants:` line names decision {', '.join(map(str, missing))}, which no decisions file before that commit records"
     return True, f"its message says `{m.group(0).strip()}`, recorded"
 
 
@@ -227,7 +232,8 @@ def guard_rows(base: str, ask: Callable[[list[str]], str | None]) -> list[Row]:
             if differs:
                 rows.append(Row(f"commit {sha[:7]}: {what}", ok, why))
     if not rows:
-        rows.append(Row(f"invariants guard over {len(shas)} commit(s) since {base[:7]}", True, "no commit changed the INVARIANTS block, the charter's section 8 or stack, or the hooks"))
+        subject = (ask(["git", "log", "-1", "--format=%s", base]) or "").strip()
+        rows.append(Row(f"invariants guard over {len(shas)} commit(s) since {base[:7]}", True, f"no commit changed the INVARIANTS block, the charter's section 8 or stack, or the hooks; the base {base[:7]} is \"{subject}\""))
     return rows
 
 

@@ -26,6 +26,19 @@ def test_a_message_with_a_placeholder_is_blocked_and_a_finished_one_goes(tmp_pat
     assert commit_guard.decide(f'git -C "{tmp_path}" commit --file={tmp_path / "unfinished.txt"}', REPO)
 
 
+def test_the_ui_job_words_are_refused_outside_the_subject(tmp_path):
+    """Decision 153's workflow reads the whole message, so a body naming a hand-off or a run's fix runs the ui job (M2)."""
+    (tmp_path / "body.txt").write_text("P2: chunk 6 M-B: the guard\n\nThe base is the last hand-off commit; see fix run 438 too.\n", encoding="utf-8")
+    message = commit_guard.decide("git commit -q -F body.txt", tmp_path)
+    assert message and "'fix run', 'hand-off'" in message and "runs the hosted ui job" in message, message
+    (tmp_path / "closing.txt").write_text("P2: chunk 6 session M1 hand-off: M-A to M-C\n\nThe hand-off table is filled.\n", encoding="utf-8")
+    assert commit_guard.decide("git commit -q -F closing.txt", tmp_path) is None
+    (tmp_path / "fix.txt").write_text("P2: fix run 438: the stream test's git identity\n\nThe fix for run 438 adds user.name.\n", encoding="utf-8")
+    assert commit_guard.decide("git commit -q -F fix.txt", tmp_path) is None
+    assert "'hand-off'" in commit_guard.decide('git commit -m "P2: step 0: the row filled" -m "session C6 hand-off row"', tmp_path)
+    assert commit_guard.decide('git commit -m "P2: step 0: C6 hand-off row filled"', tmp_path) is None  # the subject says it: the run keeps the ui job, decision 153
+
+
 def test_a_message_file_named_by_a_shell_variable_is_refused_and_a_command_with_no_commit_goes(tmp_path):
     message = commit_guard.decide("$m = 'msg.txt'; git commit -q -F $m", tmp_path)
     assert message and "shell variable" in message, message
