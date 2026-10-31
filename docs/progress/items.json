@@ -432,12 +432,26 @@
    "chunk": "phase-2-chunk-6",
    "title": "The close-out",
    "spec": "docs/specs/phase-2-chunk-6.md#t5",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "C5"
    ],
    "started": "2026-10-30",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "ae7a037"
+   ],
+   "gate": {
+    "tree": "a4296295df4038be06c2e4fbf7c9ea0353db01c1",
+    "full": {
+     "count": 1813,
+     "seconds": 464.45,
+     "head": "ae7a037",
+     "date": "2026-10-30T20:52:14"
+    }
+   },
+   "reviewer": "Round 1 on the code (D8 and let_go's docstring): FINDINGS (0 blocker, 2 major, 8 minor); both majors fixed in ae7a037 (the and/to prose forms; rev_lines and the CLI's REV column tested end to end), minors 3 to 8 and 10 fixed there too, minor 9 (tools.py's shifted citations) by the KB re-check in the same commit. No second round (no blocker, decision 138). The docs part (the KB refresh by UPDATE.md, CLAUDE.md, STATUS.md, PHASE2-PLAN) is docs only: no round. Full gate on ae7a037's tree 1813 passed in 464.45 s, no trace. B4's cuts proposed to Dwayne, nothing cut. The pushes wait for the Actions block (runs 41144526782 and 423).",
+   "passed": "2026-10-30"
   },
   {
    "id": "B10",
