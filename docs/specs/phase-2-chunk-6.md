@@ -446,3 +446,130 @@ Added by the method v2 session M1 on 2026-10-31. Each item's text is copied verb
 **ITEM M-E:** the session brief. Outcome: a SessionStart hook (exec form, `.venv`'s python, `tools/session_brief.py`) that returns as `additionalContext` the state a session otherwise reads from STATUS.md: the branch and HEAD subject, ahead or behind origin, `tools/stream.py where`'s line, the latest gate record for HEAD (level, result, count), the items by status from `items.json`, the open queue rows, whether `.gate/run.lock` is held and by whom, the nights not yet folded from `.gate/nightly/nights.jsonl`, and the first lines of `docs/progress/handoff.md`; written as plain factual statements. It never blocks and exits 0 on any error with one line saying what it could not read. Headless tests with a temporary repository. Then `docs/research/build-method.md` gets a section 8 "Amended 30 Oct 2026 (decisions 137 to 144)" pointing at build-method-autonomy.md, and the KB describes the new tools (`python tools/kb_gen.py` as usual).
 
 - Session: M1 (Fable 5.1, decision 143). Source: session M1's prompt, BUILD ITEMS.
+
+## 9. The DXF and SVG items (decisions 157 to 163)
+
+Added by the planner chat on 2026-10-31 (decision 157). Each item's text is copied verbatim from section 3 of [chunk-6-dxf-svg-spec.md](../research/chunk-6-dxf-svg-spec.md), the build order Dwayne approved as decision 158: X1 to X5 in session M3, X6 to X10 in session M4. That document's section 1 holds the Autodesk sources checked on 2026-10-31, section 4 the Confirm rows (decision 163), section 5 the labelled departures and additions, and section 6 decisions 158 to 163, which the next session's step 0 records in [phase-2-chunk-6-decisions.md](../status/phase-2-chunk-6-decisions.md). The reviewer reads these sections as it reads the sections above, with that document and [fusion-dxf-svg-reference.md](../research/fusion-dxf-svg-reference.md) as the Fusion reference.
+
+<a id="x1"></a>
+
+### X1. Imported geometry diagnosed per connected piece (decision 104)
+
+**ITEM X1:** imported geometry diagnosed per connected piece (decision 104), spike first. Outcome: a spike measures solve and diagnose time on sketches of 400, 2,000 and 8,000 imported segments (fixed and free, one piece and many); then each independent connected piece is solved and diagnosed on its own, its limits set from the spike's figures, timed on both renderer tiers.
+
+- Today the diagnose cost grows about cubically (150 ms at 400 dimensioned segments, decision 104). A large DXF is many pieces (outline, holes, text), so a piece-by-piece diagnosis keeps an import responsive.
+- The spike's figures and the limits chosen go into the item's S-entry; whether the split also lifts departure 43's pattern cap stays a Phase 2.5 item (decision 104, with decision 38).
+- Fixed geometry (X3) has no freedom, so the spike also measures the cost once the user unfixes a piece.
+
+- Session: M3 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x2"></a>
+
+### X2. The document unit (backlog P23)
+
+**ITEM X2:** the document unit (backlog P23, Dwayne's decision of 2026-10-23). Outcome: the Browser's Document Settings › Units sets the document's display unit (mm or in) as Fusion's does; undoable, saved with the document, every value box and dimension shown in it; the default for Export DXF's units and for a unitless import.
+
+- The model already carries it (`Document.display_unit`, saved in the settings); today the Browser shows "Units: mm" only.
+- Fusion: the design's units are the default for Export DXF ("The design's active unit type is the default for the exported DXF." [A8]) and for a DXF without units [A5].
+
+- Session: M3 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x3"></a>
+
+### X3. DXF reading
+
+**ITEM X3:** DXF reading (headless). Outcome: `ezdxf`, pinned exactly (decision 159), reads lines, arcs, circles, ellipses, splines, points and polylines with bulges into sketch geometry as Fusion's Insert DXF does: 3D ignored, blocks exploded, `$INSUNITS` scaled, layers kept, unknown entities counted, a malformed file a plain message.
+
+- Geometry arrives fixed, as Autodesk's overview says ("a fixed sketch objects" [A1]); ends that meet within 0.000001 mm are joined by badge-less coincidents, the rule P18 used for exploded text; others stay free (Confirm rows DX2, DX3; decision 163).
+- Text and MTEXT, dimensions and hatches: skipped and counted (decision 160). The count in a plain-English message is a JJ CAD addition (Fusion documents no message).
+- Blocks (INSERT) exploded with their insertion point, scale and rotation: the proven leader's (AutoCAD's explode), DX4.
+- Splines arrive as fit or control splines fixed; Control Point Frame editing waits for backlog P7 (G7).
+- Committed test files under `tests/data/`, hand-written like `inch_box.step`: an AutoCAD-style R12 DXF, an inch DXF, a DXF with no units, one with a block, one malformed. Each imports with the expected entity counts.
+- Parsing is pure Python in-process (architecture rule 10's subprocess is for OCCT's checker); a malformed file is caught and named in one sentence.
+
+- Session: M3 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x4"></a>
+
+### X4. Insert DXF
+
+**ITEM X4:** Insert DXF. Outcome: Insert › Insert DXF on the Sketch tab opens Fusion's dialog (file, plane or active sketch, Insert Mode, Units with the missing-units warning, X and Y Distance, the layer list), places the DXF origin at the sketch origin and fits the view; Open accepts `.dxf`.
+
+- Fusion's fields and words [A2] [A3] [A5]: Single Sketch puts the ticked layers into one sketch (the active one when a sketch is active); One Sketch per Layer makes a sketch per layer named after it; with no sketch active the user picks a plane or planar face (G3, G4).
+- Insert Mode's default: Single Sketch (Confirm row DX1). No rotation field (DX8). Zoom to fit after OK (G6).
+- Open of a `.dxf` makes a new document with one sketch on XY (DX1's second half).
+- The dialog fits 1366 x 768 (decisions 43, 62); the controls are found by name (T3).
+
+- Session: M3 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x5"></a>
+
+### X5. Export DXF
+
+**ITEM X5:** Export DXF. Outcome: the Browser's right-click Export DXF on a sketch (Fusion's route) and File › Export DXF open Fusion's dialog (Unit, Points, Projected, Construction) plus a version choice, R2010 or R12 (a JJ CAD addition); the export re-imports within 0.000001 mm.
+
+- Fusion [A8] [A9]: the Unit defaults to the document's (X2); the three check boxes start ticked (API defaults; DX10). Projected geometry is Phase 4, so its box is shown and inert until then.
+- JJ CAD additions, labelled: File › Export DXF on the app bar (Fusion's File › Export is the 3D model); the version choice (Inventor offers versions); construction geometry on its own layer; polyline chains as LWPOLYLINE (DX13).
+- R2010 writes `$INSUNITS`. R12 cannot hold `$INSUNITS`, ELLIPSE, SPLINE or LWPOLYLINE: it writes ellipses and splines as polylines at 0.1 mm, Fusion's own flat-pattern tolerance ("Defaults to 0.01 cm." [A11]), and the dialog says R12 carries no units.
+- Sketch text written as letter outlines (D3, 2026-10-27).
+- Tests: the round trip of the bracket, the card holder, a slot, a spline, a polygon and text within 0.000001 mm (ROADMAP's criterion), both versions.
+
+- Session: M3 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x6"></a>
+
+### X6. SVG reading
+
+**ITEM X6:** SVG reading (headless, our own parser). Outcome: paths (M L H V C S Q T A Z, absolute and relative), rect, circle, ellipse, line, polyline, polygon, groups and `use` with every transform, the `width`/`height` units and the viewBox (decision 162), Y flipped; text and unknown elements skipped and counted; a malformed file a plain message.
+
+- The W3C rules (SVG 1.1 coordinates and paths; CSS's 96 px to the inch) are the proven leader's; Inkscape writes `matrix(...)` transforms and S and T path commands, which PHASE2-PLAN's list missed.
+- Stroke, fill and style ignored: geometry only (DX18). Text skipped with its count (decision 161, a labelled departure: one 2024 user report has Fusion importing it as text).
+- Arcs (A) become sketch arcs or elliptical arcs, cubic and quadratic Béziers become splines, fixed as in X3.
+- Committed test files: an Inkscape SVG in mm, a pixel SVG, one with nested transforms and `use`, one malformed.
+
+- Session: M4 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x7"></a>
+
+### X7. Insert SVG
+
+**ITEM X7:** Insert SVG. Outcome: Insert › Insert SVG opens Fusion's dialog (X and Y Distance, Z Angle, Horizontal and Vertical Flip, Scale) with the on-canvas manipulator, centres the geometry on the sketch origin, signs as Autodesk's help gives them, and fits the view; Open accepts `.svg`.
+
+- Fusion [A6] [A7]: "the image geometry is centered on the sketch origin"; Y Distance positive below; Z Angle positive clockwise; flips about the geometry's bounding-box centre (DX15, DX21); Scale applies once, default 1 (DX19).
+- The manipulator moves, rotates and scales before OK, giving the same result as typed values (G5, D2 of 2026-10-27).
+- Open of an `.svg` (a new document, sketch on XY) is a JJ CAD addition (DX22).
+
+- Session: M4 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x8"></a>
+
+### X8. Export SVG
+
+**ITEM X8:** Export SVG (a JJ CAD addition; Fusion has none). Outcome: File › Export SVG writes a sketch as paths with arc commands, millimetre user units, a viewBox and 6 decimals; it re-imports within 0.001 mm and opens at its true size in a browser.
+
+- The proven leader's rules (W3C, Inkscape): `width` and `height` in mm with a viewBox in mm user units; Y flipped back.
+- Construction geometry left out unless asked; text as letter outlines, as in X5.
+
+- Session: M4 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x9"></a>
+
+### X9. The Phase 2 gate
+
+**ITEM X9:** the Phase 2 gate. Outcome: the acceptance test draws and fully dimensions the bracket in the window and asserts "Fully constrained", the padlock and the solve time; `tools/handson/p2c6.py` runs PHASE2-PLAN's six hands-on steps (bracket, DXF round trip, card holder, SVG, save and reopen) with its goldens for Dwayne's batch.
+
+- The acceptance test drives the window as the UI tests do (no real pointer: invariant 4); the script drives real input under the input guard (invariant 7), its views read by eye (decision 47) through T3's harness.
+- The solve time: a fully constrained sketch in under 50 ms (ROADMAP's pass criterion), on both renderer tiers.
+
+- Session: M4 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x10"></a>
+
+### X10. Chunk 6's close-out
+
+**ITEM X10:** chunk 6's close-out. Outcome: every chunk's hands-on script re-run (`handson_check.py --all`), the chunk 6 explore pass, the open NEEDS-HUMAN rows of chunks 1 to 6 listed, the KB's UPDATE.md pass, STATUS.md's close-out, and Dwayne's short hands-on checklist; the merge waits for his word.
+
+- The explore pass (T4's kit) on the new tools within its 50-screenshot cap; findings to the planner chat.
+- Chunk 6b's list (backlog P1 to P30 rows placed there) and Block C (the `closeout` side stream) are not this item's.
+
+- Session: M4 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.

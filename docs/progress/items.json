@@ -647,6 +647,106 @@
    },
    "reviewer": "round 1 (decision 138): FINDINGS 1 blocker, 0 major, 5 notes; the blocker (the registration test asserting the main-checkout wording on the real checkout, red on the runner: run 456) fixed in cd211d0, its own commit naming the run; round 2 on the fix alone: PASS, 1 note; all six notes taken in 2a791a2 (the nights match items.py's fold, the upstream error reaches the guard, a safe print, three test cases, the where fallback asserted).",
    "passed": "2026-10-31"
+  },
+  {
+   "id": "X1",
+   "chunk": "phase-2-chunk-6",
+   "title": "Imported geometry diagnosed per connected piece (decision 104)",
+   "spec": "docs/specs/phase-2-chunk-6.md#x1",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X2",
+   "chunk": "phase-2-chunk-6",
+   "title": "The document unit (backlog P23)",
+   "spec": "docs/specs/phase-2-chunk-6.md#x2",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X3",
+   "chunk": "phase-2-chunk-6",
+   "title": "DXF reading",
+   "spec": "docs/specs/phase-2-chunk-6.md#x3",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X4",
+   "chunk": "phase-2-chunk-6",
+   "title": "Insert DXF",
+   "spec": "docs/specs/phase-2-chunk-6.md#x4",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X5",
+   "chunk": "phase-2-chunk-6",
+   "title": "Export DXF",
+   "spec": "docs/specs/phase-2-chunk-6.md#x5",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X6",
+   "chunk": "phase-2-chunk-6",
+   "title": "SVG reading",
+   "spec": "docs/specs/phase-2-chunk-6.md#x6",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X7",
+   "chunk": "phase-2-chunk-6",
+   "title": "Insert SVG",
+   "spec": "docs/specs/phase-2-chunk-6.md#x7",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X8",
+   "chunk": "phase-2-chunk-6",
+   "title": "Export SVG",
+   "spec": "docs/specs/phase-2-chunk-6.md#x8",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X9",
+   "chunk": "phase-2-chunk-6",
+   "title": "The Phase 2 gate",
+   "spec": "docs/specs/phase-2-chunk-6.md#x9",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X10",
+   "chunk": "phase-2-chunk-6",
+   "title": "Chunk 6's close-out",
+   "spec": "docs/specs/phase-2-chunk-6.md#x10",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
   }
  ],
  "findings": []
