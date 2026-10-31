@@ -10,8 +10,15 @@ Run by a Claude Desktop scheduled task on this PC (local, while the PC is awake 
   git-ignored ``.hypothesis/`` so the next night tries them first);
 - ``random``: the modify tools' random-order test (``test_modify_random_order.py``) over ``--seeds`` seeds (200), a
   new block of seeds each night (the block follows the date), its time limit scaled with the seeds;
-- ``mutation``: mutmut on the ``jjcad/core`` modules changed in the 24 hours before the run; mutmut 3 asks for WSL on
-  Windows, so on this PC the step names the modules and why nothing ran (Dwayne's open point, the decision queue);
+- ``mutation``: mutmut 2.5.1 (decision 154) on the ``jjcad/core`` modules changed in the 24 hours before the run, in
+  a throwaway copy of the package, the headless tests and ``pyproject.toml`` under ``.gate/nightly/mutation/<night>``
+  (mutmut mutates files in place, so the checkout is never touched; the copy's ``jjcad`` is the one imported, since
+  the current folder comes before the editable install's finder), its test command the headless tests
+  ``tools/gate_map.py`` finds reaching those modules; ``mutmut run`` gets the step's time budget, then
+  ``mutmut results`` and ``mutmut junitxml`` are read whatever finished. A surviving mutant is a weak test, not a
+  product defect: the step passes with its counts in the summary and the survivors listed in its output file, for the
+  next build session to read in the progress log (S96); the step fails only when mutmut itself could not run (the
+  tests failing before any mutation, an error);
 - ``fuzz``: every importer fuzz test (``tests/**/test_*_fuzz.py``), which the DXF and SVG importers bring with them;
   until one exists the step says so.
 
@@ -33,6 +40,8 @@ import argparse
 import json
 import os
 import platform
+import re
+import shutil
 import subprocess
 import sys
 import time
@@ -55,8 +64,14 @@ DEFAULT_SEEDS = 200
 STEPS = ("property", "random", "mutation", "fuzz")
 STEP_TIMEOUT_S = 2 * 3600  # a step's pytest, about ten times its usual length (the deep profile took 581 s)
 LOCK_WAIT_S = 2 * 3600  # how long the night waits for a gate run's .gate/run.lock
+MUTATION_OUT = OUT / "mutation"  # the throwaway copies mutmut mutates, one folder per night
+MUTATION_RESULTS_S = 600  # mutmut results and junitxml read the cache, no tests
+_RESULT_COUNT = re.compile(r"^(Survived|Timeout|Suspicious|Skipped|Untested)\b.*\((\d+)\)", re.MULTILINE)
+_JUNIT_TESTS = re.compile(r'<testsuites\b[^>]*\btests="(\d+)"')
+_MUTANT_IDS = re.compile(r"^[\d, -]+$", re.MULTILINE)
 
 Runner = Callable[[list[str], dict, Path], tuple[int, str]]
+Mutmut = Callable[[list[str], Path, float], tuple[int, str]]  # mutmut's arguments, the folder it runs in, its time limit
 
 
 @dataclass
@@ -151,7 +166,62 @@ def changed_core_modules(repo: Path, until: datetime) -> list[str]:
     return sorted({line.strip() for line in proc.stdout.splitlines() if line.strip().endswith(".py") and (repo / line.strip()).is_file()})
 
 
-def mutation_step(modules: list[str], system: str, mutmut_version: str | None) -> Step:
+def run_mutmut(args: list[str], cwd: Path, timeout: float) -> tuple[int, str]:
+    """``python -m mutmut <args>`` in the throwaway copy; UTF-8 so its legend's symbols print on Windows."""
+    proc = subprocess.run(
+        [sys.executable, "-m", "mutmut", *args],
+        cwd=cwd,
+        env={**os.environ, "PYTHONUTF8": "1"},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+    )
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def mutation_tests(repo: Path, modules: list[str]) -> list[str]:
+    """The headless test files the changed modules reach (``tools/gate_map.py``, the quick gate's map); a window test
+    cannot run hundreds of times a night."""
+    from gate_map import reachable
+
+    return [t for t in reachable(repo, modules) or [] if not t.startswith("tests/ui/")]
+
+
+def mutation_copy(repo: Path, night: str) -> Path:
+    """A throwaway copy of the package, the tests (the headless tiers) and ``pyproject.toml`` under
+    ``.gate/nightly/mutation/<night>``: mutmut mutates files in place, so it never runs in the checkout."""
+    copy = repo / MUTATION_OUT / night
+    shutil.rmtree(copy, ignore_errors=True)
+    skip = shutil.ignore_patterns("__pycache__", "*.pyc")
+    shutil.copytree(repo / "jjcad", copy / "jjcad", ignore=skip)
+    shutil.copytree(repo / "tests", copy / "tests", ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "ui"))
+    shutil.copy2(repo / "pyproject.toml", copy / "pyproject.toml")
+    return copy
+
+
+def mutation_counts(results: str, junit: str) -> dict:
+    """The mutants by outcome from ``mutmut results`` (which lists every outcome but the killed) and the total from
+    ``mutmut junitxml``; ``ids`` are the surviving mutants' id lines (``mutmut show <id>`` prints each diff)."""
+    counts = {kind.lower(): int(n) for kind, n in _RESULT_COUNT.findall(results)}
+    total = int(m.group(1)) if (m := _JUNIT_TESTS.search(junit)) else 0
+    survived = results.split("Survived", 1)[1].split("\n\n\n", 1)[0] if "Survived" in results else ""
+    ids = [line.strip() for line in _MUTANT_IDS.findall(survived) if line.strip()]
+    others = sum(counts.get(k, 0) for k in ("survived", "timeout", "suspicious", "skipped", "untested"))
+    return {"total": total, "killed": max(total - others, 0), **{k: counts.get(k, 0) for k in ("survived", "timeout", "suspicious", "skipped", "untested")}, "ids": ids}
+
+
+def mutation_step(
+    modules: list[str],
+    system: str,
+    mutmut_version: str | None,
+    repo: Path | None = None,
+    night: str = "",
+    mutmut: Mutmut = run_mutmut,
+    tests: list[str] | None = None,
+    budget: float = STEP_TIMEOUT_S,
+) -> Step:
     if not modules:
         return Step("mutation", "not run", "mutation: no jjcad/core module changed in the 24 hours before the run")
     listed = ", ".join(modules)
@@ -159,7 +229,41 @@ def mutation_step(modules: list[str], system: str, mutmut_version: str | None) -
         return Step("mutation", "not run", f"mutation: mutmut is not installed; waiting: {listed}")
     if system == "Windows" and int(mutmut_version.split(".")[0]) >= 3:
         return Step("mutation", "not run", f"mutation: mutmut {mutmut_version} asks for WSL on Windows (upstream issue 397), so nothing ran; waiting: {listed}")
-    return Step("mutation", "not run", f"mutation: no runner for mutmut {mutmut_version} on {system} yet; waiting: {listed}")
+    if repo is None:
+        return Step("mutation", "not run", f"mutation: no repository to copy; waiting: {listed}")
+    tests = mutation_tests(repo, modules) if tests is None else tests
+    if not tests:
+        return Step("mutation", "not run", f"mutation: no headless test reaches {listed}, so there is nothing to kill a mutant with")
+    start = time.perf_counter()
+    try:
+        copy = mutation_copy(repo, night)
+        runner = " ".join([f'"{sys.executable}"', "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", *tests])
+        args = ["run", "--paths-to-mutate", ",".join(modules), "--tests-dir", "tests", "--runner", runner, "--simple-output", "--no-progress"]
+        stopped = ""
+        try:
+            code, text = mutmut(args, copy, budget)
+        except subprocess.TimeoutExpired as exc:
+            code, text = -1, (exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else exc.stdout) or ""
+            stopped = f"stopped at the {budget:g} s budget, the mutants tried so far counted; "
+        _code, results = mutmut(["results"], copy, MUTATION_RESULTS_S)
+        _code, junit = mutmut(["junitxml"], copy, MUTATION_RESULTS_S)
+    except Exception as exc:  # noqa: BLE001 - the step's fault is the night's finding, not its end
+        return Step("mutation", "failed", f"mutation: {type(exc).__name__}: {exc}", round(time.perf_counter() - start, 1), [f"{type(exc).__name__}: {exc}"])
+    seconds = round(time.perf_counter() - start, 1)
+    out = repo / OUT
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{night}-mutation.txt").write_text(f"$ mutmut {' '.join(args)}\n{text}\n$ mutmut results\n{results}\n$ mutmut junitxml\n{junit}", encoding="utf-8")
+    counts = mutation_counts(results, junit)
+    if counts["total"] == 0 and not stopped:
+        detail = failure_lines(text)
+        return Step("mutation", "failed", f"mutation: mutmut ran no mutant on {listed} (exit {code}): {detail[-1] if detail else 'no output'}", seconds, detail)
+    survivors = f" (ids {', '.join(counts['ids'])})" if counts["ids"] else ""
+    summary = (
+        f"mutation: {counts['total']} mutant(s) of {listed} against {len(tests)} headless test file(s): {counts['killed']} killed, "
+        f"{counts['survived']} survived{survivors}, {counts['timeout']} timed out, {counts['suspicious']} suspicious, {counts['skipped']} skipped; "
+        f"{stopped}mutmut's output: {(OUT / f'{night}-mutation.txt').as_posix()}"
+    )
+    return Step("mutation", "passed", summary, seconds)
 
 
 def fuzz_tests(repo: Path) -> list[str]:
@@ -185,6 +289,8 @@ def run_night(
     system: str | None = None,
     mutmut_version: str | None = "?",
     until: datetime | None = None,
+    mutmut: Mutmut = run_mutmut,
+    mutation_tests: list[str] | None = None,
 ) -> list[Step]:
     steps = []
     if "property" in only:
@@ -195,7 +301,8 @@ def run_night(
         steps.append(pytest_step("random", [RANDOM_TEST], env, repo, night, runner, lock, f"random order, seeds {block.start} to {block.stop - 1}"))
     if "mutation" in only:
         found = changed_core_modules(repo, until or datetime.now()) if modules is None else modules
-        steps.append(mutation_step(found, system or platform.system(), installed("mutmut") if mutmut_version == "?" else mutmut_version))
+        version = installed("mutmut") if mutmut_version == "?" else mutmut_version
+        steps.append(mutation_step(found, system or platform.system(), version, repo, night, mutmut, mutation_tests))
     if "fuzz" in only:
         tests = fuzz_tests(repo)
         if tests:

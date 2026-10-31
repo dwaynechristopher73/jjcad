@@ -1,10 +1,13 @@
-"""``tools/nightly.py`` (chunk 6 item B10), headless: a night's steps through an injected pytest runner and desktop
-lock, its entry in the git-ignored ``.gate/nightly/nights.jsonl``, and ``tools/items.py`` folding it into the progress
-log and the decision queue at its next event; the seeds of each night, the window rule, the 24 hours of core modules,
-a step that cannot run or overruns, a failure queued once, and a night that waits for a gate run's lock."""
+"""``tools/nightly.py`` (chunk 6 item B10), headless: a night's steps through an injected pytest runner, desktop
+lock and mutmut, its entry in the git-ignored ``.gate/nightly/nights.jsonl``, and ``tools/items.py`` folding it into
+the progress log and the decision queue at its next event; the seeds of each night, the window rule, the 24 hours of
+core modules, a step that cannot run or overruns, a failure queued once, a night that waits for a gate run's lock, and
+the mutation step (decision 154): the throwaway copy, mutmut's command, its counts, its budget, a baseline that fails,
+and one real mutmut 2.5.1 run on a small package that leaves the checkout untouched."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
@@ -65,10 +68,64 @@ class Lock:
         return False
 
 
-def a_night(repo: Path, runner: Runner, only=nightly.STEPS, night=NIGHT, day=DAY, fails=None) -> list:
+MUTMUT_RUN = "- Mutation testing starting -\n\n1. Running tests without mutations\nDone\n\n2. Checking mutants\n"
+MUTMUT_RESULTS = "To apply a mutant on disk:\n    mutmut apply <id>\n\n\nSurvived 🙁 (2)\n\n---- jjcad/core/sketch/solve.py (2) ----\n\n1-2\n\n\nTimeout ⏰ (1)\n\n---- jjcad/core/sketch/solve.py (1) ----\n\n5\n"
+MUTMUT_JUNIT = '<?xml version="1.0" ?>\n<testsuites disabled="0" errors="0" failures="2" tests="7" time="0.0">\n</testsuites>\n'
+MODULE = "jjcad/core/sketch/solve.py"
+A_TEST = "tests/unit/sketch/test_solve.py"
+
+
+class Mutmut:
+    """Answers ``mutmut run``, ``results`` and ``junitxml`` with the texts given (or raises ``run``), and keeps the calls."""
+
+    def __init__(self, run=(2, MUTMUT_RUN), results=MUTMUT_RESULTS, junit=MUTMUT_JUNIT):
+        self.run, self.results, self.junit = run, results, junit
+        self.calls: list[tuple[list[str], Path, float]] = []
+
+    def __call__(self, args, cwd, timeout):
+        self.calls.append((args, Path(cwd), timeout))
+        if args[0] == "run":
+            if isinstance(self.run, BaseException):
+                raise self.run
+            return self.run
+        return (0, self.results) if args[0] == "results" else (0, self.junit)
+
+
+def mini_repo(repo: Path) -> None:
+    """A package, a headless test, a window test and a pyproject.toml: what the mutation step copies."""
+    for path, text in {
+        "jjcad/__init__.py": "",
+        "jjcad/core/__init__.py": "",
+        MODULE: "def clamp(x, lo, hi):\n    if x < lo:\n        return lo\n    if x > hi:\n        return hi\n    return x\n",
+        "tests/__init__.py": "",
+        "tests/unit/__init__.py": "",
+        "tests/unit/sketch/__init__.py": "",
+        A_TEST: "from jjcad.core.sketch.solve import clamp\n\n\ndef test_clamp():\n    assert clamp(5, 0, 3) == 3\n    assert clamp(-1, 0, 3) == 0\n    assert clamp(1, 0, 3) == 1\n",
+        "tests/ui/test_window.py": "def test_window():\n    pass\n",
+        "pyproject.toml": '[tool.pytest.ini_options]\ntestpaths = ["tests"]\naddopts = "--basetemp=.pytest_tmp"\n',
+    }.items():
+        if not (repo / path).exists():
+            (repo / path).parent.mkdir(parents=True, exist_ok=True)
+            (repo / path).write_text(text, encoding="utf-8")
+    (repo / "jjcad" / "core" / "sketch" / "__init__.py").write_text("", encoding="utf-8")
+
+
+def a_night(repo: Path, runner: Runner, only=nightly.STEPS, night=NIGHT, day=DAY, fails=None, mutmut: Mutmut | None = None) -> list:
     Lock.taken, Lock.fails = [], fails
+    mini_repo(repo)
     return nightly.run_night(
-        repo, night, day, 200, only, runner=runner, lock=Lock, modules=["jjcad/core/sketch/solve.py"], system="Windows", mutmut_version="3.8.1"
+        repo,
+        night,
+        day,
+        200,
+        only,
+        runner=runner,
+        lock=Lock,
+        modules=[MODULE],
+        system="Windows",
+        mutmut_version="2.5.1",
+        mutmut=mutmut or Mutmut(),
+        mutation_tests=[A_TEST],
     )
 
 
@@ -83,13 +140,13 @@ def nightly_lines(repo: Path) -> list[str]:
 def test_a_quiet_night_reaches_the_log_once_and_asks_nothing(tmp_path):
     runner = Runner()
     steps = a_night(tmp_path, runner)
-    assert [(s.name, s.status) for s in steps] == [("property", "passed"), ("random", "passed"), ("mutation", "not run"), ("fuzz", "not run")]
+    assert [(s.name, s.status) for s in steps] == [("property", "passed"), ("random", "passed"), ("mutation", "passed"), ("fuzz", "not run")]
     (property_args, property_env), (random_args, random_env) = runner.calls
     assert property_args[0] == nightly.PROPERTY_TEST and property_env == {"JJCAD_PROPERTY_PROFILE": "deep"}
     block = nightly.night_seeds(DAY, 200)
     assert random_args[0] == nightly.RANDOM_TEST and random_env == {"JJCAD_RANDOM_ORDER_SEEDS": "200", "JJCAD_RANDOM_ORDER_FIRST": str(block.start)}
     assert all(any("/.gate/nightly/tmp" in a for a in args if a.startswith("--basetemp=")) for args, _env in runner.calls)
-    assert "mutmut 3.8.1 asks for WSL on Windows" in steps[2].summary and "jjcad/core/sketch/solve.py" in steps[2].summary
+    assert steps[2].summary.startswith(f"mutation: 7 mutant(s) of {MODULE} against 1 headless test file(s): 4 killed, 2 survived (ids 1-2), 1 timed out, 0 suspicious, 0 skipped; mutmut's output: .gate/nightly/{NIGHT}-mutation.txt")
     assert "no tests/**/test_*_fuzz.py yet" in steps[3].summary
     assert (tmp_path / ".gate" / "nightly" / f"{NIGHT}-property.txt").read_text(encoding="utf-8") == PASSING
     nightly.record_night(tmp_path, DAY, steps, NIGHT)
@@ -135,6 +192,52 @@ def test_a_step_that_overruns_or_raises_is_a_failed_step_and_the_night_goes_on(t
     steps = a_night(tmp_path, runner, only=("property", "random", "fuzz"))
     assert [s.status for s in steps] == ["failed", "failed", "not run"]
     assert f"past its {nightly.STEP_TIMEOUT_S} s limit" in steps[0].summary and steps[1].detail == ["OSError: the disk is full"]
+
+
+def test_the_mutation_step_runs_mutmut_in_a_throwaway_copy_with_the_reaching_headless_tests_and_reads_its_counts(tmp_path):
+    mutmut = Mutmut()
+    (step,) = a_night(tmp_path, Runner(), only=("mutation",), mutmut=mutmut)
+    copy = tmp_path / ".gate" / "nightly" / "mutation" / NIGHT
+    assert (copy / MODULE).read_text(encoding="utf-8") == (tmp_path / MODULE).read_text(encoding="utf-8")
+    assert (copy / A_TEST).is_file() and (copy / "pyproject.toml").is_file() and not (copy / "tests" / "ui").exists()
+    (run_args, run_cwd, run_timeout), (results_args, _c, _t), (junit_args, _c2, _t2) = mutmut.calls
+    assert run_cwd == copy and run_timeout == nightly.STEP_TIMEOUT_S and results_args == ["results"] and junit_args == ["junitxml"]
+    assert run_args[:5] == ["run", "--paths-to-mutate", MODULE, "--tests-dir", "tests"]
+    runner = run_args[run_args.index("--runner") + 1]
+    assert runner.startswith(f'"{sys.executable}" -m pytest -x -q -p no:cacheprovider ') and runner.endswith(A_TEST)
+    assert "--simple-output" in run_args and "--no-progress" in run_args
+    assert step.status == "passed" and "4 killed, 2 survived (ids 1-2), 1 timed out" in step.summary
+    kept = (tmp_path / ".gate" / "nightly" / f"{NIGHT}-mutation.txt").read_text(encoding="utf-8")
+    assert "$ mutmut run --paths-to-mutate" in kept and "Survived 🙁 (2)" in kept and 'tests="7"' in kept
+    # mutmut 3 on Windows still names why nothing ran, and no module means no step
+    assert "mutmut 3.8.1 asks for WSL on Windows" in nightly.mutation_step([MODULE], "Windows", "3.8.1").summary
+    assert nightly.mutation_step([MODULE], "Windows", "2.5.1", tmp_path, NIGHT, mutmut, tests=[]).summary.startswith("mutation: no headless test reaches")
+
+
+def test_a_mutation_run_past_its_budget_counts_what_finished_and_a_failing_baseline_is_a_failed_step(tmp_path):
+    late = Mutmut(run=subprocess.TimeoutExpired("mutmut", 7200, output=b"1. Running tests without mutations\nDone\n\n2. Checking mutants\n"))
+    (step,) = a_night(tmp_path, Runner(), only=("mutation",), mutmut=late)
+    assert step.status == "passed" and "stopped at the 7200 s budget, the mutants tried so far counted" in step.summary and "2 survived" in step.summary
+    broken = Mutmut(run=(1, "1. Running tests without mutations\nFAILED tests/unit/sketch/test_solve.py::test_clamp - assert 3 == 4\nTests don't run cleanly without mutations. Test command was: pytest\n"), results="", junit='<testsuites tests="0">')
+    (step,) = a_night(tmp_path, Runner(), only=("mutation",), mutmut=broken)
+    assert step.status == "failed" and step.summary.startswith(f"mutation: mutmut ran no mutant on {MODULE} (exit 1): ")
+    assert step.detail == ["FAILED tests/unit/sketch/test_solve.py::test_clamp - assert 3 == 4"]
+    assert nightly.record_night(tmp_path, DAY, [step], NIGHT)["defects"][0]["step"] == "mutation"
+
+
+def test_mutmut_2_5_1_runs_here_on_the_throwaway_copy_and_leaves_the_checkout_untouched(tmp_path):
+    mini_repo(tmp_path)
+    before = hashlib.sha256((tmp_path / MODULE).read_bytes()).hexdigest()
+    step = nightly.mutation_step([MODULE], "Windows", "2.5.1", tmp_path, NIGHT, tests=[A_TEST], budget=600)
+    assert step.status == "passed", step.summary
+    assert f"mutant(s) of {MODULE} against 1 headless test file(s)" in step.summary and " survived (ids " in step.summary  # `x <= lo` survives clamp's tests
+    assert hashlib.sha256((tmp_path / MODULE).read_bytes()).hexdigest() == before
+    assert (tmp_path / ".gate" / "nightly" / "mutation" / NIGHT / ".mutmut-cache").is_file()
+
+
+def test_the_mutation_tests_are_the_headless_files_the_quick_gates_map_finds_reaching_the_module():
+    tests = nightly.mutation_tests(ROOT, ["jjcad/core/sketch/solve.py"])
+    assert "tests/unit/sketch/test_constraints.py" in tests and not [t for t in tests if t.startswith("tests/ui/")]
 
 
 def test_each_night_takes_a_new_block_of_seeds_past_the_suites_twelve():

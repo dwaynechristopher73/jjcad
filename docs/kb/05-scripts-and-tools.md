@@ -40,7 +40,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ db73e28` (2026-10-28
 | `tools/items.py` | 540 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1125 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
 | `tools/lint_prompt.py` | 118 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
-| `tools/nightly.py` | 291 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
+| `tools/nightly.py` | 398 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
 | `tools/run_count.py` | 82 | The count of an Actions run split in two jobs (chunk 6 item B3): each job's pytest summary line from the run's log, their sum and the run's artifacts, so a run line reads "N passed (headless A in X s, ui B in Y s)". |
 | `tools/spikes/canvas_grab/burn.py` | 20 | CPU load for the diagnosis: one spinning process per core but one, for the given seconds. |
 | `tools/spikes/canvas_grab/grab_diag.py` | 59 | pytest plugin (session 4c diagnosis, not committed): wrap each test module's ``grab_canvas`` so every grab is compared with a second grab taken after 500 ms more of painting. A grab whose sketch-blue pixel count differs from the later one is logged with the frame counts, so a failing pixel check can be told apart: the geometry there later (a grab taken too early) or never there (the app did not redisplay). |
