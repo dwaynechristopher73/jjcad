@@ -201,3 +201,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 08:53 gate quick: passed, 54 passed in 33.24 s, 0.7 min (run 20261031-085302023477-6992)
 - 2026-10-31 09:02 gate full: passed, 1848 passed in 482.6 s, 8.6 min (run 20261031-090210820427-2572)
 - 2026-10-31 09:02 pass B11: 55b6953, cac7099; full 1848 passed in 482.6 s at cac7099; reviewer: round 1: FINDINGS 0 blocker, 6 major, 9 minor; the six majors fixed in cac7099 (renames, clones, the guard's stream.py where, the hook's run folders, merge's refusals tested, one stream and never the core or UI shell); minors 1 (run 438, 8ab110a), 2 in part and 8 fixed, the rest answered (S92)
+- 2026-10-31 09:13 gate full: passed, 1848 passed in 483.58 s, 8.6 min (run 20261031-091335295215-6764)
+- 2026-10-31 09:54 gate quick: passed, 13 passed in 7.83 s, 0.2 min (run 20261031-095438637429-38220)
+- 2026-10-31 09:58 gate quick: passed, 13 passed in 7.83 s, 0.2 min (run 20261031-095801647415-10184)
+- 2026-10-31 10:09 gate full for quick: passed, 1848 passed in 484.9 s, 8.7 min (run 20261031-100937529481-43076)
+- 2026-10-31 10:15 gate quick: passed, 46 passed in 69.16 s, 1.3 min (run 20261031-101536471011-22700)
+- 2026-10-31 10:25 gate full: passed, 1852 passed in 489.24 s, 8.7 min (run 20261031-102526759208-37036)
+- 2026-10-31 10:25 answer Q14: decision 154, answered 2026-10-31 10:30
+- 2026-10-31 10:25 start B10: started in session M1-step0
+- 2026-10-31 10:25 pass B10: 092a317, 755c6e9; full 1852 passed in 489.24 s at 755c6e9; reviewer: C6's round 1 (a88099a) and decision 154's last part: the pins and the mutation step, test-only and dependency commits (no review round, decision 138); mutmut 2.5.1 seen running on a throwaway copy in tests/unit/test_nightly.py

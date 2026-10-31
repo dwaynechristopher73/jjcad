@@ -458,17 +458,31 @@
    "chunk": "phase-2-chunk-6",
    "title": "Property tests and nightly runs",
    "spec": "docs/specs/phase-2-chunk-6.md#b10",
-   "status": "blocked",
+   "status": "passed",
    "sessions": [
-    "C6"
+    "C6",
+    "M1-step0"
    ],
    "started": "2026-10-31",
-   "blocked_by": [
-    "Q14"
-   ],
+   "blocked_by": null,
    "questions": [
     "Q14"
-   ]
+   ],
+   "commits": [
+    "092a317",
+    "755c6e9"
+   ],
+   "gate": {
+    "tree": "664bc4ede54bbe5be6e17ba81614450fe7453e5b",
+    "full": {
+     "count": 1852,
+     "seconds": 489.24,
+     "head": "755c6e9",
+     "date": "2026-10-31T10:25:26"
+    }
+   },
+   "reviewer": "C6's round 1 (a88099a) and decision 154's last part: the pins and the mutation step, test-only and dependency commits (no review round, decision 138); mutmut 2.5.1 seen running on a throwaway copy in tests/unit/test_nightly.py",
+   "passed": "2026-10-31"
   },
   {
    "id": "B11",
