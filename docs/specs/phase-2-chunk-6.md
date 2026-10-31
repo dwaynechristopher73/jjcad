@@ -402,3 +402,47 @@ Recorded by harness build session A on 2026-10-29 (`docs/status/phase-2-chunk-6-
 - **The method items B5 to B11 and T2's offscreen measurement** are specified in `docs/research/build-method.md`, section 5 (decision 109): B5 the desktop lock and the run lock, B6 the report verifier, the prompt linter and the commit hook, B7 the reviewer subagent and the item routine, B8 the item list, the progress log, the decision queue and the SPEC, B9 the static checks, B10 the property tests and the nightly runs, B11 the side stream; T2's spike also measures the offscreen route on about 20 window tests.
 - **Every hook runs in exec form with `"onFailure": "block"`** (decision 108's correction to B2 and to open point 16): `command` is the `.venv`'s `python.exe` and `args` the script, so no shell (Git Bash or PowerShell) is involved, and section 2's shell-form example under B2 and its `"shell": "powershell"` fallback no longer apply; how `command` names the interpreter (an absolute path, or `${CLAUDE_PROJECT_DIR}`) is proved by the live test.
 - **The session split** of section 3 (open point 8) is replaced by decision 111: A (B1, B2, B5, B3, B6), B (B7, B8, T1, T2, B9), C (T3, T4, T5, B10, B11), each closing with the `full` gate, its runs green and the verifier's pass.
+
+## 8. The method v2 items (session M1; decisions 137 to 144, 151, 154 and 155)
+
+Added by the method v2 session M1 on 2026-10-31. Each item's text is copied verbatim from its `ITEM` line in session M1's prompt (`docs/research/session-m1-prompt.md` in the Project, built by the planner chat from `docs/research/build-method-autonomy.md` section 6 with decisions 151, 154 and 155), which is the approved order: M-A, M-B, M-C, M-D, M-E, then chunk 6's DXF and SVG items. The reviewer reads these sections as it reads the sections above.
+
+<a id="m-a"></a>
+
+### M-A. CLAUDE.md under 200 lines and a rules folder
+
+**ITEM M-A:** CLAUDE.md under 200 lines and a rules folder, with decision 151's four cuts. Outcome: CLAUDE.md holds only what a session cannot read from the repository: the commands, a marked INVARIANTS block (the ten invariants of build-method-autonomy.md section 3 (invariant 4 as decision 147 words it; invariant 6 worded "one main session in the folder; a side stream only in a worktree docs/streams.md registers, B11"), between the lines `<!-- invariants: changed only by Dwayne's decision -->` and `<!-- /invariants -->`), the working rules that are not already enforced by a hook or the gate, the decision 101 and 137 to 143 rules in short form, the KB rule, Dwayne's machine, the licensing notes, and pointers (ROADMAP.md, STATUS.md, the charter, build-method.md, build-method-autonomy.md, docs/streams.md). The stack table and the layout move out (pyproject.toml and the tree carry them; the charter keeps the stack as an invariant); CLAUDE.md's next-step paragraph becomes one line pointing at STATUS.md (decision 151). The UI and test standing rules move to `.claude/rules/ui-and-tests.md` with `paths:` for `tests/ui/**`, `jjcad/ui/**` and `jjcad/plugins/**`; the sketch rules of STATUS.md's "Rules in force" that are still live move to `.claude/rules/sketch.md` with `paths:` for `jjcad/core/sketch/**`, `jjcad/plugins/sketch/**` and `tests/ui/sketch/**`, STATUS.md keeping a pointer and the archives their text. Decision 151's other cuts: docs/kb/INDEX.md's verification history to docs/kb/UPDATE.md with one line kept; STATUS.md's five chunk summaries to their archives, the table at the top kept; ROADMAP.md read for the current phase only (the reading list says so). Audit the result yourself the way `/doctor prompt-audit` would: read CLAUDE.md, the rules files, the skill and the reviewer together, list every pair of instructions that contradict each other and every reference to a file, command or decision that no longer exists, and fix them. Evidence: the line count of CLAUDE.md under 200, the audit's list, and a test that fails when the INVARIANTS block's text differs from `docs/research/jjcad-charter.md`'s invariants section (section 8, decision 148).
+
+- Session: M1 (Fable 5.1, decision 143). Source: session M1's prompt, BUILD ITEMS.
+
+<a id="m-b"></a>
+
+### M-B. The M-entries and the invariants guard
+
+**ITEM M-B:** the M-entries and the invariants guard. Outcome: `tools/verify_report.py` gains a check that no commit of the session changed the INVARIANTS block of CLAUDE.md, `docs/research/jjcad-charter.md`, or removed a hook from `.claude/settings.json`, unless the commit message names a decision number; and a check that the report's "Method changes" section names every M-entry the session's commits added to the decisions file (and that each M-entry has its five parts). `tools/items.py` gains `method <text>` to append an M-entry with the date, the session and the commit. Headless tests, each seen failing against a stub.
+
+- Session: M1 (Fable 5.1, decision 143). Source: session M1's prompt, BUILD ITEMS.
+
+<a id="m-c"></a>
+
+### M-C. The prompt template and the short hand-off
+
+**ITEM M-C:** the prompt template and the short hand-off. Outcome: `tools/make_prompt.py` writes the next session's prompt from `docs/prompt-template.md` (the WHERE YOU RUN guard with its five commands, `tools/stream.py where` among them; the setup of decision 140; the standing rules in short form naming decisions 100 and 101 and 137 to 143; the END line), the header from git and `gh` (the branch tip and its run, read, never counted), the BUILD ITEMS from `items.json` (the next items in SPEC order with status todo, five at most, each with its SPEC section's text), the DECISIONS line from the decisions file's last number, and the hand-off's open points from `docs/progress/handoff.md`. A session's hand-off writes `docs/progress/handoff.md` only: the state in ten lines or fewer, the items left, the open points for Dwayne, the minors it decided, the M-entries. `tools/lint_prompt.py` lints the generated prompt; its check for decisions 100 and 101 in the STANDING RULES stays; a check that the prompt is under 1,200 words is added. `docs/research/next-session-prompt.md` becomes the generated file. Tests: the generator against recorded git and gh output; a planted sixth item refused; a hand-off note with a placeholder refused.
+
+- Session: M1 (Fable 5.1, decision 143). Source: session M1's prompt, BUILD ITEMS.
+
+<a id="m-d"></a>
+
+### M-D. The reviewer at one round
+
+**ITEM M-D:** the reviewer at one round. Outcome: `.claude/agents/reviewer.md` reports blockers and majors as findings and minors as a short "Notes" list the builder decides; it is called once per item, and once more only on a blocker's fix; `.claude/skills/item-done/SKILL.md` says so (decision 138) and drops the three-round loop, the step-0 minor fixes and the queue path for reviewer leftovers; `docs/decisions/queue.md`'s header states decision 139's threshold. Proof: the reviewer given `fb87a44` with its fix stubbed out still flags the missing behaviour as a blocker or major; given a docs-only diff it returns no findings and no notes beyond "docs only".
+
+- Session: M1 (Fable 5.1, decision 143). Source: session M1's prompt, BUILD ITEMS.
+
+<a id="m-e"></a>
+
+### M-E. The session brief
+
+**ITEM M-E:** the session brief. Outcome: a SessionStart hook (exec form, `.venv`'s python, `tools/session_brief.py`) that returns as `additionalContext` the state a session otherwise reads from STATUS.md: the branch and HEAD subject, ahead or behind origin, `tools/stream.py where`'s line, the latest gate record for HEAD (level, result, count), the items by status from `items.json`, the open queue rows, whether `.gate/run.lock` is held and by whom, the nights not yet folded from `.gate/nightly/nights.jsonl`, and the first lines of `docs/progress/handoff.md`; written as plain factual statements. It never blocks and exits 0 on any error with one line saying what it could not read. Headless tests with a temporary repository. Then `docs/research/build-method.md` gets a section 8 "Amended 30 Oct 2026 (decisions 137 to 144)" pointing at build-method-autonomy.md, and the KB describes the new tools (`python tools/kb_gen.py` as usual).
+
+- Session: M1 (Fable 5.1, decision 143). Source: session M1's prompt, BUILD ITEMS.

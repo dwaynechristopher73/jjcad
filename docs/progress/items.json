@@ -510,6 +510,59 @@
    },
    "reviewer": "round 1: FINDINGS 0 blocker, 6 major, 9 minor; the six majors fixed in cac7099 (renames, clones, the guard's stream.py where, the hook's run folders, merge's refusals tested, one stream and never the core or UI shell); minors 1 (run 438, 8ab110a), 2 in part and 8 fixed, the rest answered (S92)",
    "passed": "2026-10-31"
+  },
+  {
+   "id": "M-A",
+   "chunk": "phase-2-chunk-6",
+   "title": "CLAUDE.md under 200 lines and a rules folder",
+   "spec": "docs/specs/phase-2-chunk-6.md#m-a",
+   "status": "in-progress",
+   "sessions": [
+    "M1"
+   ],
+   "blocked_by": null,
+   "commits": [],
+   "started": "2026-10-31"
+  },
+  {
+   "id": "M-B",
+   "chunk": "phase-2-chunk-6",
+   "title": "The M-entries and the invariants guard",
+   "spec": "docs/specs/phase-2-chunk-6.md#m-b",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "M-C",
+   "chunk": "phase-2-chunk-6",
+   "title": "The prompt template and the short hand-off",
+   "spec": "docs/specs/phase-2-chunk-6.md#m-c",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "M-D",
+   "chunk": "phase-2-chunk-6",
+   "title": "The reviewer at one round",
+   "spec": "docs/specs/phase-2-chunk-6.md#m-d",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "M-E",
+   "chunk": "phase-2-chunk-6",
+   "title": "The session brief",
+   "spec": "docs/specs/phase-2-chunk-6.md#m-e",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
   }
  ],
  "findings": []

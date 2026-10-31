@@ -84,3 +84,14 @@ The frame time is the display's refresh (60 Hz vsync through Qt's compositing); 
 
 The error is the integer-pixel rounding of the projection and the mouse position (`Scene.project` and `to_device` work in whole pixels), largest in the oblique isometric view; in the top view it stays under 0.1 mm. **Test tolerance set from this:** a point placed by a click is within 3 logical pixels of its projected position at every scale.
 
+## Chunk 1's summary as STATUS.md held it until 2026-10-31 (moved verbatim by the method v2 session M1 on 2026-10-31, decision 151)
+
+### Chunk 1: sketch foundations (summary; archive [phase-2-chunk-1.md](docs/status/phase-2-chunk-1.md))
+
+- Branch `phase-2-chunk-1` from `main` at `6941612`; one session on 2026-10-17, commits `8993d96` to `80cc966`; fast-forwarded into `main` at `7a7578b` on 2026-10-17 (`cc11dd0` then named the run on `main`).
+- Built: the PlaneGCS backend (`planegcs==0.9.6`) with probed constrained flags, the sketch model and feature with stable names, API 1.6 (modes, the contextual tab, sketch tools, overlays, preferences), the sketch scene and grid.
+- Built: Create Sketch with the plane pick, the Line, 2-Point Rectangle and Center Diameter Circle tools with their snaps and inferences, and the `p2c1` hands-on package with the probe.
+- Runs: Windows Actions run 39071673018 on `c352064`, 408 passed in 419.88 s; after the merge run 39075723685 on `7a7578b`, 408 passed in 373.86 s, zero skips. Local: 407 passed, 1 deselected (the real-pointer test, passed alone once the screen was free).
+- Hands-on: `p2c1` 10 PASS, 0 FAIL, 8 NEEDS-HUMAN, every screenshot reviewed; Dwayne's own pass over the ten-step checklist passed on 2026-10-17.
+- Confirm rows accepted as stated (no Fusion install): U1, U2, U3, U5, U11, U12, U13, U33.
+- The archive holds the build state, the decisions, the known issues (7 bullets), the hands-on checklist and the redisplay spike.

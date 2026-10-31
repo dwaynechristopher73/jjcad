@@ -292,8 +292,8 @@ From `CLAUDE.md` and the API docstrings:
 - Import only `jjcad.api`, `jjcad.api.ui` and `jjcad.api.sketch` (section 3). If something is missing, the API is extended, with a version bump and an entry in the history (`api/__init__.py:3-5`).
 - Change the document only through undoable commands pushed with `Session.push` (rule 8; [01-architecture.md](01-architecture.md) section 8).
 - Never put Qt in headless code; a region or dialog factory is called as `factory(session, parent)` and returns a widget (`api/__init__.py:14-16`).
-- Anything drawn over the canvas is an ordinary Qt widget or a canvas overlay painter, never a native window (`CLAUDE.md`, standing rules).
-- Every feature has a reachable on-screen control and every error message is plain English (`CLAUDE.md`, standing rules).
+- Anything drawn over the canvas is an ordinary Qt widget or a canvas overlay painter, never a native window (`.claude/rules/ui-and-tests.md`, the standing rules until 2026-10-31 in `CLAUDE.md`).
+- Every feature has a reachable on-screen control and every error message is plain English (`.claude/rules/ui-and-tests.md`).
 
 ## 6. Testing a plugin
 

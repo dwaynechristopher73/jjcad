@@ -5,11 +5,11 @@
 
 Back to [INDEX.md](INDEX.md). Related: [05-scripts-and-tools.md](05-scripts-and-tools.md) (the hands-on scripts, the spikes, the CI workflow file), [01-architecture.md](01-architecture.md) (what the tests exercise), [10-glossary.md](10-glossary.md), [07-tricky-code-solutions-b.md](07-tricky-code-solutions-b.md) (the problems several of these rules came from: entries B5 to B12).
 
-Facts here come from `CLAUDE.md` (working rules and standing rules), `STATUS.md`, `pyproject.toml`, `.github/workflows/tests.yml`, `tests/` and `tools/`, read at `phase-2-chunk-6 @ db73e28` (2026-10-30, the chunk 6 harness: the tiers, the gate, the goldens, the hands-on views and `--all`, the two CI jobs); each names its file and line. The tables between `kb:generated` markers are written by `python tools/kb_gen.py`. Everything described is **BUILT** and in use.
+Facts here come from `CLAUDE.md` (the working rules) and `.claude/rules/ui-and-tests.md` (the UI and test rules, in `CLAUDE.md` as its standing rules until 2026-10-31), `STATUS.md`, `pyproject.toml`, `.github/workflows/tests.yml`, `tests/` and `tools/`, read at `phase-2-chunk-6 @ db73e28` (2026-10-30, the chunk 6 harness: the tiers, the gate, the goldens, the hands-on views and `--all`, the two CI jobs); each names its file and line. The tables between `kb:generated` markers are written by `python tools/kb_gen.py`. Everything described is **BUILT** and in use.
 
 ## 1. What counts as evidence
 
-From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
+From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 2026-10-31 `CLAUDE.md`'s "Standing rules (evidence and UI)"):
 
 - Passing tests and a green Windows Actions run are the **minimum** evidence, not proof that a chunk works. A chunk is finished only when every test `ROADMAP.md` lists for it passes, the output of `pytest` is shown, and Dwayne's hands-on check passes.
 - UI tests drive real mouse and keyboard input on the real window (press, move, release, key presses), not API calls; anything the user can see is judged on rendered pixels (a dump or a screen grab), not widget state.
@@ -160,6 +160,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_api_1_8.py` | 10 | Plugin API 1.8 (Phase 2 chunk 3): ``ToolValueBoxes`` and ``ValueField`` (item 9); ``register_sketch_dimension``, ``Document.parameters`` v2, ``SetParameterExpression``, ``RenameParameter``, ``DeleteParameter`` and the viewer's ``double_clicked`` signal (item 10). Headless. |
 | `tests/unit/test_api_1_9.py` | 10 | Plugin API 1.9 (Phase 2 chunk 4): ``register_sketch_entity`` and ``EntitySpec.pieces``, ``register_snap``, ``register_tool_subtype`` and the count field, ``register_command_alias``, ``SketchTool.typed_point`` and ``prompt``, ``ConstraintSpec.explain``, the text and B-spline sketch API, and session 4's model parameter renames (``Feature.set_model_parameter(..., new_name=)``, ``ModelParameter.id`` and ``dimension_id``, ``Document.dimension_ids()``, ``RenameParameter`` on a sketch dimension). Headless, as a plugin uses them: registered through ``PluginContext``, with the built-in sketch plugin loaded where the app has it. |
 | `tests/unit/test_ci_ui_rule.py` | 2 | The ui job's ``if:`` in ``.github/workflows/tests.yml`` (decision 153, the Actions cost), headless: the expression is read from the file and evaluated for each case the rule names, so the job runs on a hand-off commit, on a red run's fix and by hand, and is skipped on any other push; the headless job runs on every push. |
+| `tests/unit/test_claude_md.py` | 3 | ``CLAUDE.md`` and the rules folder (chunk 6 item M-A, decision 151), headless: CLAUDE.md under 200 lines, its INVARIANTS block equal to the charter's section 8 (decision 148), and each rules file scoped to its paths. |
 | `tests/unit/test_command_line.py` | 12 | The command line's parser (Phase 2 chunk 4 item 13; departures 1 to 3, 33 and 34): aliases in any case, an unknown one refused in plain English; absolute ``x,y``, relative ``@dx,dy`` and polar ``@r<angle`` points in the display unit with an expression per part; the errors. |
 | `tests/unit/test_commit_guard.py` | 2 | The commit hook, ``tools/hooks/commit_guard.py`` (chunk 6 item B6), headless: ``decide(command, cwd)`` reads a commit's message from its ``-F`` file or ``-m`` text and blocks a placeholder marker, in a Bash or PowerShell chain. |
 | `tests/unit/test_document.py` | 8 | (no docstring) |
@@ -204,7 +205,7 @@ From `CLAUDE.md`, "Standing rules (evidence and UI)" and "Working rules":
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 4 | ``tools/verify_report.py`` (chunk 6 item B6), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. |
 
-1142 test functions in 172 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1145 test functions in 173 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->
@@ -302,7 +303,7 @@ The last test of each chunk, before Dwayne's own: `tools/handson_check.py` launc
 - **The probe**: the app, started with `JJCAD_HANDSON_RECTS` naming a file, writes the screen rectangles of its widgets to it every 100 ms (`jjcad/ui/handson_probe.py:1-26`). Chunk 5 item 11a added the modify dialogs' widgets and row labels (Offset, Scale, Move/Copy, Mirror, the two patterns), the running tool's grips, the trim and extend highlight pieces, Move/Copy's manipulator (its hub, arrow tips and ring), the pattern copies' check boxes and the origin's cross (`handson_probe.py:22-29`, `_modify_dialog` at line 276; the painter's records they read, `jjcad/plugins/sketch/painter.py:92-95`; `tests/ui/sketch/test_probe.py:107`). The script reads it only to know *where* to click and what to crop; every verdict comes from the screenshots, never from the probe.
 - **Verdicts** (`tools/handson/driver.py:692-711`): a step starts PASS; any failed check makes it FAIL; a check that needs a person makes it NEEDS-HUMAN (and a FAIL does not override a NEEDS-HUMAN). **Confirm rows** (behaviours built to the reference's stated expectation that research could not settle) are NEEDS-HUMAN by design.
 - **The report**: `handson_out/<chunk>/REPORT.md` with every screenshot beside it (`driver.py:1080-1095`). `handson_out/` is not tracked by git; the reports live on Dwayne's PC only.
-- Before a chunk is called done, every verdict is reviewed screenshot by screenshot (`CLAUDE.md`, standing rules). Session 4e's review found a false PASS that way (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4e)", item 2: step 4's before-pause shot).
+- Before a chunk is called done, every verdict is reviewed screenshot by screenshot (`.claude/rules/ui-and-tests.md`). Session 4e's review found a false PASS that way (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4e)", item 2: step 4's before-pause shot).
 
 ### 9.1 How to read a REPORT.md
 
@@ -335,7 +336,7 @@ The last line totals the verdicts. The reports on this PC (local, not in git; pa
 
 `CLAUDE.md`, working rules: a new test counts only once it has been seen failing, with the fix reverted or the feature stubbed out, and the commit message says so. The cautionary case: the chunk 2 undo test checked an attribute that did not exist and passed for a week without testing anything.
 
-1. **Find the root cause first** and say it (`CLAUDE.md`, standing rules). A throwaway probe or spike measures the behaviour before any limit is written (`STATUS.md` records each, for example session 4f fix 2's headless spike).
+1. **Find the root cause first** and say it (`CLAUDE.md`, working rules). A throwaway probe or spike measures the behaviour before any limit is written (`STATUS.md` records each, for example session 4f fix 2's headless spike).
 2. **Write the test at the level the user meets the behaviour**: real QTest input on the real window judged on the screen grab for anything seen; headless for logic.
 3. **See it fail**: stub the fix out (or keep the old code) and run the test. Mark every stub line with the word `STUB`, capture the run's output whole (PowerShell `Out-String`, never `Select-Object -First`, which kills the runner before its `finally` restores the files), restore the file, and check `git grep -n STUB -- jjcad tests` is empty (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4d)", Fix D).
 4. **Apply the fix and see it pass**, at 1366 x 768 and, for a menu, dock, panel or toolbar change, at `JJCAD_TEST_SCREEN=1024x728`.

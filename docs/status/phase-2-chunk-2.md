@@ -112,3 +112,14 @@ The binding exposes no constraint tag argument, so PlaneGCS's temporary (negativ
 
 **Hit testing in Python (`sketch_hittest.py`, plan 2.3 risk, 1366 x 768 at 4 px/mm).** `hit_test` median 0.27 ms at 50 entities, 2.2 ms at 400 (worst 4.0), 5.6 ms at 1000; `snap_point` 0.07 / 0.53 / 1.3 ms; a naive crossing or enclosing box over the whole sketch 0.22 / 1.9 / 4.7 ms. No numpy needed; the plan's fallback is not taken. Hover hit testing on every mouse move stays under a frame at 400 entities.
 
+## Chunk 2's summary as STATUS.md held it until 2026-10-31 (moved verbatim by the method v2 session M1 on 2026-10-31, decision 151)
+
+### Chunk 2: selection, drag, constraints and feedback (summary; archive [phase-2-chunk-2.md](docs/status/phase-2-chunk-2.md))
+
+- Branch `phase-2-chunk-2` from `main` at `7a7578b`; two sessions (2026-10-17 to item 7, 2026-10-18 for items 8 to 11), commits `0e4dfeb` to `f2bfbed` and the completion commit; fast-forwarded into `main` at `8be9434` on 2026-10-18.
+- Built: the spikes, solver cases to 70 (collinear, symmetric), sketch selection with the Phase 1 carry-overs, direct drag, the constraint tools with plain refusals, badges, the feedback colours, the unsolvable load, linetype and profile regions, the Sketch Palette, API 1.7, hands-on `p2c2`.
+- Runs: run 39122761613 on `d87cffa`, 603 passed in 507 s (rerun); after the merge run 39128032099 on `8be9434`, 603 passed in 543 s (rerun); the first attempts failed fixed timing limits on the runner's software renderer. Local: 603 passed in 130 s.
+- The limits were fixed on `ci-fix` (two renderer tiers; runs 93 to 96 green, 603 passed; merged into `main` at `e799f29`, run 99 green). Two rules joined `CLAUDE.md`: a merge only after a green run on the final commit, a rerun is not evidence; a red run is fixed by the next commit.
+- Hands-on: `p2c2` 11 of 11 PASS, 10 NEEDS-HUMAN. Dwayne's check found five things (1, 3 and 4 changed with tests; 2 and 4 not reproduced with real input; 5 logged for chunk 3); his re-run on `f2bfbed` passed on 2026-10-18.
+- Confirm rows: the eleven rows of chunk 2 accepted as stated.
+- The archive holds the build state, the decisions, his five findings, the known issues (9 bullets), the hands-on checklist and the spikes.

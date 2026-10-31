@@ -51,7 +51,7 @@ Checked and not a trap: the hooks in `.claude/settings.json` (the push gate, the
 3. The stack (charter section 4); a stack or dependency change is Dwayne's decision.
 4. Tests: every new test seen failing first; what the user sees is tested on rendered pixels with real input on the real window; no test moves the real pointer, except the end-to-end test, which puts it back (decisions 59, 67); plain-English messages.
 5. Evidence: a claim in a report carries its line (a command and its output, a run id, a sha); "passed" alone is not evidence; a rerun is not evidence.
-6. Git: one session in the folder at a time, in a fresh Local session with Worktree off; each commit pushed alone by sha with the gate's pass record; no force push; a merge only on a green run on the final commit; a red run stops new pushes until its fix.
+6. Git: one main session in the folder, in a fresh Local session with Worktree off; a side stream only in a worktree `docs/streams.md` registers (B11); each commit pushed alone by sha with the gate's pass record; no force push; a merge only on a green run on the final commit; a red run stops new pushes until its fix.
 7. No risk to Dwayne's files or data; the input guard stays on for every real-input run.
 8. Decision 101's stop list: a scope change, a Fusion departure, a risk to his files or data, a stack or dependency change, or Fusion behaviour no Autodesk source settles stops the session and goes to Dwayne.
 9. The two stop rules (the canvas-grab fault and the Redraw fault) until Dwayne closes them.

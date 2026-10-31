@@ -210,3 +210,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 10:25 answer Q14: decision 154, answered 2026-10-31 10:30
 - 2026-10-31 10:25 start B10: started in session M1-step0
 - 2026-10-31 10:25 pass B10: 092a317, 755c6e9; full 1852 passed in 489.24 s at 755c6e9; reviewer: C6's round 1 (a88099a) and decision 154's last part: the pins and the mutation step, test-only and dependency commits (no review round, decision 138); mutmut 2.5.1 seen running on a throwaway copy in tests/unit/test_nightly.py
+- 2026-10-31 10:27 gate quick: passed, 13 passed in 8.37 s, 0.2 min (run 20261031-102716908626-37532)
+- 2026-10-31 10:29 start M-A: started in session M1

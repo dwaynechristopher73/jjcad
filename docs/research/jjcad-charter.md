@@ -24,7 +24,25 @@ Fusion parity is filled in along the way, phase by phase, from the parity backlo
 - **S1 (2026-10-25):** Blender's abilities (organic shapes, sculpting, photoreal renders, animation) through Blender as a companion with a live bridge; no Blender inside JJ CAD.
 - **S2 (2026-10-25):** electronics at Fusion level, with KiCad as the engine behind a JJ CAD front door, in three stages; no schematic or PCB editors of our own.
 - **S3 (2026-10-25):** no cloud; files local, versions on the PC through Git.
-- **Stack:** Python 3.12, Open CASCADE through OCP, PySide6, PlaneGCS, Clipper2. Rust only through PyO3 where the best library is Rust. SolidCraft is a design reference, never a dependency. A stack change is Dwayne's decision.
+- **Stack:** Python 3.12, Open CASCADE through OCP, PySide6, PlaneGCS, Clipper2. Rust only through PyO3 where the best library is Rust. SolidCraft is a design reference, never a dependency. A stack change is Dwayne's decision. The table below is the stack as decided, layer by layer (held by `CLAUDE.md` until 2026-10-31, moved here verbatim by the method v2 session M1, decision 151; the versions in use are `pyproject.toml`'s pins):
+
+| Layer | Choice |
+|---|---|
+| Language | Python 3.12 |
+| Geometry kernel | Open CASCADE (OCCT) through the `cadquery-ocp` (OCP) bindings |
+| UI | PySide6 (Qt 6 Widgets), dark theme styled after Fusion 360 |
+| 3D viewport | OCCT AIS/V3d OpenGL viewer embedded in the Qt window |
+| Sketch constraint solver | PlaneGCS first choice; SolveSpace `libslvs` as fallback and for assembly joints |
+| 2D offsets and booleans | Clipper2 |
+| Nesting | Own no-fit-polygon + genetic algorithm nester (SVGnest method, MIT code only) |
+| CAM | Clipper2 for 2D, OpenCAMLib for 3D, Python post-processors |
+| Mesh and 3D print | Manifold, lib3mf, PrusaSlicer/OrcaSlicer command line |
+| Stress analysis | Gmsh + CalculiX |
+| Project file | `.jjcad` = ZIP containing `manifest.json` (with `schema_version`), `history.json`, per-body BREP cache, thumbnail |
+| Tests | pytest, pytest-qt |
+| Installer and updates | Velopack (confirm at Phase 14) |
+
+  Target platform Windows 10/11 only; no effort on macOS or Linux. Licensing: personal use, so LGPL and GPL libraries are acceptable (PySide6 is LGPLv3, kept dynamically linked); for nesting only MIT-licensed SVGnest or legacy Deepnest code (deepnest-next is AGPL).
 
 ## 5. How it is built (the rules no session skips)
 - Claude Code builds in a fresh Local session on `C:\Users\dwayn\Documents\jjcad` with Worktree off, one main session at a time; once the side-stream tooling exists (B11), at most one side stream works beside it in its own registered worktree, on paths it owns, never on the core, the file format or the UI shell (decisions 109, 111). Five build items or fewer per session, with a planned hand-off. Window tests run one at a time under the desktop lock.
@@ -51,14 +69,14 @@ When the planner chat and a build session disagree, each says why in one line an
 - The Project: copies of those (they may lag `main`), `REVIEW-HANDOFF.md` (the planner chat's state and next steps), the research brief and this charter.
 
 ## 8. Invariants (decision 148, 2026-10-30; verbatim from `docs/research/build-method-autonomy.md` section 3, invariant 4 as amended by decision 147)
-A build session may not change these; only Dwayne changes them, by a numbered decision. They are the fixed limit of decision 137, and the method v2 session M1 puts them in one marked block of `CLAUDE.md` that `tools/verify_report.py` checks unchanged against this section.
+A build session may not change these; only Dwayne changes them, by a numbered decision. They are the fixed limit of decision 137, and the method v2 session M1 puts them in one marked block of `CLAUDE.md` that `tools/verify_report.py` checks unchanged against this section. Invariant 6 reworded for B11's side stream by the method v2 session M1 on 2026-10-31, as its prompt's item M-A words it.
 
 1. The end goal: JJ CAD, a Windows desktop CAD/CAM program as good as or better than Fusion 360 with all its extensions, for every product family in the charter, 3D core (charter sections 1 to 3; decisions 105 to 107).
 2. Fusion-first, with departures labelled and never as a workaround for a bug or a library limit (charter section 2).
 3. The stack (charter section 4); a stack or dependency change is Dwayne's decision.
 4. Tests: every new test seen failing first; what the user sees is tested on rendered pixels with real input on the real window; no test moves the real pointer, except the end-to-end test, which puts it back (decisions 59, 67); plain-English messages.
 5. Evidence: a claim in a report carries its line (a command and its output, a run id, a sha); "passed" alone is not evidence; a rerun is not evidence.
-6. Git: one session in the folder at a time, in a fresh Local session with Worktree off; each commit pushed alone by sha with the gate's pass record; no force push; a merge only on a green run on the final commit; a red run stops new pushes until its fix.
+6. Git: one main session in the folder, in a fresh Local session with Worktree off; a side stream only in a worktree `docs/streams.md` registers (B11); each commit pushed alone by sha with the gate's pass record; no force push; a merge only on a green run on the final commit; a red run stops new pushes until its fix.
 7. No risk to Dwayne's files or data; the input guard stays on for every real-input run.
 8. Decision 101's stop list: a scope change, a Fusion departure, a risk to his files or data, a stack or dependency change, or Fusion behaviour no Autodesk source settles stops the session and goes to Dwayne.
 9. The two stop rules (the canvas-grab fault and the Redraw fault) until Dwayne closes them.

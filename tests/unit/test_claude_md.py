@@ -1,0 +1,54 @@
+"""``CLAUDE.md`` and the rules folder (chunk 6 item M-A, decision 151), headless: CLAUDE.md under 200 lines, its INVARIANTS
+block equal to the charter's section 8 (decision 148), and each rules file scoped to its paths."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+START = "<!-- invariants: changed only by Dwayne's decision -->"
+END = "<!-- /invariants -->"
+_NUMBERED = re.compile(r"^\d+\. ")
+
+
+def numbered(lines: list[str]) -> list[str]:
+    return [line.rstrip() for line in lines if _NUMBERED.match(line)]
+
+
+def claude_md_invariants(text: str) -> list[str]:
+    assert START in text and END in text, "CLAUDE.md has no INVARIANTS block"
+    block = text.split(START, 1)[1].split(END, 1)[0]
+    return numbered(block.splitlines())
+
+
+def charter_invariants(text: str) -> list[str]:
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("## 8. Invariants"))
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    return numbered(lines[start:end])
+
+
+def paths_of(rule: Path) -> list[str]:
+    text = rule.read_text(encoding="utf-8")
+    assert text.startswith("---\n"), f"{rule.name} has no frontmatter"
+    front = text.split("---\n", 2)[1]
+    assert front.startswith("paths:"), f"{rule.name}'s frontmatter has no paths"
+    return re.findall(r'^\s*-\s*"([^"]+)"', front, re.MULTILINE)
+
+
+def test_claude_md_is_under_200_lines():
+    lines = (ROOT / "CLAUDE.md").read_text(encoding="utf-8").splitlines()
+    assert len(lines) < 200, f"CLAUDE.md has {len(lines)} lines"
+
+
+def test_the_invariants_block_is_the_charters_section_8_word_for_word():
+    ours = claude_md_invariants((ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
+    charter = charter_invariants((ROOT / "docs" / "research" / "jjcad-charter.md").read_text(encoding="utf-8"))
+    assert len(charter) == 10 and ours == charter
+
+
+def test_each_rules_file_is_scoped_to_its_paths():
+    rules = ROOT / ".claude" / "rules"
+    assert paths_of(rules / "ui-and-tests.md") == ["tests/ui/**", "jjcad/ui/**", "jjcad/plugins/**"]
+    assert paths_of(rules / "sketch.md") == ["jjcad/core/sketch/**", "jjcad/plugins/sketch/**", "tests/ui/sketch/**"]
