@@ -33,9 +33,13 @@ desktop_lock = load("desktop_lock", TOOLS / "desktop_lock.py")
 
 TABLE = """# Streams
 
+Main checkout: `{main}`
+
 | Name | Branch | Worktree | Owned paths | State | What it is for |
 |---|---|---|---|---|---|
 | `side` | `side-branch` | `..\\jjcad-side` | `docs/plans/` `notes.md` | planned | a test stream |
+| `other` | `other-branch` | `..\\jjcad-other` | `docs/other/` | planned | a second stream |
+| `core` | `core-branch` | `..\\jjcad-core` | `jjcad/core/` | planned | a stream that may not be |
 """
 
 
@@ -52,7 +56,7 @@ def write(path: Path, text: str) -> None:
 @pytest.fixture
 def repo(tmp_path) -> Path:
     main = tmp_path / "jjcad"
-    write(main / "docs" / "streams.md", TABLE)
+    write(main / "docs" / "streams.md", TABLE.format(main=main.resolve()))
     write(main / ".gitignore", ".claude/settings.local.json\n/.tmp/\n.gate/\n")
     write(main / "README.md", "main\n")
     git(main, "init", "-q", "-b", "chunk")
@@ -103,7 +107,10 @@ def test_the_hook_blocks_an_edit_outside_the_owned_paths_only_in_a_stream_worktr
     folder = repo.parent / "jjcad-side"
     assert guard.decide(edit(folder / "docs" / "plans" / "a.md"), folder) is None
     assert guard.decide(edit(folder / "notes.md"), folder) is None
-    assert guard.decide(edit(folder / ".gate" / "record.json"), folder) is None  # git-ignored: the stream's own
+    assert guard.decide(edit(folder / ".gate" / "record.json"), folder) is None  # a run folder: the stream's own
+    # git-ignored but what runs the hooks (B11's review, finding 4)
+    assert "settings.local.json is outside them" in guard.decide(edit(folder / ".claude" / "settings.local.json"), folder)
+    assert "x.pth is outside them" in guard.decide(edit(folder / ".venv" / "Lib" / "site-packages" / "x.pth"), folder)
     assert "README.md is outside them" in guard.decide(edit(folder / "README.md"), folder)
     assert "docs/streams.md is outside them" in guard.decide(edit(folder / "docs" / "streams.md"), folder)  # it cannot widen itself
     assert "README.md is outside them" in guard.decide(edit(Path("README.md"), cwd=folder), folder)
@@ -177,3 +184,63 @@ def test_the_hook_is_registered_beside_the_edit_guard_and_the_registry_parses():
     assert hook["command"] == "${CLAUDE_PROJECT_DIR}/.venv/Scripts/python.exe" and hook["onFailure"] == "block" and hook["type"] == "command"
     streams = stream.read_streams(REPO)
     assert streams and all(s.worktree == f"..\\jjcad-{s.name}" and s.owned for s in streams)
+    assert stream.registered_main(REPO) == Path(r"C:\Users\dwayn\Documents\jjcad").resolve()
+
+
+def test_where_refuses_a_clone_of_the_main_checkout(repo, tmp_path):
+    """B11's review, finding 2: a clone holds its own .git, so only the registry's "Main checkout:" line tells it apart."""
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(repo), str(clone))
+    ok, line = stream.where(clone)
+    assert not ok and "a clone or a copy, STOP" in line
+    with pytest.raises(stream.StreamError, match="run this from the main checkout"):
+        stream.new(clone, "side", venv=None)
+    assert stream.where(repo)[0]
+
+
+def test_merge_refuses_a_file_moved_into_the_owned_paths(repo):
+    """B11's review, finding 1: a rename shows its new path only; the old one, outside the owned paths, is refused."""
+    stream.new(repo, "side", venv=None)
+    folder = repo.parent / "jjcad-side"
+    (folder / "docs" / "plans").mkdir(parents=True)
+    git(folder, "mv", "README.md", "docs/plans/README.md")
+    git(folder, "commit", "-q", "-m", "moved")
+    with pytest.raises(stream.StreamError, match="changes README.md, outside stream side's owned paths"):
+        stream.merge(repo, "side")
+    assert git(repo, "status", "--porcelain") == "" and (repo / "README.md").is_file()
+
+
+def test_merge_refuses_an_unclean_tree_and_takes_a_conflicting_rebase_back(repo):
+    """B11's review, finding 5: the clean-tree check keeps the main checkout's other changes; a conflict leaves the
+    side branch where it was and no rebase half done."""
+    stream.new(repo, "side", venv=None)
+    folder = repo.parent / "jjcad-side"
+    write(repo / "scratch.txt", "the main builder's work\n")
+    with pytest.raises(stream.StreamError, match="the main checkout is not clean"):
+        stream.merge(repo, "side")
+    (repo / "scratch.txt").unlink()
+    write(folder / "docs" / "plans" / "plan.md", "unsaved\n")
+    with pytest.raises(stream.StreamError, match="stream side's worktree is not clean"):
+        stream.merge(repo, "side")
+    git(folder, "add", "-A")
+    git(folder, "commit", "-q", "-m", "the side's plan")
+    write(repo / "docs" / "plans" / "plan.md", "the main's plan\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "the main's plan")
+    before = git(repo, "rev-parse", "side-branch")
+    with pytest.raises(stream.StreamError, match="rebasing side-branch on chunk stopped"):
+        stream.merge(repo, "side")
+    assert git(repo, "rev-parse", "side-branch") == before and git(repo, "diff", "--cached", "--name-only") == ""
+    assert not Path(git(folder, "rev-parse", "--path-format=absolute", "--git-path", "rebase-merge")).exists()
+
+
+def test_one_side_stream_at_a_time_and_never_the_core_or_the_ui_shell(repo):
+    """B11's review, finding 6: build-method.md's one side builder, which never touches jjcad/core, the file format or
+    the UI shell."""
+    with pytest.raises(stream.StreamError, match="stream core owns jjcad/core/: a side stream never touches"):
+        stream.new(repo, "core", venv=None)
+    anything = stream.Stream("any", "any-branch", "..\\jjcad-any", ("*",), "planned")
+    assert stream.owns(anything, "docs/a.md") and not stream.owns(anything, "jjcad/core/fileformat.py") and not stream.owns(anything, "jjcad/ui/main_window.py")
+    stream.new(repo, "side", venv=None)
+    with pytest.raises(stream.StreamError, match="stream side's worktree exists: one side stream at a time"):
+        stream.new(repo, "other", venv=None)

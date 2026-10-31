@@ -8,8 +8,9 @@ One row per check, PASS or FAIL, and exit 1 on any FAIL:
 - the header: the first line starts ``[From:``; ``main @ <commit>`` is ``origin/main``'s tip; any other
   ``<branch> @ <commit>`` is on ``origin/<branch>``; every ``run N (id)`` it names matches ``gh``, and so does the
   commit after ``on``;
-- the WHERE YOU RUN guard: its section is there with its four commands (``pwd``,
-  ``platform.platform()``, ``git remote -v``, ``git worktree list``);
+- the WHERE YOU RUN guard: its section is there with its five commands (``pwd``,
+  ``platform.platform()``, ``git remote -v``, ``git worktree list``, and ``tools/stream.py where``, which accepts the
+  main checkout and the worktrees ``docs/streams.md`` registers, chunk 6 item B11);
 - the END line is exact and last;
 - a ``BUILD ITEMS`` section with one ``ITEM <id>:`` line per build item, one to five of them;
 - no "idle" session (the word never appears);
@@ -31,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_report import Row, placeholders_in, run_command, table  # noqa: E402
 
 END_LINE = "END OF PROMPT. If this line did not reach you, STOP."
-GUARD_COMMANDS = ("pwd", "platform.platform()", "git remote -v", "git worktree list")
+GUARD_COMMANDS = ("pwd", "platform.platform()", "git remote -v", "git worktree list", "tools/stream.py where")
 MAX_ITEMS = 5
 _SECTION = re.compile(r"^(?!ITEM )([A-Z][A-Z0-9 -]{3,}?)(?:[.:(]|\s*$)")
 

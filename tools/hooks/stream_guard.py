@@ -2,7 +2,8 @@
 B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``).
 
 In a worktree the main checkout's ``docs/streams.md`` registers, an edit is blocked (exit 2, one sentence on stderr)
-when its file is in that worktree outside the stream's owned paths and not ignored by git, or when it is inside any
+when its file is in that worktree outside the stream's owned paths and its run folders (``RUN_FOLDERS``; never
+``.claude/`` or ``.venv/``, which hold what runs the hooks), or when it is inside any
 other worktree of this repository, the main checkout included. A file outside the repository's worktrees (Claude's
 scratchpad) is let through. In the main checkout, or in a worktree the registry does not hold (which the WHERE YOU RUN
 guard stops: ``tools/stream.py where``), nothing is blocked. Like the edit guard, the hook never blocks ordinary work on
@@ -19,6 +20,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import stream  # noqa: E402
+
+# the run folders a stream's own runs write (git-ignored); never .claude/ or .venv/, whose files would let a session
+# switch its own hooks off (B11's review, finding 4)
+RUN_FOLDERS = (".gate/", ".pytest_tmp/", ".tmp/", "test-output/", "handson_out/", "golden_pending/")
 
 
 def worktrees(start: Path) -> list[Path]:
@@ -49,7 +54,7 @@ def decide(payload: dict, start: Path) -> str | None:
     path = path.resolve()
     if inside(path, top):
         rel = path.relative_to(top).as_posix()
-        if stream.owns(side, rel) or stream.git(["check-ignore", "-q", rel], top).returncode == 0:
+        if stream.owns(side, rel) or rel.startswith(RUN_FOLDERS):
             return None
         return f"stream {side.name} edits only its owned paths ({', '.join(side.owned)}, docs/streams.md): {rel} is outside them, so the main builder makes that change in the main checkout."
     other = next((w for w in worktrees(top) if w != top and inside(path, w)), None)

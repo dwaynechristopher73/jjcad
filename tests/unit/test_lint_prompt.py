@@ -20,7 +20,7 @@ spec.loader.exec_module(lint_prompt)
 
 PROMPT = """[From: CAD/CAM BUILD Project planner chat | Step: harness build session B | main @ e18e190, phase-2-chunk-6 @ 6bdecd3, run 366 (40865000000) on 6bdecd3]
 
-WHERE YOU RUN. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v` and `git worktree list`; stop on anything but this PC's checkout.
+WHERE YOU RUN. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v`, `git worktree list` and `python tools/stream.py where`; stop on anything but this PC's checkout.
 
 BUILD ITEMS (decision 111)
 ITEM B7: the reviewer subagent and the item routine.
@@ -56,14 +56,15 @@ def test_a_sound_prompt_passes_every_check():
     "prompt, check",
     [
         (PROMPT.replace("main @ e18e190", "main @ 93baa62"), "main @"),
-        (PROMPT.replace(" and `git worktree list`", ""), "WHERE YOU RUN"),
+        (PROMPT.replace(", `git worktree list`", ""), "WHERE YOU RUN"),
+        (PROMPT.replace(" and `python tools/stream.py where`", ""), "WHERE YOU RUN"),
         (PROMPT + "\nOne more line.\n", "END line"),
         (PROMPT.replace("ITEM T1: the state dump.", "\n".join(f"ITEM X{i}: item {i}." for i in range(6))), "BUILD ITEMS"),
         (PROMPT.replace("stop on anything", "start an idle session, stop on anything"), "idle"),
         (PROMPT.replace("the state dump.", "the state dump, [MAIN_SHA]."), "placeholder"),
         (PROMPT.replace("- Open points: decision 101.\n", ""), "decisions 100 and 101"),
     ],
-    ids=["a stale main sha", "a missing guard command", "a line after END", "six items", "an idle session", "a placeholder", "no decision 101"],
+    ids=["a stale main sha", "a missing guard command", "no stream check (B11)", "a line after END", "six items", "an idle session", "a placeholder", "no decision 101"],
 )
 def test_each_planted_fault_fails_its_check(prompt, check):
     rows = lint_prompt.lint(prompt, runner=recorded)
