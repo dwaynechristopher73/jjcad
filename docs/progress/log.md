@@ -350,3 +350,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-01 15:24 gate full: passed, 2040 passed in 556.22 s, 9.8 min (run 20261101-152433465991-24476)
 - 2026-11-01 15:31 gate screen: passed, 469 passed in 374.84 s, 6.8 min (run 20261101-153120447559-29244)
 - 2026-11-01 15:31 pass X8: 5fc7523, b44292c; full 2040 passed in 556.22 s at b44292c; reviewer: two rounds (decision 138): round 1 on 5fc7523, FINDINGS 1 blocker (an arc near a half turn as one A command, its centre 0.00215 mm off once its ends are rounded), 6 major (clockwise arcs, the page per kind, a degree-5 spline failing the writer, a cancelled save's check, a failed write in the dialog, a name with -- breaking the XML comment), 2 notes, fixed in b44292c with tests seen failing first (W1 to W7, W3a, W3b; S140); round 2 on the blocker's fix alone: PASS, 0 blocker, 0 major, 3 notes answered (S141). Full gate on b44292c: 2040 passed in 556.22 s (a first run with the pointer moved by hand not counted); screen: 469 passed in 374.84 s.
+- 2026-11-01 15:42 gate full: passed, 2040 passed in 559.62 s, 9.9 min (run 20261101-154218438975-18512)
+- 2026-11-01 15:52 gate full: passed, 2040 passed in 553.37 s, 9.8 min (run 20261101-155218430867-9772)
+- 2026-11-01 18:00 gate quick: passed, 13 passed in 8.53 s, 0.2 min (run 20261101-180005846938-27732)
+- 2026-11-01 18:01 gate quick: passed, 13 passed in 8.4 s, 0.2 min (run 20261101-180111140251-3400)
+- 2026-11-01 18:01 gate quick: passed, 13 passed in 8.4 s, 0.2 min (run 20261101-180127246265-7492)
+- 2026-11-01 18:01 start X9: started in session M7

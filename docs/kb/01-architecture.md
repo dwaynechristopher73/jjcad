@@ -62,7 +62,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/sketch/dimensions.py` | 278 | Dimensions measured from the geometry, and the solver's view of them (Phase 2 chunk 3 item 4, reference section 10; no Qt, no solver). |
 | `jjcad/core/sketch/display.py` | 93 | Which display style each sketch entity gets (no Qt, no OCCT). |
 | `jjcad/core/sketch/drag.py` | 142 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
-| `jjcad/core/sketch/dxf.py` | 339 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
+| `jjcad/core/sketch/dxf.py` | 348 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 271 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
 | `jjcad/core/sketch/editor.py` | 1456 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 282 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
@@ -169,7 +169,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 40956 lines.
+138 modules, 40965 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

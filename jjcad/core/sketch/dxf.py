@@ -21,6 +21,9 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
 - TEXT, MTEXT, ATTRIB and ATTDEF, dimensions and hatches are skipped and counted (decision 160); every other entity
   is counted by its DXF name, in a block too (what ezdxf cannot carry through the block's transform).
 - ``$INSUNITS`` names the unit (``UNIT_MM``'s exact factors); 0, or a unit JJ CAD does not know, is "no units".
+- Geometry on the layer "Construction" (any case: a DXF layer name is the same whatever its case) comes back as
+  construction geometry, where JJ CAD's own Export DXF writes it, so its round trip keeps it; every other layer is
+  normal geometry (decision 167, a JJ CAD addition: Fusion documents no layer mapping).
 - A file ezdxf cannot read even in its recover mode, or in which recover mode finds nothing, is refused in one plain
   sentence; a file only recover mode reads is noted.
 
@@ -30,11 +33,13 @@ never reaches (the SPEC's X3).
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import math
 from pathlib import Path
 
 from jjcad.core.sketch import splines
+from jjcad.core.sketch.dxf_export import CONSTRUCTION_LAYER
 from jjcad.core.sketch.imported import UNIT_MM, ImportedDrawing, ImportFileError
 from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Line, Point, Spline
 
@@ -329,6 +334,10 @@ def read_dxf(path) -> ImportedDrawing:
     reader.drawing.unit = INSUNITS.get(code)
     for entity in doc.modelspace():
         reader.walk(entity)
+    drawing = reader.drawing
+    drawing.entities = [
+        dataclasses.replace(e, linetype="construction") if layer.casefold() == CONSTRUCTION_LAYER.casefold() else e for e, layer in zip(drawing.entities, drawing.layers)
+    ]
     if repaired:
         reader.drawing.notes.append(f"{path.name} is damaged; it was read in recover mode, which repairs what it can.")
     if reader.approximated:

@@ -81,6 +81,38 @@ def test_open_reads_an_inch_dxf_in_inches_and_a_unit_chosen_for_a_file_with_none
     assert MISSING_UNITS not in chosen and chosen.endswith("no_units.dxf names no units; it was read in centimetres.")
 
 
+def test_the_construction_layer_comes_back_as_construction_geometry_through_insert_and_open_and_other_layers_stay_normal(sketch_registry, tmp_path):
+    """Decision 167: JJ CAD's own export writes construction geometry on the layer "Construction" (X5), and Insert DXF
+    and Open of a ``.dxf`` read that layer back as construction, so the round trip keeps it; a DXF layer name is the
+    same whatever its case (AutoCAD's), so "CONSTRUCTION" written by another program is read the same way."""
+    import ezdxf
+
+    from jjcad.core.sketch.dxf_export import write_dxf
+
+    sketch = Sketch()
+    sketch.add_line((0, 0), (40, 0))
+    sketch.add_line((40, 0), (40, 20))
+    sketch.add_circle((20, 10), 5, "construction")
+    sketch.add_line((0, 0), (40, 20), "construction")
+    write_dxf(sketch, tmp_path / "own.dxf")
+    drawing = read_dxf(tmp_path / "own.dxf")
+    assert sorted((e.type, layer, e.linetype) for e, layer in zip(drawing.entities, drawing.layers)) == [
+        ("circle", "Construction", "construction"), ("line", "0", "normal"), ("line", "0", "normal"), ("line", "Construction", "construction")]
+    document = Document()
+    (feature,) = sketch_features(document, drawing, Similarity(), drawing.layer_names(), dict(XY), per_layer=False)  # Insert DXF's Single Sketch
+    assert sorted((e["type"], e["linetype"]) for e in feature.params["entities"]) == [("circle", "construction"), ("line", "construction"), ("line", "normal"), ("line", "normal")]
+    other = ezdxf.new("R2010")
+    other.layers.add("CONSTRUCTION")
+    other.layers.add("CUT")
+    other.modelspace().add_line((0, 0), (30, 0), dxfattribs={"layer": "CONSTRUCTION"})
+    other.modelspace().add_circle((10, 10), 4, dxfattribs={"layer": "CUT"})
+    other.saveas(tmp_path / "other.dxf")
+    session = Session(sketch_registry)
+    open_dxf(session, str(tmp_path / "other.dxf"))  # File > Open of a .dxf
+    (opened,) = session.document.features
+    assert sorted((e["type"], e["linetype"]) for e in opened.params["entities"]) == [("circle", "normal"), ("line", "construction")]
+
+
 def test_a_file_opener_matches_its_patterns_whatever_the_case_and_goes_with_its_owner():
     registry = Registry()
     opened: list[str] = []
