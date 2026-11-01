@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 163 stand.
+Decisions 1 to 165 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -171,6 +171,11 @@ Decided by Dwayne through the Project planner chat (decision 157 at 16:40 ET; de
 161. (SVG text on import) Insert SVG skips `<text>` and counts it in the message, a labelled departure (one 2024 user report has Fusion importing it as a text object; no Autodesk page says so); SVG text import becomes backlog row P31, Fusion's behaviour researched first.
 162. (SVG size) Insert SVG and Open `.svg` honour the file's `width` and `height` units and its viewBox (the W3C rules, and Autodesk's stated intent in R1's [S21]: "we will always transform 1mm in SVG file to 1mm in Fusion"); a size with no unit is pixels at 96 to the inch (CSS). Confirm row DX14.
 163. (The Confirm rows) The thirteen rows of section 4 (DX1, DX2, DX3, DX4, DX8, DX10, DX13, DX14, DX15, DX18, DX19, DX21, DX22) are built to the expectations listed there and stay Confirm rows for the phase-close pass against Fusion.
+
+#### The Redraw fault session (Dwayne, 2026-11-01)
+
+164. (The Redraw fault, S124) A fault session on Fable 5.1 (decision 143) roots the Redraw fault before any build session goes on: a dump of the committed reproduction read with cdb, the cause named, the fix with a test seen failing first. Dwayne decides from its report whether the stop rule closes. Decision 32's "no Mesa chase" does not hold this back: the fault now reproduces on NVIDIA.
+165. (The metrics watch, section 7.6) Sessions M3 and M4 missed the three-items target (M4 through the Redraw stop); no method change now; session M5 is watched.
 
 #### Session-settled entries of harness build session B (decision 101)
 
