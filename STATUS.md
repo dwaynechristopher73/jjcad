@@ -109,7 +109,7 @@ Build session M6 (Opus 5.5) recorded decisions 167 and 168, converted every timi
 | X7 review round 1 (S138) | `e756b73` | quick: 1059 passed in 481.03 s; full: 2023 passed in 551.22 s; screen: 465 passed in 370.82 s | 493 (41339111687), attempt 1, green, 1558 passed in 219.91 s, ui skipped |
 | X8: Export SVG (S139) | `5fc7523` | quick: 831 passed in 391.18 s; full: 2030 passed in 554.71 s; screen: 468 passed in 371.46 s | 494 (41341777904), attempt 1, green, 1562 passed in 377.93 s, ui skipped |
 | X8 review round 1 (S140; round 2 on it: PASS, S141) | `b44292c` | quick: 789 passed in 374.6 s; full: 2040 passed in 556.22 s; screen: 469 passed in 374.84 s | 495 (41344473162), attempt 1, green, 1571 passed in 280.27 s, ui skipped |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `09390e8` | full on its tree: 2040 passed in 553.37 s (`.gate/records/329d9bc39afa...json`); session M7's setup quick: 13 passed in 8.53 s | 496 (41349118747), attempt 1, green, 2022 passed (ui 451 in 1111.0 s, headless 1571 in 391.41 s), read by session M7 with `python tools/run_count.py 41349118747` |
 
 ## Next step
 

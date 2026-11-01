@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 168 stand.
+Decisions 1 to 169 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -187,6 +187,12 @@ Decided by Dwayne and given in build session M6's prompt (`tools/make_prompt.py`
 
 167. (Construction on a DXF round trip, S130) Insert DXF and Open of a `.dxf` read a layer named "Construction" back as construction geometry, so JJ CAD's own export round-trips; other layers stay normal geometry. A JJ CAD addition (Fusion documents no layer mapping); built with X9's DXF step and its test.
 168. (Timing tests, runs 460, 464 and 485) Standing rule: every timing test judges the faster of two timings of the same work (each query or case timed twice, the faster kept, the slowest single sample printed), never one wall-clock sample; any test left on one sample is converted in one test-only commit early in this session; CLAUDE.md's Tests rule says so.
+
+#### The Insert behaviours no Autodesk page settles (Dwayne, 2026-11-01)
+
+Decided by Dwayne and given in build session M7's prompt (`tools/make_prompt.py`, 2026-11-01); recorded verbatim by session M7's first docs commit and applied in `docs/research/chunk-6-dxf-svg-spec.md` (section 4, the Confirm rows DX23 to DX25) and X10's hands-on checklist.
+
+169. (Insert behaviours no Autodesk page settles; S123, S137, S138) Kept as built and recorded as Confirm rows, checked in Dwayne's hands-on checklist and the phase-close pass: DX23, with no sketch active, Insert DXF's and Insert SVG's OK leave the new sketches closed and Cancel or Esc leave no sketch and no step; One Sketch per Layer from an active sketch finishes it and puts the new sketches on its plane, not entered; DX24, Insert SVG's flips mirror the geometry about its box centre before Z Angle's turn, and the Y arrow dragged up lowers Y Distance; DX25, Insert SVG opens the file selection first (the current help), an older Autodesk support article has the plane picked first, and either order works.
 
 #### Session-settled entries of harness build session B (decision 101)
 

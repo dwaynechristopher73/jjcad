@@ -135,6 +135,9 @@ Decision 141: a prompt carries up to five items and the session takes as many as
 | DX19 | Insert SVG's scale | Applied once, default 1 | X7 |
 | DX21 | Flip axes and pivot | Horizontal mirrors left to right, Vertical top to bottom, about the bounding-box centre | X7 |
 | DX22 | Fusion's Open of an `.svg` | Not Fusion's (no current Autodesk page says so); JJ CAD's Open `.svg` labelled an addition | X7 |
+| DX23 | Insert DXF and SVG with no sketch active; One Sketch per Layer from an active sketch (decision 169; S123, S137) | OK leaves the new sketches closed; Cancel or Esc leave no sketch and no step; from an active sketch, One Sketch per Layer finishes it and puts the new sketches on its plane, not entered | X4, X7 |
+| DX24 | Insert SVG's flips and the Y arrow (decision 169; S138) | The flips mirror the geometry about its box centre before Z Angle's turn; the Y arrow dragged up lowers Y Distance | X7 |
+| DX25 | Insert SVG's order of file and plane (decision 169; S137) | The file selection first (the current help); an older Autodesk support article picks the plane first; either order works | X7 |
 
 ## 5. Departures and additions (labelled)
 
