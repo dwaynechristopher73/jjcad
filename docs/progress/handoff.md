@@ -1,14 +1,13 @@
-# Hand-off note: session M4 (Opus 5.5, chunk 6 items X3 and X4), 2026-11-01
+# Hand-off note: fault session R1 (Fable 5.1, the Redraw fault, decision 164), 2026-11-01
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-chunk-6`; `ezdxf==1.4.5` pinned with what it brings in its own dependency commit (`624c44d`, decision 159).
-- X3 passed: `read_dxf` reads lines, arcs, circles, ellipses, splines, points and polylines with bulges into fixed geometry joined within 0.000001 mm; blocks exploded, `$INSUNITS` scaled, layers kept, skipped items counted, malformed files refused in one sentence (S121; review round 1, 4 majors fixed, S122).
-- X4 built, not passed: Insert DXF on the Sketch and Solid tabs' Insert panels, Open of a `.dxf`, API 1.11's `register_file_opener` and `AddFeatures`, Fit no longer framing the sketch grid (S123); its tests pass (3 UI at both screen sizes, 4 headless), no full gate or review round yet.
-- Stopped under the Redraw fault's stop rule (invariant 9): X4's stub run S1 died with an access violation in `render_frame` after two failed tests; reproduced on this PC's NVIDIA, deterministic, the reproduction committed as `tools/spikes/redraw_fault/repro_m4.py` (S124, STATUS.md's known issues).
-- Decisions 1 to 163, S1 to S124 and M1 to M4 in force; both stop rules open.
+- Branch `phase-2-chunk-6`; decisions 164 and 165 recorded (`2c11ab1`); decisions 1 to 165, S1 to S128, M1 to M4 in force.
+- The Redraw fault rooted and fixed in JJ CAD's code (S125; `1685c3a`, review round `b0690a3`, S128): a `Scene` held past its window's close carried its OCCT objects to a later garbage collection, where OCCT's context destructor deleted their GL objects by name in the next window's GL context; `Scene.release` now destroys them under the widget's own context on every path, the ViewCube drops its view in its teardown. The reproduction died 1 of 1 before, 0 of 3 after; `tests/ui/test_redraw_fault.py` (three tests, two scenarios in a child process), each seen failing first.
+- Runs 265 to 267 on Mesa read against this cause: likely the same, not proven from their frames (S127).
+- X4 is built and in progress (its full gate, its review round, `items.py pass` left for session M5); X5 to X10 todo. The Redraw stop rule stays as written until Dwayne closes it (decision 164); the canvas-grab stop rule stands.
 
 ## Items left
 
@@ -16,15 +15,15 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 
 ## Open points for Dwayne
 
-- The Redraw fault, reproduced locally and deterministically (S124): recommended, a fault session (Fable 5.1, decision 143) that reads a dump of the reproduction with cdb before any build session goes on; or let build session M5 finish X4 with the stop rule standing; or close the stop rule if you judge the failed-tests-only trigger harmless.
+- Close the Redraw fault's stop rule, or keep it: recommended, close it on the report's evidence (`.gate/session-r1-report.md`), keeping "Windows fatal exception: access violation" in `render_frame` a plain red-run fault under the ordinary rules (root cause first, a fix in its own commit naming the run).
 - One large free piece still costs its diagnosis, which grows about cubically (2,000 free segments: 47 s): for the Phase 2.5 close-out planning; a sparse diagnosis needs the `planegcs` wheel changed (a dependency decision).
-- In an inch document a bare number assigned to a user parameter through the API is read in inches; no UI path writes one (S119): not reached this session, for the next build session to settle.
+- In an inch document a bare number assigned to a user parameter through the API is read in inches; no UI path writes one (S119): for the next build session to settle.
 - With a sketch active, One Sketch per Layer finishes it and puts the new sketches on its plane, and inserted sketches are not entered: no Autodesk page says (S123): hands-on confirm steps, as is S120's "40.0 mm" in an inch document's Parameters panel.
 
 ## Minors decided
 
-- S122 (X3's review: nine notes taken or answered), in `docs/status/phase-2-chunk-6-decisions.md`.
+- S128 (the fix's review: five notes taken or answered), in `docs/status/phase-2-chunk-6-decisions.md`.
 
 ## Method changes
 
-- M4: `tools/make_prompt.py` takes an item left in progress first, then the todo items (`113386c`); the prompt made on `afe0079` had dropped X4.
+- None this session.

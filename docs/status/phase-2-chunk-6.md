@@ -604,3 +604,18 @@ Session M3 (Opus 5.5, decision 143) recorded decisions 157 to 163 at its step 0 
 | X2, review round 2 (passed) | `5fdb858` | quick: 707 passed in 318.43 s; full: 1929 passed in 495.19 s | 468 (41257766460), attempt 1, green, 1497 passed in 262.87 s, ui skipped |
 | Method M3, the smoke set | `5fec805` | quick: 35 passed in 22.51 s | 469 (41258552653), attempt 1, green, 1497 passed in 293.69 s, ui skipped |
 | Hand-off | `6bf3025` | full: 1929 passed in 495.29 s (the record for its tree `35fc056`) | 470 (41259838649), attempt 1, green, 1911 passed (headless 1497 in 250.2 s, ui 414 in 834.4 s), recorded by session M4 |
+
+## Moved at fault session R1's hand-off (2026-11-01): the hand-off of session M4
+
+## Chunk 6 build session M4 hand-off (2026-11-01)
+
+Session M4 (Opus 5.5, decision 143) recorded the M3 closing commit's run 470 at setup, pinned `ezdxf==1.4.5` with what it brings in its own dependency commit (decision 159), built, reviewed and passed X3 (DXF reading: `read_dxf` into fixed sketch geometry joined within 0.000001 mm; one review round, four majors fixed; S121, S122) and built X4 (Insert DXF on the Sketch and Solid tabs' Insert panels, Open of a `.dxf`, API 1.11's `register_file_opener` and `AddFeatures`; S123). X4's stub run S1 hit the Redraw fault's stop rule: an access violation in `render_frame` after two failed tests, reproduced on this PC's NVIDIA renderer and deterministic, the reproduction committed (S124, the known issues). The session stopped there (invariant 9): X4 is in progress, not reviewed or passed; X5 to X10 left. One method change, M4 (`tools/make_prompt.py` carries an item left in progress first: the prompt had dropped X4). M3's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md). No trace written by any gate run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| X3's dependency (decision 159) | `624c44d` | quick at the full level: 1930 passed in 493.99 s | 471 (41286380219), attempt 1, green, 1498 passed in 277.19 s, ui skipped |
+| X3 | `abb0654` | quick: 1507 passed in 457.52 s; full: 1944 passed in 493.3 s | 472 (41288397272), attempt 1, green, 1512 passed in 278.28 s, ui skipped |
+| X3, review round 1 (passed) | `8db81fb` | quick: 56 passed in 22.55 s; full: 1951 passed in 491.37 s | 473 (41290138132), attempt 1, green, 1519 passed in 259.27 s, ui skipped |
+| X4 in progress, the fault's reproduction | `afe0079` | quick: 1501 passed in 455.68 s | 474 (41294776073), attempt 1, green, 1523 passed in 270.59 s, ui skipped |
+| Method M4, the prompt's in-progress item | `113386c` | quick: 42 passed in 22.68 s | 475 (41295371592), attempt 1, green, 1524 passed in 314.81 s, ui skipped |
+| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
