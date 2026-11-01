@@ -83,14 +83,14 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/sketch/solve.py` | 302 | Build the solver system from a ``Sketch``, run it and write the result back. |
 | `jjcad/core/sketch/splines.py` | 229 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
 | `jjcad/core/sketch/svg.py` | 655 | SVG reading, our own parser (Phase 2 chunk 6 item X6; decisions 161 and 162; no Qt). |
-| `jjcad/core/sketch/svg_export.py` | 196 | SVG writing (Phase 2 chunk 6 item X8; a JJ CAD addition, Fusion has none [A10]; no Qt). |
+| `jjcad/core/sketch/svg_export.py` | 220 | SVG writing (Phase 2 chunk 6 item X8; a JJ CAD addition, Fusion has none [A10]; no Qt). |
 | `jjcad/core/sketch/transform.py` | 133 | Copies and moves of sketch entities by a similarity map (Phase 2 chunk 5 items 6 to 8: Mirror, the patterns and Scale; reference 6.6, 7; no Qt). |
 | `jjcad/core/sketch/value_boxes.py` | 195 | ``ToolValueBoxes`` (API 1.8, Phase 2 chunk 3 item 9): the on-canvas value boxes a create tool shows while placing geometry (reference section 4, 14.4; U9, U10). No Qt: this is the state the tool reads and the host's widgets mirror. |
 | `jjcad/core/state.py` | 150 | The state dump: what the app holds, as one versioned JSON document (Phase 2 chunk 6 item T1). |
 | `jjcad/core/thumbnail.py` | 44 | Thumbnail helpers. |
 | `jjcad/core/units.py` | 83 | Length units. |
 | `jjcad/kernel/__init__.py` | 1 | jjcad.kernel |
-| `jjcad/kernel/bspline2d.py` | 224 | A 2D B-spline from another program's knots and weights, in the form the sketch's control-point B-spline takes (Phase 2 chunk 6 item X3), and a sketch curve in the forms another program's file takes (item X5; no Qt, no ``core`` imports). |
+| `jjcad/kernel/bspline2d.py` | 226 | A 2D B-spline from another program's knots and weights, in the form the sketch's control-point B-spline takes (Phase 2 chunk 6 item X3), and a sketch curve in the forms another program's file takes (item X5; no Qt, no ``core`` imports). |
 | `jjcad/kernel/meshes.py` | 55 | Triangle meshes (no UI). |
 | `jjcad/kernel/shapes.py` | 86 | Primitive and modifying operations, each returning the shape plus the OCCT history needed for stable naming. |
 | `jjcad/kernel/step.py` | 115 | STEP reading (no UI, no subprocess logic here). |
@@ -169,7 +169,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 40930 lines.
+138 modules, 40956 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

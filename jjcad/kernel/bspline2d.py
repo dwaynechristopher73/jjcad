@@ -198,7 +198,7 @@ def bezier_spans(curve: Any, tolerance: float) -> list[list[tuple[float, float]]
     approximation within ``tolerance`` (``Geom2dConvert_ApproxCurve``, as ``clamped`` does). ``ValueError`` in words for
     a curve OCCT cannot convert."""
     from OCP.Geom2dConvert import Geom2dConvert, Geom2dConvert_ApproxCurve, Geom2dConvert_BSplineCurveToBezierCurve
-    from OCP.GeomAbs import GeomAbs_C2
+    from OCP.GeomAbs import GeomAbs_C1
 
     try:
         spline = Geom2dConvert.CurveToBSplineCurve_s(curve)
@@ -206,8 +206,10 @@ def bezier_spans(curve: Any, tolerance: float) -> list[list[tuple[float, float]]
             spline = spline.Copy()
             spline.SetNotPeriodic()
         if spline.IsRational() or spline.Degree() > 3:
-            approx = Geom2dConvert_ApproxCurve(spline, tolerance, GeomAbs_C2, 200, 3)
-            if not approx.HasResult() or approx.MaxError() > tolerance:
+            # C1: asked for C2 with cubics at most, OCCT gave a degree-5 curve back unchanged (X8's review, finding 4;
+            # measured: C1 gave cubics, 64 poles, 8.0e-05 mm at 1e-4)
+            approx = Geom2dConvert_ApproxCurve(spline, tolerance, GeomAbs_C1, 200, 3)
+            if not approx.HasResult() or approx.MaxError() > tolerance or approx.Curve().Degree() > 3:
                 raise ValueError(f"the curve could not be written as Bezier curves within {tolerance} mm")
             spline = approx.Curve()
         spans = Geom2dConvert_BSplineCurveToBezierCurve(spline)

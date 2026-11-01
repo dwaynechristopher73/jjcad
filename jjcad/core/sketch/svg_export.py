@@ -11,7 +11,8 @@ Inkscape writes a file in millimetres; PHASE2-PLAN's answer 8; the SPEC's X8):
 - Numbers to 6 decimals, trailing zeros dropped: a round trip within 0.001 mm (PHASE2-PLAN's answer 8).
 - Lines and arcs joined end to end (the DXF writer's ``chains``) are one ``path`` each, with ``L`` and arc (``A``)
   commands, a closed chain ending on ``Z`` when its last piece is a line; a circle is a ``circle``, an ellipse an
-  ``ellipse`` turned by ``rotate``, an elliptical arc an ``A`` command; splines and the letters of a text (D3 of
+  ``ellipse`` turned by ``rotate``; an arc or an elliptical arc is ``A`` commands of a quarter turn at most, so its
+  rounded ends keep its centre within the round trip (an arc near a half turn would not); splines and the letters of a text (D3 of
   2026-10-27, as the DXF writer's) are cubic or quadratic Bezier commands (``C``, ``Q``), exact for a non-rational
   curve of degree 3 or less (every curve a sketch draws), else within 0.0001 mm (``kernel.bspline2d.bezier_spans``).
 - Construction geometry is left out unless asked (the SPEC's X8); asked, it is written in its own group, an Inkscape
@@ -38,6 +39,7 @@ from jjcad.core.sketch.model import Arc, Circle, Ellipse, EllipseArc, Entity, Li
 log = logging.getLogger(__name__)
 
 MARGIN_MM = 1.0  # round the geometry's box, so a stroke on its edge is drawn whole
+QUARTER = math.pi / 2  # the largest arc one ``A`` command holds (X8's review, the blocker)
 STROKE_MM = 0.25
 BEZIER_MM = 1e-4  # a curve no Bezier holds exactly (rational, or of degree 4 or more) is approximated within this
 CONSTRUCTION_LAYER = "Construction"
@@ -54,6 +56,14 @@ def number(value: float) -> str:
     """``value`` to 6 decimals, trailing zeros and a minus on zero dropped."""
     text = f"{value:.6f}".rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
+
+
+def comment_safe(text: str) -> str:
+    """``text`` with no "--" in it, which an XML comment may not hold (a sketch named after a DXF layer "Cut--Outer"
+    would make the file unreadable: X8's review, finding 7)."""
+    while "--" in text:
+        text = text.replace("--", "- -")
+    return text
 
 
 class _Writer:
@@ -95,11 +105,27 @@ class _Writer:
             if isinstance(e, Line):
                 commands.append("Z" if closed and k == len(chain) - 1 else f"L {self.xy(end)}")
             elif isinstance(e, Arc):
-                large = 1 if abs(e.sweep) > math.pi else 0
-                # the sketch's counter-clockwise is the file's negative angle once Y is flipped: sweep-flag 0 forward
-                sweep = 0 if (e.sweep >= 0) == forward else 1
-                commands.append(f"A {number(e.radius)},{number(e.radius)} 0 {large} {sweep} {self.xy(end)}")
+                t0, t1 = (e.start_angle, e.end_angle) if forward else (e.end_angle, e.start_angle)
+                commands += self.arc_commands(e.center, e.radius, e.radius, 0.0, t0, t1, end)
         self.out(first).append(f'<path d="{" ".join(commands)}" />')
+
+    def arc_commands(self, centre, rx: float, ry: float, phi: float, t0: float, t1: float, end: tuple[float, float]) -> list[str]:
+        """An arc of a circle or an ellipse from parameter ``t0`` to ``t1`` as ``A`` commands of a quarter turn at most,
+        split at equal angles, the last ending on ``end`` exactly (X8's review, the blocker): a reader finds an ``A``
+        command's centre from its rounded ends and radii, and near a half turn that centre moves by the square root
+        of the rounding (0.00215 mm on an R5 slot end turned 5 degrees), where a quarter turn keeps it to the
+        rounding's size."""
+        c, s = math.cos(phi), math.sin(phi)
+        n = max(1, math.ceil(abs(t1 - t0) / QUARTER - 1e-9))
+        # the sketch's counter-clockwise is the file's negative angle once Y is flipped: sweep-flag 0 as t grows
+        flag = 0 if t1 >= t0 else 1
+        turn = number(-math.degrees(phi))
+        out = []
+        for k in range(1, n + 1):
+            t = t0 + (t1 - t0) * k / n
+            point = end if k == n else (centre[0] + rx * c * math.cos(t) - ry * s * math.sin(t), centre[1] + rx * s * math.cos(t) + ry * c * math.sin(t))
+            out.append(f"A {number(rx)},{number(ry)} {turn} 0 {flag} {self.xy(point)}")
+        return out
 
     def entity(self, e: Entity) -> None:
         if isinstance(e, Circle):
@@ -115,10 +141,8 @@ class _Writer:
             )
         elif isinstance(e, EllipseArc):
             self.points += entity_points(e)
-            large = 1 if abs(e.sweep) > math.pi else 0
-            sweep = 0 if e.sweep >= 0 else 1  # counter-clockwise in the sketch: the file's negative angle once Y is flipped
-            turn = number(-math.degrees(e.angle))
-            self.out(e).append(f'<path d="M {self.xy(e.start)} A {number(e.major)},{number(e.minor)} {turn} {large} {sweep} {self.xy(e.end)}" />')
+            commands = self.arc_commands(e.center, e.major, e.minor, e.angle, e.start_param, e.end_param, e.end)
+            self.out(e).append(f'<path d="M {self.xy(e.start)} {" ".join(commands)}" />')
         elif e.type == "text":
             try:
                 pieces = text_pieces(e)  # type: ignore[arg-type]
@@ -155,7 +179,7 @@ class _Writer:
         w, h = number(x1 - x0), number(y1 - y0)
         lines = [
             '<?xml version="1.0" encoding="UTF-8"?>',
-            f"<!-- {name} from JJ CAD: one user unit is one millimetre -->",
+            f"<!-- {comment_safe(name)} from JJ CAD: one user unit is one millimetre -->",
             f'<svg xmlns="{SVG_NS}" xmlns:inkscape="{INKSCAPE_NS}" width="{w}mm" height="{h}mm" viewBox="{number(x0)} {number(-y1)} {w} {h}">',
             f'  <g fill="none" stroke="#000000" stroke-width="{number(STROKE_MM)}" stroke-linecap="round" stroke-linejoin="round">',
             *(f"    {element}" for element in self.normal),
