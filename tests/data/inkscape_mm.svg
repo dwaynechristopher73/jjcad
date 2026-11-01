@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+<svg
+   width="100mm"
+   height="60mm"
+   viewBox="0 0 100 60"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.3.2 (091e20e, 2023-11-25)"
+   sodipodi:docname="inkscape_mm.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview id="namedview1" pagecolor="#ffffff" bordercolor="#000000" inkscape:document-units="mm" />
+  <defs id="defs1" />
+  <metadata id="metadata1" />
+  <g inkscape:label="Outline" inkscape:groupmode="layer" id="layer1">
+    <path style="fill:none;stroke:#000000;stroke-width:0.264583" d="m 10,10 h 80 v 40 h -80 z" id="path1" />
+    <g transform="matrix(0.5,0,0,0.5,50,30)" id="g1">
+      <path style="fill:none;stroke:#000000" d="M -10,-10 L 10,-10 L 10,10 Z" id="path2" />
+    </g>
+  </g>
+  <g inkscape:label="Details" inkscape:groupmode="layer" id="layer2">
+    <path d="M 15,40 C 20,30 25,30 30,40 S 40,50 45,40" id="cubic" />
+    <path d="m 15,20 q 5,-8 10,0 t 10,0" id="quad" />
+    <path d="M 60,20 A 10,10 0 0 1 80,20" id="arc" />
+    <circle cx="25" cy="30" r="3" id="circle1" />
+    <ellipse cx="70" cy="40" rx="6" ry="3" id="ellipse1" />
+    <line x1="50" y1="12" x2="50" y2="18" id="line1" />
+    <polyline points="55,45 60,48 65,45" id="polyline1" />
+    <polygon points="75,12 80,12 77.5,16" id="polygon1" />
+    <text x="12" y="57" style="font-size:4px" id="text1"><tspan id="tspan1" x="12" y="57">JJ CAD</tspan></text>
+  </g>
+</svg>

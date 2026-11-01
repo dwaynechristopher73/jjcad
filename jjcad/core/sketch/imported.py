@@ -69,6 +69,8 @@ SKIPPED_NOUNS: dict[str, tuple[str, str]] = {
     "3d": ("3D object", "3D objects"),
     "small": ("piece too small to draw", "pieces too small to draw"),
     "spline": ("spline that could not be read", "splines that could not be read"),
+    "image": ("image", "images"),
+    "unreadable": ("element that could not be read", "elements that could not be read"),
 }
 
 
@@ -84,6 +86,7 @@ class ImportedDrawing:
     unit: str | None = None  # a key of UNIT_MM; None when the file names no unit
     skipped: Counter = field(default_factory=Counter)  # kind -> count (SKIPPED_NOUNS, or an entity's own type name)
     notes: list[str] = field(default_factory=list)  # what was changed to read it (a repaired file, an approximated spline)
+    noun: tuple[str, str] = ("entity", "entities")  # what the file's items are called: a DXF's entities, an SVG's elements
 
     def add(self, entity: Entity, layer: str) -> None:
         self.entities.append(entity)
@@ -104,7 +107,7 @@ class ImportedDrawing:
             return ""
         parts = []
         for kind, n in sorted(counted.items(), key=lambda kv: (-kv[1], kv[0] not in SKIPPED_NOUNS, kv[0])):
-            one, many = SKIPPED_NOUNS.get(kind, (f"{kind} entity", f"{kind} entities"))
+            one, many = SKIPPED_NOUNS.get(kind, (f"{kind} {self.noun[0]}", f"{kind} {self.noun[1]}"))
             parts.append(f"{n} {one if n == 1 else many}")
         listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
         return f"Skipped {listed} in {self.name}: only sketch geometry is inserted."

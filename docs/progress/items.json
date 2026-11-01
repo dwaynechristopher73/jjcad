@@ -769,6 +769,39 @@
    "chunk": "phase-2-chunk-6",
    "title": "Export DXF",
    "spec": "docs/specs/phase-2-chunk-6.md#x5",
+   "status": "passed",
+   "sessions": [
+    "M5"
+   ],
+   "blocked_by": null,
+   "commits": [
+    "cf9f91f",
+    "f630a12"
+   ],
+   "started": "2026-11-01",
+   "gate": {
+    "tree": "6b5fcb06a5ef98aed1cf945ffe8bfea812465aa3",
+    "full": {
+     "count": 1977,
+     "seconds": 504.23,
+     "head": "f630a12",
+     "date": "2026-11-01T10:20:07"
+    },
+    "screen": {
+     "count": 446,
+     "seconds": 355.86,
+     "head": "f630a12",
+     "date": "2026-11-01T10:26:45"
+    }
+   },
+   "reviewer": "one round (decision 138) on cf9f91f: FINDINGS 0 blocker, 4 major, 7 notes; the four majors (a lone and a clockwise arc untested, the cancelled save's check could not fail, the failure paths untested, the dialog's Points box untested) fixed in f630a12 with tests seen failing (R1 to R9); notes 1, 2, 4 and 5 taken in f630a12, 3, 6 and 7 answered in S131",
+   "passed": "2026-11-01"
+  },
+  {
+   "id": "X6",
+   "chunk": "phase-2-chunk-6",
+   "title": "SVG reading",
+   "spec": "docs/specs/phase-2-chunk-6.md#x6",
    "status": "in-progress",
    "sessions": [
     "M5"
@@ -776,16 +809,6 @@
    "blocked_by": null,
    "commits": [],
    "started": "2026-11-01"
-  },
-  {
-   "id": "X6",
-   "chunk": "phase-2-chunk-6",
-   "title": "SVG reading",
-   "spec": "docs/specs/phase-2-chunk-6.md#x6",
-   "status": "todo",
-   "sessions": [],
-   "blocked_by": null,
-   "commits": []
   },
   {
    "id": "X7",

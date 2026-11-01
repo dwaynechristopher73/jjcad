@@ -308,3 +308,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-01 09:17 gate screen: passed, 441 passed in 352.61 s, 6.4 min (run 20261101-091727221595-3564)
 - 2026-11-01 09:17 pass X4: afe0079, 2ec99e1; full 1966 passed in 497.96 s at 2ec99e1; reviewer: one round (decision 138) on afe0079: FINDINGS 0 blocker, 3 major, 8 notes; the three majors (the warning's pixel check could not fail, the Units scale untested through the dialog, One Sketch per Layer from an active sketch untested) fixed in 2ec99e1 with tests seen failing (S10 to S17); notes 1 and 2 taken in 2ec99e1, the other six answered in S129
 - 2026-11-01 09:17 start X5: started in session M5
+- 2026-11-01 09:33 gate quick: failed, 972 passed in 449.66 s, 1 failed, 933 passed in 419.63s (0:06:59), 7.6 min (run 20261101-093335878096-24432)
+- 2026-11-01 09:43 gate quick: passed, 980 passed in 456.24 s, 7.8 min (run 20261101-094321670701-6048)
+- 2026-11-01 09:53 gate full: passed, 1975 passed in 504.69 s, 8.9 min (run 20261101-095311863406-12932)
+- 2026-11-01 10:10 gate quick: passed, 754 passed in 328.21 s, 5.7 min (run 20261101-101024565048-26948)
+- 2026-11-01 10:20 gate full: passed, 1977 passed in 504.23 s, 8.9 min (run 20261101-102007810535-7444)
+- 2026-11-01 10:26 gate screen: passed, 446 passed in 355.86 s, 6.5 min (run 20261101-102645938934-10028)
+- 2026-11-01 10:26 pass X5: cf9f91f, f630a12; full 1977 passed in 504.23 s at f630a12; reviewer: one round (decision 138) on cf9f91f: FINDINGS 0 blocker, 4 major, 7 notes; the four majors (a lone and a clockwise arc untested, the cancelled save's check could not fail, the failure paths untested, the dialog's Points box untested) fixed in f630a12 with tests seen failing (R1 to R9); notes 1, 2, 4 and 5 taken in f630a12, 3, 6 and 7 answered in S131
+- 2026-11-01 10:27 start X6: started in session M5
