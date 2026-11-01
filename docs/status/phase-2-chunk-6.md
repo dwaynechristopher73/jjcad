@@ -632,3 +632,21 @@ Fault session R1 (Fable 5.1, decisions 143 and 164) recorded decisions 164 and 1
 | The fix: the scene's OCCT objects die in `Scene.release`; two tests; the reproduction's docstrings | `1685c3a` | quick: 894 passed in 413.01 s (the changed UI test also at 1024x728); full: 1962 passed in 502.8 s | 478 (41304775619), attempt 1, green, 1524 passed in 278.73 s, ui skipped |
 | Review round 1: the ViewCube drops its view, the handles die on every path, the child pytest's own temp folder; three tests | `b0690a3` | quick: 963 passed in 426.69 s; full: see the report | 479 (41306978217), attempt 1, green, 1524 passed in 320.11 s, ui skipped |
 | Hand-off | `f229ba6` | full on its tree: 1963 passed in 504.08 s (`.gate/records`, tree `b5fd279`) | 480 (41308652419), attempt 1, green, 1945 passed (headless 1524 in 213.86 s, ui 421 in 1051.58 s), read by session M5 with `python tools/run_count.py 41308652419` |
+
+## Moved at build session M6's hand-off (2026-11-01): the hand-off of session M5
+
+## Chunk 6 build session M5 hand-off (2026-11-01)
+
+Build session M5 (Opus 5.5) recorded decision 166 (the Redraw fault's stop rule closed), finished X4 (its S1 stub run again after R1's fix: 2 failed, 1 passed, no crash; its full gate; one review round, three majors fixed, S129) and built X5 (Export DXF: the Browser's sketch menu and File > Export DXF, R2010 or R12, the round trip within 2.84e-14 mm; one round, four majors fixed, S130, S131) and X6 (SVG reading, our own parser on the W3C's rules; two rounds, a blocker and five majors fixed, S132, S134, S135). Run 485 was red on a solver timing test X6 never touched: one pause of the shared runner in a single-sample probe timing; root-caused against run 484's figures and reproduced with an injected pause, fixed in its own commit `9fe3249` (each case solved twice, the faster kept; S133). X7 and X8 are left for session M6 (the context past 65 percent after X6). No method change. Fault session R1's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md).
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Decision 166 recorded, run 480's counts | `ed21648` | quick (docs only): 13 passed in 8.08 s | 481 (41311853579), attempt 1, green, 1524 passed in 224.05 s, ui skipped |
+| X4 review round 1: the warning read on screen, the Units scale, One Sketch per Layer from a sketch (S129) | `2ec99e1` | quick: 723 passed in 322.27 s; full: 1966 passed in 497.96 s; screen: 441 passed in 352.61 s | 482 (41314095515), attempt 1, green, 1525 passed in 277.4 s, ui skipped |
+| X5: Export DXF (S130) | `cf9f91f` | quick: 980 passed in 456.24 s; full: 1975 passed in 504.69 s | 483 (41317626282), attempt 1, green, 1530 passed in 316.09 s, ui skipped |
+| X5 review round 1 (S131) | `f630a12` | quick: 754 passed in 328.21 s; full: 1977 passed in 504.23 s; screen: 446 passed in 355.86 s | 484 (41319891882), attempt 1, green, 1531 passed in 296.46 s, ui skipped |
+| X6: SVG reading (S132) | `6bfcf61` | quick: 762 passed in 325.13 s; full: 1989 passed in 505.18 s | 485 (41322078381), attempt 1, **red**: 1 failed, 1542 passed in 284.83 s (the runs list, S133) |
+| Fix run 485: the solver cases keep the faster of two solves (S133) | `9fe3249` | quick: 407 passed in 23.42 s | 486 (41323143903), attempt 1, green, 1971 passed (headless 1543 in 312.53 s, ui 428 in 1050.49 s) |
+| X6 review round 1 (S134) | `4348611` | quick: 53 passed in 21.69 s; full: 1995 passed in 506.64 s | 487 (41324819070), attempt 1, green, 1549 passed in 275.11 s, ui skipped |
+| X6 review round 2 (S135) | `855e671` | quick: 54 passed in 21.39 s; full: 1996 passed in 507.15 s | 488 (41325257857), attempt 1, green, 1550 passed in 169.77 s, ui skipped |
+| Hand-off | `9b1661e` | full: 1996 passed in 506.98 s (the record of tree `b648e6d`) | 489 (41327090120), attempt 1, green, 1978 passed (headless 1550 in 238.87 s, ui 428 in 1090.02 s), read with `python tools/run_count.py 41327090120` by session M6 |

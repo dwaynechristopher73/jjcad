@@ -863,13 +863,33 @@
    "chunk": "phase-2-chunk-6",
    "title": "Export SVG",
    "spec": "docs/specs/phase-2-chunk-6.md#x8",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M6"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-01"
+   "commits": [
+    "5fc7523",
+    "b44292c"
+   ],
+   "started": "2026-11-01",
+   "gate": {
+    "tree": "96775179146ac729ac10571dea940c75cf25c4f0",
+    "full": {
+     "count": 2040,
+     "seconds": 556.22,
+     "head": "b44292c",
+     "date": "2026-11-01T15:24:33"
+    },
+    "screen": {
+     "count": 469,
+     "seconds": 374.84,
+     "head": "b44292c",
+     "date": "2026-11-01T15:31:20"
+    }
+   },
+   "reviewer": "two rounds (decision 138): round 1 on 5fc7523, FINDINGS 1 blocker (an arc near a half turn as one A command, its centre 0.00215 mm off once its ends are rounded), 6 major (clockwise arcs, the page per kind, a degree-5 spline failing the writer, a cancelled save's check, a failed write in the dialog, a name with -- breaking the XML comment), 2 notes, fixed in b44292c with tests seen failing first (W1 to W7, W3a, W3b; S140); round 2 on the blocker's fix alone: PASS, 0 blocker, 0 major, 3 notes answered (S141). Full gate on b44292c: 2040 passed in 556.22 s (a first run with the pointer moved by hand not counted); screen: 469 passed in 374.84 s.",
+   "passed": "2026-11-01"
   },
   {
    "id": "X9",

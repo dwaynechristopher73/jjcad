@@ -342,3 +342,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-01 14:12 gate screen: passed, 465 passed in 370.82 s, 6.7 min (run 20261101-141221408815-16344)
 - 2026-11-01 14:12 pass X7: 0e6901b, e756b73; full 2023 passed in 551.22 s at e756b73; reviewer: one round (decision 138) on 0e6901b: FINDINGS 0 blocker, 4 major, 11 notes; the four majors (a step after the preview sketch, the fit never seen failing, the panel's close and another dialog untested, the refusals untested) fixed in e756b73 with tests seen failing first (R1 to R11, R4c, R5c); notes 1 and 3 to 7, 9 and 11 taken, 2 taken as hands-on confirm steps, 8 and 10 answered (S138). Full gate on e756b73: 2023 passed in 551.22 s; screen: 465 passed in 370.82 s.
 - 2026-11-01 14:12 start X8: started in session M6
+- 2026-11-01 14:26 gate quick: passed, 831 passed in 391.18 s, 6.7 min (run 20261101-142642094595-32160)
+- 2026-11-01 14:36 gate full: passed, 2030 passed in 554.71 s, 9.8 min (run 20261101-143647885393-21592)
+- 2026-11-01 14:43 gate screen: passed, 468 passed in 371.46 s, 6.7 min (run 20261101-144347922012-14004)
+- 2026-11-01 14:58 gate quick: passed, 789 passed in 374.6 s, 6.4 min (run 20261101-145845849020-10652)
+- 2026-11-01 15:08 gate full: passed, 2040 passed in 554.71 s, 9.8 min (run 20261101-150852170353-20108)
+- 2026-11-01 15:24 gate full: passed, 2040 passed in 556.22 s, 9.8 min (run 20261101-152433465991-24476)
+- 2026-11-01 15:31 gate screen: passed, 469 passed in 374.84 s, 6.8 min (run 20261101-153120447559-29244)
+- 2026-11-01 15:31 pass X8: 5fc7523, b44292c; full 2040 passed in 556.22 s at b44292c; reviewer: two rounds (decision 138): round 1 on 5fc7523, FINDINGS 1 blocker (an arc near a half turn as one A command, its centre 0.00215 mm off once its ends are rounded), 6 major (clockwise arcs, the page per kind, a degree-5 spline failing the writer, a cancelled save's check, a failed write in the dialog, a name with -- breaking the XML comment), 2 notes, fixed in b44292c with tests seen failing first (W1 to W7, W3a, W3b; S140); round 2 on the blocker's fix alone: PASS, 0 blocker, 0 major, 3 notes answered (S141). Full gate on b44292c: 2040 passed in 556.22 s (a first run with the pointer moved by hand not counted); screen: 469 passed in 374.84 s.
