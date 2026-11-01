@@ -586,3 +586,21 @@ Session M2 (Fable 5.1, decision 143) recorded decision 156 and filled session M1
 | M-E, the fix of run 456 (review round 1's blocker) | `cd211d0` | quick: 39 passed in 27.14 s | 457 (41235346512), attempt 1, green, 1858 passed (headless 1445 in 271.58 s, ui 413 in 834.22 s) |
 | M-E, review notes (passed at round 2) | `2a791a2` | quick: 111 passed in 29.0 s; full: 1876 passed in 500.77 s | 458 (41235623778), attempt 1, green, 1445 passed in 287.79 s, ui skipped |
 | Hand-off | `2207a7c` | full on its tree (the report) | 459 (41237473718), attempt 1, green, 1858 passed (headless 1445 in 268.29 s, ui 413 in 992.84 s) |
+
+## Moved at build session M4's hand-off (2026-11-01): the hand-off of session M3
+
+## Chunk 6 build session M3 hand-off (2026-10-31)
+
+Session M3 (Opus 5.5, decision 143) recorded decisions 157 to 163 at its step 0 with session M2's closing row, run 460's repair and the crash dumps kept 14 days, then built, reviewed and passed X1 (each connected piece solved and diagnosed on its own backend, the probes sharing 50 ms of their own time, the probe skipped on a piece nothing anchors, the constants' refs indexed; 500 free slots 52.7 s before and 0.15 s after; S115 to S116) and X2 (Change Active Units from the Browser's Units row, undoable, no length moving: `pin_units` writes the old unit into the expressions, and a number the app writes keeps "mm" in an inch document; backlog P33 opened; S118 to S120). X1 had one reviewer round, X2 two (a blocker each time). Run 464 red: the runner drew a machine about 2.2 times slower and solver case 174's probe met its 250 ms budget; repaired by `39f0616` (the runner's probe tier 500 ms, S117), run 465 green. One method change, M3 (the smoke set runs the Fusion-table test). X3 to X10 left; the next prompt carries X3 to X7. The C6, M1 and M2 hand-off sections moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md). No trace written.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0, decisions 157 to 163, M2's row, crash dumps 14 days | `d981d04` | quick at the full level: 1876 passed in 503.28 s | 462 (41246102735), attempt 1, green, 1445 passed in 273.13 s, ui skipped |
+| X1 | `2b10e74` | quick: 1412 passed in 430.8 s; full: 1896 passed in 490.59 s | 463 (41249334213), attempt 1, green, 1465 passed in 248.04 s, ui skipped |
+| X1, review round 1 (passed) | `4b1b733` | quick: 1414 passed in 431.95 s; full: 1898 passed in 491.69 s | 464 (41251457052), attempt 1, red, 1 failed, 1466 passed in 330.58 s, ui skipped (the Runs list) |
+| Run 464's repair (test only) | `39f0616` | quick: 406 passed in 23.33 s | 465 (41252341514), attempt 1, green, 1880 passed (headless 1467 in 250.4 s, ui 413 in 811.34 s) |
+| X2 | `b43dd7f` | quick: 1585 passed in 442.84 s; full: 1922 passed in 496.17 s; screen: 432 passed in 351.47 s | 466 (41254126392), attempt 1, green, 1490 passed in 255.03 s, ui skipped |
+| X2, review round 1 | `336f6d8` | quick: 1578 passed in 437.9 s; full: 1927 passed in 495.99 s | 467 (41256438815), attempt 1, green, 1495 passed in 256.84 s, ui skipped |
+| X2, review round 2 (passed) | `5fdb858` | quick: 707 passed in 318.43 s; full: 1929 passed in 495.19 s | 468 (41257766460), attempt 1, green, 1497 passed in 262.87 s, ui skipped |
+| Method M3, the smoke set | `5fec805` | quick: 35 passed in 22.51 s | 469 (41258552653), attempt 1, green, 1497 passed in 293.69 s, ui skipped |
+| Hand-off | `6bf3025` | full: 1929 passed in 495.29 s (the record for its tree `35fc056`) | 470 (41259838649), attempt 1, green, 1911 passed (headless 1497 in 250.2 s, ui 414 in 834.4 s), recorded by session M4 |
