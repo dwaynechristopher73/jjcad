@@ -264,3 +264,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 19:22 pass X1: 2b10e74, 4b1b733; full 1898 passed in 491.69 s at 4b1b733; reviewer: FINDINGS: 0 blocker, 2 major, 6 notes. Major 1 (the probes' budget counted earlier pieces' solves) fixed in 4b1b733; major 2 (the offset test could not see the link map) a new test in 4b1b733, seen failing with the map emptied; notes decided in S116
 - 2026-10-31 19:23 gate quick: passed, 406 passed in 23.33 s, 0.5 min (run 20261031-192314314614-2776)
 - 2026-10-31 19:23 start X2: started in session M3
+- 2026-10-31 19:31 gate quick: passed, 1573 passed in 436.75 s, 7.5 min (run 20261031-193130714077-32592)
+- 2026-10-31 19:40 gate full: failed, 1921 passed in 494.73 s, 1 failed, 1921 passed in 494.73s (0:08:14), 8.8 min (run 20261031-194037603266-20004)
+- 2026-10-31 19:49 gate quick: passed, 1585 passed in 442.84 s, 7.6 min (run 20261031-194922415512-6620)
+- 2026-10-31 19:58 gate full: passed, 1922 passed in 496.17 s, 8.8 min (run 20261031-195829975417-23800)
+- 2026-10-31 20:05 gate screen: passed, 432 passed in 351.47 s, 6.4 min (run 20261031-200521021085-34048)
+- 2026-10-31 20:21 gate quick: passed, 1578 passed in 437.9 s, 7.5 min (run 20261031-202145732720-7592)
+- 2026-10-31 20:31 gate full: passed, 1927 passed in 495.99 s, 8.8 min (run 20261031-203106895445-776)
+- 2026-10-31 20:40 gate quick: passed, 707 passed in 318.43 s, 5.5 min (run 20261031-204005329578-30492)
+- 2026-10-31 20:49 gate full: passed, 1929 passed in 495.19 s, 8.8 min (run 20261031-204913248471-7740)
+- 2026-10-31 20:49 pass X2: b43dd7f, 336f6d8, 5fdb858; full 1929 passed in 495.19 s at 5fdb858; reviewer: Round 1 on b43dd7f: FINDINGS 1 blocker, 2 major, 7 notes, all fixed or answered in 336f6d8 (S119). Round 2 on the blocker's fix alone (336f6d8): FINDINGS 1 blocker, 2 major, 5 notes, fixed or answered in 5fdb858 (S120); two rounds, decision 138

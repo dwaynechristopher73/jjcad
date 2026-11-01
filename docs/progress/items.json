@@ -680,13 +680,28 @@
    "chunk": "phase-2-chunk-6",
    "title": "The document unit (backlog P23)",
    "spec": "docs/specs/phase-2-chunk-6.md#x2",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M3"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-10-31"
+   "commits": [
+    "b43dd7f",
+    "336f6d8",
+    "5fdb858"
+   ],
+   "started": "2026-10-31",
+   "gate": {
+    "tree": "300f5ead7fe23916a317fe3c2e6bdf9d5ae4aba9",
+    "full": {
+     "count": 1929,
+     "seconds": 495.19,
+     "head": "5fdb858",
+     "date": "2026-10-31T20:49:13"
+    }
+   },
+   "reviewer": "Round 1 on b43dd7f: FINDINGS 1 blocker, 2 major, 7 notes, all fixed or answered in 336f6d8 (S119). Round 2 on the blocker's fix alone (336f6d8): FINDINGS 1 blocker, 2 major, 5 notes, fixed or answered in 5fdb858 (S120); two rounds, decision 138",
+   "passed": "2026-10-31"
   },
   {
    "id": "X3",

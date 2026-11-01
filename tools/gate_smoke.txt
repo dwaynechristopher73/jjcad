@@ -11,6 +11,9 @@ tests/unit/test_undo.py::test_add_and_remove_feature
 tests/unit/test_plugins.py::test_builtin_discovery_loads_solid
 tests/unit/sketch/test_modify_random_order.py::test_the_modify_tools_in_random_order_never_crash_dangle_or_degenerate_and_reload_the_same
 tests/unit/test_kb_gen.py::test_every_committed_block_is_fresh
+# a newly registered command needs its Fusion row in tools/kb_gen.py, and nothing a change imports reaches this test
+# (session M3's X2: quick passed, the full gate failed on it; M3)
+tests/unit/test_kb_gen.py::test_fusion_table_matches_the_registered_commands
 tests/ui/test_save.py::test_dropdown_save_entry_saves_in_place
 tests/ui/sketch/test_sketch_chunk1.py::test_create_sketch_plane_pick_camera_and_sketch_tab
 tests/ui/sketch/test_sketch_chunk1.py::test_three_lines_then_escape_leaves_the_lines_and_ends_the_tool
