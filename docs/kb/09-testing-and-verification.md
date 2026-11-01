@@ -100,7 +100,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/ui/test_modal_watchdog.py` | 3 | The modal-dialog watchdog (Phase 2 chunk 4 item 6; chunk 3 carry-over). |
 | `tests/ui/test_picking.py` | 4 | Phase 1 picking test: hovering a known screen position reports the expected face through the stable element ID (``F:Box1:top`` and friends). |
 | `tests/ui/test_picking_scale.py` | 1 | Picking, selection and box selection at 100, 125 and 150 percent display scale. |
-| `tests/ui/test_redraw_fault.py` | 2 | The Redraw fault (runs 265 to 267 on the runner's Mesa; S124 on this PC's NVIDIA; rooted by fault session R1, 2026-11-01): a scene that outlives its window took its OCCT objects to the garbage collector, where OCCT's context destructor deleted their GL objects by name in whatever GL context was current, the next window's. ``Scene.release`` now destroys them under the scene's own context. |
+| `tests/ui/test_redraw_fault.py` | 3 | The Redraw fault (runs 265 to 267 on the runner's Mesa; S124 on this PC's NVIDIA; rooted by fault session R1, 2026-11-01): a scene that outlives its window took its OCCT objects to the garbage collector, where OCCT's context destructor deleted their GL objects by name in whatever GL context was current, the next window's. ``Scene.release`` now destroys them under the scene's own context, whatever a decoration's teardown does. |
 | `tests/ui/test_regions.py` | 19 | pytest-qt smoke test for each UI region (Phase 1 roadmap test). |
 | `tests/ui/test_relaunch.py` | 1 | Quit and relaunch for real: two processes, the real launch path. |
 | `tests/ui/test_save.py` | 9 | Saving from the interface: the Save button with its dropdown (Save, Save As), the status bar feedback, failure messages, and a thumbnail that has no selection highlight while the screen keeps it. |
@@ -214,7 +214,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 8 | ``tools/verify_report.py`` (chunk 6 items B6 and M-B), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. The invariants guard (M-B): a session commit that changes CLAUDE.md's INVARIANTS block, the charter's section 8 or removes a hook fails unless its message names a decision; every M-entry the session added must be named under "Method changes" with its five parts; the session's base is the last hand-off commit before HEAD. |
 
-1213 test functions in 182 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1214 test functions in 182 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

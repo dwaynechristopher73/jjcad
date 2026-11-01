@@ -32,7 +32,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
 | `jjcad/__main__.py` | 29 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 561 | JJ CAD public plugin API, version 1.11.0. |
+| `jjcad/api/__init__.py` | 564 | JJ CAD public plugin API, version 1.11.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 137 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
@@ -139,7 +139,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/plugins/solid/features.py` | 42 | Box and Fillet features. |
 | `jjcad/plugins/viewer/__init__.py` | 203 | Built-in viewer plugin: the canvas (OCCT view), the ViewCube, the navigation bar and the view commands. Registered through the public API like any add-on (rule 2). |
 | `jjcad/plugins/viewer/navbar.py` | 73 | Navigation bar: the strip at the bottom centre of the canvas with orbit, pan and zoom modes, fit, home and the standard views. |
-| `jjcad/plugins/viewer/viewcube.py` | 57 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
+| `jjcad/plugins/viewer/viewcube.py` | 60 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
 | `jjcad/solver/backend.py` | 173 | The sketch solver behind a small protocol, so the backend can be swapped. |
 | `jjcad/solver/planegcs_backend.py` | 1937 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
@@ -160,11 +160,11 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/__init__.py` | 8 | The OCCT viewer: a Qt-free ``Scene`` over V3d/AIS and the ``ViewerWidget``, a ``QOpenGLWidget`` the scene renders into, so Qt composites the canvas like any other widget (overlays, docks and status bar included). |
 | `jjcad/ui/viewer/interaction.py` | 37 | What an interaction handler receives from the canvas (API 1.6). |
 | `jjcad/ui/viewer/rubber_band.py` | 50 | The box-selection rectangle drawn over the canvas during a left drag. |
-| `jjcad/ui/viewer/scene.py` | 1162 | Qt-free wrapper over the OCCT viewer (V3d_Viewer, V3d_View, AIS_InteractiveContext). |
+| `jjcad/ui/viewer/scene.py` | 1176 | Qt-free wrapper over the OCCT viewer (V3d_Viewer, V3d_View, AIS_InteractiveContext). |
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-133 modules, 38496 lines.
+133 modules, 38516 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

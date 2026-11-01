@@ -54,4 +54,7 @@ class ViewCube:
         return bool(self.ais.UpdateAnimation(False))
 
     def teardown(self) -> None:
+        """Remove the cube and drop it: a clicked cube's camera animation holds the view, which must
+        die inside ``Scene.release`` with the scene's other OCCT objects (fault session R1, S125)."""
         self.scene.context.Remove(self.ais, False)
+        del self.ais

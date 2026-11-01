@@ -541,7 +541,10 @@ class PluginContext:
     def register_view_decoration(self, decoration_id: str, factory: Callable[..., Any], order: int = 0) -> None:
         """Draw something inside the 3D view (API 1.2). ``factory(session, scene)``
         is called when the canvas starts its scene and receives the viewer's
-        ``Scene``; it returns an object that may offer ``teardown()``."""
+        ``Scene``; it returns an object that may offer ``teardown()``, which
+        drops every OCCT object it holds: the scene's own die at the end of its
+        release, under its GL context, and one kept alive past that would die
+        later under another window's (fault session R1, S125)."""
         self._registry.register_view_decoration(
             ViewDecorationSpec(decoration_id, factory, self.plugin_name, order)
         )

@@ -371,13 +371,11 @@ class Scene:
         context is current at that moment, the next window's, whose buffers
         of the same names then vanish under its next draw (the Redraw fault,
         fault session R1)."""
+        if "driver" not in vars(self):
+            return  # released already
         self.make_current()
         try:
-            for _name, decoration in self._decorations:
-                teardown = getattr(decoration, "teardown", None)
-                if callable(teardown):
-                    teardown()
-            self._decorations.clear()
+            self._teardown_decorations()
             self.context.RemoveAll(False)
             self._bodies.clear()
             self._meshes.clear()
@@ -386,10 +384,26 @@ class Scene:
             self._grid = self._grid_axes = None
             if self.window is not None:
                 self.view.Remove()
-            self.window = None
-            del self.context, self.view, self.viewer, self.driver, self.display
         finally:
+            # Under the widget's context even when a decoration or OCCT raised above: dropping the
+            # handles here is what keeps the destructors out of the garbage collector.
+            self.window = None
+            for name in ("context", "view", "viewer", "driver", "display"):
+                vars(self).pop(name, None)
             self.done_current()
+
+    def _teardown_decorations(self) -> None:
+        """Each decoration drops what it holds, its OCCT objects among them (a clicked ViewCube's
+        animation holds the view); one that raises is logged and the rest still run. A method of
+        its own, so no local keeps a decoration alive past the handles' deletion in ``release``."""
+        for name, decoration in self._decorations:
+            teardown = getattr(decoration, "teardown", None)
+            if callable(teardown):
+                try:
+                    teardown()
+                except Exception:  # noqa: BLE001 - one bad decoration must not keep the GL objects alive
+                    log.exception("Could not tear down view decoration %s", name)
+        self._decorations.clear()
 
     # -- content ------------------------------------------------------------
     def show_document(self, document: Document, fit: bool = False) -> None:
