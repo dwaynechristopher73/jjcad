@@ -316,3 +316,14 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-01 10:26 gate screen: passed, 446 passed in 355.86 s, 6.5 min (run 20261101-102645938934-10028)
 - 2026-11-01 10:26 pass X5: cf9f91f, f630a12; full 1977 passed in 504.23 s at f630a12; reviewer: one round (decision 138) on cf9f91f: FINDINGS 0 blocker, 4 major, 7 notes; the four majors (a lone and a clockwise arc untested, the cancelled save's check could not fail, the failure paths untested, the dialog's Points box untested) fixed in f630a12 with tests seen failing (R1 to R9); notes 1, 2, 4 and 5 taken in f630a12, 3, 6 and 7 answered in S131
 - 2026-11-01 10:27 start X6: started in session M5
+- 2026-11-01 10:35 gate quick: passed, 762 passed in 325.13 s, 5.6 min (run 20261101-103553567359-31376)
+- 2026-11-01 10:45 gate full: passed, 1989 passed in 505.18 s, 8.9 min (run 20261101-104548683760-19016)
+- 2026-11-01 10:48 gate quick: passed, 407 passed in 23.42 s, 0.5 min (run 20261101-104855323287-26688)
+- 2026-11-01 10:59 gate quick: failed, 53 passed in 21.42 s, a check failed, 0.5 min (run 20261101-105938388208-20148)
+- 2026-11-01 11:00 gate quick: failed, 53 passed in 21.74 s, a check failed, 0.5 min (run 20261101-110016011654-5644)
+- 2026-11-01 11:01 gate quick: failed, 52 passed in 21.45 s, 1 failed, 52 passed in 21.45s, 0.5 min (run 20261101-110109317096-12284)
+- 2026-11-01 11:01 gate quick: passed, 53 passed in 21.69 s, 0.5 min (run 20261101-110153248307-7508)
+- 2026-11-01 11:11 gate full: passed, 1995 passed in 506.64 s, 9.0 min (run 20261101-111151755095-7540)
+- 2026-11-01 11:13 gate quick: passed, 54 passed in 21.39 s, 0.5 min (run 20261101-111340513766-3816)
+- 2026-11-01 11:23 gate full: passed, 1996 passed in 507.15 s, 9.0 min (run 20261101-112326370247-9684)
+- 2026-11-01 11:23 pass X6: 6bfcf61, 4348611, 855e671; full 1996 passed in 507.15 s at 855e671; reviewer: two rounds (decision 138): round 1 on 6bfcf61, FINDINGS 1 blocker (switch dropped silently), 4 major (entities refused, arcs untested by expected values, a use with no size, one root size), 8 notes, fixed in 4348611 with tests seen failing (W1 to W15), notes taken or answered in S134; round 2 on the blocker's fix alone, FINDINGS 0 blocker, 1 major (a viewport of no known size scaled by zero), 5 notes, fixed in 855e671 (Y1 to Y3), notes taken or answered in S135

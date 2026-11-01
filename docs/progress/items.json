@@ -802,13 +802,28 @@
    "chunk": "phase-2-chunk-6",
    "title": "SVG reading",
    "spec": "docs/specs/phase-2-chunk-6.md#x6",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M5"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-01"
+   "commits": [
+    "6bfcf61",
+    "4348611",
+    "855e671"
+   ],
+   "started": "2026-11-01",
+   "gate": {
+    "tree": "a52ec7e1b6c47fe909a6bd88fdfe67c0056b2aa5",
+    "full": {
+     "count": 1996,
+     "seconds": 507.15,
+     "head": "855e671",
+     "date": "2026-11-01T11:23:26"
+    }
+   },
+   "reviewer": "two rounds (decision 138): round 1 on 6bfcf61, FINDINGS 1 blocker (switch dropped silently), 4 major (entities refused, arcs untested by expected values, a use with no size, one root size), 8 notes, fixed in 4348611 with tests seen failing (W1 to W15), notes taken or answered in S134; round 2 on the blocker's fix alone, FINDINGS 0 blocker, 1 major (a viewport of no known size scaled by zero), 5 notes, fixed in 855e671 (Y1 to Y3), notes taken or answered in S135",
+   "passed": "2026-11-01"
   },
   {
    "id": "X7",

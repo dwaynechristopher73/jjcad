@@ -1,28 +1,28 @@
-# Hand-off note: fault session R1 (Fable 5.1, the Redraw fault, decision 164), 2026-11-01
+# Hand-off note: build session M5 (Opus 5.5, chunk 6 items X4 to X6), 2026-11-01
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-chunk-6`; decisions 164 and 165 recorded (`2c11ab1`); decisions 1 to 165, S1 to S128, M1 to M4 in force.
-- The Redraw fault rooted and fixed in JJ CAD's code (S125; `1685c3a`, review round `b0690a3`, S128): a `Scene` held past its window's close carried its OCCT objects to a later garbage collection, where OCCT's context destructor deleted their GL objects by name in the next window's GL context; `Scene.release` now destroys them under the widget's own context on every path, the ViewCube drops its view in its teardown. The reproduction died 1 of 1 before, 0 of 3 after; `tests/ui/test_redraw_fault.py` (three tests, two scenarios in a child process), each seen failing first.
-- Runs 265 to 267 on Mesa read against this cause: likely the same, not proven from their frames (S127).
-- X4 is built and in progress (its full gate, its review round, `items.py pass` left for session M5); X5 to X10 todo. The Redraw stop rule stays as written until Dwayne closes it (decision 164); the canvas-grab stop rule stands.
+- Branch `phase-2-chunk-6`; decision 166 recorded (`ed21648`, the Redraw fault's stop rule closed); decisions 1 to 166, S1 to S135, M1 to M4 in force.
+- X4 passed (`afe0079`, `2ec99e1`; S129), X5 passed (Export DXF: `cf9f91f`, `f630a12`; S130, S131), X6 passed (SVG reading: `6bfcf61`, `4348611`, `855e671`; S132, S134, S135); X7 to X10 todo.
+- Run 485 red on a solver timing test X6 never touched (one runner pause in a single-sample probe timing), fixed in its own commit `9fe3249` (S133); runs 486 to 488 green.
+- No method change this session; the canvas-grab stop rule stands.
 
 ## Items left
 
-- X4 (in progress: its full gate, its review round, `items.py pass`), then X5 to X10 in `items.json`.
+- X7 (Insert SVG, on X6's `read_svg`), X8 (Export SVG), X9, X10 in `items.json`.
 
 ## Open points for Dwayne
 
-- Close the Redraw fault's stop rule, or keep it: recommended, close it on the report's evidence (`.gate/session-r1-report.md`), keeping "Windows fatal exception: access violation" in `render_frame` a plain red-run fault under the ordinary rules (root cause first, a fix in its own commit naming the run).
 - One large free piece still costs its diagnosis, which grows about cubically (2,000 free segments: 47 s): for the Phase 2.5 close-out planning; a sparse diagnosis needs the `planegcs` wheel changed (a dependency decision).
 - In an inch document a bare number assigned to a user parameter through the API is read in inches; no UI path writes one (S119): for the next build session to settle.
-- With a sketch active, One Sketch per Layer finishes it and puts the new sketches on its plane, and inserted sketches are not entered: no Autodesk page says (S123): hands-on confirm steps, as is S120's "40.0 mm" in an inch document's Parameters panel.
+- Hands-on confirm steps: with a sketch active, One Sketch per Layer finishes it and puts the new sketches on its plane, inserted sketches not entered (S123); S120's "40.0 mm" in an inch document's Parameters panel; a JJ CAD DXF export read back brings construction geometry in on its Construction layer as normal geometry (S130 (8)).
+- For Phase 2.5's import hardening: an SVG `use` fan-out has no instance cap, and expat's entity guard lets a crafted file grow about a hundredfold before refusing it (S134 note 5, S135 note 5).
 
 ## Minors decided
 
-- S128 (the fix's review: five notes taken or answered), in `docs/status/phase-2-chunk-6-decisions.md`.
+- S129 (X4's review: eight notes), S131 (X5's: seven), S134 and S135 (X6's: eight and five), each one line, in `docs/status/phase-2-chunk-6-decisions.md`.
 
 ## Method changes
 
