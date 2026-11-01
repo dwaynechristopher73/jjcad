@@ -479,22 +479,31 @@ JOIN_MM = 1e-6  # exploded pieces' ends this close are one point of the outline
 
 
 def join_piece_ends(sketch, entity_ids: list[str]) -> None:
-    """Join exploded pieces where their ends meet: each further end at a
-    point gets a badge-less point-to-point coincident to the first end there
-    (14.9), so a letter's outline is one closed chain with no free ends
-    (session 4d Fix C, backlog P18). The pieces are fixed, so the solver
-    takes these joints as satisfied by construction and the pieces stay
-    constants."""
-    firsts: list[tuple[tuple[float, float], str]] = []
+    """Join exploded or imported pieces where their ends meet: each further
+    end at a point gets a badge-less point-to-point coincident to the first
+    end there (14.9), so a letter's outline is one closed chain with no free
+    ends (session 4d Fix C, backlog P18; an imported DXF or SVG, chunk 6
+    item X3). The pieces are fixed, so the solver takes these joints as
+    satisfied by construction and the pieces stay constants. The first ends
+    are kept in a grid of ``JOIN_MM`` cells, so a large import joins in
+    linear time; the earliest first end within ``JOIN_MM`` wins, as before."""
+    from jjcad.core.sketch.entity_types import entity_spec
+
+    cells: dict[tuple[int, int], list[tuple[int, tuple[float, float], str]]] = {}
+    count = 0
     for entity_id in entity_ids:
-        for role in ("start", "end"):
+        entity = sketch.entities[entity_id]
+        spec = entity_spec(entity.type)
+        for role in spec.end_roles_of(entity) if spec.is_curve else ():
             ref = f"{entity_id}.{role}"
             point = sketch.point(ref)
-            first = next((r for p, r in firsts if math.dist(p, point) <= JOIN_MM), None)
-            if first is None:
-                firsts.append((point, ref))
+            cx, cy = math.floor(point[0] / JOIN_MM), math.floor(point[1] / JOIN_MM)
+            near = [hit for i in (-1, 0, 1) for j in (-1, 0, 1) for hit in cells.get((cx + i, cy + j), ()) if math.dist(hit[1], point) <= JOIN_MM]
+            if near:
+                sketch.add_constraint("coincident", [min(near)[2], ref], badge=False)
             else:
-                sketch.add_constraint("coincident", [first, ref], badge=False)
+                cells.setdefault((cx, cy), []).append((count, point, ref))
+                count += 1
 
 
 def _text_pieces_or_none(e: Text) -> list[Any]:

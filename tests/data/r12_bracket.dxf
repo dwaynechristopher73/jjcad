@@ -1,0 +1,254 @@
+  0
+SECTION
+  2
+HEADER
+  9
+$ACADVER
+  1
+AC1009
+  0
+ENDSEC
+  0
+SECTION
+  2
+TABLES
+  0
+TABLE
+  2
+LAYER
+ 70
+5
+  0
+LAYER
+  2
+0
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+OUTLINE
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+HOLES
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+DETAIL
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+LAYER
+  2
+NOTES
+ 70
+0
+ 62
+7
+  6
+CONTINUOUS
+  0
+ENDTAB
+  0
+ENDSEC
+  0
+SECTION
+  2
+ENTITIES
+  0
+POLYLINE
+  8
+OUTLINE
+ 66
+1
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+ 70
+1
+  0
+VERTEX
+  8
+OUTLINE
+ 10
+0
+ 20
+0
+ 30
+0.0
+ 42
+0
+  0
+VERTEX
+  8
+OUTLINE
+ 10
+60
+ 20
+0
+ 30
+0.0
+ 42
+0
+  0
+VERTEX
+  8
+OUTLINE
+ 10
+60
+ 20
+10
+ 30
+0.0
+ 42
+0
+  0
+VERTEX
+  8
+OUTLINE
+ 10
+15
+ 20
+10
+ 30
+0.0
+ 42
+-0.41421356237309503
+  0
+VERTEX
+  8
+OUTLINE
+ 10
+10
+ 20
+15
+ 30
+0.0
+ 42
+0
+  0
+VERTEX
+  8
+OUTLINE
+ 10
+10
+ 20
+40
+ 30
+0.0
+ 42
+0
+  0
+VERTEX
+  8
+OUTLINE
+ 10
+0
+ 20
+40
+ 30
+0.0
+ 42
+0
+  0
+SEQEND
+  8
+OUTLINE
+  0
+CIRCLE
+  8
+HOLES
+ 10
+40
+ 20
+5
+ 30
+0.0
+ 40
+2.5
+  0
+CIRCLE
+  8
+HOLES
+ 10
+5
+ 20
+30
+ 30
+0.0
+ 40
+2.5
+  0
+ARC
+  8
+DETAIL
+ 10
+50
+ 20
+25
+ 30
+0.0
+ 40
+5
+210
+0
+220
+0
+230
+1
+ 50
+0
+ 51
+180
+  0
+POINT
+  8
+DETAIL
+ 10
+5.0
+ 20
+5.0
+ 30
+0.0
+  0
+TEXT
+  8
+NOTES
+ 10
+20.0
+ 20
+30.0
+ 30
+0.0
+ 40
+3.0
+  1
+BRACKET
+  0
+ENDSEC
+  0
+EOF

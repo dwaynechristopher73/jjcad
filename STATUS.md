@@ -107,7 +107,7 @@ Session M3 (Opus 5.5, decision 143) recorded decisions 157 to 163 at its step 0 
 | X2, review round 1 | `336f6d8` | quick: 1578 passed in 437.9 s; full: 1927 passed in 495.99 s | 467 (41256438815), attempt 1, green, 1495 passed in 256.84 s, ui skipped |
 | X2, review round 2 (passed) | `5fdb858` | quick: 707 passed in 318.43 s; full: 1929 passed in 495.19 s | 468 (41257766460), attempt 1, green, 1497 passed in 262.87 s, ui skipped |
 | Method M3, the smoke set | `5fec805` | quick: 35 passed in 22.51 s | 469 (41258552653), attempt 1, green, 1497 passed in 293.69 s, ui skipped |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `6bf3025` | full: 1929 passed in 495.29 s (the record for its tree `35fc056`) | 470 (41259838649), attempt 1, green, 1911 passed (headless 1497 in 250.2 s, ui 414 in 834.4 s), recorded by session M4 |
 
 ## Next step
 
