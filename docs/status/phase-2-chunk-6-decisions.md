@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 165 stand.
+Decisions 1 to 166 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -176,6 +176,10 @@ Decided by Dwayne through the Project planner chat (decision 157 at 16:40 ET; de
 
 164. (The Redraw fault, S124) A fault session on Fable 5.1 (decision 143) roots the Redraw fault before any build session goes on: a dump of the committed reproduction read with cdb, the cause named, the fix with a test seen failing first. Dwayne decides from its report whether the stop rule closes. Decision 32's "no Mesa chase" does not hold this back: the fault now reproduces on NVIDIA.
 165. (The metrics watch, section 7.6) Sessions M3 and M4 missed the three-items target (M4 through the Redraw stop); no method change now; session M5 is watched.
+
+#### The Redraw fault's stop rule closed (Dwayne, 2026-11-01)
+
+166. (The Redraw fault's stop rule, S125 to S128) Closed on fault session R1's evidence (the cause proven both ways, the fix `1685c3a` and `b0690a3`, five guarding tests, runs 477 to 480 green): "Windows fatal exception: access violation" in `render_frame` is from now an ordinary red-run fault (root cause first, a fix in its own commit naming the run). Runs 265 to 267 on Mesa are recorded as likely the same cause (S127). The canvas-grab fault's stop rule stands.
 
 #### Session-settled entries of harness build session B (decision 101)
 
