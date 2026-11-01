@@ -154,9 +154,10 @@ def test_what_cannot_be_read_is_refused_in_a_sentence_or_counted(tmp_path):
     html.write_text("<html><body/></html>", encoding="utf-8")
     with pytest.raises(ImportFileError, match="it is not an SVG file"):
         read_svg(html)
-    bomb = tmp_path / "entities.svg"
-    bomb.write_text('<!DOCTYPE svg [<!ENTITY a "aaaa">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>', encoding="utf-8")
-    with pytest.raises(ImportFileError, match="declares XML entities"):
+    bomb = tmp_path / "laughs.svg"  # the billion laughs: expat stops the expansion, the file is refused in the sentence
+    entities = '<!ENTITY a "aaaaaaaaaa">' + "".join(f'<!ENTITY {chr(98 + i)} "{("&" + chr(97 + i) + ";") * 10}">' for i in range(9))
+    bomb.write_text(f'<!DOCTYPE svg [{entities}]><svg xmlns="http://www.w3.org/2000/svg"><text>&j;</text></svg>', encoding="utf-8")
+    with pytest.raises(ImportFileError, match=r"^laughs\.svg could not be read: it is not an SVG file, or it is damaged\.$"):
         read_svg(bomb)
     with pytest.raises(ImportFileError, match="does not exist"):
         read_svg(tmp_path / "missing.svg")
@@ -170,6 +171,85 @@ def test_what_cannot_be_read_is_refused_in_a_sentence_or_counted(tmp_path):
     assert len(loop.entities) == 1 and loop.skipped == {"unreadable": 1}  # the W3C's circular reference: the use draws nothing
     pair = read_svg(svg(tmp_path, '<defs><g id="b"><use href="#c"/></g><g id="c"><use href="#b"/></g></defs><use href="#b"/>'))
     assert not pair.entities and pair.skipped == {"unreadable": 1}  # two groups using each other
+
+
+ILLUSTRATOR = """<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [
+  <!ENTITY ns_ai "http://ns.adobe.com/AdobeIllustrator/10.0/">
+  <!ENTITY ns_graphs "http://ns.adobe.com/Graphs/1.0/">
+]>
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:i="&ns_ai;" xmlns:graph="&ns_graphs;" width="20mm" height="10mm" viewBox="0 0 20 10">
+  <switch>
+    <foreignObject requiredExtensions="&ns_ai;" x="0" y="0" width="1" height="1"><i:pgfRef xlink:href="#adobe_illustrator_pgf" xmlns:xlink="http://www.w3.org/1999/xlink"/></foreignObject>
+    <g i:extraneous="self"><rect x="0" y="0" width="20" height="10"/></g>
+  </switch>
+  <switch><g systemLanguage="fr"><circle cx="5" cy="5" r="1"/></g><g systemLanguage="en-GB, de"><circle cx="15" cy="5" r="2"/></g><g><line x1="0" y1="0" x2="1" y2="1"/></g></switch>
+</svg>
+"""
+
+
+def test_an_illustrator_file_with_its_entities_and_switches_draws_the_first_child_whose_conditions_hold(tmp_path):
+    path = tmp_path / "illustrator.svg"
+    path.write_text(ILLUSTRATOR, encoding="utf-8")
+    drawing = read_svg(path)
+    assert kinds(drawing) == ["circle", "line", "line", "line", "line"] and not drawing.skipped  # the rect, the English circle
+    (circle,) = [e for e in drawing.entities if e.type == "circle"]
+    assert circle.center == pytest.approx((15, -5)) and circle.radius == pytest.approx(2)
+
+
+@pytest.mark.parametrize(
+    "d, centre, sweep_deg, middle",
+    [
+        ("M 0 0 A 10 10 0 0 1 10 10", (0, -10), 90, (10 * math.sin(math.pi / 4), -10 + 10 * math.cos(math.pi / 4))),  # the small arc
+        ("M 0 0 A 10 10 0 1 1 10 10", (10, 0), 270, (10 + 10 * math.cos(math.pi / 4), 10 * math.sin(math.pi / 4))),  # the large one
+    ],
+)
+def test_an_arc_takes_the_centre_and_side_its_flags_give(tmp_path, d, centre, sweep_deg, middle):
+    (arc,) = read_svg(svg(tmp_path, f'<path d="{d}"/>')).entities  # F.6.5 by hand; Y flipped
+    assert arc.type == "arc" and arc.center == pytest.approx(centre) and arc.radius == pytest.approx(10)
+    assert math.degrees(arc.end_angle - arc.start_angle) == pytest.approx(sweep_deg)
+    mid = (arc.start_angle + arc.end_angle) / 2
+    assert (arc.center[0] + 10 * math.cos(mid), arc.center[1] + 10 * math.sin(mid)) == pytest.approx(middle)
+
+
+def test_a_turned_elliptical_arc_takes_its_centre_axes_and_side(tmp_path):
+    # rx 20 along the file's +Y (a 90 degree turn), ry 10: centre (0, 0), from t = 0 at (0, 20) to t = 90 degrees at (-10, 0),
+    # positive-angle, small: p(t) = (-10 sin t, 20 cos t), so the middle is (-10 sin 45, 20 cos 45) in the file
+    (arc,) = read_svg(svg(tmp_path, '<path d="M 0 20 A 20 10 90 0 1 -10 0"/>')).entities
+    assert arc.type == "ellipse_arc" and arc.center == pytest.approx((0, 0), abs=1e-9)
+    assert (arc.major, arc.minor) == pytest.approx((20, 10)) and abs(math.sin(arc.angle)) == pytest.approx(1)
+    assert {tuple(round(c, 9) for c in arc.at(t)) for t in (arc.start_param, arc.end_param)} == {(0, -20), (-10, 0)}
+    assert arc.at((arc.start_param + arc.end_param) / 2) == pytest.approx((-10 * math.sin(math.pi / 4), -20 * math.cos(math.pi / 4)))
+
+
+def test_sizes_fill_their_viewport_when_not_given_and_one_root_size_takes_the_viewbox_ratio(tmp_path):
+    symbol = '<symbol id="s" viewBox="0 0 10 10"><line x1="0" y1="0" x2="10" y2="0"/></symbol>'
+    whole = read_svg(svg(tmp_path, symbol + '<use href="#s"/>'))  # no width or height: 100 % of the 100 mm viewport
+    assert ends(whole.entities[0]) == {(0, 0), (100, 0)}
+    half = read_svg(svg(tmp_path, symbol + '<use href="#s" width="50%" height="50%"/>'))
+    assert ends(half.entities[0]) == {(0, 0), (50, 0)}
+    one = read_svg(svg(tmp_path, '<line x1="0" y1="0" x2="100" y2="0"/>', 'width="100mm" viewBox="0 0 100 50"'))  # no height
+    assert ends(one.entities[0]) == {(0, 0), (100, 0)}
+    deferred = read_svg(
+        svg(tmp_path, '<line x1="0" y1="0" x2="100" y2="50"/>', 'width="200mm" height="200mm" viewBox="0 0 100 50" preserveAspectRatio="defer none"')
+    )
+    assert ends(deferred.entities[0]) == {(0, 0), (200, -200)}
+
+
+def test_the_w3c_error_rules_a_path_without_a_move_an_arc_to_its_own_start_one_id_twice_and_a_file_that_cannot_be_opened(tmp_path, monkeypatch):
+    no_move = read_svg(svg(tmp_path, '<path d="L 10 10 L 20 0"/>'))
+    assert not no_move.entities and no_move.notes == ["1 path in t.svg had damaged data: the part before the damage was read."]
+    still = read_svg(svg(tmp_path, '<path d="M 5 5 A 3 3 0 0 1 5 5 L 9 5"/>'))
+    assert kinds(still) == ["line"] and not still.skipped  # the arc omitted, uncounted
+    twice = read_svg(svg(tmp_path, '<defs><line id="a" x1="0" y1="0" x2="1" y2="0"/><line id="a" x1="0" y1="0" x2="2" y2="0"/></defs><use href="#a"/>'))
+    assert ends(twice.entities[0]) == {(0, 0), (1, 0)}  # the first of the two, as browsers take it
+
+    def refuse(_self):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "read_bytes", refuse)
+    with pytest.raises(ImportFileError, match=r"^locked\.svg could not be read: Permission denied\.$"):
+        read_svg(svg(tmp_path, "", name="locked.svg"))
 
 
 def test_read_geometry_places_fixed_and_joined_as_x3_does():

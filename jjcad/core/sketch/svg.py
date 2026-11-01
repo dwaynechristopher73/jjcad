@@ -20,8 +20,11 @@ leader's (the SPEC's X6):
   (``defs``, ``title``, gradients, ``style``...) are passed over without a count.
 - Inkscape's layers (a ``g`` with ``inkscape:groupmode="layer"``) name the layer of what they hold, by their label;
   everything else is on layer 0.
-- A file that is not XML, or whose root is not ``svg``, or that declares XML entities, is refused in one plain
-  sentence; a path whose data breaks off keeps the segments before the break, as the W3C's error rule says, and the
+- ``switch`` draws its first child whose test attributes hold (SVG 1.1 5.8: no extension is supported, every feature
+  passes, English is the language), as Illustrator's files need; a viewport's missing or percentage width and height
+  are of the nearest viewport's, and a root with one size takes the other from its viewBox's ratio.
+- A file that is not XML (an entity bomb among them: Python's expat stops it, and fetches no external entity), or
+  whose root is not ``svg``, or that cannot be opened, is refused in one plain sentence; a path whose data breaks off keeps the segments before the break, as the W3C's error rule says, and the
   drawing's notes say so; an element with a length, transform or reference it cannot read is counted, the rest of the
   file read, and a ``use`` that refers to what holds it, directly or through other uses, draws nothing (the W3C's
   circular reference).
@@ -69,10 +72,23 @@ QUIET = frozenset(
         "font-face",
         "cursor",
         "view",
-        "switch",
     }
 )
 TEXT = frozenset({"text"})
+LANGUAGES = ("en",)  # systemLanguage: the user's language (SVG 1.1 5.8.5)
+
+
+def _conditions_hold(el) -> bool:
+    """SVG 1.1 5.8's test attributes: JJ CAD supports no extension, so a ``requiredExtensions`` fails; every
+    ``requiredFeatures`` passes, as SVG 2 and the browsers take it; a ``systemLanguage`` passes for English."""
+    if el.get("requiredExtensions") is not None:
+        return False
+    languages = el.get("systemLanguage")
+    if languages is None:
+        return True
+    return any(lang.strip().lower().split("-")[0] in LANGUAGES for lang in languages.split(","))
+
+
 MAX_USE_DEPTH = 32  # a ``use`` chain this deep is taken as a loop
 
 # ---------------------------------------------------------------------------- transforms
@@ -178,6 +194,8 @@ def viewport(width_mm: float | None, height_mm: float | None, view_box: str | No
     h = height_mm if height_mm is not None else vh * PX_MM
     sx, sy = w / vw, h / vh
     words = (aspect or "xMidYMid meet").split()
+    if words and words[0] == "defer":  # "defer" is for an image's own ratio; here it changes nothing
+        words = words[1:]
     align = words[0] if words else "xMidYMid"
     if align == "none":
         return (sx, 0.0, 0.0, sy, -vx * sx, -vy * sy)
@@ -247,6 +265,8 @@ def path_segments(d: str):
         while not scan.at_end():
             letter = scan.command()
             if letter is not None:
+                if command is None and letter not in "Mm":
+                    raise PathDataError("the data does not start with a move")  # the W3C's error: nothing drawn
                 command = letter
                 if command in "Zz":
                     if math.dist(cur, start) > 0:
@@ -377,11 +397,14 @@ def _collinear_between(a, p, b) -> bool:
 
 
 class _Reader:
-    def __init__(self, name: str, root) -> None:
+    def __init__(self, name: str, root, viewport_size: tuple[float, float]) -> None:
         self.drawing = ImportedDrawing(name, unit="mm", noun=("element", "elements"))
-        self.ids = {el.get("id"): el for el in root.iter() if el.get("id")}
+        self.ids: dict = {}
+        for el in root.iter():  # the first of two elements with one id wins, as browsers take it
+            self.ids.setdefault(el.get("id"), el)
         self.parents = {child: parent for parent in root.iter() for child in parent}
         self.using: list = []  # the elements a use is drawing now, outermost first
+        self.sizes = [viewport_size]  # the nearest viewport's width and height in its user units, innermost last
         self.broken = 0
 
     def skip(self, kind: str) -> None:
@@ -399,7 +422,11 @@ class _Reader:
                     layer = el.get(f"{INKSCAPE}label") or el.get("id") or layer
                 for child in el:
                     self.walk(child, m, layer, depth)
-            elif name == "svg":  # a nested viewport, sized in the parent's user units
+            elif name == "switch":  # SVG 1.1 5.8: the first direct child whose conditions hold, and no other
+                chosen = next((child for child in el if _local(child.tag)[0] in ("", SVG_NS) and _local(child.tag)[1] and _conditions_hold(child)), None)
+                if chosen is not None:
+                    self.walk(chosen, m, layer, depth)
+            elif name == "svg":  # a nested viewport, placed in the parent's user units
                 inner = compose(m, (1.0, 0.0, 0.0, 1.0, _user(el.get("x")), _user(el.get("y"))))
                 self.viewport_children(el, inner, layer, depth, el.get("width"), el.get("height"))
             elif name == "use":
@@ -414,15 +441,29 @@ class _Reader:
             log.info("%s %s skipped: %s", name, el.get("id", ""), exc)
             self.skip("unreadable")
 
+    def _extent(self, text: str | None, whole: float) -> float:
+        """A viewport's width or height: missing, ``auto`` or a percentage are of the nearest viewport's (SVG 1.1 5.1.2,
+        5.6: "100%" by default)."""
+        if text is None or not text.strip() or text.strip() == "auto":
+            return whole
+        if text.strip().endswith("%"):
+            return float(text.strip()[:-1]) / 100 * whole
+        return _user(text)
+
     def viewport_children(self, el, m, layer: str, depth: int, width: str | None, height: str | None) -> None:
+        outer_w, outer_h = self.sizes[-1]
+        w, h = self._extent(width, outer_w), self._extent(height, outer_h)
         box = numbers(el.get("viewBox"))
         if len(box) == 4 and box[2] > 0 and box[3] > 0:
-            w = _user(width, box[2]) if width and not width.strip().endswith("%") else box[2]
-            h = _user(height, box[3]) if height and not height.strip().endswith("%") else box[3]
             fit = viewport(w * PX_MM, h * PX_MM, el.get("viewBox"), el.get("preserveAspectRatio"))
             m = compose(m, compose((1 / PX_MM, 0.0, 0.0, 1 / PX_MM, 0.0, 0.0), fit))  # viewport() works in mm
-        for child in el:
-            self.walk(child, m, layer, depth)
+            w, h = box[2], box[3]
+        self.sizes.append((w, h))
+        try:
+            for child in el:
+                self.walk(child, m, layer, depth)
+        finally:
+            self.sizes.pop()
 
     def use(self, el, m, layer: str, depth: int) -> None:
         href = el.get(XLINK_HREF) or el.get("href") or ""
@@ -500,7 +541,7 @@ class _Reader:
                 if found == "line":
                     self.line(m, p, q, layer)
                 elif found is None:
-                    self.skip("small")
+                    continue  # its ends are one point: the W3C omits the arc (F.6.2)
                 else:
                     self.conic(m, *found, layer)
 
@@ -572,22 +613,34 @@ def read_svg(path) -> ImportedDrawing:
     path = Path(path)
     if not path.is_file():
         raise ImportFileError(f"{path} does not exist.")
-    data = path.read_bytes()
-    if b"<!ENTITY" in data:
-        raise ImportFileError(f"{path.name} declares XML entities, which JJ CAD does not read.")
     try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise ImportFileError(f"{path.name} could not be read: {exc.strerror or exc}.") from None
+    try:  # expat (2.7.1 here) stops an entity bomb itself and never fetches an external entity: a ParseError either way
         root = ET.fromstring(data)
     except ET.ParseError as exc:
         log.warning("%s: not XML: %s", path.name, exc)
         raise ImportFileError(NOT_SVG.format(name=path.name)) from None
     if _local(root.tag)[1] != "svg":
         raise ImportFileError(NOT_SVG.format(name=path.name))
-    reader = _Reader(path.name, root)
     try:
-        size = viewport(length_mm(root.get("width")), length_mm(root.get("height")), root.get("viewBox"), root.get("preserveAspectRatio"))
+        width, height = length_mm(root.get("width")), length_mm(root.get("height"))
+        box = numbers(root.get("viewBox"))
+        has_box = len(box) == 4 and box[2] > 0 and box[3] > 0
+        if has_box and width is not None and height is None:  # one size given: the other from the viewBox's ratio (CSS's sizing)
+            height = width * box[3] / box[2]
+        elif has_box and height is not None and width is None:
+            width = height * box[2] / box[3]
+        size = viewport(width, height, root.get("viewBox"), root.get("preserveAspectRatio"))
         top = compose(compose(FLIP, size), parse_transform(root.get("transform")))
     except ValueError as exc:
         raise ImportFileError(f"{path.name} could not be read: {exc}.") from None
+    if has_box:
+        whole = (box[2], box[3])
+    else:  # no viewBox: user units are pixels, the viewport the root's size in them
+        whole = ((width or 0.0) / PX_MM, (height or 0.0) / PX_MM)
+    reader = _Reader(path.name, root, whole)
     for child in root:
         reader.walk(child, top, "0")
     if reader.broken:
