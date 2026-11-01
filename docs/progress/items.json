@@ -708,10 +708,13 @@
    "chunk": "phase-2-chunk-6",
    "title": "DXF reading",
    "spec": "docs/specs/phase-2-chunk-6.md#x3",
-   "status": "todo",
-   "sessions": [],
+   "status": "in-progress",
+   "sessions": [
+    "M4"
+   ],
    "blocked_by": null,
-   "commits": []
+   "commits": [],
+   "started": "2026-11-01"
   },
   {
    "id": "X4",

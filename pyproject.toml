@@ -17,6 +17,13 @@ dependencies = [
     # Clipper2 (2D offsets and booleans): decides which pieces of a self-crossing sketch offset survive;
     # pinned, see tools/spikes/sketch_offset.py (chunk 5 spike F).
     "pyclipr==0.1.8",
+    # DXF reading and writing (chunk 6 items X3 and X5): ezdxf (MIT), pinned exactly with what it brings
+    # (decision 159): numpy and typing-extensions at the dev extra's pins, pyparsing and fonttools.
+    "ezdxf==1.4.5",
+    "numpy==2.5.4",
+    "typing-extensions==4.16.0",
+    "pyparsing==3.3.3",
+    "fonttools==4.67.0",
 ]
 
 [project.optional-dependencies]

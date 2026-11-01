@@ -266,6 +266,16 @@ def test_cadquery_ocp_is_pinned_exactly_since_pyright_s_baseline_holds_its_stub_
     assert [d for d in dependencies if d.startswith("cadquery-ocp")] == ["cadquery-ocp==7.8.1.1.post1"]
 
 
+def test_ezdxf_and_what_it_brings_are_pinned_exactly_in_the_runtime_dependencies():
+    """Decision 159: ``ezdxf==1.4.5`` reads and writes DXF (chunk 6 items X3 and X5), pinned exactly with its
+    requirements, numpy and typing-extensions at the dev extra's pins."""
+    import tomllib
+
+    dependencies = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    wanted = {"ezdxf==1.4.5", "numpy==2.5.4", "typing-extensions==4.16.0", "pyparsing==3.3.3", "fonttools==4.67.0"}
+    assert wanted <= set(dependencies), dependencies
+
+
 def test_numpy_pillow_and_the_handson_extra_are_pinned_exactly():
     """Decision 131 (Q10): numpy and Pillow, which the hands-on tests import on the runner, are pinned in ``dev`` and
     ``handson`` at the versions every run has used, and so are the ``handson`` extra's pyautogui and winrt packages."""

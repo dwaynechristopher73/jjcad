@@ -335,6 +335,11 @@ All Qt work and all solving run on the main thread. The exceptions:
 | PySide6 | PySide6>=6.7 | `dependencies` |
 | planegcs | planegcs==0.9.6 | `dependencies` |
 | pyclipr | pyclipr==0.1.8 | `dependencies` |
+| ezdxf | ezdxf==1.4.5 | `dependencies` |
+| numpy | numpy==2.5.4 | `dependencies` |
+| typing-extensions | typing-extensions==4.16.0 | `dependencies` |
+| pyparsing | pyparsing==3.3.3 | `dependencies` |
+| fonttools | fonttools==4.67.0 | `dependencies` |
 | pytest | pytest==9.2.0 | extra `dev` |
 | pytest-qt | pytest-qt==4.5.0 | extra `dev` |
 | ruff | ruff==0.17.3 | extra `dev` |
