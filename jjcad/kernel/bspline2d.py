@@ -68,15 +68,20 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
             curve = Geom2d_BSplineCurve(pole_array, knot_array, mult_array, degree)
     except Exception as exc:  # noqa: BLE001 - OCCT's Standard_ConstructionError: a knot vector it refuses
         raise ValueError(f"OCCT refused the spline: {exc}") from None
-    first, last = curve.FirstParameter(), curve.LastParameter()
-    if curve.Value(first).Distance(curve.Pole(1)) > 1e-12 or curve.Value(last).Distance(curve.Pole(curve.NbPoles())) > 1e-12:
-        curve.Segment(first, last)  # clamped at the domain's ends: the same curve
     error = 0.0
-    if rational:
-        approx = Geom2dConvert_ApproxCurve(curve, tolerance, GeomAbs_C2, 200, 9)
-        if not approx.HasResult():
-            raise ValueError("a rational spline could not be approximated")
-        curve, error = approx.Curve(), approx.MaxError()
+    try:  # OCCT's Standard_Failure from either step is a spline that cannot be read, said in words
+        first, last = curve.FirstParameter(), curve.LastParameter()
+        if curve.Value(first).Distance(curve.Pole(1)) > 1e-12 or curve.Value(last).Distance(curve.Pole(curve.NbPoles())) > 1e-12:
+            curve.Segment(first, last)  # clamped at the domain's ends: the same curve
+        if rational:
+            approx = Geom2dConvert_ApproxCurve(curve, tolerance, GeomAbs_C2, 200, 9)
+            if not approx.HasResult():
+                raise ValueError("a rational spline could not be approximated")
+            curve, error = approx.Curve(), approx.MaxError()
+    except ValueError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"OCCT could not clamp or approximate the spline: {exc}") from None
     return Clamped(
         poles=[(curve.Pole(i).X(), curve.Pole(i).Y()) for i in range(1, curve.NbPoles() + 1)],
         knots=[curve.Knot(i) for i in range(1, curve.NbKnots() + 1)],

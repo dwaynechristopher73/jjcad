@@ -99,11 +99,11 @@ class ImportedDrawing:
     def skipped_message(self) -> str:
         """One plain-English sentence naming what was skipped and how many, or ``""`` (a JJ CAD addition: Fusion
         documents no message)."""
-        total = sum(self.skipped.values())
-        if not total:
+        counted = {kind: n for kind, n in self.skipped.items() if n > 0}  # a count of nothing is never named
+        if not counted:
             return ""
         parts = []
-        for kind, n in sorted(self.skipped.items(), key=lambda kv: (-kv[1], kv[0] not in SKIPPED_NOUNS, kv[0])):
+        for kind, n in sorted(counted.items(), key=lambda kv: (-kv[1], kv[0] not in SKIPPED_NOUNS, kv[0])):
             one, many = SKIPPED_NOUNS.get(kind, (f"{kind} entity", f"{kind} entities"))
             parts.append(f"{n} {one if n == 1 else many}")
         listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
@@ -119,13 +119,15 @@ def unit_scale(unit: str) -> float:
 
 def place(sketch, drawing: ImportedDrawing, sim: Similarity, layers: list[str] | None = None) -> list[str]:
     """Add the drawing's entities on ``layers`` (all when None) to ``sketch``, each mapped by ``sim`` into sketch
-    millimetres, with a Fix; join the ends that meet. Returns the new entity IDs in the file's order."""
+    millimetres, with a Fix; join the ends that meet. Returns the new entity IDs in the file's order. A refusal
+    (``SketchError``) can leave the entities placed before it in ``sketch``: a command places into its working copy and
+    reverts that copy on a refusal (``SketchEditor``'s edits)."""
     made: list[str] = []
     for entity, layer in zip(drawing.entities, drawing.layers):
         if layers is not None and layer not in layers:
             continue
         image = transformed(entity, sim, sketch.new_id(entity.type))
-        spec_of(image)  # a type the sketch cannot hold is refused before anything is added
+        spec_of(image)  # a type the sketch cannot hold is refused before this entity is added
         sketch._add(image)
         sketch.add_constraint("fix", [image.id])
         made.append(image.id)

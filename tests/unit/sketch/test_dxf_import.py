@@ -40,6 +40,122 @@ def test_each_committed_dxf_reads_with_its_entity_counts_layers_unit_and_skipped
     assert dict(Counter(e.type for e in drawing.entities)) == types
     assert drawing.layer_names() == layers and drawing.unit == unit
     assert dict(drawing.skipped) == skipped and drawing.notes == []
+    assert all(e.linetype == ("construction" if e.type == "point" else "normal") for e in drawing.entities)  # a point as the Point tool makes it
+
+
+def test_a_file_only_recover_mode_reads_is_read_and_noted_and_one_it_reads_as_empty_is_refused(tmp_path):
+    """X3's review, finding 4: the bracket with its EOF lost reads whole in ezdxf's recover mode, with a note; a copy
+    cut short inside its ENTITIES section reads as nothing there, which is a damaged file, not an empty one."""
+    drawing = read_dxf(DATA / "damaged.dxf")
+    assert dict(Counter(e.type for e in drawing.entities)) == {"line": 6, "arc": 2, "circle": 2, "point": 1}
+    assert drawing.notes == ["damaged.dxf is damaged; it was read in recover mode, which repairs what it can."]
+    text = (DATA / "r12_bracket.dxf").read_text(encoding="ascii")
+    (tmp_path / "cut.dxf").write_text(text[: text.index("CIRCLE")], encoding="ascii")
+    with pytest.raises(ImportFileError, match=r"^cut\.dxf could not be read: it is not a DXF file, or it is damaged\.$"):
+        read_dxf(tmp_path / "cut.dxf")
+
+
+def test_a_spline_fit_polyline_brings_its_fitted_vertices_and_never_its_hidden_frame(tmp_path):
+    """X3's review, finding 1: PEDIT Spline keeps the frame's control points (vertex flag 16), which AutoCAD hides
+    (SPLFRAME 0), beside the fitted vertices (flag 8); only the fitted ones are drawn."""
+    import ezdxf
+
+    doc = ezdxf.new("R12")
+    polyline = doc.modelspace().add_polyline2d([(0, 0), (10, 10), (20, 0), (30, 10)])
+    polyline.dxf.flags = polyline.dxf.flags | 4  # spline-fit vertices added
+    for vertex in polyline.vertices:
+        vertex.dxf.flags = 16
+    fitted = [(0.0, 0.0), (7.0, 5.0), (15.0, 5.0), (23.0, 5.0), (30.0, 10.0)]
+    for point in fitted:
+        polyline.append_vertex(point, dxfattribs={"flags": 8})
+    doc.saveas(tmp_path / "splinefit.dxf")
+    drawing = read_dxf(tmp_path / "splinefit.dxf")
+    assert [(e.type, e.start, e.end) for e in drawing.entities] == [("line", a, b) for a, b in zip(fitted, fitted[1:])]
+
+
+def test_a_block_without_attributes_adds_no_text_count_and_a_dropped_entity_inside_a_block_is_counted(tmp_path):
+    """X3's review, findings 2 and 3: an INSERT with no attributes counts no text, and a count of nothing is never
+    named; an entity ezdxf cannot carry through a block's transform (a multileader under a non-uniform scale) is
+    counted by its name, as it is in model space."""
+    import ezdxf
+    from ezdxf.math import Vec2
+    from ezdxf.render.mleader import ConnectionSide
+
+    doc = ezdxf.new("R2010")
+    block = doc.blocks.new("TAG")
+    block.add_line((0, 0), (10, 0))
+    leader = block.add_multileader_mtext("Standard")
+    leader.set_content("M6")
+    leader.add_leader_line(ConnectionSide.left, [Vec2(-5, -5)])
+    leader.build(insert=Vec2(0, 0))
+    msp = doc.modelspace()
+    msp.add_blockref("TAG", (0, 0))
+    msp.add_blockref("TAG", (0, 50), dxfattribs={"xscale": 2, "yscale": 1})
+    hatch = msp.add_hatch()
+    hatch.paths.add_polyline_path([(0, 0), (1, 0), (1, 1)])
+    doc.saveas(tmp_path / "tag.dxf")
+    drawing = read_dxf(tmp_path / "tag.dxf")
+    assert [e.type for e in drawing.entities] == ["line", "line"]
+    assert dict(drawing.skipped) == {"MULTILEADER": 2, "hatch": 1}  # the plain insert copies its multileader out; the stretched one cannot
+    assert drawing.skipped_message() == "Skipped 2 MULTILEADER entities and 1 hatch in tag.dxf: only sketch geometry is inserted."
+
+
+def test_an_array_insert_explodes_every_copy(tmp_path):
+    import ezdxf
+
+    doc = ezdxf.new("R2010")
+    doc.blocks.new("DOT").add_circle((0, 0), 1)
+    ref = doc.modelspace().add_blockref("DOT", (10, 20))
+    ref.dxf.column_count, ref.dxf.row_count, ref.dxf.column_spacing, ref.dxf.row_spacing = 3, 2, 5.0, 7.0
+    doc.saveas(tmp_path / "array.dxf")
+    centres = sorted(e.center for e in read_dxf(tmp_path / "array.dxf").entities)
+    assert centres == sorted((10.0 + 5 * i, 20.0 + 7 * j) for i in range(3) for j in range(2))
+
+
+def test_a_polyline_drawn_with_the_extrusion_down_at_an_elevation_lands_mirrored_and_one_in_a_tilted_plane_is_skipped_whole(tmp_path):
+    import ezdxf
+
+    doc = ezdxf.new("R2010")
+    msp = doc.modelspace()
+    msp.add_lwpolyline([(0, 0, 1.0), (10, 0, 0.0)], format="xyb", dxfattribs={"extrusion": (0, 0, -1), "elevation": 5.0})
+    msp.add_lwpolyline([(0, 0), (10, 0), (10, 10), (0, 10)], close=True, dxfattribs={"extrusion": (0, -1, 0), "layer": "TILTED"})
+    doc.saveas(tmp_path / "mirrored.dxf")
+    drawing = read_dxf(tmp_path / "mirrored.dxf")
+    (arc,) = drawing.entities  # the tilted rectangle's two level sides are not imported on their own
+    # OCS (0, 0) to (10, 0), a bulge of 1 (the half turn below the chord), seen from below: through (-5, -5) in XY
+    assert arc.type == "arc" and arc.center == pytest.approx((-5.0, 0.0)) and arc.radius == pytest.approx(5.0)
+    mid = (arc.start_angle + arc.end_angle) / 2
+    assert (arc.center[0] + 5 * math.cos(mid), arc.center[1] + 5 * math.sin(mid)) == pytest.approx((-5.0, -5.0))
+    assert dict(drawing.skipped) == {"3d": 1}
+
+
+def test_an_ellipse_whose_ratio_is_above_1_turns_its_axes_and_keeps_its_ends(tmp_path):
+    """The file's major axis (2, 0) with a ratio of 2: the real major axis is (0, 4); the arc from 0 to 90 degrees of
+    the file's parameter still runs from (2, 0) to (0, 4)."""
+    from tests.data.make_dxf_fixtures import entities, entity, header
+
+    text = header("AC1015", 4) + entities(
+        entity("ELLIPSE", "0", "AcDbEllipse", (10, 0.0), (20, 0.0), (30, 0.0), (11, 2.0), (21, 0.0), (31, 0.0), (40, 2.0), (41, 0.0), (42, math.pi / 2))
+    )
+    (tmp_path / "tall.dxf").write_text(text, encoding="ascii")
+    (oval,) = read_dxf(tmp_path / "tall.dxf").entities
+    assert oval.type == "ellipse_arc" and (oval.major, oval.minor) == pytest.approx((4.0, 2.0)) and oval.angle == pytest.approx(math.pi / 2)
+    assert oval.start == pytest.approx((2.0, 0.0), abs=1e-12) and oval.end == pytest.approx((0.0, 4.0), abs=1e-12)
+
+
+def test_a_fit_spline_leaves_its_ends_along_the_file_s_tangents(tmp_path):
+    import ezdxf
+
+    doc = ezdxf.new("R2010")
+    spline = doc.modelspace().add_spline([(0, 0), (10, 10), (20, 0), (30, 10)])
+    spline.dxf.start_tangent, spline.dxf.end_tangent = (0, 1, 0), (1, 0, 0)
+    doc.saveas(tmp_path / "tangents.dxf")
+    (made,) = read_dxf(tmp_path / "tangents.dxf").entities
+    assert made.type == "spline"
+    (x0, y0), (x1, y1) = made.poles[0], made.poles[1]
+    (xa, ya), (xb, yb) = made.poles[-2], made.poles[-1]
+    assert abs(x1 - x0) < 1e-9 and y1 > y0  # leaving straight up
+    assert abs(yb - ya) < 1e-9 and xb > xa  # arriving heading along +X
 
 
 def test_the_skipped_items_are_named_in_one_plain_sentence():

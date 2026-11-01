@@ -5,22 +5,24 @@ Insert DXF reads one (the SPEC's X3; ``docs/research/chunk-6-dxf-svg-spec.md`` s
 
 - LINE, ARC, CIRCLE, ELLIPSE, POINT and SPLINE become a line, an arc, a circle, an ellipse or elliptical arc, a point
   (construction, as the Point tool makes one) and a spline; LWPOLYLINE and 2D POLYLINE are exploded into lines and
-  arcs, their bulges giving the arcs (ezdxf's ``virtual_entities``); widths and linetypes are ignored.
+  arcs, their bulges giving the arcs (ezdxf's ``virtual_entities``); a spline-fit POLYLINE (PEDIT Spline) as AutoCAD
+  draws it, straight through its fitted vertices, never its hidden frame; widths and linetypes are ignored.
 - A spline with control points becomes a control-point B-spline on exactly the file's curve: clamped at its domain's
-  ends when the file's knots are not (OCCT's ``Segment``), and a rational one approximated within 0.000001 mm in the
-  file's units (the sketch's B-spline has no weights); a spline with fit points only becomes a fit-point spline through
-  them, with the file's end tangents (backlog P7 waits for Control Point Frame editing, G7).
+  ends when the file's knots are not (OCCT's ``Segment``), and a rational one approximated within 0.000001 mm (taking
+  a file with no unit at an inch; the sketch's B-spline has no weights); a spline with fit points only becomes a
+  fit-point spline through them, with the file's end tangents (backlog P7 waits for Control Point Frame editing, G7).
 - "Any 3D geometry contained in the DXF file is ignored" (the SPEC's [A4]): a 3D face, solid, mesh or surface, and a
-  curve that does not lie flat in a plane parallel to XY, are skipped and counted; a flat one is projected onto XY,
-  whichever way its extrusion points (an arc drawn with the extrusion (0, 0, -1) runs the other way in XY).
+  curve or polyline that does not lie flat in a plane parallel to XY (skipped whole), are skipped and counted; a flat
+  one is projected onto XY, whichever way its extrusion points (an arc drawn with the extrusion (0, 0, -1) runs the
+  other way in XY).
 - Blocks (INSERT, MINSERT's array too) are exploded with their insertion point, scale and rotation, nested blocks
   too, as AutoCAD's Explode does (Confirm row DX4); a non-uniform scale turns a circle into an ellipse. Geometry on
   layer 0 inside a block takes the block reference's layer (AutoCAD's display rule), the rest keeps its own.
 - TEXT, MTEXT, ATTRIB and ATTDEF, dimensions and hatches are skipped and counted (decision 160); every other entity
-  is counted by its DXF name.
+  is counted by its DXF name, in a block too (what ezdxf cannot carry through the block's transform).
 - ``$INSUNITS`` names the unit (``UNIT_MM``'s exact factors); 0, or a unit JJ CAD does not know, is "no units".
-- A file ezdxf cannot read even in its recover mode is refused in one plain sentence; a file only recover mode reads
-  is noted.
+- A file ezdxf cannot read even in its recover mode, or in which recover mode finds nothing, is refused in one plain
+  sentence; a file only recover mode reads is noted.
 
 Parsing is pure Python in this process: architecture rule 10's worker is for OCCT's reader and checker, which a DXF
 never reaches (the SPEC's X3).
@@ -86,6 +88,23 @@ SOLID_3D_TYPES = frozenset(
 )
 
 
+SPLINE_FIT = 4  # POLYLINE flag 70: spline-fit vertices added (PEDIT Spline)
+FRAME_VERTEX = 16  # VERTEX flag 70: a spline frame control point, which AutoCAD hides (SPLFRAME 0)
+
+
+def _kind_of(dxftype: str) -> str:
+    """The skipped kind an entity type is counted under: text, a dimension, a hatch, 3D, or its own DXF name."""
+    if dxftype in TEXT_TYPES:
+        return "text"
+    if dxftype in DIMENSION_TYPES:
+        return "dimension"
+    if dxftype in HATCH_TYPES:
+        return "hatch"
+    if dxftype in SOLID_3D_TYPES:
+        return "3d"
+    return dxftype
+
+
 def _flat_normal(entity) -> float | None:
     """+1 or -1 for an extrusion along +Z or -Z, None for one that tilts out of XY."""
     ex, ey, ez = entity.dxf.get("extrusion", (0.0, 0.0, 1.0))
@@ -97,7 +116,7 @@ def _flat_normal(entity) -> float | None:
 class _Reader:
     def __init__(self, name: str) -> None:
         self.drawing = ImportedDrawing(name)
-        self.approximated = 0
+        self.approximated: list[float] = []  # each rational spline's approximation error in millimetres
 
     def skip(self, kind: str) -> None:
         self.drawing.skipped[kind] += 1
@@ -108,14 +127,8 @@ class _Reader:
         layer = entity.dxf.get("layer", "0")
         if block_layer is not None and layer == "0":
             layer = block_layer
-        if kind in TEXT_TYPES:
-            self.skip("text")
-        elif kind in DIMENSION_TYPES:
-            self.skip("dimension")
-        elif kind in HATCH_TYPES:
-            self.skip("hatch")
-        elif kind in SOLID_3D_TYPES:
-            self.skip("3d")
+        if kind in TEXT_TYPES or kind in DIMENSION_TYPES or kind in HATCH_TYPES or kind in SOLID_3D_TYPES:
+            self.skip(_kind_of(kind))
         elif kind == "INSERT":
             self.insert(entity, layer)
         elif kind in ("LWPOLYLINE", "POLYLINE"):
@@ -130,11 +143,12 @@ class _Reader:
             self.skip(kind)
 
     def insert(self, entity, layer: str) -> None:
-        self.drawing.skipped["text"] += len(entity.attribs)  # a block's attributes are text
+        if entity.attribs:  # a block reference's attributes are text, stored once for a whole MINSERT array
+            self.drawing.skipped["text"] += len(entity.attribs)
         arrays = list(entity.multi_insert()) if entity.mcount > 1 else [entity]
         for one in arrays:
-            try:
-                parts = list(one.virtual_entities())
+            try:  # what ezdxf cannot carry through the block's transform is counted like the same entity in model space
+                parts = list(one.virtual_entities(skipped_entity_callback=self._dropped))
             except Exception as exc:  # noqa: BLE001 - ezdxf refuses a transform it cannot do (a sheared block)
                 log.warning("block %s not exploded: %s", entity.dxf.get("name", "?"), exc)
                 self.skip("INSERT")
@@ -142,12 +156,44 @@ class _Reader:
             for part in parts:
                 self.walk(part, layer)
 
+    def _dropped(self, entity, reason: str) -> None:
+        log.info("%s in a block not exploded: %s", entity.dxftype(), reason)
+        self.skip(_kind_of(entity.dxftype()))
+
     def polyline(self, entity, layer: str) -> None:
-        if entity.dxftype() == "POLYLINE" and (entity.is_poly_face_mesh or entity.is_polygon_mesh):
+        kind = entity.dxftype()
+        if kind == "POLYLINE" and (entity.is_poly_face_mesh or entity.is_polygon_mesh):
             self.skip("3d")
+            return
+        if kind == "LWPOLYLINE" or entity.is_2d_polyline:
+            if _flat_normal(entity) is None:  # a polyline in a tilted plane: skipped whole, never its level sides alone
+                self.skip("3d")
+                return
+        else:
+            heights = [v.dxf.location.z for v in entity.vertices]
+            if heights and max(heights) - min(heights) > FLAT:  # a 3D polyline not flat in Z: skipped whole
+                self.skip("3d")
+                return
+        if kind == "POLYLINE" and entity.dxf.flags & SPLINE_FIT:
+            self._fitted(entity, layer)
             return
         for part in entity.virtual_entities():  # LINE and ARC, the arcs from the bulges, in the polyline's OCS
             self.walk(part, layer)
+
+    def _fitted(self, entity, layer: str) -> None:
+        """A spline-fit polyline as AutoCAD draws it: straight segments through the fitted vertices, never the frame's
+        control points (flag 16), which AutoCAD hides (SPLFRAME 0)."""
+        from ezdxf.math import Vec3
+
+        ocs, z = entity.ocs(), entity.dxf.elevation.z
+        points = [ocs.to_wcs(Vec3(v.dxf.location.x, v.dxf.location.y, z)) for v in entity.vertices if not v.dxf.flags & FRAME_VERTEX]
+        if entity.is_closed and len(points) > 2:
+            points.append(points[0])
+        for a, b in zip(points, points[1:]):
+            if math.dist(a.vec2, b.vec2) < SMALL:
+                self.skip("small")
+            else:
+                self.drawing.add(Line("", start=(a.x, a.y), end=(b.x, b.y)), layer)
 
     # -- the entities --------------------------------------------------------------------------------------------
     def line(self, entity, layer: str) -> None:
@@ -239,14 +285,13 @@ class _Reader:
     def _control_spline(self, entity) -> BSpline:
         from jjcad.kernel.bspline2d import clamped
 
-        unit = self.drawing.unit
-        tolerance = APPROX_MM / (UNIT_MM[unit] if unit else 1.0)
+        # millimetres per file unit; a file with no unit is taken at an inch, the larger of the design's two units, so
+        # the approximation holds whichever of them the insert uses (Insert DXF's other units are rare for such a file)
+        per_unit = UNIT_MM[self.drawing.unit] if self.drawing.unit else UNIT_MM["in"]
         poles = [(float(p[0]), float(p[1])) for p in entity.control_points]
-        made = clamped(poles, [float(k) for k in entity.knots], int(entity.dxf.degree), [float(w) for w in entity.weights], tolerance)
+        made = clamped(poles, [float(k) for k in entity.knots], int(entity.dxf.degree), [float(w) for w in entity.weights], APPROX_MM / per_unit)
         if made.approximated:
-            self.approximated += 1
-            if made.error > tolerance:
-                log.warning("a rational spline approximated within %.3g, above the %.3g asked for", made.error, tolerance)
+            self.approximated.append(made.error * per_unit)
         return BSpline("", poles=made.poles, knots=made.knots, mults=made.mults, degree=made.degree)
 
 
@@ -267,8 +312,8 @@ def _open(path: Path):
     except Exception as exc:  # noqa: BLE001
         log.warning("%s: not readable as DXF: %s: %s", path.name, type(exc).__name__, exc)
         raise ImportFileError(f"{path.name} could not be read: it is not a DXF file, or it is damaged.") from None
-    if auditor.has_errors:
-        log.warning("%s: recover mode left %d errors", path.name, len(auditor.errors))
+    if auditor.has_errors or not len(doc.modelspace()):  # an error left, or nothing found: damaged, not an empty drawing
+        log.warning("%s: recover mode left %d errors and found %d entities", path.name, len(auditor.errors), len(doc.modelspace()))
         raise ImportFileError(f"{path.name} could not be read: it is not a DXF file, or it is damaged.")
     return doc, True
 
@@ -285,9 +330,10 @@ def read_dxf(path) -> ImportedDrawing:
     for entity in doc.modelspace():
         reader.walk(entity)
     if repaired:
-        reader.drawing.notes.append(f"{path.name} was damaged; it was read in ezdxf's recover mode.")
+        reader.drawing.notes.append(f"{path.name} is damaged; it was read in recover mode, which repairs what it can.")
     if reader.approximated:
-        n = reader.approximated
-        reader.drawing.notes.append(f"{n} rational spline{'s' if n > 1 else ''} approximated within 0.000001 mm.")
+        n, worst = len(reader.approximated), max(reader.approximated)
+        within = "0.000001 mm" if worst <= APPROX_MM else f"{worst:.2g} mm"  # what OCCT reached, when it is more than was asked
+        reader.drawing.notes.append(f"{n} rational spline{'s' if n > 1 else ''} approximated within {within}.")
     log.info("%s: %d entities read, skipped %s, unit %s", path.name, len(reader.drawing.entities), dict(reader.drawing.skipped), reader.drawing.unit)
     return reader.drawing

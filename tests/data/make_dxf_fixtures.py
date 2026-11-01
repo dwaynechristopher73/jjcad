@@ -14,6 +14,7 @@ holds them, never through ezdxf, so the reader is tested on files its own librar
   plain, scaled 2 by 1 and turned 90 degrees, and inside a block TAB (with a line) inserted turned 45 degrees at 1.5;
   one insert carries an attribute.
 - ``malformed.dxf``: not DXF at all.
+- ``damaged.dxf``: ``r12_bracket.dxf`` with its closing EOF lost; only ezdxf's recover mode reads it.
 """
 
 from __future__ import annotations
@@ -235,6 +236,9 @@ BLOCK = (
 
 MALFORMED = "This is not a DXF file.\nIt was saved by something else\nand renamed.\n"
 
+# the bracket with its closing EOF lost (a copy cut short): ezdxf's strict reader refuses it, its recover mode reads it
+DAMAGED = R12_BRACKET.removesuffix(tags((0, "EOF")))
+
 
 def main() -> None:
     for name, text in {
@@ -243,6 +247,7 @@ def main() -> None:
         "no_units.dxf": NO_UNITS,
         "block.dxf": BLOCK,
         "malformed.dxf": MALFORMED,
+        "damaged.dxf": DAMAGED,
     }.items():
         (HERE / name).write_text(text, encoding="ascii", newline="\r\n")
         print("wrote", HERE / name)
