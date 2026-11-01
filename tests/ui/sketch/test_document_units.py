@@ -10,7 +10,7 @@ inch value, the model does not move, and Ctrl+Z puts millimetres back.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QEnterEvent, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -20,7 +20,7 @@ from jjcad.core.sketch.model import Sketch
 from jjcad.core.units import Unit
 from jjcad.plugins.sketch.feature import SketchFeature
 from tests.ui.sketch.conftest import LEFT, NONE, editor, grab_canvas, key, pixel, settle
-from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
+from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter
 
 
 def inch_line_document() -> Document:
@@ -49,10 +49,27 @@ def hover(widget) -> None:
     QApplication.instance().processEvents()
 
 
-def label_image(window, canvas, dimension_id: str) -> list[tuple[int, int, int]]:
+def screen_pixels(window, widget) -> list[tuple[int, int, int]]:
+    """``widget``'s place on a screen grab of the window (what is shown there, not the widget's own paint)."""
+    top_left = widget.mapTo(window, QPoint(0, 0))
+    image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), widget.width(), widget.height()).toImage()
+    return [(c.red(), c.green(), c.blue()) for c in (image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height()))]
+
+
+def icon_pixels(window, button) -> int:
+    """Light pixels (the icon's strokes, drawn in the theme's text colour) at the button's place on screen; the row's
+    hover shading is dark, so it adds none."""
+    return sum(1 for r, g, b in screen_pixels(window, button) if min(r, g, b) >= 150)
+
+
+def ink_columns(window, canvas, box) -> int:
+    """How many pixel columns of ``box`` (a fixed rectangle on the canvas) hold label glyphs: shorter text, fewer."""
     image, ratio = grab_canvas(window, canvas)
-    box = painter(window).dimension_boxes[dimension_id]
-    return [pixel(image, ratio, QPoint(x, y)) for x in range(int(box.left()), int(box.right())) for y in range(int(box.top()), int(box.bottom()))]
+    return sum(
+        1
+        for x in range(int(box.left()), int(box.right()))
+        if any(is_dimension_grey(pixel(image, ratio, QPoint(x, y))) for y in range(int(box.top()), int(box.bottom())))
+    )
 
 
 def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z_puts_millimetres_back(window, canvas, session, qtbot):
@@ -68,12 +85,18 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
     ed = editor(session)
     dimension = ed.sketch.dimensions["d1"]
     assert painter(window).text_for(dimension) == "25.4"
-    before = label_image(window, canvas, "d1")
+    box = QRectF(painter(window).dimension_boxes["d1"]).adjusted(-20, 0, 20, 0)  # a fixed rectangle round the label
+    wide = ink_columns(window, canvas, box)
     row = browser.units_row
     assert row.label.text() == "Units: mm" and not row.change.isVisible()  # the icon shows on hover only
+    point = row.mapTo(browser.tree.viewport(), row.rect().center())
+    under = browser.tree.viewport().childAt(point)
+    assert under is row or row.isAncestorOf(under), under  # the row is what the pointer meets at its place
+    mm_text = screen_pixels(window, row.label)
+    assert icon_pixels(window, row.change) == 0  # no icon drawn before the hover
 
     hover(row)
-    qtbot.waitUntil(row.change.isVisible, timeout=2000)
+    qtbot.waitUntil(lambda: icon_pixels(window, row.change) >= 10, timeout=1000)  # the icon drawn on screen
     qtbot.mouseClick(row.change, LEFT)
     dialogs = window.region("command_dialogs")
     assert dialogs.active_command == "document.units"
@@ -91,12 +114,13 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
     assert session.document.display_unit is Unit.INCH
     row = browser.units_row  # the Browser rebuilt its rows
     assert row.label.text() == "Units: in"
+    qtbot.waitUntil(lambda: screen_pixels(window, row.label) != mm_text, timeout=1000)  # "Units: in" drawn in its place
     ed = editor(session)
     dimension = ed.sketch.dimensions["d1"]
     assert dimension.value == pytest.approx(25.4, abs=1e-12) and dimension.expr == "25.4 mm"  # the model as it was
     assert painter(window).text_for(dimension) == "1"
-    after = label_image(window, canvas, "d1")
-    assert after != before  # the label on screen changed with the unit
+    narrow = ink_columns(window, canvas, box)
+    assert 0 < narrow < wide, (narrow, wide)  # "1" drawn where "25.4" was, on screen
     assert session.undo.undo_label() == "Change Active Units to in"
 
     key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
@@ -104,3 +128,4 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
     assert session.document.display_unit is Unit.MM and browser.units_row.label.text() == "Units: mm"
     assert painter(window).text_for(editor(session).sketch.dimensions["d1"]) == "25.4"
     assert editor(session).sketch.dimensions["d1"].expr == "25.4"
+    qtbot.waitUntil(lambda: ink_columns(window, canvas, box) == wide, timeout=1000)  # "25.4" back on screen

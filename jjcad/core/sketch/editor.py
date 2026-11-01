@@ -85,11 +85,23 @@ class EditSketch(Command):
 
 
 class SketchEditor:
+    @property
+    def sketch(self) -> Sketch:
+        """The working copy. Every copy the editor takes learns the document's unit (``Sketch.length_unit``), so a
+        number it writes as a dimension's expression is read back unchanged (chunk 6 item X2's review)."""
+        return self._sketch
+
+    @sketch.setter
+    def sketch(self, sketch: Sketch) -> None:
+        unit = getattr(getattr(self.session, "document", None), "display_unit", None)
+        sketch.length_unit = getattr(unit, "value", "mm")
+        self._sketch = sketch
+
     def __init__(self, session: Any, feature: Feature) -> None:
         self.session = session
         self.feature = feature
         self.name = feature.name
-        self.sketch: Sketch = Sketch.from_params(feature.params)
+        self.sketch = Sketch.from_params(feature.params)
         self.report: SolveReport = self._word(solve_sketch(self.sketch))
         self.plane: SketchPlane = plane_from_params(self.sketch.plane, session.document.bodies, self.name)
         self.tool: Any = None  # the running interaction handler, or None
@@ -1180,7 +1192,7 @@ class SketchEditor:
         snapshot = self.sketch.to_params()
         before = self.report
         name = dimension.parameter_name
-        dimension.expr = number_text(dimension.value)
+        dimension.expr = self.sketch.plain_expr(dimension.type, number_text(dimension.value))
         if dimension.driven:
             dimension.driven = False
             report = self._word(solve_sketch(self.sketch), dimension.refs)

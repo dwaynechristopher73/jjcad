@@ -70,7 +70,12 @@ class UnitsDialog(QWidget):
         column.addStretch(1)
 
     def accept(self) -> None:
-        set_unit(self.session, Unit(self.unit_type.currentData()))
+        try:
+            set_unit(self.session, Unit(self.unit_type.currentData()))
+        except Exception as exc:  # noqa: BLE001 - shown, never a crash; the command put everything back (X2's review, note 2)
+            bar = getattr(self.window(), "statusBar", None)
+            if callable(bar):
+                bar().showMessage(f"The units were not changed: {exc}", 6000)
         self._close()
 
     def reject(self) -> None:

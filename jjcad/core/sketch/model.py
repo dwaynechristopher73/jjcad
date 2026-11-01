@@ -498,6 +498,16 @@ class Sketch:
         self.dimensions: dict[str, Dimension] = {}
         self.options: dict[str, Any] = dict(DEFAULT_OPTIONS)
         self.next_ids: dict[str, int] = {}
+        # the document's unit while this sketch is edited (not saved): a plain number in an expression is read in it,
+        # so a number the app writes from millimetres carries "mm" in any other (chunk 6 item X2, its review's blocker)
+        self.length_unit: str = "mm"
+
+    def plain_expr(self, dimension_type: str, number: str) -> str:
+        """A number the app writes as a dimension's expression (millimetres, or degrees for an angle): bare in a
+        millimetre document, with ``mm`` written after it in another, so the next regeneration reads it unchanged."""
+        if dimension_type in ("angle", "sweep") or self.length_unit == "mm":
+            return number
+        return f"{number} mm"
 
     # -- IDs --------------------------------------------------------------
     def new_id(self, kind: str) -> str:
@@ -633,7 +643,7 @@ class Sketch:
             if dimension_id in self.dimensions or dimension_id in self.constraints or dimension_id in self.entities:
                 raise SketchError(f"{dimension_id} is already in the sketch")
             self.note_id(dimension_id)
-        dimension = Dimension(dimension_id, type, list(refs), float(value), expr or repr(float(value)), driven, comment=comment, quadrant=int(quadrant), diametral=bool(diametral))
+        dimension = Dimension(dimension_id, type, list(refs), float(value), expr or self.plain_expr(type, repr(float(value))), driven, comment=comment, quadrant=int(quadrant), diametral=bool(diametral))
         self._check_refs(dimension.id, dimension.refs)
         self.dimensions[dimension.id] = dimension
         return dimension

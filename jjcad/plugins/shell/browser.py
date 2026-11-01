@@ -16,7 +16,6 @@ from jjcad.api.ui import Region, icon, run_safely
 
 ROLE_ID = Qt.ItemDataRole.UserRole
 SKETCH_PREFIX = "sketch:"
-UNITS_ID = "document:units"
 UNITS_COMMAND = "document.units"
 
 
@@ -90,8 +89,7 @@ class Browser(Region):
         self.tree.addTopLevelItem(root)
         settings = QTreeWidgetItem(["Document Settings"])
         settings.setIcon(0, icon("settings"))
-        units = QTreeWidgetItem([""])
-        units.setData(0, ROLE_ID, UNITS_ID)
+        units = QTreeWidgetItem([""])  # no ID: clicking the row selects nothing (X2's review, note 1)
         settings.addChild(units)
         root.addChild(settings)
         origin = QTreeWidgetItem(["Origin"])

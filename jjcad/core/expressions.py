@@ -644,7 +644,17 @@ def pin_units(text: str, names: Lookup | Mapping[str, Quantity] | None = None, d
             return ("unit", inner, n[2]), evaluate(("unit", ("num", q.value), n[2]))
         if kind == "call":
             args = [walk(a) for a in n[2]]
-            return ("call", n[1], [a[0] for a in args]), evaluate(n, lookup, default_unit)
+            nodes = [a[0] for a in args]
+            if n[1] == "if" and len(args) == 3:
+                # if returns the branch taken, so a plain branch beside a length one is read in the document unit
+                # whenever it is taken: pinned whichever is taken now (X2's review, finding 2)
+                kinds = (args[1][1].kind, args[2][1].kind)
+                if kinds == (PLAIN, LENGTH):
+                    nodes[1] = pinned(nodes[1])
+                elif kinds == (LENGTH, PLAIN):
+                    nodes[2] = pinned(nodes[2])
+            call = ("call", n[1], nodes)
+            return call, evaluate(call, lookup, default_unit)
         return n, evaluate(n, lookup, default_unit)
 
     tree, result = walk(node)

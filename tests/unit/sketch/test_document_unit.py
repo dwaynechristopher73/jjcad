@@ -66,6 +66,73 @@ def test_pin_units_in_inches_writes_in():
     assert pin_units("w + 1", NAMES, Unit.INCH, length=True) == "w + 1 in"
 
 
+@pytest.mark.parametrize("w", [40.0, 60.0])
+def test_an_if_whose_branches_differ_in_kind_keeps_its_value_whichever_branch_is_taken_later(w):
+    """X2's review, finding 2: ``if`` returns the branch taken, so a plain branch beside a length branch is pinned
+    whichever is taken at the switch, and the expression still evaluates when the condition flips."""
+    names = {"w": Quantity(w, LENGTH)}
+    for text in ("if(w > 50; w; 2)", "w + if(w > 50; 5; w)"):
+        pinned = pin_units(text, names, Unit.MM, length=True)
+        for flipped in (40.0, 60.0):
+            again = {"w": Quantity(flipped, LENGTH)}
+            assert evaluate(pinned, again, Unit.INCH).length_mm(Unit.INCH) == pytest.approx(evaluate(text, again, Unit.MM).length_mm(Unit.MM), abs=1e-12), (
+                text,
+                pinned,
+            )
+
+
+def inch_editor():
+    """A sketch open in an inch document: one 40 mm line, its start fixed."""
+    from jjcad.core.sketch.editor import SketchEditor
+    from tests.unit.sketch.test_selection import FakeSession
+
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (40.0, 0.0))
+    sketch.add_constraint("fix", ["L1.start"])
+    sketch.add_constraint("horizontal", ["L1"])
+    session = FakeSession()
+    session.document.display_unit = Unit.INCH
+    feature = SketchFeature("Sketch1", sketch.to_params())
+    session.document.features.append(feature)
+    session.document.regenerate()
+    editor = SketchEditor(session, feature)
+    session.active_sketch = editor
+    return editor, session
+
+
+def regenerated_length(session, entity_id: str = "L1") -> float:
+    session.document.regenerate()
+    entity = session.document.sketches["Sketch1"].sketch.entities[entity_id]
+    return math.dist(entity.start, entity.end)
+
+
+def test_a_dimension_placed_in_an_inch_document_keeps_its_millimetres():
+    """X2's review, the blocker: the Dimension tool writes the measured value as the expression; in an inch document a
+    bare number would be read in inches at the next regeneration (40 mm read as 40 in)."""
+    editor, session = inch_editor()
+    dimension = editor.add_dimension("distance", ["L1.start", "L1.end"])
+    assert dimension is not None and dimension.expr == "40.0 mm"
+    assert regenerated_length(session) == pytest.approx(40.0, abs=1e-9)
+
+
+def test_toggle_driving_in_an_inch_document_keeps_its_millimetres():
+    editor, session = inch_editor()
+    dimension = editor.add_dimension("distance", ["L1.start", "L1.end"])
+    assert editor.toggle_driven(dimension.id) and editor.toggle_driven(dimension.id)  # driven, then driving again
+    assert editor.sketch.dimensions[dimension.id].expr == "40 mm"
+    assert regenerated_length(session) == pytest.approx(40.0, abs=1e-9)
+
+
+def test_an_offset_with_no_typed_distance_in_an_inch_document_keeps_its_millimetres():
+    editor, session = inch_editor()
+    assert editor.offset("L1", 5.0, 1)
+    dimension = next(d for d in editor.sketch.dimensions.values())
+    assert dimension.expr == "5.0 mm"
+    session.document.regenerate()
+    copy = next(e for eid, e in session.document.sketches["Sketch1"].sketch.entities.items() if eid != "L1")
+    assert abs(copy.start[1]) == pytest.approx(5.0, abs=1e-9)
+
+
 def sketch_document() -> tuple[Document, SketchFeature]:
     doc = Document()
     doc.parameters["width"] = {"expr": "40", "value": 40.0, "unit": LENGTH}
