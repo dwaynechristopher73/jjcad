@@ -30,7 +30,7 @@ from typing import Any, NamedTuple
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QCheckBox, QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QVBoxLayout, QWidget
 
-from jjcad.core.commands import AddFeature, AddFeatures
+from jjcad.core.commands import AddFeature, AddFeatures, RemoveFeature
 from jjcad.core.document import Document
 from jjcad.core.expressions import PLAIN, number_text
 from jjcad.core.sketch.dimension_display import value_text
@@ -52,6 +52,7 @@ COMMAND = "sketch.insert_svg"
 OPENER = "svg"
 NAME = "insert_svg"
 MIN_SCALE = 1e-6
+SHOWN_SCALE = 1e-4  # the smallest scale a drag writes: the field shows 4 decimals
 
 
 class Placement(NamedTuple):
@@ -92,7 +93,7 @@ def open_svg(session, path: str) -> None:
         sketch = Sketch(dict(XY))
         made = place(sketch, drawing, Similarity(), None)
         if not made:
-            raise SketchError(f"{drawing.name} has no geometry a sketch can hold")
+            raise SketchError(f"{drawing.name} has no geometry a sketch can hold. {drawing.skipped_message()}".strip())
         document.add_feature(SketchFeature("Sketch1", sketch.to_params()))
         document.regenerate()
     except SketchError as exc:  # ImportFileError is one
@@ -129,6 +130,7 @@ class InsertSvgTool(SketchTool):
         self.drag_from = Placement()
         self.ring_grab = 0.0
         self.anchor: tuple[float, float] = (0.0, 0.0)
+        self.grab_along = 1.0
         self.refresh()
 
     def prompt(self) -> str:
@@ -190,6 +192,9 @@ class InsertSvgTool(SketchTool):
         elif self.grabbed == "scale":
             corner = self.corner() or hub
             self.anchor = (corner[0] - hub[0], corner[1] - hub[1])
+            length2 = self.anchor[0] ** 2 + self.anchor[1] ** 2
+            # the press's own place along the ray, so the scale follows the pointer from where it was grabbed (note 4)
+            self.grab_along = ((point[0] - hub[0]) * self.anchor[0] + (point[1] - hub[1]) * self.anchor[1]) / length2 if length2 > 1e-18 else 1.0
         return True
 
     def drag_handle(self, name: str, point: tuple[float, float]) -> None:
@@ -206,9 +211,9 @@ class InsertSvgTool(SketchTool):
         elif name == "scale":
             ax, ay = self.anchor
             length2 = ax * ax + ay * ay
-            if length2 > 1e-18:  # the grip slides along the ray from the hub through the corner, as Scale's does
+            if length2 > 1e-18 and abs(self.grab_along) > 1e-9:  # the grip slides along the ray from the hub through the corner, as Scale's does
                 along = ((point[0] - hub[0]) * ax + (point[1] - hub[1]) * ay) / length2
-                self.dialog.dragged("scale", max(MIN_SCALE, start.scale * along))
+                self.dialog.dragged("scale", start.scale * along / self.grab_along)
 
     def preview_items(self) -> list[tuple]:
         items: list[tuple] = [("entity", e) for e in self.preview]
@@ -263,6 +268,7 @@ class InsertSvgDialog(QWidget):
         self.pick: PlaneSelect | None = None
         self.tool: InsertSvgTool | None = None
         self.created: AddFeature | None = None  # the sketch made on the picked plane, until OK keeps it
+        self.was_dirty = True
         self.current = Placement()
         self._done = False
         column = QVBoxLayout(self)
@@ -460,7 +466,8 @@ class InsertSvgDialog(QWidget):
     def dragged(self, name: str, value: float) -> None:
         """A manipulator drag: the field shows the value and the placement is what the field reads (DX15)."""
         unit = self.session.document.display_unit
-        text = number_text(round(value, 4)) if name == "scale" else value_text(value, "deg" if name == "angle" else "mm", unit)
+        # the scale as it is shown, 4 decimals, never below the smallest it shows (a drag through the centre: note 3)
+        text = number_text(max(SHOWN_SCALE, round(value, 4))) if name == "scale" else value_text(value, "deg" if name == "angle" else "mm", unit)
         self.fields[name].setText(text)
         self._edited()
 
@@ -484,6 +491,7 @@ class InsertSvgDialog(QWidget):
             document = self.session.document
             feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(dict(self.plane)).to_params())
             self.created = AddFeature(document, feature)
+            self.was_dirty = self.session.dirty  # what the changed flag goes back to if the sketch is taken back
             self.session.push(self.created)
             editor = controller.enter(feature)
             self._show_target()
@@ -509,7 +517,10 @@ class InsertSvgDialog(QWidget):
         controller = ctl.controller(self.session)
         if controller.editor is not None and controller.editor.feature is created.feature:
             controller.finish()
-        self.session.withdraw(created)
+        if not self.session.withdraw(created, self.was_dirty) and created.feature in self.session.document.features:
+            # a step came after it (a parameter added while the dialog was open, X7's review, finding 1): the sketch is
+            # removed as a step of its own, the later step kept
+            self.session.push(RemoveFeature(self.session.document, created.feature))
 
     def tool_ended(self) -> None:
         """Esc on the canvas, Finish Sketch or another tool ended the preview: the dialog cancels, after the editor is
@@ -537,7 +548,10 @@ class InsertSvgDialog(QWidget):
         drawing = self.drawing
         if sim is None:
             return
-        if self.created is None:
+        created = self.created
+        if created is None or self.session.undo.last is not created:
+            # into the active sketch; or into the preview sketch when a step came after it (a parameter added while the
+            # dialog was open, X7's review, finding 1), which keeps it and adds the geometry as a step of its own
             tool.finishing = True
             made = tool.editor.insert_drawing(drawing, sim, None, "Insert SVG")
             if made is None:
@@ -545,9 +559,12 @@ class InsertSvgDialog(QWidget):
                 self.message.setText(tool.editor.message)
                 return
             count = len(made)
+            if created is not None:
+                self.created = None
+                self._end_tool()
+                ctl.controller(self.session).finish()  # left, as Insert DXF leaves its new sketches (S123)
         else:
-            created = self.created
-            sketch = Sketch(dict(created.feature.params["plane"]))
+            sketch = Sketch.from_params(created.feature.params)  # the preview sketch's settings kept (note 9); no geometry
             try:
                 made = place(sketch, drawing, sim, None)
             except SketchError as exc:

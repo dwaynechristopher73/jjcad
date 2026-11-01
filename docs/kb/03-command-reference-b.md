@@ -510,7 +510,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 
 #### Insert SVG (`sketch.insert_svg`)
 
-- Category Insert; owner `sketch`; callback `insert_svg` (`jjcad/plugins/sketch/insert_svg_tools.py:68`).
+- Category Insert; owner `sketch`; callback `insert_svg` (`jjcad/plugins/sketch/insert_svg_tools.py:69`).
 - Reached from: Sketch > Insert: a button; Solid > Insert: a button; a command dialog in the Command panel (right dock).
 - Tooltip: Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry
 - Fusion equivalent: Insert > Insert SVG: the file selection first, then the plane, face or active sketch, X Distance, Y Distance, Z Angle, Horizontal and Vertical Flip, Scale and the manipulator, the geometry centred on the sketch origin (Autodesk help [A6] [A7] in docs/research/chunk-6-dxf-svg-spec.md; outside the sketcher reference; chunk 6 X7, S137; Confirm rows DX15, DX19, DX21); Open of an .svg is a JJ CAD addition (DX22)

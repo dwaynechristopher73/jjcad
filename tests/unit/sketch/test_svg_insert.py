@@ -89,6 +89,7 @@ def test_drawing_box_is_exact_for_every_curve_the_svg_reader_makes():
     curves = [
         Arc("A1", center=(3.0, -2.0), radius=5.0, start_angle=0.3, end_angle=2.9),
         Arc("A2", center=(0.0, 0.0), radius=2.0, start_angle=2.5, end_angle=2.5 + 4.0),  # across the half turn
+        Arc("A3", center=(3.0, -2.0), radius=5.0, start_angle=2.9, end_angle=0.3),  # drawn clockwise: a negative sweep (note 6)
         Circle("C1", center=(1.0, 1.0), radius=4.0),
         Ellipse("E1", center=(0.0, 0.0), major=6.0, minor=2.0, angle=0.7),
         EllipseArc("EA1", center=(2.0, 1.0), major=6.0, minor=2.0, angle=-0.4, start_param=0.2, end_param=2.6),

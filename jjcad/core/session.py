@@ -106,11 +106,16 @@ class Session:
         self._mark_dirty()
         self.notify("history")
 
-    def withdraw(self, command: Command) -> bool:
-        """Undo the last step and forget it (``UndoStack.withdraw``): True when ``command`` was the last step."""
+    def withdraw(self, command: Command, dirty: bool = True) -> bool:
+        """Undo the last step and forget it (``UndoStack.withdraw``): True when ``command`` was the last step. The
+        document's changed flag goes back to ``dirty``, what it was before the step (X7's review, note 1)."""
         if not self.undo.withdraw(command):
             return False
-        self._mark_dirty()
+        if dirty:
+            self._mark_dirty()
+        elif self.dirty:
+            self.dirty = False
+            self.notify("dirty")
         self.notify("history")
         return True
 

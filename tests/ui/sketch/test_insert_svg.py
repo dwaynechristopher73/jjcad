@@ -16,9 +16,11 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
+from jjcad.core.commands import SetParameter
 from jjcad.plugins.sketch.insert_svg_tools import COMMAND
-from tests.ui.sketch.conftest import LEFT, at, click, coverage, drag, editor, grab_canvas, key, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, coverage, drag, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy
 from tests.ui.sketch.test_insert_dxf import answer_file_dialogs, green_pixels, is_fixed_green, retype, row_button
 from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
@@ -32,6 +34,11 @@ CENTRED = [((-20, 10), (20, 10)), ((20, 10), (20, -10)), ((20, -10), (-20, -10))
 def is_preview_blue(rgb) -> bool:
     r, g, b = rgb
     return b >= 170 and b > r + 60 and b > g + 20  # theme.SKETCH_UNDER (120, 170, 230)
+
+
+def is_amber(rgb) -> bool:
+    r, g, b = rgb
+    return r >= 200 and g >= 160 and b <= 140  # theme.SKETCH_HANDLE (240, 200, 90), the manipulator's grips
 
 
 def share(window, canvas, session, segments, predicate) -> float:
@@ -83,6 +90,10 @@ def test_insert_svg_into_the_active_sketch_opens_the_file_first_and_places_it_wi
     settle(qtbot, canvas, 2)
     turned = [((0, -25), (20, -25)), ((20, -25), (20, 15)), ((20, 15), (0, 15)), ((0, 15), (0, -25)), ((20, 15), (10, 5))]
     qtbot.waitUntil(lambda: share(window, canvas, session, turned, is_preview_blue) >= 0.7, timeout=2000)
+    image, ratio = grab_canvas(window, canvas)
+    grips = dict(editor(session).tool.handles())  # the ring's grip turned with Z Angle, the Scale grip on the corner (note 5)
+    for name in ("ring", "scale"):
+        assert has_colour_near(image, ratio, at(canvas, session, *grips[name]), is_amber, radius=3), f"the {name} grip is not drawn"
     OUTPUT.mkdir(exist_ok=True)
     grab_canvas(window, canvas)[0].save(str(OUTPUT / "insert_svg_preview.png"))  # the preview and the manipulator, kept for reading by eye
     qtbot.mouseClick(dialog.ok, LEFT)
@@ -136,6 +147,12 @@ def test_the_manipulator_s_drags_write_the_fields_and_the_same_values_typed_give
     start_sketch_on_xy(qtbot, canvas, session)
     answer_file_dialogs(monkeypatch, FLAG)
     dialog = open_dialog(window, canvas, qtbot, "sketch")
+    corner, hub = _grip(session, "scale"), editor(session).tool.hub()
+    through = (hub[0] - 0.5 * (corner[0] - hub[0]), hub[1] - 0.5 * (corner[1] - hub[1]))
+    drag(qtbot, canvas, at(canvas, session, *corner), at(canvas, session, *through), steps=6)  # the corner grip through the centre
+    assert dialog.fields["scale"].text() == "0.0001" and dialog.message.text() == ""  # the smallest it shows, no refusal (note 3)
+    retype(qtbot, dialog.fields["scale"], "1")
+    settle(qtbot, canvas)
     tip = at(canvas, session, *_grip(session, "x"))
     drag(qtbot, canvas, tip, tip + QPoint(40, 0), steps=4)  # the X arrow, 40 px right
     assert float(dialog.fields["x"].text()) > 0 and dialog.fields["y"].text() == "0"
@@ -197,24 +214,147 @@ def test_insert_svg_with_no_sketch_active_makes_its_sketch_on_the_clicked_plane_
     qtbot.waitUntil(lambda: green_pixels(window, canvas) == 0, timeout=2000)
 
 
-@pytest.mark.parametrize("how", ["cancel", "escape"])
-def test_cancel_or_esc_after_the_plane_pick_leaves_no_sketch_and_no_step(window, canvas, session, qtbot, monkeypatch, how):
-    settle(qtbot, canvas)
-    answer_file_dialogs(monkeypatch, FLAG)
+def blue_pixels(window, canvas) -> int:
+    image, _ratio = grab_canvas(window, canvas)
+    return sum(1 for x in range(0, image.width(), 3) for y in range(0, image.height(), 3) if is_preview_blue(image.pixelColor(x, y).getRgb()[:3]))
+
+
+def preview_on_xy(window, canvas, session, qtbot):
+    """Insert SVG from the Solid tab, the flag chosen, the XY plane clicked: the preview sketch made."""
     dialog = open_dialog(window, canvas, qtbot, "solid")
     px, py = canvas.scene.origin_plane_pixel("XY")
     click(qtbot, canvas, canvas.from_device(px, py).toPoint())
     assert session.mode == "sketch" and session.undo.labels() == (["Add Sketch1"], [])
+    return dialog
+
+
+@pytest.mark.parametrize("how", ["cancel", "escape", "panel_close", "another_dialog"])
+def test_cancel_esc_the_panel_s_close_or_another_dialog_after_the_plane_pick_leave_no_sketch_and_no_step(window, canvas, session, qtbot, monkeypatch, how):
+    settle(qtbot, canvas)
+    answer_file_dialogs(monkeypatch, FLAG)
+    was_dirty = session.dirty
+    dialog = preview_on_xy(window, canvas, session, qtbot)
+    qtbot.waitUntil(lambda: blue_pixels(window, canvas) > 20, timeout=2000)
     if how == "cancel":
         qtbot.mouseClick(dialog.cancel_button, LEFT)
-    else:
+    elif how == "escape":
         key(qtbot, window, Qt.Key.Key_Escape)  # on the canvas: the tool's Esc ends the command
+    elif how == "panel_close":
+        qtbot.mouseClick(window.docks["command_dialogs"].titleBarWidget().close_button, LEFT)  # the dock title's x: Cancel
+    else:
+        qtbot.mouseClick(row_button(window, "sketch", "sketch.insert_dxf"), LEFT)  # Insert DXF takes the panel
     settle(qtbot, canvas, 3)
-    qtbot.waitUntil(lambda: window.region("command_dialogs").active_command is None, timeout=2000)
+    qtbot.waitUntil(lambda: window.region("command_dialogs").active_command != COMMAND, timeout=2000)
     assert session.mode == "" and not [f for f in session.document.features if f.type_name == "Sketch"]
     assert session.undo.labels() == ([], [])  # the sketch it made for the preview, taken back with no step left
-    image, ratio = grab_canvas(window, canvas)
-    assert sum(1 for x in range(0, image.width(), 3) for y in range(0, image.height(), 3) if is_preview_blue(image.pixelColor(x, y).getRgb()[:3])) < 20
+    assert session.dirty == was_dirty  # and the document's changed flag as it was (note 1)
+    if how == "another_dialog":  # Insert DXF, with no sketch now, shows the origin planes for its own pick: closed first
+        qtbot.mouseClick(window.region("command_dialogs").active_widget.cancel_button, LEFT)
+        settle(qtbot, canvas, 2)
+    assert blue_pixels(window, canvas) < 20
+
+
+@pytest.mark.parametrize("how", ["ok", "cancel"])
+def test_a_step_after_the_preview_sketch_keeps_it_on_ok_and_removes_it_as_a_step_on_cancel(window, canvas, session, qtbot, monkeypatch, how):
+    """X7's review, finding 1: a parameter added while the dialog is open (to type it into Scale) comes after the
+    preview sketch's step, so the sketch cannot be taken back with no trace: OK puts the flag into it, one sketch named
+    once; Cancel removes it as a step of its own, the parameter kept."""
+    settle(qtbot, canvas)
+    answer_file_dialogs(monkeypatch, FLAG)
+    dialog = preview_on_xy(window, canvas, session, qtbot)
+    session.push(SetParameter(session.document, "grow", 2.0))
+    qtbot.mouseClick(dialog.ok if how == "ok" else dialog.cancel_button, LEFT)
+    settle(qtbot, canvas, 3)
+    sketches = [f for f in session.document.features if f.type_name == "Sketch"]
+    assert session.mode == "" and "grow" in session.document.parameters
+    if how == "ok":
+        assert [(f.name, len(f.params["entities"])) for f in sketches] == [("Sketch1", 5)]
+        assert session.undo.labels() == (["Add Sketch1", "Set grow", "Insert SVG (Sketch1)"], [])
+        qtbot.waitUntil(lambda: green_pixels(window, canvas) > 150, timeout=2000)
+    else:
+        assert not sketches and session.undo.labels() == (["Add Sketch1", "Set grow", "Remove Sketch1"], [])
+
+
+def project(canvas, x: float, y: float) -> QPoint:
+    """A point of the XY plane on the canvas, with or without a sketch open."""
+    p = canvas.project_to_screen(x, y, 0.0)
+    return QPoint(round(p.x()), round(p.y()))
+
+
+@pytest.mark.parametrize("where", ["sketch", "plane"])
+def test_ok_fits_the_view_to_geometry_placed_out_of_sight(window, canvas, session, qtbot, monkeypatch, where):
+    """[A7]'s ``isViewFit`` "defaults to true": the flag placed 400 mm to the right, off the canvas, is in view after OK
+    (X7's review, finding 2), into the active sketch and on a picked plane. The fit is the document's (the sample's box
+    at the origin is in it too), so it is judged by the flag being on the canvas, not by its share of it."""
+    answer_file_dialogs(monkeypatch, FLAG)
+    if where == "sketch":
+        start_sketch_on_xy(qtbot, canvas, session)
+        dialog = open_dialog(window, canvas, qtbot, "sketch")
+    else:
+        settle(qtbot, canvas)
+        dialog = preview_on_xy(window, canvas, session, qtbot)
+    retype(qtbot, dialog.fields["x"], "400")
+    settle(qtbot, canvas, 2)
+    assert project(canvas, 380.0, 0.0).x() > canvas.width()  # out of sight before OK
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    left, right = project(canvas, 380.0, 10.0), project(canvas, 420.0, -10.0)
+    assert all(0 <= p.x() < canvas.width() and 0 <= p.y() < canvas.height() for p in (left, right)), (left, right)
+    qtbot.waitUntil(lambda: green_pixels(window, canvas) > 20, timeout=2000)  # and drawn there in the Fix green
+
+
+@pytest.mark.parametrize(
+    "name, words",
+    [
+        ("malformed.svg", "malformed.svg could not be read: it is not an SVG file, or it is damaged."),
+        ("text_only.svg", "text_only.svg has no geometry a sketch can hold. Skipped 1 text in text_only.svg: only sketch geometry is inserted."),
+    ],
+)
+def test_a_file_it_cannot_insert_is_named_on_the_dialog_s_message_line(window, canvas, session, qtbot, monkeypatch, name, words):
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, DATA / name)
+    dialog = open_dialog(window, canvas, qtbot, "sketch")
+    assert dialog.message.text() == words and dialog.file.text() == "Select SVG File..."  # said on the message line, nothing loaded
+    qtbot.mouseClick(dialog.ok, LEFT)
+    assert dialog.message.text() == "Select an SVG file to insert" and not editor(session).sketch.entities
+
+
+@pytest.mark.parametrize(
+    "name, words",
+    [
+        ("malformed.svg", "malformed.svg could not be read: it is not an SVG file, or it is damaged."),
+        ("text_only.svg", "text_only.svg has no geometry a sketch can hold. Skipped 1 text in text_only.svg: only sketch geometry is inserted."),
+    ],
+)
+def test_a_file_open_cannot_take_is_named_in_its_warning(window, canvas, session, qtbot, monkeypatch, name, words):
+    settle(qtbot, canvas)
+    answer_file_dialogs(monkeypatch, DATA / name)
+    warnings: list[tuple] = []
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *args, **_kwargs: warnings.append(args)))
+    features = list(session.document.features)
+    qtbot.mouseClick(window.region("app_bar").panels.button("file.open"), LEFT)
+    settle(qtbot, canvas, 2)
+    assert [(title, text) for _parent, title, text, *_rest in warnings] == [("Cannot open SVG file", words)]
+    assert list(session.document.features) == features  # the open document kept
+
+
+def test_a_file_chosen_after_the_plane_makes_the_sketch_then(window, canvas, session, qtbot, monkeypatch):
+    """S137 (1): the first file selection cancelled, the plane clicked: no sketch yet; the SVG File row's choice makes
+    it, and OK keeps it as one step."""
+    answers = iter([("", ""), (str(FLAG), "")])
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *_args, **_kwargs: next(answers)))
+    settle(qtbot, canvas)
+    dialog = open_dialog(window, canvas, qtbot, "solid")
+    px, py = canvas.scene.origin_plane_pixel("XY")
+    click(qtbot, canvas, canvas.from_device(px, py).toPoint())
+    assert dialog.target.text() == "XY plane" and session.mode == "" and session.undo.labels() == ([], [])  # no file, no sketch
+    qtbot.mouseClick(dialog.file, LEFT)
+    settle(qtbot, canvas, 2)
+    assert dialog.file.text() == "insert_flag.svg" and session.mode == "sketch" and session.undo.labels() == (["Add Sketch1"], [])
+    qtbot.waitUntil(lambda: share(window, canvas, session, CENTRED, is_preview_blue) >= 0.7, timeout=2000)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert session.mode == "" and session.undo.labels() == (["Insert SVG"], [])
 
 
 def test_open_takes_an_svg_as_a_new_document_with_the_file_s_origin_on_the_sketch_origin(window, canvas, session, qtbot, monkeypatch):

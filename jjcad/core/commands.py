@@ -47,6 +47,11 @@ class UndoStack:
         self._redo.append(command)
         return command
 
+    @property
+    def last(self) -> Command | None:
+        """The last step done, or None."""
+        return self._undo[-1] if self._undo else None
+
     def withdraw(self, command: Command) -> bool:
         """Undo ``command`` and forget it, with no redo, when it is the last step done: a step a command set up to
         work in and then did not keep (Insert SVG's sketch on a picked plane, chunk 6 item X7). False otherwise."""

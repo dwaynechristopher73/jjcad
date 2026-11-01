@@ -134,6 +134,7 @@ def _conic_points(centre, a: float, b: float, phi: float, t0: float, t1: float) 
     """An ellipse's arc from parameter ``t0`` to ``t1`` (a circle's when ``a == b``): its ends and its points of
     extreme x and y inside the sweep, the four parameters where the derivative of x or y is zero."""
     c, s = math.cos(phi), math.sin(phi)
+    t0, t1 = min(t0, t1), max(t0, t1)  # a sweep drawn clockwise (a negative sweep) covers the same points
 
     def at(t: float) -> tuple[float, float]:
         return (centre[0] + a * c * math.cos(t) - b * s * math.sin(t), centre[1] + a * s * math.cos(t) + b * c * math.sin(t))

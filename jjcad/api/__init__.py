@@ -187,7 +187,10 @@ Version history:
            ``register_file_opener(id, label, patterns, callback)``, a file
            type File > Open also takes (a DXF, item X4), and
            ``AddFeatures(document, features, label)``, several features as
-           one undo step (Insert DXF's One Sketch per Layer)
+           one undo step (Insert DXF's One Sketch per Layer);
+           ``Session.withdraw(command, dirty)`` and ``UndoStack.last``, the
+           last step undone and forgotten with no redo (Insert SVG's sketch
+           for its preview, item X7)
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
