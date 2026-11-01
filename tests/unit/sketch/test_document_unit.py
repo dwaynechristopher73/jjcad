@@ -123,6 +123,45 @@ def test_toggle_driving_in_an_inch_document_keeps_its_millimetres():
     assert regenerated_length(session) == pytest.approx(40.0, abs=1e-9)
 
 
+def test_edit_text_on_a_text_with_no_height_dimension_keeps_its_height_in_an_inch_document():
+    """X2's review, round 2's blocker: a text with no height dimension (a Mirror or pattern copy, or its dimension
+    deleted) filled Edit Text's Height box with its bare millimetres, read in inches on OK."""
+    from jjcad.plugins.sketch.text_tools import height_box_text
+
+    editor, session = inch_editor()
+    text = editor.sketch.add_text((0.0, 10.0), (30.0, 15.0), "AB", {"height": 5.0, "font": "Arial"})
+    editor.commit("Add a text")
+    box = height_box_text(editor, text.id)
+    assert box == "5 mm"
+    assert editor.edit_text(text.id, "AB", {}, box)
+    assert editor.sketch.entities[text.id].settings["height"] == pytest.approx(5.0, abs=1e-12)
+
+
+def test_a_dimension_placed_after_an_open_sketch_switches_to_inches_keeps_its_millimetres(sketch_registry):
+    """X2's review, round 2's major 3: the user's own path, a sketch open while the unit changes; the editor's
+    working copy is taken again on "history" and learns the new unit."""
+    from jjcad.core.session import Session
+    from jjcad.core.sketch.editor import SketchEditor
+
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (40.0, 0.0))
+    sketch.add_constraint("fix", ["L1.start"])
+    sketch.add_constraint("horizontal", ["L1"])
+    session = Session(sketch_registry)
+    doc = Document()
+    doc.add_feature(SketchFeature("Sketch1", sketch.to_params()))
+    doc.regenerate()
+    session.set_document(doc)
+    editor = SketchEditor(session, doc.features[0])
+    session.set_mode("sketch", editor)
+    session.push(SetDocumentUnit(doc, Unit.INCH))
+    dimension = editor.add_dimension("distance", ["L1.start", "L1.end"])
+    assert dimension is not None and dimension.expr == "40.0 mm"
+    doc.regenerate()
+    line = doc.sketches["Sketch1"].sketch.entities["L1"]
+    assert math.dist(line.start, line.end) == pytest.approx(40.0, abs=1e-9)
+
+
 def test_an_offset_with_no_typed_distance_in_an_inch_document_keeps_its_millimetres():
     editor, session = inch_editor()
     assert editor.offset("L1", 5.0, 1)

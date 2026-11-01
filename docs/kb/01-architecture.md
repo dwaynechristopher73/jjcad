@@ -128,7 +128,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/plugins/sketch/slot_tools.py` | 514 | Chunk 4 item 10: Slot in its five modes (reference 5.7; spike C; departure 8). |
 | `jjcad/plugins/sketch/spline_tools.py` | 316 | Fit Point Spline (Phase 2 chunk 4 item 11; reference 5.8, U16; departures 25 to 28). |
 | `jjcad/plugins/sketch/staged.py` | 243 | A create tool placed by a fixed sequence of clicks, each with its own value boxes (chunk 4 item 10: Polygon, Slot, Ellipse; reference 5.5 to 5.7). |
-| `jjcad/plugins/sketch/text_tools.py` | 367 | Text (Phase 2 chunk 4 item 12; reference 5.11, U18; departures 9, 10 and 32). |
+| `jjcad/plugins/sketch/text_tools.py` | 377 | Text (Phase 2 chunk 4 item 12; reference 5.11, U18; departures 9, 10 and 32). |
 | `jjcad/plugins/sketch/tool_boxes.py` | 146 | The create tools' value boxes on screen (Phase 2 chunk 3 item 9): one ``ValueBox`` widget per field of the running tool's ``ToolValueBoxes`` (API 1.8), drawn beside the cursor on the canvas host and kept in step with the tool's state after every move, keystroke and placement. |
 | `jjcad/plugins/sketch/tools.py` | 1147 | Chunk 1 sketch tools as canvas interaction handlers (API 1.6): Line (L), 2-Point Rectangle (R), Center Diameter Circle (C). |
 | `jjcad/plugins/solid/__init__.py` | 31 | Built-in solid-modelling plugin. Phase 0 provides Box and Fillet; Phase 4 adds the rest. Registered through the public API like any third-party add-on. |
@@ -160,7 +160,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-129 modules, 37342 lines.
+129 modules, 37352 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

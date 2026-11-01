@@ -56,6 +56,17 @@ V_ALIGN = (("bottom", "Bottom"), ("middle", "Middle"), ("top", "Top"))
 FONT_BOX_CHARACTERS = 12  # the Font box's width in characters; its list shows whole names
 
 
+def height_box_text(editor, text_id: str) -> str:
+    """Edit Text's Height box: the height dimension's expression; for a text with none (a Mirror or pattern copy, or
+    its dimension deleted) the height written as the app writes any length it measured, bare in a millimetre document
+    and with "mm" in another, so OK with nothing typed keeps it (chunk 6 item X2's review, round 2)."""
+    dimension = editor.text_height_dimension(text_id)
+    if dimension is not None and dimension.expr:
+        return dimension.expr
+    height = dimension.value if dimension is not None else editor.sketch.entities[text_id].settings["height"]
+    return editor.sketch.plain_expr("text_height", number_text(height))
+
+
 def _frame(a: Point2, b: Point2) -> list[Point2]:
     return [a, (b[0], a[1]), b, (a[0], b[1])]
 
@@ -162,8 +173,7 @@ class TextDialog(QWidget):
             self.text_id = editor.selected_texts()[0]
             text = editor.sketch.entities[self.text_id]
             settings, string = {**settings, **text.settings}, text.string
-            dimension = editor.text_height_dimension(self.text_id)
-            height_text = dimension.expr or number_text(dimension.value) if dimension is not None else number_text(settings["height"])
+            height_text = height_box_text(editor, self.text_id)
         column = QVBoxLayout(self)
         column.setContentsMargins(8, 8, 8, 8)
         form = QFormLayout()

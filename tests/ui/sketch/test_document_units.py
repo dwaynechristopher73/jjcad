@@ -62,6 +62,17 @@ def icon_pixels(window, button) -> int:
     return sum(1 for r, g, b in screen_pixels(window, button) if min(r, g, b) >= 150)
 
 
+def row_ink_columns(window, row) -> int:
+    """Columns of light text pixels in a fixed rectangle, the Units row less its button, on a screen grab: shorter
+    text, fewer; nothing drawn there, none (X2's review, round 2: compared by content, not by the label's own size)."""
+    top_left = row.mapTo(window, QPoint(0, 0))
+    width = row.width() - row.change.width() - 4
+    image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), width, row.height()).toImage()
+    return sum(
+        1 for x in range(image.width()) if any(min(c.red(), c.green(), c.blue()) >= 150 for c in (image.pixelColor(x, y) for y in range(image.height())))
+    )
+
+
 def ink_columns(window, canvas, box) -> int:
     """How many pixel columns of ``box`` (a fixed rectangle on the canvas) hold label glyphs: shorter text, fewer."""
     image, ratio = grab_canvas(window, canvas)
@@ -92,7 +103,8 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
     point = row.mapTo(browser.tree.viewport(), row.rect().center())
     under = browser.tree.viewport().childAt(point)
     assert under is row or row.isAncestorOf(under), under  # the row is what the pointer meets at its place
-    mm_text = screen_pixels(window, row.label)
+    mm_text = row_ink_columns(window, row)
+    assert mm_text > 0
     assert icon_pixels(window, row.change) == 0  # no icon drawn before the hover
 
     hover(row)
@@ -114,13 +126,12 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
     assert session.document.display_unit is Unit.INCH
     row = browser.units_row  # the Browser rebuilt its rows
     assert row.label.text() == "Units: in"
-    qtbot.waitUntil(lambda: screen_pixels(window, row.label) != mm_text, timeout=1000)  # "Units: in" drawn in its place
+    qtbot.waitUntil(lambda: 0 < row_ink_columns(window, row) < mm_text, timeout=1000)  # "Units: in", shorter, drawn in its place
     ed = editor(session)
     dimension = ed.sketch.dimensions["d1"]
     assert dimension.value == pytest.approx(25.4, abs=1e-12) and dimension.expr == "25.4 mm"  # the model as it was
     assert painter(window).text_for(dimension) == "1"
-    narrow = ink_columns(window, canvas, box)
-    assert 0 < narrow < wide, (narrow, wide)  # "1" drawn where "25.4" was, on screen
+    qtbot.waitUntil(lambda: 0 < ink_columns(window, canvas, box) < wide, timeout=1000)  # "1" drawn where "25.4" was, on screen
     assert session.undo.undo_label() == "Change Active Units to in"
 
     key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)

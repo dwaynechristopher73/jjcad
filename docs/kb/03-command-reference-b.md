@@ -804,13 +804,13 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: a button; command line alias `T`.
 - Tooltip: Place text: click two opposite corners of its frame, then type it in the dialog
-- Sketch tool `text`: handler `TextTool` (`jjcad/plugins/sketch/text_tools.py:63`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `text`: handler `TextTool` (`jjcad/plugins/sketch/text_tools.py:74`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Text, T (§5.11; literal string and height parameter, plan departures 9 and 32)
 - Label: **FUSION-REFERENCE §5.11**
 
 #### Text (`sketch.text.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:358`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:368`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: the Text dialog (§5.11, SKT-REF-TEXT-DIALOG); JJ CAD shows it in the Command panel (plan departure 32)
@@ -818,7 +818,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 
 #### Edit Text (`sketch.text.edit`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:358`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/text_tools.py:368`).
 - Reached from: a command dialog in the Command panel (right dock); marking menu context list, a sketch open, no tool running when `has_one_text`; marking menu context list, a sketch tool running when `has_one_text`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_one_text` says so.
 - Fusion equivalent: Edit Text by double-click or right-click (§5.11 as changed 2026-10-21; plan departure 32(h))
@@ -826,7 +826,7 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 
 #### Explode Text (`sketch.text.explode`)
 
-- Category Sketch; owner `sketch`; callback `explode` (`jjcad/plugins/sketch/text_tools.py:362`).
+- Category Sketch; owner `sketch`; callback `explode` (`jjcad/plugins/sketch/text_tools.py:372`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_one_text`; marking menu context list, a sketch tool running when `has_one_text`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_one_text` says so.
 - Fusion equivalent: Explode Text (§5.11); fixed lines and B-splines joined end to end (plan departure 10; backlog P18 built)
