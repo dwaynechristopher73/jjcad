@@ -736,23 +736,46 @@
    "chunk": "phase-2-chunk-6",
    "title": "Insert DXF",
    "spec": "docs/specs/phase-2-chunk-6.md#x4",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M4"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-01"
+   "commits": [
+    "afe0079",
+    "2ec99e1"
+   ],
+   "started": "2026-11-01",
+   "gate": {
+    "tree": "77d543054246b89e406aac7f07cb30a8a3db4c74",
+    "full": {
+     "count": 1966,
+     "seconds": 497.96,
+     "head": "2ec99e1",
+     "date": "2026-11-01T09:10:49"
+    },
+    "screen": {
+     "count": 441,
+     "seconds": 352.61,
+     "head": "2ec99e1",
+     "date": "2026-11-01T09:17:27"
+    }
+   },
+   "reviewer": "one round (decision 138) on afe0079: FINDINGS 0 blocker, 3 major, 8 notes; the three majors (the warning's pixel check could not fail, the Units scale untested through the dialog, One Sketch per Layer from an active sketch untested) fixed in 2ec99e1 with tests seen failing (S10 to S17); notes 1 and 2 taken in 2ec99e1, the other six answered in S129",
+   "passed": "2026-11-01"
   },
   {
    "id": "X5",
    "chunk": "phase-2-chunk-6",
    "title": "Export DXF",
    "spec": "docs/specs/phase-2-chunk-6.md#x5",
-   "status": "todo",
-   "sessions": [],
+   "status": "in-progress",
+   "sessions": [
+    "M5"
+   ],
    "blocked_by": null,
-   "commits": []
+   "commits": [],
+   "started": "2026-11-01"
   },
   {
    "id": "X6",

@@ -1,0 +1,229 @@
+"""Export DXF (Phase 2 chunk 6 item X5; the SPEC's X5; Confirm row DX10).
+
+Fusion's route, from Autodesk's help ([A8] in ``docs/research/chunk-6-dxf-svg-spec.md`` section 1): right-click the
+sketch's name in the Browser and choose Export DXF; the Export DXF setting dialog takes a unit ("The design's active
+unit type is the default for the exported DXF.") and, under Visible Geometry, Points, Projected Geometry and
+Construction Geometry; OK opens the Export DXF save dialog, where the file is named and placed. The three boxes start
+ticked, the API's defaults ([A9], DX10); nothing in a sketch is projected until Phase 4, so Projected Geometry is
+shown ticked and inert. JJ CAD additions, labelled in the SPEC's section 5: File > Export DXF on the app bar (Fusion's
+File > Export is the 3D model), with the sketch chosen in the dialog; the version, R2010 or R12, R12 saying it
+carries no units; construction geometry on its own layer and polyline chains (``core.sketch.dxf_export``).
+
+When the save dialog is cancelled the command ends, as Fusion's two steps are one command; a file that cannot be
+written keeps the dialog open with the reason, so another place can be chosen.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, write_dxf
+from jjcad.core.sketch.imported import UNIT_NAMES
+from jjcad.core.sketch.model import SketchError
+from jjcad.plugins.sketch.feature import SketchFeature
+from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
+from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
+
+COMMAND = "sketch.export_dxf"
+NAME = "export_dxf"
+NO_SKETCH = "There is no sketch to export: draw or insert one first"
+
+
+def export_dxf(session) -> None:
+    """Without a window (the command has a dialog, so ``Session.invoke`` normally opens it): nothing to choose from."""
+    raise RuntimeError("Export DXF needs the window's Command panel")
+
+
+def can_export(session):
+    return True if any(isinstance(f, SketchFeature) for f in session.document.features) else NO_SKETCH
+
+
+def r12_note(unit: str) -> str:
+    return f"R12 carries no units: the numbers are in {UNIT_NAMES.get(unit, unit)}. Ellipses, splines and text curves become polylines within 0.1 mm."
+
+
+def sketch_to_write(session, name: str):
+    """The sketch ``name`` as it is solved: the open sketch's working copy when it is the one being edited."""
+    editor = session.active_sketch if session.mode == "sketch" else None
+    if editor is not None and editor.feature.name == name:
+        return editor.sketch
+    result = session.document.sketches.get(name)
+    if result is None:
+        raise SketchError(f"{name} could not be built, so it cannot be exported")
+    return result.sketch
+
+
+def _status(session, text: str) -> None:
+    bar = getattr(session.ui, "statusBar", None)
+    if callable(bar):
+        bar().showMessage(text)
+
+
+class ExportDxfDialog(QWidget):
+    """Export DXF in the Command panel: the sketch, the unit, Visible Geometry, the version; OK, then the save dialog."""
+
+    def __init__(self, session, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName(f"{NAME}_dialog")
+        self.setProperty(COMPACT_ROWS_PROPERTY, True)  # the 24 px pitch (decision 62)
+        self.session = session
+        self.region = parent
+        self._done = False
+        column = QVBoxLayout(self)
+        column.setContentsMargins(8, 8, 8, 8)
+        form = self.form = QFormLayout()
+        form.setVerticalSpacing(ROW_SPACING)
+        column.addLayout(form)
+        self.sketch = QComboBox(self)
+        self.sketch.setObjectName(f"{NAME}_sketch")
+        self.sketch.setToolTip("The sketch to export")
+        names = [f.name for f in session.document.features if isinstance(f, SketchFeature)]
+        self.sketch.addItems(names)
+        preselected = self._preselected(names)
+        self.sketch.setCurrentIndex(names.index(preselected) if preselected in names else 0)
+        form.addRow("Sketch", self.sketch)
+        self.unit = QComboBox(self)
+        self.unit.setObjectName(f"{NAME}_unit")
+        self.unit.setToolTip("The unit the DXF's numbers are written in: the design's unit to start with")
+        for unit in UNITS:
+            self.unit.addItem(unit, unit)
+        self.unit.setCurrentIndex(max(0, self.unit.findData(session.document.display_unit.value)))
+        self.unit.currentIndexChanged.connect(lambda _index: self._show_note())
+        form.addRow("Unit", self.unit)
+        heading = QLabel("Visible Geometry", self)
+        heading.setObjectName(f"{NAME}_visible")
+        form.addRow(heading)
+        self.points = self._box("points", "Points", "Write the sketch's points")
+        self.projected = self._box("projected", "Projected Geometry", "Projected geometry comes with Phase 4: nothing in a sketch is projected yet")
+        self.projected.setEnabled(False)
+        self.construction = self._box("construction", "Construction Geometry", "Write construction geometry, on its own layer named Construction")
+        self.version = QComboBox(self)
+        self.version.setObjectName(f"{NAME}_version")
+        self.version.setToolTip("R2010 keeps ellipses, splines and the unit; R12 is read by older programs")
+        self.version.addItems(list(VERSIONS))
+        self.version.currentIndexChanged.connect(lambda _index: self._show_note())
+        form.addRow("Version", self.version)
+        self.note = QLabel("", self)
+        self.note.setObjectName(f"{NAME}_r12_note")
+        self.note.setWordWrap(True)
+        self.note.hide()
+        form.addRow(self.note)
+        # the message line, OK and Cancel under the scrolling part of the Command panel (API 1.9 ``button_row``, decision 63)
+        self.button_row = QWidget(self)
+        self.button_row.setObjectName(f"{NAME}_buttons")
+        footer = QVBoxLayout(self.button_row)
+        footer.setContentsMargins(8, 6, 8, 8)
+        self.message = MessageLabel(self.button_row)
+        self.message.setObjectName(f"{NAME}_message")
+        footer.addWidget(self.message)
+        buttons = QHBoxLayout()
+        footer.addLayout(buttons)
+        buttons.addStretch(1)
+        self.ok = QPushButton("OK", self.button_row)
+        self.ok.setObjectName(f"{NAME}_ok")
+        self.ok.clicked.connect(self.accept)
+        self.cancel_button = QPushButton("Cancel", self.button_row)
+        self.cancel_button.setObjectName(f"{NAME}_cancel")
+        self.cancel_button.clicked.connect(self.reject)
+        buttons.addWidget(self.ok)
+        buttons.addWidget(self.cancel_button)
+        column.addWidget(self.button_row)
+        column.addStretch(1)
+        close = getattr(parent, "close_button", None)
+        if close is not None:
+            close.clicked.connect(self._closed_by_panel)  # the panel's x: the same as Cancel
+        self._show_note()
+
+    def _box(self, name: str, text: str, tooltip: str) -> QCheckBox:
+        box = QCheckBox(text, self)
+        box.setObjectName(f"{NAME}_{name}")
+        box.setToolTip(tooltip)
+        box.setChecked(True)  # the API's defaults ([A9], DX10)
+        self.form.addRow(box)
+        return box
+
+    def _preselected(self, names: list[str]) -> str | None:
+        """The sketch being edited, else the one sketch selected in the Browser, else the first."""
+        editor = self.session.active_sketch if self.session.mode == "sketch" else None
+        if editor is not None:
+            return editor.feature.name
+        chosen = [s[len("sketch:") :] for s in self.session.selection if s.startswith("sketch:")]
+        return chosen[0] if len(chosen) == 1 else (names[0] if names else None)
+
+    def select_sketch(self, name: str) -> None:
+        """The Browser's route: the sketch right-clicked."""
+        index = self.sketch.findText(name)
+        if index >= 0:
+            self.sketch.setCurrentIndex(index)
+
+    def _show_note(self) -> None:
+        r12 = self.version.currentText() == "R12"
+        self.note.setText(r12_note(self.unit.currentData()) if r12 else "")
+        self.note.setVisible(r12)
+        refit = getattr(self.window(), "refit_command_dialog", None)
+        if callable(refit) and self.isVisible():  # the note made the dialog taller: the column gives it room again
+            refit()
+
+    def options(self) -> DxfExportOptions:
+        return DxfExportOptions(
+            unit=self.unit.currentData(),
+            version=self.version.currentText(),
+            points=self.points.isChecked(),
+            projected=self.projected.isChecked(),
+            construction=self.construction.isChecked(),
+        )
+
+    # -- OK and Cancel --------------------------------------------------------------------------------------------
+    def accept(self) -> None:
+        name = self.sketch.currentText()
+        if not name:
+            self.message.setText(NO_SKETCH)
+            return
+        try:
+            sketch = sketch_to_write(self.session, name)
+        except SketchError as exc:
+            self.message.setText(str(exc))
+            return
+        document_path = getattr(self.session.document, "path", None)
+        folder = Path(document_path).parent if document_path else Path.home()
+        path, _ = QFileDialog.getSaveFileName(self, "Export DXF", str(folder / f"{name}.dxf"), "DXF (*.dxf)")
+        if not path:
+            self.close_quietly()  # the save dialog cancelled: the command ends, as Fusion's does
+            return
+        if Path(path).suffix.lower() != ".dxf":
+            path += ".dxf"
+        options = self.options()
+        try:
+            count = write_dxf(sketch, path, options, name)
+        except SketchError as exc:
+            self.message.setText(str(exc))
+            return
+        self.close_quietly()
+        _status(self.session, f"Exported {name} to {Path(path).name}: {count} {'entity' if count == 1 else 'entities'} ({options.version}, {options.unit}).")
+
+    def reject(self) -> None:
+        self.close_quietly()
+
+    def _closed_by_panel(self) -> None:
+        self._done = True
+
+    def close_quietly(self) -> None:
+        if self._done:
+            return
+        self._done = True
+        close = getattr(self.region, "close_command", None)
+        if callable(close) and getattr(self.region, "active_widget", None) is self:
+            close()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if event.key() == Qt.Key.Key_Escape:
+            self.reject()
+            return
+        super().keyPressEvent(event)
+
+
+def export_dxf_dialog(session, parent: QWidget | None = None) -> ExportDxfDialog:
+    return ExportDxfDialog(session, parent)

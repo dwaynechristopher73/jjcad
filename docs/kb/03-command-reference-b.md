@@ -464,6 +464,15 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 - Fusion equivalent: Ellipse (§5.6); JJ CAD adds construction half-axis lines (plan departure 6)
 - Label: **FUSION-REFERENCE §5.6**
 
+#### Export DXF (`sketch.export_dxf`)
+
+- Category File; owner `sketch`; callback `export_dxf` (`jjcad/plugins/sketch/export_tools.py:35`).
+- Reached from: App bar > File: a button; a command dialog in the Command panel (right dock).
+- Not repeated by Repeat Last; available when `can_export` says so.
+- Tooltip: Export a sketch's curves as a DXF file
+- Fusion equivalent: the Browser's right-click on a sketch > Export DXF: the unit (the design's), Visible Geometry's Points, Projected Geometry and Construction Geometry, then the save dialog (Autodesk help [A8] [A9] in docs/research/chunk-6-dxf-svg-spec.md); File > Export DXF and the R2010 or R12 choice are JJ CAD additions (chunk 6 X5, S130; Confirm rows DX10, DX13)
+- Label: **UNCONFIRMED**
+
 #### Extend (`sketch.extend`)
 
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).

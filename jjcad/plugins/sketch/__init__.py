@@ -26,7 +26,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import export_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -580,6 +580,12 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.insert", insert_tools.COMMAND, 0)
         ctx.add_to_panel("solid.insert", insert_tools.COMMAND, 0)
         ctx.register_file_opener(insert_tools.OPENER, "DXF", ("*.dxf",), insert_tools.open_dxf)
+        # Export DXF (chunk 6 item X5; [A8] [A9]): the Browser's right-click on a sketch, Fusion's route, and File >
+        # Export DXF on the app bar beside Save (a JJ CAD addition, the SPEC's section 5)
+        ctx.register_command(export_tools.COMMAND, "Export DXF", export_tools.export_dxf, "File", icon="file-export",
+                             tooltip="Export a sketch's curves as a DXF file", enabled=export_tools.can_export, repeatable=False)
+        ctx.register_command_dialog(export_tools.COMMAND, export_tools.export_dxf_dialog)
+        ctx.add_to_panel("app.file", export_tools.COMMAND, 3)
         for alias, command_id in COMMAND_ALIASES:
             ctx.register_command_alias(alias, command_id)
         ctx.register_region("parameters", "right_dock", ParametersPanel, "Change Parameters", order=2)

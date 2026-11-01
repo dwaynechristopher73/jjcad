@@ -292,3 +292,19 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-01 04:48 gate quick: passed, 1501 passed in 455.68 s, 7.8 min (run 20261101-044859021250-33688)
 - 2026-11-01 04:57 gate quick: passed, 42 passed in 22.68 s, 0.5 min (run 20261101-045742217316-5464)
 - 2026-11-01 04:58 method M4 (session M4, 113386c): Before: tools/make_prompt.py took only items.json's items with status todo. After: an item a session left in-progress comes first, then the todo items, each in 
+- 2026-11-01 05:14 gate full: passed, 1960 passed in 494.7 s, 8.8 min (run 20261101-051439632085-4804)
+- 2026-11-01 05:47 gate quick: passed, 13 passed in 8.18 s, 0.2 min (run 20261101-054731893532-40520)
+- 2026-11-01 06:53 gate quick: passed, 13 passed in 8.11 s, 0.2 min (run 20261101-065346175935-38620)
+- 2026-11-01 07:04 gate quick: passed, 894 passed in 413.01 s, 7.1 min (run 20261101-070417161944-38616)
+- 2026-11-01 07:14 gate full: passed, 1962 passed in 502.8 s, 8.9 min (run 20261101-071438027088-32840)
+- 2026-11-01 07:32 gate quick: passed, 963 passed in 426.69 s, 7.3 min (run 20261101-073205241139-42536)
+- 2026-11-01 07:41 gate full: passed, 1963 passed in 502.77 s, 8.9 min (run 20261101-074121241430-6952)
+- 2026-11-01 07:52 gate full: passed, 1963 passed in 504.08 s, 8.9 min (run 20261101-075249109176-43352)
+- 2026-11-01 08:32 gate quick: passed, 13 passed in 8.2 s, 0.2 min (run 20261101-083213680759-23264)
+- 2026-11-01 08:33 gate quick: passed, 13 passed in 8.08 s, 0.2 min (run 20261101-083326000367-10380)
+- 2026-11-01 08:44 gate full: passed, 1963 passed in 500.68 s, 8.9 min (run 20261101-084408121628-22292)
+- 2026-11-01 09:01 gate quick: passed, 723 passed in 322.27 s, 5.6 min (run 20261101-090113502151-10372)
+- 2026-11-01 09:10 gate full: passed, 1966 passed in 497.96 s, 8.8 min (run 20261101-091049787258-2552)
+- 2026-11-01 09:17 gate screen: passed, 441 passed in 352.61 s, 6.4 min (run 20261101-091727221595-3564)
+- 2026-11-01 09:17 pass X4: afe0079, 2ec99e1; full 1966 passed in 497.96 s at 2ec99e1; reviewer: one round (decision 138) on afe0079: FINDINGS 0 blocker, 3 major, 8 notes; the three majors (the warning's pixel check could not fail, the Units scale untested through the dialog, One Sketch per Layer from an active sketch untested) fixed in 2ec99e1 with tests seen failing (S10 to S17); notes 1 and 2 taken in 2ec99e1, the other six answered in S129
+- 2026-11-01 09:17 start X5: started in session M5

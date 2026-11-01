@@ -291,7 +291,7 @@ def test_finish_hides_the_dimensions_until_the_browser_shows_them_and_a_double_c
     row = browser.tree.visualItemRect(item)
     browser.tree.customContextMenuRequested.emit(row.center())
     menu = browser.context_menu
-    assert isinstance(menu, QMenu) and [a.text() for a in menu.actions()] == ["Edit Sketch", "Show Dimensions"]
+    assert isinstance(menu, QMenu) and [a.text() for a in menu.actions()] == ["Edit Sketch", "Show Dimensions", "Export DXF"]  # Export DXF: chunk 6 X5
     show = menu.actions()[1]
     assert show.isCheckable() and not show.isChecked()
     qtbot.waitUntil(lambda: menu.isVisible(), timeout=2000)

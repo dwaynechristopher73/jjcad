@@ -1,16 +1,25 @@
 """A 2D B-spline from another program's knots and weights, in the form the sketch's control-point B-spline takes
-(Phase 2 chunk 6 item X3; no Qt, no ``core`` imports).
+(Phase 2 chunk 6 item X3), and a sketch curve in the forms another program's file takes (item X5; no Qt, no ``core``
+imports).
 
 The sketch's B-spline (``core.sketch.model.BSpline``) is clamped, so its first and last poles are its ends, and has
 no weights. A DXF's spline may be neither: ``clamped`` builds OCCT's curve from the file's flat knot vector and poles
 (weights too) and gives back poles, knots and multiplicities of the same curve, clamped at its domain's ends by
 ``Segment`` (exact: the scratch spike's largest gap 5.0e-16) and, when the weights differ, approximated by a
 non-rational curve within ``tolerance`` (``Geom2dConvert_ApproxCurve``: a quarter circle came within 5.9e-7 at 1e-6).
+
+The other way (X5's DXF writer): ``control_form`` gives any ``Geom2d`` curve (a fit-point spline, a periodic closed
+one, a letter's trimmed Bezier) as a clamped B-spline with its flat knot vector and weights; a periodic curve made
+non-periodic is not clamped (a closed fit spline's ends 6.05 mm from its first pole, measured 2026-11-01), so it is
+segmented too. ``polyline_within`` gives the points of a polyline within ``tolerance`` of the curve: OCCT's deflection
+samplers alone came 2 to 3 percent over it (an open spline at 0.1: 0.1024 by ``GCPnts_QuasiUniformDeflection``, a
+closed one 0.1015 by ``GCPnts_UniformDeflection``), so the polyline is measured and refined until it holds.
 """
 
 from __future__ import annotations
 
-from typing import NamedTuple
+import math
+from typing import Any, NamedTuple
 
 
 class Clamped(NamedTuple):
@@ -90,3 +99,88 @@ def clamped(poles: list[tuple[float, float]], flat_knots: list[float], degree: i
         approximated=rational,
         error=error,
     )
+
+
+class ControlForm(NamedTuple):
+    poles: list[tuple[float, float]]
+    flat_knots: list[float]  # len(poles) + degree + 1 of them, the ends repeated degree + 1 times
+    degree: int
+    weights: list[float] | None  # None for a non-rational curve
+
+
+def is_straight(curve: Any) -> bool:
+    """True for a ``Geom2d`` line, trimmed or not (a letter's straight piece)."""
+    from OCP.Geom2d import Geom2d_Line, Geom2d_TrimmedCurve
+
+    basis = curve.BasisCurve() if isinstance(curve, Geom2d_TrimmedCurve) else curve
+    return isinstance(basis, Geom2d_Line)
+
+
+def ends(curve: Any) -> tuple[tuple[float, float], tuple[float, float]]:
+    first, last = curve.Value(curve.FirstParameter()), curve.Value(curve.LastParameter())
+    return (first.X(), first.Y()), (last.X(), last.Y())
+
+
+def control_form(curve: Any) -> ControlForm:
+    """``curve`` (any bounded ``Geom2d`` curve) as a clamped B-spline: the same curve, its poles first and last at its
+    ends. ``ValueError`` in words for a curve OCCT cannot convert."""
+    from OCP.Geom2dConvert import Geom2dConvert
+
+    try:
+        spline = Geom2dConvert.CurveToBSplineCurve_s(curve)
+        if spline.IsPeriodic():
+            spline = spline.Copy()
+            spline.SetNotPeriodic()
+        first, last = spline.FirstParameter(), spline.LastParameter()
+        if spline.Value(first).Distance(spline.Pole(1)) > 1e-12 or spline.Value(last).Distance(spline.Pole(spline.NbPoles())) > 1e-12:
+            spline = spline.Copy()
+            spline.Segment(first, last)  # clamped at the domain's ends: the same curve
+    except Exception as exc:  # noqa: BLE001 - OCCT's Standard_Failure
+        raise ValueError(f"OCCT could not write the curve as a spline: {exc}") from None
+    flat: list[float] = []
+    for i in range(1, spline.NbKnots() + 1):
+        flat += [spline.Knot(i)] * spline.Multiplicity(i)
+    weights = [spline.Weight(i) for i in range(1, spline.NbPoles() + 1)] if spline.IsRational() else None
+    return ControlForm([(spline.Pole(i).X(), spline.Pole(i).Y()) for i in range(1, spline.NbPoles() + 1)], flat, spline.Degree(), weights)
+
+
+def _chord_gap(curve: Any, t0: float, t1: float, a: tuple[float, float], b: tuple[float, float], probes: int = 16) -> float:
+    """The largest distance from the curve between ``t0`` and ``t1`` to the chord ``a``-``b``, at ``probes`` points."""
+    ax, ay = a
+    dx, dy = b[0] - ax, b[1] - ay
+    length2 = dx * dx + dy * dy
+    worst = 0.0
+    for k in range(1, probes):
+        p = curve.Value(t0 + (t1 - t0) * k / probes)
+        px, py = p.X() - ax, p.Y() - ay
+        u = min(1.0, max(0.0, (px * dx + py * dy) / length2)) if length2 > 0.0 else 0.0
+        worst = max(worst, math.hypot(px - u * dx, py - u * dy))
+    return worst
+
+
+def polyline_within(curve: Any, tolerance: float) -> list[tuple[float, float]]:
+    """The points of a polyline along ``curve`` (any bounded ``Geom2d`` curve), its ends the curve's, each chord
+    within ``tolerance`` of the curve: OCCT's deflection sampling, then any chord found further off split in two until
+    every one holds (the module's note)."""
+    from OCP.GCPnts import GCPnts_QuasiUniformDeflection
+    from OCP.Geom2dAdaptor import Geom2dAdaptor_Curve
+
+    sampler = GCPnts_QuasiUniformDeflection(Geom2dAdaptor_Curve(curve), tolerance)
+    if not sampler.IsDone() or sampler.NbPoints() < 2:
+        params = [curve.FirstParameter() + (curve.LastParameter() - curve.FirstParameter()) * k / 64 for k in range(65)]
+    else:
+        params = [sampler.Parameter(i) for i in range(1, sampler.NbPoints() + 1)]
+    points: list[tuple[float, float]] = []
+    stack = [(params[i], params[i + 1]) for i in range(len(params) - 1)][::-1]
+    while stack:
+        t0, t1 = stack.pop()
+        a, b = curve.Value(t0), curve.Value(t1)
+        pa, pb = (a.X(), a.Y()), (b.X(), b.Y())
+        if _chord_gap(curve, t0, t1, pa, pb) > tolerance and t1 - t0 > 1e-12:
+            mid = (t0 + t1) / 2
+            stack += [(mid, t1), (t0, mid)]
+            continue
+        if not points:
+            points.append(pa)
+        points.append(pb)
+    return points

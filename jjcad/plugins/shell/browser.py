@@ -3,7 +3,8 @@
 The Sketches folder (Phase 2, U2) lists every Sketch feature with a padlock
 icon when it is fully constrained (an empty sketch counts) and a
 quarter-circle icon when not (reference section 3). Right-click a sketch
-row for Edit Sketch; a double-click edits it too (U2).
+row for Edit Sketch; a double-click edits it too (U2); Export DXF is on the
+same menu (Fusion's route, chunk 6 item X5).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from jjcad.api.ui import Region, icon, run_safely
 ROLE_ID = Qt.ItemDataRole.UserRole
 SKETCH_PREFIX = "sketch:"
 UNITS_COMMAND = "document.units"
+EXPORT_DXF_COMMAND = "sketch.export_dxf"  # the sketch plugin's, when it is loaded
 
 
 class UnitsRow(QWidget):
@@ -188,8 +190,26 @@ class Browser(Region):
             show.setCheckable(True)
             show.setChecked(shown)
             show.triggered.connect(lambda checked=False, n=name: self._show_dimensions(n, checked))
+        if self.session.registry.has_command(EXPORT_DXF_COMMAND):
+            # Export DXF ([A8]: "Right-click the sketch name and select Export DXF."; chunk 6 item X5)
+            export = menu.addAction(icon("file-export"), "Export DXF")
+            export.setObjectName(f"action:{EXPORT_DXF_COMMAND}")
+            export.triggered.connect(lambda _checked=False, n=name: self._export_dxf(n))
         self.context_menu = menu
         menu.popup(self.tree.viewport().mapToGlobal(pos))
+
+    def _export_dxf(self, name: str) -> None:
+        """The Export DXF dialog with the right-clicked sketch chosen in it."""
+        try:
+            dialog = self.session.invoke(EXPORT_DXF_COMMAND)
+        except Exception as exc:  # noqa: BLE001 - shown, never a crash
+            bar = getattr(self.window(), "statusBar", None)
+            if callable(bar):
+                bar().showMessage(str(exc), 4000)
+            return
+        select = getattr(dialog, "select_sketch", None)
+        if callable(select):
+            select(name)
 
     def _show_dimensions(self, name: str, shown: bool) -> None:
         try:

@@ -72,7 +72,7 @@ def a_circle_in_a_sketch(window, canvas, session, qtbot, strip: bool = False):
 
 
 def open_modify_dialog(window, canvas, qtbot, command_id: str):
-    qtbot.mouseClick(modify_button(window, command_id), LEFT)
+    qtbot.mouseClick(window.region("app_bar").button(command_id) or modify_button(window, command_id), LEFT)  # Export DXF is on the app bar
     settle(qtbot, canvas, 3)
     dialog = window.region("command_dialogs").active_widget
     assert dialog is not None, f"{command_id} opened no dialog"
@@ -81,8 +81,9 @@ def open_modify_dialog(window, canvas, qtbot, command_id: str):
 
 @pytest.mark.parametrize(
     "command_id, strip",
-    # chunk 6 item X4's Insert DXF dialog is held to the same rules (its filled-in fit: tests/ui/sketch/test_insert_dxf.py)
-    [(c, False) for c in [*MODIFY_DIALOGS, "sketch.insert_dxf"]] + [("sketch.pattern.rectangular", True), ("sketch.move", True)],
+    # chunk 6 items X4's Insert DXF and X5's Export DXF dialogs are held to the same rules (their filled-in fit:
+    # tests/ui/sketch/test_insert_dxf.py and test_export_dxf.py)
+    [(c, False) for c in [*MODIFY_DIALOGS, "sketch.insert_dxf", "sketch.export_dxf"]] + [("sketch.pattern.rectangular", True), ("sketch.move", True)],
 )
 def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_column_cannot_hold_it(window, canvas, session, qtbot, command_id, strip):
     a_circle_in_a_sketch(window, canvas, session, qtbot, strip)
