@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 166 stand.
+Decisions 1 to 168 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -180,6 +180,13 @@ Decided by Dwayne through the Project planner chat (decision 157 at 16:40 ET; de
 #### The Redraw fault's stop rule closed (Dwayne, 2026-11-01)
 
 166. (The Redraw fault's stop rule, S125 to S128) Closed on fault session R1's evidence (the cause proven both ways, the fix `1685c3a` and `b0690a3`, five guarding tests, runs 477 to 480 green): "Windows fatal exception: access violation" in `render_frame` is from now an ordinary red-run fault (root cause first, a fix in its own commit naming the run). Runs 265 to 267 on Mesa are recorded as likely the same cause (S127). The canvas-grab fault's stop rule stands.
+
+#### Construction on a DXF round trip and the timing tests (Dwayne, 2026-11-01)
+
+Decided by Dwayne and given in build session M6's prompt (`tools/make_prompt.py`, 2026-11-01); recorded verbatim by session M6's first docs commit and applied in `CLAUDE.md` (the Tests rule, decision 168), X9's DXF step (decision 167) and the timing tests' commit (decision 168).
+
+167. (Construction on a DXF round trip, S130) Insert DXF and Open of a `.dxf` read a layer named "Construction" back as construction geometry, so JJ CAD's own export round-trips; other layers stay normal geometry. A JJ CAD addition (Fusion documents no layer mapping); built with X9's DXF step and its test.
+168. (Timing tests, runs 460, 464 and 485) Standing rule: every timing test judges the faster of two timings of the same work (each query or case timed twice, the faster kept, the slowest single sample printed), never one wall-clock sample; any test left on one sample is converted in one test-only commit early in this session; CLAUDE.md's Tests rule says so.
 
 #### Session-settled entries of harness build session B (decision 101)
 

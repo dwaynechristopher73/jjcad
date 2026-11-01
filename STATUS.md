@@ -111,7 +111,7 @@ Build session M5 (Opus 5.5) recorded decision 166 (the Redraw fault's stop rule 
 | Fix run 485: the solver cases keep the faster of two solves (S133) | `9fe3249` | quick: 407 passed in 23.42 s | 486 (41323143903), attempt 1, green, 1971 passed (headless 1543 in 312.53 s, ui 428 in 1050.49 s) |
 | X6 review round 1 (S134) | `4348611` | quick: 53 passed in 21.69 s; full: 1995 passed in 506.64 s | 487 (41324819070), attempt 1, green, 1549 passed in 275.11 s, ui skipped |
 | X6 review round 2 (S135) | `855e671` | quick: 54 passed in 21.39 s; full: 1996 passed in 507.15 s | 488 (41325257857), attempt 1, green, 1550 passed in 169.77 s, ui skipped |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `9b1661e` | full: 1996 passed in 506.98 s (the record of tree `b648e6d`) | 489 (41327090120), attempt 1, green, 1978 passed (headless 1550 in 238.87 s, ui 428 in 1090.02 s), read with `python tools/run_count.py 41327090120` by session M6 |
 
 ## Next step
 
