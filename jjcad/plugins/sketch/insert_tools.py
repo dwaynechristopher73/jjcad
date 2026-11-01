@@ -74,11 +74,13 @@ def _status(session, text: str) -> None:
         bar().showMessage(text)
 
 
-def summary(drawing: ImportedDrawing, count: int) -> str:
-    """The status bar's words after an insert: the count, then what was skipped and what was changed to read it."""
+def summary(drawing: ImportedDrawing, count: int, read_in: str | None = None) -> str:
+    """The status bar's words after an insert: the count, then what was skipped and what was changed to read it. A
+    file with no unit gets Fusion's sentence when it was read in the design's unit, else the unit the user chose
+    (``read_in``)."""
     parts = [f"Inserted {count} {'entity' if count == 1 else 'entities'} from {drawing.name}.", drawing.skipped_message(), *drawing.notes]
     if drawing.unit is None:
-        parts.append(MISSING_UNITS)
+        parts.append(MISSING_UNITS if read_in is None else f"{drawing.name} names no units; it was read in {UNIT_NAMES.get(read_in, read_in)}.")
     return " ".join(p for p in parts if p)
 
 
@@ -379,10 +381,10 @@ class InsertDxfDialog(QWidget):
                 ctl.controller(self.session).finish()
             self.session.push(AddFeatures(document, features, "Insert DXF"))
             count = sum(len(f.params.get("entities", [])) for f in features)
-        drawing = self.drawing
+        drawing, unit = self.drawing, self.units.currentData()
         self.close_quietly()
         self.session.run("view.fit")
-        _status(self.session, summary(drawing, count))
+        _status(self.session, summary(drawing, count, None if unit == self.session.document.display_unit.value else unit))
 
     def reject(self) -> None:
         self.close_quietly()

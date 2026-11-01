@@ -16,7 +16,7 @@ from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.transform import Similarity
 from jjcad.plugins.sketch.feature import SketchFeature
-from jjcad.plugins.sketch.insert_tools import XY, sketch_features, summary, unique_name
+from jjcad.plugins.sketch.insert_tools import MISSING_UNITS, XY, open_dxf, sketch_features, summary, unique_name
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -67,6 +67,18 @@ def test_the_editor_inserts_as_one_undoable_edit_and_refuses_an_empty_selection_
     assert editor.sketch.entities[made[0]].center == pytest.approx((15.0, 10.0))  # the first hole, moved 5 mm along X
     assert session.undo.undo_label() == "Insert DXF (Sketch1)"
     assert "Inserted 10 entities from block.dxf. Skipped 1 text in block.dxf" in summary(drawing, len(made))
+
+
+def test_open_reads_an_inch_dxf_in_inches_and_a_unit_chosen_for_a_file_with_none_is_named_in_the_message(sketch_registry):
+    session = Session(sketch_registry)
+    open_dxf(session, str(DATA / "inch_plate.dxf"))
+    (feature,) = session.document.features
+    corners = {tuple(round(c, 9) for c in e["end"]) for e in feature.params["entities"] if e["type"] == "line"}
+    assert corners == {(50.8, 0.0), (50.8, 25.4), (0.0, 25.4), (0.0, 0.0)}  # the 2 x 1 in plate in millimetres
+    drawing = read_dxf(DATA / "no_units.dxf")
+    assert MISSING_UNITS in summary(drawing, 6)  # read in the design's unit: Fusion's sentence
+    chosen = summary(drawing, 6, read_in="cm")
+    assert MISSING_UNITS not in chosen and chosen.endswith("no_units.dxf names no units; it was read in centimetres.")
 
 
 def test_a_file_opener_matches_its_patterns_whatever_the_case_and_goes_with_its_owner():
