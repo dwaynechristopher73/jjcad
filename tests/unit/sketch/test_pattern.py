@@ -324,16 +324,17 @@ def test_the_badge_sits_beside_the_seed_or_at_the_centre_point():
 def test_a_10_x_10_pattern_of_a_circle_solves_and_diagnoses_within_the_spike_limits(capsys):
     """Timing with the two tiers (a headless test keys its tier on the runner): the pattern's own equations, solve
     plus both diagnoses, the better of two passes, printed and appended to ``test-output/sketch_pattern.txt``."""
-    best = float("inf")
+    times = []
     for _ in range(2):
         s = circle_sketch()
         pattern_entities(s, "rectangular", ["C1"], rect(10, 10))
         backend = build_backend(s)
         t0 = time.perf_counter()
         result = backend.solve(probe=False)
-        best = min(best, time.perf_counter() - t0)
+        times.append(time.perf_counter() - t0)
+    best = min(times)
     assert result.status == "ok" and result.dof == 3 and result.redundant == []
-    line = f"10 x 10 pattern of a circle, solve plus diagnose: {best * 1000:.2f} ms (limit {MAX_PATTERN_S * 1000:.0f} ms)"
+    line = f"10 x 10 pattern of a circle, solve plus diagnose: {best * 1000:.2f} ms, the better of 2 (the slower {max(times) * 1000:.2f} ms; limit {MAX_PATTERN_S * 1000:.0f} ms)"
     print(line)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with OUTPUT.open("a", encoding="utf-8") as f:

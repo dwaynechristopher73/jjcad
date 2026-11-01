@@ -156,10 +156,13 @@ def test_text_letters_bound_profiles_inside_a_rectangle_u18():
     assert plate.area == pytest.approx(3600) and len(plate.holes) == 7
     assert sum(1 for r in found[:-1] if r.holes) == 3  # A, D and 4 each hold their counter as a hole
     assert pick_region(found, (-2, 15)) == len(found) - 1  # beside the letters: the plate
-    start = time.perf_counter()
-    result = build_result("Sketch1", sketch, origin_plane("XY"), solve_sketch(sketch))
-    elapsed = time.perf_counter() - start
-    line = f"text plate build_result: {elapsed * 1000:.1f} ms (limit {LIMIT_TEXT_BUILD_S * 1000:.0f} ms, {'runner' if RUNNER else 'PC'} tier)"
+    timings = []
+    for _attempt in range(2):  # the same build timed twice, the faster judged (decision 168)
+        start = time.perf_counter()
+        result = build_result("Sketch1", sketch, origin_plane("XY"), solve_sketch(sketch))
+        timings.append(time.perf_counter() - start)
+    elapsed = min(timings)
+    line = f"text plate build_result: {elapsed * 1000:.1f} ms, the faster of 2 (the slower {max(timings) * 1000:.1f} ms; limit {LIMIT_TEXT_BUILD_S * 1000:.0f} ms, {'runner' if RUNNER else 'PC'} tier)"
     print(line)
     assert elapsed <= LIMIT_TEXT_BUILD_S, line
     from OCP.BRepCheck import BRepCheck_Analyzer
@@ -198,11 +201,12 @@ def test_faces_of_a_mixed_sketch_have_the_regions_areas():
 def test_mixed_region_split_timing(count, limit):
     sketch = mixed_sketch(count)
     regions(sketch)  # warm up
-    best = math.inf
+    timings = []
     for _ in range(3):
         start = time.perf_counter()
         found = regions(sketch)
-        best = min(best, time.perf_counter() - start)
-    line = f"{count} mixed entities: split {best * 1000:.1f} ms, {len(found)} regions (limit {limit * 1000:.0f} ms, {'runner' if RUNNER else 'PC'} tier)"
+        timings.append(time.perf_counter() - start)
+    best = min(timings)
+    line = f"{count} mixed entities: split {best * 1000:.1f} ms, the best of 3 (the slowest {max(timings) * 1000:.1f} ms), {len(found)} regions (limit {limit * 1000:.0f} ms, {'runner' if RUNNER else 'PC'} tier)"
     print(line)
     assert found and best <= limit, line

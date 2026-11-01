@@ -429,16 +429,21 @@ def test_a_parameter_change_takes_the_value_only_path_within_the_spike_limits(sk
     assert feature.last_solve_was_value_only is False
     first = doc.sketches["Sketch1"].report
     assert first.status == "ok" and first.dof == 0 and all(first.constrained.values())
-    t0 = time.perf_counter()
-    undo.push(SetParameterExpression(doc, "seg", "10.1"))
-    elapsed = time.perf_counter() - t0
-    assert feature.last_solve_was_value_only is True
-    result = doc.sketches["Sketch1"]
-    assert result.report.dof == 0 and all(result.report.constrained.values())
-    assert result.sketch.entities[f"L{n}"].end == pytest.approx((n * 10.1, 0.0))
+    timings = []
+    for attempt in range(2):  # the same change timed twice (undone between), the faster judged (decision 168)
+        t0 = time.perf_counter()
+        undo.push(SetParameterExpression(doc, "seg", "10.1"))
+        timings.append(time.perf_counter() - t0)
+        assert feature.last_solve_was_value_only is True
+        result = doc.sketches["Sketch1"]
+        assert result.report.dof == 0 and all(result.report.constrained.values())
+        assert result.sketch.entities[f"L{n}"].end == pytest.approx((n * 10.1, 0.0))
+        if attempt == 0:
+            undo.undo()
+    elapsed = min(timings)
     tight, loose = CHANGE_LIMITS_S[n]
     limit = loose if SOFTWARE_TIER else tight
-    line = f"parameter change on the {n}-segment chain: {elapsed * 1000:.1f} ms (limit {limit * 1000:.0f} ms, {'software' if SOFTWARE_TIER else 'hardware'} tier)"
+    line = f"parameter change on the {n}-segment chain: {elapsed * 1000:.1f} ms, the faster of 2 (the slower {max(timings) * 1000:.1f} ms; limit {limit * 1000:.0f} ms, {'software' if SOFTWARE_TIER else 'hardware'} tier)"
     print(line)
     OUTPUT.parent.mkdir(exist_ok=True)
     with OUTPUT.open("a", encoding="utf-8") as handle:

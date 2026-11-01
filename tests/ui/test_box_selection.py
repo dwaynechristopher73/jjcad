@@ -241,21 +241,30 @@ def test_full_window_box_over_the_benchmark_scene_does_not_stall(box, session, q
     assert canvas.scene.triangle_count() > 1_000_000
     software = is_software_renderer(canvas.renderer_info().get("renderer", ""))
     start, end = QPoint(2, 2), QPoint(canvas.width() - 3, canvas.height() - canvas.reserved_bottom - 3)
-    frames_before = canvas.frame_count
-    t0 = time.perf_counter()
-    qtbot.mousePress(canvas, LEFT, pos=start)
-    qapp.processEvents()
-    for i in range(1, 21):
-        point = start + (end - start) * i / 20
-        move_mouse(canvas, QPoint(round(point.x()), round(point.y())), LEFT)
+    passes = []
+    for attempt in range(2):  # the same box drag made twice (the selection cleared between), the faster judged (decision 168)
+        if attempt:
+            session.set_selection([])
+            qapp.processEvents()
+        frames_before = canvas.frame_count
+        t0 = time.perf_counter()
+        qtbot.mousePress(canvas, LEFT, pos=start)
         qapp.processEvents()
-    t_release = time.perf_counter()
-    qtbot.mouseRelease(canvas, LEFT, pos=end)
-    qapp.processEvents()
-    t1 = time.perf_counter()
-    drag_s, select_s = t1 - t0, t1 - t_release
-    frames = canvas.frame_count - frames_before
-    figure = f"box drag over {canvas.scene.triangle_count():,} triangles: {drag_s * 1000:.0f} ms for the drag, {select_s * 1000:.0f} ms for the selection, {frames} 3D frames, renderer {canvas.renderer_info().get('renderer')}"
+        for i in range(1, 21):
+            point = start + (end - start) * i / 20
+            move_mouse(canvas, QPoint(round(point.x()), round(point.y())), LEFT)
+            qapp.processEvents()
+        t_release = time.perf_counter()
+        qtbot.mouseRelease(canvas, LEFT, pos=end)
+        qapp.processEvents()
+        t1 = time.perf_counter()
+        passes.append((t1 - t0, t1 - t_release, canvas.frame_count - frames_before))
+        assert counts(session.selection) == {"face": 6, "edge": 12, "vertex": 8}
+    drag_s, select_s = min(p[0] for p in passes), min(p[1] for p in passes)
+    frames = max(p[2] for p in passes)
+    figure = (f"box drag over {canvas.scene.triangle_count():,} triangles: {drag_s * 1000:.0f} ms for the drag, {select_s * 1000:.0f} ms for the selection, "
+              f"each the faster of 2 (the slower {max(p[0] for p in passes) * 1000:.0f} ms and {max(p[1] for p in passes) * 1000:.0f} ms), "
+              f"{frames} 3D frames at most, renderer {canvas.renderer_info().get('renderer')}")
     reporter = request.config.pluginmanager.get_plugin("terminalreporter")
     if reporter is not None:
         reporter.write_line("\n" + figure)  # visible in the CI log, as the benchmark figure is

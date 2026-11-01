@@ -296,7 +296,7 @@ def test_a_large_import_joins_its_ends_inside_the_limit(tmp_path):
         place(sketch, read_dxf(tmp_path / "large.dxf"), Similarity())
         times.append(time.perf_counter() - t0)
     joints = sum(1 for c in sketch.constraints.values() if c.type == "coincident")
-    line = f"DXF import of {n} segments end to end: read and placed in {min(times) * 1000:.0f} ms, the better of 2 ({'runner' if RUNNER else 'PC'} tier, limit {limit:.1f} s)"
+    line = f"DXF import of {n} segments end to end: read and placed in {min(times) * 1000:.0f} ms, the better of 2 (the slower {max(times) * 1000:.0f} ms; {'runner' if RUNNER else 'PC'} tier, limit {limit:.1f} s)"
     print(line)
     OUTPUT.parent.mkdir(exist_ok=True)
     with OUTPUT.open("a", encoding="utf-8") as handle:

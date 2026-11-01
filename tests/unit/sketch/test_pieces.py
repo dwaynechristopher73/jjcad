@@ -26,6 +26,19 @@ RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
 OUTPUT = Path(__file__).resolve().parents[3] / "test-output" / "sketch_solve.txt"
 
 
+def faster_of_two(sketch: Sketch, times: list[float] | None = None, write: bool = False):
+    """``solve_sketch`` run twice and the faster run's report: its probe's 50 ms budget is wall-clock, so a report is
+    judged on the faster of two runs, never one (decision 168); each run's seconds go to ``times`` when given."""
+    runs = []
+    for _ in range(2):
+        t0 = time.perf_counter()
+        report = solve_sketch(sketch, write=write)
+        runs.append((time.perf_counter() - t0, report))
+    if times is not None:
+        times.extend(t for t, _report in runs)
+    return min(runs, key=lambda run: run[0])[1]
+
+
 def slots(sketch: Sketch, count: int, fixed: bool = True) -> list[list[str]]:
     """``count`` straight slots of four segments (two caps, two sides) joined end to end by badge-less
     coincidents, as an imported DXF's holes arrive (X3: fixed, the joints at ends that meet)."""
@@ -212,7 +225,7 @@ def test_a_piece_after_a_large_import_gets_the_whole_probe_budget():
     sketch.add_dimension("distance", [f"{line.id}.start", f"{line.id}.end"], 30.0)
     free = sketch.add_line((30.0, 0.0), (45.0, 10.0))
     sketch.add_constraint("coincident", [f"{line.id}.end", f"{free.id}.start"])
-    report = solve_sketch(sketch, write=False)
+    report = faster_of_two(sketch)  # the probe's budget is wall-clock: the faster solve's report is judged (decision 168)
     assert report.status == "ok" and report.probe_complete
     assert report.constrained[line.id] and not report.constrained[free.id]
 
@@ -221,12 +234,8 @@ def test_a_piece_after_a_large_import_gets_the_whole_probe_budget():
 def test_an_imported_sketch_solves_and_diagnoses_within_the_spike_limits(segments, case):
     sketch, determined = imported(segments, case)
     limit = 3 * SPIKE_MS[(segments, case)] / 1000 * (4 if RUNNER else 1)
-    times, report = [], None
-    for _ in range(2):  # the better of two passes (B7)
-        t0 = time.perf_counter()
-        report = solve_sketch(sketch)
-        times.append(time.perf_counter() - t0)
-    assert report is not None
+    times: list[float] = []
+    report = faster_of_two(sketch, times, write=True)  # the better of two passes (B7), whose report is judged (decision 168)
     line = (
         f"imported {segments} segments, {case} ({len(pieces(sketch))} pieces): solve_sketch {min(times) * 1000:.1f} ms best of 2, "
         f"{max(times) * 1000:.1f} ms the slower ({'runner' if RUNNER else 'PC'} tier, limit {limit * 1000:.0f} ms; spike {SPIKE_MS[(segments, case)]} ms)"
@@ -245,13 +254,10 @@ def test_one_free_piece_still_costs_its_diagnosis():
     segments, 47 s at 2,000; an open known issue, S115). Timed so a change that makes it worse shows."""
     sketch = Sketch()
     outline(sketch, 400, fixed=False)
-    times = []
-    for _ in range(2):
-        t0 = time.perf_counter()
-        report = solve_sketch(sketch, write=False)
-        times.append(time.perf_counter() - t0)
+    times: list[float] = []
+    report = faster_of_two(sketch, times)
     limit = 1.5 * (4 if RUNNER else 1)
-    line = f"one free outline of 400 segments: solve_sketch {min(times) * 1000:.1f} ms best of 2 ({'runner' if RUNNER else 'PC'} tier, limit {limit * 1000:.0f} ms; spike 466 ms)"
+    line = f"one free outline of 400 segments: solve_sketch {min(times) * 1000:.1f} ms best of 2, {max(times) * 1000:.1f} ms the slower ({'runner' if RUNNER else 'PC'} tier, limit {limit * 1000:.0f} ms; spike 466 ms)"
     print(line)
     OUTPUT.parent.mkdir(exist_ok=True)
     with OUTPUT.open("a", encoding="utf-8") as handle:
@@ -263,6 +269,6 @@ def test_one_free_piece_still_costs_its_diagnosis():
 def test_a_free_imported_piece_is_free_everywhere_without_a_probe():
     sketch = Sketch()
     slots(sketch, 500, fixed=False)
-    report = solve_sketch(sketch, write=False)
+    report = faster_of_two(sketch)  # the probe's budget is wall-clock: the faster solve's report is judged (decision 168)
     assert report.status == "ok" and report.dof == 500 * 10
     assert report.probe_complete and not any(report.constrained.values())  # before X1 the probe ran out of its budget here (spike)

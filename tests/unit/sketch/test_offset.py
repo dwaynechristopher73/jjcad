@@ -329,15 +329,16 @@ def test_the_offset_of_a_200_segment_chain_is_quick(capsys):
     finally:
         sys.path.pop(0)
     pieces = [("line", p["a"], p["b"]) if p["kind"] == "line" else ("arc", p["c"], p["r"], p["t0"], p["t1"]) for p in rounded_polygon(200)]
-    best = float("inf")
+    times = []
     for _ in range(2):
         s = Sketch()
         ids = draw(s, pieces)
         t0 = time.perf_counter()
         result = off.offset_entities(s, ids[0], 1.0, 1)
-        best = min(best, time.perf_counter() - t0)
+        times.append(time.perf_counter() - t0)
+    best = min(times)
     assert len(result.copies) == 200
-    line = f"offset of a 200-segment chain: {best * 1000:.2f} ms (limit {MAX_OFFSET_S * 1000:.0f} ms)"
+    line = f"offset of a 200-segment chain: {best * 1000:.2f} ms, the better of 2 (the slower {max(times) * 1000:.2f} ms; limit {MAX_OFFSET_S * 1000:.0f} ms)"
     print(line)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with OUTPUT.open("a", encoding="utf-8") as f:

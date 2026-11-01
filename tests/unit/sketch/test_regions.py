@@ -204,10 +204,13 @@ def random_sketch(count: int, seed: int) -> Sketch:
 def test_region_split_timing(count, limit):
     sketch = random_sketch(count, seed=7)
     regions(sketch)  # warm up
-    best = math.inf
+    times = []
     for _ in range(3):
         start = time.perf_counter()
         found = regions(sketch)
-        best = min(best, time.perf_counter() - start)
+        times.append(time.perf_counter() - start)
+    best = min(times)
+    line = f"{count} entities: {best * 1000:.1f} ms, the best of 3 (the slowest {max(times) * 1000:.1f} ms), limit {limit * 1000:.0f} ms"
+    print(line)
     assert found, "the random sketch has closed regions"
-    assert best < limit, f"{count} entities: {best * 1000:.1f} ms, limit {limit * 1000:.0f} ms"
+    assert best < limit, line

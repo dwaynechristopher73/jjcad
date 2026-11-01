@@ -235,7 +235,7 @@ def test_the_first_hover_after_a_commit_finds_a_curves_crossings_at_400_entities
         for k in range(100):
             cache.nearest(entity_id, g2.point_at(s.entities[entity_id], k / 99))
         later = (time.perf_counter() - t0) / 100
-        line = (f"400 entities, a {name} hovered first after a commit: {first * 1000:.2f} ms ({len(found)} crossings); "
+        line = (f"400 entities, a {name} hovered first after a commit: {first * 1000:.2f} ms, the better of 2 (the slower {max(times) * 1000:.2f} ms; {len(found)} crossings); "
                 f"a later hover {later * 1e6:.1f} us ({'runner' if RUNNER else 'PC'} tier, limit {MAX_FIRST_HOVER_S * 1000:.0f} ms)")
         print(line)
         lines.append((name, first, line))

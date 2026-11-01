@@ -116,13 +116,14 @@ def test_the_font_list_names_the_common_fonts():
 @pytest.mark.parametrize("string, limit", [("JJ CAD 42", LIMIT_9_S), ("Jack James LLC leather card holder 1234!", LIMIT_40_S)])
 def test_building_the_letters_stays_within_the_spike_limits(string, limit):
     text.letters("warm", "Arial", 10.0)  # the font file loaded once
-    best = math.inf
+    times = []
     for _ in range(3):
         text.letters.cache_clear()
         start = time.perf_counter()
         letters = text.letters(string, "Arial", 10.0)
         text.placed_pieces(letters, text.layout_matrix(letters, (0.0, 0.0), 0.0, 200.0, 20.0))
-        best = min(best, time.perf_counter() - start)
-    line = f"{len(string)} characters: {best * 1000:.2f} ms (limit {limit * 1000:.0f} ms, {'runner' if RUNNER else 'PC'} tier)"
+        times.append(time.perf_counter() - start)
+    best = min(times)
+    line = f"{len(string)} characters: {best * 1000:.2f} ms, the best of 3 (the slowest {max(times) * 1000:.2f} ms; limit {limit * 1000:.0f} ms, {'runner' if RUNNER else 'PC'} tier)"
     print(line)
     assert best <= limit, line

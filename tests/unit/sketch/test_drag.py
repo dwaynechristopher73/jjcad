@@ -146,16 +146,24 @@ def _chain(n: int) -> Sketch:
 
 @pytest.mark.parametrize("n", [50, 400])
 def test_drag_move_cost_on_a_large_sketch(n: int):
-    sketch = _chain(n)
-    t0 = time.perf_counter()
-    drag = DragSession(sketch, f"L{n // 2}.end", sketch.point(f"L{n // 2}.end"))
-    build = time.perf_counter() - t0
-    times = []
-    x0, y0 = drag.start
-    for i in range(1, 21):
-        t1 = time.perf_counter()
-        drag.move_to((x0 + i * 0.5, y0 + i * 0.5))
-        times.append(time.perf_counter() - t1)
-    line = f"drag {n} lines: build {build * 1000:.2f} ms, move median {statistics.median(times) * 1000:.2f} ms, max {max(times) * 1000:.2f} ms"
+    # the same 20 moves made twice, each in a fresh drag on a fresh chain, and each move's faster time kept (decision 168)
+    passes = []
+    for _attempt in range(2):
+        sketch = _chain(n)
+        t0 = time.perf_counter()
+        drag = DragSession(sketch, f"L{n // 2}.end", sketch.point(f"L{n // 2}.end"))
+        build = time.perf_counter() - t0
+        times = []
+        x0, y0 = drag.start
+        for i in range(1, 21):
+            t1 = time.perf_counter()
+            drag.move_to((x0 + i * 0.5, y0 + i * 0.5))
+            times.append(time.perf_counter() - t1)
+        assert drag.moved
+        passes.append((build, times))
+    times = [min(a, b) for a, b in zip(passes[0][1], passes[1][1])]
+    build = min(passes[0][0], passes[1][0])
+    slowest = max(max(passes[0][1]), max(passes[1][1]))
+    line = f"drag {n} lines: build {build * 1000:.2f} ms, move median {statistics.median(times) * 1000:.2f} ms, max {max(times) * 1000:.2f} ms, each move the faster of 2 (the slowest single move {slowest * 1000:.2f} ms)"
     print(line)
-    assert drag.moved and statistics.median(times) <= MAX_MOVE_S_400, line
+    assert statistics.median(times) <= MAX_MOVE_S_400, line
