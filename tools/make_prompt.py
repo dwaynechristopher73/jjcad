@@ -12,7 +12,8 @@ The template is ``docs/prompt-template.md``; its fields are filled from:
   sha and reads the closing commit's own run;
 - ``{{DECISIONS}}``: the chunk's decisions file (``docs/status/<chunk>-decisions.md``): its last decision number, its
   last S-entry and its last M-entry;
-- ``{{ITEMS}}``: ``docs/progress/items.json``'s items with status ``todo`` in file order (the SPEC's order), five at
+- ``{{ITEMS}}``: ``docs/progress/items.json``'s items a session left ``in-progress`` first (M4), then those with status
+  ``todo``, each in file order (the SPEC's order), five at
   most and as many as keep the prompt under ``tools/lint_prompt.py``'s word limit, each with its SPEC section's text
   (the first paragraph under its heading in ``docs/specs/<chunk>.md``);
 - ``{{OPEN_POINTS}}``: the "Open points for Dwayne" section of ``docs/progress/handoff.md``, the hand-off note a
@@ -139,7 +140,8 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
     if found:
         raise PromptError(f"{TEMPLATE.as_posix()} holds a placeholder marker ({', '.join(found)}): fix the template first")
     data = json.loads(read(repo, ITEMS))
-    todo = [i for i in data["items"] if i.get("status") == "todo"]
+    # an item a session left in progress comes first, then the todo items in file order (M4: session M4 stopped inside X4)
+    todo = [i for i in data["items"] if i.get("status") == "in-progress"] + [i for i in data["items"] if i.get("status") == "todo"]
     if not todo:
         raise PromptError(f"no item with status todo in {ITEMS.as_posix()}: the planner chat adds the next items first")
     chunk = todo[0]["chunk"]

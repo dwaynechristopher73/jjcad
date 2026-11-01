@@ -40,7 +40,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ db73e28` (2026-10-28
 | `tools/items.py` | 605 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1127 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
 | `tools/lint_prompt.py` | 126 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
-| `tools/make_prompt.py` | 238 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
+| `tools/make_prompt.py` | 240 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
 | `tools/nightly.py` | 398 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
 | `tools/run_count.py` | 82 | The count of an Actions run split in two jobs (chunk 6 item B3): each job's pytest summary line from the run's log, their sum and the run's artifacts, so a run line reads "N passed (headless A in X s, ui B in Y s)". |
 | `tools/session_brief.py` | 221 | The session brief (chunk 6 item M-E): the state a session otherwise reads from STATUS.md, as plain statements. |

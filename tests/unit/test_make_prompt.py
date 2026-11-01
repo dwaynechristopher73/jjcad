@@ -148,6 +148,21 @@ def test_the_prompt_is_built_from_the_records_with_five_items_and_passes_the_lin
     assert (repo / "out" / "prompt.md").read_text(encoding="utf-8") == text
 
 
+def test_an_item_a_session_left_in_progress_comes_first(tmp_path):
+    """Method change M4 (session M4 stopped inside X4 under the Redraw fault's stop rule): an item left in progress is
+    the next session's first item, before the todo ones, never dropped from the prompt."""
+    repo = a_repo(tmp_path, todo=IDS[2:])
+    path = repo / "docs" / "progress" / "items.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for item in data["items"]:
+        if item["id"] == IDS[1]:
+            item.update(status="in-progress", sessions=["M1"])
+    path.write_text(json.dumps(data), encoding="utf-8")
+    text, notes = make_prompt.build(repo, recorded)
+    assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == [f"ITEM {i}" for i in IDS[1:6]]
+    assert notes[0].startswith(f"items taken: {', '.join(IDS[1:6])} (5 of 6 todo")
+
+
 def test_fewer_items_are_taken_when_the_word_limit_would_be_passed(tmp_path):
     repo = a_repo(tmp_path, words_per_item=400)
     text, notes = make_prompt.build(repo, recorded)
