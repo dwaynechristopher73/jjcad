@@ -91,6 +91,7 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "help.shortcuts": (UNKNOWN + " (Fusion lists keys under Preferences; no list dialog in it)", "UNCONFIRMED"),
     "help.search": ("S: the command search, Fusion's shortcuts toolbox (§11)", "FUSION-REFERENCE §11"),
     "document.units": ("Change Active Units: hover Units under the Browser's Document Settings, its icon opens the dialog's Unit Type (Autodesk support, 'How to change units in Fusion'; outside the sketcher reference; chunk 6 X2, S118)", "UNCONFIRMED"),
+    "sketch.insert_dxf": ("Insert > Insert DXF: Plane/Sketch, the file, Insert Mode, Units with the missing-units warning, X and Y Distance, the layers (Autodesk help [A2] [A3] [A5] in docs/research/chunk-6-dxf-svg-spec.md; outside the sketcher reference; chunk 6 X4, S123; Confirm rows DX1, DX8)", "UNCONFIRMED"),
     # viewer
     "view.fit": ("Fit on the navigation bar; the NE wedge is a JJ CAD placement (§12 lists no Fit wedge; U33)", "UNCONFIRMED (U33)"),
     "view.home": ("the ViewCube's Home (outside the reference); the NW wedge is a JJ CAD placement (U33)", "UNCONFIRMED (U33)"),

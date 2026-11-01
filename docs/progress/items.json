@@ -708,6 +708,34 @@
    "chunk": "phase-2-chunk-6",
    "title": "DXF reading",
    "spec": "docs/specs/phase-2-chunk-6.md#x3",
+   "status": "passed",
+   "sessions": [
+    "M4"
+   ],
+   "blocked_by": null,
+   "commits": [
+    "624c44d",
+    "abb0654",
+    "8db81fb"
+   ],
+   "started": "2026-11-01",
+   "gate": {
+    "tree": "10c156f5f3f32a23d526c0296a06d2d6b944ad49",
+    "full": {
+     "count": 1951,
+     "seconds": 491.37,
+     "head": "8db81fb",
+     "date": "2026-11-01T03:54:10"
+    }
+   },
+   "reviewer": "one round, FINDINGS (0 blocker, 4 major, 9 notes): the four majors (spline-fit polyline frame, zero text count, drops inside blocks uncounted, recover path untested) fixed in 8db81fb with tests seen failing; notes taken or answered in S122",
+   "passed": "2026-11-01"
+  },
+  {
+   "id": "X4",
+   "chunk": "phase-2-chunk-6",
+   "title": "Insert DXF",
+   "spec": "docs/specs/phase-2-chunk-6.md#x4",
    "status": "in-progress",
    "sessions": [
     "M4"
@@ -715,16 +743,6 @@
    "blocked_by": null,
    "commits": [],
    "started": "2026-11-01"
-  },
-  {
-   "id": "X4",
-   "chunk": "phase-2-chunk-6",
-   "title": "Insert DXF",
-   "spec": "docs/specs/phase-2-chunk-6.md#x4",
-   "status": "todo",
-   "sessions": [],
-   "blocked_by": null,
-   "commits": []
   },
   {
    "id": "X5",

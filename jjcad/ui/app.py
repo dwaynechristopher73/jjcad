@@ -40,13 +40,16 @@ def show_crash_dialog(path: Path, exc: BaseException) -> None:
 
 
 def open_path(session: Session, path: str) -> None:
-    """Open a ``.jjcad`` project or a STEP file (view only) at launch."""
+    """Open a ``.jjcad`` project, a STEP file (view only) or a type an add-on registered (a DXF) at launch."""
     from jjcad.core.importers import StepImportError
     from jjcad.kernel.step import is_step_path
 
+    opener = session.registry.file_opener_for(path)
     try:
         if is_step_path(path):
             session.open_step(path)
+        elif opener is not None:
+            opener.callback(session, path)
         else:
             session.open(path)
     except (StepImportError, OSError, ValueError, RuntimeError) as exc:

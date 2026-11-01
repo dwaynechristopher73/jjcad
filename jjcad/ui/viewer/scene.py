@@ -990,8 +990,18 @@ class Scene:
     def fit(self, reserve_bottom: int = 0) -> None:
         """Frame the model. ``reserve_bottom`` physical pixels along the
         bottom edge (the navigation bar) are kept clear: the model is zoomed
-        out to fit the remaining height and centred in it."""
+        out to fit the remaining height and centred in it. The sketch grid
+        is left out of the framing: it is sized from the view's own scale
+        (the controller's adaptive spacing), so framing it kept the view as it
+        was and Fit inside a sketch never reached the geometry (chunk 6 item
+        X4: an inserted DXF stayed a speck)."""
+        grid = [ais for ais in (self._grid, self._grid_axes) if ais is not None]
+        for ais in grid:
+            self.context.Erase(ais, False)
         self.view.FitAll(FIT_MARGIN, False)
+        for ais in grid:
+            self.context.Display(ais, 0, -1, False)
+            self.context.Deactivate(ais)
         _width, height = self.size()
         if reserve_bottom > 0 and height > reserve_bottom:
             self.view.SetZoom((height - reserve_bottom) / height, True)

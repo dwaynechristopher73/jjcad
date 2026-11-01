@@ -79,7 +79,11 @@ def open_modify_dialog(window, canvas, qtbot, command_id: str):
     return dialog
 
 
-@pytest.mark.parametrize("command_id, strip", [(c, False) for c in MODIFY_DIALOGS] + [("sketch.pattern.rectangular", True), ("sketch.move", True)])
+@pytest.mark.parametrize(
+    "command_id, strip",
+    # chunk 6 item X4's Insert DXF dialog is held to the same rules (its filled-in fit: tests/ui/sketch/test_insert_dxf.py)
+    [(c, False) for c in [*MODIFY_DIALOGS, "sketch.insert_dxf"]] + [("sketch.pattern.rectangular", True), ("sketch.move", True)],
+)
 def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_column_cannot_hold_it(window, canvas, session, qtbot, command_id, strip):
     a_circle_in_a_sketch(window, canvas, session, qtbot, strip)
     palette, command = window.docks["sketch_palette"], window.docks["command_dialogs"]

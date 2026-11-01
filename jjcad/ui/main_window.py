@@ -710,6 +710,16 @@ class MainWindow(QMainWindow):
         log.warning("No command dialog region to show %s", command_id)
         return None
 
+    def refit_command_dialog(self) -> None:
+        """The open command dialog grew (Insert DXF's layers and units warning once a file is chosen, chunk 6 item X4):
+        give it room again as on opening, the Sketch Palette collapsing to its title bar if the column needs it."""
+        for region_id in self._slots.get("right_dock", []):
+            widget = self.regions[region_id]
+            if getattr(widget, "active_widget", None) is not None and callable(getattr(widget, "open_command", None)):
+                widget.updateGeometry()
+                self._give_dialog_room(region_id, sum(self._column_heights(self.docks[region_id]).values()))
+                return
+
     def _dock_close_clicked(self, region_id: str) -> None:
         """A dock title's close button: Cancel for the dialog the region shows (decision 62), else the dock hides."""
         closer = getattr(self.regions.get(region_id), "close_from_dock", None)

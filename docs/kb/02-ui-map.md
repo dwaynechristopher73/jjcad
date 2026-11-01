@@ -166,7 +166,11 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 
 *Inspect* panel (`solid.inspect`): no buttons yet.
 
-*Insert* panel (`solid.insert`): no buttons yet.
+*Insert* panel (`solid.insert`): 
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Insert DXF | `sketch.insert_dxf` | button |  |  | Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry |
 
 *Select* panel (`solid.select`): no buttons yet.
 
@@ -228,6 +232,12 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 | Collinear | `sketch.constraint.collinear` | button |  |  | Put two lines in one line |
 | Curvature | `sketch.constraint.curvature` | button |  |  | Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end |
 | Symmetry | `sketch.constraint.symmetric` | button |  |  | Mirror two entities about a line or a point: pick both, then the axis |
+
+*Insert* panel (`sketch.insert`): 
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Insert DXF | `sketch.insert_dxf` | button |  |  | Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry |
 
 **Leather** workspace: no toolbar tabs registered.
 
@@ -386,6 +396,7 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 |---|---|---|---|
 | Change Active Units | `document.units` | shell | `units_dialog` (`jjcad/plugins/shell/document_settings.py:96`) |
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
+| Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:416`) |
 | Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:299`) |
 | Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:442`) |
 | Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:425`) |

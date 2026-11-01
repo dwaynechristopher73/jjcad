@@ -104,6 +104,33 @@ class AddFeature(Command):
         self.document.regenerate()
 
 
+class AddFeatures(Command):
+    """Several features added as one undo step (Insert DXF's One Sketch per Layer, chunk 6 item X4)."""
+
+    def __init__(self, document: Document, features: list[Feature], label: str) -> None:
+        self.document = document
+        self.features = list(features)
+        self.label = label
+
+    def do(self) -> None:
+        added: list[Feature] = []
+        try:
+            for feature in self.features:
+                self.document.add_feature(feature)
+                added.append(feature)
+            self.document.regenerate()
+        except Exception:
+            for feature in reversed(added):
+                self.document.remove_feature(feature)
+            self.document.regenerate()
+            raise
+
+    def undo(self) -> None:
+        for feature in reversed(self.features):
+            self.document.remove_feature(feature)
+        self.document.regenerate()
+
+
 class RemoveFeature(Command):
     def __init__(self, document: Document, feature: Feature) -> None:
         self.document = document

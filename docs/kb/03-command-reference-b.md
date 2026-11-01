@@ -491,6 +491,14 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 - Fusion equivalent: Finish Sketch at the right end of the Sketch tab in the accent colour; the S wedge while a sketch is open (§1, §12; plan 1.2)
 - Label: **FUSION-REFERENCE §1**
 
+#### Insert DXF (`sketch.insert_dxf`)
+
+- Category Insert; owner `sketch`; callback `insert_dxf` (`jjcad/plugins/sketch/insert_tools.py:66`).
+- Reached from: Sketch > Insert: a button; Solid > Insert: a button; a command dialog in the Command panel (right dock).
+- Tooltip: Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry
+- Fusion equivalent: Insert > Insert DXF: Plane/Sketch, the file, Insert Mode, Units with the missing-units warning, X and Y Distance, the layers (Autodesk help [A2] [A3] [A5] in docs/research/chunk-6-dxf-svg-spec.md; outside the sketcher reference; chunk 6 X4, S123; Confirm rows DX1, DX8)
+- Label: **UNCONFIRMED**
+
 #### Line (`sketch.line`)
 
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).

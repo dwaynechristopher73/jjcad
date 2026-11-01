@@ -38,7 +38,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ db73e28` (2026-10-28
 | `tools/hooks/reviewer_guard.py` | 103 | PreToolUse hook of the reviewer subagent (``.claude/agents/reviewer.md``, chunk 6 item B7): its shell runs git read commands only. |
 | `tools/hooks/stream_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): a side stream edits only its owned paths (chunk 6 item B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``). |
 | `tools/items.py` | 605 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
-| `tools/kb_gen.py` | 1126 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
+| `tools/kb_gen.py` | 1127 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
 | `tools/lint_prompt.py` | 126 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
 | `tools/make_prompt.py` | 238 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
 | `tools/nightly.py` | 398 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
@@ -54,6 +54,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ db73e28` (2026-10-28
 | `tools/spikes/canvas_grab/trace_diag.py` | 131 | pytest plugin (session 4c diagnosis, not committed): a per-test trace of the canvas: resizes, painted frames, the projection (where the origin and a 100 mm X point land) at every ``at()`` call, mouse event and grab, and the view-size staleness. The trace is written only for a test that fails. |
 | `tools/spikes/golden_capture.py` | 282 | Spike T2a (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): which capture method the golden images use. |
 | `tools/spikes/offscreen_route.py` | 89 | Decision 109's measurement (Phase 2 chunk 6 item T2's spike): the offscreen route on a sample of window tests. |
+| `tools/spikes/redraw_fault/repro_m4.py` | 40 | Run the Redraw fault's local reproduction (``tests/ui/sketch/repro_redraw_fault.py``, session M4, 2026-11-01). |
 | `tools/spikes/sketch_curvature.py` | 190 | Chunk 4 spike E: Curvature (G2) feasibility in PlaneGCS (plan question 17). |
 | `tools/spikes/sketch_dimension_paint.py` | 192 | Chunk 3 spike: what does it cost to paint dimension labels (text, two arrow heads, two extension lines and a dimension line each) in the canvas overlay on every frame? |
 | `tools/spikes/sketch_dimensions.py` | 433 | Chunk 3 spike: PlaneGCS forms for every dimension type, and how the diagnosis tells an over-constraining dimension (to be created driven after a warning) from a conflicting geometric constraint (refused). |

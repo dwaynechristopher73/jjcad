@@ -1365,6 +1365,23 @@ class SketchEditor:
         self.set_selection([])
         return True
 
+    def insert_drawing(self, drawing, sim, layers: list[str] | None, label: str) -> list[str] | None:
+        """Insert DXF or SVG into this sketch (chunk 6 items X4 and X7): the drawing's entities on ``layers`` placed by
+        ``sim``, each fixed, their ends joined, one undo step; None when refused (the message says why)."""
+        from jjcad.core.sketch.imported import place
+
+        made: list[str] = []
+
+        def change() -> None:
+            made.extend(place(self.sketch, drawing, sim, layers))
+            if not made:
+                raise SketchError(f"{drawing.name} has no geometry on the layers ticked")
+
+        if not self._spline_edit(label, change):
+            return None
+        self.set_selection([])
+        return made
+
     def toggle_comb(self, spline_id: str) -> bool:
         """Toggle Curvature Display (5.8): the comb is display state, not part of the file."""
         if spline_id in self.combs:

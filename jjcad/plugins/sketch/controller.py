@@ -111,19 +111,23 @@ class PlanePick:
         px, py = canvas.to_device(event.pos)
         name = canvas.scene.pick_origin_plane(px, py)
         if name is not None:
-            self.ctl.create_on({"kind": "origin", "name": name}, self.pending_tool)
+            self.chosen({"kind": "origin", "name": name})
             return True
         element = canvas.scene.pick(px, py)
         if element is not None and kind_of_id(element) == "face":
             for body in self.session.document.bodies.values():
                 if element in body.names and topo.face_surface_type(body.names.shape_of(element)) == GeomAbs_Plane:
-                    self.ctl.create_on({"kind": "face", "id": element}, self.pending_tool)
+                    self.chosen({"kind": "face", "id": element})
                     return True
             _status(self.session, NOT_FLAT)
             return True
         if element is not None:
             _status(self.session, NOT_FLAT)
         return True
+
+    def chosen(self, plane: dict) -> None:
+        """A plane or planar face was clicked: Create Sketch makes the sketch on it (Insert DXF's selector takes it)."""
+        self.ctl.create_on(plane, self.pending_tool)
 
     def escape(self) -> bool:
         self.ctl.cancel_plane_pick()

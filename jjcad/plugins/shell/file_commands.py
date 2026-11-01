@@ -72,15 +72,26 @@ def new_document(session: Session) -> None:
         session.new_document()
 
 
+def open_filter(session: Session) -> str:
+    """The Open dialog's filter: every type together first, then each, the file types add-ons register too (API 1.11:
+    a DXF, chunk 6 item X4)."""
+    openers = session.registry.file_openers()
+    patterns = " ".join([f"*{FILE_EXTENSION}", STEP_PATTERNS, *(" ".join(o.patterns) for o in openers)])
+    return ";;".join([f"All supported files ({patterns})", FILTER, f"STEP ({STEP_PATTERNS})", *(f"{o.label} ({' '.join(o.patterns)})" for o in openers)])
+
+
 def open_document(session: Session, path: str | None = None) -> None:
     if not confirm_close(session):
         return
     if path is None:
-        path, _ = QFileDialog.getOpenFileName(_parent(session), "Open", "", OPEN_FILTER)
+        path, _ = QFileDialog.getOpenFileName(_parent(session), "Open", "", open_filter(session))
     if not path:
         return
+    opener = session.registry.file_opener_for(path)
     if is_step_path(path):
         open_step(session, path)
+    elif opener is not None:
+        opener.callback(session, path)
     else:
         session.open(path)
 

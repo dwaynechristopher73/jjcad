@@ -183,7 +183,11 @@ Version history:
            the same minor version: ``SetDocumentUnit(document, unit)``
            (Change Active Units, item X2: the display unit, undoable, every
            plain number an expression reads in the old unit written in, so
-           no length changes) and the command ``document.units``
+           no length changes) and the command ``document.units``;
+           ``register_file_opener(id, label, patterns, callback)``, a file
+           type File > Open also takes (a DXF, item X4), and
+           ``AddFeatures(document, features, label)``, several features as
+           one undo step (Insert DXF's One Sketch per Layer)
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -196,6 +200,7 @@ from typing import Any
 
 from jjcad.core.commands import (
     AddFeature,
+    AddFeatures,
     Command,
     DeleteParameter,
     RemoveFeature,
@@ -223,6 +228,7 @@ from jjcad.core.registry import (
     CommandAliasSpec,
     CommandDialogSpec,
     CommandSpec,
+    FileOpenerSpec,
     MarkingMenuItemSpec,
     PaletteOptionSpec,
     PanelItemSpec,
@@ -272,6 +278,7 @@ __all__ = [
     "Command",
     "UndoStack",
     "AddFeature",
+    "AddFeatures",
     "RemoveFeature",
     "SetParameter",
     "SetParameterExpression",
@@ -297,6 +304,7 @@ __all__ = [
     "CommandDialogSpec",
     "CommandAliasSpec",
     "CloseCheckSpec",
+    "FileOpenerSpec",
     "MarkingMenuItemSpec",
     "MARKING_MENU_DIRECTIONS",
     "MARKING_MENU_LIST",
@@ -427,6 +435,12 @@ class PluginContext:
         """Ask ``callback(session)`` before the main window closes; return
         False to keep it open (the unsaved-changes prompt; API 1.4)."""
         self._registry.register_close_check(CloseCheckSpec(callback, self.plugin_name))
+
+    def register_file_opener(self, opener_id: str, label: str, patterns: tuple[str, ...] | list[str], callback: Callable[..., Any]) -> None:
+        """A file type File > Open also takes (API 1.11): ``patterns`` are globs such as ``"*.dxf"`` (matched
+        case-insensitively), listed in the Open dialog under ``label``; ``callback(session, path)`` opens the file,
+        after Open has asked about unsaved changes."""
+        self._registry.register_file_opener(FileOpenerSpec(opener_id, label, tuple(patterns), callback, self.plugin_name))
 
     def register_marking_menu_item(self, direction: str, command_id: str, context: str = "", when: Callable[..., bool] | None = None) -> None:
         """Put a command in one wedge of the right-click marking menu (API

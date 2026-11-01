@@ -1,0 +1,81 @@
+"""Insert DXF's headless parts (Phase 2 chunk 6 item X4): the sketches it makes, the one undo step, the editor's
+insert and its refusal, and the file type File > Open takes through ``register_file_opener`` (API 1.11)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from jjcad.core.commands import AddFeatures
+from jjcad.core.document import Document
+from jjcad.core.registry import FileOpenerSpec, Registry
+from jjcad.core.session import Session
+from jjcad.core.sketch.dxf import read_dxf
+from jjcad.core.sketch.editor import SketchEditor
+from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.transform import Similarity
+from jjcad.plugins.sketch.feature import SketchFeature
+from jjcad.plugins.sketch.insert_tools import XY, sketch_features, summary, unique_name
+
+DATA = Path(__file__).resolve().parents[2] / "data"
+
+
+def test_one_sketch_per_layer_names_each_after_its_layer_and_one_undo_step_adds_and_removes_them_all(sketch_registry):
+    session = Session(sketch_registry)
+    document = Document()
+    document.add_feature(SketchFeature("HOLES", Sketch().to_params()))  # a feature already named like a layer
+    document.regenerate()
+    session.set_document(document)
+    drawing = read_dxf(DATA / "r12_bracket.dxf")
+    features = sketch_features(document, drawing, Similarity(), drawing.layer_names(), dict(XY), per_layer=True)
+    assert [(f.name, len(f.params["entities"])) for f in features] == [("OUTLINE", 7), ("HOLES (2)", 2), ("DETAIL", 2)]
+    session.push(AddFeatures(document, features, "Insert DXF"))
+    assert [f.name for f in document.features] == ["HOLES", "OUTLINE", "HOLES (2)", "DETAIL"]
+    assert all(document.sketches[f.name].report.status == "ok" and document.sketches[f.name].report.dof == 0 for f in features)
+    assert session.undo.undo_label() == "Insert DXF"
+    session.do_undo()
+    assert [f.name for f in document.features] == ["HOLES"]
+    session.do_redo()
+    assert len(document.features) == 4
+
+
+def test_single_sketch_holds_the_ticked_layers_and_a_selection_with_nothing_on_it_is_refused(sketch_registry):
+    document = Document()
+    drawing = read_dxf(DATA / "r12_bracket.dxf")
+    (feature,) = sketch_features(document, drawing, Similarity(25.4), ["OUTLINE", "DETAIL"], {"kind": "origin", "name": "XZ"}, per_layer=False)
+    assert feature.name == "Sketch1" and len(feature.params["entities"]) == 9 and feature.params["plane"]["name"] == "XZ"
+    assert feature.params["entities"][0]["end"] == pytest.approx([60 * 25.4, 0.0])  # the inch scale applied
+    with pytest.raises(SketchError, match="has no geometry on the layers ticked"):
+        sketch_features(document, drawing, Similarity(), ["NOTES"], dict(XY), per_layer=False)
+    assert unique_name("Sketch1", {"Sketch1", "Sketch1 (2)"}) == "Sketch1 (3)"
+
+
+def test_the_editor_inserts_as_one_undoable_edit_and_refuses_an_empty_selection_leaving_the_sketch_as_it_was(sketch_registry):
+    session = Session(sketch_registry)
+    document = Document()
+    document.add_feature(SketchFeature("Sketch1", Sketch().to_params()))
+    document.regenerate()
+    session.set_document(document)
+    editor = SketchEditor(session, document.features[0])
+    session.set_mode("sketch", editor)
+    drawing = read_dxf(DATA / "block.dxf")
+    assert editor.insert_drawing(drawing, Similarity(1.0, 0.0, False, (5.0, 0.0)), ["NONE"], "Insert DXF") is None
+    assert not editor.sketch.entities and "has no geometry on the layers ticked" in editor.message
+    made = editor.insert_drawing(drawing, Similarity(1.0, 0.0, False, (5.0, 0.0)), None, "Insert DXF")
+    assert made is not None and len(made) == 10 and editor.report.dof == 0
+    assert editor.sketch.entities[made[0]].center == pytest.approx((15.0, 10.0))  # the first hole, moved 5 mm along X
+    assert session.undo.undo_label() == "Insert DXF (Sketch1)"
+    assert "Inserted 10 entities from block.dxf. Skipped 1 text in block.dxf" in summary(drawing, len(made))
+
+
+def test_a_file_opener_matches_its_patterns_whatever_the_case_and_goes_with_its_owner():
+    registry = Registry()
+    opened: list[str] = []
+    registry.register_file_opener(FileOpenerSpec("dxf", "DXF", ("*.dxf",), lambda _session, path: opened.append(path), owner="sketch"))
+    assert registry.file_opener_for(r"C:\parts\BRACKET.DXF").id == "dxf"
+    assert registry.file_opener_for("bracket.dxf.jjcad") is None and registry.file_opener_for("plate.step") is None
+    with pytest.raises(ValueError, match="names no file pattern"):
+        registry.register_file_opener(FileOpenerSpec("none", "None", (), lambda *_a: None, owner="sketch"))
+    registry.unregister_owner("sketch")
+    assert registry.file_openers() == [] and registry.file_opener_for("bracket.dxf") is None

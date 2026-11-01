@@ -318,6 +318,26 @@ class CloseCheckSpec:
     owner: str = ""
 
 
+@dataclass(frozen=True)
+class FileOpenerSpec:
+    """A file type File > Open also takes (API 1.11, chunk 6 item X4: a DXF opens as a new document with a sketch on
+    XY): ``patterns`` are the dialog's ``*.dxf`` globs, matched case-insensitively against a path's name, and
+    ``callback(session, path)`` opens it."""
+
+    id: str
+    label: str
+    patterns: tuple[str, ...]
+    callback: Callable[..., Any]
+    owner: str = ""
+
+    def matches(self, path: str) -> bool:
+        import fnmatch
+        import os
+
+        name = os.path.basename(str(path)).lower()
+        return any(fnmatch.fnmatchcase(name, pattern.lower()) for pattern in self.patterns)  # case-insensitive on any platform
+
+
 class RegistryError(KeyError):
     pass
 
@@ -345,6 +365,7 @@ class Registry:
         self._command_aliases: dict[str, CommandAliasSpec] = {}  # upper-case alias -> spec
         self._palette_options: dict[str, PaletteOptionSpec] = {}
         self._overlays: dict[str, CanvasOverlaySpec] = {}
+        self._file_openers: dict[str, FileOpenerSpec] = {}
         self._listeners: list[Callable[[], None]] = []
 
     # -- change notification ---------------------------------------------
@@ -690,6 +711,20 @@ class Registry:
     def canvas_overlays(self) -> list[CanvasOverlaySpec]:
         return sorted(self._overlays.values(), key=lambda s: (s.order, s.id))
 
+    # -- file openers (API 1.11) --------------------------------------------
+    def register_file_opener(self, spec: FileOpenerSpec) -> None:
+        if not spec.patterns:
+            raise ValueError(f"File opener {spec.id!r} names no file pattern")
+        self._check_owner("File opener", spec.id, self._file_openers.get(spec.id), spec.owner)
+        self._file_openers[spec.id] = spec
+        self._notify()
+
+    def file_openers(self) -> list[FileOpenerSpec]:
+        return sorted(self._file_openers.values(), key=lambda s: s.id)
+
+    def file_opener_for(self, path: str) -> FileOpenerSpec | None:
+        return next((s for s in self.file_openers() if s.matches(path)), None)
+
     # -- ownership --------------------------------------------------------
     def unregister_owner(self, owner: str) -> None:
         self._features = {k: v for k, v in self._features.items() if v[1] != owner}
@@ -698,6 +733,7 @@ class Registry:
                 del table[key]
         self._panel_items = [i for i in self._panel_items if i.owner != owner]
         self._close_checks = [c for c in self._close_checks if c.owner != owner]
+        self._file_openers = {k: v for k, v in self._file_openers.items() if v.owner != owner}
         for snap_id, builtin in list(self._snaps_beneath.items()):
             if builtin.owner == owner:
                 del self._snaps_beneath[snap_id]
@@ -711,6 +747,7 @@ class Registry:
             owners |= {v.owner for v in table.values()}
         owners |= {i.owner for i in self._panel_items}
         owners |= {c.owner for c in self._close_checks}
+        owners |= {o.owner for o in self._file_openers.values()}
         return owners
 
     def _owned_tables(self) -> tuple[dict[str, Any], ...]:
@@ -725,6 +762,7 @@ class Registry:
         self._features.clear()
         self._panel_items.clear()
         self._close_checks.clear()
+        self._file_openers.clear()
         for table in self._owned_tables():
             table.clear()
         self._snaps_beneath.clear()

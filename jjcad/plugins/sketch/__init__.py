@@ -26,7 +26,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -570,6 +570,16 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.modify", "sketch.move", 6)
         ctx.add_to_panel("sketch.modify", "parameters.change", 20)
         ctx.add_to_panel("solid.modify", "parameters.change", 9)
+        # Insert DXF (chunk 6 item X4; [A1] to [A5]): the Sketch tab's Insert panel after Constraints, as Fusion's sketch
+        # tab has it, and the Solid tab's Insert panel, where no sketch is active and a plane is picked; File > Open
+        # takes a .dxf (a new document with a sketch on XY, DX1)
+        ctx.register_command(insert_tools.COMMAND, "Insert DXF", insert_tools.insert_dxf, "Insert", icon="file-import",
+                             tooltip="Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry")
+        ctx.register_command_dialog(insert_tools.COMMAND, insert_tools.insert_dxf_dialog)
+        ctx.register_panel("sketch.insert", "Insert", tab="sketch", order=3)
+        ctx.add_to_panel("sketch.insert", insert_tools.COMMAND, 0)
+        ctx.add_to_panel("solid.insert", insert_tools.COMMAND, 0)
+        ctx.register_file_opener(insert_tools.OPENER, "DXF", ("*.dxf",), insert_tools.open_dxf)
         for alias, command_id in COMMAND_ALIASES:
             ctx.register_command_alias(alias, command_id)
         ctx.register_region("parameters", "right_dock", ParametersPanel, "Change Parameters", order=2)

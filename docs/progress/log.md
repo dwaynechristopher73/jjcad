@@ -279,3 +279,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 21:07 gate full: passed, 1929 passed in 495.29 s, 8.8 min (run 20261031-210745061004-15428)
 - 2026-11-01 02:39 gate quick: passed, 13 passed in 8.22 s, 0.2 min (run 20261101-023939215569-28624)
 - 2026-11-01 02:40 start X3: started in session M4
+- 2026-11-01 02:50 gate full for quick: passed, 1930 passed in 493.99 s, 8.8 min (run 20261101-025010406007-13868)
+- 2026-11-01 03:09 gate quick: failed, 1506 passed in 456.02 s, 1 failed, 1506 passed in 456.02s (0:07:36), 7.7 min (run 20261101-030955034754-23872)
+- 2026-11-01 03:19 gate quick: passed, 1507 passed in 457.52 s, 7.8 min (run 20261101-031916841559-34432)
+- 2026-11-01 03:29 gate full: passed, 1944 passed in 493.3 s, 8.7 min (run 20261101-032909057051-29532)
+- 2026-11-01 03:44 gate quick: passed, 56 passed in 22.55 s, 0.5 min (run 20261101-034433945637-32924)
+- 2026-11-01 03:54 gate full: passed, 1951 passed in 491.37 s, 8.7 min (run 20261101-035410546744-40260)
+- 2026-11-01 03:54 pass X3: 624c44d, abb0654, 8db81fb; full 1951 passed in 491.37 s at 8db81fb; reviewer: one round, FINDINGS (0 blocker, 4 major, 9 notes): the four majors (spline-fit polyline frame, zero text count, drops inside blocks uncounted, recover path untested) fixed in 8db81fb with tests seen failing; notes taken or answered in S122
+- 2026-11-01 03:54 start X4: started in session M4
