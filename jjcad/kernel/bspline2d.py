@@ -15,6 +15,10 @@ segmented too. ``polyline_within`` gives the points of a polyline within ``toler
 samplers alone came 2 to 3 percent over it (an open spline at 0.1: 0.1024 by ``GCPnts_QuasiUniformDeflection``, a
 closed one 0.1015 by ``GCPnts_UniformDeflection``), so the polyline is measured and refined until it holds, with a
 5 percent margin for the curve between the measured points (X5's review, note 4).
+
+For X8's SVG writer, ``bezier_spans`` gives any ``Geom2d`` curve as Bezier spans of degree 3 or less (OCCT's
+``Geom2dConvert_BSplineCurveToBezierCurve``): exact for a non-rational curve of degree 3 or less, every curve a sketch
+draws; a rational one or one of a higher degree is first approximated by a cubic within the tolerance asked.
 """
 
 from __future__ import annotations
@@ -186,3 +190,35 @@ def polyline_within(curve: Any, tolerance: float) -> list[tuple[float, float]]:
             points.append(pa)
         points.append(pb)
     return points
+
+
+def bezier_spans(curve: Any, tolerance: float) -> list[list[tuple[float, float]]]:
+    """``curve`` (any bounded ``Geom2d`` curve) as Bezier spans of degree 3 or less, each span its poles in order (X8's
+    SVG writer: ``L``, ``Q`` and ``C`` commands): exact for a non-rational curve of degree 3 or less, else a cubic
+    approximation within ``tolerance`` (``Geom2dConvert_ApproxCurve``, as ``clamped`` does). ``ValueError`` in words for
+    a curve OCCT cannot convert."""
+    from OCP.Geom2dConvert import Geom2dConvert, Geom2dConvert_ApproxCurve, Geom2dConvert_BSplineCurveToBezierCurve
+    from OCP.GeomAbs import GeomAbs_C2
+
+    try:
+        spline = Geom2dConvert.CurveToBSplineCurve_s(curve)
+        if spline.IsPeriodic():
+            spline = spline.Copy()
+            spline.SetNotPeriodic()
+        if spline.IsRational() or spline.Degree() > 3:
+            approx = Geom2dConvert_ApproxCurve(spline, tolerance, GeomAbs_C2, 200, 3)
+            if not approx.HasResult() or approx.MaxError() > tolerance:
+                raise ValueError(f"the curve could not be written as Bezier curves within {tolerance} mm")
+            spline = approx.Curve()
+        spans = Geom2dConvert_BSplineCurveToBezierCurve(spline)
+        out = []
+        for i in range(1, spans.NbArcs() + 1):
+            arc = spans.Arc(i)
+            out.append([(arc.Pole(k).X(), arc.Pole(k).Y()) for k in range(1, arc.NbPoles() + 1)])
+    except ValueError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - OCCT's Standard_Failure
+        raise ValueError(f"OCCT could not write the curve as Bezier curves: {exc}") from None
+    if not out:
+        raise ValueError("the curve has no span to write")
+    return out

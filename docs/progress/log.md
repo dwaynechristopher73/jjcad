@@ -332,3 +332,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-01 12:20 gate quick: passed, 13 passed in 8.23 s, 0.2 min (run 20261101-122055532683-13552)
 - 2026-11-01 12:34 gate quick: passed, 639 passed in 140.43 s, 2.5 min (run 20261101-123403620621-5552)
 - 2026-11-01 12:34 start X7: started in session M6
+- 2026-11-01 12:58 gate quick: failed, 1547 passed in 503.52 s, 1 failed, 1526 passed in 485.48s (0:08:05), 8.5 min (run 20261101-125856953621-8440)
+- 2026-11-01 13:08 gate quick: passed, 1559 passed in 508.46 s, 8.7 min (run 20261101-130808347869-9008)
+- 2026-11-01 13:17 gate quick: passed, 1559 passed in 508.03 s, 8.7 min (run 20261101-131719217310-512)
+- 2026-11-01 13:27 gate full: passed, 2012 passed in 544.64 s, 9.6 min (run 20261101-132715816132-21516)
+- 2026-11-01 13:34 gate screen: passed, 454 passed in 363.69 s, 6.6 min (run 20261101-133405115971-31716)
+- 2026-11-01 13:55 gate quick: passed, 1059 passed in 481.03 s, 8.2 min (run 20261101-135536905432-30712)
+- 2026-11-01 14:05 gate full: passed, 2023 passed in 551.22 s, 9.7 min (run 20261101-140538437627-29348)
+- 2026-11-01 14:12 gate screen: passed, 465 passed in 370.82 s, 6.7 min (run 20261101-141221408815-16344)
+- 2026-11-01 14:12 pass X7: 0e6901b, e756b73; full 2023 passed in 551.22 s at e756b73; reviewer: one round (decision 138) on 0e6901b: FINDINGS 0 blocker, 4 major, 11 notes; the four majors (a step after the preview sketch, the fit never seen failing, the panel's close and another dialog untested, the refusals untested) fixed in e756b73 with tests seen failing first (R1 to R11, R4c, R5c); notes 1 and 3 to 7, 9 and 11 taken, 2 taken as hands-on confirm steps, 8 and 10 answered (S138). Full gate on e756b73: 2023 passed in 551.22 s; screen: 465 passed in 370.82 s.
+- 2026-11-01 14:12 start X8: started in session M6

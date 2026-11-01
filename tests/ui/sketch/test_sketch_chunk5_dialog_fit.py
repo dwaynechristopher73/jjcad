@@ -81,9 +81,10 @@ def open_modify_dialog(window, canvas, qtbot, command_id: str):
 
 @pytest.mark.parametrize(
     "command_id, strip",
-    # chunk 6 items X4's Insert DXF, X5's Export DXF and X7's Insert SVG dialogs are held to the same rules (their
-    # filled-in fit: tests/ui/sketch/test_insert_dxf.py, test_export_dxf.py and test_insert_svg.py)
-    [(c, False) for c in [*MODIFY_DIALOGS, "sketch.insert_dxf", "sketch.export_dxf", "sketch.insert_svg"]] + [("sketch.pattern.rectangular", True), ("sketch.move", True)],
+    # chunk 6 items X4's Insert DXF, X5's Export DXF, X7's Insert SVG and X8's Export SVG dialogs are held to the same
+    # rules (their filled-in fit: tests/ui/sketch/test_insert_dxf.py, test_export_dxf.py, test_insert_svg.py, test_export_svg.py)
+    [(c, False) for c in [*MODIFY_DIALOGS, "sketch.insert_dxf", "sketch.export_dxf", "sketch.insert_svg", "sketch.export_svg"]]
+    + [("sketch.pattern.rectangular", True), ("sketch.move", True)],
 )
 def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_column_cannot_hold_it(window, canvas, session, qtbot, command_id, strip, monkeypatch):
     # Insert SVG opens the file selection first ([A6]): answered as cancelled, the dialog stays with its rows

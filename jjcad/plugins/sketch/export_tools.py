@@ -11,6 +11,10 @@ carries no units; construction geometry on its own layer and polyline chains (``
 
 When the save dialog is cancelled the command ends, as Fusion's two steps are one command; a file that cannot be
 written keeps the dialog open with the reason, so another place can be chosen.
+
+Export SVG (item X8, a JJ CAD addition: Fusion has none [A10]) is File > Export SVG beside it, the same two steps: the
+sketch and Construction Geometry (unticked: the SPEC's X8 leaves construction out unless asked), then the save dialog;
+the file is ``core.sketch.svg_export``'s (S139).
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QFormLayout, QH
 from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing, save_dxf
 from jjcad.core.sketch.imported import UNIT_NAMES
 from jjcad.core.sketch.model import SketchError
+from jjcad.core.sketch.svg_export import SvgExportOptions, save_svg, svg_text
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
@@ -56,6 +61,15 @@ def sketch_to_write(session, name: str):
     return result.sketch
 
 
+def preselected_sketch(session, names: list[str]) -> str | None:
+    """The sketch being edited, else the one sketch selected in the Browser, else the first."""
+    editor = session.active_sketch if session.mode == "sketch" else None
+    if editor is not None:
+        return editor.feature.name
+    chosen = [s[len("sketch:") :] for s in session.selection if s.startswith("sketch:")]
+    return chosen[0] if len(chosen) == 1 else (names[0] if names else None)
+
+
 def _status(session, text: str) -> None:
     bar = getattr(session.ui, "statusBar", None)
     if callable(bar):
@@ -82,7 +96,7 @@ class ExportDxfDialog(QWidget):
         self.sketch.setToolTip("The sketch to export")
         names = [f.name for f in session.document.features if isinstance(f, SketchFeature)]
         self.sketch.addItems(names)
-        preselected = self._preselected(names)
+        preselected = preselected_sketch(session, names)
         self.sketch.setCurrentIndex(names.index(preselected) if preselected in names else 0)
         form.addRow("Sketch", self.sketch)
         self.unit = QComboBox(self)
@@ -144,14 +158,6 @@ class ExportDxfDialog(QWidget):
         box.setChecked(True)  # the API's defaults ([A9], DX10)
         self.form.addRow(box)
         return box
-
-    def _preselected(self, names: list[str]) -> str | None:
-        """The sketch being edited, else the one sketch selected in the Browser, else the first."""
-        editor = self.session.active_sketch if self.session.mode == "sketch" else None
-        if editor is not None:
-            return editor.feature.name
-        chosen = [s[len("sketch:") :] for s in self.session.selection if s.startswith("sketch:")]
-        return chosen[0] if len(chosen) == 1 else (names[0] if names else None)
 
     def select_sketch(self, name: str) -> None:
         """The Browser's route: the sketch right-clicked, and no Sketch row, as Fusion's dialog has none ([A8])."""
@@ -228,3 +234,117 @@ class ExportDxfDialog(QWidget):
 
 def export_dxf_dialog(session, parent: QWidget | None = None) -> ExportDxfDialog:
     return ExportDxfDialog(session, parent)
+
+
+SVG_COMMAND = "sketch.export_svg"
+SVG_NAME = "export_svg"
+
+
+def export_svg(session) -> None:
+    """Without a window (the command has a dialog, so ``Session.invoke`` normally opens it): nothing to choose from."""
+    raise RuntimeError("Export SVG needs the window's Command panel")
+
+
+class ExportSvgDialog(QWidget):
+    """Export SVG in the Command panel (chunk 6 item X8, a JJ CAD addition: Fusion has none [A10]): the sketch and
+    Construction Geometry, unticked (the SPEC's X8); OK, then the save dialog, as Export DXF's two steps."""
+
+    def __init__(self, session, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName(f"{SVG_NAME}_dialog")
+        self.setProperty(COMPACT_ROWS_PROPERTY, True)  # the 24 px pitch (decision 62)
+        self.session = session
+        self.region = parent
+        self._done = False
+        column = QVBoxLayout(self)
+        column.setContentsMargins(8, 8, 8, 8)
+        form = self.form = QFormLayout()
+        form.setVerticalSpacing(ROW_SPACING)
+        column.addLayout(form)
+        self.sketch = QComboBox(self)
+        self.sketch.setObjectName(f"{SVG_NAME}_sketch")
+        self.sketch.setToolTip("The sketch to export")
+        names = [f.name for f in session.document.features if isinstance(f, SketchFeature)]
+        self.sketch.addItems(names)
+        preselected = preselected_sketch(session, names)
+        self.sketch.setCurrentIndex(names.index(preselected) if preselected in names else 0)
+        form.addRow("Sketch", self.sketch)
+        self.construction = QCheckBox("Construction Geometry", self)
+        self.construction.setObjectName(f"{SVG_NAME}_construction")
+        self.construction.setToolTip("Write construction geometry too, dashed, in its own layer named Construction; points are never written (an SVG has no point)")
+        form.addRow(self.construction)
+        # the message line, OK and Cancel under the scrolling part of the Command panel (API 1.9 ``button_row``, decision 63)
+        self.button_row = QWidget(self)
+        self.button_row.setObjectName(f"{SVG_NAME}_buttons")
+        footer = QVBoxLayout(self.button_row)
+        footer.setContentsMargins(8, 6, 8, 8)
+        self.message = MessageLabel(self.button_row)
+        self.message.setObjectName(f"{SVG_NAME}_message")
+        footer.addWidget(self.message)
+        buttons = QHBoxLayout()
+        footer.addLayout(buttons)
+        buttons.addStretch(1)
+        self.ok = QPushButton("OK", self.button_row)
+        self.ok.setObjectName(f"{SVG_NAME}_ok")
+        self.ok.clicked.connect(self.accept)
+        self.cancel_button = QPushButton("Cancel", self.button_row)
+        self.cancel_button.setObjectName(f"{SVG_NAME}_cancel")
+        self.cancel_button.clicked.connect(self.reject)
+        buttons.addWidget(self.ok)
+        buttons.addWidget(self.cancel_button)
+        column.addWidget(self.button_row)
+        column.addStretch(1)
+        close = getattr(parent, "close_button", None)
+        if close is not None:
+            close.clicked.connect(self._closed_by_panel)  # the panel's x: the same as Cancel
+
+    def accept(self) -> None:
+        name = self.sketch.currentText()
+        if not name:
+            self.message.setText(NO_SKETCH)
+            return
+        options = SvgExportOptions(construction=self.construction.isChecked())
+        try:  # nothing to write, or a letter that cannot be built, is said before a file is asked for
+            text, count = svg_text(sketch_to_write(self.session, name), options, name)
+        except SketchError as exc:
+            self.message.setText(str(exc))
+            return
+        document_path = getattr(self.session.document, "path", None)
+        folder = Path(document_path).parent if document_path else Path.home()
+        path, _ = QFileDialog.getSaveFileName(self, "Export SVG", str(folder / f"{name}.svg"), "SVG (*.svg)")
+        if not path:
+            self.close_quietly()  # the save dialog cancelled: the command ends, as Export DXF's does
+            return
+        if not Path(path).suffix:
+            path += ".svg"
+        try:
+            save_svg(text, path)
+        except SketchError as exc:
+            self.message.setText(str(exc))  # the file could not be written: the dialog stays for another place
+            return
+        self.close_quietly()
+        _status(self.session, f"Exported {name} to {Path(path).name}: {count} {'shape' if count == 1 else 'shapes'} (SVG, mm).")
+
+    def reject(self) -> None:
+        self.close_quietly()
+
+    def _closed_by_panel(self) -> None:
+        self._done = True
+
+    def close_quietly(self) -> None:
+        if self._done:
+            return
+        self._done = True
+        close = getattr(self.region, "close_command", None)
+        if callable(close) and getattr(self.region, "active_widget", None) is self:
+            close()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if event.key() == Qt.Key.Key_Escape:
+            self.reject()
+            return
+        super().keyPressEvent(event)
+
+
+def export_svg_dialog(session, parent: QWidget | None = None) -> ExportSvgDialog:
+    return ExportSvgDialog(session, parent)

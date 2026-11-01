@@ -466,12 +466,21 @@ Del on any member of an offset or pattern group, copy or seed, removes that grou
 
 #### Export DXF (`sketch.export_dxf`)
 
-- Category File; owner `sketch`; callback `export_dxf` (`jjcad/plugins/sketch/export_tools.py:35`).
+- Category File; owner `sketch`; callback `export_dxf` (`jjcad/plugins/sketch/export_tools.py:40`).
 - Reached from: App bar > File: a button; a command dialog in the Command panel (right dock).
 - Not repeated by Repeat Last; available when `can_export` says so.
 - Tooltip: Export a sketch's curves as a DXF file
 - Fusion equivalent: the Browser's right-click on a sketch > Export DXF: the unit (the design's), Visible Geometry's Points, Projected Geometry and Construction Geometry, then the save dialog (Autodesk help [A8] [A9] in docs/research/chunk-6-dxf-svg-spec.md); File > Export DXF and the R2010 or R12 choice are JJ CAD additions (chunk 6 X5, S130; Confirm rows DX10, DX13)
 - Label: **UNCONFIRMED**
+
+#### Export SVG (`sketch.export_svg`)
+
+- Category File; owner `sketch`; callback `export_svg` (`jjcad/plugins/sketch/export_tools.py:243`).
+- Reached from: App bar > File: a button; a command dialog in the Command panel (right dock).
+- Not repeated by Repeat Last; available when `can_export` says so.
+- Tooltip: Export a sketch's curves as an SVG file in millimetres, at its true size
+- Fusion equivalent: none: Fusion has no SVG export (Autodesk's file-format table [A10] in docs/research/chunk-6-dxf-svg-spec.md); File > Export SVG is a JJ CAD addition by the W3C's rules (chunk 6 X8, S139)
+- Label: **BUILT (JJ CAD addition)**
 
 #### Extend (`sketch.extend`)
 

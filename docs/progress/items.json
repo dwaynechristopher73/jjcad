@@ -830,6 +830,39 @@
    "chunk": "phase-2-chunk-6",
    "title": "Insert SVG",
    "spec": "docs/specs/phase-2-chunk-6.md#x7",
+   "status": "passed",
+   "sessions": [
+    "M6"
+   ],
+   "blocked_by": null,
+   "commits": [
+    "0e6901b",
+    "e756b73"
+   ],
+   "started": "2026-11-01",
+   "gate": {
+    "tree": "eed318e02cd13b0bb80f7c3b2d679f4449485de0",
+    "full": {
+     "count": 2023,
+     "seconds": 551.22,
+     "head": "e756b73",
+     "date": "2026-11-01T14:05:38"
+    },
+    "screen": {
+     "count": 465,
+     "seconds": 370.82,
+     "head": "e756b73",
+     "date": "2026-11-01T14:12:21"
+    }
+   },
+   "reviewer": "one round (decision 138) on 0e6901b: FINDINGS 0 blocker, 4 major, 11 notes; the four majors (a step after the preview sketch, the fit never seen failing, the panel's close and another dialog untested, the refusals untested) fixed in e756b73 with tests seen failing first (R1 to R11, R4c, R5c); notes 1 and 3 to 7, 9 and 11 taken, 2 taken as hands-on confirm steps, 8 and 10 answered (S138). Full gate on e756b73: 2023 passed in 551.22 s; screen: 465 passed in 370.82 s.",
+   "passed": "2026-11-01"
+  },
+  {
+   "id": "X8",
+   "chunk": "phase-2-chunk-6",
+   "title": "Export SVG",
+   "spec": "docs/specs/phase-2-chunk-6.md#x8",
    "status": "in-progress",
    "sessions": [
     "M6"
@@ -837,16 +870,6 @@
    "blocked_by": null,
    "commits": [],
    "started": "2026-11-01"
-  },
-  {
-   "id": "X8",
-   "chunk": "phase-2-chunk-6",
-   "title": "Export SVG",
-   "spec": "docs/specs/phase-2-chunk-6.md#x8",
-   "status": "todo",
-   "sessions": [],
-   "blocked_by": null,
-   "commits": []
   },
   {
    "id": "X9",

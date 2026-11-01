@@ -144,7 +144,7 @@ def _conic_points(centre, a: float, b: float, phi: float, t0: float, t1: float) 
     return [at(t) for t in (t0, t1, *extremes)]
 
 
-def _bezier_points(poles: list[tuple[float, float]]) -> list[tuple[float, float]]:
+def bezier_points(poles: list[tuple[float, float]]) -> list[tuple[float, float]]:
     """A single Bezier span of degree 2 or 3 (the SVG reader's curves): its ends and its points of extreme x and y,
     where the derivative's polynomial in t is zero inside (0, 1)."""
     n = len(poles) - 1
@@ -191,7 +191,7 @@ def entity_points(entity: Entity) -> list[tuple[float, float]]:
     if isinstance(entity, EllipseArc):
         return _conic_points(entity.center, entity.major, entity.minor, entity.angle, entity.start_param, entity.end_param)
     if isinstance(entity, BSpline) and entity.degree in (2, 3) and len(entity.poles) == entity.degree + 1:
-        return _bezier_points([(float(x), float(y)) for x, y in entity.poles])
+        return bezier_points([(float(x), float(y)) for x, y in entity.poles])
     return [(float(x), float(y)) for x, y in spec_of(entity).sample(entity)]
 
 

@@ -594,6 +594,11 @@ class SketchPlugin(Plugin):
                              tooltip="Export a sketch's curves as a DXF file", enabled=export_tools.can_export, repeatable=False)
         ctx.register_command_dialog(export_tools.COMMAND, export_tools.export_dxf_dialog)
         ctx.add_to_panel("app.file", export_tools.COMMAND, 3)
+        # Export SVG (chunk 6 item X8, a JJ CAD addition: Fusion has none [A10]): File > Export SVG beside Export DXF
+        ctx.register_command(export_tools.SVG_COMMAND, "Export SVG", export_tools.export_svg, "File", icon="file-export",
+                             tooltip="Export a sketch's curves as an SVG file in millimetres, at its true size", enabled=export_tools.can_export, repeatable=False)
+        ctx.register_command_dialog(export_tools.SVG_COMMAND, export_tools.export_svg_dialog)
+        ctx.add_to_panel("app.file", export_tools.SVG_COMMAND, 4)
         for alias, command_id in COMMAND_ALIASES:
             ctx.register_command_alias(alias, command_id)
         ctx.register_region("parameters", "right_dock", ParametersPanel, "Change Parameters", order=2)
