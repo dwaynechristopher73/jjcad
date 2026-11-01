@@ -84,6 +84,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Fillet | `sketch.fillet` | Sketch > Modify: a button; command line alias `F` | Modify > Fillet (§6.1, §14.2): two curves, the Radius box or the radius handle, Enter; the radius carries to the next pair (U35); parallel lines and a corner point refused (U19); a dimension on a filleted line kept (chunk 5 decision 4; plan departure 44) | FUSION-REFERENCE §6.1 |
 | Finish Sketch | `sketch.finish` | marking menu S (bottom) wedge, a sketch open, no tool running; marking menu S (bottom) wedge, a sketch tool running; the Sketch tab's right end (the finish button, accent colour) | Finish Sketch at the right end of the Sketch tab in the accent colour; the S wedge while a sketch is open (§1, §12; plan 1.2) | FUSION-REFERENCE §1 |
 | Insert DXF | `sketch.insert_dxf` | Sketch > Insert: a button; Solid > Insert: a button; a command dialog in the Command panel (right dock) | Insert > Insert DXF: Plane/Sketch, the file, Insert Mode, Units with the missing-units warning, X and Y Distance, the layers (Autodesk help [A2] [A3] [A5] in docs/research/chunk-6-dxf-svg-spec.md; outside the sketcher reference; chunk 6 X4, S123; Confirm rows DX1, DX8) | UNCONFIRMED |
+| Insert SVG | `sketch.insert_svg` | Sketch > Insert: a button; Solid > Insert: a button; a command dialog in the Command panel (right dock) | Insert > Insert SVG: the file selection first, then the plane, face or active sketch, X Distance, Y Distance, Z Angle, Horizontal and Vertical Flip, Scale and the manipulator, the geometry centred on the sketch origin (Autodesk help [A6] [A7] in docs/research/chunk-6-dxf-svg-spec.md; outside the sketcher reference; chunk 6 X7, S137; Confirm rows DX15, DX19, DX21); Open of an .svg is a JJ CAD addition (DX22) | UNCONFIRMED |
 | Line | `sketch.line` | Sketch > Create: a button; command line alias `L`; key L | Line, L (§5.1) | FUSION-REFERENCE §5.1 |
 | Look At | `sketch.look_at` | no on-screen control | Look At in the Sketch Palette: the camera faces the sketch plane (§2.1) | FUSION-REFERENCE §2.1 |
 | Mirror | `sketch.mirror` | Sketch > Create: a button; command line alias `MI` | Create > Mirror (§7, §14.13): Objects, a straight Mirror Line (normal or construction; a curve refused), OK; each copy tied to its original by a Symmetry constraint with its badges, a spline by its points and handles, a text with Flip H (U37); deleting a copy removes its own Symmetry (U36); the dialog's layout is plan departure 42 | FUSION-REFERENCE §7 |
@@ -150,7 +151,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-118 commands: 4 BUILT, 86 FUSION-REFERENCE, 2 PLANNED, 26 UNCONFIRMED.
+119 commands: 4 BUILT, 86 FUSION-REFERENCE, 2 PLANNED, 27 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

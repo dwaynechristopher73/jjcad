@@ -1,11 +1,13 @@
-"""Geometry read from an outside 2D file, and its placement in a sketch (Phase 2 chunk 6 items X3 and X6; no Qt).
+"""Geometry read from an outside 2D file, and its placement in a sketch (Phase 2 chunk 6 items X3, X6 and X7; no Qt).
 
 A reader (``core.sketch.dxf``, later the SVG reader) turns a file into an ``ImportedDrawing``: sketch entities in the
 file's own units with placeholder IDs, each with the layer it came from, the file's unit when it names one, and a
 count of what was skipped by kind. ``place`` puts a drawing into a sketch as Fusion's Insert DXF does ("inserts a DXF
 file as a fixed sketch objects", the SPEC's [A1]): each entity mapped by a ``Similarity`` (the unit's scale, the X
 and Y Distance), given the sketch's next ID and a Fix, and the ends that meet within 0.000001 mm joined by badge-less
-coincidents (``join_piece_ends``, P18's rule; Confirm rows DX2 and DX3).
+coincidents (``join_piece_ends``, P18's rule; Confirm rows DX2 and DX3). Insert SVG's ``Similarity`` is
+``centred_map``: the drawing's exact bounding box (``drawing_box``) centred on the sketch origin, then flipped, scaled,
+turned and moved as its dialog says.
 
 The units are the exact factors to millimetres, not ``ezdxf.units``' (its inch is 25.400000000101603 mm, which a
 round trip within 0.000001 mm would feel on a large part).
@@ -13,13 +15,16 @@ round trip within 0.000001 mm would feel on a large part).
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from dataclasses import dataclass, field
 
 from jjcad.core.sketch.curve_types import join_piece_ends
 from jjcad.core.sketch.entity_types import spec_of
-from jjcad.core.sketch.model import Entity, SketchError
-from jjcad.core.sketch.transform import Similarity, transformed
+from jjcad.core.sketch.model import Arc, BSpline, Circle, Ellipse, EllipseArc, Entity, Line, Point, SketchError
+from jjcad.core.sketch.transform import Similarity, composed, transformed
+
+TAU = 2 * math.pi
 
 # millimetres per unit; the first five are Insert DXF's Units choices (Fusion's length units)
 UNIT_MM: dict[str, float] = {
@@ -118,6 +123,105 @@ def unit_scale(unit: str) -> float:
         return UNIT_MM[unit]
     except KeyError:
         raise SketchError(f"{unit!r} is not a unit JJ CAD knows") from None
+
+
+def _sweep_holds(t: float, t0: float, t1: float) -> bool:
+    """Is the angle ``t`` inside the counter-clockwise sweep from ``t0`` to ``t1``?"""
+    return (t - t0) % TAU <= (t1 - t0) + 1e-12
+
+
+def _conic_points(centre, a: float, b: float, phi: float, t0: float, t1: float) -> list[tuple[float, float]]:
+    """An ellipse's arc from parameter ``t0`` to ``t1`` (a circle's when ``a == b``): its ends and its points of
+    extreme x and y inside the sweep, the four parameters where the derivative of x or y is zero."""
+    c, s = math.cos(phi), math.sin(phi)
+
+    def at(t: float) -> tuple[float, float]:
+        return (centre[0] + a * c * math.cos(t) - b * s * math.sin(t), centre[1] + a * s * math.cos(t) + b * c * math.sin(t))
+
+    tx, ty = math.atan2(-b * s, a * c), math.atan2(b * c, a * s)
+    extremes = [t for t in (tx, tx + math.pi, ty, ty + math.pi) if t1 - t0 >= TAU - 1e-12 or _sweep_holds(t, t0, t1)]
+    return [at(t) for t in (t0, t1, *extremes)]
+
+
+def _bezier_points(poles: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """A single Bezier span of degree 2 or 3 (the SVG reader's curves): its ends and its points of extreme x and y,
+    where the derivative's polynomial in t is zero inside (0, 1)."""
+    n = len(poles) - 1
+
+    def at(t: float) -> tuple[float, float]:
+        pts = list(poles)
+        for _k in range(n):  # de Casteljau
+            pts = [((1 - t) * p[0] + t * q[0], (1 - t) * p[1] + t * q[1]) for p, q in zip(pts, pts[1:])]
+        return pts[0]
+
+    ts: list[float] = []
+    for axis in (0, 1):
+        v = [p[axis] for p in poles]
+        if n == 2:  # B'(t) / 2 = (v1 - v0) + t (v0 - 2 v1 + v2)
+            d = v[0] - 2 * v[1] + v[2]
+            if abs(d) > 1e-15:
+                ts.append((v[0] - v[1]) / d)
+        else:  # B'(t) / 3 = A t^2 + B t + C
+            qa, qb, qc = -v[0] + 3 * v[1] - 3 * v[2] + v[3], 2 * (v[0] - 2 * v[1] + v[2]), v[1] - v[0]
+            if abs(qa) < 1e-15:
+                if abs(qb) > 1e-15:
+                    ts.append(-qc / qb)
+            else:
+                disc = qb * qb - 4 * qa * qc
+                if disc >= 0:
+                    r = math.sqrt(disc)
+                    ts += [(-qb + r) / (2 * qa), (-qb - r) / (2 * qa)]
+    return [poles[0], poles[-1], *(at(t) for t in ts if 0.0 < t < 1.0)]
+
+
+def entity_points(entity: Entity) -> list[tuple[float, float]]:
+    """Points whose bounding box is the entity's own: exact for a point, a line, a circle, an arc, an ellipse, an
+    elliptical arc and a single-span Bezier (all the SVG reader makes); any other curve by its drawn polyline."""
+    if isinstance(entity, Point):
+        return [entity.at]
+    if isinstance(entity, Line):
+        return [entity.start, entity.end]
+    if isinstance(entity, Circle):
+        return _conic_points(entity.center, entity.radius, entity.radius, 0.0, 0.0, TAU)
+    if isinstance(entity, Arc):
+        return _conic_points(entity.center, entity.radius, entity.radius, 0.0, entity.start_angle, entity.end_angle)
+    if isinstance(entity, Ellipse):
+        return _conic_points(entity.center, entity.major, entity.minor, entity.angle, 0.0, TAU)
+    if isinstance(entity, EllipseArc):
+        return _conic_points(entity.center, entity.major, entity.minor, entity.angle, entity.start_param, entity.end_param)
+    if isinstance(entity, BSpline) and entity.degree in (2, 3) and len(entity.poles) == entity.degree + 1:
+        return _bezier_points([(float(x), float(y)) for x, y in entity.poles])
+    return [(float(x), float(y)) for x, y in spec_of(entity).sample(entity)]
+
+
+def drawing_box(drawing: ImportedDrawing, layers: list[str] | None = None) -> tuple[float, float, float, float] | None:
+    """The bounding box ``(x0, y0, x1, y1)`` of the drawing's geometry on ``layers`` (all when None), or None when
+    it has none: Insert SVG centres it on the sketch origin and flips about its centre ([A6] [A7])."""
+    points = [p for entity, layer in zip(drawing.entities, drawing.layers) if layers is None or layer in layers for p in entity_points(entity)]
+    if not points:
+        return None
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+# Insert SVG's flips as maps about the origin (the geometry is centred there first): Horizontal mirrors left to right
+# (x to -x), Vertical top to bottom (y to -y), both a half turn (Confirm row DX21)
+FLIPS = {(False, False): Similarity(), (True, False): Similarity(1.0, math.pi, True), (False, True): Similarity(1.0, 0.0, True), (True, True): Similarity(1.0, math.pi, False)}
+
+
+def centred_map(box: tuple[float, float, float, float], dx: float = 0.0, dy: float = 0.0, z_angle: float = 0.0, h_flip: bool = False, v_flip: bool = False,
+                scale: float = 1.0) -> Similarity:
+    """Insert SVG's placement, in the dialog's order (the SPEC's X7, [A6] [A7], Confirm rows DX15, DX19, DX21): the
+    geometry's bounding-box centre moved onto the sketch origin ("the image geometry is centered on the sketch
+    origin"), flipped about it, scaled by ``scale`` (once), turned by ``z_angle`` radians ("Positive values are
+    clockwise") and moved by X Distance ``dx`` ("Positive values move geometry to the right of the origin") and Y
+    Distance ``dy`` ("Positive values move geometry below the origin")."""
+    if not scale > 0:
+        raise SketchError("The scale must be more than zero")
+    centre = ((box[0] + box[2]) / 2, (box[1] + box[3]) / 2)
+    centred = Similarity(1.0, 0.0, False, (-centre[0], -centre[1]))
+    placed = Similarity(float(scale), -float(z_angle), False, (float(dx), -float(dy)))
+    return composed(placed, composed(FLIPS[(bool(h_flip), bool(v_flip))], centred))
 
 
 def place(sketch, drawing: ImportedDrawing, sim: Similarity, layers: list[str] | None = None) -> list[str]:

@@ -106,6 +106,14 @@ class Session:
         self._mark_dirty()
         self.notify("history")
 
+    def withdraw(self, command: Command) -> bool:
+        """Undo the last step and forget it (``UndoStack.withdraw``): True when ``command`` was the last step."""
+        if not self.undo.withdraw(command):
+            return False
+        self._mark_dirty()
+        self.notify("history")
+        return True
+
     def do_undo(self) -> Command | None:
         command = self.undo.undo()
         if command is not None:

@@ -172,6 +172,7 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
 | Insert DXF | `sketch.insert_dxf` | button |  |  | Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry |
+| Insert SVG | `sketch.insert_svg` | button |  |  | Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry |
 
 *Select* panel (`solid.select`): no buttons yet.
 
@@ -239,6 +240,7 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
 | Insert DXF | `sketch.insert_dxf` | button |  |  | Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry |
+| Insert SVG | `sketch.insert_svg` | button |  |  | Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry |
 
 **Leather** workspace: no toolbar tabs registered.
 
@@ -398,7 +400,8 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Change Active Units | `document.units` | shell | `units_dialog` (`jjcad/plugins/shell/document_settings.py:96`) |
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
 | Export DXF | `sketch.export_dxf` | sketch | `export_dxf_dialog` (`jjcad/plugins/sketch/export_tools.py:229`) |
-| Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:418`) |
+| Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:423`) |
+| Insert SVG | `sketch.insert_svg` | sketch | `insert_svg_dialog` (`jjcad/plugins/sketch/insert_svg_tools.py:602`) |
 | Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:299`) |
 | Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:442`) |
 | Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:425`) |

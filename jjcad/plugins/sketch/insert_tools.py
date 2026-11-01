@@ -112,6 +112,23 @@ def sketch_features(document: Document, drawing: ImportedDrawing, sim: Similarit
     return out
 
 
+def document_quantity(session, text: str) -> Quantity:
+    """A typed value or expression with no sketch active: the document's user and model parameters may be named."""
+    document = session.document
+    models = {m.name: m for m in document.model_parameters()}
+
+    def lookup(name: str) -> Quantity:
+        if name in document.parameters:
+            return document.parameters.quantity(name)
+        if name in models:
+            return models[name].quantity()
+        raise KeyError(name)
+
+    if not text.strip():
+        raise SketchError("Type a value or an expression")
+    return evaluate(text, lookup, document.display_unit)
+
+
 def open_dxf(session, path: str) -> None:
     """File > Open of a ``.dxf``: a new document with one sketch on XY holding every layer (DX1's second half)."""
     parent = session.ui if hasattr(session.ui, "isVisible") else None
@@ -330,19 +347,7 @@ class InsertDxfDialog(QWidget):
         editor = self._editor()
         if editor is not None:
             return editor.evaluate_text(edit.text(), "mm")
-        document = self.session.document
-        models = {m.name: m for m in document.model_parameters()}
-
-        def lookup(name: str) -> Quantity:
-            if name in document.parameters:
-                return document.parameters.quantity(name)
-            if name in models:
-                return models[name].quantity()
-            raise KeyError(name)
-
-        if not edit.text().strip():
-            raise SketchError("Type a value or an expression")
-        return evaluate(edit.text(), lookup, document.display_unit).length_mm(document.display_unit)
+        return document_quantity(self.session, edit.text()).length_mm(self.session.document.display_unit)
 
     def accept(self) -> None:
         if self.drawing is None:

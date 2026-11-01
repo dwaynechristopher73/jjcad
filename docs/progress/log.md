@@ -327,3 +327,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-01 11:13 gate quick: passed, 54 passed in 21.39 s, 0.5 min (run 20261101-111340513766-3816)
 - 2026-11-01 11:23 gate full: passed, 1996 passed in 507.15 s, 9.0 min (run 20261101-112326370247-9684)
 - 2026-11-01 11:23 pass X6: 6bfcf61, 4348611, 855e671; full 1996 passed in 507.15 s at 855e671; reviewer: two rounds (decision 138): round 1 on 6bfcf61, FINDINGS 1 blocker (switch dropped silently), 4 major (entities refused, arcs untested by expected values, a use with no size, one root size), 8 notes, fixed in 4348611 with tests seen failing (W1 to W15), notes taken or answered in S134; round 2 on the blocker's fix alone, FINDINGS 0 blocker, 1 major (a viewport of no known size scaled by zero), 5 notes, fixed in 855e671 (Y1 to Y3), notes taken or answered in S135
+- 2026-11-01 11:34 gate full: passed, 1996 passed in 506.98 s, 9.0 min (run 20261101-113417158241-17248)
+- 2026-11-01 12:19 gate quick: passed, 13 passed in 8.23 s, 0.2 min (run 20261101-121946071861-28512)
+- 2026-11-01 12:20 gate quick: passed, 13 passed in 8.23 s, 0.2 min (run 20261101-122055532683-13552)
+- 2026-11-01 12:34 gate quick: passed, 639 passed in 140.43 s, 2.5 min (run 20261101-123403620621-5552)
+- 2026-11-01 12:34 start X7: started in session M6

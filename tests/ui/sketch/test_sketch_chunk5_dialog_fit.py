@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 import shiboken6
-from PySide6.QtWidgets import QCheckBox, QFormLayout
+from PySide6.QtWidgets import QCheckBox, QFileDialog, QFormLayout
 
 from jjcad.ui.main_window import DOCK_TITLE_HEIGHT
 from tests.ui.conftest import OUTPUT_DIR
@@ -81,11 +81,13 @@ def open_modify_dialog(window, canvas, qtbot, command_id: str):
 
 @pytest.mark.parametrize(
     "command_id, strip",
-    # chunk 6 items X4's Insert DXF and X5's Export DXF dialogs are held to the same rules (their filled-in fit:
-    # tests/ui/sketch/test_insert_dxf.py and test_export_dxf.py)
-    [(c, False) for c in [*MODIFY_DIALOGS, "sketch.insert_dxf", "sketch.export_dxf"]] + [("sketch.pattern.rectangular", True), ("sketch.move", True)],
+    # chunk 6 items X4's Insert DXF, X5's Export DXF and X7's Insert SVG dialogs are held to the same rules (their
+    # filled-in fit: tests/ui/sketch/test_insert_dxf.py, test_export_dxf.py and test_insert_svg.py)
+    [(c, False) for c in [*MODIFY_DIALOGS, "sketch.insert_dxf", "sketch.export_dxf", "sketch.insert_svg"]] + [("sketch.pattern.rectangular", True), ("sketch.move", True)],
 )
-def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_column_cannot_hold_it(window, canvas, session, qtbot, command_id, strip):
+def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_column_cannot_hold_it(window, canvas, session, qtbot, command_id, strip, monkeypatch):
+    # Insert SVG opens the file selection first ([A6]): answered as cancelled, the dialog stays with its rows
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *_args, **_kwargs: ("", "")))
     a_circle_in_a_sketch(window, canvas, session, qtbot, strip)
     palette, command = window.docks["sketch_palette"], window.docks["command_dialogs"]
     assert not window.dock_minimized("sketch_palette")

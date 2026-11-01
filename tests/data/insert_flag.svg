@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Insert SVG's test file (chunk 6 item X7), written by hand: a 40 x 20 mm flag, its top left corner marked by a
+     10 mm diagonal so a flip or a turn shows on the canvas, and a text the insert skips and counts (decision 161). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="20mm" viewBox="0 0 40 20">
+  <path d="M 0,0 H 40 V 20 H 0 Z" />
+  <path d="M 0,0 L 10,10" />
+  <text x="20" y="15">flag</text>
+</svg>

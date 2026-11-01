@@ -46,6 +46,12 @@ class Similarity(NamedTuple):
         return self.turn + (-a if self.flip else a)
 
 
+def composed(outer: Similarity, inner: Similarity) -> Similarity:
+    """The map that applies ``inner`` and then ``outer``: a reflection in ``outer`` turns ``inner``'s turn the other
+    way (``F R(t) = R(-t) F``), and two reflections cancel."""
+    return Similarity(outer.scale * inner.scale, outer.turn + (-inner.turn if outer.flip else inner.turn), outer.flip != inner.flip, outer.point(inner.shift))
+
+
 def _about(base: Similarity, centre: tuple[float, float]) -> Similarity:
     """``base`` (no shift) applied about ``centre`` instead of the origin."""
     image = base.point(centre)

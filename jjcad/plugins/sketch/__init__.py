@@ -26,7 +26,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import export_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import export_tools, insert_svg_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -580,6 +580,14 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.insert", insert_tools.COMMAND, 0)
         ctx.add_to_panel("solid.insert", insert_tools.COMMAND, 0)
         ctx.register_file_opener(insert_tools.OPENER, "DXF", ("*.dxf",), insert_tools.open_dxf)
+        # Insert SVG (chunk 6 item X7; [A6] [A7]): beside Insert DXF on both Insert panels, the file chosen first, the
+        # manipulator on the canvas; File > Open takes an .svg (a new document with a sketch on XY, DX22)
+        ctx.register_command(insert_svg_tools.COMMAND, "Insert SVG", insert_svg_tools.insert_svg, "Insert", icon="vector",
+                             tooltip="Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry")
+        ctx.register_command_dialog(insert_svg_tools.COMMAND, insert_svg_tools.insert_svg_dialog)
+        ctx.add_to_panel("sketch.insert", insert_svg_tools.COMMAND, 1)
+        ctx.add_to_panel("solid.insert", insert_svg_tools.COMMAND, 1)
+        ctx.register_file_opener(insert_svg_tools.OPENER, "SVG", ("*.svg",), insert_svg_tools.open_svg)
         # Export DXF (chunk 6 item X5; [A8] [A9]): the Browser's right-click on a sketch, Fusion's route, and File >
         # Export DXF on the app bar beside Save (a JJ CAD addition, the SPEC's section 5)
         ctx.register_command(export_tools.COMMAND, "Export DXF", export_tools.export_dxf, "File", icon="file-export",
