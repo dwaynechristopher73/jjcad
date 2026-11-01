@@ -413,8 +413,8 @@ class _Reader:
     # -- the walk ------------------------------------------------------------------------------------------------
     def walk(self, el, m, layer: str, depth: int = 0) -> None:
         ns, name = _local(el.tag)
-        if ns not in ("", SVG_NS) or not name or name in QUIET:
-            return  # another program's data (Inkscape's, Sodipodi's), or what never draws
+        if ns not in ("", SVG_NS) or not name or name in QUIET or not _conditions_hold(el):
+            return  # another program's data (Inkscape's, Sodipodi's), what never draws, or a test attribute failing (5.8)
         try:
             m = compose(m, parse_transform(el.get("transform")))
             if name in CONTAINERS:
@@ -423,7 +423,10 @@ class _Reader:
                 for child in el:
                     self.walk(child, m, layer, depth)
             elif name == "switch":  # SVG 1.1 5.8: the first direct child whose conditions hold, and no other
-                chosen = next((child for child in el if _local(child.tag)[0] in ("", SVG_NS) and _local(child.tag)[1] and _conditions_hold(child)), None)
+                chosen = next(
+                    (child for child in el if _local(child.tag)[0] in ("", SVG_NS) and _local(child.tag)[1] not in QUIET | {""} and _conditions_hold(child)),
+                    None,
+                )
                 if chosen is not None:
                     self.walk(chosen, m, layer, depth)
             elif name == "svg":  # a nested viewport, placed in the parent's user units
@@ -455,6 +458,8 @@ class _Reader:
         w, h = self._extent(width, outer_w), self._extent(height, outer_h)
         box = numbers(el.get("viewBox"))
         if len(box) == 4 and box[2] > 0 and box[3] > 0:
+            if w <= 0 or h <= 0:  # no viewport size known (a root with no size and no viewBox): the viewBox's own, in pixels
+                w, h = box[2], box[3]
             fit = viewport(w * PX_MM, h * PX_MM, el.get("viewBox"), el.get("preserveAspectRatio"))
             m = compose(m, compose((1 / PX_MM, 0.0, 0.0, 1 / PX_MM, 0.0, 0.0), fit))  # viewport() works in mm
             w, h = box[2], box[3]

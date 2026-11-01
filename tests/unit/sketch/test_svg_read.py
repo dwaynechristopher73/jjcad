@@ -236,6 +236,18 @@ def test_sizes_fill_their_viewport_when_not_given_and_one_root_size_takes_the_vi
     assert ends(deferred.entities[0]) == {(0, 0), (200, -200)}
 
 
+def test_a_viewport_of_no_known_size_keeps_its_own_and_test_attributes_hide_what_fails_inside_a_switch_or_not(tmp_path):
+    bare = tmp_path / "bare.svg"  # no viewBox and no size on the root: a symbol used with no size keeps its viewBox's
+    bare.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="s" viewBox="0 0 10 10"><line x1="0" y1="0" x2="10" y2="0"/></symbol><use href="#s"/></svg>',
+        encoding="utf-8",
+    )
+    drawing = read_svg(bare)
+    assert len(drawing.entities) == 1 and ends(drawing.entities[0]) == {(0, 0), (round(10 * 25.4 / 96, 9), 0)} and not drawing.skipped
+    tests = read_svg(svg(tmp_path, '<g><circle systemLanguage="fr" r="1"/><circle r="2"/></g><switch><title>a</title><desc>b</desc><circle r="3"/></switch>'))
+    assert sorted(e.radius for e in tests.entities) == [2, 3]  # the French circle hidden outside a switch; the title is never the switch's pick
+
+
 def test_the_w3c_error_rules_a_path_without_a_move_an_arc_to_its_own_start_one_id_twice_and_a_file_that_cannot_be_opened(tmp_path, monkeypatch):
     no_move = read_svg(svg(tmp_path, '<path d="L 10 10 L 20 0"/>'))
     assert not no_move.entities and no_move.notes == ["1 path in t.svg had damaged data: the part before the damage was read."]
