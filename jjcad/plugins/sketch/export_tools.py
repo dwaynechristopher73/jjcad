@@ -20,7 +20,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, write_dxf
+from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing, save_dxf
 from jjcad.core.sketch.imported import UNIT_NAMES
 from jjcad.core.sketch.model import SketchError
 from jjcad.plugins.sketch.feature import SketchFeature
@@ -154,10 +154,11 @@ class ExportDxfDialog(QWidget):
         return chosen[0] if len(chosen) == 1 else (names[0] if names else None)
 
     def select_sketch(self, name: str) -> None:
-        """The Browser's route: the sketch right-clicked."""
+        """The Browser's route: the sketch right-clicked, and no Sketch row, as Fusion's dialog has none ([A8])."""
         index = self.sketch.findText(name)
         if index >= 0:
             self.sketch.setCurrentIndex(index)
+            self.form.setRowVisible(self.sketch, False)
 
     def _show_note(self) -> None:
         r12 = self.version.currentText() == "R12"
@@ -182,8 +183,9 @@ class ExportDxfDialog(QWidget):
         if not name:
             self.message.setText(NO_SKETCH)
             return
-        try:
-            sketch = sketch_to_write(self.session, name)
+        options = self.options()
+        try:  # nothing to write, or a letter that cannot be built, is said before a file is asked for
+            doc, count = dxf_drawing(sketch_to_write(self.session, name), options, name)
         except SketchError as exc:
             self.message.setText(str(exc))
             return
@@ -193,13 +195,12 @@ class ExportDxfDialog(QWidget):
         if not path:
             self.close_quietly()  # the save dialog cancelled: the command ends, as Fusion's does
             return
-        if Path(path).suffix.lower() != ".dxf":
+        if not Path(path).suffix:  # a name typed with another extension is kept as typed, as the save dialog showed it
             path += ".dxf"
-        options = self.options()
         try:
-            count = write_dxf(sketch, path, options, name)
+            save_dxf(doc, path)
         except SketchError as exc:
-            self.message.setText(str(exc))
+            self.message.setText(str(exc))  # the file could not be written: the dialog stays for another place
             return
         self.close_quietly()
         _status(self.session, f"Exported {name} to {Path(path).name}: {count} {'entity' if count == 1 else 'entities'} ({options.version}, {options.unit}).")

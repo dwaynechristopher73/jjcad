@@ -205,6 +205,24 @@ def test_closed_outlines_are_one_polyline_each_and_a_lone_line_is_a_line(tmp_pat
     assert sorted(e.dxftype() for e in ezdxf.readfile(tmp_path / "chains12.dxf").modelspace()) == ["LINE", "POLYLINE", "POLYLINE", "POLYLINE"]
 
 
+def test_a_lone_arc_drawn_clockwise_is_a_dxf_arc_and_a_chain_through_one_bulges_the_way_it_runs(tmp_path):
+    sketch = Sketch()
+    sketch.add_arc((0, 0), 10, math.pi / 2, 0.0)  # stored clockwise: a negative sweep
+    first = sketch.add_line((20, 0), (30, 0))
+    turn = sketch.add_arc((30, 10), 10, 0.0, -math.pi / 2)  # clockwise from (40, 10) to (30, 0): entered at its end
+    last = sketch.add_line((40, 10), (40, 30))
+    sketch.add_constraint("coincident", [f"{first.id}.end", f"{turn.id}.end"], badge=False)
+    sketch.add_constraint("coincident", [f"{turn.id}.start", f"{last.id}.start"], badge=False)
+    write_dxf(sketch, tmp_path / "arcs.dxf")
+    msp = ezdxf.readfile(tmp_path / "arcs.dxf").modelspace()
+    (arc,) = msp.query("ARC")
+    assert (arc.dxf.start_angle, arc.dxf.end_angle) == pytest.approx((0.0, 90.0))  # counter-clockwise, the quarter drawn
+    (chain,) = msp.query("LWPOLYLINE")
+    assert [round(b, 12) for *_xy, b in chain.get_points("xyb")] == [0.0, round(math.tan(math.pi / 8), 12), 0.0, 0.0]  # a left turn
+    back, _drawing, _count, _path = reread(tmp_path, sketch)
+    assert worst_gap(curves(sketch), curves(back)) <= EXACT and worst_gap(curves(back), curves(sketch)) <= EXACT
+
+
 def test_points_and_construction_follow_their_boxes_construction_on_its_own_layer_and_nothing_to_write_is_refused(tmp_path):
     sketch = Sketch()
     polygon(sketch)  # six lines and a construction circle

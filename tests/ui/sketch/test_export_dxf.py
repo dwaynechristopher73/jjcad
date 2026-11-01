@@ -30,14 +30,17 @@ from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
 
 
 def two_sketches(session) -> None:
-    """Sketch1 the bracket; Sketch2 the card holder and a construction line under it."""
+    """Sketch1 the bracket; Sketch2 the card holder, a point in it and a construction line under it; Sketch3 a
+    construction line alone."""
     document = Document()
-    first, second = Sketch(), Sketch()
+    first, second, third = Sketch(), Sketch(), Sketch()
     bracket(first)
     card_holder(second)
+    second.add_point((45.0, 27.5))
     second.add_line((0, -10), (90, -10), "construction")
-    document.add_feature(SketchFeature("Sketch1", first.to_params()))
-    document.add_feature(SketchFeature("Sketch2", second.to_params()))
+    third.add_line((0, 0), (20, 0), "construction")
+    for name, sketch in (("Sketch1", first), ("Sketch2", second), ("Sketch3", third)):
+        document.add_feature(SketchFeature(name, sketch.to_params()))
     document.regenerate()
     session.set_document(document)
 
@@ -59,6 +62,11 @@ def pick_next(qtbot, combo, text: str) -> None:
     QTest.keyClick(QApplication.focusWidget() or combo, Qt.Key.Key_Down)
     QTest.keyClick(QApplication.focusWidget() or combo, Qt.Key.Key_Return)
     qtbot.waitUntil(lambda: combo.currentText() == text, timeout=2000)
+
+
+def tick(qtbot, box) -> None:
+    """A click on the check box's mark (its row is the dialog's width; the middle of it is past a short label)."""
+    qtbot.mouseClick(box, LEFT, Qt.KeyboardModifier.NoModifier, QPoint(8, box.height() // 2))
 
 
 def lit_under(window, widget, height: int = 40) -> int:
@@ -96,6 +104,7 @@ def test_the_browsers_export_dxf_on_a_sketch_opens_fusions_dialog_for_it_and_wri
     assert panel.active_command == COMMAND
     dialog = panel.active_widget
     assert dialog.sketch.currentText() == "Sketch2" and dialog.unit.currentText() == "mm"  # the right-clicked sketch; the design's unit [A8]
+    assert dialog.sketch not in [field for _label, field in form_rows(dialog)]  # no Sketch row on Fusion's route
     assert [(b.text(), b.isChecked(), b.isEnabled()) for b in (dialog.points, dialog.projected, dialog.construction)] == [
         ("Points", True, True),
         ("Projected Geometry", True, False),
@@ -114,9 +123,10 @@ def test_the_browsers_export_dxf_on_a_sketch_opens_fusions_dialog_for_it_and_wri
     assert len(calls) == 1 and calls[0][1] == "Export DXF" and calls[0][2].endswith("Sketch2.dxf") and calls[0][3] == "DXF (*.dxf)"
     assert panel.active_widget is None
     drawing = read_dxf(target)
-    assert drawing.unit == "mm" and sorted(drawing.layers) == ["0"] * 10 + ["Construction"]  # the card holder's ten pieces, the construction line
+    assert drawing.unit == "mm" and sorted(drawing.layers) == ["0"] * 11 + ["Construction"]  # the card holder's ten pieces, the point, the construction line
+    assert [e.at for e in drawing.entities if e.type == "point"] == [pytest.approx((45.0, 27.5))]
     message = window.statusBar().currentMessage()
-    assert message == "Exported Sketch2 to holder.dxf: 2 entities (R2010, mm)."
+    assert message == "Exported Sketch2 to holder.dxf: 3 entities (R2010, mm)."
     qtbot.waitUntil(lambda: lit(grab(window, window.statusBar())) > 30, timeout=1000)  # the words drawn
 
 
@@ -135,16 +145,16 @@ def test_file_export_dxf_in_an_inch_design_writes_r12_in_inches_without_construc
     assert "R12 carries no units: the numbers are in inches." in dialog.note.text()
     qtbot.waitUntil(lambda: lit_under(window, dialog.version) > 30, timeout=2000)  # the note drawn under the version
     assert not cut_off(window, dialog)
-    qtbot.mouseClick(dialog.construction, LEFT)
-    assert not dialog.construction.isChecked()
+    for box in (dialog.points, dialog.construction):
+        tick(qtbot, box)
+    assert not dialog.points.isChecked() and not dialog.construction.isChecked()
 
-    target = tmp_path / "holder12.dxf"
-    answer_save(monkeypatch, target)
+    answer_save(monkeypatch, tmp_path / "holder12")  # a name typed with no extension
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas, 3)
-    doc = ezdxf.readfile(target)
+    doc = ezdxf.readfile(tmp_path / "holder12.dxf")
     assert doc.dxfversion == "AC1009" and "$INSUNITS" not in doc.header  # R12
-    (outline,) = list(doc.modelspace())  # the card holder as one 2D POLYLINE; the construction line left out
+    (outline,) = list(doc.modelspace())  # the card holder as one 2D POLYLINE; the point and the construction line left out
     assert outline.dxftype() == "POLYLINE" and max(v.dxf.location.x for v in outline.vertices) == pytest.approx(90 / 25.4, abs=1e-12)
     assert window.statusBar().currentMessage() == "Exported Sketch2 to holder12.dxf: 1 entity (R12, in)."
 
@@ -162,7 +172,35 @@ def test_export_dxf_with_no_sketch_says_why_and_a_cancelled_save_ends_the_comman
     settle(qtbot, canvas, 3)
     dialog = window.region("command_dialogs").active_widget
     calls = answer_save(monkeypatch, None)  # the save dialog cancelled
+    monkeypatch.chdir(tmp_path)  # where a file named by nothing would land
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas, 3)
     assert len(calls) == 1 and window.region("command_dialogs").active_widget is None  # the command ended, as Fusion's does
-    assert not list(tmp_path.iterdir())
+    assert not list(tmp_path.iterdir()) and not window.statusBar().currentMessage().startswith("Exported")
+
+
+def test_nothing_to_export_is_said_before_the_save_dialog_and_a_file_that_cannot_be_written_keeps_the_dialog(
+    window, canvas, session, qtbot, monkeypatch, tmp_path
+):
+    two_sketches(session)
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(window.region("app_bar").button(COMMAND), LEFT)
+    settle(qtbot, canvas, 3)
+    panel = window.region("command_dialogs")
+    dialog = panel.active_widget
+    pick_next(qtbot, dialog.sketch, "Sketch2")
+    pick_next(qtbot, dialog.sketch, "Sketch3")  # a construction line alone
+    tick(qtbot, dialog.construction)
+    calls = answer_save(monkeypatch, tmp_path / "missing" / "x.dxf")  # a folder that is not there
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 2)
+    assert calls == [] and panel.active_widget is dialog  # refused before a file is asked for
+    assert dialog.message.text() == "Sketch3 has nothing to export with these settings"
+    qtbot.waitUntil(lambda: lit(grab(window, dialog.message)) > 10, timeout=1000)
+    tick(qtbot, dialog.construction)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 2)
+    assert len(calls) == 1 and panel.active_widget is dialog  # the dialog stays for another place
+    assert dialog.message.text().startswith("x.dxf could not be written: ")
+    qtbot.waitUntil(lambda: lit(grab(window, dialog.message)) > 10, timeout=1000)
+    assert not (tmp_path / "missing").exists()

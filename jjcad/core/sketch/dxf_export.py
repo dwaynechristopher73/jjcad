@@ -244,17 +244,28 @@ class _Writer:
         self.count += 1
 
 
-def write_dxf(sketch: Sketch, path, options: DxfExportOptions | None = None, name: str = "The sketch") -> int:
-    """Write ``sketch`` to the DXF file at ``path`` (see the module); returns the number of DXF entities written.
-    ``SketchError`` in words for nothing to write, a letter that cannot be built or a file that cannot be written."""
+def dxf_drawing(sketch: Sketch, options: DxfExportOptions | None = None, name: str = "The sketch"):
+    """``sketch`` as an ezdxf document in memory (see the module) and the number of DXF entities in it, so a refusal
+    comes before a file is asked for. ``SketchError`` in words for nothing to write or a letter that cannot be built."""
     writer = _Writer(sketch, options or DxfExportOptions())
     count = writer.write()
     if not count:
         raise SketchError(f"{name} has nothing to export with these settings")
+    return writer.doc, count
+
+
+def save_dxf(doc, path) -> None:
+    """Save ``doc`` to ``path``; ``SketchError`` naming the file and the reason when it cannot be written."""
     path = Path(path)
     try:
-        writer.doc.saveas(path)
+        doc.saveas(path)
     except OSError as exc:
         raise SketchError(f"{path.name} could not be written: {exc.strerror or exc}") from None
-    log.info("%s: %d DXF entities written (%s, %s)", path.name, count, writer.options.version, writer.options.unit)
+    log.info("%s: written (%s)", path.name, doc.dxfversion)
+
+
+def write_dxf(sketch: Sketch, path, options: DxfExportOptions | None = None, name: str = "The sketch") -> int:
+    """Write ``sketch`` to the DXF file at ``path`` (see the module); returns the number of DXF entities written."""
+    doc, count = dxf_drawing(sketch, options, name)
+    save_dxf(doc, path)
     return count

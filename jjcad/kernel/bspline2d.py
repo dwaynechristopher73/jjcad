@@ -13,7 +13,8 @@ one, a letter's trimmed Bezier) as a clamped B-spline with its flat knot vector 
 non-periodic is not clamped (a closed fit spline's ends 6.05 mm from its first pole, measured 2026-11-01), so it is
 segmented too. ``polyline_within`` gives the points of a polyline within ``tolerance`` of the curve: OCCT's deflection
 samplers alone came 2 to 3 percent over it (an open spline at 0.1: 0.1024 by ``GCPnts_QuasiUniformDeflection``, a
-closed one 0.1015 by ``GCPnts_UniformDeflection``), so the polyline is measured and refined until it holds.
+closed one 0.1015 by ``GCPnts_UniformDeflection``), so the polyline is measured and refined until it holds, with a
+5 percent margin for the curve between the measured points (X5's review, note 4).
 """
 
 from __future__ import annotations
@@ -171,12 +172,13 @@ def polyline_within(curve: Any, tolerance: float) -> list[tuple[float, float]]:
     else:
         params = [sampler.Parameter(i) for i in range(1, sampler.NbPoints() + 1)]
     points: list[tuple[float, float]] = []
+    limit = 0.95 * tolerance  # the probes see 16 points a chord: a margin for the curve between them
     stack = [(params[i], params[i + 1]) for i in range(len(params) - 1)][::-1]
     while stack:
         t0, t1 = stack.pop()
         a, b = curve.Value(t0), curve.Value(t1)
         pa, pb = (a.X(), a.Y()), (b.X(), b.Y())
-        if _chord_gap(curve, t0, t1, pa, pb) > tolerance and t1 - t0 > 1e-12:
+        if _chord_gap(curve, t0, t1, pa, pb) > limit and t1 - t0 > 1e-12:
             mid = (t0 + t1) / 2
             stack += [(mid, t1), (t0, mid)]
             continue
