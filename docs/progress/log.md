@@ -274,3 +274,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-10-31 20:40 gate quick: passed, 707 passed in 318.43 s, 5.5 min (run 20261031-204005329578-30492)
 - 2026-10-31 20:49 gate full: passed, 1929 passed in 495.19 s, 8.8 min (run 20261031-204913248471-7740)
 - 2026-10-31 20:49 pass X2: b43dd7f, 336f6d8, 5fdb858; full 1929 passed in 495.19 s at 5fdb858; reviewer: Round 1 on b43dd7f: FINDINGS 1 blocker, 2 major, 7 notes, all fixed or answered in 336f6d8 (S119). Round 2 on the blocker's fix alone (336f6d8): FINDINGS 1 blocker, 2 major, 5 notes, fixed or answered in 5fdb858 (S120); two rounds, decision 138
+- 2026-10-31 20:50 gate quick: passed, 35 passed in 22.51 s, 0.5 min (run 20261031-205037534936-40096)
+- 2026-10-31 20:51 method M3 (session M3, 5fec805): The quick gate's smoke set runs the Fusion-table test. Before: tools/gate_smoke.txt ran one test of tests/unit/test_kb_gen.py (every committed block fresh); a c

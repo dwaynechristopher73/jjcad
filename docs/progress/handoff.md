@@ -1,30 +1,29 @@
-# Hand-off note: session M2 (method v2, Fable 5.1), 2026-10-31
+# Hand-off note: session M3 (Opus 5.5, chunk 6 items X1 and X2), 2026-10-31
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-chunk-6`; step 0 recorded decision 156 (invariant 6's wording, closing the guard's two rows on `6bd62b6`) and filled session M1's closing row.
-- M-D passed: the reviewer at one round (blockers and majors as findings, minors as a Notes list, a docs-only diff "docs only"), the item routine's step 3 and closing paragraph (decisions 138 and 139), the queue header's threshold in the file and in `tools/items.py`; both proofs run (S108).
-- M-E passed: `tools/session_brief.py` as the SessionStart hook (exec form, `.venv`'s python, never blocking), five headless tests on a temporary repository, build-method.md section 8, the KB's rows; its one blocker (a test reading the main-checkout wording on the runner, red run 456) fixed in its own commit (S111).
-- Every item of chunk 6's SPEC is passed (B1 to B11, T1 to T5, M-A to M-E): `items.json` holds no todo item, so `tools/make_prompt.py` refused and this hand-off carries no new prompt (S112).
-- Decisions 1 to 156, S1 to S112 and M1 to M2 in force; run 456 red and repaired by `cd211d0` (run 457); the canvas-grab and Redraw stop rules open.
-- The reviewer agent's definition loads at session start, so the next session's first review is the first to run M-D's form (findings table, VERDICT, Notes); the session brief runs at its start for the first time too.
+- Branch `phase-2-chunk-6`; step 0 recorded decisions 157 to 163, session M2's closing row, run 460's repair and the crash dumps kept 14 days (`d981d04`).
+- X1 passed: each connected piece solved and diagnosed on its own backend, the probes sharing 50 ms of their own time, the probe skipped on a piece nothing anchors, the constants' refs indexed (500 free slots 52.7 s before, 0.15 s after; S115, S116).
+- X2 passed: Change Active Units from the Browser's Units row (hover icon, Unit Type Millimeter or Inch, OK), undoable; no length moves (`pin_units`; a number the app writes keeps "mm" in an inch document); backlog P33 opened for Fusion's other unit types and Set as Default (S118 to S120).
+- Run 464 red: the runner drew a machine about 2.2 times slower and solver case 174's probe met its 250 ms budget; repaired by `39f0616` (the runner's probe tier 500 ms, S117), run 465 green.
+- Decisions 1 to 163, S1 to S120 and M1 to M3 in force; the canvas-grab and Redraw stop rules open.
 
 ## Items left
 
-- None in `items.json`. Chunk 6's DXF and SVG items wait for their SPEC sections and item entries (the planner chat, decision 110); the Phase 2 close-out planning (Block C) is the first side stream beside them (`docs/streams.md`, `closeout`).
+- X3 to X10 in `items.json`; the generated prompt `docs/research/next-session-prompt.md` carries X3 to X7 (decision 158 put X3 to X5 in session M3, which took X1 and X2: X1's spike and two review rounds on X2).
 
 ## Open points for Dwayne
 
-- The next prompt: `python tools/make_prompt.py` refuses while `docs/progress/items.json` has no todo item ("the planner chat adds the next items first"). The planner chat adds chunk 6's DXF and SVG items to `docs/specs/phase-2-chunk-6.md` and `items.json` in a docs commit, then runs `python tools/make_prompt.py` on the pushed green HEAD for session M3's prompt (S112).
-- Run 456 (M-E's first commit `8c812f7`) went red on its headless job: the registration test read `tools/stream.py where`'s main-checkout wording on the runner's checkout `D:\a\jjcad\jjcad`; the fix commit `cd211d0` names the run (decision 100); no CI change.
-- The reviewer's docs-only proof ran in a stand-in agent given the new definition verbatim (S20's way), because the Agent tool's reviewer loads at session start (S108); the live load shows in the next session's first review.
+- One large free piece still costs its diagnosis, which grows about cubically (a closed outline of 2,000 free segments: 47 s; STATUS.md's open known issues): for the Phase 2.5 close-out planning with the large-pattern cost; a sparse diagnosis would need the `planegcs` wheel changed, a dependency decision.
+- In an inch document a bare number assigned to a user parameter through the API (`doc.parameters["L"] = 40`, documented as millimetres) is read in inches; no UI path writes one (S119): for the next session to settle.
+- A measured dimension's expression reads "40.0 mm" in the Parameters panel in an inch document (exact); whether Fusion writes it in inches is unsourced: a hands-on confirm step (S120).
 
 ## Minors decided
 
-- S109 (M-D's three notes, taken in `8c812f7`), S111 (M-E's six notes, taken in `2a791a2`), in `docs/status/phase-2-chunk-6-decisions.md`.
+- S116 (X1's six notes), S119 (X2's round 1, seven notes), S120 (X2's round 2, five notes), in `docs/status/phase-2-chunk-6-decisions.md`.
 
 ## Method changes
 
-- None this session; M1 and M2 stand.
+- M3: the quick gate's smoke set runs `test_fusion_table_matches_the_registered_commands` (`5fec805`); X2's first commit passed quick and failed the full gate on it.

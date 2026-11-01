@@ -532,3 +532,57 @@ The standing and working rules live in `CLAUDE.md`. The rules below were set in 
 - **End-to-end evidence:** `tests/ui/test_e2e_window.py` uses the real cursor (`QCursor.setPos`) for hover so events travel through the window system, compares the navigation bar's on-screen pixels (`QScreen.grabWindow`) with its own `grab()`, checks the timeline and status bar geometry and the hover message, and writes `test-output/e2e_window.png`. CI uploads `test-output/` on every run as `screenshots-windows`.
 - **Screenshot comparison is renderer-tolerant** (`tests/ui/imagecompare.py`): silhouette IoU >= 0.97 against the flat background plus a 16 x 12 grid of mean colours within 40 per cell and 12 on average. Chosen over forcing software rendering because the test must also prove Dwayne's NVIDIA driver draws the scene correctly, and per-pixel equality would tie the golden to one driver's anti-aliasing and gamma. The golden was produced on Mesa llvmpipe; `JJCAD_UPDATE_GOLDEN=1` rewrites it (say so in the commit). A companion test proves a wrong view or zoom still fails.
 - **The hands-on tooling** (Phase 1, "Automated hands-on check", 2026-10-17; rewritten at chunk 6's T5 for the harness plan's open point 4(a), approved 2026-10-29): `pip install -e .[handson]` (pyautogui, the `winrt` OCR packages, comtypes); pyautogui's fail-safe stays on, the mouse in the top-left corner aborts, the input guard checks every input against the app's process; a verdict comes from the screenshot pixels, from the text of a Qt control read through UI Automation (read only, `tools/handson/uia.py`) and from each step's screenshot compared with its hands-on golden; OCR only for text painted on the canvas.
+
+## Moved at build session M3's hand-off (2026-10-31): the hand-offs of sessions C6, M1 and M2
+
+## Chunk 6 harness session C6 hand-off (2026-10-31)
+
+Session C6 pushed session C5's six commits (runs 425 to 430, decision 149; S77), cut the hosted check (decision 153: runs 431 and 439 show the ui job skipped and run), promoted 223 hands-on goldens (decision 150, S81) and logged two open known issues; built B10 (the property test, the collapse it found, the nightly runs and their scheduled task), **blocked on Q14** (mutmut on Windows, S84); built and passed B11 (the side stream). Run 438 red, repaired in `8ab110a`. One review round per item; no trace written; S77 to S94, no M-entries.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0, the Actions cost cut | `ac5a296` | quick at the full level: 1824 passed in 472.36 s | 431 (41194421175), attempt 1, green, 1393 passed in 148.95 s, ui skipped |
+| Step 0, 222 hands-on goldens | `b45221d` | quick: 96 passed in 33.25 s | 432 (41194554479), attempt 1, green, 1393 passed in 211.33 s, ui skipped |
+| Step 0, decisions 149 to 153 and the held golden | `0f5c601` | quick: 96 passed in 33.04 s | 433 (41195515427), attempt 1, green, 1393 passed in 223.18 s, ui skipped |
+| B10, the two pins | `ee58c14` | quick at the full level: 1824 passed in 462.72 s | 434 (41196935639), attempt 1, green, 1393 passed in 140.86 s, ui skipped |
+| B10, the collapse refused | `3d9a090` | quick: 1389 passed in 428.4 s | 435 (41198802882), attempt 1, green, 1395 passed in 137.45 s, ui skipped |
+| B10, property test, nightly | `afb9127` | quick: 123 passed in 62.32 s; full: 1832 passed in 468.83 s | 436 (41198912495), attempt 1, green, 1401 passed in 194.96 s, ui skipped |
+| B10, review round 1 | `a88099a` | quick: 1482 passed in 437.65 s | 437 (41201553164), attempt 1, green, 1405 passed in 234.56 s, ui skipped |
+| B11, the side stream | `55b6953` | quick: 125 passed in 46.49 s; full: 1843 passed in 480.06 s | 438 (41201683279), attempt 1, red, 1411 passed in 239.93 s and 1 failed (the Runs list) |
+| Run 438's repair (test only) | `8ab110a` | quick: 41 passed in 29.2 s | 439 (41202655471), attempt 1, green, 1825 passed (headless 1412 in 300.26 s, ui 413 in 792.6 s) |
+| B11, review round 1 (passed) | `cac7099` | quick: 54 passed in 33.24 s; full: 1848 passed in 482.6 s | 440 (41203092287), attempt 1, green, 1417 passed in 269.84 s, ui skipped |
+| Hand-off | `3eb88f8` | full on its tree (the report) | 441 (41204625027), attempt 1, green, 1830 passed (headless 1417 in 163.92 s, ui 413 in 983.04 s) |
+
+Session C6's hand-off narrative and table stay here until session M2's hand-off moves them to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md), as session M1's hand-off will move in turn (one hand-off section kept live at a time from here on; decision 151's reading cut).
+
+## Chunk 6 method v2 session M1 hand-off (2026-10-31)
+
+Session M1 (Fable 5.1, decision 143) finished B10 under decision 154 (mutmut 2.5.1 on a throwaway copy under `.gate/nightly`), recorded decisions 154 and 155, and built, reviewed and passed M-A (CLAUDE.md at 91 lines with its INVARIANTS block, `.claude/rules/`, decision 151's four cuts), M-B (`verify_report.py`'s invariants guard and M-entry check, `items.py method`; the commit guard keeps the ui-job words in the subject, M2) and M-C (`docs/prompt-template.md`, `tools/make_prompt.py`, the linter's 1,200-word limit, `docs/progress/handoff.md`); M-D and M-E go to session M2 under the generated prompt `docs/research/next-session-prompt.md`. One reviewer round per item plus a round on each blocker's fix (M-B three rounds, M-C two); S95 to S107; M2. No red run; runs 442, 444, 447 and 448 ran the ui job on a body word (S98, S101, S103). No trace written.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0, B10's pins (decision 154) | `092a317` | quick at the full level: 1848 passed in 484.90 s | 442 (41208859846), attempt 1, green, 1830 passed (headless 1417 in 244.7 s, ui 413 in 1022.34 s); ui on a body word (S98) |
+| Step 0, B10's mutation step | `755c6e9` | quick: 46 passed in 69.16 s; full: 1852 passed in 489.24 s | 443 (41209370278), attempt 1, green, 1421 passed in 237.77 s, ui skipped |
+| Step 0, decisions 154 and 155, C6's row, B10 passed | `3ebb3f7` | quick: 13 passed in 8.37 s | 444 (41210211935), attempt 1, green, 1834 passed (headless 1421 in 248.15 s, ui 413 in 1074.87 s); ui on a body word (S98) |
+| M-A | `6bd62b6` | quick: 37 passed in 22.71 s; full: 1855 passed in 490.38 s | 445 (41211102348), attempt 1, green, 1424 passed in 232.28 s, ui skipped |
+| M-A, review round 1 | `660c647` | quick: 37 passed in 22.82 s; full: 1855 passed in 489.85 s | 446 (41212004338), attempt 1, green, 1424 passed in 165.95 s, ui skipped |
+| M-B | `0ac8188` | quick: 139 passed in 29.1 s; full: 1859 passed in 491.36 s | 447 (41213089963), attempt 1, green, 1841 passed (headless 1428 in 257.67 s, ui 413 in 888.41 s); ui on a body word (S101) |
+| M-B, review round 1 | `4561723` | quick: 140 passed in 29.25 s; full: 1860 passed in 490.28 s | 448 (41214312386), attempt 1, green, 1842 passed (headless 1429 in 260.92 s, ui 413 in 1046.46 s); ui on a body word (S103) |
+| M-B, review round 2 (M2) | `6561e04` | quick: 48 passed in 23.17 s; full: 1861 passed in 489.94 s | 449 (41215368433), attempt 1, green, 1430 passed in 210.9 s, ui skipped |
+| M-B, review round 3 (passed) | `66db435` | quick: 48 passed in 22.97 s; full: 1861 passed in 490.98 s | 450 (41216254854), attempt 1, green, 1430 passed in 205.0 s, ui skipped |
+| M-C | `cdf09c4` | quick: 49 passed in 24.27 s; full: 1867 passed in 492.11 s | 451 (41217381593), attempt 1, green, 1436 passed in 189.43 s, ui skipped |
+| M-C, review round 1 (passed at round 2) | `2cc3d00` | quick: 40 passed in 24.11 s; full: 1868 passed in 492.3 s | 452 (41218587811), attempt 1, green, 1437 passed in 261.58 s, ui skipped |
+| Hand-off | `6b77cfd` | full on its tree: 1868 passed in 492.58 s (record `eb7c02d9`) | 453 (41220350511), attempt 1, green, 1850 passed (headless 1437 in 165.65 s, ui 413 in 727.97 s) |
+
+## Chunk 6 method v2 session M2 hand-off (2026-10-31)
+
+Session M2 (Fable 5.1, decision 143) recorded decision 156 and filled session M1's closing row at its step 0, then built, reviewed and passed M-D (the reviewer at one round: blockers and majors as findings, minors as a Notes list, a docs-only diff answered "docs only"; the item routine's step 3 and closing paragraph under decisions 138 and 139; the queue header's threshold in `docs/decisions/queue.md` and in `tools/items.py`; both SPEC proofs run, the docs-only one in a stand-in agent because the Agent tool's reviewer loads at session start, S108) and M-E (`tools/session_brief.py` as the SessionStart hook in exec form with `.venv`'s python, never blocking; five headless tests on a temporary repository; `docs/research/build-method.md` section 8; the KB's rows). One reviewer round per item and one more on M-E's blocker fix (decision 138); S108 to S112; no M-entry. Run 456 red (the registration test read `tools/stream.py where`'s main-checkout wording on the runner), repaired by `cd211d0` in its own commit (run 457 green, the Runs section). Every SPEC item of chunk 6 is passed; `tools/make_prompt.py` refused with no todo item in `items.json`, so this hand-off carries no new prompt (S112). No trace written.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0, decision 156, M1's closing row | `9c2b3ad` | quick: 13 passed in 7.98 s | 454 (41232665335), attempt 1, green, 1437 passed in 253.87 s, ui skipped |
+| M-D | `2de0f85` | quick: 149 passed in 30.7 s; full: 1871 passed in 497.54 s | 455 (41233213349), attempt 1, green, 1440 passed in 261.3 s, ui skipped |
+| M-E | `8c812f7` | quick: 209 passed in 44.6 s; full: 1876 passed in 499.72 s | 456 (41234500531), attempt 1, red: 1 failed, 1444 passed in 265.31 s, ui skipped (the Runs section) |
+| M-E, the fix of run 456 (review round 1's blocker) | `cd211d0` | quick: 39 passed in 27.14 s | 457 (41235346512), attempt 1, green, 1858 passed (headless 1445 in 271.58 s, ui 413 in 834.22 s) |
+| M-E, review notes (passed at round 2) | `2a791a2` | quick: 111 passed in 29.0 s; full: 1876 passed in 500.77 s | 458 (41235623778), attempt 1, green, 1445 passed in 287.79 s, ui skipped |
+| Hand-off | `2207a7c` | full on its tree (the report) | 459 (41237473718), attempt 1, green, 1858 passed (headless 1445 in 268.29 s, ui 413 in 992.84 s) |
