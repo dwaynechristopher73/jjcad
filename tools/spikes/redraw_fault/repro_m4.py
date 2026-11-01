@@ -5,6 +5,8 @@
 Runs the module's three tests in one pytest process N times (default 3) and prints each exit code: 0xc0000005 is the
 access violation in ``Scene.render_frame``; 1 is the two deliberate failures with the victim painted. Nobody need
 leave the mouse: no test here moves the real pointer, but the windows are shown for a few seconds each run.
+Fault session R1 (2026-11-01) rooted and fixed the fault (S125, ``tests/ui/test_redraw_fault.py``): 1 of 1 died
+before the fix, 0 of 3 after.
 """
 
 from __future__ import annotations

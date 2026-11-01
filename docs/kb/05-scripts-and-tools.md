@@ -54,7 +54,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ db73e28` (2026-10-28
 | `tools/spikes/canvas_grab/trace_diag.py` | 131 | pytest plugin (session 4c diagnosis, not committed): a per-test trace of the canvas: resizes, painted frames, the projection (where the origin and a 100 mm X point land) at every ``at()`` call, mouse event and grab, and the view-size staleness. The trace is written only for a test that fails. |
 | `tools/spikes/golden_capture.py` | 282 | Spike T2a (Phase 2 chunk 6 item T2, ``docs/specs/phase-2-chunk-6.md``): which capture method the golden images use. |
 | `tools/spikes/offscreen_route.py` | 89 | Decision 109's measurement (Phase 2 chunk 6 item T2's spike): the offscreen route on a sample of window tests. |
-| `tools/spikes/redraw_fault/repro_m4.py` | 40 | Run the Redraw fault's local reproduction (``tests/ui/sketch/repro_redraw_fault.py``, session M4, 2026-11-01). |
+| `tools/spikes/redraw_fault/repro_m4.py` | 42 | Run the Redraw fault's local reproduction (``tests/ui/sketch/repro_redraw_fault.py``, session M4, 2026-11-01). |
 | `tools/spikes/sketch_curvature.py` | 190 | Chunk 4 spike E: Curvature (G2) feasibility in PlaneGCS (plan question 17). |
 | `tools/spikes/sketch_dimension_paint.py` | 192 | Chunk 3 spike: what does it cost to paint dimension labels (text, two arrow heads, two extension lines and a dimension line each) in the canvas overlay on every frame? |
 | `tools/spikes/sketch_dimensions.py` | 433 | Chunk 3 spike: PlaneGCS forms for every dimension type, and how the diagnosis tells an over-constraining dimension (to be created driven after a warning) from a conflicting geometric constraint (refused). |

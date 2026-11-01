@@ -12,6 +12,12 @@ before the victim, nor two failed tests of Mirror's dialog and Create Sketch's p
 other ``Scene`` object is alive and, with every closed window deleted in the teardown, no other main window either;
 ``gc.collect()`` first changes nothing. The native cause is the fault session's: a dump of this process (WER
 LocalDumps or ProcDump on three tests) read with cdb.
+
+Rooted by fault session R1 (2026-11-01, S125): ``test_b``'s failing assertion kept ``canvas.scene`` in its frame
+(pytest's rewritten ``@py_assert`` temporaries), so the closed window's ``Scene`` outlived ``Scene.release`` and died
+at a garbage collection inside ``test_c``'s first paint, with the new window's GL context current; OCCT's context
+destructor then deleted its GL objects by name in that context. ``Scene.release`` now destroys the OCCT objects under
+the scene's own context, and ``tests/ui/test_redraw_fault.py`` holds the scenario; this module stays as the record.
 """
 
 from __future__ import annotations

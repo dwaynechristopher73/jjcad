@@ -363,7 +363,14 @@ class Scene:
 
     def release(self) -> None:
         """Drop everything that holds GL resources. Runs inside the host's
-        context so OCCT can free them."""
+        context so OCCT can free them. The OCCT objects themselves die here
+        too, under this scene's own context, never later: a scene some Python
+        frame still holds (a failed test's assertion kept ``canvas.scene``,
+        S124) would otherwise carry them to the garbage collector, where
+        OCCT's context destructor deletes its GL objects by name in whatever
+        context is current at that moment, the next window's, whose buffers
+        of the same names then vanish under its next draw (the Redraw fault,
+        fault session R1)."""
         self.make_current()
         try:
             for _name, decoration in self._decorations:
@@ -380,6 +387,7 @@ class Scene:
             if self.window is not None:
                 self.view.Remove()
             self.window = None
+            del self.context, self.view, self.viewer, self.driver, self.display
         finally:
             self.done_current()
 
