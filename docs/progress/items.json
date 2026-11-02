@@ -927,6 +927,16 @@
    "passed": "2026-11-02"
   },
   {
+   "id": "X11",
+   "chunk": "phase-2-chunk-6",
+   "title": "A half-turn arc's profile",
+   "spec": "docs/specs/phase-2-chunk-6.md#x11",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
    "id": "X10",
    "chunk": "phase-2-chunk-6",
    "title": "Chunk 6's close-out",

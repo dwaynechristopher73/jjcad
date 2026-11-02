@@ -108,7 +108,7 @@ Build session M7 (Opus 5.5) recorded decision 169 (the Insert behaviours as Conf
 | X9: the Phase 2 acceptance test (test-only) | `67e504a` | quick: 37 passed in 39.99 s | 499 (41361589877), attempt 1, green, 1572 passed in 335.73 s, ui skipped |
 | X9: a value box's caption lets a click through (S145) | `c5d138f` | quick: 756 passed in 382.32 s | 500 (41411663148), attempt 1, green, 1572 passed in 211.44 s, ui skipped |
 | X9: `tools/handson/p2c6.py`, the acceptance test resting on the origin | `1c171c5` | quick: 562 passed in 428.28 s; full: 2046 passed in 566.74 s; screen: 471 passed in 380.79 s | 501 (41412639465), attempt 1, green, 1575 passed in 297.9 s, ui skipped |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `d658e22` | full on its tree: 2046 passed in 562.82 s | 502 (41417292267), attempt 1, green, 2028 passed (headless 1575 in 376.79 s, ui 453 in 806.83 s), read by session M8 with `python tools/run_count.py 41417292267` |
 
 ## Next step
 

@@ -563,6 +563,16 @@ Added by the planner chat on 2026-10-31 (decision 157). Each item's text is copi
 
 - Session: M4 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
 
+<a id="x11"></a>
+
+### X11. A half-turn arc's profile
+
+**ITEM X11:** a half-turn arc's profile (decision 170). Outcome: a closed loop holding an arc of a half turn (the card holder's tangent-arc notch, a slot's ends), drawn either way round, gives a profile face that follows the drawn arc, never the other half of its circle; the root cause stated, a test seen failing first on the card holder's outline, slots and both arc directions covered; p2c6's three notch views retaken.
+
+170. (The notch's profile, the planner chat's reading of p2c6's views) The card holder's thumb notch is drawn right, but its profile fills a full circle where the notch is cut out, as if the face took the other half of the half-turn arc (`step_04_drawn`, `step_04_constrained`, `step_06_reopened`: profile grey inside the circle above the arc's ends, background beside it). A defect, fixed before the close-out as item X11. p2c6's other eight views are approved: `step_01_drawn`, `step_01_constrained`, `step_02_wider`, `step_03_export_dialog`, `step_03_insert_dialog`, `step_03_inserted`, `step_03_round_trip`, `step_06_new`; the three notch views are retaken after the fix for the planner chat's reading.
+
+- Session: M8 (Opus 5.5 at xhigh, decision 143). Source: build session M8's prompt (2026-11-02) and decision 170.
+
 <a id="x10"></a>
 
 ### X10. Chunk 6's close-out
