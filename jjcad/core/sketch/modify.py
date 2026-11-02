@@ -485,14 +485,15 @@ def extension_piece(entity: Entity, plan: ExtendPlan) -> Entity:
 
 def break_points(sketch: Sketch, cache: g2.CrossingCache, entity_id: str) -> list[tuple[float, float]]:
     """Where Break splits a curve (reference 6.4): its cuts with other curves as drawn, not at its ends (decision 7),
-    nor where another curve only touches it (X14)."""
+    nor where another curve only touches it and runs on (X14); a curve that ends there, tangent or not, meets it as at
+    any junction and is a cut (X14's review)."""
     entity = sketch.entities[entity_id]
     lo, hi = g2.drawn_range(entity)
     tol = g2.END_TOLERANCE / g2._length_scale(entity)
     closed = g2.periodic(entity) is not None
     out: list[tuple[float, float]] = []
     for c in cache.cuts(entity_id):
-        if c.touch:
+        if c.touch and all(math.dist(p, c.point) > g2.END_TOLERANCE for p in g2.end_points(sketch.entities[c.other])):
             continue
         if (closed or lo + tol < c.u < hi - tol) and all(math.dist(c.point, q) > g2.END_TOLERANCE for q in out):
             out.append(c.point)

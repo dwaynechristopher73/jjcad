@@ -136,8 +136,9 @@ def test_break_does_not_cut_where_another_curve_only_touches(turn, gap):
     """X14 (decision 175, finding 2's outcome): curves that only touch, tangent within the crossings' tolerance
     (END_TOLERANCE, 1e-6 mm), are not cut there, on an arc either way round. The top half of a circle (A1) is touched
     at its top by a line (L1) and from above by an arc (A2), each crossed by the line L2 at x = 5. Breaking A1, L1 or
-    A2 cuts only at L2. Before: each was cut at the touch too, and 4e-7 mm deep the two circles gave two cuts 0.0057 mm
-    either side of it (the circle-circle touch was judged by its chord, not its gap)."""
+    A2 cuts only at L2. Before: each was cut at the touch too, and 4e-7 mm deep the two circles gave two cuts 0.002 mm
+    either side of it (the circle-circle touch was judged by its chord, not its gap). A touch at a closed curve's seam
+    too (the review's major): E1 at its +major vertex, a circle at +X by an ellipse."""
     from math import radians
 
     s = Sketch()
@@ -157,12 +158,36 @@ def test_break_does_not_cut_where_another_curve_only_touches(turn, gap):
     ellipse.add_ellipse((0.0, 0.0), 20.0, 10.0, 0.0)  # E1, touched at its top by L1 (OCCT's crossings)
     ellipse.add_line((-8.0, 10.0 + gap), (8.0, 10.0 + gap))
     ellipse.add_line((5.0, -20.0), (5.0, 20.0))  # L2, across both
+    ellipse.add_line((20.0 + gap, -8.0), (20.0 + gap, 8.0))  # L3, touching E1 at its +major vertex, where its parameter starts
     editor, _session = make(ellipse)
     assert editor.break_at(["L1"]), editor.message
     assert editor.message == "Broke this line into 2 pieces", editor.message
     editor, _session = make(ellipse)
-    assert editor.break_at(["E1"]), editor.message
+    assert editor.break_at(["E1"]), editor.message  # X14's review (major): a touch at the seam too
     assert editor.message == "Broke this ellipse into 2 pieces", editor.message
+    seam = Sketch()
+    seam.add_circle((0.0, 0.0), 10.0)  # C1, touched at +X (where its parameter starts) by E1 from outside
+    seam.add_ellipse((20.0 + gap, 0.0), 10.0, 5.0, 0.0)
+    seam.add_line((5.0, -20.0), (5.0, 20.0))  # L1, across C1
+    editor, _session = make(seam)
+    assert editor.break_at(["C1"]), editor.message
+    assert editor.message == "Broke this circle into 2 pieces", editor.message
+
+
+def test_break_cuts_where_a_curve_ends_tangent_on_it_as_at_any_junction():
+    """X14's review (major): a curve that ends on the broken curve meets it there, as a line ending square on it does
+    (a T-junction), whether it arrives tangent or not, so Break cuts there; only a curve that runs on past the touch
+    leaves it whole. A belt: two circles and the two lines tangent to both, each ending on them."""
+    s = Sketch()
+    s.add_circle((0.0, 0.0), 10.0)  # C1
+    s.add_circle((40.0, 0.0), 10.0)  # C2
+    s.add_line((0.0, 10.0), (40.0, 10.0))  # L1, from C1's top to C2's
+    s.add_line((0.0, -10.0), (40.0, -10.0))  # L2, from C1's bottom to C2's
+    editor, _session = make(s)
+    assert editor.break_at(["C1"]), editor.message
+    assert editor.message == "Broke this circle into 2 pieces", editor.message
+    arcs = [e for e in editor.sketch.entities.values() if e.type == "arc"]
+    assert sorted(tuple(round(v, 9) + 0.0 for v in p) for a in arcs for p in (a.start, a.end)) == [(0.0, -10.0), (0.0, -10.0), (0.0, 10.0), (0.0, 10.0)]
 
 
 def test_break_names_every_constraint_the_split_removes_a_symmetric_included():

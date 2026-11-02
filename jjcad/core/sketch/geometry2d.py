@@ -125,6 +125,14 @@ def drawn_range(entity: Entity) -> tuple[float, float]:
     return (curve.FirstParameter(), curve.LastParameter())
 
 
+def end_points(entity: Entity) -> list[tuple[float, float]]:
+    """The two ends of a curve as drawn; none for a closed curve."""
+    if periodic(entity) is not None:
+        return []
+    lo, hi = drawn_range(entity)
+    return [point_at(entity, lo), point_at(entity, hi)]
+
+
 def _curve2d(entity: Entity) -> Any:
     from jjcad.core.sketch.entity_types import spec_of
 
@@ -262,10 +270,11 @@ def _line_circle(a, c, r) -> list[Contact]:
 
 def _circle_circle(c0, r0, c1, r1) -> list[Contact]:
     """Touching circles (their centres' distance within END_TOLERANCE of the radii's sum or difference, as a touching
-    line's gap is judged) meet once, on the line of centres: judged by the chord, 4e-7 mm of overlap made two crossings
-    0.0057 mm either side of the touch (X14)."""
+    line's gap is judged) meet once, on the line of centres: judged by the chord, two R10 circles 4e-7 mm into each
+    other made two crossings 0.002 mm either side of the touch (X14). Circles that lie on each other within it have
+    no crossing."""
     d = math.dist(c0, c1)
-    if d < 1e-12 or d > r0 + r1 + END_TOLERANCE or d < abs(r0 - r1) - END_TOLERANCE:
+    if d < 1e-12 or d > r0 + r1 + END_TOLERANCE or d < abs(r0 - r1) - END_TOLERANCE or (d <= END_TOLERANCE and abs(r0 - r1) <= END_TOLERANCE):
         return []
     k = (r0 * r0 - r1 * r1 + d * d) / (2 * d)
     h2 = r0 * r0 - k * k
@@ -291,14 +300,24 @@ def _occt(ga, gb) -> list[Contact]:
             points.append((p.ParamOnFirst(), (v.X(), v.Y()), p.TransitionOfFirst().TransitionType().name == "IntRes2d_Touch"))
     points.sort()
     out: list[Contact] = []
+
+    def touching(u0: float, u1: float) -> tuple[float, float] | None:  # the middle between two crossings, if the curves stay together there
+        middle = ga.Value((u0 + u1) / 2)
+        near = _project(gb, (middle.X(), middle.Y()))
+        return (middle.X(), middle.Y()) if near is not None and near[1] <= END_TOLERANCE else None
+
+    if ga.IsPeriodic() and len(points) >= 2 and not points[0][2] and not points[-1][2]:  # a touch across the seam (X14's review)
+        seam = touching(points[-1][0], points[0][0] + ga.Period())
+        if seam is not None:
+            out.append((seam, True))
+            points = points[1:-1]
     k = 0
     while k < len(points):
         u, xy, touch = points[k]
         if k + 1 < len(points) and not touch and not points[k + 1][2]:
-            middle = ga.Value((u + points[k + 1][0]) / 2)
-            near = _project(gb, (middle.X(), middle.Y()))
-            if near is not None and near[1] <= END_TOLERANCE:
-                out.append(((middle.X(), middle.Y()), True))
+            middle = touching(u, points[k + 1][0])
+            if middle is not None:
+                out.append((middle, True))
                 k += 2
                 continue
         out.append((xy, touch))
