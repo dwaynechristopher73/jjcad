@@ -666,3 +666,18 @@ Build session M6 (Opus 5.5) recorded decisions 167 and 168, converted every timi
 | X8: Export SVG (S139) | `5fc7523` | quick: 831 passed in 391.18 s; full: 2030 passed in 554.71 s; screen: 468 passed in 371.46 s | 494 (41341777904), attempt 1, green, 1562 passed in 377.93 s, ui skipped |
 | X8 review round 1 (S140; round 2 on it: PASS, S141) | `b44292c` | quick: 789 passed in 374.6 s; full: 2040 passed in 556.22 s; screen: 469 passed in 374.84 s | 495 (41344473162), attempt 1, green, 1571 passed in 280.27 s, ui skipped |
 | Hand-off | `09390e8` | full on its tree: 2040 passed in 553.37 s (`.gate/records/329d9bc39afa...json`); session M7's setup quick: 13 passed in 8.53 s | 496 (41349118747), attempt 1, green, 2022 passed (ui 451 in 1111.0 s, headless 1571 in 391.41 s), read by session M7 with `python tools/run_count.py 41349118747` |
+
+## Moved at build session M8's hand-off (2026-11-02): the hand-off of session M7
+
+## Chunk 6 build session M7 hand-off (2026-11-02)
+
+Build session M7 (Opus 5.5) recorded decision 169 (the Insert behaviours as Confirm rows DX23 to DX25), built decision 167 (a DXF layer named Construction read back as construction geometry) and X9, the Phase 2 gate: `tests/ui/sketch/test_phase2_acceptance.py` draws and fully dimensions the bracket in the window ("Sketch1: Fully constrained", the padlock, the solve 0.73 ms against 50 ms) and `tools/handson/p2c6.py` runs PHASE2-PLAN's six steps by real input (6 PASS, 0 FAIL, 3 NEEDS-HUMAN; 11 views waiting for Dwayne's golden batch). p2c6's first runs found a product defect, a value box's caption swallowing a click below the cursor, fixed in `c5d138f` (S145). One review round, PASS, six notes answered (S146). X10 (chunk 6's close-out) is left for session M8: its hour of real input and the KB pass would run past the 70 percent hand-off point. No method change, no red run. Session M6's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md).
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Decision 169 recorded, run 496's counts | `eb8379a` | quick (docs only): 13 passed in 8.4 s | 497 (41360036109), attempt 1, green, 1571 passed in 345.68 s, ui skipped |
+| X9: decision 167, the Construction layer | `650de4d` | quick: 787 passed in 373.32 s | 498 (41361479657), attempt 1, green, 1572 passed in 380.79 s, ui skipped |
+| X9: the Phase 2 acceptance test (test-only) | `67e504a` | quick: 37 passed in 39.99 s | 499 (41361589877), attempt 1, green, 1572 passed in 335.73 s, ui skipped |
+| X9: a value box's caption lets a click through (S145) | `c5d138f` | quick: 756 passed in 382.32 s | 500 (41411663148), attempt 1, green, 1572 passed in 211.44 s, ui skipped |
+| X9: `tools/handson/p2c6.py`, the acceptance test resting on the origin | `1c171c5` | quick: 562 passed in 428.28 s; full: 2046 passed in 566.74 s; screen: 471 passed in 380.79 s | 501 (41412639465), attempt 1, green, 1575 passed in 297.9 s, ui skipped |
+| Hand-off | `d658e22` | full on its tree: 2046 passed in 562.82 s | 502 (41417292267), attempt 1, green, 2028 passed (headless 1575 in 376.79 s, ui 453 in 806.83 s), read by session M8 with `python tools/run_count.py 41417292267` |

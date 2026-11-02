@@ -374,3 +374,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-02 05:30 pass X11: e315a6d; full 2055 passed in 564.46 s at e315a6d; reviewer: VERDICT: PASS, round 1 of 1: 0 blocker, 0 major, 5 notes, each answered (S147 to S149); p2c6 by real input 6 PASS, 0 FAIL, 3 NEEDS-HUMAN, views 8 PASS, 3 NEW-VIEW (the notch views retaken)
 - 2026-11-02 05:30 gate quick: passed, 13 passed in 8.51 s, 0.2 min (run 20261102-053032390997-19720)
 - 2026-11-02 05:30 start X10: started in session M8
+- 2026-11-02 06:07 gate quick: passed, 13 passed in 8.44 s, 0.2 min (run 20261102-060734528377-15028)
+- 2026-11-02 06:08 gate quick: passed, 13 passed in 8.41 s, 0.2 min (run 20261102-060819592959-22324)
+- 2026-11-02 06:09 gate quick: passed, 13 passed in 8.37 s, 0.2 min (run 20261102-060906436282-14196)
+- 2026-11-02 06:19 gate full: passed, 2055 passed in 566.94 s, 10.0 min (run 20261102-061948361520-14464)
+- 2026-11-02 06:20 pass X10: 75be0e4, 00c69c9; full 2055 passed in 566.94 s at 00c69c9; reviewer: no round: a docs-only change (decision 138); --all by real input 2026-11-02: steps 51 PASS, 20 FAIL (p2c5's view verdicts), 57 NEEDS-HUMAN; views 25 PASS, 476 FAIL (chunk 6's window frame, S151), 3 NEW-VIEW

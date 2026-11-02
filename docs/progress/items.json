@@ -963,13 +963,28 @@
    "chunk": "phase-2-chunk-6",
    "title": "Chunk 6's close-out",
    "spec": "docs/specs/phase-2-chunk-6.md#x10",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M8"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-02"
+   "commits": [
+    "75be0e4",
+    "00c69c9"
+   ],
+   "started": "2026-11-02",
+   "gate": {
+    "tree": "5a55556bd17ecb5de1aaffbcf951f0d106f33e55",
+    "full": {
+     "count": 2055,
+     "seconds": 566.94,
+     "head": "00c69c9",
+     "date": "2026-11-02T06:19:48"
+    }
+   },
+   "reviewer": "no round: a docs-only change (decision 138); --all by real input 2026-11-02: steps 51 PASS, 20 FAIL (p2c5's view verdicts), 57 NEEDS-HUMAN; views 25 PASS, 476 FAIL (chunk 6's window frame, S151), 3 NEW-VIEW",
+   "explore": "the phase-close explore pass is its own read-only session after this one (decision 171); X10 passes without it",
+   "passed": "2026-11-02"
   }
  ],
  "findings": [
