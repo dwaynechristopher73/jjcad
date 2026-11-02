@@ -5,15 +5,15 @@
 
 Back to [INDEX.md](INDEX.md). Related: [06-user-manual-b.md](06-user-manual-b.md) (Intermediate: constraints, dimensions, parameters, every sketch tool, the command line), [02-ui-map.md](02-ui-map.md) (every control, in screen order), [03-command-reference-a.md](03-command-reference-a.md) and [03-command-reference-b.md](03-command-reference-b.md) (what each command does), [10-glossary.md](10-glossary.md) (the words).
 
-How this manual is written: every task is numbered steps that name the exact control and its key, say what the screen shows after each step, and end with the common mistake and the evidence. The evidence is a test that drives the real window (`tests/ui/...`) or a step of an automated hands-on check whose report lives on Dwayne's PC only (`handson_out/<chunk>/REPORT.md`, not in git, cited by its path and run date). Every task here is **BUILT**; the Fusion side carries **FUSION-REFERENCE §n** where `docs/research/fusion-sketcher-reference.md` documents it and **UNCONFIRMED** where it does not (the Phase 1 shell is outside that document). Code is cited by file and line, read at `phase-2-chunk-5 @ d57fd1d` (2026-10-28). Features not built yet appear only in a "Coming in Phase N" box; nothing in such a box can be used today.
+How this manual is written: every task is numbered steps that name the exact control and its key, say what the screen shows after each step, and end with the common mistake and the evidence. The evidence is a test that drives the real window (`tests/ui/...`) or a step of an automated hands-on check whose report lives on Dwayne's PC only (`handson_out/<chunk>/REPORT.md`, not in git, cited by its path and run date). Every task here is **BUILT**; the Fusion side carries **FUSION-REFERENCE §n** where `docs/research/fusion-sketcher-reference.md` documents it and **UNCONFIRMED** where it does not (the Phase 1 shell is outside that document). Code is cited by file and line, read at `phase-2-chunk-6 @ 3294edf` (2026-11-02). Features not built yet appear only in a "Coming in Phase N" box; nothing in such a box can be used today.
 
 Words explained the first time they appear: *sketch*, *plane*, *constraint*, *degrees of freedom*, *badge*, *hollow dot*, *padlock*, *dock*. The glossary has them all.
 
 ## 1. What JJ CAD is today
 
-JJ CAD is a Windows desktop CAD program laid out after Fusion 360, built in phases (`ROADMAP.md`). As of Phase 2 chunk 5 it has the Fusion-style shell (toolbar tabs, Browser, 3D canvas, dialogs panel, timeline) and a 2D **sketcher**: you draw lines, arcs, circles and the other shapes on a flat **plane**, hold them with **constraints** (rules such as "these two points are joined" or "this line is horizontal") and **dimensions** (sizes), change what you drew with the modify tools (fillet, trim, extend, break, offset, scale, move and copy, mirror, patterns; part B sections 7.11 to 7.18), and save the result in a `.jjcad` file. A sketch cannot be turned into a solid yet.
+JJ CAD is a Windows desktop CAD program laid out after Fusion 360, built in phases (`ROADMAP.md`). As of Phase 2 chunk 6 it has the Fusion-style shell (toolbar tabs, Browser, 3D canvas, dialogs panel, timeline) and a 2D **sketcher**: you draw lines, arcs, circles and the other shapes on a flat **plane**, hold them with **constraints** (rules such as "these two points are joined" or "this line is horizontal") and **dimensions** (sizes), change what you drew with the modify tools (fillet, trim, extend, break, offset, scale, move and copy, mirror, patterns; part B sections 7.11 to 7.18), bring drawings in from DXF and SVG files and write a sketch out as DXF or SVG (section 8.5; part B section 12), show the design's lengths in millimetres or inches (part B section 12.1), and save the result in a `.jjcad` file. A sketch cannot be turned into a solid yet.
 
-> **Coming in Phase N.** Turning a sketch into a solid (Extrude, Revolve and the other solid tools) is Phase 4; DXF/SVG import and export are Phase 2 chunk 6; leather patterns are Phase 3; drawings Phase 8; CAM Phase 9; a Preferences dialog and an add-on manager Phase 14 (`ROADMAP.md`; `docs/PHASE2-PLAN.md`, chunks 5 and 6). The two solid features that exist today, Box and Fillet, build the sample part and have no button (**PLANNED: Phase 4**, [03-command-reference-a.md](03-command-reference-a.md) section 3).
+> **Coming in Phase N.** Turning a sketch into a solid (Extrude, Revolve and the other solid tools) is Phase 4; leather patterns are Phase 3; drawings Phase 8; CAM Phase 9; a Preferences dialog and an add-on manager Phase 14 (`ROADMAP.md`). The two solid features that exist today, Box and Fillet, build the sample part and have no button (**PLANNED: Phase 4**, [03-command-reference-a.md](03-command-reference-a.md) section 3).
 
 ## 2. Starting the app
 
@@ -26,11 +26,11 @@ The app runs from its source folder inside its own Python environment; nothing i
 3. Type `.venv\Scripts\Activate.ps1` and press Enter. The prompt now starts with `(.venv)`.
 4. Type `python -m jjcad --sample` and press Enter. After a few seconds the JJ CAD window opens, titled **Untitled - JJ CAD 0.0.1**, dark, with a grey box in the middle of the 3D view: the sample part, a 40 x 20 x 10 mm box with one 2 mm rounded edge (`jjcad/core/sample.py:20-22`). The terminal stays busy until the window closes.
 
-What the window shows (section 3 names every part): the application bar across the top with the **File**, **Edit**, **View** and **Help** buttons; the **DESIGN** workspace button and the toolbar tabs **Solid**, Surface, Mesh, Sheet Metal, Utilities, the Solid tab open with **Create Sketch** and **Change Parameters**; the **Browser** tree on the left (Untitled > Document Settings > Units: mm; Origin > XY, XZ, YZ plane; Bodies (1) > Body1; Sketches (0)); the box in the canvas with the **ViewCube** at the top right and the **navigation bar** at the bottom centre; the **Command** panel on the right reading "No active command"; the **Timeline** at the bottom with two markers (Box1, Fillet1); the status bar reading `JJ CAD 0.0.1` at the left and the graphics renderer's name at the right (it should read NVIDIA on this PC: `docs/status/phase-1.md` says how to force it).
+What the window shows (section 3 names every part): the application bar across the top with the **File**, **Edit**, **View** and **Help** buttons; the **DESIGN** workspace button and the toolbar tabs **Solid**, Surface, Mesh, Sheet Metal, Utilities, the Solid tab open with **Create Sketch** and **Change Parameters**; the **Browser** tree on the left (Untitled > Document Settings > Units: mm, whose button for changing the unit shows when the pointer is over it, part B section 12.1; Origin > XY, XZ, YZ plane; Bodies (1) > Body1; Sketches (0)); the box in the canvas with the **ViewCube** at the top right and the **navigation bar** at the bottom centre; the **Command** panel on the right reading "No active command"; the **Timeline** at the bottom with two markers (Box1, Fillet1); the status bar reading `JJ CAD 0.0.1` at the left and the graphics renderer's name at the right (it should read NVIDIA on this PC: `docs/status/phase-1.md` says how to force it).
 
 Common mistakes: running `python -m jjcad` before step 3, so Windows' own Python is used and reports `No module named jjcad`: the prompt must show `(.venv)`. Skipping step 2, so step 3 is refused ("running scripts is disabled"): the policy line lasts for that terminal only, so it is needed in every new terminal. Starting from another folder: step 3's path is relative to the repo root.
 
-Evidence: `tests/ui/test_viewer.py::test_sample_document_shows_one_body_with_the_fillet` (line 67) and `::test_canvas_shows_renderer_and_logs_it` (line 44); the launch path is `jjcad/ui/app.py:56-87`; every hands-on report starts the app this way (`handson_out/p2c1/REPORT.md`, 2026-10-17, head). The app launches with zero Qt warnings (`.claude/rules/ui-and-tests.md`; [09-testing-and-verification.md](09-testing-and-verification.md) section 4). **BUILT**; **UNCONFIRMED** (outside the sketcher reference).
+Evidence: `tests/ui/test_viewer.py::test_sample_document_shows_one_body_with_the_fillet` (line 67) and `::test_canvas_shows_renderer_and_logs_it` (line 44); the launch path is `jjcad/ui/app.py:59-90`; every hands-on report starts the app this way (`handson_out/p2c1/REPORT.md`, 2026-10-17, head). The app launches with zero Qt warnings (`.claude/rules/ui-and-tests.md`; [09-testing-and-verification.md](09-testing-and-verification.md) section 4). **BUILT**; **UNCONFIRMED** (outside the sketcher reference).
 
 ### 2.2 Other ways to start
 
@@ -40,8 +40,9 @@ Evidence: `tests/ui/test_viewer.py::test_sample_document_shows_one_body_with_the
 | `python -m jjcad --sample` | the sample part, as above |
 | `python -m jjcad C:\path\to\file.jjcad` | that project |
 | `python -m jjcad C:\path\to\file.step` | that STEP file, for viewing only (section 8.4) |
+| `python -m jjcad C:\path\to\file.dxf` (or a `.svg`) | that drawing, as a new untitled document with one sketch on XY (section 8.5) |
 
-A file that cannot be opened shows a box titled "Cannot open file" with the path and the reason, and the app stays up with an empty document (`jjcad/ui/app.py:42-53`). Evidence: `jjcad/ui/app.py:61-66, 83-84`; `tests/ui/test_relaunch.py` runs the real launch path. **BUILT**.
+A file that cannot be opened shows a box titled "Cannot open file" with the path and the reason, and the app stays up with an empty document (`jjcad/ui/app.py:42-56`); a DXF or SVG that cannot be read shows "Cannot open DXF file" or "Cannot open SVG file" instead (section 8.5), the launch path handing it to the opener File > Open uses (`app.py:47-52`; `docs/status/phase-2-chunk-6-decisions.md`, S129 note 8). Evidence: `jjcad/ui/app.py:64-69, 86-87`; `tests/ui/test_relaunch.py` runs the real launch path. **BUILT**.
 
 ### 2.3 Close the app
 
@@ -56,19 +57,19 @@ The window is one piece, with these parts from top to bottom ([02-ui-map.md](02-
 
 | Part | Where | What it is for |
 |---|---|---|
-| Application bar | the strip across the top | **File** (New, Open, Save with Save As under its arrow), **Edit** (Undo, Redo), the document's name in the middle (a `*` after it means unsaved changes), **View** (show or hide panels, reset the layout) and **Help** (the keyboard-shortcut list) at the right |
+| Application bar | the strip across the top | **File** (New, Open, Save with Save As under its arrow, then **Export DXF** and **Export SVG**, part B sections 12.4 and 12.5), **Edit** (Undo, Redo), the document's name in the middle (a `*` after it means unsaved changes), **View** (show or hide panels, reset the layout) and **Help** (the keyboard-shortcut list) at the right |
 | Workspace button | **DESIGN**, left of the tabs | the kind of work; only Design is available today, the others are greyed "not available yet" |
 | Toolbar | the row of tabs and their buttons | the tools, grouped in *panels* named in capitals under the buttons (CREATE, MODIFY, CONSTRAINTS); a button with a small arrow beside it has a menu of related tools |
-| Browser | the tree on the left | what the document holds: its units, the three origin planes, the bodies, the sketches |
+| Browser | the tree on the left | what the document holds: its units (the pointer over **Units** shows the Change Active Units button), the three origin planes, the bodies, the sketches (right-click one for Edit Sketch, Show Dimensions and Export DXF) |
 | Canvas | the 3D view in the middle | the model and the sketches; you pick, draw and navigate here |
 | ViewCube | top right of the canvas | click a face, edge or corner to turn the view there |
 | Navigation bar | the rounded strip at the bottom centre of the canvas | Orbit, Pan, Zoom, Fit, Home, Standard views |
-| Command panel | the right column | a command's dialog while one is open (Text, the modify tools' dialogs, the shortcut list); "No command dialog" while a sketch tool without a dialog runs, "No active command" otherwise |
+| Command panel | the right column | a command's dialog while one is open (Text, the modify tools' dialogs, Insert DXF and Insert SVG, Export DXF and Export SVG, Change Active Units, the shortcut list); "No command dialog" while a sketch tool without a dialog runs, "No active command" otherwise |
 | Sketch Palette | the right column, while a sketch is open | the sketch's options (Linetype, Look At, the Show check boxes) and the running tool's variants |
 | Timeline | the strip at the bottom | one marker per feature in the order they were made; the play buttons are disabled until Phase 4 |
 | Status bar | the bottom edge | messages at the left; at the right the selection ("1 face selected"), the renderer and, while a sketch is open, the sketch's state at the far right |
 
-The Browser, the Command panel, the Sketch Palette, Change Parameters, the command line and the Timeline are **docks**: panels with a title bar that can be dragged to the other side, floated or hidden with their **x**. A hidden dock comes back from the **View** menu; **View > Reset layout** puts everything back where it starts and says "Layout reset to the default" in the status bar (`jjcad/plugins/shell/layout_commands.py`; `jjcad/ui/main_window.py:1110`).
+The Browser, the Command panel, the Sketch Palette, Change Parameters, the command line and the Timeline are **docks**: panels with a title bar that can be dragged to the other side, floated or hidden with their **x**. A hidden dock comes back from the **View** menu; **View > Reset layout** puts everything back where it starts and says "Layout reset to the default" in the status bar (`jjcad/plugins/shell/layout_commands.py`; `jjcad/ui/main_window.py:1120`).
 
 ### 3.1 Hide a panel and bring it back
 
@@ -77,7 +78,7 @@ The Browser, the Command panel, the Sketch Palette, Change Parameters, the comma
 3. Click **Browser**: it is back, with its tick.
 4. Drag any panel by its title bar to the other side of the window and drop it: it docks there. Click **View > Reset layout**: everything returns to the default.
 
-Common mistake: closing **Change Parameters** with its x and looking for it in the View menu; it has no View entry and comes back from its own button, **Change Parameters** on the Solid or Sketch tab's Modify panel, as the status message says since chunk 5 item 0 ("Change Parameters hidden. Its toolbar button shows it again.", `jjcad/plugins/sketch/parameters_panel.py:190`, `jjcad/ui/main_window.py:899`; the earlier "Show it again from the View menu" was wrong, `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4g)", the `p2c4` rerun's finding (a); `tests/ui/sketch/test_sketch_chunk5_wording.py:23`).
+Common mistake: closing **Change Parameters** with its x and looking for it in the View menu; it has no View entry and comes back from its own button, **Change Parameters** on the Solid or Sketch tab's Modify panel, as the status message says since chunk 5 item 0 ("Change Parameters hidden. Its toolbar button shows it again.", `jjcad/plugins/sketch/parameters_panel.py:190`, `jjcad/ui/main_window.py:909`; the earlier "Show it again from the View menu" was wrong, `docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4g)", the `p2c4` rerun's finding (a); `tests/ui/sketch/test_sketch_chunk5_wording.py:23`).
 
 Evidence: `tests/ui/test_menu_ticks.py::test_view_menu_shows_a_tick_for_shown_panels_and_none_for_hidden` (line 88); `tests/ui/test_layout.py` (lines 110-302); `handson_out/p2c4/REPORT.md` step 14 (the View menu's tick, 2026-10-22). **BUILT**; **UNCONFIRMED** (Fusion's panel handling is outside the reference; Reset layout matches Fusion's Reset to Default Layout, [03-command-reference-a.md](03-command-reference-a.md) section 1).
 
@@ -174,7 +175,7 @@ A **sketch** is a flat drawing on a **plane** (one of the three origin planes XY
 
 ### 7.1 Create the sketch and pick its plane
 
-1. Start with the sample part (section 2.1). Click **Create Sketch** (Solid tab, Create panel, the first button). Three translucent squares appear at the origin (one per origin plane) and the status bar reads "Select a plane for the sketch: an origin plane or a flat face" (`jjcad/plugins/sketch/controller.py:47, 524-533`).
+1. Start with the sample part (section 2.1). Click **Create Sketch** (Solid tab, Create panel, the first button). Three translucent squares appear at the origin (one per origin plane) and the status bar reads "Select a plane for the sketch: an origin plane or a flat face" (`jjcad/plugins/sketch/controller.py:47, 528-537`).
 2. Click the **XY** square (the flat one, lying in the box's base). The screen changes all at once: the view turns to look straight down at the plane (the option *Auto look at sketch* is on by default); the toolbar shows the **Sketch** tab alone, with **Finish Sketch** at its right end in the accent blue; a grid covers the plane with its two axes brighter, and the ViewCube shows its **TOP** face; the **Sketch Palette** appears in the right column; the Browser's Sketches folder reads **Sketches (1)** with **Sketch1** in it; the Timeline gets a Sketch1 marker; the status bar's right end reads **Sketch1: Fully constrained** (an empty sketch counts as fully constrained). While you edit it, the sketch is drawn on top of the body.
 
 Common mistakes: clicking the rounded (fillet) face of the box instead of a square: the status bar says "That is not a flat face. Pick one of the origin planes or a flat face of a body" and keeps asking. Clicking the box's flat top face: that is allowed and makes the sketch on that face, which is fine too. Pressing a tool key (L, R or C) *before* Create Sketch: that starts Create Sketch for you, with the tool ready once the plane is picked (`jjcad/plugins/sketch/__init__.py:126-134`).
@@ -184,7 +185,7 @@ Evidence: `test_create_sketch_plane_pick_camera_and_sketch_tab` (line 70), `test
 ### 7.2 Draw lines
 
 1. Press **L** (or click **Line**, Sketch tab, Create panel). The Line button draws highlighted while the tool runs.
-2. Click four points making a zigzag, away from the axes. After the first click a thin rubber-band line follows the cursor, with two small text boxes beside it, **Length** and **Angle** (the *value boxes*; typing into them is in [06-user-manual-b.md](06-user-manual-b.md) section 6; for now ignore them). Each click places a corner; the lines are drawn in the sketch's blue.
+2. Click four points making a zigzag, away from the axes. After the first click a thin rubber-band line follows the cursor, with two small text boxes beside it, **Length** and **Angle** (the *value boxes*; typing into them is in [06-user-manual-b.md](06-user-manual-b.md) section 5; for now ignore them). Each click places a corner; the lines are drawn in the sketch's blue.
 3. Press **Esc**: the rubber band disappears, the three lines stay, the Line button is no longer highlighted. The status bar reads **Sketch1: 8 degrees of freedom**: each of the four corners can still move in two directions. The two ends of the chain carry a **hollow dot**, a small ring that marks a *free end*, an endpoint joined to nothing; the two inner corners show no dot, because each joins two lines (a *coincident* constraint, written for you, with no badge).
 4. Press **L** again, click three points and then click the **first point** again: the chain closes into a triangle and the tool is still running (its button highlighted). Click two more points, then **double-click** on the second: a separate segment, the chain ended, the tool still running. Press **Esc**.
 5. Press **L**, click one point, then **press** on a second point and **drag** away before releasing: the segment turns into an arc that leaves the line smoothly (a *tangent arc*), with a green check mark at its end. Press **Esc**.
@@ -211,7 +212,7 @@ Evidence: `test_rectangle_by_press_drag_has_horizontal_and_vertical_sides_and_th
 2. Click a line: it turns a brighter, thicker blue (selected) and the status bar's right side names it. Press **Del**: it is gone and the degrees-of-freedom count drops.
 3. Press **Esc** to clear a selection.
 
-Common mistakes: Ctrl+Z with nothing left to undo only says "Nothing to undo" in the status bar. Del on an endpoint alone (a hollow dot clicked by itself) is refused: "A line's end or a circle's centre cannot be deleted on its own; delete the line or circle" (`jjcad/plugins/shell/file_commands.py:285`).
+Common mistakes: Ctrl+Z with nothing left to undo only says "Nothing to undo" in the status bar. Del on an endpoint alone (a hollow dot clicked by itself) is refused: "A line's end or a circle's centre cannot be deleted on its own; delete the line or circle" (`jjcad/plugins/shell/file_commands.py:296`).
 
 Evidence: `test_undo_removes_the_last_line_and_redo_brings_it_back` (line 323), `test_click_selects_an_entity_and_delete_removes_it` (341); `handson_out/p2c1/REPORT.md` steps 6 and 10. **BUILT**; **FUSION-REFERENCE §11** (Ctrl+Z, Ctrl+Y, Del); one step per action is U11 (**UNCONFIRMED**, accepted).
 
@@ -232,9 +233,9 @@ Evidence: `test_marking_menu_in_a_sketch_and_during_a_tool` (line 364); `handson
 
 Common mistake: pressing Esc to leave the sketch (it never does); Finish Sketch is the only way out, apart from undoing the sketch's creation, which closes it with a status message.
 
-Evidence: `test_finish_restores_the_camera_when_auto_look_at_is_on_and_not_when_off` (line 394), `test_sketch_is_still_drawn_after_orbiting_with_shift_middle_drag` (430), `test_finish_on_an_empty_sketch_keeps_the_feature` (449), `test_edit_sketch_from_the_browser_and_the_timeline` (500), `test_undoing_the_sketch_itself_closes_the_sketch` (579); `handson_out/p2c1/REPORT.md` steps 8 and 10; the Browser's icons and menu `jjcad/plugins/shell/browser.py:76-82, 118-144`. **BUILT**; **FUSION-REFERENCE §1, §3** (the padlock); the double-click and the Sketches folder name are U2, the kept empty sketch U5 (**UNCONFIRMED**, accepted).
+Evidence: `test_finish_restores_the_camera_when_auto_look_at_is_on_and_not_when_off` (line 394), `test_sketch_is_still_drawn_after_orbiting_with_shift_middle_drag` (430), `test_finish_on_an_empty_sketch_keeps_the_feature` (449), `test_edit_sketch_from_the_browser_and_the_timeline` (500), `test_undoing_the_sketch_itself_closes_the_sketch` (579); `handson_out/p2c1/REPORT.md` steps 8 and 10; the Browser's icons and menu `jjcad/plugins/shell/browser.py:115-121, 168-199`. **BUILT**; **FUSION-REFERENCE §1, §3** (the padlock); the double-click and the Sketches folder name are U2, the kept empty sketch U5 (**UNCONFIRMED**, accepted).
 
-> **Coming in Phase N.** Nothing turns the sketch into a solid yet: Extrude and the other solid tools are Phase 4 (`ROADMAP.md`), and the E key Fusion uses for it is backlog F4 (`docs/research/fusion-parity-backlog.md`). Fillet, Trim, Extend, Offset, Mirror and the patterns inside a sketch are Phase 2 chunk 5 (`docs/PHASE2-PLAN.md`, "Chunk 5: modify tools").
+> **Coming in Phase N.** Nothing turns the sketch into a solid yet: Extrude and the other solid tools are Phase 4 (`ROADMAP.md`), and the E key Fusion uses for it is backlog F4 (`docs/research/fusion-parity-backlog.md`).
 
 ## 8. Save, open, new
 
@@ -244,7 +245,7 @@ Evidence: `test_finish_restores_the_camera_when_auto_look_at_is_on_and_not_when_
 2. Make a change and press **Ctrl+S** again: it saves in place, with no dialog.
 3. To save a copy under another name: click the small **arrow** beside the Save button and choose **Save As** (or press **Ctrl+Shift+S**): the dialog again, and the document switches to the new file.
 
-Common mistake: looking for Save As as a button of its own: it lives under the Save button's arrow, as in Fusion. A save that fails (a read-only file, a folder that does not exist, a full disk) shows a plain-English box titled "Save failed" and keeps the document (`jjcad/plugins/shell/file_commands.py:178-206`).
+Common mistake: looking for Save As as a button of its own: it lives under the Save button's arrow, as in Fusion. A save that fails (a read-only file, a folder that does not exist, a full disk) shows a plain-English box titled "Save failed" and keeps the document (`jjcad/plugins/shell/file_commands.py:189-217`).
 
 Evidence: `tests/ui/test_save.py::test_save_on_a_never_saved_document_opens_save_as` (line 104), `::test_dropdown_save_as_switches_the_document_to_the_new_file` (67), `::test_dropdown_save_entry_saves_in_place` (95), `::test_save_shows_a_status_message_that_times_out` (119), `::test_failed_save_shows_a_plain_english_message` (127); `handson_out/p2c1/REPORT.md` step 9. **BUILT**; **UNCONFIRMED** (outside the sketcher reference).
 
@@ -260,7 +261,7 @@ Evidence: `tests/ui/test_unsaved.py` (lines 48-109: each button for New, Open an
 
 ### 8.3 Open a project
 
-1. Press **Ctrl+O** (or click **Open**, the second File button). The **Open** dialog lists `All supported files (*.jjcad *.step *.stp *.STEP *.STP)` (`jjcad/plugins/shell/file_commands.py:27`). Pick the `.jjcad` file you saved: the document opens with its sketch, bodies and parameters; the title shows its name.
+1. Press **Ctrl+O** (or click **Open**, the second File button). The **Open** dialog's first filter is `All supported files (*.jjcad *.step *.stp *.STEP *.STP *.dxf *.svg)`, then one per type: JJ CAD project, STEP, DXF, SVG (`open_filter`, `jjcad/plugins/shell/file_commands.py:75-80`; a DXF or an SVG opens as a new document, section 8.5). Pick the `.jjcad` file you saved: the document opens with its sketch, bodies and parameters; the title shows its name.
 2. Press **F6** if the geometry is off screen (Fit).
 
 What a `.jjcad` file is: a ZIP holding `manifest.json` (with the schema version), `history.json` (the list of features and their parameters, which is what counts), a copy of each body's shape and a thumbnail ([01-architecture.md](01-architecture.md) section 9). A file written by an older version is upgraded on opening; one written by a newer version is refused with a message.
@@ -272,14 +273,27 @@ Evidence: `tests/ui/sketch/test_sketch_chunk1.py::test_save_reopen_gives_the_sam
 A STEP file (`.step`, `.stp`) is the common exchange format between CAD programs. JJ CAD opens one to look at; it cannot be edited or saved until Phase 4.
 
 1. Press **Ctrl+O** and pick `tests\data\two_boxes.step` (in the repo). The status bar reads "Reading two_boxes.step..." with a **Cancel** button beside it while the file is read in a separate process; the window keeps responding. Then: "two_boxes.step: 2 bodies in 0.3 s (view only)" (the time varies), two bodies in the canvas, **Bodies (2)** in the Browser.
-2. Look at the **Save** button: it is greyed, and its tooltip reads "A file opened for viewing cannot be saved" (`jjcad/plugins/shell/app_bar.py:55-62`). Pressing Ctrl+S shows a box titled "View only": "two_boxes.step was opened for viewing. Import it into a design (Phase 4) to save it." (`file_commands.py:168-175`).
+2. Look at the **Save** button: it is greyed, and its tooltip reads "A file opened for viewing cannot be saved" (`jjcad/plugins/shell/app_bar.py:55-62`). Pressing Ctrl+S shows a box titled "View only": "two_boxes.step was opened for viewing. Import it into a design (Phase 4) to save it." (`file_commands.py:179-186`).
 3. Click **Body2** in the Browser, right-click the canvas and click **Isolate** (bottom left of the ring): the other body is hidden and the status bar says so; right-click, **Unisolate**: it is back.
 
 Common mistakes: a damaged STEP file shows "Cannot open STEP file" with the reason and keeps the document you had. Opening a second STEP while one is still being read is refused with "Another file is still being read."
 
 Evidence: `tests/ui/test_step_open.py` (lines 33-161: view only, the window responds during the read, a bad file, a worker crash, the Cancel button, `.STEP` in capitals, the combined filter); `tests/ui/test_marking_menu.py::test_isolate_hides_the_other_bodies_and_unisolate_shows_them` (line 280); `handson_out/chunk5/REPORT.md` step 12. **BUILT**; **PLANNED: Phase 4** for importing a STEP into a design.
 
-### 8.5 Where the app keeps its own files
+### 8.5 Open a DXF or SVG drawing
+
+A **DXF** file (`.dxf`) is AutoCAD's drawing format, the usual way 2D outlines travel between CAD programs, laser cutters and CNC software; an **SVG** file (`.svg`) is the vector format Inkscape and Illustrator write. **File > Open** turns either into a new document holding one sketch. To bring one into a sketch you already have, use **Insert DXF** or **Insert SVG** instead ([06-user-manual-b.md](06-user-manual-b.md) section 12).
+
+1. Press **Ctrl+O** (answer the unsaved-changes box first if it appears, section 8.2) and pick `tests\data\r12_bracket.dxf` (in the repo: a 60 x 40 mm L-bracket on three layers, with no units in the file).
+2. A new, untitled document opens with **Sketch1** on the XY plane holding the curves of every layer, drawn green, and the view fits them. Green means each curve arrived **fixed** (a Fix constraint) with its ends joined, so nothing can be dragged until it is freed with **Fix/UnFix** ([06-user-manual-b.md](06-user-manual-b.md) section 3.3). The status bar reads "Inserted 11 entities from r12_bracket.dxf. Skipped 1 text in r12_bracket.dxf: only sketch geometry is inserted. The selected DXF file does not contain units information. The design's units will be used." (shortened on screen; the whole text is in its tooltip). A file that names its unit is read in it, so an inch drawing comes in at its size in millimetres; one that names none is read in millimetres.
+3. Unlike a STEP file (section 8.4) this is an ordinary design: double-click **Sketch1** in the Browser to draw in it, and **Ctrl+S** opens **Save project as** to save it as a `.jjcad` project. The `.dxf` itself is never changed.
+4. Press **Ctrl+O** again (no prompt: an opened drawing counts as unchanged until you edit it) and pick `tests\data\insert_flag.svg` (a 40 x 20 mm flag with a diagonal and one text): Sketch1 on XY holds its five lines at the file's own size, with the page's top left corner on the sketch origin, so the flag lies to the right of and below the origin. The status bar ends "Skipped 1 text in insert_flag.svg: only sketch geometry is inserted." An SVG's size comes from the file: its width and height in their units, or pixels at 96 to the inch when they have none.
+
+Common mistakes: expecting the text of a DXF or SVG to come in: it is skipped and counted in the status bar (decisions 160 and 161). A file that is not a DXF, or is damaged past repair, shows a box titled **Cannot open DXF file** ("malformed.dxf could not be read: it is not a DXF file, or it is damaged.") and keeps the document you had; for an SVG the box is **Cannot open SVG file**, and an SVG holding only text is refused the same way ("text_only.svg has no geometry a sketch can hold. ..."). Opening an SVG that JJ CAD exported puts its page's corner on the origin, not the sketch where it was drawn: an SVG has no origin of its own (`docs/status/phase-2-chunk-6-decisions.md`, S137 (6)); Insert SVG centres the drawing on the sketch origin instead.
+
+Evidence: `tests/ui/sketch/test_insert_dxf.py::test_open_takes_a_dxf_as_a_new_document_with_one_sketch_on_xy` (line 245); `tests/ui/sketch/test_insert_svg.py::test_open_takes_an_svg_as_a_new_document_with_the_file_s_origin_on_the_sketch_origin` (line 360), `::test_a_file_open_cannot_take_is_named_in_its_warning` (line 329); `tests/unit/sketch/test_insert_dxf_core.py::test_open_reads_an_inch_dxf_in_inches_and_a_unit_chosen_for_a_file_with_none_is_named_in_the_message` (line 72); the openers `jjcad/plugins/sketch/insert_tools.py:132-149` and `jjcad/plugins/sketch/insert_svg_tools.py:87-103`, registered for Open by `jjcad/plugins/sketch/__init__.py:582, 590`. No hands-on step opens a DXF or SVG yet. **BUILT**; a DXF opened as a new document with one sketch on XY is Confirm row DX1 (**UNCONFIRMED**, `docs/research/chunk-6-dxf-svg-spec.md` section 4); opening an `.svg` is a JJ CAD addition (Confirm row DX22: no current Autodesk page has Fusion's Open take one).
+
+### 8.6 Where the app keeps its own files
 
 Besides your `.jjcad` files, the app writes a few files of its own in `%LOCALAPPDATA%` under its name (`jjcad/core/logging_setup.py:33-41`; the `JJCAD_DATA_DIR` variable moves the folder, which the tests use): `layout.json` (the window and panel layout), `preferences.json` (the three preferences: Auto look at sketch, Edit dimension when created, the command line shown), a rotating log, and crash reports ([02-ui-map.md](02-ui-map.md) section 11). If the app ever crashes, a box titled "JJ CAD crashed" names the error and the report's path (`jjcad/ui/app.py:32-39`).
 
@@ -296,6 +310,8 @@ Besides your `.jjcad` files, the app writes a few files of its own in `%LOCALAPP
 | The window is off screen or oddly sized after a monitor change | the saved layout is checked against the screens at launch and brought back on screen (`tests/ui/test_layout.py`, lines 222-275); otherwise **View > Reset layout** |
 | "Nothing to undo" | the undo list is empty; the sample document opens with nothing to undo |
 | You want to know a key | **Ctrl+/** lists every shortcut; **S** searches commands by name |
-| The app crashed | the box names the crash report's path (section 8.5); the terminal that launched the app shows the traceback too |
+| Curves from a DXF or SVG are green and will not drag | they arrive fixed: select them and click **Fix/UnFix** (part B section 3.3); free only the curves you will change |
+| Lengths show in inches when you expected millimetres, or the other way round | the design's unit: put the pointer over **Units** under Document Settings in the Browser and click its button (part B section 12.1) |
+| The app crashed | the box names the crash report's path (section 8.6); the terminal that launched the app shows the traceback too |
 
-Next: [06-user-manual-b.md](06-user-manual-b.md) for constraints, dimensions, typed values, parameters, every sketch tool and the command line.
+Next: [06-user-manual-b.md](06-user-manual-b.md) for constraints, dimensions, typed values, parameters, every sketch tool, the command line, the document's units, and inserting and exporting DXF and SVG.

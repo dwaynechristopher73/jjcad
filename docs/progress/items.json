@@ -963,10 +963,13 @@
    "chunk": "phase-2-chunk-6",
    "title": "Chunk 6's close-out",
    "spec": "docs/specs/phase-2-chunk-6.md#x10",
-   "status": "todo",
-   "sessions": [],
+   "status": "in-progress",
+   "sessions": [
+    "M8"
+   ],
    "blocked_by": null,
-   "commits": []
+   "commits": [],
+   "started": "2026-11-02"
   }
  ],
  "findings": [

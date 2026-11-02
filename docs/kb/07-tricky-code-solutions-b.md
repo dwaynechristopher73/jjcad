@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). The index page of this library is [07-tricky-code-solutions.md](07-tricky-code-solutions.md); the solver and geometry problems are in [07-tricky-code-solutions-a.md](07-tricky-code-solutions-a.md). Related: [09-testing-and-verification.md](09-testing-and-verification.md) (sections 6, 7 and 9), [05-scripts-and-tools.md](05-scripts-and-tools.md) (sections 2.2 and 4), [01-architecture.md](01-architecture.md) sections 11 and 12, [10-glossary.md](10-glossary.md).
 
-How this page is made: hand-written from `git log --stat`, `STATUS.md` and its archives under `docs/status/` (the decisions, the known issues, every red or cancelled run), the spikes in `tools/spikes/`, the tests and the local hands-on reports, read at `phase-2-chunk-6 @ db73e28` (2026-10-28). Every code line below is copied from the repository with its path and lines, or was written and run in a KB session with its output shown. Every entry is **BUILT** unless its heading says otherwise (B8 is an **OPEN** fault); the proof names the test (with its line), the Actions run or the report that shows it.
+How this page is made: hand-written from `git log --stat`, `STATUS.md` and its archives under `docs/status/` (the decisions, the known issues, every red or cancelled run), the spikes in `tools/spikes/`, the tests and the local hands-on reports, read at `phase-2-chunk-6 @ 3294edf` (2026-11-02). Every code line below is copied from the repository with its path and lines, or was written and run in a KB session with its output shown. Every entry is **BUILT** unless its heading says otherwise (B8 is an **OPEN** fault); the proof names the test (with its line), the Actions run or the report that shows it.
 
 **Words used on this page.** A *badge* is the small pictogram drawn beside a curve for a constraint (a rule the solver keeps). A *hollow dot* marks a free end. A *value box* is the small field beside the cursor that takes a typed length or angle while a tool runs; the *padlock* beside it shows the typed value is locked. A dimension's text reads *fx:* before its value when the value comes from an expression, and sits in parentheses when the dimension is *driven* (it only reads a measurement). The *Actions run* is the GitHub-hosted Windows test run; the *runner* is its machine, with a software renderer (Mesa llvmpipe) and a screen about 1044 px wide. A *grab* is a screenshot of the window taken by a test. ([10-glossary.md](10-glossary.md) has the rest.)
 
@@ -40,6 +40,13 @@ How this page is made: hand-written from `git log --stat`, `STATUS.md` and its a
 | B25 | The KB's generated blocks go stale on any edit made after the last `kb_gen` run | `tools/kb_gen.py`, the working rules |
 | B26 | A small circle drawn as a diamond beside a long line: each curved shape meshed alone, the lines not (run 346) | `jjcad/ui/viewer/scene.py`, `tests/ui/sketch/test_sketch_timing.py` |
 | B27 | An unpinned test tool turned a docs-only commit red: pytest 9.2 and `pytest.approx` over nested data (run 329) | `pyproject.toml`, `tests/unit/sketch/test_curve_types.py` |
+| B28 | The golden capture: the canvas host rendered into a 64-bit image, not `canvas.grab()` (spike T2a) | `tests/ui/golden.py` |
+| B29 | Qt under UI Automation: a widget's AutomationId is its objectName chain, read through comtypes, never pywinauto's input (spike T3a) | `tools/handson/uia.py` |
+| B30 | The push hook on Windows: exec form with no shell, the `Bash\|PowerShell` matcher, fail-closed for a push only | `.claude/settings.json`, `tools/hooks/push_gate.py` |
+| B31 | Test selection for `gate.py quick`: the file-to-test map kept, pytest-testmon dropped (its tracing turned a timing test red) | `tools/gate.py`, `tools/gate_map.py` |
+| B32 | A value box's caption swallowed the click below the cursor (p2c6's notch lost twice) | `jjcad/ui/value_box.py`, `jjcad/plugins/sketch/tool_boxes.py` |
+| B33 | One wall-clock sample judged a timing test: runs 460, 464 and 485, and the faster of two timings (decision 168) | `tests/unit/sketch/test_snaps.py`, `test_solver_cases.py`, `test_pieces.py` |
+| B34 | The runner is not this PC: no git identity (run 438) and a checkout `docs/streams.md` does not name (run 456) | `tests/unit/test_stream.py`, `tests/unit/test_session_brief.py`, `tools/stream.py` |
 
 ---
 
@@ -174,7 +181,7 @@ The command line strip's field also carries `jjcad_undo_when_empty` (`UNDO_WHEN_
 
 **Why it is tricky.** Qt's own rules fight the sketch's: Tab is focus navigation, a closed widget hands the focus to whatever Qt picks next, and a field that opens takes the keyboard. The canvas is where the tool keys live, so every box has to give the keyboard back deliberately.
 
-**Proven solution.** Tab reaches the box's own key handler, `jjcad/ui/value_box.py:161-162` and `:179-184`:
+**Proven solution.** Tab reaches the box's own key handler, `jjcad/ui/value_box.py:163-164` and `:179-184`:
 
 ```python
     def focusNextPrevChild(self, _next: bool) -> bool:  # noqa: N802 - Qt override
@@ -252,7 +259,7 @@ def dialog_answers(request):
     ctl.DIALOG_ANSWER = previous
 ```
 
-The watchdog, `tests/ui/watchdog.py:46-64`, polls `QApplication.activeModalWidget()` every 250 ms and closes a modal box still open 10 s after it was first seen (`JJCAD_MODAL_TIMEOUT`); the autouse fixture `modal_watchdog` (`tests/ui/conftest.py:34-45`) fails the test with the box's title and text. The Actions UI test step has `timeout-minutes: 30` (`.github/workflows/tests.yml:162`), the headless one 15 (`.github/workflows/tests.yml:58`).
+The watchdog, `tests/ui/watchdog.py:46-64`, polls `QApplication.activeModalWidget()` every 250 ms and closes a modal box still open 10 s after it was first seen (`JJCAD_MODAL_TIMEOUT`); the autouse fixture `modal_watchdog` (`tests/ui/conftest.py:34-45`) fails the test with the box's title and text. The Actions UI test step has `timeout-minutes: 30` (`.github/workflows/tests.yml:168`), the headless one 15 (`.github/workflows/tests.yml:58`).
 
 **Proof.** `tests/ui/sketch/test_dialog_hook.py:15` and `:23` (the hook set for an unmarked test, cleared before a marked one's body); `tests/ui/test_modal_watchdog.py:37`, `:51`, `:62` (a child pytest at a 1 s timeout fails in seconds naming the box); `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py:288` (the real dialog clicked). Runs 121 onwards green (`docs/status/phase-2-chunk-3.md`, "Actions runs of the fix session").
 
@@ -335,12 +342,12 @@ def is_software_renderer(name: str) -> bool:
     return any(key in lowered for key in SOFTWARE_RENDERERS)
 ```
 
-and `:121-139` (each gesture timed in `PASSES` passes, the better one kept, the slowest single frame of either still printed). A headless test has no renderer, so its tier is the shared runner, read from the environment, `tests/unit/sketch/test_solver_cases.py:39-41`:
+and `:121-139` (each gesture timed in `PASSES` passes, the better one kept, the slowest single frame of either still printed). A headless test has no renderer, so its tier is the shared runner, read from the environment, `tests/unit/sketch/test_solver_cases.py:43-45`:
 
 ```python
 RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
 MAX_SOLVE_S = 0.250 if RUNNER else 0.050  # ROADMAP: a fully constrained sketch solves in under 50 ms (on a PC)
-MAX_PROBE_S = 0.250 if RUNNER else 0.050  # the constrained-flag probe on these small sketches
+MAX_PROBE_S = 0.500 if RUNNER else 0.050  # the constrained-flag probe on these small sketches
 ```
 
 Every figure is printed in the pytest output and appended to a file under `test-output/` (in the `screenshots-windows` artifact).
@@ -495,7 +502,7 @@ A double-click is `pyautogui.click(clicks=2, interval=0.12)` (`tools/handson/p2c
 
 **Why it is tricky.** Three shells with three quoting rules meet in one session (PowerShell for the terminal, Git Bash for the tools, Python for the scripts), and the symptoms (a mangled commit message, a changed byte in a test file) show up far from their cause.
 
-**Proven solution.** The rules that hold, each from a session that paid for it: a commit message is written to a file and committed with `git commit -F <file>` (the pass 1 to 4 commits, `git log`); repository files are edited with the Edit tool or a Python script, never `Get-Content`/`Set-Content` (`docs/status/phase-2-chunk-4.md`, "Chunk 4 known issues (session 1)"); a long script is written with the Write tool to the scratchpad and run with the venv's Python by absolute path, never pasted into a bash heredoc (the chunk 2 first-session lessons, `docs/status/phase-2-chunk-2.md`, "Chunk 2 build state"); a spike that prints its progress runs with `python -u` (the spike docstrings say so); the KB generator writes LF and its staleness check reads files with universal newlines, so a CRLF working copy still checks fresh and git's "LF will be replaced by CRLF" warnings are harmless (`rewrite`, `tools/kb_gen.py:880`, reads each file with `Path.read_text`, which opens it with universal newlines; found in pass 1).
+**Proven solution.** The rules that hold, each from a session that paid for it: a commit message is written to a file and committed with `git commit -F <file>` (the pass 1 to 4 commits, `git log`); repository files are edited with the Edit tool or a Python script, never `Get-Content`/`Set-Content` (`docs/status/phase-2-chunk-4.md`, "Chunk 4 known issues (session 1)"); a long script is written with the Write tool to the scratchpad and run with the venv's Python by absolute path, never pasted into a bash heredoc (the chunk 2 first-session lessons, `docs/status/phase-2-chunk-2.md`, "Chunk 2 build state"); a spike that prints its progress runs with `python -u` (the spike docstrings say so); the KB generator writes LF and its staleness check reads files with universal newlines, so a CRLF working copy still checks fresh and git's "LF will be replaced by CRLF" warnings are harmless (`rewrite`, `tools/kb_gen.py:889`, reads each file with `Path.read_text`, which opens it with universal newlines; found in pass 1).
 
 **Proof.** The commits of this branch and `STATUS.md` as cited; `tests/unit/test_kb_gen.py:62` (`test_rendering_twice_gives_the_same_text`).
 
@@ -511,7 +518,7 @@ A double-click is `pyautogui.click(clicks=2, interval=0.12)` (`tools/handson/p2c
 
 **What was tried.** `9431b9a` (the generator) then `07482a0` (the fix, with the test seen failing first at `assert text.endswith(end marker + tail)`).
 
-**Proven solution.** Blocks are located by the marker regex's positions and only the bodies are replaced, `tools/kb_gen.py:813-840` (`block_spans`) and `:843-859`:
+**Proven solution.** Blocks are located by the marker regex's positions and only the bodies are replaced, `tools/kb_gen.py:822-849` (`block_spans`) and `:843-859`:
 
 ```python
 def rewrite_text(text: str, ctx: Context) -> tuple[str, list[str]]:
@@ -547,19 +554,21 @@ def rewrite_text(text: str, ctx: Context) -> tuple[str, list[str]]:
 
 **Why it is tricky.** `tests/unit/test_kb_gen.py` loads `tools/kb_gen.py` from its file with `importlib.util.spec_from_file_location` and never registers the module in `sys.modules`. The module uses `from __future__ import annotations`, so a dataclass's field annotations are strings, and `dataclasses` resolves them through `sys.modules[cls.__module__].__dict__`, which is `None` for a module loaded that way.
 
-**Proven solution.** The record is a `NamedTuple`, `tools/kb_gen.py:911-922`:
+**Proven solution.** The record is a `NamedTuple`, `tools/kb_gen.py:916-927`:
 
 ```python
 class LineReference(NamedTuple):
     """One ``path:line`` or ``path:first-last`` citation in the hand-written text
     (a NamedTuple, not a dataclass: the test loads this module from its file
-    without a ``sys.modules`` entry, which a dataclass's string annotations need)."""
+    without a ``sys.modules`` entry, which a dataclass's string annotations need);
+    with ``count`` set, a test count ("3 tests", "2 passed") named beside a test file instead of a line."""
 
     kb_line: int
     path: str  # as written: a repo path, or a bare file name
     first: int
     last: int
     kb_file: str = ""
+    count: str = ""
 ```
 
 The loader, `tests/unit/test_kb_gen.py:24-29`:
@@ -599,7 +608,7 @@ def kb_gen():
 
 The shortening rule, shared with the command line's prompt, `jjcad/ui/elided_label.py:22-36` (`shorten`: whole, else the first sentence, else cut at a word with an ellipsis, never mid-word); `ElidedLabel` keeps its whole text, draws it shortened to its width with the whole text as its tooltip, and asks for an ellipsis's width as its minimum; the strip's field keeps a 240 px minimum (`FIELD_MIN_WIDTH`). The message is shortened again on resize (`resizeEvent`, `main_window.py:145`).
 
-How long a sketch message stays (decision 57, session 7c; Dwayne's finding F5: Rotate's 37-word message, about 9 s to read, was gone between 3 and 5 s, because `_status` showed every sketch message for a fixed 4000 ms): no timer. The sketch's `_status` (`jjcad/plugins/sketch/controller.py:74-84`) shows it with `show_until_next_command`, and `Session.invoke` (`jjcad/core/session.py:96-98`), the one path of a toolbar button, a key, the S search, the strip, the marking menu and a double-click on the canvas, tells the window a command starts, which clears it (`main_window.py:133-143, 765-770`):
+How long a sketch message stays (decision 57, session 7c; Dwayne's finding F5: Rotate's 37-word message, about 9 s to read, was gone between 3 and 5 s, because `_status` showed every sketch message for a fixed 4000 ms): no timer. The sketch's `_status` (`jjcad/plugins/sketch/controller.py:74-84`) shows it with `show_until_next_command`, and `Session.invoke` (`jjcad/core/session.py:96-98`), the one path of a toolbar button, a key, the S search, the strip, the marking menu and a double-click on the canvas, tells the window a command starts, which clears it (`main_window.py:133-143, 775-780`):
 
 ```python
     def show_until_next_command(self, text: str) -> None:
@@ -641,7 +650,7 @@ The four register with it (`jjcad/plugins/sketch/__init__.py:413-419`, `jjcad/pl
 
 **What was tried.** Fix B roots 1 to 3 (`ff31540`, `89dd01e`, `444f6e3`), session 4e step 0(c) (`985d1e4`), session 4f fix 1 (`0919853`, backlog P19) and fix 5 (`f4f640d`), chunk 5's decision 43 (`848b7f6`, session 8: the palette collapsed for a tall dialog) and decision 63 (`645065d`, session 8b: the dock grows with a dialog's message line), each measured first with a throwaway probe at both screen sizes (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4d)", "(session 4e)", "(session 4f)").
 
-**Proven solution.** Ask every dock of the column in one `resizeDocks` call, `jjcad/ui/main_window.py:720-739`:
+**Proven solution.** Ask every dock of the column in one `resizeDocks` call, `jjcad/ui/main_window.py:730-749`:
 
 ```python
     def _give_dialog_room(self, region_id: str, column_total: int) -> None:
@@ -666,7 +675,7 @@ The four register with it (`jjcad/plugins/sketch/__init__.py:413-419`, `jjcad/pl
         self.resizeDocks([dock, *others], [wanted, *(self._least_height(d) for d in others)], Qt.Orientation.Vertical)
 ```
 
-Since decision 43 (Confirm row U71) a dialog the column cannot hold beside the other docks' least heights also takes a minimizable dock's body: the Sketch Palette collapses to its title bar for it (`for_dialog=True`) and comes back expanded when the dialog closes, a palette the user minimized staying minimized (`_least_height`, lines 741-743, reads a minimized dock as its title bar). The column is given back as it was when the dialog closes (`_dialog_closed`, `main_window.py:745-763`). A minimized dock's body is squeezed to no height, not hidden, `main_window.py:934-941`:
+Since decision 43 (Confirm row U71) a dialog the column cannot hold beside the other docks' least heights also takes a minimizable dock's body: the Sketch Palette collapses to its title bar for it (`for_dialog=True`) and comes back expanded when the dialog closes, a palette the user minimized staying minimized (`_least_height`, lines 741-743, reads a minimized dock as its title bar). The column is given back as it was when the dialog closes (`_dialog_closed`, `main_window.py:755-773`). A minimized dock's body is squeezed to no height, not hidden, `main_window.py:944-951`:
 
 ```python
         # The body is squeezed to no height, not hidden: a hidden body leaves the dock only as wide as
@@ -681,7 +690,7 @@ Since decision 43 (Confirm row U71) a dialog the column cannot hold beside the o
 
 Every side dock's region sits in a `DockBody`, a frameless vertical scroll area whose least height is 40 px (`DOCK_BODY_MIN_HEIGHT`), so a column's minimum is never the sum of its panels' minimums (`main_window.py:234-270`); its holder layout reports no height-for-width (`_NoHeightForWidthLayout`, `:223-231`), so a region is sized by its own minimum as it was straight in its dock. The Command panel declares `dock_keeps_minimum`, so its header and a dialog's OK and Cancel (the `button_row`, under the scrolling part) never scroll away. A scroll area filters its widget's events (`setWidget` installs it) but never passes the widget's new hints up, so when such a region's least height grows while it is shown (a dialog's message line appearing beside OK, decision 63) `DockBody.eventFilter` answers the holder's `LayoutRequest` with `updateGeometry()`, and the dock takes the new least height from the docks beside it; without it OK went under the dock's own scroll (session 8b, the stub seen failing at both screen sizes). `set_dock_visible` is a no-op when the dock is already in that state (the palette asked on every mode event and squeezed the other right docks each time; chunk 3).
 
-**Proof.** `tests/ui/sketch/test_sketch_window_fits_screen.py:78` (OK and Cancel whole in view, the column back within 2 px after Cancel; five stubs), `:161` (the side docks never add up past the screen); `tests/ui/sketch/test_sketch_chunk2_palette.py:85` (the palette minimizes to its title bar across the whole column and comes back by a click, Reset layout or the View menu; ten stubs), `:208` (minimized across a restart); decision 43: `tests/ui/sketch/test_sketch_chunk5_dialog_fit.py:83` (each modify dialog's rows and OK and Cancel in view at both screen sizes, the palette collapsed only when the column cannot hold the dialog), `:147` (a palette the user minimized stays minimized; Change Parameters keeps its rows), `:193` (a refusal in view beside OK and Cancel, decision 63). Hands-on: `p2c4` step 12 after fix 1 (local report, 2026-10-22); Dwayne's check of 2026-10-23, steps 1 and 5.
+**Proof.** `tests/ui/sketch/test_sketch_window_fits_screen.py:78` (OK and Cancel whole in view, the column back within 2 px after Cancel; five stubs), `:161` (the side docks never add up past the screen); `tests/ui/sketch/test_sketch_chunk2_palette.py:85` (the palette minimizes to its title bar across the whole column and comes back by a click, Reset layout or the View menu; ten stubs), `:208` (minimized across a restart); decision 43: `tests/ui/sketch/test_sketch_chunk5_dialog_fit.py:89` (each modify dialog's rows and OK and Cancel in view at both screen sizes, the palette collapsed only when the column cannot hold the dialog), `:147` (a palette the user minimized stays minimized; Change Parameters keeps its rows), `:193` (a refusal in view beside OK and Cancel, decision 63). Hands-on: `p2c4` step 12 after fix 1 (local report, 2026-10-22); Dwayne's check of 2026-10-23, steps 1 and 5.
 
 **Pitfalls.** Send the posted `LayoutRequest` events before `resizeDocks`, or Qt resizes against stale hints. The layout file gained `minimized_docks` as an optional list (its own `schema_version` stays 1; a file without it has none). Fusion's command dialogs float over the canvas; docked here, the palette gives way while a dialog is open, which is P19 built, not a departure. The window is fitted to the screen only when shown and on Reset layout, so a dock must never ask for more than the column has.
 
@@ -728,7 +737,7 @@ A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sket
 
 **What was tried.** Run 181 (`710c049`) was fixed on the test side first (`799c2db`: the wrapper records only the move each `move_to` sent); session 4d found the app defect on the way and reported it; Dwayne decided; session 4e step 0(b) (`ef0bbd1`) fixed the root, measured first with a throwaway probe (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4e)").
 
-**Proven solution.** `tools.py:497-499`, `:264-271` and `:199-207`:
+**Proven solution.** `tools.py:501-503`, `:264-271` and `:199-207`:
 
 ```python
     def move(self, event) -> bool:
@@ -771,7 +780,7 @@ A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sket
 
 **Why it is tricky.** Each is a library default doing what it says: OCCT's `AIS_SelectionScheme_Add` in `SelectRectangle` toggles owners that are already selected; OCCT's default highlight styles carry a material with a strong specular term, so a face whose normal faces the camera catches the headlight's peak; Qt's stylesheet renderer draws a menu entry's icon in the indicator column and then never draws the check mark; and the Phase 1 "fit on the first body" rule read as "fit while the scene has no body".
 
-**Proven solution.** The union, `jjcad/ui/viewer/scene.py:918-926` (`select_rectangle` runs the rectangle with Replace and sets the selection to the previous IDs plus the new ones); the matte material, `scene.py:199-205`:
+**Proven solution.** The union, `jjcad/ui/viewer/scene.py:940-948` (`select_rectangle` runs the rectangle with Replace and sets the selection to the previous IDs plus the new ones); the matte material, `scene.py:199-205`:
 
 ```python
 def _matte_material() -> Graphic3d_MaterialAspect:
@@ -804,7 +813,7 @@ The tick is the entry's icon, `jjcad/api/ui.py:29-39` (`set_check_mark`: the bun
 
 **What was tried.** `c863863` (item 9b, run 287): the ring as a grip through the tool's own `handle_at`, and Move/Copy's release deciding between a drag and a click. `433269d` (session 8d, decision 71, run 331): Offset's and Scale's releases take Move/Copy's order; Fillet's was left as it was, since its grip exists only while a pair is pending, when a click does nothing (U49; decision 82 keeps it). `81e65d0` (session 8e, decision 83, run 343): the shared grip handling starts a grip's drag only past the click slop, for every grip.
 
-**Proven solution.** A grip's drag waits for the click slop (3 px, `CLICK_SLOP`, `jjcad/plugins/sketch/tools.py:69`), `jjcad/plugins/sketch/tools.py:497-504` (`SketchTool.move`):
+**Proven solution.** A grip's drag waits for the click slop (3 px, `CLICK_SLOP`, `jjcad/plugins/sketch/tools.py:69`), `jjcad/plugins/sketch/tools.py:501-508` (`SketchTool.move`):
 
 ```python
     def move(self, event) -> bool:
@@ -919,7 +928,7 @@ The grip sits on the anchor's image, `(px + (anchor - p) * factor)`, and a drag 
 
 **What was tried.** The fault session (decisions 23 to 25): Mesa, ProcDump and cdb into the scratchpad and `.venv` only; `6fde5ab` (ProcDump in the workflow; run 267 crashed and left a 1.47 GB dump, read to the faulting frame); the differential `79420fc` on `fault-265-differential` (the code before P20 plus the capture: 162 passed, the crash test among them, no crash, run 268); `2c113f1` (the navigation test, run 269: 161 passed under ProcDump, no crash); `c940185` (WER LocalDumps in place of ProcDump, run 270 green in 882.90 s). Session 3c's step 0: `7e5535b` on `wer-proof` (run 272: a deliberate crash, no dump), `cdbfde3` on `wer-diag` (run 273: AeDebug, the WER keys, the error mode 0x8003, eight trials; (g) and (h) wrote dumps once `SetErrorMode(0)` ran first), `b9e2859` (the pytest step clears the mode; run 275, red for B25's reason), `1952dca` (the worker's crash hides itself; run 280's artifacts `screenshots-windows` only). Dwayne's decisions 32 to 37 (2026-10-25): the fault stays open, the Mesa-level cause not chased, the capture accepted on trial (h), the two deliberate-crash artifacts of runs 275 and 276 deleted.
 
-**What stands (not a solution).** The UI job's pytest step, `.github/workflows/tests.yml:160-171` (the headless job's step clears the mode the same way):
+**What stands (not a solution).** The UI job's pytest step, `.github/workflows/tests.yml:166-177` (the headless job's step clears the mode the same way):
 
 ```yaml
       - name: Run the UI tests
@@ -992,7 +1001,7 @@ The stop rule (`STATUS.md`, "Rules in force"): if the message shows in any run a
 
 **Problem.** Step 0c's commit `b9e2859` renamed the workflow's pytest step and added lines to `.github/workflows/tests.yml` without running `python tools/kb_gen.py`, and run 275 went red on `test_every_committed_block_is_fresh`: the scripts block lists the workflow with its line count (101 before, 116 after). Twice before, a local full run failed the same way: item 5b's registration written into the working tree while `3ac379e`'s run went (two freshness tests failed; the committed tables were fresh for that commit's code), and item 8's edits made after its tables were regenerated (the module map's line counts).
 
-**Why it is tricky.** The `CLAUDE.md` rule names commands, menus, toolbars, shortcuts and aliases, but the blocks also record every script's and module's line count (`render_scripts`, `tools/kb_gen.py:741-746`, lists the workflow by line count; the module map and the test inventory count lines and tests), so any edit of a listed file changes a block, and the test compares the committed tables with the working tree as it is when the test runs.
+**Why it is tricky.** The `CLAUDE.md` rule names commands, menus, toolbars, shortcuts and aliases, but the blocks also record every script's and module's line count (`render_scripts`, `tools/kb_gen.py:750-755`, lists the workflow by line count; the module map and the test inventory count lines and tests), so any edit of a listed file changes a block, and the test compares the committed tables with the working tree as it is when the test runs.
 
 **What was tried.** `c4606a0` (run 276, green): the scripts block regenerated for `b9e2859`'s tree, as its own commit naming the run; the two commits made locally while run 275 ran (schema 8, the pattern model) were taken out of the history and put back on top of the fix, unchanged but for their regenerated tables (`9a3449b`, `ff129f9`); item 8's run was repeated with the tables regenerated (1433 passed).
 
@@ -1040,7 +1049,7 @@ def _curved(shape) -> bool:
         explorer.Next()
 ```
 
-`show_sketch` calls it on each style's shapes before `_compound` (`scene.py:509`) and on the profile faces (`scene.py:551`).
+`show_sketch` calls it on each style's shapes before `_compound` (`scene.py:531`) and on the profile faces (`scene.py:573`).
 
 **Proof.** `tests/ui/sketch/test_sketch_chunk5_scale.py:175` (`test_a_half_millimetre_circle_and_arc_beside_a_6_m_line_are_drawn_round`: a 0.5 mm circle and a quarter arc of 0.25 mm radius beside a 6 m line at about 254 px per mm; on the screen grab 25 rim points drawn and none of 15 chord points; seen failing first, "22 of the 25 rim points are not drawn", and the chord check shown to bite with the rim check left out, "12 of the 15 chord points are drawn"); `tests/ui/sketch/test_sketch_timing.py:41` (`test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits`: 400 edges built and redisplayed within 15 ms on a GPU and 60 ms on a software renderer, B7, the figure printed and appended every run). Run 339 green with the first fix; run 346 red as above; run 347 (`10073b8`) green.
 
@@ -1056,7 +1065,7 @@ def _curved(shape) -> bool:
 
 **What was tried.** `c1f88f9` (run 330, green): the assertion compares the fit points' coordinates as one flat list with the same 1e-9 mm tolerance, and this PC's `.venv` took pytest 9.2.0 to match the runner. Dwayne then had the test tools pinned (session 8d's open point (tttttt), decision 86): `7d38d6b` (run 338, green), the versions run 336's log shows.
 
-**Proven solution.** `pyproject.toml:24-25` (the `dev` extra):
+**Proven solution.** `pyproject.toml:31-32` (the `dev` extra):
 
 ```toml
     "pytest==9.2.0",
@@ -1162,7 +1171,7 @@ A control is "named" when its chain ends with the objectName (`uia.py:63-65`; ob
 
 **What was tried.** Decision 108 corrected B2 before the build: every hook in exec form, `command` the `.venv`'s `python.exe` and `args` the script, so no shell is involved, with `"onFailure": "block"` (`test-harness-plan.md:338`; S10). The hooks reference (read 2026-10-29) says exec form resolves `command` as an executable and substitutes `${CLAUDE_PROJECT_DIR}` into `command` and each `args` element as plain strings, that `onFailure` needs Claude Code 2.1.295 or later (this PC's 2.1.309), and to match `Bash|PowerShell` in hooks that inspect shell commands; hook edits apply to the running session, so the live proof ran in session A (S10). `dff0752` was committed before its gate on purpose: the first push, through the PowerShell tool, was blocked with the hook's sentence; `python tools/gate.py quick` ran on exactly that tree and the same push went (`docs/status/phase-2-chunk-6.md`, session A's hand-off). That gate run found the gate's own defect: pytest's `-q` prints "81 passed in 27.38s" without the `=` borders, the summary pattern missed it and the record said 0 passed (`6bdecd3`, run 366 green). Cost on a command with no push: 69 ms median, 72 at most, over ten starts (S10).
 
-**Proven solution.** `.claude/settings.json:3-13`:
+**Proven solution.** `.claude/settings.json:15-25`:
 
 ```json
     "PreToolUse": [
@@ -1268,3 +1277,164 @@ def reachable(repo: Path, changed: list[str]) -> list[str] | None:
 **Proof.** `tests/unit/test_gate.py:104` (a changed module selects the test importing it and the smoke set, and not a test that cannot reach it; seen failing against `reachable` returning `[]`), `:93` (docs-only against a `.py` change; seen failing against `is_docs_only` returning True), `tests/unit/test_tiers.py:44, 54` (the tiers by folder); `50f3a0b`'s message, run 363 green (1543 passed). Measured reach on that tree: `tests/unit/test_units.py`'s module 4 test files; a change to the sketch plugin, `jjcad/ui/theme.py`, `jjcad/ui/viewer/scene.py` or `jjcad/core/sketch` reaches 83 to 127 of the 140 test files (S1).
 
 **Pitfalls.** Any coverage-tracing or parallel tool is measured against the timing tests' figures before it is kept, not only against its count: both candidates passed the count and failed the figures. A product-code change reaches most of the suite, so `quick` after one is near a full run; decision 113 reopens selection if `quick` averages over 5 minutes in chunk 6's DXF and SVG work (for example testmon with the timing tests run outside it), and the progress log records every gate run's level and minutes. A new kind of data file or a script run as a subprocess needs a rule, or the text search for its file name (`gate_map.py:210-215`) is what finds it. `pyproject.toml`, `.github/**` and `tests/conftest.py` mean the full level, which opens windows for about 7 minutes (S6). `.testmondata` is not in `.gitignore` because nothing writes it.
+
+---
+
+## B32. A value box's caption swallowed the click below the cursor (p2c6's notch lost twice)
+
+**Problem.** `tools/handson/p2c6.py`'s second and third real-input runs lost the card holder's thumb notch: the click on the notch's lower corner and the tangent-arc drag after it never reached the canvas (`.gate/session-m7-report.md`, 2026-11-02).
+
+**Why it is tricky.** A create tool's Length and Angle boxes stand 26 px right of the cursor "so the pointer never sits over them" (`OFFSET_X`, `jjcad/plugins/sketch/tool_boxes.py:29`), but each box's caption stands left of its box (`jjcad/ui/value_box.py:114`), so the captions cover the cursor's own column 8 to 54 px below it. A pointer moving down faster than the boxes follow (pyautogui's 11 px steps, a hand's quick move) comes to rest on a caption: the canvas gets no more moves, the boxes stop following, and the next click goes to the label. The notch's lower corner, 10 mm (46 px) below the last point, fell on the Angle caption (`c5d138f`'s message). No UI test could see it: the tests' `click` helper sends its event to the canvas widget itself (`qtbot.mouseClick(canvas, ...)`, `tests/ui/sketch/conftest.py:129-132`), so a widget lying over the canvas never takes it (the memory note "Real input differs from QTest").
+
+**What was tried.** p2c6's earlier runs (none counted): the first found the notch under the ViewCube, which covers the canvas's top right corner, and a dimension text placed on its own badge (the card holder moved left of the origin and the texts placed clear of badges, S144); the second and third lost the notch to the Angle caption. `c5d138f` (run 500 green; the quick gate 756 passed) made the caption transparent for mouse events, a defect against the boxes' own rule and reference 5.1 (a click on the canvas places the point), not a behaviour choice (S145). X9's review read the fix and its window-routed test: PASS (S146).
+
+**Proven solution.** `jjcad/ui/value_box.py:59-63`; the box itself keeps its clicks:
+
+```python
+        self.caption = QLabel(parent)  # the field's name to the left of the box ("Length"), for a tool's boxes
+        self.caption.setObjectName("value_box_caption")
+        # the caption covers the cursor's own column below it (left of the box): a click there is the canvas's (X9, p2c6)
+        self.caption.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.caption.hide()
+```
+
+The sketch overlay and the rubber band carry the same attribute (`jjcad/ui/viewer/sketch_overlay.py:30`, `jjcad/ui/viewer/rubber_band.py:26`).
+
+**Proof.** `tests/ui/sketch/test_sketch_chunk3_tool_boxes.py:323` (`test_a_click_on_a_box_caption_reaches_the_canvas_so_a_short_line_drawn_straight_down_ends_where_clicked`), the click sent through the window so Qt routes it to the widget under the point as the OS does, lines 335-340:
+
+```python
+    captions = [w.caption for w in open_boxes(window).values() if w.caption.isVisible()]
+    assert len(captions) == 2, "the Length and Angle boxes show their captions"
+    caption = max(captions, key=lambda c: c.mapTo(window, c.rect().center()).y())  # Angle, the lower one
+    target = caption.mapTo(window, caption.rect().center())
+    assert canvas.rect().contains(canvas.mapFrom(window, target))
+    QTest.mouseClick(window.windowHandle(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, target)
+```
+
+Written before the fix and seen failing on the tree without it: "AssertionError: the click on the caption placed no line end ... where 0 = len([])"; with the fix the line ends within 3 px of the click. The run that counts, p2c6 by real input on 2026-11-02 (`handson_out/p2c6/REPORT.md`; `1c171c5`'s message): 6 PASS, 0 FAIL, 3 NEEDS-HUMAN.
+
+**Pitfalls.** A widget shown over the canvas near the cursor (a caption, a hint, an overlay) is transparent for mouse events unless it takes clicks itself, and its place is checked against the cursor's path as well as the cursor's point. A test of a click that could land on a child widget sends the event to `window.windowHandle()`, never to the canvas, or Qt never routes it. Replay a hands-on sequence in QTest with real input's timing before a real-input run (the memory note "Real input differs from QTest"); a hands-on script's fast moves find what a hand's quick move does.
+
+---
+
+## B33. One wall-clock sample judged a timing test: runs 460, 464 and 485, and the faster of two timings (decision 168)
+
+**Problem.** Three headless runs went red on commits that did not touch the code they timed. Run 460 (`d5beb39`, docs only): `tests/unit/sketch/test_snaps.py::test_snap_timing_stays_within_the_spike_limits[400]`, "a move 0.195 ms median, 11.896 ms worst (limit 8), runner tier". Run 464 (`4b1b733`): solver case 174, "probe=250.68 ms ... (runner tier, limits 250 ms)". Run 485 (`6bfcf61`, X6, no solver code): solver case 169, "probe=649.88 ms" against the runner's 500 ms (`STATUS.md`, "Runs").
+
+**Why it is tricky.** B7's better of two passes had reached the UI gestures, but not every timing test: the snap test asserted the slowest of 300 single samples, and each solver case timed one solve and one probe. The probe's 50 ms budget is itself wall-clock (A4), so a pause inside it stops the probe and reports it incomplete: an assert on the probe's result is a timing assert too. Two causes look alike in the log and need opposite fixes: run 464 drew a machine about 2.2 times slower over all 80 recorded cases, where a best of two cannot help; run 485's runner matched run 484 case by case (median ratio 1.00) with one case jumping from 79.04 to 649.88 ms, a single pause. Only the run's `headless-output-windows` artifact (`sketch_solve.txt`) compared against the previous run's tells them apart. And a second pass that reuses what the first built (the curves `SnapContext.curve2d` makes on demand) hides a slowdown in building it.
+
+**What was tried.** Run 411 (`cd3aa3f`, goldens only) had already failed the redisplay test judged on one pass's median; `8328d32` kept the better of two passes (run 415 green). Run 460 (41240955494): `fdd2b01` (red-run fix session F1; S113, S114, run 461 green) swept every `perf_counter` use under `tests/` (24 files) for an assert on the slowest of many samples, found the snap test alone, and timed its 300 queries twice, each pass on a fresh context, each query's faster time kept; checked with stubs on both tiers: a single 25 ms pause on the 90th query failed the old assert (25.154 ms against 2 ms) and passed the new (0.222 ms worst of the faster passes, 25.139 ms the slowest single query), and every query 10 ms slower failed the new one (10.244 ms against 2 ms). Run 464 (41251457052): `39f0616` (S117, run 465 green) raised the runner's probe tier from 250 to 500 ms, ten times the PC's 50, the PC tier and the solve's 250 ms unchanged. Run 485 (41322078381): `9fe3249` (S133, run 486 green) solves each case twice on a fresh backend and keeps the faster, reproduced first with a scratch pytest plugin pausing the first probe 0.6 s at the runner tier ("probe=626.85 ms", failed; with the fix "total=26.61 ms, the faster of 2 (the slower 627.82 ms)", passed). Dwayne's decision 168 (2026-11-01) made it the standing rule, and `9394475` (S136, test-only, run 491 green) converted every timing test still on one sample.
+
+**Proven solution.** The rule, `CLAUDE.md`'s Tests rule: "timing tests only for what could stall, each judging the faster of two timings of the same work (each query or case timed twice, the slowest single sample printed), never one wall-clock sample (decision 168)". The snap timing, `tests/unit/sketch/test_snaps.py:314-324`:
+
+```python
+    passes = []
+    for _ in range(2):  # the same 300 queries twice: each query keeps its faster time (run 460, as run 160)
+        fresh = build_context(sketch)  # each pass on a fresh context: its curves are made on demand (curve2d)
+        times = []
+        for query in queries:
+            start = time.perf_counter()
+            find(fresh, query)
+            times.append(time.perf_counter() - start)
+        passes.append(times)
+    best = sorted(min(pair) for pair in zip(*passes))
+    worst, raw = best[-1], max(max(p) for p in passes)
+```
+
+The solver cases, `tests/unit/sketch/test_solver_cases.py:254-266`, with the tiers at `:43-45`:
+
+```python
+    # Run 485 (41322078381): one pause of the shared runner made case 169's probe 650 ms against its 79 ms on run 484,
+    # while every other case ran at its usual speed (the two runs' sketch_solve.txt, median ratio 1.0), and the probe
+    # stopped at its budget. Each case is solved twice, each time on a fresh backend, and the faster kept: run 160's
+    # method for the snap timing (fdd2b01, S113); the slower total is printed too (S133).
+    runs = []
+    for _attempt in range(2):
+        backend = create_backend()
+        load_case(backend, case)
+        t0 = time.perf_counter()
+        result = backend.solve(probe_budget_s=MAX_PROBE_S)
+        runs.append((time.perf_counter() - t0, backend, result))
+    runs.sort(key=lambda run: run[0])
+    (elapsed, backend, result), slower = runs[0], runs[1][0]
+```
+
+```python
+RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
+MAX_SOLVE_S = 0.250 if RUNNER else 0.050  # ROADMAP: a fully constrained sketch solves in under 50 ms (on a PC)
+MAX_PROBE_S = 0.500 if RUNNER else 0.050  # the constrained-flag probe on these small sketches
+```
+
+A test that asserts the probe's result judges the faster of two solves, `tests/unit/sketch/test_pieces.py:29-39`:
+
+```python
+def faster_of_two(sketch: Sketch, times: list[float] | None = None, write: bool = False):
+    """``solve_sketch`` run twice and the faster run's report: its probe's 50 ms budget is wall-clock, so a report is
+    judged on the faster of two runs, never one (decision 168); each run's seconds go to ``times`` when given."""
+    runs = []
+    for _ in range(2):
+        t0 = time.perf_counter()
+        report = solve_sketch(sketch, write=write)
+        runs.append((time.perf_counter() - t0, report))
+    if times is not None:
+        times.extend(t for t, _report in runs)
+    return min(runs, key=lambda run: run[0])[1]
+```
+
+**Proof.** Runs 461, 465, 486 and 491 green (`docs/status/phase-2-chunk-6.md`, the session tables; `STATUS.md`, "Runs"); the stub results above, from S114 and S133. S136 lists every test converted: the fully constrained probe, the parameter change on 50 and 400 segments, the text plate's build, the drag's moves, the benchmark mesh, the modify tools in random order, the box drag, the mid-drag frames and the dimension paint, with the best-of-N tests that printed no slower sample now printing it.
+
+**Pitfalls.** The faster of two absorbs a pause, not a slow machine: a whole job on a slower runner needs a tier, chosen from the run's recorded figures compared case by case with the last green run's, never from the failing sample alone (run 464). Each pass on fresh state (a fresh `build_context`, a fresh backend), or the second pass reuses the first's work (S114). A budget inside the code under test, such as the probe's 50 ms, makes its result a timing assert (S136). Deadlines a timer must meet stay single (the layout written within 4 s of a dock close, the modal watchdog within 3 s, a hung STEP worker stopped within 20 s and a cancel within 15 s; S136). The doubling costs time: the modify tools' random-order test runs each seed twice, about 25 s more a full run (S136). A red timing run on a commit that touched no code is still a red run: its own fix commit naming the run (decision 100), and a rerun is not evidence.
+
+---
+
+## B34. The runner is not this PC: no git identity (run 438) and a checkout `docs/streams.md` does not name (run 456)
+
+**Problem.** Two headless runs went red on tests the local gate had passed. Run 438 (41201683279, `55b6953`, B11): `tests/unit/test_stream.py::test_merge_rebases_the_side_and_stages_it_as_one_change_then_rejoin_moves_the_branch`, StreamError "rebasing side-branch on chunk stopped at a conflict" (1 failed, 1411 passed). Run 456 (41234500531, `8c812f7`, M-E): `tests/unit/test_session_brief.py::test_the_hook_is_registered_at_session_start_in_exec_form_with_the_venv_s_python` (1 failed, 1444 passed in 265.31 s).
+
+**Why it is tricky.** Every local gate level runs on Dwayne's PC, whose global git config holds an identity and whose checkout is the folder `docs/streams.md` names, so both tests passed here. Run 438: the fixture's helper passes `-c user.name=... -c user.email=...` on each of its own git calls (`tests/unit/test_stream.py:46-48`), but `tools/stream.py`'s merge runs `git rebase` itself, which commits and needs an identity the `-c` options never reach; and the tool read the failed rebase as a conflict, so its message pointed away from the cause. Run 456: the test ran the real `tools/session_brief.py` on the real checkout and asserted "WHERE YOU RUN (tools/stream.py where): main checkout", which `stream.py where` gives only in `C:\Users\dwayn\Documents\jjcad`; on the runner's `D:\a\jjcad\jjcad` it says the folder "belongs to a checkout at ..., not the main checkout ... names ...: a clone or a copy, STOP" (`tools/stream.py:136`), which is right there and in a side-stream worktree too.
+
+**What was tried.** Run 438: reproduced here first with `GIT_CONFIG_GLOBAL` at an empty file and `GIT_CONFIG_NOSYSTEM=1` (1 failed, 6 passed); `8ab110a` (test only, run 439 green) gives the test repository its own identity, 7 passed under the same environment; B11's review listed it as minor 1 (S92), and B11's review round `cac7099` (run 440 green) made a stopped rebase name git's own first line instead of "at a conflict". Run 456: M-E's reviewer named the assertion as its one blocker before the run finished (S111); `cd211d0` (run 457 green), its own commit naming the run, asserts the where line's prefix and keeps the wording tested on a temporary repository; the second review round, on the fix alone, passed.
+
+**Proven solution.** The test repository carries the identity, which its worktrees share, `tests/unit/test_stream.py:56-69`:
+
+```python
+@pytest.fixture
+def repo(tmp_path) -> Path:
+    main = tmp_path / "jjcad"
+    write(main / "docs" / "streams.md", TABLE.format(main=main.resolve()))
+    write(main / ".gitignore", ".claude/settings.local.json\n/.tmp/\n.gate/\n")
+    write(main / "README.md", "main\n")
+    git(main, "init", "-q", "-b", "chunk")
+    # the repository's own identity, which its worktrees share: the runner has no global one, and stream.py's rebase
+    # commits (run 438)
+    git(main, "config", "user.name", "t")
+    git(main, "config", "user.email", "t@example.invalid")
+    git(main, "add", "-A")
+    git(main, "commit", "-q", "-m", "start")
+    return main
+```
+
+The real tool on the real checkout asserts only what holds on every checkout, `tests/unit/test_session_brief.py:212-215`:
+
+```python
+    context = json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
+    # the where line's prefix only: on the hosted runner (D:\a\jjcad\jjcad) and in a side-stream worktree the line is
+    # not "main checkout ..." (run 456); that wording is tested on the temporary repository above
+    assert "Branch " in context and "WHERE YOU RUN (tools/stream.py where): " in context and "Items (docs/progress/items.json):" in context
+```
+
+A stopped rebase says why, `tools/stream.py:216-222`:
+
+```python
+    rebase = git(["rebase", main_branch], folder)
+    if rebase.returncode:
+        git(["rebase", "--abort"], folder)
+        why = ((rebase.stdout + rebase.stderr).strip().splitlines() or ["no output"])[0]
+        raise StreamError(
+            f"rebasing {stream.branch} on {main_branch} stopped ({why}) and was taken back: the stream's session rebases and resolves it, then merge again"
+        )
+```
+
+**Proof.** Runs 439 and 457 green (`STATUS.md`, "Runs"); `8ab110a`'s message (the runner's environment reproduced, 1 failed then 7 passed); `tests/unit/test_session_brief.py:114` keeps the "main checkout ... on work" wording tested on a temporary repository (`:118`).
+
+**Pitfalls.** A test whose tool runs a git command that commits (a rebase, a merge, a commit) sets `user.name` and `user.email` in its temporary repository's config, not as `-c` options on the test's own calls (the memory note "The runner has no git identity"); reproduce the runner with `GIT_CONFIG_GLOBAL` at an empty file and `GIT_CONFIG_NOSYSTEM=1` before pushing. A test of a real tool on the real checkout asserts only what holds on the runner's `D:\a\jjcad\jjcad` and in a side-stream worktree as well as here; the wording belongs to a test on a temporary repository. A tool's error names git's own message, or the red run points at the wrong cause. The local full gate is not the runner: a red run there is a red run (decision 100), fixed in its own commit naming the run.

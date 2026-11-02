@@ -1,0 +1,37 @@
+# Phase 2 chunk 6: Dwayne's hands-on checklist
+
+What this is: chunk 6 item X10's short checklist for Dwayne (build session M8, 2026-11-02), in plain words, each step with what you should see. It covers what chunk 6 changed that you see (the document's units, Insert and Export DXF and SVG, the notch's profile) and the Confirm rows decision 169 named (DX23 to DX25) and S120's "40.0 mm". The merge waits for your word and for the phase-close explore pass's findings (decision 171).
+
+## Start
+
+Open a PowerShell window in `C:\Users\dwayn\Documents\jjcad` and run, one at a time:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
+python -m jjcad --sample
+```
+
+JJ CAD opens with the sample box. Press **Ctrl+N** for a new empty document before step 1 (choose Don't Save if asked).
+
+## The steps
+
+1. **The notch's profile (X11, decision 170).** Click **Create Sketch**, then the **XY** square. Press **L** and click these corners in turn, counting 10 mm grid squares from the origin: (-100, 10), (-10, 10), (-10, 65), (-45, 65), (-45, 55). From that last point, press and **drag** to (-65, 55) and let go: a half-circle arc dipping down to y = 45. Click (-65, 65), (-100, 65), then (-100, 10) to close; press **Esc**.
+   - Expected: the card is shaded light grey; the notch is not: above the arc, between its two straight sides, you see the dark background and the grid, and the half circle below the arc's ends is background too. Before the fix the whole circle was grey.
+2. **Change Active Units (X2).** In the Browser, under **Document Settings**, rest the pointer on **Units: mm**: a small ruler button appears at the row's right end. Click it, choose **Inch**, click **OK**.
+   - Expected: the row reads **Units: in**; nothing on the canvas moves. Press **D**, click the card's bottom line and place the dimension: it reads about **3.54** (90 mm). Press **Ctrl+Z** twice: the dimension goes, then the row reads **Units: mm** again.
+3. **S120's "40.0 mm" (a confirm step).** Switch to **Inch** again (step 2). Draw a new line, dimension it (**D**, click it, place it) and press **Enter** without typing. Open **Change Parameters** (the fx button on the Solid tab, or press **S** and type `parameters`).
+   - Expected as built: the dimension's expression reads its millimetres written out (for example **40.0 mm**), not a bare number in inches. Confirm or tell the planner chat: does Fusion write the measured value in the document's unit (inches) instead? Switch back to **mm** afterwards.
+4. **Insert DXF with no sketch open (X4; DX1, DX2, DX23).** Click **Finish Sketch**. On the **Solid** tab click **Insert DXF**, click the **XY** square, click **Select DXF File...** and pick `tests\data\r12_bracket.dxf`. Click **OK**.
+   - Expected: Insert Mode starts at **Single Sketch** (DX1); the bracket's curves appear in the Fix green, their ends joined without badges (DX2); the new sketch is left **closed**: it is listed in the Browser and you are not editing it (DX23). The status bar says how many curves came in and that the file has no units.
+   - Then: click **Insert DXF** again and press **Esc** (or **Cancel**) before OK: nothing is added, no new sketch, no new timeline step (DX23).
+5. **Insert SVG (X7; DX24, DX25).** On the **Solid** tab click **Insert SVG**.
+   - Expected: the file selection opens first (DX25); pick `tests\data\insert_flag.svg`, then click the **XY** square. A manipulator appears on the flag. Tick **Horizontal Flip**: the flag mirrors about its own box centre, and a **Z Angle** typed afterwards turns the mirrored flag (DX24). Drag the **Y** arrow **up**: **Y Distance** gets smaller (Autodesk's help: positive Y is down; DX24). Click **OK**: the curves arrive fixed in a new sketch, left closed.
+6. **Export DXF and Export SVG (X5, X8).** Right-click **Sketch1** in the Browser, choose **Export DXF...**, click **OK**, save to your Desktop. Then, with Sketch1 still selected in the Browser, click the **Export SVG** button beside Save on the Quick Access bar (after Export DXF): its **Sketch** box shows Sketch1; click **OK** and save beside it.
+   - Expected: both files are written. Double-click the `.svg` file: your browser shows the card holder's outline at its true size (92 x 57 mm with its 1 mm margin, if you print or measure it).
+7. **Open a DXF (X4).** Press **Ctrl+O**, set the file type to DXF, open the `.dxf` you exported in step 6.
+   - Expected: a new document with one sketch on XY holding the same outline, fixed (green).
+8. **The golden batch.** Open `golden_pending\handson\REVIEW.md` and the contact sheets beside it (`contact_sheet_p2c1.png` to `contact_sheet_p2c6.png`). 476 older views differ only where chunk 6 changed the window frame (the two new buttons, the Insert panel, the Units row), and three are the retaken notch views (step 1's fix on screen).
+   - Expected: if they read right to you, tell the planner chat "approve the batch"; the next session runs `python tools/golden.py promote --handson` with their names.
+
+Tell the planner chat PASS or FAIL for each step, with a screenshot of anything that looks wrong.

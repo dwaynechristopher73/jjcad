@@ -372,3 +372,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-02 05:25 gate screen: passed, 473 passed in 380.18 s, 6.9 min (run 20261102-052547069345-30320)
 - 2026-11-02 05:30 finding phase-2-chunk-6 X11: The modify tools misread an arc of negative sweep (an arc turning right drawn with the tangent-arc tools): geometry2d reads its parameter counter-clockwise from its start, so Break finds no crossing, Trim refuses (the arc meets other curves only at its ends), Fillet refuses (does not fit on the arc) and Trim's hover shows the wrong piece; Arc.set_point's bare atan2 can flip an arc crossing 180 degrees to its long way round. Found by X11 (S148); for its own item, Arc.span the reading to build on.
 - 2026-11-02 05:30 pass X11: e315a6d; full 2055 passed in 564.46 s at e315a6d; reviewer: VERDICT: PASS, round 1 of 1: 0 blocker, 0 major, 5 notes, each answered (S147 to S149); p2c6 by real input 6 PASS, 0 FAIL, 3 NEEDS-HUMAN, views 8 PASS, 3 NEW-VIEW (the notch views retaken)
+- 2026-11-02 05:30 gate quick: passed, 13 passed in 8.51 s, 0.2 min (run 20261102-053032390997-19720)
+- 2026-11-02 05:30 start X10: started in session M8
