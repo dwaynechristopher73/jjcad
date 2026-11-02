@@ -985,6 +985,16 @@
    "reviewer": "no round: a docs-only change (decision 138); --all by real input 2026-11-02: steps 51 PASS, 20 FAIL (p2c5's view verdicts), 57 NEEDS-HUMAN; views 25 PASS, 476 FAIL (chunk 6's window frame, S151), 3 NEW-VIEW",
    "explore": "the phase-close explore pass is its own read-only session after this one (decision 171); X10 passes without it",
    "passed": "2026-11-02"
+  },
+  {
+   "id": "X12",
+   "chunk": "phase-2-chunk-6",
+   "title": "Every reader of an arc reads it as drawn",
+   "spec": "docs/specs/phase-2-chunk-6.md#x12",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
   }
  ],
  "findings": [

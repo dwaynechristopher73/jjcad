@@ -120,7 +120,7 @@ Build session M8 (Opus 5.5) recorded decisions 170 to 172, added X11 and promote
 | X11 passed: S147 to S149, the modify tools' finding | `3294edf` | quick (docs only): 13 passed in 8.51 s | 505 (41429391727), attempt 1, green, 1582 passed in 243.6 s, ui skipped |
 | X10: the KB pass, the NEEDS-HUMAN list, the checklist, S150, S151 | `75be0e4` | quick (docs only): 13 passed in 8.41 s | 506 (41434389625), attempt 1, green, 1582 passed in 349.13 s, ui skipped |
 | X10: STATUS.md's close-out record | `00c69c9` | quick (docs only): 13 passed in 8.37 s; full: 2055 passed in 566.94 s | 507 (41434495157), attempt 1, green, 1582 passed in 341.43 s, ui skipped |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `ff9c4e2` | full on its tree: 2055 passed in 565.66 s (`.gate/records/f321b791277d...json`); session M9's setup quick: 13 passed in 8.42 s | 508 (41437686379), attempt 1, green, 2037 passed (ui 455 in 1143.66 s, headless 1582 in 384.51 s), read by session M9 with `python tools/run_count.py 41437686379` |
 
 ## Next step
 

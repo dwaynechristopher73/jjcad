@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 172 stand.
+Decisions 1 to 174 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -201,6 +201,13 @@ Decided by Dwayne and given in build session M8's prompt (`tools/make_prompt.py`
 170. (The notch's profile, the planner chat's reading of p2c6's views) The card holder's thumb notch is drawn right, but its profile fills a full circle where the notch is cut out, as if the face took the other half of the half-turn arc (`step_04_drawn`, `step_04_constrained`, `step_06_reopened`: profile grey inside the circle above the arc's ends, background beside it). A defect, fixed before the close-out as item X11. p2c6's other eight views are approved: `step_01_drawn`, `step_01_constrained`, `step_02_wider`, `step_03_export_dialog`, `step_03_insert_dialog`, `step_03_inserted`, `step_03_round_trip`, `step_06_new`; the three notch views are retaken after the fix for the planner chat's reading.
 171. (The Phase 2 close-out explore pass; decision 81, TA7) X10's explore pass is the phase-close pass, 150 screenshots, chunk 6's new tools and decision 81's not-reached list, run as its own read-only session after this one from the planner chat's prompt; X10 here covers the rest of its outcome and passes without it; the merge waits for the pass's findings and Dwayne's word.
 172. (The metrics, M6 and M7) The three-items target missed twice by the chunk's large last items: no method change now; the quick gate's selection (about 7 minutes a code commit, decision 113's trigger 5) is chunk 6b's first method item.
+
+#### The golden batch and the modify tools on an arc of negative sweep (Dwayne, 2026-11-02)
+
+Decided by Dwayne and given in build session M9's prompt (the planner chat, 2026-11-02); recorded verbatim by session M9's first docs commit and applied in `tools/handson/goldens.json` (the batch promoted with `python tools/golden.py promote --handson --all`), `docs/status/phase-2-chunk-6-checklist.md` (step 8 answered), `docs/specs/phase-2-chunk-6.md` and `docs/progress/items.json` (item X12, after X10).
+
+173. (The golden batch after X10's `--all` run, S151) All 479 pending hands-on views approved: the 476 older views, where only chunk 6's window frame differs (the two new file buttons, the Insert panel, the Units row; two text carets in their blink, a full-screen grab's frame, the Browser menu's Export DXF), and p2c6's three notch views retaken after X11. The planner chat's own pixel check of every view found no other difference.
+174. (The modify tools on an arc of negative sweep, S148) Fixed before the phase-close explore pass, as item X12 in session M9.
 
 #### Session-settled entries of harness build session B (decision 101)
 

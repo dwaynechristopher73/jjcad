@@ -33,5 +33,6 @@ JJ CAD opens with the sample box. Press **Ctrl+N** for a new empty document befo
    - Expected: a new document with one sketch on XY holding the same outline, fixed (green).
 8. **The golden batch.** Open `golden_pending\handson\REVIEW.md` and the contact sheets beside it (`contact_sheet_p2c1.png` to `contact_sheet_p2c6.png`). 476 older views differ only where chunk 6 changed the window frame (the two new buttons, the Insert panel, the Units row), and three are the retaken notch views (step 1's fix on screen).
    - Expected: if they read right to you, tell the planner chat "approve the batch"; the next session runs `python tools/golden.py promote --handson` with their names.
+   - Answered by decision 173 (2026-11-02): all 479 views approved and promoted by session M9 (`python tools/golden.py promote --handson --all`); nothing left to do for this step.
 
 Tell the planner chat PASS or FAIL for each step, with a screenshot of anything that looks wrong.

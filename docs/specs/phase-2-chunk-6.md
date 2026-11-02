@@ -583,3 +583,13 @@ Added by the planner chat on 2026-10-31 (decision 157). Each item's text is copi
 - Chunk 6b's list (backlog P1 to P30 rows placed there) and Block C (the `closeout` side stream) are not this item's.
 
 - Session: M4 (Opus 5.5 at xhigh, decision 143). Source: `docs/research/chunk-6-dxf-svg-spec.md` section 3.
+
+<a id="x12"></a>
+
+### X12. Every reader of an arc reads it as drawn
+
+**ITEM X12:** every reader of an arc reads it as drawn (decision 174, S148). Outcome: Trim, Break, Extend and Fillet, and every other module that reads an arc's start and end angles (a grep lists about twenty: hit-testing, dimensions, badges, Offset, Mirror, the patterns, Scale, Move/Copy, the solver backend, the exports), give the same result on an arc turning right (a negative sweep, as the tangent-arc tools keep it) as on its counter-clockwise twin; moving an arc's end never flips it the long way round; the root cause stated, tests seen failing first on arcs drawn both ways, `Arc.span` the one reading, no change to saved files; one step added to Dwayne's checklist (`docs/status/phase-2-chunk-6-checklist.md`), its step 8 marked answered by decision 173.
+
+174. (The modify tools on an arc of negative sweep, S148) Fixed before the phase-close explore pass, as item X12 in session M9.
+
+- Session: M9 (Opus 5.5 at xhigh, decision 143). Source: build session M9's prompt (2026-11-02) and decision 174.
