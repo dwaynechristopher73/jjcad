@@ -318,3 +318,29 @@ def test_tool_letters_typed_into_a_tool_box_stay_letters_and_open_no_tool_or_sea
     focused_key(qtbot, Qt.Key.Key_Escape)
     assert ed.tool is None and no_boxes(window)
     assert QPoint is not None
+
+
+def test_a_click_on_a_box_caption_reaches_the_canvas_so_a_short_line_drawn_straight_down_ends_where_clicked(window, canvas, session, qtbot):
+    """Chunk 6 item X9 (p2c6's first runs lost the card holder's notch): the Length and Angle captions stand left of
+    their boxes, so they cover the cursor's own column 8 to 54 px below it. A pointer moving down faster than the boxes
+    follow (a hand's quick move, pyautogui's 11 px steps) comes to rest on a caption; its click must still reach the
+    canvas. The click goes in through the window, which routes it to the widget under the point as the OS's does."""
+    from PySide6.QtTest import QTest
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    key(qtbot, window, Qt.Key.Key_L)
+    click(qtbot, canvas, at(canvas, session, -20, 20))
+    move_to(canvas, at(canvas, session, -20, 19))
+    settle(qtbot, canvas)
+    captions = [w.caption for w in open_boxes(window).values() if w.caption.isVisible()]
+    assert len(captions) == 2, "the Length and Angle boxes show their captions"
+    caption = max(captions, key=lambda c: c.mapTo(window, c.rect().center()).y())  # Angle, the lower one
+    target = caption.mapTo(window, caption.rect().center())
+    assert canvas.rect().contains(canvas.mapFrom(window, target))
+    QTest.mouseClick(window.windowHandle(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, target)
+    settle(qtbot, canvas)
+    ed = editor(session)
+    lines = [e for e in ed.sketch.entities.values() if e.type == "line"]
+    assert len(lines) == 1, "the click on the caption placed no line end"
+    end = canvas.plane_to_screen(ed.plane, *lines[0].end)
+    assert abs(canvas.mapTo(window, QPoint(round(end.x()), round(end.y()))).y() - target.y()) <= 3  # it ends where the click was

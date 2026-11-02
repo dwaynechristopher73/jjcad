@@ -58,6 +58,8 @@ class ValueBox(QLineEdit):
         self.padlock.hide()
         self.caption = QLabel(parent)  # the field's name to the left of the box ("Length"), for a tool's boxes
         self.caption.setObjectName("value_box_caption")
+        # the caption covers the cursor's own column below it (left of the box): a click there is the canvas's (X9, p2c6)
+        self.caption.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.caption.hide()
         self.locked = False
         self.typed = False  # something was typed since the box opened

@@ -63,7 +63,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py` | 6 | Phase 2 chunk 3 item 7: the Sketch Dimension tool (D), reference 10.1, 14.12, section 4. |
 | `tests/ui/sketch/test_sketch_chunk3_dimensions.py` | 2 | Phase 2 chunk 3 item 6: dimensions on screen (reference 3, 10.2). |
 | `tests/ui/sketch/test_sketch_chunk3_parameters.py` | 4 | Phase 2 chunk 3 item 10: Change Parameters (reference 10.4, 10.5). |
-| `tests/ui/sketch/test_sketch_chunk3_tool_boxes.py` | 6 | Phase 2 chunk 3 item 9: the create tools' value boxes (reference section 4, 5.1 to 5.4, 14.4, 14.18; U9, U10), on the item 8 ``ValueBox``. |
+| `tests/ui/sketch/test_sketch_chunk3_tool_boxes.py` | 7 | Phase 2 chunk 3 item 9: the create tools' value boxes (reference section 4, 5.1 to 5.4, 14.4, 14.18; U9, U10), on the item 8 ``ValueBox``. |
 | `tests/ui/sketch/test_sketch_chunk3_value_box.py` | 7 | Phase 2 chunk 3 item 8: the one ``ValueBox`` as the dimension value box (reference 10.1, 10.2, 10.4, 14.4, 14.18; U9, U10, U27). |
 | `tests/ui/sketch/test_sketch_chunk4_arcs.py` | 9 | Phase 2 chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
 | `tests/ui/sketch/test_sketch_chunk4_command_line.py` | 5 | Phase 2 chunk 4 item 13: the command line on the real window (plan departures 1 to 3 and 33 to 35; reference section 16). |
@@ -222,7 +222,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 8 | ``tools/verify_report.py`` (chunk 6 items B6 and M-B), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. The invariants guard (M-B): a session commit that changes CLAUDE.md's INVARIANTS block, the charter's section 8 or removes a hook fails unless its message names a decision; every M-entry the session added must be named under "Method changes" with its five parts; the session's base is the last hand-off commit before HEAD. |
 
-1273 test functions in 190 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1274 test functions in 190 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->
