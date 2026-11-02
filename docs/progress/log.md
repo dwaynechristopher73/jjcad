@@ -356,3 +356,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-01 18:01 gate quick: passed, 13 passed in 8.4 s, 0.2 min (run 20261101-180111140251-3400)
 - 2026-11-01 18:01 gate quick: passed, 13 passed in 8.4 s, 0.2 min (run 20261101-180127246265-7492)
 - 2026-11-01 18:01 start X9: started in session M7
+- 2026-11-01 18:18 gate quick: passed, 787 passed in 373.32 s, 6.4 min (run 20261101-181818584272-7712)
+- 2026-11-01 18:19 gate quick: passed, 37 passed in 39.99 s, 0.8 min (run 20261101-181939229287-14632)
+- 2026-11-02 03:14 gate quick: passed, 756 passed in 382.32 s, 6.6 min (run 20261102-031443661110-3408)
+- 2026-11-02 03:22 gate quick: passed, 562 passed in 428.28 s, 7.3 min (run 20261102-032230019077-11824)
+- 2026-11-02 03:32 gate full: passed, 2046 passed in 566.74 s, 10.0 min (run 20261102-033252797492-10736)
+- 2026-11-02 03:39 gate screen: passed, 471 passed in 380.79 s, 6.9 min (run 20261102-033949410638-20748)
+- 2026-11-02 03:48 pass X9: 650de4d, 67e504a, c5d138f, 1c171c5; full 2046 passed in 566.74 s at 1c171c5; reviewer: VERDICT: PASS, round 1 of 1: 0 blocker, 0 major, 6 notes, each answered (S146)

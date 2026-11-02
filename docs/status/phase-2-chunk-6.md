@@ -650,3 +650,19 @@ Build session M5 (Opus 5.5) recorded decision 166 (the Redraw fault's stop rule 
 | X6 review round 1 (S134) | `4348611` | quick: 53 passed in 21.69 s; full: 1995 passed in 506.64 s | 487 (41324819070), attempt 1, green, 1549 passed in 275.11 s, ui skipped |
 | X6 review round 2 (S135) | `855e671` | quick: 54 passed in 21.39 s; full: 1996 passed in 507.15 s | 488 (41325257857), attempt 1, green, 1550 passed in 169.77 s, ui skipped |
 | Hand-off | `9b1661e` | full: 1996 passed in 506.98 s (the record of tree `b648e6d`) | 489 (41327090120), attempt 1, green, 1978 passed (headless 1550 in 238.87 s, ui 428 in 1090.02 s), read with `python tools/run_count.py 41327090120` by session M6 |
+
+## Moved at build session M7's hand-off (2026-11-02): the hand-off of session M6
+
+## Chunk 6 build session M6 hand-off (2026-11-01)
+
+Build session M6 (Opus 5.5) recorded decisions 167 and 168, converted every timing test judged on one wall-clock sample to the faster of two timings of the same work (decision 168, S136, one test-only commit), and built X7 (Insert SVG: the file selection first, the geometry centred on the sketch origin with Autodesk's signs, the manipulator writing the dialog's fields, a sketch made on a picked plane for the preview and withdrawn with no step on Cancel; one review round, four majors fixed, S137, S138) and X8 (Export SVG: millimetre user units, arcs as quarter turns, splines and letters as Beziers, its true size measured in the app's built-in browser; two rounds, a blocker and six majors fixed, S139 to S141). X9 and X10 are left for session M7 (the context past 70 percent after X8). No method change, no red run. One full gate on `b44292c` saw the real pointer moved by hand and was not counted; its rerun is the record. Session M5's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md).
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Decisions 167 and 168 recorded, run 489's counts | `a7bca55` | quick (docs only): 13 passed in 8.23 s | 490 (41331052380), attempt 1, green, 1550 passed in 269.14 s, ui skipped |
+| Decision 168: every timing test the faster of two timings (S136; test-only) | `9394475` | quick: 639 passed in 140.43 s | 491 (41332157073), attempt 1, green, 1550 passed in 325.98 s, ui skipped |
+| X7: Insert SVG (S137) | `0e6901b` | quick: 1559 passed in 508.03 s; full: 2012 passed in 544.64 s; screen: 454 passed in 363.69 s | 492 (41335861654), attempt 1, green, 1558 passed in 324.39 s, ui skipped |
+| X7 review round 1 (S138) | `e756b73` | quick: 1059 passed in 481.03 s; full: 2023 passed in 551.22 s; screen: 465 passed in 370.82 s | 493 (41339111687), attempt 1, green, 1558 passed in 219.91 s, ui skipped |
+| X8: Export SVG (S139) | `5fc7523` | quick: 831 passed in 391.18 s; full: 2030 passed in 554.71 s; screen: 468 passed in 371.46 s | 494 (41341777904), attempt 1, green, 1562 passed in 377.93 s, ui skipped |
+| X8 review round 1 (S140; round 2 on it: PASS, S141) | `b44292c` | quick: 789 passed in 374.6 s; full: 2040 passed in 556.22 s; screen: 469 passed in 374.84 s | 495 (41344473162), attempt 1, green, 1571 passed in 280.27 s, ui skipped |
+| Hand-off | `09390e8` | full on its tree: 2040 passed in 553.37 s (`.gate/records/329d9bc39afa...json`); session M7's setup quick: 13 passed in 8.53 s | 496 (41349118747), attempt 1, green, 2022 passed (ui 451 in 1111.0 s, headless 1571 in 391.41 s), read by session M7 with `python tools/run_count.py 41349118747` |

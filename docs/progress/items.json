@@ -896,13 +896,35 @@
    "chunk": "phase-2-chunk-6",
    "title": "The Phase 2 gate",
    "spec": "docs/specs/phase-2-chunk-6.md#x9",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M7"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-01"
+   "commits": [
+    "650de4d",
+    "67e504a",
+    "c5d138f",
+    "1c171c5"
+   ],
+   "started": "2026-11-01",
+   "gate": {
+    "tree": "fb58581790f3fc9337c149fd40197b969f4bc6fd",
+    "full": {
+     "count": 2046,
+     "seconds": 566.74,
+     "head": "1c171c5",
+     "date": "2026-11-02T03:32:52"
+    },
+    "screen": {
+     "count": 471,
+     "seconds": 380.79,
+     "head": "1c171c5",
+     "date": "2026-11-02T03:39:49"
+    }
+   },
+   "reviewer": "VERDICT: PASS, round 1 of 1: 0 blocker, 0 major, 6 notes, each answered (S146)",
+   "passed": "2026-11-02"
   },
   {
    "id": "X10",
