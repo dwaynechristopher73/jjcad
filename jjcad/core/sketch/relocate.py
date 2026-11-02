@@ -56,6 +56,45 @@ def is_boundary(sketch: Sketch, cid: str, selection) -> bool:
     return len(inside) < len(item.refs)
 
 
+def follow_offsets(sketch: Sketch, selection: Sequence[str], sim) -> list[str]:
+    """Before the held solve: each offset partner of the selection (a source's copy, a copy's source) that is not
+    selected itself and not fixed goes where ``sim`` takes the selection, so each source and its copy are where
+    the link's form (KB A18) is read from, as the link holds them (X15: with A1 scaled and its copy A2 left
+    behind, A2's open end read as cut elsewhere and came loose). The solve then sets the distance, which the
+    link's dimension holds. Returns the entities moved."""
+    from jjcad.core.sketch.offset import members
+    from jjcad.core.sketch.transform import transformed
+
+    inside = set(selection)
+    fixed = {sketch.entity_of(r) for c in sketch.constraints.values() if c.type == "fix" for r in c.refs}
+    partners: list[str] = []
+    for link in sketch.constraints.values():
+        if link.type != "offset":
+            continue
+        sources, copies, of = members(link)
+        for k, copy in enumerate(copies):
+            source = sources[of[k]] if of[k] < len(sources) else None
+            for a, b in ((source, copy), (copy, source)):
+                if a in inside and b is not None and b not in inside and b not in fixed and b in sketch.entities and b not in partners:
+                    partners.append(b)
+    for eid in partners:
+        sketch.entities[eid] = transformed(sketch.entities[eid], sim, eid)
+    return partners
+
+
+def fits(sketch: Sketch, selection: Sequence[str]) -> bool:
+    """Whether the rest can be solved with the (already rewritten) selection held where it is, every constraint
+    met: a held move's trial, without a diagnosis (X15)."""
+    backend = build_backend(sketch)
+    for eid in dict.fromkeys(selection):
+        if eid in sketch.entities:
+            backend.hold_entity(eid)
+    if backend.solve(probe=False, diagnose=False).status != "ok":
+        return False
+    known = items(sketch)
+    return all(error <= RESIDUAL for cid, error in backend.residuals().items() if cid in known)
+
+
 def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: str = "change") -> SettleResult:
     """Hold the (already rewritten) ``selection`` where it is and solve the rest; with ``drop``, the crossing
     constraints the solve cannot keep go, round by round, until it solves, and the solved rest is written back.
@@ -94,4 +133,4 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
     raise SketchError(f"The {what} cannot be made: the sketch did not settle in {MAX_ROUNDS} rounds")
 
 
-__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "is_boundary", "items", "settle"]
+__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "fits", "follow_offsets", "is_boundary", "items", "settle"]

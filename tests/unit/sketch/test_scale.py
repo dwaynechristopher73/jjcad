@@ -98,6 +98,43 @@ def test_a_joint_to_a_free_outside_line_is_kept_and_the_line_follows_the_scaled_
     assert editor.report.status == "ok" and "removed" not in editor.message
 
 
+def line_and_tangent_arc(turn: str) -> Sketch:
+    """The explore pass's finding 4 (X15): L1 along y = 7.086 to A1's top, A1 (R12) turning right from there (as the
+    tangent-arc tools keep it) round to -204.4 degrees, or its counter-clockwise twin ending there; L1 Horizontal,
+    joined to A1 and tangent to it."""
+    s = Sketch()
+    s.add_line((-29.722, 7.086), (10.146, 7.086))  # L1
+    a0, a1 = (90.0, -204.4) if turn == "right" else (-204.4, 90.0)
+    s.add_arc((10.146, -4.914), 12.0, math.radians(a0), math.radians(a1))  # A1
+    s.add_constraint("horizontal", ["L1"])
+    s.add_constraint("coincident", ["L1.end", "A1.start" if turn == "right" else "A1.end"], badge=False)
+    s.add_constraint("tangent", ["L1", "A1"])
+    return s
+
+
+@pytest.mark.parametrize("turn", ["right", "left"])
+def test_a_free_outside_lines_joint_is_kept_when_the_line_is_also_an_offset_source(turn):
+    """X15 (finding 4; KB 7.16: a joint to a free outside line "is kept and that line's end follows"): with the chain
+    offset 2 mm, Scale of A1 alone by 0.5 about the origin removed the joint, the Offset link and its dimension, L1
+    left 5 mm past A1's joint. The link's form was judged from the positions as the solver met them, A1 moved and its
+    copies not: the tangent joint read as a corner at the copies' joint (KB A1's double root). Now the joint, the link
+    and its dimension stay, L1 follows A1 and the copies follow their sources, the dof unchanged."""
+    editor, _session = make(line_and_tangent_arc(turn))
+    assert editor.offset("L1", 2.0, -1, "one", "2"), editor.message  # L2 and A2, 2 mm out, the link and d1
+    dof = editor.report.dof
+    assert editor.scale(["A1"], "origin", 0.5), editor.message
+    assert editor.message == "Scaled this arc by 0.5 about the sketch origin", editor.message
+    s = editor.sketch
+    joint = "A1.start" if turn == "right" else "A1.end"
+    assert any(c.type == "coincident" and sorted(c.refs) == sorted(["L1.end", joint]) for c in s.constraints.values())
+    assert any(c.type == "offset" for c in s.constraints.values()) and [d.value for d in s.dimensions.values()] == [2.0]
+    assert math.dist(s.entities["L1"].end, s.point(joint)) < 1e-6 and abs(s.entities["L1"].end[1] - 3.543) < 1e-6
+    a1, a2 = s.entities["A1"], s.entities["A2"]
+    assert math.dist(a2.center, a1.center) < 1e-6 and abs(a2.radius - (a1.radius + 2.0)) < 1e-6  # the copy follows its source
+    assert abs(s.entities["L2"].start[1] - (s.entities["L1"].start[1] + 2.0)) < 1e-6
+    assert editor.report.status == "ok" and editor.report.dof == dof and editor.report.redundant == []
+
+
 def test_the_origin_is_accepted_as_the_point_and_a_join_to_it_is_kept_while_a_bad_factor_is_refused():
     editor, _session = make(Sketch())
     editor.sketch.add_line((0.0, 0.0), (10.0, 5.0))  # L1

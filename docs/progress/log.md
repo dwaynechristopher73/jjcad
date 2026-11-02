@@ -402,3 +402,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-02 17:20 gate full: passed, 2086 passed in 564.49 s, 9.9 min (run 20261102-172012235562-14936)
 - 2026-11-02 17:20 pass X13: cf7ad54, 6d165d7; full 2086 passed in 564.49 s at 6d165d7; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (a split spline kept the piece nearest the click: its corner stub) fixed in 6d165d7, seen failing first on cf7ad54; 6 notes, 3 taken (A1's kept span asserted, names made lazily, KB A20 at the hand-off), 3 answered (S159)
 - 2026-11-02 17:20 start X14: started in session M10
+- 2026-11-02 17:29 gate quick: passed, 1603 passed in 503.52 s, 8.6 min (run 20261102-172950716847-27984)
+- 2026-11-02 17:40 gate full: passed, 2091 passed in 566.1 s, 10.0 min (run 20261102-174005808907-34332)
+- 2026-11-02 17:50 gate full: passed, 2091 passed in 566.24 s, 10.0 min (run 20261102-175037631205-7720)
+- 2026-11-02 18:02 gate quick: passed, 1604 passed in 503.38 s, 8.6 min (run 20261102-180240063484-8628)
+- 2026-11-02 18:12 gate full: passed, 2092 passed in 564.17 s, 9.9 min (run 20261102-181249666386-2972)
+- 2026-11-02 18:12 pass X14: 086d70c, 982b279; full 2092 passed in 564.17 s at 982b279; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 2 majors (a near-touch at a closed curve's seam never merged; a tangent junction no longer cut) fixed in 982b279, each seen failing first on 086d70c; 5 notes, 4 taken (the Touch transition's stub, the 0.002 mm figure, near-coincident equal circles, KB 04 at the hand-off), 1 answered (S163)
+- 2026-11-02 18:12 start X15: started in session M10

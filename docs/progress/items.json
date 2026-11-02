@@ -1047,6 +1047,34 @@
    "chunk": "phase-2-chunk-6",
    "title": "Break",
    "spec": "docs/specs/phase-2-chunk-6.md#x14",
+   "status": "passed",
+   "sessions": [
+    "M10"
+   ],
+   "blocked_by": null,
+   "commits": [
+    "086d70c",
+    "982b279"
+   ],
+   "started": "2026-11-02",
+   "gate": {
+    "tree": "081773f300e657f9c76fe10e89253456598d912c",
+    "full": {
+     "count": 2092,
+     "seconds": 564.17,
+     "head": "982b279",
+     "date": "2026-11-02T18:12:49"
+    }
+   },
+   "reviewer": "VERDICT: FINDINGS, round 1 of 1: 0 blocker, 2 majors (a near-touch at a closed curve's seam never merged; a tangent junction no longer cut) fixed in 982b279, each seen failing first on 086d70c; 5 notes, 4 taken (the Touch transition's stub, the 0.002 mm figure, near-coincident equal circles, KB 04 at the hand-off), 1 answered (S163)",
+   "explore": "the phase-close explore pass E1 found it (decision 175); no further pass for a headless fix",
+   "passed": "2026-11-02"
+  },
+  {
+   "id": "X15",
+   "chunk": "phase-2-chunk-6",
+   "title": "Held geometry",
+   "spec": "docs/specs/phase-2-chunk-6.md#x15",
    "status": "in-progress",
    "sessions": [
     "M10"
@@ -1054,16 +1082,6 @@
    "blocked_by": null,
    "commits": [],
    "started": "2026-11-02"
-  },
-  {
-   "id": "X15",
-   "chunk": "phase-2-chunk-6",
-   "title": "Held geometry",
-   "spec": "docs/specs/phase-2-chunk-6.md#x15",
-   "status": "todo",
-   "sessions": [],
-   "blocked_by": null,
-   "commits": []
   },
   {
    "id": "X16",

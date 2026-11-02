@@ -6,10 +6,12 @@ translation, a turn about a pivot, or both), keeping its ID, and then settles th
 type (Fusion's five, 6.7):
 
 - **Translate**, **Point to Point** (the shift between two picked points) and **Point to Position** (the shift
-  that puts a picked point at typed coordinates) honour the constraints as a drag does (6.7, 14.14): the moved
-  selection is held in the solver and the rest solved (``relocate.settle`` with ``drop`` False); when that solve
-  fails the selection slides instead, as a drag's fallback does (KB A6): the places are set and the sketch solved
-  without holds, so the selection goes as far as its constraints allow and nothing is dropped;
+  that puts a picked point at typed coordinates) honour the constraints (6.7, 14.14): the moved selection is held
+  in the solver and the rest solved (``relocate.settle`` with ``drop`` False); when that solve fails the selection
+  moves whole as far along the move as its constraints allow (the furthest share of it the held solve still meets,
+  found by halving), or not at all with a plain refusal, never stretched or turned and nothing dropped (X15: a
+  plain solve from the moved places, a drag's fallback, turned and stretched a line whose start a dimension held);
+  each offset partner of the selection goes with it before the solve (``relocate.follow_offsets``);
 - **Free Move** (a shift and a turn about the pivot together, from the manipulator) honours the constraints the
   same way when it has no turn (X and Y only); with a turn it drops the constraints that forbid the turn and keeps
   those among the selection, as Rotate does, the dropped ones named (decision 40, U65: Jeff Strater of Autodesk,
@@ -39,14 +41,14 @@ copy made being free geometry outside the pattern (decision 89, U77).
 
 from __future__ import annotations
 
+import copy
 import math
 from typing import Any, Callable, NamedTuple
 
-from jjcad.core.sketch.describe import describe_constraints
+from jjcad.core.sketch.describe import describe_entities
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
-from jjcad.core.sketch.relocate import settle
+from jjcad.core.sketch.relocate import fits, follow_offsets, settle
 from jjcad.core.sketch.scale import plain_number
-from jjcad.core.sketch.solve import build_backend, write_back
 from jjcad.core.sketch.transform import TRANSFORMABLE, Similarity, mapped_role, rotation_about, transformed, translation
 
 MOVABLE = TRANSFORMABLE
@@ -55,6 +57,8 @@ MOVE_LABELS = {"free": "Free Move", "translate": "Translate", "rotate": "Rotate"
 COMPOSITE_TYPES = ("offset", "pattern")
 PARAM_REFS = (("direction1", "line"), ("direction2", "line"), ("center",))  # where a composite's params name geometry
 TINY = 1e-9
+HELD_STEPS = 20  # a move held short: halvings of the move to find how far the selection may go whole (X15)
+HELD_LEAST = 1e-4  # mm: less than this is no move (the held solve's tolerance lets a hair through, RESIDUAL)
 
 
 class MoveSpec(NamedTuple):
@@ -261,22 +265,38 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
     if spec.copy:
         return _copy(sketch, objects, sim, allocate)
     before = centre_of(sketch, objects)
-    for eid in objects:
-        sketch.entities[eid] = transformed(sketch.entities[eid], sim, eid)
+    start = {eid: copy.deepcopy(e) for eid, e in sketch.entities.items()}
+
+    def place(step: Similarity) -> None:  # the selection and its offset partners where ``step`` takes them (X15)
+        for eid, entity in start.items():
+            sketch.entities[eid] = copy.deepcopy(entity)
+        for eid in objects:
+            sketch.entities[eid] = transformed(sketch.entities[eid], step, eid)
+        follow_offsets(sketch, objects, step)
+
+    place(sim)
     if spec.move_type == "rotate" or (spec.move_type == "free" and abs(sim.turn) >= TINY):  # a Free Move with a turn drops as Rotate does (decision 40, U65)
         settled = settle(sketch, objects, drop=True, what="rotation" if spec.move_type == "rotate" else "move")
         after = centre_of(sketch, objects)
         return MoveResult(objects, {}, [], [], settled.dropped, False, (after[0] - before[0], after[1] - before[1]))
     settled = settle(sketch, objects, drop=False, what="move")
     slid = settled.status != "ok"
-    if slid:  # the constraints forbid the whole move: the selection slides as a drag does (KB A6), nothing dropped
-        backend = build_backend(sketch)
-        result = backend.solve(probe=False, diagnose=True)
-        if result.status != "ok":
-            named = [cid for cid in result.conflicting if cid in sketch.constraints or cid in sketch.dimensions]
-            words = describe_constraints(sketch, named) if named else "its constraints"
-            raise SketchError(f"The move cannot be made: {words} cannot be kept")
-        write_back(sketch, backend)
+    if slid:  # held short: the selection moves whole as far along the move as its constraints allow, or not at all (X15)
+        lo, hi = 0.0, 1.0
+        for _ in range(HELD_STEPS):
+            mid = (lo + hi) / 2
+            place(translation(sim.shift[0] * mid, sim.shift[1] * mid))
+            if fits(sketch, objects):
+                lo = mid
+            else:
+                hi = mid
+        place(translation(sim.shift[0] * lo, sim.shift[1] * lo))
+        if math.hypot(*sim.shift) * lo <= HELD_LEAST or settle(sketch, objects, drop=False, what="move").status != "ok":
+            for eid, entity in start.items():
+                sketch.entities[eid] = entity
+            what = describe_entities(sketch, objects, objects) if len(objects) == 1 else f"{len(objects)} objects"
+            held = "its constraints hold it where it is" if len(objects) == 1 else "their constraints hold them where they are"
+            raise SketchError(f"{what[0].upper()}{what[1:]} cannot move that way: {held}")
     after = centre_of(sketch, objects)
     return MoveResult(objects, {}, [], [], [], slid, (after[0] - before[0], after[1] - before[1]))
 

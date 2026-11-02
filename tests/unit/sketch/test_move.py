@@ -60,21 +60,38 @@ def test_translate_keeps_every_constraint_moves_the_selection_exactly_and_is_one
     assert next(e for e in editor.feature.params["entities"] if e["id"] == "L1")["start"] == [10.0, 10.0]
 
 
-def test_translate_held_by_a_joint_to_a_fixed_outside_line_slides_as_far_as_the_constraints_allow_and_drops_nothing():
-    editor, _session = make(square())
+def test_translate_held_by_a_joint_to_a_fixed_outside_line_moves_the_selection_whole_or_not_at_all():
+    """X15 (finding 7; KB 7.17 step 4): a move the constraints hold short moves the selection whole, as far as they
+    allow, or not at all, never stretching it. The square's corner is joined to a fixed line's end, so no part of the
+    move is allowed: refused, nothing changed. Before: the corner stayed and the rest slid, the square shrunk 7.5 by
+    2.5 mm ("Moved 4 objects as far as its constraints allow: 7.5 mm along X and 2.5 mm along Y")."""
+    editor, session = make(square())
     s = editor.sketch
     s.add_line((40.0, -10.0), (30.0, 10.0))  # L5, fixed, its end on the corner (30, 10)
     s.add_constraint("coincident", ["L5.end", "L1.end"], badge=False)
     s.add_constraint("fix", ["L5"])
     editor.commit("Test geometry")
-    constraints = types_of(s)
-    assert editor.move(IDS, mv.MoveSpec("translate", 15.0, 5.0)), editor.message
-    s = editor.sketch
-    assert types_of(s) == constraints  # nothing dropped: Translate honours the constraints (U40)
-    assert close(s.entities["L1"].end, (30.0, 10.0)) and s.entities["L5"].start == (40.0, -10.0)  # the joined corner stays on the fixed line
-    assert s.entities["L1"].start[0] > 10.0 + 1e-6  # the rest of the selection slid, as a drag's fallback does (KB A6)
-    assert editor.report.status == "ok"
-    assert editor.message == "Moved 4 objects as far as its constraints allow: 7.5 mm along X and 2.5 mm along Y; asked for 15 mm along X and 5 mm along Y", editor.message
+    before, pushed = editor.sketch.to_params(), len(session.pushed)
+    assert not editor.move(IDS, mv.MoveSpec("translate", 15.0, 5.0))
+    assert editor.message == "4 objects cannot move that way: their constraints hold them where they are", editor.message
+    assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+
+
+def test_a_line_held_by_a_dimension_moves_whole_where_it_may_and_not_at_all_where_it_may_not():
+    """X15 (finding 7): a line with no constraints of its own, its start held 40 mm above the origin by a vertical
+    distance. Moved 10 mm along Y it turned and grew from 20 to 22.36 mm, the message's figures its midpoint's; now
+    refused, nothing changed. Moved along X, which the dimension allows, it goes the whole way, its length kept."""
+    s = Sketch()
+    s.add_line((-45.0, 40.0), (-25.0, 40.0))  # L1
+    s.add_dimension("distance_y", ["origin", "L1.start"], 40.0)  # d1
+    editor, session = make(s)
+    before, pushed = editor.sketch.to_params(), len(session.pushed)
+    assert not editor.move(["L1"], mv.MoveSpec("translate", 0.0, 10.0))
+    assert editor.message == "This line cannot move that way: its constraints hold it where it is", editor.message
+    assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+    assert editor.move(["L1"], mv.MoveSpec("translate", 10.0, 0.0)), editor.message
+    assert editor.sketch.entities["L1"].start == (-35.0, 40.0) and editor.sketch.entities["L1"].end == (-15.0, 40.0)
+    assert editor.message == "Moved this line 10 mm along X and 0 mm along Y", editor.message
 
 
 def test_rotate_drops_exactly_the_links_that_forbid_it_names_them_and_keeps_the_constraints_and_dimensions_among_the_selection():
