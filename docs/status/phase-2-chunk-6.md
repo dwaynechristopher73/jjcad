@@ -681,3 +681,18 @@ Build session M7 (Opus 5.5) recorded decision 169 (the Insert behaviours as Conf
 | X9: a value box's caption lets a click through (S145) | `c5d138f` | quick: 756 passed in 382.32 s | 500 (41411663148), attempt 1, green, 1572 passed in 211.44 s, ui skipped |
 | X9: `tools/handson/p2c6.py`, the acceptance test resting on the origin | `1c171c5` | quick: 562 passed in 428.28 s; full: 2046 passed in 566.74 s; screen: 471 passed in 380.79 s | 501 (41412639465), attempt 1, green, 1575 passed in 297.9 s, ui skipped |
 | Hand-off | `d658e22` | full on its tree: 2046 passed in 562.82 s | 502 (41417292267), attempt 1, green, 2028 passed (headless 1575 in 376.79 s, ui 453 in 806.83 s), read by session M8 with `python tools/run_count.py 41417292267` |
+
+## Moved at build session M9's hand-off (2026-11-02): the hand-off of session M8
+
+## Chunk 6 build session M8 hand-off (2026-11-02)
+
+Build session M8 (Opus 5.5) recorded decisions 170 to 172, added X11 and promoted p2c6's eight approved views, built X11 (an arc of negative sweep bounds the profile it draws: the tangent-arc tools keep an arc turning right with a negative sweep, which the region split and the snaps read as its complement; `Arc.span` reads it as drawn; three tests seen failing; p2c6's three notch views retaken by real input) and X10 (chunk 6's close-out, its record under Phase 2 above: every chunk's hands-on script by real input, the 57 NEEDS-HUMAN rows listed, the KB's UPDATE.md pass, Dwayne's checklist). One reviewer round (X11: PASS, five notes answered, S149); X10 docs only. S147 to S151; the modify tools' misreading of the same arcs is a finding and a known issue (S148). No method change, no red run. No next build prompt: `tools/make_prompt.py` has no todo item to take, and the next session is the phase-close explore pass from the planner chat's prompt (decision 171). Session M7's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md).
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Decisions 170 to 172, X11 added, p2c6's eight views promoted | `a81dde4` | quick (docs and the goldens' manifest): 100 passed in 35.81 s | 503 (41423330493), attempt 1, green, 1575 passed in 392.84 s, ui skipped |
+| X11: an arc of negative sweep bounds the profile it draws | `e315a6d` | quick: 1572 passed in 508.93 s; full: 2055 passed in 564.46 s; screen: 473 passed in 380.18 s | 504 (41426292277), attempt 1, green, 1582 passed in 347.24 s, ui skipped |
+| X11 passed: S147 to S149, the modify tools' finding | `3294edf` | quick (docs only): 13 passed in 8.51 s | 505 (41429391727), attempt 1, green, 1582 passed in 243.6 s, ui skipped |
+| X10: the KB pass, the NEEDS-HUMAN list, the checklist, S150, S151 | `75be0e4` | quick (docs only): 13 passed in 8.41 s | 506 (41434389625), attempt 1, green, 1582 passed in 349.13 s, ui skipped |
+| X10: STATUS.md's close-out record | `00c69c9` | quick (docs only): 13 passed in 8.37 s; full: 2055 passed in 566.94 s | 507 (41434495157), attempt 1, green, 1582 passed in 341.43 s, ui skipped |
+| Hand-off | `ff9c4e2` | full on its tree: 2055 passed in 565.66 s (`.gate/records/f321b791277d...json`); session M9's setup quick: 13 passed in 8.42 s | 508 (41437686379), attempt 1, green, 2037 passed (ui 455 in 1143.66 s, headless 1582 in 384.51 s), read by session M9 with `python tools/run_count.py 41437686379` |
