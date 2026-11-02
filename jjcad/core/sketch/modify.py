@@ -500,11 +500,13 @@ def break_points(sketch: Sketch, cache: g2.CrossingCache, entity_id: str) -> lis
 # The rounding arc's geometry is ``geometry2d.fillet`` (spike H's method). What the corner becomes, the way spike H
 # measured it clean (nothing redundant, nothing moves on the solve):
 #
-# - each picked curve is cut back to its touch point on the side away from its pick: a line, an arc or an
+# - each picked curve is cut back to its touch point on the corner's side, the side the arc heads for as it leaves
+#   the touch point, wherever the curve was clicked (X13): a line, an arc or an
 #   elliptical arc keeps its ID and has that end moved, so a dimension on the line survives and the shortened line
 #   obeys it (decision 4 of 2026-10-24, Jeff Strater of Autodesk: "If you dimension to the line itself, instead, the
 #   dimension should survive") and a dimension to the moved end stays attached to it (departure 44); a line whose
-#   touch point lies beyond its end is lengthened to it; a spline or a B-spline is split at the touch point and the
+#   touch point lies beyond that end is lengthened to it, unless the other curve is a line too (two lines that do not
+#   meet are refused, decision 177); a spline or a B-spline is split at the touch point and the
 #   far piece removed; a circle or an ellipse stays whole and the arc's end is held on it;
 # - the coincidents the corner had at the moved ends go (they would pull the ends back together);
 # - the arc (counter-clockwise, the short way between the touch points), a coincident at each joint (point to
@@ -580,25 +582,51 @@ def _fillet_curves(sketch: Sketch, id1: str, id2: str) -> tuple[Entity, Entity]:
     return sketch.entities[id1], sketch.entities[id2]
 
 
-def _cut_role(entity: Entity, touch: tuple[float, float], pick: tuple[float, float], fits: bool, other: Entity) -> str:
-    """Which end of ``entity`` goes to the touch point: the one on the touch point's side of the pick, which must be
-    the end nearer the other curve (the corner's; a fillet found beyond the far end rounds no corner). "" for a
-    closed curve, which stays whole, and "split" for a spline. Raises when the fillet does not fit on the curve."""
+def _leaving(found: g2.Fillet, first: bool) -> tuple[float, float]:
+    """The way the fillet arc leaves its touch point on the first (or second) curve for the other: into the corner it
+    cuts off (the arc runs counter-clockwise from ``touch1`` to ``touch2`` unless ``_arc_through`` swaps them)."""
+    _start, _end, swapped = _arc_through(found.center, found.touch1, found.touch2)
+    touch = found.touch1 if first else found.touch2
+    ccw = (found.center[1] - touch[1], touch[0] - found.center[0])
+    return ccw if swapped != first else (-ccw[0], -ccw[1])
+
+
+def _cut_role(entity: Entity, touch: tuple[float, float], leaving: tuple[float, float], fits: bool, other: Entity, name: str) -> str:
+    """Which end of ``entity`` goes to the touch point: the one the arc heads for as it leaves the touch point
+    (``leaving``), the corner's, wherever the curve was clicked (X13). "" for a closed curve, which stays whole, and
+    "split" for a spline. Raises when the fillet does not fit on the curve: past the end it keeps (a fillet beyond
+    the far end rounds no corner), on an arc either way, or short of a line's moved end when the other curve is a line
+    too (two lines that do not meet are never lengthened, decision 177); a line short of any other curve is lengthened
+    to its touch point (spike H)."""
     noun = g2._noun(entity)
     if g2.periodic(entity) is not None:
         return ""
-    if not fits and not isinstance(entity, Line):  # a line may be lengthened to its touch point (spike H)
+    if not fits and not isinstance(entity, Line):
         raise SketchError(f"The fillet does not fit on the {noun}; try a smaller radius")
     if isinstance(entity, (Spline, BSpline)):
         return "split"
     if not isinstance(entity, (Line, Arc, EllipseArc)):
         raise SketchError(f"A {noun} cannot be filleted")
-    role = "end" if g2.parameter_on(entity, touch) > g2.parameter_on(entity, pick) else "start"
-    ends = entity.points()
-    far = "start" if role == "end" else "end"
-    if _gap(other, ends[role]) > _gap(other, ends[far]) + g2.END_TOLERANCE:
+    u = g2.parameter_on(entity, touch)
+    ahead, behind = g2.point_at(entity, u + 1e-6), g2.point_at(entity, u - 1e-6)
+    role = "end" if (ahead[0] - behind[0]) * leaving[0] + (ahead[1] - behind[1]) * leaving[1] > 0 else "start"
+    if fits:
+        return role
+    if ("end" if u > 1.0 else "start") != role:
         raise SketchError(f"The fillet does not fit on the {noun}: it would reach past its far end")
+    if isinstance(other, Line):
+        raise SketchError(f"The lines do not meet: the fillet would touch {name} beyond its near end, and Fillet does not lengthen a line")
     return role
+
+
+def _cut_roles(sketch: Sketch, found: g2.Fillet, e1: Entity, e2: Entity) -> tuple[str, str]:
+    """Both curves' ``_cut_role``, each named as the message names it (in pick order, as "the second line")."""
+    from jjcad.core.sketch.describe import describe_entities
+
+    picked = [e1.id, e2.id]
+    role1 = _cut_role(e1, found.touch1, _leaving(found, True), found.fits1, e2, describe_entities(sketch, [e1.id], picked))
+    role2 = _cut_role(e2, found.touch2, _leaving(found, False), found.fits2, e1, describe_entities(sketch, [e2.id], picked))
+    return role1, role2
 
 
 def _arc_through(center: tuple[float, float], t1, t2) -> tuple[float, float, bool]:
@@ -617,8 +645,7 @@ def plan_fillet(sketch: Sketch, id1: str, pick1: tuple[float, float], id2: str, 
     try:
         e1, e2 = _fillet_curves(sketch, id1, id2)
         found = g2.fillet(e1, pick1, e2, pick2, radius)
-        _cut_role(e1, found.touch1, pick1, found.fits1, e2)
-        _cut_role(e2, found.touch2, pick2, found.fits2, e1)
+        _cut_roles(sketch, found, e1, e2)
     except SketchError as exc:
         return FilletPlan(None, radius, str(exc))
     start, end, _swapped = _arc_through(found.center, found.touch1, found.touch2)
@@ -715,8 +742,7 @@ def fillet_entities(sketch: Sketch, id1: str, pick1: tuple[float, float], id2: s
     sits ``text_gap`` millimetres beyond the arc's middle, outside the fillet."""
     e1, e2 = _fillet_curves(sketch, id1, id2)
     found = g2.fillet(e1, pick1, e2, pick2, radius)  # refuses parallel lines, a line through a full circle, no fit
-    role1 = _cut_role(e1, found.touch1, pick1, found.fits1, e2)
-    role2 = _cut_role(e2, found.touch2, pick2, found.fits2, e1)
+    role1, role2 = _cut_roles(sketch, found, e1, e2)
     joint1, removed1 = _cut_back(sketch, e1, found.touch1, pick1, role1)
     joint2, removed2 = _cut_back(sketch, e2, found.touch2, pick2, role2)
     removed = removed1 + removed2

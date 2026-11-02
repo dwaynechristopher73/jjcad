@@ -124,6 +124,82 @@ def test_parallel_lines_a_corner_point_and_a_line_through_a_full_circle_are_refu
     assert editor.sketch.to_params() == before and session.pushed == []
 
 
+def arc_meeting_a_line(turn: str) -> Sketch:
+    """The explore pass's finding 1 (decision 175, X13): A1 (centre (10.1, -5), R 14.86) from its top round to the
+    vertical line L1 at x = 20.04, which it crosses at y 6.04 and ends on at y -16.05: turning right (clockwise from 90
+    degrees, as the tangent-arc tools keep it) or left (its counter-clockwise twin); L1 runs from y 14.9 down to -20."""
+    s = Sketch()
+    low = -math.acos((20.04 - 10.1) / 14.86)
+    s.add_arc((10.1, -5.0), 14.86, math.pi / 2, low) if turn == "right" else s.add_arc((10.1, -5.0), 14.86, low, math.pi / 2)
+    s.add_line((20.04, 14.9), (20.04, -20.0))
+    return s
+
+
+@pytest.mark.parametrize("turn", ["right", "left"])
+def test_a_radius_too_large_for_the_picked_corner_is_refused_and_never_built_on_a_neighbouring_wedge(turn):
+    """Finding 1: the picks (A1 at -40 degrees, L1 at y -12) choose the thin wedge inside A1's circle and right of L1,
+    where no R3 arc fits (its centre would lie 11.86 from A1's centre and 3 right of L1, 12.94 away). It was built
+    outside the circle below the corner, L1 kept past the corner: a cusp, on either arc direction. Refused with the
+    pair kept (decision 77(a)); R0.5, which fits, is made in the wedge, tangent inside the arc."""
+    s = arc_meeting_a_line(turn)
+    picks = ("A1", (10.1 + 14.86 * math.cos(math.radians(-40)), -5.0 + 14.86 * math.sin(math.radians(-40)))), ("L1", (20.04, -12.0))
+    editor, session = make(s)
+    before = editor.sketch.to_params()
+    assert not editor.fillet(*picks, 3.0)
+    assert editor.message == "No fillet of radius 3 mm fits between these curves"
+    assert editor.sketch.to_params() == before and session.pushed == []
+    assert editor.fillet(*picks, 0.5), editor.message
+    sk = editor.sketch
+    arc = next(e for e in sk.entities.values() if e.id != "A1" and e.type == "arc")
+    assert math.dist(arc.center, sk.entities["A1"].center) == pytest.approx(14.86 - 0.5, abs=1e-9)  # inside the circle
+    assert arc.center[0] == pytest.approx(20.04 + 0.5, abs=1e-9) and arc.center[1] < -14.0  # right of L1, at the lower corner
+    assert sk.entities["L1"].start == (20.04, 14.9) and sk.entities["L1"].end[1] == pytest.approx(arc.center[1], abs=1e-9)  # cut back to the arc
+    assert editor.report.status == "ok" and editor.report.redundant == []
+
+
+@pytest.mark.parametrize("towards", [False, True], ids=["drawn-from-the-corner", "drawn-towards-the-corner"])
+def test_the_corner_ends_are_cut_back_wherever_the_curves_were_clicked(towards):
+    """Found while building X13: the end that moved was the one on the touch point's side of the click, judged by its
+    gap to the other curve, so an R20 fillet on an L of two 40 mm lines clicked 5 mm from the corner was refused as
+    reaching "past its far end", and an R5 one clicked on its own touch point too when the line was drawn towards the
+    corner. The corner end is the one the arc heads for as it leaves the touch point, wherever the click was."""
+    for radius, picks in ((20.0, ((5.0, 0.0), (0.0, 5.0))), (5.0, ((5.0, 0.0), (0.0, 30.0)))):
+        s = Sketch()
+        s.add_line((40.0, 0.0), (0.0, 0.0)) if towards else s.add_line((0.0, 0.0), (40.0, 0.0))
+        s.add_line((0.0, 0.0), (0.0, 40.0))
+        editor, _session = make(s)
+        assert editor.fillet(("L1", picks[0]), ("L2", picks[1]), radius), editor.message
+        l1, l2 = editor.sketch.entities["L1"], editor.sketch.entities["L2"]
+        assert [v for p in sorted([l1.start, l1.end]) for v in p] == pytest.approx([radius, 0.0, 40.0, 0.0], abs=1e-9)
+        assert [v for p in sorted([l2.start, l2.end]) for v in p] == pytest.approx([0.0, radius, 0.0, 40.0], abs=1e-9)
+
+
+def test_two_lines_that_do_not_meet_are_refused_naming_the_near_end_and_never_lengthened():
+    """Decision 177 (finding 10): Fillet refuses two lines that do not meet rather than lengthening them, and the
+    refusal names the end it means. Finding 10's lines (the vertical one picked at y -35, the other, from x 23.156,
+    picked at x 27.8) were refused as reaching "past its far end" though the touch point lay 64 mm before the second
+    line's near end; an L whose lines stop 2 and 3 mm short of the corner was lengthened at R1. At R4 the L's touch
+    points lie on both lines, so nothing is lengthened and the fillet is made."""
+    s = Sketch()
+    s.add_line((-46.16, 26.65), (-46.16, -44.76))
+    s.add_line((23.156, -30.0), (73.956, -30.0))
+    editor, session = make(s)
+    before = editor.sketch.to_params()
+    assert not editor.fillet(("L1", (-46.16, -35.0)), ("L2", (27.8, -30.0)), 5.0)
+    assert editor.message == "The lines do not meet: the fillet would touch the second line beyond its near end, and Fillet does not lengthen a line"
+    assert editor.sketch.to_params() == before and session.pushed == []
+    s = Sketch()
+    s.add_line((2.0, 0.0), (10.0, 0.0))
+    s.add_line((0.0, 3.0), (0.0, 10.0))
+    editor, session = make(s)
+    before = editor.sketch.to_params()
+    assert not editor.fillet(("L1", (6.0, 0.0)), ("L2", (0.0, 6.0)), 1.0)
+    assert editor.message == "The lines do not meet: the fillet would touch the first line beyond its near end, and Fillet does not lengthen a line"
+    assert editor.sketch.to_params() == before and session.pushed == []
+    assert editor.fillet(("L1", (6.0, 0.0)), ("L2", (0.0, 6.0)), 4.0), editor.message
+    assert editor.sketch.entities["L1"].start == pytest.approx((4.0, 0.0), abs=1e-9) and editor.sketch.entities["L2"].start == pytest.approx((0.0, 4.0), abs=1e-9)
+
+
 def test_a_dimension_on_a_filleted_line_survives_is_obeyed_and_named_and_one_to_a_moved_end_stays_attached():
     """Decision 4 of 2026-10-24 (Jeff Strater: "If you dimension to the line itself, instead, the dimension should
     survive"); departure 44 (a dimension to the moved endpoint stays attached; Fusion loses it)."""

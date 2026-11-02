@@ -389,3 +389,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-02 08:54 gate quick: passed, 1589 passed in 506.54 s, 8.6 min (run 20261102-085435797213-6632)
 - 2026-11-02 09:04 gate full: passed, 2077 passed in 567.84 s, 10.0 min (run 20261102-090456978714-28004)
 - 2026-11-02 09:05 pass X12: a08d550, 91efa81; full 2077 passed in 567.84 s at 91efa81; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (Extend and Fillet tested at one end of an arc turning right only) fixed in 91efa81, each new case seen failing against its reverted line; 6 notes, each answered (S155)
+- 2026-11-02 09:05 gate quick: passed, 13 passed in 9.41 s, 0.2 min (run 20261102-090558109479-21424)
+- 2026-11-02 09:24 gate full: passed, 2077 passed in 566.09 s, 10.0 min (run 20261102-092455457938-22252)
+- 2026-11-02 16:02 gate quick: passed, 13 passed in 8.92 s, 0.3 min (run 20261102-160241991401-33052)
+- 2026-11-02 16:04 gate quick: passed, 13 passed in 9.08 s, 0.2 min (run 20261102-160456256592-14964)
+- 2026-11-02 16:05 start X13: started in session M10

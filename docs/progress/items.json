@@ -1019,10 +1019,13 @@
    "chunk": "phase-2-chunk-6",
    "title": "Fillet",
    "spec": "docs/specs/phase-2-chunk-6.md#x13",
-   "status": "todo",
-   "sessions": [],
+   "status": "in-progress",
+   "sessions": [
+    "M10"
+   ],
    "blocked_by": null,
-   "commits": []
+   "commits": [],
+   "started": "2026-11-02"
   },
   {
    "id": "X14",

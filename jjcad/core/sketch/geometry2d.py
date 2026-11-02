@@ -24,8 +24,10 @@ The methods are spike G's (``tools/spikes/sketch_trim.py``) and spike H's
   points inside the piece at their parameters, the cut points its new ends,
   never interpolated again, which moved it 0.126 mm), a B-spline;
 - the fillet: the centre where the two curves offset by the radius cross
-  (``Geom2d_OffsetCurve``, the curves as extended), the candidate whose feet
-  lie nearest the picks, then Newton steps on the two distances (touch
+  (``Geom2d_OffsetCurve``, the curves as extended), of the candidates in the
+  picked wedge (on the side of each curve where the other's picked part
+  lies, X13) the one whose feet lie nearest the picks, then Newton steps on
+  the two distances (touch
   points within 2.0e-12 mm of both curves, spike H); two parallel lines and a
   line through a full circle are refused before anything changes.
 
@@ -488,7 +490,8 @@ def _extended_curve(entity: Entity) -> Any:
     return _Carrier(entity).geom()
 
 
-def _foot(curve, xy):
+def _project(curve, xy):
+    """The point of a curve nearest ``xy``: (the point, its distance, its parameter), or None."""
     from OCP.Geom2dAPI import Geom2dAPI_ProjectPointOnCurve
     from OCP.gp import gp_Pnt2d
 
@@ -496,7 +499,25 @@ def _foot(curve, xy):
     if not projector.NbPoints():
         return None
     p = projector.NearestPoint()
-    return (p.X(), p.Y()), projector.LowerDistance()
+    return (p.X(), p.Y()), projector.LowerDistance(), projector.LowerDistanceParameter()
+
+
+def _foot(curve, xy):
+    found = _project(curve, xy)
+    return None if found is None else found[:2]
+
+
+def _side(curve, xy) -> int:
+    """Which side of a curve as extended ``xy`` lies on: 1 left of its parameter's way, -1 right, 0 on it."""
+    found = _project(curve, xy)
+    if found is None or found[1] <= END_TOLERANCE:
+        return 0
+    (px, py), _gap, u = found
+    first, last = curve.FirstParameter(), curve.LastParameter()
+    h = 1e-6 * (last - first)
+    ahead, behind = curve.Value(min(u + h, last)), curve.Value(max(u - h, first))
+    cross = (ahead.X() - behind.X()) * (xy[1] - py) - (ahead.Y() - behind.Y()) * (xy[0] - px)
+    return 0 if cross == 0 else (1 if cross > 0 else -1)
 
 
 def fillet(e1: Entity, pick1: tuple[float, float], e2: Entity, pick2: tuple[float, float], radius: float) -> Fillet:
@@ -527,10 +548,17 @@ def fillet(e1: Entity, pick1: tuple[float, float], e2: Entity, pick2: tuple[floa
                 for k in range(1, found.NbPoints() + 1):
                     v = found.Point(k).Value()
                     candidates.append((v.X(), v.Y()))
+    # the picks choose the corner: the arc lies on the side of each curve where the other's picked part is, never in a
+    # neighbouring wedge (finding 1, X13); a picked part on the other curve itself chooses no side
+    q1, q2 = _foot(c1, pick1), _foot(c2, pick2)
+    side1 = _side(c1, q2[0]) if q2 is not None else 0
+    side2 = _side(c2, q1[0]) if q1 is not None else 0
     best, score = None, math.inf
     for c in candidates:
         f1, f2 = _foot(c1, c), _foot(c2, c)
         if f1 is None or f2 is None:
+            continue
+        if (side1 and _side(c1, c) != side1) or (side2 and _side(c2, c) != side2):
             continue
         sc = math.dist(f1[0], pick1) + math.dist(f2[0], pick2)
         if sc < score:
