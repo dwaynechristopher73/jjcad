@@ -463,10 +463,11 @@ class SketchEditor:
             self._crossings = CrossingCache(self.sketch)
         return self._crossings
 
-    def _removed_words(self, before: Sketch, removed: Sequence[str]) -> str:
-        """The dimensions, offset links and patterns an edit removed, in words (departure 41), from the sketch before it."""
-        named = [i for i in removed if i in before.dimensions or (i in before.constraints and before.constraints[i].type in ("offset", "pattern"))]
-        return describe_constraints(before, named, (), self._length) if named else ""
+    def _removed_words(self, before: Sketch, removed: Sequence[str], every: bool = False, picked: Sequence[str] = ()) -> str:
+        """The dimensions, offset links and patterns an edit removed, in words (departure 41), from the sketch before it;
+        with ``every``, each constraint it removed (Break's split: a Symmetry too, X14), named as the picks are."""
+        named = [i for i in dict.fromkeys(removed) if i in before.dimensions or (i in before.constraints and (every or before.constraints[i].type in ("offset", "pattern")))]
+        return describe_constraints(before, named, picked, self._length) if named else ""
 
     def _modify(self, label: str, change: Callable[[Sketch], str]) -> bool:
         """Run one modify operation on the working copy and commit it (one undo step); ``change`` returns the
@@ -541,9 +542,9 @@ class SketchEditor:
         return self._modify("Extend", change)
 
     def break_at(self, entity_ids: Sequence[str]) -> bool:
-        """Break (reference 6.4): each curve is split where other curves cross it as drawn (decision 7); a curve
-        crossing nothing is refused (U20). One commit for the set. The message names the dimensions, offset links and
-        patterns the split removed, as Trim's does (departure 41, decision 77(e))."""
+        """Break (reference 6.4): each curve is split where other curves cross it as drawn (decision 7), never where one
+        only touches it (X14); a curve crossing nothing is refused (U20). One commit for the set. The message names
+        every constraint and dimension the split removed (departure 41, decision 77(e); a Symmetry too, X14)."""
         from jjcad.core.sketch import modify
         from jjcad.core.sketch.geometry2d import CrossingCache
 
@@ -561,7 +562,7 @@ class SketchEditor:
                 result = sketch.split_entity(eid, points[eid])
                 pieces += len(result.pieces)
                 removed += result.removed
-            gone = self._removed_words(before, removed)
+            gone = self._removed_words(before, removed, every=True, picked=list(entity_ids))
             text = f"Broke {what} into {pieces} pieces"
             return f"{text}; removed {gone}" if gone else text
 

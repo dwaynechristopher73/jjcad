@@ -394,3 +394,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-02 16:02 gate quick: passed, 13 passed in 8.92 s, 0.3 min (run 20261102-160241991401-33052)
 - 2026-11-02 16:04 gate quick: passed, 13 passed in 9.08 s, 0.2 min (run 20261102-160456256592-14964)
 - 2026-11-02 16:05 start X13: started in session M10
+- 2026-11-02 16:25 gate quick: failed, 1594 passed in 506.34 s, a check failed, 8.6 min (run 20261102-162530331976-11824)
+- 2026-11-02 16:35 gate quick: passed, 1594 passed in 503.89 s, 8.6 min (run 20261102-163522257758-15856)
+- 2026-11-02 16:45 gate full: passed, 2082 passed in 566.82 s, 10.0 min (run 20261102-164545646211-14484)
+- 2026-11-02 16:59 gate quick: passed, 1599 passed in 505.66 s, 8.6 min (run 20261102-165952270041-13360)
+- 2026-11-02 17:10 gate quick: passed, 1598 passed in 503.26 s, 8.6 min (run 20261102-171001265193-34800)
+- 2026-11-02 17:20 gate full: passed, 2086 passed in 564.49 s, 9.9 min (run 20261102-172012235562-14936)
+- 2026-11-02 17:20 pass X13: cf7ad54, 6d165d7; full 2086 passed in 564.49 s at 6d165d7; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (a split spline kept the piece nearest the click: its corner stub) fixed in 6d165d7, seen failing first on cf7ad54; 6 notes, 3 taken (A1's kept span asserted, names made lazily, KB A20 at the hand-off), 3 answered (S159)
+- 2026-11-02 17:20 start X14: started in session M10

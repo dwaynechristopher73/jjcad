@@ -1019,6 +1019,34 @@
    "chunk": "phase-2-chunk-6",
    "title": "Fillet",
    "spec": "docs/specs/phase-2-chunk-6.md#x13",
+   "status": "passed",
+   "sessions": [
+    "M10"
+   ],
+   "blocked_by": null,
+   "commits": [
+    "cf7ad54",
+    "6d165d7"
+   ],
+   "started": "2026-11-02",
+   "gate": {
+    "tree": "704b358db0cc54ad079585e55d01e5685554565e",
+    "full": {
+     "count": 2086,
+     "seconds": 564.49,
+     "head": "6d165d7",
+     "date": "2026-11-02T17:20:12"
+    }
+   },
+   "reviewer": "VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (a split spline kept the piece nearest the click: its corner stub) fixed in 6d165d7, seen failing first on cf7ad54; 6 notes, 3 taken (A1's kept span asserted, names made lazily, KB A20 at the hand-off), 3 answered (S159)",
+   "explore": "the phase-close explore pass E1 found it (decision 175); no further pass for a headless fix",
+   "passed": "2026-11-02"
+  },
+  {
+   "id": "X14",
+   "chunk": "phase-2-chunk-6",
+   "title": "Break",
+   "spec": "docs/specs/phase-2-chunk-6.md#x14",
    "status": "in-progress",
    "sessions": [
     "M10"
@@ -1026,16 +1054,6 @@
    "blocked_by": null,
    "commits": [],
    "started": "2026-11-02"
-  },
-  {
-   "id": "X14",
-   "chunk": "phase-2-chunk-6",
-   "title": "Break",
-   "spec": "docs/specs/phase-2-chunk-6.md#x14",
-   "status": "todo",
-   "sessions": [],
-   "blocked_by": null,
-   "commits": []
   },
   {
    "id": "X15",

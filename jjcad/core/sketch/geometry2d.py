@@ -64,6 +64,7 @@ class Crossing(NamedTuple):
     point: tuple[float, float]
     other: str  # the other curve's entity ID
     on_other: bool  # the crossing lies on the other curve as drawn, not only on its extension
+    touch: bool = False  # the curves only touch here, within END_TOLERANCE of each other either side: no crossing (X14)
 
 
 class Fillet(NamedTuple):
@@ -229,7 +230,10 @@ class _Carrier:
         return self._geom
 
 
-def _line_line(a, b) -> list[tuple[float, float]]:
+Contact = tuple[tuple[float, float], bool]  # a point where two curves meet, and whether they only touch there (X14)
+
+
+def _line_line(a, b) -> list[Contact]:
     (x1, y1), (x2, y2) = a
     (x3, y3), (x4, y4) = b
     den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
@@ -237,10 +241,10 @@ def _line_line(a, b) -> list[tuple[float, float]]:
     if abs(den) <= PARALLEL_SIN * scale:
         return []
     t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den
-    return [(x1 + t * (x2 - x1), y1 + t * (y2 - y1))]
+    return [((x1 + t * (x2 - x1), y1 + t * (y2 - y1)), False)]
 
 
-def _line_circle(a, c, r) -> list[tuple[float, float]]:
+def _line_circle(a, c, r) -> list[Contact]:
     """A touching line (distance from the centre within END_TOLERANCE of the radius) meets the circle once, at the foot."""
     (x1, y1), (x2, y2) = a
     dx, dy = x2 - x1, y2 - y1
@@ -251,38 +255,58 @@ def _line_circle(a, c, r) -> list[tuple[float, float]]:
     if d > r + END_TOLERANCE:
         return []
     if d >= r - END_TOLERANCE:
-        return [(fx, fy)]
+        return [((fx, fy), True)]
     h = math.sqrt(r * r - d * d) / math.sqrt(qa)
-    return [(fx - h * dx, fy - h * dy), (fx + h * dx, fy + h * dy)]
+    return [((fx - h * dx, fy - h * dy), False), ((fx + h * dx, fy + h * dy), False)]
 
 
-def _circle_circle(c0, r0, c1, r1) -> list[tuple[float, float]]:
+def _circle_circle(c0, r0, c1, r1) -> list[Contact]:
+    """Touching circles (their centres' distance within END_TOLERANCE of the radii's sum or difference, as a touching
+    line's gap is judged) meet once, on the line of centres: judged by the chord, 4e-7 mm of overlap made two crossings
+    0.0057 mm either side of the touch (X14)."""
     d = math.dist(c0, c1)
     if d < 1e-12 or d > r0 + r1 + END_TOLERANCE or d < abs(r0 - r1) - END_TOLERANCE:
         return []
     k = (r0 * r0 - r1 * r1 + d * d) / (2 * d)
     h2 = r0 * r0 - k * k
     mx, my = c0[0] + k * (c1[0] - c0[0]) / d, c0[1] + k * (c1[1] - c0[1]) / d
-    if h2 <= (END_TOLERANCE * r0 / max(d, 1e-12)) ** 2 or h2 <= 0.0:  # touching
-        return [(mx, my)]
+    if d >= r0 + r1 - END_TOLERANCE or d <= abs(r0 - r1) + END_TOLERANCE or h2 <= 0.0:  # touching
+        return [((mx, my), True)]
     h = math.sqrt(h2)
-    return [(mx + h * (c1[1] - c0[1]) / d, my - h * (c1[0] - c0[0]) / d), (mx - h * (c1[1] - c0[1]) / d, my + h * (c1[0] - c0[0]) / d)]
+    return [((mx + h * (c1[1] - c0[1]) / d, my - h * (c1[0] - c0[0]) / d), False), ((mx - h * (c1[1] - c0[1]) / d, my + h * (c1[0] - c0[0]) / d), False)]
 
 
-def _occt(ga, gb) -> list[tuple[float, float]]:
+def _occt(ga, gb) -> list[Contact]:
+    """OCCT's crossings, each with its touch: a tangent transition, or two neighbouring crossings between which the
+    curves stay within END_TOLERANCE of each other (a touch 4e-7 mm deep reads as two crossings 0.011 mm apart)."""
     from OCP.Geom2dAdaptor import Geom2dAdaptor_Curve
     from OCP.Geom2dInt import Geom2dInt_GInter
 
     found = Geom2dInt_GInter(Geom2dAdaptor_Curve(ga), Geom2dAdaptor_Curve(gb), INTERSECTION_TOLERANCE, INTERSECTION_TOLERANCE)
-    out = []
+    points: list[tuple[float, tuple[float, float], bool]] = []
     if found.IsDone():
         for k in range(1, found.NbPoints() + 1):
-            v = found.Point(k).Value()
-            out.append((v.X(), v.Y()))
+            p = found.Point(k)
+            v = p.Value()
+            points.append((p.ParamOnFirst(), (v.X(), v.Y()), p.TransitionOfFirst().TransitionType().name == "IntRes2d_Touch"))
+    points.sort()
+    out: list[Contact] = []
+    k = 0
+    while k < len(points):
+        u, xy, touch = points[k]
+        if k + 1 < len(points) and not touch and not points[k + 1][2]:
+            middle = ga.Value((u + points[k + 1][0]) / 2)
+            near = _project(gb, (middle.X(), middle.Y()))
+            if near is not None and near[1] <= END_TOLERANCE:
+                out.append(((middle.X(), middle.Y()), True))
+                k += 2
+                continue
+        out.append((xy, touch))
+        k += 1
     return out
 
 
-def _carrier_crossings(a: _Carrier, b: _Carrier) -> list[tuple[float, float]]:
+def _carrier_contacts(a: _Carrier, b: _Carrier) -> list[Contact]:
     if a.kind == "line" and b.kind == "line":
         return _line_line(a.data, b.data)
     if a.kind == "line" and b.kind == "circle":
@@ -292,6 +316,10 @@ def _carrier_crossings(a: _Carrier, b: _Carrier) -> list[tuple[float, float]]:
     if a.kind == "circle" and b.kind == "circle":
         return _circle_circle(a.data[0], a.data[1], b.data[0], b.data[1])
     return _occt(a.geom(), b.geom())
+
+
+def _carrier_crossings(a: _Carrier, b: _Carrier) -> list[tuple[float, float]]:
+    return [xy for xy, _touch in _carrier_contacts(a, b)]
 
 
 def on_drawn(entity: Entity, u: float) -> bool:
@@ -330,9 +358,9 @@ def crossings(sketch: Sketch, entity_id: str, carriers: dict[str, _Carrier] | No
         if other_id == entity_id or not is_trimmable(other):
             continue
         theirs = carriers.get(other_id) or carriers.setdefault(other_id, _Carrier(other))
-        for xy in _carrier_crossings(own, theirs):
+        for xy, touch in _carrier_contacts(own, theirs):
             u = _snap_to_ends(entity, parameter_on(entity, xy))
-            out.append(Crossing(u, xy, other_id, on_drawn(other, parameter_on(other, xy))))
+            out.append(Crossing(u, xy, other_id, on_drawn(other, parameter_on(other, xy)), touch))
     out.sort()
     return out
 

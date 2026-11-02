@@ -130,6 +130,56 @@ def test_break_names_the_pattern_and_the_dimension_the_split_removed_as_trim_doe
     assert not editor.sketch.dimensions and len(session.pushed) == 1
 
 
+@pytest.mark.parametrize("gap", [0.0, -4e-7], ids=["touching", "touching-4e-7-deep"])
+@pytest.mark.parametrize("turn", ["left", "right"])
+def test_break_does_not_cut_where_another_curve_only_touches(turn, gap):
+    """X14 (decision 175, finding 2's outcome): curves that only touch, tangent within the crossings' tolerance
+    (END_TOLERANCE, 1e-6 mm), are not cut there, on an arc either way round. The top half of a circle (A1) is touched
+    at its top by a line (L1) and from above by an arc (A2), each crossed by the line L2 at x = 5. Breaking A1, L1 or
+    A2 cuts only at L2. Before: each was cut at the touch too, and 4e-7 mm deep the two circles gave two cuts 0.0057 mm
+    either side of it (the circle-circle touch was judged by its chord, not its gap)."""
+    from math import radians
+
+    s = Sketch()
+    a0, a1 = (0.0, 180.0) if turn == "left" else (180.0, 0.0)
+    s.add_arc((0.0, 0.0), 10.0, radians(a0), radians(a1))  # A1, the top half of its circle, touched at (0, 10)
+    s.add_line((-8.0, 10.0 + gap), (8.0, 10.0 + gap))  # L1, tangent at its top
+    b0, b1 = (200.0, 340.0) if turn == "left" else (340.0, 200.0)
+    s.add_arc((0.0, 20.0 + gap), 10.0, radians(b0), radians(b1))  # A2, touching it from above
+    s.add_line((5.0, 0.0), (5.0, 20.0))  # L2, across all three
+    for curve in ("A1", "L1", "A2"):
+        editor, _session = make(s)
+        assert editor.break_at([curve]), editor.message
+        assert editor.message == f"Broke this {'arc' if curve != 'L1' else 'line'} into 2 pieces", editor.message
+        ends = [p for e in editor.sketch.entities.values() if e.id == curve or e.id.startswith(curve[0]) and e.id not in s.entities for p in (e.start, e.end)]
+        assert all(abs(p[0]) > 1e-3 for p in ends), f"{curve} was cut at the touch: {ends}"
+    ellipse = Sketch()
+    ellipse.add_ellipse((0.0, 0.0), 20.0, 10.0, 0.0)  # E1, touched at its top by L1 (OCCT's crossings)
+    ellipse.add_line((-8.0, 10.0 + gap), (8.0, 10.0 + gap))
+    ellipse.add_line((5.0, -20.0), (5.0, 20.0))  # L2, across both
+    editor, _session = make(ellipse)
+    assert editor.break_at(["L1"]), editor.message
+    assert editor.message == "Broke this line into 2 pieces", editor.message
+    editor, _session = make(ellipse)
+    assert editor.break_at(["E1"]), editor.message
+    assert editor.message == "Broke this ellipse into 2 pieces", editor.message
+
+
+def test_break_names_every_constraint_the_split_removes_a_symmetric_included():
+    """X14 (finding 3; decision 77(e), departure 41): the split rule removes a Symmetry on the whole curve, as it does
+    a pattern or an offset link, and the message names it with them. Before: "Broke this line into 2 pieces"."""
+    s = Sketch()
+    s.add_line((0.0, -20.0), (0.0, 20.0))  # L1, the mirror line
+    s.add_line((5.0, -10.0), (5.0, 10.0))  # L2
+    s.add_line((-10.0, 0.0), (10.0, 0.0))  # L3, across L1 and L2
+    editor, session = make(s)
+    assert editor.mirror(["L2"], "L1"), editor.message  # L4, tied to L2 by a Symmetry about L1
+    assert editor.break_at(["L2"]), editor.message
+    assert not [c for c in editor.sketch.constraints.values() if c.type == "symmetric"]
+    assert editor.message == "Broke this line into 2 pieces; removed the Symmetry constraint mirroring this line and the fourth line about the first line", editor.message
+    assert len(session.pushed) == 2
+
+
 def test_deleting_a_member_of_an_offset_or_pattern_group_removes_the_group_and_a_mirror_copy_only_its_own_symmetry():
     """U36 (correction B): today's ``remove_entity`` rule, no new code path; the offset and pattern
     composites (items 5 and 7) are records here, as they are to ``remove_entity``."""
