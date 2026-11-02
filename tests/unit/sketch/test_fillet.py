@@ -154,6 +154,9 @@ def test_a_radius_too_large_for_the_picked_corner_is_refused_and_never_built_on_
     assert math.dist(arc.center, sk.entities["A1"].center) == pytest.approx(14.86 - 0.5, abs=1e-9)  # inside the circle
     assert arc.center[0] == pytest.approx(20.04 + 0.5, abs=1e-9) and arc.center[1] < -14.0  # right of L1, at the lower corner
     assert sk.entities["L1"].start == (20.04, 14.9) and sk.entities["L1"].end[1] == pytest.approx(arc.center[1], abs=1e-9)  # cut back to the arc
+    a1 = sk.entities["A1"]  # A1 keeps its top and ends at the fillet, the stub past it gone, on either turn
+    assert math.dist(a1.start if turn == "right" else a1.end, (10.1, 9.86)) < 1e-9
+    assert min(math.dist(a1.end if turn == "right" else a1.start, p) for p in (arc.start, arc.end)) < 1e-9
     assert editor.report.status == "ok" and editor.report.redundant == []
 
 
@@ -172,6 +175,29 @@ def test_the_corner_ends_are_cut_back_wherever_the_curves_were_clicked(towards):
         l1, l2 = editor.sketch.entities["L1"], editor.sketch.entities["L2"]
         assert [v for p in sorted([l1.start, l1.end]) for v in p] == pytest.approx([radius, 0.0, 40.0, 0.0], abs=1e-9)
         assert [v for p in sorted([l2.start, l2.end]) for v in p] == pytest.approx([0.0, radius, 0.0, 40.0], abs=1e-9)
+
+
+@pytest.mark.parametrize("pick_x", [3.0, 30.0], ids=["clicked-by-the-corner", "clicked-far-out"])
+@pytest.mark.parametrize("towards", [False, True], ids=["drawn-from-the-corner", "drawn-towards-the-corner"])
+def test_a_split_b_spline_keeps_its_body_wherever_it_was_clicked(towards, pick_x):
+    """X13's review (major): a spline or a B-spline is split at its touch point, and the piece kept was the one
+    nearest the click, so a B-spline leaving a corner along X clicked 3 mm out, between the corner and its touch point
+    near x = 8, kept the corner stub and lost its body. The piece kept is the one away from the corner, the side the
+    arc does not head for, wherever it was clicked."""
+    poles = [(0.0, 0.0), (15.0, 0.0), (30.0, 2.0), (40.0, 5.0)]
+    s = Sketch()
+    s.add_bspline(poles[::-1] if towards else poles, [0.0, 1.0], [4, 4], 3)  # B1, leaving the corner (0, 0) along X
+    s.add_line((0.0, 0.0), (0.0, 40.0))  # L1, up from the corner
+    lo, hi = g2.drawn_range(s.entities["B1"])
+    pick = min((g2.point_at(s.entities["B1"], lo + (hi - lo) * k / 400) for k in range(401)), key=lambda p: abs(p[0] - pick_x))
+    editor, _session = make(s)
+    assert editor.fillet(("B1", pick), ("L1", (0.0, 30.0)), 8.0), editor.message
+    kept = [e for e in editor.sketch.entities.values() if e.type == "bspline"]
+    assert len(kept) == 1, kept
+    lo, hi = g2.drawn_range(kept[0])
+    ends = sorted((g2.point_at(kept[0], lo), g2.point_at(kept[0], hi)))
+    assert math.dist(ends[1], (40.0, 5.0)) < 1e-9 and ends[0][0] > 5.0, f"the kept piece runs {ends}"  # the body, not the stub
+    assert editor.sketch.entities["L1"].start[1] > 5.0 and editor.sketch.entities["L1"].end == (0.0, 40.0)  # the line cut back from the corner
 
 
 def test_two_lines_that_do_not_meet_are_refused_naming_the_near_end_and_never_lengthened():

@@ -57,6 +57,7 @@ drawn, Extend also at a line's infinite extension) is the callers' choice,
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import NamedTuple
 
 from jjcad.core.sketch import geometry2d as g2
@@ -591,21 +592,20 @@ def _leaving(found: g2.Fillet, first: bool) -> tuple[float, float]:
     return ccw if swapped != first else (-ccw[0], -ccw[1])
 
 
-def _cut_role(entity: Entity, touch: tuple[float, float], leaving: tuple[float, float], fits: bool, other: Entity, name: str) -> str:
+def _cut_role(entity: Entity, touch: tuple[float, float], leaving: tuple[float, float], fits: bool, other: Entity, name: Callable[[], str]) -> str:
     """Which end of ``entity`` goes to the touch point: the one the arc heads for as it leaves the touch point
-    (``leaving``), the corner's, wherever the curve was clicked (X13). "" for a closed curve, which stays whole, and
-    "split" for a spline. Raises when the fillet does not fit on the curve: past the end it keeps (a fillet beyond
-    the far end rounds no corner), on an arc either way, or short of a line's moved end when the other curve is a line
-    too (two lines that do not meet are never lengthened, decision 177); a line short of any other curve is lengthened
-    to its touch point (spike H)."""
+    (``leaving``), the corner's, wherever the curve was clicked (X13; a spline's too, which is split there, X13's
+    review). "" for a closed curve, which stays whole. Raises when the fillet does not fit on the curve: past the end
+    it keeps (a fillet beyond the far end rounds no corner), on a curve that is not a line either way, or short of a
+    line's moved end when the other curve is a line too (two lines that do not meet are never lengthened, decision
+    177); a line short of any other curve is lengthened to its touch point (spike H). ``name`` gives the curve's name
+    for that refusal, asked only then."""
     noun = g2._noun(entity)
     if g2.periodic(entity) is not None:
         return ""
     if not fits and not isinstance(entity, Line):
         raise SketchError(f"The fillet does not fit on the {noun}; try a smaller radius")
-    if isinstance(entity, (Spline, BSpline)):
-        return "split"
-    if not isinstance(entity, (Line, Arc, EllipseArc)):
+    if not isinstance(entity, (Line, Arc, EllipseArc, Spline, BSpline)):
         raise SketchError(f"A {noun} cannot be filleted")
     u = g2.parameter_on(entity, touch)
     ahead, behind = g2.point_at(entity, u + 1e-6), g2.point_at(entity, u - 1e-6)
@@ -615,17 +615,18 @@ def _cut_role(entity: Entity, touch: tuple[float, float], leaving: tuple[float, 
     if ("end" if u > 1.0 else "start") != role:
         raise SketchError(f"The fillet does not fit on the {noun}: it would reach past its far end")
     if isinstance(other, Line):
-        raise SketchError(f"The lines do not meet: the fillet would touch {name} beyond its near end, and Fillet does not lengthen a line")
+        raise SketchError(f"The lines do not meet: the fillet would touch {name()} beyond its near end, and Fillet does not lengthen a line")
     return role
 
 
 def _cut_roles(sketch: Sketch, found: g2.Fillet, e1: Entity, e2: Entity) -> tuple[str, str]:
-    """Both curves' ``_cut_role``, each named as the message names it (in pick order, as "the second line")."""
+    """Both curves' ``_cut_role``, each named as the message names it (in pick order, as "the second line"), the
+    name made only for a refusal (the hover and the radius grip plan a fillet many times)."""
     from jjcad.core.sketch.describe import describe_entities
 
     picked = [e1.id, e2.id]
-    role1 = _cut_role(e1, found.touch1, _leaving(found, True), found.fits1, e2, describe_entities(sketch, [e1.id], picked))
-    role2 = _cut_role(e2, found.touch2, _leaving(found, False), found.fits2, e1, describe_entities(sketch, [e2.id], picked))
+    role1 = _cut_role(e1, found.touch1, _leaving(found, True), found.fits1, e2, lambda: describe_entities(sketch, [e1.id], picked))
+    role2 = _cut_role(e2, found.touch2, _leaving(found, False), found.fits2, e1, lambda: describe_entities(sketch, [e2.id], picked))
     return role1, role2
 
 
@@ -706,15 +707,18 @@ def radius_toward(sketch: Sketch, id1: str, pick1, id2: str, pick2, radius: floa
     return radius
 
 
-def _cut_back(sketch: Sketch, entity: Entity, touch: tuple[float, float], pick: tuple[float, float], role: str) -> tuple[str, list[str]]:
+def _cut_back(sketch: Sketch, entity: Entity, touch: tuple[float, float], role: str) -> tuple[str, list[str]]:
     """Cut ``entity`` back to ``touch`` by the plan's ``role``: the point reference the arc joins (the curve's ID for
-    a closed curve, which stays whole) and what was removed."""
+    a closed curve, which stays whole) and what was removed. A spline is split at the touch point and the piece
+    holding the end that stays is kept."""
     if role == "":
         return entity.id, []
-    if role == "split":
+    if isinstance(entity, (Spline, BSpline)):
+        lo, hi = g2.drawn_range(entity)
+        stays = g2.point_at(entity, lo if role == "end" else hi)
         result = sketch.split_entity(entity.id, [touch])
         pieces = [sketch.entities[p] for p in result.pieces]
-        kept = _nearest_piece(pieces, pick)
+        kept = _nearest_piece(pieces, stays)
         far = next(p for p in pieces if p.id != kept.id)
         removed = result.removed + [r for r in sketch.remove_entity(far.id) if r != far.id]
         end = next(r for r in _ends(kept) if math.dist(kept.points()[r], touch) <= g2.END_TOLERANCE)
@@ -743,8 +747,8 @@ def fillet_entities(sketch: Sketch, id1: str, pick1: tuple[float, float], id2: s
     e1, e2 = _fillet_curves(sketch, id1, id2)
     found = g2.fillet(e1, pick1, e2, pick2, radius)  # refuses parallel lines, a line through a full circle, no fit
     role1, role2 = _cut_roles(sketch, found, e1, e2)
-    joint1, removed1 = _cut_back(sketch, e1, found.touch1, pick1, role1)
-    joint2, removed2 = _cut_back(sketch, e2, found.touch2, pick2, role2)
+    joint1, removed1 = _cut_back(sketch, e1, found.touch1, role1)
+    joint2, removed2 = _cut_back(sketch, e2, found.touch2, role2)
     removed = removed1 + removed2
     moved = {j for j in (joint1, joint2) if j not in sketch.entities}
     moved_curves = {sketch.entity_of(j) for j in moved}
