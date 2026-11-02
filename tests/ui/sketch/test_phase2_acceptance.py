@@ -4,7 +4,9 @@ chunk 6 "Automated tests" and hands-on step 1).
 The bracket profile is drawn and fully dimensioned in the real window with QTest input, as a user would: an L outline
 of six lines from the sketch origin (Line, L), two holes (Center Diameter Circle, C) and a slot (Center to Center
 Slot), then every length set with the Sketch Dimension tool (D), its value typed into the box that opens on placement.
-No call writes the sketch and no test moves the real pointer (invariant 4). Verdicts: the status bar's label reads
+The pointer rests on the origin after the first click, as a hand does: the dwell adds the origin to the Line tool's
+inference set, so the corner above it is tied upright to it and the outline keeps four degrees of freedom (the hands-on
+script, ``tools/handson/p2c6.py``, draws and dimensions the same bracket by real input). No call writes the sketch and no test moves the real pointer (invariant 4). Verdicts: the status bar's label reads
 "Sketch1: Fully constrained", the Browser row's icon changed to the padlock and the curves went from the sketch blue to
 the neutral colour of determined geometry (screen grabs); and the solve time: the finished sketch solves (with its
 diagnosis) in under 50 ms on a PC (ROADMAP's pass criterion), 250 ms on the shared runner (the solver cases' tiers),
@@ -13,7 +15,8 @@ the faster of two timings of the same solve kept (decision 168), the figures pri
 
 Sizes in millimetres, the origin at the outline's lower left corner: the outline 80 x 60 with a 20 mm foot and a 20 mm
 upright; the holes 8 mm across at (45, 10) and (65, 10); the slot upright in the upright, its centres at (10, 32) and
-(10, 48), 6 mm wide.
+(10, 48), 6 mm wide. The dimension texts go clear of the constraint badges (a badge is picked before a curve) and of
+the navigation bar and the ViewCube on the hands-on script's 1366 x 768 screen.
 """
 
 from __future__ import annotations
@@ -47,6 +50,7 @@ from tests.ui.sketch.conftest import (
 from tests.ui.sketch.test_sketch_chunk2_feedback import icon_pixels, is_neutral
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, type_text
 from tests.ui.sketch.test_sketch_chunk4_shapes import create_button
+from jjcad.plugins.sketch.tools import DWELL_MS
 
 RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
 MAX_SOLVE_S = 0.250 if RUNNER else 0.050  # ROADMAP: a fully constrained sketch solves in under 50 ms (the solver cases' tiers)
@@ -58,6 +62,23 @@ SLOT = ((10, 32), (10, 48))
 SLOT_R = 3.0
 CENTRE = (40, 30)  # the middle of the outline, panned to the middle of the canvas
 SPAN_MM = 110  # the canvas height shows this much, the outline and its dimensions with room around them
+# D, then each length: (what, the clicks that pick, where the text goes, the value typed); p2c6.py has the same plan
+PLAN = [
+    ("L1", [(40, 0)], (25, -10), "80"),
+    ("L2", [(80, 10)], (92, 5), "20"),
+    ("L3", [(60, 20)], (65, 30), "60"),
+    ("L4", [(20, 45)], (30, 50), "40"),
+    ("hole 1", [(HOLES[0][0] - HOLE_R, HOLES[0][1])], (40, 32), "8"),
+    ("hole 1 above the bottom", [HOLES[0], (25, 0)], (52, 4), "10"),
+    ("hole 1 from the upright", [HOLES[0], (20, 30)], (32, 14), "25"),
+    ("hole 2", [(HOLES[1][0] + HOLE_R, HOLES[1][1])], (88, 32), "8"),
+    ("hole 2 above the bottom", [HOLES[1], (72, 0)], (74, 4), "10"),
+    ("hole 2 from the right", [HOLES[1], (80, 15)], (74, 16), "15"),
+    ("slot width", [(SLOT[1][0], SLOT[1][1] + SLOT_R)], (-8, 52), "3"),
+    ("slot length", [(10, 40)], (-8, 40), "16"),
+    ("slot from the upright", [SLOT[0], (20, 25)], (15, 25), "10"),
+    ("slot above the foot", [SLOT[0], (35, 20)], (30, 26), "12"),
+]
 
 
 def frame_the_bracket(qtbot, canvas, session) -> None:
@@ -121,16 +142,18 @@ def test_the_bracket_drawn_and_fully_dimensioned_in_the_window_reads_fully_const
     start_sketch_on_xy(qtbot, canvas, session)
     frame_the_bracket(qtbot, canvas, session)
     browser = window.region("browser")
-    # the outline: L, the six corners clicked from the origin round and back to it
+    # the outline: L, the six corners clicked from the origin round and back to it, the pointer resting on the origin
     key(qtbot, window, Qt.Key.Key_L)
-    for corner in [*OUTLINE, OUTLINE[0]]:
+    for n, corner in enumerate([*OUTLINE, OUTLINE[0]]):
         click(qtbot, canvas, at(canvas, session, *corner))
+        if n == 0:
+            qtbot.wait(DWELL_MS + 300)  # the origin joins the inference set
     key(qtbot, window, Qt.Key.Key_Escape)
     settle(qtbot, canvas)
     ed = editor(session)
-    # six lines joined, the first corner on the origin, five of them horizontal or vertical: the closing click takes the
-    # first corner's coincident only (one snap a click, core.sketch.snaps.snap_constraints), so L6 is dimensioned through L5
-    assert ed.report.dof == 5
+    # six lines joined, the first corner on the origin, five of them horizontal or vertical, and the corner above the
+    # origin tied upright to it by the tracking line from the origin (the closing click takes the coincident only)
+    assert ed.report.dof == 4 and ("vertical", ["origin", "L5.end"]) in [(c.type, c.refs) for c in ed.sketch.constraints.values()]
     # the holes: C, a centre and a point on the rim, twice
     key(qtbot, window, Qt.Key.Key_C)
     for x, y in HOLES:
@@ -149,35 +172,17 @@ def test_the_bracket_drawn_and_fully_dimensioned_in_the_window_reads_fully_const
     move_to(canvas, at(canvas, session, -30, -20))
     settle(qtbot, canvas, 3)
     ed = editor(session)
-    assert ed.report.dof == 15 and status_label(window) == "Sketch1: 15 degrees of freedom"  # 5 + 3 + 3 + 4 (the slot upright)
+    assert ed.report.dof == 14 and status_label(window) == "Sketch1: 14 degrees of freedom"  # 4 + 3 + 3 + 4 (the slot upright)
     free_icon = icon_pixels(window, browser, browser.sketch_item("Sketch1"))
     blue = colour_share(window, canvas, session, is_sketch_blue)
     assert min(blue.values()) >= 0.7, blue  # every curve is free, drawn in the sketch blue
-    # D, then each length: (what is clicked, where the text goes, the value typed)
     centreline = next(e.id for e in ed.sketch.entities.values() if e.type == "line" and e.linetype == "construction")
-    plan = [
-        ("L1", [(40, 0)], (40, -8), "80"),
-        ("L2", [(80, 10)], (88, 10), "20"),
-        ("L3", [(60, 20)], (60, 27), "60"),
-        ("L4", [(20, 45)], (27, 52), "40"),
-        ("L5", [(10, 60)], (10, 67), "20"),
-        ("hole 1", [(HOLES[0][0] - HOLE_R, HOLES[0][1])], (30, -16), "8"),
-        ("hole 1 above the bottom", [HOLES[0], (25, 0)], (52, 4), "10"),
-        ("hole 1 from the upright", [HOLES[0], (20, 30)], (32, 14), "25"),
-        ("hole 2", [(HOLES[1][0] + HOLE_R, HOLES[1][1])], (75, -16), "8"),
-        ("hole 2 above the bottom", [HOLES[1], (72, 0)], (74, 4), "10"),
-        ("hole 2 from the right", [HOLES[1], (80, 15)], (74, 16), "15"),
-        ("slot width", [(SLOT[1][0], SLOT[1][1] + SLOT_R)], (4, 56), "3"),
-        ("slot length", [(10, 40)], (4, 40), "16"),
-        ("slot from the upright", [SLOT[0], (20, 25)], (15, 25), "10"),
-        ("slot above the foot", [SLOT[0], (35, 20)], (30, 26), "12"),
-    ]
     key(qtbot, window, Qt.Key.Key_D)
-    for n, (what, picks, place, value) in enumerate(plan, start=1):
+    for n, (what, picks, place, value) in enumerate(PLAN, start=1):
         did = dimension(qtbot, window, canvas, session, picks, place, value)
         ed = editor(session)
         d = ed.sketch.dimensions[did]
-        assert ed.report.dof == 15 - n and d.value == pytest.approx(float(value)), (
+        assert ed.report.dof == 14 - n and d.value == pytest.approx(float(value)), (
             f"{what}: {d.type} on {d.refs} = {d.value} left {ed.report.dof} degrees of freedom"
         )
     key(qtbot, window, Qt.Key.Key_Escape)

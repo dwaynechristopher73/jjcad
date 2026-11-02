@@ -596,6 +596,7 @@ class HandsOnProbe(QObject):
             "name": editor.name,
             "tool": editor.tool_id,
             "label": editor.label(),
+            "solve_ms": round(float(getattr(editor.report, "seconds", 0.0)) * 1000, 3),  # chunk 6 X9: the last solve, a figure for p2c6's report (the status bar shows none)
             "selection": list(editor.selection),
             "selection_text": editor.describe_selection(),
             "badges": badges,

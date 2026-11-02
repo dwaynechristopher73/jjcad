@@ -1,6 +1,6 @@
 """The hands-on scripts' start and ``--all`` (Phase 2 chunk 6 item T3; its first review, findings 2 to 6; KB B10).
 
-Every chunk's script runs with the input guard on: each ``main`` (Phase 1's ``chunk5`` and ``p2c1`` to ``p2c5``, each
+Every chunk's script runs with the input guard on: each ``main`` (Phase 1's ``chunk5`` and ``p2c1`` to ``p2c6``, each
 app of ``chunk5`` too) starts its input through ``driver.start_input``, so its steps run with the guard on, a refusal
 stops the run with the "STOPPED by the input guard" line ``--all`` reads from ``summary.json``, the guard is off once
 ``main`` returns, and with ``--no-countdown`` (every chunk of ``--all``) the title bar gets one click, never two in a
@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-CHUNKS = ("chunk5", "p2c1", "p2c2", "p2c3", "p2c4", "p2c5")
+CHUNKS = ("chunk5", "p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6")
 APP_PID = 4242
 INPUT = (
     "click", "doubleClick", "tripleClick", "rightClick", "middleClick", "mouseDown", "mouseUp", "dragTo", "drag", "scroll",
@@ -580,7 +580,7 @@ def test_a_chunk_s_run_starts_with_its_earlier_candidates_cleared(scripts, tmp_p
 
 
 # ---------------------------------------------------------------------------- --all (findings 4 and 5)
-P2 = ["p2c1", "p2c2", "p2c3", "p2c4", "p2c5"]
+P2 = ["p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6"]
 
 
 def fake_mains(scripts, monkeypatch, tmp_path, outcome: dict | None = None):
@@ -617,7 +617,7 @@ def test_all_runs_every_chunk_in_order_each_without_its_own_countdown_and_writes
     assert [c for c, _argv in calls] == P2 and all(argv == ["--no-countdown"] for _c, argv in calls), calls
     assert scripts.events.count(("countdown",)) == 1  # one countdown for the whole run
     rows = table(out_root)
-    assert list(rows) == [*P2, "**all**"] and rows["**all**"].startswith("| **all** | 5 | 5 | 0 | 0 | 0 | 5 |"), rows
+    assert list(rows) == [*P2, "**all**"] and rows["**all**"].startswith("| **all** | 6 | 6 | 0 | 0 | 0 | 6 |"), rows
 
 
 def test_all_with_phase1_runs_chunk5_first_and_a_resume_keeps_the_earlier_rows_without_running_them(scripts, monkeypatch, tmp_path):
@@ -626,11 +626,11 @@ def test_all_with_phase1_runs_chunk5_first_and_a_resume_keeps_the_earlier_rows_w
     assert [c for c, _a in calls] == ["chunk5", *P2]
     calls.clear()
     assert scripts.driver.run_all("p2c3", True, [], countdown_first=False) == 0
-    assert [c for c, _a in calls] == ["p2c3", "p2c4", "p2c5"], "a resume ran an earlier chunk (or chunk5)"
+    assert [c for c, _a in calls] == ["p2c3", "p2c4", "p2c5", "p2c6"], "a resume ran an earlier chunk (or chunk5)"
     rows = table(out_root)
     assert list(rows) == ["chunk5", *P2, "**all**"], rows
     assert all("(from the earlier run)" in rows[c] for c in ("chunk5", "p2c1", "p2c2")), rows
-    assert not any("earlier" in rows[c] for c in ("p2c3", "p2c4", "p2c5")), rows
+    assert not any("earlier" in rows[c] for c in ("p2c3", "p2c4", "p2c5", "p2c6")), rows
 
 
 def test_all_stops_the_whole_run_at_a_chunk_the_input_guard_stopped(scripts, monkeypatch, tmp_path):
