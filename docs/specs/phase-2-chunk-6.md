@@ -593,3 +593,92 @@ Added by the planner chat on 2026-10-31 (decision 157). Each item's text is copi
 174. (The modify tools on an arc of negative sweep, S148) Fixed before the phase-close explore pass, as item X12 in session M9.
 
 - Session: M9 (Opus 5.5 at xhigh, decision 143). Source: build session M9's prompt (2026-11-02) and decision 174.
+
+<a id="x13"></a>
+
+### X13. Fillet
+
+**ITEM X13:** Fillet (findings 1, 10). Outcome: a radius too large for the picked corner is refused with the pair kept (decision 77(a)), never built on a neighbouring wedge, on an arc either way round; the refusal for two lines that do not meet names the end it means.
+
+175. (The phase-close explore pass E1's findings) Its defects are fixed before chunk 6 merges, as items X13 to X17 (findings 1 to 9, 13, 14 and 10's wording in `handson_out\p2c6\explore\FINDINGS.md`), in session M10 and, if needed, M11.
+177. (Findings 10, 11, 12, 15) Kept as built and recorded as Confirm rows: Fillet refuses two lines that do not meet rather than lengthening them; a cancelled insert's sketch name stays used; an offset copy keeps its length when its source is extended. Picking an origin plane in the Browser for Create Sketch is backlog row P34, research first, chunk 6b. The planner chat asks the research assistant; the merge does not wait.
+
+The explore pass's rows this item answers, verbatim from `handson_out\p2c6\explore\FINDINGS.md` (git-ignored):
+
+| # | Area | Steps | Expected | Seen | Evidence | Kind |
+|---|---|---|---|---|---|---|
+| 1 | Arcs turning right: Fillet (arc and line) | 1. New document, Create Sketch, XY. 2. L: (-29.7, 9.9) to (10.1, 9.9), then press-drag from the end a tangent arc turning right to (24.9, -5.0) (A1: centre (10.1, -5.0), R 14.86, 90 to 0 deg clockwise). 3. L: a vertical line at x = 20.04 from y 14.9 to -20.0. 4. T on A1 beyond the crossing (A1 to 48 deg); EX on A1's end (A1 on to -48 deg, ending on the line at (20.04, -16.01)). 5. F: click A1 at -40 deg, click the line at y = -12 (between the corner and the upper crossing), type 3, Enter. | Refused as a radius too large for the corner, the pair kept (KB 06-user-manual-b 7.12 step 4 and Common mistakes; decision 77(a)): no R3 arc fits the picked wedge (its centre would have to lie 11.86 from A1's centre and 3 from the line, which is 12.95 away). With R 0.5, which fits, the fillet is right (centre (20.536, -14.825), smooth). | "Filleted this arc and this line with a 3 mm radius": A3 centre (23.036, -17.275) R3 touches A1 from outside and the line below the corner, while the line keeps its upper part, now ending at y -17.275, past the corner at -16.01: the line runs down into the fillet's end and the fillet turns back up, a cusp. The mirror image with an arc turning left (Center Point Arc, centre (-29.679, 4.947), R 14.67, -90 to 47.8 deg, vertical line x = -19.829, F at 30 deg and y = 5, 3 mm) does the same: A4 centre (-16.829, 17.074), the line kept up to 17.074 past the corner at 15.8. Not the arc's direction. | `01-fillet-arc-right-cusp`, `11-fillet-arc-left-same-cusp` | Wrong result |
+| 10 | Decision 81: Fillet on two lines that do not meet | 1. Inch document: a vertical line at x = -46.16 (y 26.65 to -44.76) and a line at y = -30 from x 23.156 to 73.956. 2. F: the vertical line at y -35, the other at x 27.8; type 5 (5 in), Enter; then 5 mm, Enter. | No source in the repository on whether Fusion's Fillet lengthens a line to reach the fillet (reference 6.1 silent). The refusal, if kept, should name the end involved. | Both radii refused: "The fillet does not fit on the line: it would reach past its far end". The tangent point on the second line would lie before its near end (x -41.16 against its start at 23.156), not past its far end. | `06-fillet-lines-not-meeting-far-end` | Question |
+
+- Session: M10 (Opus 5.5 at xhigh, decision 143). Source: build session M10's prompt (2026-11-02), decision 175 and the explore pass's findings 1 and 10.
+
+<a id="x14"></a>
+
+### X14. Break
+
+**ITEM X14:** Break (findings 2, 3). Outcome: curves that only touch (tangent within the crossings' tolerance) are not cut there, either arc direction; the message names every constraint the split removes, a Symmetric included (decision 77(e)).
+
+175. (The phase-close explore pass E1's findings) Its defects are fixed before chunk 6 merges, as items X13 to X17 (findings 1 to 9, 13, 14 and 10's wording in `handson_out\p2c6\explore\FINDINGS.md`), in session M10 and, if needed, M11.
+
+The explore pass's rows this item answers, verbatim from `handson_out\p2c6\explore\FINDINGS.md` (git-ignored):
+
+| # | Area | Steps | Expected | Seen | Evidence | Kind |
+|---|---|---|---|---|---|---|
+| 2 | Arcs turning right: Break at a tangent touch | 1. Finding 1's sketch undone to L1 and A1. 2. Drag A1's end clockwise past a half turn (A1 to -204 deg); D on A1, 12 (A1 R12, centre (10.146, -4.914), start (10.146, 7.086) on L1's end). 3. Select A1, MI, pick L1, Enter (A3 = A1 mirrored about L1; the two circles touch at A1's start). 4. Select A1, ARP, Center Point the origin, Quantity 3, OK. 5. BR, click A1 at its bottom. 6. BR, click A3 at its left. | Break cuts only where another curve is drawn across (KB 7.11 Common mistakes; decision 7). A3 only touches A1, at A1's own start, so nothing is cut there. | Step 5: "Broke this arc into 3 pieces": the first piece A1 runs from (10.146, 7.086) to (10.438, 7.082), a 1.4 deg sliver 0.29 mm long, cut at a point 0.0076 mm off A3's circle; the cut at -140.3 deg (the crossing with A5) is right. Step 6 cuts A3 the same way, dump line: `A9 arc normal {'center': [10.146, 19.086], 'end': [10.146, 7.086], 'start': [10.441, 7.09]}`. A near-tangent touch is taken for a crossing, on both arc directions. | `02-break-tangent-sliver` (step 5); the A9 dump line above (step 6) | Wrong result |
+| 3 | Arcs turning right: Break's message | Finding 2, step 5. | The status bar names what the split removed (decision 77(e) names the dimension; Fillet names the Symmetries it removes, decision 78). | "Broke this arc into 3 pieces; removed the Offset constraint between the first line and its offset copy, d3 (2 mm) and the Pattern constraint (circular) tying 2 copies to the first arc". The Symmetric constraint mirroring A1 to A3 was removed too (constraints after: horizontal, 4 coincident, tangent) and is not named. | `02-break-tangent-sliver` | UI text |
+
+- Session: M10 (Opus 5.5 at xhigh, decision 143). Source: build session M10's prompt (2026-11-02), decision 175 and the explore pass's findings 2 and 3.
+
+<a id="x15"></a>
+
+### X15. Held geometry
+
+**ITEM X15:** held geometry (findings 4, 7). Outcome: Scale keeps a free outside line's joint whatever else ties that line, an Offset source included (KB 7.16); Move/Copy held by a constraint moves the selection whole as far as allowed or not at all, never stretching it (KB 7.17), the message's figures the selection's.
+
+175. (The phase-close explore pass E1's findings) Its defects are fixed before chunk 6 merges, as items X13 to X17 (findings 1 to 9, 13, 14 and 10's wording in `handson_out\p2c6\explore\FINDINGS.md`), in session M10 and, if needed, M11.
+
+The explore pass's rows this item answers, verbatim from `handson_out\p2c6\explore\FINDINGS.md` (git-ignored):
+
+| # | Area | Steps | Expected | Seen | Evidence | Kind |
+|---|---|---|---|---|---|---|
+| 4 | Arcs turning right: Scale of an Offset source | 1. A sketch with L1 and the tangent arc A1 (clockwise, R12) joined at L1's end, the chain offset 2 mm (O; copies L2, A2, d3), A1 mirrored about L1 and the seed of a circular pattern (finding 2 before its Break). 2. Select A1 alone, SC, Point the sketch origin, Scale Factor 0.5, OK. | KB 7.16 Common mistakes: a joint from a selected corner "to a free outside line it is kept and that line's end follows". L1 is free. | "Scaled this arc by 0.5 about the sketch origin; rescaled d4 (6 mm); removed the Coincident constraint joining the first line's end to this arc's start, the Offset constraint ... and d3 (2 mm)": L1, still tangent, now ends at (10.142, 3.543), 5 mm past A1's start (5.073, 3.543). With the offset copies deleted first, the same Scale keeps the joint, dump lines: message "Scaled this arc by 0.5 about the sketch origin; rescaled d4 (6 mm)", `L1 ... 'end': [5.073, 3.543]`, `K2 coincident ['L1.end', 'A1.start']`. The joint goes only when the line is also an Offset source. | `03-scale-drops-free-line-joint`; the comparison's dump lines above | Wrong result |
+| 7 | Decision 81: Move/Copy on dimensioned geometry | 1. In an inch document, L by typed points -45mm,40mm and @20mm,0 (a line with no constraints of its own). 2. D: the sketch origin, the line's start, place, Esc (d4, a vertical 40.0 mm). 3. Select the line, M, Y Distance 10 mm, OK. | KB 7.17 step 4: a move held by a constraint slides the selection "as far as the joint ... allows", whole; here d4 fixes the start's height, so the line cannot move along Y at all (U40, U65 UNCONFIRMED). | "Moved this line as far as its constraints allow: 0 in along X and 0.1969 in along Y; asked for 0 in along X and 0.3937 in along Y": the start stayed at (-45, 40), the end went to (-25, 50); the line turned and grew from 20 to 22.36 mm; the figures given are its midpoint's. Also on a 50.8 mm line held by a dimension from the origin to its start (X Distance 10 mm): the end moved 10 mm, the start (1.04, 0.84), the line grew to 59.76 mm. | `07-move-held-short-stretches-line`, `08-move-held-short-clean-line` | Wrong result |
+
+- Session: M10 (Opus 5.5 at xhigh, decision 143). Source: build session M10's prompt (2026-11-02), decision 175 and the explore pass's findings 4 and 7.
+
+<a id="x16"></a>
+
+### X16. Imports and dimensions
+
+**ITEM X16:** imports and dimensions (findings 5, 6, 14). Outcome: a fixed ellipse arc leaves no freedom, so an inserted DXF or SVG holding one reads Fully constrained (DX2); decision 176 for Delete and every tool that removes a dimension, and on opening a file that names a missing one; Enter on an untouched new dimension keeps the measured value, as Esc does (S120).
+
+175. (The phase-close explore pass E1's findings) Its defects are fixed before chunk 6 merges, as items X13 to X17 (findings 1 to 9, 13, 14 and 10's wording in `handson_out\p2c6\explore\FINDINGS.md`), in session M10 and, if needed, M11.
+176. (Finding 6) When a dimension another expression names is removed, by Delete or by a tool, the dependent expression becomes its value (the geometry unchanged) and the message names it; a Confirm row (no Autodesk source).
+
+The explore pass's rows this item answers, verbatim from `handson_out\p2c6\explore\FINDINGS.md` (git-ignored):
+
+| # | Area | Steps | Expected | Seen | Evidence | Kind |
+|---|---|---|---|---|---|---|
+| 5 | Insert DXF and SVG: a fixed ellipse arc | 1. New document. Insert DXF (Solid tab), click XY, `tests\data\no_units.dxf`, Units in, X 5, Y -5, OK. 2. Right-click Sketch2, Edit Sketch. 3. Select the ellipse arc, Del. 4. File > Open `tests\data\nested.svg`, Edit Sketch1. | KB 06-user-manual-b section 12: an inserted drawing arrives fixed, "so the sketch reads Fully constrained" (DX2); p2c6 step 3's bracket does. | Step 2: six curves each with a Fix, all six marked constrained by the probe, yet "Sketch2: 1 degree of freedom" (dof 1, not fully constrained). Step 3: dof 0, Fully constrained. Step 4 (one ellipse, one ellipse arc, ten curves, all fixed): "Sketch1: 1 degree of freedom". A fixed ellipse arc keeps one freedom. | `04-dxf-fixed-insert-one-dof`, `12-svg-open-fixed-ellipse-arc-one-dof` | Wrong result |
+| 6 | Decision 81: a referenced dimension removed | 1. A sketch; L by typed points (40, -30), @25.4,0; D on it, Enter (d1 = 25.4). 2. Change Active Units to Inch; double-click d1, 2, Enter (50.8 mm). 3. O on the line, Offset position `d1`, right-click, OK (copy L12, d2 = `d1`). 4. A line at x = 90 mm; EX on the first line's right end. 5. Ctrl+Z; select d1, Del. 6. Finish Sketch, save, Ctrl+N, open the file, Edit Sketch3. | No source on Fusion's handling. In JJ CAD's own terms an expression may only name an existing parameter or dimension (the boxes refuse "abc is not a parameter or dimension name"); Scale refuses to touch an expression-driven dimension (KB 7.16 step 4). Either the removal is refused, or the dependent expression is resolved and the message names it. | Step 4: "Extended this line to the 13th line; removed d1 (2 in)"; d2 keeps the expression `d1` and its old value 50.8 with no word. Step 5: the same, no message. Step 6: the file opens with d2 still `d1`, drawn "fx: 2". | `05-extend-removes-referenced-dimension` | Wrong result |
+| 14 | Units: Enter on a new dimension in an inch design | 1. Inch document, a line from (23.156, -30). 2. D: the sketch origin, the line's start, place, Enter. | S119, S120: a length the app writes in an inch design keeps its millimetres (`40.0 mm`, which Esc gives: d4 `40.0 mm` in finding 7); U27. | Enter writes the box's rounded inch text: d3 expression `1.492`, value 37.8968 against the measured 37.897 (the geometry moves; at 3 decimals of an inch, up to 0.0127 mm). | `07-move-held-short-stretches-line` (d3 in its dump), `08-move-held-short-clean-line` (d4) | Question |
+
+- Session: M10 (Opus 5.5 at xhigh, decision 143). Source: build session M10's prompt (2026-11-02), decision 175 and the explore pass's findings 5, 6 and 14.
+
+<a id="x17"></a>
+
+### X17. Dialogs and Parameters
+
+**ITEM X17:** dialogs and Parameters (findings 8, 9, 13). Outcome: Esc closes Change Active Units, Export DXF and Export SVG, changing nothing; Ctrl+Z during Insert SVG's preview leaves no redo step that brings back an empty sketch (DX23); Change Parameters shows each Value in its row's Unit (Autodesk: Unit "Displays the unit type", Value "Displays the calculated value based on the expression").
+
+175. (The phase-close explore pass E1's findings) Its defects are fixed before chunk 6 merges, as items X13 to X17 (findings 1 to 9, 13, 14 and 10's wording in `handson_out\p2c6\explore\FINDINGS.md`), in session M10 and, if needed, M11.
+
+The explore pass's rows this item answers, verbatim from `handson_out\p2c6\explore\FINDINGS.md` (git-ignored):
+
+| # | Area | Steps | Expected | Seen | Evidence | Kind |
+|---|---|---|---|---|---|---|
+| 8 | Across the phase: Esc on three dialogs | 1. S, `units`, Enter; Unit Type Inch; Esc; click the canvas, Esc (in a sketch, then with no sketch open). 2. Export DXF on the application bar; Esc; click inside the dialog, Esc. 3. Export SVG; Esc. | KB 06-user-manual-b 12.1 Common mistakes: "Cancel, Esc or the panel's x close the dialog and change nothing" (`document_settings.py:89-93` handles Esc); FUSION-REFERENCE section 11 (Esc ends the command). Insert DXF and Insert SVG do close on Esc. | Each dialog stays open after every Esc (Change Active Units still showing Inch); nothing is changed (unit mm); Cancel and the panel's x close them. | `13-units-dialog-esc-in-sketch-stays-open`, `14-export-dxf-esc-stays-open` | Wrong result |
+| 9 | Insert SVG: Ctrl+Z during the preview | 1. No sketch open: Insert SVG (Solid tab), `tests\data\insert_flag.svg`, click XY (preview sketch Sketch2; undo "Add Sketch2"). 2. Ctrl+Z ("Sketch2 was undone, so the sketch was closed"; the dialog closes). 3. Ctrl+Y. | KB 06-user-manual-b 12.3: Cancel, Esc, the panel's close, another dialog "or a step taken while the dialog is open" leave no sketch and no step (DX23, decision 169). | After step 2 the redo list holds "Add Sketch2"; Ctrl+Y brings back an empty Sketch2 nobody made (features Sketch1, Sketch2; undo "Add Sketch2"). | `15-svg-preview-undo-redo-empty-sketch` | Undo-redo |
+| 13 | Units: Change Parameters in inches | 1. A millimetre document: Change Parameters, Add, `w`, Tab, `25`, Enter. 2. Change Active Units to Inch. | No source (reference 10.4 covers display units, not the table's columns). | The row reads Unit `mm`, Expression `25 mm`, Value `0.9843 in`: the Unit column and the Value disagree. | `16-parameters-unit-mm-value-in` | Question |
+
+- Session: M10 (Opus 5.5 at xhigh, decision 143). Source: build session M10's prompt (2026-11-02), decision 175 and the explore pass's findings 8, 9 and 13.

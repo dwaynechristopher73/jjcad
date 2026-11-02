@@ -119,7 +119,7 @@ Build session M9 (Opus 5.5) recorded decisions 173 (the golden batch: all 479 pe
 | X12: every reader of an arc reads it as drawn | `a08d550` | quick: 1603 passed in 528.18 s; full: 2071 passed in 567.28 s; screen: 477 passed in 387.44 s | 510 (41452377928), attempt 1, green, 1594 passed in 340.75 s, ui skipped |
 | X12: the review's major, Extend and Fillet at both ends | `91efa81` | quick: 1589 passed in 506.54 s; full: 2077 passed in 567.84 s | 511 (41457095027), attempt 1, green, 1600 passed in 347.66 s, ui skipped |
 | X12 passed: S152 to S155 | `c2b656b` | quick (docs only): 13 passed in 9.41 s | 512 (41458765223), attempt 1, green, 1600 passed in 339.29 s, ui skipped |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `d65c7c6` | full on its tree: 2077 passed in 566.09 s (`.gate/records/51ad69bcaf25...json`); session M10's setup quick: 13 passed in 8.92 s | 513 (41461832541), attempt 1, green, 2059 passed (ui 459 in 1155.28 s, headless 1600 in 308.17 s), read by session M10 with `python tools/run_count.py 41461832541` |
 
 ## Next step
 

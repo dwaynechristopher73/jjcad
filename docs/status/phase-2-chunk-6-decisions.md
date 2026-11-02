@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 174 stand.
+Decisions 1 to 177 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -208,6 +208,14 @@ Decided by Dwayne and given in build session M9's prompt (the planner chat, 2026
 
 173. (The golden batch after X10's `--all` run, S151) All 479 pending hands-on views approved: the 476 older views, where only chunk 6's window frame differs (the two new file buttons, the Insert panel, the Units row; two text carets in their blink, a full-screen grab's frame, the Browser menu's Export DXF), and p2c6's three notch views retaken after X11. The planner chat's own pixel check of every view found no other difference.
 174. (The modify tools on an arc of negative sweep, S148) Fixed before the phase-close explore pass, as item X12 in session M9.
+
+#### The phase-close explore pass's findings (Dwayne, 2026-11-02)
+
+Decided by Dwayne and given in build session M10's prompt (the planner chat, 2026-11-02), from the phase-close explore pass E1 (decision 171; its findings in the git-ignored `handson_out\p2c6\explore\FINDINGS.md`, the rows each item names copied verbatim into the SPEC); recorded verbatim by session M10's first docs commit and applied in `docs/specs/phase-2-chunk-6.md` and `docs/progress/items.json` (items X13 to X17, after X12), `docs/research/fusion-sketcher-reference.md` (Confirm rows U78 to U81, section 15) and `docs/research/fusion-parity-backlog.md` (row P34).
+
+175. (The phase-close explore pass E1's findings) Its defects are fixed before chunk 6 merges, as items X13 to X17 (findings 1 to 9, 13, 14 and 10's wording in `handson_out\p2c6\explore\FINDINGS.md`), in session M10 and, if needed, M11.
+176. (Finding 6) When a dimension another expression names is removed, by Delete or by a tool, the dependent expression becomes its value (the geometry unchanged) and the message names it; a Confirm row (no Autodesk source).
+177. (Findings 10, 11, 12, 15) Kept as built and recorded as Confirm rows: Fillet refuses two lines that do not meet rather than lengthening them; a cancelled insert's sketch name stays used; an offset copy keeps its length when its source is extended. Picking an origin plane in the Browser for Create Sketch is backlog row P34, research first, chunk 6b. The planner chat asks the research assistant; the merge does not wait.
 
 #### Session-settled entries of harness build session B (decision 101)
 

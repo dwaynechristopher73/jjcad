@@ -1013,6 +1013,56 @@
    "reviewer": "VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (Extend and Fillet tested at one end of an arc turning right only) fixed in 91efa81, each new case seen failing against its reverted line; 6 notes, each answered (S155)",
    "explore": "the phase-close explore pass is its own read-only session after this one (decision 171); X12 passes without it",
    "passed": "2026-11-02"
+  },
+  {
+   "id": "X13",
+   "chunk": "phase-2-chunk-6",
+   "title": "Fillet",
+   "spec": "docs/specs/phase-2-chunk-6.md#x13",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X14",
+   "chunk": "phase-2-chunk-6",
+   "title": "Break",
+   "spec": "docs/specs/phase-2-chunk-6.md#x14",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X15",
+   "chunk": "phase-2-chunk-6",
+   "title": "Held geometry",
+   "spec": "docs/specs/phase-2-chunk-6.md#x15",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X16",
+   "chunk": "phase-2-chunk-6",
+   "title": "Imports and dimensions",
+   "spec": "docs/specs/phase-2-chunk-6.md#x16",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
+   "id": "X17",
+   "chunk": "phase-2-chunk-6",
+   "title": "Dialogs and Parameters",
+   "spec": "docs/specs/phase-2-chunk-6.md#x17",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
   }
  ],
  "findings": [
