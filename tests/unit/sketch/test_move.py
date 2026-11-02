@@ -1,7 +1,7 @@
 """Chunk 5 item 9: Move/Copy through ``SketchEditor.move`` and ``core.sketch.move``, headless (reference 6.7, 14.14;
 U40, U64; P20; departure 41; decision 39; spike I's method in ``core.sketch.relocate``). Translate keeps every
-constraint and lands exactly, slides as far as the constraints allow when a link to fixed geometry holds it and
-drops nothing; Rotate removes exactly the links to the rest that forbid the turn and names them, keeps the joints
+constraint and lands exactly, held short moves the selection whole as far as the constraints allow or is refused,
+never stretching it, and drops nothing (X15); an offset source moved alone takes its copy along (X15); Rotate removes exactly the links to the rest that forbid the turn and names them, keeps the joints
 and the dimensions among the selection, and turns a whole slot dropping only its Horizontal (the held solve reads
 "ok" there and the residuals judge it); a fixed entity among the selection moves with it and stays fixed, and a
 copy of it keeps the Fix; Create Copy leaves the originals and copies the constraints and plain-number dimensions
@@ -75,6 +75,50 @@ def test_translate_held_by_a_joint_to_a_fixed_outside_line_moves_the_selection_w
     assert not editor.move(IDS, mv.MoveSpec("translate", 15.0, 5.0))
     assert editor.message == "4 objects cannot move that way: their constraints hold them where they are", editor.message
     assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+
+
+def test_a_move_held_by_a_chain_s_reach_goes_whole_as_far_as_the_chain_reaches():
+    """X15's review (major): the "as far as allowed" half. The square's corner (20, 0) hangs from the origin by two
+    dimensioned lines of sqrt(125) mm each (an elbow at (10, 5)), so it can reach 2 sqrt(125) = 22.3607 mm out;
+    asked 10 mm out along X, the square goes whole until the chain is straight, 2.3607 mm, its sides kept, nothing
+    dropped, one undo step, the message's figures the square's own."""
+    s = Sketch()
+    rectangle(s, 20.0, 0.0, 20.0, 20.0)  # L1 bottom from the corner (20, 0)
+    s.add_line((0.0, 0.0), (10.0, 5.0))  # L5
+    s.add_line((10.0, 5.0), (20.0, 0.0))  # L6
+    s.add_constraint("coincident", ["origin", "L5.start"], badge=False)
+    s.add_constraint("coincident", ["L5.end", "L6.start"], badge=False)
+    s.add_constraint("coincident", ["L6.end", "L1.start"], badge=False)
+    s.add_dimension("distance", ["L5.start", "L5.end"], math.sqrt(125.0))
+    s.add_dimension("distance", ["L6.start", "L6.end"], math.sqrt(125.0))
+    editor, session = make(s)
+    constraints, pushed = types_of(editor.sketch), len(session.pushed)
+    assert editor.move(IDS, mv.MoveSpec("translate", 10.0, 0.0)), editor.message
+    sk = editor.sketch
+    reach = 2 * math.sqrt(125.0)
+    assert abs(sk.entities["L1"].start[0] - reach) < 1e-4 and abs(sk.entities["L1"].start[1]) < 1e-9  # the chain straight
+    x0 = sk.entities["L1"].start[0]
+    assert close(sk.entities["L1"].end, (x0 + 20.0, 0.0), 1e-9) and close(sk.entities["L3"].end, (x0, 20.0), 1e-9)  # whole, its sides kept
+    assert types_of(sk) == constraints and len(session.pushed) == pushed + 1
+    assert editor.message.startswith("Moved 4 objects as far as their constraints allow: 2.36"), editor.message
+    assert editor.message.endswith("along X and 0 mm along Y; asked for 10 mm along X and 0 mm along Y"), editor.message
+
+
+def test_moving_an_offset_source_alone_takes_its_copy_along_and_keeps_the_link():
+    """X15's review (major): Move/Copy's held solve met the offset copy where it was while its source had moved, as
+    Scale's did (finding 4, S164). A1 moved alone 5 mm along X and 3 along Y: its copy goes with it, L1 follows
+    by its joint, the joint, the link and its dimension kept, the dof unchanged."""
+    from tests.unit.sketch.test_scale import line_and_tangent_arc
+
+    editor, _session = make(line_and_tangent_arc("right"))
+    assert editor.offset("L1", 2.0, -1, "one", "2"), editor.message
+    dof = editor.report.dof
+    assert editor.move(["A1"], mv.MoveSpec("translate", 5.0, 3.0)), editor.message
+    assert editor.message == "Moved this arc 5 mm along X and 3 mm along Y", editor.message
+    s = editor.sketch
+    assert close(s.entities["A1"].center, (15.146, -1.914)) and close(s.entities["A2"].center, s.entities["A1"].center)
+    assert any(c.type == "offset" for c in s.constraints.values()) and len(s.dimensions) == 1
+    assert close(s.entities["L1"].end, s.entities["A1"].start) and editor.report.dof == dof and editor.report.redundant == []
 
 
 def test_a_line_held_by_a_dimension_moves_whole_where_it_may_and_not_at_all_where_it_may_not():

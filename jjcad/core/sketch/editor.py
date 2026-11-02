@@ -832,7 +832,7 @@ class SketchEditor:
     def move(self, entity_ids: Sequence[str], spec: Any) -> bool:
         """Move/Copy (6.7): the selected entities rewritten by the move ``spec`` describes (a ``MoveSpec``), keeping
         their IDs; Translate, a Free Move with no turn, Point to Point and Point to Position honour the constraints
-        (the selection slides when they hold it short), Rotate and a Free Move with a turn drop the links to the rest
+        (held short, the selection moves whole as far as they allow, or the move is refused, X15), Rotate and a Free Move with a turn drop the links to the rest
         that forbid it and name them (U40, U65, decision 40, departure 41); a Fix among the selection goes with it (decision 39); Create Copy leaves the originals and
         copies the constraints and plain-number dimensions among the selection onto the copies; one commit."""
         from jjcad.core.sketch.move import centre_of, degrees_text, move_entities, similarity
@@ -859,7 +859,7 @@ class SketchEditor:
                 how = shift if abs(sim.turn) < 1e-9 else (turn if abs(sim.shift[0]) < 1e-9 and abs(sim.shift[1]) < 1e-9 else f"{shift}, turned {turn}")
                 words = f"{'Copied' if spec.copy else 'Moved'} {what} {how}"
             if result.slid:
-                words = f"Moved {what} as far as its constraints allow: {self._shift_words(result.shift)}; asked for {shift}"
+                words = f"Moved {what} as far as {'its' if len(picked) == 1 else 'their'} constraints allow: {self._shift_words(result.shift)}; asked for {shift}"
             if result.removed:
                 words += f"; removed {describe_constraints(before, result.removed, picked, self._length)}"
             if spec.copy:

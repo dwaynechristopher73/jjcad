@@ -67,16 +67,18 @@ def follow_offsets(sketch: Sketch, selection: Sequence[str], sim) -> list[str]:
 
     inside = set(selection)
     fixed = {sketch.entity_of(r) for c in sketch.constraints.values() if c.type == "fix" for r in c.refs}
+    links = [members(c) for c in sketch.constraints.values() if c.type == "offset"]
+    pairs = [(sources[of[k]], copy) for sources, copies, of in links for k, copy in enumerate(copies) if of[k] < len(sources)]
     partners: list[str] = []
-    for link in sketch.constraints.values():
-        if link.type != "offset":
-            continue
-        sources, copies, of = members(link)
-        for k, copy in enumerate(copies):
-            source = sources[of[k]] if of[k] < len(sources) else None
+    grown = True
+    while grown:  # a partner's own partners too: a copy chain offset again (X15's review)
+        grown = False
+        for source, copy in pairs:
             for a, b in ((source, copy), (copy, source)):
-                if a in inside and b is not None and b not in inside and b not in fixed and b in sketch.entities and b not in partners:
+                if a in inside and b not in inside and b not in fixed and b in sketch.entities:
                     partners.append(b)
+                    inside.add(b)
+                    grown = True
     for eid in partners:
         sketch.entities[eid] = transformed(sketch.entities[eid], sim, eid)
     return partners

@@ -649,10 +649,10 @@ class PlaneGCSBackend:
                 continue  # the joint's own equations pin the free copy's end to the constant one
             self._clear(jcid)  # implied by the link while it exists
             sa, sb = source_of[ea], source_of[eb]
-            joint = self.point(a)
-            if self._tangent_joint(sa, sb, joint):
-                for end_ref, source in ((a, sa), (b, sb)):
-                    tags.append(self._on_normal(end_ref, source, self._source_end_at(source, joint), driving))
+            ja, jb = self._source_joint(sa, sb, self.point(a))
+            if self._tangent_joint(sa, sb, ja, jb):
+                for end_ref, source, source_end in ((a, sa, ja), (b, sb, jb)):
+                    tags.append(self._on_normal(end_ref, source, source_end, driving))
             else:
                 tags.append(self._on_curve(a, eb, driving))
                 tags.append(self._on_curve(b, ea, driving))
@@ -689,9 +689,28 @@ class PlaneGCSBackend:
         n = math.hypot(dx, dy) or 1.0
         return (dx / n, dy / n)
 
-    def _tangent_joint(self, sa: str, sb: str, joint: tuple[float, float]) -> bool:
-        """Two sources meet smoothly at ``joint`` (collinear lines, a line tangent to an arc, two tangent arcs)."""
-        (ax, ay), (bx, by) = self._direction_at(sa, joint), self._direction_at(sb, joint)
+    def _source_joint(self, sa: str, sb: str, joint: tuple[float, float]) -> tuple[str, str]:
+        """The two sources' ends at a joint of their copies (at ``joint``): the ends a model coincident joins (of
+        several, the pair nearest ``joint``), else each source's end nearer ``joint``. Read from the model, not
+        from where the copies are: Scale and Move/Copy move part of a chain before the solve, so one copy at the
+        joint can have moved and the other not (X15's review: a copy chain offset again)."""
+        ends_a, ends_b = (f"{sa}.start", f"{sa}.end"), (f"{sb}.start", f"{sb}.end")
+        pairs = []
+        for _cid, type_, refs, _v, _d in self._constraints:
+            if type_ == "coincident" and len(refs) == 2:
+                if refs[0] in ends_a and refs[1] in ends_b:
+                    pairs.append((refs[0], refs[1]))
+                elif refs[1] in ends_a and refs[0] in ends_b:
+                    pairs.append((refs[1], refs[0]))
+        if pairs:
+            return min(pairs, key=lambda p: math.dist(self.point(p[0]), joint) + math.dist(self.point(p[1]), joint))
+        return self._source_end_at(sa, joint), self._source_end_at(sb, joint)
+
+    def _tangent_joint(self, sa: str, sb: str, ja: str, jb: str) -> bool:
+        """Two sources meet smoothly at their joint ends ``ja`` and ``jb`` (collinear lines, a line tangent to an
+        arc, two tangent arcs), each read at its own end: read at the copies' joint, where one source may have
+        moved and the other not, a tangent joint read as a corner (X15's review)."""
+        (ax, ay), (bx, by) = self._direction_at(sa, self.point(ja)), self._direction_at(sb, self.point(jb))
         return abs(ax * by - ay * bx) <= 1e-6
 
     def _on_normal(self, end_ref: str, source: str, source_end: str, driving: bool) -> int:

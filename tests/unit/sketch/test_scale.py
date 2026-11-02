@@ -112,22 +112,25 @@ def line_and_tangent_arc(turn: str) -> Sketch:
     return s
 
 
+@pytest.mark.parametrize("depth", [1, 2], ids=["offset", "offset-of-the-offset"])
 @pytest.mark.parametrize("turn", ["right", "left"])
-def test_a_free_outside_lines_joint_is_kept_when_the_line_is_also_an_offset_source(turn):
+def test_a_free_outside_lines_joint_is_kept_when_the_line_is_also_an_offset_source(turn, depth):
     """X15 (finding 4; KB 7.16: a joint to a free outside line "is kept and that line's end follows"): with the chain
     offset 2 mm, Scale of A1 alone by 0.5 about the origin removed the joint, the Offset link and its dimension, L1
-    left 5 mm past A1's joint. The link's form was judged from the positions as the solver met them, A1 moved and its
-    copies not: the tangent joint read as a corner at the copies' joint (KB A1's double root). Now the joint, the link
-    and its dimension stay, L1 follows A1 and the copies follow their sources, the dof unchanged."""
+    left 5 mm past A1's joint: the link's form is read from positions and the held solve met A1 moved, its copy A2
+    left behind. Now the joint, the link and its dimension stay, L1 follows A1 and the copies follow their sources,
+    the dof unchanged; with the copy chain offset again (the review's major), A2's own copy A3 follows too."""
     editor, _session = make(line_and_tangent_arc(turn))
     assert editor.offset("L1", 2.0, -1, "one", "2"), editor.message  # L2 and A2, 2 mm out, the link and d1
+    if depth == 2:
+        assert editor.offset("L2", 2.0, -1, "one", "2"), editor.message  # L3 and A3, 2 mm further out, a second link
     dof = editor.report.dof
     assert editor.scale(["A1"], "origin", 0.5), editor.message
     assert editor.message == "Scaled this arc by 0.5 about the sketch origin", editor.message
     s = editor.sketch
     joint = "A1.start" if turn == "right" else "A1.end"
     assert any(c.type == "coincident" and sorted(c.refs) == sorted(["L1.end", joint]) for c in s.constraints.values())
-    assert any(c.type == "offset" for c in s.constraints.values()) and [d.value for d in s.dimensions.values()] == [2.0]
+    assert sum(c.type == "offset" for c in s.constraints.values()) == depth and [d.value for d in s.dimensions.values()] == [2.0] * depth
     assert math.dist(s.entities["L1"].end, s.point(joint)) < 1e-6 and abs(s.entities["L1"].end[1] - 3.543) < 1e-6
     a1, a2 = s.entities["A1"], s.entities["A2"]
     assert math.dist(a2.center, a1.center) < 1e-6 and abs(a2.radius - (a1.radius + 2.0)) < 1e-6  # the copy follows its source
