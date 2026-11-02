@@ -355,7 +355,7 @@ def layout_sweep(sketch: Sketch, dimension: Dimension, project: Project) -> Dime
     radius = math.hypot(t[0] - c[0], t[1] - c[1])
     if radius < 1e-6:
         return None
-    lo, hi = (arc.start_angle, arc.end_angle) if arc.sweep > 0 else (arc.end_angle, arc.start_angle)
+    lo, hi = arc.span
     rays = []
     for a in (lo, (lo + hi) / 2.0, hi):
         p = project(centre_mm[0] + math.cos(a), centre_mm[1] + math.sin(a))

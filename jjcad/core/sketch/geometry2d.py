@@ -30,10 +30,14 @@ The methods are spike G's (``tools/spikes/sketch_trim.py``) and spike H's
   line through a full circle are refused before anything changes.
 
 Parameters along a curve (``parameter_on``): a line's 0 at its start and 1 at
-its end, beyond them as extended; an arc's or an elliptical arc's angle (or
-ellipse parameter) counter-clockwise from its start, 0 to its sweep as
-drawn, up to a full turn as extended; a circle's or an ellipse's angle (or
+its end, beyond them as extended; an arc's angle from its start the way it
+is drawn (clockwise for an arc turning right, a negative sweep, as the
+tangent-arc tools keep it: ``angle_at``; X12), 0 to its sweep's size as
+drawn, up to a full turn as extended; an elliptical arc's ellipse parameter
+counter-clockwise from its start; a circle's or an ellipse's angle (or
 parameter) from 0 to a full turn; a spline's or B-spline's own parameter.
+So a piece, a cut-back or an extended end keeps the arc's way round, and the
+start stays at 0 whichever way it turns.
 """
 
 from __future__ import annotations
@@ -92,12 +96,24 @@ def periodic(entity: Entity) -> float | None:
     return None
 
 
+def _turn(entity: Entity) -> float:
+    """1 for a curve whose parameter runs counter-clockwise, -1 for an arc turning right: the way ``Arc.span`` reads it."""
+    return -1.0 if isinstance(entity, Arc) and entity.span[0] != entity.start_angle else 1.0
+
+
+def angle_at(entity: Arc | Circle, u: float) -> float:
+    """The angle at ``u`` along an arc (from its start the way it is drawn) or a circle (from 0, counter-clockwise)."""
+    if isinstance(entity, Arc):
+        return entity.start_angle + _turn(entity) * u
+    return u
+
+
 def drawn_range(entity: Entity) -> tuple[float, float]:
     """The parameters of the curve as drawn: (0, 1) for a line, (0, sweep) for an arc, the whole turn for a closed curve."""
     if isinstance(entity, Line):
         return (0.0, 1.0)
     if isinstance(entity, Arc):
-        return (0.0, (entity.end_angle - entity.start_angle) % TAU or TAU)
+        return (0.0, _turn(entity) * (entity.end_angle - entity.start_angle) % TAU or TAU)
     if isinstance(entity, EllipseArc):
         return (0.0, entity.sweep)
     if isinstance(entity, (Circle, Ellipse)):
@@ -126,7 +142,7 @@ def parameter_on(entity: Entity, xy: tuple[float, float]) -> float:
         return ((xy[0] - x0) * dx + (xy[1] - y0) * dy) / (dx * dx + dy * dy)
     if isinstance(entity, (Arc, Circle)):
         angle = math.atan2(xy[1] - entity.center[1], xy[0] - entity.center[0])
-        return (angle - (entity.start_angle if isinstance(entity, Arc) else 0.0)) % TAU
+        return _turn(entity) * (angle - angle_at(entity, 0.0)) % TAU
     if isinstance(entity, (Ellipse, EllipseArc)):
         t = _ellipse_parameter(entity.center, entity.major, entity.minor, entity.angle, xy)
         return (t - (entity.start_param if isinstance(entity, EllipseArc) else 0.0)) % TAU
@@ -145,7 +161,7 @@ def point_at(entity: Entity, u: float) -> tuple[float, float]:
         (x0, y0), (x1, y1) = entity.start, entity.end
         return (x0 + u * (x1 - x0), y0 + u * (y1 - y0))
     if isinstance(entity, (Arc, Circle)):
-        a = u + (entity.start_angle if isinstance(entity, Arc) else 0.0)
+        a = angle_at(entity, u)
         return (entity.center[0] + entity.radius * math.cos(a), entity.center[1] + entity.radius * math.sin(a))
     if isinstance(entity, EllipseArc):
         return entity.at(entity.start_param + u)
@@ -418,9 +434,8 @@ def piece(entity: Entity, u0: float, u1: float, new_id: str) -> Entity:
     lt = entity.linetype
     if isinstance(entity, Line):
         return Line(new_id, lt, start=point_at(entity, u0), end=point_at(entity, u1))
-    if isinstance(entity, (Arc, Circle)):
-        base = entity.start_angle if isinstance(entity, Arc) else 0.0
-        return Arc(new_id, lt, center=entity.center, radius=entity.radius, start_angle=base + u0, end_angle=base + u1)
+    if isinstance(entity, (Arc, Circle)):  # an arc's piece turns the way it does (X12)
+        return Arc(new_id, lt, center=entity.center, radius=entity.radius, start_angle=angle_at(entity, u0), end_angle=angle_at(entity, u1))
     if isinstance(entity, (Ellipse, EllipseArc)):
         base = entity.start_param if isinstance(entity, EllipseArc) else 0.0
         return EllipseArc(new_id, lt, center=entity.center, major=entity.major, minor=entity.minor, angle=entity.angle,
@@ -452,11 +467,11 @@ def extended_to(entity: Entity, role: str, point: tuple[float, float]) -> None:
         return
     if isinstance(entity, (Arc, EllipseArc)):
         u = parameter_on(entity, point)
-        if isinstance(entity, Arc):
+        if isinstance(entity, Arc):  # on round the way it turns (X12)
             if role == "end":
-                entity.end_angle = entity.start_angle + u
+                entity.end_angle = angle_at(entity, u)
             else:
-                entity.start_angle = entity.start_angle + u - TAU
+                entity.start_angle = angle_at(entity, u - TAU)
             return
         if role == "end":
             entity.end_param = entity.start_param + u

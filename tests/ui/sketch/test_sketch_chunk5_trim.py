@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 
+import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -94,6 +95,40 @@ def test_trim_highlights_the_hovered_piece_a_click_removes_it_and_the_tool_stays
     assert ed.tool_id == "trim"  # Trim stays active (U20)
     key(qtbot, window, Qt.Key.Key_Escape)
     assert ed.tool is None
+
+
+@pytest.mark.parametrize("way", ["counter-clockwise", "clockwise"])
+def test_trim_highlights_and_removes_the_hovered_piece_of_an_arc_drawn_either_way_round(window, canvas, session, qtbot, way):
+    """X12 (decision 174, S148): an arc turning right (a negative sweep, as the tangent-arc tools keep it) is cut where
+    it is drawn, as its counter-clockwise twin is; before, Trim read its other side and refused it."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    centre, r = (0.0, -7.5), 20.0
+    a0, a1 = math.radians(30), math.radians(150)
+    ed.sketch.add_arc(centre, r, a1, a0) if way == "clockwise" else ed.sketch.add_arc(centre, r, a0, a1)
+    add_lines(ed, [((0, -17.5), (0, 22.5))])  # crossing the arc's top at (0, 12.5)
+    settle(qtbot, canvas, 3)
+
+    def on_arc(degrees: float) -> tuple[float, float]:
+        return (centre[0] + r * math.cos(math.radians(degrees)), centre[1] + r * math.sin(math.radians(degrees)))
+
+    key(qtbot, window, Qt.Key.Key_T)
+    move_to(canvas, at(canvas, session, *on_arc(120)))  # the arc's left-hand piece
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    for degrees in (105, 135):
+        assert has_colour_near(image, ratio, at(canvas, session, *on_arc(degrees)), is_trim_red, 1), degrees
+    for degrees in (45, 75):  # only that piece
+        assert not has_colour_near(image, ratio, at(canvas, session, *on_arc(degrees)), is_trim_red, 2), degrees
+    click(qtbot, canvas, at(canvas, session, *on_arc(120)))
+    move_to(canvas, at(canvas, session, -35, 25))  # off every curve
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    for degrees in (105, 135):  # gone there
+        assert not has_colour_near(image, ratio, at(canvas, session, *on_arc(degrees)), blue_or_red, 1), degrees
+    for degrees in (45, 75):  # kept, still turning the way it was drawn
+        assert has_colour_near(image, ratio, at(canvas, session, *on_arc(degrees)), is_sketch_blue, 2), degrees
+    (arc,) = [e for e in ed.sketch.entities.values() if e.type == "arc"]
+    assert (arc.sweep < 0) == (way == "clockwise")
 
 
 def test_a_press_drag_stroke_across_two_crossing_lines_removes_both_pieces(window, canvas, session, qtbot):

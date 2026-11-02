@@ -175,14 +175,21 @@ class Arc(Entity):
         if role == "center":
             self.center = (float(x), float(y))
             return
-        # An endpoint moves the angle (and the radius) it stands for.
+        # An endpoint moves the angle (and the radius) it stands for, as near the old angle as it can, so the arc keeps
+        # the way round it is drawn (a bare atan2 turned an arc past a half turn to its other side, X12), and within a
+        # turn of its other end.
         dx, dy = x - self.center[0], y - self.center[1]
         self.radius = math.hypot(dx, dy)
         angle = math.atan2(dy, dx)
+        angle += 2 * math.pi * round(((self.start_angle if role == "start" else self.end_angle) - angle) / (2 * math.pi))
         if role == "start":
             self.start_angle = angle
+            if abs(self.sweep) >= 2 * math.pi:
+                self.start_angle += math.copysign(2 * math.pi, self.sweep)
         else:
             self.end_angle = angle
+            if abs(self.sweep) >= 2 * math.pi:
+                self.end_angle -= math.copysign(2 * math.pi, self.sweep)
 
     def set_geometry(self, center: tuple[float, float], radius: float, start_angle: float, end_angle: float) -> None:
         self.center = (float(center[0]), float(center[1]))

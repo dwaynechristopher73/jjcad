@@ -959,14 +959,14 @@ class PlaneGCSBackend:
         return tags
 
     def _c_sweep(self, cid, refs, value, driving) -> list[int]:
-        """An arc's included angle (radians). The end angle is set to the start
-        plus the value before the solve: a jump from 45 to 300 degrees
-        otherwise converged to -60, the complement (spike C)."""
+        """An arc's included angle (radians), signed the way the arc turns (X12). The end angle is set to the start plus
+        it before the solve: a jump from 45 to 300 degrees otherwise converged to -60, the complement (spike C)."""
         self._need(cid, refs, 1)
         _kind, sid = self._curve(refs[0], "arc")
+        cx, cy, radius, a0, a1 = self.arc(refs[0])
+        value = -float(value) if value is not None and a1 < a0 else value  # an arc turning right holds its end clockwise
         param = self._value_param(cid, value, driving)
         if driving and value is not None:
-            cx, cy, radius, a0, _a1 = self.arc(refs[0])
             a1 = a0 + float(value)
             self._sketch.set_param(self._params[refs[0]][4], a1)
             self.set_point(f"{refs[0]}.end", cx + radius * math.cos(a1), cy + radius * math.sin(a1))

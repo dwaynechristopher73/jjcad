@@ -991,10 +991,13 @@
    "chunk": "phase-2-chunk-6",
    "title": "Every reader of an arc reads it as drawn",
    "spec": "docs/specs/phase-2-chunk-6.md#x12",
-   "status": "todo",
-   "sessions": [],
+   "status": "in-progress",
+   "sessions": [
+    "M9"
+   ],
    "blocked_by": null,
-   "commits": []
+   "commits": [],
+   "started": "2026-11-02"
   }
  ],
  "findings": [

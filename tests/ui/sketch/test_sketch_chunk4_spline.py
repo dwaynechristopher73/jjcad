@@ -290,6 +290,33 @@ def test_press_drag_from_a_line_end_starts_the_spline_tangent_to_it(window, canv
     assert badge_drawn(window, canvas, tangent.id)
 
 
+@pytest.mark.parametrize("way", ["counter-clockwise", "clockwise"])
+def test_press_drag_from_an_arcs_end_starts_the_spline_on_along_it_either_way_round(window, canvas, session, qtbot, way):
+    """X12 (decision 174, S148): from the end of an arc turning right (a negative sweep, as the tangent-arc tools keep
+    it) the spline leaves along the arc, as from its counter-clockwise twin's; before, it left back into the arc."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    centre = (-25.0, -10.0)  # the quarter from (-25, -20) round to (-15, -10), drawn either way: on upwards from there
+    arc = ed.sketch.add_arc(centre, 10.0, 0.0, -math.pi / 2) if way == "clockwise" else ed.sketch.add_arc(centre, 10.0, -math.pi / 2, 0.0)
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    start_spline(window, canvas, session, qtbot)
+    drag(qtbot, canvas, at(canvas, session, -15, -10), at(canvas, session, -15, 0), steps=4)
+    for p in [(-5, 10), (15, 5)]:
+        click(qtbot, canvas, at(canvas, session, *p))
+    click(qtbot, canvas, at(canvas, session, 15, 5))  # the check
+    key(qtbot, window, Qt.Key.Key_Escape)
+    (spline,) = splines_of(session)
+    (tangent,) = constraints_of(session, "tangent")
+    assert set(tangent.refs) == {arc.id, spline.id}
+    assert editor(session).report.status == "ok"
+    d = splines.end_tangents(spline.poles)[0]
+    assert math.degrees(math.atan2(d[1], d[0])) == pytest.approx(90.0, abs=1e-6)  # it leaves upwards, on along the arc
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert blue_at(image, ratio, canvas, session, -15.0, -7.0, radius=2)  # its first pixels continue the arc upwards
+
+
 def test_a_selected_spline_shows_end_handles_and_dragging_one_turns_its_end(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_spline(window, canvas, session, qtbot)

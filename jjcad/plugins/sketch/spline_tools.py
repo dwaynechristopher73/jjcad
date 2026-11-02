@@ -23,6 +23,7 @@ import math
 
 from jjcad.core.sketch import splines
 from jjcad.core.sketch.curve_types import curvature_handles, make_spline
+from jjcad.core.sketch.entity_types import end_direction
 from jjcad.core.sketch.model import Arc, Line, SketchError
 from jjcad.core.sketch.snaps import POINT_PIXELS, Snap
 from jjcad.plugins.sketch.tools import CHECK_RADIUS, SketchTool
@@ -74,13 +75,8 @@ class SplineTool(SketchTool):
         ref = self.point_ref_of(self.snaps[0]) if self.snaps else None
         if entity is None or ref is None:
             return None
-        at_end = ref.endswith(".end")
-        if isinstance(entity, Line):
-            (x0, y0), (x1, y1) = entity.start, entity.end
-            return (x1 - x0, y1 - y0) if at_end else (x0 - x1, y0 - y1)
-        a = entity.end_angle if at_end else entity.start_angle
-        sign = 1.0 if at_end else -1.0  # arcs run counter-clockwise from start to end
-        return (-math.sin(a) * sign, math.cos(a) * sign)
+        # the curve's own leaving direction: an arc turning right leaves its end clockwise (X12)
+        return end_direction(entity, ref.partition(".")[2])
 
     # -- the preview ------------------------------------------------------------------------------
     def _preview_points(self) -> tuple[list[Point2], bool]:

@@ -181,7 +181,7 @@ class _Writer:
         if isinstance(e, Line):
             self.msp.add_line(self.xy(e.start), self.xy(e.end), dxfattribs=attribs)
         elif isinstance(e, Arc):
-            lo, hi = (e.start_angle, e.end_angle) if e.sweep >= 0 else (e.end_angle, e.start_angle)  # a DXF arc runs counter-clockwise
+            lo, hi = e.span  # a DXF arc runs counter-clockwise
             self.msp.add_arc(self.xy(e.center), e.radius * self.scale, math.degrees(lo), math.degrees(hi), dxfattribs=attribs)
         self.count += 1
 

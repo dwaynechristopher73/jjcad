@@ -1,6 +1,6 @@
 # Phase 2 chunk 6: Dwayne's hands-on checklist
 
-What this is: chunk 6 item X10's short checklist for Dwayne (build session M8, 2026-11-02), in plain words, each step with what you should see. It covers what chunk 6 changed that you see (the document's units, Insert and Export DXF and SVG, the notch's profile) and the Confirm rows decision 169 named (DX23 to DX25) and S120's "40.0 mm". The merge waits for your word and for the phase-close explore pass's findings (decision 171).
+What this is: chunk 6 item X10's short checklist for Dwayne (build session M8, 2026-11-02), in plain words, each step with what you should see. It covers what chunk 6 changed that you see (the document's units, Insert and Export DXF and SVG, the notch's profile, and from item X12 in build session M9 the modify tools on an arc turning right) and the Confirm rows decision 169 named (DX23 to DX25) and S120's "40.0 mm". The merge waits for your word and for the phase-close explore pass's findings (decision 171).
 
 ## Start
 
@@ -34,5 +34,7 @@ JJ CAD opens with the sample box. Press **Ctrl+N** for a new empty document befo
 8. **The golden batch.** Open `golden_pending\handson\REVIEW.md` and the contact sheets beside it (`contact_sheet_p2c1.png` to `contact_sheet_p2c6.png`). 476 older views differ only where chunk 6 changed the window frame (the two new buttons, the Insert panel, the Units row), and three are the retaken notch views (step 1's fix on screen).
    - Expected: if they read right to you, tell the planner chat "approve the batch"; the next session runs `python tools/golden.py promote --handson` with their names.
    - Answered by decision 173 (2026-11-02): all 479 views approved and promoted by session M9 (`python tools/golden.py promote --handson --all`); nothing left to do for this step.
+9. **Trim an arc turning right (X12, decision 174).** Press **Ctrl+N** (Don't Save), click **Create Sketch**, then the **XY** square. Press **L**, click (-40, 0) and (-10, 0); from (-10, 0) press and **drag** down to (0, -10) and let go: a quarter arc leaving the line to the right and curving down (it turns clockwise). Press **Esc**. Press **L** again, click (-5, 5) and (-5, -15), press **Esc**: a short line across the arc. Press **T** and rest the pointer on the arc to the right of that line, about (-1.3, -5).
+   - Expected: only that piece of the arc, from the line to the arc's end at (0, -10), turns red; the rest stays blue. Click: that piece is gone, and the arc from the corner to the line keeps its curve down to the right. Before the fix Trim said "The arc meets other curves only at its ends, so there is nothing to trim" and nothing turned red.
 
 Tell the planner chat PASS or FAIL for each step, with a screenshot of anything that looks wrong.

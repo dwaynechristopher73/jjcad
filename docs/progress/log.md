@@ -379,3 +379,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-02 06:09 gate quick: passed, 13 passed in 8.37 s, 0.2 min (run 20261102-060906436282-14196)
 - 2026-11-02 06:19 gate full: passed, 2055 passed in 566.94 s, 10.0 min (run 20261102-061948361520-14464)
 - 2026-11-02 06:20 pass X10: 75be0e4, 00c69c9; full 2055 passed in 566.94 s at 00c69c9; reviewer: no round: a docs-only change (decision 138); --all by real input 2026-11-02: steps 51 PASS, 20 FAIL (p2c5's view verdicts), 57 NEEDS-HUMAN; views 25 PASS, 476 FAIL (chunk 6's window frame, S151), 3 NEW-VIEW
+- 2026-11-02 06:32 gate full: passed, 2055 passed in 565.66 s, 10.0 min (run 20261102-063212900755-9636)
+- 2026-11-02 07:53 gate quick: passed, 13 passed in 8.42 s, 0.2 min (run 20261102-075356411907-9424)
+- 2026-11-02 07:56 gate quick: passed, 100 passed in 35.5 s, 0.8 min (run 20261102-075622114678-28712)
+- 2026-11-02 07:56 start X12: started in session M9

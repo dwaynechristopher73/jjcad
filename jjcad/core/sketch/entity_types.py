@@ -137,8 +137,7 @@ def _circle_curve(entity: Circle) -> Any:
 def _arc_curve(entity: Arc) -> Any:
     from OCP.Geom2d import Geom2d_TrimmedCurve
 
-    a0, a1 = (entity.start_angle, entity.end_angle) if entity.sweep > 0 else (entity.end_angle, entity.start_angle)
-    return Geom2d_TrimmedCurve(_circle2d(entity.center, entity.radius), a0, a1)
+    return Geom2d_TrimmedCurve(_circle2d(entity.center, entity.radius), *entity.span)
 
 
 # ---------------------------------------------------------------------------- the solver

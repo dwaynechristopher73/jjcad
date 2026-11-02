@@ -696,11 +696,11 @@ def _cut_back(sketch: Sketch, entity: Entity, touch: tuple[float, float], pick: 
         entity.set_point(role, *touch)
     else:
         u = g2.parameter_on(entity, touch)
-        if isinstance(entity, Arc):
+        if isinstance(entity, Arc):  # the arc keeps its way round (X12)
             if role == "start":
-                entity.start_angle += u
+                entity.start_angle = g2.angle_at(entity, u)
             else:
-                entity.end_angle = entity.start_angle + u
+                entity.end_angle = g2.angle_at(entity, u)
         elif role == "start":
             entity.start_param += u
         else:
