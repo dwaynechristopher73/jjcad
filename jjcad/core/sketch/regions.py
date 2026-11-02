@@ -353,9 +353,7 @@ def _profile_curves(sketch: Sketch) -> list[_Curve]:
         elif isinstance(entity, Circle):
             c = _Curve(entity.id, "circle", center=entity.center, radius=entity.radius, a0=0.0, a1=2 * math.pi)
         elif isinstance(entity, Arc):
-            a0, a1 = entity.start_angle, entity.end_angle
-            if a1 < a0:
-                a1 += 2 * math.pi
+            a0, a1 = entity.span  # an arc of negative sweep covers end to start, never its complement (X11)
             c = _Curve(entity.id, "arc", center=entity.center, radius=entity.radius, a0=a0, a1=a1)
         else:
             spec = spec_of(entity)
@@ -380,10 +378,7 @@ def _circle_params(entity) -> tuple[tuple[float, float], float, float, float]:
         return entity.center, entity.radius, entity.a0, entity.a1
     if isinstance(entity, Circle):
         return entity.center, entity.radius, 0.0, 2 * math.pi
-    a0, a1 = entity.start_angle, entity.end_angle
-    if a1 < a0:
-        a1 += 2 * math.pi
-    return entity.center, entity.radius, a0, a1
+    return (entity.center, entity.radius, *entity.span)
 
 
 def _line_line(a, b) -> list[tuple[float, float]]:

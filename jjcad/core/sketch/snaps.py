@@ -192,9 +192,7 @@ def build_context(sketch: Sketch) -> SnapContext:
         elif isinstance(entity, Circle):
             c = _Curve(entity.id, "circle", center=entity.center, radius=entity.radius, a0=0.0, a1=2 * math.pi)
         elif isinstance(entity, Arc):
-            a0, a1 = entity.start_angle, entity.end_angle
-            if a1 < a0:
-                a1 += 2 * math.pi
+            a0, a1 = entity.span  # an arc of negative sweep covers end to start (X11)
             c = _Curve(entity.id, "arc", center=entity.center, radius=entity.radius, a0=a0, a1=a1)
         elif spec.curve2d is not None:
             c = _piece_curve(entity.id, spec.curve2d(entity))
@@ -352,10 +350,7 @@ def find_tangent_to_circle(context: SnapContext, query: SnapQuery) -> list[Snap]
     if isinstance(entity, Arc):
         from jjcad.core.sketch.regions import _angle_in_arc
 
-        a0, a1 = entity.start_angle, entity.end_angle
-        if a1 < a0:
-            a1 += 2 * math.pi
-        candidates = [p for p in candidates if _angle_in_arc(math.atan2(p[1] - cy, p[0] - cx), a0, a1)]
+        candidates = [p for p in candidates if _angle_in_arc(math.atan2(p[1] - cy, p[0] - cx), *entity.span)]
     if not candidates:
         return []
     point = min(candidates, key=lambda p: math.dist(p, query.point))

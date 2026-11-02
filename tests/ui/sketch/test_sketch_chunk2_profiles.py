@@ -16,6 +16,7 @@ from __future__ import annotations
 import math
 import statistics
 
+import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QLabel
 
@@ -215,4 +216,44 @@ def test_show_profile_off_removes_the_fill_and_the_pick(window, canvas, session,
     assert editor(session).selection == ["profile:0"]
     # the option is saved with the sketch
     assert ed.feature.params["options"]["show_profile"] is True
+
+
+# A 40 x 30 card with a thumb notch 12 wide and 6 deep: two clicked sides and a press-drag tangent arc of R6 about
+# (-30, 4) between them. Round the card counter-clockwise the arc turns right (kept with a negative sweep), the
+# other way round it turns left.
+NOTCH_TURNING_RIGHT = ([(-50, -20), (-10, -20), (-10, 10), (-24, 10), (-24, 4)], (-36, 4), [(-36, 10), (-50, 10), (-50, -20)])
+NOTCH_TURNING_LEFT = ([(-50, -20), (-50, 10), (-36, 10), (-36, 4)], (-24, 4), [(-24, 10), (-10, 10), (-10, -20), (-50, -20)])
+NOTCH_SQUARES = {"the lower half disc": (-32.0, -28.0, 0.0, 3.0), "the upper half disc": (-32.0, -28.0, 5.0, 8.0)}
+CARD_BODY = (-46.0, -40.0, -15.0, -10.0)
+
+
+@pytest.mark.parametrize("before, arc_end, after", [NOTCH_TURNING_RIGHT, NOTCH_TURNING_LEFT], ids=["the arc turning right", "the arc turning left"])
+def test_a_notch_s_half_turn_tangent_arc_leaves_its_circle_unshaded_drawn_either_way_round(window, canvas, session, qtbot, before, arc_end, after):
+    """X11 (decision 170, p2c6's `step_04_drawn`): a card's thumb notch drawn with Line's press-drag tangent arc
+    shaded the whole circle of its half-turn arc, the half disc above the arc's ends and the one cut out below them,
+    when the arc turned right (an arc of negative sweep, which the region split read as the circle's other half). The
+    card is shaded, the notch's circle is not, whichever way round the outline is drawn."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    blank, ratio = grab_canvas(window, canvas)
+    empty = {name: fill_median(blank, ratio, canvas, session, *sq) for name, sq in {**NOTCH_SQUARES, "the card": CARD_BODY}.items()}
+    key(qtbot, window, Qt.Key.Key_L)
+    for x, y in before:
+        click(qtbot, canvas, at(canvas, session, x, y))
+    drag(qtbot, canvas, at(canvas, session, *before[-1]), at(canvas, session, *arc_end), steps=6)
+    for x, y in after:
+        click(qtbot, canvas, at(canvas, session, x, y))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    move_to(canvas, at(canvas, session, 60, 35))
+    settle(qtbot, canvas, 3)
+    ed = editor(session)
+    (arc,) = [e for e in ed.sketch.entities.values() if e.type == "arc"]
+    assert (arc.sweep < 0) == (before == NOTCH_TURNING_RIGHT[0]) and abs(abs(arc.sweep) - math.pi) < 0.05, arc
+    image, ratio = grab_canvas(window, canvas)
+    filled = {name: fill_median(image, ratio, canvas, session, *sq) for name, sq in {**NOTCH_SQUARES, "the card": CARD_BODY}.items()}
+    assert filled["the card"] >= empty["the card"] + 10, (empty, filled)
+    for name in NOTCH_SQUARES:
+        assert abs(filled[name] - empty[name]) <= 3, (name, empty, filled)
+    # the clicks land on whole pixels (about 0.1 mm off the round figures); the circle's other half would add 113 mm2
+    assert len(ed.regions) == 1 and abs(ed.regions[0].area - (1200 - 72 - 18 * math.pi)) < 10.0, [r.area for r in ed.regions]
+    assert not any(ed.regions[0].contains((-30, y)) for y in (1.0, 7.0)) and ed.regions[0].contains((-43, -12))
 

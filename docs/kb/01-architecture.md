@@ -70,16 +70,16 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/core/sketch/hittest.py` | 189 | Picking, snapping and box selection on the projected 2D geometry (no Qt). |
 | `jjcad/core/sketch/imported.py` | 243 | Geometry read from an outside 2D file, and its placement in a sketch (Phase 2 chunk 6 items X3, X6 and X7; no Qt). |
 | `jjcad/core/sketch/mirror.py` | 98 | The sketch Mirror: the model operation (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.13; U36, U37; decision 1 of 2026-10-24; no Qt). |
-| `jjcad/core/sketch/model.py` | 805 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
+| `jjcad/core/sketch/model.py` | 812 | Sketch entities, constraints and dimensions, and the ``Sketch`` container. |
 | `jjcad/core/sketch/modify.py` | 748 | Split, trim and extend a sketch curve, re-attaching what can survive (Phase 2 chunk 5 item 2; no Qt), and round a corner with a fillet (item 4, the last section). ``Sketch.split_entity``, ``Sketch.trim_entity`` and ``Sketch.extend_entity`` call these; Break, Trim, Extend (item 3) and Fillet (item 4) are the tools on top. The geometry is ``core.sketch.geometry2d``'s. |
 | `jjcad/core/sketch/move.py` | 293 | The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64, U65; P20; departure 41; decisions 39 and 40; no Qt). |
 | `jjcad/core/sketch/offset.py` | 970 | The sketch Offset: the geometry and the model operation (Phase 2 chunk 5 item 5; reference 6.5, 14.13; U21, U36, U41; no Qt). |
 | `jjcad/core/sketch/pattern.py` | 399 | The sketch patterns: the model operation (Phase 2 chunk 5 item 7; reference 7, 14.13; U36, U38, U55 to U57, U60 to U63; decisions 2, 3, 18 to 21 and 26 to 31; departure 43; no Qt). |
 | `jjcad/core/sketch/profiles.py` | 518 | The 3D side of a sketch: its plane, its OCCT edges, closed profiles and stable element names. |
-| `jjcad/core/sketch/regions.py` | 807 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
+| `jjcad/core/sketch/regions.py` | 802 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
 | `jjcad/core/sketch/relocate.py` | 97 | Relocating selected geometry rewritten in place (Phase 2 chunk 5 items 8 and 9: Scale, Move/Copy; reference 6.6, 6.7, 14.14; U39, U40; departure 41; no Qt). |
 | `jjcad/core/sketch/scale.py` | 152 | The sketch Scale: the model operation (Phase 2 chunk 5 item 8; reference 6.6; U21, U39; P20; departure 41; no Qt). |
-| `jjcad/core/sketch/snaps.py` | 539 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
+| `jjcad/core/sketch/snaps.py` | 534 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
 | `jjcad/core/sketch/solve.py` | 302 | Build the solver system from a ``Sketch``, run it and write the result back. |
 | `jjcad/core/sketch/splines.py` | 229 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
 | `jjcad/core/sketch/svg.py` | 655 | SVG reading, our own parser (Phase 2 chunk 6 item X6; decisions 161 and 162; no Qt). |
@@ -169,7 +169,7 @@ How rule 1 is held: a search run in this session for any `PySide6`, `jjcad.ui` o
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 40968 lines.
+138 modules, 40965 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

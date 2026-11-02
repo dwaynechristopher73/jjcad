@@ -183,6 +183,29 @@ def test_shift_over_a_circle_in_line_gives_the_tangent_point():
     assert find(ctx, q((3.0, 9.6), tangent_to_circles=True, anchor=anchor)).kind == "on_curve"  # no Shift: plain on-curve
 
 
+def test_an_arc_of_negative_sweep_snaps_only_where_it_is_drawn():
+    """X11 (decision 170): an arc turning right keeps its negative sweep (the tangent-arc tools) and covers its end to
+    its start; the intersection and tangent snaps read every arc counter-clockwise from its start to its end, so they
+    offered the points of the circle's undrawn half and none of the drawn one."""
+    s = Sketch()
+    s.add_arc((0, 0), 10, math.pi, 0.0)  # A1: the upper half, from (-10, 0) over the top to (10, 0), clockwise
+    s.add_line((-20, 8), (20, 8))  # L1 crosses it at (+-6, 8)
+    s.add_line((-20, -8), (20, -8))  # L2 crosses only the circle's undrawn half
+    ctx = build_context(s)
+    snap = find(ctx, q((6.5, 8.5)))
+    assert snap is not None and snap.kind == "intersection" and snap.point == pytest.approx((6.0, 8.0), abs=1e-7)
+    below = find(ctx, q((6.5, -8.5)))
+    assert below is None or below.kind != "intersection", below
+    alone = Sketch()
+    alone.add_arc((0, 0), 10, math.pi, 0.0)
+    ctx = build_context(alone)
+    anchor = (30.0, 0.0)
+    snap = find(ctx, q((3.0, 9.6), shift=True, tangent_to_circles=True, anchor=anchor))
+    assert snap is not None and snap.kind == "tangent" and snap.ref == "A1" and snap.point[1] > 0  # the upper tangent point, on the drawn half
+    low = find(ctx, q((3.0, -9.6), shift=True, tangent_to_circles=True, anchor=anchor))
+    assert low is None or low.kind != "tangent", low
+
+
 def test_a_line_continuing_from_an_arc_snaps_to_its_tangent():
     s = Sketch()
     s.add_arc((0, 0), 10, 0, math.pi / 2)  # ends at (0, 10) going towards -x

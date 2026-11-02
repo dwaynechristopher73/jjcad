@@ -183,6 +183,98 @@ def test_two_circles_held_tangent_a_hair_deep_bound_their_discs_and_their_faces_
     assert {small.id, big.id} <= entity_ids_in_regions(found)
 
 
+def _chain(sketch: Sketch, start, steps) -> None:
+    """Curves joined end to end from ``start``, as the Line tool chains them: ``("line", to)``; ``("tangent", to)``,
+    the press-drag tangent arc leaving the last curve along it, stored as the tool stores it (``tangent_arc``: an arc
+    turning right keeps its negative sweep); ``("corner", centre, a0, a1)``, an R5 corner stored counter-clockwise."""
+    from jjcad.plugins.sketch.tools import tangent_arc
+
+    at, direction = start, None
+    for step in steps:
+        if step[0] == "line":
+            sketch.add_line(at, step[1])
+            direction, at = (step[1][0] - at[0], step[1][1] - at[1]), step[1]
+        elif step[0] == "tangent":
+            centre, r, a0, a1 = tangent_arc(at, direction, step[1])
+            sketch.add_arc(centre, r, a0, a1)
+            sign = 1.0 if a1 > a0 else -1.0
+            direction, at = (-math.sin(a1) * sign, math.cos(a1) * sign), step[1]
+        else:
+            _kind, centre, a0, a1 = step
+            sketch.add_arc(centre, 5.0, min(a0, a1), max(a0, a1))
+            direction = (-math.sin(a1) * (1 if a1 > a0 else -1), math.cos(a1) * (1 if a1 > a0 else -1))
+            at = (centre[0] + 5.0 * math.cos(a1), centre[1] + 5.0 * math.sin(a1))
+
+
+H = math.pi / 2
+# p2c6's card holder (step 4, decision 170): 90 x 55 from (-100, 10), R5 corners, a thumb notch 10 deep with a
+# tangent arc of R10 about (-55, 55); counter-clockwise round the card the notch's arc turns right (the tool keeps
+# it clockwise, start 0 and end -pi), clockwise round the card it turns left
+CARD_COUNTER_CLOCKWISE = ((-95, 10), [
+    ("line", (-15, 10)), ("corner", (-15, 15), -H, 0.0), ("line", (-10, 60)), ("corner", (-15, 60), 0.0, H), ("line", (-45, 65)),
+    ("line", (-45, 55)), ("tangent", (-65, 55)), ("line", (-65, 65)), ("line", (-95, 65)), ("corner", (-95, 60), H, 2 * H),
+    ("line", (-100, 15)), ("corner", (-95, 15), 2 * H, 3 * H),
+])
+CARD_CLOCKWISE = ((-100, 15), [
+    ("line", (-100, 60)), ("corner", (-95, 60), 2 * H, H), ("line", (-65, 65)), ("line", (-65, 55)), ("tangent", (-45, 55)),
+    ("line", (-45, 65)), ("line", (-15, 65)), ("corner", (-15, 60), H, 0.0), ("line", (-10, 15)), ("corner", (-15, 15), 0.0, -H),
+    ("line", (-95, 10)), ("corner", (-95, 15), -H, -2 * H),
+])
+CARD_AREA = 90 * 55 - 4 * (25 - 25 * math.pi / 4) - 20 * 10 - 50 * math.pi  # less the corners, the notch's sides and its half disc
+# a slot drawn as lines and two press-drag tangent arcs, 30 between its ends' centres, 10 wide
+SLOT_COUNTER_CLOCKWISE = ((0, 0), [("line", (30, 0)), ("tangent", (30, 10)), ("line", (0, 10)), ("tangent", (0, 0))])
+SLOT_CLOCKWISE = ((0, 10), [("line", (30, 10)), ("tangent", (30, 0)), ("line", (0, 0)), ("tangent", (0, 10))])
+SLOT_AREA = 30 * 10 + 25 * math.pi
+
+
+def _slot_tool(sketch: Sketch, c1, c2) -> None:
+    """The Slot tool's outline from ``c1`` to ``c2``, half-width 5: two sides and two half-turn ends."""
+    from jjcad.plugins.sketch.slot_tools import straight_slot_outline
+
+    top, bottom, cap1, cap2 = straight_slot_outline(c1, c2, 5.0)
+    sketch.add_line(*top)
+    sketch.add_line(*bottom)
+    sketch.add_arc(*cap1)
+    sketch.add_arc(*cap2)
+
+
+CARD_INSIDE, CARD_OUTSIDE = [(-80, 40), (-30, 60), (-55, 40)], [(-55, 50), (-55, 60), (-55, 46), (-48, 52)]
+SLOT_INSIDE, SLOT_OUTSIDE = [(15, 5), (33, 5), (-3, 5)], [(36, 5), (-6, 5), (15, 12)]
+
+
+@pytest.mark.parametrize(
+    "draw, area, inside, outside",
+    [
+        (lambda s: _chain(s, *CARD_COUNTER_CLOCKWISE), CARD_AREA, CARD_INSIDE, CARD_OUTSIDE),
+        (lambda s: _chain(s, *CARD_CLOCKWISE), CARD_AREA, CARD_INSIDE, CARD_OUTSIDE),
+        (lambda s: _chain(s, *SLOT_COUNTER_CLOCKWISE), SLOT_AREA, SLOT_INSIDE, SLOT_OUTSIDE),
+        (lambda s: _chain(s, *SLOT_CLOCKWISE), SLOT_AREA, SLOT_INSIDE, SLOT_OUTSIDE),
+        (lambda s: _slot_tool(s, (0, 5), (30, 5)), SLOT_AREA, SLOT_INSIDE, SLOT_OUTSIDE),
+        (lambda s: _slot_tool(s, (30, 5), (0, 5)), SLOT_AREA, SLOT_INSIDE, SLOT_OUTSIDE),
+    ],
+    ids=[
+        "card holder, the notch turning right (a clockwise arc)", "card holder drawn the other way round", "slot by Line, the ends turning left",
+        "slot by Line, the ends turning right", "Slot tool, left to right", "Slot tool, right to left",
+    ],
+)
+def test_a_half_turn_arc_drawn_either_way_round_bounds_the_profile_it_draws(draw, area, inside, outside):
+    """Decision 170 (X11): the card holder's thumb notch drawn right in p2c6 while its profile filled the whole circle,
+    the other half of the half-turn arc. The tangent-arc tools keep an arc turning right with its negative sweep (start
+    0, end -pi for the notch), the model's own form, which the drawn edge reads that way; the region split read every
+    arc counter-clockwise from its start to its end, so a negative sweep gave the arc's complement: for a half turn
+    the circle's other half. One region, the drawn outline's area, and a valid face of that area."""
+    from jjcad.core.sketch import build_result, origin_plane, solve_sketch
+    from tests.unit.sketch.test_regions_curves import face_area
+
+    sketch = Sketch()
+    draw(sketch)
+    found = regions(sketch)
+    assert areas(found) == [pytest.approx(area, abs=1e-6)], areas(found)
+    assert all(found[0].contains(p) for p in inside) and not any(found[0].contains(p) for p in outside)
+    result = build_result("Sketch1", sketch, origin_plane("XY"), solve_sketch(sketch, write=False))
+    assert len(result.profiles) == 1 and face_area(result.profiles[0]) == pytest.approx(area, abs=1e-6)
+
+
 def random_sketch(count: int, seed: int) -> Sketch:
     """Lines, circles and arcs scattered over a 200 mm square (the hand-off's timing sketch)."""
     rng = random.Random(seed)

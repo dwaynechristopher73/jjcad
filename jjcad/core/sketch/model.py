@@ -161,6 +161,13 @@ class Arc(Entity):
     def sweep(self) -> float:
         return self.end_angle - self.start_angle
 
+    @property
+    def span(self) -> tuple[float, float]:
+        """The angles the drawn arc covers, counter-clockwise from the first to the second: start to end for a
+        positive sweep, end to start for a negative one (an arc turning right, as the tangent-arc tools keep it),
+        as the drawn edge reads it (X11, decision 170)."""
+        return (self.start_angle, self.end_angle) if self.sweep >= 0 else (self.end_angle, self.start_angle)
+
     def points(self) -> dict[str, tuple[float, float]]:
         return {"center": self.center, "start": self.start, "end": self.end}
 

@@ -400,15 +400,15 @@ Fusion has no snap-mode set: hovering near geometry shows a marker, a dashed tra
 <!-- kb:generated start:snaps -->
 | Group | Order | Snap | Owner | Finder | First docstring line |
 |---|---|---|---|---|---|
-| object | 10 | `endpoint` | sketch | `find_points` (`jjcad/core/sketch/snaps.py:275`) | Endpoint and centre (concentric while a centre is placed onto a circle's or arc's centre), the sketch origin among them; a point of the geometry on the origin is taken before the origin, so a curve's end there keeps its tangent and a chain its start (departure 38). |
-| object | 20 | `intersection` | sketch | `find_intersections` (`jjcad/core/sketch/snaps.py:297`) |  |
-| object | 30 | `midpoint` | sketch | `find_midpoints` (`jjcad/core/sketch/snaps.py:313`) | A line's midpoint near the cursor; with Shift, the midpoint of the line under the cursor wherever it is along it. |
-| object | 40 | `tangent` | sketch | `find_tangent_to_circle` (`jjcad/core/sketch/snaps.py:334`) | Line with Shift over a circle or arc: the end goes to the tangent point from the line's start (2.3, 11). |
-| object | 50 | `on_curve` | sketch | `find_on_curve` (`jjcad/core/sketch/snaps.py:365`) |  |
-| tracking | 10 | `tangent_continuation` | sketch | `find_tangent_continuation` (`jjcad/core/sketch/snaps.py:414`) | A line leaving an arc's end along the arc's tangent (9.3, U25). |
-| tracking | 20 | `alignment` | sketch | `find_alignment` (`jjcad/core/sketch/snaps.py:386`) | Horizontal and vertical tracking from the inference points (the anchor among them): a point level with one and plumb with another lands where the two tracking lines cross. |
-| tracking | 30 | `parallel` | sketch | `find_parallel_perpendicular` (`jjcad/core/sketch/snaps.py:425`) | The line being drawn parallel or perpendicular to a line in the inference set. |
-| grid | 10 | `grid` | sketch | `find_grid` (`jjcad/core/sketch/snaps.py:445`) |  |
+| object | 10 | `endpoint` | sketch | `find_points` (`jjcad/core/sketch/snaps.py:273`) | Endpoint and centre (concentric while a centre is placed onto a circle's or arc's centre), the sketch origin among them; a point of the geometry on the origin is taken before the origin, so a curve's end there keeps its tangent and a chain its start (departure 38). |
+| object | 20 | `intersection` | sketch | `find_intersections` (`jjcad/core/sketch/snaps.py:295`) |  |
+| object | 30 | `midpoint` | sketch | `find_midpoints` (`jjcad/core/sketch/snaps.py:311`) | A line's midpoint near the cursor; with Shift, the midpoint of the line under the cursor wherever it is along it. |
+| object | 40 | `tangent` | sketch | `find_tangent_to_circle` (`jjcad/core/sketch/snaps.py:332`) | Line with Shift over a circle or arc: the end goes to the tangent point from the line's start (2.3, 11). |
+| object | 50 | `on_curve` | sketch | `find_on_curve` (`jjcad/core/sketch/snaps.py:360`) |  |
+| tracking | 10 | `tangent_continuation` | sketch | `find_tangent_continuation` (`jjcad/core/sketch/snaps.py:409`) | A line leaving an arc's end along the arc's tangent (9.3, U25). |
+| tracking | 20 | `alignment` | sketch | `find_alignment` (`jjcad/core/sketch/snaps.py:381`) | Horizontal and vertical tracking from the inference points (the anchor among them): a point level with one and plumb with another lands where the two tracking lines cross. |
+| tracking | 30 | `parallel` | sketch | `find_parallel_perpendicular` (`jjcad/core/sketch/snaps.py:420`) | The line being drawn parallel or perpendicular to a line in the inference set. |
+| grid | 10 | `grid` | sketch | `find_grid` (`jjcad/core/sketch/snaps.py:440`) |  |
 
 An object snap wins over tracking, tracking over the grid; within a group the lower order wins (`jjcad/core/sketch/snaps.py`).
 <!-- kb:generated end:snaps -->
