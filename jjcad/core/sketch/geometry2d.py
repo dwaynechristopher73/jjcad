@@ -109,7 +109,7 @@ def angle_at(entity: Arc | Circle, u: float) -> float:
 
 
 def drawn_range(entity: Entity) -> tuple[float, float]:
-    """The parameters of the curve as drawn: (0, 1) for a line, (0, sweep) for an arc, the whole turn for a closed curve."""
+    """The parameters of the curve as drawn: (0, 1) for a line, (0, the sweep's size) for an arc, the whole turn for a closed curve."""
     if isinstance(entity, Line):
         return (0.0, 1.0)
     if isinstance(entity, Arc):

@@ -82,28 +82,32 @@ def test_a_line_cut_by_an_arc_turning_right_is_cut_where_the_arc_is_drawn(way):
 
 
 @pytest.mark.parametrize("way", WAYS)
-def test_extend_takes_the_end_nearer_the_cursor_of_an_arc_turning_right_round_its_circle(way):
+@pytest.mark.parametrize(("near", "reached", "preview", "extended"), [(148, 210, (150, 210), (30, 210)), (32, 330, (330, 390), (330, 510))])
+def test_extend_takes_the_end_nearer_the_cursor_of_an_arc_turning_right_round_its_circle(way, near, reached, preview, extended):
+    """Either end: the one at 150 degrees runs on round to L2 at 210, the one at 30 back round to L2 at 330."""
     s, aid = scene(way)
     cache = g2.CrossingCache(s)
-    plan = modify.plan_extend(s, cache, aid, at(148))
-    assert plan.refusal == "" and plan.role == ("start" if way == "clockwise" else "end")
-    assert plan.target.point == pytest.approx(at(210))  # on round to L2, past the arc's end at 150 degrees
-    assert covers(modify.extension_piece(s.entities[aid], plan)) == (150, 210)  # the preview
+    plan = modify.plan_extend(s, cache, aid, at(near))
+    assert plan.refusal == "" and plan.role == ("start" if (way == "clockwise") == (near > 90) else "end")
+    assert plan.target.point == pytest.approx(at(reached))
+    assert covers(modify.extension_piece(s.entities[aid], plan)) == preview
     s.extend_entity(aid, plan.role, plan.target.point)
     arc = s.entities[aid]
-    assert covers(arc) == (30, 210) and turns_as(arc, way)
+    assert covers(arc) == extended and turns_as(arc, way)
 
 
 @pytest.mark.parametrize("way", WAYS)
-def test_fillet_rounds_an_arc_turning_right_and_cuts_it_back_keeping_its_way_round(way):
+@pytest.mark.parametrize(("pick", "rounding", "kept"), [(120, (279.594, 360.0), (99.594, 150.0)), (60, (180.0, 260.406), (30.0, 80.406))])
+def test_fillet_rounds_an_arc_turning_right_and_cuts_it_back_keeping_its_way_round(way, pick, rounding, kept):
+    """Either side of L1: the arc is cut back at its end at 30 degrees or at 150, whichever way it was drawn."""
     s, aid = scene(way)
-    plan = modify.plan_fillet(s, aid, at(120), "L1", (0, 15), 2.0)
+    plan = modify.plan_fillet(s, aid, at(pick), "L1", (0, 15), 2.0)
     assert plan.refusal == ""
-    assert covers(plan.arc) == pytest.approx((279.594, 360.0), abs=1e-3)
+    assert covers(plan.arc) == pytest.approx(rounding, abs=1e-3)
     editor, _session = make(s)
-    assert editor.fillet((aid, at(120)), ("L1", (0, 15)), 2.0), editor.message
+    assert editor.fillet((aid, at(pick)), ("L1", (0, 15)), 2.0), editor.message
     arc, line = editor.sketch.entities[aid], editor.sketch.entities["L1"]
-    assert covers(arc) == pytest.approx((99.594, 150.0), abs=1e-3) and turns_as(arc, way)
+    assert covers(arc) == pytest.approx(kept, abs=1e-3) and turns_as(arc, way)
     assert line.start == pytest.approx((0, 11.8322), abs=1e-4) and line.end == pytest.approx((0, 20))
     assert editor.report.status == "ok" and editor.report.redundant == []
 
@@ -119,6 +123,20 @@ def test_coincident_seats_an_arcs_end_past_a_half_turn_without_turning_it_the_ot
     assert editor.add_constraint(spec_by_type("coincident"), ["P1", f"{arc.id}.{moved}"]), editor.message
     arc = editor.sketch.entities[arc.id]
     assert covers(arc) == pytest.approx((0, 190), abs=1e-6) and turns_as(arc, way)
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_an_end_seated_just_past_the_other_end_of_a_nearly_whole_arc_stays_within_a_turn(way):
+    """Seated as near its old angle as it can, the end at 350 degrees would go to 370, past a whole turn: it takes 10."""
+    s = Sketch()
+    arc = add_arc(s, way, 0, 350)
+    s.add_point(at(10))
+    s.add_point((50, 50))
+    editor, _session = make(s)
+    moved = "start" if way == "clockwise" else "end"  # the end at 350 degrees
+    assert editor.add_constraint(spec_by_type("coincident"), ["P1", f"{arc.id}.{moved}"]), editor.message
+    arc = editor.sketch.entities[arc.id]
+    assert covers(arc) == pytest.approx((0, 10), abs=1e-6) and turns_as(arc, way)
 
 
 @pytest.mark.parametrize("way", WAYS)
