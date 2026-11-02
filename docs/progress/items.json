@@ -931,13 +931,32 @@
    "chunk": "phase-2-chunk-6",
    "title": "A half-turn arc's profile",
    "spec": "docs/specs/phase-2-chunk-6.md#x11",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M8"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-02"
+   "commits": [
+    "e315a6d"
+   ],
+   "started": "2026-11-02",
+   "gate": {
+    "tree": "3472f3b2f604268479a2aa0cebe414c97723e82e",
+    "full": {
+     "count": 2055,
+     "seconds": 564.46,
+     "head": "e315a6d",
+     "date": "2026-11-02T05:18:47"
+    },
+    "screen": {
+     "count": 473,
+     "seconds": 380.18,
+     "head": "e315a6d",
+     "date": "2026-11-02T05:25:47"
+    }
+   },
+   "reviewer": "VERDICT: PASS, round 1 of 1: 0 blocker, 0 major, 5 notes, each answered (S147 to S149); p2c6 by real input 6 PASS, 0 FAIL, 3 NEEDS-HUMAN, views 8 PASS, 3 NEW-VIEW (the notch views retaken)",
+   "passed": "2026-11-02"
   },
   {
    "id": "X10",
@@ -950,5 +969,12 @@
    "commits": []
   }
  ],
- "findings": []
+ "findings": [
+  {
+   "chunk": "phase-2-chunk-6",
+   "date": "2026-11-02",
+   "item": "X11",
+   "text": "The modify tools misread an arc of negative sweep (an arc turning right drawn with the tangent-arc tools): geometry2d reads its parameter counter-clockwise from its start, so Break finds no crossing, Trim refuses (the arc meets other curves only at its ends), Fillet refuses (does not fit on the arc) and Trim's hover shows the wrong piece; Arc.set_point's bare atan2 can flip an arc crossing 180 degrees to its long way round. Found by X11 (S148); for its own item, Arc.span the reading to build on."
+  }
+ ]
 }
