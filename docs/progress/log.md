@@ -425,3 +425,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-03 04:05 gate screen: passed, 480 passed in 386.78 s, 7.0 min (run 20261103-040534225043-32256)
 - 2026-11-03 04:05 pass X16: e372cad, 77b3bde; full 2106 passed in 571.68 s at 77b3bde; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (the open message reaching the status bar untested) fixed in 77b3bde, both open paths seen failing first against their stubs; 6 notes, 1 taken (the Del test counts d2's glyph pixels), 5 answered (S172)
 - 2026-11-03 04:05 start X17: started in session M11
+- 2026-11-03 04:18 gate quick: passed, 1124 passed in 512.49 s, 8.7 min (run 20261103-041852350687-28472)
+- 2026-11-03 04:29 gate full: passed, 2115 passed in 576.48 s, 10.1 min (run 20261103-042955343739-2892)
+- 2026-11-03 04:49 gate quick: passed, 1092 passed in 494.55 s, 8.4 min (run 20261103-044948769510-34804)
+- 2026-11-03 05:00 gate full: passed, 2117 passed in 576.89 s, 10.1 min (run 20261103-050051038602-5760)
+- 2026-11-03 05:07 gate screen: passed, 491 passed in 391.54 s, 7.1 min (run 20261103-050754772094-28556)
+- 2026-11-03 05:08 pass X17: 1af609a, 81ece72; full 2117 passed in 576.89 s at 81ece72; reviewer: VERDICT: PASS, round 1 of 1: 0 blocker, 0 major; 9 notes, 4 taken in 81ece72 (Esc in the command-line strip cancels a dialog, seen failing first against its stub; the withdraw docstrings; the Esc command's tooltip; KB 02 and 03), 1 recorded as backlog row P36, 4 answered (S176)

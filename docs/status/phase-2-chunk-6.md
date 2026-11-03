@@ -710,3 +710,20 @@ Build session M9 (Opus 5.5) recorded decisions 173 (the golden batch: all 479 pe
 | X12: the review's major, Extend and Fillet at both ends | `91efa81` | quick: 1589 passed in 506.54 s; full: 2077 passed in 567.84 s | 511 (41457095027), attempt 1, green, 1600 passed in 347.66 s, ui skipped |
 | X12 passed: S152 to S155 | `c2b656b` | quick (docs only): 13 passed in 9.41 s | 512 (41458765223), attempt 1, green, 1600 passed in 339.29 s, ui skipped |
 | Hand-off | `d65c7c6` | full on its tree: 2077 passed in 566.09 s (`.gate/records/51ad69bcaf25...json`); session M10's setup quick: 13 passed in 8.92 s | 513 (41461832541), attempt 1, green, 2059 passed (ui 459 in 1155.28 s, headless 1600 in 308.17 s), read by session M10 with `python tools/run_count.py 41461832541` |
+
+## Moved at build session M11's hand-off (2026-11-03): the hand-off of session M10
+
+## Chunk 6 build session M10 hand-off (2026-11-02)
+
+Build session M10 (Opus 5.5) recorded decisions 175 to 177 (the phase-close explore pass E1's defects fixed before the merge as items X13 to X17; decision 176's removed dimension; the Confirm rows U78 to U81 and backlog row P34) and built X13 to X15: Fillet keeps to the picked corner and cuts the corner end wherever it was clicked, two lines that do not meet refused (decision 177); Break never cuts where a curve only touches and runs on, and names every constraint the split removes; Scale keeps an offset source's joint (the offset partners follow the selection) and a move held short goes whole or not at all. One reviewer round each (X13: 1 major; X14: 2 majors; X15: 3 majors; all fixed). S156 to S167; no method change, no red run. X16 and X17 are left for session M11 (decision 175 names it), the hand-off taken at X15's boundary with 64 percent of the context used, before X16's three parts. Session M9's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md).
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Decisions 175 to 177, X13 to X17 added, U78 to U81, P34, run 513's counts | `1a6f8b8` | quick (docs only): 13 passed in 9.08 s | 514 (41525072379), attempt 1, green, 1600 passed in 396.53 s, ui skipped |
+| X13: Fillet keeps to the picked corner, the corner end wherever clicked, decision 177 | `cf7ad54` | quick: 1594 passed in 503.89 s; full: 2082 passed in 566.82 s | 515 (41529760237), attempt 1, green, 1605 passed in 294.18 s, ui skipped |
+| X13: the review's major, a split spline keeps its body | `6d165d7` | quick: 1598 passed in 503.26 s; full: 2086 passed in 564.49 s | 516 (41534913666), attempt 1, green, 1609 passed in 397.09 s, ui skipped |
+| X14: Break never cuts where curves only touch, names every constraint; S156 to S162 | `086d70c` | quick: 1603 passed in 503.52 s; full: 2091 passed in 566.1 s (the pointer moved during it), again 2091 passed in 566.24 s | 517 (41537783234), attempt 1, green, 1614 passed in 378.12 s, ui skipped |
+| X14: the review's majors, a touch at the seam, a tangent junction; S163 | `982b279` | quick: 1604 passed in 503.38 s; full: 2092 passed in 564.17 s | 518 (41542271922), attempt 1, green, 1615 passed in 300.83 s, ui skipped |
+| X15: offset partners follow, a held move whole or not at all; S164 to S166 | `4e2e409` | quick: 815 passed in 375.38 s; full: 2095 passed in 568.09 s | 519 (41545432327), attempt 1, green, 1618 passed in 224.36 s, ui skipped |
+| X15: the review's majors, partners of partners, the offset joint, a partial move; S167 | `d28bd62` | quick: 1611 passed in 505.78 s; full: 2099 passed in 568.93 s | 520 (41548483974), attempt 1, green, 1622 passed in 420.03 s, ui skipped |
+| Hand-off | `ddfdbe2` | full on its tree (the report): 2099 passed in 570.05 s | 521 (41551309609), attempt 1, green, 2081 passed (headless 1622 in 285.69 s, ui 459 in 874.91 s), read by session M11 with `python tools/run_count.py 41551309609` |

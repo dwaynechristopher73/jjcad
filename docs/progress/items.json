@@ -1137,13 +1137,34 @@
    "chunk": "phase-2-chunk-6",
    "title": "Dialogs and Parameters",
    "spec": "docs/specs/phase-2-chunk-6.md#x17",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M11"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-03"
+   "commits": [
+    "1af609a",
+    "81ece72"
+   ],
+   "started": "2026-11-03",
+   "gate": {
+    "tree": "ed10c18f1230b9f98b1c183cbcada39d834ec231",
+    "full": {
+     "count": 2117,
+     "seconds": 576.89,
+     "head": "81ece72",
+     "date": "2026-11-03T05:00:51"
+    },
+    "screen": {
+     "count": 491,
+     "seconds": 391.54,
+     "head": "81ece72",
+     "date": "2026-11-03T05:07:54"
+    }
+   },
+   "reviewer": "VERDICT: PASS, round 1 of 1: 0 blocker, 0 major; 9 notes, 4 taken in 81ece72 (Esc in the command-line strip cancels a dialog, seen failing first against its stub; the withdraw docstrings; the Esc command's tooltip; KB 02 and 03), 1 recorded as backlog row P36, 4 answered (S176)",
+   "explore": "no pass run: the phase-close explore pass E1 found findings 8, 9 and 13 (decision 175); the chunk's hands-on checklist covers them",
+   "passed": "2026-11-03"
   }
  ],
  "findings": [

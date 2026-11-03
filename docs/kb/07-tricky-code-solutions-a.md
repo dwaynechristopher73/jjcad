@@ -275,7 +275,7 @@ A fully constrained sketch costs one diagnosis, a mostly free one about two per 
 
 **Proof.** `tests/unit/sketch/test_fixed_constants.py:107` (the same report with and without the constants for seven sketches), `:112` (121 pieces held, DOF 0 unchanged), `:135` (a conflicting Horizontal on a piece is refused and names the Fix), `:147` (a joint that does not meet is solved and named), `:159` (the timed solve, two tiers: 50 ms here, 250 ms on the runner). Measured after: the solve with both diagnoses 0.23 ms, `solve_sketch` 6.68 ms.
 
-**Pitfalls.** Hold nothing that anything refers to: a constraint on constants only is skipped silently. `set_point` and `set_radius` leave a constant where it is (before, the Fix equations pulled such a move back). The test's reference path (every Fix as equations) needs an unlimited probe budget (run 183, A4). A released pin leaves a constant fixed.
+**Pitfalls.** Hold nothing that anything refers to: a constraint on constants only is skipped silently. `set_point` and `set_radius` leave a constant where it is (before, the Fix equations pulled such a move back). The test's reference path (every Fix as equations) needs an unlimited probe budget (run 183, A4). A released pin leaves a constant fixed. Clearing an entity's internal equations frees any parameter only they held: an elliptical arc's hidden carrier ellipse (A19's carrier, `add_ellipse_arc`) has its own minor radius tied to the arc's by such an equation, so a fixed arc held as constants read one degree of freedom until `_hold_entity` held the carrier's minor radius too (chunk 6 item X16, S168; `tests/unit/sketch/test_insert_dxf_core.py::test_an_inserted_drawing_holding_an_elliptical_arc_reads_fully_constrained`).
 
 ---
 
