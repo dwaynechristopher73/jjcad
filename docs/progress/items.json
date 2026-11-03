@@ -1171,10 +1171,13 @@
    "chunk": "phase-2-chunk-6",
    "title": "Chunk 6's checklist by script",
    "spec": "docs/specs/phase-2-chunk-6.md#x18",
-   "status": "todo",
-   "sessions": [],
+   "status": "in-progress",
+   "sessions": [
+    "M12"
+   ],
    "blocked_by": null,
-   "commits": []
+   "commits": [],
+   "started": "2026-11-03"
   }
  ],
  "findings": [

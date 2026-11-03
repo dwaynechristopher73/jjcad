@@ -431,3 +431,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-03 05:00 gate full: passed, 2117 passed in 576.89 s, 10.1 min (run 20261103-050051038602-5760)
 - 2026-11-03 05:07 gate screen: passed, 491 passed in 391.54 s, 7.1 min (run 20261103-050754772094-28556)
 - 2026-11-03 05:08 pass X17: 1af609a, 81ece72; full 2117 passed in 576.89 s at 81ece72; reviewer: VERDICT: PASS, round 1 of 1: 0 blocker, 0 major; 9 notes, 4 taken in 81ece72 (Esc in the command-line strip cancels a dialog, seen failing first against its stub; the withdraw docstrings; the Esc command's tooltip; KB 02 and 03), 1 recorded as backlog row P36, 4 answered (S176)
+- 2026-11-03 05:21 gate full: passed, 2117 passed in 577.08 s, 10.1 min (run 20261103-052134089434-33728)
+- 2026-11-03 06:35 gate quick: passed, 13 passed in 8.45 s, 0.2 min (run 20261103-063500527449-26904)
+- 2026-11-03 06:37 gate quick: passed, 13 passed in 8.36 s, 0.2 min (run 20261103-063731052754-4536)
+- 2026-11-03 06:38 start X18: started in session M12

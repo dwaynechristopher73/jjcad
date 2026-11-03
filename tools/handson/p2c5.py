@@ -3106,7 +3106,9 @@ def fit_check_view(run: SketchRun, r: StepResult) -> None:
 # ---------------------------------------------------------------------------
 
 
-def results_data(results: list[Result], notes: list[str]) -> dict:
+def results_data(results: list[Result], notes: list[str], out_dir: Path = OUT_DIR, title: str = TITLE, step_titles: dict | None = None) -> dict:
+    """The run's steps and views for views.json; ``out_dir``, ``title`` and ``step_titles`` are p2c5's unless another
+    chunk's script (p2c6, chunk 6 item X18) shares this report."""
     steps: list[dict] = []
     views: list[dict] = []
     for r in results:
@@ -3117,9 +3119,10 @@ def results_data(results: list[Result], notes: list[str]) -> dict:
             row = {"code": r.step.replace("Confirm ", ""), "after": r.action, "text": r.expected, "verdict": "NEEDS-HUMAN"}
             if steps:
                 steps[-1]["confirm"].append(row)
-    goldens = list(VIEWS.get(OUT_DIR.name, {}).values())  # every view against its hands-on golden (T3)
-    not_compared = dict(NOT_COMPARED.get(OUT_DIR.name, {}))  # the views no golden can hold, listed with their reasons
-    return {"title": TITLE, "run_at": time.strftime("%Y-%m-%d %H:%M"), "notes": list(notes), "steps": steps, "views": views, "goldens": goldens, "not_compared": not_compared}
+    goldens = list(VIEWS.get(out_dir.name, {}).values())  # every view against its hands-on golden (T3)
+    not_compared = dict(NOT_COMPARED.get(out_dir.name, {}))  # the views no golden can hold, listed with their reasons
+    titles = {str(k): v for k, v in (STEP_TITLES if step_titles is None else step_titles).items()}
+    return {"title": title, "run_at": time.strftime("%Y-%m-%d %H:%M"), "notes": list(notes), "steps": steps, "views": views, "goldens": goldens, "not_compared": not_compared, "step_titles": titles}
 
 
 def _cell(text: str) -> str:
@@ -3191,7 +3194,8 @@ def render(data: dict, seen: dict | None) -> str:
     confirm_count = 0
     for step in data["steps"]:
         number = int(step["step"]) if str(step["step"]).isdigit() else None
-        heading = STEP_TITLES.get(number, "") if number is not None else ""
+        titles = data.get("step_titles")  # a views.json written before X18 has none: p2c5's own
+        heading = titles.get(str(step["step"]), "") if titles is not None else (STEP_TITLES.get(number, "") if number is not None else "")
         verdict = step_verdict(step, verdicts) if final else TO_BE_READ
         step_counts[verdict] = step_counts.get(verdict, 0) + 1
         lines += [f"## Step {step['step']}: {heading}", "", f"**Action.** {_cell(step['action'])}", "", f"**Expected.** {_cell(step['expected'])}", "",
@@ -3242,13 +3246,17 @@ def render(data: dict, seen: dict | None) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_views_report(results: list[Result], notes: list[str], out_dir: Path) -> Path:
-    data = results_data(results, notes)
+def write_views_report(results: list[Result], notes: list[str], out_dir: Path, title: str = TITLE, step_titles: dict | None = None) -> Path:
+    return write_data_report(results_data(results, notes, out_dir, title, step_titles), out_dir)
+
+
+def write_data_report(data: dict, out_dir: Path) -> Path:
+    """views.json, REPORT.md (its readings to be written) and summary.json from the run's data."""
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "views.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
     path = out_dir / "REPORT.md"
     path.write_text(render(data, None), encoding="utf-8")
-    report.write_summary(out_dir, out_dir.name, [s["first_pass"] for s in data["steps"]], data["goldens"], stopped_by(notes))
+    report.write_summary(out_dir, out_dir.name, [s["first_pass"] for s in data["steps"]], data["goldens"], stopped_by(data["notes"]))
     return path
 
 
