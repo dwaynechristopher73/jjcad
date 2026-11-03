@@ -191,6 +191,8 @@ def test_del_on_a_dimension_another_names_gives_that_one_its_value_and_says_so(w
     settle(qtbot, canvas)
     assert painter(window).text_for(editor(session).sketch.dimensions["d2"]) == "fx: 40"
     named = painter(window).dimension_boxes["d2"].width()
+    image, ratio = grab_canvas(window, canvas)
+    glyphs = text_pixels(image, ratio, painter(window).dimension_boxes["d2"])  # "fx: 40" on screen
     click(qtbot, canvas, text_centre(window, "d1"))
     assert editor(session).selection == ["d1"]
     key(qtbot, window, Qt.Key.Key_Delete)
@@ -200,9 +202,40 @@ def test_del_on_a_dimension_another_names_gives_that_one_its_value_and_says_so(w
     assert full_status(window) == "d2 used d1 and now holds its value, 40 mm", full_status(window)
     assert painter(window).text_for(ed.sketch.dimensions["d2"]) == "40" and painter(window).dimension_boxes["d2"].width() < named
     image, ratio = grab_canvas(window, canvas)
-    assert text_pixels(image, ratio, painter(window).dimension_boxes["d2"]) >= 10  # d2 is still drawn
+    shown = text_pixels(image, ratio, painter(window).dimension_boxes["d2"])
+    assert 10 <= shown < glyphs * 0.8, (shown, glyphs)  # d2 is still drawn, as "40" without its "fx: "
     assert ed.sketch.entities["L2"].length == pytest.approx(40.0)
     key(qtbot, window, Qt.Key.Key_Z, CTRL)
     settle(qtbot, canvas)
     ed = editor(session)
     assert "d1" in ed.sketch.dimensions and ed.sketch.dimensions["d2"].expr == "d1"
+
+
+def test_ctrl_o_on_a_file_naming_a_missing_dimension_says_what_it_did_in_the_status_bar(window, session, qtbot, tmp_path, monkeypatch):
+    """Decision 176 (X16, U78; the review's major): a file whose d2 names a d1 it does not hold opens with d2 given
+    its value, and File > Open (Ctrl+O; the native file dialog alone stubbed) says so in the status bar once the new
+    document is up."""
+    from PySide6.QtWidgets import QFileDialog
+
+    from jjcad.core import fileformat
+    from jjcad.core.document import Document
+    from jjcad.core.sketch.model import Sketch
+    from jjcad.plugins.sketch.feature import SketchFeature
+
+    sketch = Sketch()
+    sketch.add_line((0, 0), (50.8, 0))
+    sketch.add_line((0, 20), (50.8, 20))
+    sketch.add_dimension("distance", ["L2.start", "L2.end"], 50.8, expr="d1", dimension_id="d2")
+    document = Document()
+    document.add_feature(SketchFeature("Sketch1", sketch.to_params()))
+    path = fileformat.save(document, tmp_path / "missing.jjcad")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *a: (str(path), "")))
+    key(qtbot, window, Qt.Key.Key_O, CTRL)
+    assert session.document.path == str(path) and session.document.model_parameters()[0].expr == "50.8"
+    assert full_status(window) == "d1 is not in this design: d2 used d1 and now holds its value, 50.8 mm"
+    from jjcad.ui.app import open_path
+
+    session.new_document()
+    window.statusBar().showMessage("")
+    open_path(session, str(path))  # the file named on the command line at launch (python -m jjcad <file>)
+    assert session.document.path == str(path) and full_status(window) == "d1 is not in this design: d2 used d1 and now holds its value, 50.8 mm"
