@@ -928,7 +928,7 @@ def step_6(run: GateRun) -> None:
 DATA = REPO / "tests" / "data"
 CARD_REFS = {
     "card": [(-85, 30), (-25, 30), (-55, 25), (-25, 55), (-85, 55)],
-    "notch": [(-55, 61), (-55, 50), (-50, 49)],
+    "notch": [(-55, 61), (-55, 50), (-60, 58)],
     "outside": [(-112, 37), (-55, 76), (2, 37)],
 }
 
@@ -951,6 +951,10 @@ def new_document(run: GateRun, r: Result) -> bool:
             return False
         run.click_control(dont)
     time.sleep(1.0)
+    cx, cy, cw, ch = run.canvas()
+    if run.right_click((cx + cw // 2, cy + ch // 3)) is not None:  # Home: a new document keeps the last camera (P28), which
+        run.click_item("nw")  # in run 2 put step 14's XY square under the navigation bar
+        time.sleep(1.0)
     left = run.app.read().get("browser_sketches") or {}
     if left:
         run.fail(r, "not_new", f"Ctrl+N left the sketches {sorted(left)} in the Browser")
@@ -1425,7 +1429,7 @@ def step_11(run: GateRun) -> None:
     r.check(bool(man.get("hub")) and len(man.get("tips") or []) == 2, f"the manipulator is on the flag (probe {man})")
     # the flag lands centred on the origin, its box (-20, -10) to (20, 10), the diagonal from the top left corner (-20, 10)
     diagonal_before = [near(shot, origin, run.mm(-20 + d, 10 - d), is_drawn) for d in (5.0, 8.0)]
-    if not p2c5.click_widget(run, r, "insert_svg_dialog", "h_flip"):
+    if not p2c5.click_widget(run, r, "insert_svg_dialog", "h_flip", dx=8):  # the box's indicator: the row has no text of its own (run 2 missed it)
         return
     run.rest()
     shot, origin = run.view(

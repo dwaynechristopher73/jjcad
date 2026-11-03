@@ -704,3 +704,13 @@ The explore pass's rows this item answers, verbatim from `handson_out\p2c6\explo
 The run's evidence, from X18's text: "A FAIL that is the app's: root cause, a failing test and the fix as its own item (X19 on), and no merge until it passes." In the first real run (2026-11-03) `step_11_preview` showed the Insert SVG dialog four rows tall with a scroll bar beside the expanded Sketch Palette, Horizontal Flip out of view; the ui-and-tests rule makes a dialog that must be scrolled in the Command panel a FAIL of its step. Step 20's `step_20_svg_preview` showed the same.
 
 - Session: M12 (Opus 5.5 at xhigh, decision 143). Source: X18's text and its first real run (`handson_out/p2c6/step_11_preview.png`, git-ignored).
+
+<a id="x20"></a>
+
+### X20. Break cuts where a line ends on the circle it touches
+
+**ITEM X20:** Break cuts where a curve ends on the broken curve within a touch (X18's FAIL that is the app's: p2c6 step 16, the checklist's step 11). Outcome: a line drawn from a point on a circle (its start held there by a Coincident) and tangent to it within a fraction of a micron, as real clicks draw it, is a junction: Break cuts the circle there, so the checklist's step 11 reads "Broke this circle into 3 pieces", as the exact tangent geometry does (X14's review rule: a curve that ends there, tangent or not, meets it as at any junction); a curve that only touches and runs on is still not cut; the root cause stated, a test seen failing first on the drawn geometry, no merge until it passes.
+
+The run's evidence: p2c6 step 16 read "Broke this circle into 2 pieces" in both real runs of 2026-11-03; the second run's state dump: C1 a circle at the origin of radius 9.994202157, L2 from (0.000157834, -9.994202156) to (29.982606471, -9.994202156), constraints `coincident ['L2.start', 'C1']` and `horizontal ['L2']`. Broken headless, the exact geometry (radius 10, L2 from (0, -10)) gives 3 pieces and the drawn one 2. The root cause and the fix to build on are S185.
+
+- Session: M13 (Opus 5.5 at xhigh, decision 143). Source: X18's text and its second real run (`handson_out/p2c6/REPORT.md`, step 16, git-ignored); S185.

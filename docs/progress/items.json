@@ -1167,6 +1167,16 @@
    "passed": "2026-11-03"
   },
   {
+   "id": "X20",
+   "chunk": "phase-2-chunk-6",
+   "title": "Break cuts where a line ends on the circle it touches",
+   "spec": "docs/specs/phase-2-chunk-6.md#x20",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
+  },
+  {
    "id": "X18",
    "chunk": "phase-2-chunk-6",
    "title": "Chunk 6's checklist by script",
@@ -1184,13 +1194,34 @@
    "chunk": "phase-2-chunk-6",
    "title": "Insert SVG's dialog keeps its rows in view",
    "spec": "docs/specs/phase-2-chunk-6.md#x19",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M12"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-03"
+   "commits": [
+    "5cce997",
+    "277a342"
+   ],
+   "started": "2026-11-03",
+   "gate": {
+    "tree": "c981fc9d90c3003fc31aecc27a81dc6931d7f958",
+    "full": {
+     "count": 2120,
+     "seconds": 582.22,
+     "head": "277a342",
+     "date": "2026-11-03T08:07:39"
+    },
+    "screen": {
+     "count": 494,
+     "seconds": 397.38,
+     "head": "277a342",
+     "date": "2026-11-03T08:14:48"
+    }
+   },
+   "reviewer": "VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (the new test asserted nothing about the Sketch Palette) fixed in 277a342, the test seen failing against its STUB on all three closes; 5 notes, 2 taken (the refit only with a dialog open, only in its column), 3 answered (S184)",
+   "explore": "no pass run: X18's real run of p2c6 (steps 11 and 20) is the screen check; it re-runs at X18",
+   "passed": "2026-11-03"
   }
  ],
  "findings": [
