@@ -447,3 +447,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-03 08:37 gate full: passed, 2120 passed in 582.8 s, 10.2 min (run 20261103-083717361533-30184)
 - 2026-11-03 13:42 gate quick: passed, 13 passed in 8.53 s, 0.2 min (run 20261103-134231048719-9004)
 - 2026-11-03 13:42 start X20: started in session M13
+- 2026-11-03 13:58 gate quick: failed, 1633 passed in 517.09 s, a check failed, 8.8 min (run 20261103-135837721209-27208)
+- 2026-11-03 14:07 gate quick: passed, 1633 passed in 516.92 s, 8.8 min (run 20261103-140740851276-18984)
+- 2026-11-03 14:19 gate full: passed, 2121 passed in 580.35 s, 10.2 min (run 20261103-141904568466-20868)
+- 2026-11-03 14:30 gate quick: passed, 53 passed in 25.08 s, 0.6 min (run 20261103-143038529147-33780)
+- 2026-11-03 14:41 gate full: passed, 2124 passed in 579.03 s, 10.2 min (run 20261103-144145316280-33996)
+- 2026-11-03 14:42 pass X20: 055d85a, a6bad62; full 2124 passed in 579.03 s at a6bad62; reviewer: one round: 0 blocker, 2 major (an arc end within a touch untested, Extend's changed answer untested), both fixed in a6bad62 with tests seen failing on the unfixed code and on STUBs; 3 notes answered in S187
+- 2026-11-03 14:42 start X18: started in session M13
+- 2026-11-03 15:03 start X21: started in session M13

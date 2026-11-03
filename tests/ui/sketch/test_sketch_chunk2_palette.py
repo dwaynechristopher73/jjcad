@@ -401,3 +401,34 @@ def test_grid_spacing_follows_the_zoom(window, canvas, session, qtbot):
     assert controller.grid_spacing == before and canvas.scene.grid_shown
     image, ratio = grab_canvas(window, canvas)
     assert not is_background(pixel(image, ratio, line))
+
+
+def test_the_grid_keeps_its_adaptive_step_zoomed_far_out(window, canvas, session, qtbot):
+    """X21 (reference 2.2: the grid's spacing adapts to the zoom): zoomed out until a millimetre is under half a
+    pixel, as an inch DXF of 1.3 m opened for editing is (p2c6 step 19), the grid keeps the step of GRID_STEPS that
+    zoom calls for: nothing drawn inside its first cell left of the origin, a line one step left of it. Before: the
+    controller read one millimetre's projection in whole pixels, 0 there, and fell back to the 10 mm default, 60 lines
+    a side drawn 2 to 3 px apart, a dense patch round the origin."""
+    start_sketch_on_xy(qtbot, canvas, session)
+
+    def scale() -> float:  # pixels per millimetre, read over a metre
+        a, b = at(canvas, session, 0, 0), at(canvas, session, 1000, 0)
+        return (b.x() - a.x()) / 1000
+
+    for _ in range(40):
+        if scale() < 0.4:
+            break
+        wheel(canvas, -1)
+        settle(qtbot, canvas)
+    ppm = scale()
+    assert 0 < ppm < 0.4, ppm
+    settle(qtbot, canvas, frames=3)  # the regrid happens as a frame is painted; the next frames draw it
+    step = next(s for s in ctl.GRID_STEPS if s * ppm >= ctl.GRID_MIN_PIXELS)
+    image, ratio = grab_canvas(window, canvas)
+    start, end = at(canvas, session, -0.75 * step, step / 2), at(canvas, session, -0.375 * step, step / 2)
+    inside = [pixel(image, ratio, QPoint(x, start.y())) for x in range(start.x(), end.x() + 1)]
+    drawn = [p for p in inside if not is_background(p)]
+    assert not drawn, f"grid drawn inside a {step} mm cell at {ppm:.3f} px/mm: {len(drawn)} of {len(inside)} pixels, {drawn[:4]}"
+    line = at(canvas, session, -step, step / 2)
+    assert not is_background(pixel(image, ratio, line)), pixel(image, ratio, line)
+    assert ctl.controller(session).grid_spacing == step

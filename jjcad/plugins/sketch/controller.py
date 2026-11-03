@@ -664,12 +664,19 @@ class SketchController:
 
     # -- the grid (reference 2.2: adaptive spacing) -------------------------------------------
     def pixels_per_mm(self) -> float:
+        """Read over a span at least 100 px long: the projection is in whole pixels, so one millimetre read 0 below
+        half a pixel per millimetre and the grid fell back to its 10 mm default, a dense patch round the origin (X21)."""
         editor, canvas = self.editor, self.session.view
         if editor is None or canvas is None:
             return 0.0
         a = canvas.plane_to_screen(editor.plane, 0.0, 0.0)
-        b = canvas.plane_to_screen(editor.plane, 1.0, 0.0)
-        return math.hypot(b.x() - a.x(), b.y() - a.y())
+        span = 1.0
+        while True:
+            b = canvas.plane_to_screen(editor.plane, span, 0.0)
+            length = math.hypot(b.x() - a.x(), b.y() - a.y())
+            if length >= 100.0 or span >= 1e6:
+                return length / span
+            span *= 10.0
 
     def adaptive_spacing(self) -> float:
         """The smallest step of GRID_STEPS at least GRID_MIN_PIXELS apart on screen."""

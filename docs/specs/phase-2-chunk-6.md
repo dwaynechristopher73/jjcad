@@ -714,3 +714,13 @@ The run's evidence, from X18's text: "A FAIL that is the app's: root cause, a fa
 The run's evidence: p2c6 step 16 read "Broke this circle into 2 pieces" in both real runs of 2026-11-03; the second run's state dump: C1 a circle at the origin of radius 9.994202157, L2 from (0.000157834, -9.994202156) to (29.982606471, -9.994202156), constraints `coincident ['L2.start', 'C1']` and `horizontal ['L2']`. Broken headless, the exact geometry (radius 10, L2 from (0, -10)) gives 3 pieces and the drawn one 2. The root cause and the fix to build on are S185.
 
 - Session: M13 (Opus 5.5 at xhigh, decision 143). Source: X18's text and its second real run (`handson_out/p2c6/REPORT.md`, step 16, git-ignored); S185.
+
+<a id="x21"></a>
+
+### X21. The sketch grid keeps its adaptive step zoomed far out
+
+**ITEM X21:** the sketch grid keeps its adaptive step zoomed far out (X18's FAIL that is the app's: p2c6 steps 19 and 20). Outcome: in a sketch zoomed out until a millimetre is under half a pixel (an inch DXF of 1.3 m opened for editing, or a sketch opened at the camera the last document left, P28), the grid keeps the step of `GRID_STEPS` its zoom calls for (reference 2.2: the spacing adapts to the zoom), its lines at least `GRID_MIN_PIXELS` apart and nothing drawn between them, never the 10 mm default drawn as a dense patch round the origin; the root cause stated, a test seen failing first on the rendered pixels, no merge until it passes.
+
+The run's evidence: X18's third real run (2026-11-03 14:52) read view by view: `step_19_inserted`, `step_20_units_sketch_esc`, `step_20_export_dxf_esc`, `step_20_export_svg_esc` and `step_20_svg_preview` each show the grid as a square patch about 210 to 280 px across round the origin, its lines 2 to 3 px apart. The root cause (S188): `SketchController.pixels_per_mm` projects one millimetre, and `Scene.project` gives whole pixels, so below half a pixel per millimetre it reads 0 and `adaptive_spacing` returns the 10 mm default, whose 60 lines a side span 1.2 m.
+
+- Session: M13 (Opus 5.5 at xhigh, decision 143). Source: X18's text and its third real run (`handson_out/p2c6/`, git-ignored); S188.

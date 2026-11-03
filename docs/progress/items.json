@@ -1171,6 +1171,33 @@
    "chunk": "phase-2-chunk-6",
    "title": "Break cuts where a line ends on the circle it touches",
    "spec": "docs/specs/phase-2-chunk-6.md#x20",
+   "status": "passed",
+   "sessions": [
+    "M13"
+   ],
+   "blocked_by": null,
+   "commits": [
+    "055d85a",
+    "a6bad62"
+   ],
+   "started": "2026-11-03",
+   "gate": {
+    "tree": "134c066ebb649a61768729d7a86d61f17a3c236c",
+    "full": {
+     "count": 2124,
+     "seconds": 579.03,
+     "head": "a6bad62",
+     "date": "2026-11-03T14:41:45"
+    }
+   },
+   "reviewer": "one round: 0 blocker, 2 major (an arc end within a touch untested, Extend's changed answer untested), both fixed in a6bad62 with tests seen failing on the unfixed code and on STUBs; 3 notes answered in S187",
+   "passed": "2026-11-03"
+  },
+  {
+   "id": "X21",
+   "chunk": "phase-2-chunk-6",
+   "title": "The sketch grid keeps its adaptive step zoomed far out",
+   "spec": "docs/specs/phase-2-chunk-6.md#x21",
    "status": "in-progress",
    "sessions": [
     "M13"
@@ -1186,7 +1213,8 @@
    "spec": "docs/specs/phase-2-chunk-6.md#x18",
    "status": "todo",
    "sessions": [
-    "M12"
+    "M12",
+    "M13"
    ],
    "blocked_by": null,
    "commits": [],
