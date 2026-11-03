@@ -122,7 +122,7 @@ Build session M10 (Opus 5.5) recorded decisions 175 to 177 (the phase-close expl
 | X14: the review's majors, a touch at the seam, a tangent junction; S163 | `982b279` | quick: 1604 passed in 503.38 s; full: 2092 passed in 564.17 s | 518 (41542271922), attempt 1, green, 1615 passed in 300.83 s, ui skipped |
 | X15: offset partners follow, a held move whole or not at all; S164 to S166 | `4e2e409` | quick: 815 passed in 375.38 s; full: 2095 passed in 568.09 s | 519 (41545432327), attempt 1, green, 1618 passed in 224.36 s, ui skipped |
 | X15: the review's majors, partners of partners, the offset joint, a partial move; S167 | `d28bd62` | quick: 1611 passed in 505.78 s; full: 2099 passed in 568.93 s | 520 (41548483974), attempt 1, green, 1622 passed in 420.03 s, ui skipped |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `ddfdbe2` | full on its tree (the report): 2099 passed in 570.05 s | 521 (41551309609), attempt 1, green, 2081 passed (headless 1622 in 285.69 s, ui 459 in 874.91 s), read by session M11 with `python tools/run_count.py 41551309609` |
 
 ## Next step
 
