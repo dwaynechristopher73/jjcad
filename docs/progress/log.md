@@ -409,3 +409,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-02 18:12 gate full: passed, 2092 passed in 564.17 s, 9.9 min (run 20261102-181249666386-2972)
 - 2026-11-02 18:12 pass X14: 086d70c, 982b279; full 2092 passed in 564.17 s at 982b279; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 2 majors (a near-touch at a closed curve's seam never merged; a tangent junction no longer cut) fixed in 982b279, each seen failing first on 086d70c; 5 notes, 4 taken (the Touch transition's stub, the 0.002 mm figure, near-coincident equal circles, KB 04 at the hand-off), 1 answered (S163)
 - 2026-11-02 18:12 start X15: started in session M10
+- 2026-11-02 18:26 gate quick: passed, 815 passed in 375.38 s, 6.4 min (run 20261102-182603450474-3856)
+- 2026-11-02 18:36 gate full: passed, 2095 passed in 568.09 s, 10.0 min (run 20261102-183620699936-28004)
+- 2026-11-02 18:50 gate quick: passed, 1611 passed in 505.78 s, 8.6 min (run 20261102-185013736422-34444)
+- 2026-11-02 19:00 gate full: passed, 2099 passed in 568.93 s, 10.0 min (run 20261102-190040507176-5136)
+- 2026-11-02 19:00 pass X15: 4e2e409, d28bd62; full 2099 passed in 568.93 s at d28bd62; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 3 majors (a partner's own partners left behind; no test of a partial move; Move's follow_offsets untested) fixed in d28bd62, each seen failing first against its stub; 7 notes, 4 taken (docstrings and KB on the slide, 'their', the stub evidence re-run, U65 and U66), 3 answered (S167)

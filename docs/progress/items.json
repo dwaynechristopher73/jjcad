@@ -1075,13 +1075,28 @@
    "chunk": "phase-2-chunk-6",
    "title": "Held geometry",
    "spec": "docs/specs/phase-2-chunk-6.md#x15",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M10"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-02"
+   "commits": [
+    "4e2e409",
+    "d28bd62"
+   ],
+   "started": "2026-11-02",
+   "gate": {
+    "tree": "93f6045ecd5abbfa6546f1a9c75109897ec081d3",
+    "full": {
+     "count": 2099,
+     "seconds": 568.93,
+     "head": "d28bd62",
+     "date": "2026-11-02T19:00:40"
+    }
+   },
+   "reviewer": "VERDICT: FINDINGS, round 1 of 1: 0 blocker, 3 majors (a partner's own partners left behind; no test of a partial move; Move's follow_offsets untested) fixed in d28bd62, each seen failing first against its stub; 7 notes, 4 taken (docstrings and KB on the slide, 'their', the stub evidence re-run, U65 and U66), 3 answered (S167)",
+   "explore": "the phase-close explore pass E1 found it (decision 175); no further pass for a headless fix",
+   "passed": "2026-11-02"
   },
   {
    "id": "X16",

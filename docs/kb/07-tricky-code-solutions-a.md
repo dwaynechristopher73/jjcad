@@ -916,7 +916,7 @@ The fixed curve, `modify.py:557-570` (`fillet_pick_refusal`, one rule with Exten
 
 **Proof.** `tests/unit/sketch/test_fillet.py:127` (a dimension on a filleted line survives, is obeyed and named, and one to a moved end stays attached), `:177` (a fixed curve refused, nothing changed), `:248` (an exploded letter's B-spline filleted tangent and clean), `:106` (parallel lines, a corner point and a line through a full circle refused); `tests/ui/sketch/test_sketch_chunk5_fillet.py:61` and `:88`; `docs/status/phase-2-chunk-5.md`, "Chunk 5 spikes", H, and the session 2b hand-off, (q).
 
-**Pitfalls.** Departure 44 is a deliberate difference: JJ CAD keeps what Fusion loses, by Dwayne's decision; do not "fix" it towards Fusion. A spline's fillet splits it, so a dimension on a filleted spline does not survive (the piece has a new ID). The radius grip (`radius_toward`, lines 649-680) halves a radius that does not fit and keeps the last that fits (U48); a line is lengthened to its touch point rather than refused (spike H).
+**Pitfalls.** Departure 44 is a deliberate difference: JJ CAD keeps what Fusion loses, by Dwayne's decision; do not "fix" it towards Fusion. A spline's fillet splits it, so a dimension on a filleted spline does not survive (the piece has a new ID). The radius grip (`radius_toward`, lines 649-680) halves a radius that does not fit and keeps the last that fits (U48); a line is lengthened to its touch point rather than refused when the other curve is not a line (spike H); two lines that do not meet are refused (decision 177). Since X13 the fillet's centre must lie in the picked wedge (`geometry2d._side`) and the end cut back is the one the arc heads for as it leaves its touch point (`modify._leaving`), a spline's kept piece too, never chosen by the click; the far-end snippet above is chunk 5's form.
 
 ---
 
@@ -953,7 +953,7 @@ The fixed curve, `modify.py:557-570` (`fillet_pick_refusal`, one rule with Exten
 
 **Proof.** `tests/unit/sketch/test_move.py:100` (a Rotate of a whole slot drops only its Horizontal and turns it), `:80` (Rotate drops exactly the links that forbid it and names them), `:63` (Translate held by a joint to a fixed outside line slides and drops nothing); `tests/unit/sketch/test_scale.py:64` and `:87` (a joint to a fixed outside line dropped and named, to a free one kept); `tests/unit/test_api_1_10.py:247`; solver cases 178 and 179.
 
-**Pitfalls.** With `drop` False (Translate, Point to Point, Point to Position, a Free Move with no turn) `settle` returns "unmet" and the caller slides instead (a plain solve from the moved position, A6's fallback). Never drop a constraint among the selection, one touching nothing selected, or a driven dimension (it holds nothing). `MAX_ROUNDS` is 20; the spike never needed more than two.
+**Pitfalls.** With `drop` False (Translate, Point to Point, Point to Position, a Free Move with no turn) `settle` returns "unmet" and Move/Copy moves the selection whole by the furthest share of the move `relocate.fits` still meets, or refuses (X15; the plain solve from the moved position, A6's fallback, turned and stretched a held line); `relocate.follow_offsets` first moves the selection's offset partners, and their partners, with it, since an offset link's form is read from positions (X15). Never drop a constraint among the selection, one touching nothing selected, or a driven dimension (it holds nothing). `MAX_ROUNDS` is 20; the spike never needed more than two.
 
 ---
 

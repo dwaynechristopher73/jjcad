@@ -696,3 +696,17 @@ Build session M8 (Opus 5.5) recorded decisions 170 to 172, added X11 and promote
 | X10: the KB pass, the NEEDS-HUMAN list, the checklist, S150, S151 | `75be0e4` | quick (docs only): 13 passed in 8.41 s | 506 (41434389625), attempt 1, green, 1582 passed in 349.13 s, ui skipped |
 | X10: STATUS.md's close-out record | `00c69c9` | quick (docs only): 13 passed in 8.37 s; full: 2055 passed in 566.94 s | 507 (41434495157), attempt 1, green, 1582 passed in 341.43 s, ui skipped |
 | Hand-off | `ff9c4e2` | full on its tree: 2055 passed in 565.66 s (`.gate/records/f321b791277d...json`); session M9's setup quick: 13 passed in 8.42 s | 508 (41437686379), attempt 1, green, 2037 passed (ui 455 in 1143.66 s, headless 1582 in 384.51 s), read by session M9 with `python tools/run_count.py 41437686379` |
+
+## Moved at build session M10's hand-off (2026-11-02): the hand-off of session M9
+
+## Chunk 6 build session M9 hand-off (2026-11-02)
+
+Build session M9 (Opus 5.5) recorded decisions 173 (the golden batch: all 479 pending hands-on views approved) and 174 (the modify tools on an arc of negative sweep fixed before the phase-close pass, as item X12), promoted the batch (`python tools/golden.py promote --handson --all`: 479 entries, 3 of them p2c6's notch views new) and built X12: every reader of an arc reads it as drawn (the root cause S152: `geometry2d` read every arc counter-clockwise from its start, `Arc.set_point` wrote a bare `atan2`; the Spline tool's start tangent and the arc-angle dimension assumed counter-clockwise; a twin audit found every other reader right, S153). One reviewer round (0 blocker, 1 major fixed in `91efa81`, 6 notes answered, S155). S152 to S155; no method change, no red run. No next build prompt: `tools/make_prompt.py` has no todo item to take; the next session is the phase-close explore pass from the planner chat's prompt (decision 171). Session M8's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md).
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Decisions 173 and 174, X12 added, the batch promoted, run 508's counts | `0c2fe15` | quick (docs and the goldens' manifest): 100 passed in 35.5 s | 509 (41448790017), attempt 1, green, 1582 passed in 347.65 s, ui skipped |
+| X12: every reader of an arc reads it as drawn | `a08d550` | quick: 1603 passed in 528.18 s; full: 2071 passed in 567.28 s; screen: 477 passed in 387.44 s | 510 (41452377928), attempt 1, green, 1594 passed in 340.75 s, ui skipped |
+| X12: the review's major, Extend and Fillet at both ends | `91efa81` | quick: 1589 passed in 506.54 s; full: 2077 passed in 567.84 s | 511 (41457095027), attempt 1, green, 1600 passed in 347.66 s, ui skipped |
+| X12 passed: S152 to S155 | `c2b656b` | quick (docs only): 13 passed in 9.41 s | 512 (41458765223), attempt 1, green, 1600 passed in 339.29 s, ui skipped |
+| Hand-off | `d65c7c6` | full on its tree: 2077 passed in 566.09 s (`.gate/records/51ad69bcaf25...json`); session M10's setup quick: 13 passed in 8.92 s | 513 (41461832541), attempt 1, green, 2059 passed (ui 459 in 1155.28 s, headless 1600 in 308.17 s), read by session M10 with `python tools/run_count.py 41461832541` |
