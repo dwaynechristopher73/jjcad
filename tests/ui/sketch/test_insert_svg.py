@@ -23,7 +23,7 @@ from jjcad.plugins.sketch.insert_svg_tools import COMMAND
 from tests.ui.sketch.conftest import LEFT, at, click, coverage, drag, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy
 from tests.ui.sketch.test_insert_dxf import answer_file_dialogs, green_pixels, is_fixed_green, retype, row_button
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
-from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows
+from tests.ui.sketch.test_sketch_chunk5_dialog_fit import collapsed, form_rows
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
 
 DATA = Path(__file__).resolve().parents[2] / "data"
@@ -229,13 +229,15 @@ def preview_on_xy(window, canvas, session, qtbot):
     return dialog
 
 
-def test_the_plane_pick_s_sketch_palette_leaves_the_dialog_every_row_in_view(window, canvas, session, qtbot, monkeypatch):
+@pytest.mark.parametrize("how", ["ok", "cancel", "ctrl_z"])
+def test_the_plane_pick_s_sketch_palette_leaves_the_dialog_every_row_in_view(window, canvas, session, qtbot, monkeypatch, how):
     """X19 (p2c6 step 11's real run, the hands-on checklist's step 5, decision 180): with no sketch active the plane pick
     enters the new sketch, and the Sketch Palette showed in the right column after the dialog had been given its room,
     taking its own height: the dialog was left four rows tall with a scroll bar, Horizontal Flip out of view. The dialog
     gets its room again once the palette shows (decision 43: the palette goes down to its title bar only when the
-    column cannot hold both), on Dwayne's 1366 x 768 and the runner's 1024 x 728 alike; the verdicts from grabs of the
-    rows, as the dialog fit test's."""
+    column cannot hold both, so at 720 px and more it keeps its rows beside the dialog, as the dialog fit test has it),
+    on Dwayne's 1366 x 768 and the runner's 1024 x 728 alike; and however the dialog closes (OK, Cancel, Ctrl+Z) the
+    next sketch's palette comes back expanded (the review's major). The verdicts from grabs, as the dialog fit test's."""
     settle(qtbot, canvas)
     answer_file_dialogs(monkeypatch, FLAG)
     dialog = preview_on_xy(window, canvas, session, qtbot)
@@ -250,9 +252,23 @@ def test_the_plane_pick_s_sketch_palette_leaves_the_dialog_every_row_in_view(win
     assert all(lit(grab(window, label)) > 10 for label, _field in rows if label is not None), "a row label is in view but not drawn"
     for button in (dialog.ok, dialog.cancel_button):
         assert shown_whole(window, button) and lit(grab(window, button)) > 20, f"{button.text()} is not wholly in view and drawn"
-    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    palette = window.docks["sketch_palette"]
+    if window.available_geometry().height() >= 720:
+        assert not collapsed(window, palette) and lit(grab(window, palette.widget())) > 50, "the palette collapsed for a dialog that fits beside it"
+    if how == "ok":
+        qtbot.mouseClick(dialog.ok, LEFT)
+    elif how == "cancel":
+        qtbot.mouseClick(dialog.cancel_button, LEFT)
+    else:
+        key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     settle(qtbot, canvas, 3)
-    assert session.mode == "" and not [f for f in session.document.features if f.type_name == "Sketch"]
+    sketches = [f for f in session.document.features if f.type_name == "Sketch"]
+    assert session.mode == "" and len(sketches) == (1 if how == "ok" else 0)
+    start_sketch_on_xy(qtbot, canvas, session)  # the next sketch: its palette expanded with its rows
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    settle(qtbot, canvas, 3)
+    assert not window.dock_minimized("sketch_palette") and not collapsed(window, palette), f"after {how} the next sketch's palette is minimized"
+    assert lit(grab(window, palette.widget())) > 50, f"after {how} the next sketch's palette has no rows drawn"
 
 
 @pytest.mark.parametrize("how", ["cancel", "escape", "panel_close", "another_dialog", "ctrl_z"])

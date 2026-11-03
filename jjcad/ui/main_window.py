@@ -912,11 +912,13 @@ class MainWindow(QMainWindow):
             # not get half the column by default and hide most of them behind a scroll bar.
             if region_id not in self._minimized:  # a minimized dock comes back minimized (its title bar only)
                 self._fit_to_region(region_id)
-            # A dock shown beside an open command dialog took its own height out of the column after the dialog was
-            # given its room (the Sketch Palette when Insert SVG's plane pick enters the sketch it makes, X19): the
-            # dialog gets its room again, the palette down to its title bar only if the column cannot hold both
-            QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
-            self.refit_command_dialog()
+            # A dock shown in an open command dialog's column took its own height out of it after the dialog was given
+            # its room (the Sketch Palette when Insert SVG's plane pick enters the sketch it makes, X19): the dialog
+            # gets its room again, the palette down to its title bar only if the column cannot hold both
+            command = self.docks.get("command_dialogs")
+            if self.command_dialog_open() and command is not None and self.dockWidgetArea(dock) == self.dockWidgetArea(command):
+                QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+                self.refit_command_dialog()
         else:
             dock.hide()
             if announce:
