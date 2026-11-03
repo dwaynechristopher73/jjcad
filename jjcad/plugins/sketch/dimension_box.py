@@ -11,7 +11,9 @@ name (clicking that dimension inserts it) or ``Name=value``, which first
 creates the user parameter and then sets the dimension to it; a refusal
 (an unknown name, a value the sketch cannot take) shows a plain message in
 the status bar and keeps the box open. **Esc** closes the box and keeps
-the measured value (U9, U27); it never leaves the sketch.
+the measured value (U9, U27); it never leaves the sketch. **Enter** with
+nothing typed does the same (X16): the box shows the value rounded to the
+display's decimals, which is never written back.
 """
 
 from __future__ import annotations
@@ -130,6 +132,10 @@ class DimensionValueBox:
         editor, dimension_id = self.editor, self.dimension_id
         if editor is None or dimension_id not in editor.sketch.dimensions:
             self.close()
+            return
+        if self.box is not None and not self.box.typed:
+            # nothing typed: Enter keeps the value as Esc does (X16, finding 14; S120), never the box's rounded text
+            self.close(keep=True)
             return
         text = text.strip()
         made_parameter = False

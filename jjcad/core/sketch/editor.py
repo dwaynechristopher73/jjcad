@@ -42,7 +42,7 @@ from typing import Any
 from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
 from jjcad.core.expressions import PLAIN, Quantity, evaluate, names_in, number_text
-from jjcad.core.parameters import ModelParameter, evaluate_parameters
+from jjcad.core.parameters import ModelParameter, Resolved, evaluate_parameters, gone_names_in, resolved_words
 from jjcad.core.sketch.describe import describe_constraints, describe_entities, describe_ref
 from jjcad.core.sketch.dimension_display import offset_for_text
 from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_extent
@@ -60,27 +60,41 @@ log = logging.getLogger(__name__)
 
 
 class EditSketch(Command):
-    """Replace a sketch feature's params (one completed sketch action)."""
+    """Replace a sketch feature's params (one completed sketch action); with ``resolved``, also the other sketches'
+    dimensions and the user parameters whose expressions named a dimension the edit removed (decision 176)."""
 
-    def __init__(self, document: Document, feature: Feature, old_params: dict[str, Any], new_params: dict[str, Any], label: str = "Edit sketch") -> None:
+    def __init__(self, document: Document, feature: Feature, old_params: dict[str, Any], new_params: dict[str, Any], label: str = "Edit sketch",
+                 resolved: Resolved | None = None) -> None:
         self.document = document
         self.feature = feature
         self.old = dict(old_params)
         self.new = dict(new_params)
         self.label = f"{label} ({feature.name})"
+        by_name = {f.name: f for f in document.features}
+        self.others = [(by_name[name], by_name[name].params, params) for name, params in (resolved.features.items() if resolved else ())]
+        self.tables = (document.parameters.copy(), resolved.parameters.copy()) if resolved and resolved.parameters is not None else None
+
+    def _set(self, new: bool) -> None:
+        self.feature.params = dict(self.new if new else self.old)
+        for feature, old, params in self.others:
+            feature.params = params if new else old
+        if self.tables is not None:
+            table = self.tables[1 if new else 0]
+            self.document.parameters.clear()
+            self.document.parameters.update(table.copy())
 
     def do(self) -> None:
-        self.feature.params = dict(self.new)
+        self._set(True)
         try:
             self.document.regenerate()
         except Exception:
             # decision 52: a regeneration that raises leaves the document as it was (the undo stack never takes this)
-            self.feature.params = dict(self.old)
+            self._set(False)
             self.document.regenerate()
             raise
 
     def undo(self) -> None:
-        self.feature.params = dict(self.old)
+        self._set(False)
         self.document.regenerate()
 
 
@@ -201,6 +215,7 @@ class SketchEditor:
         report = self._word(solve_sketch(self.sketch, previous=None if structural else self.report))
         if report.status in ("failed", "degenerate"):
             return self._refuse(report, report.message)
+        resolved_text, resolved = self._resolve_removed()
         self.report = report
         self.message = report.message
         new_params = self.sketch.to_params()
@@ -211,13 +226,34 @@ class SketchEditor:
                 log.warning("The commit safety net refused %s: its params do not solve again: %s", label, again.message)
                 return self._refuse(again, f"{label} was not done, so nothing changed: the result would not solve again after an undo, a redo or a reload. {again.message}", said=True)
             try:
-                self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, new_params, label))
+                self.session.push(EditSketch(self.session.document, self.feature, self.feature.params, new_params, label, resolved))
             except Exception:  # noqa: BLE001 - the safety net: whatever the regeneration raised, the edit is refused
                 log.exception("The commit safety net refused %s: the regeneration raised", label)
                 return self._refuse(SolveReport("failed", report.dof), f"{label} was not done, so nothing changed: the model could not be rebuilt with the result.", said=True)
+        if resolved_text:  # said with the edit's own words: Delete's, or a tool's ahead of them (decision 176)
+            self.message = report.message = f"{report.message}; {resolved_text}" if report.message else resolved_text
         self._refresh_regions()
         self.notify("sketch")
+        if resolved_text:
+            self.notify("message")
         return report
+
+    def _resolve_removed(self) -> tuple[str, Resolved | None]:
+        """Decision 176 (item X16): the dimensions this edit removed that other expressions name. Each driving dimension
+        of the working copy that named one takes its value now, the geometry unchanged; those of other sketches and
+        the user parameters come back as a ``Resolved`` for the commit's one undo step. Returns the words naming every
+        dependent ("" when none) and that result."""
+        gone = {d.get("name") or d["id"] for d in self.feature.params.get("dimensions", []) if d["id"] not in self.sketch.dimensions}
+        if not gone:
+            return "", None
+        dependents: list[tuple[str, list[str], float, str]] = []
+        for dimension in self.sketch.dimensions.values():
+            used = gone_names_in(dimension.expr, gone)
+            if used and not dimension.driven:
+                dimension.expr = self.sketch.plain_expr(dimension.type, repr(float(dimension.value)))
+                dependents.append((dimension.parameter_name, used, dimension.value, dimension.unit))
+        resolved = self.session.document.resolve_names(gone, skip_feature=self.feature.name)
+        return resolved_words([*dependents, *resolved.dependents], self.session.document.display_unit), resolved
 
     def _refuse(self, report: SolveReport, message: str, said: bool = False) -> SolveReport:
         """The working copy back to the feature's params, the message kept (and said when ``said``: a caller that does

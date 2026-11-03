@@ -40,13 +40,13 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/command_line.py` | 106 | The command line's input (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box). |
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 509 | Undoable document edits (command pattern, rule 8). |
-| `jjcad/core/document.py` | 263 | Document model: an ordered, replayable feature history. |
+| `jjcad/core/document.py` | 315 | Document model: an ordered, replayable feature history. |
 | `jjcad/core/expressions.py` | 669 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
-| `jjcad/core/fileformat.py` | 308 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
+| `jjcad/core/fileformat.py` | 309 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/importers.py` | 205 | Importing geometry from outside files, in a subprocess. |
 | `jjcad/core/logging_setup.py` | 116 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 236 | Stable element naming. |
-| `jjcad/core/parameters.py` | 220 | Document parameters, version 2 (Phase 2 chunk 3, reference section 10.4 and 10.5). |
+| `jjcad/core/parameters.py` | 271 | Document parameters, version 2 (Phase 2 chunk 3, reference section 10.4 and 10.5). |
 | `jjcad/core/plugins.py` | 162 | Plugin discovery and lifecycle. |
 | `jjcad/core/preferences.py` | 115 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
 | `jjcad/core/registry.py` | 779 | Registry of feature types, commands and UI contributions. |
@@ -64,7 +64,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/drag.py` | 142 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
 | `jjcad/core/sketch/dxf.py` | 348 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 271 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
-| `jjcad/core/sketch/editor.py` | 1457 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
+| `jjcad/core/sketch/editor.py` | 1493 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 281 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 635 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/hittest.py` | 189 | Picking, snapping and box selection on the projected 2D geometry (no Qt). |
@@ -105,7 +105,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/shell/command_dialogs.py` | 180 | Right-docked command dialog host. |
 | `jjcad/plugins/shell/command_line.py` | 235 | The command line (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box, which stays as it is). |
 | `jjcad/plugins/shell/document_settings.py` | 97 | Document Settings > Units: Change Active Units (Phase 2 chunk 6 item X2, backlog P23). |
-| `jjcad/plugins/shell/file_commands.py` | 326 | File and edit commands for the app bar. Each takes the session. |
+| `jjcad/plugins/shell/file_commands.py` | 328 | File and edit commands for the app bar. Each takes the session. |
 | `jjcad/plugins/shell/layout_commands.py` | 58 | The View menu (right end of the app bar, where Fusion keeps File > View): show or hide the Browser, the Command panel and the command line, reset the layout. The commands talk to the window through ``session.ui``. |
 | `jjcad/plugins/shell/panels.py` | 128 | Panel rendering shared by the app bar and the toolbar. |
 | `jjcad/plugins/shell/shortcut_list.py` | 82 | The keyboard shortcut list: a command dialog in the right dock, opened by the Help button or Ctrl+/. Rows come from the window's shortcut bindings (every command with a shortcut, grouped by category), so a plugin's keys appear here without any extra registration. A filter field narrows the list and doubles as the chunk 4 text-entry test field. |
@@ -116,7 +116,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/arc_tools.py` | 502 | Chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
 | `jjcad/plugins/sketch/constraint_tools.py` | 127 | The Constraints panel's tools as one canvas interaction (reference 9.1, 9.2, 14.10, 14.11; API 1.6 sketch tool, API 1.7 constraint spec). |
 | `jjcad/plugins/sketch/controller.py` | 771 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
-| `jjcad/plugins/sketch/dimension_box.py` | 166 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
+| `jjcad/plugins/sketch/dimension_box.py` | 172 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
 | `jjcad/plugins/sketch/dimension_tool.py` | 376 | The Sketch Dimension tool (D), reference 10.1 (Phase 2 chunk 3 item 7). |
 | `jjcad/plugins/sketch/ellipse_tools.py` | 167 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
 | `jjcad/plugins/sketch/export_tools.py` | 350 | Export DXF (Phase 2 chunk 6 item X5; the SPEC's X5; Confirm row DX10). |
@@ -147,9 +147,9 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/viewer/viewcube.py` | 60 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
 | `jjcad/solver/backend.py` | 173 | The sketch solver behind a small protocol, so the backend can be swapped. |
-| `jjcad/solver/planegcs_backend.py` | 1956 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
+| `jjcad/solver/planegcs_backend.py` | 1960 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
-| `jjcad/ui/app.py` | 95 | Qt application entry: load plugins, build the session and the host window. |
+| `jjcad/ui/app.py` | 98 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/command_search.py` | 206 | The S-key command search, after Fusion 360's shortcut box. |
 | `jjcad/ui/elided_label.py` | 74 | Text that never widens its window: the status bar's shortening (Dwayne's chunk 3 finding 4) and a one-line label that uses it. |
 | `jjcad/ui/handson_probe.py` | 662 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
@@ -169,7 +169,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 41173 lines.
+138 modules, 41328 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

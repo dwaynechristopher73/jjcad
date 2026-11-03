@@ -52,6 +52,9 @@ def open_path(session: Session, path: str) -> None:
             opener.callback(session, path)
         else:
             session.open(path)
+            status_bar = getattr(session.ui, "statusBar", None)
+            if session.document.open_message and callable(status_bar):  # decision 176, as File > Open says it
+                status_bar().showMessage(session.document.open_message)
     except (StepImportError, OSError, ValueError, RuntimeError) as exc:
         QMessageBox.warning(None, "Cannot open file", f"{path}\n\n{exc}")
 

@@ -94,6 +94,8 @@ def open_document(session: Session, path: str | None = None) -> None:
         opener.callback(session, path)
     else:
         session.open(path)
+        if session.document.open_message:  # what opening changed: an expression naming a missing dimension (decision 176)
+            _status(session, session.document.open_message)
 
 
 def _status(session: Session, text: str, timeout_ms: int = 0) -> None:

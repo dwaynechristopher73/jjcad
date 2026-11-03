@@ -27,8 +27,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
-from jjcad.core.expressions import ANGLE, KIND_NAMES, LENGTH, PLAIN, ExpressionError, Quantity, evaluate, names_in, number_text, parse
-from jjcad.core.units import Unit
+from jjcad.core.expressions import ANGLE, KIND_NAMES, LENGTH, PLAIN, ExpressionError, Quantity, evaluate, format_number, names_in, number_text, parse
+from jjcad.core.units import Unit, format_length
 
 UNITS = (LENGTH, ANGLE, PLAIN)
 
@@ -218,3 +218,54 @@ def _uses(expr: str, name: str) -> bool:
         return name in names_in(expr)
     except ExpressionError:
         return False
+
+
+# ---------------------------------------------------------------------------
+# a removed dimension that other expressions name (chunk 6 decision 176, item X16)
+# ---------------------------------------------------------------------------
+
+
+def used_names(expr: str) -> set[str]:
+    """The names ``expr`` uses; none for an expression that does not read."""
+    try:
+        return names_in(expr)
+    except ExpressionError:
+        return set()
+
+
+def gone_names_in(expr: str, gone: set[str]) -> list[str]:
+    """The names of ``gone`` that ``expr`` uses, sorted."""
+    return sorted(used_names(expr) & gone)
+
+
+def value_expression(value: float, unit: str, display_unit: Unit) -> str:
+    """What an expression becomes when a name it used is gone (decision 176): its value, with ``mm`` written after a
+    length in a document not in millimetres, so it reads the same at the next regeneration (as ``Sketch.plain_expr``);
+    an angle's degrees and a plain number stay bare."""
+    text = repr(float(value))
+    return f"{text} mm" if unit == LENGTH and display_unit != Unit.MM else text
+
+
+@dataclass
+class Resolved:
+    """Decision 176 applied to the expressions outside the edited sketch that name a gone dimension: each feature's
+    new params, the user parameters' new table (None: unchanged), and each dependent with the gone names it used,
+    its value and its unit, for the message."""
+
+    features: dict[str, dict[str, Any]] = field(default_factory=dict)
+    parameters: ParameterTable | None = None
+    dependents: list[tuple[str, list[str], float, str]] = field(default_factory=list)
+
+
+def resolved_words(dependents: Iterable[tuple[str, list[str], float, str]], display_unit: Unit) -> str:
+    """Each dependent in words, "d2 used d1 and now holds its value, 2 in", joined by "; "."""
+    out = []
+    for name, used, value, unit in dependents:
+        if unit == LENGTH:
+            shown = format_length(value, display_unit)
+        elif unit == ANGLE:
+            shown = f"{format_number(value, 4)} deg"
+        else:
+            shown = format_number(value, 4)
+        out.append(f"{name} used {' and '.join(used)} and now holds its value, {shown}")
+    return "; ".join(out)

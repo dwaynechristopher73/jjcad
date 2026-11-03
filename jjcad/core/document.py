@@ -18,7 +18,7 @@ from typing import Any, ClassVar
 from OCP.TopoDS import TopoDS_Shape
 
 from jjcad.core.naming import NameMap, carry_names, name_new_body
-from jjcad.core.parameters import ModelParameter, ParameterTable, evaluate_parameters
+from jjcad.core.parameters import LENGTH, ModelParameter, ParameterTable, Resolved, evaluate_parameters, gone_names_in, resolved_words, used_names, value_expression
 from jjcad.core.units import Unit
 from jjcad.kernel.shapes import OpResult
 
@@ -143,6 +143,7 @@ class Document:
         # bodies would not survive a reload, which regenerates the history.
         self.view_only: bool = False
         self.source: str | None = None  # the file the bodies came from
+        self.open_message: str = ""  # what opening the file changed, for the status bar (decision 176; not saved)
 
     # -- editing (prefer going through core.commands so it is undoable) -----
     def next_feature_name(self, type_name: str) -> str:
@@ -210,6 +211,57 @@ class Document:
                 by_feature[m.feature].set_model_parameter(m.name, value=values[m.name])
         self.parameter_errors = errors
         return errors
+
+    def resolve_names(self, gone: set[str], skip_feature: str = "") -> Resolved:
+        """Decision 176 (item X16): every user parameter and driving dimension whose expression names one of ``gone``
+        (dimensions an edit removed, or names a file uses but does not hold) is given its value instead, the
+        geometry unchanged. Nothing changes here: the result holds the new params and table for the caller to apply
+        (one undoable edit, or the file as it opens), the sketch ``skip_feature`` left out (its editor resolves its
+        own working copy)."""
+        out = Resolved()
+        for name, record in self.parameters.items():
+            used = gone_names_in(str(record["expr"]), gone)
+            if used and name not in gone:
+                unit = record.get("unit", LENGTH)
+                if out.parameters is None:
+                    out.parameters = self.parameters.copy()
+                out.parameters[name] = {**record, "expr": value_expression(record["value"], unit, self.display_unit)}
+                out.dependents.append((name, used, float(record["value"]), unit))
+        for feature in self.features:
+            if feature.name == skip_feature:
+                continue
+            changed = [(m, used) for m in feature.model_parameters() if not m.driven and m.name not in gone and (used := gone_names_in(m.expr, gone))]
+            if not changed:
+                continue
+            old = feature.params
+            for m, used in changed:
+                feature.set_model_parameter(m.name, expr=value_expression(m.value, m.unit, self.display_unit))
+                out.dependents.append((m.name, used, m.value, m.unit))
+            out.features[feature.name] = feature.params
+            feature.params = old
+        return out
+
+    def resolve_missing_names(self) -> str:
+        """A file whose expressions name a dimension or parameter it does not hold (decision 176): each such
+        expression takes its stored value as the file opens; the words for the status bar, "" when none was missing."""
+        used: set[str] = set()
+        for record in self.parameters.values():
+            used |= used_names(str(record["expr"]))
+        for m in self.model_parameters():
+            if not m.driven:
+                used |= used_names(m.expr)
+        gone = used - self.parameter_names()
+        if not gone:
+            return ""
+        resolved = self.resolve_names(gone)
+        by_name = {f.name: f for f in self.features}
+        for name, params in resolved.features.items():
+            by_name[name].params = params
+        if resolved.parameters is not None:
+            self.parameters = resolved.parameters
+        names = sorted(gone)
+        what = f"{', '.join(names[:-1])} and {names[-1]}" if len(names) > 1 else names[0]
+        return f"{what} {'are' if len(names) > 1 else 'is'} not in this design: {resolved_words(resolved.dependents, self.display_unit)}"
 
     # -- regeneration -----------------------------------------------------
     def regenerate(self) -> None:

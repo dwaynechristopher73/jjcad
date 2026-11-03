@@ -287,6 +287,7 @@ def load(path: str | os.PathLike[str], regenerate: bool = True) -> Document:
         manifest, history = migrate(manifest, history)
         document = Document.deserialize(history, manifest.get("settings", {}))
         document.path = str(path)
+        document.open_message = document.resolve_missing_names()  # an expression naming a dimension the file lacks (decision 176)
         if regenerate:
             document.regenerate()
         else:

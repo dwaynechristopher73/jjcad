@@ -228,7 +228,8 @@ class PlaneGCSBackend:
         self._entity_tags[entity_id] = [tie]
         self._curves[entity_id] = ("ellipse_arc", aid)
         self._params[entity_id] = [*self._point_params[f"{entity_id}.center"], *s.solver.get_point_param_ids(focus), radmin, t0, t1]
-        self._ellipses[entity_id] = {"focus": focus, "radmin": radmin, "angle": float(angle), "carrier": carrier, "t0": t0, "t1": t1}
+        self._ellipses[entity_id] = {"focus": focus, "radmin": radmin, "angle": float(angle), "carrier": carrier, "t0": t0, "t1": t1,
+                                     "carrier_radmin": carrier_radmin}
         self._order.append(entity_id)
 
     def _ellipse_id(self, ref: str) -> int:
@@ -1584,6 +1585,9 @@ class PlaneGCSBackend:
         if spline is not None:  # the curve's own start and end points
             for pid in (spline["start"], spline["end"]):
                 params.update(solver.get_point_param_ids(pid))
+        ellipse = self._ellipses.get(entity_id, {})
+        if "carrier_radmin" in ellipse:  # an elliptical arc's carrier: its minor radius is free once the tie below goes (X16)
+            params.add(ellipse["carrier_radmin"])
         for param in params:
             solver.set_param_fixed(param, True)
         self._constant_params.update(params)

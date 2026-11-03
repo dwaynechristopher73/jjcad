@@ -69,6 +69,25 @@ def test_the_editor_inserts_as_one_undoable_edit_and_refuses_an_empty_selection_
     assert "Inserted 10 entities from block.dxf. Skipped 1 text in block.dxf" in summary(drawing, len(made))
 
 
+@pytest.mark.parametrize("name", ["no_units.dxf", "nested.svg"])
+def test_an_inserted_drawing_holding_an_elliptical_arc_reads_fully_constrained(sketch_registry, name):
+    """X16 (the explore pass's finding 5, DX2): every inserted curve arrives fixed, so the sketch reads Fully
+    constrained; a fixed elliptical arc held as constants left its hidden carrier ellipse's minor radius free."""
+    from jjcad.core.sketch.svg import read_svg
+
+    session = Session(sketch_registry)
+    document = Document()
+    document.add_feature(SketchFeature("Sketch2", Sketch().to_params()))
+    document.regenerate()
+    session.set_document(document)
+    editor = SketchEditor(session, document.features[0])
+    session.set_mode("sketch", editor)
+    drawing = (read_svg if name.endswith(".svg") else read_dxf)(DATA / name)
+    made = editor.insert_drawing(drawing, Similarity(1.0, 0.0, False, (5.0, -5.0)), None, "Insert")
+    assert made is not None and any(editor.sketch.entities[e].type == "ellipse_arc" for e in made)
+    assert editor.report.label("Sketch2") == "Sketch2: Fully constrained"
+
+
 def test_open_reads_an_inch_dxf_in_inches_and_a_unit_chosen_for_a_file_with_none_is_named_in_the_message(sketch_registry):
     session = Session(sketch_registry)
     open_dxf(session, str(DATA / "inch_plate.dxf"))

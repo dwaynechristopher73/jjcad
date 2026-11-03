@@ -141,6 +141,29 @@ def test_box_opens_on_placement_with_the_value_selected_and_enter_sets_the_dimen
     assert ed.tool is None
 
 
+def test_enter_on_an_untouched_new_dimension_keeps_the_measured_value_in_an_inch_design(window, canvas, session, qtbot):
+    """X16 (the explore pass's finding 14; S119, S120, U27): the box opens on the value rounded to four decimals of an
+    inch; Enter with nothing typed keeps the measured value, as Esc does, so the line never moves."""
+    from jjcad.core.commands import SetDocumentUnit
+    from jjcad.core.units import Unit
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-50, -10), (-12.3, -10)], window=window)
+    session.push(SetDocumentUnit(session.document, Unit.INCH))
+    measured = editor(session).sketch.entities["L1"].length
+    place_dimension(qtbot, window, canvas, session, (-30, -10), (-30, 5))
+    box = open_box(window)
+    assert abs(float(box.text()) * 25.4 - measured) > 1e-6, (box.text(), measured)  # the box's text is rounded
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas)
+    ed = editor(session)
+    d1 = ed.sketch.dimensions["d1"]
+    assert not box.isVisible() and ed.tool_id == "dimension"
+    assert d1.value == pytest.approx(measured, abs=1e-9) and ed.sketch.entities["L1"].length == pytest.approx(measured, abs=1e-9)
+    assert d1.expr.endswith(" mm") and float(d1.expr.split()[0]) == pytest.approx(measured, abs=1e-9), d1.expr
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
 def test_escape_keeps_the_measured_value_a_unit_a_name_an_expression_and_name_equals_value(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)  # L1, 40

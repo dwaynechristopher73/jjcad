@@ -176,3 +176,33 @@ def test_dimension_text_is_hoverable_selectable_deletable_and_its_drag_is_one_un
     settle(qtbot, canvas)
     image, ratio = grab_canvas(window, canvas)
     assert not has_colour_near(image, ratio, centre, is_dimension_grey, radius=3)
+
+
+def test_del_on_a_dimension_another_names_gives_that_one_its_value_and_says_so(window, canvas, session, qtbot):
+    """Decision 176 (X16, the explore pass's finding 6; U78): d2's expression names d1; Del on d1 leaves d2 its value
+    (its text loses the fx: prefix, the box narrows on screen), the status bar names it, and Ctrl+Z brings both back."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)
+    draw_lines(qtbot, canvas, session, [(-50, 25), (-10, 25)], window=window)
+    ed = editor(session)
+    ed.add_dimension("distance", ["L1.start", "L1.end"], text_offset=(0.0, 8.0))
+    ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 8.0))
+    assert ed.set_dimension_expression("d1", "40") and ed.set_dimension_expression("d2", "d1")
+    settle(qtbot, canvas)
+    assert painter(window).text_for(editor(session).sketch.dimensions["d2"]) == "fx: 40"
+    named = painter(window).dimension_boxes["d2"].width()
+    click(qtbot, canvas, text_centre(window, "d1"))
+    assert editor(session).selection == ["d1"]
+    key(qtbot, window, Qt.Key.Key_Delete)
+    settle(qtbot, canvas)
+    ed = editor(session)
+    assert "d1" not in ed.sketch.dimensions and ed.sketch.dimensions["d2"].expr == "40.0"
+    assert full_status(window) == "d2 used d1 and now holds its value, 40 mm", full_status(window)
+    assert painter(window).text_for(ed.sketch.dimensions["d2"]) == "40" and painter(window).dimension_boxes["d2"].width() < named
+    image, ratio = grab_canvas(window, canvas)
+    assert text_pixels(image, ratio, painter(window).dimension_boxes["d2"]) >= 10  # d2 is still drawn
+    assert ed.sketch.entities["L2"].length == pytest.approx(40.0)
+    key(qtbot, window, Qt.Key.Key_Z, CTRL)
+    settle(qtbot, canvas)
+    ed = editor(session)
+    assert "d1" in ed.sketch.dimensions and ed.sketch.dimensions["d2"].expr == "d1"

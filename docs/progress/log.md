@@ -414,3 +414,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-02 18:50 gate quick: passed, 1611 passed in 505.78 s, 8.6 min (run 20261102-185013736422-34444)
 - 2026-11-02 19:00 gate full: passed, 2099 passed in 568.93 s, 10.0 min (run 20261102-190040507176-5136)
 - 2026-11-02 19:00 pass X15: 4e2e409, d28bd62; full 2099 passed in 568.93 s at d28bd62; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 3 majors (a partner's own partners left behind; no test of a partial move; Move's follow_offsets untested) fixed in d28bd62, each seen failing first against its stub; 7 notes, 4 taken (docstrings and KB on the slide, 'their', the stub evidence re-run, U65 and U66), 3 answered (S167)
+- 2026-11-02 19:12 gate full: passed, 2099 passed in 570.05 s, 10.0 min (run 20261102-191238009201-19760)
+- 2026-11-03 03:03 gate quick: passed, 13 passed in 8.64 s, 0.2 min (run 20261103-030303116877-16616)
+- 2026-11-03 03:03 gate quick: passed, 13 passed in 8.54 s, 0.2 min (run 20261103-030359326061-31896)
+- 2026-11-03 03:04 start X16: started in session M11
