@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 183 stand.
+Decisions 1 to 186 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -232,6 +232,14 @@ Decided by Dwayne and given in build session M12's prompt (the planner chat, 202
 181. (Standing rule) Every chunk's hands-on checklist is written as hands-on script steps, run and read by the chunk's close-out session; Dwayne does no hand check, phase closes included (amends decision 95's eyeball pass). CLAUDE.md's "A chunk." working rule and its last working rule say so.
 182. (The merge) The session that runs the checklist merges: every step PASS and its hand-off commit's run green, then a fast-forward of the chunk branch into `main`, pushed by sha, `main`'s run green; any FAIL, no merge, and the defect becomes an item. The planner chat verifies afterwards. Amends decision 49 and the charter's section 6 (Dwayne's row: merges run under decision 182).
 183. (New and changed views of a checklist script) The session promotes each view its reading passes (`python tools/golden.py promote --handson`), naming the cause of each changed one, and lists them in its report; the planner chat checks each afterwards and puts a doubtful one to Dwayne. CLAUDE.md's Goldens rule says so.
+
+#### Decisions 184 to 186 (Dwayne, 2026-11-03): two p2c6 defects, the goldens a session promotes, the explore pass as script steps
+
+Decided by Dwayne through the planner chat, all as recommended (`docs/research/phase-2-closeout/block-c-inputs.md`, section 1), and recorded verbatim by close-out session BC1's step 0 commit, which applies them in `docs/research/fusion-parity-backlog.md` (rows P37 and P38, decision 184), CLAUDE.md's Goldens rule (decision 185), the charter's section 5, `docs/research/build-method.md` section 4 and `.claude/skills/item-done/SKILL.md`'s step 5 (decision 186).
+
+184. (Two defects in session M13's promoted p2c6 views) Chunk 6b items, each with Fusion's behaviour researched first (Autodesk's words, else a Confirm row): (1) after a refused Move/Copy (`step_18_refused`: Y Distance 10 refused, "This line cannot move that way: its constraints hold it where it is") the canvas still previews the line and its manipulator 10 mm up, at the refused place; (2) the status bar keeps a finished command's last prompt ("Click where the dimension text goes" beside the Command panel's "No active command": `step_04_constrained`, `step_18_dimensioned`, `step_19_dimensions`). Backlog rows P37 and P38 until chunk 6b takes them; the merge stands.
+185. (Amends decisions 130 and 183) A session also promotes, on decision 183's terms, the test goldens its change makes (`python tools/golden.py promote`) and the earlier chunks' hands-on views a change of its moves (an `--all` run's), naming each one's cause in its report; the planner chat checks each afterwards and puts a doubtful one to Dwayne. CLAUDE.md's Goldens rule says so.
+186. (The per-item explore pass: charter section 5, build-method section 4, the item-done routine's step 5) Replaced by script steps: each UI item writes its hands-on script steps (the chunk's `tools/handson/p2cN.py`) as it is built and runs them by real input at its end with `--steps`, every view read (decision 47), the verdict in `items.py pass --explore`; the chunk's close-out runs the whole script (decision 181). The charter's section 5, build-method section 4 and the item-done routine say so. The phase-close explore pass (build-method section 4's "per phase" row) is unchanged.
 
 #### Session-settled entries of harness build session B (decision 101)
 

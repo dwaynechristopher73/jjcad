@@ -1288,6 +1288,13 @@
    "reviewer": "VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (the new test asserted nothing about the Sketch Palette) fixed in 277a342, the test seen failing against its STUB on all three closes; 5 notes, 2 taken (the refit only with a dialog open, only in its column), 3 answered (S184)",
    "explore": "no pass run: X18's real run of p2c6 (steps 11 and 20) is the screen check; it re-runs at X18",
    "passed": "2026-11-03"
+  },
+  {
+   "id": "C1",
+   "chunk": "phase-2-closeout",
+   "title": "The close-out plan (docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md)",
+   "spec": "docs/specs/phase-2-closeout.md#c1",
+   "status": "todo"
   }
  ],
  "findings": [

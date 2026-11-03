@@ -46,7 +46,7 @@ Written by the CAD/CAM BUILD Project planner chat (the review chat, merged with 
 |---|---|---|---|
 | Per edit | PostToolUse: ruff on the changed file, import-linter's layers contract (B9) | seconds | syntax, layer breaks |
 | Per commit | `tools/gate.py quick` (B1): the reachable tests, the smoke set, a changed UI test at 1024x728, `kb_gen --check`; the commit hook's placeholder check (B6) | 1 to 3 min | regressions near the change |
-| Per item | `gate.py full`; the reviewer subagent against the SPEC; `gate.py screen` for UI changes; a capped explore pass (about 10 minutes, T4's kit) for a UI item, inside the desktop lock | 15 to 20 min | spec gaps, UI defects, state bugs |
+| Per item | `gate.py full`; the reviewer subagent against the SPEC; `gate.py screen` for UI changes; for a UI item, its hands-on script steps (the chunk's `tools/handson/p2cN.py`, written as the item is built), run by real input at its end with `--steps` inside the desktop lock, every view read (decision 47), the verdict in `items.py pass --explore` (decision 186, 2026-11-03, in place of the capped explore pass of T4's kit) | 15 to 20 min | spec gaps, UI defects, state bugs |
 | Per session | `tools/verify_report.py` on the hand-off report; the next prompt through `tools/lint_prompt.py`; runs green | background | false reports, slips |
 | Per chunk | the chunk's hands-on script (T3) and every earlier chunk's once goldens exist; nightly property, random-order and mutation runs (B10); the planner's drift check; Dwayne's hands-on | nightly plus his check | product judgment, weak tests |
 | Per phase | every chunk's script, the 150-screenshot explore pass, a Fable 5.1 review of the next phase's plan, the parity audit | half a day | design drift |
