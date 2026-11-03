@@ -1231,14 +1231,29 @@
    "chunk": "phase-2-chunk-6",
    "title": "Chunk 6's checklist by script",
    "spec": "docs/specs/phase-2-chunk-6.md#x18",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M12",
     "M13"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-03"
+   "commits": [
+    "a804573",
+    "daa9fc5",
+    "3f1fee6"
+   ],
+   "started": "2026-11-03",
+   "gate": {
+    "tree": "e1a0dc67696c9ccb4b9f41d0a6f48e96ae612add",
+    "full": {
+     "count": 2127,
+     "seconds": 587.43,
+     "head": "3f1fee6",
+     "date": "2026-11-03T16:47:08"
+    }
+   },
+   "reviewer": "no round (decision 138: the hands-on script and its wording, a test docstring and docs; the input guard, start and close unchanged); p2c6 finalized every step PASS, 0 views unread; 51 views promoted (S190)",
+   "passed": "2026-11-03"
   },
   {
    "id": "X19",

@@ -464,3 +464,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-03 16:14 gate screen: passed, 497 passed in 402.52 s, 7.2 min (run 20261103-161400203138-19864)
 - 2026-11-03 16:14 pass X21: 22259e9, f51cdc7; full 2127 passed in 587.08 s at f51cdc7; reviewer: two rounds: round 1 1 blocker (the grid series ended at 1000 mm), 1 major (the tools' and comb's one-millimetre read), both fixed in f51cdc7 with tests seen failing on the code before and on STUBs, 6 notes answered in S189; round 2 on the fix alone PASS, 6 notes in S190
 - 2026-11-03 16:14 start X18: started in session M13
+- 2026-11-03 16:35 gate quick: passed, 126 passed in 73.96 s, 1.4 min (run 20261103-163530485876-34356)
+- 2026-11-03 16:47 gate full: passed, 2127 passed in 587.43 s, 10.3 min (run 20261103-164708114476-33752)
+- 2026-11-03 16:47 pass X18: a804573, daa9fc5, 3f1fee6; full 2127 passed in 587.43 s at 3f1fee6; reviewer: no round (decision 138: the hands-on script and its wording, a test docstring and docs; the input guard, start and close unchanged); p2c6 finalized every step PASS, 0 views unread; 51 views promoted (S190)

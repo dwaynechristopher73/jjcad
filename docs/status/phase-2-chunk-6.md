@@ -742,3 +742,20 @@ Build session M11 (Opus 5.5) recorded decision 178 (Fillet on two lines that do 
 | X17: Esc on a command's dialog, no redo after Ctrl+Z, each Value in its Unit; S173 to S175 | `1af609a` | quick: 1124 passed in 512.49 s; full: 2115 passed in 576.48 s | 525 (41610052151), attempt 1, green, 1626 passed in 203.3 s, ui skipped |
 | X17: the review's notes, Esc in the command line, P36; S176 | `81ece72` | quick: 1092 passed in 494.55 s; full: 2117 passed in 576.89 s; screen: 491 passed in 391.54 s | 526 (41614227110), attempt 1, green, 1626 passed in 344.84 s, ui skipped |
 | Hand-off | `45970ea` | full on its tree (the report) | 527 (41618744307), attempt 1, green, 2099 passed (headless 1626 in 213.55 s, ui 473 in 1205.11 s; `python tools/run_count.py 41618744307`, read by session M12) |
+
+## Moved at build session M13's hand-off (2026-11-03): the hand-off of session M12
+
+## Chunk 6 build session M12 hand-off (2026-11-03)
+
+Build session M12 (Opus 5.5) recorded decisions 179 to 183 (P36 no later than chunk 6b; the hands-on checklist run by Claude Code by script, each view read and finalized; the merge by the session that runs it; the checklist's new and changed views promoted by that session) and built X18's script: the checklist's steps 1 to 7 and 9 to 15 as p2c6 steps 7 to 20, every check a view with its expected view, read into `seen.json` and finalized through p2c5's report (S178), a `--steps` re-run keeping the other steps. Its two real runs (all 20 steps, then 7 to 20) found two app defects, each its own item as X18's text says: X19, Insert SVG's dialog left behind a scroll bar when its plane pick opens the Sketch Palette, passed (S183, S184); X20, Break making no cut where a line drawn from a point on a circle ends tangent within a micron, its root cause found (S185) and left todo. X18 is paused at todo until X20 passes (S182); run 2's script faults are fixed in `daa9fc5`. Context passed about 61 percent with X20 and X18's reading left, so there is no merge this session (decision 182): every checklist step must read PASS first. S177 to S185; no method change; no red run. Session M11's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md).
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Decisions 179 to 183, X18 added, run 527's counts | `997e635` | quick (docs only): 13 passed in 8.36 s | 528 (41629130903), attempt 1, green, 1626 passed in 354.15 s, ui skipped |
+| X18: the checklist as p2c6 steps 7 to 20, read view by view; S177 to S181 | `a804573` | quick: 104 passed in 44.2 s | 529 (41634565493), attempt 1, green, 1626 passed in 357.11 s, ui skipped |
+| X19: Insert SVG's dialog keeps its rows in view; X18 paused, S182, S183 | `5cce997` | quick: 538 passed in 425.12 s; full: 2118 passed in 581.32 s | 530 (41635796320), attempt 1, green, 1626 passed in 401.73 s, ui skipped |
+| X19: the review's major; S184 | `277a342` | quick: 542 passed in 429.2 s; full: 2120 passed in 582.22 s; screen: 494 passed in 397.38 s | 531 (41640003813), attempt 1, green, 1626 passed in 358.93 s, ui skipped |
+| X18 run 2's script fixes; X20 added; S185 | `daa9fc5` | quick: 92 passed in 43.86 s | 532, read by the closing report |
+| Hand-off | `06a8e2b` | full: 2120 passed in 582.8 s (`.gate/records`) | 533 (41646097541), attempt 1, green, 2102 passed (headless 1626 in 345.35 s, ui 476 in 1246.79 s), read by session M13 |
+
+The real-input runs of `p2c6` (`python tools/handson_check.py --chunk p2c6`, git-ignored `handson_out/p2c6/REPORT.md`; views not yet read into `seen.json`): run 1, all 20 steps: the script's first pass PASS for steps 1 to 7, 10, 17 and 19, FAIL for 8, 9, 11 to 16 and 20 (script faults but step 11's squeezed dialog, X19); run 2, steps 7 to 20 with X19's fix: PASS but 7, 11 and 14 (script faults, fixed in `daa9fc5`) and 16 (X20).
