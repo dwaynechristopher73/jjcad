@@ -180,12 +180,18 @@ def test_export_dxf_with_no_sketch_says_why_and_a_cancelled_save_ends_the_comman
 
 
 @pytest.mark.parametrize("command", [COMMAND, SVG_COMMAND])
-@pytest.mark.parametrize("where", ["dialog", "canvas"])
+@pytest.mark.parametrize("where", ["dialog", "canvas", "strip"])
 def test_esc_closes_export_dxf_and_export_svg_wherever_the_keyboard_is_writing_nothing(window, canvas, session, qtbot, monkeypatch, tmp_path, command, where):
     """X17 (the explore pass's finding 8; FUSION-REFERENCE section 11, Esc ends the command): Esc after a click inside
-    the dialog or on the canvas closes it; no save dialog, no file, nothing said as exported."""
+    the dialog, on the canvas or in the command line closes it (the strip, X17's review); no save dialog, no file,
+    nothing said as exported."""
+    from tests.ui.sketch.test_sketch_chunk4_command_line import strip, turn_on
+
     two_sketches(session)
     settle(qtbot, canvas, 3)
+    if where == "strip":
+        turn_on(window, qtbot)
+        settle(qtbot, canvas)
     calls = answer_save(monkeypatch, tmp_path / "never")
     qtbot.mouseClick(window.region("app_bar").button(command), LEFT)
     settle(qtbot, canvas, 3)
@@ -194,6 +200,10 @@ def test_esc_closes_export_dxf_and_export_svg_wherever_the_keyboard_is_writing_n
     dialog = panel.active_widget
     if where == "dialog":
         qtbot.mouseClick(dialog, LEFT, Qt.KeyboardModifier.NoModifier, QPoint(dialog.width() - 6, 4))  # a click inside the dialog, on no control
+    elif where == "strip":
+        field = strip(window).field
+        qtbot.mouseClick(field, LEFT)  # the command line takes the keyboard
+        qtbot.waitUntil(lambda: QApplication.focusWidget() is field, timeout=1000)
     else:
         qtbot.mouseClick(canvas, LEFT, Qt.KeyboardModifier.NoModifier, QPoint(30, 30))
         settle(qtbot, canvas)

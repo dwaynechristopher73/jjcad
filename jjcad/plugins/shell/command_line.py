@@ -214,6 +214,10 @@ class CommandLine(QWidget):
         editor = self._editor()
         if editor is not None and editor.tool is not None:
             editor.escape()
+        else:  # no tool: a command's dialog is cancelled, as Esc anywhere else in the window cancels it (X17's review)
+            cancel = getattr(self.session.ui, "cancel_command_dialog", None)
+            if callable(cancel):
+                cancel()
         self.refresh()
 
     def step_history(self, step: int) -> None:

@@ -292,7 +292,7 @@ The 3D view in the middle (`ViewerWidget`, `jjcad/ui/viewer/widget.py:100`): a `
 | left drag (more than the click slop) | box selection: left-to-right selects what lies fully inside the box, right-to-left (a dashed frame) everything the box touches; Ctrl adds to the selection |
 | right click | the marking menu (section 5.4), after selecting the element under the cursor if it was not selected |
 | left click on the ViewCube | goes to the ViewCube (section 5.2) |
-| Esc | the `select.clear` command: disarms a navigation mode first, then ends a sketch tool or clears the selection, never leaving a sketch (`jjcad/plugins/viewer/__init__.py:57-69`) |
+| Esc | the `select.clear` command: disarms a navigation mode first, then (no sketch tool running) cancels an open command's dialog (X17), then ends a sketch tool with its dialog or clears the selection, never leaving a sketch (`jjcad/plugins/viewer/__init__.py:57-79`) |
 | the navigation bar's Orbit, Pan or Zoom mode | the left button then orbits, pans or zooms (F4, F2, F3) |
 
 Inside a sketch the sketch tool sees the left button first (`set_interaction`, `widget.py:38-53`): pan, orbit, the wheel, the navigation modes and the marking menu keep working under a running tool, as in Fusion mid-command; a right click inside a sketch picks sketch items only, never a body element (plan 1.2 departure). Fusion: middle drag, wheel and Shift + middle are the reference's confirmed mouse mapping (**FUSION-REFERENCE §11**); the selection rules are Phase 1's (**UNCONFIRMED**).

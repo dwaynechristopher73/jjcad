@@ -194,7 +194,7 @@ class ViewerPlugin(Plugin):
         # repeats, which is the last command the user ran (reference 12; session 4f fix 4: after a spline and
         # Esc the top wedge read "Repeat Clear selection"); nor a new command, so a message shown until the next
         # command stays (decision 85)
-        ctx.register_command("select.clear", "Clear selection", clear_selection, "Select", icon="x", tooltip="Deselect everything (a navigation mode is cleared first)", shortcut="Esc", repeatable=False,
+        ctx.register_command("select.clear", "Clear selection", clear_selection, "Select", icon="x", tooltip="Deselect everything (a navigation mode, then an open command's dialog, is cleared first)", shortcut="Esc", repeatable=False,
                              within_command=True)
         ctx.register_command("view.benchmark", "Benchmark", benchmark, "View", icon="bolt", tooltip="Load the one-million-triangle benchmark mesh and show the frame rate")
         ctx.register_command("view.fps", "Frame rate", toggle_fps, "View", icon="adjustments", tooltip="Show or hide the frame-rate readout", checked=fps_visible)

@@ -190,7 +190,8 @@ Version history:
            one undo step (Insert DXF's One Sketch per Layer);
            ``Session.withdraw(command, dirty)`` and ``UndoStack.last``, the
            last step undone and forgotten with no redo (Insert SVG's sketch
-           for its preview, item X7)
+           for its preview, item X7), or a step undone already dropped from
+           the redo list (Ctrl+Z while that preview was open, item X17)
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

@@ -107,8 +107,9 @@ class Session:
         self.notify("history")
 
     def withdraw(self, command: Command, dirty: bool = True) -> bool:
-        """Undo the last step and forget it (``UndoStack.withdraw``): True when ``command`` was the last step. The
-        document's changed flag goes back to ``dirty``, what it was before the step (X7's review, note 1)."""
+        """Undo the last step and forget it (``UndoStack.withdraw``): True when ``command`` was the last step, or was
+        undone already and was the next redo, which goes (X17). The document's changed flag goes back to ``dirty``,
+        what it was before the step (X7's review, note 1)."""
         if not self.undo.withdraw(command):
             return False
         if dirty:
