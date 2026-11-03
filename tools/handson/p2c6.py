@@ -677,7 +677,7 @@ def step_3(run: GateRun) -> None:
     run.view(
         r,
         "step_03_insert_dialog",
-        "A new document (the bracket gone); the Insert DXF dialog in the Command panel with the exported file chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1), the bracket's curves previewed on the canvas.",
+        "A new document (the bracket gone); the Insert DXF dialog in the Command panel with the exported file chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); nothing drawn on the canvas yet: Insert DXF places the curves on OK (X4), as decision 170 approved this view.",
         settle=0.4,
     )
     mode = run.control_text("insert_dxf_mode")
@@ -1326,7 +1326,7 @@ def step_9(run: GateRun) -> None:
     run.view(
         r,
         "step_09_back_to_mm",
-        "Change Parameters closed and the design back in millimetres: the row reads 'Units: mm'; the dimension now reads 40.00.",
+        "Change Parameters closed and the design back in millimetres: the row reads 'Units: mm'; the dimension now reads the line's length in millimetres, 40.02 as real clicks drew it (S180).",
         settle=0.5,
     )
     units_are(run, r, "mm", "back in millimetres")
@@ -1351,7 +1351,7 @@ def step_10(run: GateRun) -> None:
     run.view(
         r,
         "step_10_dialog",
-        "Insert DXF with no sketch open: the dialog in the Command panel, r12_bracket.dxf chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); the bracket's curves previewed on the canvas.",
+        "Insert DXF with no sketch open: the dialog in the Command panel, r12_bracket.dxf chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); the planes shown, no curves yet: Insert DXF places them on OK (X4).",
         settle=0.5,
     )
     mode = run.control_text("insert_dxf_mode")
@@ -1995,7 +1995,7 @@ def step_19(run: GateRun) -> None:
         downs,
         "in",
         "step_19_units_in",
-        "The Insert DXF dialog with no_units.dxf chosen and Units set to in; its curves previewed on XY at the inch size.",
+        "The Insert DXF dialog with no_units.dxf chosen and Units set to in, the missing-units note under it; no curves yet: Insert DXF places them on OK (X4).",
     ):
         return
     ok = run.control("insert_dxf_ok")
@@ -2158,7 +2158,7 @@ def step_20(run: GateRun) -> None:
     run.view(
         r,
         "step_20_svg_preview",
-        "No sketch was open: Insert SVG, insert_flag.svg, XY: the flag previewed in a new sketch with the manipulator, the dialog open.",
+        "No sketch was open: Insert SVG, insert_flag.svg, XY: a new sketch in the Browser, the manipulator on the flag at the origin, the dialog open; the 40 mm flag itself a few pixels across under the manipulator's hub at the camera step 19 left (a new document keeps the last camera, P28), the grid at its adaptive step (X21).",
         settle=0.4,
     )
     pyautogui.hotkey("ctrl", "z")

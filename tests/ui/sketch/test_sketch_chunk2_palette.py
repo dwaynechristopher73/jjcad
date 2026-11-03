@@ -447,7 +447,7 @@ def test_a_point_snap_catches_within_its_pixels_zoomed_far_out(window, canvas, s
     """X21's review (major 2): the snaps' reach is pixels on screen at any zoom (POINT_PIXELS 8). Zoomed out until a
     millimetre is under half a pixel, a line started about 6 px off another line's end starts on that end. Before:
     the tools read one millimetre's projection in whole pixels too (0 or 1 there, so 1 mm a pixel), and the reach
-    shrank to about 3 px: the new line started some 19 mm away."""
+    shrank to about 3 px: the new line started some 15 mm away."""
     start_sketch_on_xy(qtbot, canvas, session)
     ppm = zoom_out_below(qtbot, canvas, session, 0.4)
     draw_lines(qtbot, canvas, session, [(-1500.0, -500.0), (-500.0, -500.0)], window=window)

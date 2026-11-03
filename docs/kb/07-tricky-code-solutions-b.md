@@ -858,11 +858,11 @@ The ring is a grip through Move/Copy's own `handle_at`, `move_tools.py:228-236` 
 
 ---
 
-## B21. `mm_per_pixel` reads whole pixels: the manipulator is 3 to 6 per cent off its nominal size
+## B21. `mm_per_pixel` read whole pixels: the manipulator was 3 to 6 per cent off its nominal size (fixed by X21)
 
-**Problem.** The manipulator's arrows (60 px) and ring (44 px) are drawn 3 to 6 per cent off those pixel sizes, so a test that expects a tip or the ring at its nominal distance from the hub misses it (the session 5 hand-off's note; not a defect).
+**Problem.** Until X21 the manipulator's arrows (60 px) and ring (44 px) were drawn 3 to 6 per cent off those pixel sizes, so a test that expected a tip or the ring at its nominal distance from the hub missed it (the session 5 hand-off's note, then called not a defect).
 
-**Why it is tricky.** `SketchTool.mm_per_pixel` projects one millimetre and reads the pixel distance between the two projections, which are whole pixels: at the test zoom 5.29 px/mm reads as 5, and the sizes in millimetres the tool asks for are off by that much. The drags themselves use the real plane points and land exactly, so nothing is wrong on screen; only a test's arithmetic is.
+**Why it is tricky.** `SketchTool.mm_per_pixel` projected one millimetre and read the pixel distance between the two projections, which are whole pixels: at the test zoom 5.29 px/mm read as 5, and the sizes in millimetres the tool asked for were off by that much. The drags themselves use the real plane points and land exactly; far out the error was a defect (below).
 
 **What stands.** Until X21, `jjcad/plugins/sketch/tools.py`'s `mm_per_pixel` read `a, b = self.project(0.0, 0.0), self.project(1.0, 0.0)`; since X21 it reads over a span (`jjcad/plugins/sketch/tools.py:229-231`, the read at `jjcad/core/sketch/hittest.py:37`):
 
@@ -881,7 +881,7 @@ The Create Copy test measures its millimetres per pixel over 100 mm for that rea
 
 **Proof.** The two UI tests above pass at 1366 x 768 and at `JJCAD_TEST_SCREEN=1024x728` (run 287); `docs/status/phase-2-chunk-5.md`, "Session 5 hand-off", the note after (ttt).
 
-**Pitfalls.** Measure a scale over a long base, or use the tool's own `mm_per_pixel`, never the nominal pixel size; the Scale grip and the Offset grip place themselves in millimetres and have the same rounding when a test converts them.
+**Pitfalls.** Measure a scale over a long base, or use the tool's own `mm_per_pixel`, never the nominal pixel size; the Scale grip and the Offset grip place themselves in millimetres (neither through `mm_per_pixel`), so a test converts them over a long base too.
 
 **Since X21 (session M13, 2026-11-03, S188, S189): a defect after all, and fixed.** Zoomed out under a pixel a millimetre the same read gave 0 or 1 px, so the sketch grid fell back to its 10 mm default (a dense patch round the origin, p2c6 steps 19 and 20) and every snap's reach shrank to a few pixels. One shared read, `jjcad/core/sketch/hittest.py` `pixels_per_mm`, now measures the projection over a span at least 100 px long, for the grid (`SketchController.pixels_per_mm`), `mm_per_pixel` and the spline comb; the manipulator is drawn at its nominal size; `tests/ui/sketch/test_sketch_chunk2_palette.py`'s two far-zoom tests.
 

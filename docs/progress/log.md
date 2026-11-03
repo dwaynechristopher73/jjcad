@@ -455,3 +455,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-03 14:42 pass X20: 055d85a, a6bad62; full 2124 passed in 579.03 s at a6bad62; reviewer: one round: 0 blocker, 2 major (an arc end within a touch untested, Extend's changed answer untested), both fixed in a6bad62 with tests seen failing on the unfixed code and on STUBs; 3 notes answered in S187
 - 2026-11-03 14:42 start X18: started in session M13
 - 2026-11-03 15:03 start X21: started in session M13
+- 2026-11-03 15:12 gate quick: passed, 854 passed in 403.51 s, 6.9 min (run 20261103-151246627777-16044)
+- 2026-11-03 15:24 gate full: passed, 2125 passed in 583.95 s, 10.3 min (run 20261103-152418563147-15328)
+- 2026-11-03 15:32 gate screen: passed, 495 passed in 398.56 s, 7.2 min (run 20261103-153220482158-27440)
+- 2026-11-03 15:43 gate quick: failed, 856 passed in 411.05 s, 2 failed, 845 passed in 395.58s (0:06:35), 7.0 min (run 20261103-154336983008-34228)
+- 2026-11-03 15:54 gate quick: passed, 875 passed in 411.79 s, 7.1 min (run 20261103-155416292456-8488)
+- 2026-11-03 16:06 gate full: passed, 2127 passed in 587.08 s, 10.3 min (run 20261103-160600520359-24680)
+- 2026-11-03 16:14 gate screen: passed, 497 passed in 402.52 s, 7.2 min (run 20261103-161400203138-19864)
+- 2026-11-03 16:14 pass X21: 22259e9, f51cdc7; full 2127 passed in 587.08 s at f51cdc7; reviewer: two rounds: round 1 1 blocker (the grid series ended at 1000 mm), 1 major (the tools' and comb's one-millimetre read), both fixed in f51cdc7 with tests seen failing on the code before and on STUBs, 6 notes answered in S189; round 2 on the fix alone PASS, 6 notes in S190
+- 2026-11-03 16:14 start X18: started in session M13

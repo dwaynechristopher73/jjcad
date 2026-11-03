@@ -1198,20 +1198,40 @@
    "chunk": "phase-2-chunk-6",
    "title": "The sketch grid keeps its adaptive step zoomed far out",
    "spec": "docs/specs/phase-2-chunk-6.md#x21",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "M13"
    ],
    "blocked_by": null,
-   "commits": [],
-   "started": "2026-11-03"
+   "commits": [
+    "22259e9",
+    "f51cdc7"
+   ],
+   "started": "2026-11-03",
+   "gate": {
+    "tree": "087eadcaaea1333958bddc1765a1bfbb11828a13",
+    "full": {
+     "count": 2127,
+     "seconds": 587.08,
+     "head": "f51cdc7",
+     "date": "2026-11-03T16:06:00"
+    },
+    "screen": {
+     "count": 497,
+     "seconds": 402.52,
+     "head": "f51cdc7",
+     "date": "2026-11-03T16:14:00"
+    }
+   },
+   "reviewer": "two rounds: round 1 1 blocker (the grid series ended at 1000 mm), 1 major (the tools' and comb's one-millimetre read), both fixed in f51cdc7 with tests seen failing on the code before and on STUBs, 6 notes answered in S189; round 2 on the fix alone PASS, 6 notes in S190",
+   "passed": "2026-11-03"
   },
   {
    "id": "X18",
    "chunk": "phase-2-chunk-6",
    "title": "Chunk 6's checklist by script",
    "spec": "docs/specs/phase-2-chunk-6.md#x18",
-   "status": "todo",
+   "status": "in-progress",
    "sessions": [
     "M12",
     "M13"
