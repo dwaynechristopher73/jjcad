@@ -789,6 +789,15 @@ class MainWindow(QMainWindow):
     def command_dialog_open(self) -> bool:
         return any(getattr(self.regions.get(rid), "active_widget", None) is not None for rid in self._slots.get("right_dock", []))
 
+    def cancel_command_dialog(self) -> bool:
+        """Esc with a command's dialog open (X17): the dialog's Cancel, as the panel's close button gives it (decision
+        62); False with no dialog open."""
+        for region_id in self._slots.get("right_dock", []):
+            closer = getattr(self.regions.get(region_id), "close_from_dock", None)
+            if callable(closer) and closer():
+                return True
+        return False
+
     def _dialog_takes_keyboard(self, dialog: QWidget) -> None:
         """A dialog that opens takes the keyboard, its first control in the Tab order, unless one of its own controls
         has it already; a field the dialog focuses itself later (Offset's distance, the Text string) takes it then."""

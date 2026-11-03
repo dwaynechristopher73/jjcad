@@ -39,7 +39,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/__init__.py` | 1 | jjcad.core |
 | `jjcad/core/command_line.py` | 106 | The command line's input (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box). |
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
-| `jjcad/core/commands.py` | 509 | Undoable document edits (command pattern, rule 8). |
+| `jjcad/core/commands.py` | 514 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 315 | Document model: an ordered, replayable feature history. |
 | `jjcad/core/expressions.py` | 669 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
 | `jjcad/core/fileformat.py` | 309 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
@@ -129,7 +129,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/offset_tools.py` | 459 | Offset (O) (Phase 2 chunk 5 item 5b; reference 6.5, 11, 14.2, 14.13; U21, U36, U41; departures 40 and 42). |
 | `jjcad/plugins/sketch/painter.py` | 782 | The sketch plugin's canvas overlay painter (API 1.6): the rubber preview of the entity being drawn, the snap marker, the green check mark at a line chain's current endpoint, the constraint badges (chunk 2) and the dimensions (chunk 3), painted with QPainter in logical pixels over the canvas. Everything that is geometry lives in the OCCT view; this is screen-space only (plan 2.3). |
 | `jjcad/plugins/sketch/palette.py` | 242 | The Sketch Palette (reference 2.1, plan 1.1 palette row, answer 9): a right-docked region shown while a sketch is open. |
-| `jjcad/plugins/sketch/parameters_panel.py` | 557 | Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): a modeless right-dock region like the Sketch Palette, so the sketch updates on screen while the table is open. On the Sketch tab's Modify panel and the Solid tab's Modify panel (parameters belong to the document). |
+| `jjcad/plugins/sketch/parameters_panel.py` | 559 | Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): a modeless right-dock region like the Sketch Palette, so the sketch updates on screen while the table is open. On the Sketch tab's Modify panel and the Solid tab's Modify panel (parameters belong to the document). |
 | `jjcad/plugins/sketch/pattern_tools.py` | 544 | Rectangular Pattern and Circular Pattern (Phase 2 chunk 5 item 7; reference 7, 14.2, 14.13; U36, U38, U55 to U57, U60 to U63; decisions 18 to 21 and 26 to 31; departures 40, 42 and 43). |
 | `jjcad/plugins/sketch/polygon_tools.py` | 240 | Chunk 4 item 10: Polygon in its three modes (reference 5.5; U14; spike C; departures 7 and 20). |
 | `jjcad/plugins/sketch/scale_tools.py` | 276 | Scale (Phase 2 chunk 5 item 8; reference 6.6, 14.2; U21, U39; P20; departures 40 and 42). |
@@ -142,7 +142,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/tools.py` | 1147 | Chunk 1 sketch tools as canvas interaction handlers (API 1.6): Line (L), 2-Point Rectangle (R), Center Diameter Circle (C). |
 | `jjcad/plugins/solid/__init__.py` | 31 | Built-in solid-modelling plugin. Phase 0 provides Box and Fillet; Phase 4 adds the rest. Registered through the public API like any third-party add-on. |
 | `jjcad/plugins/solid/features.py` | 42 | Box and Fillet features. |
-| `jjcad/plugins/viewer/__init__.py` | 203 | Built-in viewer plugin: the canvas (OCCT view), the ViewCube, the navigation bar and the view commands. Registered through the public API like any add-on (rule 2). |
+| `jjcad/plugins/viewer/__init__.py` | 213 | Built-in viewer plugin: the canvas (OCCT view), the ViewCube, the navigation bar and the view commands. Registered through the public API like any add-on (rule 2). |
 | `jjcad/plugins/viewer/navbar.py` | 73 | Navigation bar: the strip at the bottom centre of the canvas with orbit, pan and zoom modes, fit, home and the standard views. |
 | `jjcad/plugins/viewer/viewcube.py` | 60 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
@@ -155,7 +155,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/handson_probe.py` | 662 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 191 | Saved window and dock layout: ``<app data>/layout.json``. |
-| `jjcad/ui/main_window.py` | 1233 | The main window: a host of named slots, with no content of its own. |
+| `jjcad/ui/main_window.py` | 1242 | The main window: a host of named slots, with no content of its own. |
 | `jjcad/ui/marking_menu.py` | 342 | The marking menu: Fusion 360's right-click radial menu. |
 | `jjcad/ui/region.py` | 29 | Base class for UI regions. |
 | `jjcad/ui/shortcuts.py` | 166 | Keyboard shortcuts bound from the command registry. |
@@ -169,7 +169,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 41328 lines.
+138 modules, 41354 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

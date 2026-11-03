@@ -228,8 +228,10 @@ def preview_on_xy(window, canvas, session, qtbot):
     return dialog
 
 
-@pytest.mark.parametrize("how", ["cancel", "escape", "panel_close", "another_dialog"])
+@pytest.mark.parametrize("how", ["cancel", "escape", "panel_close", "another_dialog", "ctrl_z"])
 def test_cancel_esc_the_panel_s_close_or_another_dialog_after_the_plane_pick_leave_no_sketch_and_no_step(window, canvas, session, qtbot, monkeypatch, how):
+    """DX23 (decision 169); "ctrl_z", X17 (the explore pass's finding 9): Ctrl+Z undoes the preview sketch, the dialog
+    closes, and no redo step is left that Ctrl+Y would turn into an empty sketch."""
     settle(qtbot, canvas)
     answer_file_dialogs(monkeypatch, FLAG)
     was_dirty = session.dirty
@@ -241,6 +243,8 @@ def test_cancel_esc_the_panel_s_close_or_another_dialog_after_the_plane_pick_lea
         key(qtbot, window, Qt.Key.Key_Escape)  # on the canvas: the tool's Esc ends the command
     elif how == "panel_close":
         qtbot.mouseClick(window.docks["command_dialogs"].titleBarWidget().close_button, LEFT)  # the dock title's x: Cancel
+    elif how == "ctrl_z":
+        key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # "Sketch1 was undone, so the sketch was closed"
     else:
         qtbot.mouseClick(row_button(window, "sketch", "sketch.insert_dxf"), LEFT)  # Insert DXF takes the panel
     settle(qtbot, canvas, 3)
@@ -251,6 +255,10 @@ def test_cancel_esc_the_panel_s_close_or_another_dialog_after_the_plane_pick_lea
     if how == "another_dialog":  # Insert DXF, with no sketch now, shows the origin planes for its own pick: closed first
         qtbot.mouseClick(window.region("command_dialogs").active_widget.cancel_button, LEFT)
         settle(qtbot, canvas, 2)
+    if how == "ctrl_z":
+        key(qtbot, window, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)  # nothing to redo
+        settle(qtbot, canvas, 3)
+        assert not [f for f in session.document.features if f.type_name == "Sketch"] and session.undo.labels() == ([], [])
     assert blue_pixels(window, canvas) < 20
 
 

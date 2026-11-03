@@ -320,3 +320,39 @@ def test_unsaved_changes_prompt_after_a_table_edit(window, canvas, session, qtbo
     assert seen == ["Save changes to params.jjcad?"]
     assert session.document.features == [] and session.document.path is None  # Don't Save: a new document
     assert math.isfinite(1.0)
+
+
+def test_each_value_reads_in_its_row_s_unit_after_change_active_units_to_inch(window, canvas, session, qtbot):
+    """X17 (the explore pass's finding 13; Autodesk's Parameters dialog: Unit "Displays the unit type", Value
+    "Displays the calculated value based on the expression"): w typed 25 in a millimetre design, and d1, keep the
+    Unit mm and read their Value in millimetres once the design is in inches, the Value cell's text on screen as it was."""
+    from jjcad.api import SetParameterExpression
+    from jjcad.core.units import Unit
+    from jjcad.plugins.shell.document_settings import set_unit
+    from jjcad.plugins.sketch.parameters_panel import UNIT
+
+    line_sketch(qtbot, window, canvas, session)
+    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
+    settle(qtbot, canvas)
+    p = panel(window)
+    qtbot.mouseClick(p.add_button, LEFT)
+    QApplication.instance().processEvents()
+    type_text(qtbot, "w")
+    focused_key(qtbot, Qt.Key.Key_Tab)
+    qtbot.waitUntil(lambda: p.tree.editing == ("draft", "", EXPR), timeout=2000)
+    type_text(qtbot, "25")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    QApplication.instance().processEvents()
+    assert (cell_text(window, "user", "w", UNIT), cell_text(window, "user", "w", VALUE)) == ("mm", "25 mm")
+    session.push(SetParameterExpression(session.document, "n", "3", unit=""))  # a count, no unit
+    p.refresh()
+    image, _ratio = grab_cell(window, "user", "w", VALUE, qtbot)
+    in_mm = len(light_pixels(image))
+    set_unit(session, Unit.INCH)  # Change Active Units (its dialog on the window: test_document_units.py)
+    settle(qtbot, canvas)
+    assert session.document.display_unit is Unit.INCH and session.document.parameters["w"]["expr"] == "25 mm"
+    assert (cell_text(window, "user", "w", UNIT), cell_text(window, "user", "w", VALUE)) == ("mm", "25 mm")
+    assert (cell_text(window, "model", "d1", UNIT), cell_text(window, "model", "d1", VALUE)) == ("mm", "40 mm")
+    assert (cell_text(window, "user", "n", UNIT), cell_text(window, "user", "n", VALUE)) == ("none", "3")  # never read as millimetres
+    image, _ratio = grab_cell(window, "user", "w", VALUE, qtbot)
+    assert abs(len(light_pixels(image)) - in_mm) <= max(4, in_mm // 10), (len(light_pixels(image)), in_mm)  # "25 mm" still drawn, not "0.9843 in"

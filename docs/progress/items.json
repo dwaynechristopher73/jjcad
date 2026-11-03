@@ -1103,6 +1103,40 @@
    "chunk": "phase-2-chunk-6",
    "title": "Imports and dimensions",
    "spec": "docs/specs/phase-2-chunk-6.md#x16",
+   "status": "passed",
+   "sessions": [
+    "M11"
+   ],
+   "blocked_by": null,
+   "commits": [
+    "e372cad",
+    "77b3bde"
+   ],
+   "started": "2026-11-03",
+   "gate": {
+    "tree": "127f0f9ab5c4eacc81d2dbdb173468026d100e96",
+    "full": {
+     "count": 2106,
+     "seconds": 571.68,
+     "head": "77b3bde",
+     "date": "2026-11-03T03:57:53"
+    },
+    "screen": {
+     "count": 480,
+     "seconds": 386.78,
+     "head": "77b3bde",
+     "date": "2026-11-03T04:05:34"
+    }
+   },
+   "reviewer": "VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (the open message reaching the status bar untested) fixed in 77b3bde, both open paths seen failing first against their stubs; 6 notes, 1 taken (the Del test counts d2's glyph pixels), 5 answered (S172)",
+   "explore": "no pass run: the phase-close explore pass E1 found findings 5, 6 and 14 (decision 175); the chunk's hands-on checklist covers them",
+   "passed": "2026-11-03"
+  },
+  {
+   "id": "X17",
+   "chunk": "phase-2-chunk-6",
+   "title": "Dialogs and Parameters",
+   "spec": "docs/specs/phase-2-chunk-6.md#x17",
    "status": "in-progress",
    "sessions": [
     "M11"
@@ -1110,16 +1144,6 @@
    "blocked_by": null,
    "commits": [],
    "started": "2026-11-03"
-  },
-  {
-   "id": "X17",
-   "chunk": "phase-2-chunk-6",
-   "title": "Dialogs and Parameters",
-   "spec": "docs/specs/phase-2-chunk-6.md#x17",
-   "status": "todo",
-   "sessions": [],
-   "blocked_by": null,
-   "commits": []
   }
  ],
  "findings": [

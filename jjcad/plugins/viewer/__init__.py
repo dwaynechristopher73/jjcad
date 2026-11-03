@@ -55,13 +55,23 @@ def home(session: Session) -> None:
 
 
 def clear_selection(session: Session) -> None:
-    """Esc: disarm a navigation mode first; then the canvas interaction
-    (a sketch tool exits, a plane pick cancels, a sketch selection clears,
-    never leaving the sketch, reference 14.1); otherwise clear the selection."""
+    """Esc: disarm a navigation mode first; then a command's dialog with no
+    sketch tool behind it is cancelled (X17); then the canvas interaction
+    (a sketch tool exits with its dialog, a plane pick cancels, a sketch
+    selection clears, never leaving the sketch, reference 14.1); otherwise
+    clear the selection."""
     view = session.view
     if view is not None and getattr(view, "mode", None) is not None:
         view.set_mode(None)
         return
+    editor = session.active_sketch if session.mode == "sketch" else None
+    if getattr(editor, "tool", None) is None:
+        # Change Active Units, Export DXF and SVG, Insert DXF: Esc ends the command as its Cancel (FUSION-REFERENCE
+        # section 11; KB 12.1 "Cancel, Esc or the panel's x close the dialog and change nothing"); the window shortcut
+        # takes Esc before any of them could see it, wherever the keyboard is
+        cancel = getattr(session.ui, "cancel_command_dialog", None)
+        if callable(cancel) and cancel():
+            return
     interaction = getattr(view, "interaction", None)
     escape = getattr(interaction, "escape", None)
     if callable(escape) and escape():

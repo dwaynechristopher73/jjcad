@@ -20,7 +20,7 @@ from jjcad.core.document import Document
 from jjcad.core.sketch.dxf import read_dxf
 from jjcad.core.sketch.model import Sketch
 from jjcad.plugins.shell.document_settings import set_unit
-from jjcad.plugins.sketch.export_tools import COMMAND, NO_SKETCH
+from jjcad.plugins.sketch.export_tools import COMMAND, NO_SKETCH, SVG_COMMAND
 from jjcad.plugins.sketch.feature import SketchFeature
 from tests.golden.sketch.offset_shapes import bracket, card_holder
 from tests.ui.sketch.conftest import LEFT, settle
@@ -177,6 +177,30 @@ def test_export_dxf_with_no_sketch_says_why_and_a_cancelled_save_ends_the_comman
     settle(qtbot, canvas, 3)
     assert len(calls) == 1 and window.region("command_dialogs").active_widget is None  # the command ended, as Fusion's does
     assert not list(tmp_path.iterdir()) and not window.statusBar().currentMessage().startswith("Exported")
+
+
+@pytest.mark.parametrize("command", [COMMAND, SVG_COMMAND])
+@pytest.mark.parametrize("where", ["dialog", "canvas"])
+def test_esc_closes_export_dxf_and_export_svg_wherever_the_keyboard_is_writing_nothing(window, canvas, session, qtbot, monkeypatch, tmp_path, command, where):
+    """X17 (the explore pass's finding 8; FUSION-REFERENCE section 11, Esc ends the command): Esc after a click inside
+    the dialog or on the canvas closes it; no save dialog, no file, nothing said as exported."""
+    two_sketches(session)
+    settle(qtbot, canvas, 3)
+    calls = answer_save(monkeypatch, tmp_path / "never")
+    qtbot.mouseClick(window.region("app_bar").button(command), LEFT)
+    settle(qtbot, canvas, 3)
+    panel = window.region("command_dialogs")
+    assert panel.active_command == command
+    dialog = panel.active_widget
+    if where == "dialog":
+        qtbot.mouseClick(dialog, LEFT, Qt.KeyboardModifier.NoModifier, QPoint(dialog.width() - 6, 4))  # a click inside the dialog, on no control
+    else:
+        qtbot.mouseClick(canvas, LEFT, Qt.KeyboardModifier.NoModifier, QPoint(30, 30))
+        settle(qtbot, canvas)
+    QTest.keyClick(QApplication.focusWidget() or window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas, 3)
+    assert panel.active_widget is None, f"the dialog stayed open (Esc on {QApplication.focusWidget()})"
+    assert calls == [] and not list(tmp_path.iterdir()) and not window.statusBar().currentMessage().startswith("Exported")
 
 
 def test_nothing_to_export_is_said_before_the_save_dialog_and_a_file_that_cannot_be_written_keeps_the_dialog(

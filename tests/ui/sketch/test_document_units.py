@@ -140,3 +140,41 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
     assert painter(window).text_for(editor(session).sketch.dimensions["d1"]) == "25.4"
     assert editor(session).sketch.dimensions["d1"].expr == "25.4"
     qtbot.waitUntil(lambda: ink_columns(window, canvas, box) == wide, timeout=1000)  # "25.4" back on screen
+
+
+@pytest.mark.parametrize("where", ["dialog", "canvas", "sketch"])
+def test_esc_closes_change_active_units_wherever_the_keyboard_is_and_changes_nothing(window, canvas, session, qtbot, where):
+    """X17 (the explore pass's finding 8; KB 06-user-manual-b 12.1 Common mistakes: "Cancel, Esc or the panel's x
+    close the dialog and change nothing"; FUSION-REFERENCE section 11, Esc ends the command): Inch picked, then Esc
+    with the keyboard on the dialog's list, on the canvas, or on the canvas of an open sketch, which Esc never leaves."""
+    session.set_document(inch_line_document())
+    session.undo.clear()
+    settle(qtbot, canvas)
+    browser = window.region("browser")
+    if where == "sketch":
+        rect = browser.tree.visualItemRect(browser.sketch_item("Sketch1"))
+        qtbot.mouseClick(browser.tree.viewport(), LEFT, NONE, rect.center())
+        qtbot.mouseDClick(browser.tree.viewport(), LEFT, NONE, rect.center())
+        settle(qtbot, canvas)
+        assert session.mode == "sketch"
+    row = browser.units_row
+    mm_text = row_ink_columns(window, row)
+    hover(row)
+    qtbot.waitUntil(lambda: row.change.isVisible(), timeout=1000)
+    qtbot.mouseClick(row.change, LEFT)
+    dialogs = window.region("command_dialogs")
+    assert dialogs.active_command == "document.units"
+    dialog = dialogs.active_widget
+    qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Down and Enter pick Inch (B17)
+    QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Down)
+    QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Return)
+    qtbot.waitUntil(lambda: dialog.unit_type.currentText() == "Inch", timeout=2000)
+    if where != "dialog":
+        qtbot.mouseClick(canvas, LEFT, NONE, QPoint(30, 30))  # the canvas takes the keyboard, away from the geometry
+        settle(qtbot, canvas)
+    QTest.keyClick(QApplication.focusWidget() or window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    assert dialogs.active_command is None, f"the dialog stayed open (Esc on {QApplication.focusWidget()})"
+    assert session.document.display_unit is Unit.MM and session.undo.labels() == ([], [])
+    assert browser.units_row.label.text() == "Units: mm" and row_ink_columns(window, browser.units_row) == mm_text  # "Units: mm" still on screen
+    assert session.mode == ("sketch" if where == "sketch" else "")

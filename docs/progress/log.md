@@ -418,3 +418,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-03 03:03 gate quick: passed, 13 passed in 8.64 s, 0.2 min (run 20261103-030303116877-16616)
 - 2026-11-03 03:03 gate quick: passed, 13 passed in 8.54 s, 0.2 min (run 20261103-030359326061-31896)
 - 2026-11-03 03:04 start X16: started in session M11
+- 2026-11-03 03:22 gate quick: passed, 1628 passed in 524.1 s, 8.9 min (run 20261103-032244042608-27928)
+- 2026-11-03 03:34 gate full: passed, 2105 passed in 570.64 s, 10.0 min (run 20261103-033426002881-20072)
+- 2026-11-03 03:46 gate quick: passed, 43 passed in 32.63 s, 0.7 min (run 20261103-034659803607-19760)
+- 2026-11-03 03:57 gate full: passed, 2106 passed in 571.68 s, 10.1 min (run 20261103-035753635589-18964)
+- 2026-11-03 04:05 gate screen: passed, 480 passed in 386.78 s, 7.0 min (run 20261103-040534225043-32256)
+- 2026-11-03 04:05 pass X16: e372cad, 77b3bde; full 2106 passed in 571.68 s at 77b3bde; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (the open message reaching the status bar untested) fixed in 77b3bde, both open paths seen failing first against their stubs; 6 notes, 1 taken (the Del test counts d2's glyph pixels), 5 answered (S172)
+- 2026-11-03 04:05 start X17: started in session M11

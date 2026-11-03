@@ -54,7 +54,12 @@ class UndoStack:
 
     def withdraw(self, command: Command) -> bool:
         """Undo ``command`` and forget it, with no redo, when it is the last step done: a step a command set up to
-        work in and then did not keep (Insert SVG's sketch on a picked plane, chunk 6 item X7). False otherwise."""
+        work in and then did not keep (Insert SVG's sketch on a picked plane, chunk 6 item X7); when it was undone
+        already and is the next redo (Ctrl+Z while that command's dialog was open, X17, DX23), the redo goes. False
+        otherwise."""
+        if self._redo and self._redo[-1] is command:
+            self._redo.pop()
+            return True
         if not self._undo or self._undo[-1] is not command:
             return False
         self._undo.pop()

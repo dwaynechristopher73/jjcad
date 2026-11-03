@@ -69,14 +69,16 @@ NEEDS_NAME = "Type a name for the new parameter"
 NEEDS_EXPRESSION = "Type an expression for the new parameter"
 
 
-def value_label(value: float, unit: str, display_unit: Unit, driven: bool = False) -> str:
-    """``50.8 mm``, ``2 in``, ``45 deg``, ``3`` (no unit); parentheses when driven."""
+def value_label(value: float, unit: str, driven: bool = False) -> str:
+    """The value in its row's Unit (X17; Autodesk's Parameters dialog: Unit "Displays the unit type", Value
+    "Displays the calculated value based on the expression"), whatever the document's unit: ``50.8 mm``, ``45 deg``,
+    ``3`` (no unit); parentheses when driven."""
     if unit == "mm":
-        text = f"{value_text(value, 'mm', display_unit)} {display_unit.value}"
+        text = f"{value_text(value, 'mm', Unit.MM)} mm"
     elif unit == "deg":
-        text = f"{value_text(value, 'deg', display_unit)} deg"
+        text = f"{value_text(value, 'deg', Unit.MM)} deg"
     else:
-        text = value_text(value, "", display_unit)
+        text = value_text(value, "", Unit.MM)  # a plain number as it is (value_text would read it as millimetres to convert)
     return f"({text})" if driven else text
 
 
@@ -303,7 +305,7 @@ class ParametersPanel(Region):
             self.tree.clear()
             user_group = self._group("User Parameters")
             for name, record in document.parameters.items():
-                self._user_row(user_group, name, record, document.display_unit, document.parameter_errors.get(name))
+                self._user_row(user_group, name, record, document.parameter_errors.get(name))
             if self.draft is not None:
                 self._draft_row(user_group)
             model_group = self._group("Model Parameters")
@@ -313,7 +315,7 @@ class ParametersPanel(Region):
             for feature_name, members in by_feature.items():
                 sketch_group = self._group(feature_name, parent=model_group)
                 for m in members:
-                    self._model_row(sketch_group, m, document.display_unit, document.parameter_errors.get(m.name))
+                    self._model_row(sketch_group, m, document.parameter_errors.get(m.name))
             self.tree.expandAll()
             self.apply_button.setEnabled(bool(self.pending))
         finally:
@@ -347,7 +349,7 @@ class ParametersPanel(Region):
         item.setFont(column, font)
         return waiting
 
-    def _user_row(self, group: QTreeWidgetItem, name: str, record: dict, display_unit: Unit, error: str | None) -> QTreeWidgetItem:
+    def _user_row(self, group: QTreeWidgetItem, name: str, record: dict, error: str | None) -> QTreeWidgetItem:
         item = QTreeWidgetItem(group)
         item.setData(0, ROLE_KIND, "user")
         item.setData(0, ROLE_NAME, name)
@@ -355,7 +357,7 @@ class ParametersPanel(Region):
         item.setText(NAME, self._pending_text("user", name, NAME, name, item))
         item.setText(UNIT, self._pending_text("user", name, UNIT, UNIT_LABELS.get(record.get("unit", "mm"), "mm"), item))
         item.setText(EXPR, self._pending_text("user", name, EXPR, str(record.get("expr", "")), item))
-        item.setText(VALUE, value_label(float(record.get("value", 0.0)), record.get("unit", "mm"), display_unit))
+        item.setText(VALUE, value_label(float(record.get("value", 0.0)), record.get("unit", "mm")))
         item.setText(COMMENT, self._pending_text("user", name, COMMENT, str(record.get("comment", "")), item))
         if error:
             item.setToolTip(VALUE, error)
@@ -375,7 +377,7 @@ class ParametersPanel(Region):
         item.setText(COMMENT, self.draft["comment"])
         return item
 
-    def _model_row(self, group: QTreeWidgetItem, m, display_unit: Unit, error: str | None) -> QTreeWidgetItem:
+    def _model_row(self, group: QTreeWidgetItem, m, error: str | None) -> QTreeWidgetItem:
         item = QTreeWidgetItem(group)
         item.setData(0, ROLE_KIND, "model")
         item.setData(0, ROLE_NAME, m.name)
@@ -383,7 +385,7 @@ class ParametersPanel(Region):
         item.setText(NAME, m.name)
         item.setText(UNIT, UNIT_LABELS.get(m.unit, m.unit))
         item.setText(EXPR, "" if m.driven else self._pending_text("model", m.name, EXPR, m.expr, item))
-        item.setText(VALUE, value_label(m.value, m.unit, display_unit, driven=m.driven))
+        item.setText(VALUE, value_label(m.value, m.unit, driven=m.driven))
         item.setText(COMMENT, self._pending_text("model", m.name, COMMENT, m.comment, item))
         if m.driven:
             dim = QColor(theme.TEXT_DIM)
