@@ -34,6 +34,20 @@ ORIGIN_YIELD_PX = 1e-6  # the origin's distance is read this much longer: a poin
 Project = Callable[[float, float], tuple[float, float]]
 
 
+def pixels_per_mm(project: Project) -> float:
+    """Screen pixels per millimetre along the plane's x axis, read over a span at least 100 px long: the projection
+    is in whole pixels, so one millimetre read 0 or 1 below a pixel per millimetre, and the grid fell back to its
+    10 mm default and the snaps' reach shrank (X21)."""
+    a = project(0.0, 0.0)
+    span = 1.0
+    while True:
+        b = project(span, 0.0)
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        if length >= 100.0 or span >= 1e6:
+            return length / span
+        span *= 10.0
+
+
 def _segment_distance(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
     ax, ay = a
     bx, by = b

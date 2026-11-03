@@ -864,12 +864,11 @@ The ring is a grip through Move/Copy's own `handle_at`, `move_tools.py:228-236` 
 
 **Why it is tricky.** `SketchTool.mm_per_pixel` projects one millimetre and reads the pixel distance between the two projections, which are whole pixels: at the test zoom 5.29 px/mm reads as 5, and the sizes in millimetres the tool asks for are off by that much. The drags themselves use the real plane points and land exactly, so nothing is wrong on screen; only a test's arithmetic is.
 
-**What stands.** `jjcad/plugins/sketch/tools.py:228-231`:
+**What stands.** Until X21, `jjcad/plugins/sketch/tools.py`'s `mm_per_pixel` read `a, b = self.project(0.0, 0.0), self.project(1.0, 0.0)`; since X21 it reads over a span (`jjcad/plugins/sketch/tools.py:229-231`, the read at `jjcad/core/sketch/hittest.py:37`):
 
 ```python
     def mm_per_pixel(self) -> float:
-        a, b = self.project(0.0, 0.0), self.project(1.0, 0.0)
-        pixels = math.hypot(b[0] - a[0], b[1] - a[1])
+        pixels = pixels_per_mm(self.project)  # read over a span: one millimetre in whole pixels shrank the snaps' reach far out (X21)
         return 1.0 / pixels if pixels > 1e-9 else 1.0
 ```
 
@@ -883,6 +882,8 @@ The Create Copy test measures its millimetres per pixel over 100 mm for that rea
 **Proof.** The two UI tests above pass at 1366 x 768 and at `JJCAD_TEST_SCREEN=1024x728` (run 287); `docs/status/phase-2-chunk-5.md`, "Session 5 hand-off", the note after (ttt).
 
 **Pitfalls.** Measure a scale over a long base, or use the tool's own `mm_per_pixel`, never the nominal pixel size; the Scale grip and the Offset grip place themselves in millimetres and have the same rounding when a test converts them.
+
+**Since X21 (session M13, 2026-11-03, S188, S189): a defect after all, and fixed.** Zoomed out under a pixel a millimetre the same read gave 0 or 1 px, so the sketch grid fell back to its 10 mm default (a dense patch round the origin, p2c6 steps 19 and 20) and every snap's reach shrank to a few pixels. One shared read, `jjcad/core/sketch/hittest.py` `pixels_per_mm`, now measures the projection over a span at least 100 px long, for the grid (`SketchController.pixels_per_mm`), `mm_per_pixel` and the spline comb; the manipulator is drawn at its nominal size; `tests/ui/sketch/test_sketch_chunk2_palette.py`'s two far-zoom tests.
 
 ---
 

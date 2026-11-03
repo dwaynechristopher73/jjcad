@@ -60,6 +60,7 @@ from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.dimensions import order_refs_for_extent
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.entity_types import end_direction
+from jjcad.core.sketch.hittest import pixels_per_mm
 from jjcad.core.sketch.model import Line
 from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, find_points, snap_constraints
 from jjcad.core.sketch.snaps import find as find_snap
@@ -226,8 +227,7 @@ class SketchTool:
         return (p.x(), p.y())
 
     def mm_per_pixel(self) -> float:
-        a, b = self.project(0.0, 0.0), self.project(1.0, 0.0)
-        pixels = math.hypot(b[0] - a[0], b[1] - a[1])
+        pixels = pixels_per_mm(self.project)  # read over a span: one millimetre in whole pixels shrank the snaps' reach far out (X21)
         return 1.0 / pixels if pixels > 1e-9 else 1.0
 
     # snapping (reference 2.3, 9.3, 14.7; chunk 4 item 7 on the item 5 finders) -------------------

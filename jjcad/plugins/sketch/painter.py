@@ -60,6 +60,7 @@ from jjcad.core.sketch.badges import BADGE_SIZE, badge_rects
 from jjcad.core.sketch.curve_types import spline_handles
 from jjcad.core.sketch.dimension_display import ARROW_HALF_WIDTH, ARROW_LENGTH, TEXT_PADDING, DimensionLayout, SYMBOLS, builtin_spec, label_text, layout_dimension, value_text
 from jjcad.core.sketch.entity_types import spec_of
+from jjcad.core.sketch.hittest import pixels_per_mm
 from jjcad.core.sketch.model import SketchError
 from jjcad.ui import theme
 
@@ -601,8 +602,7 @@ class SketchPainter:
         largest = max((abs(k) for _p, _n, k in teeth), default=0.0)
         if largest < 1e-12:
             return [(p, p) for p, _n, _k in teeth]
-        a, b = self._project(0.0, 0.0), self._project(1.0, 0.0)
-        px_per_mm = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        px_per_mm = pixels_per_mm(self._project) or 1.0  # read over a span, not one millimetre in whole pixels (X21)
         scale = COMB_PIXELS / px_per_mm / largest
         return [(p, (p[0] - n[0] * k * scale, p[1] - n[1] * k * scale)) for p, n, k in teeth]
 

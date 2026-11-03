@@ -403,27 +403,36 @@ def test_grid_spacing_follows_the_zoom(window, canvas, session, qtbot):
     assert not is_background(pixel(image, ratio, line))
 
 
-def test_the_grid_keeps_its_adaptive_step_zoomed_far_out(window, canvas, session, qtbot):
-    """X21 (reference 2.2: the grid's spacing adapts to the zoom): zoomed out until a millimetre is under half a
-    pixel, as an inch DXF of 1.3 m opened for editing is (p2c6 step 19), the grid keeps the step of GRID_STEPS that
-    zoom calls for: nothing drawn inside its first cell left of the origin, a line one step left of it. Before: the
-    controller read one millimetre's projection in whole pixels, 0 there, and fell back to the 10 mm default, 60 lines
-    a side drawn 2 to 3 px apart, a dense patch round the origin."""
-    start_sketch_on_xy(qtbot, canvas, session)
+def screen_scale(canvas, session) -> float:
+    """Pixels per millimetre on the sketch plane, read over a kilometre (whole pixels, so exact enough at any zoom)."""
+    a, b = at(canvas, session, 0, 0), at(canvas, session, 1e6, 0)
+    return (b.x() - a.x()) / 1e6
 
-    def scale() -> float:  # pixels per millimetre, read over a metre
-        a, b = at(canvas, session, 0, 0), at(canvas, session, 1000, 0)
-        return (b.x() - a.x()) / 1000
 
-    for _ in range(40):
-        if scale() < 0.4:
+def zoom_out_below(qtbot, canvas, session, target: float) -> float:
+    for _ in range(90):
+        if screen_scale(canvas, session) < target:
             break
         wheel(canvas, -1)
         settle(qtbot, canvas)
-    ppm = scale()
-    assert 0 < ppm < 0.4, ppm
+    ppm = screen_scale(canvas, session)
+    assert 0 < ppm < target, ppm
     settle(qtbot, canvas, frames=3)  # the regrid happens as a frame is painted; the next frames draw it
-    step = next(s for s in ctl.GRID_STEPS if s * ppm >= ctl.GRID_MIN_PIXELS)
+    return ppm
+
+
+@pytest.mark.parametrize("target", [0.4, 0.003], ids=["a-millimetre-under-half-a-pixel", "a-metre-under-three-pixels"])
+def test_the_grid_keeps_its_adaptive_step_zoomed_far_out(window, canvas, session, qtbot, target):
+    """X21 (reference 2.2: the grid's spacing adapts to the zoom): zoomed out until a millimetre is under half a
+    pixel, as an inch DXF of 1.3 m opened for editing is (p2c6 step 19), and on until a metre is under three, the grid
+    keeps the step of the 1-2-5 series that zoom calls for: nothing drawn inside its first cell left of the origin, a
+    line one step left of it. Before: the controller read one millimetre's projection in whole pixels, 0 there, and
+    fell back to the 10 mm default, 60 lines a side drawn 2 to 3 px apart, a dense patch round the origin; and the
+    series stopped at 1000 mm, so far enough out its lines bunched again (X21's review, the blocker)."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    ppm = zoom_out_below(qtbot, canvas, session, target)
+    series = sorted(m * 10.0**e for e in range(-1, 9) for m in (1, 2, 5))
+    step = next(s for s in series if s * ppm >= ctl.GRID_MIN_PIXELS)
     image, ratio = grab_canvas(window, canvas)
     start, end = at(canvas, session, -0.75 * step, step / 2), at(canvas, session, -0.375 * step, step / 2)
     inside = [pixel(image, ratio, QPoint(x, start.y())) for x in range(start.x(), end.x() + 1)]
@@ -431,4 +440,25 @@ def test_the_grid_keeps_its_adaptive_step_zoomed_far_out(window, canvas, session
     assert not drawn, f"grid drawn inside a {step} mm cell at {ppm:.3f} px/mm: {len(drawn)} of {len(inside)} pixels, {drawn[:4]}"
     line = at(canvas, session, -step, step / 2)
     assert not is_background(pixel(image, ratio, line)), pixel(image, ratio, line)
-    assert ctl.controller(session).grid_spacing == step
+    assert ctl.controller(session).grid_spacing == pytest.approx(step)
+
+
+def test_a_point_snap_catches_within_its_pixels_zoomed_far_out(window, canvas, session, qtbot):
+    """X21's review (major 2): the snaps' reach is pixels on screen at any zoom (POINT_PIXELS 8). Zoomed out until a
+    millimetre is under half a pixel, a line started about 6 px off another line's end starts on that end. Before:
+    the tools read one millimetre's projection in whole pixels too (0 or 1 there, so 1 mm a pixel), and the reach
+    shrank to about 3 px: the new line started some 19 mm away."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    ppm = zoom_out_below(qtbot, canvas, session, 0.4)
+    draw_lines(qtbot, canvas, session, [(-1500.0, -500.0), (-500.0, -500.0)], window=window)
+    end = editor(session).sketch.entities["L1"].end
+    target = at(canvas, session, *end) + QPoint(4, -4)
+    key(qtbot, window, Qt.Key.Key_L)
+    click(qtbot, canvas, target)
+    click(qtbot, canvas, at(canvas, session, 0.0, 500.0))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    lines = [e for e in editor(session).sketch.entities.values() if e.type == "line" and e.id != "L1"]
+    assert lines, "no line was drawn"
+    start = lines[-1].start
+    assert abs(start[0] - end[0]) < 1e-6 and abs(start[1] - end[1]) < 1e-6, f"started {start}, not on L1's end {end} ({ppm:.3f} px/mm)"

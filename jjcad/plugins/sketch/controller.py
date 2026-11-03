@@ -30,7 +30,7 @@ from jjcad.core.selection import kind_of_id
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.badges import pick_badge
 from jjcad.core.sketch.dimension_display import pick_dimension
-from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, pick
+from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, pick, pixels_per_mm
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import make_edge
 from jjcad.core.sketch.regions import pick_region
@@ -664,29 +664,29 @@ class SketchController:
 
     # -- the grid (reference 2.2: adaptive spacing) -------------------------------------------
     def pixels_per_mm(self) -> float:
-        """Read over a span at least 100 px long: the projection is in whole pixels, so one millimetre read 0 below
-        half a pixel per millimetre and the grid fell back to its 10 mm default, a dense patch round the origin (X21)."""
         editor, canvas = self.editor, self.session.view
         if editor is None or canvas is None:
             return 0.0
-        a = canvas.plane_to_screen(editor.plane, 0.0, 0.0)
-        span = 1.0
-        while True:
-            b = canvas.plane_to_screen(editor.plane, span, 0.0)
-            length = math.hypot(b.x() - a.x(), b.y() - a.y())
-            if length >= 100.0 or span >= 1e6:
-                return length / span
-            span *= 10.0
+        def project(x: float, y: float) -> tuple[float, float]:
+            p = canvas.plane_to_screen(editor.plane, x, y)
+            return (p.x(), p.y())
+
+        return pixels_per_mm(project)  # read over a span, not one millimetre in whole pixels (X21)
 
     def adaptive_spacing(self) -> float:
-        """The smallest step of GRID_STEPS at least GRID_MIN_PIXELS apart on screen."""
+        """The smallest step of GRID_STEPS, and of its 1-2-5 series on past them, at least GRID_MIN_PIXELS apart on
+        screen (X21: the series stopped at 1000 mm, so far enough out the lines bunched again)."""
         ppm = self.pixels_per_mm()
         if ppm <= 0:
             return GRID_SPACING
         for step in GRID_STEPS:
             if step * ppm >= GRID_MIN_PIXELS:
                 return step
-        return GRID_STEPS[-1]
+        step, k = GRID_STEPS[-1], 0
+        while step * ppm < GRID_MIN_PIXELS:
+            step *= (2.0, 2.5, 2.0)[k % 3]  # 2000, 5000, 10000, ...
+            k += 1
+        return step
 
     def update_grid(self, force: bool = False) -> None:
         """Show the grid at the adaptive spacing (Sketch Grid on) or hide it."""
