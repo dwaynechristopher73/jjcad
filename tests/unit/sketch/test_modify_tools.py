@@ -231,6 +231,39 @@ def test_break_and_trim_cut_where_a_drawn_line_ends_on_the_circle_within_a_touch
     assert math.dist(kept.start, start) <= 1e-6 or math.dist(kept.end, start) <= 1e-6, f"Trim did not cut at L2's start {start}: {kept}"
 
 
+def test_extend_finds_nothing_beyond_a_line_start_that_already_meets_the_circle_within_a_touch():
+    """X20's review (major 2): the line's own list names the same contact, its start (u 0), so Extend on that start
+    finds nothing beyond it, as with the exact tangent geometry (reference 6.3: the end already meets the circle).
+    Before: the foot, 0.000158 mm before the start, was a crossing beyond it, and Extend lengthened the line to it
+    ("Extended this line to the circle; replaced the Coincident constraint ...")."""
+    editor, session = make(step_16_as_drawn())
+    before = editor.sketch.entities["L2"].start
+    assert not editor.extend("L2", "start")
+    assert editor.message == "The line's extension meets no other curve, so there is nothing to extend to", editor.message
+    assert editor.sketch.entities["L2"].start == before and not session.pushed
+
+
+@pytest.mark.parametrize("turn", ["left", "right"])
+def test_break_cuts_a_line_where_a_tangent_arc_drawn_from_it_starts_within_a_touch(turn):
+    """X20's review (major 1): an arc's end within a touch is the contact too, whichever way the arc turns: an arc
+    drawn tangent from a point on L1 (its start held there, 2e-5 rad round from the foot of its centre, 1e-9 mm
+    inside the line) meets L1 at its start, so Break cuts L1 there and at L2: "into 3 pieces". The foot lies before
+    the arc's start as drawn, a full turn round by the arc's parameter, so the check runs from the start the near way
+    round. Before: the foot lay off the arc as drawn and L1 was cut only at L2."""
+    s = Sketch()
+    s.add_line((-20.0, 0.0), (20.0, 0.0))  # L1
+    a0, a1 = (-math.pi / 2 + 2e-5, 0.0) if turn == "left" else (-math.pi / 2 - 2e-5, -math.pi)
+    s.add_arc((0.0, 10.0 - 1e-9), 10.0, a0, a1)  # A1, from a point on L1 up to (10, 10) or (-10, 10)
+    s.add_line((12.0, -5.0), (12.0, 5.0))  # L2, across L1
+    s.add_constraint("coincident", ["A1.start", "L1"])
+    editor, _session = make(s)
+    start = editor.sketch.entities["A1"].start
+    assert editor.break_at(["L1"]), editor.message
+    assert editor.message == "Broke this line into 3 pieces", editor.message
+    ends = [p for e in editor.sketch.entities.values() if e.type == "line" and e.id != "L2" for p in (e.start, e.end)]
+    assert sum(math.dist(p, start) <= 1e-6 for p in ends) == 2, f"no cut at the arc's start {start}: {ends}"
+
+
 def test_break_names_every_constraint_the_split_removes_a_symmetric_included():
     """X14 (finding 3; decision 77(e), departure 41): the split rule removes a Symmetry on the whole curve, as it does
     a pattern or an offset link, and the message names it with them. Before: "Broke this line into 2 pieces"."""
