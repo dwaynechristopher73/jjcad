@@ -22,6 +22,7 @@ from jjcad.core.commands import SetParameter
 from jjcad.plugins.sketch.insert_svg_tools import COMMAND
 from tests.ui.sketch.conftest import LEFT, at, click, coverage, drag, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy
 from tests.ui.sketch.test_insert_dxf import answer_file_dialogs, green_pixels, is_fixed_green, retype, row_button
+from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
 
@@ -226,6 +227,32 @@ def preview_on_xy(window, canvas, session, qtbot):
     click(qtbot, canvas, canvas.from_device(px, py).toPoint())
     assert session.mode == "sketch" and session.undo.labels() == (["Add Sketch1"], [])
     return dialog
+
+
+def test_the_plane_pick_s_sketch_palette_leaves_the_dialog_every_row_in_view(window, canvas, session, qtbot, monkeypatch):
+    """X19 (p2c6 step 11's real run, the hands-on checklist's step 5, decision 180): with no sketch active the plane pick
+    enters the new sketch, and the Sketch Palette showed in the right column after the dialog had been given its room,
+    taking its own height: the dialog was left four rows tall with a scroll bar, Horizontal Flip out of view. The dialog
+    gets its room again once the palette shows (decision 43: the palette goes down to its title bar only when the
+    column cannot hold both), on Dwayne's 1366 x 768 and the runner's 1024 x 728 alike; the verdicts from grabs of the
+    rows, as the dialog fit test's."""
+    settle(qtbot, canvas)
+    answer_file_dialogs(monkeypatch, FLAG)
+    dialog = preview_on_xy(window, canvas, session, qtbot)
+    settle(qtbot, canvas, 3)
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    settle(qtbot, canvas, 3)
+    panel = window.region("command_dialogs")
+    rows = form_rows(dialog)
+    whole = [shown_whole(window, field) and (label is None or shown_whole(window, label)) for label, field in rows]
+    assert all(whole), f"rows wholly in view: {whole} (the form's scroll bar shown: {panel.scroll.verticalScrollBar().isVisible()})"
+    assert not panel.scroll.verticalScrollBar().isVisible(), "the form scrolls though the column can hold it"
+    assert all(lit(grab(window, label)) > 10 for label, _field in rows if label is not None), "a row label is in view but not drawn"
+    for button in (dialog.ok, dialog.cancel_button):
+        assert shown_whole(window, button) and lit(grab(window, button)) > 20, f"{button.text()} is not wholly in view and drawn"
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas, 3)
+    assert session.mode == "" and not [f for f in session.document.features if f.type_name == "Sketch"]
 
 
 @pytest.mark.parametrize("how", ["cancel", "escape", "panel_close", "another_dialog", "ctrl_z"])

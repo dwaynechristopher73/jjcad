@@ -694,3 +694,13 @@ The explore pass's rows this item answers, verbatim from `handson_out\p2c6\explo
 183. (New and changed views of a checklist script) The session promotes each view its reading passes (`python tools/golden.py promote --handson`), naming the cause of each changed one, and lists them in its report; the planner chat checks each afterwards and puts a doubtful one to Dwayne. CLAUDE.md's Goldens rule says so.
 
 - Session: M12 (Opus 5.5 at xhigh, decision 143). Source: build session M12's prompt (the planner chat, 2026-11-03) and decisions 180, 182 and 183.
+
+<a id="x19"></a>
+
+### X19. Insert SVG's dialog keeps its rows in view
+
+**ITEM X19:** Insert SVG's dialog keeps its rows in view when its plane pick opens the Sketch Palette (X18's FAIL that is the app's: p2c6 step 11, the checklist's step 5). Outcome: with no sketch active, Insert SVG's plane pick enters the sketch it makes and the Sketch Palette shows beside the open dialog; the dialog then keeps every row, OK and Cancel in view with no scroll bar at 1366 x 768 and 1024 x 728 (decision 43: the palette down to its title bar only when the column cannot hold both); the root cause stated, a test seen failing first, no merge until it passes.
+
+The run's evidence, from X18's text: "A FAIL that is the app's: root cause, a failing test and the fix as its own item (X19 on), and no merge until it passes." In the first real run (2026-11-03) `step_11_preview` showed the Insert SVG dialog four rows tall with a scroll bar beside the expanded Sketch Palette, Horizontal Flip out of view; the ui-and-tests rule makes a dialog that must be scrolled in the Command panel a FAIL of its step. Step 20's `step_20_svg_preview` showed the same.
+
+- Session: M12 (Opus 5.5 at xhigh, decision 143). Source: X18's text and its first real run (`handson_out/p2c6/step_11_preview.png`, git-ignored).
