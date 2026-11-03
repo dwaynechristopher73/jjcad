@@ -16,7 +16,7 @@ Decided by Dwayne through the Project review chat; each text below is copied ver
 103. **Adopted as Block C planning inputs** (section 3), nothing built before Block C.
 104. **Chunk 6's DXF planning input.** Imported geometry is diagnosed per connected piece (each independent sub-sketch solved and diagnosed on its own), measured by a spike before the plan sets limits, so a large DXF import avoids the diagnose cost that grows about cubically (150 ms at 400 dimensioned segments). Whether the same split lifts departure 43's pattern cap (about 800 copied points) is a Phase 2.5 item, with decision 38.
 
-Decisions 1 to 178 stand.
+Decisions 1 to 183 stand.
 
 #### The harness plan approved (Dwayne, 2026-10-29)
 
@@ -222,6 +222,16 @@ Decided by Dwayne and given in build session M10's prompt (the planner chat, 202
 Decided by Dwayne and given in build session M11's prompt (`tools/make_prompt.py`, 2026-11-02); recorded verbatim by session M11's first docs commit and applied in `docs/research/fusion-parity-backlog.md` (row P35) and `docs/research/fusion-sketcher-reference.md` (Confirm row U79).
 
 178. (Fillet on two lines that do not meet, S157; corrects decision 177's "kept as built": before X13 the build lengthened them in some cases) Refused for now, a Confirm row. The research assistant settles Fusion's behaviour; if Fusion lengthens or trims the lines to the fillet, JJ CAD is fixed to match (backlog row P35, placed no later than chunk 6b): JJ CAD is to be world-class CAD, so a behaviour found wrong against Fusion is fixed, not kept.
+
+#### Decisions 179 to 183 (Dwayne, 2026-11-03): P36, the checklist by script and the merge
+
+Decided by Dwayne and given in build session M12's prompt (the planner chat, 2026-11-03); recorded verbatim by session M12's first docs commit and applied in `docs/research/fusion-parity-backlog.md` (row P36's status, decision 179), `docs/specs/phase-2-chunk-6.md` and `docs/progress/items.json` (item X18, after X17, decision 180), `CLAUDE.md` (the working rules "A chunk.", "Goldens" and the last one, decisions 181 to 183) and `docs/research/jjcad-charter.md` (section 6, Dwayne's row, decision 182).
+
+179. (Backlog row P36, a parameter's own unit) Fixed no later than chunk 6b, as P35 (decision 178); the merge does not wait. P36's status says so.
+180. (Chunk 6's hands-on checklist) Run by Claude Code, not Dwayne: every step of `docs/status/phase-2-chunk-6-checklist.md` but step 8 (the golden batch, approved by decision 173) becomes a step of `tools/handson/p2c6.py`, run by real input under the input guard and the desktop lock, every view read by eye (decision 47). Step 14's question on Fusion (U78) is the research assistant's, not a step.
+181. (Standing rule) Every chunk's hands-on checklist is written as hands-on script steps, run and read by the chunk's close-out session; Dwayne does no hand check, phase closes included (amends decision 95's eyeball pass). CLAUDE.md's "A chunk." working rule and its last working rule say so.
+182. (The merge) The session that runs the checklist merges: every step PASS and its hand-off commit's run green, then a fast-forward of the chunk branch into `main`, pushed by sha, `main`'s run green; any FAIL, no merge, and the defect becomes an item. The planner chat verifies afterwards. Amends decision 49 and the charter's section 6 (Dwayne's row: merges run under decision 182).
+183. (New and changed views of a checklist script) The session promotes each view its reading passes (`python tools/golden.py promote --handson`), naming the cause of each changed one, and lists them in its report; the planner chat checks each afterwards and puts a doubtful one to Dwayne. CLAUDE.md's Goldens rule says so.
 
 #### Session-settled entries of harness build session B (decision 101)
 

@@ -682,3 +682,15 @@ The explore pass's rows this item answers, verbatim from `handson_out\p2c6\explo
 | 13 | Units: Change Parameters in inches | 1. A millimetre document: Change Parameters, Add, `w`, Tab, `25`, Enter. 2. Change Active Units to Inch. | No source (reference 10.4 covers display units, not the table's columns). | The row reads Unit `mm`, Expression `25 mm`, Value `0.9843 in`: the Unit column and the Value disagree. | `16-parameters-unit-mm-value-in` | Question |
 
 - Session: M10 (Opus 5.5 at xhigh, decision 143). Source: build session M10's prompt (2026-11-02), decision 175 and the explore pass's findings 8, 9 and 13.
+
+<a id="x18"></a>
+
+### X18. Chunk 6's checklist by script
+
+**ITEM X18:** chunk 6's checklist by script (decision 180). Outcome: every checklist step but 8 runs as a step of `tools/handson/p2c6.py` (an existing step reused where it already does the same; the checklist names each step's script step), its "Expected" lines the step's expected views and state checks; `p2c6` run whole by real input (`--steps` for a re-run), every view read by eye into `seen.json` and finalized, REPORT.md reading PASS for every step; new and changed views promoted under decision 183. A FAIL that is the app's: root cause, a failing test and the fix as its own item (X19 on), and no merge until it passes. A FAIL that is the script's: fix the script and re-run that step.
+
+180. (Chunk 6's hands-on checklist) Run by Claude Code, not Dwayne: every step of `docs/status/phase-2-chunk-6-checklist.md` but step 8 (the golden batch, approved by decision 173) becomes a step of `tools/handson/p2c6.py`, run by real input under the input guard and the desktop lock, every view read by eye (decision 47). Step 14's question on Fusion (U78) is the research assistant's, not a step.
+182. (The merge) The session that runs the checklist merges: every step PASS and its hand-off commit's run green, then a fast-forward of the chunk branch into `main`, pushed by sha, `main`'s run green; any FAIL, no merge, and the defect becomes an item. The planner chat verifies afterwards. Amends decision 49 and the charter's section 6 (Dwayne's row: merges run under decision 182).
+183. (New and changed views of a checklist script) The session promotes each view its reading passes (`python tools/golden.py promote --handson`), naming the cause of each changed one, and lists them in its report; the planner chat checks each afterwards and puts a doubtful one to Dwayne. CLAUDE.md's Goldens rule says so.
+
+- Session: M12 (Opus 5.5 at xhigh, decision 143). Source: build session M12's prompt (the planner chat, 2026-11-03) and decisions 180, 182 and 183.

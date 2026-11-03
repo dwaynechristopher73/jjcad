@@ -58,7 +58,7 @@ Fusion parity is filled in along the way, phase by phase, from the parity backlo
 ## 6. Who does what
 | Who | Does | Never does |
 |---|---|---|
-| Dwayne | Decides; approves plans, charter changes and merges | — |
+| Dwayne | Decides; approves plans and charter changes; merges run under decision 182 (the session that runs a chunk's hands-on checklist fast-forwards it into `main` on every step PASS and green runs) | — |
 | Planner chat (CAD/CAM BUILD Project; the review chat and the plan mediator merged, decision 110) | Technical content and direction: each chunk's SPEC and every Claude Code prompt one chunk ahead, research checks against Autodesk, the decision queue with Dwayne, the audit of session-settled points and M-entries, the drift check against this charter at every chunk and phase end | Decide for Dwayne; the per-prompt and per-report checks the scripts do (`tools/lint_prompt.py`, `tools/verify_report.py`) |
 | Research assistant | Research documents in the Project | Prompts; the repo |
 | Claude Code | Builds, tests, reports; changes the method within the invariants, with an M-entry (decision 137) | Work outside its prompt's items; touch an invariant |

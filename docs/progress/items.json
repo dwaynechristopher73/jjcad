@@ -1165,6 +1165,16 @@
    "reviewer": "VERDICT: PASS, round 1 of 1: 0 blocker, 0 major; 9 notes, 4 taken in 81ece72 (Esc in the command-line strip cancels a dialog, seen failing first against its stub; the withdraw docstrings; the Esc command's tooltip; KB 02 and 03), 1 recorded as backlog row P36, 4 answered (S176)",
    "explore": "no pass run: the phase-close explore pass E1 found findings 8, 9 and 13 (decision 175); the chunk's hands-on checklist covers them",
    "passed": "2026-11-03"
+  },
+  {
+   "id": "X18",
+   "chunk": "phase-2-chunk-6",
+   "title": "Chunk 6's checklist by script",
+   "spec": "docs/specs/phase-2-chunk-6.md#x18",
+   "status": "todo",
+   "sessions": [],
+   "blocked_by": null,
+   "commits": []
   }
  ],
  "findings": [
