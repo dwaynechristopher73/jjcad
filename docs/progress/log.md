@@ -443,3 +443,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-03 08:07 gate full: passed, 2120 passed in 582.22 s, 10.2 min (run 20261103-080739112388-12500)
 - 2026-11-03 08:14 gate screen: passed, 494 passed in 397.38 s, 7.2 min (run 20261103-081448609097-32628)
 - 2026-11-03 08:15 pass X19: 5cce997, 277a342; full 2120 passed in 582.22 s at 277a342; reviewer: VERDICT: FINDINGS, round 1 of 1: 0 blocker, 1 major (the new test asserted nothing about the Sketch Palette) fixed in 277a342, the test seen failing against its STUB on all three closes; 5 notes, 2 taken (the refit only with a dialog open, only in its column), 3 answered (S184)
+- 2026-11-03 08:17 gate quick: passed, 92 passed in 43.86 s, 0.9 min (run 20261103-081730567242-19996)
+- 2026-11-03 08:37 gate full: passed, 2120 passed in 582.8 s, 10.2 min (run 20261103-083717361533-30184)
+- 2026-11-03 13:42 gate quick: passed, 13 passed in 8.53 s, 0.2 min (run 20261103-134231048719-9004)
+- 2026-11-03 13:42 start X20: started in session M13

@@ -7,6 +7,8 @@ U20, U36, U45). The real window's hover, click and stroke are
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from jjcad.core.sketch import Sketch
@@ -188,6 +190,45 @@ def test_break_cuts_where_a_curve_ends_tangent_on_it_as_at_any_junction():
     assert editor.message == "Broke this circle into 2 pieces", editor.message
     arcs = [e for e in editor.sketch.entities.values() if e.type == "arc"]
     assert sorted(tuple(round(v, 9) + 0.0 for v in p) for a in arcs for p in (a.start, a.end)) == [(0.0, -10.0), (0.0, -10.0), (0.0, 10.0), (0.0, 10.0)]
+
+
+def step_16_as_drawn() -> Sketch:
+    """p2c6 step 16 as real clicks drew it (run 2's state dump, 2026-11-03), but L1 lowered onto the circle's top as
+    L2 lies on its bottom, 1e-9 mm inside it: a line from a point on the circle (a Coincident holds L2's start there),
+    tangent to it within a fraction of a micron; the touch's foot lies 0.000158 mm before L2's start."""
+    s = Sketch()
+    s.add_circle((0.0, 0.0), 9.994202157)  # C1
+    s.add_line((-7.970059948, 9.994202156), (7.970059948, 9.994202156))  # L1, touching the top and running on
+    s.add_line((0.000157834, -9.994202156), (29.982606471, -9.994202156))  # L2, leaving the bottom
+    s.add_line((5.060355523, -15.023894297), (5.060355523, 15.085221062))  # L3, across it
+    s.add_constraint("coincident", ["origin", "C1.center"])
+    s.add_constraint("horizontal", ["L1"])
+    s.add_constraint("coincident", ["L2.start", "C1"])
+    s.add_constraint("horizontal", ["L2"])
+    s.add_constraint("vertical", ["L3"])
+    return s
+
+
+def test_break_and_trim_cut_where_a_drawn_line_ends_on_the_circle_within_a_touch():
+    """X20 (S185): a curve that ends within a touch of the broken curve meets it there, as the exact tangent geometry
+    does (X14's review rule): Break cuts the circle at L2's start, so "into 3 pieces" (the checklist's step 11), and
+    Trim's cuts are the same, so a click between L2's start and L3 removes only that arc. L1 only touches and runs
+    on: no cut. Before: the touch's one contact, the foot of the centre on L2, lay off L2 as drawn, so neither cut
+    there ("into 2 pieces"; Trim removed the arc from L1's touch at the top round the left to L3)."""
+    from math import cos, radians, sin
+
+    editor, _session = make(step_16_as_drawn())
+    start = editor.sketch.entities["L2"].start
+    assert editor.break_at(["C1"]), editor.message
+    assert editor.message == "Broke this circle into 3 pieces", editor.message
+    ends = [p for e in editor.sketch.entities.values() if e.type == "arc" for p in (e.start, e.end)]
+    assert sum(math.dist(p, start) <= 1e-6 for p in ends) == 2, f"no cut at L2's start {start}: {ends}"
+    assert all(p[1] < 9.9 for p in ends), f"cut at the top, where L1 only touches: {ends}"
+    editor, _session = make(step_16_as_drawn())
+    r = editor.sketch.entities["C1"].radius
+    assert editor.trim([("C1", (r * cos(radians(-75)), r * sin(radians(-75))))]), editor.message
+    (kept,) = [e for e in editor.sketch.entities.values() if e.type == "arc"]
+    assert math.dist(kept.start, start) <= 1e-6 or math.dist(kept.end, start) <= 1e-6, f"Trim did not cut at L2's start {start}: {kept}"
 
 
 def test_break_names_every_constraint_the_split_removes_a_symmetric_included():

@@ -13,6 +13,10 @@ The methods are spike G's (``tools/spikes/sketch_trim.py``) and spike H's
 - a crossing within ``END_TOLERANCE`` (1e-6 mm, the region split's node
   tolerance) of a curve's end is at the end: after a solve a joined end's
   crossing lies 0 to 7.8e-13 mm from it (spike G);
+- two curves that only touch meet where one of them ends within the touch,
+  if one does (``_meeting``; X20): a line drawn from a point on a circle and
+  tangent to it within a micron meets it at its start, not at the foot of
+  the centre on it, which lay off the line as drawn;
 - ``CrossingCache``: a curve's list is made on its first hover after a commit
   and kept until the next (spike G at 400 entities: 1.4 ms for a line, an
   arc or a circle, 5.7 for an ellipse, 9.4 for a spline; a later hover a
@@ -341,6 +345,42 @@ def _carrier_crossings(a: _Carrier, b: _Carrier) -> list[tuple[float, float]]:
     return [xy for xy, _touch in _carrier_contacts(a, b)]
 
 
+def _gap(carrier: _Carrier, xy: tuple[float, float]) -> float:
+    """How far ``xy`` lies from the curve as extended."""
+    entity = carrier.entity
+    if isinstance(entity, Line):
+        (x0, y0), (x1, y1) = entity.start, entity.end
+        return abs((x1 - x0) * (xy[1] - y0) - (y1 - y0) * (xy[0] - x0)) / max(entity.length, 1e-12)
+    if isinstance(entity, (Arc, Circle)):
+        return abs(math.dist(entity.center, xy) - entity.radius)
+    found = _project(carrier.geom(), xy)
+    return math.inf if found is None else found[1]
+
+
+def _meeting(a: _Carrier, b: _Carrier, xy: tuple[float, float]) -> tuple[float, float]:
+    """Where two curves that touch at ``xy`` meet (X20, S185): an end of either that lies on the other within
+    END_TOLERANCE, the curves staying within it from that end to the touch, else ``xy``. A line drawn from a point on
+    a circle and tangent to it within a micron ends there (a Coincident holds it), while the touch's one contact, the
+    foot of the centre on the line, lay 0.000158 mm before its start, off the line as drawn (p2c6 step 16). Of two
+    such ends, the one where the other curve is drawn, then the nearer."""
+    found = []
+    for owner, across in ((a, b), (b, a)):
+        entity = owner.entity
+        for u_end, p in zip(drawn_range(entity), end_points(entity)):
+            try:
+                if _gap(across, p) > END_TOLERANCE:
+                    continue
+                u = parameter_on(entity, xy)
+                if isinstance(entity, (Arc, EllipseArc)):  # the touch's place the near way round from this end
+                    u = min((u - TAU, u, u + TAU), key=lambda v: abs(v - u_end))
+                if any(_gap(across, point_at(entity, u_end + (u - u_end) * k / 8)) > END_TOLERANCE for k in range(1, 8)):
+                    continue
+                found.append((not on_drawn(across.entity, parameter_on(across.entity, p)), math.dist(p, xy), p))
+            except SketchError:  # a spline's end the projection cannot place
+                continue
+    return min(found)[2] if found else xy
+
+
 def on_drawn(entity: Entity, u: float) -> bool:
     """Whether the place ``u`` (``parameter_on``) lies on the curve as drawn, within END_TOLERANCE."""
     if periodic(entity) is not None:
@@ -378,6 +418,8 @@ def crossings(sketch: Sketch, entity_id: str, carriers: dict[str, _Carrier] | No
             continue
         theirs = carriers.get(other_id) or carriers.setdefault(other_id, _Carrier(other))
         for xy, touch in _carrier_contacts(own, theirs):
+            if touch:  # the curves meet where one of them ends within the touch (X20)
+                xy = _meeting(own, theirs, xy)
             u = _snap_to_ends(entity, parameter_on(entity, xy))
             out.append(Crossing(u, xy, other_id, on_drawn(other, parameter_on(other, xy)), touch))
     out.sort()

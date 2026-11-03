@@ -120,7 +120,7 @@ Build session M12 (Opus 5.5) recorded decisions 179 to 183 (P36 no later than ch
 | X19: Insert SVG's dialog keeps its rows in view; X18 paused, S182, S183 | `5cce997` | quick: 538 passed in 425.12 s; full: 2118 passed in 581.32 s | 530 (41635796320), attempt 1, green, 1626 passed in 401.73 s, ui skipped |
 | X19: the review's major; S184 | `277a342` | quick: 542 passed in 429.2 s; full: 2120 passed in 582.22 s; screen: 494 passed in 397.38 s | 531 (41640003813), attempt 1, green, 1626 passed in 358.93 s, ui skipped |
 | X18 run 2's script fixes; X20 added; S185 | `daa9fc5` | quick: 92 passed in 43.86 s | 532, read by the closing report |
-| Hand-off | this hand-off commit | full on its tree (the report) | the next session records it |
+| Hand-off | `06a8e2b` | full: 2120 passed in 582.8 s (`.gate/records`) | 533 (41646097541), attempt 1, green, 2102 passed (headless 1626 in 345.35 s, ui 476 in 1246.79 s), read by session M13 |
 
 The real-input runs of `p2c6` (`python tools/handson_check.py --chunk p2c6`, git-ignored `handson_out/p2c6/REPORT.md`; views not yet read into `seen.json`): run 1, all 20 steps: the script's first pass PASS for steps 1 to 7, 10, 17 and 19, FAIL for 8, 9, 11 to 16 and 20 (script faults but step 11's squeezed dialog, X19); run 2, steps 7 to 20 with X19's fix: PASS but 7, 11 and 14 (script faults, fixed in `daa9fc5`) and 16 (X20).
 

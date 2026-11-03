@@ -1171,10 +1171,13 @@
    "chunk": "phase-2-chunk-6",
    "title": "Break cuts where a line ends on the circle it touches",
    "spec": "docs/specs/phase-2-chunk-6.md#x20",
-   "status": "todo",
-   "sessions": [],
+   "status": "in-progress",
+   "sessions": [
+    "M13"
+   ],
    "blocked_by": null,
-   "commits": []
+   "commits": [],
+   "started": "2026-11-03"
   },
   {
    "id": "X18",
