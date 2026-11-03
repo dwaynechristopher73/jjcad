@@ -727,3 +727,18 @@ Build session M10 (Opus 5.5) recorded decisions 175 to 177 (the phase-close expl
 | X15: offset partners follow, a held move whole or not at all; S164 to S166 | `4e2e409` | quick: 815 passed in 375.38 s; full: 2095 passed in 568.09 s | 519 (41545432327), attempt 1, green, 1618 passed in 224.36 s, ui skipped |
 | X15: the review's majors, partners of partners, the offset joint, a partial move; S167 | `d28bd62` | quick: 1611 passed in 505.78 s; full: 2099 passed in 568.93 s | 520 (41548483974), attempt 1, green, 1622 passed in 420.03 s, ui skipped |
 | Hand-off | `ddfdbe2` | full on its tree (the report): 2099 passed in 570.05 s | 521 (41551309609), attempt 1, green, 2081 passed (headless 1622 in 285.69 s, ui 459 in 874.91 s), read by session M11 with `python tools/run_count.py 41551309609` |
+
+## Moved at build session M12's hand-off (2026-11-03): the hand-off of session M11
+
+## Chunk 6 build session M11 hand-off (2026-11-03)
+
+Build session M11 (Opus 5.5) recorded decision 178 (Fillet on two lines that do not meet refused for now; backlog row P35, Confirm row U79 amended) and built X16 and X17, the last of the phase-close explore pass's defects (decision 175): a fixed elliptical arc held as solver constants left its hidden carrier ellipse's minor radius free, so an inserted DXF or SVG holding one now reads Fully constrained (S168); a dimension other expressions name, removed by Delete or any tool, leaves each dependent its value in the same undo step and the message names it, and a file naming a missing one opens the same way (decision 176, S169, S170); Enter on an untouched dimension box keeps the measured value (S171); Esc cancels a command's dialog wherever the keyboard is (S173, S176); Ctrl+Z during Insert SVG's preview leaves no redo (S174); Change Parameters reads each Value in its row's Unit (S175; Fusion's own parameter units, backlog row P36). One reviewer round each (X16: 1 major, fixed; X17: PASS, 4 of 9 notes taken). S168 to S176; no method change, no red run. Every chunk 6 item has passed, so there is no next build prompt (`tools/make_prompt.py`: no todo item). Session M10's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md).
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Decision 178, P35, U79 amended, run 521's counts | `5f44042` | quick (docs only): 13 passed in 8.54 s | 522 (41600559466), attempt 1, green, 1622 passed in 390.17 s, ui skipped |
+| X16: a fixed elliptical arc, decision 176, Enter on an untouched box | `e372cad` | quick: 1628 passed in 524.1 s; full: 2105 passed in 570.64 s | 523 (41602941519), attempt 1, green, 1626 passed in 209.06 s, ui skipped |
+| X16: the review's major, the open message on screen; S168 to S172 | `77b3bde` | quick: 43 passed in 32.63 s; full: 2106 passed in 571.68 s; screen: 480 passed in 386.78 s | 524 (41605871996), attempt 1, green, 1626 passed in 362.25 s, ui skipped |
+| X17: Esc on a command's dialog, no redo after Ctrl+Z, each Value in its Unit; S173 to S175 | `1af609a` | quick: 1124 passed in 512.49 s; full: 2115 passed in 576.48 s | 525 (41610052151), attempt 1, green, 1626 passed in 203.3 s, ui skipped |
+| X17: the review's notes, Esc in the command line, P36; S176 | `81ece72` | quick: 1092 passed in 494.55 s; full: 2117 passed in 576.89 s; screen: 491 passed in 391.54 s | 526 (41614227110), attempt 1, green, 1626 passed in 344.84 s, ui skipped |
+| Hand-off | `45970ea` | full on its tree (the report) | 527 (41618744307), attempt 1, green, 2099 passed (headless 1626 in 213.55 s, ui 473 in 1205.11 s; `python tools/run_count.py 41618744307`, read by session M12) |
