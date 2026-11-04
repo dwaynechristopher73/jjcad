@@ -274,11 +274,12 @@ def test_the_verifiers_own_table_pasted_into_a_report_is_read_as_no_claim():
 
 
 def test_a_gate_records_tree_id_is_no_commit_claim():
-    """Session AP1's false FAIL (N3): the id after "record" names a tree the gate wrote on this PC, which a clone without
-    it, the planner chat's, answers as no such commit. The same id with no "record" before it is still a claim."""
+    """Session AP1's false FAIL (N3): the 12-character id after "record" names a tree the gate wrote on this PC, which a
+    clone without it, the planner chat's, answers as no such commit. The same id with no "record" before it is still a
+    claim, and so is a commit's own length after "record"."""
     tree = "531aae62de50"
     rows = verify_report.verify(GOOD + f"\nquick: 13 passed in 8.44 s (record `{tree}`); Record `{tree[:-1]}f`.\n", runner=Recorded())
     assert not failed(rows), verify_report.table(rows)
     assert not [r for r in rows if tree[:-1] in r.claim], verify_report.table(rows)
-    rows = verify_report.verify(GOOD + f"\nThe commit `{tree}`, and the record of `{UNPUSHED}`.\n", runner=Recorded())
+    rows = verify_report.verify(GOOD + f"\nThe commit `{tree}`, and the record `{UNPUSHED}`.\n", runner=Recorded())
     assert [r.claim for r in failed(rows)] == [f"sha {tree}", f"commit {UNPUSHED}"], verify_report.table(rows)

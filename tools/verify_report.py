@@ -6,7 +6,8 @@
 One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
 
 - every commit the report names (a 7- or 40-character sha in backticks or after ``@``) exists and is on ``origin``; the
-  id after the word ``record`` is a gate record's tree id, written on this PC and in no clone, so it is no claim (N3);
+  12-character id after the word ``record`` is a gate record's tree id, written on this PC and in no clone, so it is no
+  claim (N3);
 - every run pair, ``run N (id`` or ``N (id)`` with an id of nine digits or more, matches ``gh run view <id>``;
 - a run called green on its line is completed and successful, at the attempt the line names; one called red is not;
 - every ``N passed in X s`` after a run pair on its line is one of that run's log lines, and
@@ -53,7 +54,7 @@ from run_count import count_lines  # noqa: E402
 # The placeholder markers a finished report, prompt or commit message never holds (build-method.md, B6).
 PLACEHOLDERS = ("HANDOFF_", "FULL_COUNT", "[MAIN_SHA]", "<sha>")
 PLACEHOLDER_WORDS = ("TODO", "XXX")
-_SHA = re.compile(r"(?<!\b[Rr]ecord )`([0-9a-f]{7,40})`|@ ([0-9a-f]{7,40})\b")
+_SHA = re.compile(r"`(?!(?<=\b[Rr]ecord `)[0-9a-f]{12}`)([0-9a-f]{7,40})`|@ ([0-9a-f]{7,40})\b")
 _RUN = re.compile(r"\b(?:run )?(\d{1,5}) \((\d{9,12})\b")
 _COUNT = re.compile(r"\b(\d+) passed in ([\d.]+) ?s\b")
 _SPLIT_COUNT = re.compile(r"\b(\d+) passed \(headless (\d+) in ([\d.]+) ?s, ui (\d+) in ([\d.]+) ?s\)")

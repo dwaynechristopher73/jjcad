@@ -12,13 +12,13 @@ The template is ``docs/prompt-template.md``; its fields are filled from:
   sha and reads the closing commit's own run;
 - ``{{DECISIONS}}``: the chunk's decisions file (``docs/status/<chunk>-decisions.md``): its last decision number, its
   last S-entry and its last M-entry;
-- ``{{ITEMS}}``: ``docs/progress/items.json``'s items of one chunk, those a session left ``in-progress`` first (M4), then
-  those with status ``todo``, each in file order (the SPEC's order), five at
-  most and as many as keep the prompt under ``tools/lint_prompt.py``'s word limit, each with its SPEC section's text
-  (the first paragraph under its heading in ``docs/specs/<chunk>.md``); with every item of the branch's chunk passed and
-  the branch not yet on ``main``, one ``ITEM CLOSE-OUT`` line, the close-out session's own prompt (N3);
-- ``{{MERGE}}``: decision 182's merge block when the prompt is the chunk's closing one, no item of the chunk left open
-  after those it takes (a blocked one counts as open); otherwise the line and the gap after it go (N3);
+- ``{{ITEMS}}``: ``docs/progress/items.json``'s items of one chunk (the branch's own when it has items, else the first
+  open item's), those a session left ``in-progress`` first (M4), then those with status ``todo``, each in file order
+  (the SPEC's order), five at most and as many as keep the prompt under ``tools/lint_prompt.py``'s word limit, each with
+  its SPEC section's text (the first paragraph under its heading in ``docs/specs/<chunk>.md``); with every item of the
+  chunk passed and the branch not yet on ``main``, one ``ITEM CLOSE-OUT`` line: the close-out session's own prompt (N3);
+- ``{{MERGE}}``: decision 182's merge block in the close-out's prompt, the session that runs the checklist merging
+  (decisions 181, 182, 199); in any other prompt the line and the gap after it go (N3, S14);
 - ``{{OPEN_POINTS}}``: the "Open points for Dwayne" section of ``docs/progress/handoff.md``, the hand-off note a
   session writes with its five headings (State, Items left, Open points for Dwayne, Minors decided, Method changes;
   a note missing one is refused);
@@ -58,16 +58,17 @@ _M_ENTRY = re.compile(r"^- \*\*M(\d+)\b")
 
 HANDOFF_SECTIONS = ("State", "Items left", OPEN_POINTS_HEADING, "Minors decided", "Method changes")
 CLOSE_OUT = "CLOSE-OUT"
-CLOSE_OUT_TEXT = "every item of {chunk} has passed: this session builds nothing and starts no item; it runs the close-out the MERGE section says."
-MERGE_FIELD = "{{MERGE}}"
+CLOSE_OUT_TEXT = "this session builds nothing and starts no item; it runs the close-out the MERGE section says."
+MERGE_LINE = "{{MERGE}}\n\n"
 # Decisions 181 and 182, and the push gate's rule for main; the commands are the ones session AP1's merge ran.
 MERGE_BLOCK = (
-    "MERGE (decision 182). This prompt closes {chunk}: no item of it is left after those above. Once they have passed, run the chunk's "
-    "whole hands-on script and `python tools/handson_check.py --all` by real input, every view read (decision 181), then the hand-off "
-    "above. With every step PASS and the closing commit's run green: `git checkout main`, `git pull --ff-only`, "
-    "`git merge --ff-only {branch}`, `git push origin <the closing commit's full sha>:refs/heads/main`, then `main`'s own run green, read "
-    "with `python tools/run_count.py <its id>`, in your report; no merge commit, no rebase. Any FAIL: no merge, and the defect becomes an "
-    "item. Stop only after this."
+    "MERGE (decision 182). Every item of {chunk} has passed. Run the chunk's whole hands-on script and "
+    "`python tools/handson_check.py --all` by real input, every view read (decision 181), then the hand-off above, but this hand-off "
+    "makes no prompt: the merge comes after it and the next prompt is the planner chat's. With every step PASS and the closing commit's "
+    "run green: `git checkout main`, `git pull --ff-only`, `git merge --ff-only {branch}`, "
+    "`git push origin <the closing commit's full sha>:refs/heads/main`, then `main`'s own run green, read with "
+    "`python tools/run_count.py <its id>`, in your report; no merge commit, no rebase. Any FAIL: no merge, the defect becomes an item, "
+    "and that hand-off makes the next prompt. Stop only after this."
 )
 
 
@@ -154,20 +155,18 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
     found = placeholders_in(template)
     if found:
         raise PromptError(f"{TEMPLATE.as_posix()} holds a placeholder marker ({', '.join(found)}): fix the template first")
-    if MERGE_FIELD not in template:
-        raise PromptError(f"{TEMPLATE.as_posix()} has no {MERGE_FIELD} field: a chunk's closing prompt would lose decision 182's merge block")
+    if MERGE_LINE not in template:
+        raise PromptError(f"{TEMPLATE.as_posix()} has no {{{{MERGE}}}} line with a gap after it: the close-out's prompt would lose decision 182's merge block")
     data = json.loads(read(repo, ITEMS))
     branch = branch or ask(["git", "rev-parse", "--abbrev-ref", "HEAD"])
     # an item a session left in progress comes first, then the todo items in file order (M4: session M4 stopped inside X4)
     todo = [i for i in data["items"] if i.get("status") == "in-progress"] + [i for i in data["items"] if i.get("status") == "todo"]
-    if todo:
-        chunk = todo[0]["chunk"]
-        todo = [i for i in todo if i["chunk"] == chunk]  # one branch a chunk: a prompt never crosses a merge
-    else:
-        chunk = branch
+    # One branch a chunk: its own items first, so a chunk closes before the next one starts and a prompt never crosses a merge
+    chunk = branch if any(i["chunk"] == branch for i in data["items"]) or not todo else todo[0]["chunk"]
+    todo = [i for i in todo if i["chunk"] == chunk]
     mine = [i for i in data["items"] if i["chunk"] == chunk]
-    still_open = [i for i in mine if i.get("status") != "passed"]
-    if not todo and (not mine or still_open or ask(["git", "rev-list", "--count", "origin/main..HEAD"]) == "0"):
+    closing = not todo  # every item of the chunk passed: the close-out's own prompt
+    if closing and (not mine or any(i.get("status") != "passed" for i in mine) or ask(["git", "rev-list", "--count", "origin/main..HEAD"]) == "0"):
         raise PromptError(f"no item with status todo in {ITEMS.as_posix()}: the planner chat adds the next items first")
     specs = {i["id"]: i.get("spec", f"docs/specs/{chunk}.md").split("#")[0] for i in todo}
     spec_texts = {path: read(repo, Path(path)) for path in set(specs.values())}
@@ -212,11 +211,8 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         "{{OPEN_POINTS}}": "\n".join(open_points),
     }
 
-    def closes(items: list[dict]) -> bool:
-        return all(i in items for i in still_open)
-
     def filled_with(items: list[dict]) -> str:
-        lines = [f"ITEM {i['id']}: {spec_text(spec_texts[specs[i['id']]], i['id'])}" for i in items] or [f"ITEM {CLOSE_OUT}: {CLOSE_OUT_TEXT.format(chunk=chunk)}"]
+        lines = [f"ITEM {i['id']}: {spec_text(spec_texts[specs[i['id']]], i['id'])}" for i in items] or [f"ITEM {CLOSE_OUT}: {CLOSE_OUT_TEXT}"]
         # The prompt is a tracked file the closing commit carries, so the header describes the state the next session
         # sees: that commit on top of HEAD as it is now, with HEAD's run; the closing commit's own run is read at setup.
         header = (
@@ -224,13 +220,13 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
             f'main @ {main_sha}, {branch} @ {head[:7]} ("{subject}", run {run["number"]} ({run["databaseId"]}) on {head[:7]} green) '
             f"plus the closing commit on top of it, which carries this prompt and whose own run the setup reads]"
         )
-        filled = template.replace(MERGE_FIELD, MERGE_BLOCK.format(chunk=chunk, branch=branch)) if closes(items) else template.replace(MERGE_FIELD + "\n\n", "")
+        filled = template.replace(MERGE_LINE, MERGE_BLOCK.format(chunk=chunk, branch=branch) + "\n\n" if closing else "")
         for key, value in {**fields, "{{HEADER}}": header, "{{ITEMS}}": "\n".join(lines)}.items():
             filled = filled.replace(key, value)
         return filled
 
     taken: list[dict] = []
-    text = "" if todo else filled_with([])
+    text = filled_with([]) if closing else ""
     for item in todo[:max_items]:
         candidate = taken + [item]
         filled = filled_with(candidate)
@@ -238,11 +234,11 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
             break
         taken, text = candidate, filled
     left = [i["id"] for i in todo if i not in taken]
-    notes = [f"items taken: {', '.join(i['id'] for i in taken)} ({len(taken)} of {len(todo)} todo; {max_items} at most, under {MAX_WORDS} words)"] if todo else [f"no build item is left in {chunk}: the close-out's prompt"]
+    if closing:
+        return text, [f"no build item is left in {chunk}: the close-out's prompt, with decision 182's merge block"]
+    notes = [f"items taken: {', '.join(i['id'] for i in taken)} ({len(taken)} of {len(todo)} todo; {max_items} at most, under {MAX_WORDS} words)"]
     if left:
         notes.append(f"items left for a later prompt: {', '.join(left)}")
-    if closes(taken):
-        notes.append(f"closing prompt: no item of {chunk} is left after these, so the merge block is in")
     return text, notes
 
 
