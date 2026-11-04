@@ -118,7 +118,7 @@ Close-out session BC1 (Fable 5.1, Block C, decision 98) planned the Phase 2 clos
 | Step 0: the five research inputs | `89d08d8` | quick: 13 passed in 19.31 s | 541 (41742149834), attempt 1, green, 1630 passed in 387.25 s, ui skipped |
 | Step 0: decisions 184 to 186 recorded, P37 and P38, the Goldens rule, charter section 5, build-method section 4, item-done step 5, item C1 added | `9b53c4e` | quick: 13 passed in 17.43 s (test_claude_md, test_items, test_make_prompt by hand: 25 passed in 3.89 s) | 542 (41742765087), attempt 1, green, 1630 passed in 350.94 s, ui skipped |
 | C1 written: the plan and its rows; S1 to S11; the closeout stream row; M13's section archived | `9398417` | full: 7 failed, 2120 passed in 869.91 s; again 7 failed, 2120 passed in 871.43 s (the seven timing tiers under load, no record); quick: 13 passed in 20.73 s | 543 (41762299925), attempt 1, green, 1630 passed in 341.38 s, ui skipped |
-| Hand-off | this hand-off commit | quick on its tree (the report; no full gate: the same load) | read by the planner chat (the report) |
+| Hand-off | `6399281` | quick on its tree (the report; no full gate: the same load) | 544 (41763383916), attempt 1, green, 2109 passed (headless 1630 in 344.64 s, ui 479 in 1113.19 s), read by session AP1 with `python tools/run_count.py 41763383916` |
 
 ## Next step
 

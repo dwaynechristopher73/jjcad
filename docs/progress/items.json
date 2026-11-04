@@ -1300,6 +1300,13 @@
    ],
    "started": "2026-11-03",
    "blocked_by": null
+  },
+  {
+   "id": "A1",
+   "chunk": "phase-2-closeout",
+   "title": "The approved changes applied (decisions 187 to 198): ROADMAP.md, CLAUDE.md, the charter, the backlog, build-method.md",
+   "spec": "docs/specs/phase-2-closeout.md#a1",
+   "status": "todo"
   }
  ],
  "findings": [

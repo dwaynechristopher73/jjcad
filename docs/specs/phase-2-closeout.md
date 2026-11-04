@@ -1,6 +1,6 @@
 # Phase 2 close-out: the SPEC
 
-What this is: the SPEC of the Phase 2 close-out planning (Block C, decision 98), the item file `docs/progress/items.json` and `tools/make_prompt.py` point to. Item C1's text below is copied verbatim from close-out session BC1's prompt (the planner chat, 2026-11-03); nothing is added. The planning session plans only: no code. ROADMAP.md, CLAUDE.md, the charter and the backlog change in the session after it, from the changes Dwayne approves one by one. The session-settled entries (decision 101) are in `docs/status/phase-2-closeout-decisions.md`.
+What this is: the SPEC of the Phase 2 close-out planning (Block C, decision 98), the item file `docs/progress/items.json` and `tools/make_prompt.py` point to. Item C1's text below is copied verbatim from close-out session BC1's prompt (the planner chat, 2026-11-03), item A1's from apply session AP1's prompt (the planner chat, 2026-11-04); nothing is added. The planning session plans only: no code. ROADMAP.md, CLAUDE.md, the charter and the backlog change in the session after it (AP1, item A1), from the changes Dwayne approves one by one (decisions 187 to 198). The session-settled entries (decision 101) and the decisions 187 onward are in `docs/status/phase-2-closeout-decisions.md`.
 
 ## The items
 
@@ -11,3 +11,9 @@ What this is: the SPEC of the Phase 2 close-out planning (Block C, decision 98),
 Where a "check before planning" item (`build-optimization-review.md` section 3) has no answer in the repo, look it up (licence files, vendor pages) and quote the source, or make it an open question. Take Fusion behaviour from Autodesk's own words only. Before you call C1 done, check that every input in `block-c-inputs.md` has its row and every proposed change its before-and-after text. No reviewer round: C1 is docs only (decision 138).
 
 - Session: BC1 (Fable 5.1, decision 143). Source: the session BC1 prompt (the planner chat, 2026-11-03), `docs/research/phase-2-closeout/block-c-inputs.md`.
+
+### A1. The approved changes applied
+
+**ITEM A1:** the approved changes applied (decisions 187 to 198). Outcome: every one of the plan's 33 changes applied as `ap1-inputs.md` section 2 says (16 as written, 17 with the decision or correction named), and its section 3 correction. Additive only: new sections and rows; a line or cell that no longer applies kept and marked "Superseded 2026-11-04: see ..."; nothing deleted. Where an "after" text disagrees with a decision, the decision wins, with an S-entry (S12 on) naming it. One file per commit (ROADMAP.md, CLAUDE.md, the charter, the backlog, build-method.md), each quick-gated and pushed alone by its sha; the progress files ride with the next commit. The charter commit's message carries the line `Invariants: decision 196`. Then section 4's check on the final tree, its output whole in your report, every line PASS; then the item routine (the full gate; no reviewer round, decision 138) and `python tools/items.py pass A1`.
+
+- Session: AP1 (Opus 5.5 at xhigh by the prompt; decision 143). Source: the session AP1 prompt (the planner chat, 2026-11-04), `docs/research/phase-2-closeout/ap1-inputs.md` (sections 1 to 4), the plan's sections 6 and 8.
