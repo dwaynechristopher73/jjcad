@@ -241,6 +241,22 @@ def test_the_full_level_keeps_the_reach_record_and_no_other_level_does(repo, mon
     assert "tools.gate_reach" not in args and gate.REACH_VAR not in env
 
 
+def test_a_character_the_output_s_code_page_lacks_never_stops_a_level():
+    """N2's fifth planted fault: a failed ``approx`` prints a character the code page lacks, and a level writing to a file in the Windows code page died
+    there, with no summary, no result and no line in the log."""
+    import io
+
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    with pytest.raises(UnicodeEncodeError):
+        stream.write("a \u2248 b")
+        stream.flush()
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    gate.keep_printing(stream)
+    stream.write("a \u2248 b")
+    stream.flush()
+    assert stream.buffer.getvalue() == b"a ? b"
+
+
 def test_pytests_summary_is_read_with_or_without_its_borders_and_a_skip_fails_the_level():
     bordered = gate.outcome_of("tests/unit/test_a.py ..\n==================== 1543 passed in 414.02s (0:06:54) ====================\n", 0, 9.0)
     assert bordered.ok and bordered.counts == {"passed": 1543} and bordered.seconds == 414.02

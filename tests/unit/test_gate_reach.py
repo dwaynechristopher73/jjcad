@@ -104,18 +104,6 @@ def test_a_change_reaches_the_test_files_that_ran_it_and_a_file_the_record_never
     assert reach(path="jjcad/never_seen.py", module=True) is None
 
 
-def test_a_function_most_of_the_suite_runs_keeps_the_tests_named_after_its_module_and_the_cheapest_of_each_kind():
-    ui = [f"tests/ui/test_ui{n}.py" for n in range(9)]
-    headless = [f"tests/unit/test_unit{n}.py" for n in range(9)]
-    seconds = {name: 10.0 + n for n, name in enumerate(ui + headless)}
-    named = "tests/ui/sketch/test_thing_tool.py"
-    seconds[named] = 99.0
-    picked = gate_reach.sample("jjcad/core/thing.py", [*ui, *headless, named, gate_reach.SESSION], seconds)
-    assert picked == {named, *ui[: gate_reach.SAMPLE], *headless[: gate_reach.SAMPLE]}
-    few = ui[:3] + headless[:3]
-    assert gate_reach.sample("jjcad/core/thing.py", few, seconds) == set(few)
-
-
 def git(root: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
 

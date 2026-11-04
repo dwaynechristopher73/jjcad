@@ -10,12 +10,11 @@ reaches every UI test: about 7 minutes a code commit. This module measures inste
 - ``narrowed`` takes the import map's test files for a change and keeps those that ran what changed, read function by
   function from the two versions' syntax trees: a comment, a docstring or an import changes no function.
 
-What each kind of change reaches: a function, the test files that ran it; a new method or a class's own statement, whatever
-ran its class, as a new method can override an old one; a statement outside any function, or a function only the import
-of a module ran, whatever ran its file; a function no test ran in this process, or a new one, nothing of its own (its
-callers changed, or a new test calls it). A function most of the suite runs would keep most of the suite, so past
-``2 * SAMPLE`` files it keeps the test files named after its module and the ``SAMPLE`` cheapest of each kind, UI and
-headless: a fault in a function that widely used fails nearly everywhere, and these find it soonest.
+What each kind of change reaches: a function, every test file that ran it; a new method or a class's own statement,
+whatever ran its class, as a new method can override an old one; a statement outside any function, or a function only the
+import of a module ran, whatever ran its file; a function no test ran in this process, or a new one, nothing of its own
+(its callers changed, or a new test calls it). No test that ran the changed code is dropped: a sample of the widely run
+functions read 1.1 minutes a commit, but it let two of five planted regressions through.
 
 Kept whatever the record says: a test file newer than the record, and one that starts the app or a tool in a child process,
 out of the record's sight, whenever the import map reaches it. With no record, a stale one, or a file the record never saw,
@@ -41,7 +40,6 @@ ENV_VAR = "JJCAD_GATE_REACH"  # the file the plugin writes; unset, the plugin do
 RECORD = Path(".gate") / "reach.json"
 TOOL_ID = 3  # a sys.monitoring slot no debugger, coverage tool or profiler claims (those are 0, 1 and 2, the optimizer 5)
 SESSION = "<session>"  # what ran before the first test, or in a session-wide fixture: shared by every test
-SAMPLE = 5  # the cheapest test files of each kind kept for a function most of the suite runs
 MODULE = "<module>"
 CLASS_BODY = ".<class>"
 _CHILD_PROCESS = re.compile(r"\bsys\.executable\b|\bsubprocess\.(?:run|Popen|check_output|check_call)\b")
@@ -241,27 +239,13 @@ def read_at(repo: Path, base: str, rel: str) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
-def sample(path: str, files, seconds: dict) -> set[str]:
-    """``files`` as they are up to ``2 * SAMPLE``; past that, those named after the module of ``path`` and the cheapest of each kind."""
-    files = {f for f in files if f != SESSION}
-    if len(files) <= 2 * SAMPLE:
-        return files
-    stem = Path(path).stem
-    named = {f for f in files if stem in Path(f).stem}
-    cheapest = sorted(files, key=lambda f: (seconds.get(f, 0.0), f))
-    ui = [f for f in cheapest if f.startswith("tests/ui/")][:SAMPLE]
-    headless = [f for f in cheapest if not f.startswith("tests/ui/")][:SAMPLE]
-    return named | set(ui) | set(headless)
-
-
 def reach_of(path: str, change: Change, record: dict) -> set[str] | None:
     """The test files to run for what changed in ``path``; None when the record never saw the file, so the import map decides."""
-    functions, seconds = record["functions"], record.get("seconds", {})
-    in_file = {key: files for key, files in functions.items() if key.startswith(f"{path}::")}
+    in_file = {key: files for key, files in record["functions"].items() if key.startswith(f"{path}::")}
 
     def ran_the_file() -> set[str] | None:
-        everyone = {f for files in in_file.values() for f in files}
-        return sample(path, everyone, seconds) if everyone - {SESSION} else None
+        everyone = {f for files in in_file.values() for f in files} - {SESSION}
+        return everyone or None
 
     out: set[str] = set()
     if change.module:
@@ -277,10 +261,9 @@ def reach_of(path: str, change: Change, record: dict) -> set[str] | None:
                 return None
             out |= whole
         elif files:
-            out |= sample(path, files, seconds)
+            out |= set(files) - {SESSION}
     for name in change.classes:
-        hits = {f for key, files in in_file.items() if key.startswith(f"{path}::{name}.") for f in files}
-        out |= sample(path, hits, seconds)
+        out |= {f for key, files in in_file.items() if key.startswith(f"{path}::{name}.") for f in files} - {SESSION}
     return out
 
 

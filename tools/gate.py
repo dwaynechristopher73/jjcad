@@ -481,6 +481,14 @@ def status(repo: Path) -> int:
     return 0
 
 
+def keep_printing(stream=None) -> None:
+    """A character the stream's encoding lacks is replaced, never raised: a failed ``approx`` printed one and killed a level
+    writing to a file or a pipe in the Windows code page, with no summary and no line in the log (N2's fifth planted fault)."""
+    stream = sys.stdout if stream is None else stream
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gate.py", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="level", required=True)
@@ -492,6 +500,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status")
     args = parser.parse_args(argv)
     RUN_START[0], ASKED[0] = time.time(), args.level
+    keep_printing()
     try:
         if args.level == "quick":
             return quick(REPO, args.base)
