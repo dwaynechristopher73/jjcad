@@ -153,9 +153,10 @@ def test_the_hands_on_comparison_gives_t2_s_figures_on_the_same_images():
         assert mine["percent"] == round(theirs.percent, 3)
 
 
-def test_a_window_shot_leaves_out_what_shows_behind_the_window_and_nothing_else(tmp_path, monkeypatch):
+def test_a_window_shot_leaves_out_what_shows_behind_the_window_and_nothing_else():
     """N1's run: the window's top row and rounded corners show the desktop behind it, so a change of wallpaper failed 241
-    views the app had not changed. A window shot leaves those pixels out; one row down still counts."""
+    views the app had not changed. A window shot leaves those pixels out; one row down still counts. ``Run.shot`` passing these
+    masks is tested with the fake pyautogui, in tests/unit/test_handson_guard.py: this job has no pyautogui (run 555)."""
     size = (1350, 704)
     golden = Image.new("RGB", size, (30, 30, 30))
     behind = golden.copy()
@@ -169,17 +170,6 @@ def test_a_window_shot_leaves_out_what_shows_behind_the_window_and_nothing_else(
     for x in range(size[0]):
         inside.putpixel((x, 1), (200, 120, 40))
     assert views.compare(golden, inside, masks)["differing"] == size[0] - 2 * views.WINDOW_CORNER  # all of row 1 but the two corners
-
-    from handson import driver
-
-    run = driver.Run.__new__(driver.Run)
-    run.out_dir = tmp_path
-    run.app = type("App", (), {"screenshot": lambda self: (golden, (0, 0))})()
-    seen = {}
-    run.compare_view = lambda name, image, origin, extra_masks=(): seen.update(masks=list(extra_masks))
-    monkeypatch.setattr(driver, "REPO", tmp_path)
-    run.shot("a_view", settle=0)
-    assert seen["masks"] == masks
 
 
 def test_the_cluster_walk_is_skipped_once_the_percentage_fails(monkeypatch):
