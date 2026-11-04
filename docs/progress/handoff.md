@@ -1,27 +1,30 @@
-# Hand-off note: close-out session BC1 (Fable 5.1, Block C item C1, the Phase 2 close-out plan), 2026-11-03
+# Hand-off note: close-out session AP1 (the Phase 2 close-out's apply session: items C1 and A1, decisions 187 to 198, the merge), 2026-11-04
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-closeout` from `main` at `1cbc166`; decisions 1 to 186 and S1 to S11 (`docs/status/phase-2-closeout-decisions.md`) in force. Step 0: `89d08d8` (the five research inputs), `9b53c4e` (decisions 184 to 186 recorded, backlog rows P37 and P38, CLAUDE.md's Goldens rule, the charter's section 5, build-method section 4, the item-done routine's step 5, item C1 added).
-- C1 written and pushed, in progress: `9398417` holds the plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` with its 473 gap rows in `ARCHITECTURE-UPDATE-PLAN-rows.md`; run 543 green, 1630 passed in 341.38 s, ui skipped. Its full gate failed twice on the same seven timing tiers with the same figures (2120 passed each time, about 870 s against 585 s for the same code at `1cbc166`) with the PC at a 68 to 85 percent CPU load from fifteen idle Claude Code session processes of earlier sessions; no code changed on the branch. `9398417` carries the quick gate's record (13 passed in 20.73 s).
-- No merge into `main`: the plan's changes are approved one by one first, then applied by the next session.
+- Branch `phase-2-closeout` from `main` at `1cbc166`, fast-forwarded into `main` at this session's closing commit (decision 182; the merge's run in `.gate\session-ap1-report.md`); decisions 1 to 198 and S1 to S27 (`docs/status/phase-2-closeout-decisions.md`) in force.
+- Step 0 `8410012`: decisions 187 to 198 recorded verbatim from `ap1-inputs.md` (the plan's Q1, Q3 to Q8 and changes R1, R2, R3, R5, C2, H2, H3a, all as recommended); "Decisions 1 to 198 stand."; item A1 added. Run 545 green.
+- C1 passed: `python tools/gate.py full` 2127 passed in 592.69 s on a quiet PC (LoadPercentage 14, 5, 10; BC1's idle sessions gone); the plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` is final.
+- A1 passed: the plan's 33 changes in five commits, one file each (`d4f42c4` ROADMAP.md, `37a8b86` CLAUDE.md, `9a3726d` the charter with `Invariants: decision 196`, `13538d6` the backlog, `0c6ae0c` build-method.md), runs 546 to 550 green; `ap1-inputs.md` section 4's check every line PASS; the full gate 2127 passed in 582.53 s.
+- ROADMAP.md now holds the Build order (decision 194), Phase 2.5 Engine foundations (E1 to E16, from the plan's section 3), Phase 5.5, Phase 9 part 1 and part 2, the Packs table and the Not Fusion list; the backlog P39 to P44 (P44 the sketch chamfer: Fusion documents it) and the 22 re-placed cells; CLAUDE.md rules 11 and 12 and the licensing firewall (decision 196); the charter's section 3 item 5, section 4 rows and section 2 ranking.
+- Nothing deleted: every superseded line or cell kept and marked "Superseded 2026-11-04"; no code, no dependency change.
 
 ## Items left
 
-- C1, in progress: the next session runs `python tools/gate.py full` on `9398417`'s tree on a quiet PC (the idle sessions closed first) and records `python tools/items.py pass C1 --commit 9398417 --reviewer "no round: docs only (decision 138)" --explore "no pass: a plan, no UI change"`; the plan itself is finished. `tools/make_prompt.py` on `9398417`: "make_prompt: docs/status/phase-2-closeout-decisions.md holds no numbered decision".
+- None in the Phase 2 close-out: C1 and A1 passed. Next: the planner chat puts chunk 6b's build order (the plan's section 4, N1 to N30 in 6b-1 and 6b-2) to Dwayne and writes chunk 6b-1's SPEC and prompt; `tools/make_prompt.py` has no item to take until then.
 
 ## Open points for Dwayne
 
-- Before the next full gate: close the idle Claude Code sessions (seventeen open on 2026-11-03 at 21:30, fifteen of their processes each over half a core; the "JJ CAD nightly runs" session of 2026-11-02 shows a turn still running), or restart the desktop app; the same seven timing tiers fail while they spin.
-- The plan's section 8: Q1 the laser and knife lane (the thin lane in Phase 3's last chunk, the full lane as Phase 5.5); Q3 Phase 2.5's dependencies (the mcp SDK yes; jsonschema, defusedxml, the native and Rust toolchains no or later; PySide6 pinned); Q4 the large free piece's diagnosis bounded in own code; Q5 P37 and P38 as Confirm rows if Autodesk is silent; Q6 the OCCT 8 move at Phase 4's start; Q7 close P6, P15 and P21; Q8 the sketch rows P2, P7, P8, P13 to Phase 3 and P9 to P12, P16 to Phase 4.
-- The plan's section 6: 33 changes (R1 to R19, C1 to C6, H1 to H4, K1 to K4), each with its before and after, each approvable alone; H2 and H3 touch the charter's section 4, so the applying commit carries `Invariants: decision N`.
-- Carried to the research assistant: P25's corner rule, P28, P29, P31, P34, P37, P38, P40, U78, U79, KG23 (Insert DXF's preview before OK), the three stale cells of `fusion-vs-solidcraft-gaps.md` (lines 51, 61, 62), the per-phase re-score of the gap list.
+- PySide6 is still `>=6.7` in `pyproject.toml`; decision 188 pins it exactly at the installed version and `ap1-inputs.md` section 5 puts the pin in chunk 6b-1's method items (no `pyproject.toml` change in AP1).
+- `docs/research/fusion-vs-solidcraft-gaps.md` line 46 ("Sketch chamfers | not in Fusion") is stale: Autodesk documents the tool (S20; backlog row P44, placed by the planner chat); for the research assistant with the three stale cells BC1 listed.
+- The plan's H3b (the solver row's OndselSolver text) and R9's solver decision wait for Phase 6's planning; R17's update policy and raw-scripting defaults for Phase 14's.
+- The account's weekly Fable usage read 91 percent at this session's A1 gate (resets 2026-11-06 06:00 UTC): a Fable session before then may be cut short.
 
 ## Minors decided
 
-- The four critics' 18 minors: taken in the plan but two, answered (the rows in a companion file, S9; the report's path as the prompt names it). No reviewer round (decision 138).
+- None: no reviewer round (decision 138, docs only). The research subagent's one note taken: Match exists only in Fusion's Form environment, said so on the Not Fusion list (S20).
 
 ## Method changes
 

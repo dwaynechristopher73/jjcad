@@ -1321,12 +1321,31 @@
    "chunk": "phase-2-closeout",
    "title": "The approved changes applied (decisions 187 to 198): ROADMAP.md, CLAUDE.md, the charter, the backlog, build-method.md",
    "spec": "docs/specs/phase-2-closeout.md#a1",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "AP1"
    ],
    "started": "2026-11-04",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "d4f42c4",
+    "37a8b86",
+    "9a3726d",
+    "13538d6",
+    "0c6ae0c"
+   ],
+   "gate": {
+    "tree": "08020998b1b48997744c069c732ec78b90c69868",
+    "full": {
+     "count": 2127,
+     "seconds": 582.53,
+     "head": "0c6ae0c",
+     "date": "2026-11-04T04:42:14"
+    }
+   },
+   "reviewer": "no round: docs only (decision 138)",
+   "explore": "no pass: docs only, no UI change",
+   "passed": "2026-11-04"
   }
  ],
  "findings": [
