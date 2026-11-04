@@ -505,3 +505,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 09:53 gate screen: passed, 498 passed in 409.79 s, 7.4 min (run 20261104-095337289747-4296)
 - 2026-11-04 09:53 pass N1: f993aa5, 82f2ef8, fbec10c, 2094953, a2061eb; full 2131 passed in 589.68 s at a2061eb; reviewer: two rounds: round 1 FINDINGS, 1 blocker (the plain-text field's caret) and 3 majors (the wallpaper in a whole-screen shot, the View menu's cause, F1's cause), all fixed in a2061eb, S9; round 2 on the fix alone PASS, 7 notes answered in the report
 - 2026-11-04 09:54 start F1: started in session PL1
+- 2026-11-04 10:04 gate quick: failed, 1706 passed in 566.37 s, 14 failed, 1696 passed in 545.07s (0:09:05), 9.6 min (run 20261104-100437784308-3228)
+- 2026-11-04 10:15 gate quick: passed, 1724 passed in 569.11 s, 9.7 min (run 20261104-101508795558-29652)
+- 2026-11-04 10:40 gate full: passed, 2133 passed in 591.77 s, 10.4 min (run 20261104-104047752948-14156)
+- 2026-11-04 10:48 gate screen: passed, 499 passed in 413.0 s, 7.4 min (run 20261104-104812969185-2656)
+- 2026-11-04 10:48 pass F1: 5af938c, 2f22d55; full 2133 passed in 591.77 s at 5af938c; reviewer: one round: FINDINGS, 0 blocker, 1 major (the UI test judged widget state), fixed in 2f22d55, S10; notes taken or answered in S10
+- 2026-11-04 10:48 start N2: started in session PL1

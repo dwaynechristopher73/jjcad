@@ -1389,19 +1389,46 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A new dimension's expression reads 40.0",
    "spec": "docs/specs/phase-2-chunk-6b.md#f1",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL1"
    ],
    "started": "2026-11-04",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "5af938c",
+    "2f22d55"
+   ],
+   "gate": {
+    "tree": "3f1146806bc38c055513f4987aa463bd5a052279",
+    "full": {
+     "count": 2133,
+     "seconds": 591.77,
+     "head": "5af938c",
+     "date": "2026-11-04T10:40:47"
+    },
+    "screen": {
+     "count": 499,
+     "seconds": 413.0,
+     "head": "5af938c",
+     "date": "2026-11-04T10:48:12"
+    }
+   },
+   "reviewer": "one round: FINDINGS, 0 blocker, 1 major (the UI test judged widget state), fixed in 2f22d55, S10; notes taken or answered in S10",
+   "explore": "p2c4 by real input: its five step 15 views FAIL against the old goldens as intended, read by eye, promoted; p2c4 again, 106 views PASS",
+   "passed": "2026-11-04"
   },
   {
    "id": "N2",
    "chunk": "phase-2-chunk-6b",
    "title": "The quick gate made faster and still reliable; PySide6 pinned exactly",
    "spec": "docs/specs/phase-2-chunk-6b.md#n2",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL1"
+   ],
+   "started": "2026-11-04",
+   "blocked_by": null
   },
   {
    "id": "N3",

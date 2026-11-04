@@ -11,7 +11,7 @@ dependencies = [
     # Pinned exactly (decision 124): pyright's baseline (tools/static_baseline.json) holds OCP's own stub messages, and
     # the kernel's results and the golden images depend on it too; the move to OCCT 8 is one deliberate change (Block C).
     "cadquery-ocp==7.8.1.1.post1",
-    "PySide6>=6.7",
+    "PySide6==6.12.0",
     # Sketch constraint solver (FreeCAD's PlaneGCS); pinned, see docs/PHASE2-PLAN.md 2.2.
     "planegcs==0.9.6",
     # Clipper2 (2D offsets and booleans): decides which pieces of a self-crossing sketch offset survive;

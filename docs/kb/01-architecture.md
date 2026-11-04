@@ -350,7 +350,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 |---|---|---|
 | Python | >=3.12,<3.13 | `requires-python` |
 | cadquery-ocp | cadquery-ocp==7.8.1.1.post1 | `dependencies` |
-| PySide6 | PySide6>=6.7 | `dependencies` |
+| PySide6 | PySide6==6.12.0 | `dependencies` |
 | planegcs | planegcs==0.9.6 | `dependencies` |
 | pyclipr | pyclipr==0.1.8 | `dependencies` |
 | ezdxf | ezdxf==1.4.5 | `dependencies` |
