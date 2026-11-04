@@ -12,6 +12,7 @@ One page that every chat on JJ CAD follows: the planner chat and the research as
 - **As good as or better than Fusion 360 with all its extensions.**
 - **Fusion-first.** Proven Fusion behaviour wins over JJ CAD-only ideas; for a tool Fusion lacks, the proven leader's behaviour (AutoCAD, Inkscape, LightBurn, Zünd). Every Fusion behaviour that shapes a build is checked against Autodesk's own words, with the source shown; what no source settles is a Confirm row, built to the reading that needs the least new mechanism.
 - A departure from Fusion is allowed only for a JJ CAD addition Dwayne asked for, a feature placed in a later phase (the parity backlog), or behaviour research cannot settle. Never as a workaround for a bug or a library limit. Every departure is labelled.
+- Research inputs rank below Autodesk's own words for Fusion behaviour; SolidCraft ranks below Autodesk and above our own guess: it can shape a Confirm row's expectation but never settles Fusion behaviour (the Confirm-row rule above and invariant 8 stand). Each later phase's planning re-surveys SolidCraft at a named commit, re-reads Fusion's release notes for the area, and keeps NOTICE beside any borrowed snippet.
 
 ## 3. Build order (Dwayne, 2026-10-29; an order of building, not of importance)
 1. Phase 2 close (DXF/SVG, the test harness), then the Phase 2.5 engine foundations.
@@ -19,6 +20,7 @@ One page that every chat on JJ CAD follows: the planner chat and the research as
 3. Full 3D solid modelling, then 3D printing (decision 106). Its test parts come from four product families: buckles and hardware, holster gun forms, watch parts, leather in 3D (decision 107).
 4. Laser, knife and plotter output with machine connect, and CNC (CAM). The 3D printer, CO2 laser, CNC knife or plotter and CNC mill or router are expected within about three months (2026-10-29): the Phase 2.5 planning session states each phase's size and proposes a thin laser and knife output lane earlier if the machines would otherwise sit unused; Dwayne decides.
 Fusion parity is filled in along the way, phase by phase, from the parity backlog and the gap list; no backlog row is dropped without Dwayne's decision.
+5. (2026-11-04, the Phase 2 close-out plan; decisions 187, 194 and 198) The Phase 2 close is chunk 6b; Phase 2.5 gates Phase 3 with the command registry, stable handles, transactions, permission classes, headless parity and error objects; the output lane after Phase 5 is Phase 5.5, then CAM part 1 (2.5D), then Assemblies, Sheet Metal and Drawings (decision 194); Phase 3's last chunk carries the thin lane (Send to LightBurn, HPGL and DMPL) (decision 187); the MCP server is a bundled add-on in Phase 3 and the in-app assistant panel is Phase 4's (decision 198); the planner chat restates each phase's size at the Phase 2.5 close-out.
 
 ## 4. Scope decisions
 - **S1 (2026-10-25):** Blender's abilities (organic shapes, sculpting, photoreal renders, animation) through Blender as a companion with a live bridge; no Blender inside JJ CAD.
@@ -29,20 +31,21 @@ Fusion parity is filled in along the way, phase by phase, from the parity backlo
 | Layer | Choice |
 |---|---|
 | Language | Python 3.12 |
-| Geometry kernel | Open CASCADE (OCCT) through the `cadquery-ocp` (OCP) bindings |
+| Geometry kernel | Open CASCADE (OCCT) through the `cadquery-ocp` (OCP) bindings. OCCT 7.8 today (cadquery-ocp 7.8.1.1.post1, decision 124); the move to OCCT 8.0.1 (LGPL-2.1 with the Open CASCADE exception; cadquery-ocp 8.0.1.1.0 has a cp312 Windows wheel) at Phase 4's start, as its first item, behind one compat module (jjcad/kernel/ocp_compat.py, an import-linter contract), the golden geometry corpus run on 7.8 and 8.0.1 first, 7.9 skipped (decision 190). |
 | UI | PySide6 (Qt 6 Widgets), dark theme styled after Fusion 360 |
 | 3D viewport | OCCT AIS/V3d OpenGL viewer embedded in the Qt window |
 | Sketch constraint solver | PlaneGCS first choice; SolveSpace `libslvs` as fallback and for assembly joints |
 | 2D offsets and booleans | Clipper2 |
-| Nesting | Own no-fit-polygon + genetic algorithm nester (SVGnest method, MIT code only) |
-| CAM | Clipper2 for 2D, OpenCAMLib for 3D, Python post-processors |
+| Nesting | Own no-fit-polygon + genetic algorithm nester (SVGnest method, MIT code only). Superseded 2026-11-04 in part (decision 196): Dwayne decides at Phase 3's planning, on a measured test, between this and jagua-rs's bin-packing engine (MPL-2.0, allowed in-process; irregular containers with holes and quality zones) with an own optimizer through PyO3; sparrow and its wrapper spyrrow (MIT, CPython 3.12 Windows wheels) solve strip packing only, so they serve rectangular stock, not a hide, and are part of that decision. |
+| AI and MCP | The official MCP Python SDK (mcp, MIT; 2.3.0 speaks the 2026-07-28 revision over stdio and streamable HTTP; its Tasks extension is not implemented yet), pinned exactly (decision 188); vendor SDKs and a Windows Credential Manager binding decided by Dwayne at Phase 3's planning |
+| CAM | Clipper2 for 2D, OpenCAMLib for 3D, Python post-processors. OpenCAMLib (LGPL) publishes no CPython 3.12 wheel (PyPI stops at 3.11, 2023.1.11; its releases hold C++ zips only): a source build or another 3D engine, Dwayne's decision at Phase 9's planning. |
 | Mesh and 3D print | Manifold, lib3mf, PrusaSlicer/OrcaSlicer command line |
 | Stress analysis | Gmsh + CalculiX |
 | Project file | `.jjcad` = ZIP containing `manifest.json` (with `schema_version`), `history.json`, per-body BREP cache, thumbnail |
 | Tests | pytest, pytest-qt |
 | Installer and updates | Velopack (confirm at Phase 14) |
 
-  Target platform Windows 10/11 only; no effort on macOS or Linux. Licensing: personal use, so LGPL and GPL libraries are acceptable (PySide6 is LGPLv3, kept dynamically linked); for nesting only MIT-licensed SVGnest or legacy Deepnest code (deepnest-next is AGPL).
+  Target platform Windows 10/11 only; no effort on macOS or Linux. Licensing: personal use, so LGPL and GPL libraries are acceptable (PySide6 is LGPLv3, kept dynamically linked); for nesting only MIT-licensed SVGnest or legacy Deepnest code (deepnest-next is AGPL). Superseded 2026-11-04 for the licensing sentence: see the next sentence (decision 196). The licensing firewall (decision 196): the core and the public API are own code plus permissive or LGPL libraries; GPL and AGPL tools (slicers, libslvs, FEA solvers, OpenMVS, CAMotics, deepnest-next) run only as separate processes with a file or socket contract, never in-process; MPL-2.0 libraries are allowed in-process as is (jagua-rs).
 
 ## 5. How it is built (the rules no session skips)
 - Claude Code builds in a fresh Local session on `C:\Users\dwayn\Documents\jjcad` with Worktree off, one main session at a time; once the side-stream tooling exists (B11), at most one side stream works beside it in its own registered worktree, on paths it owns, never on the core, the file format or the UI shell (decisions 109, 111). Five build items or fewer per session, with a planned hand-off. Window tests run one at a time under the desktop lock.
