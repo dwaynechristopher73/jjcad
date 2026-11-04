@@ -202,6 +202,44 @@ def test_a_level_holds_the_run_lock_and_full_the_desktop_lock_while_the_suite_ru
     assert not (repo / ".gate" / "run.lock").exists(), "the run lock was left behind"
 
 
+def test_the_change_starts_at_the_branch_s_last_pushed_commit_so_a_commit_answers_for_itself(repo, tmp_path):
+    """N2: a commit is pushed by its sha, so a chunk branch has no upstream and the base was the merge base with origin/main:
+    every quick gate answered for all the chunk's changes. A pushed branch starts from its last push."""
+    git(repo, "config", "user.email", "t@example.com")
+    git(repo, "config", "user.name", "T")
+    git(repo, "branch", "-M", "work")
+    start = git(repo, "rev-parse", "HEAD").strip()
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    git(repo, "remote", "add", "origin", str(remote))
+    git(repo, "push", "-q", "origin", f"{start}:refs/heads/main")  # the chunk's start, on main
+    edit(repo, "jjcad/core/names.py", "def name():\n    return 'y'\n")
+    git(repo, "commit", "-q", "-am", "first")
+    first = git(repo, "rev-parse", "HEAD").strip()
+    assert gate.base_of(repo) == start  # never pushed: the merge base with origin/main, as before
+    git(repo, "push", "-q", "origin", f"{first}:refs/heads/work")
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 2\n")
+    git(repo, "commit", "-q", "-am", "second")
+    assert gate.base_of(repo) == first and gate.changed_files(repo, gate.base_of(repo)) == ["jjcad/core/shapes.py"]
+
+
+def test_the_full_level_keeps_the_reach_record_and_no_other_level_does(repo):
+    runner = FakeRunner()
+    seen = {}
+
+    def run(root, args, env=None):
+        seen[tuple(args)] = dict(env or {})
+        return runner(root, args, env)
+
+    assert gate.full(repo, runner=run, countdown=0, pointer=lambda: None, desktop=lambda _purpose: nullcontext()) == 0
+    args, env = next(iter(seen.items()))
+    assert "tools.gate_reach" in args and env[gate.REACH_VAR].endswith("reach.json")
+    seen.clear()
+    assert gate.screen(repo, runner=run, countdown=0, pointer=lambda: None, desktop=lambda _purpose: nullcontext()) == 0
+    args, env = next(iter(seen.items()))
+    assert "tools.gate_reach" not in args and gate.REACH_VAR not in env
+
+
 def test_pytests_summary_is_read_with_or_without_its_borders_and_a_skip_fails_the_level():
     bordered = gate.outcome_of("tests/unit/test_a.py ..\n==================== 1543 passed in 414.02s (0:06:54) ====================\n", 0, 9.0)
     assert bordered.ok and bordered.counts == {"passed": 1543} and bordered.seconds == 414.02

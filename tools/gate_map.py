@@ -175,9 +175,10 @@ def _asked_for(tree: ast.Module) -> set[str]:
     return names
 
 
-def reachable(repo: Path, changed: list[str]) -> list[str] | None:
-    """The test files (repo paths) the changed files can reach; None when a change reaches the whole suite."""
-    imports = ImportMap(repo)
+def reachable(repo: Path, changed: list[str], imports: ImportMap | None = None) -> list[str] | None:
+    """The test files (repo paths) the changed files can reach; None when a change reaches the whole suite. ``imports``:
+    a map already read, for a caller that asks about one file at a time."""
+    imports = imports or ImportMap(repo)
     tests = {name: imports.files[name] for name in imports.test_modules()}
     texts: dict[str, str] = {}
     selected: set[str] = set()

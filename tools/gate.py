@@ -1,6 +1,7 @@
 """The local gate: three test levels and the pass records the push gate reads (chunk 6 item B1).
 
-    python tools/gate.py quick [--base REV]  the tests the change reaches (tools/gate_map.py), the smoke set
+    python tools/gate.py quick [--base REV]  the tests the change reaches (tools/gate_map.py, cut by what each test
+                                             file really ran at the last full run, tools/gate_reach.py), the smoke set
                                              (tools/gate_smoke.txt) and every changed test file, a changed UI
                                              test again at JJCAD_TEST_SCREEN=1024x728, then kb_gen --check and
                                              the static checks (tools/static_checks.py check, B9); a docs-only
@@ -48,6 +49,8 @@ COUNTDOWN = 30
 SMOKE_FILE = Path("tools") / "gate_smoke.txt"
 TRACE_PLUGIN = Path("tools") / "spikes" / "canvas_grab"
 RANDOM_ORDER = "tests/unit/sketch/test_modify_random_order.py"
+REACH_VAR = "JJCAD_GATE_REACH"  # tools/gate_reach.py's ENV_VAR
+REACH_RECORD = Path(".gate") / "reach.json"
 RUN_LOCK = Path(".gate") / "run.lock"
 RUNS_LOG = Path(".gate") / "runs.jsonl"
 RUN_START = [time.time()]  # when this gate run began (main() sets it), for its minutes
@@ -103,7 +106,16 @@ def tree_id(repo: Path) -> str:
 
 
 def base_of(repo: Path) -> str:
-    """Where the change starts: HEAD's merge base with its upstream, else with origin/main, else HEAD."""
+    """Where the change starts: the branch's last pushed commit, which its own gate passed (a commit is pushed by its sha, so
+    a chunk branch has no upstream, and the merge base with origin/main made every commit answer for the whole chunk); else
+    HEAD's merge base with its upstream, else with origin/main, else HEAD."""
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    try:
+        pushed = git(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}")
+        git(repo, "merge-base", "--is-ancestor", pushed, "HEAD")
+        return pushed
+    except GateError:
+        pass
     for upstream in ("@{u}", "origin/main"):
         try:
             return git(repo, "merge-base", "HEAD", upstream)
@@ -348,10 +360,16 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
     if is_docs_only(changed):
         with run_lock(repo, "quick"):
             return docs_quick(repo, base, changed, runner)
+    cut_notes: list[str] = []
     if select is None:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from gate_map import reachable as select
-    reached = select(repo, changed)
+        from gate_map import ImportMap, reachable
+        from gate_reach import narrowed
+
+        imports = ImportMap(repo)
+        reached, cut_notes = narrowed(repo, base, changed, lambda r, c: reachable(r, c, imports))
+    else:
+        reached = select(repo, changed)
     if reached is None:
         if not static_check(repo, base):  # the full level does not run them, so they run here first (B9)
             print("quick: FAILED (the static checks): the full level was not started; no record written.")
@@ -360,7 +378,7 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
         print("quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, and its record stands for quick")
         return full(repo, runner=runner, desktop=desktop)
     with run_lock(repo, "quick"):
-        return code_quick(repo, base, changed, reached, runner)
+        return code_quick(repo, base, changed, reached, runner, cut_notes)
 
 
 def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner) -> int:
@@ -371,10 +389,10 @@ def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner) -> int
     return finish(repo, "quick", tree, base, [outcome], ok and outcome.ok, notes)
 
 
-def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], runner: Runner) -> int:
+def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], runner: Runner, cut_notes: list[str] | None = None) -> int:
     tree = tree_id(repo)
     outcomes: list[Outcome] = []
-    notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}"]
+    notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}", *(cut_notes or [])]
     changed_tests = [p for p in changed if re.match(r"tests/.*test_[^/]*\.py$", p) and (repo / p).is_file()]
     smoke = smoke_tests(repo)
     files = sorted(set(reached) | set(changed_tests))
@@ -432,7 +450,11 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
         env, log = traced_env(repo, extra_env)
         hands_off(countdown)
         before = pointer()
-        outcome = runner(repo, [*args, "-p", "trace_diag", REPORT], env)
+        plugins = ["-p", "trace_diag"]
+        if level == "full":  # the whole suite: what each test file ran, for the next quick's cut (tools/gate_reach.py)
+            plugins += ["-p", "tools.gate_reach"]
+            env[REACH_VAR] = str(repo / REACH_RECORD)
+        outcome = runner(repo, [*args, *plugins, REPORT], env)
         after = pointer()
         notes = [f"{level}: {outcome.summary}", *golden_note(level, [outcome]), *new_view_note(level, [outcome]),
                  f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
