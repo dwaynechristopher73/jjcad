@@ -38,7 +38,7 @@ Written by the CAD/CAM BUILD Project planner chat (the review chat, merged with 
 | Report verifier, prompt linter | `tools/verify_report.py`, `tools/lint_prompt.py` | Check every sha, run, count, placeholder and guard by script | Judge product behaviour |
 | Planner chat | The CAD/CAM BUILD Project chat | SPECs and prompts a chunk ahead, the decision queue with Dwayne, the drift check, Fusion-source checks | Per-prompt manual checks the scripts do |
 | Research assistant | A Project chat | Fusion behaviour references one phase ahead | Prompts, the repo |
-| Dwayne | Owner | Product judgment, the decision queue in three daily windows, hands-on checks, approvals | Process checks the scripts do |
+| Dwayne | Owner | Product judgment, the decision queue in three daily windows, hands-on checks, approvals. Superseded 2026-11-04: Dwayne does no hand check and approves no golden batch; the chunk's close-out session runs and reads its scripted checklist and merges (decisions 181 to 183, 186) | Process checks the scripts do |
 
 ## 4. Gates by stage
 
@@ -48,7 +48,7 @@ Written by the CAD/CAM BUILD Project planner chat (the review chat, merged with 
 | Per commit | `tools/gate.py quick` (B1): the reachable tests, the smoke set, a changed UI test at 1024x728, `kb_gen --check`; the commit hook's placeholder check (B6) | 1 to 3 min | regressions near the change |
 | Per item | `gate.py full`; the reviewer subagent against the SPEC; `gate.py screen` for UI changes; for a UI item, its hands-on script steps (the chunk's `tools/handson/p2cN.py`, written as the item is built), run by real input at its end with `--steps` inside the desktop lock, every view read (decision 47), the verdict in `items.py pass --explore` (decision 186, 2026-11-03, in place of the capped explore pass of T4's kit) | 15 to 20 min | spec gaps, UI defects, state bugs |
 | Per session | `tools/verify_report.py` on the hand-off report; the next prompt through `tools/lint_prompt.py`; runs green | background | false reports, slips |
-| Per chunk | the chunk's hands-on script (T3) and every earlier chunk's once goldens exist; nightly property, random-order and mutation runs (B10); the planner's drift check; Dwayne's hands-on | nightly plus his check | product judgment, weak tests |
+| Per chunk | the chunk's hands-on script (T3) and every earlier chunk's once goldens exist; nightly property, random-order and mutation runs (B10); the planner's drift check; Dwayne's hands-on. Superseded 2026-11-04: Dwayne does no hand check and approves no golden batch; the chunk's close-out session runs and reads its scripted checklist and merges (decisions 181 to 183, 186) | nightly plus his check | product judgment, weak tests |
 | Per phase | every chunk's script, the 150-screenshot explore pass, a Fable 5.1 review of the next phase's plan, the parity audit | half a day | design drift |
 
 ## 5. The method items (specs for the build sessions; numbering continues the plan's B1 to B3, B4 sitting inside T5)
