@@ -526,3 +526,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 11:46 gate quick: failed, 548 passed in 229.9 s, 7 failed, 548 passed in 229.90s (0:03:49), 3.9 min (run 20261104-114648334614-13804)
 - 2026-11-04 11:49 gate quick: failed, 481 passed in 135.79 s, 4 failed, 481 passed in 135.79s (0:02:15), 2.4 min (run 20261104-114911234997-16352)
 - 2026-11-04 11:49 method M1 (session PL1, f5e41a1): Before: gate.py quick took the tests the import map reaches, and its base was the merge base with origin/main, so with commits pushed by sha every commit answer
+- 2026-11-04 11:50 gate quick: passed, 13 passed in 8.68 s, 0.2 min (run 20261104-115014945588-4516)
+- 2026-11-04 12:01 gate full: passed, 2145 passed in 603.05 s, 10.6 min (run 20261104-120106233322-15176)
+- 2026-11-04 12:10 gate quick: passed, 183 passed in 94.62 s, 1.7 min (run 20261104-121054652849-6244)
+- 2026-11-04 12:21 gate full: passed, 2148 passed in 610.2 s, 10.7 min (run 20261104-122159210786-6132)
+- 2026-11-04 12:27 gate quick: failed, 348 passed in 330.2 s, 3 failed, 348 passed in 330.20s (0:05:30), 5.6 min (run 20261104-122751055020-15400)
+- 2026-11-04 12:30 gate quick: failed, 361 passed in 176.29 s, 1 failed, 361 passed in 176.29s (0:02:56), 3.1 min (run 20261104-123054554533-8900)
+- 2026-11-04 12:39 gate quick: failed, 1644 passed in 536.54 s, 2 failed, 1644 passed in 536.54s (0:08:56), 9.1 min (run 20261104-123958666759-23308)
+- 2026-11-04 12:44 gate quick: failed, 567 passed in 244.95 s, 7 failed, 567 passed in 244.95s (0:04:04), 4.2 min (run 20261104-124410811189-12928)
+- 2026-11-04 12:46 gate quick: failed, 500 passed in 149.55 s, 4 failed, 500 passed in 149.55s (0:02:29), 2.6 min (run 20261104-124647593736-3732)
+- 2026-11-04 12:49 gate quick: passed, 52 passed in 34.5 s, 0.7 min (run 20261104-124929556807-24156)
+- 2026-11-04 13:00 gate full: passed, 2150 passed in 607.49 s, 10.7 min (run 20261104-130022037157-12668)
+- 2026-11-04 13:00 pass N2: 34db3c0, 2da7123, 2aa32b9, f5e41a1, 406f92a, 53c62b8, 5103f49; full 2150 passed in 607.49 s at 5103f49; reviewer: two rounds: round 1 FINDINGS, 1 blocker (the cut failed open) and 7 majors, all fixed in 53c62b8; round 2 on the fix FINDINGS, 0 blocker and 3 majors, all fixed in 5103f49; S13; notes answered there

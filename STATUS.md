@@ -136,6 +136,29 @@ Close-out session AP1 (the Phase 2 close-out's apply session, Block C) ran on `p
 | A1: build-method.md, section 3's correction; S27; A1 passed on this tree | `0c6ae0c` | quick: 13 passed in 8.4 s; full: 2127 passed in 582.53 s (LoadPercentage 2, 4, 4 before it) | 550 (41808015436), attempt 1, green, 1630 passed in 283.45 s, ui skipped |
 | Hand-off | `38729a1` | full on its tree: 2127 passed in 583.09 s | 551 (41810931170) on `phase-2-closeout`, attempt 1, green, 2109 passed (headless 1630 in 345.79 s, ui 479 in 1190.77 s); 552 (41813452186) on `main`, attempt 1, green, 2109 passed (headless 1630 in 344.66 s, ui 479 in 1190.66 s), both read by session PL1 with `python tools/run_count.py` |
 
+## Build session PL1 hand-off (2026-11-04)
+
+Build session PL1 (Opus 5.5 at xhigh), the first of chunk 6b, on `phase-2-chunk-6b` from `main` at `38729a1`. Step 0 recorded decisions 199 and 200, the SPEC and N1 to N30. N1 passed: every chunk's script run whole twice by real input, 560 screenshots read, the second run 553 views PASS, 0 FAIL, 0 NEW-VIEW; 296 goldens promoted, each with its cause in the report; the text caret hidden and what shows behind the app left out of every comparison (S4 to S6, S9). F1, the one app fault N1's reading found, passed: a new dimension's expression reads 40, not 40.0 (S7, S10). N2 passed: PySide6 pinned exactly; quick's base is the last push and its list is cut by what each test file really ran, failing closed; 7.6 minutes a code commit by the import map, 6.1 by the cut, a docs commit 0.2, a tools commit 0.5 to 1.8; five planted regressions all caught (S11 to S13, M1). N3, N7 and N8 are not taken: F1 took a place, and the context passed 70 percent at N2's end.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 199, 200, the SPEC, N1 to N30, S1 to S3 | `3662649` | quick: 13 passed in 8.31 s | 553 (41822042018), attempt 1, green, 1630 passed in 371.0 s, ui skipped |
+| N1: no text caret in a hands-on view | `f993aa5` | quick: 525 passed in 425.71 s | 554 (41823656152), attempt 1, green, 1630 passed in 340.52 s, ui skipped |
+| N1: a window shot leaves out what shows behind the window | `82f2ef8` | quick: 591 passed in 441.46 s | 555 (41831837447), attempt 1, red, headless 1 failed, 1630 passed in 374.55 s, ui skipped |
+| The fix of run 555: the test no longer imports the driver | `fbec10c` | quick: 591 passed in 441.1 s | 556 (41834952568), attempt 1, green, 2111 passed (ui 480 in 1227.95 s, headless 1631 in 363.97 s) |
+| N1: 296 hands-on goldens promoted, F1 added, S4 to S8 | `2094953` | quick: 591 passed in 441.75 s | 557 (41836156539), attempt 1, green, 1631 passed in 290.84 s, ui skipped |
+| N1 review: the plain-text caret, the desktop out of every shot | `a2061eb` | quick: 593 passed in 449.01 s; full: 2131 passed in 589.68 s; screen: 498 passed in 409.79 s | 558 (41848012485), attempt 1, green, 1633 passed in 389.45 s, ui skipped |
+| F1: the shortest number as an expression | `5af938c` | quick: 1724 passed in 569.11 s | 559 (41855857056), attempt 1, green, 1634 passed in 266.32 s, ui skipped |
+| F1 review: the cell judged on pixels, five goldens promoted | `2f22d55` | full: 2133 passed in 591.77 s; screen: 499 passed in 413.0 s | 560 (41861598351), attempt 1, green, 1634 passed in 370.75 s, ui skipped |
+| N2: PySide6 pinned exactly at 6.12.0 | `34db3c0` | full: 2133 passed in 590.57 s | 561 (41863197488), attempt 1, green, 1634 passed in 289.0 s, ui skipped |
+| N2: the cut and the base | `2da7123` | quick: 179 passed in 95.48 s; full: 1 failed, 2143 passed in 606.28 s, S13's own test's environment | 562 (41863662988), attempt 1, green, 1645 passed in 419.58 s, ui skipped |
+| N2: a sampled cut, later dropped | `2aa32b9` | quick: 47 passed in 30.02 s | 563 (41865826968), attempt 1, green, 1646 passed in 361.45 s, ui skipped |
+| N2: the sample dropped, the gate survives any character | `f5e41a1` | quick: 180 passed in 91.42 s | 564 (41867760392), attempt 1, green, 1646 passed in 366.87 s, ui skipped |
+| N2: S11, S12, M1, the KB note | `406f92a` | quick: 13 passed in 8.68 s; full: 2145 passed in 603.05 s | 565 (41871545975), attempt 1, green, 1646 passed in 283.32 s, ui skipped |
+| N2 review: the cut fails closed | `53c62b8` | quick: 183 passed in 94.62 s; full: 2148 passed in 610.2 s | 566 (41875095420), attempt 1, green, 1649 passed in 390.6 s, ui skipped |
+| N2 review round 2: a gone file, a class's __init__, the change since the record | `5103f49` | quick: 52 passed in 34.5 s; full: 2150 passed in 607.49 s | 567 (41881104875), attempt 1, green, 1651 passed in 391.7 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+
 ## Next step
 
-The Phase 2 close-out plan is applied: `phase-2-closeout` fast-forwarded into `main` by session AP1 (decision 182; the merge's run in `.gate\session-ap1-report.md`, read by the planner chat). Next, the planner chat puts chunk 6b's build order, the plan's section 4 (`docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md`), to Dwayne and writes chunk 6b-1's SPEC and prompt; chunk 6b-1's method items take the PySide6 pin (decision 188; `ap1-inputs.md` section 5). Phase 2.5 is planned from ROADMAP.md's new Phase 2.5 section once chunk 6b is merged. The open points for Dwayne are in `docs/progress/handoff.md`.
+Session PL2 takes the prompt at `docs/research/next-session-prompt.md`: N3, N7 and N8 left by PL1, then decision 199's session 2 items as they fit. The open points are in `docs/progress/handoff.md`.

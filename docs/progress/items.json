@@ -1423,12 +1423,33 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The quick gate made faster and still reliable; PySide6 pinned exactly",
    "spec": "docs/specs/phase-2-chunk-6b.md#n2",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL1"
    ],
    "started": "2026-11-04",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "34db3c0",
+    "2da7123",
+    "2aa32b9",
+    "f5e41a1",
+    "406f92a",
+    "53c62b8",
+    "5103f49"
+   ],
+   "gate": {
+    "tree": "5dbdf53f9e7ab65c1650ea4b900136f13dddfde1",
+    "full": {
+     "count": 2150,
+     "seconds": 607.49,
+     "head": "5103f49",
+     "date": "2026-11-04T13:00:22"
+    }
+   },
+   "reviewer": "two rounds: round 1 FINDINGS, 1 blocker (the cut failed open) and 7 majors, all fixed in 53c62b8; round 2 on the fix FINDINGS, 0 blocker and 3 majors, all fixed in 5103f49; S13; notes answered there",
+   "explore": "no UI change: five planted regressions through the real gate.py quick, all caught, 2.6 to 9.1 minutes",
+   "passed": "2026-11-04"
   },
   {
    "id": "N3",

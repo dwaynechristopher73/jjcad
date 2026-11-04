@@ -1,31 +1,31 @@
-# Hand-off note: close-out session AP1 (the Phase 2 close-out's apply session: items C1 and A1, decisions 187 to 198, the merge), 2026-11-04
+# Hand-off note: build session PL1 (chunk 6b's first session: N1, F1, N2), 2026-11-04
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-closeout` from `main` at `1cbc166`, fast-forwarded into `main` at this session's closing commit (decision 182; the merge's run in `.gate\session-ap1-report.md`); decisions 1 to 198 and S1 to S27 (`docs/status/phase-2-closeout-decisions.md`) in force.
-- Step 0 `8410012`: decisions 187 to 198 recorded verbatim from `ap1-inputs.md` (the plan's Q1, Q3 to Q8 and changes R1, R2, R3, R5, C2, H2, H3a, all as recommended); "Decisions 1 to 198 stand."; item A1 added. Run 545 green.
-- C1 passed: `python tools/gate.py full` 2127 passed in 592.69 s on a quiet PC (LoadPercentage 14, 5, 10; BC1's idle sessions gone); the plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` is final.
-- A1 passed: the plan's 33 changes in five commits, one file each (`d4f42c4` ROADMAP.md, `37a8b86` CLAUDE.md, `9a3726d` the charter with `Invariants: decision 196`, `13538d6` the backlog, `0c6ae0c` build-method.md), runs 546 to 550 green; `ap1-inputs.md` section 4's check every line PASS; the full gate 2127 passed in 582.53 s.
-- ROADMAP.md now holds the Build order (decision 194), Phase 2.5 Engine foundations (E1 to E16, from the plan's section 3), Phase 5.5, Phase 9 part 1 and part 2, the Packs table and the Not Fusion list; the backlog P39 to P44 (P44 the sketch chamfer: Fusion documents it) and the 22 re-placed cells; CLAUDE.md rules 11 and 12 and the licensing firewall (decision 196); the charter's section 3 item 5, section 4 rows and section 2 ranking.
-- Nothing deleted: every superseded line or cell kept and marked "Superseded 2026-11-04"; no code, no dependency change.
+- Branch `phase-2-chunk-6b` from `main` at `38729a1`; decisions 1 to 200, S1 to S13 and M1 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
+- N1 passed: `python tools/handson_check.py --all` twice by real input, 560 screenshots read, none a FAIL; the second run 553 views PASS, 0 FAIL, 0 NEW-VIEW; 296 goldens promoted, the causes in S6.
+- F1 passed: an app fault N1's reading found, a new dimension's expression read `40.0`.
+- N2 passed: PySide6 `==6.12.0`; `tools/gate_reach.py`; quick's base is the last push. A green `gate.py full` writes the record `.gate/reach.json`.
+- Hand-off gate: `python tools/gate.py full`, in the report. Run 555 red, fixed by `fbec10c`.
 
 ## Items left
 
-- None in the Phase 2 close-out: C1 and A1 passed. Next: the planner chat puts chunk 6b's build order (the plan's section 4, N1 to N30 in 6b-1 and 6b-2) to Dwayne and writes chunk 6b-1's SPEC and prompt; `tools/make_prompt.py` has no item to take until then.
+- N3, N7 and N8, the rest of PL1's list, first; then decision 199's session 2 (N4, N5, N6, N9, N10), `tools/make_prompt.py` taking them in file order. F1 took PL1's fifth place (S7).
 
 ## Open points for Dwayne
 
-- PySide6 is still `>=6.7` in `pyproject.toml`; decision 188 pins it exactly at the installed version and `ap1-inputs.md` section 5 puts the pin in chunk 6b-1's method items (no `pyproject.toml` change in AP1).
-- `docs/research/fusion-vs-solidcraft-gaps.md` line 46 ("Sketch chamfers | not in Fusion") is stale: Autodesk documents the tool (S20; backlog row P44, placed by the planner chat); for the research assistant with the three stale cells BC1 listed.
-- The plan's H3b (the solver row's OndselSolver text) and R9's solver decision wait for Phase 6's planning; R17's update policy and raw-scripting defaults for Phase 14's.
-- The account's weekly Fable usage read 91 percent at this session's A1 gate (resets 2026-11-06 06:00 UTC): a Fable session before then may be cut short.
+- N7's one unsettled Fusion behaviour: no Autodesk source says how a bare number reads in a user parameter whose unit differs from the document's (searched 2026-11-04; the help's "Create or edit parameters" and "Understanding Units in Fusion" do not). By the charter's rule it is a Confirm row built to the least mechanism: the parameter's own unit, which also settles S150 for N8. For the research assistant if a source exists.
+- N8's Autodesk words, found for the S-entry (`help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/BasicConcepts_UM.htm` and `Units_UM.htm`; the `Parameter_value.htm` page answers 404): "Real values are always interpreted as Fusion's database units; lengths are always centimeters and angles are always radians."; "The real value is assumed to be in database units for whatever unit type is associated with the parameter."; "This will override the existing expression and Fusion will create the equivalent expression to display in the dialog."
+- N3's two causes, found by reading: BC1's three false FAILs are the word "red" in the verifier's own row, "a hand-off or a red run's fix", read back as a claim; AP1's is a 12-digit tree id after the word `record`. This report leaves the table out and writes no such id for that reason.
+- A later method item: reading a module constant name by name would take the cut from 6.1 to about 3.9 minutes a code commit (S11). Not a stop-list point.
+- `p2c5.step_13_distance_d`: with `d` in Offset position the preview stays at the cursor's distance, a large circle; it matches its golden (S8). Worth a look with the status-bar family at N5.
 
 ## Minors decided
 
-- None: no reviewer round (decision 138, docs only). The research subagent's one note taken: Match exists only in Fusion's Form environment, said so on the Not Fusion list (S20).
+- N1 round 2's seven notes, F1's notes and N2's notes: taken or answered in S9, S10 and S13, one line each in the report.
 
 ## Method changes
 
-- None this session.
+- M1: quick's base is the branch's last push and its list is cut by the record of what each test file ran; `gate.py keep_printing` (S12).
