@@ -49,7 +49,7 @@ from PySide6.QtWidgets import (
 
 from jjcad.api import DeleteParameter, RenameParameter, Session, SetModelParameterExpression, SetParameterExpression
 from jjcad.api.ui import Region
-from jjcad.core.expressions import LENGTH, PLAIN, TEXT, UNITS, ExpressionError, format_number, unit_kind
+from jjcad.core.expressions import LENGTH, PLAIN, TEXT, UNITS, ExpressionError, format_number, parse, unit_kind
 from jjcad.core.parameters import OWN_UNITS, typed_text
 from jjcad.ui import theme
 
@@ -465,6 +465,17 @@ class ParametersPanel(Region):
             return text
         return typed_text(text, [name for name, record in self.session.document.parameters.items() if record.get("unit") == TEXT])
 
+    def _for_unit(self, record: dict, unit: str) -> str:
+        """A row's expression as its Unit changes: quoted for Text; out of Text its text when that reads, so a number turned
+        to Text comes back, and otherwise as it is, which the change refuses."""
+        if unit == TEXT or record.get("unit") != TEXT:
+            return self._typed(str(record["expr"]), unit)
+        try:
+            parse(str(record["value"]))
+        except ExpressionError:
+            return str(record["expr"])
+        return str(record["value"])
+
     def _apply_edit(self, kind: str, name: str, column: int, text: str) -> bool:
         """One edit as a document command; False (with the message shown) when refused."""
         document = self.session.document
@@ -481,7 +492,7 @@ class ParametersPanel(Region):
                     if unit is None:
                         raise ExpressionError(f"{text!r} is not in the Unit list")
                     if unit != record.get("unit", LENGTH):
-                        self.session.push(SetParameterExpression(document, name, self._typed(record["expr"], unit), unit=unit))
+                        self.session.push(SetParameterExpression(document, name, self._for_unit(record, unit), unit=unit))
                 elif column == EXPR:
                     typed = self._typed(text, record.get("unit", LENGTH))
                     if typed != record.get("expr", ""):

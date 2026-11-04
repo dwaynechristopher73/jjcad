@@ -161,3 +161,33 @@ def test_a_dimension_reads_a_user_parameter_by_what_it_measures():
     model = ModelParameter("d1", "a / 2", 1.0, "mm")
     values, errors = evaluate_parameters(doc.parameters, [model], Unit.MM)
     assert not errors and values["d1"] == pytest.approx(25.4)
+
+
+def test_change_active_units_leaves_text_joined_to_other_text_and_undo_puts_everything_back():
+    """N7's review, blocker 1: a Text expression that starts with another Text parameter's name reached ``math.isnan`` as a
+    string, and the rows already pinned stayed rewritten with no undo step."""
+    doc = document(Unit.INCH)
+    put(doc, "w", "25")
+    put(doc, "t", "'x'", unit="text")
+    put(doc, "line", "t + ' z'", unit="text")
+    put(doc, "same", "t", unit="text")
+    command = SetDocumentUnit(doc, Unit.MM)
+    command.do()
+    assert (doc.parameters["line"]["expr"], doc.parameters["line"]["value"]) == ("t + ' z'", "x z")
+    assert (doc.parameters["same"]["expr"], doc.parameters["same"]["value"]) == ("t", "x")
+    assert doc.parameters["w"]["expr"] == "25 in"
+    command.undo()
+    assert doc.parameters["w"]["expr"] == "25" and doc.display_unit is Unit.INCH
+
+
+def test_a_parameter_a_feature_reads_cannot_turn_to_text_and_nothing_changes(registry):
+    """N7's review, blocker 2: a Box reads L by name, which no parameter check sees, so the regeneration failed after the
+    record was written: L stayed Text, the body gone, no undo step, no message."""
+    doc = Document()
+    doc.parameters.update({"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}, "W": 20.0, "H": 10.0})
+    doc.add_feature(registry.feature_type("Box")("Box1", {"length": "L", "width": "W", "height": "H"}))
+    doc.regenerate()
+    before, bodies = dict(doc.parameters["L"]), set(doc.bodies)
+    with pytest.raises(ExpressionError, match="L is a Text parameter and cannot be used in a number"):
+        SetParameterExpression(doc, "L", "'x'", unit="text").do()
+    assert doc.parameters["L"] == before and set(doc.bodies) == bodies and bodies

@@ -188,7 +188,7 @@ STEPS = [
     ),
     (
         20,
-        "Checklist step 15 (X17). S, units, Enter; Inch; Esc; again with a click on the canvas; again inside a sketch; Export DXF on the app bar, a click inside its dialog, Esc; Export SVG, Esc: each dialog closes on the first Esc and nothing changes (Units: mm, no file asked for). With no sketch open: Insert SVG, insert_flag.svg, XY; Ctrl+Z: the dialog closes and the sketch is gone; Ctrl+Y: nothing comes back. Change Parameters, Add, w, Tab, 25, Enter: Unit mm, Value 25 mm; Change Active Units to Inch: still 25 mm; a new parameter typed 25 in the inch design reads 635 mm (P36, decision 179).",
+        "Checklist step 15 (X17). S, units, Enter; Inch; Esc; again with a click on the canvas; again inside a sketch; Export DXF on the app bar, a click inside its dialog, Esc; Export SVG, Esc: each dialog closes on the first Esc and nothing changes (Units: mm, no file asked for). With no sketch open: Insert SVG, insert_flag.svg, XY; Ctrl+Z: the dialog closes and the sketch is gone; Ctrl+Y: nothing comes back. Change Parameters, Add, w, Tab, 25, Enter: Unit mm, Value 25 mm; Change Active Units to Inch: still 25 mm; a new parameter v typed 25 reads Unit in, Value 25 in (N7, decision 179).",
     ),
 ]
 STEP_TEXT = dict(STEPS)

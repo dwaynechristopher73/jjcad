@@ -37,11 +37,11 @@ def add_row(qtbot, window, name: str, expression: str) -> None:
     QApplication.instance().processEvents()
 
 
-def open_unit_list(qtbot, window, name: str) -> QComboBox:
+def open_unit_list(qtbot, window, name: str, kind: str = "user") -> QComboBox:
     """A press and a double-click on the row's Unit cell open its drop-down."""
     p = panel(window)
-    p.tree.scrollToItem(p.row("user", name))
-    rect = p.cell_rect("user", name, UNIT)
+    p.tree.scrollToItem(p.row(kind, name))
+    rect = p.cell_rect(kind, name, UNIT)
     qtbot.mouseClick(p.tree.viewport(), LEFT, NONE, rect.center())
     qtbot.mouseDClick(p.tree.viewport(), LEFT, NONE, rect.center())
     QApplication.instance().processEvents()
@@ -51,9 +51,9 @@ def open_unit_list(qtbot, window, name: str) -> QComboBox:
     return box
 
 
-def choose_unit(qtbot, window, name: str, label: str) -> None:
+def choose_unit(qtbot, window, name: str, label: str, kind: str = "user") -> None:
     """The list's own line clicked: the row takes the unit at once, as a drop-down does."""
-    box = open_unit_list(qtbot, window, name)
+    box = open_unit_list(qtbot, window, name, kind)
     view = box.view()
     rect = view.visualRect(box.model().index(box.findText(label), 0))
     qtbot.mouseClick(view.viewport(), LEFT, NONE, rect.center())
@@ -119,12 +119,33 @@ def test_a_text_row_keeps_what_was_typed_as_quoted_text_and_a_number_cannot_take
     draws(window, "t", UNIT, "Text", qtbot)
     assert cell_text(window, "user", "t", EXPR) == "'3'"
     draws(window, "t", VALUE, "3", qtbot)
+    choose_unit(qtbot, window, "t", "mm")  # text that reads as a number comes back as one
+    assert cell_text(window, "user", "t", EXPR) == "3"
+    draws(window, "t", VALUE, "3 mm", qtbot)
+    choose_unit(qtbot, window, "t", "Text")
     replace_cell(qtbot, window, "user", "t", EXPR, "Hello there")
     draws(window, "t", EXPR, "'Hello there'", qtbot)
     draws(window, "t", VALUE, "Hello there", qtbot)
     choose_unit(qtbot, window, "t", "mm")  # refused in plain English, the row as it was
     assert panel(window).message.text() == "Text in quotes cannot be used in a number"
     draws(window, "t", UNIT, "Text", qtbot)
+
+
+def test_text_picked_on_the_new_row_before_its_expression_in_autodesks_order(window, canvas, session, qtbot):
+    """N7's review, major 3: the help's steps pick Text first and enter the text after, on the row being added."""
+    open_table(qtbot, window, canvas, session)
+    p = panel(window)
+    qtbot.mouseClick(p.add_button, LEFT)
+    type_text(qtbot, "title")
+    focused_key(qtbot, Qt.Key.Key_Tab)
+    qtbot.waitUntil(lambda: p.tree.editing == ("draft", "", EXPR), timeout=2000)
+    focused_key(qtbot, Qt.Key.Key_Escape)
+    QApplication.instance().processEvents()
+    choose_unit(qtbot, window, "", "Text", kind="draft")
+    replace_cell(qtbot, window, "draft", "", EXPR, "Hello there")
+    draws(window, "title", UNIT, "Text", qtbot)
+    draws(window, "title", EXPR, "'Hello there'", qtbot)
+    draws(window, "title", VALUE, "Hello there", qtbot)
 
 
 def test_no_unit_fits_its_column(window, canvas, session, qtbot):

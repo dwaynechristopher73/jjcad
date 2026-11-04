@@ -10,9 +10,9 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
-from jjcad.core.document import Document, Feature
+from jjcad.core.document import Document, Feature, RegenError
 from jjcad.core.expressions import LENGTH, TEXT, TEXT_RULE, ExpressionError, Quantity, check_name, parse, pin_units, rename_in_expression, unit_kind
-from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, references_to
+from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, not_a_number, references_to
 from jjcad.core.sketch.dimensions import check_value
 from jjcad.core.units import Unit
 
@@ -247,16 +247,16 @@ class SetParameterExpression(Command):
             raise ExpressionError(error)
         before = sketch_failures(doc)
         doc.parameters[self.name] = record
-        doc.regenerate()
         try:
+            doc.regenerate()  # a feature reads a parameter by name, which no check above sees
             _check_sketches(doc, before, f"{self.name} cannot be {self.expr}")
-        except ExpressionError:
+        except (ExpressionError, RegenError) as exc:
             if self.old is None:
                 del doc.parameters[self.name]
             else:
                 doc.parameters[self.name] = self.old
             doc.regenerate()
-            raise
+            raise ExpressionError(str(exc)) from None
 
     def undo(self) -> None:
         if self.old is None:
@@ -471,6 +471,8 @@ class SetDocumentUnit(Command):
             units = {name: unit_kind(record.get("unit", LENGTH)) for name, record in document.parameters.items()} | {m.name: m.unit for m in model}
 
             def lookup(name: str) -> Quantity:
+                if units[name] == TEXT:
+                    raise ExpressionError(not_a_number(name))
                 return Quantity(values[name], units[name])
 
             def pinned(expr: str, unit: str) -> str:
@@ -479,7 +481,8 @@ class SetDocumentUnit(Command):
                 except ExpressionError:
                     return expr  # it does not evaluate now; it keeps its text and its error
             for name, record in document.parameters.items():
-                record["expr"] = pinned(str(record["expr"]), units[name])  # a Text parameter's reads as no number and keeps its text
+                if units[name] != TEXT:  # text holds no number to pin
+                    record["expr"] = pinned(str(record["expr"]), units[name])
             by_feature = {f.name: f for f in document.features}
             for m in model:
                 if not m.driven:

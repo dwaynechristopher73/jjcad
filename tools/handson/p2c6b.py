@@ -36,7 +36,8 @@ STEPS = [
     (
         1,
         "N7: in an inch design Change Parameters, Add, w, Tab, 25, Enter: the row reads Unit in, Value 25 in; its Unit list, cm: Unit cm, Value 63.5 cm, the expression still 25; a row t, its Unit list, Text: "
-        "Expression '3', Value 3; Hello there typed in its Expression: 'Hello there', Value Hello there; a row n, its Unit list, No unit: Unit No unit whole in its column, Value 3.",
+        "Expression '3', Value 3; Hello there typed in its Expression: 'Hello there', Value Hello there; a row n, its Unit list, No unit: Unit No unit whole in its column, Value 3; "
+        "Add, s, the new row's Unit list, Text, then Hi: Autodesk's order, Unit Text, Expression 'Hi', Value Hi.",
     ),
 ]
 STEP_TEXT = dict(STEPS)
@@ -52,10 +53,9 @@ class Run(GateRun):
 
 
 def double_click_cell(run: Run, rect: list[int]) -> None:
-    x, y = rect[0] + rect[2] // 2, rect[1] + rect[3] // 2
     run.click_rect(rect)
     time.sleep(0.5)
-    pyautogui.doubleClick(x, y)
+    pyautogui.click(clicks=2, interval=0.12)  # a zero-interval double-click is not seen as one by Windows
     time.sleep(0.6)
 
 
@@ -79,6 +79,37 @@ def retype_expression(run: Run, r: Result, name: str, text: str) -> dict | None:
         return None
     double_click_cell(run, row["expression"])
     pyautogui.hotkey("ctrl", "a")
+    typed(text)
+    press("enter")
+    time.sleep(0.8)
+    return run.show_row(f"user:{name}")
+
+
+def new_text_row(run: Run, r: Result, name: str, text: str) -> dict | None:
+    """Autodesk's order: Add, the name, the new row's Unit list, Text, then the text (Esc leaves the Expression cell Tab opened)."""
+    add = (run.parameters() or {}).get("add")
+    if not add:
+        r.check(False, "Change Parameters shows no Add button")
+        return None
+    run.click_rect(add)
+    time.sleep(0.5)
+    typed(name)
+    press("tab")
+    press("esc")
+    time.sleep(0.5)
+    draft = run.show_row("draft")
+    if not draft or not draft.get("unit"):
+        run.fail(r, "no_draft", "the new row's Unit cell is not on screen")
+        return None
+    double_click_cell(run, draft["unit"])
+    press("t")
+    press("enter")
+    time.sleep(0.8)
+    draft = run.show_row("draft")
+    if not draft or not draft.get("expression"):
+        run.fail(r, "no_draft_expression", "the new row's Expression cell is not on screen")
+        return None
+    double_click_cell(run, draft["expression"])
     typed(text)
     press("enter")
     time.sleep(0.8)
@@ -126,9 +157,17 @@ def step_1(run: Run) -> None:
         settle=0.4,
     )
     r.check(cells.get("unit") == "No unit" and cells.get("value") == "3", f"n reads No unit, 3 ({cells})")
+    cells = row_texts(run, new_text_row(run, r, "s", "Hi"))
+    run.view(
+        r,
+        "step_01_text_first",
+        "Add, s, the new row's Unit list, Text, then Hi: Autodesk's order, the row reads Unit Text, Expression 'Hi', Value Hi.",
+        settle=0.4,
+    )
+    r.check(cells.get("unit") == "Text" and cells.get("expression") == "'Hi'" and cells.get("value") == "Hi", f"s reads Text, 'Hi', Hi ({cells})")
     close_parameters(run)
     r.note(
-        "Confirm rows U82 (text typed with no quotes) and U83 (a row's Unit changed with its expression kept): no Autodesk source says what the dialog does; built to the least mechanism."
+        "Confirm rows U82 (text typed with no quotes), U83 (a row's Unit changed with its expression kept) and U84 (a bare number in a row not in the document's unit): no Autodesk source says what the dialog does; built to the least mechanism."
     )
 
 
