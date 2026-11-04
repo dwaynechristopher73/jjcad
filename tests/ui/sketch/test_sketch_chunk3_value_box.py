@@ -164,6 +164,24 @@ def test_enter_on_an_untouched_new_dimension_keeps_the_measured_value_in_an_inch
     key(qtbot, window, Qt.Key.Key_Escape)
 
 
+def test_enter_on_an_untouched_dimension_of_a_whole_length_leaves_the_shortest_number_as_its_expression(window, canvas, session, qtbot):
+    """F1 (N1's reading of p2c4's step 15): since X16 Enter on an untouched box keeps what the dimension was made with, and
+    that was ``repr(float)``, so Change Parameters read 40.0 where it read 40."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_line((-50.0, -10.0), (-10.0, -10.0))
+    ed.commit("Test geometry")
+    settle(qtbot, canvas)
+    place_dimension(qtbot, window, canvas, session, (-30, -10), (-30, 5))
+    open_box(window)
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    assert editor(session).sketch.dimensions["d1"].expr == "40"
+    session.run("parameters.change")
+    panel = window.region("parameters")
+    assert panel.row("model", "d1").text(2) == "40"  # the Expression cell the user reads
+
+
 def test_escape_keeps_the_measured_value_a_unit_a_name_an_expression_and_name_equals_value(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)  # L1, 40

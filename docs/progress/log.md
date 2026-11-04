@@ -492,3 +492,16 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 06:32 gate quick: passed, 13 passed in 8.33 s, 0.2 min (run 20261104-063220617500-7980)
 - 2026-11-04 06:34 gate quick: passed, 13 passed in 8.31 s, 0.2 min (run 20261104-063425833405-5912)
 - 2026-11-04 06:38 start N1: started in session PL1
+- 2026-11-04 06:46 gate quick: passed, 525 passed in 425.71 s, 7.3 min (run 20261104-064601532768-16412)
+- 2026-11-04 07:35 gate quick: failed, 590 passed in 440.14 s, 1 failed, 589 passed in 432.81s (0:07:12), 7.5 min (run 20261104-073522419169-17264)
+- 2026-11-04 07:43 gate quick: passed, 591 passed in 441.46 s, 7.5 min (run 20261104-074330572302-9456)
+- 2026-11-04 07:56 gate quick: passed, 591 passed in 440.29 s, 7.5 min (run 20261104-075649048886-404)
+- 2026-11-04 08:05 gate quick: passed, 591 passed in 441.1 s, 7.5 min (run 20261104-080504091886-3164)
+- 2026-11-04 08:13 gate quick: passed, 591 passed in 441.75 s, 7.5 min (run 20261104-081307573580-7352)
+- 2026-11-04 09:02 gate full: passed, 2129 passed in 586.29 s, 10.3 min (run 20261104-090202818641-4028)
+- 2026-11-04 09:09 gate screen: passed, 498 passed in 408.74 s, 7.3 min (run 20261104-090949994848-10192)
+- 2026-11-04 09:28 gate quick: passed, 593 passed in 449.01 s, 7.7 min (run 20261104-092836609663-7904)
+- 2026-11-04 09:46 gate full: passed, 2131 passed in 589.68 s, 10.4 min (run 20261104-094615367914-2656)
+- 2026-11-04 09:53 gate screen: passed, 498 passed in 409.79 s, 7.4 min (run 20261104-095337289747-4296)
+- 2026-11-04 09:53 pass N1: f993aa5, 82f2ef8, fbec10c, 2094953, a2061eb; full 2131 passed in 589.68 s at a2061eb; reviewer: two rounds: round 1 FINDINGS, 1 blocker (the plain-text field's caret) and 3 majors (the wallpaper in a whole-screen shot, the View menu's cause, F1's cause), all fixed in a2061eb, S9; round 2 on the fix alone PASS, 7 notes answered in the report
+- 2026-11-04 09:54 start F1: started in session PL1

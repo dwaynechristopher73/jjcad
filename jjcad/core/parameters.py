@@ -242,7 +242,7 @@ def value_expression(value: float, unit: str, display_unit: Unit) -> str:
     """What an expression becomes when a name it used is gone (decision 176): its value, with ``mm`` written after a
     length in a document not in millimetres, so it reads the same at the next regeneration (as ``Sketch.plain_expr``);
     an angle's degrees and a plain number stay bare."""
-    text = repr(float(value))
+    text = number_text(value)
     return f"{text} mm" if unit == LENGTH and display_unit != Unit.MM else text
 
 

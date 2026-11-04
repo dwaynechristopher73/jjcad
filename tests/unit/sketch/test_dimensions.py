@@ -228,7 +228,7 @@ def test_add_dimension_creates_a_driving_dimension_at_the_measured_value():
     assert editor.report.dof == 2
     dimension = editor.add_dimension("distance", ["L1.start", "L1.end"])
     assert dimension is not None and dimension.id == "d1"
-    assert (dimension.value, dimension.driven, dimension.expr) == (40.0, False, "40.0")
+    assert (dimension.value, dimension.driven, dimension.expr) == (40.0, False, "40")
     assert editor.report.dof == 1
     assert editor.message == ""
     assert labels(session) == ["Add d1"]
@@ -306,7 +306,7 @@ def test_set_dimension_expression_refusals_change_nothing(text, error, message):
     editor.add_dimension("distance", ["L1.start", "L1.end"])
     with pytest.raises(error, match=message):
         editor.set_dimension_expression("d1", text)
-    assert length(editor) == 40.0 and editor.sketch.dimensions["d1"].expr == "40.0"
+    assert length(editor) == 40.0 and editor.sketch.dimensions["d1"].expr == "40"
     assert len(session.pushed) == 1
 
 
@@ -335,7 +335,7 @@ def test_a_driven_dimension_cannot_be_set_and_a_value_the_sketch_cannot_take_is_
     assert editor2.set_dimension_expression("d1", "80") is False
     assert "d1 cannot be 80" in editor2.message and "cannot be solved" in editor2.message
     assert length(editor2) == 40.0
-    assert editor2.sketch.dimensions["d1"].value == 40.0 and editor2.sketch.dimensions["d1"].expr == "40.0"
+    assert editor2.sketch.dimensions["d1"].value == 40.0 and editor2.sketch.dimensions["d1"].expr == "40"
 
 
 def test_toggle_driven_both_ways_and_the_refusal():

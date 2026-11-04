@@ -1352,19 +1352,49 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Every chunk's hands-on script run whole after X21, every view read",
    "spec": "docs/specs/phase-2-chunk-6b.md#n1",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL1"
    ],
    "started": "2026-11-04",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "f993aa5",
+    "82f2ef8",
+    "fbec10c",
+    "2094953",
+    "a2061eb"
+   ],
+   "gate": {
+    "tree": "234acbee8301152049125cae5af87380abe8e0af",
+    "full": {
+     "count": 2131,
+     "seconds": 589.68,
+     "head": "a2061eb",
+     "date": "2026-11-04T09:46:15"
+    },
+    "screen": {
+     "count": 498,
+     "seconds": 409.79,
+     "head": "a2061eb",
+     "date": "2026-11-04T09:53:37"
+    }
+   },
+   "reviewer": "two rounds: round 1 FINDINGS, 1 blocker (the plain-text field's caret) and 3 majors (the wallpaper in a whole-screen shot, the View menu's cause, F1's cause), all fixed in a2061eb, S9; round 2 on the fix alone PASS, 7 notes answered in the report",
+   "explore": "no UI change: every chunk's script run whole twice by real input, 560 screenshots read, 560 PASS; the second run 553 views PASS, 0 FAIL, 0 NEW-VIEW, no step FAIL; p2c4 again after the fix, 106 PASS",
+   "passed": "2026-11-04"
   },
   {
    "id": "F1",
    "chunk": "phase-2-chunk-6b",
    "title": "A new dimension's expression reads 40.0",
    "spec": "docs/specs/phase-2-chunk-6b.md#f1",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL1"
+   ],
+   "started": "2026-11-04",
+   "blocked_by": null
   },
   {
    "id": "N2",

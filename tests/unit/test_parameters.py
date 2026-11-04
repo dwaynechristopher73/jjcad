@@ -250,3 +250,13 @@ def test_a_loaded_sketch_with_its_own_numbers_bumps_the_counter(sketch_registry)
     doc.add_feature(sketch_registry.feature_type("Sketch")("Sketch1", sketch.to_params()))
     doc.regenerate()
     assert doc.allocate_dimension_id() == "d3"
+
+
+def test_a_number_the_app_writes_as_an_expression_is_the_shortest_that_reads_the_same():
+    """F1: decision 176's held value goes through the same writer as a new dimension's: 40, never 40.0."""
+    from jjcad.core.expressions import ANGLE, LENGTH
+    from jjcad.core.parameters import value_expression
+    from jjcad.core.units import Unit
+
+    assert value_expression(40.0, LENGTH, Unit.MM) == "40" and value_expression(40.0, LENGTH, Unit.INCH) == "40 mm"
+    assert value_expression(25.4, LENGTH, Unit.INCH) == "25.4 mm" and value_expression(45.0, ANGLE, Unit.INCH) == "45"

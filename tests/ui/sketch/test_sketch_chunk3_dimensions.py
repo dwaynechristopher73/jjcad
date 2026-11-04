@@ -198,7 +198,7 @@ def test_del_on_a_dimension_another_names_gives_that_one_its_value_and_says_so(w
     key(qtbot, window, Qt.Key.Key_Delete)
     settle(qtbot, canvas)
     ed = editor(session)
-    assert "d1" not in ed.sketch.dimensions and ed.sketch.dimensions["d2"].expr == "40.0"
+    assert "d1" not in ed.sketch.dimensions and ed.sketch.dimensions["d2"].expr == "40"
     assert full_status(window) == "d2 used d1 and now holds its value, 40 mm", full_status(window)
     assert painter(window).text_for(ed.sketch.dimensions["d2"]) == "40" and painter(window).dimension_boxes["d2"].width() < named
     image, ratio = grab_canvas(window, canvas)

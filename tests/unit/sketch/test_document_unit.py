@@ -111,7 +111,7 @@ def test_a_dimension_placed_in_an_inch_document_keeps_its_millimetres():
     bare number would be read in inches at the next regeneration (40 mm read as 40 in)."""
     editor, session = inch_editor()
     dimension = editor.add_dimension("distance", ["L1.start", "L1.end"])
-    assert dimension is not None and dimension.expr == "40.0 mm"
+    assert dimension is not None and dimension.expr == "40 mm"
     assert regenerated_length(session) == pytest.approx(40.0, abs=1e-9)
 
 
@@ -156,7 +156,7 @@ def test_a_dimension_placed_after_an_open_sketch_switches_to_inches_keeps_its_mi
     session.set_mode("sketch", editor)
     session.push(SetDocumentUnit(doc, Unit.INCH))
     dimension = editor.add_dimension("distance", ["L1.start", "L1.end"])
-    assert dimension is not None and dimension.expr == "40.0 mm"
+    assert dimension is not None and dimension.expr == "40 mm"
     doc.regenerate()
     line = doc.sketches["Sketch1"].sketch.entities["L1"]
     assert math.dist(line.start, line.end) == pytest.approx(40.0, abs=1e-9)
@@ -166,7 +166,7 @@ def test_an_offset_with_no_typed_distance_in_an_inch_document_keeps_its_millimet
     editor, session = inch_editor()
     assert editor.offset("L1", 5.0, 1)
     dimension = next(d for d in editor.sketch.dimensions.values())
-    assert dimension.expr == "5.0 mm"
+    assert dimension.expr == "5 mm"
     session.document.regenerate()
     copy = next(e for eid, e in session.document.sketches["Sketch1"].sketch.entities.items() if eid != "L1")
     assert abs(copy.start[1]) == pytest.approx(5.0, abs=1e-9)

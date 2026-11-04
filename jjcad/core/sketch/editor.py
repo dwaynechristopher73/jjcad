@@ -250,7 +250,7 @@ class SketchEditor:
         for dimension in self.sketch.dimensions.values():
             used = gone_names_in(dimension.expr, gone)
             if used and not dimension.driven:
-                dimension.expr = self.sketch.plain_expr(dimension.type, repr(float(dimension.value)))
+                dimension.expr = self.sketch.plain_expr(dimension.type, number_text(dimension.value))
                 dependents.append((dimension.parameter_name, used, dimension.value, dimension.unit))
         resolved = self.session.document.resolve_names(gone, skip_feature=self.feature.name)
         return resolved_words([*dependents, *resolved.dependents], self.session.document.display_unit), resolved

@@ -27,6 +27,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
+from jjcad.core.expressions import number_text
 from jjcad.solver.backend import AXES  # the sketch axes as dimension references (``Sketch.is_axis``)
 from jjcad.solver.backend import ORIGIN  # the sketch origin as a point reference (``Sketch.is_origin``)
 
@@ -467,7 +468,7 @@ class Dimension:
     def to_dict(self) -> dict[str, Any]:
         out = {
             "id": self.id, "type": self.type, "refs": list(self.refs), "value": self.value,
-            "expr": self.expr or repr(float(self.value)), "driven": self.driven,
+            "expr": self.expr or number_text(self.value), "driven": self.driven,
             "text_offset": list(self.text_offset), "comment": self.comment,
         }
         if self.type == "angle":
@@ -657,7 +658,7 @@ class Sketch:
             if dimension_id in self.dimensions or dimension_id in self.constraints or dimension_id in self.entities:
                 raise SketchError(f"{dimension_id} is already in the sketch")
             self.note_id(dimension_id)
-        dimension = Dimension(dimension_id, type, list(refs), float(value), expr or self.plain_expr(type, repr(float(value))), driven, comment=comment, quadrant=int(quadrant), diametral=bool(diametral))
+        dimension = Dimension(dimension_id, type, list(refs), float(value), expr or self.plain_expr(type, number_text(value)), driven, comment=comment, quadrant=int(quadrant), diametral=bool(diametral))
         self._check_refs(dimension.id, dimension.refs)
         self.dimensions[dimension.id] = dimension
         return dimension

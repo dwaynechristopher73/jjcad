@@ -375,7 +375,12 @@ def test_v7_sketch_sample_opens_through_the_migration_with_its_offset_dimension(
     fresh.note_dimension_ids()
     fresh.regenerate()
     loaded, made = doc.features[-1].params, fresh.features[-1].params
-    assert loaded["entities"] == made["entities"] and loaded["constraints"] == made["constraints"] and loaded["dimensions"] == made["dimensions"]
+
+    def read(dimensions: list[dict]) -> list[dict]:
+        """The file keeps the expression it was saved with (25.0) and F1's writer gives 25: the same number."""
+        return [{**d, "expr": float(d["expr"]) if d["expr"].replace(".", "", 1).isdigit() else d["expr"]} for d in dimensions]
+
+    assert loaded["entities"] == made["entities"] and loaded["constraints"] == made["constraints"] and read(loaded["dimensions"]) == read(made["dimensions"])
     links = [c["id"] for c in loaded["constraints"] if c["type"] == "offset"]
     assert len(links) == 1 and [d["refs"] for d in loaded["dimensions"] if d["refs"] == links] == [links]
     assert not [c for c in loaded["constraints"] if c["type"] == "pattern"]
