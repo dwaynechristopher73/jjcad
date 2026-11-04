@@ -36,6 +36,7 @@ STORE = REPO / "handson_golden"
 PENDING = REPO / "golden_pending" / "handson"
 MANIFEST = REPO / "tools" / "handson" / "goldens.json"
 MATCH_KEYS = ("renderer", "screen", "device_pixel_ratio")
+WINDOW_CORNER = 8  # the window's rounded corners, in pixels
 
 
 @dataclass
@@ -87,6 +88,15 @@ def _largest_cluster(mask: np.ndarray, stop: int) -> int:
         if largest > stop:
             break
     return largest
+
+
+def window_edge_masks(size: tuple[int, int]) -> list[tuple[int, int, int, int]]:
+    """Where a window shot shows what is behind the window, not the app: its top pixel row and its four rounded corners
+    (N1's run: 1086 such pixels, 0.114 % of a window shot, failed 241 views the app had not changed, the wallpaper
+    behind the window being another colour from the day their goldens were approved)."""
+    width, height = size
+    corner = WINDOW_CORNER
+    return [(0, 0, width, 1), (0, 0, corner, corner), (width - corner, 0, corner, corner), (0, height - corner, corner, corner), (width - corner, height - corner, corner, corner)]
 
 
 def compare(before: Image.Image, after: Image.Image, masks=(), threshold: int = T, percent: float = P, cluster: int = A) -> dict:

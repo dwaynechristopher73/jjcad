@@ -846,7 +846,10 @@ class Run:
         self.out_dir.mkdir(parents=True, exist_ok=True)
         path = self.out_dir / f"{name}.png"
         image.save(path)
-        self.compare_view(name, image, origin, extra_masks=self.status_message_mask(origin) if mask_status_message else ())
+        from handson import views
+
+        masks = views.window_edge_masks(image.size) + (self.status_message_mask(origin) if mask_status_message else [])
+        self.compare_view(name, image, origin, extra_masks=masks)
         return image, origin, str(path.relative_to(REPO))
 
     def status_message_mask(self, origin) -> list[tuple[int, int, int, int]]:

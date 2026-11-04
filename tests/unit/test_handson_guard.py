@@ -817,7 +817,8 @@ def test_every_view_new_then_open_takes_leaves_the_status_bar_s_message_out_of_t
     r = p2c5.StepResult("12", "", "")
     p2c5.new_then_open(run, r, tmp_path / "p2c5.jjcad", "file")
     message = (0, 690, 1070, 22)  # the message area (5, 700, 1070, 22) less the shot's origin (5, 10): the selection label at x 1075 outside it
-    assert compared["step_xx_file_new_document"] == [message] and compared["step_xx_file_opened"] == [message], compared
+    edge = [(0, 0, 1366, 1), (0, 0, 8, 8), (1358, 0, 8, 8), (0, 732, 8, 8), (1358, 732, 8, 8)]  # the window's top row and corners (N1), in the 1366 x 740 shot
+    assert compared["step_xx_file_new_document"] == [*edge, message] and compared["step_xx_file_opened"] == [*edge, message], compared
     assert scripts.driver.NOT_COMPARED[run.out_dir.name] == {"step_xx_file_open_dialog": p2c5.NATIVE_FILE_DIALOG}
 
 
