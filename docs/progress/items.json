@@ -1294,19 +1294,39 @@
    "chunk": "phase-2-closeout",
    "title": "The close-out plan (docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md)",
    "spec": "docs/specs/phase-2-closeout.md#c1",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "BC1"
    ],
    "started": "2026-11-03",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "9398417"
+   ],
+   "gate": {
+    "tree": "c87e9fced653ddfef5acc536dc9ff57748e5ba91",
+    "full": {
+     "count": 2127,
+     "seconds": 592.69,
+     "head": "8410012",
+     "date": "2026-11-04T04:16:21"
+    }
+   },
+   "reviewer": "no round: docs only (decision 138)",
+   "explore": "no pass: a plan, no UI change",
+   "passed": "2026-11-04"
   },
   {
    "id": "A1",
    "chunk": "phase-2-closeout",
    "title": "The approved changes applied (decisions 187 to 198): ROADMAP.md, CLAUDE.md, the charter, the backlog, build-method.md",
    "spec": "docs/specs/phase-2-closeout.md#a1",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "AP1"
+   ],
+   "started": "2026-11-04",
+   "blocked_by": null
   }
  ],
  "findings": [

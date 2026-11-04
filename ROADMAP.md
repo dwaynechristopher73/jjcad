@@ -6,7 +6,13 @@ Three tiers:
 2. **Modules** (Stages B to D): add-ons built on the base through the public plugin API.
 3. **Companion programs**: separate free tools launched from the app with automatic file handoff, used where a dedicated program gives a better result than building our own.
 
-**Gate rule.** A phase starts only after the previous phase passes all of its automated tests and Dwayne has completed its hands-on check.
+## Build order (decisions 105 to 107, 2026-10-29; the lane under decision 106; decisions 187 and 194, 2026-11-04)
+
+An order of building, not of importance: 3D is core (decision 105). 1. Phase 2 close: chunk 6b (the sketcher's polish). 2. Phase 2.5 Engine foundations; it gates Phase 3 with its items E1 to E6. 3. Phase 3 Leather, with the thin output lane in its last chunk (Send to LightBurn, HPGL and DMPL) (decision 187). 4. Phase 4 Solid modeling and timeline. 5. Phase 5 3D printing. 6. Phase 5.5 Laser, knife and plotter output with machine connect (the full output lane). 7. Phase 9 part 1: 2.5D CAM (face, contour, pocket, drill, adaptive). 8. Phases 6, 7 and 8 (Assemblies; Sheet metal and leather folding; Drawings), then Phase 9 part 2 (lathe and 4- and 5-axis), then Stage D (decision 194; the sections below keep their numbers, and Stage C's first line says where each is built). Packs (the Packs table) come any time after the phase they lean on. The Phase 2.5 close-out planning restates each phase's size against the machines' arrival (section 5 of the close-out plan).
+
+**Gate rule.** A phase starts only after the previous phase passes all of its automated tests and Dwayne has completed its hands-on check. Superseded 2026-11-04 for the hands-on check: see "Hands-on script steps" below (decisions 181, 186).
+
+**Hands-on script steps (decisions 181, 186, 195).** Every chunk's hands-on checklist is written as steps of its hands-on script (tools/handson/), each UI item runs its own steps by real input at its end, and the chunk's close-out session runs the whole script and reads every view; a phase closes when every step reads PASS and its runs are green, and the close-out session fast-forwards it into main (decision 182). A step that needs the shop (a printed cube measured, a cut in leather) is a shop step: the script writes the file and checks it on screen; the shop result is recorded in STATUS.md when Dwayne has it and is not a gate (decision 195).
 
 ---
 
@@ -34,6 +40,7 @@ Three tiers:
 - All tests green in GitHub Actions
 
 **Hands-on check:** install from a clean clone using the commands in `CLAUDE.md`.
+Hands-on script steps: done by hand before decision 181 (2026-10-11 and 2026-10-17); the chunk scripts chunk5 (tools/handson/chunk5.py, Phase 1 chunk 5) and p2c1 to p2c6 cover their regions since.
 
 ### Phase 1: Shell and viewer
 **Features**
@@ -53,6 +60,7 @@ Three tiers:
 - Picking returns the correct element
 
 **Hands-on check:** open a sample STEP part, orbit it, select faces, and confirm it feels like Fusion.
+Hands-on script steps: done by hand before decision 181 (2026-10-11 and 2026-10-17); the chunk scripts chunk5 (tools/handson/chunk5.py, Phase 1 chunk 5) and p2c1 to p2c6 cover their regions since.
 
 ### Phase 2: Sketcher
 **Features**
@@ -75,7 +83,85 @@ Three tiers:
 - Over-constrained sketches are flagged, never silently wrong
 - DXF round trip matches within 0.000001 mm
 
-**Hands-on check:** draw and fully dimension a bracket profile and a card-holder outline.
+**Hands-on check:** draw and fully dimension a bracket profile and a card-holder outline. Superseded 2026-11-04: see Hands-on script steps; done as tools/handson/p2c6.py steps 1 and 4, both PASS (STATUS.md, 2026-11-03, decision 181).
+
+### Phase 2.5: Engine foundations
+Added 2026-11-04 from the Phase 2 close-out plan (`docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md`, section 3; decisions 187 to 198). What it is for: the one shared command layer that the window, the headless path, the tests, the MCP server and the in-app assistant all call (charter section 1), built before any leather or 3D code leans on it. It gates Phase 3 with the six items of blueprint 4.6 (E1 to E6). One chunk, branch `phase-2-5`, three build sessions of five items and a close-out session; its SPEC comes from the planner chat as every chunk's does.
+
+**Features**
+- E1. The command registry: every operation one typed, versioned command in `jjcad.api` with a params schema (JSON Schema's subset the registry's own validator checks: types, required, enums, ranges; no `jsonschema` package, decision 188), a permission class (E4) and the read-only, destructive and idempotent flags; buttons, menus, the marking menu, the S search and the command line call commands and nothing else; the registry exports as JSON. A named-engine slot (`register_engine`) for the solver first, the kinds of later phases after.
+- E2. Stable entity ids as handles: the sketch and element ids Phase 2 already keeps, held by one test per claim, handed out as a typed handle in the state dump and the API; a lookup that answers "exact" or "no longer exists" as an error object (the rest of SolidCraft B5's ladder waits for Phase 4's bodies).
+- E3. Transactions: every mutating command runs as preview or commit; a transaction groups several commands as one undo step, all or nothing through a checkpoint (SolidCraft B1's batch rule; one AI message, one undo step); a structured JSON-lines transaction log with `history.list` and `history.diff` commands.
+- E4. Permission classes read, edit, destructive, external and machine on every command; destructive and machine confirm in JJ CAD's own window; machine is refused on the headless and MCP paths, always.
+- E5. Headless parity: every command the window runs, the headless path runs with the same result, the 14 dialog commands and the 48 canvas-tool commands included.
+- E6. Error objects: every refusal carries a code, its plain-language sentence (unchanged: invariant 4) and the commands that would fix it; the window shows the sentence and offers the fix.
+- E7. The query API, minimal: summary, measure (volume, area, bounding box, centre of mass), snapshot (the state dump) and diff, headless; the state dump of chunk 6's T1 is its first output.
+- E8. SolidCraft B1's MCP shape: a bundled MCP add-on over stdio, running the core headless on a document, with the fifteen tools (list_commands, describe_command, execute, batch, inspect_design, measure, body_topology, set_parameter, screenshot, export, new_design, open, save, crash_reports, running), tool annotations from E1's flags, a file allow-list and raw scripting off; on the official MCP Python SDK `mcp` (MIT), pinned exactly (decision 188). Phase 3 bundles it as the MCP add-on with the live-app transport, `machine.*` never exposed (decision 198).
+- E9. SolidCraft B12 and B2 recorded: the gate, the import-direction contract and the hooks shown to hold B12 (no new tool); B2's redundant-versus-conflict rule checked against chunk 2's behaviour with a DOF-before-and-after test and Autodesk's wording (a Confirm row where Autodesk is silent).
+- E10. SolidCraft B3: an orientation-preserving seed, so a dimension edit never flips a triangle or arc to its mirror solution; where the new value would flip it, the solve steps from the old value and reports "the new values would flip the sketch over".
+- E11. The worker-process rule: a core Job class (start, progress, cancel, done) with one JSON message contract, the STEP import moved onto it, a status-bar progress readout with a Cancel that works; the UI thread never runs heavy geometry (CLAUDE.md rule 12, change C5).
+- E12. The add-on manifest format (id, version, API version range, type, entry point, declared permissions, bundled wheels), the load-time check that a third-party add-on imports only `jjcad.api` (decision 122), an owner add-on and version on every saved feature with a placeholder on open when the add-on is missing (a schema bump with its migration test); the built-in plugins' direct imports measured and refactored where cheap, the rest recorded (rule 2).
+- E13. Autosave and recovery (decision 197): recovery copies on a timer and the previous file's copy on save, both kept in JJ CAD's own folder in the user profile, nothing written beside Dwayne's design files; a restore prompt at launch; the crash report naming the recovery file. Fusion's auto-save and recovery behaviour is checked against Autodesk's words first (the planner chat found no Autodesk page on 2026-11-04), else a Confirm row.
+- E14. The sketch's two costs (decisions 38, 104; S115): whether the per-piece split lifts departure 43's cap of about 800 copied points, measured; the large free piece's diagnosis bounded (decision 189: planegcs 0.9.6 kept; above an equation count measured by E14's spike the per-piece diagnosis is deferred with a plain message and run on demand; no private planegcs wheel).
+- E15. Import hardening (S134, S135, S138, S141): a `use` fan-out cap and expat's growth bounded below 8 MiB with own guards (no `defusedxml`, decision 188), the Insert SVG preview's drag cost measured against its 14 frames a second, the imported arc's centre drift bounded where a later step leans on it.
+- E16. The licensing rule (the brief's last Phase 2.5 item; its close-out session): the rule's text in CLAUDE.md and the charter (changes C2 and H2, decision 196) held by a test: no distribution whose licence is GPL or AGPL is imported into the JJ CAD process (`importlib.metadata` over the loaded modules against a named allowed list); every such engine runs as a separate process.
+
+The order: E1 to E6 are blueprint 4.6's six gating items; E8 is SolidCraft B1, E9 B12 and B2, E10 B3; E11 the worker rule, E12 the manifest, E16 the licensing rule, as the brief orders them. E7 (the query API) sits between E6 and E8 because E8's tools `inspect_design`, `measure` and `screenshot` are E7's commands; E13 to E15 are the repository's own carried points (groups T5, T48, T49) placed with the items they lean on.
+
+**Tests**
+- E1: a test walks every toolbar button, menu action, marking-menu wedge, S-search entry and command-line alias and asserts each maps to a registry entry; every command's params schema uses only the subset the registry's own validator checks (types, required, enums, ranges; a test over the registry) and `Registry.to_json()` matches a golden export that changes only on purpose; `Session.run`'s six callers go through the availability check (a disabled command refused on every path).
+- E2: one test per claim: a fully constrained bracket's entity, constraint and dimension ids are unchanged after save and reload, after a dimension change and regeneration, and after an undo and redo; a handle to a deleted entity answers "no longer exists" with its code.
+- E3: a batch of three commands whose third fails leaves the document unchanged and adds no undo step; a committed batch is one undo step; the log lists every committed command with its id, arguments and the changed ids; `history.diff` between two points names exactly the changed entities.
+- E4: every registered command carries one of the five classes (a test over the registry); a `machine` command executed headless or through the MCP path is refused with its code; a destructive command in the window asks first (a real-input test on the confirm box).
+- E5: one parametrized test runs every registered command headless (the dialog and tool commands through keyword arguments) and asserts a result or a plain refusal, never an exception; the state dump of a headless Line and Dimension equals the window's for the same inputs.
+- E6: every refusal class has a code in the catalogue (a test over the exceptions); an OCCT exception inside a feature shows as a plain sentence, not OCCT's text; a refused Fillet's error object names the fix command and the window's status bar shows the sentence.
+- E7: measure of the Phase 0 box equals its analytic volume, area and centre within 1e-6; the snapshot equals the state dump; the diff of two snapshots lists the changed keys only.
+- E8: the stdio server started as a subprocess with the SDK's client lists the fifteen tools with their annotations, runs `new_design`, `execute sketch.line` and `inspect_design`, and a `batch` with a failing member leaves the document as it was; a path outside the allow-list is refused.
+- E9: the DOF-before-and-after test for a redundant and a conflicting constraint on chunk 2's cases, with the approved wording; B12's record is the gate's own pass records and tests (`tests/unit/test_static_checks.py:39, 124`).
+- E10: the chunk 3 spike's case E (a dimension 40 to -40, 0, 0.001, 80 on a fixed line and a rectangle's width) keeps the sketch's orientation or reports the flip; seen failing first on today's solve. Fusion's behaviour on a dimension edit that would mirror the sketch is researched first (Autodesk's words), else a Confirm row built to this reading; the message's wording is the session's (decision 101 c).
+- E16: a test imports every module of `jjcad` and asserts, through `importlib.metadata`, that no loaded distribution's licence is GPL or AGPL (the allowed list named in the test); seen failing first with a GPL stub distribution on the path.
+- E11: a STEP import on the Job class reports progress, cancels within a second and leaves the document unchanged; the window answers a click during the import (a real-input test); a worker that crashes gives a clean error object.
+- E12: a manifest with an API range outside the running major is refused with its sentence; a third-party add-on importing `jjcad.ui` is refused at load; a file saved with an unknown feature type opens with a placeholder and saves it back unchanged (the migration test opens an older sample file, rule 6).
+- E13: a crash after an edit is followed by a restore prompt at the next launch that gives the edit back; a save keeps the previous file's copy in JJ CAD's own folder, nothing beside the design file (decision 197).
+- E14: the 10 x 10 pattern of a four-line rectangle solves and diagnoses within its tier's budget on the per-piece path (a timing test, the faster of two timings); a 2,000-segment free outline's diagnosis stays under the agreed bound or the diagnosis is deferred with a message.
+- E15: a crafted SVG with a thousand-fold `use` fan-out is refused in one sentence within a second; a crafted file growing a hundredfold under expat is refused below 8 MiB; the Insert SVG preview of 2,000 Beziers drags at or above 14 frames a second (a timing test).
+
+**Pass criteria**
+- Every command the window can run is a registered command with a schema, a version, a permission class and the three flags, and `python -m jjcad --export-registry` writes the registry as JSON that passes the registry's own schema check and matches its golden.
+- Every registered command runs headless and gives the state the window gives for the same inputs.
+- Every mutating command runs as preview or commit; a batch is one undo step and leaves no half-done change.
+- No `machine` command can be reached from the headless or MCP paths.
+- Every refusal the user can see is an error object with a code and a plain sentence; none shows OCCT's text.
+- The stdio MCP server passes its fifteen-tool test with the official SDK client.
+- The STEP import runs on the Job class with progress and a working Cancel; the window answers a ViewCube click within one second while the import runs.
+- An add-on manifest is read and checked at load; a saved feature records its owner and version; an older sample file opens.
+- Autosave restores an unsaved edit after a forced close.
+- No GPL or AGPL distribution is imported into the JJ CAD process (E16's test).
+- Every Phase 2 test still passes (`pytest` locally: 2127 at `1cbc166`; the hosted run 540 counts 2109 because the runner deselects 18 ui tests) and every hands-on script of chunks 1 to 6 reads PASS on the new command layer.
+
+**Hands-on script steps** (decisions 181, 186; the chunk's script `tools/handson/p25c1.py`, each UI item writing and running its own steps with `--steps`, the close-out session running the whole script)
+1. The bracket drawn and dimensioned by real input; the transaction log read back and compared with the clicks (E3); the state dump compared with the same commands run headless (E5).
+2. An Insert DXF with One Sketch per Layer, then one Undo: one step undoes it all (E3's batch).
+3. A destructive command (New with unsaved changes) shows the confirm; a machine-class stub command run from the command line is refused with its code in the status bar (E4).
+4. A refused Fillet (two lines that do not meet) shows the plain sentence and the fix suggestion in the status bar (E6).
+5. Open a STEP file: the status bar shows progress and Cancel; the window answers a ViewCube click during the import; Cancel stops it (E11).
+6. The MCP server over stdio: list the tools, run `new_design`, `execute sketch.line`, `inspect_design` and `screenshot`; the screenshot equals the window's view of the same document (E8).
+7. A 10 x 10 pattern (792 points) solves and diagnoses within budget; the copies are not coloured free (E14).
+8. A crafted SVG with a `use` fan-out is refused in one sentence (E15).
+9. Close the app during an edit; the next launch offers the restore; accept it (E13).
+
+**Sessions** (five items at most each, a planned hand-off, decisions 141 and 155)
+
+| Session | Items | What it leaves |
+|---|---|---|
+| Phase 2.5 session 1 | E1, E2, E3, E4, E5 | the registry, handles, transactions, permissions, headless parity: the layer itself |
+| Phase 2.5 session 2 | E6, E7, E8, E9, E10 | error objects, the query API, the stdio MCP server, B12 and B2 recorded, B3 |
+| Phase 2.5 session 3 | E11, E12, E13, E14, E15 | the Job class, the manifest, autosave, the sketch costs, import hardening |
+| Phase 2.5 close-out | E16 (the licensing rule's test; its text is C2 and H2), the whole `p25c1.py` by real input, `handson_check.py --all` (chunks 1 to 6 on the new layer), the wheel-audit table and ABI line (group T13), the merge (decision 182) | Phase 3's planning starts |
+
+Where this departs from the blueprint's Phase 2.5 table: its machine definitions and post packages move to Phase 5.5 and Phase 9 (D2), its immutable microversion history is not built (D3), its main-thread marshalling is part of E1 and E8 (the registry's execute runs on the main thread when the window is up, directly when headless).
+
+Dependencies and toolchains (decision 188): the official MCP Python SDK `mcp` (MIT) pinned exactly; no `jsonschema`; no `defusedxml`; the native toolchain (MSVC Build Tools, scikit-build-core, CMake, nanobind) deferred to the first native need; a Rust toolchain only if Phase 3's nesting test picks jagua-rs; PySide6 pinned exactly at the installed version.
 
 ---
 
@@ -93,19 +179,30 @@ Port and extend the existing browser prototype (Jack James Pattern Works).
 - Hide import from photo or scan, with quality zones and defect areas
 - Nesting with grain and rotation limits, defect avoidance, yield and cost report
 - Output: layered DXF, SVG, HPGL, tiled 1:1 PDF with calibration square, clicker-die outlines
+- Fold and skive allowances as parametric offsets, like the seam allowance (the 3D fold preview stays Phase 7)
+- Nesting: part-in-part, a Quick Nest distinct from the full run, stretch zones, cost per part in the yield report; the nesting-engine test at the phase's start [a dependency decision for Dwayne at Phase 3's planning: the own NFP and genetic nester against jagua-rs's bin-packing engine (MPL-2.0, allowed in-process by decision 196) with an own optimizer through PyO3; spyrrow (MIT) for rectangular stock; section 9 of the close-out plan]
+- The thin output lane (decision 187): layered DXF and SVG with the line roles as named layers and a one-click Send to LightBurn companion link; HPGL and DMPL for the Summa-class knife cutter and plotter, sent over the machine's port where the vendor documents it, else a file; registration marks; the hands-on step that cuts a card holder's outline on each machine, marked "machine not here" until it arrives
+- Insert Canvas (a photo to trace, calibrated) (P41); DXF TEXT and MTEXT as editable sketch text (P32); SVG text as a text object if research settles it (P31)
+- Control-point spline, conic curve, curvature (G2) spline to spline, the scale-on-first-dimension preference (P2, P7, P8, P13, with P31 and P32; decision 193)
+- The MCP server as a bundled add-on over Phase 2.5's registry (E8) with the live-app transport (the close-out plan's D1), `machine.*` never exposed; product skills shipped with it (decision 198; the in-app assistant panel is Phase 4's)
 
 **Tests**
 - Golden DXF for each template at three sizes
 - Hole-count equality on every pair of mating edges
 - Nesting: no overlaps, all pieces inside the hide, none on a defect
 - Yield regression on a fixed hide and piece set
+- The nesting-engine test: the same hide and piece set through each candidate, yield and time recorded
+- The thin lane's files read back by LightBurn's importer (a DXF with named layers) and a HPGL parser
 
 **Pass criteria**
 - Every template regenerates at three sizes
 - Zero overlaps in nesting output
-- Printed calibration square within 0.25 mm
+- Printed calibration square within 0.25 mm (a shop step since 2026-11-04, decision 195: the script checks the square's size in the PDF on screen; the printed square is logged when Dwayne measures it, never gating the phase's close)
+- A card holder nested on a hide with one defect zone, none of its pieces on the defect
+- The HPGL file cuts the card holder's outline on the knife when it arrives: a shop step (decision 195), logged when Dwayne does it, never gating the phase's close
 
 **Hands-on check:** print, cut, and stitch one card holder from the output.
+Hands-on script steps: the card holder's pattern drafted, nested and written as DXF, SVG, HPGL and the tiled PDF, each read back and measured on screen; the shop step: Dwayne prints, cuts and stitches it (recorded, not a gate; decision 195).
 
 ### Phase 4: Solid modeling and timeline
 **Features**
@@ -118,6 +215,15 @@ Port and extend the existing browser prototype (Jack James Pattern Works).
 - Timeline: rollback, reorder, suppress, edit feature
 - Measure, section view, mass properties
 - Import and export: STEP, IGES, STL, 3MF, OBJ
+- Primitives: cylinder, sphere, torus, coil, pipe (box exists as Phase 0 code); emboss; web; boundary fill; offset face; replace face; body scale; silhouette split; modelled thread; a Plastic line (rules, boss, lip, rest, snap fit)
+- The fillet set: variable, rule, G2, chordal, setback, with a longer fallback ladder and the rule "fillet only un-merged boolean results"
+- Construction geometry types: offset, angled, tangent and midplane planes; axes through edges, cylinders and two points; points; the Inspect panel's contents: measure, section, mass, centre of mass
+- Named views; the undo depth (200 steps today) as a preference; a configurations table (rows, columns, rules, preview, activate) as the last chunk
+- Sketch on a face, Project, Intersect, Include 3D Geometry, Slice, 3D sketch, Redefine Sketch Plane, a solid tool finishing the sketch (F1 to F7); selection filters, Select Through and Select By Boundary (P11), Freeform and Paint selection (P10), Text On Path (P9), Change Parameters' Favorites, search and CSV (P12), a self-crossing spline splitting its profile (P16) (decision 193)
+- Semantic selectors in the query API (a face by feature and role); the evaluation cache in regenerate (SolidCraft B8); the rest of the naming ladder (SolidCraft B5); a basic-and-advanced expander on the dialogs
+- The OCCT 8 move at the phase's start, as its first item, behind jjcad/kernel/ocp_compat.py with an import-linter contract, the golden geometry corpus (decision 107's four families) run on 7.8 and 8.0.1 first, 7.9 skipped (decision 190)
+- Imports widened: PLY and glTF
+- The in-app assistant panel (Ask mode over the query API) on the MCP add-on's command layer (decision 198)
 
 **Hard items and methods**
 - *Fillets and shells:* validate every result, retry with adjusted tolerance, then fail with a clear message. Maintain a library of known-difficult cases as tests.
@@ -128,6 +234,8 @@ Port and extend the existing browser prototype (Jack James Pattern Works).
 - Volume, area, and centre-of-mass compared to golden values
 - Regeneration suite: change an upstream dimension, confirm downstream features survive
 - Import of the NIST model-based-engineering STEP test files
+- tests/corpus: recipe.json and expected.json per reference part (volume, area, centre of mass, bounding box, face counts, Hausdorff against a reference STL), the expected values never taken from the program's own output (SolidCraft B6)
+- The nightly action matrix: every operation on every face and edge of the corpus, the pass rate recorded and never allowed to fall (SolidCraft B7)
 
 **Pass criteria**
 - All 50 benchmark parts regenerate valid
@@ -135,6 +243,7 @@ Port and extend the existing browser prototype (Jack James Pattern Works).
 - NIST STEP files import as valid solids
 
 **Hands-on check:** model a real part from the shop, change three dimensions, confirm nothing breaks.
+Hands-on script steps: a shop part modelled by script with three dimension changes, the timeline and the state dump read after each; the shop step: the same part by hand once.
 
 ### Phase 5: 3D printing
 **Features**
@@ -142,54 +251,96 @@ Port and extend the existing browser prototype (Jack James Pattern Works).
 - Checks: overhang, minimum wall thickness, small features, bed fit, volume and mass
 - Mesh import and repair; mesh booleans with Manifold
 - Companion link: send to PrusaSlicer or OrcaSlicer with a chosen profile
+- 3MF is the default hand-off; the slicer runs as a subprocess (a GPL slicer never in-process, decision 196); a resin step (hollow, drains, supports); a layer and G-code preview with time and filament readouts; plates as projects; one "Make it" entry shared with the output lane
 
 **Tests**
 - Known thin-wall and overhang parts are flagged
 - Slicer command-line run produces G-code without errors
+- Manifold and lib3mf arrive as pinned dependencies at this phase's planning (a decision for Dwayne)
 
 **Pass criteria**
 - All known-bad parts flagged
 - Exported 3MF slices cleanly
 
 **Hands-on check:** print a 20 mm calibration cube; it measures within 0.1 mm.
+Hands-on script steps: the 20 mm cube exported as 3MF and sliced by the companion, the G-code's layer count read; the shop step: the printed cube measured (within 0.1 mm; decision 195: logged when Dwayne measures it, not a gate).
+
+### Phase 5.5: Laser, knife and plotter output with machine connect (decision 106; the full output lane after Phase 5, decisions 187 and 194)
+**Features**
+- One editable toolpath format inside the .jjcad document: moves with operation, tool, feed, laser power, knife angle and lift flags; true arcs; shared with Phase 9
+- Laser, drag-knife, tangential-knife and plotter operations: kerf as a cut setting applied in the toolpath, lead-ins, tabs, cut order (inner first, by priority, least travel), pierce dwell, knife overcut, corner lift and rotate, registration marks
+- Preview with time in the viewer; the preview equals the post
+- Machine definitions (TOML or JSON: kinematics, travel, axes, arc support, feeds, dialect, per-machine tolerances) and post-plus-machine packages; starter posts GRBL, grblHAL, Ruida (the reverse-engineered format, meerk40t's MIT writer as the reference), HPGL, DMPL
+- Machine connect and streaming: the sender with resume from line, the G-code parser, level of detail for huge files; the 10 x 20 ft gantry's ganged auto-squared axes (grblHAL $8, $347 to $349)
+- A material library (the shop library pack's first rows)
+
+**Tests**
+- Golden output per post on the card holder and the bracket; the preview's move list equal to the post's; a streamed file of a million moves without a stall (a timing test)
+
+**Pass criteria**
+- The same toolpath previewed, posted and streamed gives the same moves; a kerf change moves the cut and not the geometry
+
+Hands-on script steps: a card holder's outline cut file written for the laser (Ruida and GRBL), the knife (HPGL, DMPL) and the plotter, each previewed with its time; the shop steps: one cut on each machine when it is here (decision 195: logged when Dwayne does it, not a gate).
 
 ---
 
 ## Stage C: Shop modules
 
+Built in decision 194's order (2026-11-04): Phase 5.5 first, then Phase 9 part 1 (2.5D CAM), then Phases 6, 7 and 8, then Phase 9 part 2; the sections keep their numbers.
+
 ### Phase 6: Assemblies
 **Features:** components and occurrences; joints (rigid, revolute, slider, cylindrical, planar, ball); as-built joints; interference check; bill of materials; exploded view.
+**Features (added 2026-11-04):** pin-slot joint, joint origin, joint limits, drive joints, motion link, rigid group, contact sets, the component command set (create, activate, ground, insert design with links), motion study, exploded-view animation, clearance, a standard-parts and fastener library with STEP insert (P42's home).
 **Method:** SolveSpace solver for joint constraints. Start with rigid, revolute, and slider, then add the rest.
+**Note for Phase 6's planning (2026-11-04):** the joints solver is not reopened now (the Method line stands); it is a stack decision for Dwayne at this phase's planning, between the FreeCAD fork of OndselSolver (LGPL-2.1, active, last commit 2026-09-19) and SolveSpace libslvs in a worker process (it aborted the Python process in the Phase 2 spike); never in-process GPL code (decision 196).
 **Tests:** degrees-of-freedom count per joint type; interference volumes against golden values.
 **Pass criteria:** joints move only within their limits; interference results match.
 **Hands-on check:** assemble a hinge and drive it.
+Hands-on script steps: the hinge assembled and driven by script, the joint's limit read.
 
 ### Phase 7: Sheet metal and leather folding
 **Features:** flange, bend, unfold, flat pattern with K-factor and bend tables; leather fold preview from fold lines to 3D with material thickness; flattening of developable surfaces; shoe-last flattening prototype using mesh flattening.
+**Features (added 2026-11-04):** hem, refold, a rules library, convert to sheet metal; Phase 7 owns the 3D fold and edge preview (Phase 3 has the 2D allowances).
 **Tests:** flat length against the bend-allowance formula; fold then flatten returns the original outline.
 **Pass criteria:** flat length within 0.05 mm of formula; fold/flatten round trip within 0.1 mm.
 **Hands-on check:** compare a flattened last against a taped real last.
+Hands-on script steps: the flattened last compared with the taped last's scan on screen; the shop step: the taped last.
 
 ### Phase 8: Drawings
 **Features:** sheets and title blocks; base, projected, section, and detail views; dimensions and notes; parts list; PDF and DXF export.
+**Features (added 2026-11-04):** GD&T feature-control frames and datums (ASME Y14.5 and ISO); automatic base and projected views with dimension placement on OCCT's hidden-line removal.
 **Tests:** visible-edge counts against golden values; scale check on exported PDF.
+**Tests (added 2026-11-04):** a frame's text and symbols against a golden; the automatic views' visible-edge counts.
 **Pass criteria:** printed drawing measures to scale; dimensions update when the model changes.
 **Hands-on check:** produce a shop drawing for a Phase 4 part.
+Hands-on script steps: the shop drawing produced and its PDF measured on screen; the shop step: the print.
 
 ### Phase 9: CAM
+Phase 9 part 1 is the 2.5D CAM below, built after Phase 5.5 (decision 194); part 2 is the lathe and multi-axis subsection at the end of this phase (one naming scheme for the build order and this phase, decision 194).
 **Features**
 - Setup, stock, work coordinate system, tool library
 - 2D: face, contour, pocket, drill, engrave, 2D adaptive clearing
-- Laser and knife cutting: lead-ins, tabs, cut ordering, oscillating-knife tangent control
+- Laser and knife cutting: lead-ins, tabs, cut ordering, oscillating-knife tangent control. Superseded 2026-11-04: see Phase 5.5 (decision 194).
 - 3D: parallel and waterline finishing through OpenCAMLib
 - Stock-removal simulation
-- Post-processors: GRBL, LinuxCNC, Marlin, laser, knife, on a versioned post API
+- Post-processors: GRBL, LinuxCNC, Marlin, laser, knife, on a versioned post API. The laser and knife posts: Superseded 2026-11-04: see Phase 5.5 (decision 194).
+- The toolpath format of Phase 5.5 for milling; backplot with step-through; edit tools that re-post; G-code import into the format; arc fitting at a per-machine tolerance; the preview-equals-post rule; operation templates
+- 2D: slot, trace, thread, bore, circular, 2D chamfer; 3D beyond parallel and waterline: scallop, pencil, steep and shallow, adaptive, horizontal; rest machining; feature recognition later
+- Tri-dexel stock simulation with holder, shank and fixture collision; mesh as CAM input
+- Posts: LinuxCNC, Mach4 (its G-code manual), Masso (docs.masso.com.au/supported-g-codes and cam-post-processors), Klipper; a deterministic G-code limit check against the machine definition; the shop library of materials, tools and machines
+- OpenCAMLib as a dependency decision for Dwayne at this phase's planning: PyPI's newest wheel (2023.1.11) stops at CPython 3.11, so a source build for 3.12 or another 3D engine
 
 **Method:** start with 2.5D. No G-code is released unless the simulation and gouge check pass.
 
 **Tests:** golden G-code per post; gouge check on benchmark parts; simulated removal volume against expected.
 **Pass criteria:** zero gouges; G-code matches approved references.
 **Hands-on check:** air cut, then a cut in foam or scrap leather.
+Hands-on script steps: the air cut's G-code simulated and posted, the preview equal to the post; the shop steps: the air cut, then foam or scrap leather.
+
+### Phase 9 part 2: Lathe and 4- and 5-axis
+**Features:** turning profile to post; a fourth axis; machine kinematics files; huge-file streaming.
+**Pass criteria:** a turned part's G-code matches its reference.
+Hands-on script steps: written with the part's plan (decision 181).
 
 ---
 
@@ -197,30 +348,58 @@ Port and extend the existing browser prototype (Jack James Pattern Works).
 
 ### Phase 10: Surfaces and mesh
 **Features:** patch, loft, offset, trim, extend, and stitch surfaces; thicken; mesh remesh and reduce; mesh to solid for simple meshes.
+**Features (added 2026-11-04):** zebra, draft, curvature-map and continuity analyses; surface fillet; ruled, surface extrude, revolve and sweep, reverse normal, unstitch, untrim. No native subdivision surfaces: the Out-of-scope line on Fusion's Form workspace stands (a change there is Dwayne's).
+**Tests:** a surface checklist test over the 19 surface commands of the SolidCraft list, each built or on the Not Fusion list.
 **Pass criteria:** stitched closed surfaces become valid solids.
+Hands-on script steps: written with the phase's plan (decision 181).
 
 ### Phase 11: Stress analysis
 **Features:** linear static and modal studies using Gmsh for meshing and CalculiX for solving, with loads, constraints, and results shown inside the app.
+**Features (added 2026-11-04):** thermal studies, through the simulation-lite pack (the Packs table: after Phase 9 part 1, no pack ahead of Phase 5.5 and CAM).
 **Pass criteria:** cantilever beam deflection within 5 percent of beam theory.
+Hands-on script steps: written with the phase's plan (decision 181).
 
 ### Phase 12: Companion links
 | Need | Program | Handoff |
 |---|---|---|
-| Photoreal rendering | Blender | Export mesh with materials, open in Blender |
-| Organic sculpting | Blender | Round trip: mesh out, mesh back in as a body |
-| Electronics | KiCad | Import board STEP into an assembly; export enclosure outline to KiCad |
+| Photoreal rendering | Blender | Export mesh with materials, open in Blender. Superseded 2026-11-04: see "The Blender bridge" below |
+| Organic sculpting | Blender | Round trip: mesh out, mesh back in as a body. Superseded 2026-11-04: see "The Blender bridge" below |
+| Electronics | KiCad | Import board STEP into an assembly; export enclosure outline to KiCad. Superseded 2026-11-04: see "Electronics" below |
 | Version history | Git | Hidden behind a Versions panel |
 
+**The Blender bridge (scope decision S1, scope-blender-electronics-cloud.md, 2026-10-25).** A JJ CAD add-on inside Blender giving it a "JJ Organic" workspace; a local socket; send a body as a mesh, pull the mesh back as a body; background renders and turntables; an optional MCP so an assistant can script Blender; the add-on carries its own GPL licence file; no Blender inside JJ CAD.
+
+**Electronics (scope decision S2, 2026-10-25), after Phase 6.** 12a: the sketch outline and holes written to .kicad_pcb by a thin S-expression writer of our own (Edge.Cuts, mounting holes), the board's STEP back into the assembly, a render preview through kicad-cli, a sketch-point to footprint map for re-sync. 12b: kicad-python over KiCad's IPC API (a dependency decision for Dwayne at its planning), Edge.Cuts live, part positions both ways, out-of-sync markers; never the old in-process pcbnew module. 12c: a JJ CAD electronics browser, a device library with vendor part search, a guided new-board wizard, one-click fab outputs through KiCad's batch jobs, SPICE and ERC through KiCad; KiCad's editors open from JJ CAD and are never re-implemented.
+
+**Versions (scope decision S3, 2026-10-25):** the Versions panel over the PC's Git repository, a test that a saved version restores; no sync, no cloud.
+
 **Pass criteria:** each handoff completes with one click and the returned file loads valid.
+Hands-on script steps: written with the phase's plan (decision 181).
 
 ### Phase 13: Topology optimization
 The substitute for Fusion's generative design: given a design space, loads, and constraints, remove low-stress material and return a mesh body.
 **Pass criteria:** a standard bracket benchmark converges to the expected shape and passes a Phase 11 stress check.
+**Later rows (added 2026-11-04):** manufacturing constraints (overhang, minimum member, symmetry) and an outcome list to compare runs.
+Hands-on script steps: written with the phase's plan (decision 181).
 
 ### Phase 14: Add-on kit, installer, and updates
 **Features:** public API documentation; plugin template; Add-on Manager for installing, updating, and removing third-party add-ons; Windows installer; auto-update; file migrations; running CadQuery and build123d scripts.
+**Features (added 2026-11-04):** the Add-on Manager reads the manifest of Phase 2.5 (E12). Packaging: Velopack with PyInstaller --onedir or Nuitka, a dependency decision for Dwayne at this phase's planning (the research leans to PyInstaller), with a smoke test that the frozen executable's --step-worker path runs. A welcome card (recent files, units, machines, theme, no account), shop defaults and three guided lessons; the Preferences dialog (A1) with the S search extended over preferences and help topics and a "where it lives" column; Pin to Toolbar and the panels' default icons (A2, with P26); a light theme with colour-blind-safe status colours. The update policy (auto-update's defaults) and the raw-scripting defaults (CadQuery and build123d in a sandboxed worker) are left to this phase's planning, not written now.
 **Tests:** API compatibility across versions; version-1 files open in the current build.
 **Pass criteria:** a sample third-party add-on installs, updates, and uninstalls cleanly; every older sample file opens.
+Hands-on script steps: written with the phase's plan (decision 181).
+
+### Packs (add-ons on the public API, any time after the phase they lean on; none ahead of Phase 5.5 and CAM, Phase 9 part 1, unless Dwayne asks)
+
+| Pack | What | After |
+|---|---|---|
+| Shop library | materials, tools, machines, cut settings shared by Phases 5.5 and 9 | Phase 9 part 1 (Phase 5.5 and Phase 9 part 1 carry its first rows themselves: the material library, the shop library of materials, tools and machines) |
+| Inspection and measure | deviation map against a scan or a reference, first-article report, clearance | Phase 8 |
+| Visual scripting | a node editor over jjcad.api, each node a registered command | Phase 9 part 1 (it leans on Phase 4) |
+| Simulation lite | linear static, modal and thermal through Gmsh and CalculiX in a worker | Phase 9 part 1 (it leans on Phase 5) |
+| KiCad bridge | Phase 12's electronics as a pack, the front door in 12c | Phase 6 |
+| Scan-to-part | adapters for PLY, OBJ, STL, 3MF and E57 with units and scale confidence; Open3D clean-up, Manifold repair, RANSAC primitive fitting; the measured error recorded in the manifest; the hide scan into the nesting container; Open3D and COLMAP as dependency decisions for Dwayne at the pack's planning | Phase 9 part 1 (it leans on Phase 5) |
+| Render | Blender Cycles in the background over the bridge; an in-app preview render as an option | Phase 12 |
 
 ---
 
@@ -229,3 +408,5 @@ The substitute for Fusion's generative design: given a design space, loads, and 
 - Fusion's T-spline Form workspace (Blender covers organic shapes)
 - Cloud collaboration (local Git versions instead)
 - Running existing Fusion 360 or FreeCAD add-ins (different internal APIs)
+
+**Not Fusion: Dwayne decides (R19, 2026-11-04).** SolidCraft has these; the SolidCraft comparison (fusion-vs-solidcraft-gaps.md, section 20) found no Fusion equivalent, and session AP1 checked each against Autodesk's own help on 2026-11-04 (the pages in docs/status/phase-2-closeout-decisions.md, S20): a tool Autodesk documents becomes a backlog row instead, as the sketch chamfer did (Fusion's "Add chamfers to sketch geometry", SKT-ADD-CHAMFERS; backlog row P44). Not planned unless Dwayne asks: Rounded Rectangle; Trim Along Path; Blend, Fair and Match surfaces (Match exists only in Fusion's Form environment, out of scope above); gear, rack, cam and screw joint relations (Fusion has Motion Link, placed in Phase 6 by R9); URDF export; perforate (sheet metal); frames and weldments; crash reports replayed as regression seeds.
