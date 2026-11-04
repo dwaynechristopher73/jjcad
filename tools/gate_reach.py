@@ -10,14 +10,17 @@ reaches every UI test: about 7 minutes a code commit. This module measures inste
 - ``narrowed`` takes the import map's test files for a change and keeps those that ran what changed, read function by
   function from the two versions' syntax trees: a comment, a docstring or an import changes no function.
 
-What a change reaches: a function, every test file that ran it; a new method, whatever ran its class, as it can override an
-old one; a new function, nothing of its own (its callers changed, or a new test calls it). No test that ran the changed code
-is dropped: a sample of the widely run functions read 1.1 minutes a commit, but let two of five planted regressions through.
+What a change reaches, read from everything changed since the record's commit, not only since the last push: a function, every
+test file that ran it; a new method, whatever ran its class's own ``__init__``, as it can override an old one; a new function,
+nothing of its own (its callers changed, or a new test calls it). No test that ran the changed code is dropped: a sample of
+the widely run functions read 1.1 minutes a commit, but let two of five planted regressions through.
 
 The cut fails closed: what it cannot place goes to the import map, for that file. A statement outside a function or a class's
 own statement (a constant or a field default is read without running anything), a removed or rebound import, a module
 docstring (tests read them), any change in a file holding a memoised function (a cache runs it once, so the record shows
-only the first files to miss), a function the record has no entry for or only an import ran, a file the record never saw.
+only the first files to miss), a function the record has no entry for or only an import ran, a class with no ``__init__`` on
+record (a dataclass's is generated, and an override's users are recorded under its base), a file the record never saw; a file
+that is gone keeps, beside the map's list, every test file the record holds for it.
 Kept whatever the record says: a test file edited since the record, and one that starts a child process, by its text or by
 the record's measure of who did, out of the record's sight. With no record, or a stale one, the import map's list stands.
 Nothing here is the last word: the whole suite still runs at every item's end (``gate.py full``, whose green run renews the
@@ -282,7 +285,7 @@ def reach_of(path: str, change: Change, record: dict) -> set[str] | None:
             return None  # no test here ran it, or only an import did
         out |= files
     for name in change.classes:
-        files = {f for key, ran in in_file.items() if key.startswith(f"{path}::{name}.") for f in ran} - {SESSION}
+        files = set(in_file.get(f"{path}::{name}.__init__", ())) - {SESSION}  # every user of the class ran it
         if not files:
             return None
         out |= files
@@ -302,15 +305,21 @@ def is_behind_head(repo: Path, head: str) -> bool:
 
 def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | None = None, read_new=None) -> tuple[list[str] | None, list[str]]:
     """The import map's test files for ``changed``, cut to those the record shows running what changed, and the notes.
-    ``read_new`` gives a file's new text (the working tree's by default; None for a file that is gone)."""
+    ``read_new`` gives a file's new text for a past commit (the replay), else the working tree is read, and the change is
+    everything since the record's commit: a call added before the last push is what the record does not know."""
+    record = load(repo) if record is None else record
+    if record is None:
+        return select(repo, changed), ["quick: no reach record yet (.gate/reach.json, written by a green gate.py full): the import map's list stands"]
+    if not is_behind_head(repo, record.get("head", "")):
+        return select(repo, changed), [f"quick: the reach record's commit {record.get('head', '?')[:7]} is not behind HEAD: the import map's list stands"]
+    edited: set[str] = set()
+    if read_new is None:
+        edited = edited_since(repo, record["head"])
+        base = record["head"]
+        changed = sorted(set(changed) | edited)
     wide = select(repo, changed)
     if wide is None:
         return None, []
-    record = load(repo) if record is None else record
-    if record is None:
-        return wide, ["quick: no reach record yet (.gate/reach.json, written by gate.py full): the import map's list stands"]
-    if not is_behind_head(repo, record.get("head", "")):
-        return wide, [f"quick: the reach record's commit {record.get('head', '?')[:7]} is not behind HEAD: the import map's list stands"]
     known = set(record["files"])
     kept: set[str] = set()
     code = [p for p in changed if p.startswith("jjcad/") and p.endswith(".py")]
@@ -329,13 +338,13 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
         if reached is None:
             unknown.append(rel)
             kept.update(select(repo, [rel]) or [])
+            kept.update(f for key, files in record["functions"].items() if key.startswith(f"{rel}::") for f in files if f != SESSION)
         else:
             kept.update(reached)
     if code:
         wide_set = set(wide)
-        edited = edited_since(repo, record["head"])
         spawned = set(record.get("spawned", ()))
-        kept.update(t for t in wide_set if t not in known or t in edited)  # the record does not hold what this file runs now
+        kept.update(t for t in wide_set if t not in known)  # newer than the record
         kept.update(t for t in wide_set if t in spawned or starts_a_child_process(repo / t))  # a child process is out of its sight
     out = sorted(t for t in kept if (repo / t).is_file())
     seconds = record.get("seconds", {})
@@ -344,7 +353,7 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
         f"(about {sum(seconds.get(t, 0.0) for t in out) / 60:.1f} of {sum(seconds.get(t, 0.0) for t in wide) / 60:.1f} min)"
     ]
     if unknown:
-        notes.append(f"quick: the import map decides for {', '.join(unknown)} (a change outside a function, or a function the record cannot place)")
+        notes.append(f"quick: the import map decides for {', '.join(unknown)} (a change the record cannot place)")
     return out, notes
 
 

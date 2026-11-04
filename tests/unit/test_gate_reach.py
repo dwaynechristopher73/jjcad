@@ -88,7 +88,9 @@ RECORD = {
     "seconds": {"tests/test_a.py": 60.0, "tests/test_b.py": 60.0, "tests/test_c.py": 60.0},
     "functions": {
         "jjcad/x.py::plain": ["tests/test_a.py"],
+        "jjcad/x.py::Shape.__init__": ["tests/test_b.py", "tests/test_c.py"],
         "jjcad/x.py::Shape.area": ["tests/test_b.py"],
+        "jjcad/x.py::Options.to_dict": ["tests/test_a.py"],
         "jjcad/x.py::Shape.name": ["tests/test_c.py"],
         "jjcad/x.py::everywhere": ["<session>", "tests/test_a.py"],
         "jjcad/x.py::only_at_import": ["<session>"],
@@ -105,7 +107,7 @@ def test_a_change_reaches_the_test_files_that_ran_it_and_what_the_record_cannot_
     assert reach(functions=["everywhere"]) == {"tests/test_a.py"}
     assert reach(module=True) is None  # outside any function
     assert reach(functions=["only_at_import"]) is None and reach(functions=["never_run"]) is None
-    assert reach(classes=["Options"]) is None  # a class with no method on record (a NamedTuple's fields)
+    assert reach(classes=["Options"]) is None  # no __init__ on record: a dataclass's is generated, and its users left no trace
     assert reach(path="jjcad/never_seen.py", functions=["plain"]) is None  # the file the record never saw, a change inside a function
 
 
@@ -120,6 +122,7 @@ def project(tmp_path):
     (root / "jjcad").mkdir(parents=True)
     (root / "tests").mkdir()
     (root / "jjcad" / "__init__.py").write_text("", encoding="utf-8")
+    (root / ".gitignore").write_text("__pycache__/\n.gate/\n", encoding="utf-8")
     (root / "jjcad" / "x.py").write_text("def one():\n    return 1\n\n\ndef two():\n    return 2\n\n\ndef shared():\n    return 3\n", encoding="utf-8")
     (root / "tests" / "conftest.py").write_text(
         "import pytest\nfrom jjcad.x import shared\n\n\n@pytest.fixture(scope='session', autouse=True)\ndef wide():\n    return shared()\n", encoding="utf-8"
@@ -215,7 +218,11 @@ def test_a_test_file_newer_or_edited_since_the_record_or_one_that_starts_a_child
     known = ["tests/test_child.py", "tests/test_measured.py", "tests/test_one.py", "tests/test_three.py", "tests/test_two.py"]
     record = {"head": head, "files": known, "spawned": ["tests/test_measured.py"], "seconds": {}, "functions": {"jjcad/x.py::one": ["tests/test_one.py"]}}
     (project / "jjcad" / "x.py").write_text("def one():\n    return 99\n\n\ndef two():\n    return 2\n\n\ndef shared():\n    return 3\n", encoding="utf-8")
-    kept, _notes = gate_reach.narrowed(project, base, ["jjcad/x.py"], lambda _repo, _changed: list(wide), record)
+
+    def select(_repo, changed):
+        return list(wide) if "jjcad/x.py" in changed else [t for t in wide if t in changed]
+
+    kept, _notes = gate_reach.narrowed(project, base, ["jjcad/x.py"], select, record)
     assert kept == ["tests/test_child.py", "tests/test_measured.py", "tests/test_new.py", "tests/test_one.py", "tests/test_two.py"]  # test_three alone is cut
 
 
@@ -231,3 +238,46 @@ def test_a_failed_run_leaves_the_older_record_and_a_product_s_child_process_is_m
     (project / "tests" / "test_two.py").write_text("def test_two():\n    assert False\n", encoding="utf-8")
     assert run_pytest(project, "tests", record=record).returncode == 1
     assert record.read_text(encoding="utf-8") == good
+
+
+def test_a_gone_file_keeps_the_test_files_the_record_holds_for_it(project):
+    """N2's second review: the import map reads the disk, so it cannot see a gone file; the record alone names who ran it."""
+    git(project, "mv", "jjcad/x.py", "jjcad/y.py")
+    base = git(project, "rev-parse", "HEAD")
+    record = {
+        "head": base,
+        "files": ["tests/test_one.py", "tests/test_lazy.py"],
+        "seconds": {},
+        "functions": {"jjcad/x.py::Shape.area": ["tests/test_lazy.py"]},
+    }
+    (project / "tests" / "test_lazy.py").write_text("def test_lazy():\n    pass\n", encoding="utf-8")
+    git(project, "add", "tests/test_lazy.py")
+    git(project, "commit", "-q", "-m", "moved")
+    record["head"] = git(project, "rev-parse", "HEAD~0")
+    old = "class Shape:\n    def area(self):\n        return 1\n"
+    assert gate_reach.change_in(old, None).functions  # gone: its functions count
+    kept, _notes = gate_reach.narrowed(project, base, ["jjcad/x.py"], lambda _repo, _changed: [], {**record, "head": base})
+    assert "tests/test_lazy.py" in kept
+
+
+def test_the_change_is_everything_since_the_record_so_a_call_added_before_the_last_push_counts(project):
+    """N2's second review: commit A makes one() call two(), pushed; commit B changes two(). The record knows two() only by
+    test_two, but one() changed since the record, so test_one stays."""
+    head = git(project, "rev-parse", "HEAD")
+    record = {
+        "head": head,
+        "files": ["tests/test_one.py", "tests/test_two.py"],
+        "seconds": {},
+        "functions": {"jjcad/x.py::one": ["tests/test_one.py"], "jjcad/x.py::two": ["tests/test_two.py"]},
+    }
+    (project / "jjcad" / "x.py").write_text(
+        "def one():\n    return two() - 1\n\n\ndef two():\n    return 2\n\n\ndef shared():\n    return 3\n", encoding="utf-8"
+    )
+    git(project, "commit", "-q", "-am", "A")
+    pushed = git(project, "rev-parse", "HEAD")
+    (project / "jjcad" / "x.py").write_text(
+        "def one():\n    return two() - 1\n\n\ndef two():\n    return 9\n\n\ndef shared():\n    return 3\n", encoding="utf-8"
+    )
+    wide = ["tests/test_one.py", "tests/test_two.py"]
+    kept, _notes = gate_reach.narrowed(project, pushed, ["jjcad/x.py"], lambda _repo, _changed: list(wide), record)
+    assert kept == wide
