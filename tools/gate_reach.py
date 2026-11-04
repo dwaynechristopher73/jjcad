@@ -10,16 +10,18 @@ reaches every UI test: about 7 minutes a code commit. This module measures inste
 - ``narrowed`` takes the import map's test files for a change and keeps those that ran what changed, read function by
   function from the two versions' syntax trees: a comment, a docstring or an import changes no function.
 
-What each kind of change reaches: a function, every test file that ran it; a new method or a class's own statement,
-whatever ran its class, as a new method can override an old one; a statement outside any function, or a function only the
-import of a module ran, whatever ran its file; a function no test ran in this process, or a new one, nothing of its own
-(its callers changed, or a new test calls it). No test that ran the changed code is dropped: a sample of the widely run
-functions read 1.1 minutes a commit, but it let two of five planted regressions through.
+What a change reaches: a function, every test file that ran it; a new method, whatever ran its class, as it can override an
+old one; a new function, nothing of its own (its callers changed, or a new test calls it). No test that ran the changed code
+is dropped: a sample of the widely run functions read 1.1 minutes a commit, but let two of five planted regressions through.
 
-Kept whatever the record says: a test file newer than the record, and one that starts the app or a tool in a child process,
-out of the record's sight, whenever the import map reaches it. With no record, a stale one, or a file the record never saw,
-the import map's list stands. Nothing here is the last word: the whole suite still runs at every item's end
-(``gate.py full``, which renews the record) and the headless suite on every push.
+The cut fails closed: what it cannot place goes to the import map, for that file. A statement outside a function or a class's
+own statement (a constant or a field default is read without running anything), a removed or rebound import, a module
+docstring (tests read them), any change in a file holding a memoised function (a cache runs it once, so the record shows
+only the first files to miss), a function the record has no entry for or only an import ran, a file the record never saw.
+Kept whatever the record says: a test file edited since the record, and one that starts a child process, by its text or by
+the record's measure of who did, out of the record's sight. With no record, or a stale one, the import map's list stands.
+Nothing here is the last word: the whole suite still runs at every item's end (``gate.py full``, whose green run renews the
+record) and the headless suite on every push.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ TOOL_ID = 3  # a sys.monitoring slot no debugger, coverage tool or profiler clai
 SESSION = "<session>"  # what ran before the first test, or in a session-wide fixture: shared by every test
 MODULE = "<module>"
 CLASS_BODY = ".<class>"
+_MEMOISED = re.compile(r"\blru_cache\b|\bfunctools\.cache\b|^\s*@cache\b", re.MULTILINE)
 _CHILD_PROCESS = re.compile(r"\bsys\.executable\b|\bsubprocess\.(?:run|Popen|check_output|check_call)\b")
 
 
@@ -58,6 +61,7 @@ class Recorder:
         self.out = out
         self.files: dict[str, set[tuple[str, str]]] = {SESSION: set()}
         self.seconds: dict[str, float] = {}
+        self.spawned: set[str] = set()
         self.current = self.files[SESSION]
         self.current_file = SESSION
 
@@ -66,8 +70,14 @@ class Recorder:
         monitoring.use_tool_id(TOOL_ID, "jjcad-gate-reach")
         monitoring.register_callback(TOOL_ID, monitoring.events.PY_START, self.seen)
         monitoring.set_events(TOOL_ID, monitoring.events.PY_START)
+        sys.addaudithook(self.heard)  # stays for the process, which ends with the run; stop() leaves it idle
+
+    def heard(self, event: str, _args) -> None:
+        if event == "subprocess.Popen" and self.current_file != SESSION:
+            self.spawned.add(self.current_file)
 
     def stop(self) -> None:
+        self.current_file = SESSION  # the audit hook stays: what the run's end starts belongs to no test file
         monitoring = sys.monitoring
         monitoring.set_events(TOOL_ID, 0)
         monitoring.register_callback(TOOL_ID, monitoring.events.PY_START, None)
@@ -94,6 +104,7 @@ class Recorder:
             "date": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "seconds": self.seconds,
             "files": sorted(f for f in self.files if f != SESSION),
+            "spawned": sorted(self.spawned),
             "functions": functions,
         }
         self.out.parent.mkdir(parents=True, exist_ok=True)
@@ -145,8 +156,9 @@ def pytest_sessionfinish(session, exitstatus) -> None:
     if _RECORDER:
         recorder = _RECORDER.pop()
         recorder.stop()
-        proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=session.config.rootpath, capture_output=True, text=True)
-        recorder.write(proc.stdout.strip())
+        if exitstatus == 0:  # a failed or stopped run shows too little: the older record stands
+            proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=session.config.rootpath, capture_output=True, text=True)
+            recorder.write(proc.stdout.strip())
 
 
 # ---------------------------------------------------------------------------- what changed, function by function
@@ -187,6 +199,24 @@ def units(source: str) -> dict[str, str]:
     return out
 
 
+def imports_of(tree: ast.Module) -> dict[str, str]:
+    """Each name the module's top-level imports bind, and what it is bound to."""
+    out: dict[str, str] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            out.update({alias.asname or alias.name.split(".")[0]: alias.name for alias in node.names})
+        elif isinstance(node, ast.ImportFrom):
+            out.update({alias.asname or alias.name: f"{'.' * node.level}{node.module or ''}:{alias.name}" for alias in node.names})
+    return out
+
+
+def surface_changed(old: str, new: str) -> bool:
+    """A removed or rebound import, or a new module docstring: what other modules and the tests read. An added name is free."""
+    before, after = ast.parse(old), ast.parse(new)
+    bound = imports_of(after)
+    return any(bound.get(name) != target for name, target in imports_of(before).items()) or ast.get_docstring(before) != ast.get_docstring(after)
+
+
 class Change(NamedTuple):
     """One file's change: the functions that differ, the classes whose every method counts, and whether something
     outside any function differs (then only the import map can say what it reaches)."""
@@ -203,19 +233,20 @@ def change_in(old: str | None, new: str | None) -> Change:
     before, after = units(old), units(new)
     functions: set[str] = set()
     classes: set[str] = set()
-    module = False
+    module = surface_changed(old, new)
     for key in before.keys() | after.keys():
         if before.get(key) == after.get(key):
             continue
         if key == MODULE:
             module = True
         elif key.endswith(CLASS_BODY):
-            if key in before:
-                classes.add(key[: -len(CLASS_BODY)])
+            module = module or key in before  # a field default or a base is read without running a method
         elif key in before:
             functions.add(key)
         elif "." in key:
             classes.add(key.rsplit(".", 1)[0])  # a new method can override an inherited one
+    if (functions or classes) and (_MEMOISED.search(old) or _MEMOISED.search(new)):
+        module = True
     return Change(frozenset(functions), frozenset(classes), module)
 
 
@@ -240,31 +271,29 @@ def read_at(repo: Path, base: str, rel: str) -> str | None:
 
 
 def reach_of(path: str, change: Change, record: dict) -> set[str] | None:
-    """The test files to run for what changed in ``path``; None when the record never saw the file, so the import map decides."""
+    """The test files that ran what changed in ``path``; None when the record cannot place it, so the import map decides."""
     in_file = {key: files for key, files in record["functions"].items() if key.startswith(f"{path}::")}
-
-    def ran_the_file() -> set[str] | None:
-        everyone = {f for files in in_file.values() for f in files} - {SESSION}
-        return everyone or None
-
+    if not in_file or change.module:
+        return None
     out: set[str] = set()
-    if change.module:
-        whole = ran_the_file()
-        if whole is None:
-            return None
-        out |= whole
     for name in change.functions:
-        files = in_file.get(f"{path}::{name}")
-        if files == [SESSION]:  # only an import or a session fixture ran it: its result reaches whatever uses the module
-            whole = ran_the_file()
-            if whole is None:
-                return None
-            out |= whole
-        elif files:
-            out |= set(files) - {SESSION}
+        files = set(in_file.get(f"{path}::{name}", ())) - {SESSION}
+        if not files:
+            return None  # no test here ran it, or only an import did
+        out |= files
     for name in change.classes:
-        out |= {f for key, files in in_file.items() if key.startswith(f"{path}::{name}.") for f in files} - {SESSION}
+        files = {f for key, ran in in_file.items() if key.startswith(f"{path}::{name}.") for f in ran} - {SESSION}
+        if not files:
+            return None
+        out |= files
     return out
+
+
+def edited_since(repo: Path, head: str) -> set[str]:
+    """Every file that differs from the record's commit, untracked ones included."""
+    tracked = subprocess.run(["git", "diff", "--name-only", "--no-renames", head], cwd=repo, capture_output=True, text=True).stdout.split()
+    untracked = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=repo, capture_output=True, text=True).stdout.split()
+    return set(tracked + untracked)
 
 
 def is_behind_head(repo: Path, head: str) -> bool:
@@ -304,8 +333,10 @@ def narrowed(repo: Path, base: str, changed: list[str], select, record: dict | N
             kept.update(reached)
     if code:
         wide_set = set(wide)
-        kept.update(t for t in wide_set if t not in known)  # a test file newer than the record
-        kept.update(t for t in wide_set if starts_a_child_process(repo / t))  # its child process is out of the record's sight
+        edited = edited_since(repo, record["head"])
+        spawned = set(record.get("spawned", ()))
+        kept.update(t for t in wide_set if t not in known or t in edited)  # the record does not hold what this file runs now
+        kept.update(t for t in wide_set if t in spawned or starts_a_child_process(repo / t))  # a child process is out of its sight
     out = sorted(t for t in kept if (repo / t).is_file())
     seconds = record.get("seconds", {})
     notes = [

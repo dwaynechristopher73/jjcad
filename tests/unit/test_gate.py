@@ -223,6 +223,14 @@ def test_the_change_starts_at_the_branch_s_last_pushed_commit_so_a_commit_answer
     assert gate.base_of(repo) == first and gate.changed_files(repo, gate.base_of(repo)) == ["jjcad/core/shapes.py"]
 
 
+def test_a_moved_file_counts_at_its_old_path_too(repo):
+    """N2's review: git follows a rename and lists the new path alone, so a moved module read as a new file with no tests."""
+    git(repo, "config", "user.email", "t@example.com")
+    git(repo, "config", "user.name", "T")
+    git(repo, "mv", "jjcad/core/names.py", "jjcad/core/titles.py")
+    assert gate.changed_files(repo, git(repo, "rev-parse", "HEAD").strip()) == ["jjcad/core/names.py", "jjcad/core/titles.py"]
+
+
 def test_the_full_level_keeps_the_reach_record_and_no_other_level_does(repo, monkeypatch):
     monkeypatch.delenv(gate.REACH_VAR, raising=False)  # a real full run sets it for the suite running this test
     runner = FakeRunner()

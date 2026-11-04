@@ -46,21 +46,26 @@ class Shape:
 '''
 
 
-def test_a_comment_a_docstring_or_an_import_changes_nothing():
-    after = (
-        BEFORE.replace('"""A module."""', '"""Another."""')
-        .replace("import os", "import sys")
-        .replace('"""Doc."""', '"""Other."""')
-        .replace("# a note", "# another")
-    )
+def test_a_comment_a_function_s_docstring_or_an_added_import_changes_nothing():
+    after = BEFORE.replace("import os", "import os\nimport sys").replace('"""Doc."""', '"""Other."""').replace("# a note", "# another")
     assert gate_reach.change_in(BEFORE, after) == gate_reach.Change(frozenset(), frozenset(), False)
+
+
+def test_what_other_modules_read_goes_to_the_import_map():
+    """N2's review: a removed or rebound import and a module docstring change no function; a memoised function runs once."""
+    assert gate_reach.change_in(BEFORE, BEFORE.replace("import os", "import sys")).module  # os is gone
+    assert gate_reach.change_in("from a import f\n", "from b import f\n").module  # the same name, bound elsewhere
+    assert gate_reach.change_in(BEFORE, BEFORE.replace('"""A module."""', '"""Another."""')).module
+    memoised = "from functools import lru_cache\n\n\n@lru_cache\ndef icon():\n    return 1\n"
+    assert gate_reach.change_in(memoised, memoised.replace("return 1", "return 2")).module
+    assert not gate_reach.change_in(memoised, memoised + "# a note\n").module
 
 
 def test_a_function_a_method_a_class_statement_and_a_module_statement_are_told_apart():
     change = gate_reach.change_in(BEFORE, BEFORE.replace("return a + 1", "return a + 2").replace("return 1\n", "return 2\n"))
     assert change == gate_reach.Change(frozenset({"plain", "Shape.area"}), frozenset(), False)
     assert gate_reach.change_in(BEFORE, BEFORE.replace('return "shape"', 'return "form"')).functions == {"Shape.name"}  # a property's two halves are one name
-    assert gate_reach.change_in(BEFORE, BEFORE.replace("sides = 4", "sides = 5")).classes == {"Shape"}
+    assert gate_reach.change_in(BEFORE, BEFORE.replace("sides = 4", "sides = 5")).module  # a field default is read without running a method
     assert gate_reach.change_in(BEFORE, BEFORE.replace("LIMIT = 3", "LIMIT = 4")).module
 
 
@@ -91,17 +96,17 @@ RECORD = {
 }
 
 
-def test_a_change_reaches_the_test_files_that_ran_it_and_a_file_the_record_never_saw_is_the_import_map_s():
+def test_a_change_reaches_the_test_files_that_ran_it_and_what_the_record_cannot_place_is_the_import_map_s():
     def reach(path="jjcad/x.py", functions=(), classes=(), module=False):
         return gate_reach.reach_of(path, gate_reach.Change(frozenset(functions), frozenset(classes), module), RECORD)
 
     assert reach(functions=["plain"]) == {"tests/test_a.py"}
-    assert reach(classes=["Shape"]) == {"tests/test_b.py", "tests/test_c.py"}
-    assert reach(module=True) == {"tests/test_a.py", "tests/test_b.py", "tests/test_c.py"}  # outside any function: whatever ran the file
-    assert reach(functions=["only_at_import"]) == {"tests/test_a.py", "tests/test_b.py", "tests/test_c.py"}  # its result reaches the module's users
-    assert reach(functions=["never_run"]) == set()  # no test here ran it: nothing of its own
-    assert reach(functions=["everywhere"]) == {"tests/test_a.py"}  # a session fixture ran it too
-    assert reach(path="jjcad/never_seen.py", module=True) is None
+    assert reach(classes=["Shape"]) == {"tests/test_b.py", "tests/test_c.py"}  # a new method: whatever ran its class
+    assert reach(functions=["everywhere"]) == {"tests/test_a.py"}
+    assert reach(module=True) is None  # outside any function
+    assert reach(functions=["only_at_import"]) is None and reach(functions=["never_run"]) is None
+    assert reach(classes=["Options"]) is None  # a class with no method on record (a NamedTuple's fields)
+    assert reach(path="jjcad/never_seen.py", functions=["plain"]) is None  # the file the record never saw, a change inside a function
 
 
 def git(root: Path, *args: str) -> str:
@@ -191,19 +196,38 @@ def test_the_import_map_stands_with_no_record_a_stale_record_or_a_change_it_cann
     assert gate_reach.narrowed(project, base, ["jjcad/x.py"], select, never_seen)[0] == wide  # a file the record never saw: the import map decides
 
 
-def test_a_test_file_newer_than_the_record_or_one_that_starts_a_child_process_keeps_its_place(project):
+def test_a_test_file_newer_or_edited_since_the_record_or_one_that_starts_a_child_process_keeps_its_place(project):
     base = git(project, "rev-parse", "HEAD")
-    (project / "tests" / "test_new.py").write_text("def test_new():\n    pass\n", encoding="utf-8")
-    (project / "tests" / "test_child.py").write_text(
+    tests = project / "tests"
+    (tests / "test_child.py").write_text(
         "import subprocess\nimport sys\n\n\ndef test_child():\n    subprocess.run([sys.executable, '-c', 'pass'])\n", encoding="utf-8"
     )
-    wide = ["tests/test_child.py", "tests/test_new.py", "tests/test_one.py", "tests/test_two.py"]
-    record = {
-        "head": base,
-        "files": ["tests/test_child.py", "tests/test_one.py", "tests/test_two.py"],
-        "seconds": {},
-        "functions": {"jjcad/x.py::one": ["tests/test_one.py"]},
-    }
+    (tests / "test_measured.py").write_text("def test_measured():\n    pass\n", encoding="utf-8")
+    (tests / "test_three.py").write_text("def test_three():\n    pass\n", encoding="utf-8")
+    git(project, "add", "-A")
+    git(project, "commit", "-q", "-m", "more tests")
+    head = git(project, "rev-parse", "HEAD")
+    (tests / "test_new.py").write_text("def test_new():\n    pass\n", encoding="utf-8")
+    (tests / "test_two.py").write_text(
+        "from jjcad.x import two\n\n\ndef test_two():\n    assert two() == 2\n\n\ndef test_again():\n    assert two() == 2\n", encoding="utf-8"
+    )
+    wide = ["tests/test_child.py", "tests/test_measured.py", "tests/test_new.py", "tests/test_one.py", "tests/test_three.py", "tests/test_two.py"]
+    known = ["tests/test_child.py", "tests/test_measured.py", "tests/test_one.py", "tests/test_three.py", "tests/test_two.py"]
+    record = {"head": head, "files": known, "spawned": ["tests/test_measured.py"], "seconds": {}, "functions": {"jjcad/x.py::one": ["tests/test_one.py"]}}
     (project / "jjcad" / "x.py").write_text("def one():\n    return 99\n\n\ndef two():\n    return 2\n\n\ndef shared():\n    return 3\n", encoding="utf-8")
     kept, _notes = gate_reach.narrowed(project, base, ["jjcad/x.py"], lambda _repo, _changed: list(wide), record)
-    assert kept == ["tests/test_child.py", "tests/test_new.py", "tests/test_one.py"]
+    assert kept == ["tests/test_child.py", "tests/test_measured.py", "tests/test_new.py", "tests/test_one.py", "tests/test_two.py"]  # test_three alone is cut
+
+
+def test_a_failed_run_leaves_the_older_record_and_a_product_s_child_process_is_measured(project):
+    """N2's review: a failing suite shows too little, so it replaces nothing; a test whose text starts no process but whose
+    code does is on the record's list, and the run's own end adds nobody."""
+    x = "import subprocess\nimport sys\n\n\ndef one():\n    subprocess.run([sys.executable, '-c', 'pass'])\n    return 1\n\n\ndef two():\n    return 2\n\n\ndef shared():\n    return 3\n"
+    (project / "jjcad" / "x.py").write_text(x, encoding="utf-8")
+    record = project / ".gate" / "reach.json"
+    assert run_pytest(project, "tests", record=record).returncode == 0
+    good = record.read_text(encoding="utf-8")
+    assert json.loads(good)["spawned"] == ["tests/test_one.py"]
+    (project / "tests" / "test_two.py").write_text("def test_two():\n    assert False\n", encoding="utf-8")
+    assert run_pytest(project, "tests", record=record).returncode == 1
+    assert record.read_text(encoding="utf-8") == good

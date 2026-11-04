@@ -126,7 +126,7 @@ def base_of(repo: Path) -> str:
 
 def changed_files(repo: Path, base: str) -> list[str]:
     """Every file that differs between ``base`` and the working tree, untracked files git does not ignore included."""
-    tracked = git(repo, "diff", "--name-only", base).splitlines()
+    tracked = git(repo, "diff", "--name-only", "--no-renames", base).splitlines()  # a moved module: its old path too, for its tests
     untracked = git(repo, "ls-files", "--others", "--exclude-standard").splitlines()
     return sorted({p.strip() for p in tracked + untracked if p.strip()})
 
@@ -493,7 +493,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gate.py", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="level", required=True)
     q = sub.add_parser("quick", help="the tests the change reaches, the smoke set, kb_gen --check")
-    q.add_argument("--base", help="the revision the change starts from (default: the merge base with the upstream)")
+    q.add_argument("--base", help="the revision the change starts from (default: the branch's last pushed commit)")
     for name in ("full", "screen"):
         p = sub.add_parser(name)
         p.add_argument("--countdown", type=int, default=COUNTDOWN, help="seconds of hands-off warning before the run")
