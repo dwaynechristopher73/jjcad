@@ -1,0 +1,197 @@
+# Phase 2 chunk 6b: the SPEC
+
+What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-out plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` section 4), the item file `docs/progress/items.json` and `tools/make_prompt.py` point to. Each item's section is the plan's row with its source and research column, copied verbatim; the five items of session PL1 lead with the fuller text of the planner chat's prompt (2026-11-04). One branch `phase-2-chunk-6b`. Every UI item writes its hands-on steps into `tools/handson/p2c6b.py` and runs them at its end (decision 186); the close-out session runs the whole script and `handson_check.py --all`, then merges (decisions 181, 182).
+
+## The sessions (decision 199)
+
+| Session | Items | When |
+|---|---|---|
+| 1 (PL1) | N1, N2, N3, N7, N8 | no research needed. |
+| 2 | N4, N5, N6, N9, N10 | once the research assistant's notes on P37, P38 and P35 exist, else each is built to its Confirm row (decision 191). |
+| 3 | N11, N12, N13, N14, N15 | as the plan has it. |
+| 4 | N16, N17, N18, N19, N20 | as the plan has it. |
+| 5 | N21, N22, N23, N24, N25 | as the plan has it. |
+| 6 | N26, N27, N28, N29, N30 | as the plan has it. |
+| Close-out | the whole `tools/handson/p2c6b.py` by real input, `python tools/handson_check.py --all`, the merge | decisions 181, 182 |
+
+## The items
+
+### N1. Every chunk's hands-on script run whole after X21, every view read
+
+**ITEM N1:** every chunk's hands-on script run whole by real input after X21's screen-scale change (`python tools/handson_check.py --all`, gap 21), every view read by eye (decision 47), each changed view promoted with its cause named (decision 185), the text caret hidden before a grab (S151). An app FAIL: root cause, a failing test, the fix as its own item (F1 on); a script FAIL: fix the script, re-run the step. Source: gaps 21, S151, decision 185. Research first? no. The plan's row: The every-chunk script run `python tools/handson_check.py --all` after X21's screen-scale change, every changed view read and promoted with its cause (decision 185), the text caret hidden before a grab (S151); first, as gap 21 asks.
+
+- Session: 1 (PL1) (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N2. The quick gate made faster and still reliable; PySide6 pinned exactly
+
+**ITEM N2:** the quick gate faster and still reliable (decision 172; about 7 minutes a code commit today): `tools/gate_map.py`'s map measured and cut, decision 113's trigger 5; the before and after minutes, and a planted regression the faster gate still catches. Also PySide6 pinned exactly at the installed version (decision 188), its own commit. Source: decision 172. Research first? no. The plan's row: The quick gate's test selection (about 7 minutes a code commit today) made faster and still reliable: `tools/gate_map.py`'s map measured and cut; decision 113's trigger 5; the first method item, as decision 172 asks.
+
+- Session: 1 (PL1) (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N3. make_prompt's merge block; verify_report's false claims stopped
+
+**ITEM N3:** `tools/make_prompt.py` writes decision 182's merge block into a chunk's closing prompt (every step PASS and green runs, the fast-forward pushed by sha, `main`'s run green); `tools/verify_report.py` stops reading its own table pasted into a report, and a gate record's tree id ("record `531aae62de50`"), as claims (BC1's three and AP1's one false FAIL). Headless tests, each seen failing first. Source: gap 20. Research first? no. The plan's row: `tools/make_prompt.py` learns decision 182's merge block for a chunk's closing prompt (every step PASS and green runs, then the fast-forward, pushed by sha, `main`'s run green).
+
+- Session: 1 (PL1) (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N7. P36: a user parameter's own unit
+
+**ITEM N7:** P36: a user parameter's own unit as Fusion's (in, cm, m, ft and the rest, Text, No unit; reference 10.5), its Value in that unit; a schema change with its migration and a test opening an older sample file (decision 179; S175). Source: decision 179; S175. Research first? no (reference 10.5). The plan's row: P36: a user parameter's own unit (in, cm, m, ft, Text, No unit), a schema change with its migration test.
+
+- Session: 1 (PL1) (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N8. S150: a bare number assigned through the API to a length parameter
+
+**ITEM N8:** S150: a bare number assigned through the API to a length parameter in a document that is not in millimetres, fixed to Fusion's API behaviour (Autodesk's API reference for a parameter's expression and value, quoted in the S-entry). Source: S150, group T59. Research first? no. The plan's row: S150: a bare number assigned through the API to a length parameter writes "mm" in a non-millimetre document.
+
+- Session: 1 (PL1) (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N4. P37: the preview after a refused Move/Copy
+
+**ITEM N4:** P37: after a refused Move/Copy the canvas still previews the move at the refused place. Source: decision 184. Research first? yes: Autodesk's words, else a Confirm row.
+
+- Session: 2 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N5. P38: the status bar keeping a finished command's last prompt
+
+**ITEM N5:** P38 with decision 150's thirteen views: the status bar keeps a finished command's last prompt or refusal. Source: decision 184; S67, decision 150. Research first? yes: Autodesk's words, else a Confirm row.
+
+- Session: 2 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N6. P35: Fillet on two lines that do not meet
+
+**ITEM N6:** P35: Fillet on two lines that do not meet, fixed to Fusion's behaviour if Fusion lengthens or trims them. Source: decisions 178, 180 (U79). Research first? yes: the research assistant settles it first.
+
+- Session: 2 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N9. S166: a dragged source's offset copies and a long Translate
+
+**ITEM N9:** S166: a dragged source's offset copies seated after a first solve without the links, so a long Translate reaches its full distance. Source: S166. Research first? no.
+
+- Session: 2 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N10. Decisions 136 and 145: the toolbar row's height and Finish Sketch's camera aspect
+
+**ITEM N10:** Decisions 136 and 145: the toolbar row 10 px shorter after the first sketch, and Finish Sketch restoring the camera with the saved canvas's aspect (2.4 percent taller until the next resize). Source: decisions 136, 145; S190. Research first? no.
+
+- Session: 2 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N11. Decisions 60, 92 and 93: the no-timer message rule, a refusal clearing, a lone pattern copy's drag
+
+**ITEM N11:** Decisions 60, 92 and 93: the no-timer message rule on the dimension value box and Change Parameters; a refusal clears when its field holds a valid value; a lone pattern copy's drag refused with a message pointing to the seed (Confirm row U77). Source: PHASE2-PLAN chunk 6b. Research first? no.
+
+- Session: 3 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N12. Chunk 4 findings (b) and (c): the right column widening; the closed spline's sharp turn
+
+**ITEM N12:** Chunk 4 findings (b) and (c): the right column widening about 60 px when Change Parameters opens; a closed spline through four points turning sharply at its last fit point. Source: PHASE2-PLAN chunk 6b. Research first? no.
+
+- Session: 3 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N13. Chunk 4 finding (d): the nine cosmetics
+
+**ITEM N13:** Chunk 4 finding (d), the nine cosmetics: stacked badges under the rectangles' centre, the grid through a selected profile's fill, a dimension under the ViewCube after reopening, the see-through unsaved-changes prompt, value boxes over the preview, "Comme" and "Change Paran" cut at 1366 px, the strip's field shrinking, no caption backgrounds. Source: PHASE2-PLAN chunk 6b. Research first? no.
+
+- Session: 3 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N14. The running tool's button scrolled out of the Sketch row at 1366 px
+
+**ITEM N14:** The running tool's button scrolled out of the Sketch row at 1366 px (with P26's panels, N22; if 6b-1 reaches it first the row is scrolled back). Source: decision 145 (session C4's open point 1), with P26. Research first? no.
+
+- Session: 3 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N15. Test-only: the mirror selector test, Q13's minors, the solver-case floor, p2c4 step 9's caption
+
+**ITEM N15:** Test-only: the mirror selector test's two weak points (decision 119); Q13's three minors (decision 134); the solver-case floor raised from 70 to the ROADMAP's 100; p2c4 step 9's caption read (S82). Source: decisions 119, 134; section 2. Research first? no.
+
+- Session: 3 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N16. P1: Line's press-drag perpendicular arc
+
+**ITEM N16:** P1: Line's press-drag perpendicular arc (reference 5.1). Research first? no.
+
+- Session: 4 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N17. P3: the curvature comb's density and scale settings
+
+**ITEM N17:** P3: the curvature comb's density and scale settings (5.8). Research first? no.
+
+- Session: 4 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N18. P4: 2-Tangent Circle accepting arcs and circles
+
+**ITEM N18:** P4: 2-Tangent Circle accepting arcs and circles, kept as a Confirm row (5.3 UNCONFIRMED). Research first? no.
+
+- Session: 4 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N19. P5: the Midpoint snap and constraint on arcs
+
+**ITEM N19:** P5: the Midpoint snap and constraint on arcs (9.2). Research first? no.
+
+- Session: 4 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N20. P14: Grid Settings, with S189 note 2
+
+**ITEM N20:** P14: Grid Settings, adaptive or fixed spacing with subdivisions (2.2), with S189 note 2 (the grid's scale read along x only). Research first? no.
+
+- Session: 4 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N21. P22 and P30: the badges near what they tie
+
+**ITEM N21:** P22 and P30: a tangent circle's badges each near their own touch point; Mirror's Symmetry badges near the pairs they tie (decision 80). Research first? yes: Fusion's badge placement.
+
+- Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N22. P26: Fusion's toolbar panels
+
+**ITEM N22:** P26: Fusion's toolbar panels, each label opening a dropdown of all its tools, only the default icons on the row, so the Sketch tab fits 1366 x 768 (decision 44). Research first? yes: which icons each panel shows by default.
+
+- Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N23. P27: Symmetric on two lines joined on the line of symmetry
+
+**ITEM N23:** P27: Symmetric on two lines joined at a point on the line of symmetry accepted (Confirm row U73, decision 58). Research first? no.
+
+- Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N24. P28: the camera a new design opens with
+
+**ITEM N24:** P28: the camera a new design opens with (decision 68). Research first? yes.
+
+- Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N25. P29: the pattern dialogs' Suppress setting
+
+**ITEM N25:** P29: the pattern dialogs' Suppress setting (decision 73; 1366 x 768 fit, decisions 43 and 62). Research first? yes.
+
+- Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N26. P33: Change Active Units as Fusion's whole
+
+**ITEM N26:** P33: Change Active Units as Fusion's whole (Centimeter, Meter, Foot; Set as Default; Preferences > Default Units). Research first? no.
+
+- Session: 6 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N27. P34: Create Sketch's plane picked in the Browser
+
+**ITEM N27:** P34: Create Sketch's plane picked in the Browser (decision 177). Research first? yes.
+
+- Session: 6 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N28. P24: Extend that meets a collinear curve merges the two
+
+**ITEM N28:** P24: Extend that meets a collinear curve merges the two (the Fusion API's words). Research first? no (settled by the API reference).
+
+- Session: 6 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N29. P25: Offset of a convex corner between a spline and a neighbour
+
+**ITEM N29:** P25: Offset of a convex corner between a spline and a neighbour on the outside; built only if the research settles Fusion's corner rule, else it stays refused and moves to Phase 4. Research first? yes.
+
+- Session: 6 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### N30. KG23, conditional: Insert DXF's preview on the canvas before OK
+
+**ITEM N30:** KG23, conditional: Insert DXF previews the drawing on the canvas before OK, built only if the research assistant finds Autodesk's words that Fusion previews; else closed as a Confirm row (X4 places on OK). Research first? yes (S190).
+
+- Session: 6 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).

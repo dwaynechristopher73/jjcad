@@ -1346,6 +1346,216 @@
    "reviewer": "no round: docs only (decision 138)",
    "explore": "no pass: docs only, no UI change",
    "passed": "2026-11-04"
+  },
+  {
+   "id": "N1",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Every chunk's hands-on script run whole after X21, every view read",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n1",
+   "status": "todo"
+  },
+  {
+   "id": "N2",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The quick gate made faster and still reliable; PySide6 pinned exactly",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n2",
+   "status": "todo"
+  },
+  {
+   "id": "N3",
+   "chunk": "phase-2-chunk-6b",
+   "title": "make_prompt's merge block; verify_report's false claims stopped",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n3",
+   "status": "todo"
+  },
+  {
+   "id": "N7",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P36: a user parameter's own unit",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n7",
+   "status": "todo"
+  },
+  {
+   "id": "N8",
+   "chunk": "phase-2-chunk-6b",
+   "title": "S150: a bare number assigned through the API to a length parameter",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n8",
+   "status": "todo"
+  },
+  {
+   "id": "N4",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P37: the preview after a refused Move/Copy",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n4",
+   "status": "todo"
+  },
+  {
+   "id": "N5",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P38: the status bar keeping a finished command's last prompt",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n5",
+   "status": "todo"
+  },
+  {
+   "id": "N6",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P35: Fillet on two lines that do not meet",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n6",
+   "status": "todo"
+  },
+  {
+   "id": "N9",
+   "chunk": "phase-2-chunk-6b",
+   "title": "S166: a dragged source's offset copies and a long Translate",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n9",
+   "status": "todo"
+  },
+  {
+   "id": "N10",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Decisions 136 and 145: the toolbar row's height and Finish Sketch's camera aspect",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n10",
+   "status": "todo"
+  },
+  {
+   "id": "N11",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Decisions 60, 92 and 93: the no-timer message rule, a refusal clearing, a lone pattern copy's drag",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n11",
+   "status": "todo"
+  },
+  {
+   "id": "N12",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Chunk 4 findings (b) and (c): the right column widening; the closed spline's sharp turn",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n12",
+   "status": "todo"
+  },
+  {
+   "id": "N13",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Chunk 4 finding (d): the nine cosmetics",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n13",
+   "status": "todo"
+  },
+  {
+   "id": "N14",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The running tool's button scrolled out of the Sketch row at 1366 px",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n14",
+   "status": "todo"
+  },
+  {
+   "id": "N15",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Test-only: the mirror selector test, Q13's minors, the solver-case floor, p2c4 step 9's caption",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n15",
+   "status": "todo"
+  },
+  {
+   "id": "N16",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P1: Line's press-drag perpendicular arc",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n16",
+   "status": "todo"
+  },
+  {
+   "id": "N17",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P3: the curvature comb's density and scale settings",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n17",
+   "status": "todo"
+  },
+  {
+   "id": "N18",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P4: 2-Tangent Circle accepting arcs and circles",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n18",
+   "status": "todo"
+  },
+  {
+   "id": "N19",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P5: the Midpoint snap and constraint on arcs",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n19",
+   "status": "todo"
+  },
+  {
+   "id": "N20",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P14: Grid Settings, with S189 note 2",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n20",
+   "status": "todo"
+  },
+  {
+   "id": "N21",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P22 and P30: the badges near what they tie",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n21",
+   "status": "todo"
+  },
+  {
+   "id": "N22",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P26: Fusion's toolbar panels",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n22",
+   "status": "todo"
+  },
+  {
+   "id": "N23",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P27: Symmetric on two lines joined on the line of symmetry",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n23",
+   "status": "todo"
+  },
+  {
+   "id": "N24",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P28: the camera a new design opens with",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n24",
+   "status": "todo"
+  },
+  {
+   "id": "N25",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P29: the pattern dialogs' Suppress setting",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n25",
+   "status": "todo"
+  },
+  {
+   "id": "N26",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P33: Change Active Units as Fusion's whole",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n26",
+   "status": "todo"
+  },
+  {
+   "id": "N27",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P34: Create Sketch's plane picked in the Browser",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n27",
+   "status": "todo"
+  },
+  {
+   "id": "N28",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P24: Extend that meets a collinear curve merges the two",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n28",
+   "status": "todo"
+  },
+  {
+   "id": "N29",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P25: Offset of a convex corner between a spline and a neighbour",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n29",
+   "status": "todo"
+  },
+  {
+   "id": "N30",
+   "chunk": "phase-2-chunk-6b",
+   "title": "KG23, conditional: Insert DXF's preview on the canvas before OK",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n30",
+   "status": "todo"
   }
  ],
  "findings": [

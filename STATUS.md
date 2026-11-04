@@ -133,7 +133,7 @@ Close-out session AP1 (the Phase 2 close-out's apply session, Block C) ran on `p
 | A1: the charter, H1 to H4 (H3b not applied), `Invariants: decision 196`; S23 | `9a3726d` | quick: 13 passed in 8.44 s | 548 (41807595434), attempt 1, green, 1630 passed in 353.54 s, ui skipped |
 | A1: the backlog, K1 to K4; S24 to S26 | `13538d6` | quick: 13 passed in 8.46 s | 549 (41807753747), attempt 1, green, 1630 passed in 344.92 s, ui skipped |
 | A1: build-method.md, section 3's correction; S27; A1 passed on this tree | `0c6ae0c` | quick: 13 passed in 8.4 s; full: 2127 passed in 582.53 s (LoadPercentage 2, 4, 4 before it) | 550 (41808015436), attempt 1, green, 1630 passed in 283.45 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+| Hand-off | `38729a1` | full on its tree: 2127 passed in 583.09 s | 551 (41810931170) on `phase-2-closeout`, attempt 1, green, 2109 passed (headless 1630 in 345.79 s, ui 479 in 1190.77 s); 552 (41813452186) on `main`, attempt 1, green, 2109 passed (headless 1630 in 344.66 s, ui 479 in 1190.66 s), both read by session PL1 with `python tools/run_count.py` |
 
 ## Next step
 
