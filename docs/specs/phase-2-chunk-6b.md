@@ -195,3 +195,11 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 **ITEM N30:** KG23, conditional: Insert DXF previews the drawing on the canvas before OK, built only if the research assistant finds Autodesk's words that Fusion previews; else closed as a Confirm row (X4 places on OK). Research first? yes (S190).
 
 - Session: 6 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+## The fix items (an app FAIL found on the way, N1's words)
+
+### F1. A new dimension's expression reads 40.0
+
+**ITEM F1:** a dimension placed by a tool writes its expression with `repr(float)`, so Change Parameters reads `40.0` where it read `40` (N1's reading of p2c4's step 15; `Sketch.add_dimension` since X2's review, `336f6d8`, and decision 176's `_resolve_removed` and `value_expression`): every number the app writes as an expression back to the shortest text that reads as the same number (`number_text`), a failing test first, p2c4's five views re-taken with `--steps` and promoted.
+
+- Session: 1 (PL1). Source: N1, S7.

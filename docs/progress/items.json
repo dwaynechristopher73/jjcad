@@ -1360,6 +1360,13 @@
    "blocked_by": null
   },
   {
+   "id": "F1",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A new dimension's expression reads 40.0",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f1",
+   "status": "todo"
+  },
+  {
    "id": "N2",
    "chunk": "phase-2-chunk-6b",
    "title": "The quick gate made faster and still reliable; PySide6 pinned exactly",

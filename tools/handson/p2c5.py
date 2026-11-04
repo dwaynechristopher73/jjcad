@@ -114,7 +114,7 @@ STEPS = [
     (0, "S with the pointer on the canvas at launch opens the search box and Esc closes it (decision 53: at launch, with the command line strip shown, the canvas holds the keyboard); Ctrl+N for a new document (the app launched without --sample), the command line strip shown above the timeline; Create Sketch on XY, Snap to grid off (the palette box clear); zoom in 17 notches; a sketch is open (the status label reads Sketch1), every place the steps draw at on the canvas."),
     (1, "Trim: two crossing lines drawn; T; hovering the piece of one line past the crossing shows it in the highlight red while the rest stays sketch blue; the click removes that piece and the rest stays, the tool still running; two more crossing lines and a press-drag stroke across both: both pieces go; Esc ends Trim (U20), the stroke's message kept on the status bar (decision 85)."),
     (2, "Extend: a line short of another; hovering its end previews the extension in red; the click reaches the other line (sketch blue up to it); a second click reaches a third line beyond (U20); a line with nothing ahead gives a plain message."),
-    (3, "Break (Dwayne's unchecked step: Break once on a fresh crossed circle): a circle crossed by a line; Break, one click on the circle (looked for where the probe puts it: its centre snaps to the sketch origin): two arcs (the entity count rises by one, a note) with the circle's pixels still drawn and 'Broke this circle into 2 pieces'; Break on a line that crosses nothing: refused with a message (U20)."),
+    (3, "Break (Dwayne's unchecked step: Break once on a fresh crossed circle): a circle crossed by a line; Break, one click on the circle (looked for where the probe puts it): two arcs (the entity count rises by one, a note) with the circle's pixels still drawn and 'Broke this circle into 2 pieces'; Break on a line that crosses nothing: refused with a message (U20)."),
     (4, "Fillet two corner lines, type 5, Enter: a 5 mm arc with two tangent badges and a radius dimension reading R5, the corner trimmed, the tool still running; click the next corner's two lines: that corner rounds at 5 mm at once; Enter ends the tool (U35), its message kept on the status bar (decision 77(c)); Fillet on two parallel lines: refused (U19); a click on a corner vertex: refused (U19)."),
     (5, "Click a rectangle's side, press O (the loop is the chain), One Side, cursor outside, type 3, OK: a loop 3 mm out, an offset dimension reading 3, one offset badge; after OK, S, Esc, Ctrl+Z and Ctrl+Y as decision 53 has them; double-click the dimension, type 4, Enter: it moves out; delete the badge: the dimension is gone, the loop stays; a construction line offsets too (U21)."),
     (6, "Draw a vertical construction line, select two circles, Mirror (the Mirror Line selector drawn pressed in the accent, decision 72), click the line, OK: mirrored circles with symmetry badges; after OK, S, Esc, Ctrl+Z, Ctrl+Y; drag an original: its mirror follows."),
@@ -1228,8 +1228,8 @@ def step_3(run: SketchRun) -> None:
     cid = draw_circle(run, centre, radius)
     ends = draw_line(run, [(-27.5, 2.5), (32.5, 2.5)])
     draw_line(run, [(-60.0, -40.0), (-30.0, -40.0)])  # crosses nothing
-    # the circle's centre snaps to the sketch origin, about 10 px from the click (session 8c's reading: the markers and the
-    # circle were sampled 7 to 9 px off), so the circle and the crossings are looked for where the probe puts them
+    # the click is about 10 px from the sketch origin: it snapped there until X21 made a snap's reach a true 8 px (N1's reading; session 8c's
+    # markers were sampled 7 to 9 px off), so the circle and the crossings are looked for where the probe puts them, snapped or not
     pts = (run.entity(cid).get("points") or {}) if cid else {}
     hub = tuple(pts.get("center") or run.at(*centre))
     rim = math.dist(hub, pts["east"]) if pts.get("east") else radius * run.px_per_mm()
@@ -1242,7 +1242,7 @@ def step_3(run: SketchRun) -> None:
     top = (round(hub[0]), round(hub[1] - rim))
     pyautogui.moveTo(top[0], top[1] - 25, duration=0.2)
     pyautogui.moveTo(*top, duration=0.2)
-    shot0, origin0 = run.view(r, "step_03_hover", "A fresh circle (its centre snapped to the sketch origin) crossed by a level line, a lone line at the lower left; Break running; hovering the circle shows its two split points (small markers on the circle where the line crosses it).", settle=0.6)
+    shot0, origin0 = run.view(r, "step_03_hover", "A fresh circle crossed by a level line, a lone line at the lower left; Break running; hovering the circle shows its two split points (small markers on the circle where the line crosses it).", settle=0.6)
     markers = [count_near(shot0, origin0, p, 7) for p in crossings]
     r.check(len(markers) == 2 and all(m >= 6 for m in markers), f"hovered, the circle shows its split points where the line crosses it ({markers} blue-cyan marker pixels within 7 px of each crossing, at {crossings})")
     run.click_at(top)
@@ -2046,7 +2046,7 @@ def step_10(run: SketchRun) -> None:
     before = set(run.entity_ids("line"))
     run.drag(start, (start[0] + 100, start[1]), steps=6)
     time.sleep(0.5)
-    shot9, origin9 = run.view(r, "step_10_arrow_dragged", "Dwayne's unchecked step, Create Copy by dragging the X arrow 100 px right: a preview copy to the right of the rectangle, the X Distance field following (about 30 mm), the original still in place.", settle=0.4)
+    shot9, origin9 = run.view(r, "step_10_arrow_dragged", "Dwayne's unchecked step, Create Copy by dragging the X arrow 100 px right: a preview copy to the right of the rectangle, the X Distance field following (about 36 mm), the original still in place.", settle=0.4)
     expected_dx = 100 / run.px_per_mm()
     reading = widget_text(run, shot9, origin9, name, "dx", f"{expected_dx:.0f}")
     number = re.search(r"\d+(?:\.\d+)?", reading.replace("O", "0").replace("o", "0"))
