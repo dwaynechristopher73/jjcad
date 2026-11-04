@@ -246,3 +246,39 @@ def test_a_skipped_ui_job_passes_on_a_feature_push_and_fails_on_a_hand_off():
         kept = Recorded({RUN_KEY: json.dumps(RUN | {"jobs": skipped, "displayTitle": title}), ("gh", "run", "view", "40862017565", "--log"): headless_only})
         rows = verify_report.verify(report, runner=kept)
         assert [r.claim for r in failed(rows)] == ["run 363 (40862017565): ui skipped"], verify_report.table(rows)
+
+
+def test_the_verifiers_own_table_pasted_into_a_report_is_read_as_no_claim():
+    """Session BC1's three false FAILs (N3): the table pasted back, whose ui-skipped row says "a red run's fix" beside a
+    green run's pair, read as "run N red". Its crash row would name any crash; a claim outside the table still counts."""
+    skipped = [{"name": "headless", "conclusion": "success"}, {"name": "ui", "conclusion": "skipped"}]
+    report = GOOD.replace("1543 passed (headless 1142 in 131.25 s, ui 401 in 760.08 s)", "1142 passed in 131.25 s")
+    feature = Recorded({RUN_KEY: json.dumps(RUN | {"jobs": skipped}), ("gh", "run", "view", "40862017565", "--log"): LOG.split("ui\t", 1)[0]})
+    pasted = verify_report.table(verify_report.verify(report, runner=feature))
+    assert "a red run's fix" in pasted and pasted.startswith("| # | Claim | Result | Detail |") and pasted.endswith(" FAIL.")
+    rows = verify_report.verify(report + "\n" + pasted + "\n", runner=feature)
+    assert not failed(rows), verify_report.table(rows)
+    assert [r.claim for r in rows] == [r.claim for r in verify_report.verify(report, runner=feature)]
+
+    crashed = Recorded({("gh", "run", "view", "40862017565", "--log"): LOG + "ui\tRun the UI tests\tWindows fatal exception: access violation\n"})
+    row = verify_report.Row("run 363 (40862017565): its crash line", True, "named in the report against a known issue")
+    rows = verify_report.verify(GOOD + "\n" + verify_report.table([row]) + "\n", runner=crashed)
+    assert any("crash line" in r.claim and not r.ok for r in rows), verify_report.table(rows)
+
+    wrong = "\nThe next line is the report's own: run 363 (40862017566), attempt 1, green.\n"
+    rows = verify_report.verify(report + "\n" + pasted + wrong, runner=feature)
+    assert [r.claim for r in failed(rows)] == ["run 363 (40862017566)"], verify_report.table(rows)
+    # a hand-written row under the same header is the report's own: the first row not of the table's shape ends it
+    hand = pasted.replace("| 1 |", "| run 363 (40862017566), hand-written |\n| 1 |", 1)
+    assert "run 363 (40862017566)" in [r.claim for r in failed(verify_report.verify(report + "\n" + hand, runner=feature))]
+
+
+def test_a_gate_records_tree_id_is_no_commit_claim():
+    """Session AP1's false FAIL (N3): the id after "record" names a tree the gate wrote on this PC, which a clone without
+    it, the planner chat's, answers as no such commit. The same id with no "record" before it is still a claim."""
+    tree = "531aae62de50"
+    rows = verify_report.verify(GOOD + f"\nquick: 13 passed in 8.44 s (record `{tree}`); Record `{tree[:-1]}f`.\n", runner=Recorded())
+    assert not failed(rows), verify_report.table(rows)
+    assert not [r for r in rows if tree[:-1] in r.claim], verify_report.table(rows)
+    rows = verify_report.verify(GOOD + f"\nThe commit `{tree}`, and the record of `{UNPUSHED}`.\n", runner=Recorded())
+    assert [r.claim for r in failed(rows)] == [f"sha {tree}", f"commit {UNPUSHED}"], verify_report.table(rows)

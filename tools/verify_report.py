@@ -5,7 +5,8 @@
 
 One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
 
-- every commit the report names (a 7- or 40-character sha in backticks or after ``@``) exists and is on ``origin``;
+- every commit the report names (a 7- or 40-character sha in backticks or after ``@``) exists and is on ``origin``; the
+  id after the word ``record`` is a gate record's tree id, written on this PC and in no clone, so it is no claim (N3);
 - every run pair, ``run N (id`` or ``N (id)`` with an id of nine digits or more, matches ``gh run view <id>``;
 - a run called green on its line is completed and successful, at the attempt the line names; one called red is not;
 - every ``N passed in X s`` after a run pair on its line is one of that run's log lines, and
@@ -28,6 +29,9 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
   named in the report's "Method changes" section and has its five parts (``Before:``, ``After:``, ``Evidence:``,
   ``Risk:`` with the guard, and a commit sha).
 
+This tool's own table pasted into the report is left out before any of that: its rows are its output, never claims
+(N3: "a red run's fix" in a ui-skipped row read as that run called red, sessions BC1's three false FAILs).
+
 Standard library plus ``git`` and ``gh``, so it runs on this PC and in the planner chat. The command runner is
 injectable (``verify(text, runner=...)``), so the tests feed it recorded outputs.
 """
@@ -49,7 +53,7 @@ from run_count import count_lines  # noqa: E402
 # The placeholder markers a finished report, prompt or commit message never holds (build-method.md, B6).
 PLACEHOLDERS = ("HANDOFF_", "FULL_COUNT", "[MAIN_SHA]", "<sha>")
 PLACEHOLDER_WORDS = ("TODO", "XXX")
-_SHA = re.compile(r"`([0-9a-f]{7,40})`|@ ([0-9a-f]{7,40})\b")
+_SHA = re.compile(r"(?<!\b[Rr]ecord )`([0-9a-f]{7,40})`|@ ([0-9a-f]{7,40})\b")
 _RUN = re.compile(r"\b(?:run )?(\d{1,5}) \((\d{9,12})\b")
 _COUNT = re.compile(r"\b(\d+) passed in ([\d.]+) ?s\b")
 _SPLIT_COUNT = re.compile(r"\b(\d+) passed \(headless (\d+) in ([\d.]+) ?s, ui (\d+) in ([\d.]+) ?s\)")
@@ -73,6 +77,11 @@ HANDOFF_SUBJECT = re.compile(r"\bsession [A-Za-z0-9]+ hand-off\b", re.IGNORECASE
 _M_ENTRY = re.compile(r"^- \*\*M(\d+)\b")
 _DECISIONS_FILE = re.compile(r"^docs/status/.*-decisions\.md$")
 _HEADING = re.compile(r"^(#+)\s")
+# The table this tool prints, which a report may quote: its header, its rule, a numbered PASS or FAIL row, its count.
+TABLE_HEADER = "| # | Claim | Result | Detail |"
+TABLE_RULE = "|---|---|---|---|"
+_TABLE_ROW = re.compile(r"^\| \d+ \| .* \| (?:PASS|FAIL) \| .* \|$")
+_TABLE_COUNT = re.compile(r"^\d+ claims checked, \d+ FAIL\.$")
 
 
 class Row(NamedTuple):
@@ -96,6 +105,22 @@ def placeholders_in(text: str) -> list[str]:
     found = [p for p in PLACEHOLDERS if p in text]
     found += [w for w in PLACEHOLDER_WORDS if re.search(rf"\b{w}\b", text)]
     return found
+
+
+def without_own_table(text: str) -> str:
+    """The report without this tool's table: the header, then the rule and the rows of its shape, and the count line
+    (the first row of another shape ends the table, so a hand-written row under the same header is still read)."""
+    kept: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        bare = line.strip()
+        if bare == TABLE_HEADER:
+            inside = True
+        elif not (inside and (bare == TABLE_RULE or _TABLE_ROW.match(bare))):
+            inside = False
+            if not _TABLE_COUNT.match(bare):
+                kept.append(line)
+    return "\n".join(kept)
 
 
 def is_sha(token: str) -> bool:
@@ -284,6 +309,7 @@ def method_rows(text: str, base: str, ask: Callable[[list[str]], str | None]) ->
 
 def verify(text: str, runner: Runner = run_command, branch: str | None = None, base: str | None = None) -> list[Row]:
     rows: list[Row] = []
+    text = without_own_table(text)
 
     def ask(args: list[str]) -> str | None:
         try:
@@ -381,7 +407,7 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
 
 
 def table(rows: list[Row]) -> str:
-    lines = ["| # | Claim | Result | Detail |", "|---|---|---|---|"]
+    lines = [TABLE_HEADER, TABLE_RULE]
     lines += [f"| {i} | {r.claim} | {'PASS' if r.ok else 'FAIL'} | {r.detail} |" for i, r in enumerate(rows, 1)]
     failed = sum(not r.ok for r in rows)
     lines.append("")

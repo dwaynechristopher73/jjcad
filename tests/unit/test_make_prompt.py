@@ -42,6 +42,8 @@ STANDING RULES (CLAUDE.md applies in full)
 - Push every commit alone by sha (decision 100).
 - Open points: decision 101.
 
+{{MERGE}}
+
 END OF PROMPT. If this line did not reach you, STOP.
 """
 HANDOFF = """# Hand-off: session M1 (2026-10-31)
@@ -107,6 +109,7 @@ def recorded(args):
         ("git", "rev-parse", "--abbrev-ref", "HEAD"): "phase-2-chunk-6\n",
         ("git", "rev-parse", "origin/main"): MAIN + "\n",
         ("git", "rev-parse", "HEAD"): HEAD + "\n",
+        ("git", "rev-list", "--count", "origin/main..HEAD"): "12\n",
         ("git", "log", "-1", "--format=%s", "HEAD"): "P2: chunk 6 M-C review round 1: the header names the closing commit\n",
         ("gh", "run", "list", "--commit", HEAD, "--json", "number,databaseId,status,conclusion"): json.dumps([RUN]),
         ("git", "merge-base", "--is-ancestor", HEAD[:7], "origin/phase-2-chunk-6"): "",
@@ -142,6 +145,7 @@ def test_the_prompt_is_built_from_the_records_with_five_items_and_passes_the_lin
     )
     assert "session M2 on phase-2-chunk-6; the report goes to .gate\\session-m2-report.md" in text and "SPEC `docs/specs/c6.md`" in text
     assert notes == ["items taken: M-C, M-D, M-E, D1, D2 (5 of 7 todo; 5 at most, under 1200 words)", "items left for a later prompt: D3, D4"]
+    assert "MERGE" not in text and "{{" not in text and "\n\n\n" not in text  # items are left, so no merge block and no gap where it would stand
     rows = lint_prompt.lint(text, recorded)
     assert all(r.ok for r in rows), lint_prompt.table(rows)
     assert make_prompt.main(["--out", "out/prompt.md"], repo=repo, runner=recorded) == 0
@@ -233,3 +237,89 @@ def test_the_linter_refuses_a_prompt_over_its_word_limit():
     assert all(r.ok for r in rows), lint_prompt.table(rows)
     long = sound.replace("ITEM M-C: a short item.", "ITEM M-C: " + "word " * 1300)
     assert [r.ok for r in lint_prompt.lint(long, recorded) if r.claim == f"under {lint_prompt.MAX_WORDS} words"] == [False]
+
+
+def merge_section(text: str) -> str:
+    return lint_prompt.sections(text).get("MERGE", "")
+
+
+def set_status(repo: Path, item_id: str, status: str) -> None:
+    path = repo / "docs" / "progress" / "items.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    next(i for i in data["items"] if i["id"] == item_id)["status"] = status
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_a_chunks_closing_prompt_carries_decision_182s_merge_block(tmp_path):
+    """N3: the prompt that leaves no item of its chunk open tells its session to merge: every step PASS and the green
+    run first, the fast-forward pushed by sha, main's own run green, and any FAIL no merge. The real template holds the
+    field and the block keeps the prompt under the linter's limit."""
+    repo = a_repo(tmp_path, todo=IDS[-2:])
+    real = (REPO / "docs" / "prompt-template.md").read_text(encoding="utf-8")
+    (repo / "docs" / "prompt-template.md").write_text(real, encoding="utf-8")
+    text, notes = make_prompt.build(repo, recorded, branch="phase-2-chunk-6")
+    assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM D3", "ITEM D4"]
+    block = merge_section(text)
+    assert block.startswith("MERGE (decision 182). ")
+    for words in (
+        "c6",  # the chunk it closes
+        "whole hands-on script",
+        "`python tools/handson_check.py --all`",
+        "every step PASS",
+        "closing commit's run green",
+        "`git merge --ff-only phase-2-chunk-6`",
+        ":refs/heads/main`",
+        "`main`'s own run green",
+        "`python tools/run_count.py",
+        "Any FAIL: no merge, and the defect becomes an item",
+    ):
+        assert words in block, words
+    assert text.index("HAND-OFF.") < text.index("MERGE (decision 182)") < text.index("END OF PROMPT")
+    assert "{{" not in text and "\n\n\n" not in text
+    assert notes[-1] == "closing prompt: no item of c6 is left after these, so the merge block is in"
+    rows = lint_prompt.lint(text, recorded)
+    assert all(r.ok for r in rows), lint_prompt.table(rows)
+
+
+def test_a_prompt_that_leaves_an_item_of_its_chunk_open_has_no_merge_block(tmp_path):
+    """An item the word limit or --max-items leaves out, or one blocked on the queue, keeps the chunk open."""
+    repo = a_repo(tmp_path, todo=IDS[-2:])
+    assert not merge_section(make_prompt.build(repo, recorded, max_items=1)[0])
+    set_status(repo, "D1", "blocked")
+    assert not merge_section(make_prompt.build(repo, recorded)[0])
+    wordy = a_repo(tmp_path / "wordy", words_per_item=500, todo=IDS[-3:])
+    text, notes = make_prompt.build(wordy, recorded)
+    assert notes[-1].startswith("items left for a later prompt: ") and not merge_section(text)
+    other = a_repo(tmp_path / "other", todo=IDS[-2:])  # an item of the next chunk neither keeps this one open nor rides in its prompt
+    path = other / "docs" / "progress" / "items.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["items"][-1]["chunk"] = "c7"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    text, notes = make_prompt.build(other, recorded)
+    assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM D3"] and merge_section(text)
+
+
+def test_every_item_passed_gives_the_close_out_prompt_until_the_branch_is_merged(tmp_path):
+    """N3: chunk 6b's SPEC gives the close-out a session of its own and no item, so with every item of the branch's chunk
+    passed the prompt is that session's; merged, or with an item still blocked, there is nothing to prompt."""
+    repo = a_repo(tmp_path, todo=())
+    text, notes = make_prompt.build(repo, recorded, session="M9", branch="c6")
+    assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM CLOSE-OUT"]
+    assert "session M9: CLOSE-OUT |" in text.splitlines()[0] and "SPEC `docs/specs/c6.md`" in text
+    assert merge_section(text).startswith("MERGE (decision 182). ")
+    assert notes == ["no build item is left in c6: the close-out's prompt", "closing prompt: no item of c6 is left after these, so the merge block is in"]
+    rows = lint_prompt.lint(text, recorded)
+    assert [r.claim for r in rows if not r.ok] == ["c6 @ 3eb88f8"], lint_prompt.table(rows)  # the test's table has no origin/c6
+    merged = lambda args: "0\n" if args == ["git", "rev-list", "--count", "origin/main..HEAD"] else recorded(args)  # noqa: E731
+    with pytest.raises(make_prompt.PromptError, match="no item with status todo"):
+        make_prompt.build(repo, merged, branch="c6")
+    set_status(repo, "D4", "blocked")
+    with pytest.raises(make_prompt.PromptError, match="no item with status todo"):
+        make_prompt.build(repo, recorded, branch="c6")
+
+
+def test_a_template_without_the_merge_field_is_refused(tmp_path):
+    repo = a_repo(tmp_path)
+    (repo / "docs" / "prompt-template.md").write_text(TEMPLATE.replace("{{MERGE}}\n\n", ""), encoding="utf-8")
+    with pytest.raises(make_prompt.PromptError, match="prompt-template.md has no \\{\\{MERGE\\}\\} field"):
+        make_prompt.build(repo, recorded)

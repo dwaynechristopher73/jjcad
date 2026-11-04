@@ -538,3 +538,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 12:49 gate quick: passed, 52 passed in 34.5 s, 0.7 min (run 20261104-124929556807-24156)
 - 2026-11-04 13:00 gate full: passed, 2150 passed in 607.49 s, 10.7 min (run 20261104-130022037157-12668)
 - 2026-11-04 13:00 pass N2: 34db3c0, 2da7123, 2aa32b9, f5e41a1, 406f92a, 53c62b8, 5103f49; full 2150 passed in 607.49 s at 5103f49; reviewer: two rounds: round 1 FINDINGS, 1 blocker (the cut failed open) and 7 majors, all fixed in 53c62b8; round 2 on the fix FINDINGS, 0 blocker and 3 majors, all fixed in 5103f49; S13; notes answered there
+- 2026-11-04 13:13 gate full: passed, 2150 passed in 607.38 s, 10.7 min (run 20261104-131345157746-8080)
+- 2026-11-04 16:28 gate quick: passed, 13 passed in 8.51 s, 0.2 min (run 20261104-162806758272-24880)
+- 2026-11-04 16:28 start N3: started in session PL2

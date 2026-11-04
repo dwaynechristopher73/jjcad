@@ -157,7 +157,7 @@ Build session PL1 (Opus 5.5 at xhigh), the first of chunk 6b, on `phase-2-chunk-
 | N2: S11, S12, M1, the KB note | `406f92a` | quick: 13 passed in 8.68 s; full: 2145 passed in 603.05 s | 565 (41871545975), attempt 1, green, 1646 passed in 283.32 s, ui skipped |
 | N2 review: the cut fails closed | `53c62b8` | quick: 183 passed in 94.62 s; full: 2148 passed in 610.2 s | 566 (41875095420), attempt 1, green, 1649 passed in 390.6 s, ui skipped |
 | N2 review round 2: a gone file, a class's __init__, the change since the record | `5103f49` | quick: 52 passed in 34.5 s; full: 2150 passed in 607.49 s | 567 (41881104875), attempt 1, green, 1651 passed in 391.7 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+| Hand-off | `799a356` | full on its tree (the report) | 568 (41885091025), attempt 1, green, 2132 passed (headless 1651 in 425.92 s, ui 481 in 1310.18 s) |
 
 ## Next step
 

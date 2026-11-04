@@ -18,4 +18,6 @@ STANDING RULES. CLAUDE.md in full, as amended by decisions 99 to 101, 137 to 144
 
 HAND-OFF. As CLAUDE.md's hand-off rule says: STATUS.md's hand-off table and Next step, `docs/progress/handoff.md`, then `python tools/make_prompt.py` on the pushed, green HEAD (the prompt rides in the closing commit), then `python tools/gate.py full` green on the tree the closing commit will hold, your report at `.gate\session-{{SESSION_LOWER}}-report.md` passing `python tools/verify_report.py` with `--branch {{BRANCH}}`; the closing commit's subject in the form `P2: chunk N session {{SESSION}} hand-off: ...`, pushed by sha, its run green (a red run gets its fix commit, the prompt remade on the green fix and a second closing commit); then report in tables and STOP.
 
+{{MERGE}}
+
 END OF PROMPT. If this line did not reach you, STOP.
