@@ -806,7 +806,10 @@ class Run:
         whole-screen shot the taskbar's band, outside the work area, is masked (its clock and buttons change). A view no
         golden can hold (a native file dialog: its path holds a new folder each run, its list that folder's files) gives the reason in
         ``not_compared`` and is listed as such in the report's Views section instead of being compared;
-        ``mask_status_message`` masks the status bar's message area (``status_message_mask``)."""
+        ``mask_status_message`` masks the status bar's message area (``status_message_mask``). What shows behind the app
+        is left out: round the window in a whole-screen shot, a region's outer ring and corners in a region shot."""
+        from handson import views
+
         time.sleep(settle)
         masks = []
         if region is None:
@@ -816,9 +819,13 @@ class Run:
                 w, h = image.size
                 masks = [(0, 0, w, work.top), (0, work.bottom, w, h - work.bottom), (0, 0, work.left, h), (work.right, 0, w - work.right, h)]
                 masks = [m for m in masks if m[2] > 0 and m[3] > 0]
+            frame = self.app.read().get("window_frame")
+            if frame:
+                masks += views.outside_window_masks(image.size, frame)
         else:
             x, y, w, h = region
             image, origin = pyautogui.screenshot(region=(int(x), int(y), int(w), int(h))), (int(x), int(y))
+            masks = views.window_edge_masks(image.size)
         if mask_status_message:
             masks += self.status_message_mask(origin)
         self.out_dir.mkdir(parents=True, exist_ok=True)

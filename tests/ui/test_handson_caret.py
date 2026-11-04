@@ -15,13 +15,13 @@ from jjcad.ui.handson_probe import ENV_VAR
 SCRIPT = Path(__file__).with_name("_caret_app.py")
 
 
-def pictures_of_a_blink(tmp_path, **extra: str) -> int:
+def pictures_of_a_blink(tmp_path, **extra: str) -> dict:
     env = {k: v for k, v in os.environ.items() if k != ENV_VAR}
     proc = subprocess.run([sys.executable, str(SCRIPT)], env={**env, **extra}, capture_output=True, text=True, timeout=240, cwd=SCRIPT.parents[2])
     assert proc.returncode == 0, proc.stderr
-    return json.loads(proc.stdout.strip().splitlines()[-1])["pictures"]
+    return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
 def test_a_field_with_the_keyboard_blinks_only_without_the_probe(tmp_path):
-    assert pictures_of_a_blink(tmp_path) == 2  # the caret, on and off: the launch the user gets
-    assert pictures_of_a_blink(tmp_path, **{ENV_VAR: str(tmp_path / "rects.json")}) == 1  # no caret to catch in a view
+    assert pictures_of_a_blink(tmp_path) == {"line": 2, "plain": 2}  # the caret, on and off: the launch the user gets
+    assert pictures_of_a_blink(tmp_path, **{ENV_VAR: str(tmp_path / "rects.json")}) == {"line": 1, "plain": 1}  # no caret to catch in a view

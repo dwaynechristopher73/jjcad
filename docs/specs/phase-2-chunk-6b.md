@@ -200,6 +200,6 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 ### F1. A new dimension's expression reads 40.0
 
-**ITEM F1:** a dimension placed by a tool writes its expression with `repr(float)`, so Change Parameters reads `40.0` where it read `40` (N1's reading of p2c4's step 15; `Sketch.add_dimension` since X2's review, `336f6d8`, and decision 176's `_resolve_removed` and `value_expression`): every number the app writes as an expression back to the shortest text that reads as the same number (`number_text`), a failing test first, p2c4's five views re-taken with `--steps` and promoted.
+**ITEM F1:** a dimension placed by a tool writes its expression with `repr(float)` (`Sketch.add_dimension`, and decision 176's `_resolve_removed` and `value_expression`), so Change Parameters reads `40.0` where it read `40`: N1's reading of p2c4's step 15, exposed by X16 (`e372cad`), since when Enter on an untouched value box no longer writes the box's `40`. Every number the app writes as an expression back to the shortest text that reads as the same number (`number_text`), a failing test first through Enter on an untouched box, p2c4's five views re-taken with `--steps` and promoted.
 
 - Session: 1 (PL1). Source: N1, S7.

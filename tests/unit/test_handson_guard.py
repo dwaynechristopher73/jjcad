@@ -717,7 +717,7 @@ def test_a_region_shot_is_compared_with_its_golden_unless_no_golden_can_hold_it(
 
     pyautogui = sys.modules["pyautogui"]
     monkeypatch.setattr(pyautogui, "screenshot", lambda region=None: Image.new("RGB", (region[2], region[3]) if region else (1366, 768)), raising=False)
-    run = scripts.driver.Run(types.SimpleNamespace(), [], tmp_path / "p2c9")
+    run = scripts.driver.Run(types.SimpleNamespace(read=dict), [], tmp_path / "p2c9")
     compared = []
     monkeypatch.setattr(run, "compare_view", lambda name, image, origin, extra_masks=(): compared.append((name, image.size, origin, list(extra_masks))))
     run.shot_region("step_01_prompt", (100, 200, 30, 20))
@@ -817,9 +817,29 @@ def test_every_view_new_then_open_takes_leaves_the_status_bar_s_message_out_of_t
     r = p2c5.StepResult("12", "", "")
     p2c5.new_then_open(run, r, tmp_path / "p2c5.jjcad", "file")
     message = (0, 690, 1070, 22)  # the message area (5, 700, 1070, 22) less the shot's origin (5, 10): the selection label at x 1075 outside it
-    edge = [(0, 0, 1366, 1), (0, 0, 8, 8), (1358, 0, 8, 8), (0, 732, 8, 8), (1358, 732, 8, 8)]  # the window's top row and corners (N1), in the 1366 x 740 shot
+    edge = [(0, 0, 1366, 1), (0, 739, 1366, 1), (0, 0, 1, 740), (1365, 0, 1, 740), (0, 0, 8, 8), (1358, 0, 8, 8), (0, 732, 8, 8), (1358, 732, 8, 8)]  # the window's ring and corners (N1), in the 1366 x 740 shot
     assert compared["step_xx_file_new_document"] == [*edge, message] and compared["step_xx_file_opened"] == [*edge, message], compared
     assert scripts.driver.NOT_COMPARED[run.out_dir.name] == {"step_xx_file_open_dialog": p2c5.NATIVE_FILE_DIALOG}
+
+
+def test_a_region_shot_and_a_whole_screen_shot_leave_out_what_shows_behind_the_app(scripts, tmp_path, monkeypatch):
+    """N1's review: the masks reach the comparison of a region shot and of a whole-screen one (the taskbar's band stays)."""
+    from PIL import Image
+
+    p2c5 = scripts.modules["p2c5"]
+    pyautogui = sys.modules["pyautogui"]
+    monkeypatch.setattr(pyautogui, "screenshot", lambda region=None: Image.new("RGB", (151, 158) if region else (1366, 768)), raising=False)
+    probe = {"window_frame": [8, 10, 1350, 704]}
+    app = types.SimpleNamespace(read=lambda: probe)
+    run = p2c5.SketchRun(app, [])
+    run.out_dir = tmp_path
+    monkeypatch.setattr(scripts.driver, "REPO", tmp_path)
+    compared = {}
+    monkeypatch.setattr(run, "compare_view", lambda name, image, origin, extra_masks=(): compared.setdefault(name, list(extra_masks)))
+    run.shot_region("a_menu", (1200, 40, 151, 158))
+    assert (150, 0, 1, 158) in compared["a_menu"] and (0, 0, 151, 1) in compared["a_menu"]
+    run.shot_region("the_screen")
+    assert (1358, 10, 8, 704) in compared["the_screen"] and (0, 0, 1366, 10) in compared["the_screen"], compared
 
 
 # ---------------------------------------------------------------------------- p2c5's finalized report (finding 6)

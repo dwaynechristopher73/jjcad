@@ -91,12 +91,23 @@ def _largest_cluster(mask: np.ndarray, stop: int) -> int:
 
 
 def window_edge_masks(size: tuple[int, int]) -> list[tuple[int, int, int, int]]:
-    """Where a window shot shows what is behind the window, not the app: its top pixel row and its four rounded corners
-    (N1's run: 1086 such pixels, 0.114 % of a window shot, failed 241 views the app had not changed, the wallpaper
-    behind the window being another colour from the day their goldens were approved)."""
+    """Where a shot of a window, a dialog or a popup shows what is behind it, not the app: its outer pixel ring and its
+    four rounded corners (N1's run: 1086 such pixels, 0.114 % of a window shot, failed 241 views the app had not changed,
+    the wallpaper behind the window being another colour from the day their goldens were approved; the View menu, which
+    opens at the window's right end, failed the same way by its last column and corners)."""
     width, height = size
     corner = WINDOW_CORNER
-    return [(0, 0, width, 1), (0, 0, corner, corner), (width - corner, 0, corner, corner), (0, height - corner, corner, corner), (width - corner, height - corner, corner, corner)]
+    ring = [(0, 0, width, 1), (0, height - 1, width, 1), (0, 0, 1, height), (width - 1, 0, 1, height)]
+    return ring + [(0, 0, corner, corner), (width - corner, 0, corner, corner), (0, height - corner, corner, corner), (width - corner, height - corner, corner, corner)]
+
+
+def outside_window_masks(size: tuple[int, int], frame) -> list[tuple[int, int, int, int]]:
+    """A whole-screen shot of ``size``: the bands round the window, whose ``frame`` is (x, y, width, height) in screen
+    pixels, and the window's own edge, so the wallpaper never fails a view (N1: 28,000 such pixels failed one)."""
+    width, height = size
+    x, y, w, h = frame
+    bands = [(0, 0, width, y), (0, y + h, width, height - y - h), (0, y, x, h), (x + w, y, width - x - w, h)]
+    return [band for band in bands if band[2] > 0 and band[3] > 0] + [(x + ex, y + ey, ew, eh) for ex, ey, ew, eh in window_edge_masks((w, h))]
 
 
 def compare(before: Image.Image, after: Image.Image, masks=(), threshold: int = T, percent: float = P, cluster: int = A) -> dict:

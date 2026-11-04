@@ -42,7 +42,7 @@ from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QObject, QPoint, QRect, QTimer
-from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu, QProxyStyle, QPushButton, QStyle, QWidget
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu, QPlainTextEdit, QProxyStyle, QPushButton, QStyle, QTextEdit, QWidget
 
 log = logging.getLogger(__name__)
 
@@ -654,12 +654,18 @@ class HandsOnProbe(QObject):
 
 
 class _NoCaretStyle(QProxyStyle):
-    """The desktop style with a text caret no pixels wide, the app's own stylesheet still on top of it."""
+    """The desktop style with a text caret no pixels wide, the app's own stylesheet still on top of it: a line field reads
+    the width from the style, a plain-text field keeps its own, which is set as the style first sees the field."""
 
     def pixelMetric(self, metric, option=None, widget=None) -> int:
         if metric == QStyle.PixelMetric.PM_TextCursorWidth:
             return 0
         return super().pixelMetric(metric, option, widget)
+
+    def polish(self, target):
+        if isinstance(target, (QPlainTextEdit, QTextEdit)):
+            target.setCursorWidth(0)
+        return super().polish(target)
 
 
 def hide_text_caret(app: QApplication) -> None:

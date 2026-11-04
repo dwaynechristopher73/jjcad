@@ -172,6 +172,25 @@ def test_a_window_shot_leaves_out_what_shows_behind_the_window_and_nothing_else(
     assert views.compare(golden, inside, masks)["differing"] == size[0] - 2 * views.WINDOW_CORNER  # all of row 1 but the two corners
 
 
+def test_a_popup_s_last_column_and_a_whole_screen_shot_s_wallpaper_are_left_out_and_the_window_is_not():
+    """N1's review: the View menu opens at the window's right end, so its last column and corners show the desktop, and a
+    whole-screen shot's bands round the window are all wallpaper (29584 pixels of one view)."""
+    menu = (151, 158)
+    golden = Image.new("RGB", menu, (60, 60, 60))
+    edge = golden.copy()
+    for y in range(menu[1]):
+        edge.putpixel((150, y), (80, 68, 56))
+    assert views.compare(golden, edge, views.window_edge_masks(menu))["differing"] == 0
+    screen, frame = (1366, 768), (8, 10, 1350, 704)
+    golden = Image.new("RGB", screen, (0, 0, 0))
+    wallpaper = Image.new("RGB", screen, (200, 120, 40))
+    wallpaper.paste(golden.crop((8, 10, 1358, 714)), (8, 10))
+    masks = views.outside_window_masks(screen, frame)
+    assert views.compare(golden, wallpaper, masks)["differing"] == 0
+    wallpaper.putpixel((700, 300), (200, 120, 40))
+    assert views.compare(golden, wallpaper, masks)["differing"] == 1  # inside the window it still counts
+
+
 def test_the_cluster_walk_is_skipped_once_the_percentage_fails(monkeypatch):
     """T3's first review, finding 9: a view whose differing pixels already pass P fails without the cluster walk, which
     a driver update shifting most pixels would make visit about a million pixels per view."""

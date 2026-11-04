@@ -8,28 +8,35 @@ import json
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QFocusEvent, QGuiApplication
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QLineEdit
+from PySide6.QtWidgets import QApplication, QLineEdit, QPlainTextEdit
 
 from jjcad.ui.app import build
 
 FLASH_MS = 400  # a whole blink, set here so the runner's own setting does not decide the answer
 
 
-def main() -> None:
-    app, window, _session = build(["jjcad"])
-    QGuiApplication.styleHints().setCursorFlashTime(FLASH_MS)
-    field = QLineEdit("12.5 mm", window)
-    field.setGeometry(40, 120, 180, 26)
+def pictures_of(field) -> int:
     field.show()
     # the focus event itself, as the runner's window need not be the active one: the field then draws its caret
     QApplication.sendEvent(field, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.OtherFocusReason))
-    field.setCursorPosition(3)
     pictures = set()
     for _ in range(3 * FLASH_MS // 20):
         QTest.qWait(20)
         image = field.grab().toImage()
         pictures.add(bytes(image.constBits()))
-    print(json.dumps({"pictures": len(pictures)}))
+    QApplication.sendEvent(field, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.OtherFocusReason))
+    return len(pictures)
+
+
+def main() -> None:
+    app, window, _session = build(["jjcad"])
+    QGuiApplication.styleHints().setCursorFlashTime(FLASH_MS)
+    line = QLineEdit("12.5 mm", window)
+    line.setGeometry(40, 120, 180, 26)
+    line.setCursorPosition(3)
+    plain = QPlainTextEdit("Label", window)  # the Text dialog's String field
+    plain.setGeometry(40, 160, 180, 60)
+    print(json.dumps({"line": pictures_of(line), "plain": pictures_of(plain)}))
     window.close()
     app.quit()
 
