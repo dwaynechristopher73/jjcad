@@ -75,6 +75,7 @@ def build(argv: list[str]) -> tuple[QApplication, MainWindow, Session]:
     app = QApplication.instance() or QApplication(qt_argv)
     app.setApplicationName("JJ CAD")
     apply_theme(app)
+    handson_probe.hide_text_caret(app)  # test-only: no text caret to blink in a screen grab when JJCAD_HANDSON_RECTS is set
     logging_setup.install_crash_handler(show_crash_dialog)
     plugin_manager.load_all(logging_setup.user_plugins_dir())
     session = Session(plugin_manager.registry)

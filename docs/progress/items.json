@@ -1352,7 +1352,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Every chunk's hands-on script run whole after X21, every view read",
    "spec": "docs/specs/phase-2-chunk-6b.md#n1",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL1"
+   ],
+   "started": "2026-11-04",
+   "blocked_by": null
   },
   {
    "id": "N2",

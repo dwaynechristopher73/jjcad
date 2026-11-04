@@ -96,6 +96,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/ui/test_box_selection.py` | 10 | Box selection by left drag (chunk 5), with real press, move and release events on the canvas. |
 | `tests/ui/test_command_search.py` | 10 | The S-key command search (chunk 5), driven by real key presses and clicks. |
 | `tests/ui/test_e2e_window.py` | 4 | End-to-end check of the real main window after the interactions that broke the chunk 2 hands-on check on Windows: every navigation button is clicked, faces are hovered with the real cursor, the docks are resized, the timeline's title bar is dragged (it must stay put), the window is maximized and restored. Then the on-screen pixels are inspected: |
+| `tests/ui/test_handson_caret.py` | 1 | The text caret stays out of the hands-on views (chunk 6b item N1, S151): two views flipped with the caret's blink, so a run with the probe on has no caret to catch; a run without it keeps the caret that blinks. |
 | `tests/ui/test_handson_names.py` | 3 | The names the hands-on scripts find controls by through UI Automation (Phase 2 chunk 6 item T3): spike T3a (``tools/spikes/uia_names.py``) found that UI Automation gives each Qt widget its objectName chain as its AutomationId, so a widget with no objectName shows only its class (``...QCheckBox``) and the script cannot tell Bold from Italic, or one message box button from another but by its text. These are the names the spike's table asked for; nothing on the screen changes. |
 | `tests/ui/test_launch.py` | 3 | The app starts with zero Qt warnings. |
 | `tests/ui/test_layout.py` | 8 | Saved window and dock layout (chunk 4). |
@@ -224,7 +225,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 8 | ``tools/verify_report.py`` (chunk 6 items B6 and M-B), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. The invariants guard (M-B): a session commit that changes CLAUDE.md's INVARIANTS block, the charter's section 8 or removes a hook fails unless its message names a decision; every M-entry the session added must be named under "Method changes" with its five parts; the session's base is the last hand-off commit before HEAD. |
 
-1312 test functions in 192 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1313 test functions in 193 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

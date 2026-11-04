@@ -42,7 +42,7 @@ from typing import Any
 
 import shiboken6
 from PySide6.QtCore import QObject, QPoint, QRect, QTimer
-from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QLineEdit, QMenu, QProxyStyle, QPushButton, QStyle, QWidget
 
 log = logging.getLogger(__name__)
 
@@ -651,6 +651,24 @@ class HandsOnProbe(QObject):
                 "hidden": body_id in canvas.scene.hidden_bodies,
             }
         return out
+
+
+class _NoCaretStyle(QProxyStyle):
+    """The desktop style with a text caret no pixels wide, the app's own stylesheet still on top of it."""
+
+    def pixelMetric(self, metric, option=None, widget=None) -> int:
+        if metric == QStyle.PixelMetric.PM_TextCursorWidth:
+            return 0
+        return super().pixelMetric(metric, option, widget)
+
+
+def hide_text_caret(app: QApplication) -> None:
+    """Test-only, with the probe on: no text caret in any field, so a screen grab never catches it in its blink (S151:
+    two views flipped with the blink, which no approved golden can hold). A style is the one place that reaches every
+    field at once: the width is the style's, and a flash time of 0 would leave the caret on, not off. Off unless the
+    variable is set; the window's other pixels are the same either way."""
+    if os.environ.get(ENV_VAR):
+        app.setStyle(_NoCaretStyle())
 
 
 def install(window) -> HandsOnProbe | None:
