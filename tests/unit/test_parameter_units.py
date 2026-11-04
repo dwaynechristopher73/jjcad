@@ -191,3 +191,20 @@ def test_a_parameter_a_feature_reads_cannot_turn_to_text_and_nothing_changes(reg
     with pytest.raises(ExpressionError, match="L is a Text parameter and cannot be used in a number"):
         SetParameterExpression(doc, "L", "'x'", unit="text").do()
     assert doc.parameters["L"] == before and set(doc.bodies) == bodies and bodies
+
+
+def test_an_edit_in_a_design_that_already_fails_is_refused_with_the_parameters_as_they_were(registry):
+    """N7's review, round 2: with a Box reading an L that is gone, the regeneration that puts things back failed too, and
+    that second failure reached the crash box. The edit is refused in words; a new L mends the design."""
+    doc = Document()
+    doc.parameters.update({"L": 40.0, "W": 20.0, "H": 10.0})
+    doc.add_feature(registry.feature_type("Box")("Box1", {"length": "L", "width": "W", "height": "H"}))
+    doc.regenerate()
+    del doc.parameters["L"]
+    before = {name: dict(record) for name, record in doc.parameters.items()}
+    with pytest.raises(ExpressionError, match="Box1"):
+        put(doc, "W", "30")
+    with pytest.raises(ExpressionError, match="Box1"):
+        put(doc, "title", "'x'", unit="text")
+    assert dict(doc.parameters) == before
+    assert put(doc, "L", "40")["value"] == pytest.approx(40.0) and doc.bodies

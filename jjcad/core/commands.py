@@ -255,7 +255,10 @@ class SetParameterExpression(Command):
                 del doc.parameters[self.name]
             else:
                 doc.parameters[self.name] = self.old
-            doc.regenerate()
+            try:
+                doc.regenerate()
+            except RegenError:
+                pass  # a design that failed before this edit fails as it did: the words below say why
             raise ExpressionError(str(exc)) from None
 
     def undo(self) -> None:
