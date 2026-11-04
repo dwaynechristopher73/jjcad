@@ -57,8 +57,8 @@ def test_migration_chain_opens_older_sample(registry, tmp_path, monkeypatch):
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def test_schema_is_8():
-    assert fileformat.SCHEMA_VERSION == 8
+def test_schema_is_9():
+    assert fileformat.SCHEMA_VERSION == 9
     assert {1, 2, 3, 4, 5, 6, 7} <= set(fileformat.MIGRATIONS)
 
 
@@ -96,7 +96,7 @@ def test_v1_to_v2_renumbers_dimension_ids_that_clash_across_sketches():
         ],
     }
     manifest, migrated = fileformat.migrate({"schema_version": 1}, history)
-    assert manifest["schema_version"] == 8  # the chain runs on to schema 8 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params, the offset dimension's reference and the pattern type)
+    assert manifest["schema_version"] == 9  # the chain runs on to schema 9 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params, the offset dimension's reference, the pattern type and a parameter's own unit)
     assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}} and migrated["parameter_order"] == ["L"]
     first, second = migrated["features"]
     assert [d["id"] for d in first["params"]["dimensions"]] == ["d1"]
@@ -384,3 +384,28 @@ def test_v7_sketch_sample_opens_through_the_migration_with_its_offset_dimension(
     links = [c["id"] for c in loaded["constraints"] if c["type"] == "offset"]
     assert len(links) == 1 and [d["refs"] for d in loaded["dimensions"] if d["refs"] == links] == [links]
     assert not [c for c in loaded["constraints"] if c["type"] == "pattern"]
+
+
+def test_v8_params_sample_opens_through_the_migration_each_length_in_the_documents_unit(registry):
+    """``tests/data/params_v8.jjcad`` was written by the schema 8 code at 91ced70 (``make_params_v8.py`` run before the
+    bump, ``jjcad`` imported from the repository): a design in inches whose lengths read Unit mm. Schema 9 (chunk 6b item
+    N7) gives a parameter its own unit, so each length takes the document's, as a new one does; every expression and
+    value stays, the sketch's dimension with them; an angle and a plain number keep theirs."""
+    _sketch_registry(registry)
+    with zipfile.ZipFile(DATA / "params_v8.jjcad") as zf:
+        manifest = json.loads(zf.read("manifest.json"))
+        assert manifest["schema_version"] == 8 and manifest["settings"]["display_unit"] == "in"
+        written = json.loads(zf.read("history.json"))["parameters"]
+    assert {r["unit"] for r in written.values()} == {"mm", "deg", ""}
+    doc = fileformat.load(DATA / "params_v8.jjcad")
+    assert {name: r["unit"] for name, r in doc.parameters.items()} == {"width": "in", "gap": "in", "half": "in", "turn": "deg", "count": ""}
+    assert {name: (r["expr"], r["comment"]) for name, r in doc.parameters.items()} == {name: (r["expr"], r["comment"]) for name, r in written.items()}
+    assert {name: r["value"] for name, r in doc.parameters.items()} == pytest.approx({name: r["value"] for name, r in written.items()})
+    assert not doc.parameter_errors and doc.model_parameters()[0].value == pytest.approx(635.0)
+    assert list(doc.parameters) == ["width", "gap", "half", "turn", "count"]
+
+
+def test_v8_to_v9_leaves_a_design_in_millimetres_as_it_was():
+    history = {"parameters": {"a": {"expr": "25", "value": 25.0, "unit": "mm", "comment": ""}, "b": {"expr": "3", "value": 3.0, "unit": "", "comment": ""}}}
+    manifest = {"schema_version": 8, "settings": {"display_unit": "mm"}}
+    assert fileformat.migrate_v8_to_v9(manifest, history)[1] == history

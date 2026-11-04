@@ -42,7 +42,7 @@ REPO = Path(__file__).resolve().parents[2]  # tools/handson/driver.py -> the rep
 OUT_ROOT = REPO / "handson_out"
 VIEWS: dict[str, dict[str, dict]] = {}  # chunk -> view -> its comparison with its hands-on golden (Run.compare_view)
 NOT_COMPARED: dict[str, dict[str, str]] = {}  # chunk -> view -> why no golden can hold it (a native file dialog), listed in the report
-ALL_CHUNKS = ("p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6")
+ALL_CHUNKS = ("p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6", "p2c6b")
 TWO_BOXES = REPO / "tests" / "data" / "two_boxes.step"
 DEFAULT_BIG = Path(r"C:\Users\dwayn\Downloads\M100.step")
 PYTHON = sys.executable
@@ -1141,7 +1141,7 @@ def _blank_summary(chunk: str, **why) -> dict:
 
 
 def run_all(start: str, with_phase1: bool, rest: list[str], countdown_first: bool = True) -> int:
-    """Every chunk's script in one go (D6, chunk 6 item T3): p2c1 to p2c6 in order, Phase 1's chunk5 first with
+    """Every chunk's script in one go (D6, chunk 6 item T3): p2c1 to p2c6b in order, Phase 1's chunk5 first with
     ``with_phase1``, each with a fresh app and its own report, one countdown at the start. ``start`` resumes at a
     chunk: the chunks before it are not run (chunk5 runs only from the beginning) and their summaries from the earlier
     run go into the table, marked so. A chunk the input guard or the fail-safe stops ends the whole run; a script that
@@ -1234,6 +1234,10 @@ def main() -> int:
         from handson import p2c4
 
         return p2c4.main(rest)
+    if args.chunk == "p2c6b":
+        from handson import p2c6b
+
+        return p2c6b.main(rest)
     if args.chunk == "p2c6":
         from handson import p2c6
 

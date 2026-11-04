@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-CHUNKS = ("chunk5", "p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6")
+CHUNKS = ("chunk5", "p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6", "p2c6b")
 APP_PID = 4242
 INPUT = (
     "click", "doubleClick", "tripleClick", "rightClick", "middleClick", "mouseDown", "mouseUp", "dragTo", "drag", "scroll",
@@ -580,7 +580,7 @@ def test_a_chunk_s_run_starts_with_its_earlier_candidates_cleared(scripts, tmp_p
 
 
 # ---------------------------------------------------------------------------- --all (findings 4 and 5)
-P2 = ["p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6"]
+P2 = ["p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6", "p2c6b"]
 
 
 def fake_mains(scripts, monkeypatch, tmp_path, outcome: dict | None = None):
@@ -617,7 +617,7 @@ def test_all_runs_every_chunk_in_order_each_without_its_own_countdown_and_writes
     assert [c for c, _argv in calls] == P2 and all(argv == ["--no-countdown"] for _c, argv in calls), calls
     assert scripts.events.count(("countdown",)) == 1  # one countdown for the whole run
     rows = table(out_root)
-    assert list(rows) == [*P2, "**all**"] and rows["**all**"].startswith("| **all** | 6 | 6 | 0 | 0 | 0 | 6 |"), rows
+    assert list(rows) == [*P2, "**all**"] and rows["**all**"].startswith("| **all** | 7 | 7 | 0 | 0 | 0 | 7 |"), rows
 
 
 def test_all_with_phase1_runs_chunk5_first_and_a_resume_keeps_the_earlier_rows_without_running_them(scripts, monkeypatch, tmp_path):
@@ -626,11 +626,11 @@ def test_all_with_phase1_runs_chunk5_first_and_a_resume_keeps_the_earlier_rows_w
     assert [c for c, _a in calls] == ["chunk5", *P2]
     calls.clear()
     assert scripts.driver.run_all("p2c3", True, [], countdown_first=False) == 0
-    assert [c for c, _a in calls] == ["p2c3", "p2c4", "p2c5", "p2c6"], "a resume ran an earlier chunk (or chunk5)"
+    assert [c for c, _a in calls] == ["p2c3", "p2c4", "p2c5", "p2c6", "p2c6b"], "a resume ran an earlier chunk (or chunk5)"
     rows = table(out_root)
     assert list(rows) == ["chunk5", *P2, "**all**"], rows
     assert all("(from the earlier run)" in rows[c] for c in ("chunk5", "p2c1", "p2c2")), rows
-    assert not any("earlier" in rows[c] for c in ("p2c3", "p2c4", "p2c5", "p2c6")), rows
+    assert not any("earlier" in rows[c] for c in ("p2c3", "p2c4", "p2c5", "p2c6", "p2c6b")), rows
 
 
 def test_all_stops_the_whole_run_at_a_chunk_the_input_guard_stopped(scripts, monkeypatch, tmp_path):

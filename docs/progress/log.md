@@ -541,3 +541,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 13:13 gate full: passed, 2150 passed in 607.38 s, 10.7 min (run 20261104-131345157746-8080)
 - 2026-11-04 16:28 gate quick: passed, 13 passed in 8.51 s, 0.2 min (run 20261104-162806758272-24880)
 - 2026-11-04 16:28 start N3: started in session PL2
+- 2026-11-04 16:35 gate quick: passed, 63 passed in 29.84 s, 0.7 min (run 20261104-163526610125-29260)
+- 2026-11-04 16:47 gate full: passed, 2156 passed in 616.3 s, 10.8 min (run 20261104-164712822923-5352)
+- 2026-11-04 16:58 gate quick: passed, 64 passed in 29.53 s, 0.7 min (run 20261104-165829031552-17924)
+- 2026-11-04 17:10 gate full: passed, 2157 passed in 612.99 s, 10.7 min (run 20261104-171017937288-22868)
+- 2026-11-04 17:10 pass N3: 16c62b6, 91ced70; full 2157 passed in 612.99 s at 91ced70; reviewer: Round 1 on 16c62b6: FINDINGS, 1 blocker, 2 majors, all fixed in 91ced70 (the block only in the close-out's prompt, the branch's chunk first, the close-out's closing makes no prompt; S14, S15). Round 2 on 91ced70 alone: PASS, 0 blocker, 0 major. Notes in S15 and the report.
+- 2026-11-04 17:10 start N7: started in session PL2
+- 2026-11-04 17:18 method M2 (session PL2, 91ced70): Before: CLAUDE.md's hand-off rule had every session make the next prompt with tools/make_prompt.py and stop at its hand-off. After: a close-out session's hand-o

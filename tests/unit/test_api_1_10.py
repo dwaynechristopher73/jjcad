@@ -86,7 +86,7 @@ def test_constraint_params_and_the_composite_types_offset_and_pattern_round_trip
     from jjcad.core.fileformat import SCHEMA_VERSION
     from jjcad.solver.backend import GEOMETRIC_TYPES
 
-    assert SCHEMA_VERSION == 8 and {"offset", "pattern"} <= set(GEOMETRIC_TYPES)
+    assert SCHEMA_VERSION == 9 and {"offset", "pattern"} <= set(GEOMETRIC_TYPES)
     s = Sketch()
     rectangle(s, 0, 0, 40, 20)
     plain = s.add_constraint("horizontal", ["L1"])

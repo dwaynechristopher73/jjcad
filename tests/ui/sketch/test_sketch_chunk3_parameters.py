@@ -353,7 +353,7 @@ def test_each_value_reads_in_its_row_s_unit_after_change_active_units_to_inch(wi
     assert session.document.display_unit is Unit.INCH and session.document.parameters["w"]["expr"] == "25 mm"
     assert (cell_text(window, "user", "w", UNIT), cell_text(window, "user", "w", VALUE)) == ("mm", "25 mm")
     assert (cell_text(window, "model", "d1", UNIT), cell_text(window, "model", "d1", VALUE)) == ("mm", "40 mm")
-    assert (cell_text(window, "user", "n", UNIT), cell_text(window, "user", "n", VALUE)) == ("none", "3")  # never read as millimetres
+    assert (cell_text(window, "user", "n", UNIT), cell_text(window, "user", "n", VALUE)) == ("No unit", "3")  # never read as millimetres
     image, _ratio = grab_cell(window, "user", "w", VALUE, qtbot)
     assert abs(len(light_pixels(image)) - in_mm) <= max(4, in_mm // 10), (len(light_pixels(image)), in_mm)  # "25 mm" still drawn, not "0.9843 in"
 

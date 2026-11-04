@@ -2,11 +2,12 @@
 hands-on checklist with OS-level input (pyautogui), judging every step from
 screenshot pixels and Windows OCR. The code lives in ``tools/handson/``:
 ``driver.py`` (launch, input, OCR, pixels, report) and one module of steps
-per chunk (``chunk5.py``, ``p2c1.py``, ``p2c2.py``, ``p2c3.py``, ``p2c4.py``, ``p2c5.py``, ``p2c6.py``).
+per chunk (``chunk5.py``, ``p2c1.py``, ``p2c2.py``, ``p2c3.py``, ``p2c4.py``, ``p2c5.py``, ``p2c6.py``, ``p2c6b.py``).
 
 Usage (from the repo root, inside .venv, with ``pip install -e .[handson]``)::
 
     python tools/handson_check.py                    # Phase 2 chunk 5 (p2c5)
+    python tools/handson_check.py --chunk p2c6b      # Phase 2 chunk 6b, the steps its items add
     python tools/handson_check.py --chunk p2c6       # Phase 2 chunk 6, the Phase 2 gate
     python tools/handson_check.py --chunk p2c4       # Phase 2 chunk 4
     python tools/handson_check.py --chunk p2c3       # Phase 2 chunk 3
@@ -15,7 +16,7 @@ Usage (from the repo root, inside .venv, with ``pip install -e .[handson]``)::
     python tools/handson_check.py --chunk chunk5     # the Phase 1 chunk 5 list
     python tools/handson_check.py --steps 1,2,3      # some steps only
     python tools/handson_check.py --no-countdown
-    python tools/handson_check.py --all              # p2c1 to p2c6 in order (chunk 6 item T3, D6)
+    python tools/handson_check.py --all              # p2c1 to p2c6b in order (chunk 6 item T3, D6)
     python tools/handson_check.py --all --from p2c3  # resume; --with-phase1 adds Phase 1's chunk5
 
 Every view is compared with its hands-on golden (``tools/handson/views.py``; the approved pictures in the git-ignored

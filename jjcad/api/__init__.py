@@ -192,6 +192,12 @@ Version history:
            last step undone and forgotten with no redo (Insert SVG's sketch
            for its preview, item X7), or a step undone already dropped from
            the redo list (Ctrl+Z while that preview was open, item X17)
+    1.12.0 Phase 2 chunk 6b item N7 (schema 9): a user parameter's own unit:
+           ``SetParameterExpression``'s ``unit`` takes any length or angle
+           unit of ``OWN_UNITS``, ``text`` (a Text parameter, its expression
+           quoted text joined by ``+``, its value the text) or ``""``; with
+           none a new parameter starts in the document's unit; a record's
+           ``unit`` is that unit, ``unit_kind`` what it measures
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -218,9 +224,9 @@ from jjcad.core.commands import (
     UndoStack,
 )
 from jjcad.core.expressions import FUNCTIONS as EXPRESSION_FUNCTIONS
-from jjcad.core.expressions import ExpressionError, Quantity
+from jjcad.core.expressions import ExpressionError, Quantity, unit_kind
 from jjcad.core.expressions import evaluate as evaluate_expression
-from jjcad.core.parameters import ModelParameter, ParameterTable
+from jjcad.core.parameters import OWN_UNITS, ModelParameter, ParameterTable
 from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
 from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
@@ -257,7 +263,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.11.0"
+API_VERSION = "1.12.0"
 API_MAJOR = 1
 
 
@@ -290,9 +296,11 @@ __all__ = [
     "RenameParameter",
     "DeleteParameter",
     "ModelParameter",
+    "OWN_UNITS",
     "ParameterTable",
     "ExpressionError",
     "Quantity",
+    "unit_kind",
     "EXPRESSION_FUNCTIONS",
     "evaluate_expression",
     "SetFeatureParams",

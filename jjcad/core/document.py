@@ -18,6 +18,7 @@ from typing import Any, ClassVar
 from OCP.TopoDS import TopoDS_Shape
 
 from jjcad.core.naming import NameMap, carry_names, name_new_body
+from jjcad.core.expressions import TEXT, quote_text, unit_kind
 from jjcad.core.parameters import LENGTH, ModelParameter, ParameterTable, Resolved, evaluate_parameters, gone_names_in, resolved_words, used_names, value_expression
 from jjcad.core.units import Unit
 from jjcad.kernel.shapes import OpResult
@@ -222,11 +223,12 @@ class Document:
         for name, record in self.parameters.items():
             used = gone_names_in(str(record["expr"]), gone)
             if used and name not in gone:
-                unit = record.get("unit", LENGTH)
+                kind = unit_kind(record.get("unit", LENGTH))
                 if out.parameters is None:
                     out.parameters = self.parameters.copy()
-                out.parameters[name] = {**record, "expr": value_expression(record["value"], unit, self.display_unit)}
-                out.dependents.append((name, used, float(record["value"]), unit))
+                expr = quote_text(record["value"]) if kind == TEXT else value_expression(record["value"], kind, self.display_unit)
+                out.parameters[name] = {**record, "expr": expr}
+                out.dependents.append((name, used, record["value"], kind))
         for feature in self.features:
             if feature.name == skip_feature:
                 continue

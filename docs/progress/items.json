@@ -1456,19 +1456,39 @@
    "chunk": "phase-2-chunk-6b",
    "title": "make_prompt's merge block; verify_report's false claims stopped",
    "spec": "docs/specs/phase-2-chunk-6b.md#n3",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL2"
    ],
    "started": "2026-11-04",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "16c62b6",
+    "91ced70"
+   ],
+   "gate": {
+    "tree": "e92a13d20061a3412155c5f652b3b04bdffcdcf3",
+    "full": {
+     "count": 2157,
+     "seconds": 612.99,
+     "head": "91ced70",
+     "date": "2026-11-04T17:10:17"
+    }
+   },
+   "reviewer": "Round 1 on 16c62b6: FINDINGS, 1 blocker, 2 majors, all fixed in 91ced70 (the block only in the close-out's prompt, the branch's chunk first, the close-out's closing makes no prompt; S14, S15). Round 2 on 91ced70 alone: PASS, 0 blocker, 0 major. Notes in S15 and the report.",
+   "passed": "2026-11-04"
   },
   {
    "id": "N7",
    "chunk": "phase-2-chunk-6b",
    "title": "P36: a user parameter's own unit",
    "spec": "docs/specs/phase-2-chunk-6b.md#n7",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL2"
+   ],
+   "started": "2026-11-04",
+   "blocked_by": null
   },
   {
    "id": "N8",

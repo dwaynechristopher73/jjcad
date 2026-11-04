@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from jjcad.core.document import Document, Feature
-from jjcad.core.expressions import LENGTH, ExpressionError, Quantity, check_name, parse, pin_units, rename_in_expression
+from jjcad.core.expressions import LENGTH, TEXT, TEXT_RULE, ExpressionError, Quantity, check_name, parse, pin_units, rename_in_expression, unit_kind
 from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, references_to
 from jjcad.core.sketch.dimensions import check_value
 from jjcad.core.units import Unit
@@ -205,9 +205,12 @@ def _new_errors(document: Document, trial: dict[str, dict[str, Any]], name: str)
 
 class SetParameterExpression(Command):
     """Set (or create) a user parameter from text: a value, a unit, an
-    expression over other parameters and dimensions (reference 10.4).
-    Refused, before anything changes, for a bad name, an expression that
-    does not read, an unknown name, a cycle or a unit mismatch."""
+    expression over other parameters and dimensions (reference 10.4). A
+    new one starts in the document's unit (backlog row P36; Autodesk's
+    ``UserParameters.add``: "the current default units specified for the
+    current document"). Refused, before anything changes, for a bad name,
+    an expression that does not read, an unknown name, a cycle or a unit
+    mismatch."""
 
     def __init__(self, document: Document, name: str, expr: str, unit: str | None = None, comment: str | None = None) -> None:
         self.document = document
@@ -226,12 +229,17 @@ class SetParameterExpression(Command):
             check_name(self.name)
             if self.name in {m.name for m in doc.model_parameters()} | doc.dimension_ids():  # a renamed dimension keeps its d-number
                 raise ExpressionError(f"A parameter named {self.name} already exists (it is a dimension)")
-        record = make_record(
-            self.expr, old["value"] if old else 0.0,
-            self.unit if self.unit is not None else (old["unit"] if old else LENGTH),
-            self.comment if self.comment is not None else (old["comment"] if old else ""),
-        )
-        parse(self.expr)
+        unit = self.unit if self.unit is not None else (old["unit"] if old else doc.display_unit.value)
+        start: Any = "" if unit == TEXT else 0.0
+        if old is not None and (old["unit"] == TEXT) == (unit == TEXT):  # a Text parameter's value is its text, a number's a number
+            start = old["value"]
+        record = make_record(self.expr, start, unit, self.comment if self.comment is not None else (old["comment"] if old else ""))
+        try:
+            parse(self.expr)
+        except ExpressionError:
+            if unit == TEXT:
+                raise ExpressionError(TEXT_RULE) from None
+            raise
         trial = doc.parameters.copy()
         trial[self.name] = record
         error = _new_errors(doc, trial, self.name)
@@ -460,7 +468,7 @@ class SetDocumentUnit(Command):
         if self.new is not self.old:
             model = document.model_parameters()
             values, _errors = evaluate_parameters(document.parameters, model, self.old)
-            units = {name: record.get("unit", LENGTH) for name, record in document.parameters.items()} | {m.name: m.unit for m in model}
+            units = {name: unit_kind(record.get("unit", LENGTH)) for name, record in document.parameters.items()} | {m.name: m.unit for m in model}
 
             def lookup(name: str) -> Quantity:
                 return Quantity(values[name], units[name])
@@ -471,7 +479,7 @@ class SetDocumentUnit(Command):
                 except ExpressionError:
                     return expr  # it does not evaluate now; it keeps its text and its error
             for name, record in document.parameters.items():
-                record["expr"] = pinned(str(record["expr"]), record.get("unit", LENGTH))
+                record["expr"] = pinned(str(record["expr"]), units[name])  # a Text parameter's reads as no number and keeps its text
             by_feature = {f.name: f for f in document.features}
             for m in model:
                 if not m.driven:

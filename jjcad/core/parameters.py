@@ -2,9 +2,15 @@
 and 10.5).
 
 ``Document.parameters`` is a ``ParameterTable``: ``{name: {"expr": str,
-"value": float, "unit": "mm" | "deg" | "", "comment": str}}``. Values are
-stored in millimetres (length), degrees (angle) or as plain numbers (no
-unit). Assigning a bare number, as Phase 0 code and tests do
+"value": float, "unit": str, "comment": str}}``. ``unit`` is the parameter's
+own unit (``OWN_UNITS``: a length or angle unit, ``text``, or ``""`` for No
+unit, schema 9, chunk 6b item N7): what its Value is shown in, and ``unit_kind``
+says what it measures. Values are stored in millimetres (any length), degrees
+(any angle) or as plain numbers (no unit), whatever the unit; a Text parameter's
+value is its text. A bare number in an expression is read in the document's
+unit, whatever the parameter's own unit (Autodesk's ``Parameter.expression``:
+"interpreted based on whatever the default units are for the document").
+Assigning a bare number, as Phase 0 code and tests do
 (``doc.parameters["L"] = 40``), makes a millimetre record whose expression
 is the number.
 
@@ -27,21 +33,42 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
-from jjcad.core.expressions import ANGLE, KIND_NAMES, LENGTH, PLAIN, ExpressionError, Quantity, evaluate, format_number, names_in, number_text, parse
+from jjcad.core.expressions import (
+    ANGLE,
+    KIND_NAMES,
+    LENGTH,
+    PLAIN,
+    TEXT,
+    TEXT_RULE,
+    UNITS,
+    ExpressionError,
+    Quantity,
+    evaluate,
+    format_number,
+    names_in,
+    number_text,
+    parse,
+    quote_text,
+    text_value,
+    unit_kind,
+)
 from jjcad.core.units import Unit, format_length
 
-UNITS = (LENGTH, ANGLE, PLAIN)
+# A parameter's own unit: Fusion's list as far as expressions read it (reference 10.5; the rest, backlog row P45)
+OWN_UNITS = (*(unit for unit in UNITS if unit != '"'), TEXT, PLAIN)
 
 
-def make_record(expr: str, value: float, unit: str = LENGTH, comment: str = "") -> dict[str, Any]:
-    if unit not in UNITS:
-        raise ExpressionError(f"A parameter's unit is mm, deg or none, not {unit!r}")
-    return {"expr": str(expr), "value": float(value), "unit": unit, "comment": str(comment)}
+def make_record(expr: str, value: Any, unit: str = LENGTH, comment: str = "") -> dict[str, Any]:
+    if unit not in OWN_UNITS:
+        raise ExpressionError(f"A parameter's unit is a length or angle unit, Text or No unit, not {unit!r}")
+    return {"expr": str(expr), "value": str(value) if unit == TEXT else float(value), "unit": unit, "comment": str(comment)}
 
 
 def normalize_record(value: Any) -> dict[str, Any]:
     """A bare number becomes a millimetre record; a dict is completed."""
     if isinstance(value, dict):
+        if value.get("unit") == TEXT:
+            return make_record(value.get("expr", ""), value.get("value", ""), TEXT, value.get("comment", ""))
         expr = value.get("expr")
         number = float(value.get("value", 0.0))
         if expr is None or expr == "":
@@ -81,11 +108,36 @@ class ParameterTable(dict):
         return ParameterTable({name: dict(record) for name, record in self.items()})
 
     def value(self, name: str) -> float:
-        return float(self[name]["value"])
+        return self.quantity(name).value
 
     def quantity(self, name: str) -> Quantity:
         record = self[name]
-        return Quantity(float(record["value"]), record["unit"])
+        kind = unit_kind(record["unit"])
+        if kind == TEXT:
+            raise ExpressionError(not_a_number(name))
+        return Quantity(float(record["value"]), kind)
+
+
+def not_a_number(name: str) -> str:
+    return f"{name} is a Text parameter and cannot be used in a number"
+
+
+def typed_text(typed: str, texts: Iterable[str]) -> str:
+    """What a Text row keeps of what was typed in its Expression cell (Autodesk's help: "In the Expression box, enter
+    the text"): an expression of quoted text and the Text parameters ``texts`` as it is, anything else as one quoted
+    text. Through the API an unquoted value is refused, as Autodesk's is."""
+    known = set(texts)
+
+    def reads(name: str) -> str:
+        if name not in known:
+            raise ExpressionError(name)
+        return ""
+
+    try:
+        text_value(typed, reads)
+    except ExpressionError:
+        return quote_text(typed)
+    return typed
 
 
 @dataclass
@@ -146,17 +198,18 @@ def _cycle_path(start: str, deps: dict[str, set[str]]) -> list[str]:
 
 def evaluate_parameters(
     user: dict[str, dict[str, Any]], model: Iterable[ModelParameter], display_unit: Unit = Unit.MM,
-) -> tuple[dict[str, float], dict[str, str]]:
+) -> tuple[dict[str, Any], dict[str, str]]:
     """Evaluate every user parameter and every driving model parameter in
     dependency order. Returns the new value of every name (unchanged where
-    evaluation failed) and the errors by name, in plain English."""
+    evaluation failed; a Text parameter's is its text) and the errors by name,
+    in plain English."""
     exprs: dict[str, str] = {}
-    units: dict[str, str] = {}
-    values: dict[str, float] = {}
+    units: dict[str, str] = {}  # what each name measures (``unit_kind``)
+    values: dict[str, Any] = {}
     for name, record in user.items():
         exprs[name] = str(record["expr"])
-        units[name] = record.get("unit", LENGTH)
-        values[name] = float(record["value"])
+        units[name] = unit_kind(record.get("unit", LENGTH))
+        values[name] = record["value"] if units[name] == TEXT else float(record["value"])
     for m in model:
         units[m.name] = m.unit
         values[m.name] = float(m.value)
@@ -190,10 +243,20 @@ def evaluate_parameters(
         errors[name] = f"{name} depends on itself through {through}" if through else f"{name} depends on itself"
 
     def lookup(ref: str) -> Quantity:
+        if units[ref] == TEXT:
+            raise ExpressionError(not_a_number(ref))
         return Quantity(values[ref], units[ref])
+
+    def text_of(ref: str) -> str:
+        if units.get(ref) != TEXT:
+            raise ExpressionError(f"{ref} is not a Text parameter. {TEXT_RULE}")
+        return str(values[ref])
 
     for name in order:
         try:
+            if units[name] == TEXT:
+                values[name] = text_value(trees[name], text_of)
+                continue
             q = evaluate(trees[name], lookup, display_unit)
             values[name] = _convert(name, q, units[name], display_unit)
         except ExpressionError as exc:
@@ -254,10 +317,10 @@ class Resolved:
 
     features: dict[str, dict[str, Any]] = field(default_factory=dict)
     parameters: ParameterTable | None = None
-    dependents: list[tuple[str, list[str], float, str]] = field(default_factory=list)
+    dependents: list[tuple[str, list[str], Any, str]] = field(default_factory=list)
 
 
-def resolved_words(dependents: Iterable[tuple[str, list[str], float, str]], display_unit: Unit) -> str:
+def resolved_words(dependents: Iterable[tuple[str, list[str], Any, str]], display_unit: Unit) -> str:
     """Each dependent in words, "d2 used d1 and now holds its value, 2 in", joined by "; "."""
     out = []
     for name, used, value, unit in dependents:
@@ -265,6 +328,8 @@ def resolved_words(dependents: Iterable[tuple[str, list[str], float, str]], disp
             shown = format_length(value, display_unit)
         elif unit == ANGLE:
             shown = f"{format_number(value, 4)} deg"
+        elif unit == TEXT:
+            shown = quote_text(value)
         else:
             shown = format_number(value, 4)
         out.append(f"{name} used {' and '.join(used)} and now holds its value, {shown}")

@@ -40,7 +40,7 @@ from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 FILE_EXTENSION = ".jjcad"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -186,6 +186,22 @@ def migrate_v7_to_v8(manifest: dict[str, Any], history: dict[str, Any]) -> tuple
 
 
 MIGRATIONS[7] = migrate_v7_to_v8
+
+
+def migrate_v8_to_v9(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 9 (chunk 6b item N7, backlog row P36, decision 179): a user parameter's ``unit`` is its own unit,
+    any of Fusion's the expressions read, ``text`` or ``""``, where it was ``mm``, ``deg`` or ``""``. An older reader
+    would refuse the new units, which is why the version moves. A version 8 ``mm`` meant only "a length", so in a
+    document not in millimetres each length takes the document's unit, as a new parameter does: 25 in an inch design
+    reads 25 in, not 635 mm (S175). Its expression and its value do not change, a bare number being read in the
+    document's unit either way."""
+    unit = manifest.get("settings", {}).get("display_unit", "mm")
+    history = dict(history)
+    history["parameters"] = {name: {**record, "unit": unit} if record.get("unit", "mm") == "mm" else record for name, record in history.get("parameters", {}).items()}
+    return manifest, history
+
+
+MIGRATIONS[8] = migrate_v8_to_v9
 
 
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

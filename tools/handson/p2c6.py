@@ -2188,10 +2188,10 @@ def step_20(run: GateRun) -> None:
     run.view(
         r,
         "step_20_parameter_v_inch",
-        "A new parameter v typed 25 in the inch design: 25 inches, its row reading Unit mm, Value 635 mm (Fusion's own parameter units are backlog row P36, decision 179).",
+        "A new parameter v typed 25 in the inch design: 25 inches, a new one starting in the document's unit: its row reads Unit in, Value 25 in (N7, decision 179).",
         settle=0.4,
     )
-    r.check(text_matches(cells.get("value", ""), "635 mm", 0.9), f"v reads 635 mm ({cells})")
+    r.check(cells.get("unit") == "in" and text_matches(cells.get("value", ""), "25 in", 0.9), f"v reads Unit in, Value 25 in ({cells})")
     close_parameters(run)
 
 

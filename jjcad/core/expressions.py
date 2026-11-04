@@ -19,6 +19,9 @@ unit applies to the product or quotient written before it, so ``3/8 in``
 is three eighths of an inch and ``2 * 3 in`` is six inches (U29, a JJ CAD
 reading of the reference; it is a Confirm row).
 
+Text in single quotes (``'Hello'``) is the expression of a Text parameter, read by ``text_value`` and never in a
+number (chunk 6b item N7).
+
 ``Name = expression`` typed in a box defines a parameter; ``split_assignment``
 pulls the two apart. Every error is an ``ExpressionError`` in plain English.
 The module lives in ``core`` rather than ``core.sketch`` because user
@@ -35,7 +38,7 @@ from typing import Any, Callable, Mapping
 
 from jjcad.core.units import Unit
 
-LENGTH, ANGLE, PLAIN = "mm", "deg", ""
+LENGTH, ANGLE, PLAIN, TEXT = "mm", "deg", "", "text"
 
 # unit suffix -> (kind, factor to the stored unit)
 UNITS: dict[str, tuple[str, float]] = {
@@ -55,7 +58,8 @@ UNITS: dict[str, tuple[str, float]] = {
 
 CONSTANTS: dict[str, float] = {"PI": math.pi, "E": math.e}
 
-KIND_NAMES = {LENGTH: "a length", ANGLE: "an angle", PLAIN: "a plain number"}
+KIND_NAMES = {LENGTH: "a length", ANGLE: "an angle", PLAIN: "a plain number", TEXT: "text"}
+TEXT_RULE = "A Text parameter holds text in single quotes, as 'Hello', joined to other Text parameters with +"
 
 
 class ExpressionError(ValueError):
@@ -92,6 +96,7 @@ _TOKEN_RE = re.compile(
     r"(?P<number>(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)"
     r"|(?P<name>[A-Za-z_$][A-Za-z0-9_$]*)"
     r"|(?P<op><=|>=|==|!=|[-+*/^%();,<>=\"])"
+    r"|(?P<text>'(?:[^'\\]|\\.)*')"
     r")"
 )
 
@@ -100,7 +105,7 @@ NAME_RE = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]*$")
 
 @dataclass(frozen=True)
 class _Token:
-    kind: str  # "number", "name", "op", "end"
+    kind: str  # "number", "name", "op", "text", "end"
     text: str
     pos: int
 
@@ -116,7 +121,7 @@ def _tokenize(text: str) -> list[_Token]:
                 break
             raise ExpressionError(f"Unexpected character {rest[0]!r} at position {len(text) - len(rest) + 1}")
         pos = match.end()
-        for kind in ("number", "name", "op"):
+        for kind in ("number", "name", "op", "text"):
             value = match.group(kind)
             if value is not None:
                 tokens.append(_Token(kind, value, match.start(kind)))
@@ -129,7 +134,7 @@ def _tokenize(text: str) -> list[_Token]:
 # the tree
 # ---------------------------------------------------------------------------
 # nodes are tuples: ("num", value) ("name", name) ("unit", node, unit)
-# ("neg", node) ("bin", op, left, right) ("call", name, [args])
+# ("neg", node) ("bin", op, left, right) ("call", name, [args]) ("text", value)
 
 
 class _Parser:
@@ -235,6 +240,9 @@ class _Parser:
         if tok.kind == "number":
             self.take()
             return ("num", float(tok.text))
+        if tok.kind == "text":
+            self.take()
+            return ("text", re.sub(r"\\(.)", r"\1", tok.text[1:-1], flags=re.S))
         if tok.kind == "name":
             self.take()
             if self.at_op("("):
@@ -457,6 +465,8 @@ def evaluate(text: str | tuple, names: Lookup | Mapping[str, Quantity] | None = 
         kind = n[0]
         if kind == "num":
             return Quantity(n[1])
+        if kind == "text":
+            raise ExpressionError("Text in quotes cannot be used in a number")
         if kind == "name":
             name = n[1]
             if name in CONSTANTS:
@@ -500,6 +510,35 @@ def evaluate(text: str | tuple, names: Lookup | Mapping[str, Quantity] | None = 
 
 def _no_names(name: str) -> Quantity:
     raise KeyError(name)
+
+
+def unit_kind(unit: str) -> str:
+    """What a parameter's own unit measures: ``mm`` for every length unit, ``deg`` for every angle unit; ``text`` and
+    ``""`` (No unit) are their own kinds."""
+    return UNITS[unit][0] if unit in UNITS else unit
+
+
+def quote_text(text: str) -> str:
+    """``text`` as a literal that reads back as exactly it: in single quotes, a quote or backslash in it escaped."""
+    return "'" + str(text).replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
+def text_value(text: str | tuple, names: Callable[[str], str]) -> str:
+    """The text a Text parameter's expression gives: literals in single quotes and other Text parameters joined by
+    ``+`` (Autodesk's ``Parameter.expression``); ``names`` gives another parameter's text and raises for one that has
+    none. Everything else is refused in plain English."""
+    node = parse(text) if isinstance(text, str) else text
+
+    def ev(n: tuple) -> str:
+        if n[0] == "text":
+            return n[1]
+        if n[0] == "name":
+            return names(n[1])
+        if n[0] == "bin" and n[1] == "+":
+            return ev(n[2]) + ev(n[3])
+        raise ExpressionError(TEXT_RULE)
+
+    return ev(node)
 
 
 def split_assignment(text: str) -> tuple[str, str] | None:
@@ -664,6 +703,7 @@ def pin_units(text: str, names: Lookup | Mapping[str, Quantity] | None = None, d
 
 
 __all__ = [
-    "ANGLE", "CONSTANTS", "ExpressionError", "FUNCTIONS", "LENGTH", "PLAIN", "Quantity", "UNITS",
-    "check_name", "evaluate", "format_number", "names_in", "number_text", "parse", "pin_units", "rename_in_expression", "split_assignment",
+    "ANGLE", "CONSTANTS", "ExpressionError", "FUNCTIONS", "LENGTH", "PLAIN", "Quantity", "TEXT", "UNITS",
+    "check_name", "evaluate", "format_number", "names_in", "number_text", "parse", "pin_units", "quote_text", "rename_in_expression", "split_assignment",
+    "text_value", "unit_kind",
 ]

@@ -6,9 +6,11 @@ tab's Modify panel (parameters belong to the document).
 The table has Name, Unit, Expression, Value and Comments columns. **User
 Parameters**: an Add row (the draft becomes a parameter once it has a name
 and an expression), rename by editing the Name cell (every expression that
-uses the name follows), Unit from a drop-down (mm, deg, none), Expression
-and Comments editable, Delete refused in plain English while anything
-uses the parameter. **Model Parameters** grouped per sketch: the
+uses the name follows), Unit from a drop-down of the parameter's own unit
+(a length or angle unit, Text, No unit; a new one starts in the document's
+unit, and its Value reads in that unit), Expression and Comments editable,
+Delete refused in plain English while anything uses the parameter.
+**Model Parameters** grouped per sketch: the
 dimensions by name (the d-number until renamed), driven ones greyed with
 the value in parentheses, Name, Expression and Comments editable; a rename
 keeps the dimension's ID and every expression follows (chunk 4 item 14).
@@ -47,43 +49,44 @@ from PySide6.QtWidgets import (
 
 from jjcad.api import DeleteParameter, RenameParameter, Session, SetModelParameterExpression, SetParameterExpression
 from jjcad.api.ui import Region
-from jjcad.core.expressions import ExpressionError
-from jjcad.core.sketch.dimension_display import value_text
-from jjcad.core.units import Unit
+from jjcad.core.expressions import LENGTH, PLAIN, TEXT, UNITS, ExpressionError, format_number, unit_kind
+from jjcad.core.parameters import OWN_UNITS, typed_text
 from jjcad.ui import theme
 
 log = logging.getLogger(__name__)
 
 REGION_ID = "parameters"
 DOCK_WIDTH = 340  # the right column while the table is shown (five columns)
-COLUMN_WIDTHS = {0: 64, 1: 40, 2: 84, 3: 70}  # Name, Unit, Expression, Value; Comments takes the rest
+COLUMN_WIDTHS = {0: 60, 1: 54, 2: 78, 3: 66}  # Name, Unit (wide enough for "No unit"), Expression, Value; Comments takes the rest, from where it stood
 NAME, UNIT, EXPR, VALUE, COMMENT = range(5)
 HEADERS = ("Name", "Unit", "Expression", "Value", "Comments")
 TAB_COLUMNS = (NAME, EXPR, COMMENT)  # the cells Tab moves between (Unit is a drop-down, Value is computed)
 ROLE_KIND = Qt.ItemDataRole.UserRole
 ROLE_NAME = Qt.ItemDataRole.UserRole + 1
-UNIT_LABELS = {"mm": "mm", "deg": "deg", "": "none"}
+UNIT_LABELS = {unit: {TEXT: "Text", PLAIN: "No unit"}.get(unit, unit) for unit in OWN_UNITS}  # reference 10.5
 UNIT_KEYS = {label: key for key, label in UNIT_LABELS.items()}
+VALUE_DECIMALS = {"mm": 3, "deg": 2}  # as a dimension's value reads; any other unit, 4
 SELECT_TO_DELETE = "Select a user parameter row to delete it"
 NEEDS_NAME = "Type a name for the new parameter"
 NEEDS_EXPRESSION = "Type an expression for the new parameter"
 
 
-def value_label(value: float, unit: str, driven: bool = False) -> str:
+def value_label(value: Any, unit: str, driven: bool = False) -> str:
     """The value in its row's Unit (X17; Autodesk's Parameters dialog: Unit "Displays the unit type", Value
-    "Displays the calculated value based on the expression"), whatever the document's unit: ``50.8 mm``, ``45 deg``,
-    ``3`` (no unit); parentheses when driven."""
-    if unit == "mm":
-        text = f"{value_text(value, 'mm', Unit.MM)} mm"
-    elif unit == "deg":
-        text = f"{value_text(value, 'deg', Unit.MM)} deg"
+    "Displays the calculated value based on the expression"), whatever the document's unit: ``50.8 mm``, ``2 in``,
+    ``45 deg``, ``3`` (no unit), a Text parameter's text; parentheses when driven."""
+    kind = unit_kind(unit)
+    if kind == TEXT:
+        return str(value)
+    if kind == PLAIN:
+        text = format_number(float(value))
     else:
-        text = value_text(value, "", Unit.MM)  # a plain number as it is (value_text would read it as millimetres to convert)
+        text = f"{format_number(float(value) / UNITS[unit][1], VALUE_DECIMALS.get(unit, 4))} {unit}"
     return f"({text})" if driven else text
 
 
 class UnitDelegate(QStyledItemDelegate):
-    """The Unit cell of a user parameter: a drop-down of mm, deg and none."""
+    """The Unit cell of a user parameter: a drop-down of its own unit (``UNIT_LABELS``)."""
 
     def __init__(self, tree: ParameterTree) -> None:
         super().__init__(tree)
@@ -96,10 +99,18 @@ class UnitDelegate(QStyledItemDelegate):
             box.setObjectName("parameters_unit")
             for label in UNIT_LABELS.values():
                 box.addItem(label)
+            box.setMaxVisibleItems(len(UNIT_LABELS))  # the whole list on show: Text and No unit stand last
+            box.activated.connect(lambda _index: self._chosen(box))
             return box
         editor = super().createEditor(parent, option, index)
         editor.setObjectName("parameters_cell")
         return editor
+
+    def _chosen(self, box: QComboBox) -> None:
+        """A line picked in the list takes effect at once, as a drop-down does; the editor was left open until the
+        keyboard moved on."""
+        self.commitData.emit(box)
+        self.closeEditor.emit(box, QAbstractItemDelegate.EndEditHint.NoHint)
 
     def setEditorData(self, editor: QWidget, index: QModelIndex) -> None:  # noqa: N802
         if isinstance(editor, QComboBox):
@@ -357,7 +368,7 @@ class ParametersPanel(Region):
         item.setText(NAME, self._pending_text("user", name, NAME, name, item))
         item.setText(UNIT, self._pending_text("user", name, UNIT, UNIT_LABELS.get(record.get("unit", "mm"), "mm"), item))
         item.setText(EXPR, self._pending_text("user", name, EXPR, str(record.get("expr", "")), item))
-        item.setText(VALUE, value_label(float(record.get("value", 0.0)), record.get("unit", "mm")))
+        item.setText(VALUE, value_label(record.get("value", 0.0), record.get("unit", LENGTH)))
         item.setText(COMMENT, self._pending_text("user", name, COMMENT, str(record.get("comment", "")), item))
         if error:
             item.setToolTip(VALUE, error)
@@ -435,7 +446,8 @@ class ParametersPanel(Region):
         if self.draft["name"] and self.draft["expr"]:
             draft = self.draft
             try:
-                self.session.push(SetParameterExpression(self.session.document, draft["name"], draft["expr"], unit=draft["unit"], comment=draft["comment"]))
+                expr = self._typed(draft["expr"], draft["unit"])
+                self.session.push(SetParameterExpression(self.session.document, draft["name"], expr, unit=draft["unit"], comment=draft["comment"]))
             except (ExpressionError, ValueError, KeyError) as exc:
                 self._status(str(exc))
                 return  # the draft stays for another try
@@ -446,6 +458,12 @@ class ParametersPanel(Region):
             self.message.setText(NEEDS_NAME)
         elif self.draft["name"] and column == NAME:
             self.message.setText(NEEDS_EXPRESSION)
+
+    def _typed(self, text: str, unit: str) -> str:
+        """What an Expression cell's text becomes in a row of ``unit``."""
+        if unit != TEXT:
+            return text
+        return typed_text(text, [name for name, record in self.session.document.parameters.items() if record.get("unit") == TEXT])
 
     def _apply_edit(self, kind: str, name: str, column: int, text: str) -> bool:
         """One edit as a document command; False (with the message shown) when refused."""
@@ -461,12 +479,13 @@ class ParametersPanel(Region):
                 elif column == UNIT:
                     unit = UNIT_KEYS.get(text)
                     if unit is None:
-                        raise ExpressionError(f"The unit is mm, deg or none, not {text!r}")
-                    if unit != record.get("unit", "mm"):
-                        self.session.push(SetParameterExpression(document, name, record["expr"], unit=unit))
+                        raise ExpressionError(f"{text!r} is not in the Unit list")
+                    if unit != record.get("unit", LENGTH):
+                        self.session.push(SetParameterExpression(document, name, self._typed(record["expr"], unit), unit=unit))
                 elif column == EXPR:
-                    if text != record.get("expr", ""):
-                        self.session.push(SetParameterExpression(document, name, text))
+                    typed = self._typed(text, record.get("unit", LENGTH))
+                    if typed != record.get("expr", ""):
+                        self.session.push(SetParameterExpression(document, name, typed))
                 elif column == COMMENT:
                     if text != record.get("comment", ""):
                         self.session.push(SetParameterExpression(document, name, record["expr"], comment=text))
@@ -511,7 +530,7 @@ class ParametersPanel(Region):
     # -- Add and Delete -----------------------------------------------------------------------------------
     def add_row(self) -> None:
         if self.draft is None:
-            self.draft = {"name": "", "unit": "mm", "expr": "", "comment": ""}
+            self.draft = {"name": "", "unit": self.session.document.display_unit.value, "expr": "", "comment": ""}
             self.refresh()
         item = self.tree.find_row("draft", "")
         if item is not None:

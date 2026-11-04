@@ -398,7 +398,7 @@ One smart tool; Sketch tab → Create → Sketch Dimension; also in the marking 
 ### 10.4 Expressions, parameters, units
 
 - Operators `+ - * / ^ %`, parentheses, `;` between function arguments; sin, cos, tan and inverses, hyperbolics, sqrt, exp, pow, ln, log, floor, ceil, round, abs, sign, max, min, random, `if(test; a; b)`, and/or/not; constants PI, E, Gravity, SpeedOfLight.
-- Unit suffixes accepted (mm, cm, m, in or `"`, ft, yd, mil, micron, deg, rad, grad, …); a typed unit converts to the document unit for display. `3/8 in` is ordinary division of a unit value (explicitly documented: UNCONFIRMED). Bare numbers are read in document units (UNCONFIRMED on the help page, assumed everywhere).
+- Unit suffixes accepted (mm, cm, m, in or `"`, ft, yd, mil, micron, deg, rad, grad, …); a typed unit converts to the document unit for display. `3/8 in` is ordinary division of a unit value (explicitly documented: UNCONFIRMED). Bare numbers are read in document units (the help pages are silent; Autodesk's API reference, `Parameter.expression`: "6.25" "will be interpreted based on whatever the default units are for the document", and "6.25 in" holds "regardless of the document units"; read 2026-11-04, chunk 6b item N7).
 - Model dimensions auto-name **d1, d2, …**; reference by typing the name or clicking the dimension. **`Name=value`** or **`Name=expression`** typed in the box creates a named parameter and adds it to Favorites.
 - Label shows the **value only**; an expression-driven dimension is prefixed **fx:** and the expression shows on hover. No value/name/expression display preference exists (archived request).
 - Display units come from Document Settings; Preferences → Unit and Value Display: distance and angle precision, hide trailing zeros with minimum digits, decimal separator, scientific-notation thresholds, unit symbols on/off, foot-inch and degree formats.
@@ -406,6 +406,7 @@ One smart tool; Sketch tab → Create → Sketch Dimension; also in the marking 
 ### 10.5 Change Parameters (Modify → Change Parameters)
 
 - Sections: **Favorites** (filter icons, search), **User Parameters** (+ opens Name, Unit incl. Text and No unit, Expression, Comments; Value computed), **Model Parameters** grouped per component → feature/sketch, each dimension by d-name with Unit, Expression, Value, Comments.
+- A Text parameter (added 2026-11-04, chunk 6b item N7): the help, "Create or edit parameters": "Expand the list of **Unit** types and select **Text**.", "In the **Expression** box, enter the text.", another text parameter or an expression referenced by wrapping it in curly braces. The API: `UserParameters.add` with the units "Text" makes one; its expression "must be a valid string literal enclosed in single quotes"; `Parameter.expression` joins text parameters with `+` and takes conditional logic; `textValue` reads the result. A string with no units in `UserParameters.add` "will use the current default units specified for the current document".
 - Click a Name cell to rename; every referencing expression updates. Expression and Comments editable; driven dimensions greyed in parentheses.
 - **Automatic Compute** (default on) recomputes as you edit; off batches until Apply/OK. Sort by column or in timeline order. CSV export/import of user parameters.
 - Name characters: letters, digits, `_`, `"`, `$`, `°`, `µ`.
@@ -573,6 +574,8 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U79 | Fillet on two lines that do not meet (added 2026-11-02, chunk 6 decision 177; finding 10; section 6.1 is silent) | refused, the lines never lengthened to reach the fillet; the refusal names the end it means (item X13); refused for now (decision 178): if the research finds Fusion lengthens or trims them to the fillet, JJ CAD is fixed to match (backlog row P35) |
 | U80 | The name of a sketch an Insert DXF or Insert SVG preview made, then cancelled (added 2026-11-02, chunk 6 decision 177; finding 11; no source on Fusion's sketch naming) | the name stays used: the next sketch takes the next number |
 | U81 | An offset line copy's length when its source is extended (added 2026-11-02, chunk 6 decision 177; finding 15; section 6.5: offset geometry stays linked to its source, no source on a line copy's length) | the copy keeps its length; the Offset constraint stays |
+| U82 | Text typed with no quotes in a Text row's Expression (added 2026-11-04, chunk 6b item N7; the help says "enter the text", the API that "An unquoted value fails to parse"; neither says what the dialog keeps) | the cell keeps it as quoted text; quoted text and Text parameters joined by `+` stay as typed; through the API an unquoted value is refused |
+| U83 | A row's Unit changed with its expression kept (added 2026-11-04, chunk 6b item N7; no Autodesk source; forum posts report a change refused once the parameter is referenced, none from Autodesk) | the expression stays, so the value stays and the Value reads in the new unit; a change whose expression gives the other kind is refused in plain English |
 
 ---
 
