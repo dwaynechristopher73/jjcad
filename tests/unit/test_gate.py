@@ -223,7 +223,8 @@ def test_the_change_starts_at_the_branch_s_last_pushed_commit_so_a_commit_answer
     assert gate.base_of(repo) == first and gate.changed_files(repo, gate.base_of(repo)) == ["jjcad/core/shapes.py"]
 
 
-def test_the_full_level_keeps_the_reach_record_and_no_other_level_does(repo):
+def test_the_full_level_keeps_the_reach_record_and_no_other_level_does(repo, monkeypatch):
+    monkeypatch.delenv(gate.REACH_VAR, raising=False)  # a real full run sets it for the suite running this test
     runner = FakeRunner()
     seen = {}
 

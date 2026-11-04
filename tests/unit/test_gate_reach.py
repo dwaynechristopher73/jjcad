@@ -86,16 +86,34 @@ RECORD = {
         "jjcad/x.py::Shape.area": ["tests/test_b.py"],
         "jjcad/x.py::Shape.name": ["tests/test_c.py"],
         "jjcad/x.py::everywhere": ["<session>", "tests/test_a.py"],
+        "jjcad/x.py::only_at_import": ["<session>"],
     },
 }
 
 
-def test_a_change_reaches_the_test_files_that_ran_it_and_what_the_record_cannot_place_is_the_import_map_s():
-    assert gate_reach.reach_of("jjcad/x.py", gate_reach.Change(frozenset({"plain"}), frozenset(), False), RECORD) == {"tests/test_a.py"}
-    assert gate_reach.reach_of("jjcad/x.py", gate_reach.Change(frozenset(), frozenset({"Shape"}), False), RECORD) == {"tests/test_b.py", "tests/test_c.py"}
-    assert gate_reach.reach_of("jjcad/x.py", gate_reach.Change(frozenset(), frozenset(), True), RECORD) is None  # outside any function
-    assert gate_reach.reach_of("jjcad/x.py", gate_reach.Change(frozenset({"never_run"}), frozenset(), False), RECORD) is None  # no test here ran it
-    assert gate_reach.reach_of("jjcad/x.py", gate_reach.Change(frozenset({"everywhere"}), frozenset(), False), RECORD) is None  # a session fixture ran it
+def test_a_change_reaches_the_test_files_that_ran_it_and_a_file_the_record_never_saw_is_the_import_map_s():
+    def reach(path="jjcad/x.py", functions=(), classes=(), module=False):
+        return gate_reach.reach_of(path, gate_reach.Change(frozenset(functions), frozenset(classes), module), RECORD)
+
+    assert reach(functions=["plain"]) == {"tests/test_a.py"}
+    assert reach(classes=["Shape"]) == {"tests/test_b.py", "tests/test_c.py"}
+    assert reach(module=True) == {"tests/test_a.py", "tests/test_b.py", "tests/test_c.py"}  # outside any function: whatever ran the file
+    assert reach(functions=["only_at_import"]) == {"tests/test_a.py", "tests/test_b.py", "tests/test_c.py"}  # its result reaches the module's users
+    assert reach(functions=["never_run"]) == set()  # no test here ran it: nothing of its own
+    assert reach(functions=["everywhere"]) == {"tests/test_a.py"}  # a session fixture ran it too
+    assert reach(path="jjcad/never_seen.py", module=True) is None
+
+
+def test_a_function_most_of_the_suite_runs_keeps_the_tests_named_after_its_module_and_the_cheapest_of_each_kind():
+    ui = [f"tests/ui/test_ui{n}.py" for n in range(9)]
+    headless = [f"tests/unit/test_unit{n}.py" for n in range(9)]
+    seconds = {name: 10.0 + n for n, name in enumerate(ui + headless)}
+    named = "tests/ui/sketch/test_thing_tool.py"
+    seconds[named] = 99.0
+    picked = gate_reach.sample("jjcad/core/thing.py", [*ui, *headless, named, gate_reach.SESSION], seconds)
+    assert picked == {named, *ui[: gate_reach.SAMPLE], *headless[: gate_reach.SAMPLE]}
+    few = ui[:3] + headless[:3]
+    assert gate_reach.sample("jjcad/core/thing.py", few, seconds) == set(few)
 
 
 def git(root: Path, *args: str) -> str:
@@ -178,11 +196,11 @@ def test_the_import_map_stands_with_no_record_a_stale_record_or_a_change_it_cann
     stale = {**RECORD, "head": "0" * 40}
     kept, notes = gate_reach.narrowed(project, base, ["jjcad/x.py"], select, stale)
     assert kept == wide and "is not behind HEAD" in notes[0]
-    fresh = {"head": base, "files": wide, "seconds": {}, "functions": {"jjcad/x.py::one": ["tests/test_one.py"]}}
+    never_seen = {"head": base, "files": wide, "seconds": {}, "functions": {}}
     (project / "jjcad" / "x.py").write_text(
         "LIMIT = 1\n\n\ndef one():\n    return 1\n\n\ndef two():\n    return 2\n\n\ndef shared():\n    return 3\n", encoding="utf-8"
     )
-    assert gate_reach.narrowed(project, base, ["jjcad/x.py"], select, fresh)[0] == wide  # a module statement: only the import map can say
+    assert gate_reach.narrowed(project, base, ["jjcad/x.py"], select, never_seen)[0] == wide  # a file the record never saw: the import map decides
 
 
 def test_a_test_file_newer_than_the_record_or_one_that_starts_a_child_process_keeps_its_place(project):
