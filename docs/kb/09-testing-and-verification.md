@@ -62,9 +62,9 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/ui/sketch/test_sketch_chunk2_profiles.py` | 4 | Phase 2 chunk 2: profile shading, X and profile picking on screen (reference 2.1, 2.4, 8; theme answer 4: white at 8 percent). |
 | `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py` | 6 | Phase 2 chunk 3 item 7: the Sketch Dimension tool (D), reference 10.1, 14.12, section 4. |
 | `tests/ui/sketch/test_sketch_chunk3_dimensions.py` | 4 | Phase 2 chunk 3 item 6: dimensions on screen (reference 3, 10.2). |
-| `tests/ui/sketch/test_sketch_chunk3_parameters.py` | 5 | Phase 2 chunk 3 item 10: Change Parameters (reference 10.4, 10.5). |
+| `tests/ui/sketch/test_sketch_chunk3_parameters.py` | 6 | Phase 2 chunk 3 item 10: Change Parameters (reference 10.4, 10.5). |
 | `tests/ui/sketch/test_sketch_chunk3_tool_boxes.py` | 7 | Phase 2 chunk 3 item 9: the create tools' value boxes (reference section 4, 5.1 to 5.4, 14.4, 14.18; U9, U10), on the item 8 ``ValueBox``. |
-| `tests/ui/sketch/test_sketch_chunk3_value_box.py` | 9 | Phase 2 chunk 3 item 8: the one ``ValueBox`` as the dimension value box (reference 10.1, 10.2, 10.4, 14.4, 14.18; U9, U10, U27). |
+| `tests/ui/sketch/test_sketch_chunk3_value_box.py` | 8 | Phase 2 chunk 3 item 8: the one ``ValueBox`` as the dimension value box (reference 10.1, 10.2, 10.4, 14.4, 14.18; U9, U10, U27). |
 | `tests/ui/sketch/test_sketch_chunk4_arcs.py` | 9 | Phase 2 chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
 | `tests/ui/sketch/test_sketch_chunk4_command_line.py` | 5 | Phase 2 chunk 4 item 13: the command line on the real window (plan departures 1 to 3 and 33 to 35; reference section 16). |
 | `tests/ui/sketch/test_sketch_chunk4_inference.py` | 14 | Phase 2 chunk 4 item 7: inference on screen (reference 2.3, 3, 9.1, 9.3, 14.7; U25; departure 5) and the new entity types drawn. |

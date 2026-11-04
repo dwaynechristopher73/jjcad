@@ -3618,7 +3618,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "334bfdcb23374a9a75030fdf06d18aee3bb62f28744353ecdc6c32bb57e4745f"
+  "sha256": "c4c10fcb8b980f6e75b332241f46ab51c0a6fe04b8fda6a921305a41504094a6"
  },
  "p2c4.step_15_l_pressed": {
   "approved": "2026-11-04",
@@ -3635,7 +3635,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "092ee738c487314d4ae1598c3759f8a6ae9a1b59c5d0e8a2780b2222daa703ff"
+  "sha256": "3c548b7bcee00493599edca58e3ee34550df63d1cd301e52d80492c49ec7740c"
  },
  "p2c4.step_15_renamed": {
   "approved": "2026-11-04",
@@ -3652,7 +3652,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "334bfdcb23374a9a75030fdf06d18aee3bb62f28744353ecdc6c32bb57e4745f"
+  "sha256": "c4c10fcb8b980f6e75b332241f46ab51c0a6fe04b8fda6a921305a41504094a6"
  },
  "p2c4.step_15_row_clicked": {
   "approved": "2026-11-04",
@@ -3669,7 +3669,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "207ba972429ee9aa12138393d1b2d5e5f5170c8fc690a41a2c009468952665f6"
+  "sha256": "6f8b1e467a124ac9b3af1e727768c87566b92d2a74cf423390384c10c959f6bc"
  },
  "p2c4.step_15_table_before": {
   "approved": "2026-11-04",
@@ -3686,7 +3686,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "3bd935136091ce4f280a4e2c5fefd1e450f17fbaed4bb02fb6d78fbabdecdb84"
+  "sha256": "3afbb1e6e07932e74c03a48557f25b44235878506d937d75823d6b1ae8a8d906"
  },
  "p2c4.step_16_after_cancel": {
   "approved": "2026-11-02",

@@ -24,6 +24,7 @@ import json
 from typing import Any
 
 from jjcad.core.document import Feature, RegenContext
+from jjcad.core.expressions import number_text
 from jjcad.core.parameters import ModelParameter
 from jjcad.core.sketch.dimensions import unit_of
 from jjcad.core.sketch.model import Sketch
@@ -72,7 +73,7 @@ class SketchFeature(Feature):
         for d in self.params.get("dimensions", []):
             value = float(d["value"])
             out.append(ModelParameter(
-                d.get("name") or d["id"], str(d.get("expr") or repr(value)), value, unit_of(d["type"]),  # an angle or a sweep in degrees
+                d.get("name") or d["id"], str(d.get("expr") or number_text(value)), value, unit_of(d["type"]),  # an angle or a sweep in degrees
                 bool(d.get("driven", False)), self.name, str(d.get("comment", "")), id=d["id"],
             ))
         return out

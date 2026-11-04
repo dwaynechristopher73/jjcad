@@ -1313,7 +1313,7 @@ def step_9(run: GateRun) -> None:
     run.view(
         r,
         "step_09_parameters",
-        f"Change Parameters open: under Model Parameters the new dimension's row ({did}), its Expression its millimetres written out, about '40.0 mm', not a bare number in inches (S120; X16: Enter on the untouched box keeps the measured value).",
+        f"Change Parameters open: under Model Parameters the new dimension's row ({did}), its Expression its millimetres written out, about '40 mm', not a bare number in inches (S120; X16: Enter on the untouched box keeps the measured value).",
         settle=0.4,
     )
     expression = cells.get("expression", "")

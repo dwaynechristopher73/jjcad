@@ -27,7 +27,7 @@ from jjcad.ui import theme
 from tests.ui.sketch.conftest import full_status, CTRL, LEFT, NONE, at, draw_lines, editor, key, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import pixels_per_mm, projected_length
-from tests.ui.sketch.test_sketch_chunk3_value_box import TOOL_LETTERS, focused_key, toolbar_pixels, type_text
+from tests.ui.sketch.test_sketch_chunk3_value_box import TOOL_LETTERS, focused_key, open_box, place_dimension, toolbar_pixels, type_text
 
 
 def panel(window):
@@ -356,3 +356,24 @@ def test_each_value_reads_in_its_row_s_unit_after_change_active_units_to_inch(wi
     assert (cell_text(window, "user", "n", UNIT), cell_text(window, "user", "n", VALUE)) == ("none", "3")  # never read as millimetres
     image, _ratio = grab_cell(window, "user", "w", VALUE, qtbot)
     assert abs(len(light_pixels(image)) - in_mm) <= max(4, in_mm // 10), (len(light_pixels(image)), in_mm)  # "25 mm" still drawn, not "0.9843 in"
+
+
+def test_enter_on_an_untouched_dimension_of_a_whole_length_draws_the_shortest_number_in_the_expression_cell(window, canvas, session, qtbot):
+    """F1 (N1's reading of p2c4's step 15): since X16 Enter on an untouched box keeps what the dimension was made with, and
+    that was ``repr(float)``, so Change Parameters read 40.0 where it read 40. Judged on the cell's pixels: the text drawn
+    is as wide as 40, where 40.0 overruns it."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_line((-50.0, -10.0), (-10.0, -10.0))
+    ed.commit("Test geometry")
+    settle(qtbot, canvas)
+    place_dimension(qtbot, window, canvas, session, (-30, -10), (-30, 5))
+    open_box(window)
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
+    settle(qtbot, canvas)
+    image, ratio = grab_cell(window, "model", "d1", EXPR, qtbot)
+    drawn = [x for x in range(image.width()) if any(image.pixelColor(x, y).lightness() >= 150 for y in range(image.height()))]
+    metrics = panel(window).tree.fontMetrics()
+    assert drawn and (drawn[-1] - drawn[0]) / ratio <= metrics.horizontalAdvance("40"), (drawn[0], drawn[-1], metrics.horizontalAdvance("40"), metrics.horizontalAdvance("40.0"))

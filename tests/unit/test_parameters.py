@@ -253,10 +253,13 @@ def test_a_loaded_sketch_with_its_own_numbers_bumps_the_counter(sketch_registry)
 
 
 def test_a_number_the_app_writes_as_an_expression_is_the_shortest_that_reads_the_same():
-    """F1: decision 176's held value goes through the same writer as a new dimension's: 40, never 40.0."""
-    from jjcad.core.expressions import ANGLE, LENGTH
+    """F1: decision 176's held value goes through the same writer as a new dimension's: 40, never 40.0; and what the
+    writer gives reads back as exactly the number it was given, a long fraction and the exponent forms included."""
+    from jjcad.core.expressions import ANGLE, LENGTH, evaluate, number_text, parse
     from jjcad.core.parameters import value_expression
     from jjcad.core.units import Unit
 
     assert value_expression(40.0, LENGTH, Unit.MM) == "40" and value_expression(40.0, LENGTH, Unit.INCH) == "40 mm"
     assert value_expression(25.4, LENGTH, Unit.INCH) == "25.4 mm" and value_expression(45.0, ANGLE, Unit.INCH) == "45"
+    for value in (40.0, 1 / 3, 1e-05, 1.5e-07, 1e16, 123456789.125):
+        assert evaluate(parse(number_text(value)), None, Unit.MM).value == value, value
