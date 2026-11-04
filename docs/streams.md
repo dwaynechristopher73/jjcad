@@ -6,7 +6,7 @@ Main checkout: `C:\Users\dwayn\Documents\jjcad`
 
 | Name | Branch | Worktree | Owned paths | State | What it is for |
 |---|---|---|---|---|---|
-| `closeout` | `phase-2-closeout` | `..\jjcad-closeout` | `docs/research/phase-2-closeout/` | planned | The Phase 2 close-out planning (Block C, decision 98: Phase 2.5 and the roadmap update), docs only, beside chunk 6's DXF and SVG build. Its plan and notes go under its owned folder; the main builder carries any change to `ROADMAP.md` or `STATUS.md` from it. |
+| `closeout` | `phase-2-closeout` | `..\jjcad-closeout` | `docs/research/phase-2-closeout/` | not used: session BC1 ran Block C as the main session on `phase-2-closeout` in the main checkout (S1, `docs/status/phase-2-closeout-decisions.md`, 2026-11-03) | The Phase 2 close-out planning (Block C, decision 98: Phase 2.5 and the roadmap update), docs only, beside chunk 6's DXF and SVG build. Its plan and notes go under its owned folder; the main builder carries any change to `ROADMAP.md` or `STATUS.md` from it. |
 
 An owned path ending in `/` is a folder and everything under it; any other is one file, or a pattern with `*` (`fnmatch`). The stream's run folders (`.gate/`, `.pytest_tmp/`, `.tmp/`, `test-output/`, `handson_out/`, `golden_pending/`) are its own and always editable there; `.claude/` and `.venv/` never are, since they hold what runs its hooks. One side stream at a time, and it never owns anything under `jjcad/core/` (the file format with it), `jjcad/ui/` or `jjcad/plugins/shell/` (build-method.md's side builder row): `tools/stream.py new` refuses such a row and a second live worktree, and the hook never grants those paths.
 

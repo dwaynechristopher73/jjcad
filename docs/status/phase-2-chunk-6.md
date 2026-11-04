@@ -759,3 +759,22 @@ Build session M12 (Opus 5.5) recorded decisions 179 to 183 (P36 no later than ch
 | Hand-off | `06a8e2b` | full: 2120 passed in 582.8 s (`.gate/records`) | 533 (41646097541), attempt 1, green, 2102 passed (headless 1626 in 345.35 s, ui 476 in 1246.79 s), read by session M13 |
 
 The real-input runs of `p2c6` (`python tools/handson_check.py --chunk p2c6`, git-ignored `handson_out/p2c6/REPORT.md`; views not yet read into `seen.json`): run 1, all 20 steps: the script's first pass PASS for steps 1 to 7, 10, 17 and 19, FAIL for 8, 9, 11 to 16 and 20 (script faults but step 11's squeezed dialog, X19); run 2, steps 7 to 20 with X19's fix: PASS but 7, 11 and 14 (script faults, fixed in `daa9fc5`) and 16 (X20).
+
+## Moved at close-out session BC1 (2026-11-03): session M13's hand-off section
+
+From `STATUS.md`'s "Chunk 6 build session M13 hand-off (2026-11-03)" section at `9b53c4e` (lines 112 to 126), moved whole by close-out session BC1 at its hand-off for size (decision 96). Nothing below is edited.
+
+## Chunk 6 build session M13 hand-off (2026-11-03)
+
+Build session M13 (Opus 5.5) built X20 and X18, and X21, which X18's reading found. X20: a line drawn from a point on a circle and tangent to it within a micron now meets it at its start, so Break cuts there and step 16 reads "Broke this circle into 3 pieces" by real input (S185 to S187). X21: the sketch grid read the screen scale as one millimetre in whole pixels, so zoomed out under half a pixel a millimetre it fell back to a dense 10 mm patch, and the snaps' reach and the comb shrank the same way; one span read now serves them all, the grid's 1-2-5 series runs on past 1000 mm, and two test goldens Dwayne approved in chat were promoted (S188, S189). X18: p2c6 run whole by real input three times (runs 3 and 4 all 20 steps, run 5 steps 1 to 6), every view read, run 4's against run 3's by the goldens' comparison, finalized with every step PASS and no view unread, 51 hands-on views promoted under decision 183 (S190, S191). S186 to S191; no method change; no red run. Every chunk 6 item has passed: this commit fast-forwarded into `main` by session M13 (decision 182). Session M12's hand-off section moved to [the chunk 6 build archive](docs/status/phase-2-chunk-6.md).
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| X20: Break and Trim cut where a drawn line ends on the circle within a touch; S186; run 533's counts | `055d85a` | quick: 1633 passed in 516.92 s; full: 2121 passed in 580.35 s | 534 (41700418439), attempt 1, green, 1627 passed in 284.97 s, ui skipped |
+| X20: the review's two majors (an arc's end, Extend's answer); S187 | `a6bad62` | quick: 53 passed in 25.08 s; full: 2124 passed in 579.03 s | 535 (41703966700), attempt 1, green, 1630 passed in 311.08 s, ui skipped |
+| X21: the grid keeps its adaptive step far out; X21 added, X18 paused; S188 | `22259e9` | quick: 854 passed in 403.51 s; full: 2125 passed in 583.95 s; screen: 495 passed in 398.56 s | 536 (41710566473), attempt 1, green, 1630 passed in 345.06 s, ui skipped |
+| X21: the review's blocker and major; `move_manipulator` and `sketch_curves` promoted (Dwayne's approval); S189 | `f51cdc7` | quick: 875 passed in 411.79 s; full: 2127 passed in 587.08 s; screen: 497 passed in 402.52 s | 537 (41716927876), attempt 1, green, 1630 passed in 225.44 s, ui skipped |
+| X18: p2c6 finalized, every step PASS; 51 hands-on views promoted; S190, S191 | `3f1fee6` | quick: 126 passed in 73.96 s; full: 2127 passed in 587.43 s | 538 (41723289668), attempt 1, green, 1630 passed in 280.60 s, ui skipped |
+| Hand-off | this hand-off commit | full on its tree (the report) | read by session M13 before the merge (the report) |
+
+The real-input runs of `p2c6` (`python tools/handson_check.py --chunk p2c6`, git-ignored `handson_out/p2c6/REPORT.md`, finalized from `seen.json`): run 3 (14:52, all 20 steps) every first pass PASS, read view by view: X21 in five views of steps 19 and 20; run 4 (all 20 steps on X21's fix) every first pass PASS but step 4 (its R5 texts against the approved goldens, X21), 34 views the same as run 3's and 29 read again; run 5 (steps 1 to 6 after step 4's views were promoted) every first pass PASS. Finalized: steps 1 to 20 PASS, 0 screenshots unread.

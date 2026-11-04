@@ -1294,7 +1294,12 @@
    "chunk": "phase-2-closeout",
    "title": "The close-out plan (docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md)",
    "spec": "docs/specs/phase-2-closeout.md#c1",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "BC1"
+   ],
+   "started": "2026-11-03",
+   "blocked_by": null
   }
  ],
  "findings": [
