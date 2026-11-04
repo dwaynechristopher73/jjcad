@@ -511,3 +511,18 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 10:48 gate screen: passed, 499 passed in 413.0 s, 7.4 min (run 20261104-104812969185-2656)
 - 2026-11-04 10:48 pass F1: 5af938c, 2f22d55; full 2133 passed in 591.77 s at 5af938c; reviewer: one round: FINDINGS, 0 blocker, 1 major (the UI test judged widget state), fixed in 2f22d55, S10; notes taken or answered in S10
 - 2026-11-04 10:48 start N2: started in session PL1
+- 2026-11-04 10:59 gate full for quick: passed, 2133 passed in 590.57 s, 10.5 min (run 20261104-105919375830-15040)
+- 2026-11-04 11:02 gate quick: passed, 179 passed in 95.48 s, 1.8 min (run 20261104-110237507428-2772)
+- 2026-11-04 11:13 gate full: failed, 2143 passed in 606.28 s, 1 failed, 2143 passed in 606.28s (0:10:06), 10.6 min (run 20261104-111329819139-2604)
+- 2026-11-04 11:17 gate quick: passed, 47 passed in 30.02 s, 0.7 min (run 20261104-111725185045-20868)
+- 2026-11-04 11:18 gate quick: passed, 53 passed in 32.72 s, 0.7 min (run 20261104-111842696116-29120)
+- 2026-11-04 11:20 gate quick: failed, 112 passed in 82.9 s, 1 failed, 112 passed in 82.90s (0:01:22), 1.5 min (run 20261104-112012696663-5364)
+- 2026-11-04 11:21 gate quick: failed, 124 passed in 74.18 s, 1 failed, 124 passed in 74.18s (0:01:14), 1.4 min (run 20261104-112133940330-13264)
+- 2026-11-04 11:23 gate quick: passed, 106 passed in 80.49 s, 1.5 min (run 20261104-112304118326-2304)
+- 2026-11-04 11:29 gate quick: passed, 180 passed in 91.42 s, 1.7 min (run 20261104-112926797891-18940)
+- 2026-11-04 11:35 gate quick: failed, 347 passed in 330.11 s, 3 failed, 347 passed in 330.11s (0:05:30), 5.6 min (run 20261104-113517178190-8984)
+- 2026-11-04 11:38 gate quick: failed, 342 passed in 162.41 s, 1 failed, 342 passed in 162.41s (0:02:42), 2.8 min (run 20261104-113806645984-22608)
+- 2026-11-04 11:42 gate quick: failed, 308 passed in 277.44 s, 2 failed, 308 passed in 277.44s (0:04:37), 4.7 min (run 20261104-114251253612-27692)
+- 2026-11-04 11:46 gate quick: failed, 548 passed in 229.9 s, 7 failed, 548 passed in 229.90s (0:03:49), 3.9 min (run 20261104-114648334614-13804)
+- 2026-11-04 11:49 gate quick: failed, 481 passed in 135.79 s, 4 failed, 481 passed in 135.79s (0:02:15), 2.4 min (run 20261104-114911234997-16352)
+- 2026-11-04 11:49 method M1 (session PL1, f5e41a1): Before: gate.py quick took the tests the import map reaches, and its base was the merge base with origin/main, so with commits pushed by sha every commit answer
