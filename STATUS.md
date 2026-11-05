@@ -174,6 +174,26 @@ Build session PL2 (Opus 5.5), the second of chunk 6b, on `phase-2-chunk-6b` from
 | N8 review: a record with no expression, U85 | `efdc502` | quick: 1136 passed in 524.82 s; full: 2186 passed in 624.14 s | 575 (41942185671), attempt 1, green, 1682 passed in 404.42 s, ui skipped |
 | Hand-off | `512878f` | full: 2186 passed in 625.29 s | 576 (41945320169), attempt 1, green, 2168 passed (ui 486 in 1012.7 s, headless 1682 in 378.49 s), read by session PL3 with `python tools/run_count.py 41945320169` |
 
+## Build session PL3 hand-off (2026-11-05)
+
+Build session PL3 (Opus 5.5), the third of chunk 6b, on `phase-2-chunk-6b` from PL2's closing commit `512878f`. Step 0 recorded decisions 201 to 203, F2 and F3, amended S16 and U84 and placed P45. F2 passed: a bare number typed in a numeric user parameter's Expression takes the row's own unit (S24, S25, U83, U84, U86). N4 passed: a refused Move/Copy is no longer previewed (S26, S27, U87). N5 passed: a tool's own prompt and refusal go when it ends, what it did stays, and a new document empties the selection label (S28, S31, U88); its review found a blocker, the label blanked on every commit, fixed before the whole-script run was read. N6 passed, docs only: Autodesk's help says nothing of lengthening lines that do not meet, so the refusal stands as U79, and the same list corrects U19 and raises P46 (S29). N9 is not taken: the context passed 70 percent at N6's end. 39 hands-on views promoted, each with its cause, step 3's four twice. No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 201 to 203, F2, F3, S16, U84, P45 | `9fa1504` | quick: 13 passed in 8.52 s | 577 (41998141082), attempt 1, green, 1682 passed in 367.71 s, ui skipped |
+| F2: a bare number takes the row's own unit | `f74dd1e` | quick: 1742 passed in 584.14 s; full: 2189 passed in 629.25 s; screen: 506 passed in 424.08 s | 578 (42000333677), attempt 1, green, 1683 passed in 407.94 s, ui skipped |
+| F2 review: Apply, a number changing kind, U86 | `039c530` | quick: 493 passed in 434.69 s | 579 (42004906680), attempt 1, green, 1684 passed in 395.56 s, ui skipped |
+| F2: eleven goldens promoted | `211544f` | quick: 499 passed in 417.25 s; full: 2191 passed in 636.92 s; screen: 507 passed in 430.45 s | 580 (42007770249), attempt 1, green, 1684 passed in 360.32 s, ui skipped |
+| N4: a refused move no longer previewed | `dbe035c` | quick: 930 passed in 440.85 s | 581 (42012496729), attempt 1, green, 1684 passed in 304.09 s, ui skipped |
+| N4: four goldens promoted | `a1147fb` | quick: 939 passed in 433.75 s; full: 2193 passed in 640.78 s; screen: 509 passed in 434.91 s | 582 (42013771823), attempt 1, green, 1684 passed in 360.33 s, ui skipped |
+| N4 review: Enter on a refusal, the refusal's paths on pixels | `8b431ff` | quick: 933 passed in 448.01 s; full: 2196 passed in 642.64 s; screen: 512 passed in 438.02 s | 583 (42017880792), attempt 1, green, 1684 passed in 352.11 s, ui skipped |
+| N5: a tool's words go with it | `46e4dc5` | quick: 937 passed in 559.78 s | 584 (42022702381), attempt 1, green, 1684 passed in 364.74 s, ui skipped |
+| N5 review: the label on a new document alone, refusals kept and marked | `2e61562` | quick: 936 passed in 562.82 s | 585 (42030272320), attempt 1, green, 1684 passed in 361.08 s, ui skipped |
+| N5: a note on a constraint added stays | `964a83c` | quick: 938 passed in 562.2 s | 586 (42038053847), attempt 1, green, 1684 passed in 230.76 s, ui skipped |
+| N5: twenty-eight goldens promoted | `0787d8e` | quick: 938 passed in 541.44 s; full: 2206 passed in 650.61 s; screen: 522 passed in 445.25 s | 587 (42040168287), attempt 1, green, 1684 passed in 317.19 s, ui skipped |
+| N6: Fillet's refusal kept, U19 corrected, P46 | `f8fdf16` | quick: 13 passed in 8.7 s; full: 2206 passed in 650.45 s | 588 (42043425527), attempt 1, green, 1684 passed in 350.32 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+
 ## Next step
 
-Session PL3 takes the prompt at `docs/research/next-session-prompt.md`: decision 199's session 2, N4, N5, N6, N9 and N10, as many as the prompt holds. The open points are in `docs/progress/handoff.md`.
+Session PL4 takes the prompt at `docs/research/next-session-prompt.md`: N9, then F3 (decision 203 has F3 lead, so the planner chat may move it first), N10, N11 and N12, as many as the prompt holds. The open points are in `docs/progress/handoff.md`.

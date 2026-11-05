@@ -593,3 +593,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-05 09:15 gate screen: passed, 522 passed in 445.25 s, 8.0 min (run 20261105-091542802279-2264)
 - 2026-11-05 09:15 pass N5: 46e4dc5, 2e61562, 964a83c, 0787d8e; full 2206 passed in 650.61 s at 0787d8e; reviewer: two rounds: round 1 VERDICT FINDINGS 1 blocker 4 majors, the blocker (the label blanked on every history event) and the majors fixed in 2e61562 each with a test seen failing, the note on a constraint added in 964a83c; round 2 on the fix alone VERDICT PASS, no findings; notes in S31
 - 2026-11-05 09:15 start N6: started in session PL3
+- 2026-11-05 09:16 gate quick: passed, 13 passed in 8.7 s, 0.2 min (run 20261105-091611289317-23804)
+- 2026-11-05 09:28 gate full: passed, 2206 passed in 650.45 s, 11.4 min (run 20261105-092824433301-23912)
+- 2026-11-05 09:28 pass N6: f8fdf16; full 2206 passed in 650.45 s at f8fdf16; reviewer: no round: docs only (decision 138)

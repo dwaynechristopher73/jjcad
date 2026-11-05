@@ -1,32 +1,35 @@
-# Hand-off note: build session PL2 (chunk 6b's second session: N3, N7, N8), 2026-11-04
+# Hand-off note: build session PL3 (chunk 6b's third session: F2, N4, N5, N6), 2026-11-05
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-chunk-6b`; decisions 1 to 200, S1 to S23 and M1, M2 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
-- N3 passed: the merge block goes only into the close-out's own prompt, which `tools/make_prompt.py` writes once every item of the branch's chunk has passed; the verifier leaves its own table and a record's id out of its claims.
-- N7 passed: a parameter's own unit, schema 9, API 1.12.0, `tools/handson/p2c6b.py` begun and in `--all`.
-- N8 passed: a number through the API is a value in database units with its equivalent expression.
-- 48 hands-on goldens promoted, each read; hand-off gate: `python tools/gate.py full`, in the report.
+- Branch `phase-2-chunk-6b`; decisions 1 to 203, S1 to S31 and M1, M2 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
+- F2 passed: a bare number typed in a numeric row's Expression takes the row's own unit, a number changing kind by the Unit list, Apply taking the row's waiting unit.
+- N4 passed: a refused Move/Copy is no longer previewed; the dialog keeps what was typed, Enter keeps the tool.
+- N5 passed: a tool's own prompt and refusal go when it ends, what it did stays; a new document empties the selection label.
+- N6 passed, docs only: the refusal kept (U79), U19 corrected, P46 raised.
+- 39 hands-on views promoted, each with its cause; hand-off gate: `python tools/gate.py full`, in the report.
 
 ## Items left
 
-- N4, N5, N6, N9, N10 (decision 199's session 2), `tools/make_prompt.py` taking them in file order. N4, N5 and N6 want the research assistant's notes, else their Confirm rows (decision 191).
+- N9, then F3, N10 and on, `tools/make_prompt.py` taking them in file order. N9's design, from S166: `relocate.seat_dragged` called in `move_entities`' `place` for a step with no turn: a trial sketch with the offset links dropped, the selection held, solved, each unselected source taken from it, then the copies re-seated with `raw_offset` at the link's distance (`seat`'s exact case, factored out); test: `editor.offset("L1", 2.0, -1, "one", "2")` on `line_and_tangent_arc("right")`, A1 moved 30 mm up reaches 30.
 
 ## Open points for Dwayne
 
-- PL1's open point on N7 was wrong: Autodesk's API reference does speak (`fusion_Parameter_expression.htm`: a plain number reads in the document's default units), so a bare number reads in the document's unit, not the parameter's own (S16). The API page files carry a `fusion_` prefix; the plain names 404.
-- For the research assistant: U84 (does the table's own cell write the row's unit after a bare number?) and U85 (which unit does the equivalent expression of an API value carry?). Both are built to the least mechanism.
-- For the planner chat to place: P45, the rest of the Unit list and of Text; `DeleteParameter`, `RenameParameter`, `SetModelParameterExpression` and `SetParameter` regenerate outside any rollback, and `UndoStack` pops before `undo` (S22, S23).
-- A later method item: a module constant read name by name would take the cut from 6.1 to about 3.9 minutes a code commit (S11).
-- For N15: p2c3 step 8's new line starts about 8 px from step 7's line start (move the click clear); p2c3 step 10's 1.5 mm tolerance cannot tell an aligned dimension from a horizontal one; p2c5 step 3's hover reading "at the origin" was wrong, its verdict unchanged.
-- `p2c5.step_13_distance_d`: with `d` in Offset position the preview stays at the cursor's distance (S8). Worth a look at N5.
+- N9 carried over, so `tools/make_prompt.py` puts N9 before F3, where decision 203 has F3 lead PL4: the planner chat may swap them in the prompt.
+- For the planner chat to place: P46, Fillet between 2 parallel lines and at a point at 2 intersecting lines: Autodesk's help lists both, JJ CAD refuses them on U19's old reading.
+- Mirror's, Scale's, Pattern's and Offset's Enter end the tool on a refusal, where OK keeps the dialog (Move/Copy's was fixed in N4, S27): older, a question for the planner chat.
+- An undo that removes a selected face or body leaves its selection label: older, read not run (N5's review, round 2).
+- For N11: Move/Copy's dialog line keeps the refusal beside a live preview after a drag or a type (decision 92).
+- For N15: p2c3 step 8's new line starts about 8 px from step 7's line start (move the click clear); p2c3 step 10's 1.5 mm tolerance cannot tell an aligned dimension from a horizontal one; p2c5 step 3's hover reading "at the origin" was wrong, its verdict unchanged; the Length box's caret in `p2c3.step_07_boxes` and `step_07_padlock` shows in one capture and not another (S4).
+- `p2c5.step_13_distance_d` (S8): not a status-bar matter, so N5 left it. U85 stays for the research assistant.
+- A later method item: a commit of `tools/handson/goldens.json` alone runs about 930 tests in the quick gate, 7 to 9 minutes.
 
 ## Minors decided
 
-- N3's, N7's and N8's reviewer notes: taken or answered in S15, S15a, S21, S22 and S23, one line each in the report.
+- F2's, N4's and N5's reviewer notes: taken or answered in S25, S27 and S31, one line each in the report.
 
 ## Method changes
 
-- M2: a close-out session's hand-off makes no prompt and its merge comes after it (CLAUDE.md's hand-off rule).
+- None this session.

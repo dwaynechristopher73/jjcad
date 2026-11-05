@@ -1651,12 +1651,27 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P35: Fillet on two lines that do not meet",
    "spec": "docs/specs/phase-2-chunk-6b.md#n6",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL3"
    ],
    "started": "2026-11-05",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "f8fdf16"
+   ],
+   "gate": {
+    "tree": "8729ea8dd6abe10b1a879909e4ee73d46b252507",
+    "full": {
+     "count": 2206,
+     "seconds": 650.45,
+     "head": "f8fdf16",
+     "date": "2026-11-05T09:28:24"
+    }
+   },
+   "reviewer": "no round: docs only (decision 138)",
+   "explore": "no UI change: no script step",
+   "passed": "2026-11-05"
   },
   {
    "id": "N9",
