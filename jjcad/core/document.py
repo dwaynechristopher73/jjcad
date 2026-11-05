@@ -29,7 +29,8 @@ _D_NUMBER = re.compile(r"^d(\d+)$")
 
 class RegenError(RuntimeError):
     def __init__(self, feature: Feature, cause: Exception) -> None:
-        super().__init__(f"{feature.name} ({feature.type_name}): {cause}")
+        words = cause.args[0] if isinstance(cause, KeyError) and cause.args else cause  # a KeyError prints with its quotes
+        super().__init__(f"{feature.name} ({feature.type_name}): {words}")
         self.feature = feature
         self.cause = cause
 

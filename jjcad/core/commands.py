@@ -7,7 +7,9 @@ reverting itself.
 
 from __future__ import annotations
 
+import logging
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from typing import Any
 
 from jjcad.core.document import Document, Feature, RegenError
@@ -15,6 +17,8 @@ from jjcad.core.expressions import LENGTH, TEXT, TEXT_RULE, ExpressionError, Qua
 from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, not_a_number, references_to
 from jjcad.core.sketch.dimensions import check_value
 from jjcad.core.units import Unit
+
+log = logging.getLogger(__name__)
 
 
 class Command(ABC):
@@ -39,11 +43,25 @@ class UndoStack:
         del self._undo[: -self.limit]
         self._redo.clear()
 
+    @staticmethod
+    def _take_back(command: Command) -> None:
+        """Undo ``command``. A step whose undo fails stays on the stack (decision 203), so what it did must stand for the
+        next try: it is done again, and the failure goes on to the caller."""
+        try:
+            command.undo()
+        except Exception:
+            try:
+                command.do()
+            except Exception:  # noqa: BLE001 - the caller hears of the failure that started this
+                log.exception("%s could not be put back after its undo failed", command.label)
+            raise
+
     def undo(self) -> Command | None:
         if not self._undo:
             return None
-        command = self._undo.pop()
-        command.undo()
+        command = self._undo[-1]
+        self._take_back(command)
+        self._undo.pop()
         self._redo.append(command)
         return command
 
@@ -62,15 +80,16 @@ class UndoStack:
             return True
         if not self._undo or self._undo[-1] is not command:
             return False
+        self._take_back(command)
         self._undo.pop()
-        command.undo()
         return True
 
     def redo(self) -> Command | None:
         if not self._redo:
             return None
-        command = self._redo.pop()
+        command = self._redo[-1]
         command.do()
+        self._redo.pop()
         self._undo.append(command)
         return command
 
@@ -179,10 +198,13 @@ class SetParameter(Command):
         self.label = f"Set {name}"
 
     def do(self) -> None:
-        old = self.document.parameters.get(self.name)
+        doc = self.document
+        old = doc.parameters.get(self.name)
         self.old = dict(old) if old is not None else None
-        self.document.parameters[self.name] = self.value
-        self.document.regenerate()
+        table = doc.parameters.copy()
+        before = sketch_failures(doc)
+        doc.parameters[self.name] = self.value
+        _regenerate_or_refuse(doc, f"{self.name} cannot be {self.value:g}", lambda: _set_table(doc, table), before)
 
     def undo(self) -> None:
         if self.old is None:
@@ -190,6 +212,35 @@ class SetParameter(Command):
         else:
             self.document.parameters[self.name] = self.old
         self.document.regenerate()
+
+
+def _set_table(document: Document, table: dict[str, dict[str, Any]]) -> None:
+    """The user parameters as ``table`` holds them, each row in its place."""
+    document.parameters.clear()
+    document.parameters.update(table)
+
+
+def _regenerate_or_refuse(document: Document, what: str, restore: Callable[[], None], before: dict[str, str] | None = None, gone: str = "", reader: str = "") -> None:
+    """Regenerate after a parameter edit. A failure comes here, not before: a feature reads a parameter by name, which no
+    check sees (decision 203). The edit is then put back by ``restore`` and refused in words, as is one that leaves a sketch
+    unsolvable that solved before (``before``, ``sketch_failures``). A feature that found the parameter ``gone`` missing is
+    named by ``reader``. A design that failed before the edit fails as it did, so an edit nothing to do with the failure
+    is refused too: the regeneration cannot tell the two apart, and the words name what fails (S22)."""
+    try:
+        document.regenerate()
+        if before is not None:
+            _check_sketches(document, before, what)
+    except (ExpressionError, RegenError) as exc:
+        restore()
+        try:
+            document.regenerate()
+        except RegenError:
+            pass
+        if isinstance(exc, ExpressionError):
+            raise ExpressionError(str(exc)) from None
+        if gone and isinstance(exc.cause, KeyError) and exc.cause.args == (f"Unknown parameter {gone!r}",):
+            raise ExpressionError(f"{what}: {reader.format(feature=exc.feature.name)}") from None
+        raise ExpressionError(f"{what}: {exc}") from None
 
 
 def _new_errors(document: Document, trial: dict[str, dict[str, Any]], name: str) -> str | None:
@@ -247,20 +298,9 @@ class SetParameterExpression(Command):
         if error:
             raise ExpressionError(error)
         before = sketch_failures(doc)
+        table = doc.parameters.copy()
         doc.parameters[self.name] = record
-        try:
-            doc.regenerate()  # a feature reads a parameter by name, which no check above sees
-            _check_sketches(doc, before, f"{self.name} cannot be {self.expr}")
-        except (ExpressionError, RegenError) as exc:
-            if self.old is None:
-                del doc.parameters[self.name]
-            else:
-                doc.parameters[self.name] = self.old
-            try:
-                doc.regenerate()
-            except RegenError:
-                pass  # a design that failed before this edit fails as it did: the words below say why
-            raise ExpressionError(str(exc)) from None
+        _regenerate_or_refuse(doc, f"{self.name} cannot be {self.expr}", lambda: _set_table(doc, table), before)
 
     def undo(self) -> None:
         if self.old is None:
@@ -294,7 +334,8 @@ class SetModelParameterExpression(Command):
     open: the feature's params change and the document regenerates. Refused
     before anything changes for a driven dimension, an expression that
     does not read, an unknown name, a cycle or a unit mismatch, and after
-    the regeneration when the sketch cannot be solved with the value."""
+    the regeneration when it fails or the sketch cannot be solved with the
+    value, the dimension put back."""
 
     def __init__(self, document: Document, name: str, expr: str | None = None, comment: str | None = None) -> None:
         self.document = document
@@ -335,13 +376,8 @@ class SetModelParameterExpression(Command):
                 raise ExpressionError(str(exc)) from None
         before = sketch_failures(doc)
         feature.set_model_parameter(self.name, expr=self.expr, comment=self.comment)
-        doc.regenerate()
-        try:
-            _check_sketches(doc, before, f"{self.name} cannot be {self.expr}")
-        except ExpressionError:
-            feature.set_model_parameter(self.name, value=current.value, expr=current.expr, comment=current.comment)
-            doc.regenerate()
-            raise
+        what = f"{self.name} cannot be {self.expr}" if self.expr is not None else f"{self.name}'s comment cannot be changed"
+        _regenerate_or_refuse(doc, what, lambda: feature.set_model_parameter(self.name, value=current.value, expr=current.expr, comment=current.comment), before)
 
     def undo(self) -> None:
         assert self.old is not None
@@ -363,7 +399,9 @@ class RenameParameter(Command):
     name changes, its ID stays, chunk 4 item 14); every expression that
     uses it follows (reference 10.5). A name already used by a parameter
     or a dimension, or one that cannot be used in an expression, is
-    refused in plain English before anything changes."""
+    refused in plain English before anything changes, and one a feature
+    reading the old name cannot take after the regeneration, all of it put
+    back."""
 
     def __init__(self, document: Document, old_name: str, new_name: str) -> None:
         self.document = document
@@ -373,12 +411,24 @@ class RenameParameter(Command):
         self.label = f"Rename {old_name} to {self.new_name}"
 
     def do(self) -> None:
-        self._apply(self.old_name, self.new_name, check=True)
+        doc = self.document
+        table = doc.parameters.copy()
+        params = [(feature, feature.params) for feature in doc.features]  # a dimension's edit replaces a feature's params, never writes into them
+
+        def restore() -> None:
+            _set_table(doc, table)
+            for feature, held in params:
+                feature.params = held
+
+        self._rewrite(self.old_name, self.new_name, check=True)
+        what = f"{self.old_name} cannot be renamed to {self.new_name}"
+        _regenerate_or_refuse(doc, what, restore, gone=self.old_name, reader="{feature} reads it by that name")
 
     def undo(self) -> None:
-        self._apply(self.new_name, self.old_name, check=False)
+        self._rewrite(self.new_name, self.old_name, check=False)
+        self.document.regenerate()
 
-    def _apply(self, old: str, new: str, check: bool) -> None:
+    def _rewrite(self, old: str, new: str, check: bool) -> None:
         doc = self.document
         model = next((m for m in doc.model_parameters() if m.name == old), None)
         if old not in doc.parameters and model is None:
@@ -402,11 +452,10 @@ class RenameParameter(Command):
             doc.parameters[new] = doc.parameters.pop(old)
         else:
             by_feature[model.feature].set_model_parameter(old, new_name=new)
-        doc.regenerate()
 
 
 class DeleteParameter(Command):
-    """Delete a user parameter; refused while any expression uses it."""
+    """Delete a user parameter; refused while any expression or feature uses it."""
 
     def __init__(self, document: Document, name: str) -> None:
         self.document = document
@@ -422,8 +471,9 @@ class DeleteParameter(Command):
         if users:
             raise ExpressionError(f"{self.name} cannot be deleted: it is used by {', '.join(users)}")
         self.old = dict(doc.parameters[self.name])
+        table = doc.parameters.copy()
         del doc.parameters[self.name]
-        doc.regenerate()
+        _regenerate_or_refuse(doc, f"{self.name} cannot be deleted", lambda: _set_table(doc, table), gone=self.name, reader="it is used by {feature}")
 
     def undo(self) -> None:
         assert self.old is not None

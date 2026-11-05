@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication, QComboBox
 from jjcad.api import SetParameterExpression
 from jjcad.core.units import Unit
 from jjcad.plugins.shell.document_settings import set_unit
-from jjcad.plugins.sketch.parameters_panel import EXPR, UNIT, VALUE
+from jjcad.plugins.sketch.parameters_panel import COMMENT, EXPR, NAME, UNIT, VALUE
 from tests.ui.sketch.conftest import LEFT, NONE, settle
 from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, line_sketch, panel, replace_cell, toolbar_button
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
@@ -94,6 +94,28 @@ def draws(window, name: str, column: int, text: str, qtbot) -> None:
     assert cell_text(window, "user", name, column) == text
     width = panel(window).tree.fontMetrics().horizontalAdvance(text)
     assert abs(drawn_width(window, name, column, qtbot) - width) <= 4, (text, width)
+
+
+def test_a_parameter_a_feature_reads_is_refused_in_the_table_and_the_body_stays(window, canvas, session, qtbot):
+    """F3 (decision 203): the sample's Box reads L by name, which no check before the regeneration sees: Delete and a new
+    name went to the crash box with the row gone and the body with it. Each is refused on the panel's message line, the
+    row as it was, no step added."""
+    open_table(qtbot, window, canvas, session)
+    document = session.document
+    p = panel(window)
+    rows, labels, bodies = list(document.parameters), session.undo.labels(), set(document.bodies)
+    assert rows[0] == "L" and bodies
+    qtbot.mouseClick(p.tree.viewport(), LEFT, NONE, p.cell_rect("user", "L", COMMENT).center())
+    qtbot.mouseClick(p.delete_button, LEFT)
+    settle(qtbot, canvas)
+    assert p.message.text() == "L cannot be deleted: it is used by Box1"
+    assert list(document.parameters) == rows and set(document.bodies) == bodies and session.undo.labels() == labels
+    draws(window, "L", NAME, "L", qtbot)
+    replace_cell(qtbot, window, "user", "L", NAME, "M")
+    settle(qtbot, canvas)
+    assert p.message.text() == "L cannot be renamed to M: Box1 reads it by that name"
+    assert list(document.parameters) == rows and set(document.bodies) == bodies and session.undo.labels() == labels
+    draws(window, "L", NAME, "L", qtbot)
 
 
 def test_a_new_row_starts_in_the_documents_unit_and_its_value_reads_there(window, canvas, session, qtbot):

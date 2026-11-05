@@ -202,6 +202,12 @@ Version history:
            ``SetParameter`` is a value in database units (millimetres, degrees
            or a plain number by what the row measures), its row's own unit and
            comment kept, the expression the equivalent one with its unit
+           Item F3 (decision 203): ``SetParameter``, ``RenameParameter``,
+           ``DeleteParameter`` and ``SetModelParameterExpression`` put their
+           change back when the regeneration fails and raise
+           ``ExpressionError``, no longer ``RegenError``; a step whose undo
+           fails stays on ``UndoStack`` with what it did standing, the failure
+           going on to the caller, and one whose redo fails stays to redo.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

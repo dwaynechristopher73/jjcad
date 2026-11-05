@@ -9,7 +9,9 @@ first pass only. A Claude Code session reads every view, writes what it sees and
 
 Step 1 is item N7 (backlog row P36, reference 10.5): a user parameter's own unit in Change Parameters. Step 2 is item F2
 (decision 201): a bare number typed in a row's Expression takes the row's own unit. Step 3 is item N4 (P37): a refused
-Move/Copy is no longer previewed. Step 4 is item N5 (P38): a tool's prompt goes when the tool ends.
+Move/Copy is no longer previewed. Step 4 is item N5 (P38): a tool's prompt goes when the tool ends. Step 5 is item F3
+(decision 203): a parameter a feature reads cannot be deleted or renamed, the row and the body as they were; it runs on the
+sample, the app opened a second time with ``--sample``, as no tool draws a Box.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -69,6 +71,11 @@ STEPS = [
         4,
         "N5: Ctrl+N, a sketch, a line; D: the status bar reads the Dimension tool's prompt; Esc: the prompt gone, the Command panel reading No active command.",
     ),
+    (
+        5,
+        "F3: the sample; Change Parameters; L's row, Delete: the message reads L cannot be deleted: it is used by Box1, the row and the body stay; M typed in L's Name: "
+        "the message reads L cannot be renamed to M: Box1 reads it by that name, the row still L, the body still there.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -76,6 +83,7 @@ STEP_TITLES = {
     2: "F2: a bare number takes the row's own unit",
     3: "N4: a refused Move/Copy is no longer previewed",
     4: "N5: a tool's prompt goes when the tool ends",
+    5: "F3: a parameter a feature reads is refused",
 }
 
 
@@ -352,7 +360,53 @@ def step_4(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4}
+def step_5(run: Run) -> None:
+    r = run.begin("5", "The sample; Change Parameters; L's row, Delete; M typed in L's Name", STEP_TEXT[5])
+    if open_parameters(run, r) is None:
+        return
+    row = run.show_row("user:L")
+    if not row or not row.get("comments"):
+        run.fail(r, "no_row_L", "L's row is not on screen")
+        return
+    run.click_rect(row["comments"])
+    time.sleep(0.4)
+    run.click_control(run.control("parameters_delete"))
+    time.sleep(0.8)
+    said = run.status_text(None, None)
+    cells = row_texts(run, run.show_row("user:L"))
+    run.view(
+        r,
+        "step_05_delete_refused",
+        "L's row, Delete: the table's message line and the status bar read 'L cannot be deleted: it is used by Box1'; L still the first row, Expression 40; the box still on the canvas with its filleted edge (before F3: the crash box, the row and the body gone).",
+        settle=0.4,
+    )
+    r.check("L cannot be deleted: it is used by Box1" in said, f"the refusal is on the status bar ('{said[:120]}')")
+    r.check(cells.get("name") == "L" and cells.get("expression") == "40", f"L's row stays ({cells})")
+    row = run.show_row("user:L")
+    if not row:
+        run.fail(r, "no_row_L_again", "L's row left the screen")
+        return
+    double_click_cell(run, row["name"])
+    pyautogui.hotkey("ctrl", "a")
+    typed("M")
+    press("enter")
+    time.sleep(0.8)
+    said = run.status_text(None, None)
+    cells = row_texts(run, run.show_row("user:L"))
+    run.view(
+        r,
+        "step_05_rename_refused",
+        "M typed in L's Name: the message line and the status bar read 'L cannot be renamed to M: Box1 reads it by that name'; the row still reads L, the box still on the canvas (before F3: the crash box, the body gone).",
+        settle=0.4,
+    )
+    r.check("L cannot be renamed to M" in said, f"the refusal is on the status bar ('{said[:120]}')")
+    r.check(cells.get("name") == "L", f"the row still reads L ({cells})")
+    close_parameters(run)
+    r.note("Backlog row P47: Fusion's rename updates every reference; a solid feature reading a parameter by name does not follow here yet, so the rename is refused (decision 203, S32).")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5}
+ON_THE_SAMPLE = {5}  # the app opened again with --sample: no tool draws the Box these steps need
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -376,24 +430,29 @@ def main(argv: list[str] | None = None) -> int:
     screen = pyautogui.size()
     notes.append(f"Screen {screen.width} x {screen.height}; pyautogui fail-safe on (top-left corner aborts).")
     try:
-        app = App([], "new")
-        try:
-            app.wait_ready()
-            start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
-            run = Run(app, results)
-            for number in wanted:
-                try:
-                    SAMPLE_STEPS[number](run)
-                except pyautogui.FailSafeException:
-                    raise
-                except Exception as exc:  # noqa: BLE001 - one broken step must not stop the report
-                    r = run.current if run.current is not None and run.current.step == str(number) else run.begin(str(number), "", STEP_TEXT[number])
-                    r.end_views()
-                    r.check(False, f"the step could not be completed by the script: {exc!r} ({traceback.format_exc(limit=3).splitlines()[-3].strip()})")
-                    pyautogui.press("esc")
-        finally:
-            app.close()
-            unguard_input()
+        countdown = not args.no_countdown
+        for launch, label, numbers in (([], "new", [n for n in wanted if n not in ON_THE_SAMPLE]), (["--sample"], "sample", [n for n in wanted if n in ON_THE_SAMPLE])):
+            if not numbers:
+                continue
+            app = App(launch, label)
+            try:
+                app.wait_ready()
+                start_input(app, notes, countdown_first=countdown)  # the input guard on (KB B10)
+                countdown = False  # one countdown a run
+                run = Run(app, results)
+                for number in numbers:
+                    try:
+                        SAMPLE_STEPS[number](run)
+                    except pyautogui.FailSafeException:
+                        raise
+                    except Exception as exc:  # noqa: BLE001 - one broken step must not stop the report
+                        r = run.current if run.current is not None and run.current.step == str(number) else run.begin(str(number), "", STEP_TEXT[number])
+                        r.end_views()
+                        r.check(False, f"the step could not be completed by the script: {exc!r} ({traceback.format_exc(limit=3).splitlines()[-3].strip()})")
+                        pyautogui.press("esc")
+            finally:
+                app.close()
+                unguard_input()
     except OutsideApp as exc:
         notes.append(f"STOPPED by the input guard: {exc}.")
     except pyautogui.FailSafeException:

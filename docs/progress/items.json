@@ -1678,7 +1678,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A failed regeneration rolled back; a step dropped only after its undo",
    "spec": "docs/specs/phase-2-chunk-6b.md#f3",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL4"
+   ],
+   "started": "2026-11-05",
+   "blocked_by": null
   },
   {
    "id": "N9",

@@ -596,3 +596,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-05 09:16 gate quick: passed, 13 passed in 8.7 s, 0.2 min (run 20261105-091611289317-23804)
 - 2026-11-05 09:28 gate full: passed, 2206 passed in 650.45 s, 11.4 min (run 20261105-092824433301-23912)
 - 2026-11-05 09:28 pass N6: f8fdf16; full 2206 passed in 650.45 s at f8fdf16; reviewer: no round: docs only (decision 138)
+- 2026-11-05 09:41 gate full: passed, 2206 passed in 650.33 s, 11.4 min (run 20261105-094119185770-30512)
+- 2026-11-05 17:08 gate quick: passed, 13 passed in 8.68 s, 0.2 min (run 20261105-170808929081-33960)
+- 2026-11-05 17:09 gate quick: passed, 13 passed in 8.55 s, 0.2 min (run 20261105-170911481533-5444)
+- 2026-11-05 17:09 start F3: started in session PL4
