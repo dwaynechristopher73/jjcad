@@ -12,13 +12,14 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFormLayout
 
 from jjcad.core.sketch.dimension_display import value_text
-from jjcad.plugins.sketch.move_tools import RING_PIXELS
-from tests.ui.sketch.conftest import LEFT, at, click, drag, full_status, grab_canvas, has_colour_near, is_sketch_blue, key, move_to, settle, start_sketch_on_xy
+from jjcad.plugins.sketch.move_tools import ARROW_PIXELS, RING_GRIP_ANGLE, RING_PIXELS
+from tests.ui.sketch.conftest import LEFT, at, click, drag, full_status, grab_canvas, has_colour_near, is_sketch_blue, key, move_to, pixel, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
 from tests.unit.sketch.cases._make_chunk5_move_cases import straight_slot
 from tests.unit.sketch.conftest import rectangle
+from tests.unit.sketch.test_pattern import rect
 
 NONE = Qt.KeyboardModifier.NoModifier
 RECT = (-45.0, -12.0, 20.0, 15.0)  # x, y, width, height: L1 bottom, L2 right, L3 top, L4 left
@@ -169,8 +170,9 @@ def held_line(qtbot, window, canvas, session):
     Translate, Y Distance 12.5 typed: a move its constraints refuse, the preview 12.5 mm up."""
     ed = start_sketch_on_xy(qtbot, canvas, session)
     ed.sketch.add_line((-45.0, 5.0), (-25.0, 5.0))
+    ed.commit("The line")
     ed.sketch.add_dimension("distance_y", ["origin", "L1.start"], 5.0)
-    ed.commit("Test geometry")
+    ed.commit("Its dimension")
     settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_M)
     click(qtbot, canvas, at(canvas, session, -32.5, 5.0))
@@ -193,6 +195,17 @@ def drawn_at(window, canvas, session, x: float, y: float) -> bool:
     return has_colour_near(image, ratio, at(canvas, session, x, y), is_sketch_blue, 1)
 
 
+def amber_at(window, canvas, point: QPoint) -> bool:
+    image, ratio = grab_canvas(window, canvas)
+    return has_colour_near(image, ratio, point, is_grip_amber, 1)
+
+
+def amber_count(window, canvas, point: QPoint) -> int:
+    """Amber pixels in a 7 px square: a grip fills it, the ring only crosses it."""
+    image, ratio = grab_canvas(window, canvas)
+    return sum(is_grip_amber(pixel(image, ratio, point + QPoint(dx, dy))) for dx in range(-3, 4) for dy in range(-3, 4))
+
+
 def test_a_refused_move_is_no_longer_previewed_and_the_manipulator_stands_where_the_line_is_held(window, canvas, session, qtbot):
     """P37 (N4, decision 184; Confirm row U87): Y Distance refused left the line and its manipulator drawn at the refused
     place while the document held the line where it was. The dialog keeps what was typed, beside the refusal, and a new
@@ -207,9 +220,10 @@ def test_a_refused_move_is_no_longer_previewed_and_the_manipulator_stands_where_
     assert ed.tool_id == "move" and dialog.fields["dy"].text() == "12.5"
     assert not drawn_at(window, canvas, session, -40.0, 17.5), "the refused move is still previewed"
     assert drawn_at(window, canvas, session, -40.0, 5.0), "the line is not drawn where the document holds it"
-    grip = painter(window).grip_rects["y"].center().toPoint()
-    hub = at(canvas, session, -35.0, 5.0)
-    assert grip.x() == hub.x() and hub.y() - grip.y() in range(50, 70), (grip, hub)  # the arrow's tip above the held line
+    hub, refused_hub = at(canvas, session, -35.0, 5.0), at(canvas, session, -35.0, 17.5)
+    tip = hub + QPoint(0, -round(ARROW_PIXELS))
+    assert amber_at(window, canvas, tip) and amber_at(window, canvas, hub + QPoint(round(ARROW_PIXELS) // 2, 0)), "the arrows do not stand on the held line"
+    assert not amber_at(window, canvas, refused_hub + QPoint(round(ARROW_PIXELS) // 2, 0)), "the X arrow is still drawn at the refused place"
     type_field(qtbot, dialog, "dy", "0")
     type_field(qtbot, dialog, "dx", "12.5")
     settle(qtbot, canvas, 3)
@@ -228,9 +242,65 @@ def test_an_arrow_dragged_after_a_refusal_starts_from_where_the_line_is_held(win
     press_drag(qtbot, canvas, x_grip, [x_grip + QPoint(20, 0), x_grip + QPoint(40, 0)])
     mm = 100.0 / (at(canvas, session, 50.0, 0.0).x() - at(canvas, session, -50.0, 0.0).x())  # millimetres per pixel
     assert abs(ed.tool.dx - 40 * mm) <= 1.5 * mm and ed.tool.dy == 0.0, (ed.tool.dx, ed.tool.dy, mm)
-    assert dialog.fields["dy"].text() == "0" and len(ed.tool.preview) == 1
-    assert painter(window).grip_rects["x"].center().toPoint().x() - x_grip.x() in range(38, 43)  # the manipulator goes with the drag
+    assert dialog.fields["dy"].text() == "0"
+    move_to(canvas, at(canvas, session, -60.0, -15.0))
+    settle(qtbot, canvas, 3)
+    assert amber_at(window, canvas, x_grip + QPoint(40, 0)), "the X arrow's tip did not go with the drag"
+    assert drawn_at(window, canvas, session, -45.0 + ed.tool.dx + 3.0, 5.0), "the preview is not level with the held line"
+    assert not drawn_at(window, canvas, session, -40.0, 17.5), "the refused Y came back under the drag"
     key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_enter_on_the_canvas_keeps_the_tool_and_the_dialog_when_the_move_is_refused(window, canvas, session, qtbot):
+    """N4's review, major 1: ``consume_enter`` returned ``make``'s False, so Enter on a refused move went on to end the tool,
+    the dialog and what was typed gone, where OK keeps them (U87)."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    click(qtbot, canvas, at(canvas, session, -60.0, -15.0))  # the canvas takes the keyboard; a click on nothing picks nothing
+    key(qtbot, window, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert ed.tool_id == "move" and dialogs(window).active_widget is dialog and dialog.fields["dy"].text() == "12.5"
+    assert full_status(window) == "This line cannot move that way: its constraints hold it where it is", full_status(window)
+    assert not drawn_at(window, canvas, session, -40.0, 17.5), "the refused move is still previewed"
+
+
+def test_a_refused_free_move_of_a_lone_pattern_copy_stands_its_arrows_and_ring_at_the_held_place(window, canvas, session, qtbot):
+    """N4's review, major 2: a refusal the tool gives before the editor runs: a pattern copy without its seed, refused for
+    every move type (decision 89). The preview was never drawn, but the manipulator stood displaced and its ring's grip
+    turned; the arrows and the grip stand back at the held hub, the grip 45 degrees round, as before any move."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_circle((-30.0, 0.0), 4.0)
+    ed.commit("Test geometry")
+    assert ed.pattern("rectangular", ["C1"], rect(q1=2, q2=1, d1=15.0, d2=15.0)), ed.message
+    settle(qtbot, canvas, 3)
+    key(qtbot, window, Qt.Key.Key_M)
+    click(qtbot, canvas, at(canvas, session, -15.0 + 4.0, 0.0))
+    dialog = dialogs(window).active_widget
+    assert len(ed.tool.objects) == 1 and ed.tool.objects != ["C1"], ed.tool.objects
+    type_field(qtbot, dialog, "dy", "12.5")
+    type_field(qtbot, dialog, "angle", "90")
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert full_status(window).endswith("is a pattern copy, driven by its seed: move the seed to move every copy"), full_status(window)
+    hub = at(canvas, session, -15.0, 0.0)
+    assert amber_at(window, canvas, hub + QPoint(round(ARROW_PIXELS) // 2, 0)), "the X arrow is not on the held copy"
+    grip = round(RING_PIXELS * math.cos(RING_GRIP_ANGLE))
+    first, turned = amber_count(window, canvas, hub + QPoint(grip, -grip)), amber_count(window, canvas, hub + QPoint(-grip, -grip))
+    assert first > turned + 8, f"the ring's grip is not back at its first place ({first} amber pixels there, {turned} where the refused turn had it)"
+
+
+def test_an_undo_under_the_dialog_previews_a_refused_move_again(window, canvas, session, qtbot):
+    """N4's review, major 3: Ctrl+Z takes the dimension that held the line off, so the move may now be made: the canvas
+    shows it again."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert not drawn_at(window, canvas, session, -40.0, 17.5)
+    click(qtbot, canvas, at(canvas, session, -60.0, -15.0))
+    key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    settle(qtbot, canvas, 3)
+    assert not ed.sketch.dimensions and ed.tool_id == "move"
+    assert drawn_at(window, canvas, session, -40.0, 17.5), "the move is not previewed again once nothing holds it"
 
 
 def test_a_press_on_the_x_arrow_moved_2_px_leaves_the_move_and_6_px_drags_it(window, canvas, session, qtbot):

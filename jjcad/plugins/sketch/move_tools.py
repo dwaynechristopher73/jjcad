@@ -162,7 +162,9 @@ class MoveTool(SketchTool):
         return False
 
     def _update(self, force: bool = False) -> None:
-        self.preview = self.editor.move_preview(self.objects, self.spec()) if self.objects and not self.held() else []
+        if not self.held():
+            self.refused = None  # the move changed: the same move typed again previews again, until OK refuses it again
+        self.preview = self.editor.move_preview(self.objects, self.spec()) if self.objects and self.refused is None else []
         selection = list(self.objects)
         for ref in (self.pivot_ref, self.from_ref, self.to_ref):
             if ref and self.editor.is_selectable(ref) and ref not in selection:
@@ -250,20 +252,19 @@ class MoveTool(SketchTool):
 
     def press(self, event) -> bool:
         super().press(event)
-        if self.grabbed is not None and self.held():  # a grip grabbed after a refusal starts from where the selection stands
-            self.dx = self.dy = self.angle = 0.0
-            self._texts_from_values()
-            self._update(force=True)
+        held = self.held()  # a grip grabbed after a refusal drags from where the selection stands
         if self.grabbed in ("x", "y") and event.plane_point is not None:
-            self.drag_from = (self.dx, self.dy)
+            self.drag_from = (0.0, 0.0) if held else (self.dx, self.dy)
             self.grab_point = event.plane_point
         elif self.grabbed == "ring" and event.plane_point is not None:
             hub = self.hub()
             if hub is not None:
-                self.ring_grab = math.atan2(event.plane_point[1] - hub[1], event.plane_point[0] - hub[0]) - self.angle
+                self.ring_grab = math.atan2(event.plane_point[1] - hub[1], event.plane_point[0] - hub[0]) - (0.0 if held else self.angle)
         return True
 
     def drag_handle(self, name: str, point: tuple[float, float]) -> None:
+        if self.held():
+            self.dx = self.dy = self.angle = 0.0
         if name == "x" and self.grab_point is not None:
             self.dx = self.drag_from[0] + (point[0] - self.grab_point[0])  # the tip follows the pointer's travel along X
         elif name == "y" and self.grab_point is not None:
@@ -329,8 +330,9 @@ class MoveTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        """Enter from the canvas: OK."""
-        return self.make()
+        """Enter from the canvas: OK; a refusal keeps the tool and the dialog, as OK's does (U87)."""
+        self.make()
+        return True
 
     def cancel(self) -> None:
         self._close()

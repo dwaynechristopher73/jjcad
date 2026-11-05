@@ -260,7 +260,10 @@ def step_3(run: Run) -> None:
     if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
         return
     draw_line(run, [(-45, 40), (-25, 40)])
-    dimension_at(run, [(0, 0), (-45, 40)], (8, 20), "40")
+    did, _reading = dimension_at(run, [(0, 0), (-45, 40)], (8, 20), "40")
+    if did is None:
+        run.fail(r, "no_dimension", "no dimension was made")
+        return
     run.rest()
     name = "move_dialog"
     run.key_tool("m", "move")
