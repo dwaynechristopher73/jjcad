@@ -172,7 +172,7 @@ Build session PL2 (Opus 5.5), the second of chunk 6b, on `phase-2-chunk-6b` from
 | N7 review round 2: a design that already fails, 42 views promoted | `451d9a4` | quick: 592 passed in 415.52 s; full: 2181 passed in 625.39 s; screen: 504 passed in 420.56 s | 573 (41935718547), attempt 1, green, 1677 passed in 348.17 s, ui skipped |
 | N8: a number through the API in database units | `2bfa6c4` | quick: 1670 passed in 547.24 s; full: 2184 passed in 624.76 s | 574 (41939536495), attempt 1, green, 1680 passed in 388.32 s, ui skipped |
 | N8 review: a record with no expression, U85 | `efdc502` | quick: 1136 passed in 524.82 s; full: 2186 passed in 624.14 s | 575 (41942185671), attempt 1, green, 1682 passed in 404.42 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+| Hand-off | `512878f` | full: 2186 passed in 625.29 s | 576 (41945320169), attempt 1, green, 2168 passed (ui 486 in 1012.7 s, headless 1682 in 378.49 s), read by session PL3 with `python tools/run_count.py 41945320169` |
 
 ## Next step
 

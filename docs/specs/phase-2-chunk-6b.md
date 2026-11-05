@@ -7,7 +7,7 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 | Session | Items | When |
 |---|---|---|
 | 1 (PL1) | N1, N2, N3, N7, N8 | no research needed. |
-| 2 | N4, N5, N6, N9, N10 | once the research assistant's notes on P37, P38 and P35 exist, else each is built to its Confirm row (decision 191). |
+| 2 | N4, N5, N6, N9, N10 | once the research assistant's notes on P37, P38 and P35 exist, else each is built to its Confirm row (decision 191). PL3 takes F2 first and N4, N5, N6, N9 after it (decision 201); F3 leads PL4 (decision 203), N10 after it. |
 | 3 | N11, N12, N13, N14, N15 | as the plan has it. |
 | 4 | N16, N17, N18, N19, N20 | as the plan has it. |
 | 5 | N21, N22, N23, N24, N25 | as the plan has it. |
@@ -46,6 +46,12 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 - Session: 1 (PL1) (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
 
+### F2. A bare number in a user parameter's Expression cell takes the row's own unit
+
+**ITEM F2:** Decision 201: the table writes a numeric user parameter's own unit after a bare number typed into its Expression cell (25 in a cm row of an inch design becomes "25 cm", Value 25 cm), as Autodesk's `UserParameters.add` says creating a parameter does; the API's expression unchanged (`UserParameter.expression`, S16); an existing row edited to a bare number by the same rule, Confirm row U84; p2c6b's script step by real input, its views read and promoted. Source: decision 201 (S16, U84). Research first? no (decision 201 quotes Autodesk).
+
+- Session: PL3, first (decision 201). Part: chunk 6b-1 (the plan's section 4.1).
+
 ### N4. P37: the preview after a refused Move/Copy
 
 **ITEM N4:** P37: after a refused Move/Copy the canvas still previews the move at the refused place. Source: decision 184. Research first? yes: Autodesk's words, else a Confirm row.
@@ -69,6 +75,12 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 **ITEM N9:** S166: a dragged source's offset copies seated after a first solve without the links, so a long Translate reaches its full distance. Source: S166. Research first? no.
 
 - Session: 2 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### F3. A failed regeneration rolled back; a step dropped only after its undo
+
+**ITEM F3:** Decision 203: `DeleteParameter`, `RenameParameter`, `SetModelParameterExpression` and `SetParameter` roll their change back when the regeneration fails, and `UndoStack` drops a step only once its undo has succeeded; Phase 2.5's E3 takes it over later. Source: decision 203 (S22, S23). Research first? no.
+
+- Session: PL4, first (decision 203). Part: chunk 6b-1 (the plan's section 4.1).
 
 ### N10. Decisions 136 and 145: the toolbar row's height and Finish Sketch's camera aspect
 

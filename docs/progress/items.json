@@ -1541,6 +1541,18 @@
    "passed": "2026-11-04"
   },
   {
+   "id": "F2",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A bare number in a user parameter's Expression cell takes the row's own unit",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f2",
+   "status": "in-progress",
+   "sessions": [
+    "PL3"
+   ],
+   "started": "2026-11-05",
+   "blocked_by": null
+  },
+  {
    "id": "N4",
    "chunk": "phase-2-chunk-6b",
    "title": "P37: the preview after a refused Move/Copy",
@@ -1566,6 +1578,13 @@
    "chunk": "phase-2-chunk-6b",
    "title": "S166: a dragged source's offset copies and a long Translate",
    "spec": "docs/specs/phase-2-chunk-6b.md#n9",
+   "status": "todo"
+  },
+  {
+   "id": "F3",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A failed regeneration rolled back; a step dropped only after its undo",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f3",
    "status": "todo"
   },
   {

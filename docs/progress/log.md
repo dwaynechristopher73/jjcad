@@ -563,3 +563,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 19:32 gate quick: passed, 1136 passed in 524.82 s, 8.9 min (run 20261104-193259654915-1668)
 - 2026-11-04 19:44 gate full: passed, 2186 passed in 624.14 s, 10.9 min (run 20261104-194442885871-25760)
 - 2026-11-04 19:45 pass N8: 2bfa6c4, efdc502; full 2186 passed in 624.14 s at efdc502; reviewer: Round 1 on 2bfa6c4: FINDINGS, 0 blocker, 2 majors, both fixed in efdc502 (S23); a major's fix takes no further round. Notes taken or answered in S23.
+- 2026-11-04 19:57 gate full: passed, 2186 passed in 625.29 s, 11.0 min (run 20261104-195756267112-28924)
+- 2026-11-05 03:52 gate quick: passed, 13 passed in 8.63 s, 0.3 min (run 20261105-035203588223-13672)
+- 2026-11-05 03:53 start F2: started in session PL3
