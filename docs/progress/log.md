@@ -585,3 +585,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-05 06:37 gate screen: passed, 512 passed in 438.02 s, 7.8 min (run 20261105-063747590447-28776)
 - 2026-11-05 06:38 pass N4: dbe035c, a1147fb, 8b431ff; full 2196 passed in 642.64 s at 8b431ff; reviewer: one round, VERDICT FINDINGS 0 blocker 4 majors: Enter on a refusal keeping the tool, the tool's own refusal and the ring, the undo, the manipulator on pixels, each fixed in 8b431ff with a test seen failing; notes taken or answered in S27
 - 2026-11-05 06:38 start N5: started in session PL3
+- 2026-11-05 06:53 gate quick: passed, 937 passed in 559.78 s, 9.5 min (run 20261105-065356791487-33588)
+- 2026-11-05 07:48 gate quick: passed, 936 passed in 562.82 s, 9.6 min (run 20261105-074812353050-24788)
+- 2026-11-05 08:41 gate quick: passed, 938 passed in 562.2 s, 9.6 min (run 20261105-084133863816-12884)
+- 2026-11-05 08:55 gate quick: passed, 938 passed in 541.44 s, 9.2 min (run 20261105-085536446585-28492)
+- 2026-11-05 09:07 gate full: passed, 2206 passed in 650.61 s, 11.4 min (run 20261105-090745290187-32132)
+- 2026-11-05 09:15 gate screen: passed, 522 passed in 445.25 s, 8.0 min (run 20261105-091542802279-2264)
+- 2026-11-05 09:15 pass N5: 46e4dc5, 2e61562, 964a83c, 0787d8e; full 2206 passed in 650.61 s at 0787d8e; reviewer: two rounds: round 1 VERDICT FINDINGS 1 blocker 4 majors, the blocker (the label blanked on every history event) and the majors fixed in 2e61562 each with a test seen failing, the note on a constraint added in 964a83c; round 2 on the fix alone VERDICT PASS, no findings; notes in S31
+- 2026-11-05 09:15 start N6: started in session PL3

@@ -1615,19 +1615,48 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P38: the status bar keeping a finished command's last prompt",
    "spec": "docs/specs/phase-2-chunk-6b.md#n5",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL3"
    ],
    "started": "2026-11-05",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "46e4dc5",
+    "2e61562",
+    "964a83c",
+    "0787d8e"
+   ],
+   "gate": {
+    "tree": "5da6aa7e73c6d0b585812f12786b9c8bd1ef5c16",
+    "full": {
+     "count": 2206,
+     "seconds": 650.61,
+     "head": "0787d8e",
+     "date": "2026-11-05T09:07:45"
+    },
+    "screen": {
+     "count": 522,
+     "seconds": 445.25,
+     "head": "0787d8e",
+     "date": "2026-11-05T09:15:42"
+    }
+   },
+   "reviewer": "two rounds: round 1 VERDICT FINDINGS 1 blocker 4 majors, the blocker (the label blanked on every history event) and the majors fixed in 2e61562 each with a test seen failing, the note on a constraint added in 964a83c; round 2 on the fix alone VERDICT PASS, no findings; notes in S31",
+   "explore": "handson_check --all on 2e61562: 33 views changed, 28 read and promoted with causes in 0787d8e, the 7 of p2c2 fixed in 964a83c and p2c2 re-run 47 PASS, 0 FAIL; p2c1.step_08_orbit and step_09_cancelled read as a true selection",
+   "passed": "2026-11-05"
   },
   {
    "id": "N6",
    "chunk": "phase-2-chunk-6b",
    "title": "P35: Fillet on two lines that do not meet",
    "spec": "docs/specs/phase-2-chunk-6b.md#n6",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL3"
+   ],
+   "started": "2026-11-05",
+   "blocked_by": null
   },
   {
    "id": "N9",
