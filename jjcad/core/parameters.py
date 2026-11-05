@@ -11,8 +11,10 @@ value is its text. A bare number in an expression is read in the document's
 unit, whatever the parameter's own unit (Autodesk's ``Parameter.expression``:
 "interpreted based on whatever the default units are for the document").
 Assigning a bare number, as Phase 0 code and tests do
-(``doc.parameters["L"] = 40``), makes a millimetre record whose expression
-is the number.
+(``doc.parameters["L"] = 40``), sets the value in database units, as Fusion's
+``Parameter.value``: millimetres, degrees or a plain number by what the
+parameter measures, its own unit and comment kept, the expression the equivalent
+one with its unit written, so it reads the same in a design in any unit (S150).
 
 Model parameters (``d1``, ``d2``...) belong to sketch dimensions; a feature
 hands them over through ``Feature.model_parameters()`` as ``ModelParameter``
@@ -64,8 +66,20 @@ def make_record(expr: str, value: Any, unit: str = LENGTH, comment: str = "") ->
     return {"expr": str(expr), "value": str(value) if unit == TEXT else float(value), "unit": unit, "comment": str(comment)}
 
 
-def normalize_record(value: Any) -> dict[str, Any]:
-    """A bare number becomes a millimetre record; a dict is completed."""
+def number_record(number: float, old: dict[str, Any] | None) -> dict[str, Any]:
+    """A number given as a value, in database units for what the parameter measures (Autodesk: "The real value is assumed
+    to be in database units for whatever unit type is associated with the parameter", and "Fusion will create the
+    equivalent expression to display in the dialog"); a new one is a length in millimetres."""
+    unit, comment = (old["unit"], old["comment"]) if old else (LENGTH, "")
+    kind = unit_kind(unit)
+    if kind == TEXT:
+        raise ExpressionError("A Text parameter takes text in single quotes, not a number")
+    text = number_text(number)
+    return make_record(f"{text} {kind}" if kind else text, number, unit, comment)
+
+
+def normalize_record(value: Any, old: dict[str, Any] | None = None) -> dict[str, Any]:
+    """A bare number is a value in database units (``number_record``); a dict is completed."""
     if isinstance(value, dict):
         if value.get("unit") == TEXT:
             return make_record(value.get("expr", ""), value.get("value", ""), TEXT, value.get("comment", ""))
@@ -74,8 +88,7 @@ def normalize_record(value: Any) -> dict[str, Any]:
         if expr is None or expr == "":
             expr = number_text(number)
         return make_record(expr, number, value.get("unit", LENGTH), value.get("comment", ""))
-    number = float(value)
-    return make_record(number_text(number), number, LENGTH, "")
+    return number_record(float(value), old)
 
 
 class ParameterTable(dict):
@@ -89,7 +102,7 @@ class ParameterTable(dict):
             self.update(kwargs)
 
     def __setitem__(self, name: str, value: Any) -> None:
-        super().__setitem__(str(name), normalize_record(value))
+        super().__setitem__(str(name), normalize_record(value, self.get(str(name))))
 
     def update(self, items: Any = None, **kwargs: Any) -> None:  # type: ignore[override]
         if items:

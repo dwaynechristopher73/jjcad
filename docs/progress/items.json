@@ -1483,19 +1483,47 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P36: a user parameter's own unit",
    "spec": "docs/specs/phase-2-chunk-6b.md#n7",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL2"
    ],
    "started": "2026-11-04",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "c35b845",
+    "ac17646",
+    "451d9a4"
+   ],
+   "gate": {
+    "tree": "fbd0c1990d3c232e8e380cccd3093aadcae687b8",
+    "full": {
+     "count": 2181,
+     "seconds": 625.39,
+     "head": "451d9a4",
+     "date": "2026-11-04T18:53:02"
+    },
+    "screen": {
+     "count": 504,
+     "seconds": 420.56,
+     "head": "451d9a4",
+     "date": "2026-11-04T19:00:35"
+    }
+   },
+   "reviewer": "Round 1 on c35b845: FINDINGS, 2 blockers, 1 major, all fixed in ac17646 (S21). Round 2 on ac17646 alone: 0 blocker, 1 major, fixed in 451d9a4 (S22); a major's fix takes no further round. Notes taken or answered in S21 and S22.",
+   "explore": "p2c6b step 1 by real input: 6 views read, each PASS, promoted as new views (handson_out/p2c6b/REPORT.md). p2c3, p2c4 and p2c6 whole by real input: 42 changed views read, all N7's Unit column, promoted (decision 185); the rest matched their goldens.",
+   "passed": "2026-11-04"
   },
   {
    "id": "N8",
    "chunk": "phase-2-chunk-6b",
    "title": "S150: a bare number assigned through the API to a length parameter",
    "spec": "docs/specs/phase-2-chunk-6b.md#n8",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL2"
+   ],
+   "started": "2026-11-04",
+   "blocked_by": null
   },
   {
    "id": "N4",

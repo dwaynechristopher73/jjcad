@@ -46,7 +46,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/importers.py` | 205 | Importing geometry from outside files, in a subprocess. |
 | `jjcad/core/logging_setup.py` | 116 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 236 | Stable element naming. |
-| `jjcad/core/parameters.py` | 336 | Document parameters, version 2 (Phase 2 chunk 3, reference section 10.4 and 10.5). |
+| `jjcad/core/parameters.py` | 349 | Document parameters, version 2 (Phase 2 chunk 3, reference section 10.4 and 10.5). |
 | `jjcad/core/plugins.py` | 162 | Plugin discovery and lifecycle. |
 | `jjcad/core/preferences.py` | 115 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
 | `jjcad/core/registry.py` | 779 | Registry of feature types, commands and UI contributions. |
@@ -169,7 +169,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 41632 lines.
+138 modules, 41645 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

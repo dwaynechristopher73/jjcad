@@ -164,7 +164,7 @@ def test_document_parameters_v2_records_and_the_commands_through_the_api():
     doc = Document()
     assert isinstance(doc.parameters, ParameterTable)
     doc.parameters["L"] = 40  # the Phase 0 numeric path: a millimetre record
-    assert doc.parameters["L"] == {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}
+    assert doc.parameters["L"] == {"expr": "40 mm", "value": 40.0, "unit": "mm", "comment": ""}
     assert doc.parameters.value("L") == 40.0 and doc.parameters.quantity("L").kind == "mm"
     undo = UndoStack()
     undo.push(SetParameterExpression(doc, "width", "2 in", comment="the overall width"))

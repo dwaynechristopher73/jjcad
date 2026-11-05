@@ -208,3 +208,48 @@ def test_an_edit_in_a_design_that_already_fails_is_refused_with_the_parameters_a
         put(doc, "title", "'x'", unit="text")
     assert dict(doc.parameters) == before
     assert put(doc, "L", "40")["value"] == pytest.approx(40.0) and doc.bodies
+
+
+def test_a_bare_number_assigned_through_the_api_is_a_value_in_database_units():
+    """N8 (S150): Autodesk, "The real value is assumed to be in database units for whatever unit type is associated with
+    the parameter", and "Fusion will create the equivalent expression to display in the dialog". In an inch design
+    ``doc.parameters["L"] = 40`` was 40 inches, the bare expression read in the document's unit."""
+    doc = document(Unit.INCH)
+    doc.parameters["L"] = 40
+    doc.regenerate()
+    assert doc.parameters["L"] == {"expr": "40 mm", "value": 40.0, "unit": "mm", "comment": ""}
+    put(doc, "a", "2 in", unit="in")
+    doc.parameters["a"]["comment"] = "the plate"
+    doc.parameters["a"] = 76.2
+    doc.regenerate()
+    assert doc.parameters["a"] == {"expr": "76.2 mm", "value": pytest.approx(76.2), "unit": "in", "comment": "the plate"}
+    put(doc, "turn", "45 deg", unit="rad")
+    doc.parameters["turn"] = 90
+    doc.regenerate()
+    assert (doc.parameters["turn"]["expr"], doc.parameters["turn"]["unit"], doc.parameters["turn"]["value"]) == ("90 deg", "rad", 90.0)
+    put(doc, "n", "3", unit="")
+    doc.parameters["n"] = 4
+    doc.regenerate()
+    assert (doc.parameters["n"]["expr"], doc.parameters["n"]["unit"], doc.parameters["n"]["value"]) == ("4", "", 4.0)
+    put(doc, "t", "'x'", unit="text")
+    with pytest.raises(ExpressionError, match="takes text in single quotes, not a number"):
+        doc.parameters["t"] = 1
+    assert doc.parameters["t"]["expr"] == "'x'"
+
+
+def test_a_value_assigned_through_the_api_holds_through_change_active_units_and_a_save(tmp_path):
+    doc = document(Unit.INCH)
+    doc.parameters["L"] = 40
+    doc.regenerate()
+    SetDocumentUnit(doc, Unit.MM).do()
+    assert doc.parameters["L"]["value"] == pytest.approx(40.0)
+    SetDocumentUnit(doc, Unit.INCH).do()
+    assert fileformat.load(fileformat.save(doc, tmp_path / "L.jjcad")).parameters["L"]["value"] == pytest.approx(40.0)
+
+
+def test_the_sample_documents_expressions_stay_as_typed(registry):
+    """The one app path through a bare number: its table reads 40, as a millimetre design typed it."""
+    from jjcad.core.sample import sample_document
+
+    doc = sample_document(registry)
+    assert [(name, r["expr"], r["value"]) for name, r in doc.parameters.items()] == [("L", "40", 40.0), ("W", "20", 20.0), ("H", "10", 10.0), ("R", "2", 2.0)]

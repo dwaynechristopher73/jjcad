@@ -63,7 +63,7 @@ def test_a_box_document_with_parameters_and_its_undo(session):
     assert dump["selection"] == ["F:Box1:top"]
     document = dump["document"]
     assert document["display_unit"] == "mm" and document["modified"] is True and document["file_schema"] >= 8
-    assert document["parameters"] == [{"name": "L", "expression": "40", "value": 40.0, "unit": "mm", "comment": ""}]
+    assert document["parameters"] == [{"name": "L", "expression": "40 mm", "value": 40.0, "unit": "mm", "comment": ""}]
     assert document["features"] == [{"name": "Box1", "type": "Box", "suppressed": False}]
     assert dump["undo"] == {"depth": 1, "redo_depth": 0, "labels": [session.undo.labels()[0][0]], "redo_labels": []}
     session.do_undo()

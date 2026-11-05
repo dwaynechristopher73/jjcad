@@ -17,7 +17,7 @@ def sample_document(registry: Registry) -> Document:
     box_cls = registry.feature_type("Box")
     fillet_cls = registry.feature_type("Fillet")
     doc = Document()
-    doc.parameters.update({"L": 40.0, "W": 20.0, "H": 10.0, "R": 2.0})
+    doc.parameters.update({name: {"expr": str(value), "value": float(value)} for name, value in (("L", 40), ("W", 20), ("H", 10), ("R", 2))})
     doc.add_feature(box_cls("Box1", {"length": "L", "width": "W", "height": "H"}))
     doc.add_feature(fillet_cls("Fillet1", {"body": "Body1", "edges": [SAMPLE_EDGE], "radius": "R"}))
     doc.regenerate()

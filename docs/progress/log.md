@@ -548,3 +548,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 17:10 pass N3: 16c62b6, 91ced70; full 2157 passed in 612.99 s at 91ced70; reviewer: Round 1 on 16c62b6: FINDINGS, 1 blocker, 2 majors, all fixed in 91ced70 (the block only in the close-out's prompt, the branch's chunk first, the close-out's closing makes no prompt; S14, S15). Round 2 on 91ced70 alone: PASS, 0 blocker, 0 major. Notes in S15 and the report.
 - 2026-11-04 17:10 start N7: started in session PL2
 - 2026-11-04 17:18 method M2 (session PL2, 91ced70): Before: CLAUDE.md's hand-off rule had every session make the next prompt with tools/make_prompt.py and stop at its hand-off. After: a close-out session's hand-o
+- 2026-11-04 17:28 gate quick: failed, 1902 passed in 591.48 s, 1 failed, 1887 passed in 575.12s (0:09:35), 10.0 min (run 20261104-172824520943-10828)
+- 2026-11-04 17:39 gate quick: passed, 1903 passed in 589.93 s, 10.0 min (run 20261104-173917662231-508)
+- 2026-11-04 17:51 gate full: passed, 2177 passed in 622.31 s, 10.9 min (run 20261104-175113838773-17936)
+- 2026-11-04 17:58 gate screen: passed, 503 passed in 418.44 s, 7.5 min (run 20261104-175844469919-29852)
+- 2026-11-04 18:12 gate quick: passed, 596 passed in 424.17 s, 7.3 min (run 20261104-181254988578-4480)
+- 2026-11-04 18:41 gate quick: passed, 592 passed in 415.52 s, 7.1 min (run 20261104-184120900147-29412)
+- 2026-11-04 18:53 gate full: passed, 2181 passed in 625.39 s, 11.0 min (run 20261104-185302691874-14744)
+- 2026-11-04 19:00 gate screen: passed, 504 passed in 420.56 s, 7.5 min (run 20261104-190035484906-4536)
+- 2026-11-04 19:00 pass N7: c35b845, ac17646, 451d9a4; full 2181 passed in 625.39 s at 451d9a4; reviewer: Round 1 on c35b845: FINDINGS, 2 blockers, 1 major, all fixed in ac17646 (S21). Round 2 on ac17646 alone: 0 blocker, 1 major, fixed in 451d9a4 (S22); a major's fix takes no further round. Notes taken or answered in S21 and S22.
+- 2026-11-04 19:00 start N8: started in session PL2

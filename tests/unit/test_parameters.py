@@ -45,7 +45,7 @@ def box_size(doc: Document) -> tuple[float, float, float]:
 def test_a_float_becomes_a_record_and_the_value_reads_back():
     table = ParameterTable()
     table["L"] = 40
-    assert table["L"] == {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}
+    assert table["L"] == {"expr": "40 mm", "value": 40.0, "unit": "mm", "comment": ""}
     assert table.value("L") == 40.0
     assert table.quantity("L") == Quantity(40.0, "mm")
     table.update({"W": 20.5, "angle": {"expr": "30", "value": 30.0, "unit": "deg", "comment": "tilt"}})
@@ -65,7 +65,7 @@ def test_phase_0_numeric_parameters_still_drive_features(registry):
     undo = UndoStack()
     undo.push(SetParameter(doc, "L", 80))
     assert box_size(doc) == (80, 20, 10)
-    assert doc.parameters["L"]["expr"] == "80"
+    assert doc.parameters["L"]["expr"] == "80 mm"
     undo.undo()
     assert box_size(doc) == (40, 20, 10)
     with pytest.raises(KeyError, match="Unknown parameter 'Q'"):
@@ -90,7 +90,7 @@ def test_set_parameter_expression_evaluates_units_and_dependents(registry):
     assert doc.parameters["L"]["value"] == pytest.approx(25.4)
     assert box_size(doc) == (25.4, 20, 10)
     undo.undo()
-    assert doc.parameters["L"] == {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}
+    assert doc.parameters["L"] == {"expr": "40 mm", "value": 40.0, "unit": "mm", "comment": ""}
     assert box_size(doc) == (40, 20, 10)
     undo.undo()
     assert "width" not in doc.parameters
@@ -122,7 +122,7 @@ def test_cycles_and_unknown_names_are_refused_before_anything_changes(registry):
     undo.push(SetParameterExpression(doc, "height", "L / 2"))
     with pytest.raises(ExpressionError, match="L depends on itself through height"):
         undo.push(SetParameterExpression(doc, "L", "height * 2"))
-    assert doc.parameters["L"]["expr"] == "40"
+    assert doc.parameters["L"]["expr"] == "40 mm"
     with pytest.raises(ExpressionError, match="height depends on itself"):
         undo.push(SetParameterExpression(doc, "height", "height + 1"))
     with pytest.raises(ExpressionError, match="foo is not a parameter or dimension name"):
