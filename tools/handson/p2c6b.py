@@ -377,7 +377,7 @@ def step_5(run: Run) -> None:
     run.view(
         r,
         "step_05_delete_refused",
-        "L's row, Delete: the table's message line and the status bar read 'L cannot be deleted: it is used by Box1'; L still the first row, Expression 40; the box still on the canvas with its filleted edge (before F3: the crash box, the row and the body gone).",
+        "L's row, Delete: the table's message line reads 'L cannot be deleted: it is used by Box1'; L still the first row, Expression 40; the box still on the canvas with its filleted edge (before F3: the crash box, the row and the body gone).",
         settle=0.4,
     )
     r.check("L cannot be deleted: it is used by Box1" in said, f"the refusal is on the status bar ('{said[:120]}')")
@@ -396,7 +396,7 @@ def step_5(run: Run) -> None:
     run.view(
         r,
         "step_05_rename_refused",
-        "M typed in L's Name: the message line and the status bar read 'L cannot be renamed to M: Box1 reads it by that name'; the row still reads L, the box still on the canvas (before F3: the crash box, the body gone).",
+        "M typed in L's Name: the message line reads 'L cannot be renamed to M: Box1 reads it by that name'; the row still reads L, the box still on the canvas (before F3: the crash box, the body gone).",
         settle=0.4,
     )
     r.check("L cannot be renamed to M" in said, f"the refusal is on the status bar ('{said[:120]}')")
@@ -453,6 +453,8 @@ def main(argv: list[str] | None = None) -> int:
             finally:
                 app.close()
                 unguard_input()
+    except RuntimeError as exc:  # an app that did not start: the steps run so far still get their report
+        notes.append(f"STOPPED: {exc}.")
     except OutsideApp as exc:
         notes.append(f"STOPPED by the input guard: {exc}.")
     except pyautogui.FailSafeException:

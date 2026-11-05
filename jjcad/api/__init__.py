@@ -207,7 +207,10 @@ Version history:
            change back when the regeneration fails and raise
            ``ExpressionError``, no longer ``RegenError``; a step whose undo
            fails stays on ``UndoStack`` with what it did standing, the failure
-           going on to the caller, and one whose redo fails stays to redo.
+           going on to the caller, and one whose redo fails stays to redo;
+           every command's ``do`` is all or nothing, ``RemoveFeature``,
+           ``SetFeatureParams`` and ``SetSuppressed`` putting theirs back and
+           raising ``RegenError``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

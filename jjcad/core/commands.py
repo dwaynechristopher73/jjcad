@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from jjcad.core.document import Document, Feature, RegenError
-from jjcad.core.expressions import LENGTH, TEXT, TEXT_RULE, ExpressionError, Quantity, check_name, parse, pin_units, rename_in_expression, unit_kind
+from jjcad.core.expressions import LENGTH, TEXT, TEXT_RULE, ExpressionError, Quantity, check_name, number_text, parse, pin_units, rename_in_expression, unit_kind
 from jjcad.core.parameters import ModelParameter, evaluate_parameters, make_record, not_a_number, references_to
 from jjcad.core.sketch.dimensions import check_value
 from jjcad.core.units import Unit
@@ -22,6 +22,9 @@ log = logging.getLogger(__name__)
 
 
 class Command(ABC):
+    """One undoable step. ``do`` is all or nothing: one that raises leaves the document as it was, as the undo stack's
+    way back and a redo tried again rely on (decision 203)."""
+
     label: str = "Edit"
 
     @abstractmethod
@@ -43,26 +46,33 @@ class UndoStack:
         del self._undo[: -self.limit]
         self._redo.clear()
 
-    @staticmethod
-    def _take_back(command: Command) -> None:
-        """Undo ``command``. A step whose undo fails stays on the stack (decision 203), so what it did must stand for the
-        next try: it is done again, and the failure goes on to the caller."""
+    def _take_back(self, command: Command, keep: bool) -> None:
+        """Undo the last step and take it off the list, to the redo list with ``keep``. A step whose undo fails stays
+        (decision 203), so what it did must stand for the next try: it is done again, and the failure goes on to the
+        caller. When that fails too the design fails with the step and without it, and ``do`` has left the step undone:
+        it comes off, or the next try would undo what is not there and every step under it would be out of reach."""
+        undone = False
         try:
             command.undo()
+            undone = True
         except Exception:
             try:
                 command.do()
             except Exception:  # noqa: BLE001 - the caller hears of the failure that started this
                 log.exception("%s could not be put back after its undo failed", command.label)
+                undone = True
             raise
+        finally:
+            if undone:
+                self._undo.pop()
+                if keep:
+                    self._redo.append(command)
 
     def undo(self) -> Command | None:
         if not self._undo:
             return None
         command = self._undo[-1]
-        self._take_back(command)
-        self._undo.pop()
-        self._redo.append(command)
+        self._take_back(command, keep=True)
         return command
 
     @property
@@ -80,8 +90,7 @@ class UndoStack:
             return True
         if not self._undo or self._undo[-1] is not command:
             return False
-        self._take_back(command)
-        self._undo.pop()
+        self._take_back(command, keep=False)
         return True
 
     def redo(self) -> Command | None:
@@ -133,8 +142,7 @@ class AddFeature(Command):
         try:
             self.document.regenerate()
         except Exception:
-            self.document.remove_feature(self.feature)
-            self.document.regenerate()
+            _put_back(self.document, lambda: self.document.remove_feature(self.feature))
             raise
 
     def undo(self) -> None:
@@ -158,9 +166,12 @@ class AddFeatures(Command):
                 added.append(feature)
             self.document.regenerate()
         except Exception:
-            for feature in reversed(added):
-                self.document.remove_feature(feature)
-            self.document.regenerate()
+
+            def restore() -> None:
+                for feature in reversed(added):
+                    self.document.remove_feature(feature)
+
+            _put_back(self.document, restore)
             raise
 
     def undo(self) -> None:
@@ -178,7 +189,11 @@ class RemoveFeature(Command):
 
     def do(self) -> None:
         self.index = self.document.remove_feature(self.feature)
-        self.document.regenerate()
+        try:
+            self.document.regenerate()
+        except RegenError:
+            _put_back(self.document, lambda: self.document.add_feature(self.feature, self.index))
+            raise
 
     def undo(self) -> None:
         self.document.add_feature(self.feature, self.index)
@@ -204,7 +219,7 @@ class SetParameter(Command):
         table = doc.parameters.copy()
         before = sketch_failures(doc)
         doc.parameters[self.name] = self.value
-        _regenerate_or_refuse(doc, f"{self.name} cannot be {self.value:g}", lambda: _set_table(doc, table), before)
+        _regenerate_or_refuse(doc, f"{self.name} cannot be {number_text(self.value)}", lambda: _set_table(doc, table), before)
 
     def undo(self) -> None:
         if self.old is None:
@@ -212,6 +227,16 @@ class SetParameter(Command):
         else:
             self.document.parameters[self.name] = self.old
         self.document.regenerate()
+
+
+def _put_back(document: Document, restore: Callable[[], Any]) -> None:
+    """A failed edit's change undone by ``restore`` and the document regenerated; a design that failed before the edit
+    fails as it did, and the failure that brought us here is the one the caller hears of (S22)."""
+    restore()
+    try:
+        document.regenerate()
+    except RegenError:
+        pass
 
 
 def _set_table(document: Document, table: dict[str, dict[str, Any]]) -> None:
@@ -231,11 +256,7 @@ def _regenerate_or_refuse(document: Document, what: str, restore: Callable[[], N
         if before is not None:
             _check_sketches(document, before, what)
     except (ExpressionError, RegenError) as exc:
-        restore()
-        try:
-            document.regenerate()
-        except RegenError:
-            pass
+        _put_back(document, restore)
         if isinstance(exc, ExpressionError):
             raise ExpressionError(str(exc)) from None
         if gone and isinstance(exc.cause, KeyError) and exc.cause.args == (f"Unknown parameter {gone!r}",):
@@ -490,8 +511,13 @@ class SetFeatureParams(Command):
         self.label = f"Edit {feature.name}"
 
     def do(self) -> None:
-        self.feature.params.update(self.new)
-        self.document.regenerate()
+        held = self.feature.params
+        self.feature.params = {**held, **self.new}
+        try:
+            self.document.regenerate()
+        except RegenError:
+            _put_back(self.document, lambda: setattr(self.feature, "params", held))
+            raise
 
     def undo(self) -> None:
         self.feature.params = dict(self.old)
@@ -572,7 +598,11 @@ class SetSuppressed(Command):
 
     def do(self) -> None:
         self.feature.suppressed = self.new
-        self.document.regenerate()
+        try:
+            self.document.regenerate()
+        except RegenError:
+            _put_back(self.document, lambda: setattr(self.feature, "suppressed", self.old))
+            raise
 
     def undo(self) -> None:
         self.feature.suppressed = self.old

@@ -14,17 +14,21 @@ from jjcad.core.commands import (
     DeleteParameter,
     RemoveFeature,
     RenameParameter,
+    SetFeatureParams,
     SetModelParameterExpression,
     SetParameter,
     SetParameterExpression,
+    SetSuppressed,
     UndoStack,
 )
 from jjcad.core.document import Document, Feature, RegenError
 from jjcad.core.expressions import ExpressionError
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
-from jjcad.core.sample import sample_document
+from jjcad.core.sample import SAMPLE_EDGE, sample_document
+from jjcad.core.sketch.editor import EditSketch
 from jjcad.kernel import topo
+from jjcad.plugins.solid.features import FilletFeature
 
 
 class Reads(Feature):
@@ -59,6 +63,11 @@ def rows(doc) -> list[tuple[str, dict]]:
 
 def dimensions(doc) -> dict[str, tuple[str, float, str]]:
     return {m.name: (m.expr, m.value, m.comment) for m in doc.model_parameters()}
+
+
+def state(doc) -> tuple:
+    """Everything a step and its undo touch."""
+    return rows(doc), dimensions(doc), [(f.name, f.suppressed, dict(f.params)) for f in doc.features], sorted(doc.bodies)
 
 
 def volume(doc) -> float:
@@ -115,6 +124,8 @@ def test_a_number_a_feature_cannot_take_is_refused_and_nothing_changes(box_doc):
         undo.push(SetParameter(doc, "L", 0))
     assert str(refused.value) == "L cannot be 0: Box1 (Box): Box length must be positive, got 0.0"
     assert rows(doc) == before and undo.labels() == labels and volume(doc) == pytest.approx(solid)
+    with pytest.raises(ExpressionError, match="L cannot be -1234567: "):  # the number as given, not six figures of it
+        undo.push(SetParameter(doc, "L", -1234567))
 
 
 def test_a_number_that_leaves_a_sketch_unsolved_is_refused_as_an_expression_is(plugins):
@@ -216,3 +227,119 @@ def test_a_step_whose_redo_fails_stays_to_redo(box_doc):
     doc.parameters["H"] = height
     undo.redo()
     assert undo.labels() == (["Add Box1", "Set L"], []) and volume(doc) == pytest.approx(16000)
+
+
+def mend_number(doc):
+    del doc.parameters["L"]
+    return SetParameter(doc, "L", 40)
+
+
+def mend_expression(doc):
+    del doc.parameters["L"]
+    return SetParameterExpression(doc, "L", "40")
+
+
+def mend_rename(doc):
+    doc.parameters["M"] = doc.parameters.pop("L")
+    return RenameParameter(doc, "M", "L")
+
+
+def mend_params(doc):
+    box = doc.features[0]
+    box.params = {**box.params, "length": "Q"}
+    return SetFeatureParams(doc, box, {"length": "L"})
+
+
+def mend_suppress(doc):
+    doc.parameters["R"] = 500.0
+    return SetSuppressed(doc, doc.features[1], True)
+
+
+def mend_remove(doc):
+    doc.parameters["R"] = 500.0
+    return RemoveFeature(doc, doc.features[1])
+
+
+@pytest.mark.parametrize("mend", [mend_number, mend_expression, mend_rename, mend_params, mend_suppress, mend_remove])
+def test_each_command_stands_again_when_its_undo_fails(registry, mend):
+    """The sample broken by hand and each command the step that mends it: its undo cannot regenerate, so the step stays and
+    what it did stands, on every try. A command that puts things back twice, or only half, shows here."""
+    doc, undo = sample_document(registry), UndoStack()
+    undo.push(mend(doc))
+    before, labels = state(doc), undo.labels()
+    for _attempt in range(2):
+        with pytest.raises(RegenError):
+            undo.undo()
+        assert state(doc) == before and undo.labels() == labels
+
+
+def mend_dimension(doc):
+    doc.features[0].set_model_parameter("d1", expr="60")
+    return SetModelParameterExpression(doc, "d1", expr="40")
+
+
+def mend_sketch(doc):
+    sketch = doc.features[0]
+    good = sketch.params
+    sketch.set_model_parameter("d1", expr="60")
+    return EditSketch(doc, sketch, sketch.params, good)
+
+
+@pytest.mark.parametrize("mend", [mend_dimension, mend_sketch])
+def test_a_sketch_step_stands_again_when_its_undo_fails(plugins, mend):
+    doc, undo = dimensioned(plugins)
+    undo.push(mend(doc))
+    before, labels = state(doc), undo.labels()
+    for _attempt in range(2):
+        with pytest.raises(RegenError, match="d1 is past 50"):
+            undo.undo()
+        assert state(doc) == before and undo.labels() == labels
+
+
+def test_a_step_undone_in_a_design_that_fails_either_way_comes_off_and_undo_goes_on(box_doc):
+    """F3's review, major 1: with the design failing with the step and without it, the way back fails too and leaves the step
+    undone. Kept, the next Ctrl+Z found its feature gone and raised a raw ValueError for ever, every step under it out of reach."""
+    doc, undo = box_doc
+    box = doc.features[0]
+    fillet = FilletFeature("Fillet1", {"body": "Body1", "edges": [SAMPLE_EDGE], "radius": 2})
+    undo.push(AddFeature(doc, fillet))
+    del doc.parameters["L"]
+    with pytest.raises(RegenError, match="Unknown parameter 'L'"):
+        undo.undo()
+    assert doc.features == [box] and undo.labels() == (["Add Box1"], ["Add Fillet1"])
+    undo.undo()
+    assert doc.features == [] and undo.labels() == ([], ["Add Fillet1", "Add Box1"])
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        lambda doc: RemoveFeature(doc, doc.features[0]),
+        lambda doc: SetFeatureParams(doc, doc.features[1], {"radius": 500}),
+        lambda doc: SetSuppressed(doc, doc.features[0], True),
+    ],
+)
+def test_a_feature_edit_whose_regeneration_fails_leaves_the_document_as_it_was(registry, command):
+    """F3's review, major 2: a kept step is tried again, so a ``do`` that fails must leave nothing half done."""
+    doc, undo = sample_document(registry), UndoStack()
+    before = state(doc)
+    with pytest.raises(RegenError):
+        undo.push(command(doc))
+    assert state(doc) == before and undo.labels() == ([], [])
+
+
+def test_a_removed_feature_whose_redo_fails_stays_to_redo_and_can_be_tried_again(registry):
+    """F3's review, major 2: the feature stayed gone with the step still to redo, and a second redo raised a raw ValueError."""
+    doc, undo = sample_document(registry), UndoStack()
+    box, fillet = doc.features
+    undo.push(RemoveFeature(doc, fillet))
+    undo.undo()
+    width = doc.parameters["W"]
+    del doc.parameters["W"]
+    for _attempt in range(2):
+        with pytest.raises(RegenError, match="Unknown parameter 'W'"):
+            undo.redo()
+        assert doc.features == [box, fillet] and undo.labels() == ([], ["Remove Fillet1"])
+    doc.parameters["W"] = width
+    undo.redo()
+    assert doc.features == [box] and undo.labels() == (["Remove Fillet1"], [])

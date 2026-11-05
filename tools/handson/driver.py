@@ -1108,8 +1108,8 @@ def write_report(results: list[Result], notes: list[str], out_dir: Path, title: 
 
 
 def stopped_by(notes: list[str]) -> str:
-    """Why a run stopped early: the input guard's or the fail-safe's note, or ""."""
-    return next((n for n in notes if n.startswith(("STOPPED by the input guard", "ABORTED by the mouse fail-safe"))), "")
+    """Why a run stopped early: the input guard's or the fail-safe's note, one for an app that did not start, or ""."""
+    return next((n for n in notes if n.startswith(("STOPPED by the input guard", "STOPPED: ", "ABORTED by the mouse fail-safe"))), "")
 
 
 def ocr_words(image: Image.Image, scale: int = 2) -> list[tuple[str, tuple[int, int, int, int]]]:

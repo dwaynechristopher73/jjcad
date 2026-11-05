@@ -69,6 +69,8 @@ class Scripts:
         self.events: list[tuple] = []  # ("activate", tag), ("countdown",), ("close", tag, the guard's pid then)
         self.guard_seen: list = []  # the guard's pid in each probe step
         self.apps: list = []
+        self.opened: list = []  # the guard's pid as each app was launched
+        self.never_ready = ""  # the tag of an app that does not start
         self.sent: list[str] = []
         self.sent_guarded: list[bool] = []  # for each input sent, whether the guard was on
         self.stop = False
@@ -92,8 +94,11 @@ class Scripts:
                 self.data_dir.mkdir()
                 self.proc = types.SimpleNamespace(pid=1, poll=lambda: None, returncode=None)
                 scripts.apps.append(self)
+                scripts.opened.append(driver._GUARDED.get("pid"))
 
             def wait_ready(self, timeout: float = 60.0) -> dict:
+                if self.tag == scripts.never_ready:
+                    raise RuntimeError(f"the {self.tag} app did not start")
                 return {}
 
             def pids(self) -> set[int]:
@@ -125,6 +130,7 @@ class Scripts:
                 monkeypatch.setattr(module, "SAMPLE_STEPS", {1: probe})
             else:
                 monkeypatch.setattr(module, "ALL_STEPS", {0: probe})
+        monkeypatch.setattr(self.modules["p2c6b"], "SAMPLE_STEPS", {1: probe, 5: probe})  # step 5 opens the app a second time, on the sample
         monkeypatch.setattr(self.modules["p2c5"], "ORDER", [0])
         monkeypatch.setattr(self.modules["chunk5"], "step_12", probe)
         monkeypatch.setattr(self.modules["chunk5"], "big_part_timing", probe)
@@ -155,7 +161,8 @@ def test_every_step_runs_with_the_input_guard_on_and_one_title_bar_click_without
     summary = scripts.run(chunk, ["--no-countdown"])
     apps = [a.tag for a in scripts.apps]
     assert scripts.guard_seen and all(pid == APP_PID for pid in scripts.guard_seen), f"{chunk}: a step ran with the guard {scripts.guard_seen} (apps {apps})"
-    assert len(scripts.guard_seen) == (3 if chunk == "chunk5" else 1), scripts.guard_seen  # chunk5: the sample, two_boxes and the big part
+    assert len(scripts.guard_seen) == {"chunk5": 3, "p2c6b": 2}.get(chunk, 1), scripts.guard_seen  # chunk5: the sample, two_boxes and the big part; p2c6b: new, the sample
+    assert scripts.opened == [None] * len(apps), f"{chunk}: an app was launched with the guard on: {scripts.opened}"
     for tag in apps:
         clicks = [e for e in scripts.events if e == ("activate", tag)]
         assert len(clicks) == 1, f"{chunk}: {len(clicks)} title-bar clicks for the {tag} app with --no-countdown: {scripts.events}"
@@ -181,7 +188,23 @@ def test_with_the_countdown_the_second_title_bar_click_comes_after_it(scripts, c
     scripts.run(chunk, [])
     first = scripts.apps[0].tag
     assert scripts.events[:3] == [("activate", first), ("countdown",), ("activate", first)], f"{chunk}: {scripts.events}"
+    assert scripts.events.count(("countdown",)) == 1, f"{chunk}: {scripts.events}"
     assert scripts.guard_seen and all(pid == APP_PID for pid in scripts.guard_seen)
+
+
+def test_a_run_of_the_sample_step_alone_opens_one_app_and_takes_the_countdown(scripts):
+    """p2c6b's step 5 by ``--steps 5``: the launch for steps 1 to 4 is skipped, and the countdown is not spent on it."""
+    scripts.run("p2c6b", ["--steps", "5"])
+    assert [a.tag for a in scripts.apps] == ["sample"] and scripts.guard_seen == [APP_PID]
+    assert scripts.events[:3] == [("activate", "sample"), ("countdown",), ("activate", "sample")], scripts.events
+
+
+def test_a_second_app_that_does_not_start_still_writes_the_first_apps_report(scripts):
+    """F3's review: the run's folder was emptied at its start, so a launch failing with no report lost steps 1 to 4."""
+    scripts.never_ready = "sample"
+    summary = scripts.run("p2c6b", ["--no-countdown"])
+    assert "the sample app did not start" in summary["stopped"], summary
+    assert scripts.guard_seen == [APP_PID] and scripts.driver._GUARDED == {}
 
 
 # ---------------------------------------------------------------------------- the app's first click and its close (round 2, finding 2)

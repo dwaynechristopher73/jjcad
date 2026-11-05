@@ -60,7 +60,7 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 | `RegenError` | class | `jjcad.core.document` |  |
 | `Document` | class | `jjcad.core.document` |  |
 | `Body` | class | `jjcad.core.document` |  |
-| `Command` | class | `jjcad.core.commands` |  |
+| `Command` | class | `jjcad.core.commands` | One undoable step. ``do`` is all or nothing: one that raises leaves the document as it was, as the undo stack's way back and a redo tried again rely on (decision 203). |
 | `UndoStack` | class | `jjcad.core.commands` |  |
 | `AddFeature` | class | `jjcad.core.commands` |  |
 | `AddFeatures` | class | `jjcad.core.commands` | Several features added as one undo step (Insert DXF's One Sketch per Layer, chunk 6 item X4). |
