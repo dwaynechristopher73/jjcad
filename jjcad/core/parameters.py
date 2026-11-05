@@ -86,7 +86,7 @@ def normalize_record(value: Any, old: dict[str, Any] | None = None) -> dict[str,
         expr = value.get("expr")
         number = float(value.get("value", 0.0))
         if expr is None or expr == "":
-            expr = number_text(number)
+            return number_record(number, {"unit": value.get("unit", LENGTH), "comment": value.get("comment", "")})
         return make_record(expr, number, value.get("unit", LENGTH), value.get("comment", ""))
     return number_record(float(value), old)
 

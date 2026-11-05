@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from jjcad.core import fileformat
-from jjcad.core.commands import DeleteParameter, RenameParameter, SetDocumentUnit, SetParameterExpression
+from jjcad.core.commands import DeleteParameter, RenameParameter, SetDocumentUnit, SetParameter, SetParameterExpression
 from jjcad.core.document import Document
 from jjcad.core.expressions import TEXT, ExpressionError, quote_text, text_value, unit_kind
 from jjcad.core.parameters import OWN_UNITS, ModelParameter, evaluate_parameters, resolved_words, typed_text
@@ -253,3 +253,25 @@ def test_the_sample_documents_expressions_stay_as_typed(registry):
 
     doc = sample_document(registry)
     assert [(name, r["expr"], r["value"]) for name, r in doc.parameters.items()] == [("L", "40", 40.0), ("W", "20", 20.0), ("H", "10", 10.0), ("R", "2", 2.0)]
+
+
+def test_a_record_given_a_value_and_no_expression_takes_the_same_equivalent_expression():
+    """N8's review, major 1: the record's own door to S150, one branch above the number's: a value with no expression was
+    completed with the bare number, which the next regeneration read in the document's unit."""
+    doc = document(Unit.INCH)
+    doc.parameters["L"] = {"value": 40}
+    doc.parameters["a"] = {"value": 50.8, "unit": "in", "comment": "the plate"}
+    doc.regenerate()
+    assert doc.parameters["L"] == {"expr": "40 mm", "value": 40.0, "unit": "mm", "comment": ""}
+    assert doc.parameters["a"] == {"expr": "50.8 mm", "value": pytest.approx(50.8), "unit": "in", "comment": "the plate"}
+
+
+def test_set_parameter_keeps_a_rows_own_unit_and_comment_and_undo_puts_the_row_back():
+    doc = document()
+    put(doc, "a", "2 in", unit="in")
+    doc.parameters["a"]["comment"] = "the plate"
+    command = SetParameter(doc, "a", 76.2)
+    command.do()
+    assert (doc.parameters["a"]["expr"], doc.parameters["a"]["unit"], doc.parameters["a"]["comment"]) == ("76.2 mm", "in", "the plate")
+    command.undo()
+    assert (doc.parameters["a"]["expr"], doc.parameters["a"]["value"]) == ("2 in", pytest.approx(50.8))

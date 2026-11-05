@@ -197,7 +197,11 @@ Version history:
            unit of ``OWN_UNITS``, ``text`` (a Text parameter, its expression
            quoted text joined by ``+``, its value the text) or ``""``; with
            none a new parameter starts in the document's unit; a record's
-           ``unit`` is that unit, ``unit_kind`` what it measures
+           ``unit`` is that unit, ``unit_kind`` what it measures. Item N8: a
+           number assigned to ``Document.parameters`` or given to
+           ``SetParameter`` is a value in database units (millimetres, degrees
+           or a plain number by what the row measures), its row's own unit and
+           comment kept, the expression the equivalent one with its unit
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

@@ -167,8 +167,9 @@ class RemoveFeature(Command):
 
 
 class SetParameter(Command):
-    """Set (or create) a named document parameter to a number in millimetres
-    (the Phase 0 path; ``SetParameterExpression`` takes text)."""
+    """Set (or create) a named document parameter to a value in database units,
+    millimetres, degrees or a plain number by what the row measures (the Phase 0
+    path; ``SetParameterExpression`` takes text)."""
 
     def __init__(self, document: Document, name: str, value: float) -> None:
         self.document = document
