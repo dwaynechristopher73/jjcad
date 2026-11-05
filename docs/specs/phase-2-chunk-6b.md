@@ -7,7 +7,7 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 | Session | Items | When |
 |---|---|---|
 | 1 (PL1) | N1, N2, N3, N7, N8 | no research needed. |
-| 2 | N4, N5, N6, N9, N10 | once the research assistant's notes on P37, P38 and P35 exist, else each is built to its Confirm row (decision 191). PL3 takes F2 first and N4, N5, N6, N9 after it (decision 201); F3 leads PL4 (decision 203), N10 after it. |
+| 2 | N4, N5, N6, N9, N10 | once the research assistant's notes on P37, P38 and P35 exist, else each is built to its Confirm row (decision 191). PL3 takes F2 first and N4, N5, N6, N9 after it (decision 201); F3 leads PL4 (decision 203), then N9, N10, N11 and F4; F5 leads PL5, N12 behind it (decision 205, the planner chat 2026-11-05). |
 | 3 | N11, N12, N13, N14, N15 | as the plan has it. |
 | 4 | N16, N17, N18, N19, N20 | as the plan has it. |
 | 5 | N21, N22, N23, N24, N25 | as the plan has it. |
@@ -70,17 +70,17 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 - Session: 2 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
 
-### N9. S166: a dragged source's offset copies and a long Translate
-
-**ITEM N9:** S166: a dragged source's offset copies seated after a first solve without the links, so a long Translate reaches its full distance. Source: S166. Research first? no.
-
-- Session: 2 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
-
 ### F3. A failed regeneration rolled back; a step dropped only after its undo
 
 **ITEM F3:** Decision 203: `DeleteParameter`, `RenameParameter`, `SetModelParameterExpression` and `SetParameter` roll their change back when the regeneration fails, and `UndoStack` drops a step only once its undo has succeeded; Phase 2.5's E3 takes it over later. Source: decision 203 (S22, S23). Research first? no.
 
 - Session: PL4, first (decision 203). Part: chunk 6b-1 (the plan's section 4.1).
+
+### N9. S166: a dragged source's offset copies and a long Translate
+
+**ITEM N9:** S166: a dragged source's offset copies seated after a first solve without the links, so a long Translate reaches its full distance. Source: S166. Research first? no.
+
+- Session: 2 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
 
 ### N10. Decisions 136 and 145: the toolbar row's height and Finish Sketch's camera aspect
 
@@ -93,6 +93,18 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 **ITEM N11:** Decisions 60, 92 and 93: the no-timer message rule on the dimension value box and Change Parameters; a refusal clears when its field holds a valid value; a lone pattern copy's drag refused with a message pointing to the seed (Confirm row U77). Source: PHASE2-PLAN chunk 6b. Research first? no.
 
 - Session: 3 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
+
+### F4. Enter on a refused value keeps the tool and its dialog
+
+**ITEM F4:** Decision 205: Enter on a refused value in Mirror, Scale, Rectangular and Circular Pattern and Offset keeps the tool and its dialog with the refusal, as OK does; each tool's path tested on pixels by real input. Source: decision 205 (S27). Research first? no.
+
+- Session: PL4, after N11 (decision 205). Part: chunk 6b-1 (the plan's section 4.1).
+
+### F5. An undo that removes a selected face or body
+
+**ITEM F5:** Decision 205: an undo that removes a selected face or body, run by real input first, its selection label cleared if it stays (N5's review, round 2). Source: decision 205 (S31). Research first? no.
+
+- Session: PL5, first (decision 205; N12 behind it). Part: chunk 6b-1 (the plan's section 4.1).
 
 ### N12. Chunk 4 findings (b) and (c): the right column widening; the closed spline's sharp turn
 

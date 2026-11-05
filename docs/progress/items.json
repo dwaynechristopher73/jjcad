@@ -1674,17 +1674,17 @@
    "passed": "2026-11-05"
   },
   {
-   "id": "N9",
-   "chunk": "phase-2-chunk-6b",
-   "title": "S166: a dragged source's offset copies and a long Translate",
-   "spec": "docs/specs/phase-2-chunk-6b.md#n9",
-   "status": "todo"
-  },
-  {
    "id": "F3",
    "chunk": "phase-2-chunk-6b",
    "title": "A failed regeneration rolled back; a step dropped only after its undo",
    "spec": "docs/specs/phase-2-chunk-6b.md#f3",
+   "status": "todo"
+  },
+  {
+   "id": "N9",
+   "chunk": "phase-2-chunk-6b",
+   "title": "S166: a dragged source's offset copies and a long Translate",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n9",
    "status": "todo"
   },
   {
@@ -1699,6 +1699,20 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Decisions 60, 92 and 93: the no-timer message rule, a refusal clearing, a lone pattern copy's drag",
    "spec": "docs/specs/phase-2-chunk-6b.md#n11",
+   "status": "todo"
+  },
+  {
+   "id": "F4",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Enter on a refused value keeps the tool and its dialog",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f4",
+   "status": "todo"
+  },
+  {
+   "id": "F5",
+   "chunk": "phase-2-chunk-6b",
+   "title": "An undo that removes a selected face or body",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f5",
    "status": "todo"
   },
   {

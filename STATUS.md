@@ -192,7 +192,7 @@ Build session PL3 (Opus 5.5), the third of chunk 6b, on `phase-2-chunk-6b` from 
 | N5: a note on a constraint added stays | `964a83c` | quick: 938 passed in 562.2 s | 586 (42038053847), attempt 1, green, 1684 passed in 230.76 s, ui skipped |
 | N5: twenty-eight goldens promoted | `0787d8e` | quick: 938 passed in 541.44 s; full: 2206 passed in 650.61 s; screen: 522 passed in 445.25 s | 587 (42040168287), attempt 1, green, 1684 passed in 317.19 s, ui skipped |
 | N6: Fillet's refusal kept, U19 corrected, P46 | `f8fdf16` | quick: 13 passed in 8.7 s; full: 2206 passed in 650.45 s | 588 (42043425527), attempt 1, green, 1684 passed in 350.32 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+| Hand-off | `38b2461` | full on its tree (the report) | 589 (42047628442), attempt 1, green, 2188 passed (ui 504 in 1291.26 s, headless 1684 in 374.33 s), read by session PL4 with `python tools/run_count.py 42047628442` |
 
 ## Next step
 

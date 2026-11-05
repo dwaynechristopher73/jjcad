@@ -2,7 +2,14 @@
 
 What this is: the decisions file of chunk 6b, the Phase 2 close (the close-out plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` section 4; its SPEC is `docs/specs/phase-2-chunk-6b.md`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md); those from 199 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (decision 101) of chunk 6b's sessions are below, S1 onward, each with its reason and source; the planner chat audits every one.
 
-Decisions 1 to 203 stand.
+Decisions 1 to 205 stand.
+
+#### Decisions 204 and 205 (Dwayne, 2026-11-05): P46's place, two fix items
+
+Decided by Dwayne through the planner chat on 2026-11-05; each text below is copied verbatim from session PL4's prompt.
+
+204. (P46: Sketch Fillet between 2 parallel lines and at a point at 2 intersecting lines, both in Autodesk's list, SKT-SKETCH-MODIFY-TOOLS.htm: "You can create fillets between:" ... "A point at 2 intersecting lines", "2 parallel lines") Placed in Phase 3 chunk 1 with P44 and decision 193's sketch rows; what Autodesk does not say (a parallel fillet's radius, the ends it trims) becomes a Confirm row then.
+205. (PL3's open points) Two fix items in chunk 6b: F4, after N11: Enter on a refused value in Mirror, Scale, the patterns and Offset keeps the tool and its dialog, as OK does and as N4 made Move/Copy (S27); F5, after F4: an undo that removes a selected face or body, run by real input first, its selection label cleared if it stays (N5's review, round 2).
 
 #### Decisions 201 to 203 (Dwayne, 2026-11-05): a bare number in the table, P45's place, the rollback item
 
