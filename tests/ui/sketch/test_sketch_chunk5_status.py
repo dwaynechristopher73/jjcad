@@ -16,11 +16,13 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 
-from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, move_to, settle, start_sketch_on_xy
+from jjcad.core.sketch.solve import SolveReport
+from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, key, move_to, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, place_dimension, type_text, value_box
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit, strip, turn_on
+from tests.ui.sketch.test_sketch_chunk4_text import start_text
 from tests.ui.sketch.test_sketch_chunk5_move import RECT, choose_move_type, held_line, side_mids
 from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.unit.sketch.conftest import rectangle
@@ -178,8 +180,98 @@ def test_a_value_boxs_refusal_goes_when_the_box_takes_a_value(window, canvas, se
     type_text(qtbot, "12")
     focused_key(qtbot, Qt.Key.Key_Return)
     assert not value_box(window).is_open
-    focused_key(qtbot, Qt.Key.Key_Escape)  # the Dimension tool, still running, ends with its own words
     assert text_shown(window, qtbot, empty, False), f"the refusal stayed on the status bar: {full_status(window)!r}"
+
+
+def rectangle_sketch(window, canvas, session, qtbot):
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    return ed, lit(message_area(window))
+
+
+def test_what_a_tool_did_stays_after_a_refusal_of_its_own_when_it_ends(window, canvas, session, qtbot):
+    """N5's review, major 5: the bar drops the tool's words only while they are its last message: a parallel pair refused,
+    the fillet made, Esc: "Filleted ..." stays."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    qtbot.mouseClick(modify_button(window, "sketch.fillet"), LEFT)
+    QApplication.instance().processEvents()
+    click(qtbot, canvas, at(canvas, session, 15.0, -12.5))
+    click(qtbot, canvas, at(canvas, session, 15.0, 17.5))  # the top side, parallel: refused, the first pick kept
+    refusal = full_status(window)
+    assert refusal and ed.tool_words == refusal, refusal
+    click(qtbot, canvas, at(canvas, session, 30.0, 2.5))
+    type_text(qtbot, "5")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    message = full_status(window)
+    assert message.startswith("Filleted"), message
+    focused_key(qtbot, Qt.Key.Key_Escape)
+    assert ed.tool is None and full_status(window) == message, full_status(window)
+    assert text_shown(window, qtbot, empty, True), "what Fillet did went with its refusal"
+
+
+def test_a_refusal_said_as_enter_ends_the_tool_stays_to_be_read(window, canvas, session, qtbot):
+    """N5's review, major 2: Enter with nothing to mirror refuses and ends the tool in one moment: the words were wiped
+    before they were drawn."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    qtbot.mouseClick(modify_button(window, "sketch.mirror"), LEFT)
+    QApplication.instance().processEvents()
+    assert ed.tool_id == "mirror"
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    key(qtbot, window, Qt.Key.Key_Return)
+    settle(qtbot, canvas)
+    assert ed.tool is None and full_status(window) == "Select the objects to mirror", full_status(window)
+    assert text_shown(window, qtbot, empty, True), "the refusal is not drawn"
+
+
+def test_a_refused_commit_goes_when_the_tool_goes_on_and_then_ends(window, canvas, session, qtbot, monkeypatch):
+    """N5's review, major 3: the create tools repeat, so a commit's refusal is said while the tool runs and goes with it."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    monkeypatch.setattr(ed, "commit", lambda _label, **_kw: SolveReport("failed", 0, message="The solution would collapse this line"))
+    qtbot.mouseClick(modify_button(window, "sketch.point"), LEFT)  # Point: one click, one commit
+    QApplication.instance().processEvents()
+    assert ed.tool_id == "point"
+    click(qtbot, canvas, at(canvas, session, -60.0, -15.0))
+    assert ed.tool_id == "point" and full_status(window) == "The solution would collapse this line", full_status(window)
+    focused_key(qtbot, Qt.Key.Key_Escape)
+    assert text_shown(window, qtbot, empty, False), f"the refusal stayed on the status bar: {full_status(window)!r}"
+
+
+def test_the_text_tools_refusal_goes_when_its_dialog_is_cancelled(window, canvas, session, qtbot):
+    """N5's review, major 4: ``place_text``'s refusal reached the bar unmarked, so it stayed after Text ended."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    dialog = start_text(window, canvas, session, qtbot)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas)
+    assert full_status(window) == "Type the text first", full_status(window)
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)
+    assert ed.tool is None
+    assert text_shown(window, qtbot, empty, False), f"the refusal stayed on the status bar: {full_status(window)!r}"
+
+
+def test_a_commit_that_keeps_the_selection_keeps_its_label(window, canvas, session, qtbot):
+    """N5's review, the blocker: the viewer re-reading the 3D selection on every history event blanked the sketch's own
+    label: X (Normal/Construction) on a selected line, then Ctrl+Z."""
+    ed, _empty = rectangle_sketch(window, canvas, session, qtbot)
+    label = window.findChild(QLabel, "status:selection")
+
+    def drawn() -> int:
+        top_left = label.mapTo(window, QPoint(0, 0))
+        return lit(window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), label.width(), label.height()).toImage())
+
+    click(qtbot, canvas, at(canvas, session, 15.0, -12.5))
+    assert ed.selection == ["L1"]
+    qtbot.waitUntil(lambda: drawn() > 20, timeout=1000)
+    focused_key(qtbot, Qt.Key.Key_X)
+    assert ed.sketch.entities["L1"].linetype == "construction" and ed.selection == ["L1"]
+    settle(qtbot, canvas)
+    assert drawn() > 20, "X blanked the selection label"
+    focused_key(qtbot, Qt.Key.Key_Z, CTRL)
+    settle(qtbot, canvas)
+    assert ed.selection == ["L1"] and drawn() > 20, "Ctrl+Z blanked the selection label"
 
 
 ENDINGS = {"esc": "Esc on the canvas", "ok": "the marking menu's OK", "cancel": "the marking menu's Cancel"}

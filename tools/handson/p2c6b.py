@@ -61,13 +61,13 @@ STEPS = [
         "a row a, 45, its Unit list, deg: Expression 45 deg, Value 45 deg; Add, c, the new row's Unit list, cm, then 4: Expression 4 cm, Value 4 cm.",
     ),
     (
-        4,
-        "N5: Ctrl+N, a sketch, a line; D: the status bar reads the Dimension tool's prompt; Esc: the prompt gone, the Command panel reading No active command.",
-    ),
-    (
         3,
         "N4: Ctrl+N, a sketch: L (-45, 40) to (-25, 40), a vertical 40 from the origin to its left end; M, the line, Translate, Y Distance 10: the preview 10 mm up; OK: refused, no preview left, the line and the manipulator where the document holds them, "
         "the dialog keeping Y Distance 10; the X arrow dragged 40 px: the preview and the manipulator follow from the held place, Y Distance back to 0; Esc.",
+    ),
+    (
+        4,
+        "N5: Ctrl+N, a sketch, a line; D: the status bar reads the Dimension tool's prompt; Esc: the prompt gone, the Command panel reading No active command.",
     ),
 ]
 STEP_TEXT = dict(STEPS)

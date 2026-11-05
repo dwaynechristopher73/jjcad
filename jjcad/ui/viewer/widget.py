@@ -230,13 +230,13 @@ class ViewerWidget(QOpenGLWidget):
             new_document = self.session.document is not self._shown
             if new_document:
                 self.scene.hidden_bodies.clear()  # Isolate is a view state of one document
+                self._permanent_status("selection", selection.describe(self.session.selection))  # emptied with no "selection" event (decision 150)
             self.scene.show_document(self.session.document, fit=False)
             self._shown = self.session.document
             self.scene.set_selection(self.session.selection)
             first_body = was_empty and self.scene.body_count() > 0  # not every edit of a document with no body yet: a sketch commit there keeps the view
             if new_document or first_body:
                 self.scene.fit(self._reserve_px())  # a different document, or the first body: frame it
-            self._permanent_status("selection", selection.describe(self.session.selection))  # a new document empties it with no "selection" event (decision 150)
         elif event == "selection":
             if self._live() and not self._syncing_selection:
                 self.scene.set_selection(self.session.selection)

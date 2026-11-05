@@ -383,12 +383,15 @@ class SketchEditor:
         """Enter with nothing typed ends the tool (section 4); a tool with something pending takes it instead
         (``consume_enter`` returning True: Fillet's picked pair is made and the tool stays, U35)."""
         if self.tool is not None:
+            earlier, self.tool_words = self.tool_words, ""
             consume = getattr(self.tool, "consume_enter", None)
             if callable(consume) and consume():
+                self.tool_words = self.tool_words or earlier
                 return
             handler = getattr(self.tool, "accept", None)
             if callable(handler):
                 handler()
+            self.tool_words = "" if self.tool_words else earlier  # a refusal said as the tool ends stays to be read
             self.set_tool(None)
 
     # -- selection (entities, points, badges; reference section 8) ---------------------
@@ -506,6 +509,11 @@ class SketchEditor:
         named = [i for i in dict.fromkeys(removed) if i in before.dimensions or (i in before.constraints and (every or before.constraints[i].type in ("offset", "pattern")))]
         return describe_constraints(before, named, picked, self._length) if named else ""
 
+    def _refused(self, text: str) -> None:
+        """A refusal while a tool or a dialog runs: said, and gone when it ends (P38, U88)."""
+        self.message = self.tool_words = text
+        self.notify("message")
+
     def _modify(self, label: str, change: Callable[[Sketch], str]) -> bool:
         """Run one modify operation on the working copy and commit it (one undo step); ``change`` returns the
         message. A refusal (``SketchError``) or a failed solve leaves the sketch as it was, with the message said."""
@@ -513,13 +521,11 @@ class SketchEditor:
             message = change(self.sketch)
         except SketchError as exc:
             self.revert()
-            self.message = self.tool_words = str(exc)
-            self.notify("message")
+            self._refused(str(exc))
             return False
         report = self.commit(label)
         if report.status in ("failed", "degenerate"):
-            self.tool_words = self.message
-            self.notify("message")
+            self._refused(self.message)
             return False
         self.message = message if not report.message else f"{message}. {report.message}"
         self.notify("message")
@@ -1286,12 +1292,11 @@ class SketchEditor:
             change()
         except SketchError as exc:
             self.revert()
-            self.message = str(exc)
-            self.notify("message")
+            self._refused(str(exc))
             return False
         report = self.commit(label)
         if report.status in ("failed", "degenerate"):
-            self.notify("message")
+            self._refused(self.message)
             return False
         return True
 
@@ -1347,12 +1352,11 @@ class SketchEditor:
             self.sketch.add_dimension("text_height", [text.id], height, expr=height_text.strip(), dimension_id=self.session.document.allocate_dimension_id())
         except SketchError as exc:
             self.revert()
-            self.message = str(exc)
-            self.notify("message")
+            self._refused(str(exc))
             return None
         report = self.commit("Text")
         if report.status in ("failed", "degenerate"):
-            self.notify("message")
+            self._refused(self.message)
             return None
         return self.sketch.entities.get(text.id)
 
@@ -1381,12 +1385,11 @@ class SketchEditor:
                 dimension.value, dimension.expr = height, height_text.strip()
         except SketchError as exc:
             self.revert()
-            self.message = str(exc)
-            self.notify("message")
+            self._refused(str(exc))
             return False
         report = self.commit("Edit Text")
         if report.status in ("failed", "degenerate"):
-            self.notify("message")
+            self._refused(self.message)
             return False
         return True
 

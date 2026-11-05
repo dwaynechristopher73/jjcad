@@ -393,6 +393,9 @@ class InsertDxfDialog(QWidget):
 
     def reject(self) -> None:
         self.close_quietly()
+        editor = self._editor()
+        if editor is not None:
+            editor.notify("dialog_closed")  # no tool behind this dialog: its refusal goes with it (U88)
 
     def _closed_by_panel(self) -> None:
         if not self._done:

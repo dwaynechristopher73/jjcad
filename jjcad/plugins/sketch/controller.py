@@ -761,6 +761,8 @@ class SketchController:
                 self._update_label()
             if event == "selection":
                 self._update_selection_label()
+        elif event == "dialog_closed":
+            self._drop_tool_words()
         elif event == "tool":
             self.tool_boxes.sync(self.editor.tool)  # a new tool shows no boxes yet; an ended one takes its boxes away
             if self.editor.tool is None:

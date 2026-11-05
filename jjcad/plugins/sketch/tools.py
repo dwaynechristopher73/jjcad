@@ -324,7 +324,9 @@ class SketchTool:
 
     def commit(self, label: str) -> None:
         report = self.editor.commit(label)
-        if report.message:
+        if report.status in ("failed", "degenerate") and self.repeats:
+            self.say(report.message)  # refused, and the tool goes on: it goes with the tool
+        elif report.message:
             self.tell(report.message)
         if not self.repeats:
             self.editor.set_tool(None)

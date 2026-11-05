@@ -313,6 +313,8 @@ class TextDialog(QWidget):
         self.close_quietly()
         if self.mode == "new" and editor is not None and isinstance(editor.tool, TextTool):
             editor.escape()  # the tool goes and drops its frame
+        elif editor is not None:
+            editor.notify("dialog_closed")  # Edit Text has no tool: its refusal goes with the dialog (U88)
 
     def _closed_by_panel(self) -> None:
         if not self._done:
