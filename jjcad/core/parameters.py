@@ -9,7 +9,9 @@ says what it measures. Values are stored in millimetres (any length), degrees
 (any angle) or as plain numbers (no unit), whatever the unit; a Text parameter's
 value is its text. A bare number in an expression is read in the document's
 unit, whatever the parameter's own unit (Autodesk's ``Parameter.expression``:
-"interpreted based on whatever the default units are for the document").
+"interpreted based on whatever the default units are for the document"); one
+typed into a row of Change Parameters takes the row's own unit, the table
+writing it after the number (``typed_number``, decision 201).
 Assigning a bare number, as Phase 0 code and tests do
 (``doc.parameters["L"] = 40``), sets the value in database units, as Fusion's
 ``Parameter.value``: millimetres, degrees or a plain number by what the
@@ -151,6 +153,22 @@ def typed_text(typed: str, texts: Iterable[str]) -> str:
     except ExpressionError:
         return quote_text(typed)
     return typed
+
+
+def typed_number(typed: str, unit: str) -> str:
+    """What a numeric row keeps of what was typed in its Expression cell (decision 201): a bare number takes the row's own
+    unit, written after it, as Autodesk's ``UserParameters.add`` says creating a parameter does ("the result will be 5 of
+    that unit"; "it's the same as creating a parameter in the user-interface"); anything else as it is, and a No unit row
+    has no unit to write. An expression set through the API keeps the document's default units (``Parameter.expression``)."""
+    if unit_kind(unit) == PLAIN:
+        return typed
+    try:
+        node = parse(typed)
+    except ExpressionError:
+        return typed  # the edit refuses it in its own words
+    while node[0] == "neg":
+        node = node[1]
+    return f"{typed} {unit}" if node[0] == "num" else typed
 
 
 @dataclass

@@ -2175,7 +2175,7 @@ def step_20(run: GateRun) -> None:
         return
     row = add_parameter(run, r, "w", "25")
     cells = row_texts(run, row)
-    run.view(r, "step_20_parameter_w", "Change Parameters, Add, w, Tab, 25, Enter: a user parameter w, its Unit mm and its Value 25 mm.", settle=0.4)
+    run.view(r, "step_20_parameter_w", "Change Parameters, Add, w, Tab, 25, Enter: a user parameter w, its Unit mm, the table writing the unit after the number: Expression 25 mm, Value 25 mm (F2, decision 201).", settle=0.4)
     r.check(cells.get("unit") == "mm" and text_matches(cells.get("value", ""), "25 mm", 0.9), f"w reads Unit mm, Value 25 mm ({cells})")
     if not change_units(run, r, "Inch", "search"):
         return
@@ -2188,7 +2188,7 @@ def step_20(run: GateRun) -> None:
     run.view(
         r,
         "step_20_parameter_v_inch",
-        "A new parameter v typed 25 in the inch design: 25 inches, a new one starting in the document's unit: its row reads Unit in, Value 25 in (N7, decision 179).",
+        "A new parameter v typed 25 in the inch design: 25 inches, a new one starting in the document's unit: its row reads Unit in, Expression 25 in, Value 25 in (N7, decision 179; F2, decision 201).",
         settle=0.4,
     )
     r.check(cells.get("unit") == "in" and text_matches(cells.get("value", ""), "25 in", 0.9), f"v reads Unit in, Value 25 in ({cells})")

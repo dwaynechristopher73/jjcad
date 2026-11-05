@@ -8,8 +8,10 @@ Parameters**: an Add row (the draft becomes a parameter once it has a name
 and an expression), rename by editing the Name cell (every expression that
 uses the name follows), Unit from a drop-down of the parameter's own unit
 (a length or angle unit, Text, No unit; a new one starts in the document's
-unit, and its Value reads in that unit), Expression and Comments editable,
-Delete refused in plain English while anything uses the parameter.
+unit, and its Value reads in that unit), Expression and Comments editable
+(a bare number typed in a numeric row's Expression takes the row's own unit,
+the table writing it after the number, decision 201), Delete refused in plain
+English while anything uses the parameter.
 **Model Parameters** grouped per sketch: the
 dimensions by name (the d-number until renamed), driven ones greyed with
 the value in parentheses, Name, Expression and Comments editable; a rename
@@ -50,7 +52,7 @@ from PySide6.QtWidgets import (
 from jjcad.api import DeleteParameter, RenameParameter, Session, SetModelParameterExpression, SetParameterExpression
 from jjcad.api.ui import Region
 from jjcad.core.expressions import LENGTH, PLAIN, TEXT, UNITS, ExpressionError, format_number, parse, unit_kind
-from jjcad.core.parameters import OWN_UNITS, typed_text
+from jjcad.core.parameters import OWN_UNITS, typed_number, typed_text
 from jjcad.ui import theme
 
 log = logging.getLogger(__name__)
@@ -462,19 +464,22 @@ class ParametersPanel(Region):
     def _typed(self, text: str, unit: str) -> str:
         """What an Expression cell's text becomes in a row of ``unit``."""
         if unit != TEXT:
-            return text
+            return typed_number(text, unit)
         return typed_text(text, [name for name, record in self.session.document.parameters.items() if record.get("unit") == TEXT])
 
     def _for_unit(self, record: dict, unit: str) -> str:
-        """A row's expression as its Unit changes: quoted for Text; out of Text its text when that reads, so a number turned
-        to Text comes back, and otherwise as it is, which the change refuses."""
-        if unit == TEXT or record.get("unit") != TEXT:
+        """A row's expression as its Unit changes: quoted for Text; from one number to another as it is, so the value stays
+        (U83); out of Text its text when that reads, as if typed in the row, so a number turned to Text comes back, and
+        otherwise as it is, which the change refuses."""
+        if unit == TEXT:
             return self._typed(str(record["expr"]), unit)
+        if record.get("unit") != TEXT:
+            return str(record["expr"])
         try:
             parse(str(record["value"]))
         except ExpressionError:
             return str(record["expr"])
-        return str(record["value"])
+        return self._typed(str(record["value"]), unit)
 
     def _apply_edit(self, kind: str, name: str, column: int, text: str) -> bool:
         """One edit as a document command; False (with the message shown) when refused."""

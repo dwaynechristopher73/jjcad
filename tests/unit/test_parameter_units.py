@@ -1,9 +1,9 @@
 """Chunk 6b item N7 (backlog row P36, decision 179; reference 10.5): a user parameter's own unit, headless. A new one
 starts in the document's unit (Autodesk's ``UserParameters.add``); every unit of the list is kept through a save; a bare
-number reads in the document's unit whatever the parameter's own (Autodesk's ``Parameter.expression``); the value stays
-in millimetres or degrees; Text holds quoted text joined by ``+``, follows a rename, blocks a Delete and never enters a
-number; a dimension removed from a row's expression leaves the row its value by what the row measures, not by its unit's
-spelling."""
+number reads in the document's unit whatever the parameter's own (Autodesk's ``Parameter.expression``), and one typed in a
+row of the table takes the row's own unit (item F2, decision 201); the value stays in millimetres or degrees; Text holds
+quoted text joined by ``+``, follows a rename, blocks a Delete and never enters a number; a dimension removed from a row's
+expression leaves the row its value by what the row measures, not by its unit's spelling."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from jjcad.core import fileformat
 from jjcad.core.commands import DeleteParameter, RenameParameter, SetDocumentUnit, SetParameter, SetParameterExpression
 from jjcad.core.document import Document
 from jjcad.core.expressions import TEXT, ExpressionError, quote_text, text_value, unit_kind
-from jjcad.core.parameters import OWN_UNITS, ModelParameter, evaluate_parameters, resolved_words, typed_text
+from jjcad.core.parameters import OWN_UNITS, ModelParameter, evaluate_parameters, resolved_words, typed_number, typed_text
 from jjcad.core.units import Unit
 
 
@@ -54,6 +54,17 @@ def test_a_bare_number_reads_in_the_documents_unit_whatever_the_parameters_own()
     assert put(mm, "b", "2 in", unit="cm")["value"] == pytest.approx(50.8)
     assert put(document(Unit.INCH), "a", "1", unit="cm")["value"] == pytest.approx(25.4)
     assert put(mm, "s", "a + 5", unit="ft")["value"] == pytest.approx(30.0)
+
+
+def test_a_bare_number_typed_in_a_numeric_row_takes_its_own_unit_and_anything_else_stays_as_typed():
+    """Decision 201: the table writes the row's unit after a bare number; a No unit row has none to write."""
+    assert [typed_number(text, "cm") for text in ("25", "2.5", ".5", "-3", "1e3")] == ["25 cm", "2.5 cm", ".5 cm", "-3 cm", "1e3 cm"]
+    assert typed_number("45", "deg") == "45 deg" and typed_number("1", "rad") == "1 rad"
+    assert typed_number("25", "") == "25"
+    for text in ("25 mm", '2"', "2 * 3", "3/8", "w / 2", "PI", "sqrt(4)", "2 +", "(3", ""):
+        assert typed_number(text, "cm") == text
+    for text in ("25", "-2.5", ".5"):
+        assert evaluate_parameters({"w": {"expr": typed_number(text, "ft"), "value": 0.0, "unit": "ft", "comment": ""}}, [], Unit.INCH)[1] == {}
 
 
 def test_a_parameters_value_is_stored_by_what_it_measures_and_read_by_others_so():
