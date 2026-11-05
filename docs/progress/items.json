@@ -1580,19 +1580,47 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P37: the preview after a refused Move/Copy",
    "spec": "docs/specs/phase-2-chunk-6b.md#n4",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL3"
    ],
    "started": "2026-11-05",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "dbe035c",
+    "a1147fb",
+    "8b431ff"
+   ],
+   "gate": {
+    "tree": "e0d75f69bcb97a3a6f852d12314f688a9fcebb8f",
+    "full": {
+     "count": 2196,
+     "seconds": 642.64,
+     "head": "8b431ff",
+     "date": "2026-11-05T06:29:57"
+    },
+    "screen": {
+     "count": 512,
+     "seconds": 438.02,
+     "head": "8b431ff",
+     "date": "2026-11-05T06:37:47"
+    }
+   },
+   "reviewer": "one round, VERDICT FINDINGS 0 blocker 4 majors: Enter on a refusal keeping the tool, the tool's own refusal and the ring, the undo, the manipulator on pixels, each fixed in 8b431ff with a test seen failing; notes taken or answered in S27",
+   "explore": "p2c6b step 3 by real input: four new views read and promoted, 14 views compared; p2c6's step_18_refused goes with N5's whole-script run",
+   "passed": "2026-11-05"
   },
   {
    "id": "N5",
    "chunk": "phase-2-chunk-6b",
    "title": "P38: the status bar keeping a finished command's last prompt",
    "spec": "docs/specs/phase-2-chunk-6b.md#n5",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL3"
+   ],
+   "started": "2026-11-05",
+   "blocked_by": null
   },
   {
    "id": "N6",

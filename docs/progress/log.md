@@ -576,3 +576,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-05 05:24 gate screen: passed, 507 passed in 430.45 s, 7.7 min (run 20261105-052441117886-9592)
 - 2026-11-05 05:26 pass F2: f74dd1e, 039c530, 211544f; full 2191 passed in 636.92 s at 211544f; reviewer: one round, VERDICT FINDINGS 0 blocker 2 majors: Apply taking the row's waiting Unit, fixed in 039c530 with a real-input test; S24's boundary, U86 added and U83 amended in 039c530; note 1, a regression of F2's (a number changing kind by the Unit list), fixed in 039c530; the other notes taken or answered in S25
 - 2026-11-05 05:26 start N4: started in session PL3
+- 2026-11-05 05:38 gate quick: passed, 930 passed in 440.85 s, 7.5 min (run 20261105-053854081014-15752)
+- 2026-11-05 05:48 gate quick: passed, 939 passed in 433.75 s, 7.4 min (run 20261105-054814987327-24752)
+- 2026-11-05 06:00 gate full: passed, 2193 passed in 640.78 s, 11.2 min (run 20261105-060013855131-33112)
+- 2026-11-05 06:08 gate screen: passed, 509 passed in 434.91 s, 7.8 min (run 20261105-060801023766-21508)
+- 2026-11-05 06:18 gate quick: passed, 933 passed in 448.01 s, 7.7 min (run 20261105-061802776124-33244)
+- 2026-11-05 06:29 gate full: passed, 2196 passed in 642.64 s, 11.2 min (run 20261105-062957258849-29412)
+- 2026-11-05 06:37 gate screen: passed, 512 passed in 438.02 s, 7.8 min (run 20261105-063747590447-28776)
+- 2026-11-05 06:38 pass N4: dbe035c, a1147fb, 8b431ff; full 2196 passed in 642.64 s at 8b431ff; reviewer: one round, VERDICT FINDINGS 0 blocker 4 majors: Enter on a refusal keeping the tool, the tool's own refusal and the ring, the undo, the manipulator on pixels, each fixed in 8b431ff with a test seen failing; notes taken or answered in S27
+- 2026-11-05 06:38 start N5: started in session PL3

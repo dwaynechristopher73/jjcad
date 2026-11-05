@@ -126,6 +126,7 @@ class SketchEditor:
         self._drag_raised = False  # the drag raised a fit point's knot in the working copy (departure 31)
         self.saved_camera: Any = None  # restored on Finish when Auto look at sketch is on
         self.message: str = ""  # the last plain-English message for the status bar
+        self.tool_words: str = ""  # the running tool's last prompt or refusal: gone from the status bar when the tool ends (P38, U88)
         self.linetype: str = "normal"  # for new geometry (the palette's Linetype, 2.1)
         self.regions: list[Any] = []  # core.sketch.regions.Region, smallest first (the profiles)
         self.region_faces: list[Any] = []  # the OCCT face of each region, same order
@@ -512,11 +513,12 @@ class SketchEditor:
             message = change(self.sketch)
         except SketchError as exc:
             self.revert()
-            self.message = str(exc)
+            self.message = self.tool_words = str(exc)
             self.notify("message")
             return False
         report = self.commit(label)
         if report.status in ("failed", "degenerate"):
+            self.tool_words = self.message
             self.notify("message")
             return False
         self.message = message if not report.message else f"{message}. {report.message}"

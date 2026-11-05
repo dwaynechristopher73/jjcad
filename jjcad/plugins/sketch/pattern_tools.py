@@ -209,7 +209,7 @@ class PatternTool(SketchTool):
         message."""
         sketch = self.editor.sketch
         if self.editing is not None and self.editing not in sketch.constraints:
-            self.say("The pattern this dialog was editing is gone (undone or deleted), so the dialog closed")
+            self.tell("The pattern this dialog was editing is gone (undone or deleted), so the dialog closed")
             self.editor.escape()
             return
         self.objects = [i for i in self.objects if i in sketch.entities]

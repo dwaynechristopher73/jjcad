@@ -313,15 +313,19 @@ class SketchTool:
         self.editor.notify("preview")
 
     def say(self, text: str) -> None:
+        """The tool's own words, a prompt or a refusal: they go when the tool ends (P38, U88)."""
+        self.editor.tool_words = text
+        self.tell(text)
+
+    def tell(self, text: str) -> None:
+        """Words that outlive the tool, what it did or why it closed: they stay until the next message or command (decision 57)."""
         self.editor.message = text
         self.editor.notify("message")
 
     def commit(self, label: str) -> None:
         report = self.editor.commit(label)
-        if report.status in ("failed", "degenerate"):
-            self.say(report.message)
-        elif report.message:
-            self.say(report.message)
+        if report.message:
+            self.tell(report.message)
         if not self.repeats:
             self.editor.set_tool(None)
 

@@ -142,6 +142,12 @@ class StatusBar(QStatusBar):
             self._until_command = ""
             self.clearMessage()
 
+    def command_ended(self, words: str) -> None:
+        """A command ended: ``words``, its own last prompt or refusal, go if they are still the bar's last message (P38, U88)."""
+        if getattr(self, "_full", "") == words:
+            self._until_command = ""
+            self.showMessage("", 0)
+
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
         super().resizeEvent(event)
         full = getattr(self, "_full", "")

@@ -305,7 +305,7 @@ Besides your `.jjcad` files, the app writes a few files of its own in `%LOCALAPP
 | A rubber-band line or shape follows the cursor | a sketch tool is running: press **Esc** to end it (the drawn geometry stays) |
 | Esc does not leave the sketch | it never does: click **Finish Sketch** |
 | A grey item in the right-click ring, or a greyed button | it cannot run now; click it and the reason appears in the status bar (for example "Look At needs one flat face selected") |
-| A short message flashed in the status bar and you missed it | messages stay a few seconds, a sketch message until the next message or the next command (Enter, Esc and the marking menu's OK and Cancel ending a tool keep it); a long one is shortened and the whole text is in its tooltip when you hover the status bar |
+| A short message flashed in the status bar and you missed it | messages stay a few seconds, a sketch message until the next message or the next command (Enter, Esc and the marking menu's OK and Cancel ending a tool keep what it did; its own prompt or refusal goes with it); a long one is shortened and the whole text is in its tooltip when you hover the status bar |
 | A panel is gone | **View** menu, tick it; **Change Parameters** comes back from its toolbar button; **View > Reset layout** restores everything |
 | The window is off screen or oddly sized after a monitor change | the saved layout is checked against the screens at launch and brought back on screen (`tests/ui/test_layout.py`, lines 222-275); otherwise **View > Reset layout** |
 | "Nothing to undo" | the undo list is empty; the sample document opens with nothing to undo |

@@ -64,7 +64,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/drag.py` | 142 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
 | `jjcad/core/sketch/dxf.py` | 348 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 271 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
-| `jjcad/core/sketch/editor.py` | 1493 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
+| `jjcad/core/sketch/editor.py` | 1495 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 281 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 677 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/hittest.py` | 203 | Picking, snapping and box selection on the projected 2D geometry (no Qt). |
@@ -115,8 +115,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/__init__.py` | 634 | Built-in sketch plugin (Phase 2). Chunk 1: the ``Sketch`` feature with regeneration, profiles and stable edge names; Create Sketch with the plane pick; the contextual Sketch tab with Line (L), 2-Point Rectangle (R), Center Diameter Circle (C) and Finish Sketch; Edit Sketch; the marking menu's sketch wedges; the overlay painter. Chunk 2: the constraint tools, the palette options. Chunk 3: the dimension types (API 1.8), Sketch Dimension (D) with its right-click overrides, Toggle Driven / Driving. Registered through the public API like any add-on (rule 2). |
 | `jjcad/plugins/sketch/arc_tools.py` | 502 | Chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
 | `jjcad/plugins/sketch/constraint_tools.py` | 127 | The Constraints panel's tools as one canvas interaction (reference 9.1, 9.2, 14.10, 14.11; API 1.6 sketch tool, API 1.7 constraint spec). |
-| `jjcad/plugins/sketch/controller.py` | 778 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
-| `jjcad/plugins/sketch/dimension_box.py` | 172 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
+| `jjcad/plugins/sketch/controller.py` | 788 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
+| `jjcad/plugins/sketch/dimension_box.py` | 183 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
 | `jjcad/plugins/sketch/dimension_tool.py` | 376 | The Sketch Dimension tool (D), reference 10.1 (Phase 2 chunk 3 item 7). |
 | `jjcad/plugins/sketch/ellipse_tools.py` | 167 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
 | `jjcad/plugins/sketch/export_tools.py` | 350 | Export DXF (Phase 2 chunk 6 item X5; the SPEC's X5; Confirm row DX10). |
@@ -139,7 +139,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/staged.py` | 243 | A create tool placed by a fixed sequence of clicks, each with its own value boxes (chunk 4 item 10: Polygon, Slot, Ellipse; reference 5.5 to 5.7). |
 | `jjcad/plugins/sketch/text_tools.py` | 377 | Text (Phase 2 chunk 4 item 12; reference 5.11, U18; departures 9, 10 and 32). |
 | `jjcad/plugins/sketch/tool_boxes.py` | 146 | The create tools' value boxes on screen (Phase 2 chunk 3 item 9): one ``ValueBox`` widget per field of the running tool's ``ToolValueBoxes`` (API 1.8), drawn beside the cursor on the canvas host and kept in step with the tool's state after every move, keystroke and placement. |
-| `jjcad/plugins/sketch/tools.py` | 1147 | Chunk 1 sketch tools as canvas interaction handlers (API 1.6): Line (L), 2-Point Rectangle (R), Center Diameter Circle (C). |
+| `jjcad/plugins/sketch/tools.py` | 1151 | Chunk 1 sketch tools as canvas interaction handlers (API 1.6): Line (L), 2-Point Rectangle (R), Center Diameter Circle (C). |
 | `jjcad/plugins/solid/__init__.py` | 31 | Built-in solid-modelling plugin. Phase 0 provides Box and Fillet; Phase 4 adds the rest. Registered through the public API like any third-party add-on. |
 | `jjcad/plugins/solid/features.py` | 42 | Box and Fillet features. |
 | `jjcad/plugins/viewer/__init__.py` | 213 | Built-in viewer plugin: the canvas (OCCT view), the ViewCube, the navigation bar and the view commands. Registered through the public API like any add-on (rule 2). |
@@ -155,7 +155,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/handson_probe.py` | 686 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 191 | Saved window and dock layout: ``<app data>/layout.json``. |
-| `jjcad/ui/main_window.py` | 1249 | The main window: a host of named slots, with no content of its own. |
+| `jjcad/ui/main_window.py` | 1255 | The main window: a host of named slots, with no content of its own. |
 | `jjcad/ui/marking_menu.py` | 342 | The marking menu: Fusion 360's right-click radial menu. |
 | `jjcad/ui/region.py` | 29 | Base class for UI regions. |
 | `jjcad/ui/shortcuts.py` | 166 | Keyboard shortcuts bound from the command registry. |
@@ -167,9 +167,9 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/rubber_band.py` | 50 | The box-selection rectangle drawn over the canvas during a left drag. |
 | `jjcad/ui/viewer/scene.py` | 1176 | Qt-free wrapper over the OCCT viewer (V3d_Viewer, V3d_View, AIS_InteractiveContext). |
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
-| `jjcad/ui/viewer/widget.py` | 653 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
+| `jjcad/ui/viewer/widget.py` | 654 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 41730 lines.
+138 modules, 41764 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

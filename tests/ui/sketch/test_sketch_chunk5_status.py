@@ -5,6 +5,7 @@ F5: after Move/Copy Rotate's OK the message naming what turned and the constrain
 ``jjcad/plugins/sketch/controller.py`` showed every sketch message for a fixed 4000 ms. Decision 57: a sketch message
 stays until the next message replaces it or the next command starts (a tool or command started from the toolbar, a key,
 the S search, the strip or the canvas); no timer clears it; the cut-off rest stays in the bar's tooltip (KB B15).
+Chunk 6b item N5 (P38, Confirm row U88): that is what a tool did; its own prompt and refusal go when it ends.
 
 Keys go to the widget that holds the keyboard (``focused_key``, ``type_text``), as a user's key would; the verdicts
 are screen grabs of the status bar's message area (light pixels of text on the dark bar).
@@ -18,9 +19,9 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, move_to, settle, start_sketch_on_xy
-from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
+from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, place_dimension, type_text, value_box
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit, strip, turn_on
-from tests.ui.sketch.test_sketch_chunk5_move import RECT, choose_move_type, side_mids
+from tests.ui.sketch.test_sketch_chunk5_move import RECT, choose_move_type, held_line, side_mids
 from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.unit.sketch.conftest import rectangle
 
@@ -125,6 +126,60 @@ def test_the_message_stays_when_enter_ends_the_tool_from_the_canvas_and_from_the
     assert ed.tool is None
     assert full_status(window) == message, f"Enter in the strip ended Fillet and the status bar reads {full_status(window)!r}"
     assert text_shown(window, qtbot, empty, True), "the message went from the screen when Enter in the strip ended Fillet"
+
+
+def test_a_tools_prompt_goes_when_the_tool_ends_with_nothing_on_the_status_bar_after_it(window, canvas, session, qtbot):
+    """P38 (decision 184; decision 150's family (a); Confirm row U88): the Dimension tool's prompt stayed beside the
+    Command panel's "No active command" after the tool ended."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, *RECT)
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    empty = lit(message_area(window))
+    focused_key(qtbot, Qt.Key.Key_D)
+    assert ed.tool_id == "dimension" and full_status(window) == "Pick a line, point, circle or arc to dimension"
+    assert text_shown(window, qtbot, empty, True), "the prompt is not drawn while the tool runs"
+    focused_key(qtbot, Qt.Key.Key_Escape)
+    assert ed.tool is None
+    assert text_shown(window, qtbot, empty, False), f"the tool's prompt stayed on the status bar: {full_status(window)!r}"
+
+
+def test_a_tools_refusal_goes_when_the_tool_ends(window, canvas, session, qtbot):
+    """P38: Move/Copy's refusal through the editor, then Cancel: nothing was done, and the refusal goes with the command."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    empty = lit(message_area(window))
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == "This line cannot move that way: its constraints hold it where it is"
+    assert text_shown(window, qtbot, empty, True), "the refusal is not drawn"
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas, 3)
+    assert ed.tool is None
+    assert text_shown(window, qtbot, empty, False), f"the refusal stayed on the status bar: {full_status(window)!r}"
+
+
+def test_a_value_boxs_refusal_goes_when_the_box_takes_a_value(window, canvas, session, qtbot):
+    """Decision 150's p2c3.step_10_three_eighths: "A distance must be greater than zero" stayed after the accepted value."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    rectangle(ed.sketch, *RECT)
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    empty = lit(message_area(window))
+    place_dimension(qtbot, window, canvas, session, side_mids(*RECT)[0], (-32.5, -25.0))
+    open_box(window)
+    focused_key(qtbot, Qt.Key.Key_A, CTRL)
+    type_text(qtbot, "-5")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    assert full_status(window) == "A distance must be greater than zero", full_status(window)
+    assert text_shown(window, qtbot, empty, True), "the refusal is not drawn"
+    focused_key(qtbot, Qt.Key.Key_A, CTRL)
+    type_text(qtbot, "12")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    assert not value_box(window).is_open
+    focused_key(qtbot, Qt.Key.Key_Escape)  # the Dimension tool, still running, ends with its own words
+    assert text_shown(window, qtbot, empty, False), f"the refusal stayed on the status bar: {full_status(window)!r}"
 
 
 ENDINGS = {"esc": "Esc on the canvas", "ok": "the marking menu's OK", "cancel": "the marking menu's Cancel"}

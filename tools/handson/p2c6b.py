@@ -9,7 +9,7 @@ first pass only. A Claude Code session reads every view, writes what it sees and
 
 Step 1 is item N7 (backlog row P36, reference 10.5): a user parameter's own unit in Change Parameters. Step 2 is item F2
 (decision 201): a bare number typed in a row's Expression takes the row's own unit. Step 3 is item N4 (P37): a refused
-Move/Copy is no longer previewed.
+Move/Copy is no longer previewed. Step 4 is item N5 (P38): a tool's prompt goes when the tool ends.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -61,13 +61,22 @@ STEPS = [
         "a row a, 45, its Unit list, deg: Expression 45 deg, Value 45 deg; Add, c, the new row's Unit list, cm, then 4: Expression 4 cm, Value 4 cm.",
     ),
     (
+        4,
+        "N5: Ctrl+N, a sketch, a line; D: the status bar reads the Dimension tool's prompt; Esc: the prompt gone, the Command panel reading No active command.",
+    ),
+    (
         3,
         "N4: Ctrl+N, a sketch: L (-45, 40) to (-25, 40), a vertical 40 from the origin to its left end; M, the line, Translate, Y Distance 10: the preview 10 mm up; OK: refused, no preview left, the line and the manipulator where the document holds them, "
         "the dialog keeping Y Distance 10; the X arrow dragged 40 px: the preview and the manipulator follow from the held place, Y Distance back to 0; Esc.",
     ),
 ]
 STEP_TEXT = dict(STEPS)
-STEP_TITLES = {1: "N7: a parameter's own unit", 2: "F2: a bare number takes the row's own unit", 3: "N4: a refused Move/Copy is no longer previewed"}
+STEP_TITLES = {
+    1: "N7: a parameter's own unit",
+    2: "F2: a bare number takes the row's own unit",
+    3: "N4: a refused Move/Copy is no longer previewed",
+    4: "N5: a tool's prompt goes when the tool ends",
+}
 
 
 class Run(GateRun):
@@ -316,7 +325,34 @@ def step_3(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3}
+def step_4(run: Run) -> None:
+    r = run.begin("4", "Ctrl+N; a sketch, a line; D; Esc", STEP_TEXT[4])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+        return
+    draw_line(run, [(-45, 20), (-25, 20)])
+    run.rest()
+    run.key_tool("d", "dimension")
+    time.sleep(0.4)
+    run.view(r, "step_04_prompt", "D: the Dimension tool running: the status bar reads 'Pick a line, point, circle or arc to dimension'.", settle=0.4)
+    said = run.status_text(None, None)
+    r.check("Pick a line" in said, f"the prompt is on the status bar ('{said[:120]}')")
+    press("esc")
+    time.sleep(0.5)
+    run.view(
+        r,
+        "step_04_prompt_gone",
+        "Esc: the tool ended: the status bar's message area empty, the Command panel 'No active command' (before N5 the prompt stayed beside it).",
+        settle=0.4,
+    )
+    said = run.status_text(None, None)
+    r.check(not said.strip(), f"the prompt went with the tool ('{said[:120]}')")
+    press("esc")
+    r.note(
+        "Confirm row U88 (what the status bar shows once a command ends): no Autodesk page says; built to the least mechanism, a tool's own prompt and refusal go, what it did stays (decisions 57, 77(c), 85)."
+    )
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4}
 
 
 def main(argv: list[str] | None = None) -> int:

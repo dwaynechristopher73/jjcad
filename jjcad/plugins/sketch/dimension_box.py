@@ -47,6 +47,7 @@ class DimensionValueBox:
     def __init__(self, session: Any) -> None:
         self.session = session
         self.box: ValueBox | None = None
+        self.refusal = ""  # the last refusal this box put on the status bar
         self.editor: Any = None  # the SketchEditor the dimension belongs to
         self.dimension_id: str = ""
         self.temporary = False  # the editor was made for this edit (outside the sketch): leave it afterwards
@@ -76,6 +77,15 @@ class DimensionValueBox:
         bar = getattr(self.session.ui, "statusBar", None)
         if callable(bar):
             bar().showMessage(text, 6000)
+            self.refusal = text
+
+    def _drop_refusal(self) -> None:
+        """The box closed: what it refused is over, so its words go from the status bar (P38, U88)."""
+        words, self.refusal = self.refusal, ""
+        bar = getattr(self.session.ui, "statusBar", None)
+        ended = getattr(bar(), "command_ended", None) if callable(bar) else None
+        if words and callable(ended):
+            ended(words)
 
     # -- opening ---------------------------------------------------------------------------------------
     def open_for(self, editor: Any, dimension_id: str, text_centre: QPoint | None, temporary: bool = False) -> bool:
@@ -112,6 +122,7 @@ class DimensionValueBox:
         if self.box is not None:
             self.box.close_box()
         self._finish_editor()
+        self._drop_refusal()
         view = self.session.view
         if had_focus and view is not None:
             view.setFocus()

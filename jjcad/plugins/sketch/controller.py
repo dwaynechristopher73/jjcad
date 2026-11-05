@@ -744,6 +744,14 @@ class SketchController:
             text = self.editor.describe_selection() if self.editor is not None else ""
             setter("selection", text)
 
+    def _drop_tool_words(self) -> None:
+        """A tool ended: its own last prompt or refusal goes from the status bar; what it did stays (P38, U88; decision 57)."""
+        words, self.editor.tool_words = self.editor.tool_words, ""
+        bar = getattr(self.session.ui, "statusBar", None)
+        ended = getattr(bar(), "command_ended", None) if callable(bar) else None
+        if words and callable(ended):
+            ended(words)
+
     def _on_editor_event(self, event: str) -> None:
         if self.editor is None:
             return
@@ -755,6 +763,8 @@ class SketchController:
                 self._update_selection_label()
         elif event == "tool":
             self.tool_boxes.sync(self.editor.tool)  # a new tool shows no boxes yet; an ended one takes its boxes away
+            if self.editor.tool is None:
+                self._drop_tool_words()
             if self.editor.tool is None and self.session.view is not None and self.session.mode == "sketch":
                 self.session.view.set_interaction(SketchSelect(self.session, self.editor))
         elif event == "value_boxes":

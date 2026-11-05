@@ -30,6 +30,7 @@ import time
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel
 
 from jjcad.core.selection import kind_of_id
@@ -109,6 +110,26 @@ def test_left_to_right_box_around_the_whole_part_selects_everything_inside(box, 
     assert sorted(canvas.scene.selected_ids()) == sorted(session.selection)
     label = window.findChild(QLabel, "status:selection")
     assert label.text().endswith(" selected") and "6 faces" in label.text() and "12 edges" in label.text() and "8 vertices" in label.text()
+
+
+def test_a_new_document_leaves_no_selection_label_on_the_status_bar(box, session, window, qtbot):
+    """Decision 150's family (b): "1 face selected" stayed on the status bar of the empty document Ctrl+N made: a new
+    document empties the selection with no "selection" event."""
+    canvas = box
+    rect = bbox(canvas, box_corners()).adjusted(-6, -6, 6, 6)
+    drag(canvas, qtbot, rect.topLeft(), rect.bottomRight())
+    label = window.findChild(QLabel, "status:selection")
+
+    def drawn() -> int:
+        top_left = label.mapTo(window, QPoint(0, 0))
+        image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), label.width(), label.height()).toImage()
+        return sum(1 for x in range(image.width()) for y in range(image.height()) if image.pixelColor(x, y).lightness() > 140)
+
+    qtbot.waitUntil(lambda: drawn() > 20, timeout=1000)
+    session.dirty = False  # no unsaved-changes prompt
+    QTest.keyClick(window, Qt.Key.Key_N, CTRL)
+    assert session.selection == []
+    qtbot.waitUntil(lambda: drawn() == 0, timeout=1000)
 
 
 def test_inside_mode_needs_the_whole_element_inside(box, session, qtbot):
