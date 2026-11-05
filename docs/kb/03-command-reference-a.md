@@ -372,18 +372,18 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `point` | Point | `sketch.point` | yes | `PointTool` (`jjcad/plugins/sketch/shape_tools.py:788`) | none |
 | `text` | Text | `sketch.text` | yes | `TextTool` (`jjcad/plugins/sketch/text_tools.py:74`) | none |
 | `dimension` | Sketch Dimension | `sketch.dimension` | yes | `DimensionTool` (`jjcad/plugins/sketch/dimension_tool.py:89`) | none |
-| `constraint.horizontal_vertical` | Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.coincident` | Coincident | `sketch.constraint.coincident` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.tangent` | Tangent | `sketch.constraint.tangent` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.equal` | Equal | `sketch.constraint.equal` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.parallel` | Parallel | `sketch.constraint.parallel` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.perpendicular` | Perpendicular | `sketch.constraint.perpendicular` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.fix` | Fix/UnFix | `sketch.constraint.fix` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.midpoint` | Midpoint | `sketch.constraint.midpoint` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.concentric` | Concentric | `sketch.constraint.concentric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.collinear` | Collinear | `sketch.constraint.collinear` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.curvature` | Curvature | `sketch.constraint.curvature` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
-| `constraint.symmetric` | Symmetry | `sketch.constraint.symmetric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:123`) | none |
+| `constraint.horizontal_vertical` | Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.coincident` | Coincident | `sketch.constraint.coincident` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.tangent` | Tangent | `sketch.constraint.tangent` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.equal` | Equal | `sketch.constraint.equal` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.parallel` | Parallel | `sketch.constraint.parallel` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.perpendicular` | Perpendicular | `sketch.constraint.perpendicular` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.fix` | Fix/UnFix | `sketch.constraint.fix` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.midpoint` | Midpoint | `sketch.constraint.midpoint` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.concentric` | Concentric | `sketch.constraint.concentric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.collinear` | Collinear | `sketch.constraint.collinear` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.curvature` | Curvature | `sketch.constraint.curvature` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
+| `constraint.symmetric` | Symmetry | `sketch.constraint.symmetric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
 | `mirror` | Mirror | `sketch.mirror` | yes | `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:58`) | none |
 | `pattern.rectangular` | Rectangular Pattern | `sketch.pattern.rectangular` | yes | `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:316`) | none |
 | `pattern.circular` | Circular Pattern | `sketch.pattern.circular` | yes | `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:323`) | none |

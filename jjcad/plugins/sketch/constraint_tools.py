@@ -41,15 +41,18 @@ class ConstraintTool(SketchTool):
         preselected = [i for i in editor.selection if kind_of(editor.sketch, i) is not None]
         if spec.type == "fix" and len(preselected) > 1:
             # Fix on a selection of several items (a box round everything): all of them, one commit
-            editor.fix_items(preselected)
-            if editor.message:
-                self.say(editor.message)
+            self._report(editor.fix_items(preselected))
             editor.set_selection([])
         elif preselected and spec.refs_for(editor.sketch, preselected) is not None:
             self.picks = preselected
             self._apply()
         else:
             editor.set_selection([])
+
+    def _report(self, added: bool) -> None:
+        """What the editor said of a constraint: a refusal goes with the tool, a note on one added stays (U88, decision 57)."""
+        if self.editor.message:
+            (self.tell if added else self.say)(self.editor.message)
 
     # -- picking -----------------------------------------------------------------------------
     def _accepted_now(self) -> tuple[str, ...]:
@@ -92,9 +95,7 @@ class ConstraintTool(SketchTool):
             self.picks = []
             self.editor.set_selection([])
             return
-        self.editor.add_constraint(self.spec, refs)
-        if self.editor.message:
-            self.say(self.editor.message)
+        self._report(self.editor.add_constraint(self.spec, refs))
         if self.spec.repeats_with_first:
             self.picks = [self.picks[0]]
             self.editor.set_selection(list(self.picks))

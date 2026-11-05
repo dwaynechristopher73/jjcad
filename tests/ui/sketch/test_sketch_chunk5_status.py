@@ -22,6 +22,7 @@ from jjcad.core.sketch.solve import SolveReport
 from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, key, move_to, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, place_dimension, type_text, value_box
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit, strip, turn_on
+from tests.ui.sketch.test_sketch_chunk2_constraints import constraint_button
 from tests.ui.sketch.test_sketch_chunk4_text import start_text
 from tests.ui.sketch.test_sketch_chunk5_move import RECT, choose_move_type, held_line, side_mids
 from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
@@ -271,7 +272,27 @@ def test_a_commit_that_keeps_the_selection_keeps_its_label(window, canvas, sessi
     assert drawn() > 20, "X blanked the selection label"
     focused_key(qtbot, Qt.Key.Key_Z, CTRL)
     settle(qtbot, canvas)
-    assert ed.selection == ["L1"] and drawn() > 20, "Ctrl+Z blanked the selection label"
+    assert ed.sketch.entities["L1"].linetype == "normal" and ed.selection == ["L1"] and drawn() > 20, "Ctrl+Z blanked the selection label"
+
+
+def test_a_note_on_a_constraint_added_stays_when_the_tool_ends(window, canvas, session, qtbot):
+    """The whole-script run's p2c2 views: a Fix repeating what holds already is added, and its note is what the tool did,
+    so it stays through the tool's end (decision 57), where a refused constraint's words go."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_line((-40.0, -10.0), (-10.0, -10.0))
+    ed.sketch.add_constraint("fix", ["L1"])
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    empty = lit(message_area(window))
+    qtbot.mouseClick(constraint_button(window, "fix"), LEFT)
+    QApplication.instance().processEvents()
+    click(qtbot, canvas, at(canvas, session, -10.0, -10.0))
+    message = full_status(window)
+    assert message.endswith("already satisfied by the other constraints."), message
+    focused_key(qtbot, Qt.Key.Key_Escape)
+    assert ed.tool is None and full_status(window) == message, full_status(window)
+    assert text_shown(window, qtbot, empty, True), "the note went with the tool"
 
 
 ENDINGS = {"esc": "Esc on the canvas", "ok": "the marking menu's OK", "cancel": "the marking menu's Cancel"}
