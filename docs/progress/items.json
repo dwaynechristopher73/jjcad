@@ -1518,12 +1518,27 @@
    "chunk": "phase-2-chunk-6b",
    "title": "S150: a bare number assigned through the API to a length parameter",
    "spec": "docs/specs/phase-2-chunk-6b.md#n8",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL2"
    ],
    "started": "2026-11-04",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "2bfa6c4",
+    "efdc502"
+   ],
+   "gate": {
+    "tree": "e6654a4fca7e6cd11d8a78ff012e6e3b861e5c7b",
+    "full": {
+     "count": 2186,
+     "seconds": 624.14,
+     "head": "efdc502",
+     "date": "2026-11-04T19:44:42"
+    }
+   },
+   "reviewer": "Round 1 on 2bfa6c4: FINDINGS, 0 blocker, 2 majors, both fixed in efdc502 (S23); a major's fix takes no further round. Notes taken or answered in S23.",
+   "passed": "2026-11-04"
   },
   {
    "id": "N4",

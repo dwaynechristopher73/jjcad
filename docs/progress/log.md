@@ -558,3 +558,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 19:00 gate screen: passed, 504 passed in 420.56 s, 7.5 min (run 20261104-190035484906-4536)
 - 2026-11-04 19:00 pass N7: c35b845, ac17646, 451d9a4; full 2181 passed in 625.39 s at 451d9a4; reviewer: Round 1 on c35b845: FINDINGS, 2 blockers, 1 major, all fixed in ac17646 (S21). Round 2 on ac17646 alone: 0 blocker, 1 major, fixed in 451d9a4 (S22); a major's fix takes no further round. Notes taken or answered in S21 and S22.
 - 2026-11-04 19:00 start N8: started in session PL2
+- 2026-11-04 19:11 gate quick: passed, 1670 passed in 547.24 s, 9.3 min (run 20261104-191133522927-22808)
+- 2026-11-04 19:23 gate full: passed, 2184 passed in 624.76 s, 10.9 min (run 20261104-192328072067-30200)
+- 2026-11-04 19:32 gate quick: passed, 1136 passed in 524.82 s, 8.9 min (run 20261104-193259654915-1668)
+- 2026-11-04 19:44 gate full: passed, 2186 passed in 624.14 s, 10.9 min (run 20261104-194442885871-25760)
+- 2026-11-04 19:45 pass N8: 2bfa6c4, efdc502; full 2186 passed in 624.14 s at efdc502; reviewer: Round 1 on 2bfa6c4: FINDINGS, 0 blocker, 2 majors, both fixed in efdc502 (S23); a major's fix takes no further round. Notes taken or answered in S23.
