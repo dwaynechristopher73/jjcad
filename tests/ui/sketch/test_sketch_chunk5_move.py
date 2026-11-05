@@ -15,6 +15,7 @@ from jjcad.core.sketch.dimension_display import value_text
 from jjcad.plugins.sketch.move_tools import RING_PIXELS
 from tests.ui.sketch.conftest import LEFT, at, click, drag, full_status, grab_canvas, has_colour_near, is_sketch_blue, key, move_to, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
+from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
 from tests.unit.sketch.cases._make_chunk5_move_cases import straight_slot
 from tests.unit.sketch.conftest import rectangle
@@ -161,6 +162,75 @@ def test_rotate_a_slot_30_degrees_by_a_drag_of_the_ring_by_real_input_turns_it_a
         turned_point = (hub_mm[0] + x * math.cos(a) - y * math.sin(a), hub_mm[1] + x * math.sin(a) + y * math.cos(a))
         assert has_colour_near(image, ratio, at(canvas, session, *turned_point), is_sketch_blue, 1), f"the slot is not drawn at {turned_point}"
     assert not has_colour_near(image, ratio, at(canvas, session, 25.0, -5.0), is_sketch_blue, 1), "the slot is still drawn where it was"
+
+
+def held_line(qtbot, window, canvas, session):
+    """A level line (-45, 5) to (-25, 5) held 5 mm above the origin by a vertical dimension (X15), Move/Copy on it,
+    Translate, Y Distance 12.5 typed: a move its constraints refuse, the preview 12.5 mm up."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_line((-45.0, 5.0), (-25.0, 5.0))
+    ed.sketch.add_dimension("distance_y", ["origin", "L1.start"], 5.0)
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    key(qtbot, window, Qt.Key.Key_M)
+    click(qtbot, canvas, at(canvas, session, -32.5, 5.0))
+    dialog = dialogs(window).active_widget
+    choose_move_type(qtbot, dialog, "Translate")
+    type_field(qtbot, dialog, "dy", "12.5")
+    settle(qtbot, canvas, 3)
+    return ed, dialog
+
+
+def type_field(qtbot, dialog, name: str, text: str) -> None:
+    qtbot.mouseClick(dialog.fields[name], LEFT)
+    focused_key(qtbot, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    type_text(qtbot, text)
+    QApplication.instance().processEvents()
+
+
+def drawn_at(window, canvas, session, x: float, y: float) -> bool:
+    image, ratio = grab_canvas(window, canvas)
+    return has_colour_near(image, ratio, at(canvas, session, x, y), is_sketch_blue, 1)
+
+
+def test_a_refused_move_is_no_longer_previewed_and_the_manipulator_stands_where_the_line_is_held(window, canvas, session, qtbot):
+    """P37 (N4, decision 184; Confirm row U87): Y Distance refused left the line and its manipulator drawn at the refused
+    place while the document held the line where it was. The dialog keeps what was typed, beside the refusal, and a new
+    value previews again."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    move_to(canvas, at(canvas, session, -60.0, -15.0))
+    settle(qtbot, canvas, 3)
+    assert drawn_at(window, canvas, session, -40.0, 17.5), "the move is not previewed before OK"  # left of the hub: the X arrow lies over the rest
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == "This line cannot move that way: its constraints hold it where it is", full_status(window)
+    assert ed.tool_id == "move" and dialog.fields["dy"].text() == "12.5"
+    assert not drawn_at(window, canvas, session, -40.0, 17.5), "the refused move is still previewed"
+    assert drawn_at(window, canvas, session, -40.0, 5.0), "the line is not drawn where the document holds it"
+    grip = painter(window).grip_rects["y"].center().toPoint()
+    hub = at(canvas, session, -35.0, 5.0)
+    assert grip.x() == hub.x() and hub.y() - grip.y() in range(50, 70), (grip, hub)  # the arrow's tip above the held line
+    type_field(qtbot, dialog, "dy", "0")
+    type_field(qtbot, dialog, "dx", "12.5")
+    settle(qtbot, canvas, 3)
+    assert drawn_at(window, canvas, session, -24.0, 5.0), "a new value does not preview"  # past the line's end, short of the hub
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert ed.tool is None and ed.sketch.entities["L1"].start == (-32.5, 5.0)
+
+
+def test_an_arrow_dragged_after_a_refusal_starts_from_where_the_line_is_held(window, canvas, session, qtbot):
+    """The tip follows the pointer from the held place: the refused Y Distance does not come back under the drag."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    x_grip = painter(window).grip_rects["x"].center().toPoint()
+    press_drag(qtbot, canvas, x_grip, [x_grip + QPoint(20, 0), x_grip + QPoint(40, 0)])
+    mm = 100.0 / (at(canvas, session, 50.0, 0.0).x() - at(canvas, session, -50.0, 0.0).x())  # millimetres per pixel
+    assert abs(ed.tool.dx - 40 * mm) <= 1.5 * mm and ed.tool.dy == 0.0, (ed.tool.dx, ed.tool.dy, mm)
+    assert dialog.fields["dy"].text() == "0" and len(ed.tool.preview) == 1
+    assert painter(window).grip_rects["x"].center().toPoint().x() - x_grip.x() in range(38, 43)  # the manipulator goes with the drag
+    key(qtbot, window, Qt.Key.Key_Escape)
 
 
 def test_a_press_on_the_x_arrow_moved_2_px_leaves_the_move_and_6_px_drags_it(window, canvas, session, qtbot):

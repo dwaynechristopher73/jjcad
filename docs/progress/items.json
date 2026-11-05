@@ -1545,19 +1545,47 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A bare number in a user parameter's Expression cell takes the row's own unit",
    "spec": "docs/specs/phase-2-chunk-6b.md#f2",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL3"
    ],
    "started": "2026-11-05",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "f74dd1e",
+    "039c530",
+    "211544f"
+   ],
+   "gate": {
+    "tree": "227692802ca4862f528937652836c2148d2db5bc",
+    "full": {
+     "count": 2191,
+     "seconds": 636.92,
+     "head": "211544f",
+     "date": "2026-11-05T05:16:58"
+    },
+    "screen": {
+     "count": 507,
+     "seconds": 430.45,
+     "head": "211544f",
+     "date": "2026-11-05T05:24:41"
+    }
+   },
+   "reviewer": "one round, VERDICT FINDINGS 0 blocker 2 majors: Apply taking the row's waiting Unit, fixed in 039c530 with a real-input test; S24's boundary, U86 added and U83 amended in 039c530; note 1, a regression of F2's (a number changing kind by the Unit list), fixed in 039c530; the other notes taken or answered in S25",
+   "explore": "p2c6b steps 1 and 2 by real input, 10 views read and promoted, then 10 PASS, 0 FAIL, 0 NEW-VIEW on the re-run; p2c6 whole, 58 PASS and its two changed step 20 views read and promoted",
+   "passed": "2026-11-05"
   },
   {
    "id": "N4",
    "chunk": "phase-2-chunk-6b",
    "title": "P37: the preview after a refused Move/Copy",
    "spec": "docs/specs/phase-2-chunk-6b.md#n4",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL3"
+   ],
+   "started": "2026-11-05",
+   "blocked_by": null
   },
   {
    "id": "N5",

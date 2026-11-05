@@ -14,7 +14,8 @@ about the pivot, grabbed anywhere on it (Free Move, Rotate); the overlay draws i
 set the result is previewed. OK moves through the editor (one undo step; Translate honours the constraints, Rotate
 and a Free Move with a turn drop the links that forbid it and name them (decision 40, U65), a Fix among the
 selection goes with it, Create Copy leaves the originals) and closes the dialog and the tool, one-shot (14.2); Enter is OK; Cancel, Esc or the panel's close
-button leave nothing.
+button leave nothing. A move OK refuses is no longer previewed: the selection and the manipulator stand where the
+document holds them and the dialog keeps what was typed, until the move changes (P37, U87).
 """
 
 from __future__ import annotations
@@ -72,6 +73,7 @@ class MoveTool(SketchTool):
         self.copy = False
         self.selector = "objects"  # the selector a click answers: objects, pivot, from, to
         self.preview: list = []
+        self.refused: tuple[list[str], mv.MoveSpec] | None = None  # the objects and the move OK refused
         self.dialog: MoveDialog | None = None
         self.drag_from: tuple[float, float] = (0.0, 0.0)  # the distances when an arrow was grabbed
         self.grab_point: tuple[float, float] | None = None
@@ -149,8 +151,18 @@ class MoveTool(SketchTool):
     def refusal(self) -> str:
         return self.editor.move_refusal(self.objects, self.spec())
 
+    def held(self) -> bool:
+        """The move as it stands is the one OK refused: nothing is previewed, the canvas shows where the document holds the
+        selection (P37, U87)."""
+        return self.refused == (self.objects, self.spec())
+
+    def _refuse(self) -> bool:
+        self.refused = (list(self.objects), self.spec())
+        self._update()
+        return False
+
     def _update(self, force: bool = False) -> None:
-        self.preview = self.editor.move_preview(self.objects, self.spec()) if self.objects else []
+        self.preview = self.editor.move_preview(self.objects, self.spec()) if self.objects and not self.held() else []
         selection = list(self.objects)
         for ref in (self.pivot_ref, self.from_ref, self.to_ref):
             if ref and self.editor.is_selectable(ref) and ref not in selection:
@@ -165,6 +177,7 @@ class MoveTool(SketchTool):
         leaves the Move Object selection, and the preview, the manipulator and the dialog follow; a pivot or a point
         taken away is left to its selector, which reads its empty text, and to OK's plain refusal."""
         self.objects = [i for i in self.objects if i in self.editor.sketch.entities]
+        self.refused = None  # what held the move may be gone
         self._update()
 
     def make(self) -> bool:
@@ -173,9 +186,9 @@ class MoveTool(SketchTool):
         why = self.refusal()
         if why:
             self.say(why)
-            return False
+            return self._refuse()
         if not self.editor.move(self.objects, self.spec()):
-            return False
+            return self._refuse()
         self._close()
         self.editor.set_tool(None)
         self.editor.set_selection([])
@@ -206,7 +219,7 @@ class MoveTool(SketchTool):
         pivot = self.pivot()
         if pivot is None:
             return None
-        if self.move_type == "rotate":
+        if self.move_type == "rotate" or self.held():
             return pivot
         return (pivot[0] + self.dx, pivot[1] + self.dy)
 
@@ -221,7 +234,7 @@ class MoveTool(SketchTool):
             out += [("x", (hub[0] + reach, hub[1])), ("y", (hub[0], hub[1] + reach))]
         if self.shows_ring():
             radius = RING_PIXELS * mm
-            a = RING_GRIP_ANGLE + self.angle
+            a = RING_GRIP_ANGLE + (0.0 if self.held() else self.angle)
             out.append(("ring", (hub[0] + radius * math.cos(a), hub[1] + radius * math.sin(a))))
         return out
 
@@ -237,6 +250,10 @@ class MoveTool(SketchTool):
 
     def press(self, event) -> bool:
         super().press(event)
+        if self.grabbed is not None and self.held():  # a grip grabbed after a refusal starts from where the selection stands
+            self.dx = self.dy = self.angle = 0.0
+            self._texts_from_values()
+            self._update(force=True)
         if self.grabbed in ("x", "y") and event.plane_point is not None:
             self.drag_from = (self.dx, self.dy)
             self.grab_point = event.plane_point

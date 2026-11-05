@@ -566,3 +566,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-04 19:57 gate full: passed, 2186 passed in 625.29 s, 11.0 min (run 20261104-195756267112-28924)
 - 2026-11-05 03:52 gate quick: passed, 13 passed in 8.63 s, 0.3 min (run 20261105-035203588223-13672)
 - 2026-11-05 03:53 start F2: started in session PL3
+- 2026-11-05 03:53 gate quick: passed, 13 passed in 8.52 s, 0.2 min (run 20261105-035356416370-24188)
+- 2026-11-05 04:10 gate quick: passed, 1742 passed in 584.14 s, 10.0 min (run 20261105-041034240753-10104)
+- 2026-11-05 04:23 gate full: passed, 2189 passed in 629.25 s, 11.0 min (run 20261105-042312713372-28932)
+- 2026-11-05 04:31 gate screen: passed, 506 passed in 424.08 s, 7.6 min (run 20261105-043152006330-19668)
+- 2026-11-05 04:44 gate quick: passed, 493 passed in 434.69 s, 7.4 min (run 20261105-044427791418-31716)
+- 2026-11-05 05:05 gate quick: passed, 499 passed in 417.25 s, 7.1 min (run 20261105-050510487215-33612)
+- 2026-11-05 05:16 gate full: passed, 2191 passed in 636.92 s, 11.1 min (run 20261105-051658429519-28776)
+- 2026-11-05 05:24 gate screen: passed, 507 passed in 430.45 s, 7.7 min (run 20261105-052441117886-9592)
+- 2026-11-05 05:26 pass F2: f74dd1e, 039c530, 211544f; full 2191 passed in 636.92 s at 211544f; reviewer: one round, VERDICT FINDINGS 0 blocker 2 majors: Apply taking the row's waiting Unit, fixed in 039c530 with a real-input test; S24's boundary, U86 added and U83 amended in 039c530; note 1, a regression of F2's (a number changing kind by the Unit list), fixed in 039c530; the other notes taken or answered in S25
+- 2026-11-05 05:26 start N4: started in session PL3

@@ -1930,7 +1930,7 @@ def step_18(run: GateRun) -> None:
     run.view(
         r,
         "step_18_refused",
-        "Y Distance 10, OK: refused: 'This line cannot move that way: its constraints hold it where it is'; the line has not moved or stretched (X15); the dialog still open.",
+        "Y Distance 10, OK: refused: 'This line cannot move that way: its constraints hold it where it is'; the line has not moved or stretched (X15), the manipulator on it, no preview above it (N4); the dialog still open, Y Distance 10.",
         settle=0.4,
     )
     said = run.status_text(None, None)

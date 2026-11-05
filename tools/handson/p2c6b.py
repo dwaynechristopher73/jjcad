@@ -8,7 +8,8 @@ first pass only. A Claude Code session reads every view, writes what it sees and
 ``--finalize`` writes the final report from it.
 
 Step 1 is item N7 (backlog row P36, reference 10.5): a user parameter's own unit in Change Parameters. Step 2 is item F2
-(decision 201): a bare number typed in a row's Expression takes the row's own unit.
+(decision 201): a bare number typed in a row's Expression takes the row's own unit. Step 3 is item N4 (P37): a refused
+Move/Copy is no longer previewed.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -29,7 +30,21 @@ import pyautogui
 from handson import p2c5
 from handson.driver import App, OUT_ROOT, OutsideApp, Result, fresh_out_dir, start_input, text_matches, unguard_input
 from handson.p2c4 import press, typed
-from handson.p2c6 import GateRun, add_parameter, change_units, clear_steps, close_parameters, earlier_run, merged, open_parameters, row_texts
+from handson.p2c6 import (
+    GateRun,
+    add_parameter,
+    change_units,
+    clear_steps,
+    close_parameters,
+    dimension_at,
+    draw_line,
+    earlier_run,
+    merged,
+    new_document,
+    open_parameters,
+    row_texts,
+    sketch_on_xy,
+)
 
 OUT_DIR = OUT_ROOT / "p2c6b"
 TITLE = "Phase 2 chunk 6b (p2c6b, the Phase 2 close's items)"
@@ -45,9 +60,14 @@ STEPS = [
         "F2: in an inch design a row w in cm, 25 typed in its Expression: the table writes the unit, Expression 25 cm, Value 25 cm; 2 * 3 typed there stays as typed, its numbers in the document's unit, Value 15.24 cm; "
         "a row a, 45, its Unit list, deg: Expression 45 deg, Value 45 deg; Add, c, the new row's Unit list, cm, then 4: Expression 4 cm, Value 4 cm.",
     ),
+    (
+        3,
+        "N4: Ctrl+N, a sketch: L (-45, 40) to (-25, 40), a vertical 40 from the origin to its left end; M, the line, Translate, Y Distance 10: the preview 10 mm up; OK: refused, no preview left, the line and the manipulator where the document holds them, "
+        "the dialog keeping Y Distance 10; the X arrow dragged 40 px: the preview and the manipulator follow from the held place, Y Distance back to 0; Esc.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
-STEP_TITLES = {1: "N7: a parameter's own unit", 2: "F2: a bare number takes the row's own unit"}
+STEP_TITLES = {1: "N7: a parameter's own unit", 2: "F2: a bare number takes the row's own unit", 3: "N4: a refused Move/Copy is no longer previewed"}
 
 
 class Run(GateRun):
@@ -235,7 +255,65 @@ def step_2(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2}
+def step_3(run: Run) -> None:
+    r = run.begin("3", "Ctrl+N; a sketch: L (-45, 40) to (-25, 40), D a vertical 40; M, the line, Translate, Y 10; OK; the X arrow dragged; Esc", STEP_TEXT[3])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+        return
+    draw_line(run, [(-45, 40), (-25, 40)])
+    dimension_at(run, [(0, 0), (-45, 40)], (8, 20), "40")
+    run.rest()
+    name = "move_dialog"
+    run.key_tool("m", "move")
+    if run.wait_dialog(name) is None:
+        run.fail(r, "no_move_dialog", "the Move/Copy dialog did not open")
+        return
+    time.sleep(0.4)
+    run.click_mm(-30, 40)
+    time.sleep(0.4)
+    if not p2c5.pick_combo(
+        run,
+        r,
+        name,
+        "type",
+        1,
+        "Translate",
+        "step_03_translate",
+        "The line selected (Move Object '1 selected'); Move Type reads Translate; the two arrows on the line.",
+    ):
+        return
+    p2c5.type_field(run, r, name, "dy", "10")
+    time.sleep(0.4)
+    run.view(r, "step_03_preview", "Y Distance 10 typed: the line's preview 10 mm above it and the manipulator with the preview.", settle=0.4)
+    p2c5.click_widget(run, r, name, "ok")
+    time.sleep(1.0)
+    run.view(
+        r,
+        "step_03_refused",
+        "OK: refused: 'This line cannot move that way: its constraints hold it where it is'; no preview left above the line, the manipulator back on it where the document holds it (before N4: both 10 mm up); the dialog open, Y Distance still 10.",
+        settle=0.4,
+    )
+    said = run.status_text(None, None)
+    r.check("cannot move that way" in said, f"refused with the plain message ('{said[:180]}')")
+    grip = run.grips().get("x")
+    if not grip:
+        run.fail(r, "no_x_grip", "the probe names no X arrow grip")
+        return
+    start = (grip[0] + grip[2] // 2, grip[1] + grip[3] // 2)
+    run.drag(start, (start[0] + 40, start[1]), steps=8)
+    time.sleep(0.6)
+    run.view(
+        r,
+        "step_03_dragged",
+        "The X arrow dragged 40 px: the preview and the manipulator 40 px right of the held line, level with it; Y Distance back to 0, X Distance the drag's distance.",
+        settle=0.4,
+    )
+    press("esc")
+    r.note(
+        "Confirm row U87 (a refused move's preview): no Autodesk page says what the canvas shows; built to the least mechanism, the preview back at the held place."
+    )
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3}
 
 
 def main(argv: list[str] | None = None) -> int:
