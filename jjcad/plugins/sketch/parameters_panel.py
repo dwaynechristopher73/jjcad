@@ -52,7 +52,7 @@ from PySide6.QtWidgets import (
 from jjcad.api import DeleteParameter, RenameParameter, Session, SetModelParameterExpression, SetParameterExpression
 from jjcad.api.ui import Region
 from jjcad.core.expressions import LENGTH, PLAIN, TEXT, UNITS, ExpressionError, format_number, parse, unit_kind
-from jjcad.core.parameters import OWN_UNITS, typed_number, typed_text
+from jjcad.core.parameters import OWN_UNITS, typed_number, typed_text, unit_changed
 from jjcad.ui import theme
 
 log = logging.getLogger(__name__)
@@ -468,13 +468,13 @@ class ParametersPanel(Region):
         return typed_text(text, [name for name, record in self.session.document.parameters.items() if record.get("unit") == TEXT])
 
     def _for_unit(self, record: dict, unit: str) -> str:
-        """A row's expression as its Unit changes: quoted for Text; from one number to another as it is, so the value stays
-        (U83); out of Text its text when that reads, as if typed in the row, so a number turned to Text comes back, and
-        otherwise as it is, which the change refuses."""
+        """A row's expression as its Unit changes: quoted for Text; from one number to another by ``unit_changed`` (U83); out
+        of Text its text when that reads, as if typed in the row, so a number turned to Text comes back, and otherwise as it
+        is, which the change refuses."""
         if unit == TEXT:
             return self._typed(str(record["expr"]), unit)
         if record.get("unit") != TEXT:
-            return str(record["expr"])
+            return unit_changed(str(record["expr"]), record.get("unit", LENGTH), unit)
         try:
             parse(str(record["value"]))
         except ExpressionError:
@@ -534,14 +534,32 @@ class ParametersPanel(Region):
         self.apply_button.setEnabled(bool(self.pending))
 
     def apply_pending(self) -> None:
-        """Apply the batched edits in the order they were made; a refused one stays pending."""
-        for key, text in list(self.pending.items()):
+        """Apply the batched edits in the order they were made; a refused one stays pending. A row's waiting Unit and
+        Expression go as one edit, as the row reads while they wait: 25 beside a waiting cm is 25 cm, whichever came first."""
+        for key in list(self.pending):
+            if key not in self.pending:
+                continue  # it went with its row's other cell
             kind, name, column = key
-            if self._apply_edit(kind, name, column, text):
-                del self.pending[key]
-            else:
+            pair = [(kind, name, UNIT), (kind, name, EXPR)]
+            together = kind == "user" and column in (UNIT, EXPR) and all(cell in self.pending for cell in pair)
+            if not (self._apply_row(name, *(self.pending[cell] for cell in pair)) if together else self._apply_edit(kind, name, column, self.pending[key])):
                 break
+            for cell in pair if together else [key]:
+                del self.pending[cell]
         self.refresh()
+
+    def _apply_row(self, name: str, label: str, text: str) -> bool:
+        """A user row's Unit and Expression as one document command, the expression typed in the new Unit."""
+        try:
+            unit = UNIT_KEYS.get(label)
+            if unit is None:
+                raise ExpressionError(f"{label!r} is not in the Unit list")
+            self.session.push(SetParameterExpression(self.session.document, name, self._typed(text, unit), unit=unit))
+        except (ExpressionError, ValueError, KeyError) as exc:
+            self._status(str(exc))
+            return False
+        self.message.setText("")
+        return True
 
     # -- Add and Delete -----------------------------------------------------------------------------------
     def add_row(self) -> None:

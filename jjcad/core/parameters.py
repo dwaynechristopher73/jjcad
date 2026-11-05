@@ -155,6 +155,12 @@ def typed_text(typed: str, texts: Iterable[str]) -> str:
     return typed
 
 
+def _plain_number(node: tuple) -> bool:
+    while node[0] == "neg":
+        node = node[1]
+    return node[0] == "num"
+
+
 def typed_number(typed: str, unit: str) -> str:
     """What a numeric row keeps of what was typed in its Expression cell (decision 201): a bare number takes the row's own
     unit, written after it, as Autodesk's ``UserParameters.add`` says creating a parameter does ("the result will be 5 of
@@ -166,9 +172,23 @@ def typed_number(typed: str, unit: str) -> str:
         node = parse(typed)
     except ExpressionError:
         return typed  # the edit refuses it in its own words
-    while node[0] == "neg":
-        node = node[1]
-    return f"{typed} {unit}" if node[0] == "num" else typed
+    return f"{typed} {unit}" if _plain_number(node) else typed
+
+
+def unit_changed(expr: str, old: str, unit: str) -> str:
+    """A numeric row's expression as its Unit list moves it from ``old`` to another numeric ``unit`` (U83): as it is, so
+    the value stays; to a unit that measures something else a plain number, its unit written or not, keeps the number and
+    takes the new unit, as if typed there (``45 mm`` picked to deg reads ``45 deg``, ``3 mm`` to No unit ``3``), so a row
+    added with a number can still become an angle or a plain number; anything else as it is, which the change refuses."""
+    if unit_kind(old) == unit_kind(unit):
+        return expr
+    try:
+        node = parse(expr)
+    except ExpressionError:
+        return expr
+    if node[0] == "unit" and _plain_number(node[1]):
+        return typed_number(expr[: expr.rindex(node[2])].rstrip(), unit)
+    return typed_number(expr, unit)
 
 
 @dataclass

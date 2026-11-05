@@ -13,7 +13,7 @@ from jjcad.core import fileformat
 from jjcad.core.commands import DeleteParameter, RenameParameter, SetDocumentUnit, SetParameter, SetParameterExpression
 from jjcad.core.document import Document
 from jjcad.core.expressions import TEXT, ExpressionError, quote_text, text_value, unit_kind
-from jjcad.core.parameters import OWN_UNITS, ModelParameter, evaluate_parameters, resolved_words, typed_number, typed_text
+from jjcad.core.parameters import OWN_UNITS, ModelParameter, evaluate_parameters, resolved_words, typed_number, typed_text, unit_changed
 from jjcad.core.units import Unit
 
 
@@ -63,8 +63,19 @@ def test_a_bare_number_typed_in_a_numeric_row_takes_its_own_unit_and_anything_el
     assert typed_number("25", "") == "25"
     for text in ("25 mm", '2"', "2 * 3", "3/8", "w / 2", "PI", "sqrt(4)", "2 +", "(3", ""):
         assert typed_number(text, "cm") == text
-    for text in ("25", "-2.5", ".5"):
-        assert evaluate_parameters({"w": {"expr": typed_number(text, "ft"), "value": 0.0, "unit": "ft", "comment": ""}}, [], Unit.INCH)[1] == {}
+    for text, feet in (("25", 25.0), ("-2.5", -2.5), (".5", 0.5)):
+        values, errors = evaluate_parameters({"w": {"expr": typed_number(text, "ft"), "value": 0.0, "unit": "ft", "comment": ""}}, [], Unit.INCH)
+        assert errors == {} and values["w"] == pytest.approx(feet * 304.8)
+
+
+def test_a_number_picked_to_a_unit_of_another_kind_takes_that_unit_and_anything_else_stays():
+    """U83 as amended by F2's review: the same kind keeps the expression, so the value; a number cannot stay a length in an
+    angle row, so it takes the new unit, as if typed there; anything else stays, for the change to refuse."""
+    assert unit_changed("45 mm", "mm", "deg") == "45 deg" and unit_changed("3 mm", "mm", "") == "3"
+    assert unit_changed('-2"', "in", "rad") == "-2 rad" and unit_changed("3", "", "cm") == "3 cm" and unit_changed("25", "in", "deg") == "25 deg"
+    assert unit_changed("25 in", "in", "cm") == "25 in" and unit_changed("25", "in", "cm") == "25" and unit_changed("30 deg", "deg", "rad") == "30 deg"
+    for expr in ("2 * 3 mm", "w / 2", "3/8 in", "2 +"):
+        assert unit_changed(expr, "mm", "deg") == expr
 
 
 def test_a_parameters_value_is_stored_by_what_it_measures_and_read_by_others_so():

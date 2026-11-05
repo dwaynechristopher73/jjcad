@@ -37,13 +37,13 @@ STEPS = [
     (
         1,
         "N7: in an inch design Change Parameters, Add, w, Tab, 25, Enter: the row reads Unit in, Expression 25 in, Value 25 in; its Unit list, cm: Unit cm, Value 63.5 cm, the expression still 25 in; a row t, its Unit list, Text: "
-        "Expression '3 in', Value 3 in; Hello there typed in its Expression: 'Hello there', Value Hello there; Add, n, the new row's Unit list, No unit, then 3: Unit No unit whole in its column, Value 3; "
+        "Expression '3 in', Value 3 in; Hello there typed in its Expression: 'Hello there', Value Hello there; a row n, its Unit list, No unit: Unit No unit whole in its column, Expression 3, Value 3; "
         "Add, s, the new row's Unit list, Text, then Hi: Autodesk's order, Unit Text, Expression 'Hi', Value Hi.",
     ),
     (
         2,
         "F2: in an inch design a row w in cm, 25 typed in its Expression: the table writes the unit, Expression 25 cm, Value 25 cm; 2 * 3 typed there stays as typed, its numbers in the document's unit, Value 15.24 cm; "
-        "a row a in deg, 45 typed: 45 deg; Add, c, the new row's Unit list, cm, then 4: Expression 4 cm, Value 4 cm.",
+        "a row a, 45, its Unit list, deg: Expression 45 deg, Value 45 deg; Add, c, the new row's Unit list, cm, then 4: Expression 4 cm, Value 4 cm.",
     ),
 ]
 STEP_TEXT = dict(STEPS)
@@ -137,14 +137,21 @@ def step_1(run: Run) -> None:
     )
     r.check(cells.get("unit") == "in" and text_matches(cells.get("value", ""), "25 in", 0.9), f"w reads Unit in, Value 25 in ({cells})")
     cells = row_texts(run, choose_unit(run, r, "w", "c"))
-    run.view(r, "step_01_unit_cm", "w's Unit list, cm: the row reads Unit cm, Expression 25 in, Value 63.5 cm: the same length in the row's own unit.", settle=0.4)
+    run.view(
+        r, "step_01_unit_cm", "w's Unit list, cm: the row reads Unit cm, Expression 25 in, Value 63.5 cm: the same length in the row's own unit.", settle=0.4
+    )
     r.check(
         cells.get("unit") == "cm" and cells.get("expression") == "25 in" and text_matches(cells.get("value", ""), "63.5 cm", 0.9),
         f"w reads Unit cm, Value 63.5 cm ({cells})",
     )
     add_parameter(run, r, "t", "3")
     cells = row_texts(run, choose_unit(run, r, "t", "t"))
-    run.view(r, "step_01_text_row", "A row t, 3, then its Unit list, Text: Unit Text, Expression '3 in' in single quotes, Value 3 in: the expression the table wrote, as text.", settle=0.4)
+    run.view(
+        r,
+        "step_01_text_row",
+        "A row t, 3, then its Unit list, Text: Unit Text, Expression '3 in' in single quotes, Value 3 in: the expression the table wrote, as text.",
+        settle=0.4,
+    )
     r.check(cells.get("unit") == "Text" and cells.get("expression") == "'3 in'" and cells.get("value") == "3 in", f"t reads Text, '3 in', 3 in ({cells})")
     cells = row_texts(run, retype_expression(run, r, "t", "Hello there"))
     run.view(
@@ -154,11 +161,12 @@ def step_1(run: Run) -> None:
         settle=0.4,
     )
     r.check(cells.get("expression") == "'Hello there'" and cells.get("value") == "Hello there", f"t holds the typed text ({cells})")
-    cells = row_texts(run, new_row_in(run, r, "n", "n", "3"))
+    add_parameter(run, r, "n", "3")
+    cells = row_texts(run, choose_unit(run, r, "n", "n"))
     run.view(
         r,
         "step_01_no_unit",
-        "Add, n, the new row's Unit list, No unit, then 3: 'No unit' drawn whole in the Unit column, Expression 3, Value 3 with no unit after it, read as a plain number.",
+        "A row n, 3, then its Unit list, No unit: 'No unit' drawn whole in the Unit column, Expression 3, Value 3 with no unit after it, read as a plain number: the number keeps its figure when the unit goes.",
         settle=0.4,
     )
     r.check(cells.get("unit") == "No unit" and cells.get("value") == "3", f"n reads No unit, 3 ({cells})")
@@ -171,7 +179,9 @@ def step_1(run: Run) -> None:
     )
     r.check(cells.get("unit") == "Text" and cells.get("expression") == "'Hi'" and cells.get("value") == "Hi", f"s reads Text, 'Hi', Hi ({cells})")
     close_parameters(run)
-    r.note("Confirm rows U82 (text typed with no quotes) and U83 (a row's Unit changed with its expression kept): no Autodesk source says what the dialog does; built to the least mechanism.")
+    r.note(
+        "Confirm rows U82 (text typed with no quotes) and U83 (a row's Unit changed with its expression kept): no Autodesk source says what the dialog does; built to the least mechanism."
+    )
 
 
 def step_2(run: Run) -> None:
@@ -199,15 +209,30 @@ def step_2(run: Run) -> None:
         settle=0.4,
     )
     r.check(cells.get("expression") == "2 * 3" and text_matches(cells.get("value", ""), "15.24 cm", 0.9), f"w reads Expression 2 * 3, Value 15.24 cm ({cells})")
-    new_row_in(run, r, "a", "d", "30")
-    cells = row_texts(run, retype_expression(run, r, "a", "45"))
-    run.view(r, "step_02_angle", "Add, a, the new row's Unit list, deg, then 30, then 45 typed in its Expression: an existing angle row: Unit deg, Expression 45 deg, Value 45 deg.", settle=0.4)
+    add_parameter(run, r, "a", "45")
+    cells = row_texts(run, choose_unit(run, r, "a", "d"))
+    run.view(
+        r,
+        "step_02_angle",
+        "A row a, 45, then its Unit list, deg: the number keeps its figure and takes the unit of the other kind: Unit deg, Expression 45 deg, Value 45 deg.",
+        settle=0.4,
+    )
     r.check(cells.get("expression") == "45 deg" and text_matches(cells.get("value", ""), "45 deg", 0.9), f"a reads Expression 45 deg, Value 45 deg ({cells})")
     cells = row_texts(run, new_row_in(run, r, "c", "c", "4"))
-    run.view(r, "step_02_new_row", "Add, c, the new row's Unit list, cm, then 4: Autodesk's order: Unit cm, Expression 4 cm, Value 4 cm, in an inch design.", settle=0.4)
-    r.check(cells.get("unit") == "cm" and cells.get("expression") == "4 cm" and text_matches(cells.get("value", ""), "4 cm", 0.9), f"c reads cm, 4 cm, 4 cm ({cells})")
+    run.view(
+        r,
+        "step_02_new_row",
+        "Add, c, the new row's Unit list, cm, then 4: Autodesk's order: Unit cm, Expression 4 cm, Value 4 cm, in an inch design.",
+        settle=0.4,
+    )
+    r.check(
+        cells.get("unit") == "cm" and cells.get("expression") == "4 cm" and text_matches(cells.get("value", ""), "4 cm", 0.9),
+        f"c reads cm, 4 cm, 4 cm ({cells})",
+    )
     close_parameters(run)
-    r.note("Confirm row U84 (an existing row edited to a bare number): no Autodesk page shows the cell; built to decision 201's rule. The new row follows Autodesk's UserParameters.add.")
+    r.note(
+        "Confirm rows U83 (a number picked to a unit of another kind), U84 (an existing row edited to a bare number) and U86 (2 * 3 in a row not in the document's unit): no Autodesk page shows the cell. The new row follows Autodesk's UserParameters.add."
+    )
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2}

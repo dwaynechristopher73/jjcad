@@ -7,7 +7,7 @@ Expression takes the row's own unit, the table writing it after the number."""
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QComboBox
 
 from jjcad.api import SetParameterExpression
@@ -135,6 +135,38 @@ def test_a_bare_number_typed_in_a_rows_expression_takes_the_rows_own_unit(window
     draws(window, "c", VALUE, "4 cm", qtbot)
 
 
+def test_a_number_waiting_for_apply_takes_the_unit_the_row_shows_whichever_cell_was_typed_first(window, canvas, session, qtbot):
+    """F2's review, major 1: with Automatic Compute off the row reads Unit cm, Expression 25 before Apply, decision 201's
+    own example, so Apply gives 25 cm; a number waiting beside a waiting No unit goes with it, where the Unit alone would
+    be refused."""
+    open_table(qtbot, window, canvas, session)
+    set_unit(session, Unit.INCH)
+    settle(qtbot, canvas)
+    add_row(qtbot, window, "w", "10")
+    add_row(qtbot, window, "k", "2 * 3 mm")
+    p = panel(window)
+    qtbot.mouseClick(p.auto, LEFT, NONE, QPoint(8, p.auto.height() // 2))
+    replace_cell(qtbot, window, "user", "w", EXPR, "25")
+    choose_unit(qtbot, window, "w", "cm")
+    qtbot.mouseClick(p.apply_button, LEFT)
+    settle(qtbot, canvas)
+    draws(window, "w", EXPR, "25 cm", qtbot)
+    draws(window, "w", VALUE, "25 cm", qtbot)
+    choose_unit(qtbot, window, "w", "in")
+    replace_cell(qtbot, window, "user", "w", EXPR, "4")
+    qtbot.mouseClick(p.apply_button, LEFT)
+    settle(qtbot, canvas)
+    draws(window, "w", EXPR, "4 in", qtbot)
+    choose_unit(qtbot, window, "k", "No unit")
+    replace_cell(qtbot, window, "user", "k", EXPR, "3")
+    qtbot.mouseClick(p.apply_button, LEFT)
+    settle(qtbot, canvas)
+    draws(window, "k", UNIT, "No unit", qtbot)
+    draws(window, "k", EXPR, "3", qtbot)
+    draws(window, "k", VALUE, "3", qtbot)
+    assert not p.pending
+
+
 def test_a_rows_bare_expression_from_the_api_stays_as_it_is_when_its_unit_changes(window, canvas, session, qtbot):
     """Decision 201: an expression set through the API keeps the document's default units; U83: the Unit list keeps a row's
     expression, so its value stays."""
@@ -182,7 +214,7 @@ def test_a_text_row_keeps_what_was_typed_as_quoted_text_and_a_number_cannot_take
     replace_cell(qtbot, window, "user", "t", EXPR, "4")
     assert cell_text(window, "user", "t", EXPR) == "'4'"
     choose_unit(qtbot, window, "t", "cm")  # text that is a bare number takes the row's unit, as if typed there
-    assert cell_text(window, "user", "t", EXPR) == "4 cm"
+    draws(window, "t", EXPR, "4 cm", qtbot)
     draws(window, "t", VALUE, "4 cm", qtbot)
     choose_unit(qtbot, window, "t", "Text")
     replace_cell(qtbot, window, "user", "t", EXPR, "Hello there")
@@ -210,13 +242,26 @@ def test_text_picked_on_the_new_row_before_its_expression_in_autodesks_order(win
     draws(window, "title", VALUE, "Hello there", qtbot)
 
 
-def test_no_unit_fits_its_column_and_a_length_cannot_take_it(window, canvas, session, qtbot):
+def test_no_unit_fits_its_column_and_a_row_added_with_a_number_changes_kind_by_its_unit_list(window, canvas, session, qtbot):
+    """F2's review, note 1: Add, a, Tab, 45, Enter, then deg was refused once the table wrote 45 mm, and retyping 45 could
+    not get out. A number keeps the number and takes a unit of another kind; anything else is refused, as U83 says."""
     open_table(qtbot, window, canvas, session)
-    new_row_in(qtbot, window, "n", "No unit", "3")
+    add_row(qtbot, window, "n", "3")
+    draws(window, "n", EXPR, "3 mm", qtbot)
+    choose_unit(qtbot, window, "n", "No unit")
     draws(window, "n", UNIT, "No unit", qtbot)
-    draws(window, "n", EXPR, "3", qtbot)  # no unit to write
+    draws(window, "n", EXPR, "3", qtbot)
     draws(window, "n", VALUE, "3", qtbot)
-    add_row(qtbot, window, "k", "3")
-    choose_unit(qtbot, window, "k", "No unit")  # U83: the expression gives a length now, so the change is refused
+    choose_unit(qtbot, window, "n", "cm")
+    draws(window, "n", EXPR, "3 cm", qtbot)
+    draws(window, "n", VALUE, "3 cm", qtbot)
+    add_row(qtbot, window, "a", "45")
+    choose_unit(qtbot, window, "a", "deg")
+    draws(window, "a", EXPR, "45 deg", qtbot)
+    draws(window, "a", VALUE, "45 deg", qtbot)
+    new_row_in(qtbot, window, "c", "No unit", "7")
+    draws(window, "c", EXPR, "7", qtbot)  # no unit to write
+    add_row(qtbot, window, "k", "2 * 3 mm")
+    choose_unit(qtbot, window, "k", "No unit")
     assert panel(window).message.text() == "k has no unit, but its expression gives a length"
     draws(window, "k", UNIT, "mm", qtbot)
