@@ -365,10 +365,10 @@ def step_5(run: Run) -> None:
     if open_parameters(run, r) is None:
         return
     row = run.show_row("user:L")
-    if not row or not row.get("comments"):
+    if not row:
         run.fail(r, "no_row_L", "L's row is not on screen")
         return
-    run.click_rect(row["comments"])
+    run.click_rect(row["value"])  # the Comments column is cut off at this width
     time.sleep(0.4)
     run.click_control(run.control("parameters_delete"))
     time.sleep(0.8)
