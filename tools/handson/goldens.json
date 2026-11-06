@@ -2873,7 +2873,7 @@
   "sha256": "80404a0f6cbeef655394a5ee8a3f46d507749da67c32d74ffbeecc0143695529"
  },
  "p2c4.step_07_value_box": {
-  "approved": "2026-11-05",
+  "approved": "2026-11-06",
   "profile": {
    "device_pixel_ratio": 1.0,
    "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
@@ -2887,7 +2887,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "d3c02b269d0530053fc85e555b61c920ac445a1558aaffcf5c3173513d3d32ee"
+  "sha256": "4ee30cbfa7ac6329843df9ede4db05ac8d269b1b1ad96975ff64438f81f415b2"
  },
  "p2c4.step_08_badge_deleted": {
   "approved": "2026-11-05",

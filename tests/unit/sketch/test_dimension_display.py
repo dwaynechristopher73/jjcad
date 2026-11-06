@@ -20,6 +20,7 @@ from jjcad.core.sketch.dimension_display import (
     anchor_for,
     is_expression,
     label_text,
+    builtin_spec,
     layout_dimension,
     measured_points,
     offset_for_text,
@@ -195,3 +196,35 @@ def test_the_built_in_types_are_registered_through_api_1_8_and_an_add_on_type_is
     sketch_registry.unregister_owner("addon")
     assert not sketch_registry.has_sketch_dimension("chamfer")
     assert Plugin is not None
+
+
+def whole_pixels(x: float, y: float) -> tuple[int, int]:
+    """Under a pixel a millimetre and in whole pixels, as ``V3d_View.Convert`` gives them."""
+    return (round(500 + x * 0.3), round(400 - y * 0.3))
+
+
+def test_a_linear_dimension_is_drawn_and_true_below_a_pixel_a_millimetre():
+    """Found reading p2c6b's step 12: one millimetre projected to one pixel, so the dimension had no direction and was not
+    drawn at all, on a 430 mm line at 0.45 px a millimetre (hittest.pixels_per_mm's fault, X21)."""
+    s = shapes()
+    for ref, end in (("L1", (40, 0)), ("L2", (30, 40))):
+        d = Dimension("d1", "distance", [f"{ref}.start", f"{ref}.end"], math.hypot(*end), text_offset=(-120.0, 200.0))
+        layout = layout_dimension(s, d, whole_pixels)
+        assert layout is not None
+        drawn = [p for p in layout.lines if p[0] != p[1]]
+        (ax, ay), (bx, by) = drawn[-1]  # the dimension line
+        assert math.degrees(math.atan2(-(by - ay), bx - ax)) % 180 == pytest.approx(math.degrees(math.atan2(end[1], end[0])), abs=1.0)
+
+
+def test_an_angle_and_a_sweep_keep_their_rays_below_a_pixel_a_millimetre():
+    s = shapes()
+    layout = layout_dimension(s, Dimension("d1", "angle", ["L1", "L2"], 53.13, text_offset=(300.0, 150.0)), whole_pixels)
+    assert layout is not None and layout.arc is not None
+    assert abs(math.degrees(layout.arc[3] - layout.arc[2])) == pytest.approx(53.13, abs=1.0)
+    arc = s.add_arc((0, 0), 300, 0.0, math.radians(100))
+    dimension = s.add_dimension("sweep", [arc.id], 100.0)
+    dimension.text_offset = (150.0, 150.0)
+    layout = layout_dimension(s, dimension, whole_pixels, builtin_spec("sweep"))
+    assert layout is not None and layout.arc is not None
+    assert abs(math.degrees(layout.arc[3] - layout.arc[2])) == pytest.approx(100.0, abs=1.0)
+

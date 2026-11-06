@@ -120,6 +120,20 @@ def _unit(dx: float, dy: float) -> Point | None:
     return (dx / length, dy / length) if length > 1e-9 else None
 
 
+def _screen_unit(project: Project, at_mm: Point, direction: Point) -> Point | None:
+    """``direction``, a unit vector at ``at_mm`` in millimetres, as a unit vector on the screen, read over a span at least 100
+    px long: the projection is in whole pixels, so one millimetre read nothing below a pixel per millimetre and the dimension
+    was not drawn, and read a few degrees off above it (``hittest.pixels_per_mm`` is the same fault's fix for the scale)."""
+    base = project(*at_mm)
+    span = 1.0
+    while True:
+        p = project(at_mm[0] + direction[0] * span, at_mm[1] + direction[1] * span)
+        dx, dy = p[0] - base[0], p[1] - base[1]
+        if math.hypot(dx, dy) >= 100.0 or span >= 1e6:
+            return _unit(dx, dy)
+        span *= 10.0
+
+
 def _foot(sketch: Sketch, point: Point, line_id: str) -> Point:
     """The perpendicular foot of ``point`` on a line (sketch coordinates)."""
     (x0, y0) = sketch.point(f"{line_id}.start")
@@ -278,9 +292,7 @@ def layout_linear(sketch: Sketch, dimension: Dimension, project: Project) -> Dim
         return None
     a, b = project(*a_mm), project(*b_mm)
     t = project(*text_position(sketch, dimension, anchor_linear))
-    base = project(a_mm[0], a_mm[1])
-    along = project(a_mm[0] + u_mm[0], a_mm[1] + u_mm[1])
-    u = _unit(along[0] - base[0], along[1] - base[1])
+    u = _screen_unit(project, a_mm, u_mm)
     if u is None:
         return None
     n = (-u[1], u[0])
@@ -323,9 +335,7 @@ def layout_angle(sketch: Sketch, dimension: Dimension, project: Project) -> Dime
     radius = math.hypot(t[0] - v[0], t[1] - v[1])
     if radius < 1e-6:
         return None
-    p1 = project(vertex_mm[0] + r1[0], vertex_mm[1] + r1[1])
-    p2 = project(vertex_mm[0] + r2[0], vertex_mm[1] + r2[1])
-    u1, u2 = _unit(p1[0] - v[0], p1[1] - v[1]), _unit(p2[0] - v[0], p2[1] - v[1])
+    u1, u2 = _screen_unit(project, vertex_mm, r1), _screen_unit(project, vertex_mm, r2)
     if u1 is None or u2 is None:
         return None
     a1, a2 = math.atan2(u1[1], u1[0]), math.atan2(u2[1], u2[0])
@@ -358,8 +368,7 @@ def layout_sweep(sketch: Sketch, dimension: Dimension, project: Project) -> Dime
     lo, hi = arc.span
     rays = []
     for a in (lo, (lo + hi) / 2.0, hi):
-        p = project(centre_mm[0] + math.cos(a), centre_mm[1] + math.sin(a))
-        u = _unit(p[0] - c[0], p[1] - c[1])
+        u = _screen_unit(project, centre_mm, (math.cos(a), math.sin(a)))
         if u is None:
             return None
         rays.append(u)

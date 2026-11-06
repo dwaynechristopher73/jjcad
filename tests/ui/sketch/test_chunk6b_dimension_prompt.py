@@ -5,12 +5,13 @@ screen against the picture of the same prompt drawn when the tool started.
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 
 from jjcad.plugins.sketch import controller as sketch_controller
+from jjcad.plugins.sketch.controller import controller
 from jjcad.plugins.sketch.dimension_tool import PROMPT_FIRST, PROMPT_SECOND
 from jjcad.plugins.sketch.feature import SketchFeature
-from tests.ui.sketch.conftest import at, click, draw_lines, editor, full_status, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import at, click, draw_lines, editor, full_status, grab_canvas, key, move_to, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, type_text, value_box
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit
 from tests.ui.sketch.test_sketch_chunk5_status import EMPTY, message_area, text_shown
@@ -129,3 +130,40 @@ def test_a_commit_refused_by_the_safety_net_keeps_its_words_and_opens_no_box(win
     qtbot.waitUntil(lambda: message_area(window) != first, timeout=1000)
     assert text_shown(window, qtbot, empty, True)
     assert editor(session).tool_id == "dimension"
+
+
+def test_a_dimension_is_drawn_below_a_pixel_a_millimetre(window, canvas, session, qtbot):
+    """Found reading p2c6b's step 12: the box took the value and closed, and nothing was drawn. By real input at 0.45 px a
+    millimetre, the dimension's text judged on the canvas's pixels."""
+    session.new_document()
+    settle(qtbot, canvas)
+    start_sketch_on_xy(qtbot, canvas, session, zoom=0.05)
+    settle(qtbot, canvas, 3)
+    width, height = canvas.width(), canvas.height()
+    a, b = QPoint(width // 4, height // 3), QPoint(width // 2, height // 3)
+    key(qtbot, window, Qt.Key.Key_L)
+    click(qtbot, canvas, a)
+    click(qtbot, canvas, b)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas, 3)
+    key(qtbot, window, Qt.Key.Key_D)
+    middle = QPoint((a.x() + b.x()) // 2, a.y())
+    click(qtbot, canvas, middle)
+    target = QPoint(middle.x(), middle.y() + 70)
+    move_to(canvas, target)
+    settle(qtbot, canvas)
+    click(qtbot, canvas, target)
+    open_box(window)
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    painter = controller(session)._painter()
+    assert list(painter.dimension_boxes) == ["d1"], "the dimension was not drawn"
+    rect = painter.dimension_boxes["d1"]
+    image, ratio = grab_canvas(window, canvas)
+    light = sum(
+        1
+        for x in range(int(rect.left()), int(rect.right()))
+        for y in range(int(rect.top()), int(rect.bottom()))
+        if image.pixelColor(round(x * ratio), round(y * ratio)).lightness() > 120
+    )
+    assert light > 20, f"the dimension's text is not on the canvas ({light} light pixels over {rect})"

@@ -758,19 +758,28 @@ def step_11(run: Run) -> None:
 
 def step_12(run: Run) -> None:
     r = run.begin("12", "Ctrl+N; a sketch, a line; D, the line, a place; Enter; Esc", STEP_TEXT[12])
-    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+    if not new_document(run, r) or not create_sketch_on_xy(run, r):
         return
-    draw_line(run, [(-45, 20), (-25, 20)])
+    # in canvas pixels: by here a whole run's framing has fallen to 0.03 px a millimetre (S43; decision 209 leaves it for N22)
+    cx, cy, cw, ch = run.canvas()
+    y = cy + ch // 3
+    left, right = cx + cw // 5, cx + cw // 2 - 40
+    press("l")
+    run.wait_tool("line")
+    run.click_at((left, y))
+    run.click_at((right, y))
+    press("esc")
+    time.sleep(0.4)
     run.rest()
     first = "Pick a line, point, circle or arc to dimension"
     second = "Pick a second point, line, circle or arc, or click where the dimension text goes"
     press("d")
     run.wait_tool("dimension")
-    run.click_mm(-35, 20)
+    run.click_at(((left + right) // 2, y))
     time.sleep(0.4)
     said = run.status_text(None, None)
     r.check(second in said, f"the line picked: the second prompt ('{said[:120]}')")
-    pyautogui.moveTo(*run.clear_place(run.mm(-35, 10)), duration=0.3)
+    pyautogui.moveTo((left + right) // 2, y + 70, duration=0.3)
     time.sleep(0.2)
     pyautogui.click()
     if run.wait_box("dimension:", timeout=3.0) is None:
