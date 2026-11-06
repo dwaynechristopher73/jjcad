@@ -777,7 +777,12 @@ class Scene:
         return saved
 
     def restore_camera(self, saved: Graphic3d_Camera) -> None:
-        self.view.Camera().Copy(saved)
+        """The saved view on the canvas as it is now: the aspect stays today's, or the part is drawn out of proportion until
+        the next resize (decision 145)."""
+        camera = self.view.Camera()
+        aspect = camera.Aspect()
+        camera.Copy(saved)
+        camera.SetAspect(aspect)
         self.view.Invalidate()
         self.redraw()
 

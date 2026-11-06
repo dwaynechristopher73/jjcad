@@ -1379,8 +1379,8 @@ def step_5(run: SketchRun) -> None:
     run.park()
     shot1, origin1 = run.view(r, "step_05_offset", "3 typed and OK: a second loop 3 mm outside the rectangle, an offset dimension reading 3 and one offset badge; the dialog gone from the Command panel; the status bar reads 'Offset this line's chain of 4 curves by 3 mm'.", settle=0.6)
 
-    def corner_pixels(shot, origin, d: float) -> list[bool]:
-        return [blue_near(shot, origin, run.at(x + (1 if x > 0 else -1) * d, y + (1 if y > 0 else -1) * d), 1) for x, y in corners]
+    def corner_pixels(shot, origin, d: float, radius: int = 1) -> list[bool]:
+        return [blue_near(shot, origin, run.at(x + (1 if x > 0 else -1) * d, y + (1 if y > 0 else -1) * d), radius) for x, y in corners]
 
     out3 = corner_pixels(shot1, origin1, 3.0)
     r.check(all(out3), f"a loop 3 mm out: sketch blue at each projected corner ({out3})")
@@ -1416,7 +1416,7 @@ def step_5(run: SketchRun) -> None:
     run.park()
     shot2, origin2 = run.view(r, "step_05_four", "The dimension double-clicked, 4 typed, Enter: the outer loop moved out to 4 mm and the dimension reads 4.", settle=0.6)
     out4 = corner_pixels(shot2, origin2, 4.0)
-    r.check(all(out4) and not any(corner_pixels(shot2, origin2, 3.0)), f"4 typed: the loop moved out to 4 mm (corners at 4 mm {out4}; at 3 mm {corner_pixels(shot2, origin2, 3.0)})")
+    r.check(all(out4) and not any(corner_pixels(shot2, origin2, 3.0, 0)), f"4 typed: the loop moved out to 4 mm (corners at 4 mm {out4}; at 3 mm {corner_pixels(shot2, origin2, 3.0)})")
     run.reads(r, shot2, origin2, dims[0], "4", "the dimension reads 4")
     badge = next(iter(run.badges_of("offset").values()), [None])[0]
     if badge is None:

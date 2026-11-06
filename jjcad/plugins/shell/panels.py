@@ -60,9 +60,11 @@ class PanelRow(QWidget):
         parent: QWidget | None = None,
         with_labels: bool = True,
         empty_text: str | None = "No tools in this tab yet",
+        room_for_bar: bool = True,
     ) -> None:
         super().__init__(parent)
         self.tab_id = tab_id
+        self.room_for_bar = room_for_bar
         self.panels: list[PanelWidget] = []
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -101,10 +103,14 @@ class PanelRow(QWidget):
 
     def sizeHint(self):  # noqa: N802 - Qt override
         """As tall as the panels (the scroll area would otherwise ask for a
-        default viewport height); as wide as they are when there is room."""
+        default viewport height); as wide as they are when there is room. A
+        ``room_for_bar`` row is taller by the scroll bar if it shows at the moment
+        of asking; the toolbar's rows are not: their row kept a height read while
+        the window was still narrow, and the canvas changed with the first sketch
+        (decision 136)."""
         hint = self.inner.sizeHint()
         bar = self.scroll.horizontalScrollBar()
-        extra = bar.sizeHint().height() if bar.isVisible() else 0
+        extra = bar.sizeHint().height() if self.room_for_bar and bar.isVisible() else 0
         return hint.grownBy(self.layout().contentsMargins()) + type(hint)(0, extra)
 
     def minimumSizeHint(self):  # noqa: N802 - Qt override

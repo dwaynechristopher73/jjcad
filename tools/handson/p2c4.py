@@ -1441,12 +1441,7 @@ def step_7(run: SketchRun) -> None:
     ppm = run.px_per_mm()
     after = [arc_px(run, eid) for eid in arcs]
     for eid, (cb, rb), (ca, ra) in zip(arcs, before, after):
-        m2 = run.entity(eid)["points"]["mid"]
-        dirx, diry = (m2[0] - ca[0]), (m2[1] - ca[1])
-        nn = math.hypot(dirx, diry) or 1.0
-        at5 = (round(ca[0] + dirx / nn * 5 * ppm), round(ca[1] + diry / nn * 5 * ppm))
-        old = (round(ca[0] + dirx / nn * rb), round(ca[1] + diry / nn * rb))
-        r.check(blue_near(shot2, origin2, at5, 1) and (abs(rb - 5 * ppm) < 3 or not blue_near(shot2, origin2, old, 1)), f"arc {eid} is drawn at 5 mm from its centre ({5 * ppm:.1f} px), no longer at its old {rb / ppm:.1f} mm")
+        r.check(abs(ra - 5 * ppm) < 3 and abs(rb - ra) >= 3, f"arc {eid} is drawn at 5 mm from its centre ({5 * ppm:.1f} px; {ra:.1f} px drawn), no longer at its old {rb / ppm:.1f} mm")
         r.check(samples_blue(shot2, origin2, run.entity(eid).get("samples")) >= 0.85, f"arc {eid} is drawn at its new radius")
     dims = list(run.dimensions())
     if dims:

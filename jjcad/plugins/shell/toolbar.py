@@ -57,7 +57,7 @@ class Toolbar(Region):
         self.finish_button: CommandButton | None = None
         for spec in self.session.registry.toolbar_tabs(self.session.workspace, self.context):
             self.tabs.addTab(spec.label)
-            page = PanelRow(self.session, spec.id, self)
+            page = PanelRow(self.session, spec.id, self, room_for_bar=False)
             self._mark_running_tool(page)
             if spec.finish_command and self.session.registry.has_command(spec.finish_command):
                 button = CommandButton(self.session, self.session.registry.command(spec.finish_command), page, text_under_icon=True)

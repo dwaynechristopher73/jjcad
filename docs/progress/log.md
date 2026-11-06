@@ -609,3 +609,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-05 18:45 gate screen: passed, 523 passed in 445.43 s, 8.0 min (run 20261105-184531607123-31316)
 - 2026-11-05 18:46 pass F3: aa7481c, aedf0fc, 3017d1d; full 2237 passed in 649.32 s at 3017d1d; reviewer: One round on aa7481c, VERDICT FINDINGS 0 blocker 3 majors, each fixed in aedf0fc with failing tests: a design failing either way stuck Ctrl+Z on a raw ValueError (the step now comes off to redo); a kept redo unsafe to retry (every command's do all or nothing); p2c6b's second launch untested (the guard's tests hold it). A major's fix takes no further round. Notes taken or answered in S33.
 - 2026-11-05 18:46 start N9: started in session PL4
+- 2026-11-05 19:04 gate quick: passed, 1154 passed in 530.81 s, 9.0 min (run 20261105-190408168527-34492)
+- 2026-11-05 19:17 gate full: passed, 2251 passed in 687.08 s, 12.0 min (run 20261105-191703625566-13148)
+- 2026-11-05 19:25 gate screen: passed, 523 passed in 448.91 s, 8.0 min (run 20261105-192504843987-34516)
+- 2026-11-05 19:53 gate quick: failed, 1009 passed in 507.73 s, a check failed, 8.6 min (run 20261105-195341607171-20112)
+- 2026-11-05 20:02 gate quick: passed, 1009 passed in 495.52 s, 8.4 min (run 20261105-200251383306-33236)
+- 2026-11-05 20:15 gate full: passed, 2272 passed in 650.83 s, 11.4 min (run 20261105-201506205787-25844)
+- 2026-11-05 20:22 gate screen: passed, 523 passed in 440.92 s, 7.9 min (run 20261105-202259374324-14176)
+- 2026-11-05 20:46 gate quick: passed, 989 passed in 486.66 s, 8.3 min (run 20261105-204625436385-32776)
+- 2026-11-05 20:58 gate full: passed, 2274 passed in 654.41 s, 11.4 min (run 20261105-205839940684-17360)
+- 2026-11-05 21:06 gate screen: passed, 523 passed in 444.82 s, 7.9 min (run 20261105-210637014966-33032)
+- 2026-11-05 21:07 pass N9: 902e3e2, 6dc6633, b473cf0; full 2274 passed in 654.41 s at b473cf0; reviewer: Two rounds. Round 1 on 902e3e2: VERDICT FINDINGS 2 blockers 1 major, fixed in 6dc6633 with failing tests: the seat moved a fixed copy; a copy chain offset again was not seated; an arc copy collapsing left a raw SolverError. Round 2 on the fix alone: VERDICT FINDINGS 1 blocker 1 major, fixed in b473cf0 with failing tests: the side check refused every move beside a link already off its side; the arc arm untested. Notes taken or answered in S35 and S36. Decision 138's rounds are spent.
+- 2026-11-05 21:07 start N10: started in session PL4

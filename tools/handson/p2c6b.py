@@ -12,7 +12,8 @@ Step 1 is item N7 (backlog row P36, reference 10.5): a user parameter's own unit
 Move/Copy is no longer previewed. Step 4 is item N5 (P38): a tool's prompt goes when the tool ends. Step 5 is item F3
 (decision 203): a parameter a feature reads cannot be deleted or renamed, the row and the body as they were; it runs on the
 sample, the app opened a second time with ``--sample``, as no tool draws a Box. Step 6 is item N9 (S166): a copy a long
-Translate takes along stays on its own side.
+Translate takes along stays on its own side. Step 7 is item N10 (decisions 136, 145): the canvas and the part stay where
+they were through a sketch, on the sample as step 5 is.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -39,6 +40,7 @@ from handson.p2c6 import (
     change_units,
     clear_steps,
     close_parameters,
+    create_sketch_on_xy,
     dimension_at,
     draw_line,
     earlier_run,
@@ -82,6 +84,10 @@ STEPS = [
         "N9: Ctrl+N, a sketch; two joined lines, the first horizontal; the first picked, O, the cursor above it, 3, OK: a chain 3 mm above; M, the second line, Translate, Y 30, OK: "
         "the status bar reads Moved this line 0 mm along X and 30 mm along Y; the first line rode up with it, its copy still 3 mm above it.",
     ),
+    (
+        7,
+        "N10: the sample; Create Sketch on XY, Finish Sketch: the toolbar row and the canvas keep their height at launch, in the sketch and after it, the part back where it stood, in the same proportions.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -91,6 +97,7 @@ STEP_TITLES = {
     4: "N5: a tool's prompt goes when the tool ends",
     5: "F3: a parameter a feature reads is refused",
     6: "N9: a long move keeps a dragged line's copy on its side",
+    7: "N10: the canvas keeps its height through a sketch",
 }
 
 
@@ -418,7 +425,7 @@ def step_6(run: Run) -> None:
         return
     draw_line(run, [(-45, 20), (-25, 20), (-15, 5)])
     run.rest()
-    run.click_mm(-42, 20)
+    run.click_mm(-36, 20)  # clear of the line's end point at this zoom
     time.sleep(0.3)
     run.key_tool("o", "offset")
     if run.wait_dialog("offset_dialog") is None:
@@ -465,8 +472,26 @@ def step_6(run: Run) -> None:
     r.note("S166, S34: where the sources go comes from a first solve without the links; the copies are seated at the link's distance before the held solve.")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6}
-ON_THE_SAMPLE = {5}  # the app opened again with --sample: no tool draws the Box these steps need
+def step_7(run: Run) -> None:
+    r = run.begin("7", "The sample; Create Sketch on XY; Finish Sketch", STEP_TEXT[7])
+    launch = run.canvas()
+    run.park()
+    run.view(r, "step_07_launch", "The sample part in the canvas, no face highlighted, the Solid tab's row with its panel names, before any sketch.", settle=0.4)
+    if not create_sketch_on_xy(run, r):
+        return
+    time.sleep(0.5)
+    sketching = run.canvas()
+    run.view(r, "step_07_sketch", "A sketch on XY, seen from above: the toolbar row its one height, the Sketch tab's scroll bar along its foot.", settle=0.4)
+    if not p2c5.finish_sketch(run, r):
+        return
+    time.sleep(0.8)
+    run.view(r, "step_07_finished", "Finish Sketch: the Solid tab back; the part where it stood at launch, in the same proportions (before N10: the canvas 10 px taller and the part drawn 2.4 percent taller and no wider).", settle=0.6)
+    after = run.canvas()
+    r.check(launch == sketching == after, f"the canvas keeps its place and height (launch {launch}, in the sketch {sketching}, after {after})")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7}
+ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 
 def main(argv: list[str] | None = None) -> int:

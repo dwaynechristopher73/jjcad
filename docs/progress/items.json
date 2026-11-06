@@ -1713,19 +1713,47 @@
    "chunk": "phase-2-chunk-6b",
    "title": "S166: a dragged source's offset copies and a long Translate",
    "spec": "docs/specs/phase-2-chunk-6b.md#n9",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL4"
    ],
    "started": "2026-11-05",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "902e3e2",
+    "6dc6633",
+    "b473cf0"
+   ],
+   "gate": {
+    "tree": "7153b5e2d36a3e393f66c93209be24de9f1881b4",
+    "full": {
+     "count": 2274,
+     "seconds": 654.41,
+     "head": "b473cf0",
+     "date": "2026-11-05T20:58:39"
+    },
+    "screen": {
+     "count": 523,
+     "seconds": 444.82,
+     "head": "b473cf0",
+     "date": "2026-11-05T21:06:37"
+    }
+   },
+   "reviewer": "Two rounds. Round 1 on 902e3e2: VERDICT FINDINGS 2 blockers 1 major, fixed in 6dc6633 with failing tests: the seat moved a fixed copy; a copy chain offset again was not seated; an arc copy collapsing left a raw SolverError. Round 2 on the fix alone: VERDICT FINDINGS 1 blocker 1 major, fixed in b473cf0 with failing tests: the side check refused every move beside a link already off its side; the arc arm untested. Notes taken or answered in S35 and S36. Decision 138's rounds are spent.",
+   "explore": "p2c6b step 6 by real input with --steps 6, its three views read PASS and promoted in 902e3e2 (step_06_offset, step_06_translate, step_06_moved); re-run on the final tree b473cf0, each view matching its golden: the chain up the whole 30 mm, the first line its full length, the copy on its own side.",
+   "passed": "2026-11-05"
   },
   {
    "id": "N10",
    "chunk": "phase-2-chunk-6b",
    "title": "Decisions 136 and 145: the toolbar row's height and Finish Sketch's camera aspect",
    "spec": "docs/specs/phase-2-chunk-6b.md#n10",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL4"
+   ],
+   "started": "2026-11-05",
+   "blocked_by": null
   },
   {
    "id": "N11",
