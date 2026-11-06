@@ -131,13 +131,13 @@ def test_ok_on_a_factor_that_does_not_read_scales_by_nothing(window, canvas, ses
     settle(qtbot, canvas, 3)
     assert ed.sketch.to_params() == before and dialogs(window).active_widget is dialog, "OK scaled by the factor before the one in the field"
     assert full_status(window) == reason and text_shown(window, qtbot, empty, True), full_status(window)
-    typed_in(qtbot, field, "1.5")
+    typed_in(qtbot, field, "1.2")
     settle(qtbot, canvas)
     assert text_shown(window, qtbot, empty, False), f"the refusal stayed beside a valid value: {full_status(window)!r}"
     focused_key(qtbot, Qt.Key.Key_Return)
     settle(qtbot, canvas, 3)
     image, ratio = grab_canvas(window, canvas)
-    assert has_colour_near(image, ratio, at(canvas, session, 58.0, -12.5), is_sketch_blue), "Enter on a valid factor did not scale"
+    assert has_colour_near(image, ratio, at(canvas, session, 40.0, -12.5), is_sketch_blue), "Enter on a valid factor did not scale"
     assert ed.tool is None
 
 

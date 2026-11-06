@@ -9976,7 +9976,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "6e44c2b9f216e69b61121be963b4b17649c0c3cb9e619392816dfaa0d1e5cd4f"
+  "sha256": "1e3390de1267dbeb317eaa0a626e701f5fdb10c6d4cc3b3f8030386f435b50b0"
  },
  "p2c6b.step_09_spacing": {
   "approved": "2026-11-06",
@@ -9994,5 +9994,90 @@
    "T": 16
   },
   "sha256": "4d4e774d3a1473ccf09b2e52d1c4a89d7b980883f310f974b1fb0033ac77aa59"
+ },
+ "p2c6b.step_10_circular": {
+  "approved": "2026-11-06",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "7afa059b761b680c1f86858ee65412bb4d0843b872880e70d9f9f40f6500b0c3"
+ },
+ "p2c6b.step_10_mirror": {
+  "approved": "2026-11-06",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "f5cae031f1dc837dad56b25ca2f4fc2cb705ba82fed11a2e55e2947e90aa75df"
+ },
+ "p2c6b.step_10_offset": {
+  "approved": "2026-11-06",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "4ef07f841545002d6604f5fa34742622ce1af531dc48629c482a9aa3578e39f3"
+ },
+ "p2c6b.step_10_rectangular": {
+  "approved": "2026-11-06",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "2baf12bd242b27f164d81f40189193e302a1a8ddec8470484f87e90ca834dcdb"
+ },
+ "p2c6b.step_10_scale": {
+  "approved": "2026-11-06",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "1e40c26aa88dc4a5f836bbea2286901e328a5b9bca855745f0a89b5021a41dc7"
  }
 }
