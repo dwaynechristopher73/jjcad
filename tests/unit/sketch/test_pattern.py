@@ -22,6 +22,7 @@ from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.badges import badge_anchors
 from jjcad.core.sketch.constraints import spec_by_type
 from jjcad.core.sketch.editor import SketchEditor
+from jjcad.core.sketch.model import SketchError
 from jjcad.core.sketch.pattern import MAX_COPIED_POINTS, default_params, members, pattern_copies, pattern_entities
 from jjcad.core.sketch.solve import build_backend
 from tests.unit.sketch.conftest import rectangle
@@ -61,7 +62,7 @@ def centres(sketch: Sketch, constraint) -> dict:
     return {tuple(index) if isinstance(index, list) else index: sketch.entities[ids[0]].center for index, ids in members(constraint)[1]}
 
 
-def test_a_3_x_2_pattern_of_a_circle_solves_with_the_seeds_dof_and_a_dragged_copy_moves_the_seed_and_every_copy():
+def test_a_3_x_2_pattern_of_a_circle_solves_with_the_seeds_dof_and_a_dragged_seed_moves_every_copy():
     editor, session = make(circle_sketch())
     before = editor.report.dof
     assert editor.pattern("rectangular", ["C1"], rect()), editor.message
@@ -73,13 +74,26 @@ def test_a_3_x_2_pattern_of_a_circle_solves_with_the_seeds_dof_and_a_dragged_cop
     assert len(session.pushed) == 1 and session.pushed[0].label == "Rectangular Pattern (Sketch1)"  # one undo step
     assert editor.message == "Made 5 copies of this circle in a rectangular pattern", editor.message
     copy = members(link)[1][3][1][0]  # (1, 1)
-    editor.begin_drag(f"{copy}.center", (30.0, 20.0))
-    editor.drag_to((37.0, 24.0))
+    editor.begin_drag("C1.center", (10.0, 5.0))
+    editor.drag_to((17.0, 9.0))
     editor.end_drag()
     s = editor.sketch
-    assert math.dist(s.entities["C1"].center, (17.0, 9.0)) < 1e-6  # the seed followed (U56)
-    assert math.dist(s.entities[copy].center, (37.0, 24.0)) < 1e-6
+    assert math.dist(s.entities["C1"].center, (17.0, 9.0)) < 1e-6
+    assert math.dist(s.entities[copy].center, (37.0, 24.0)) < 1e-6  # the copy followed its seed (U56)
     assert math.dist(s.entities[members(the_pattern(s))[1][4][1][0]].center, (57.0, 24.0)) < 1e-6  # and the whole pattern
+
+
+def test_a_drag_on_a_pattern_copy_by_its_body_or_a_point_is_refused_with_words_pointing_to_the_seed_and_the_seed_goes():
+    """Decision 93 (U77): the copy changes only through its seed, as Scale and Move/Copy refuse it."""
+    editor, _session = make(circle_sketch())
+    assert editor.pattern("rectangular", ["C1"], rect()), editor.message
+    copy = members(the_pattern(editor.sketch))[1][3][1][0]
+    words = "is a pattern copy, driven by its seed: drag the seed to change every copy"
+    for item in (copy, f"{copy}.center"):
+        assert editor.drag_refusal(item).endswith(words), item
+        with pytest.raises(SketchError, match="drag the seed"):
+            editor.begin_drag(item, (30.0, 20.0))
+    assert editor.drag_refusal("C1") == "" and editor.drag_refusal("C1.center") == ""
 
 
 def test_a_dimension_on_the_seed_changes_every_copy_and_one_on_a_copy_is_driven_always_while_a_constraint_on_a_copy_is_judged_as_any_other():

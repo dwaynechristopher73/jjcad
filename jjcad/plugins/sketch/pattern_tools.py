@@ -193,8 +193,12 @@ class PatternTool(SketchTool):
         self.editor.set_selection([*self.objects, *extras] + ([self.editing] if self.editing else []))
         if self.dialog is not None:
             self.dialog.sync(self)
+            self.dialog.asked(self)
         self.checks.sync()
         self.changed()
+
+    def asked(self) -> tuple:
+        return list(self.objects), plain_copy(self.params)
 
     def _on_frame(self) -> None:
         if self.editor.tool is self:
@@ -217,6 +221,8 @@ class PatternTool(SketchTool):
             direction = self.params.get(name)
             if isinstance(direction, dict) and direction.get("line") and direction["line"] not in sketch.entities:
                 direction["line"] = None  # back to the sketch axis
+        if self.dialog is not None:
+            self.dialog.refusal_over()  # what held it may be gone
         self._update()
 
     def make(self) -> bool:
@@ -383,7 +389,7 @@ class PatternDialog(SelectionDialog):
         if value < 1:
             self.message.setText("Quantity must be 1 or more")
             return None
-        self.message.setText("")
+        self.reads("")
         return value
 
     def _length(self, text: str) -> float | None:
@@ -393,7 +399,7 @@ class PatternDialog(SelectionDialog):
         except (SketchError, ValueError) as exc:
             self.message.setText(str(exc) if text.strip() else "")
             return None
-        self.message.setText("")
+        self.reads("")
         return float(value)
 
     def _angle(self, text: str) -> float | None:
@@ -405,7 +411,7 @@ class PatternDialog(SelectionDialog):
         except (SketchError, ValueError) as exc:
             self.message.setText(str(exc) if text.strip() else "")
             return None
-        self.message.setText("")
+        self.reads("")
         return math.radians(float(value))
 
     def sync_objects(self, tool: PatternTool) -> None:

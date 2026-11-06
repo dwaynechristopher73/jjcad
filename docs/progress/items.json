@@ -1782,7 +1782,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Decisions 60, 92 and 93: the no-timer message rule, a refusal clearing, a lone pattern copy's drag",
    "spec": "docs/specs/phase-2-chunk-6b.md#n11",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL5"
+   ],
+   "started": "2026-11-06",
+   "blocked_by": null
   },
   {
    "id": "F4",

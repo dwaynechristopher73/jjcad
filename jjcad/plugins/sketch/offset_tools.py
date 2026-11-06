@@ -25,7 +25,7 @@ from jjcad.core.sketch import offset as off
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.model import SketchError
-from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
+from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel, RefusalLine
 from jjcad.plugins.sketch.tools import SketchTool
 from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
 
@@ -80,6 +80,10 @@ class OffsetTool(SketchTool):
     def _sync(self) -> None:
         if self.dialog is not None:
             self.dialog.sync(self)
+            self.dialog.asked(self)
+
+    def asked(self) -> tuple:
+        return self.chain_id, self.mode, self.flip, self.distance
 
     def sketch_changed(self) -> None:
         """Undo, Redo or Delete changed the sketch under the open dialog (Dwayne's finding F1): a picked curve the
@@ -91,6 +95,8 @@ class OffsetTool(SketchTool):
         elif self.chain_id is not None:
             self.chain = self.editor.offset_chain(self.chain_id)  # the chain may have lost or gained a curve
             self.editor.set_selection(list(self.chain.ids))
+        if self.dialog is not None:
+            self.dialog.refusal_over()  # what held it may be gone
         self._update_preview()
 
     def _cursor_distance(self, xy: tuple[float, float]) -> float:
@@ -274,7 +280,7 @@ class OffsetTool(SketchTool):
         super().stop()
 
 
-class OffsetDialog(QWidget):
+class OffsetDialog(RefusalLine, QWidget):
     """The Offset dialog in the Command panel (reference 6.5; departure 42)."""
 
     def __init__(self, session, parent=None) -> None:
@@ -373,7 +379,7 @@ class OffsetDialog(QWidget):
         self.typed = bool(text.strip())
         tool = self._tool()
         if tool is not None:
-            self.message.setText(tool.set_distance_text(text))  # a half-typed value says why at once (decision 65)
+            self.reads(tool.set_distance_text(text))  # a half-typed value says why at once (decision 65)
 
     def _direction_changed(self, _index: int) -> None:
         tool = self._tool()
@@ -391,7 +397,7 @@ class OffsetDialog(QWidget):
             return
         if not tool.make(self.distance.text()):
             editor = self.session.active_sketch
-            self.message.setText(editor.message if editor is not None else "The offset could not be made")
+            self.refuse(editor.message if editor is not None else "The offset could not be made", tool)
 
     def reject(self) -> None:
         editor = self.session.active_sketch

@@ -10,7 +10,9 @@ it. **Enter** takes a value, a unit, an expression, another dimension's
 name (clicking that dimension inserts it) or ``Name=value``, which first
 creates the user parameter and then sets the dimension to it; a refusal
 (an unknown name, a value the sketch cannot take) shows a plain message in
-the status bar and keeps the box open. **Esc** closes the box and keeps
+the status bar, no timer clearing it (decision 60), and keeps the box open;
+the message goes once the box holds a valid value (decision 92) and when the
+box closes. **Esc** closes the box and keeps
 the measured value (U9, U27); it never leaves the sketch. **Enter** with
 nothing typed does the same (X16): the box shows the value rounded to the
 display's decimals, which is never written back.
@@ -67,6 +69,7 @@ class DimensionValueBox:
             self.box = ValueBox(host)
             self.box.accepted.connect(self._on_accepted)
             self.box.cancelled.connect(self._on_cancelled)
+            self.box.textEdited.connect(self._on_edited)
         return self.box
 
     @property
@@ -76,11 +79,25 @@ class DimensionValueBox:
     def _status(self, text: str) -> None:
         bar = getattr(self.session.ui, "statusBar", None)
         if callable(bar):
-            bar().showMessage(text, 6000)
+            (getattr(bar(), "show_until_next_command", None) or bar().showMessage)(text)  # no timer (decision 60)
             self.refusal = text
 
+    def _reads(self, text: str) -> bool:
+        """Whether the box holds a valid value: one the dimension's rule takes, by itself or after ``Name=``."""
+        dimension = self.editor.sketch.dimensions.get(self.dimension_id) if self.editor is not None else None
+        try:
+            assignment = split_assignment(text.strip())
+            expression = assignment[1] if assignment is not None else text.strip()
+            return bool(expression) and dimension is not None and self.editor.evaluate_dimension_text(dimension, expression) is not None
+        except (ExpressionError, SketchError, KeyError, ValueError):
+            return False
+
+    def _on_edited(self, text: str) -> None:
+        if self.refusal and self._reads(text):
+            self._drop_refusal()  # the field holds a valid value (decision 92)
+
     def _drop_refusal(self) -> None:
-        """The box closed: what it refused is over, so its words go from the status bar (P38, U88)."""
+        """The box closed or holds a valid value: what it refused is over, so its words go from the status bar (P38, U88)."""
         words, self.refusal = self.refusal, ""
         bar = getattr(self.session.ui, "statusBar", None)
         ended = getattr(bar(), "command_ended", None) if callable(bar) else None

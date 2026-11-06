@@ -171,6 +171,7 @@ class SketchTool:
         self.inference = InferenceSet(self.resnap)
         self.dragging = False
         self.boxes: ToolValueBoxes | None = self.make_boxes(self.FIELDS) if self.FIELDS else None
+        self.box_refusal = ""  # what a value box refused, until the box reads (decision 92)
         self.last_point: tuple[float, float] | None = None  # the last point a click or a typed coordinate placed (the command line's @)
         self.grabbed: str | None = None  # the grip a press-drag started on (API 1.10), until the tool's release lets go
 
@@ -411,6 +412,22 @@ class SketchTool:
         self.boxes.set_typed(key, text)
         self.refresh()
         self.boxes_changed()
+        self._box_refusal_over()
+
+    def _refuse_box(self, text: str) -> None:
+        self.box_refusal = text
+        self.say(text)
+
+    def _box_refusal_over(self) -> None:
+        """Every box reads again: what one refused goes from the status bar (decision 92)."""
+        if not self.box_refusal or self.boxes is None:
+            return
+        try:
+            self.boxes.check()
+        except Exception:  # noqa: BLE001 - not yet
+            return
+        words, self.box_refusal = self.box_refusal, ""
+        self.editor.take_back(words)
 
     def box_tab(self, forward: bool) -> None:
         if self.boxes is None:
@@ -433,7 +450,7 @@ class SketchTool:
         try:
             self.boxes.commit()
         except Exception as exc:  # noqa: BLE001 - the message names the box
-            self.say(str(exc))
+            self._refuse_box(str(exc))
             self.boxes_changed()
             return
         self.refresh()
@@ -455,7 +472,7 @@ class SketchTool:
         try:
             self.boxes.check()
         except Exception as exc:  # noqa: BLE001
-            self.say(str(exc))
+            self._refuse_box(str(exc))
             return False
         return True
 

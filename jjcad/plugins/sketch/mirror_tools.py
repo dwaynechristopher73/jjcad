@@ -46,6 +46,38 @@ class MessageLabel(QLabel):
         self.setVisible(bool(text))
 
 
+class RefusalLine:
+    """A refused OK on a dialog's message line and the status bar (decisions 63, 65 and 92). Its words stand until the field
+    that caused them holds a valid value (``reads``), a pick or a grip changes what OK would act on (``asked``, the tool's
+    ``asked()``), or the sketch changes under the dialog; a half-typed value says why on the line alone."""
+
+    refusal = ""  # OK's words, while they stand
+    refused: Any = None  # what OK acted on
+
+    def refuse(self, words: str, tool) -> None:
+        self.refusal, self.refused = words, tool.asked()
+        self.message.setText(words)
+
+    def reads(self, why: str) -> None:
+        """A field's reading: why it does not read, or "" for a valid value, and what OK refused goes."""
+        self.message.setText(why)
+        if not why:
+            self.refusal_over()
+
+    def asked(self, tool) -> None:
+        if self.refusal and tool.asked() != self.refused:
+            self.refusal_over()
+
+    def refusal_over(self) -> None:
+        words, self.refusal, self.refused = self.refusal, "", None
+        if words:
+            if self.message.text() == words:
+                self.message.setText("")
+            editor = self.session.active_sketch
+            if editor is not None:
+                editor.take_back(words)
+
+
 def object_at(editor, xy, project) -> str | None:
     """The entity under a canvas point that a selection tool takes: a curve or a text, else a point entity."""
     curve = pick_kinds(editor.sketch, xy, project, CURVES, PICK_PIXELS)
@@ -86,7 +118,11 @@ class MirrorTool(SketchTool):
         self.editor.set_selection([*self.objects, *([self.line_id] if self.line_id else [])])
         if self.dialog is not None:
             self.dialog.sync(self)
+            self.dialog.asked(self)
         self.changed()
+
+    def asked(self) -> tuple:
+        return list(self.objects), self.line_id
 
     def sketch_changed(self) -> None:
         """Undo, Redo or Delete changed the sketch under the open dialog (Dwayne's finding F1): what it took away
@@ -95,6 +131,8 @@ class MirrorTool(SketchTool):
         self.objects = [i for i in self.objects if i in entities]
         if self.line_id is not None and self.line_id not in entities:
             self.line_id = None
+        if self.dialog is not None:
+            self.dialog.refusal_over()  # what held it may be gone
         self._update()
 
     def make(self) -> bool:
@@ -174,7 +212,7 @@ class MirrorTool(SketchTool):
         super().stop()
 
 
-class SelectionDialog(QWidget):
+class SelectionDialog(RefusalLine, QWidget):
     """A Command panel dialog with OK and Cancel under the scrolling part (API 1.9 ``button_row``, P19) for a
     one-shot tool of class ``tool_class``: Mirror's here, the patterns' and Scale's alike (departure 42)."""
 
@@ -237,7 +275,7 @@ class SelectionDialog(QWidget):
             return
         if not tool.make():
             editor = self.session.active_sketch
-            self.message.setText(editor.message if editor is not None else "Nothing was made")
+            self.refuse(editor.message if editor is not None else "Nothing was made", tool)
 
     def reject(self) -> None:
         editor = self.session.active_sketch
@@ -304,4 +342,4 @@ def open_dialog(session) -> None:
     """The dialog command runs through its registered dialog; called directly, nothing to do."""
 
 
-__all__ = ["DIALOG", "ROW_SPACING", "MessageLabel", "MirrorDialog", "MirrorTool", "SelectionDialog", "mirror_dialog", "object_at", "open_dialog"]
+__all__ = ["DIALOG", "ROW_SPACING", "MessageLabel", "MirrorDialog", "MirrorTool", "RefusalLine", "SelectionDialog", "mirror_dialog", "object_at", "open_dialog"]

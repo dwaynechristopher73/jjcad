@@ -629,3 +629,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-06 00:12 gate full: passed, 2276 passed in 658.69 s, 11.5 min (run 20261106-001200174666-35012)
 - 2026-11-06 00:20 gate screen: passed, 525 passed in 447.91 s, 8.0 min (run 20261106-002000361532-8884)
 - 2026-11-06 00:20 pass N10: d6f1465, 876ed85; full 2276 passed in 658.69 s at 876ed85; reviewer: One round on d6f1465: VERDICT FINDINGS 0 blocker 2 majors, the product change confirmed correct and 74 px right; both majors fixed in 876ed85: p2c4 step 7's old place back on pixels; the tests press Finish Sketch and judge on the part's pixels, the app bar held by the golden part_home. A major's fix takes no further round. Notes taken or answered in S38.
+- 2026-11-06 00:35 gate full: passed, 2276 passed in 657.16 s, 11.5 min (run 20261106-003506335212-35484)
+- 2026-11-06 04:45 gate quick: passed, 13 passed in 8.87 s, 0.3 min (run 20261106-044502763694-24828)
+- 2026-11-06 04:48 gate quick: passed, 13 passed in 8.88 s, 0.2 min (run 20261106-044815595887-36044)
+- 2026-11-06 04:59 gate quick: passed, 116 passed in 50.34 s, 1.0 min (run 20261106-045946812054-36512)
+- 2026-11-06 05:01 start N11: started in session PL5

@@ -229,7 +229,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: a button; Sketch > Create: the Center Diameter Circle button's menu; command line alias `C`; key C.
 - Tooltip: Draw a circle from its centre and a point on it
-- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1048`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
+- Sketch tool `circle`: handler `CircleTool` (`jjcad/plugins/sketch/tools.py:1065`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
 - Feature Options group `circle`.
 - Fusion equivalent: Center Diameter Circle, C (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -560,7 +560,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: a button; command line alias `L`; key L.
 - Tooltip: Draw lines; click points, press-drag for a tangent arc
-- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:617`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
+- Sketch tool `line`: handler `LineTool` (`jjcad/plugins/sketch/tools.py:634`), repeats until Esc or Enter; value boxes: Length (mm, distance), Angle (deg, angle).
 - Fusion equivalent: Line, L (§5.1)
 - Label: **FUSION-REFERENCE §5.1**
 
@@ -578,13 +578,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: a button; command line alias `MI`.
 - Tooltip: Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint
-- Sketch tool `mirror`: handler `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:58`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `mirror`: handler `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:90`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Create > Mirror (§7, §14.13): Objects, a straight Mirror Line (normal or construction; a curve refused), OK; each copy tied to its original by a Symmetry constraint with its badges, a spline by its points and handles, a text with Flip H (U37); deleting a copy removes its own Symmetry (U36); the dialog's layout is plan departure 42
 - Label: **FUSION-REFERENCE §7**
 
 #### Mirror (`sketch.mirror.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/mirror_tools.py:303`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/mirror_tools.py:341`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Mirror dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -601,7 +601,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Move/Copy (`sketch.move.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/move_tools.py:465`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/move_tools.py:473`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Move/Copy dialog in the Command panel (§6.7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -618,7 +618,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Add Offset Dimension (`sketch.offset.add_dimension`)
 
-- Category Sketch; owner `sketch`; callback `add_offset_dimension` (`jjcad/plugins/sketch/offset_tools.py:448`).
+- Category Sketch; owner `sketch`; callback `add_offset_dimension` (`jjcad/plugins/sketch/offset_tools.py:454`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_offset_badge`; marking menu context list, a sketch tool running when `has_offset_badge`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; available when `has_offset_badge` says so.
 - Tooltip: Put a deleted offset dimension back on the selected offset badge
@@ -627,7 +627,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Offset (`sketch.offset.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/offset_tools.py:429`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/offset_tools.py:435`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Offset dialog in the Command panel (§6.5; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -647,13 +647,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: a button; command line alias `ARP`.
 - Tooltip: Copy objects round a centre point, each copy tied to the original by a pattern constraint
-- Sketch tool `pattern.circular`: handler `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:323`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `pattern.circular`: handler `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:329`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Create > Circular Pattern (§7, §14.13): Objects, Center Point (any point, the sketch origin included), Angular Spacing Full / Angle / Symmetric, Quantity, Total Angle, a check box at each copy (U38), OK; the copies tied to the seed by one pattern constraint with its badge at the centre (U55 to U57, U60, U61, U63); double-click the badge to edit; the dialog's layout is plan departure 42, the cap plan departure 43
 - Label: **FUSION-REFERENCE §7**
 
 #### Circular Pattern (`sketch.pattern.circular.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:539`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:545`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Circular Pattern dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -664,13 +664,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: a button; command line alias `AR`.
 - Tooltip: Copy objects along one or two directions, each copy tied to the original by a pattern constraint
-- Sketch tool `pattern.rectangular`: handler `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:316`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `pattern.rectangular`: handler `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:322`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Create > Rectangular Pattern (§7, §14.13): Objects, Direction 1 and 2 (the sketch axes or a picked line, Direction 2 perpendicular to a picked Direction 1), Distance Type Extent or Spacing, per direction Quantity, Distance and One Direction or Symmetric, a check box at each copy (U38), OK; the copies tied to the seed by one pattern constraint with its badge beside the seed (U55 to U57, U60, U62, U63); double-click the badge to edit; the dialog's layout is plan departure 42, the cap plan departure 43
 - Label: **FUSION-REFERENCE §7**
 
 #### Rectangular Pattern (`sketch.pattern.rectangular.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:539`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:545`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Rectangular Pattern dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -720,7 +720,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: a button; Sketch > Create: the 2-Point Rectangle button's menu; command line alias `REC`; key R.
 - Tooltip: Draw a rectangle from two corners
-- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:916`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
+- Sketch tool `rectangle`: handler `RectangleTool` (`jjcad/plugins/sketch/tools.py:933`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: 2-Point Rectangle, R (§5.2; its constraint set U13)
 - Label: **FUSION-REFERENCE §5.2**
@@ -756,7 +756,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Scale (`sketch.scale.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/scale_tools.py:272`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/scale_tools.py:278`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Scale dialog in the Command panel (§6.6; plan departure 42: the Text dialog's layout, OK and Cancel always in view)

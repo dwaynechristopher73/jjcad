@@ -13,7 +13,8 @@ Move/Copy is no longer previewed. Step 4 is item N5 (P38): a tool's prompt goes 
 (decision 203): a parameter a feature reads cannot be deleted or renamed, the row and the body as they were; it runs on the
 sample, the app opened a second time with ``--sample``, as no tool draws a Box. Step 6 is item N9 (S166): a copy a long
 Translate takes along stays on its own side. Step 7 is item N10 (decisions 136, 145): the canvas and the part stay where
-they were through a sketch, on the sample as step 5 is.
+they were through a sketch, on the sample as step 5 is. Steps 8 and 9 are item N11 (decisions 60, 92, 93): a refusal no timer
+clears, gone once its field holds a valid value; a lone pattern copy's drag refused.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -88,6 +89,16 @@ STEPS = [
         7,
         "N10: the sample; Create Sketch on XY, Finish Sketch: the toolbar row and the canvas keep their height at launch, in the sketch and after it, the part back where it stood, in the same proportions.",
     ),
+    (
+        8,
+        "N11: Ctrl+N, a sketch, a line, D, the line, a place: the value box; -5, Enter: the status bar reads A distance must be greater than zero, the box open; 8 s on it still reads so; 12 typed: the words gone, the box open; Enter. "
+        "Change Parameters, nothing typed in d1's Expression: the message under the table and the status bar read nothing is not a parameter or dimension name, the cell back at 12; 8 s on they still do; 45 typed there: both gone.",
+    ),
+    (
+        9,
+        "N11: Ctrl+N, a sketch, a circle, Rectangular Pattern of two, 20 apart; the copy's centre dragged: it stays, the status bar reads this circle is a pattern copy, driven by its seed: drag the seed to change every copy; "
+        "its rim dragged: the same; the seed's centre dragged: the seed and the copy go together.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -98,6 +109,8 @@ STEP_TITLES = {
     5: "F3: a parameter a feature reads is refused",
     6: "N9: a long move keeps a dragged line's copy on its side",
     7: "N10: the canvas keeps its height through a sketch",
+    8: "N11: a refusal stands until its field holds a valid value",
+    9: "N11: a lone pattern copy's drag is refused",
 }
 
 
@@ -129,8 +142,8 @@ def choose_unit(run: Run, r: Result, name: str, letter: str) -> dict | None:
     return run.show_row(f"user:{name}")
 
 
-def retype_expression(run: Run, r: Result, name: str, text: str) -> dict | None:
-    row = run.show_row(f"user:{name}")
+def retype_expression(run: Run, r: Result, name: str, text: str, kind: str = "user") -> dict | None:
+    row = run.show_row(f"{kind}:{name}")
     if not row or not row.get("expression"):
         run.fail(r, f"no_expression_{name}", f"{name}'s Expression cell is not on screen")
         return None
@@ -139,7 +152,7 @@ def retype_expression(run: Run, r: Result, name: str, text: str) -> dict | None:
     typed(text)
     press("enter")
     time.sleep(0.8)
-    return run.show_row(f"user:{name}")
+    return run.show_row(f"{kind}:{name}")
 
 
 def new_row_in(run: Run, r: Result, name: str, letter: str, text: str) -> dict | None:
@@ -338,7 +351,7 @@ def step_3(run: Run) -> None:
     run.view(
         r,
         "step_03_dragged",
-        "The X arrow dragged 40 px: the preview and the manipulator 40 px right of the held line, level with it; Y Distance back to 0, X Distance the drag's distance.",
+        "The X arrow dragged 40 px: the preview and the manipulator 40 px right of the held line, level with it; Y Distance back to 0, X Distance the drag's distance; the refusal gone from the dialog's line and the status bar (before N11 both kept it beside the live preview).",
         settle=0.4,
     )
     press("esc")
@@ -490,7 +503,120 @@ def step_7(run: Run) -> None:
     r.check(launch == sketching == after, f"the canvas keeps its place and height (launch {launch}, in the sketch {sketching}, after {after})")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7}
+READ_WAIT = 8.0  # past the old 6 s
+
+
+def step_8(run: Run) -> None:
+    r = run.begin("8", "Ctrl+N; a sketch, a line; D, the line, a place; -5, Enter; 8 s; 12; Enter; Change Parameters: nothing in d's Expression; 8 s; 45", STEP_TEXT[8])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+        return
+    draw_line(run, [(-45, 20), (-25, 20)])
+    run.rest()
+    dims = set(run.dimensions())
+    press("d")
+    run.wait_tool("dimension")
+    run.click_mm(-35, 20)
+    pyautogui.moveTo(*run.clear_place(run.mm(-35, 10)), duration=0.3)
+    time.sleep(0.2)
+    pyautogui.click()
+    if run.wait_box("dimension:", timeout=3.0) is None:
+        run.fail(r, "no_box", "no value box opened on the new dimension")
+        return
+    typed("-5")
+    press("enter")
+    time.sleep(0.6)
+    refusal = "A distance must be greater than zero"
+    run.view(r, "step_08_box_refused", f"-5, Enter: the status bar reads '{refusal}'; the value box open, -5 selected in it.", settle=0.4)
+    said = run.status_text(None, None)
+    r.check(refusal in said, f"the box's refusal is on the status bar ('{said[:120]}')")
+    time.sleep(READ_WAIT)
+    run.view(r, "step_08_box_8_s", f"8 s on: the status bar still reads '{refusal}' (before N11 it was gone at 6 s); the box as it was.", settle=0.2)
+    said = run.status_text(None, None)
+    r.check(refusal in said, f"no timer took the refusal ('{said[:120]}')")
+    typed("12")
+    time.sleep(0.6)
+    run.view(r, "step_08_box_valid", "12 typed over it, no Enter yet: the status bar's message area empty (before N11 the refusal stayed until Enter); the box open, reading 12.", settle=0.4)
+    said = run.status_text(None, None)
+    r.check(refusal not in said, f"the refusal went once the box held a valid value ('{said[:120]}')")
+    press("enter")
+    time.sleep(0.5)
+    press("esc")
+    time.sleep(0.3)
+    new = [d for d in run.dimensions() if d not in dims]
+    if not new:
+        run.fail(r, "no_dimension", "no dimension was made")
+        return
+    name = new[0]
+    if open_parameters(run, r) is None:
+        return
+    if retype_expression(run, r, name, "nothing", "model") is None:
+        return
+    refusal = "nothing is not a parameter or dimension name"
+    run.view(r, "step_08_table_refused", f"nothing typed in {name}'s Expression: the line under the table and the status bar read '{refusal}'; the cell back at 12.", settle=0.4)
+    said = run.status_text(None, None)
+    r.check(refusal in said, f"the table's refusal is on the status bar ('{said[:120]}')")
+    time.sleep(READ_WAIT)
+    run.view(r, "step_08_table_8_s", f"8 s on: the status bar still reads '{refusal}' (before N11 it was gone at 6 s), and the line under the table.", settle=0.2)
+    said = run.status_text(None, None)
+    r.check(refusal in said, f"no timer took the refusal ('{said[:120]}')")
+    if retype_expression(run, r, name, "45", "model") is None:
+        return
+    run.view(r, "step_08_table_taken", f"45 typed there: the refusal gone from the line and the status bar (before N11 the status bar kept it for its 6 s); {name}'s Expression 45, the line 45 mm long on the canvas.", settle=0.4)
+    said = run.status_text(None, None)
+    r.check(refusal not in said, f"the refusal went with the edit taken ('{said[:120]}')")
+    close_parameters(run)
+    press("esc")
+    r.note("Decision 92 for the table: a refused cell goes back to what it held at once, so its refusal stands until an edit is taken, or it would never be read (S39's neighbour in the chunk's decisions file).")
+
+
+def step_9(run: Run) -> None:
+    r = run.begin("9", "Ctrl+N; a sketch; a circle; Rectangular Pattern of two, Spacing 20; OK; the copy's centre dragged; its rim dragged; the seed's centre dragged", STEP_TEXT[9])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+        return
+    seed, radius, copy = (-40.0, 20.0), 4.0, (-20.0, 20.0)
+    p2c5.draw_circle(run, seed, radius)
+    name = "pattern_rectangular_dialog"
+    if not p2c5.click_button(run, r, "sketch.pattern.rectangular", "pattern.rectangular"):
+        return
+    if run.wait_dialog(name) is None:
+        run.fail(r, "no_pattern_dialog", "the Rectangular Pattern dialog did not open")
+        return
+    time.sleep(0.4)
+    run.click_mm(seed[0] + radius, seed[1])
+    time.sleep(0.3)
+    if not p2c5.pick_combo(run, r, name, "distance_type", 1, "Spacing", "step_09_spacing", "The circle selected (Objects '1 selected'); Distance Type reads Spacing; a preview of the copies."):
+        return
+    p2c5.type_field(run, r, name, "distance1", "20")
+    p2c5.type_field(run, r, name, "quantity1", "2")
+    p2c5.type_field(run, r, name, "quantity2", "1")
+    time.sleep(0.4)
+    if not p2c5.ok_dialog(run, r, name):
+        run.fail(r, "pattern_not_made", "OK did not close the dialog")
+        return
+    run.park()
+    run.view(r, "step_09_pattern", "Two circles 20 mm apart, the seed on the left, one pattern badge.", settle=0.4)
+    before = run.entities()
+    words = "is a pattern copy, driven by its seed: drag the seed to change every copy"
+    for part, where, view in (("centre", run.at(*copy), "step_09_centre_dragged"), ("rim", run.at(copy[0] + radius, copy[1]), "step_09_rim_dragged")):
+        run.drag(where, (where[0] + 40, where[1] - 25), steps=8)
+        time.sleep(0.5)
+        run.park()
+        run.view(r, view, f"The copy dragged by its {part}: both circles where they stood, the copy no larger; the status bar reads 'This circle {words}' (before N11 the seed and the copy moved with no message).", settle=0.4)
+        said = run.status_text(None, None)
+        r.check(words in said, f"the drag on the copy's {part} is refused in words ('{said[:140]}')")
+        r.check(run.entities() == before, f"the drag on the copy's {part} changed nothing")
+    start = run.at(*seed)
+    run.drag(start, (start[0], start[1] - 40), steps=8)
+    time.sleep(0.5)
+    run.park()
+    run.view(r, "step_09_seed_dragged", "The seed dragged 40 px up by its centre: the seed and the copy gone up together, still 20 mm apart; the status bar keeps the last message until the next message or command (decision 57).", settle=0.4)
+    after = run.entities()
+    r.check(after != before, "the seed's drag moved the pattern")
+    press("esc")
+    r.note("Confirm row U77: Autodesk says instances are updated from the original; the refused drag is decision 93's, as Scale and Move/Copy refuse a lone copy.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

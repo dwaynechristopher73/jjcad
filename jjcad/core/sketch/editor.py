@@ -514,6 +514,13 @@ class SketchEditor:
         self.message = self.tool_words = text
         self.notify("message")
 
+    def take_back(self, words: str) -> None:
+        """A refusal is over before its tool is, the field it came from holding a valid value (decisions 65 and 92): its words
+        go from the status bar, if they are still the tool's last."""
+        if words and self.tool_words == words:
+            self.message = ""
+            self.notify("refusal_over")
+
     def _modify(self, label: str, change: Callable[[Sketch], str]) -> bool:
         """Run one modify operation on the working copy and commit it (one undo step); ``change`` returns the
         message. A refusal (``SketchError``) or a failed solve leaves the sketch as it was, with the message said."""
@@ -1433,6 +1440,12 @@ class SketchEditor:
         self.notify("sketch")
         return spline_id in self.combs
 
+    def drag_refusal(self, item: str) -> str:
+        """Why a drag on ``item`` is refused ("" when it may go): a lone pattern copy (decision 93, U77)."""
+        from jjcad.core.sketch.pattern import drag_refusal
+
+        return drag_refusal(self.sketch, item)
+
     def begin_drag(self, item: str, point: tuple[float, float]) -> DragSession:
         """Start dragging ``item`` (an entity ID, a point reference or a
         spline handle ``<id>#t0``) from ``point`` in sketch coordinates. The
@@ -1440,6 +1453,9 @@ class SketchEditor:
         ``end_drag``."""
         if self.tool is not None:
             raise SketchError("Finish the running tool before dragging geometry")
+        why = self.drag_refusal(item)
+        if why:
+            raise SketchError(why)
         self._drag_raised = False
         if "#" in item and item.split("#", 1)[0] in self.sketch.entities:
             spline_id, name = item.split("#", 1)

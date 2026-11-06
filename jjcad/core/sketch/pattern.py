@@ -15,8 +15,8 @@ The copies are exact images (``core.sketch.transform``) with new IDs; the object
 copied as each instance's badge-less joints (14.9), nothing else of the seed's constraints and dimensions
 (reference 7, 14.13). One ``pattern`` constraint, ``[seeds..., copies..., the direction lines or the centre]``
 with its settings in ``params``, ties every parameter of each copy to the seed's by the pattern's own fixed
-steps (``planegcs_backend._c_pattern``; spike J), so a pattern adds no freedom of its own and a dragged copy
-drags the seed with the whole pattern (decision 19, U56). A seed point lying on a circular pattern's centre
+steps (``planegcs_backend._c_pattern``; spike J), so a pattern adds no freedom of its own (decision 19, U56). A copy
+dragged on the canvas stays where it is, with a message pointing to its seed (``drag_refusal``; decision 93, U77). A seed point lying on a circular pattern's centre
 has each copy's point joined to it there by a badge-less coincident in place of the tie (decision 29, U61).
 
 A pattern is capped at about ``MAX_COPIED_POINTS`` copied points (departure 43). Editing through the badge
@@ -259,6 +259,18 @@ def pattern_copies(sketch: Sketch) -> dict[str, str]:
                 for copy in ids:
                     out[copy] = constraint.id
     return out
+
+
+def drag_refusal(sketch: Sketch, item: str) -> str:
+    """Why a drag on ``item`` leaves it where it is ("" when the drag may go): a pattern copy, or a point or a handle of one,
+    changes only through its seed, as Scale and Move/Copy refuse it (decisions 79, 89 and 93, U77)."""
+    from jjcad.core.sketch.describe import describe_entities
+
+    owner = item.split("#", 1)[0] if "#" in item else sketch.entity_of(item)
+    if owner not in pattern_copies(sketch):
+        return ""
+    noun = describe_entities(sketch, [owner], [owner])
+    return f"{noun[0].upper()}{noun[1:]} is a pattern copy, driven by its seed: drag the seed to change every copy"
 
 
 def seed_of(constraint: Constraint, copy_id: str) -> str | None:

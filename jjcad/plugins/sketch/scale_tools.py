@@ -92,13 +92,19 @@ class ScaleTool(SketchTool):
         self.editor.set_selection(selection)
         if self.dialog is not None:
             self.dialog.sync(self)
+            self.dialog.asked(self)
         self.changed()
+
+    def asked(self) -> tuple:
+        return list(self.entities), self.point_ref, self.factor
 
     def sketch_changed(self) -> None:
         """Undo, Redo or Delete changed the sketch under the open dialog (Dwayne's finding F1): what it took away
         leaves the Entities, and the preview, the grip and the dialog follow; a Point taken away is left to the
         selector, which reads Select, and to OK's plain refusal."""
         self.entities = [i for i in self.entities if i in self.editor.sketch.entities]
+        if self.dialog is not None:
+            self.dialog.refusal_over()  # what held it may be gone
         self._update()
 
     def make(self) -> bool:
@@ -249,7 +255,7 @@ class ScaleDialog(SelectionDialog):
         self.typed = True
         tool = self._tool()
         if tool is not None:
-            self.message.setText(tool.set_factor_text(text))
+            self.reads(tool.set_factor_text(text))
 
     def sync(self, tool: ScaleTool) -> None:
         n = len(tool.entities)

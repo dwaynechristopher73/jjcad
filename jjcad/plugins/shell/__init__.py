@@ -113,10 +113,11 @@ class ShellPlugin(Plugin):
         )
         ctx.register_command_dialog("help.shortcuts", ShortcutList)
         ctx.add_to_panel("app.help", "help.shortcuts", 0)
-        # Fusion's S key: find and run any command by name.
+        # Fusion's S key: find and run any command by name. Opening the box starts no command: a kept message stays until
+        # one is chosen from it, and Esc leaves it (decision 92)
         ctx.register_command(
             "help.search", "Command search", file_commands.show_search, "Help",
-            icon="search", tooltip="Find and run a command by typing its name", shortcut="S", repeatable=False,
+            icon="search", tooltip="Find and run a command by typing its name", shortcut="S", repeatable=False, within_command=True,
         )
         ctx.register_close_check(file_commands.confirm_close)
         # Document Settings > Units (chunk 6 item X2): the Browser's Units row shows its button on hover, as Fusion's

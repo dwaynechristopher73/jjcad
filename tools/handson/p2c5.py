@@ -2384,7 +2384,8 @@ def half_typed(run: SketchRun, r: Result, name: str, key: str, field_label: str,
         time.sleep(0.5)
         words = f"the dialog's message line reads '{typed_msg}'" if typed_msg else "no message under the fields"
         first = " (the first letter of d1)" if text == "d" else ""
-        shot, origin = run.view(r, f"{tag}_{text}", f"The {field_label} field reads {text}{first}; {words}; the dialog still open and nothing else changed; no crash dialog.")
+        kept = " (the status bar keeps what OK refused until the field holds a valid value, decision 92)" if ok_msgs and text == "d1" else ""
+        shot, origin = run.view(r, f"{tag}_{text}", f"The {field_label} field reads {text}{first}; {words}; the dialog still open and nothing else changed{kept}; no crash dialog.")
         dialog_drawn(run, r, shot, origin, name, row_label)
         field_reads(run, r, shot, origin, name, key, text, f"the {field_label} field")
         message_reads(run, r, shot, origin, name, typed_msg, f"{text} typed")
@@ -2396,10 +2397,12 @@ def half_typed(run: SketchRun, r: Result, name: str, key: str, field_label: str,
             message_reads(run, r, shot, origin, name, ok_msg, f"OK with {text}")
     type_field(run, r, name, key, restore)
     time.sleep(0.5)
-    shot, origin = run.view(r, f"{tag}_restored", f"The {field_label} field reads {restore} again; {after_restore}")
+    shot, origin = run.view(r, f"{tag}_restored", f"The {field_label} field reads {restore} again; {after_restore} The status bar's message area holds no refusal (decision 92).")
     dialog_drawn(run, r, shot, origin, name, row_label)
     field_reads(run, r, shot, origin, name, key, restore, f"the {field_label} field")
     message_reads(run, r, shot, origin, name, restored_msg, f"{restore} typed back")
+    said = run.status_text(None, None)
+    r.check("is not a parameter" not in said, f"the status bar kept no refusal beside {restore} ('{said[:120]}')")
 
 
 def toggle_copy(run: SketchRun, r: Result, prefer: str) -> None:

@@ -172,7 +172,11 @@ class MoveTool(SketchTool):
         self.editor.set_selection(selection)
         if self.dialog is not None:
             self.dialog.sync(self, force)
+            self.dialog.asked(self)
         self.changed()
+
+    def asked(self) -> tuple:
+        return list(self.objects), self.spec()
 
     def sketch_changed(self) -> None:
         """Undo, Redo or Delete changed the sketch under the open dialog (Dwayne's finding F1): what it took away
@@ -180,6 +184,8 @@ class MoveTool(SketchTool):
         taken away is left to its selector, which reads its empty text, and to OK's plain refusal."""
         self.objects = [i for i in self.objects if i in self.editor.sketch.entities]
         self.refused = None  # what held the move may be gone
+        if self.dialog is not None:
+            self.dialog.refusal_over()
         self._update()
 
     def make(self) -> bool:
@@ -424,7 +430,9 @@ class MoveDialog(SelectionDialog):
     def _edited(self, name: str, text: str) -> None:
         tool = self._tool()
         if tool is not None:
-            self.message.setText(tool.set_text(name, text))
+            why = tool.set_text(name, text)
+            if why or not tool.held():  # the same move typed again stays refused
+                self.reads(why)
 
     def _show_rows(self, key: str) -> None:
         shown = self.ROWS.get(key, ())

@@ -41,7 +41,7 @@ Every dock is a `QDockWidget` titled with its region's label (`main_window.py:54
 | `bottom_dock` | Timeline | `timeline` | shell | `Timeline` (`jjcad/plugins/shell/timeline.py:19`) |
 | `right_dock` | Command | `command_dialogs` | shell | `CommandDialogs` (`jjcad/plugins/shell/command_dialogs.py:44`) |
 | `right_dock` | Sketch Palette | `sketch_palette` | sketch | `SketchPalette` (`jjcad/plugins/sketch/palette.py:37`) |
-| `right_dock` | Change Parameters | `parameters` | sketch | `ParametersPanel` (`jjcad/plugins/sketch/parameters_panel.py:203`) |
+| `right_dock` | Change Parameters | `parameters` | sketch | `ParametersPanel` (`jjcad/plugins/sketch/parameters_panel.py:205`) |
 
 View decorations (drawn inside the 3D view):
 
@@ -412,12 +412,12 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Export SVG | `sketch.export_svg` | sketch | `export_svg_dialog` (`jjcad/plugins/sketch/export_tools.py:349`) |
 | Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:426`) |
 | Insert SVG | `sketch.insert_svg` | sketch | `insert_svg_dialog` (`jjcad/plugins/sketch/insert_svg_tools.py:619`) |
-| Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:299`) |
-| Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:461`) |
-| Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:425`) |
-| Circular Pattern | `sketch.pattern.circular.dialog` | sketch | `circular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:535`) |
-| Rectangular Pattern | `sketch.pattern.rectangular.dialog` | sketch | `rectangular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:531`) |
-| Scale | `sketch.scale.dialog` | sketch | `scale_dialog` (`jjcad/plugins/sketch/scale_tools.py:268`) |
+| Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:337`) |
+| Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:469`) |
+| Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:431`) |
+| Circular Pattern | `sketch.pattern.circular.dialog` | sketch | `circular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:541`) |
+| Rectangular Pattern | `sketch.pattern.rectangular.dialog` | sketch | `rectangular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:537`) |
+| Scale | `sketch.scale.dialog` | sketch | `scale_dialog` (`jjcad/plugins/sketch/scale_tools.py:274`) |
 | Text | `sketch.text.dialog` | sketch | `new_dialog` (`jjcad/plugins/sketch/text_tools.py:349`) |
 | Edit Text | `sketch.text.edit` | sketch | `edit_dialog` (`jjcad/plugins/sketch/text_tools.py:353`) |
 <!-- kb:generated end:command-dialogs -->
@@ -542,7 +542,7 @@ One marker per feature in history order, with the feature's icon and a tooltip "
 
 ## 8. The status bar
 
-Left: messages (a refusal, "Layout reset to the default", "Looking at F:Box1:top"…), shortened to fit the bar with the whole text in a tooltip (`main_window.py:127-131, 145-149`). A running tool's own prompt or refusal goes when the tool ends (U88, chunk 6b item N5). Any other sketch message (a modify tool's result, "Sketch1 was undone, so the sketch was closed") has no timer: it stays until the next message replaces it or the next command starts, from the toolbar, a key, the S search, the strip, the marking menu or a double-click on the canvas (decision 57, Dwayne's finding F5; `show_until_next_command` and `command_started`, lines 133-143, the second called through `command_starting`, line 765, from `Session.invoke`, `jjcad/core/session.py:96-98`; the sketch's `_status`, `jjcad/plugins/sketch/controller.py:74-84`); ending a tool from inside it starts no command, so Enter, Esc and the marking menu's OK and Cancel leave the message shown (decisions 77(c) and 85: `sketch.accept`, `select.clear`, `sketch.ok_tool` and `sketch.cancel_tool` register with `within_command=True`, API 1.10; **BUILT**, `tests/ui/sketch/test_sketch_chunk5_status.py:100, 134`); the other messages go after a few seconds. At launch it reads `JJ CAD <version>` (line 376). Right, permanent labels, left to right (`jjcad/ui/viewer/widget.py:167-171`; `main_window.py:643-681`; a label joins at the right end when its key is first set, `main_window.py:652`, so the sketch's label, first set when a sketch opens, sits after the renderer):
+Left: messages (a refusal, "Layout reset to the default", "Looking at F:Box1:top"…), shortened to fit the bar with the whole text in a tooltip (`main_window.py:127-131, 145-149`). A running tool's own prompt or refusal goes when the tool ends (U88, chunk 6b item N5). A refusal goes sooner once the field that caused it holds a valid value: a dialog's, the dimension value box's or a tool's box; the table's goes with the next edit taken or when the panel closes (decisions 60 and 92, chunk 6b item N11). Any other sketch message (a modify tool's result, "Sketch1 was undone, so the sketch was closed") has no timer: it stays until the next message replaces it or the next command starts, from the toolbar, a key, a choice in the S search (opening the box starts nothing, decision 92), the strip, the marking menu or a double-click on the canvas (decision 57, Dwayne's finding F5; `show_until_next_command` and `command_started`, lines 133-143, the second called through `command_starting`, line 765, from `Session.invoke`, `jjcad/core/session.py:96-98`; the sketch's `_status`, `jjcad/plugins/sketch/controller.py:74-84`); ending a tool from inside it starts no command, so Enter, Esc and the marking menu's OK and Cancel leave the message shown (decisions 77(c) and 85: `sketch.accept`, `select.clear`, `sketch.ok_tool` and `sketch.cancel_tool` register with `within_command=True`, API 1.10; **BUILT**, `tests/ui/sketch/test_sketch_chunk5_status.py:100, 134`); the other messages go after a few seconds. At launch it reads `JJ CAD <version>` (line 376). Right, permanent labels, left to right (`jjcad/ui/viewer/widget.py:167-171`; `main_window.py:643-681`; a label joins at the right end when its key is first set, `main_window.py:652`, so the sketch's label, first set when a sketch opens, sits after the renderer):
 
 | Label | Key | Text |
 |---|---|---|

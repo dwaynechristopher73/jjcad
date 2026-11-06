@@ -234,6 +234,7 @@ class SketchSelect:
         self.press_event = event
         self.boxing = False
         self.dragging = False
+        self.held = False
         self.text_dragging = False
         self._text_start = self.editor.sketch.dimensions[self.hit].text_offset if self.hit in self.editor.sketch.dimensions else None
         return True
@@ -241,6 +242,8 @@ class SketchSelect:
     def move(self, event) -> bool:
         if self.press_pos is None:
             self.editor.set_hover(self._pick(event, regions=False))
+            return True
+        if self.held:
             return True
         if (self.hit is None or self.hit.startswith("profile:")) and (self.boxing or math.dist(self.press_pos, event.xy) > CLICK_SLOP):
             self.boxing = True
@@ -253,8 +256,13 @@ class SketchSelect:
             return True
         if self.hit is not None and self.hit not in self.editor.sketch.constraints and not self.editor.sketch.is_origin(self.hit) and event.plane_point is not None:
             if not self.dragging and math.dist(self.press_pos, event.xy) > CLICK_SLOP and self.press_event.plane_point is not None:
-                self.dragging = True
                 self.editor.set_hover(None)
+                why = self.editor.drag_refusal(self.hit)
+                if why:
+                    self.held = True  # it stays where it is, as fully constrained geometry does (decision 93, U77)
+                    _status(self.session, why)
+                    return True
+                self.dragging = True
                 self.editor.begin_drag(self.hit, self.press_event.plane_point)
             if self.dragging:
                 self.editor.drag_to(event.plane_point)
@@ -761,7 +769,7 @@ class SketchController:
                 self._update_label()
             if event == "selection":
                 self._update_selection_label()
-        elif event == "dialog_closed":
+        elif event in ("dialog_closed", "refusal_over"):
             self._drop_tool_words()
         elif event == "tool":
             self.tool_boxes.sync(self.editor.tool)  # a new tool shows no boxes yet; an ended one takes its boxes away

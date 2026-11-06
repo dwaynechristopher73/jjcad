@@ -21,7 +21,9 @@ Expression, Comments). Double-click or F2 edits a cell; with a row
 selected and no cell being edited, a tool letter starts its tool
 (departure 16). **Automatic Compute** (on by default) applies every edit at
 once; off batches the edits (shown in italics) until Apply. A refused edit
-shows its message in the status bar and the cell goes back to what it was.
+shows its message under the table and in the status bar, no timer clearing it
+(decision 60), and the cell goes back to what it was; the message goes with
+the next edit taken or the next command, and when the panel closes (decision 92).
 Every edit is an undoable document command, so the unsaved-changes prompt
 applies.
 """
@@ -257,6 +259,7 @@ class ParametersPanel(Region):
         self.message.setObjectName("dim")
         self.message.setWordWrap(True)
         column.addWidget(self.message)
+        self.refusal = ""  # the last refusal on the status bar, until an edit is taken
         self.pending: dict[tuple[str, str, int], str] = {}  # (kind, name, column) -> text waiting for Apply
         self.draft: dict[str, str] | None = None  # the Add row until it has a name and an expression
         self._updating = False
@@ -304,7 +307,22 @@ class ParametersPanel(Region):
         self.message.setText(text)
         bar = getattr(self.session.ui, "statusBar", None)
         if callable(bar):
-            bar().showMessage(text, 6000)
+            (getattr(bar(), "show_until_next_command", None) or bar().showMessage)(text)  # no timer (decision 60)
+            self.refusal = text
+
+    def _taken(self) -> None:
+        """An edit was taken, so what the table refused is over: its words go from the line and the status bar (decision 92)."""
+        self.message.setText("")
+        words, self.refusal = self.refusal, ""
+        bar = getattr(self.session.ui, "statusBar", None)
+        ended = getattr(bar(), "command_ended", None) if callable(bar) else None
+        if words and callable(ended):
+            ended(words)
+
+    def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
+        if not event.spontaneous():
+            self._taken()  # the panel closed: what it refused goes with it, as a tool's words do (P38)
+        super().hideEvent(event)
 
     def refresh(self) -> None:
         if self.tree.state() == QAbstractItemView.State.EditingState:
@@ -454,7 +472,7 @@ class ParametersPanel(Region):
                 self._status(str(exc))
                 return  # the draft stays for another try
             self.draft = None
-            self.message.setText("")
+            self._taken()
             self.refresh()
         elif not self.draft["name"] and column == EXPR and text:
             self.message.setText(NEEDS_NAME)
@@ -525,7 +543,7 @@ class ParametersPanel(Region):
         except (ExpressionError, ValueError, KeyError) as exc:
             self._status(str(exc))
             return False
-        self.message.setText("")
+        self._taken()
         return True
 
     def _on_auto_toggled(self, checked: bool) -> None:
@@ -558,7 +576,7 @@ class ParametersPanel(Region):
         except (ExpressionError, ValueError, KeyError) as exc:
             self._status(str(exc))
             return False
-        self.message.setText("")
+        self._taken()
         return True
 
     # -- Add and Delete -----------------------------------------------------------------------------------
@@ -577,7 +595,7 @@ class ParametersPanel(Region):
         kind = item.data(0, ROLE_KIND) if item is not None else None
         if kind == "draft":
             self.draft = None
-            self.message.setText("")
+            self._taken()
             self.refresh()
             return
         if kind != "user":
@@ -590,7 +608,7 @@ class ParametersPanel(Region):
             self._status(str(exc))
             return
         self.pending = {k: v for k, v in self.pending.items() if k[1] != name}
-        self.message.setText("")
+        self._taken()
         self.refresh()
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt override
