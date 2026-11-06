@@ -136,6 +136,18 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 - Session: 3 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
 
+### F7. The status bar in plain words
+
+**ITEM F7:** Decision 208: the status bar in plain words (invariant 4): no raw name such as `F:Box1:top` or `sketch:Sketch1 selected`, the S list's 2-Point Rectangle row with its whole shortcut, a file's "Saved ..." gone when a new document opens, Fusion's wording for a selection from Autodesk's words, else a Confirm row. Source: decision 208 (S39). Research first? yes: Autodesk's words for a selection, else a Confirm row.
+
+- Session: after N15 (decision 208). Part: chunk 6b-1 (the plan's section 4.1).
+
+### F8. Enter with nothing picked ends Move/Copy
+
+**ITEM F8:** Decision 208: Enter with nothing picked ends Move/Copy as it ends every other tool (the help: "press Enter to finish"). Source: decision 208 (S44). Research first? no.
+
+- Session: after F7 (decision 208). Part: chunk 6b-1 (the plan's section 4.1).
+
 ### N16. P1: Line's press-drag perpendicular arc
 
 **ITEM N16:** P1: Line's press-drag perpendicular arc (reference 5.1). Research first? no.
@@ -175,6 +187,8 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 ### N22. P26: Fusion's toolbar panels
 
 **ITEM N22:** P26: Fusion's toolbar panels, each label opening a dropdown of all its tools, only the default icons on the row, so the Sketch tab fits 1366 x 768 (decision 44). Research first? yes: which icons each panel shows by default.
+
+Decision 209: the changes that move every view go with this item, so the views move once: the app bar's 10 px (49 against 39 px, S37, S38), the overlay's 2 px in y (`V3d_View.Convert`'s rounding, S39) and `p2c6.frame`'s zoom (S43); before them, a promote keeps each replaced golden until the planner chat's check (decision 137).
 
 - Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
 

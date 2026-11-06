@@ -227,7 +227,7 @@ Build session PL5 (Opus 5.5), the fifth of chunk 6b, on `phase-2-chunk-6b` from 
 | F4 review: the reading apart, Enter with nothing picked | `f7090c8` | full: 2326 passed in 724.48 s | 607 (42232291811), attempt 1, green, 1752 passed in 380.11 s, ui skipped |
 | F4 review round 2: the reading's ending, Offset, a billion | `5c3832a` | full: 2337 passed in 738.17 s; screen: 1 failed, 583 passed, a test's check off the 1024 px canvas, fixed in the next commit | 608 (42239378934), attempt 1, green, 1753 passed in 475.42 s, ui skipped |
 | F4: six views promoted, the test's check | `475f303` | full: 2337 passed in 736.08 s; screen: 584 passed in 526.64 s | 609 (42249593401), attempt 1, green, 1753 passed in 252.61 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+| Hand-off | `ba88ec0` | full: 2337 passed in 733.77 s | 610 (42252939879), attempt 1, green, 2319 passed (headless 1753 in 325.41 s, ui 566 in 1240.73 s) |
 
 ## Next step
 

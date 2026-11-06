@@ -1886,6 +1886,20 @@
    "status": "todo"
   },
   {
+   "id": "F7",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The status bar in plain words",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f7",
+   "status": "todo"
+  },
+  {
+   "id": "F8",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Enter with nothing picked ends Move/Copy",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f8",
+   "status": "todo"
+  },
+  {
    "id": "N16",
    "chunk": "phase-2-chunk-6b",
    "title": "P1: Line's press-drag perpendicular arc",

@@ -2,7 +2,14 @@
 
 What this is: the decisions file of chunk 6b, the Phase 2 close (the close-out plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` section 4; its SPEC is `docs/specs/phase-2-chunk-6b.md`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md); those from 199 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (decision 101) of chunk 6b's sessions are below, S1 onward, each with its reason and source; the planner chat audits every one.
 
-Decisions 1 to 207 stand.
+Decisions 1 to 209 stand.
+
+#### Decisions 208 and 209 (Dwayne, 2026-11-06): two fix items, the changes that move every view
+
+Decided by Dwayne through the planner chat on 2026-11-06; each text below is copied verbatim from session PL6's prompt.
+
+208. (PL5's open points; S39, S44) Two fix items in chunk 6b, after N15: F7, the status bar in plain words (invariant 4): no raw name such as `F:Box1:top` or `sketch:Sketch1 selected`, the S list's 2-Point Rectangle row with its whole shortcut, a file's "Saved ..." gone when a new document opens, Fusion's wording for a selection from Autodesk's words, else a Confirm row; F8, Enter with nothing picked ends Move/Copy as it ends every other tool (the help: "press Enter to finish").
+209. (PL5's open points; S39, S43) The changes that move every view go with N22, so the views move once: the app bar's 10 px, the overlay's 2 px in y and `p2c6.frame`'s zoom; before them, a promote keeps each replaced golden until the planner chat's check (decision 137).
 
 #### Decisions 206 and 207 (Dwayne, 2026-11-06): P47's place, N10's views read at full size
 
