@@ -109,7 +109,7 @@ STEPS = [
     ),
     (
         11,
-        "F5: Ctrl+N; Create Sketch on XY, Finish Sketch; Sketch1's row in the Browser clicked: the status bar's selection label names it; Ctrl+Z: Sketch1 gone from the Browser, the label empty.",
+        "F5: Ctrl+N; Create Sketch on XY, Finish Sketch; Sketch1's row in the Browser clicked: the status bar's selection label names it; Ctrl+Z: Sketch1 gone from the Browser, the label empty; Ctrl+Y: Sketch1 back, the label still empty.",
     ),
 ]
 STEP_TEXT = dict(STEPS)
@@ -710,7 +710,7 @@ def step_10(run: Run) -> None:
 
 
 def step_11(run: Run) -> None:
-    r = run.begin("11", "Ctrl+N; Create Sketch on XY, Finish Sketch; Sketch1's row clicked; Ctrl+Z", STEP_TEXT[11])
+    r = run.begin("11", "Ctrl+N; Create Sketch on XY, Finish Sketch; Sketch1's row clicked; Ctrl+Z; Ctrl+Y", STEP_TEXT[11])
     if not new_document(run, r) or not create_sketch_on_xy(run, r):
         return
     finish = run.toolbar().get("finish")
@@ -736,7 +736,17 @@ def step_11(run: Run) -> None:
     r.check(not said.strip(), f"the label went with the sketch ('{said}')")
     rows = run.app.read().get("browser_sketches") or {}
     r.check("Sketch1" not in rows, f"the Browser no longer lists Sketch1 ({sorted(rows)})")
-    r.note("Decision 205 asked for a face or a body; no tool makes either yet, so the face and the body are tests/ui/sketch/test_chunk6b_selection.py's, by a real click and a real Ctrl+Z on a box made through the API.")
+    pyautogui.hotkey("ctrl", "y")
+    time.sleep(0.6)
+    run.view(r, "step_11_redone", "Ctrl+Y: Sketch1 back in the Browser, Sketches (1), its row not lit, the status bar's selection label still empty.", settle=0.4, mask_status_message=True)
+    said = run.selection_text(None, None)
+    r.check(not said.strip(), f"the redo brought the sketch back unselected ('{said}')")
+    rows = run.app.read().get("browser_sketches") or {}
+    r.check("Sketch1" in rows, f"the Browser lists Sketch1 again ({sorted(rows)})")
+    r.note(
+        "Decision 205 asked for a face or a body; no tool makes either yet, so the face and the body are tests/ui/sketch/test_chunk6b_selection.py's, by a real click and a real Ctrl+Z on a box made through the API. "
+        "Confirm row U90 (the selection after a step takes a selected element away): the element leaves it, and a redo brings it back unselected."
+    )
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11}

@@ -131,13 +131,14 @@ def test_an_undo_takes_what_it_removes_out_of_the_selection_and_tells_after_the_
 def test_a_step_keeps_what_it_leaves_and_says_nothing_of_the_selection(registry):
     session, _command = _with_box(registry)
     session.push(AddFeature(session.document, _box("Box2")))
-    session.set_selection(["F:Box1:top", "F:Box2:top", "addon:thing"])
+    kept = ["Body1", "sketch:Box1", "F:Box1:top", "E:Box1:front|Box1:top", "V:Box1:front|Box1:left|Box1:top", "addon:thing"]  # each kind has its own test
+    session.set_selection([*kept, "F:Box2:top"])
     session.do_undo()
-    assert session.selection == ["F:Box1:top", "addon:thing"]  # what this module cannot read stays
+    assert session.selection == kept  # what this module cannot read stays
     events = []
     session.subscribe(events.append)
     session.do_redo()
-    assert session.selection == ["F:Box1:top", "addon:thing"] and "selection" not in events
+    assert session.selection == kept and "selection" not in events
 
 
 def test_a_redo_a_push_and_a_withdraw_take_what_they_remove_out_of_the_selection(registry):
