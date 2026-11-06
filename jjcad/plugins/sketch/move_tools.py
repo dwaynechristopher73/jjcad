@@ -284,6 +284,8 @@ class MoveTool(SketchTool):
             return
         self._texts_from_values()
         self._update(force=True)
+        if self.dialog is not None:
+            self.dialog.reads("")  # the drag rewrote the fields: what a half-typed one said no longer stands
 
     def preview_items(self) -> list[tuple]:
         items: list[tuple] = [("entity", e) for e in self.preview]

@@ -256,6 +256,8 @@ class OffsetTool(SketchTool):
         if self.dialog is not None:
             self.dialog.typed = False
         self._update_preview()
+        if self.dialog is not None:
+            self.dialog.reads("")  # the drag rewrote the field: what a half-typed one said no longer stands
 
     def consume_enter(self) -> bool:
         """Enter from the canvas with a chain picked: OK."""

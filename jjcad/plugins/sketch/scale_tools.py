@@ -168,6 +168,8 @@ class ScaleTool(SketchTool):
         if self.dialog is not None:
             self.dialog.typed = False
         self._update()
+        if self.dialog is not None:
+            self.dialog.reads("")  # the drag rewrote the field: what a half-typed one said no longer stands
 
     # -- canvas callbacks ---------------------------------------------------------------------------------------------
     def _hovered(self, event) -> str | None:

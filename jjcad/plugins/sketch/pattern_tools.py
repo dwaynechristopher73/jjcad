@@ -397,7 +397,7 @@ class PatternDialog(SelectionDialog):
         try:
             value = editor.evaluate_text(text, "mm")
         except (SketchError, ValueError) as exc:
-            self.message.setText(str(exc) if text.strip() else "")
+            self.message.setText(str(exc) if text.strip() else self.refusal)  # an empty field is no value: OK's words stand
             return None
         self.reads("")
         return float(value)
@@ -409,7 +409,7 @@ class PatternDialog(SelectionDialog):
         try:
             value = editor.evaluate_text(text, "deg")
         except (SketchError, ValueError) as exc:
-            self.message.setText(str(exc) if text.strip() else "")
+            self.message.setText(str(exc) if text.strip() else self.refusal)  # an empty field is no value: OK's words stand
             return None
         self.reads("")
         return math.radians(float(value))
