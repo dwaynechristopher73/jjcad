@@ -1848,19 +1848,41 @@
    "chunk": "phase-2-chunk-6b",
    "title": "An undo that removes a selected face or body",
    "spec": "docs/specs/phase-2-chunk-6b.md#f5",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL6"
    ],
    "started": "2026-11-06",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "1577deb",
+    "1a6cb63",
+    "30cbda0"
+   ],
+   "gate": {
+    "tree": "3f333a60bea122a8cc70a8281eb50bac82652bf1",
+    "full": {
+     "count": 2344,
+     "seconds": 729.77,
+     "head": "30cbda0",
+     "date": "2026-11-06T15:55:36"
+    }
+   },
+   "reviewer": "FINDINGS, one round: 0 blocker, 1 major (a body and a sketch not held through a step), fixed in 1a6cb63, seen failing with each branch stubbed; notes taken or answered in S49",
+   "explore": "p2c6b whole by real input: 11 steps PASS, 40 views PASS, step 11's three new views read at full size and promoted in 30cbda0; before the fix step 11 failed with the label reading sketch:Sketch1 selected (.gate/f5-before.log)",
+   "passed": "2026-11-06"
   },
   {
    "id": "F6",
    "chunk": "phase-2-chunk-6b",
    "title": "The Dimension tool's prompt once a dimension is placed",
    "spec": "docs/specs/phase-2-chunk-6b.md#f6",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL6"
+   ],
+   "started": "2026-11-06",
+   "blocked_by": null
   },
   {
    "id": "N12",

@@ -17,7 +17,7 @@ from jjcad.core.sketch.dimensions import measure, solver_value
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.model import Dimension
 from jjcad.core.sketch.solve import solve_sketch
-from jjcad.plugins.sketch.dimension_tool import DimensionTool, aligned_zone, linear_type_for
+from jjcad.plugins.sketch.dimension_tool import PROMPT_FIRST, DimensionTool, aligned_zone, linear_type_for
 from tests.unit.sketch.test_selection import FakeSession
 
 
@@ -139,3 +139,21 @@ def test_a_dimension_chosen_driven_is_created_driven_without_the_warning():
     assert dimension.driven is True and editor.message == "" and editor.report.dof == 4
     second = editor.add_dimension("distance", ["L1.start", "L1.end"])
     assert second.driven is False and editor.report.dof == 3  # the driven one took nothing, so the driving one is free to
+
+
+def test_a_placed_dimension_says_the_first_prompt_but_never_over_the_editors_warning():
+    """F6 (decision 207): the tool says its first prompt once a dimension is placed; a dimension made driven with no dialog to
+    ask has the editor's warning to say, and that stays (S28)."""
+    sketch = Sketch()
+    sketch.add_line((0, 0), (40, 0))
+    editor, session = make(sketch)
+    tool = DimensionTool(session, editor)
+    for expected in (PROMPT_FIRST, None):
+        tool.picks = ["L1"]
+        tool.cursor = (20.0, 10.0)
+        tool._place()
+        assert tool.picks == []
+        if expected is not None:
+            assert editor.message == expected and editor.tool_words == expected
+    assert editor.message == SketchEditor.DRIVEN_MESSAGE.format(id="d2") and editor.tool_words == PROMPT_FIRST
+

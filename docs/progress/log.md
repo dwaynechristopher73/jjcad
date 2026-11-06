@@ -657,3 +657,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-06 14:39 gate quick: passed, 13 passed in 8.85 s, 0.3 min (run 20261106-143944190244-31208)
 - 2026-11-06 14:40 gate quick: passed, 13 passed in 8.79 s, 0.2 min (run 20261106-144036187088-18936)
 - 2026-11-06 14:40 start F5: started in session PL6
+- 2026-11-06 14:59 gate quick: passed, 841 passed in 629.84 s, 10.7 min (run 20261106-145956743896-11232)
+- 2026-11-06 15:13 gate full: passed, 2344 passed in 729.93 s, 12.7 min (run 20261106-151328859068-20076)
+- 2026-11-06 15:23 gate screen: passed, 588 passed in 527.87 s, 9.3 min (run 20261106-152337793518-31728)
+- 2026-11-06 15:32 gate quick: passed, 107 passed in 41.92 s, 0.9 min (run 20261106-153246288955-33412)
+- 2026-11-06 15:33 gate quick: passed, 107 passed in 42.06 s, 0.9 min (run 20261106-153358570027-10424)
+- 2026-11-06 15:55 gate full: passed, 2344 passed in 729.77 s, 12.7 min (run 20261106-155536041770-34932)
+- 2026-11-06 15:55 pass F5: 1577deb, 1a6cb63, 30cbda0; full 2344 passed in 729.77 s at 30cbda0; reviewer: FINDINGS, one round: 0 blocker, 1 major (a body and a sketch not held through a step), fixed in 1a6cb63, seen failing with each branch stubbed; notes taken or answered in S49
+- 2026-11-06 15:55 start F6: started in session PL6

@@ -16,7 +16,8 @@ Translate takes along stays on its own side. Step 7 is item N10 (decisions 136, 
 they were through a sketch, on the sample as step 5 is. Steps 8 and 9 are item N11 (decisions 60, 92, 93): a refusal no timer
 clears, gone once its field holds a valid value; a lone pattern copy's drag refused. Step 10 is item F4 (decision 205): Enter on a
 refused value keeps the tool and its dialog, in each of the five. Step 11 is item F5 (decision 205): an undo takes a selected
-sketch away and its label with it, the one such step a user can make while no tool draws a body.
+sketch away and its label with it, the one such step a user can make while no tool draws a body. Step 12 is item F6 (decision
+207): a dimension placed, the Dimension tool says its first prompt again.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -111,6 +112,11 @@ STEPS = [
         11,
         "F5: Ctrl+N; Create Sketch on XY, Finish Sketch; Sketch1's row in the Browser clicked: the status bar's selection label names it; Ctrl+Z: Sketch1 gone from the Browser, the label empty; Ctrl+Y: Sketch1 back, the label still empty.",
     ),
+    (
+        12,
+        "F6: Ctrl+N, a sketch, a line; D, the line: the status bar reads Pick a second point, line, circle or arc, or click where the dimension text goes; a place: the value box open, the status bar back at Pick a line, point, circle or arc to dimension; "
+        "Enter: the box gone, the tool running, the same prompt; Esc.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -125,6 +131,7 @@ STEP_TITLES = {
     9: "N11: a lone pattern copy's drag is refused",
     10: "F4: Enter on a refused value keeps the tool and its dialog",
     11: "F5: an undo takes a selected sketch and its label away",
+    12: "F6: a placed dimension puts the first prompt back",
 }
 
 
@@ -749,7 +756,39 @@ def step_11(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11}
+def step_12(run: Run) -> None:
+    r = run.begin("12", "Ctrl+N; a sketch, a line; D, the line, a place; Enter; Esc", STEP_TEXT[12])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+        return
+    draw_line(run, [(-45, 20), (-25, 20)])
+    run.rest()
+    first = "Pick a line, point, circle or arc to dimension"
+    second = "Pick a second point, line, circle or arc, or click where the dimension text goes"
+    press("d")
+    run.wait_tool("dimension")
+    run.click_mm(-35, 20)
+    time.sleep(0.4)
+    said = run.status_text(None, None)
+    r.check(second in said, f"the line picked: the second prompt ('{said[:120]}')")
+    pyautogui.moveTo(*run.clear_place(run.mm(-35, 10)), duration=0.3)
+    time.sleep(0.2)
+    pyautogui.click()
+    if run.wait_box("dimension:", timeout=3.0) is None:
+        run.fail(r, "no_box", "no value box opened on the new dimension")
+        return
+    run.view(r, "step_12_placed", f"The dimension placed: its value box open, the status bar reading '{first}' (before F6 the second prompt stayed).", settle=0.4)
+    said = run.status_text(None, None)
+    r.check(first in said, f"the first prompt is back ('{said[:120]}')")
+    press("enter")
+    time.sleep(0.6)
+    run.view(r, "step_12_entered", f"Enter: the box gone, the dimension drawn, the tool running, the status bar still reading '{first}'.", settle=0.4)
+    said = run.status_text(None, None)
+    r.check(first in said, f"the prompt stands with the tool waiting ('{said[:120]}')")
+    press("esc")
+    time.sleep(0.4)
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

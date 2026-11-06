@@ -1434,6 +1434,8 @@ def step_7(run: SketchRun) -> None:
     shot_box, origin_box, path_box = run.shot("step_07_value_box", settle=0.3)
     r.screenshots.append(path_box)
     r.check(box is not None and fraction_near(crop(shot_box, origin_box, box["rect"]).convert("RGB"), CANVAS_BG, 10) < 0.5, "a value box is drawn over the arc's new dimension")
+    said = run.status_text(shot_box, origin_box)
+    r.check("Pick a line, point, circle or arc to dimension" in said, f"the dimension placed, the tool says its first prompt ('{said[:120]}')")
     typed("5")
     press("enter")
     time.sleep(0.6)

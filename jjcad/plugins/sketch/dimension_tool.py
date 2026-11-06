@@ -339,6 +339,8 @@ class DimensionTool(SketchTool):
         if self.editor.message and dimension is None:
             self.say(self.editor.message)  # a refusal; a dimension made driven says so through the editor, and that stays
         self._reset()
+        if not self.editor.message:
+            self.say(PROMPT_FIRST)  # the step is done and the tool waits for its next pick (decision 207); what the editor said stays
         if dimension is not None:
             self.placed.append(dimension.id)
             if self.on_placed is not None:
