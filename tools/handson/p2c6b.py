@@ -115,7 +115,7 @@ STEPS = [
     (
         12,
         "F6: Ctrl+N, a sketch, a line; D, the line: the status bar reads Pick a second point, line, circle or arc, or click where the dimension text goes; a place: the value box open, the status bar back at Pick a line, point, circle or arc to dimension; "
-        "Enter: the box gone, the tool running, the same prompt; Esc.",
+        "Enter: the box gone, the tool running, the same prompt; Esc: the prompt gone with the tool.",
     ),
 ]
 STEP_TEXT = dict(STEPS)
@@ -785,7 +785,10 @@ def step_12(run: Run) -> None:
     said = run.status_text(None, None)
     r.check(first in said, f"the prompt stands with the tool waiting ('{said[:120]}')")
     press("esc")
-    time.sleep(0.4)
+    time.sleep(0.5)
+    run.view(r, "step_12_ended", "Esc: the tool ended, the status bar's message area empty, the dimension still drawn.", settle=0.4)
+    said = run.status_text(None, None)
+    r.check(not said.strip(), f"the prompt went with the tool ('{said[:120]}')")
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12}

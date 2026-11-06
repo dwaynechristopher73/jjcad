@@ -1142,7 +1142,8 @@ class SketchEditor:
             dimension.driven = True
             report = solve_sketch(sketch)
         self.report = self._word(report, refs)
-        self.commit(f"Add {dimension.id}")
+        if self.commit(f"Add {dimension.id}").status in ("failed", "degenerate"):
+            return None  # refused: the working copy is back and the commit's words stand (decision 52)
         self.message = warning  # after the commit, which reports the solve's own message
         self.notify("message")
         return sketch.dimensions.get(dimension.id)

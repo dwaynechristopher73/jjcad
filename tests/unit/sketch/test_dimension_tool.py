@@ -17,7 +17,7 @@ from jjcad.core.sketch.dimensions import measure, solver_value
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.model import Dimension
 from jjcad.core.sketch.solve import solve_sketch
-from jjcad.plugins.sketch.dimension_tool import PROMPT_FIRST, DimensionTool, aligned_zone, linear_type_for
+from jjcad.plugins.sketch.dimension_tool import PROMPT_FIRST, PROMPT_SECOND, DimensionTool, aligned_zone, linear_type_for
 from tests.unit.sketch.test_selection import FakeSession
 
 
@@ -151,9 +151,10 @@ def test_a_placed_dimension_says_the_first_prompt_but_never_over_the_editors_war
     for expected in (PROMPT_FIRST, None):
         tool.picks = ["L1"]
         tool.cursor = (20.0, 10.0)
+        editor.tool_words = PROMPT_SECOND  # as the pick left it
         tool._place()
         assert tool.picks == []
         if expected is not None:
             assert editor.message == expected and editor.tool_words == expected
-    assert editor.message == SketchEditor.DRIVEN_MESSAGE.format(id="d2") and editor.tool_words == PROMPT_FIRST
+    assert editor.message == SketchEditor.DRIVEN_MESSAGE.format(id="d2") and editor.tool_words == PROMPT_SECOND  # what the editor said is not the tool's
 
