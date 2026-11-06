@@ -600,3 +600,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-05 17:08 gate quick: passed, 13 passed in 8.68 s, 0.2 min (run 20261105-170808929081-33960)
 - 2026-11-05 17:09 gate quick: passed, 13 passed in 8.55 s, 0.2 min (run 20261105-170911481533-5444)
 - 2026-11-05 17:09 start F3: started in session PL4
+- 2026-11-05 17:29 gate quick: passed, 1246 passed in 585.86 s, 10.0 min (run 20261105-172954819631-6868)
+- 2026-11-05 17:42 gate full: passed, 2222 passed in 649.19 s, 11.4 min (run 20261105-174214575799-31332)
+- 2026-11-05 17:51 gate screen: passed, 523 passed in 445.46 s, 8.0 min (run 20261105-175107246075-30080)
+- 2026-11-05 18:13 gate quick: passed, 1252 passed in 562.7 s, 9.6 min (run 20261105-181306971799-31996)
+- 2026-11-05 18:25 gate quick: passed, 1266 passed in 564.22 s, 9.6 min (run 20261105-182523194943-3124)
+- 2026-11-05 18:37 gate full: passed, 2237 passed in 649.32 s, 11.4 min (run 20261105-183734005445-32544)
+- 2026-11-05 18:45 gate screen: passed, 523 passed in 445.43 s, 8.0 min (run 20261105-184531607123-31316)
+- 2026-11-05 18:46 pass F3: aa7481c, aedf0fc, 3017d1d; full 2237 passed in 649.32 s at 3017d1d; reviewer: One round on aa7481c, VERDICT FINDINGS 0 blocker 3 majors, each fixed in aedf0fc with failing tests: a design failing either way stuck Ctrl+Z on a raw ValueError (the step now comes off to redo); a kept redo unsafe to retry (every command's do all or nothing); p2c6b's second launch untested (the guard's tests hold it). A major's fix takes no further round. Notes taken or answered in S33.
+- 2026-11-05 18:46 start N9: started in session PL4

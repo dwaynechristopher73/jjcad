@@ -47,7 +47,7 @@ from typing import Any, Callable, NamedTuple
 
 from jjcad.core.sketch.describe import describe_entities
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
-from jjcad.core.sketch.relocate import fits, follow_offsets, settle
+from jjcad.core.sketch.relocate import fits, follow_joints, follow_offsets, seat_dragged, settle
 from jjcad.core.sketch.scale import plain_number
 from jjcad.core.sketch.transform import TRANSFORMABLE, Similarity, mapped_role, rotation_about, transformed, translation
 
@@ -267,12 +267,17 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
     before = centre_of(sketch, objects)
     start = {eid: copy.deepcopy(e) for eid, e in sketch.entities.items()}
 
-    def place(step: Similarity) -> None:  # the selection and its offset partners where ``step`` takes them (X15)
+    def place(step: Similarity, joined: bool = False) -> None:
+        """The selection and its offset partners where ``step`` takes them (X15), with ``joined`` what they are joined to, then the copies of what they drag along (S166)."""
         for eid, entity in start.items():
             sketch.entities[eid] = copy.deepcopy(entity)
         for eid in objects:
             sketch.entities[eid] = transformed(sketch.entities[eid], step, eid)
-        follow_offsets(sketch, objects, step)
+        moved = [*objects, *follow_offsets(sketch, objects, step)]
+        if joined:
+            follow_joints(sketch, moved, step)
+        if abs(step.turn) < TINY:
+            seat_dragged(sketch, objects, moved, start)
 
     place(sim)
     if spec.move_type == "rotate" or (spec.move_type == "free" and abs(sim.turn) >= TINY):  # a Free Move with a turn drops as Rotate does (decision 40, U65)
@@ -280,6 +285,9 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
         after = centre_of(sketch, objects)
         return MoveResult(objects, {}, [], [], settled.dropped, False, (after[0] - before[0], after[1] - before[1]))
     settled = settle(sketch, objects, drop=False, what="move")
+    if settled.status != "ok":  # from where it stood the rest may not reach: a second start, what is joined moved along (S166)
+        place(sim, joined=True)
+        settled = settle(sketch, objects, drop=False, what="move")
     slid = settled.status != "ok"
     if slid:  # held short: the selection moves whole as far along the move as its constraints allow, or not at all (X15)
         lo, hi = 0.0, 1.0

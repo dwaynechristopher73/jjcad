@@ -11,7 +11,8 @@ Step 1 is item N7 (backlog row P36, reference 10.5): a user parameter's own unit
 (decision 201): a bare number typed in a row's Expression takes the row's own unit. Step 3 is item N4 (P37): a refused
 Move/Copy is no longer previewed. Step 4 is item N5 (P38): a tool's prompt goes when the tool ends. Step 5 is item F3
 (decision 203): a parameter a feature reads cannot be deleted or renamed, the row and the body as they were; it runs on the
-sample, the app opened a second time with ``--sample``, as no tool draws a Box.
+sample, the app opened a second time with ``--sample``, as no tool draws a Box. Step 6 is item N9 (S166): a copy a long
+Translate takes along stays on its own side.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -76,6 +77,11 @@ STEPS = [
         "F3: the sample; Change Parameters; L's row, Delete: the message reads L cannot be deleted: it is used by Box1, the row and the body stay; M typed in L's Name: "
         "the message reads L cannot be renamed to M: Box1 reads it by that name, the row still L, the body still there.",
     ),
+    (
+        6,
+        "N9: Ctrl+N, a sketch; two joined lines, the first horizontal; the first picked, O, the cursor above it, 3, OK: a chain 3 mm above; M, the second line, Translate, Y 30, OK: "
+        "the status bar reads Moved this line 0 mm along X and 30 mm along Y; the first line rode up with it, its copy still 3 mm above it.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -84,6 +90,7 @@ STEP_TITLES = {
     3: "N4: a refused Move/Copy is no longer previewed",
     4: "N5: a tool's prompt goes when the tool ends",
     5: "F3: a parameter a feature reads is refused",
+    6: "N9: a long move keeps a dragged line's copy on its side",
 }
 
 
@@ -405,7 +412,60 @@ def step_5(run: Run) -> None:
     r.note("Backlog row P47: Fusion's rename updates every reference; a solid feature reading a parameter by name does not follow here yet, so the rename is refused (decision 203, S32).")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5}
+def step_6(run: Run) -> None:
+    r = run.begin("6", "Ctrl+N; a sketch: two joined lines; the first picked, O above it, 3, OK; M, the second line, Translate, Y 30, OK", STEP_TEXT[6])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 30), 80):
+        return
+    draw_line(run, [(-45, 20), (-25, 20), (-15, 5)])
+    run.rest()
+    run.click_mm(-42, 20)
+    time.sleep(0.3)
+    run.key_tool("o", "offset")
+    if run.wait_dialog("offset_dialog") is None:
+        run.fail(r, "no_offset_dialog", "the Offset dialog did not open")
+        return
+    time.sleep(0.5)
+    pyautogui.moveTo(*run.at(-35, 30), duration=0.3)
+    time.sleep(0.4)
+    if not p2c5.type_field(run, r, "offset_dialog", "distance", "3") or not p2c5.ok_dialog(run, r, "offset_dialog"):
+        run.fail(r, "offset_not_made", "the Offset dialog did not take 3 and close")
+        return
+    run.park()
+    run.view(r, "step_06_offset", "A horizontal line joined to a sloping one, and their copies 3 mm above and to the right, an offset dimension reading 3.", settle=0.4)
+    before = run.entities()
+    r.check(set(before) >= {"L1", "L2", "L3", "L4"}, f"two lines and two copies ({sorted(before)})")
+    name = "move_dialog"
+    run.key_tool("m", "move")
+    if run.wait_dialog(name) is None:
+        run.fail(r, "no_move_dialog", "the Move/Copy dialog did not open")
+        return
+    time.sleep(0.4)
+    run.click_mm(-17, 8)
+    time.sleep(0.4)
+    if not p2c5.pick_combo(run, r, name, "type", 1, "Translate", "step_06_translate", "The sloping line selected (Move Object '1 selected'); Move Type reads Translate; the two arrows on it."):
+        return
+    p2c5.type_field(run, r, name, "dy", "30")
+    time.sleep(0.4)
+    if not p2c5.ok_dialog(run, r, name):
+        run.fail(r, "move_not_made", "OK did not close the Move/Copy dialog")
+        return
+    run.park()
+    run.view(
+        r,
+        "step_06_moved",
+        "The sloping line 30 mm up, the horizontal line riding up with it by their joint, full length; the copies 3 mm above and to the right of them, joined, the dimension still 3 (before N9: the copy below the line, the line shortened).",
+        settle=0.4,
+    )
+    said = run.status_text(None, None)
+    r.check("Moved this line 0 mm along X and 30 mm along Y" in said, f"the whole distance ('{said[:120]}')")
+    after = run.entities()
+    line, copy = (after.get(k, {}).get("points", {}).get("start", (0, 0)) for k in ("L1", "L3"))
+    r.check(copy[1] < line[1], f"the copy stays above the line on screen (line {line}, copy {copy})")
+    press("esc")
+    r.note("S166, S34: where the sources go comes from a first solve without the links; the copies are seated at the link's distance before the held solve.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6}
 ON_THE_SAMPLE = {5}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

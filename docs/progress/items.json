@@ -1678,19 +1678,47 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A failed regeneration rolled back; a step dropped only after its undo",
    "spec": "docs/specs/phase-2-chunk-6b.md#f3",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL4"
    ],
    "started": "2026-11-05",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "aa7481c",
+    "aedf0fc",
+    "3017d1d"
+   ],
+   "gate": {
+    "tree": "c02be1cb9cc8d3c5500290dac59a61b431ab7f5e",
+    "full": {
+     "count": 2237,
+     "seconds": 649.32,
+     "head": "3017d1d",
+     "date": "2026-11-05T18:37:34"
+    },
+    "screen": {
+     "count": 523,
+     "seconds": 445.43,
+     "head": "3017d1d",
+     "date": "2026-11-05T18:45:31"
+    }
+   },
+   "reviewer": "One round on aa7481c, VERDICT FINDINGS 0 blocker 3 majors, each fixed in aedf0fc with failing tests: a design failing either way stuck Ctrl+Z on a raw ValueError (the step now comes off to redo); a kept redo unsafe to retry (every command's do all or nothing); p2c6b's second launch untested (the guard's tests hold it). A major's fix takes no further round. Notes taken or answered in S33.",
+   "explore": "p2c6b step 5 by real input with --steps 5, its two views read PASS: the refusal on the message line and status bar, row L and the body as they were; step_05_delete_refused and step_05_rename_refused promoted in 3017d1d. A first run stopped on the script's own check (the Comments column cut off), not the app; fixed, re-run.",
+   "passed": "2026-11-05"
   },
   {
    "id": "N9",
    "chunk": "phase-2-chunk-6b",
    "title": "S166: a dragged source's offset copies and a long Translate",
    "spec": "docs/specs/phase-2-chunk-6b.md#n9",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL4"
+   ],
+   "started": "2026-11-05",
+   "blocked_by": null
   },
   {
    "id": "N10",

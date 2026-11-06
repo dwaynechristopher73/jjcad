@@ -53,6 +53,7 @@ follows its source and adds no degrees of freedom.
 from __future__ import annotations
 
 import math
+from collections.abc import Collection
 from typing import Any, NamedTuple
 
 from jjcad.core.sketch import splines
@@ -900,6 +901,28 @@ def _apply_piece(entity: Entity, piece: _Piece) -> None:
         entity.knots, entity.mults, entity.poles, entity.degree = made.knots, made.mults, made.poles, made.degree
 
 
+def one_to_one(link: Constraint) -> bool:
+    """Each source has its one copy: not a cleaned result, whose pieces were cut or merged."""
+    sources, copies, of = members(link)
+    return len(copies) == len(sources) and sorted(of) == list(range(len(sources)))
+
+
+def seat_copies(sketch: Sketch, link: Constraint, distance: float, keep: Collection[str] = ()) -> bool:
+    """A one-to-one link's copies, those not in ``keep``, put exactly ``distance`` from its sources as they are; False,
+    nothing changed, when the sources cannot be offset that far (the solver reports what it can do)."""
+    sources, copies, of = members(link)
+    side = 1 if int(link.params.get("side", 1)) > 0 else -1
+    chain = Chain(sources, [bool(r) for r in link.params.get("reversed", [False] * len(sources))], bool(link.params.get("closed", False)))
+    try:
+        raw = raw_offset(sketch, chain, pieces_of(sketch, chain), distance * side)
+    except SketchError:
+        return False
+    for k, copy in enumerate(copies):
+        if copy not in keep:
+            _apply_piece(sketch.entities[copy], raw[of[k]])
+    return True
+
+
 def seat(sketch: Sketch) -> None:
     """Before a solve: a link whose dimension asks for a new distance has its copies put at that distance from
     the sources as they are (the move made before the solve, as a slot's sweep is, KB A9), so the solver finds
@@ -916,16 +939,9 @@ def seat(sketch: Sketch) -> None:
         sources, copies, of = members(link)
         if any(e not in sketch.entities for e in (*sources, *copies)):
             continue
-        side = 1 if int(link.params.get("side", 1)) > 0 else -1
-        exact = len(copies) == len(sources) and sorted(of) == list(range(len(sources)))
-        if exact:
-            chain = Chain(sources, [bool(r) for r in link.params.get("reversed", [False] * len(sources))], bool(link.params.get("closed", False)))
-            try:
-                raw = raw_offset(sketch, chain, pieces_of(sketch, chain), target * side)
-            except SketchError:
-                continue  # the solver reports what it can do
-            for k, copy in enumerate(copies):
-                _apply_piece(sketch.entities[copy], raw[of[k]])
+        if one_to_one(link):
+            if not seat_copies(sketch, link, target):
+                continue
         else:
             delta = target - current
             for k, copy in enumerate(copies):

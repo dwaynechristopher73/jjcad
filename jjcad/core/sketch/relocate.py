@@ -21,17 +21,19 @@ A6), so a Rotate of a whole sketch would keep its Horizontal and the commit's fr
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import math
+from collections.abc import Collection, Sequence
 from typing import NamedTuple
 
 from jjcad.core.sketch.describe import describe_constraints
-from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.model import Entity, Sketch, SketchError
 from jjcad.core.sketch.solve import build_backend, write_back
 from jjcad.solver.backend import AXES, ORIGIN
 
 FRAME_TYPES = ("horizontal", "vertical", "fix", "distance_x", "distance_y")
 RESIDUAL = 1e-6  # a constraint whose worst equation error is above this is not met (the second judge)
 MAX_ROUNDS = 20
+MOVED = 1e-9  # a point that moved less than this has not moved
 
 
 class SettleResult(NamedTuple):
@@ -82,6 +84,62 @@ def follow_offsets(sketch: Sketch, selection: Sequence[str], sim) -> list[str]:
     for eid in partners:
         sketch.entities[eid] = transformed(sketch.entities[eid], sim, eid)
     return partners
+
+
+def follow_joints(sketch: Sketch, moved: Collection[str], sim) -> None:
+    """A second start for a move the held solve could not meet: what the ``moved`` entities are joined to, directly or
+    through others, goes where ``sim`` takes them, unless a Fix or the origin holds it. A tangent's side is read from the
+    geometry a solve starts at (KB A1, A2), so a line left behind once a joined arc's centre has crossed it can never
+    reach the arc (S166's 12 mm, a radius, offset link or not); from here it can, and the solve still has the last word."""
+    from jjcad.core.sketch.transform import transformed
+
+    joints = [[sketch.entity_of(r) if r != ORIGIN else ORIGIN for r in c.refs] for c in sketch.constraints.values() if c.type == "coincident"]
+    held = {sketch.entity_of(r) for c in sketch.constraints.values() if c.type == "fix" for r in c.refs} | {e for joint in joints if ORIGIN in joint for e in joint}
+    reached = set(moved)
+    grown = True
+    while grown:
+        grown = False
+        for joint in joints:
+            if reached & set(joint):
+                for eid in joint:
+                    if eid not in reached and eid not in held and eid in sketch.entities:
+                        reached.add(eid)
+                        sketch.entities[eid] = transformed(sketch.entities[eid], sim, eid)
+                        grown = True
+
+
+def _moved(a: Entity, b: Entity) -> bool:
+    here, there = a.points(), b.points()
+    return here.keys() != there.keys() or any(math.dist(here[role], there[role]) > MOVED for role in here)
+
+
+def seat_dragged(sketch: Sketch, selection: Sequence[str], moved: Collection[str], start: dict[str, Entity]) -> None:
+    """Before the held solve of a move with no turn: an offset source the ``selection`` drags along by its joints, not
+    itself among the ``moved`` (the selection and its partners), takes its copies with it. The solve would start each
+    copy from where it stood, so a source dragged past that place put the copy on the far side, which the link cannot
+    meet (S166). Where the sources go from ``start``, the entities before the move, comes from a first solve of a trial
+    sketch without the links, the selection held; the copies are then seated at the link's distance, as ``offset.seat``
+    does for a new distance. A cleaned link (KB A18), or a first solve that fails, is left to the held solve."""
+    from jjcad.core.sketch.offset import members, one_to_one, seat_copies
+
+    links = [c for c in sketch.constraints.values() if c.type == "offset" and one_to_one(c) and not set(members(c)[0]) <= set(moved)]
+    if not links:
+        return
+    trial = sketch.copy()
+    for link in links:
+        trial.drop_constraint(link.id)
+    backend = build_backend(trial)
+    for eid in dict.fromkeys(selection):
+        if eid in trial.entities:
+            backend.hold_entity(eid)
+    if backend.solve(probe=False, diagnose=False).status != "ok":
+        return
+    write_back(trial, backend)
+    for link in links:
+        dragged = [s for s in members(link)[0] if s not in moved and s in trial.entities and _moved(start[s], trial.entities[s])]
+        if dragged:
+            sketch.entities.update({s: trial.entities[s] for s in dragged})
+            seat_copies(sketch, link, float(link.params.get("distance", 0.0)), keep=selection)
 
 
 def fits(sketch: Sketch, selection: Sequence[str]) -> bool:
@@ -135,4 +193,4 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
     raise SketchError(f"The {what} cannot be made: the sketch did not settle in {MAX_ROUNDS} rounds")
 
 
-__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "fits", "follow_offsets", "is_boundary", "items", "settle"]
+__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "fits", "follow_joints", "follow_offsets", "is_boundary", "items", "seat_dragged", "settle"]
