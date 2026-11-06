@@ -1748,12 +1748,34 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Decisions 136 and 145: the toolbar row's height and Finish Sketch's camera aspect",
    "spec": "docs/specs/phase-2-chunk-6b.md#n10",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL4"
    ],
    "started": "2026-11-05",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "d6f1465",
+    "876ed85"
+   ],
+   "gate": {
+    "tree": "21ce9c6dcee12c0d49ac9774d3a36835208c6e91",
+    "full": {
+     "count": 2276,
+     "seconds": 658.69,
+     "head": "876ed85",
+     "date": "2026-11-06T00:12:00"
+    },
+    "screen": {
+     "count": 525,
+     "seconds": 447.91,
+     "head": "876ed85",
+     "date": "2026-11-06T00:20:00"
+    }
+   },
+   "reviewer": "One round on d6f1465: VERDICT FINDINGS 0 blocker 2 majors, the product change confirmed correct and 74 px right; both majors fixed in 876ed85: p2c4 step 7's old place back on pixels; the tests press Finish Sketch and judge on the part's pixels, the app bar held by the golden part_home. A major's fix takes no further round. Notes taken or answered in S38.",
+   "explore": "p2c6b step 7 by real input, its three views read PASS: the canvas [292, 198, 782, 423] at launch, in the sketch and after, the part where it stood. handson_check.py --all on the tree, 450 views promoted with their causes, read by four read-only readers on the harness's diff (S37); p2c4 whole twice on the final checks: 17 steps PASS, 106 views PASS, 0 FAIL each.",
+   "passed": "2026-11-06"
   },
   {
    "id": "N11",

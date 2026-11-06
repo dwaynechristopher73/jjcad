@@ -194,6 +194,23 @@ Build session PL3 (Opus 5.5), the third of chunk 6b, on `phase-2-chunk-6b` from 
 | N6: Fillet's refusal kept, U19 corrected, P46 | `f8fdf16` | quick: 13 passed in 8.7 s; full: 2206 passed in 650.45 s | 588 (42043425527), attempt 1, green, 1684 passed in 350.32 s, ui skipped |
 | Hand-off | `38b2461` | full on its tree (the report) | 589 (42047628442), attempt 1, green, 2188 passed (ui 504 in 1291.26 s, headless 1684 in 374.33 s), read by session PL4 with `python tools/run_count.py 42047628442` |
 
+## Build session PL4 hand-off (2026-11-06)
+
+Build session PL4 (Opus 5.5), the fourth of chunk 6b, on `phase-2-chunk-6b` from PL3's closing commit `38b2461`. Step 0 recorded decisions 204 and 205, F4 and F5, moved F3 first and placed P46. F3 passed: a parameter edit whose regeneration fails is refused in words with everything as it was, every command's `do` is all or nothing, and a step whose undo fails stays with what it did standing (S32, S33, U89, P47). N9 passed: a long Translate reaches its full distance, a dragged source's copies seated, a second start past a tangent's crossing, which S166's 12 mm was and which needs no offset, and a move may put no copy off its side (S34 to S36); two blockers in round 1 and one in round 2, each fixed. N10 passed: the toolbar row is 74 px and the canvas 423 px at launch, in a sketch and after it, and the restored camera keeps today's aspect (S37, S38). N10 reached 450 hands-on views, a new document's scale following the launch canvas; they were read by four read-only readers on the harness's diff, and 3 test goldens by this session. N11 and F4 are not taken: the context passed 70 percent during N10. No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 204 and 205, F4, F5, F3 first, P46 | `1ba5243` | quick: 13 passed in 8.55 s | 590 (42119041131), attempt 1, green, 1684 passed in 388.85 s, ui skipped |
+| F3: a failed regeneration put back, a step kept by its undo | `aa7481c` | quick: 1246 passed in 585.86 s; full: 2222 passed in 649.19 s; screen: 523 passed in 445.46 s | 591 (42122046377), attempt 1, green, 1699 passed in 390.56 s, ui skipped |
+| F3 review: every do all or nothing, a step failing both ways, the second launch | `aedf0fc` | quick: 1252 passed in 562.7 s | 592 (42127956358), attempt 1, green, 1714 passed in 308.91 s, ui skipped |
+| F3: two goldens promoted | `3017d1d` | quick: 1266 passed in 564.22 s; full: 2237 passed in 649.32 s; screen: 523 passed in 445.43 s | 593 (42131861973), attempt 1, green, 1714 passed in 404.23 s, ui skipped |
+| N9: a dragged source's copies seated, a second start | `902e3e2` | quick: 1154 passed in 530.81 s; full: 2251 passed in 687.08 s; screen: 523 passed in 448.91 s | 594 (42134138202), attempt 1, green, 1728 passed in 355.6 s, ui skipped |
+| N9 review: a fixed copy, sources first, a copy's side, a collapse | `6dc6633` | quick: 1009 passed in 495.52 s; full: 2272 passed in 650.83 s; screen: 523 passed in 440.92 s | 595 (42141166810), attempt 1, green, 1749 passed in 315.93 s, ui skipped |
+| N9 review round 2: a move answers for what it changes, the arc arm | `b473cf0` | quick: 989 passed in 486.66 s; full: 2274 passed in 654.41 s; screen: 523 passed in 444.82 s | 596 (42146063910), attempt 1, green, 1751 passed in 375.85 s, ui skipped |
+| N10: the row's one height, the restored camera, 450 views and 3 goldens | `d6f1465` | quick: 644 passed in 483.11 s; full: 2277 passed in 657.53 s; screen: 526 passed in 446.47 s | 597 (42159190439), attempt 1, green, 1751 passed in 293.76 s, ui skipped |
+| N10 review: the tests on pixels, p2c4's checks | `876ed85` | quick: 116 passed in 45.65 s; full: 2276 passed in 658.69 s; screen: 525 passed in 447.91 s | 598 (42165744782), attempt 1, green, 1751 passed in 368.54 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+
 ## Next step
 
-Session PL4 takes the prompt at `docs/research/next-session-prompt.md`: N9, then F3 (decision 203 has F3 lead, so the planner chat may move it first), N10, N11 and N12, as many as the prompt holds. The open points are in `docs/progress/handoff.md`.
+The next session takes the prompt at `docs/research/next-session-prompt.md`: N11, F4 and F5 (decision 205 has F5 lead the session after PL4, so the planner chat may move it first). The open points are in `docs/progress/handoff.md`.

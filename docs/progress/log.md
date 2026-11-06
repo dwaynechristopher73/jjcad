@@ -621,3 +621,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-05 21:06 gate screen: passed, 523 passed in 444.82 s, 7.9 min (run 20261105-210637014966-33032)
 - 2026-11-05 21:07 pass N9: 902e3e2, 6dc6633, b473cf0; full 2274 passed in 654.41 s at b473cf0; reviewer: Two rounds. Round 1 on 902e3e2: VERDICT FINDINGS 2 blockers 1 major, fixed in 6dc6633 with failing tests: the seat moved a fixed copy; a copy chain offset again was not seated; an arc copy collapsing left a raw SolverError. Round 2 on the fix alone: VERDICT FINDINGS 1 blocker 1 major, fixed in b473cf0 with failing tests: the side check refused every move beside a link already off its side; the arc arm untested. Notes taken or answered in S35 and S36. Decision 138's rounds are spent.
 - 2026-11-05 21:07 start N10: started in session PL4
+- 2026-11-05 22:52 gate quick: passed, 644 passed in 483.11 s, 8.3 min (run 20261105-225244743024-20500)
+- 2026-11-05 23:05 gate full: passed, 2277 passed in 657.53 s, 11.5 min (run 20261105-230506711343-24788)
+- 2026-11-05 23:13 gate screen: passed, 526 passed in 446.47 s, 8.0 min (run 20261105-231305446507-13880)
+- 2026-11-05 23:45 gate quick: passed, 116 passed in 47.03 s, 1.0 min (run 20261105-234540125147-30336)
+- 2026-11-05 23:59 gate quick: passed, 116 passed in 45.65 s, 1.0 min (run 20261105-235935919091-36836)
+- 2026-11-06 00:12 gate full: passed, 2276 passed in 658.69 s, 11.5 min (run 20261106-001200174666-35012)
+- 2026-11-06 00:20 gate screen: passed, 525 passed in 447.91 s, 8.0 min (run 20261106-002000361532-8884)
+- 2026-11-06 00:20 pass N10: d6f1465, 876ed85; full 2276 passed in 658.69 s at 876ed85; reviewer: One round on d6f1465: VERDICT FINDINGS 0 blocker 2 majors, the product change confirmed correct and 74 px right; both majors fixed in 876ed85: p2c4 step 7's old place back on pixels; the tests press Finish Sketch and judge on the part's pixels, the app bar held by the golden part_home. A major's fix takes no further round. Notes taken or answered in S38.
