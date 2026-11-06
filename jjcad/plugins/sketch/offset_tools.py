@@ -260,8 +260,10 @@ class OffsetTool(SketchTool):
             self.dialog.reads("")  # the drag rewrote the field: what a half-typed one said no longer stands
 
     def consume_enter(self) -> bool:
-        """Enter from the canvas: OK through the dialog, so a refusal keeps the tool and the dialog and goes on its line
-        (decision 205)."""
+        """Enter from the canvas with a chain picked: OK through the dialog, so a refusal keeps the tool and the dialog and goes
+        on its line (decision 205); with nothing picked Enter ends the tool, as it ends any."""
+        if self.chain_id is None:
+            return False
         if self.dialog is not None:
             self.dialog.accept()
         else:

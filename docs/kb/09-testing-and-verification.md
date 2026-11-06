@@ -42,7 +42,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/ui/golden/test_goldens_part.py` | 3 | Golden images of the part (Phase 2 chunk 6 item T2, goldens 1 to 3; Phase 1's views): the sample part at home, with a face selected and after a crossing box selection. QTest input on the real window, never the real pointer; each view's setup checked through the state dump (API 1.11) before its picture is compared. |
 | `tests/ui/golden/test_goldens_sketch.py` | 8 | Golden images of the sketcher (Phase 2 chunk 6 item T2, goldens 4 to 11; chunks 1 to 4): entering a sketch, the feedback colours, badges, profiles, dimensions, a driven dimension, the curves and text. Each view built by QTest input on the real window where a tool draws it (never the real pointer) or on the sketch model where only its look is the point; each setup checked through the state dump (API 1.11) before its picture is compared. |
 | `tests/ui/sketch/conftest.py` | 0 | Fixtures and pixel helpers for the sketch UI tests (Phase 2). |
-| `tests/ui/sketch/test_chunk6b_enter.py` | 5 | Chunk 6b item F4 (decision 205, S27): Enter on a refused value keeps the tool and its dialog, as OK does. |
+| `tests/ui/sketch/test_chunk6b_enter.py` | 11 | Chunk 6b item F4 (decision 205, S27): Enter on a refused value keeps the tool and its dialog, as OK does. |
 | `tests/ui/sketch/test_chunk6b_refusals.py` | 20 | Chunk 6b item N11 (decisions 60, 92, 93; Confirm row U77): how long a refusal stands, and a lone pattern copy's drag. |
 | `tests/ui/sketch/test_dialog_hook.py` | 2 | The over-constraint dialog's test hook (Phase 2 chunk 4 item 6). |
 | `tests/ui/sketch/test_document_units.py` | 2 | Phase 2 chunk 6 item X2: Document Settings > Units on the real window (backlog P23). |
@@ -232,7 +232,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/unit/test_units.py` | 7 | (no docstring) |
 | `tests/unit/test_verify_report.py` | 10 | ``tools/verify_report.py`` (chunk 6 items B6 and M-B), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. The invariants guard (M-B): a session commit that changes CLAUDE.md's INVARIANTS block, the charter's section 8 or removes a hook fails unless its message names a decision; every M-entry the session added must be named under "Method changes" with its five parts; the session's base is the last hand-off commit before HEAD. |
 
-1443 test functions in 200 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1449 test functions in 200 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->

@@ -621,7 +621,7 @@ def step_9(run: Run) -> None:
     run.drag(start, (start[0], start[1] - 40), steps=8)
     time.sleep(0.5)
     run.park()
-    run.view(r, "step_09_seed_dragged", "The seed dragged 40 px up by its centre: the seed and the copy gone up together, still 50 mm apart; the status bar keeps the last message until the next message or command (decision 57).", settle=0.4)
+    run.view(r, "step_09_seed_dragged", "The seed dragged 40 px up by its centre: the seed and the copy gone up together, still 50 mm apart; the status bar's message area empty, the Line tool having taken the words and a drag saying none.", settle=0.4)
     after = run.entities()
     r.check(after != before, "the seed's drag moved the pattern")
     press("esc")

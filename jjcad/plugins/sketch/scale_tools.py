@@ -209,7 +209,7 @@ class ScaleTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        return enter_is_ok(self)
+        return enter_is_ok(self, bool(self.entities))
 
     def preview_items(self) -> list[tuple]:
         return [("entity", e) for e in self.preview]

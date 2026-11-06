@@ -444,7 +444,8 @@ class MoveDialog(SelectionDialog):
             if why or not tool.held():
                 self.reads(why)
             else:
-                self.message.setText(self.refusal)  # the same move typed again stays refused, OK's words on its line
+                self.reading_checked(tool)
+                self.message.setText(self.reading or self.refusal)  # the same move typed again stays refused, OK's words on its line
 
     def _show_rows(self, key: str) -> None:
         shown = self.ROWS.get(key, ())

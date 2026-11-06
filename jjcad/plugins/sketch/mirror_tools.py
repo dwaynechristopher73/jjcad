@@ -54,6 +54,11 @@ class RefusalLine:
 
     refusal = ""  # OK's words, while they stand
     refused: Any = None  # what OK acted on
+    reading = ""  # OK's words on a field that does not read, apart: they stand while any field does not read
+
+    def unread(self, tool) -> str:
+        """Why a field does not read ("" when all do): OK acts on what the fields say, never on the last value that read."""
+        return ""
 
     def refuse(self, words: str, tool) -> None:
         self.refusal, self.refused = words, tool.asked()
@@ -67,6 +72,11 @@ class RefusalLine:
     def reads(self, why: str) -> None:
         """A field's reading: why it does not read, or "" for a valid value, and what OK refused goes unless it still stands."""
         tool = self._tool()
+        if tool is not None:
+            self.reading_checked(tool)
+        if not why and self.reading:
+            self.message.setText(self.reading)
+            return
         if not why and self.refusal and tool is not None and self.stands(tool):
             self.message.setText(self.refusal)
             return
@@ -75,11 +85,32 @@ class RefusalLine:
             self.refusal_over()
 
     def asked(self, tool) -> None:
+        self.reading_checked(tool)
         if self.refusal and tool.asked() != self.refused and not self.stands(tool):
             self.refusal_over()
 
+    def refuse_reading(self, words: str, tool) -> None:
+        """OK on a field that does not read: the words stand apart from what OK refused before, which comes back after them."""
+        self.reading = words
+        tool.say(words)
+        self.message.setText(words)
+
+    def reading_checked(self, tool) -> None:
+        """Every field reads again, typed right or put back by the dialog: OK's words on them go, and what it refused before
+        them, if that stands, is said again."""
+        if not self.reading or self.unread(tool):
+            return
+        words, self.reading = self.reading, ""
+        editor = self.session.active_sketch
+        if self.message.text() == words:
+            self.message.setText(self.refusal)
+        if editor is not None:
+            editor.take_back(words)
+        if self.refusal:
+            tool.say(self.refusal)
+
     def refusal_over(self) -> None:
-        words, self.refusal, self.refused = self.refusal, "", None
+        words, self.refusal, self.refused, self.reading = self.refusal, "", None, ""
         if words:
             if self.message.text() == words:
                 self.message.setText("")
@@ -88,9 +119,12 @@ class RefusalLine:
                 editor.take_back(words)
 
 
-def enter_is_ok(tool) -> bool:
+def enter_is_ok(tool, picked: bool = True) -> bool:
     """Enter from the canvas, the marking menu's OK or an empty line in the strip: OK through the dialog, so a refusal keeps the
-    tool and the dialog and goes on its line (U87, decision 205)."""
+    tool and the dialog and goes on its line (decision 205). With nothing ``picked`` there is no refused value: Enter ends the
+    tool, as it ends any (reference, the mechanics shared by every tool), what ``make`` says staying to be read (S31)."""
+    if not picked:
+        return tool.make()
     if tool.dialog is not None:
         tool.dialog.accept()
     else:
@@ -212,7 +246,7 @@ class MirrorTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        return enter_is_ok(self)
+        return enter_is_ok(self, bool(self.objects))
 
     def preview_items(self) -> list[tuple]:
         return [("entity", e) for e in self.preview]
@@ -291,18 +325,13 @@ class SelectionDialog(RefusalLine, QWidget):
         tool = editor.tool if editor is not None else None
         return tool if isinstance(tool, self.tool_class) else None
 
-    def unread(self, tool) -> str:
-        """Why a field does not read ("" when all do): OK acts on what the fields say, never on the last value that read."""
-        return ""
-
     def accept(self) -> None:
         tool = self._tool()
         if tool is None:
             return
         why = self.unread(tool)
         if why:
-            tool.say(why)
-            self.refuse(why, tool)
+            self.refuse_reading(why, tool)
         elif not tool.make():
             editor = self.session.active_sketch
             self.refuse(editor.message if editor is not None else "Nothing was made", tool)

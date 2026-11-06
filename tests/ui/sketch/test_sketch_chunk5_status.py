@@ -213,9 +213,9 @@ def test_what_a_tool_did_stays_after_a_refusal_of_its_own_when_it_ends(window, c
     assert text_shown(window, qtbot, empty, True), "what Fillet did went with its refusal"
 
 
-def test_a_refusal_said_on_enter_stays_to_be_read(window, canvas, session, qtbot):
-    """N5's review, major 2: Enter with nothing to mirror refused and the words were wiped before they were drawn. Since
-    decision 205 the tool and its dialog stay with them, as OK's do."""
+def test_a_refusal_said_as_enter_ends_the_tool_stays_to_be_read(window, canvas, session, qtbot):
+    """N5's review, major 2: Enter with nothing to mirror refuses and ends the tool in one moment: the words were wiped
+    before they were drawn."""
     ed, empty = rectangle_sketch(window, canvas, session, qtbot)
     qtbot.mouseClick(modify_button(window, "sketch.mirror"), LEFT)
     QApplication.instance().processEvents()
@@ -223,7 +223,7 @@ def test_a_refusal_said_on_enter_stays_to_be_read(window, canvas, session, qtbot
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     key(qtbot, window, Qt.Key.Key_Return)
     settle(qtbot, canvas)
-    assert ed.tool_id == "mirror" and full_status(window) == "Select the objects to mirror", full_status(window)
+    assert ed.tool is None and full_status(window) == "Select the objects to mirror", full_status(window)
     assert text_shown(window, qtbot, empty, True), "the refusal is not drawn"
 
 

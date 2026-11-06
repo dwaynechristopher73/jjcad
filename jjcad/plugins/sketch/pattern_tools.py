@@ -302,7 +302,7 @@ class PatternTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        return enter_is_ok(self)
+        return enter_is_ok(self, bool(self.objects))
 
     def preview_items(self) -> list[tuple]:
         return [("entity", e) for e in self.preview]
@@ -384,7 +384,7 @@ class PatternDialog(SelectionDialog):
         """A Quantity field's text: the number, or None and why it does not read."""
         try:
             value = int(round(float(text.strip())))
-        except ValueError:
+        except (ValueError, OverflowError):
             return None, "Quantity must be a whole number"
         return (value, "") if value >= 1 else (None, "Quantity must be 1 or more")
 

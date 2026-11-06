@@ -12,12 +12,12 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import CTRL, LEFT, at, click, full_status, key, settle
+from tests.ui.sketch.conftest import CTRL, LEFT, at, click, count_matching, full_status, grab_canvas, has_colour_near, is_sketch_blue, key, settle
 from tests.ui.sketch.test_chunk6b_refusals import line_drawn, line_shown, start_tool
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
-from tests.ui.sketch.test_sketch_chunk4_command_line import strip, turn_on
-from tests.ui.sketch.test_sketch_chunk5_move import dialogs
-from tests.ui.sketch.test_sketch_chunk5_status import EMPTY, rectangle_sketch, text_shown
+from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, strip, turn_on
+from tests.ui.sketch.test_sketch_chunk5_move import choose_move_type, dialogs, held_line, type_field
+from tests.ui.sketch.test_sketch_chunk5_status import EMPTY, message_area, rectangle_sketch, text_shown
 
 NOT_D = "d is not a parameter or dimension name"
 BOTTOM = (0.0, -12.5)
@@ -107,13 +107,15 @@ def test_enter_in_the_strip_refuses_as_enter_on_the_canvas_does(window, canvas, 
     settle(qtbot, canvas)
     dialog = start_tool(window, canvas, qtbot, "sketch.mirror")
     click(qtbot, canvas, at(canvas, session, *BOTTOM))
+    quiet = line_drawn(window, dialog)
     bar = strip(window)
     qtbot.mouseClick(bar.field, LEFT)
     assert QApplication.focusWidget() is bar.field
     focused_key(qtbot, Qt.Key.Key_Return)
     settle(qtbot, canvas, 3)
     assert ed.tool_id == "mirror" and dialogs(window).active_widget is dialog, "Enter in the strip ended Mirror on a refusal"
-    assert full_status(window).startswith("Pick the mirror line"), full_status(window)
+    assert full_status(window).startswith("Pick the mirror line") and text_shown(window, qtbot, empty, True), full_status(window)
+    assert line_shown(window, qtbot, dialog, quiet, True), "the refusal is not on the dialog's line"
 
 
 def test_ok_on_a_factor_that_does_not_read_scales_by_nothing(window, canvas, session, qtbot):
@@ -129,22 +131,143 @@ def test_ok_on_a_factor_that_does_not_read_scales_by_nothing(window, canvas, ses
     settle(qtbot, canvas, 3)
     assert ed.sketch.to_params() == before and dialogs(window).active_widget is dialog, "OK scaled by the factor before the one in the field"
     assert full_status(window) == reason and text_shown(window, qtbot, empty, True), full_status(window)
-    typed_in(qtbot, field, "2")
+    typed_in(qtbot, field, "1.5")
     settle(qtbot, canvas)
     assert text_shown(window, qtbot, empty, False), f"the refusal stayed beside a valid value: {full_status(window)!r}"
     focused_key(qtbot, Qt.Key.Key_Return)
     settle(qtbot, canvas, 3)
-    assert ed.tool is None and ed.sketch.to_params() != before, "Enter on a valid factor did not scale"
+    image, ratio = grab_canvas(window, canvas)
+    assert has_colour_near(image, ratio, at(canvas, session, 58.0, -12.5), is_sketch_blue), "Enter on a valid factor did not scale"
+    assert ed.tool is None
 
 
 def test_enter_on_a_valid_dialog_still_makes_it_and_ends_the_tool(window, canvas, session, qtbot):
     """What Enter is for: Offset with a distance that reads, from the canvas."""
     ed, _empty = rectangle_sketch(window, canvas, session, qtbot)
+    image, _ratio = grab_canvas(window, canvas)
+    drawn = count_matching(image, is_sketch_blue)
     dialog, field, _reason = offset_ready(window, canvas, session, qtbot)
     typed_in(qtbot, field, "5")
     settle(qtbot, canvas)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
-    count = len(ed.sketch.entities)
+    settle(qtbot, canvas, 3)
     key(qtbot, window, Qt.Key.Key_Return)
     settle(qtbot, canvas, 3)
-    assert ed.tool is None and len(ed.sketch.entities) > count, "Enter did not make the offset"
+    image, _ratio = grab_canvas(window, canvas)
+    assert count_matching(image, is_sketch_blue) > drawn, "Enter did not make the offset"
+    assert ed.tool is None
+
+
+def test_a_half_typed_move_refused_then_taken_back_gives_the_line_and_the_bar_oks_first_words(window, canvas, session, qtbot):
+    """F4's review, blocker 1: OK on 12.5x wrote its reason over what OK had refused, and Backspace to the move OK refused left
+    that reason beside a value that reads, on the line and the bar."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    refused, held = grab(window, dialog.message), full_status(window)
+    qtbot.mouseClick(dialog.fields["dy"], LEFT)
+    focused_key(qtbot, Qt.Key.Key_End)
+    type_text(qtbot, "x")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) != held and dialog.message.text() == full_status(window), full_status(window)
+    qtbot.mouseClick(dialog.fields["dy"], LEFT)
+    focused_key(qtbot, Qt.Key.Key_End)
+    focused_key(qtbot, Qt.Key.Key_Backspace)
+    settle(qtbot, canvas)
+    assert dialog.fields["dy"].text() == "12.5"
+    qtbot.waitUntil(lambda: grab(window, dialog.message) == refused, timeout=1000)  # OK's first words, pixel for pixel
+    assert full_status(window) == held, full_status(window)
+
+
+def test_a_refused_field_the_dialog_rewrites_leaves_no_refusal_beside_it(window, canvas, session, qtbot):
+    """F4's review, blocker 1: d in Distance 1 refused, a selector clicked: the dialog puts the last value back in the field that
+    lost the keyboard, and the refusal stood beside it. The next OK makes the pattern."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    dialog, field, reason = rectangular_ready(window, canvas, session, qtbot)
+    settle(qtbot, canvas, 3)
+    quiet = line_drawn(window, dialog)
+    typed_in(qtbot, field, "d")
+    settle(qtbot, canvas)
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == reason and text_shown(window, qtbot, empty, True), full_status(window)
+    qtbot.mouseClick(dialog.direction[1], LEFT)
+    settle(qtbot, canvas, 3)
+    assert field.text() != "d", "the selector left d in the field: this test needs the rewrite"
+    assert text_shown(window, qtbot, empty, False), f"the refusal stood beside a field that reads: {full_status(window)!r}"
+    assert line_shown(window, qtbot, dialog, quiet, False), "the line stood beside a field that reads"
+
+
+def test_a_pick_or_another_field_leaves_the_refusal_of_a_field_that_still_does_not_read(window, canvas, session, qtbot):
+    """F4's review, major 2: d refused by OK, then another Point picked: the words went with d still in the field."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    dialog, field, reason = scale_ready(window, canvas, session, qtbot)
+    settle(qtbot, canvas, 3)
+    quiet = line_drawn(window, dialog)
+    typed_in(qtbot, field, "d")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(dialog.point, LEFT)
+    click(qtbot, canvas, at(canvas, session, 30.0, -12.5))  # the other corner
+    settle(qtbot, canvas)
+    assert field.text() == "d" and text_shown(window, qtbot, empty, True) and line_shown(window, qtbot, dialog, quiet, True), full_status(window)
+
+
+def test_a_move_refuses_a_row_that_does_not_read_and_a_hidden_row_refuses_nothing(window, canvas, session, qtbot):
+    """F4's review, major 3: MoveDialog.unread: what OK reads is the rows the move type shows."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    empty, quiet = lit(message_area(window)), line_drawn(window, dialog)
+    type_field(qtbot, dialog, "dx", "d")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == NOT_D and dialogs(window).active_widget is dialog, full_status(window)
+    assert text_shown(window, qtbot, empty, True) and line_shown(window, qtbot, dialog, quiet, True)
+    choose_move_type(qtbot, dialog, "Rotate")
+    type_field(qtbot, dialog, "angle", "30")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert ed.tool is None, f"a hidden row refused the move: {full_status(window)!r}"
+
+
+def test_a_circular_total_angle_that_does_not_read_is_refused_and_an_emptied_distance_says_so(window, canvas, session, qtbot):
+    """F4's review, major 3: the Total Angle where it shows, and a field left empty."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    dialog, _field, _reason = circular_ready(window, canvas, session, qtbot)
+    dialog.spacing.setCurrentIndex(dialog.spacing.findData("angle"))
+    settle(qtbot, canvas, 3)
+    typed_in(qtbot, dialog.angle, "d")
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == NOT_D and dialogs(window).active_widget is dialog, full_status(window)
+    typed_in(qtbot, dialog.angle, "90")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)
+    dialog, field, _reason = rectangular_ready(window, canvas, session, qtbot)
+    qtbot.mouseClick(field, LEFT)
+    focused_key(qtbot, Qt.Key.Key_A, CTRL)
+    focused_key(qtbot, Qt.Key.Key_Delete)
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == "Type a value or an expression" and dialogs(window).active_widget is dialog, full_status(window)
+
+
+NOTHING = {"sketch.mirror": "mirror", "sketch.scale": "scale", "sketch.pattern.rectangular": "pattern.rectangular", "sketch.offset": "offset"}
+
+
+@pytest.mark.parametrize("command", list(NOTHING))
+def test_enter_with_nothing_picked_ends_the_tool(command, window, canvas, session, qtbot):
+    """Reference, Mechanics shared by every tool: Enter with nothing typed ends the tool. Nothing picked is no refused value, so
+    decision 205 leaves it: the road it had."""
+    ed, _empty = rectangle_sketch(window, canvas, session, qtbot)
+    start_tool(window, canvas, qtbot, command)
+    assert ed.tool_id == NOTHING[command]
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    key(qtbot, window, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert ed.tool is None and dialogs(window).active_widget is None, f"Enter with nothing picked kept {command}"
