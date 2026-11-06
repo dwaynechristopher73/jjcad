@@ -47,7 +47,7 @@ from typing import Any, Callable, NamedTuple
 
 from jjcad.core.sketch.describe import describe_entities
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
-from jjcad.core.sketch.relocate import fits, follow_joints, follow_offsets, seat_dragged, settle
+from jjcad.core.sketch.relocate import copies_on_their_sides, fits, follow_joints, follow_offsets, seat_dragged, settle
 from jjcad.core.sketch.scale import plain_number
 from jjcad.core.sketch.transform import TRANSFORMABLE, Similarity, mapped_role, rotation_about, transformed, translation
 
@@ -284,22 +284,28 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
         settled = settle(sketch, objects, drop=True, what="rotation" if spec.move_type == "rotate" else "move")
         after = centre_of(sketch, objects)
         return MoveResult(objects, {}, [], [], settled.dropped, False, (after[0] - before[0], after[1] - before[1]))
-    settled = settle(sketch, objects, drop=False, what="move")
-    if settled.status != "ok":  # from where it stood the rest may not reach: a second start, what is joined moved along (S166)
+
+    def landed() -> bool:  # every constraint met, and every offset copy on its side, which a solve cannot say (S35)
+        return settle(sketch, objects, drop=False, what="move").status == "ok" and copies_on_their_sides(sketch)
+
+    slid = not landed()
+    if slid:  # from where it stood the rest may not reach: a second start, what is joined moved along (S166)
         place(sim, joined=True)
-        settled = settle(sketch, objects, drop=False, what="move")
-    slid = settled.status != "ok"
+        slid = not landed()
     if slid:  # held short: the selection moves whole as far along the move as its constraints allow, or not at all (X15)
-        lo, hi = 0.0, 1.0
+        lo, hi, along = 0.0, 1.0, False
         for _ in range(HELD_STEPS):
             mid = (lo + hi) / 2
-            place(translation(sim.shift[0] * mid, sim.shift[1] * mid))
-            if fits(sketch, objects):
-                lo = mid
+            step = translation(sim.shift[0] * mid, sim.shift[1] * mid)
+            for joined in (False, True):  # each share from either start, as the whole move was
+                place(step, joined)
+                if fits(sketch, objects):
+                    lo, along = mid, joined
+                    break
             else:
                 hi = mid
-        place(translation(sim.shift[0] * lo, sim.shift[1] * lo))
-        if math.hypot(*sim.shift) * lo <= HELD_LEAST or settle(sketch, objects, drop=False, what="move").status != "ok":
+        place(translation(sim.shift[0] * lo, sim.shift[1] * lo), along)
+        if math.hypot(*sim.shift) * lo <= HELD_LEAST or not landed():
             for eid, entity in start.items():
                 sketch.entities[eid] = entity
             what = describe_entities(sketch, objects, objects) if len(objects) == 1 else f"{len(objects)} objects"

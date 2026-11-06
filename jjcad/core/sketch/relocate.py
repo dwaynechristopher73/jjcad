@@ -58,6 +58,11 @@ def is_boundary(sketch: Sketch, cid: str, selection) -> bool:
     return len(inside) < len(item.refs)
 
 
+def fixed_entities(sketch: Sketch) -> set[str]:
+    """Every entity a Fix names, whole or by one of its points."""
+    return {sketch.entity_of(r) for c in sketch.constraints.values() if c.type == "fix" for r in c.refs}
+
+
 def follow_offsets(sketch: Sketch, selection: Sequence[str], sim) -> list[str]:
     """Before the held solve: each offset partner of the selection (a source's copy, a copy's source) that is not
     selected itself and not fixed goes where ``sim`` takes the selection, so each source and its copy are where
@@ -68,7 +73,7 @@ def follow_offsets(sketch: Sketch, selection: Sequence[str], sim) -> list[str]:
     from jjcad.core.sketch.transform import transformed
 
     inside = set(selection)
-    fixed = {sketch.entity_of(r) for c in sketch.constraints.values() if c.type == "fix" for r in c.refs}
+    fixed = fixed_entities(sketch)
     links = [members(c) for c in sketch.constraints.values() if c.type == "offset"]
     pairs = [(sources[of[k]], copy) for sources, copies, of in links for k, copy in enumerate(copies) if of[k] < len(sources)]
     partners: list[str] = []
@@ -88,13 +93,13 @@ def follow_offsets(sketch: Sketch, selection: Sequence[str], sim) -> list[str]:
 
 def follow_joints(sketch: Sketch, moved: Collection[str], sim) -> None:
     """A second start for a move the held solve could not meet: what the ``moved`` entities are joined to, directly or
-    through others, goes where ``sim`` takes them, unless a Fix or the origin holds it. A tangent's side is read from the
-    geometry a solve starts at (KB A1, A2), so a line left behind once a joined arc's centre has crossed it can never
-    reach the arc (S166's 12 mm, a radius, offset link or not); from here it can, and the solve still has the last word."""
+    through others, goes where ``sim`` takes them, unless a Fix holds it, which pins what it finds. A tangent's side is
+    read from the geometry a solve starts at (KB A1, A2), so a line left behind once a joined arc's centre has crossed it
+    can never reach the arc (S166's 12 mm, a radius, offset link or not); from here it can, and the solve decides."""
     from jjcad.core.sketch.transform import transformed
 
-    joints = [[sketch.entity_of(r) if r != ORIGIN else ORIGIN for r in c.refs] for c in sketch.constraints.values() if c.type == "coincident"]
-    held = {sketch.entity_of(r) for c in sketch.constraints.values() if c.type == "fix" for r in c.refs} | {e for joint in joints if ORIGIN in joint for e in joint}
+    joints = [[sketch.entity_of(r) for r in c.refs if r != ORIGIN] for c in sketch.constraints.values() if c.type == "coincident"]
+    held = fixed_entities(sketch)
     reached = set(moved)
     grown = True
     while grown:
@@ -113,13 +118,29 @@ def _moved(a: Entity, b: Entity) -> bool:
     return here.keys() != there.keys() or any(math.dist(here[role], there[role]) > MOVED for role in here)
 
 
+def _sources_first(links: list) -> list:
+    """Offset links in an order that seats a source before its own copies: a copy chain offset again (X15's review)."""
+    from jjcad.core.sketch.offset import members
+
+    ordered: list = []
+    pending = list(links)
+    while pending:
+        made = {copy for link in pending for copy in members(link)[1]}
+        ready = [link for link in pending if not made & set(members(link)[0])] or pending
+        ordered += ready
+        pending = [link for link in pending if link not in ready]
+    return ordered
+
+
 def seat_dragged(sketch: Sketch, selection: Sequence[str], moved: Collection[str], start: dict[str, Entity]) -> None:
     """Before the held solve of a move with no turn: an offset source the ``selection`` drags along by its joints, not
     itself among the ``moved`` (the selection and its partners), takes its copies with it. The solve would start each
     copy from where it stood, so a source dragged past that place put the copy on the far side, which the link cannot
     meet (S166). Where the sources go from ``start``, the entities before the move, comes from a first solve of a trial
     sketch without the links, the selection held; the copies are then seated at the link's distance, as ``offset.seat``
-    does for a new distance. A cleaned link (KB A18), or a first solve that fails, is left to the held solve."""
+    does for a new distance, sources before their copies. A fixed copy stays: a Fix pins what it finds, so seating it would
+    take the Fix along. A cleaned link (KB A18), a copy that would collapse or a first solve that fails is left to the held
+    solve as it was."""
     from jjcad.core.sketch.offset import members, one_to_one, seat_copies
 
     links = [c for c in sketch.constraints.values() if c.type == "offset" and one_to_one(c) and not set(members(c)[0]) <= set(moved)]
@@ -135,16 +156,31 @@ def seat_dragged(sketch: Sketch, selection: Sequence[str], moved: Collection[str
     if backend.solve(probe=False, diagnose=False).status != "ok":
         return
     write_back(trial, backend)
-    for link in links:
-        dragged = [s for s in members(link)[0] if s not in moved and s in trial.entities and _moved(start[s], trial.entities[s])]
-        if dragged:
-            sketch.entities.update({s: trial.entities[s] for s in dragged})
-            seat_copies(sketch, link, float(link.params.get("distance", 0.0)), keep=selection)
+    keep = {*selection, *fixed_entities(sketch)}
+    seated: set[str] = set()
+    for link in _sources_first(links):
+        sources, copies, _of = members(link)
+        dragged = [s for s in sources if s not in moved and s not in seated and s in trial.entities and _moved(start[s], trial.entities[s])]
+        if not dragged and not seated & set(sources):
+            continue
+        before = {s: sketch.entities[s] for s in dragged}
+        sketch.entities.update({s: trial.entities[s] for s in dragged})
+        if seat_copies(sketch, link, float(link.params.get("distance", 0.0)), keep=keep, whole=True):
+            seated |= set(copies) - keep
+        else:
+            sketch.entities.update(before)
+
+
+def copies_on_their_sides(sketch: Sketch) -> bool:
+    """Every offset link's copies on the side it was made on (``offset.on_its_side``): what a solve that reads ok cannot say."""
+    from jjcad.core.sketch.offset import on_its_side
+
+    return all(on_its_side(sketch, c) for c in sketch.constraints.values() if c.type == "offset")
 
 
 def fits(sketch: Sketch, selection: Sequence[str]) -> bool:
     """Whether the rest can be solved with the (already rewritten) selection held where it is, every constraint
-    met: a held move's trial, without a diagnosis (X15)."""
+    met and every offset copy on its side: a held move's trial, without a diagnosis (X15)."""
     backend = build_backend(sketch)
     for eid in dict.fromkeys(selection):
         if eid in sketch.entities:
@@ -152,7 +188,11 @@ def fits(sketch: Sketch, selection: Sequence[str]) -> bool:
     if backend.solve(probe=False, diagnose=False).status != "ok":
         return False
     known = items(sketch)
-    return all(error <= RESIDUAL for cid, error in backend.residuals().items() if cid in known)
+    if not all(error <= RESIDUAL for cid, error in backend.residuals().items() if cid in known):
+        return False
+    solved = sketch.copy()
+    write_back(solved, backend)
+    return copies_on_their_sides(solved)
 
 
 def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: str = "change") -> SettleResult:
@@ -193,4 +233,4 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
     raise SketchError(f"The {what} cannot be made: the sketch did not settle in {MAX_ROUNDS} rounds")
 
 
-__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "fits", "follow_joints", "follow_offsets", "is_boundary", "items", "seat_dragged", "settle"]
+__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "copies_on_their_sides", "fits", "fixed_entities", "follow_joints", "follow_offsets", "is_boundary", "items", "seat_dragged", "settle"]

@@ -121,9 +121,10 @@ def test_moving_an_offset_source_alone_takes_its_copy_along_and_keeps_the_link()
     assert close(s.entities["L1"].end, s.entities["A1"].start) and editor.report.dof == dof and editor.report.redundant == []
 
 
+@pytest.mark.parametrize("depth", [1, 2], ids=["offset", "offset-of-the-offset"])
 @pytest.mark.parametrize("turn", ["right", "left"])
 @pytest.mark.parametrize("rise", [3.0, 8.0, 12.0, 30.0, -30.0])
-def test_an_offset_source_a_move_drags_along_takes_its_copy_to_the_right_side_however_far(turn, rise):
+def test_an_offset_source_a_move_drags_along_takes_its_copy_to_the_right_side_however_far(turn, rise, depth):
     """S166: A1 moved alone drags L1 along by its joint, and L1's copy L2 was left to the held solve from its old place. Past
     that place, 2 mm above L1, it landed on the far side: at 8 mm below L1 and 4 mm off A2 under a message that said done,
     from 12 mm the move held short. Each copy stays 2 mm out on its own side, joined to the next, the whole way."""
@@ -131,6 +132,8 @@ def test_an_offset_source_a_move_drags_along_takes_its_copy_to_the_right_side_ho
 
     editor, _session = make(line_and_tangent_arc(turn))
     assert editor.offset("L1", 2.0, -1, "one", "2"), editor.message
+    if depth == 2:
+        assert editor.offset("L2", 2.0, -1, "one", "2"), editor.message  # L3 and A3, a copy of the copy (N9's review, blocker 2)
     dof = editor.report.dof
     assert editor.move(["A1"], mv.MoveSpec("translate", 0.0, rise)), editor.message
     assert editor.message == f"Moved this arc 0 mm along X and {rise:g} mm along Y", editor.message
@@ -138,8 +141,11 @@ def test_an_offset_source_a_move_drags_along_takes_its_copy_to_the_right_side_ho
     assert close(s.entities["A1"].center, (10.146, -4.914 + rise)) and close(s.entities["A2"].center, s.entities["A1"].center)
     assert abs(s.entities["L1"].start[1] - (7.086 + rise)) < 1e-6 and abs(s.entities["L2"].start[1] - (9.086 + rise)) < 1e-6
     assert close(s.entities["L2"].end, (10.146, 9.086 + rise)) and s.entities["A2"].radius == pytest.approx(14.0)
+    if depth == 2:
+        assert abs(s.entities["L3"].start[1] - (11.086 + rise)) < 1e-6 and close(s.entities["L3"].end, (10.146, 11.086 + rise))
+        assert s.entities["A3"].radius == pytest.approx(16.0) and close(s.entities["A3"].center, s.entities["A1"].center)
     assert editor.report.status == "ok" and editor.report.dof == dof and editor.report.redundant == []
-    assert any(c.type == "offset" for c in s.constraints.values()) and len(s.dimensions) == 1
+    assert sum(c.type == "offset" for c in s.constraints.values()) == depth and len(s.dimensions) == depth
 
 
 @pytest.mark.parametrize("rise", [12.1, 30.0, 300.0])
@@ -158,8 +164,7 @@ def test_a_line_joined_and_tangent_to_a_moved_arc_goes_with_it_however_far(rise)
 
 
 def test_the_second_start_leaves_what_a_fix_or_the_origin_holds():
-    """The line's far end is fixed, so nothing joined to it can go along: the arc's move is held as it was before N9, and the
-    chain joined to the origin the same."""
+    """The line's far end is fixed, so nothing joined to it can go along: the arc's move is held as it was before N9."""
     from tests.unit.sketch.test_scale import line_and_tangent_arc
 
     s = line_and_tangent_arc("right")
@@ -169,6 +174,59 @@ def test_the_second_start_leaves_what_a_fix_or_the_origin_holds():
     assert not editor.move(["A1"], mv.MoveSpec("translate", 0.0, 30.0))
     assert editor.message == "This arc cannot move that way: its constraints hold it where it is", editor.message
     assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+
+
+@pytest.mark.parametrize("fixed", ["L2", "A2", "L2.start"])
+@pytest.mark.parametrize("rise", [4.0, 8.0, 30.0])
+def test_a_fixed_copy_stays_where_it_is_and_the_move_is_held(fixed, rise):
+    """N9's review, blocker 1: the seat wrote a fixed copy at its new place, and a Fix pins what it finds when the solve is
+    built, so the fixed copy went with the move under a message that said done. And 4 mm up puts L1 exactly 2 mm above the
+    fixed L2, the link's distance met from the far side, which the solve reads ok: the slide stopped there (S35)."""
+    from tests.unit.sketch.test_scale import line_and_tangent_arc
+
+    editor, session = make(line_and_tangent_arc("right"))
+    assert editor.offset("L1", 2.0, -1, "one", "2"), editor.message
+    editor.sketch.add_constraint("fix", [fixed])
+    editor.commit("Test geometry")
+    before, pushed = editor.sketch.to_params(), len(session.pushed)
+    assert not editor.move(["A1"], mv.MoveSpec("translate", 0.0, rise))
+    assert editor.message == "This arc cannot move that way: its constraints hold it where it is", editor.message
+    assert editor.sketch.to_params() == before and len(session.pushed) == pushed
+
+
+def test_a_dragged_arc_that_shrinks_past_the_offset_is_held_short_and_the_sketch_stays_whole():
+    """N9's review, major: A1's centre is fixed, so L1 dragged down shrinks it, and its inner copy, 10 mm in, would reach a
+    radius of zero and less, which the solver cannot load: a raw ``SolverError`` out of the tool with the sketch half moved.
+    A1 is R12 and A2 R2, so 2 mm is the most the move can take."""
+    from tests.unit.sketch.test_scale import line_and_tangent_arc
+
+    s = line_and_tangent_arc("right")
+    s.add_constraint("fix", ["A1.center"])
+    editor, _session = make(s)
+    assert editor.offset("L1", 10.0, 1, "one", "10"), editor.message
+    assert editor.sketch.entities["A2"].radius == pytest.approx(2.0)
+    assert editor.move(["L1"], mv.MoveSpec("translate", 0.0, -5.0)), editor.message
+    assert editor.message.startswith("Moved this line as far as its constraints allow: 0 mm along X and -"), editor.message
+    moved = editor.sketch
+    assert 0.0 < moved.entities["A2"].radius < 2.0 and moved.entities["A1"].radius == pytest.approx(moved.entities["A2"].radius + 10.0)
+    assert editor.report.status == "ok"
+
+
+def test_a_move_held_past_a_tangents_crossing_goes_as_far_as_the_chain_reaches():
+    """N9's review, note 2: L1's far end hangs from the origin by a dimensioned line, so it can rise until that line stands
+    upright, 23.469 mm. The slide started each share from the plain place and stopped at the crossing, 12 mm."""
+    from tests.unit.sketch.test_scale import line_and_tangent_arc
+
+    s = line_and_tangent_arc("right")
+    reach = math.hypot(29.722, 7.086)
+    s.add_line((0.0, 0.0), (-29.722, 7.086))  # L2
+    s.add_constraint("coincident", ["origin", "L2.start"], badge=False)
+    s.add_constraint("coincident", ["L2.end", "L1.start"], badge=False)
+    s.add_dimension("distance", ["L2.start", "L2.end"], reach)
+    editor, _session = make(s)
+    assert editor.move(["A1"], mv.MoveSpec("translate", 0.0, 30.0)), editor.message
+    assert editor.message.startswith("Moved this arc as far as its constraints allow: 0 mm along X and 23.4"), editor.message
+    assert abs(editor.sketch.entities["L1"].start[1] - reach) < 1e-3 and close(editor.sketch.entities["L1"].end, editor.sketch.entities["A1"].start)
 
 
 def test_a_line_held_by_a_dimension_moves_whole_where_it_may_and_not_at_all_where_it_may_not():

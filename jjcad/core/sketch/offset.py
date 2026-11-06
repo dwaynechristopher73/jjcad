@@ -907,15 +907,52 @@ def one_to_one(link: Constraint) -> bool:
     return len(copies) == len(sources) and sorted(of) == list(range(len(sources)))
 
 
-def seat_copies(sketch: Sketch, link: Constraint, distance: float, keep: Collection[str] = ()) -> bool:
-    """A one-to-one link's copies, those not in ``keep``, put exactly ``distance`` from its sources as they are; False,
-    nothing changed, when the sources cannot be offset that far (the solver reports what it can do)."""
-    sources, copies, of = members(link)
+def _pieces_at(sketch: Sketch, link: Constraint, distance: float) -> list[_Piece] | None:
+    """A link's sources as they are, offset ``distance`` on the link's side; None when they cannot be."""
+    sources, _copies, _of = members(link)
     side = 1 if int(link.params.get("side", 1)) > 0 else -1
     chain = Chain(sources, [bool(r) for r in link.params.get("reversed", [False] * len(sources))], bool(link.params.get("closed", False)))
     try:
-        raw = raw_offset(sketch, chain, pieces_of(sketch, chain), distance * side)
+        return raw_offset(sketch, chain, pieces_of(sketch, chain), distance * side)
     except SketchError:
+        return None
+
+
+def _across(line: Line, point: Any) -> float:
+    """Which side of ``line`` the point lies on, by its sign."""
+    (x0, y0), (x1, y1) = line.start, line.end
+    return (x1 - x0) * (point[1] - y0) - (y1 - y0) * (point[0] - x0)
+
+
+def on_its_side(sketch: Sketch, link: Constraint) -> bool:
+    """Whether a one-to-one link's line and arc copies lie on the side of their sources the link was made on. The solver
+    holds a distance, which has no side (KB A18), so a source carried past its copy meets the link from the far side and
+    the solve reads ok (N9's review). A cleaned link, or one that cannot be offset now, has nothing to compare."""
+    if not one_to_one(link):
+        return True
+    sources, copies, of = members(link)
+    raw = _pieces_at(sketch, link, float(link.params.get("distance", 0.0)))
+    if raw is None:
+        return True
+    for k, copy in enumerate(copies):
+        entity, source, piece = sketch.entities[copy], sketch.entities[sources[of[k]]], raw[of[k]]
+        if isinstance(entity, Line) and isinstance(source, Line):
+            if _across(source, entity.start) * _across(source, piece.a) < 0:
+                return False
+        elif isinstance(entity, (Arc, Circle)) and isinstance(source, (Arc, Circle)) and (entity.radius - source.radius) * (piece.r - source.radius) < 0:
+            return False
+    return True
+
+
+def seat_copies(sketch: Sketch, link: Constraint, distance: float, keep: Collection[str] = (), whole: bool = False) -> bool:
+    """A one-to-one link's copies, those not in ``keep``, put exactly ``distance`` from its sources as they are; False,
+    nothing changed, when the sources cannot be offset that far (the solver reports what it can do). A copy collapsed to
+    a radius of zero or less is written for ``seat``, whose solve reports the collapse; with ``whole`` it is False too."""
+    _sources, copies, of = members(link)
+    raw = _pieces_at(sketch, link, distance)
+    if raw is None:
+        return False
+    if whole and any(isinstance(sketch.entities[copy], (Arc, Circle)) and raw[of[k]].r <= 0 for k, copy in enumerate(copies)):
         return False
     for k, copy in enumerate(copies):
         if copy not in keep:
