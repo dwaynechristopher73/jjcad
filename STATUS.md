@@ -209,7 +209,7 @@ Build session PL4 (Opus 5.5), the fourth of chunk 6b, on `phase-2-chunk-6b` from
 | N9 review round 2: a move answers for what it changes, the arc arm | `b473cf0` | quick: 989 passed in 486.66 s; full: 2274 passed in 654.41 s; screen: 523 passed in 444.82 s | 596 (42146063910), attempt 1, green, 1751 passed in 375.85 s, ui skipped |
 | N10: the row's one height, the restored camera, 450 views and 3 goldens | `d6f1465` | quick: 644 passed in 483.11 s; full: 2277 passed in 657.53 s; screen: 526 passed in 446.47 s | 597 (42159190439), attempt 1, green, 1751 passed in 293.76 s, ui skipped |
 | N10 review: the tests on pixels, p2c4's checks | `876ed85` | quick: 116 passed in 45.65 s; full: 2276 passed in 658.69 s; screen: 525 passed in 447.91 s | 598 (42165744782), attempt 1, green, 1751 passed in 368.54 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+| Hand-off | `c5745ab` | full on its tree (the report) | 599 (42169452099), attempt 1, green, 2258 passed (ui 507 in 1017.12 s, headless 1751 in 386.61 s), read by session PL5 with `python tools/run_count.py 42169452099` |
 
 ## Next step
 

@@ -211,7 +211,7 @@ Hands-on script steps: the card holder's pattern drafted, nested and written as 
 - Rectangular, circular, and path patterns; mirror
 - Combine, split body, split face
 - Construction planes, axes, and points
-- Parameters table with expressions
+- Parameters table with expressions; a rename that follows into a solid feature, in the phase's first chunk (P47, decision 206)
 - Timeline: rollback, reorder, suppress, edit feature
 - Measure, section view, mass properties
 - Import and export: STEP, IGES, STL, 3MF, OBJ

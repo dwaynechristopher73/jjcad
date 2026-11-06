@@ -2,7 +2,14 @@
 
 What this is: the decisions file of chunk 6b, the Phase 2 close (the close-out plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` section 4; its SPEC is `docs/specs/phase-2-chunk-6b.md`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md); those from 199 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (decision 101) of chunk 6b's sessions are below, S1 onward, each with its reason and source; the planner chat audits every one.
 
-Decisions 1 to 205 stand.
+Decisions 1 to 207 stand.
+
+#### Decisions 206 and 207 (Dwayne, 2026-11-06): P47's place, N10's views read at full size
+
+Decided by Dwayne through the planner chat on 2026-11-06; each text below is copied verbatim from session PL5's prompt.
+
+206. (P47, found by F3) Fusion's rename follows every reference (Autodesk, SLD-MODIFY-PARAMETERS.htm: "if you update a parameter name, it will update in any expressions that reference it"). P47 is placed in Phase 4's first chunk, with the solid features that phase rebuilds; until then that rename stays refused with its message, a labelled departure.
+207. (N10's promoted views; decisions 47, 183 and 185) Before its first item, session PL5 has parallel read-only subagents read each hands-on view N10 promoted (the 450 whose `tools/handson/goldens.json` entries `d6f1465` changed) at full size against its step's words in the chunk's script, a message or label read word by word; each verdict in the report; a view that reads wrong becomes a fix item, its golden put right by a corrected run.
 
 #### Decisions 204 and 205 (Dwayne, 2026-11-05): P46's place, two fix items
 
