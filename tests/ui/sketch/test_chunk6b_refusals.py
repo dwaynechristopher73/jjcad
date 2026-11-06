@@ -3,12 +3,13 @@
 Decision 60: decision 57's rule reaches the dimension value box and Change Parameters: their refusals are not on a timer.
 Decision 92: a refusal on the status bar goes once the field that caused it holds a valid value, as the dialog's own message
 line does (decision 65), and the S search keeps a kept message until a command is chosen from it. Decision 93: a drag on a
-lone pattern copy leaves it where it is, with a plain message pointing to the seed. Real keys and clicks through QTest; the
-verdicts on the status bar's and the canvas's pixels.
+lone pattern copy leaves it where it is, with a plain message pointing to the seed. Real keys and clicks through QTest; what
+is on screen judged on the status bar's, the dialog's and the canvas's pixels, ``full_status`` reading only the words.
 """
 
 from __future__ import annotations
 
+import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -31,11 +32,12 @@ from tests.ui.sketch.conftest import (
     start_sketch_on_xy,
 )
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
-from tests.ui.sketch.test_sketch_chunk3_parameters import line_sketch, panel, replace_cell, toolbar_button
+from tests.ui.sketch.test_sketch_chunk3_parameters import line_sketch, replace_cell, toolbar_button
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, place_dimension, type_text, value_box
-from tests.ui.sketch.test_sketch_chunk4_command_line import lit
+from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_move import RECT, dialogs, drawn_at, held_line, press_drag, side_mids, type_field
 from tests.ui.sketch.test_sketch_chunk5_offset import offset_dialog, start_offset
+from tests.ui.sketch.test_sketch_chunk5_pattern import retype
 from tests.ui.sketch.test_sketch_chunk5_status import EMPTY, READ_WAIT_MS, fillet_a_corner, message_area, rectangle_sketch, text_shown
 from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.ui.test_command_search import open_search
@@ -43,6 +45,26 @@ from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_pattern import rect
 
 NOT_READ = "nothing is not a parameter or dimension name"
+HELD = "This line cannot move that way: its constraints hold it where it is"
+
+
+def line_drawn(window, dialog) -> int:
+    """The light pixels of a dialog's footer: its OK and Cancel, and its message line when one is drawn."""
+    return lit(grab(window, dialog.button_row))
+
+
+def line_shown(window, qtbot, dialog, quiet: int, shown: bool) -> bool:
+    """Whether the dialog's message line is drawn (``shown``) or not, against ``quiet``, the footer with no line, polled."""
+
+    def check() -> bool:
+        count = line_drawn(window, dialog)
+        return count > quiet + 40 if shown else count <= quiet + 20
+
+    try:
+        qtbot.waitUntil(check, timeout=1000)
+    except Exception:  # noqa: BLE001 - pytest-qt's TimeoutError: not so within the time
+        return False
+    return True
 
 
 def test_a_value_boxs_refusal_stays_past_the_old_timer_and_goes_once_the_box_holds_a_valid_value(window, canvas, session, qtbot):
@@ -88,141 +110,260 @@ def test_a_table_refusal_stays_past_the_old_timer_and_goes_with_the_next_edit_ta
     assert text_shown(window, qtbot, empty, True), f"the table's refusal is gone from the status bar {READ_WAIT_MS / 1000:.0f} s on"
     replace_cell(qtbot, window, "model", "d1", EXPR, "45")
     assert text_shown(window, qtbot, empty, False), f"the refusal stayed after an edit was taken: {full_status(window)!r}"
-    assert panel(window).message.text() == ""
 
 
 def test_a_table_refusal_goes_when_the_panel_closes(window, canvas, session, qtbot):
     """With no timer a refusal the panel took with it would stand with no table beside it: it goes with the panel, as a tool's
-    own words go with the tool (P38)."""
+    own words go with the tool (P38). The panel's close button, then the bar's own message."""
     line_sketch(qtbot, window, canvas, session)
     open_table(window, canvas, qtbot)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    empty = lit(message_area(window))
     replace_cell(qtbot, window, "model", "d1", EXPR, "nothing")
-    assert full_status(window) == NOT_READ, full_status(window)
-    window.docks["parameters"].hide()
-    QApplication.instance().processEvents()
-    assert full_status(window) != NOT_READ, "the refusal outlived the panel"
+    assert text_shown(window, qtbot, empty, True), "the refusal is not drawn"
+    qtbot.mouseClick(window.docks["parameters"].titleBarWidget().close_button, LEFT)
+    settle(qtbot, canvas)
+    assert not window.docks["parameters"].isVisible()
+    assert NOT_READ not in window.statusBar().currentMessage(), f"the refusal outlived the panel: {full_status(window)!r}"
 
 
-def refused_offset(window, canvas, session, qtbot):
-    """Offset of the rectangle's loop with 3 typed, then d: OK refuses it, in the dialog's line and on the bar."""
-    ed = start_offset(window, canvas, session, qtbot)
+def test_a_refused_dialog_value_leaves_the_status_bar_once_the_field_reads_and_not_before(window, canvas, session, qtbot):
+    """Decision 92 and `p2c5.step_13_distance_restored`: the dialog's line went when the value read, the status bar kept
+    the refusal beside a valid value and a live preview."""
+    start_offset(window, canvas, session, qtbot)
     dialog = offset_dialog(window)
     click(qtbot, canvas, at(canvas, session, 0, -12.5))
     move_to(canvas, at(canvas, session, 0, -30))
     settle(qtbot, canvas, 3)
     type_text(qtbot, "3")
     settle(qtbot, canvas)
+    empty, quiet = lit(message_area(window)), line_drawn(window, dialog)
     focused_key(qtbot, Qt.Key.Key_A, CTRL)
     type_text(qtbot, "d")
     settle(qtbot, canvas)
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas)
-    return ed, dialog
-
-
-def test_a_refused_dialog_value_leaves_the_status_bar_once_the_field_reads_and_not_before(window, canvas, session, qtbot):
-    """Decision 92 and `p2c5.step_13_distance_restored`: the dialog's line went when the value read, the status bar kept
-    the refusal beside a valid value and a live preview."""
-    ed, dialog = refused_offset(window, canvas, session, qtbot)
     refusal = full_status(window)
-    assert refusal.startswith("d is not") and dialog.message.text() == refusal, (refusal, dialog.message.text())
+    assert refusal.startswith("d is not") and text_shown(window, qtbot, empty, True) and line_shown(window, qtbot, dialog, quiet, True), refusal
     qtbot.mouseClick(dialog.distance, LEFT)
     focused_key(qtbot, Qt.Key.Key_A, CTRL)
     type_text(qtbot, "d1")  # still does not read: the line says why, the bar keeps what OK refused
     settle(qtbot, canvas)
-    assert dialog.message.text().startswith("d1 is not") and full_status(window) == refusal, (dialog.message.text(), full_status(window))
+    assert full_status(window) == refusal and text_shown(window, qtbot, empty, True), full_status(window)
     focused_key(qtbot, Qt.Key.Key_A, CTRL)
     type_text(qtbot, "3")
     settle(qtbot, canvas)
-    assert dialog.message.text() == "" and not dialog.message.isVisible()
-    assert full_status(window) == "", f"the refusal stayed beside a valid value: {full_status(window)!r}"
+    assert text_shown(window, qtbot, empty, False), f"the refusal stayed beside a valid value: {full_status(window)!r}"
+    assert line_shown(window, qtbot, dialog, quiet, False), "the dialog's line stayed beside a valid value"
 
 
-def test_a_refused_scale_factor_leaves_the_status_bar_once_the_field_reads(window, canvas, session, qtbot):
-    """Decision 92 on a second dialog, through its own field."""
-    ed, _empty = rectangle_sketch(window, canvas, session, qtbot)
-    qtbot.mouseClick(modify_button(window, "sketch.scale"), LEFT)
+def start_tool(window, canvas, qtbot, command: str) -> object:
+    qtbot.mouseClick(modify_button(window, command), LEFT)
     QApplication.instance().processEvents()
-    dialog = dialogs(window).active_widget
-    click(qtbot, canvas, at(canvas, session, 0.0, -12.5))
-    qtbot.mouseClick(dialog.ok, LEFT)  # no point picked: refused
     settle(qtbot, canvas)
-    refusal = full_status(window)
-    assert refusal == "Pick the point to scale about" and dialog.message.text() == refusal, (refusal, dialog.message.text())
+    return dialogs(window).active_widget
+
+
+def test_a_valid_field_leaves_a_refusal_it_did_not_cause_and_the_pick_that_answers_it_clears_it(window, canvas, session, qtbot):
+    """Decision 92: the field that caused it. Scale's OK with no Point: a valid Scale Factor is not what was missing, so the
+    words stand; the Point picked answers them."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    dialog = start_tool(window, canvas, qtbot, "sketch.scale")
+    click(qtbot, canvas, at(canvas, session, 0.0, -12.5))
+    quiet = line_drawn(window, dialog)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas)
+    assert full_status(window) == "Pick the point to scale about", full_status(window)
+    assert text_shown(window, qtbot, empty, True) and line_shown(window, qtbot, dialog, quiet, True)
     qtbot.mouseClick(dialog.factor, LEFT)
     focused_key(qtbot, Qt.Key.Key_A, CTRL)
     type_text(qtbot, "2")
     settle(qtbot, canvas)
-    assert dialog.message.text() == "" and full_status(window) == "", (dialog.message.text(), full_status(window))
+    assert full_status(window) == "Pick the point to scale about" and line_shown(window, qtbot, dialog, quiet, True), (
+        "a valid factor took a refusal it did not cause"
+    )
+    qtbot.mouseClick(dialog.point, LEFT)
+    click(qtbot, canvas, at(canvas, session, -30.0, -12.5))  # the rectangle's corner
+    settle(qtbot, canvas)
+    assert ed.tool.point_ref is not None and line_shown(window, qtbot, dialog, quiet, False), "the line stayed beside the Point picked"
 
 
 def test_a_pick_that_answers_a_refused_ok_clears_the_dialogs_line(window, canvas, session, qtbot):
     """A selector is a field: Mirror's OK with no line, then the line picked: the line kept "Pick the mirror line" beside it."""
     ed, _empty = rectangle_sketch(window, canvas, session, qtbot)
-    qtbot.mouseClick(modify_button(window, "sketch.mirror"), LEFT)
-    QApplication.instance().processEvents()
-    dialog = dialogs(window).active_widget
+    dialog = start_tool(window, canvas, qtbot, "sketch.mirror")
     click(qtbot, canvas, at(canvas, session, 0.0, -12.5))  # the bottom side, an object
+    qtbot.mouseClick(dialog.objects, LEFT)  # the Objects selector stays the active one
+    quiet = line_drawn(window, dialog)
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas)
-    assert dialog.message.text().startswith("Pick the mirror line"), dialog.message.text()
+    assert full_status(window).startswith("Pick the mirror line") and line_shown(window, qtbot, dialog, quiet, True), full_status(window)
+    click(qtbot, canvas, at(canvas, session, 30.0, 2.5))  # another object: the line is still what is missing
+    settle(qtbot, canvas)
+    assert len(ed.tool.objects) == 2 and line_shown(window, qtbot, dialog, quiet, True), "a pick that did not answer the refusal took it"
     qtbot.mouseClick(dialog.line, LEFT)
     click(qtbot, canvas, at(canvas, session, 0.0, 17.5))  # the top side, the mirror line
     settle(qtbot, canvas)
-    assert ed.tool.line_id == "L3"
-    assert dialog.message.text() == "" and not dialog.message.isVisible(), dialog.message.text()
+    assert ed.tool.line_id == "L3" and line_shown(window, qtbot, dialog, quiet, False), "the line stayed beside the mirror line picked"
     assert full_status(window).startswith("Mirror line:"), full_status(window)
+
+
+@pytest.mark.parametrize("kind", ["rectangular", "circular"])
+def test_a_pattern_refused_for_its_quantity_clears_once_the_field_holds_a_value_it_can_take(kind, window, canvas, session, qtbot):
+    """Decision 92 on the pattern dialogs: OK refuses the cap (departure 43), a Quantity under it answers the refusal."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_circle((-30.0, 0.0), 4.0)
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    dialog = start_tool(window, canvas, qtbot, f"sketch.pattern.{kind}")
+    click(qtbot, canvas, at(canvas, session, -26.0, 0.0))
+    if kind == "circular":
+        qtbot.mouseClick(dialog.center, LEFT)
+        click(qtbot, canvas, at(canvas, session, 0.0, 0.0))  # the sketch origin
+    field = dialog.quantity[1] if kind == "rectangular" else dialog.quantity
+    settle(qtbot, canvas)
+    quiet = line_drawn(window, dialog)
+    retype(qtbot, field, "2000")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas)
+    assert "JJ CAD allows about" in full_status(window) and line_shown(window, qtbot, dialog, quiet, True), full_status(window)
+    retype(qtbot, field, "3")
+    settle(qtbot, canvas)
+    assert "JJ CAD allows about" not in window.statusBar().currentMessage(), full_status(window)
+    assert line_shown(window, qtbot, dialog, quiet, False), "the line stayed beside a Quantity the pattern can take"
 
 
 def test_a_grip_dragged_after_a_refused_move_clears_the_refusal_beside_the_live_preview(window, canvas, session, qtbot):
     """PL4's open point, `p2c6b.step_03_dragged`: after a refusal an arrow's drag previews again, and the dialog's line and the
     status bar kept the refusal of the move that was no longer asked for (decision 92)."""
     ed, dialog = held_line(qtbot, window, canvas, session)
+    empty, quiet = lit(message_area(window)), line_drawn(window, dialog)
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas, 3)
-    assert dialog.message.text() == "This line cannot move that way: its constraints hold it where it is", dialog.message.text()
+    assert full_status(window) == HELD and line_shown(window, qtbot, dialog, quiet, True), full_status(window)
     x_grip = painter(window).grip_rects["x"].center().toPoint()
     press_drag(qtbot, canvas, x_grip, [x_grip + QPoint(20, 0), x_grip + QPoint(40, 0)])
     settle(qtbot, canvas, 3)
-    assert dialog.message.text() == "" and not dialog.message.isVisible(), dialog.message.text()
-    assert full_status(window) == "", full_status(window)
+    assert line_shown(window, qtbot, dialog, quiet, False), "the line stayed beside the live preview"
+    assert text_shown(window, qtbot, empty, False), f"the status bar kept the refusal: {full_status(window)!r}"
+
+
+def test_a_move_refused_by_enter_on_the_canvas_says_so_on_the_line_and_clears_the_same_way(window, canvas, session, qtbot):
+    """N11's review, blocker 2: Enter went round the dialog, so its line stayed empty and the refusal it said was never taken
+    back: the status bar kept it beside the live preview."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    click(qtbot, canvas, at(canvas, session, -60.0, -15.0))  # the canvas takes the keyboard; a click on nothing picks nothing
+    settle(qtbot, canvas)
+    empty, quiet = lit(message_area(window)), line_drawn(window, dialog)
+    key(qtbot, window, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == HELD and line_shown(window, qtbot, dialog, quiet, True), "Enter's refusal is not on the dialog's line"
+    x_grip = painter(window).grip_rects["x"].center().toPoint()
+    press_drag(qtbot, canvas, x_grip, [x_grip + QPoint(20, 0), x_grip + QPoint(40, 0)])
+    settle(qtbot, canvas, 3)
+    assert text_shown(window, qtbot, empty, False), f"the status bar kept Enter's refusal beside the live preview: {full_status(window)!r}"
+    assert line_shown(window, qtbot, dialog, quiet, False)
 
 
 def test_a_new_value_typed_after_a_refused_move_clears_the_refusal_and_the_same_value_keeps_it(window, canvas, session, qtbot):
     """Decision 92 on Move/Copy: a typed move that is another move clears the refusal; the same move again is the same refusal."""
     ed, dialog = held_line(qtbot, window, canvas, session)
+    empty, quiet = lit(message_area(window)), line_drawn(window, dialog)
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas, 3)
-    refusal = dialog.message.text()
     qtbot.mouseClick(dialog.fields["dy"], LEFT)
     focused_key(qtbot, Qt.Key.Key_End)
     type_text(qtbot, "0")  # 12.50: the same move
     settle(qtbot, canvas)
-    assert dialog.message.text() == refusal and full_status(window) == refusal, (dialog.message.text(), full_status(window))
+    assert full_status(window) == HELD and text_shown(window, qtbot, empty, True) and line_shown(window, qtbot, dialog, quiet, True), full_status(window)
     assert not drawn_at(window, canvas, session, -40.0, 17.5), "the refused move is previewed again"
     type_field(qtbot, dialog, "dy", "7")
     settle(qtbot, canvas)
-    assert dialog.message.text() == "" and full_status(window) == "", (dialog.message.text(), full_status(window))
+    assert text_shown(window, qtbot, empty, False) and line_shown(window, qtbot, dialog, quiet, False), full_status(window)
+
+
+def test_a_half_typed_value_taken_back_to_the_refused_move_puts_oks_words_back_on_the_line(window, canvas, session, qtbot):
+    """N11's review, blocker 3: 12.5x said why it does not read, and Backspace back to 12.5, the move OK refused, left that
+    false sentence beside a value that reads."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    refused = grab(window, dialog.message)
+    qtbot.mouseClick(dialog.fields["dy"], LEFT)
+    focused_key(qtbot, Qt.Key.Key_End)
+    type_text(qtbot, "x")
+    settle(qtbot, canvas)
+    assert grab(window, dialog.message) != refused, "the half-typed value's reason is not drawn"
+    focused_key(qtbot, Qt.Key.Key_Backspace)
+    settle(qtbot, canvas)
+    assert dialog.fields["dy"].text() == "12.5"
+    qtbot.waitUntil(lambda: grab(window, dialog.message) == refused, timeout=1000)  # OK's words drawn again, pixel for pixel
 
 
 def test_a_tools_value_box_refusal_goes_once_the_box_reads(window, canvas, session, qtbot):
     """Decision 92 on the create tools' boxes: a click refused for a box that does not read, then the box put right."""
-    ed, _empty = rectangle_sketch(window, canvas, session, qtbot)
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
     key(qtbot, window, Qt.Key.Key_L)
-    start = at(canvas, session, -60.0, 30.0)
-    click(qtbot, canvas, start)
+    click(qtbot, canvas, at(canvas, session, -60.0, 30.0))
     move_to(canvas, at(canvas, session, -40.0, 30.0))
     settle(qtbot, canvas)
     type_text(qtbot, "nothing")
     settle(qtbot, canvas)
     click(qtbot, canvas, at(canvas, session, -40.0, 35.0))
-    refusal = full_status(window)
-    assert refusal == f"Length: {NOT_READ}", refusal
+    assert full_status(window) == f"Length: {NOT_READ}" and text_shown(window, qtbot, empty, True), full_status(window)
     qtbot.mouseClick(controller(session).tool_boxes.open_widgets[0], LEFT)  # the click took the keyboard: back into the box
     focused_key(qtbot, Qt.Key.Key_A, CTRL)
     type_text(qtbot, "30")
     settle(qtbot, canvas)
-    assert full_status(window) == "", f"the refusal stayed beside a valid value: {full_status(window)!r}"
+    assert text_shown(window, qtbot, empty, False), f"the refusal stayed beside a valid value: {full_status(window)!r}"
+
+
+def test_a_tools_value_box_refused_by_tab_goes_once_the_box_reads(window, canvas, session, qtbot):
+    """N11's review, blocker 1: Tab says the same refusal by its own road, and that road never marked it as the box's."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    key(qtbot, window, Qt.Key.Key_L)
+    click(qtbot, canvas, at(canvas, session, -60.0, 30.0))
+    move_to(canvas, at(canvas, session, -40.0, 30.0))
+    settle(qtbot, canvas)
+    type_text(qtbot, "nothing")
+    settle(qtbot, canvas)
+    focused_key(qtbot, Qt.Key.Key_Tab)
+    settle(qtbot, canvas)
+    assert full_status(window) == f"Length: {NOT_READ}" and text_shown(window, qtbot, empty, True), full_status(window)
+    focused_key(qtbot, Qt.Key.Key_A, CTRL)
+    type_text(qtbot, "30")
+    settle(qtbot, canvas)
+    assert text_shown(window, qtbot, empty, False), f"Tab's refusal stayed beside a valid value: {full_status(window)!r}"
+
+
+REFUSED_WITH_NOTHING = {
+    "sketch.mirror": "Select the objects to mirror",
+    "sketch.scale": "Select the entities to scale",
+    "sketch.pattern.rectangular": "Select the objects to pattern",
+    "sketch.pattern.circular": "Select the objects to pattern",
+    "sketch.offset": "Click a curve to offset; its chain is selected whole",
+    "sketch.move": "Select the objects to move",
+}
+
+
+@pytest.mark.parametrize("command", list(REFUSED_WITH_NOTHING))
+def test_a_refusal_goes_from_the_line_when_the_sketch_changes_under_the_dialog(command, window, canvas, session, qtbot):
+    """What held it may be gone: Ctrl+Z under a refused dialog, in each of the six."""
+    ed, _empty = rectangle_sketch(window, canvas, session, qtbot)
+    ed.sketch.add_line((-60.0, 30.0), (-40.0, 30.0))
+    ed.commit("A step to undo")
+    settle(qtbot, canvas, 3)
+    dialog = start_tool(window, canvas, qtbot, command)
+    quiet = line_drawn(window, dialog)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas)
+    assert full_status(window) == REFUSED_WITH_NOTHING[command] and line_shown(window, qtbot, dialog, quiet, True), full_status(window)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    key(qtbot, window, Qt.Key.Key_Z, CTRL)
+    settle(qtbot, canvas)
+    assert "L5" not in ed.sketch.entities and dialogs(window).active_widget is dialog
+    assert line_shown(window, qtbot, dialog, quiet, False), "the refusal stayed on the line after the sketch changed under it"
 
 
 def test_the_s_search_keeps_a_message_until_a_command_is_chosen_from_it(window, canvas, session, qtbot):

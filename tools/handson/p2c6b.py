@@ -566,7 +566,7 @@ def step_8(run: Run) -> None:
     r.check(refusal not in said, f"the refusal went with the edit taken ('{said[:120]}')")
     close_parameters(run)
     press("esc")
-    r.note("Decision 92 for the table: a refused cell goes back to what it held at once, so its refusal stands until an edit is taken, or it would never be read (S39's neighbour in the chunk's decisions file).")
+    r.note("Decision 92 for the table: a refused cell goes back to what it held at once, so its refusal stands until an edit is taken, or it would never be read (S40).")
 
 
 def step_9(run: Run) -> None:

@@ -1,7 +1,7 @@
 """Chunk 5 item 7: Rectangular Pattern and Circular Pattern through ``SketchEditor.pattern`` and
 ``core.sketch.pattern``, headless (reference 7, 14.13; U36, U38, U55 to U57, U60 to U63; decisions 2, 3, 18 to 21
-and 26 to 31; departure 43). The copies at their places with the seed's dof alone, a dragged copy moving the seed
-and every copy, a dimension on the seed changing every copy and one on a copy created driven always, a constraint
+and 26 to 31; departure 43). The copies at their places with the seed's dof alone, a dragged seed moving every copy
+and a dragged copy refused (decision 93), a dimension on the seed changing every copy and one on a copy created driven always, a constraint
 on a copy judged as any other, Symmetric with an odd and an even Quantity, Extent and Spacing, an edit through the
 badge keeping the IDs that stay, the badge or a member deleted freeing the rest, suppression, Full / Angle /
 Symmetric over the Total Angle, a perpendicular Direction 2, a negative Distance, a seed point on the centre, the
@@ -89,7 +89,7 @@ def test_a_drag_on_a_pattern_copy_by_its_body_or_a_point_is_refused_with_words_p
     assert editor.pattern("rectangular", ["C1"], rect()), editor.message
     copy = members(the_pattern(editor.sketch))[1][3][1][0]
     words = "is a pattern copy, driven by its seed: drag the seed to change every copy"
-    for item in (copy, f"{copy}.center"):
+    for item in (copy, f"{copy}.center", f"{copy}#t0"):
         assert editor.drag_refusal(item).endswith(words), item
         with pytest.raises(SketchError, match="drag the seed"):
             editor.begin_drag(item, (30.0, 20.0))

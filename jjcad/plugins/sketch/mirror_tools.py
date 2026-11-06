@@ -49,7 +49,8 @@ class MessageLabel(QLabel):
 class RefusalLine:
     """A refused OK on a dialog's message line and the status bar (decisions 63, 65 and 92). Its words stand until the field
     that caused them holds a valid value (``reads``), a pick or a grip changes what OK would act on (``asked``, the tool's
-    ``asked()``), or the sketch changes under the dialog; a half-typed value says why on the line alone."""
+    ``asked()``), or the sketch changes under the dialog; a half-typed value says why on the line alone, and a change that
+    leaves OK saying the same (``stands``, the tool's ``refusal()``) did not answer them."""
 
     refusal = ""  # OK's words, while they stand
     refused: Any = None  # what OK acted on
@@ -58,14 +59,23 @@ class RefusalLine:
         self.refusal, self.refused = words, tool.asked()
         self.message.setText(words)
 
+    def stands(self, tool) -> bool:
+        """OK would say the same again: what it refused is still missing, whatever else changed."""
+        said = getattr(tool, "refusal", None)
+        return callable(said) and said() == self.refusal
+
     def reads(self, why: str) -> None:
-        """A field's reading: why it does not read, or "" for a valid value, and what OK refused goes."""
+        """A field's reading: why it does not read, or "" for a valid value, and what OK refused goes unless it still stands."""
+        tool = self._tool()
+        if not why and self.refusal and tool is not None and self.stands(tool):
+            self.message.setText(self.refusal)
+            return
         self.message.setText(why)
         if not why:
             self.refusal_over()
 
     def asked(self, tool) -> None:
-        if self.refusal and tool.asked() != self.refused:
+        if self.refusal and tool.asked() != self.refused and not self.stands(tool):
             self.refusal_over()
 
     def refusal_over(self) -> None:
@@ -135,14 +145,17 @@ class MirrorTool(SketchTool):
             self.dialog.refusal_over()  # what held it may be gone
         self._update()
 
+    def refusal(self) -> str:
+        if not self.objects:
+            return "Select the objects to mirror"
+        return "Pick the mirror line: a straight line, normal or construction" if self.line_id is None else ""
+
     def make(self) -> bool:
         """OK: the mirror through the editor (one undo step); the tool then ends. False with a message when the
         objects or the line are missing or the mirror is refused."""
-        if not self.objects:
-            self.say("Select the objects to mirror")
-            return False
-        if self.line_id is None:
-            self.say("Pick the mirror line: a straight line, normal or construction")
+        why = self.refusal()
+        if why:
+            self.say(why)
             return False
         if not self.editor.mirror(self.objects, self.line_id):
             return False

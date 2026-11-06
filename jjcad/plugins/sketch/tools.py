@@ -435,7 +435,7 @@ class SketchTool:
         try:
             self.boxes.tab(forward)
         except Exception as exc:  # noqa: BLE001 - a plain message, the box stays
-            self.say(f"{self.boxes.field(self.boxes.active).label}: {exc}")
+            self._refuse_box(f"{self.boxes.field(self.boxes.active).label}: {exc}")
         self.boxes_changed()
 
     def box_enter(self) -> None:

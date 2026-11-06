@@ -320,7 +320,7 @@ class ParametersPanel(Region):
             ended(words)
 
     def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
-        if not event.spontaneous():
+        if self.refusal and not event.spontaneous():
             self._taken()  # the panel closed: what it refused goes with it, as a tool's words do (P38)
         super().hideEvent(event)
 

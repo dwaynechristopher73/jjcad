@@ -160,11 +160,15 @@ class OffsetTool(SketchTool):
         self.flip = -self.flip
         self._update_preview()
 
+    def refusal(self) -> str:
+        return "Click a curve to offset; its chain is selected whole" if self.chain_id is None else ""
+
     def make(self, text: str) -> bool:
         """OK: the offset through the editor (one undo step); the tool then ends. False with the editor's message
         when nothing is picked, the distance does not read, or the offset is refused."""
-        if self.chain_id is None:
-            self.say("Click a curve to offset; its chain is selected whole")
+        why = self.refusal()
+        if why:
+            self.say(why)
             return False
         text = text.strip()
         if text:

@@ -336,8 +336,11 @@ class MoveTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        """Enter from the canvas: OK; a refusal keeps the tool and the dialog, as OK's does (U87)."""
-        self.make()
+        """Enter from the canvas: OK; a refusal keeps the tool and the dialog, as OK's does (U87), and goes on its line."""
+        if self.dialog is not None:
+            self.dialog.accept()
+        else:
+            self.make()
         return True
 
     def cancel(self) -> None:
@@ -431,8 +434,10 @@ class MoveDialog(SelectionDialog):
         tool = self._tool()
         if tool is not None:
             why = tool.set_text(name, text)
-            if why or not tool.held():  # the same move typed again stays refused
+            if why or not tool.held():
                 self.reads(why)
+            else:
+                self.message.setText(self.refusal)  # the same move typed again stays refused, OK's words on its line
 
     def _show_rows(self, key: str) -> None:
         shown = self.ROWS.get(key, ())
