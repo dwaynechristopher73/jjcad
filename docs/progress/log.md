@@ -634,3 +634,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-06 04:48 gate quick: passed, 13 passed in 8.88 s, 0.2 min (run 20261106-044815595887-36044)
 - 2026-11-06 04:59 gate quick: passed, 116 passed in 50.34 s, 1.0 min (run 20261106-045946812054-36512)
 - 2026-11-06 05:01 start N11: started in session PL5
+- 2026-11-06 05:25 gate quick: passed, 1870 passed in 653.49 s, 11.1 min (run 20261106-052523886854-32044)
+- 2026-11-06 05:38 gate full: passed, 2288 passed in 680.49 s, 11.9 min (run 20261106-053808248876-34012)
+- 2026-11-06 05:47 gate screen: passed, 536 passed in 469.29 s, 8.4 min (run 20261106-054722337005-36860)
+- 2026-11-06 06:06 gate quick: passed, 1054 passed in 529.95 s, 9.0 min (run 20261106-060634482351-27896)
+- 2026-11-06 06:19 gate full: passed, 2299 passed in 695.72 s, 12.1 min (run 20261106-061935821810-33736)
+- 2026-11-06 06:36 gate full: passed, 2305 passed in 700.08 s, 12.2 min (run 20261106-063650971960-35624)
+- 2026-11-06 06:46 gate screen: passed, 553 passed in 490.09 s, 8.7 min (run 20261106-064624545254-27992)
+- 2026-11-06 07:57 gate full: passed, 2305 passed in 701.36 s, 12.2 min (run 20261106-075738588310-30304)
+- 2026-11-06 07:57 pass N11: 6eb3818, c169e11, d2035ad, b8f4d71; full 2305 passed in 701.36 s at d2035ad; reviewer: Round 1: 3 blockers, 3 majors, all fixed in c169e11 and d2035ad (S41). Round 2 on the fix alone: 0 blockers, 1 major, fixed in d2035ad (S42); every note taken or answered in S41 and S42.
+- 2026-11-06 07:57 start F4: started in session PL5

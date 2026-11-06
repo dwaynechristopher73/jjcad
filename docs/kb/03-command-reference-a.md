@@ -384,9 +384,9 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 | `constraint.collinear` | Collinear | `sketch.constraint.collinear` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
 | `constraint.curvature` | Curvature | `sketch.constraint.curvature` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
 | `constraint.symmetric` | Symmetry | `sketch.constraint.symmetric` | yes | `constraint_tool_factory.<locals>.factory` (`jjcad/plugins/sketch/constraint_tools.py:124`) | none |
-| `mirror` | Mirror | `sketch.mirror` | yes | `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:100`) | none |
-| `pattern.rectangular` | Rectangular Pattern | `sketch.pattern.rectangular` | yes | `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:322`) | none |
-| `pattern.circular` | Circular Pattern | `sketch.pattern.circular` | yes | `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:329`) | none |
+| `mirror` | Mirror | `sketch.mirror` | yes | `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:110`) | none |
+| `pattern.rectangular` | Rectangular Pattern | `sketch.pattern.rectangular` | yes | `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:321`) | none |
+| `pattern.circular` | Circular Pattern | `sketch.pattern.circular` | yes | `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:328`) | none |
 | `fillet` | Fillet | `sketch.fillet` | yes | `FilletTool` (`jjcad/plugins/sketch/modify_tools.py:92`) | Radius (mm, radius) |
 | `trim` | Trim | `sketch.trim` | yes | `TrimTool` (`jjcad/plugins/sketch/modify_tools.py:249`) | none |
 | `extend` | Extend | `sketch.extend` | yes | `ExtendTool` (`jjcad/plugins/sketch/modify_tools.py:340`) | none |

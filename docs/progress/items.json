@@ -1782,19 +1782,42 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Decisions 60, 92 and 93: the no-timer message rule, a refusal clearing, a lone pattern copy's drag",
    "spec": "docs/specs/phase-2-chunk-6b.md#n11",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL5"
    ],
    "started": "2026-11-06",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "6eb3818",
+    "c169e11",
+    "d2035ad",
+    "b8f4d71"
+   ],
+   "gate": {
+    "tree": "370fbe3f7ce08d4b3ff5d97506e0f4bf85084ad8",
+    "full": {
+     "count": 2305,
+     "seconds": 701.36,
+     "head": "d2035ad",
+     "date": "2026-11-06T07:57:38"
+    }
+   },
+   "reviewer": "Round 1: 3 blockers, 3 majors, all fixed in c169e11 and d2035ad (S41). Round 2 on the fix alone: 0 blockers, 1 major, fixed in d2035ad (S42); every note taken or answered in S41 and S42.",
+   "explore": "p2c6b steps 8 and 9 by real input in whole runs of p2c5 and p2c6b; 53 changed or new views read at full size, 52 PASS, 1 DOUBT settled by masking the strip (S43)",
+   "passed": "2026-11-06"
   },
   {
    "id": "F4",
    "chunk": "phase-2-chunk-6b",
    "title": "Enter on a refused value keeps the tool and its dialog",
    "spec": "docs/specs/phase-2-chunk-6b.md#f4",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL5"
+   ],
+   "started": "2026-11-06",
+   "blocked_by": null
   },
   {
    "id": "F5",

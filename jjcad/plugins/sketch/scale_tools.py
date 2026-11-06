@@ -24,7 +24,7 @@ from jjcad.core.sketch import scale as sc
 from jjcad.core.sketch.describe import describe_ref
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.model import SketchError
-from jjcad.plugins.sketch.mirror_tools import SelectionDialog, object_at
+from jjcad.plugins.sketch.mirror_tools import SelectionDialog, enter_is_ok, object_at
 from jjcad.plugins.sketch.tools import SketchTool
 
 DIALOG = "sketch.scale.dialog"
@@ -60,25 +60,25 @@ class ScaleTool(SketchTool):
         self.selector = which
         self._update()
 
-    def set_factor_text(self, text: str) -> str:
-        """The Scale Factor field: a plain number or an expression without a unit (the document's parameters may be
-        named). Returns the plain-English reason the text does not read ("" when it does); the factor then stays."""
-        self.factor_text = text
+    def read_factor(self, text: str) -> tuple[float | None, str]:
+        """The Scale Factor field's text: a plain number or an expression without a unit (the document's parameters may be
+        named), empty for 1: the factor, or None and the plain-English reason it does not read."""
         if not text.strip():
-            self.factor = 1.0
-            self._update()
-            return ""
+            return 1.0, ""
         try:
             value = self.editor.evaluate_number(text)
         except (SketchError, ValueError) as exc:  # ValueError: the expression's own error (ExpressionError), "d" half-typed
-            self._update()
-            return str(exc)
-        if not value > MIN_FACTOR:
-            self._update()
-            return "The scale factor must be more than zero"
-        self.factor = float(value)
+            return None, str(exc)
+        return (float(value), "") if value > MIN_FACTOR else (None, "The scale factor must be more than zero")
+
+    def set_factor_text(self, text: str) -> str:
+        """The field as typed: returns the reason it does not read ("" when it does); the factor then stays."""
+        self.factor_text = text
+        value, why = self.read_factor(text)
+        if value is not None:
+            self.factor = value
         self._update()
-        return ""
+        return why
 
     def refusal(self) -> str:
         return self.editor.scale_refusal(self.entities, self.point_ref, self.factor)
@@ -209,8 +209,7 @@ class ScaleTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        """Enter from the canvas: OK."""
-        return self.make()
+        return enter_is_ok(self)
 
     def preview_items(self) -> list[tuple]:
         return [("entity", e) for e in self.preview]
@@ -252,6 +251,9 @@ class ScaleDialog(SelectionDialog):
         tool = self._tool()
         if tool is not None:
             tool.set_selector(which)
+
+    def unread(self, tool: ScaleTool) -> str:
+        return tool.read_factor(self.factor.text())[1] if self.typed else ""
 
     def _factor_edited(self, text: str) -> None:
         self.typed = True

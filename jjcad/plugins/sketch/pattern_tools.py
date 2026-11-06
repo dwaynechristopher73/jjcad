@@ -31,7 +31,7 @@ from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.model import SketchError, plain_copy
 from jjcad.core.sketch.pattern import PATTERNABLE, all_indices, default_params, extras_of, members, objects_of, similarity
 from jjcad.core.units import Unit
-from jjcad.plugins.sketch.mirror_tools import SelectionDialog, object_at
+from jjcad.plugins.sketch.mirror_tools import SelectionDialog, enter_is_ok, object_at
 from jjcad.plugins.sketch.tools import SketchTool
 from jjcad.ui.theme import SEE_THROUGH_PROPERTY
 
@@ -302,8 +302,7 @@ class PatternTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        """Enter from the canvas: OK."""
-        return self.make()
+        return enter_is_ok(self)
 
     def preview_items(self) -> list[tuple]:
         return [("entity", e) for e in self.preview]
@@ -380,14 +379,27 @@ class PatternDialog(SelectionDialog):
         if not edit.hasFocus() and edit.text() != text:
             edit.setText(text)
 
-    def _count(self, text: str) -> int | None:
+    @staticmethod
+    def read_count(text: str) -> tuple[int | None, str]:
+        """A Quantity field's text: the number, or None and why it does not read."""
         try:
             value = int(round(float(text.strip())))
         except ValueError:
-            self.message.setText("Quantity must be a whole number")
-            return None
-        if value < 1:
-            self.message.setText("Quantity must be 1 or more")
+            return None, "Quantity must be a whole number"
+        return (value, "") if value >= 1 else (None, "Quantity must be 1 or more")
+
+    def why_not(self, text: str, unit: str) -> str:
+        """Why a Distance or a Total Angle does not read ("" when it does)."""
+        try:
+            self.session.active_sketch.evaluate_text(text, unit)
+        except (SketchError, ValueError) as exc:
+            return str(exc)
+        return ""
+
+    def _count(self, text: str) -> int | None:
+        value, why = self.read_count(text)
+        if value is None:
+            self.message.setText(why)
             return None
         self.reads("")
         return value
@@ -454,6 +466,13 @@ class RectangularPatternDialog(PatternDialog):
         if tool is not None:
             call(tool)
 
+    def unread(self, tool: PatternTool) -> str:
+        for which in (1, 2):
+            why = self.read_count(self.quantity[which].text())[1] or self.why_not(self.distance[which].text(), "mm")
+            if why:
+                return why
+        return ""
+
     def _quantity_edited(self, which: int, text: str) -> None:
         value = self._count(text)
         if value is not None:
@@ -503,6 +522,10 @@ class CircularPatternDialog(PatternDialog):
         tool = self._tool()
         if tool is not None:
             call(tool)
+
+    def unread(self, tool: PatternTool) -> str:
+        why = self.read_count(self.quantity.text())[1]
+        return why or (self.why_not(self.angle.text(), "deg") if tool.params.get("spacing", "full") != "full" else "")
 
     def _quantity_edited(self, text: str) -> None:
         value = self._count(text)

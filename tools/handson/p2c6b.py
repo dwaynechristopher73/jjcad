@@ -14,7 +14,8 @@ Move/Copy is no longer previewed. Step 4 is item N5 (P38): a tool's prompt goes 
 sample, the app opened a second time with ``--sample``, as no tool draws a Box. Step 6 is item N9 (S166): a copy a long
 Translate takes along stays on its own side. Step 7 is item N10 (decisions 136, 145): the canvas and the part stay where
 they were through a sketch, on the sample as step 5 is. Steps 8 and 9 are item N11 (decisions 60, 92, 93): a refusal no timer
-clears, gone once its field holds a valid value; a lone pattern copy's drag refused.
+clears, gone once its field holds a valid value; a lone pattern copy's drag refused. Step 10 is item F4 (decision 205): Enter on a
+refused value keeps the tool and its dialog, in each of the five.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -99,6 +100,12 @@ STEPS = [
         "N11: Ctrl+N, a sketch, a circle, Rectangular Pattern of two, 50 apart; the copy's centre dragged: it stays, the status bar reads this circle is a pattern copy, driven by its seed: drag the seed to change every copy; "
         "its rim dragged: the same; the seed's centre dragged: the seed and the copy go together.",
     ),
+    (
+        10,
+        "F4: Ctrl+N, a sketch, a line; Mirror, the line, Enter on the canvas: refused, Pick the mirror line on the dialog's line and the status bar, the dialog open; Esc. "
+        "Scale, the line, its end as the Point, d in Scale Factor, Enter; Rectangular Pattern, the line, d in Distance 1, Enter; Offset, the line, d in Offset position, Enter: each refused, d is not a parameter or dimension name, the dialog open, the d still in its field, nothing made; Esc. "
+        "Circular Pattern, the line, the origin as Center Point, d in Quantity, Enter: refused, Quantity must be a whole number; Esc.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -111,6 +118,7 @@ STEP_TITLES = {
     7: "N10: the canvas keeps its height through a sketch",
     8: "N11: a refusal stands until its field holds a valid value",
     9: "N11: a lone pattern copy's drag is refused",
+    10: "F4: Enter on a refused value keeps the tool and its dialog",
 }
 
 
@@ -620,7 +628,82 @@ def step_9(run: Run) -> None:
     r.note("Confirm row U77: Autodesk says instances are updated from the original; the refused drag is decision 93's, as Scale and Move/Copy refuse a lone copy.")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9}
+def refused_by_enter(run: Run, r: Result, name: str, view: str, words: str, field_word: str = "") -> None:
+    """Enter pressed: the view, the dialog still open with the refusal, nothing made; Esc."""
+    before = run.entities()
+    press("enter")
+    time.sleep(0.6)
+    run.view(r, view, f"Enter: refused: the dialog's message line and the status bar read '{words}'; the dialog open{field_word}; nothing made (before F4 the tool ended{' and the last value that read was used' if field_word else ''}).", settle=0.4)
+    said = run.status_text(None, None)
+    r.check(words in said, f"the refusal is on the status bar ('{said[:120]}')")
+    r.check(run.wait_dialog(name, timeout=1.0) is not None, "the dialog stayed open")
+    r.check(run.entities() == before, "nothing was made")
+    press("esc")
+    time.sleep(0.5)
+
+
+def step_10(run: Run) -> None:
+    r = run.begin("10", "Ctrl+N; a sketch, a line; Mirror, Scale, Rectangular Pattern, Offset and Circular Pattern, each with a refused value, Enter; Esc", STEP_TEXT[10])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+        return
+    draw_line(run, [(-45, 20), (-5, 20)])
+    run.rest()
+    on_line = (-25, 20)
+    not_d = "d is not a parameter or dimension name"
+
+    def start(command: str, tool: str, name: str) -> bool:
+        if not p2c5.click_button(run, r, command, tool):
+            return False
+        if run.wait_dialog(name) is None:
+            run.fail(r, f"no_{tool}_dialog", f"the {tool} dialog did not open")
+            return False
+        time.sleep(0.4)
+        run.click_mm(*on_line)
+        time.sleep(0.3)
+        return True
+
+    if not start("sketch.mirror", "mirror", "mirror_dialog"):
+        return
+    run.click_mm(-25, 45)  # the canvas takes the keyboard; a click on nothing picks nothing
+    time.sleep(0.3)
+    refused_by_enter(run, r, "mirror_dialog", "step_10_mirror", "Pick the mirror line: a straight line, normal or construction")
+    name = "scale_dialog"
+    if not start("sketch.scale", "scale", name):
+        return
+    p2c5.click_widget(run, r, name, "point")
+    time.sleep(0.3)
+    run.click_mm(-45, 20)
+    time.sleep(0.3)
+    p2c5.type_field(run, r, name, "factor", "d")
+    refused_by_enter(run, r, name, "step_10_scale", not_d, ", d still in Scale Factor")
+    name = "pattern_rectangular_dialog"
+    if not start("sketch.pattern.rectangular", "pattern.rectangular", name):
+        return
+    p2c5.type_field(run, r, name, "distance1", "d")
+    refused_by_enter(run, r, name, "step_10_rectangular", not_d, ", d still in Distance 1")
+    name = "offset_dialog"
+    run.key_tool("o", "offset")
+    if run.wait_dialog(name) is None:
+        run.fail(r, "no_offset_dialog", "the Offset dialog did not open")
+        return
+    time.sleep(0.4)
+    run.click_mm(*on_line)
+    time.sleep(0.4)
+    p2c5.type_field(run, r, name, "distance", "d")
+    refused_by_enter(run, r, name, "step_10_offset", not_d, ", d still in Offset position")
+    name = "pattern_circular_dialog"
+    if not start("sketch.pattern.circular", "pattern.circular", name):
+        return
+    p2c5.click_widget(run, r, name, "center")
+    time.sleep(0.3)
+    run.click_mm(0, 0)
+    time.sleep(0.3)
+    p2c5.type_field(run, r, name, "quantity", "d")
+    refused_by_enter(run, r, name, "step_10_circular", "Quantity must be a whole number", ", d still in Quantity")
+    r.note("Decision 205 and S44: Enter is OK by every road, and OK acts on what the fields say; Move/Copy's road is step 3's and N4's.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

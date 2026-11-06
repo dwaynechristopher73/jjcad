@@ -88,6 +88,16 @@ class RefusalLine:
                 editor.take_back(words)
 
 
+def enter_is_ok(tool) -> bool:
+    """Enter from the canvas, the marking menu's OK or an empty line in the strip: OK through the dialog, so a refusal keeps the
+    tool and the dialog and goes on its line (U87, decision 205)."""
+    if tool.dialog is not None:
+        tool.dialog.accept()
+    else:
+        tool.make()
+    return True
+
+
 def object_at(editor, xy, project) -> str | None:
     """The entity under a canvas point that a selection tool takes: a curve or a text, else a point entity."""
     curve = pick_kinds(editor.sketch, xy, project, CURVES, PICK_PIXELS)
@@ -202,8 +212,7 @@ class MirrorTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        """Enter from the canvas: OK."""
-        return self.make()
+        return enter_is_ok(self)
 
     def preview_items(self) -> list[tuple]:
         return [("entity", e) for e in self.preview]
@@ -282,11 +291,19 @@ class SelectionDialog(RefusalLine, QWidget):
         tool = editor.tool if editor is not None else None
         return tool if isinstance(tool, self.tool_class) else None
 
+    def unread(self, tool) -> str:
+        """Why a field does not read ("" when all do): OK acts on what the fields say, never on the last value that read."""
+        return ""
+
     def accept(self) -> None:
         tool = self._tool()
         if tool is None:
             return
-        if not tool.make():
+        why = self.unread(tool)
+        if why:
+            tool.say(why)
+            self.refuse(why, tool)
+        elif not tool.make():
             editor = self.session.active_sketch
             self.refuse(editor.message if editor is not None else "Nothing was made", tool)
 
@@ -355,4 +372,4 @@ def open_dialog(session) -> None:
     """The dialog command runs through its registered dialog; called directly, nothing to do."""
 
 
-__all__ = ["DIALOG", "ROW_SPACING", "MessageLabel", "MirrorDialog", "MirrorTool", "RefusalLine", "SelectionDialog", "mirror_dialog", "object_at", "open_dialog"]
+__all__ = ["DIALOG", "ROW_SPACING", "MessageLabel", "MirrorDialog", "MirrorTool", "RefusalLine", "SelectionDialog", "enter_is_ok", "mirror_dialog", "object_at", "open_dialog"]

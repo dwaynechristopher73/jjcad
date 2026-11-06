@@ -30,7 +30,7 @@ from jjcad.core.sketch.describe import describe_ref
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.model import SketchError
-from jjcad.plugins.sketch.mirror_tools import SelectionDialog, object_at
+from jjcad.plugins.sketch.mirror_tools import SelectionDialog, enter_is_ok, object_at
 from jjcad.plugins.sketch.tools import HANDLE_PIXELS, SketchTool
 
 DIALOG = "sketch.move.dialog"
@@ -338,12 +338,7 @@ class MoveTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        """Enter from the canvas: OK; a refusal keeps the tool and the dialog, as OK's does (U87), and goes on its line."""
-        if self.dialog is not None:
-            self.dialog.accept()
-        else:
-            self.make()
-        return True
+        return enter_is_ok(self)
 
     def cancel(self) -> None:
         self._close()
@@ -431,6 +426,16 @@ class MoveDialog(SelectionDialog):
         tool = self._tool()
         if tool is not None:
             tool.set_copy(checked)
+
+    def unread(self, tool: MoveTool) -> str:
+        for name in self.ROWS.get(tool.move_type, ()):
+            edit = self.fields.get(name)
+            if edit is not None and edit.text().strip():
+                try:
+                    tool.editor.evaluate_text(edit.text(), "deg" if name == "angle" else "mm")
+                except (SketchError, ValueError) as exc:
+                    return str(exc)
+        return ""
 
     def _edited(self, name: str, text: str) -> None:
         tool = self._tool()
