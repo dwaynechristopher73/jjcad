@@ -385,7 +385,7 @@ def test_ellipse_30_tab_30_click_15_enter_has_those_axes_dashed_half_axis_lines_
         y = ellipse.center[1] + ellipse.major * math.cos(s) * math.sin(t) + ellipse.minor * math.sin(s) * math.cos(t)
         assert blue_at(image, ratio, canvas, session, x, y), (s, x, y)
     for line in axes:
-        drawn = coverage(image, ratio, at(canvas, session, *line.start), at(canvas, session, *line.end), is_sketch_blue, samples=30, radius=0)
+        drawn = coverage(image, ratio, at(canvas, session, *line.start), at(canvas, session, *line.end), is_sketch_blue, samples=30, radius=1)  # a slanted dash read at one pixel moves with any line near it (S54)
         assert 0.2 <= drawn <= 0.85, drawn  # dashed construction
     for kind in ("ellipse_major", "ellipse_minor"):
         (k,) = constraints_of(session, kind)

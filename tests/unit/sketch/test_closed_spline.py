@@ -62,8 +62,25 @@ def test_four_corners_of_a_rectangle_draw_a_curve_as_even_as_they_are():
     assert (min(xs) + max(xs)) / 2 == pytest.approx(20.0, abs=0.01) and (min(ys) + max(ys)) / 2 == pytest.approx(15.0, abs=0.01)
 
 
-def test_a_closed_spline_keeps_its_form():
+@pytest.mark.parametrize("points, mults", [(P2C4, [2, 1, 1, 1, 2]), (TRIANGLE, [2, 1, 1, 2])], ids=["four", "three"])
+def test_a_closed_spline_keeps_its_form(points, mults):
     """What the solver, the saved file and its degrees of freedom (2N + 2) read: one more pole than fit points, a double knot at the seam."""
-    made, _curve = closed(P2C4)
-    assert made.degree == 3 and made.periodic and len(made.poles) == len(P2C4) + 1
-    assert made.mults == [2, 1, 1, 1, 2] and made.params == pytest.approx(splines.chord_parameters(P2C4, True))
+    made, _curve = closed(points)
+    assert made.degree == 3 and made.periodic and len(made.poles) == len(points) + 1
+    assert made.mults == mults and made.params == pytest.approx(splines.chord_parameters(points, True))
+
+
+@pytest.mark.parametrize(
+    "points", [[(0.0, 0.0), (10.0, 0.0), (20.0, 0.0)], [(0.0, 0.0), (10.0, 0.0), (20.0, 0.0), (10.0, 0.0)]], ids=["three in a line", "there and back"]
+)
+def test_points_whose_smooth_curve_stops_at_the_seam_still_close(points):
+    """N12's review, finding 1, measured: the tangent is zero there, OCCT's Load raised Standard_ConstructionError, which no caller
+    catches, on a preview's paint as well. OCCT's own estimate stands for these, as it did."""
+    made, curve = closed(points)
+    for fit, u in zip(points, made.params):
+        assert math.dist(derivatives(curve, u)[0], fit) < 1e-6
+
+
+def test_a_last_fit_point_on_the_first_is_refused_in_the_words_of_any_two_together():
+    with pytest.raises(ValueError, match="on top of each other"):
+        splines.interpolate([(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 0.0)], closed=True)

@@ -828,7 +828,7 @@ def step_13(run: Run) -> None:
     middle = (cx + cw // 2, cy + ch // 2)
     # p2c4's four points, in canvas pixels: the far end of the zigzag is where the curve turned sharply (a whole run's framing, S43)
     clicks = [(middle[0] + dx, middle[1] + dy) for dx, dy in ((-160, 36), (-90, -42), (-18, 18), (54, -36))]
-    count = len(run.entities())
+    before_ids = set(run.entities())
     for point in clicks:
         run.click_at(point)
     run.click_at(clicks[0])
@@ -837,7 +837,8 @@ def step_13(run: Run) -> None:
     time.sleep(0.4)
     run.park()
     run.view(r, "step_13_closed_spline", "The four clicks and the first again: one closed curve through all four, smooth at each; the zigzag crosses itself once, with a rounded end at the last click where it used to turn back on itself.", settle=0.5, mask_status_message=True)
-    r.check(len(run.entities()) == count + 1, f"one spline was made ({count} entities before, {len(run.entities())} now)")
+    made = [e for e in run.entities() if e not in before_ids]
+    r.check(len(made) == 1 and bool((run.entity(made[0]) or {}).get("closed")), f"one closed spline was made ({made})")
     r.note("Confirm row U91 (the closed fit point spline's curve between its fit points): smooth at every fit point, in chord-length parameters.")
 
 

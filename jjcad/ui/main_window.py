@@ -927,10 +927,6 @@ class MainWindow(QMainWindow):
                 self.refit_command_dialog()
         else:
             dock.hide()
-            closed = getattr(self.regions.get(region_id), "dock_closed", None)
-            if callable(closed):  # a region that took room from its column gives it back
-                QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
-                closed()
             if announce:
                 hint = getattr(self.regions.get(region_id), "dock_hidden_hint", "Show it again from the View menu.")
                 self.statusBar().showMessage(f"{dock.windowTitle()} hidden. {hint}", 6000)

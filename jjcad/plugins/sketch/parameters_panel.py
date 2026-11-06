@@ -61,6 +61,7 @@ log = logging.getLogger(__name__)
 
 REGION_ID = "parameters"
 DOCK_WIDTH = 340  # the right column while the table is shown (five columns)
+COLUMN_WIDTH = 280  # the column as the window places it: what it goes back to with no width on record, a saved layout having brought the table back open
 COLUMN_WIDTHS = {0: 60, 1: 54, 2: 78, 3: 66}  # Name, Unit (wide enough for "No unit"), Expression, Value; Comments takes the rest, from where it stood
 NAME, UNIT, EXPR, VALUE, COMMENT = range(5)
 HEADERS = ("Name", "Unit", "Expression", "Value", "Comments")
@@ -260,7 +261,8 @@ class ParametersPanel(Region):
         self.message.setWordWrap(True)
         column.addWidget(self.message)
         self.refusal = ""  # the last refusal on the status bar, until an edit is taken
-        self.column_before = 0  # the right column's width before the table opened it out, until the table closes
+        self.column_before = 0  # the column's width before the table opened it out, until the table closes
+        self.column_area = Qt.DockWidgetArea.RightDockWidgetArea  # the column it opened out
         self.pending: dict[tuple[str, str, int], str] = {}  # (kind, name, column) -> text waiting for Apply
         self.draft: dict[str, str] | None = None  # the Add row until it has a name and an expression
         self._updating = False
@@ -292,26 +294,27 @@ class ParametersPanel(Region):
             resize = getattr(ui, "resizeDocks", None)
             if callable(resize) and not dock.isFloating():
                 # five columns need the width: the right column opens out to the table's width, until it closes
-                if opening and dock.width() < DOCK_WIDTH:
-                    self.column_before = dock.width()
+                if opening:
+                    self.column_area = ui.dockWidgetArea(dock)
+                    self.column_before = dock.width() if dock.width() < DOCK_WIDTH else 0
                 resize([dock], [max(dock.width(), DOCK_WIDTH)], Qt.Orientation.Horizontal)
                 resize([dock], [self.sizeHint().height()], Qt.Orientation.Vertical)
         self.refresh()
         self.tree.setFocus()
 
-    def dock_closed(self) -> None:
-        """The table closed: the column goes back to the width it had and the canvas takes its room again (chunk 4's finding
-        (b)), unless the user dragged the column since, which is theirs."""
-        before, self.column_before = self.column_before, 0
+    def _give_column_back(self) -> None:
+        """The table closed, by whatever road: the column goes back to the width it had and the canvas takes its room again
+        (chunk 4's finding (b)). A dock left in the column is what is read, the table having perhaps floated off it, and a
+        width other than the table's own is the user's drag, which stays."""
         ui = self.session.ui
         docks = getattr(ui, "docks", {})
         dock = docks.get(REGION_ID)
-        if not before or dock is None or dock.isFloating() or dock.width() != DOCK_WIDTH:
-            return
-        area = ui.dockWidgetArea(dock)
-        column = [d for d in docks.values() if d.isVisible() and not d.isFloating() and ui.dockWidgetArea(d) == area]
-        if column:
-            ui.resizeDocks(column[:1], [before], Qt.Orientation.Horizontal)
+        if dock is None or not dock.isHidden():
+            return  # the window closing, or the table only floating
+        before, self.column_before = self.column_before or COLUMN_WIDTH, 0
+        mates = [d for key, d in docks.items() if key != REGION_ID and d.isVisible() and not d.isFloating() and ui.dockWidgetArea(d) == self.column_area]
+        if mates and mates[0].width() == DOCK_WIDTH:
+            ui.resizeDocks(mates[:1], [before], Qt.Orientation.Horizontal)
 
     def on_session_event(self, event: str) -> None:
         if event in ("document", "history"):
@@ -338,8 +341,10 @@ class ParametersPanel(Region):
             ended(words)
 
     def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
-        if self.refusal and not event.spontaneous():
-            self._taken()  # the panel closed: what it refused goes with it, as a tool's words do (P38)
+        if not event.spontaneous():
+            if self.refusal:
+                self._taken()  # the panel closed: what it refused goes with it, as a tool's words do (P38)
+            QTimer.singleShot(0, self, self._give_column_back)  # once the layout has let the dock go
         super().hideEvent(event)
 
     def refresh(self) -> None:

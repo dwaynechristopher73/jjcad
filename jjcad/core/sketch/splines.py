@@ -73,7 +73,7 @@ def interpolate(points: list[tuple[float, float]], closed: bool = False, start_t
 
     if len(points) < 2:
         raise ValueError("A spline needs at least two fit points")
-    for a, b in zip(points, points[1:]):
+    for a, b in zip(points, [*points[1:], *points[:1]] if closed else points[1:]):  # a closed curve's last point has the first after it
         if math.dist(a, b) < 1e-9:
             raise ValueError("Two fit points of a spline are on top of each other")
     arr = TColgp_HArray1OfPnt2d(1, len(points))
@@ -81,13 +81,14 @@ def interpolate(points: list[tuple[float, float]], closed: bool = False, start_t
         arr.SetValue(i, gp_Pnt2d(float(x), float(y)))
     interp = Geom2dAPI_Interpolate(arr, bool(closed), 1e-9)
     tangents = [(1, start_tangent), (len(points), end_tangent)]
-    if closed and len(points) >= 3:
+    seam = periodic_tangent(list(points)) if closed and len(points) >= 3 else None
+    if seam is not None and math.hypot(*seam) > 1e-6:  # points in a line or retraced stop dead at the seam: Load refuses that, OCCT's own estimate stands
         vecs = TColgp_Array1OfVec2d(1, len(points))
         flags = TColStd_HArray1OfBoolean(1, len(points))
         for i in range(1, len(points) + 1):
             vecs.SetValue(i, gp_Vec2d(1.0, 0.0))
             flags.SetValue(i, False)
-        vecs.SetValue(1, gp_Vec2d(*periodic_tangent(list(points))))
+        vecs.SetValue(1, gp_Vec2d(*seam))
         flags.SetValue(1, True)
         interp.Load(vecs, flags, False)  # not scaled: this is the derivative itself
     if not closed and any(t is not None and math.hypot(*t) > 1e-12 for _i, t in tangents):
