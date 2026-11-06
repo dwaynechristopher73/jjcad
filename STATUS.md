@@ -211,6 +211,24 @@ Build session PL4 (Opus 5.5), the fourth of chunk 6b, on `phase-2-chunk-6b` from
 | N10 review: the tests on pixels, p2c4's checks | `876ed85` | quick: 116 passed in 45.65 s; full: 2276 passed in 658.69 s; screen: 525 passed in 447.91 s | 598 (42165744782), attempt 1, green, 1751 passed in 368.54 s, ui skipped |
 | Hand-off | `c5745ab` | full on its tree (the report) | 599 (42169452099), attempt 1, green, 2258 passed (ui 507 in 1017.12 s, headless 1751 in 386.61 s), read by session PL5 with `python tools/run_count.py 42169452099` |
 
+## Build session PL5 hand-off (2026-11-06)
+
+Build session PL5 (Opus 5.5), the fifth of chunk 6b, on `phase-2-chunk-6b` from PL4's closing commit `c5745ab`. Step 0 recorded decisions 206 and 207 and placed P47. Decision 207's reading came first: ten read-only readers opened N10's 450 goldens at full size, 435 PASS, 7 FAIL, 8 DOUBT; three are N11's, five N14's, four had the script's words wrong, one became F6, two read as they should (S39). N11 passed: refusals with no timer on the value box and the table, a refusal gone once its field reads, S keeping a kept message, a drag on a lone pattern copy refused (S40 to S43); round 1 found 3 blockers and 3 majors, round 2 one major. F4 passed: Enter on a refused value keeps the tool and its dialog in all five, and OK now acts on what the fields say, where it had acted on the last value that read (S44 to S47); round 1 found 1 blocker and 3 majors, round 2 1 blocker and 4 majors, and a test found a Quantity of `1e9` froze the window. 59 views promoted, each read at full size. F5, F6, N12 and N13 are not taken: the context passed 70 percent during F4. No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 206 and 207, P47 placed | `b8c1290` | quick: 13 passed in 8.88 s | 600 (42197814528), attempt 1, green, 1751 passed in 376.65 s, ui skipped |
+| Decision 207: 450 views read, F6, the scripts' words | `32719a2` | quick: 116 passed in 50.34 s | 601 (42199436015), attempt 1, green, 1751 passed in 233.08 s, ui skipped |
+| N11: no timer, a refusal clearing, S, a lone copy's drag | `6eb3818` | quick: 1870 passed in 653.49 s; full: 2288 passed in 680.49 s; screen: 536 passed in 469.29 s | 602 (42202593438), attempt 1, green, 1752 passed in 318.87 s, ui skipped |
+| N11 review: Tab, Enter, the line, stands, pixels | `c169e11` | quick: 1054 passed in 529.95 s; full: 2299 passed in 695.72 s | 603 (42207793490), attempt 1, green, 1752 passed in 240.23 s, ui skipped |
+| N11 review round 2: a drag over a half-typed value, an empty field | `d2035ad` | full: 2305 passed in 700.08 s; screen: 553 passed in 490.09 s | 604 (42211592046), attempt 1, green, 1752 passed in 376.8 s, ui skipped |
+| N11: 53 views promoted | `b8f4d71` | full: 2305 passed in 701.36 s | 605 (42221684377), attempt 1, green, 1752 passed in 408.5 s, ui skipped |
+| F4: Enter is OK, OK reads the fields | `2f5316d` | full: 2317 passed in 714.53 s; screen: 565 passed in 504.9 s | 606 (42224251121), attempt 1, green, 1752 passed in 421.24 s, ui skipped |
+| F4 review: the reading apart, Enter with nothing picked | `f7090c8` | full: 2326 passed in 724.48 s | 607 (42232291811), attempt 1, green, 1752 passed in 380.11 s, ui skipped |
+| F4 review round 2: the reading's ending, Offset, a billion | `5c3832a` | full: 2337 passed in 738.17 s; screen: 1 failed, 583 passed, a test's check off the 1024 px canvas, fixed in the next commit | 608 (42239378934), attempt 1, green, 1753 passed in 475.42 s, ui skipped |
+| F4: six views promoted, the test's check | `475f303` | full: 2337 passed in 736.08 s; screen: 584 passed in 526.64 s | 609 (42249593401), attempt 1, green, 1753 passed in 252.61 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+
 ## Next step
 
-The next session takes the prompt at `docs/research/next-session-prompt.md`: N11, F4 and F5 (decision 205 has F5 lead the session after PL4, so the planner chat may move it first). The open points are in `docs/progress/handoff.md`.
+The next session takes the prompt at `docs/research/next-session-prompt.md`: F5, F6, N12 and on in file order. The open points are in `docs/progress/handoff.md`.

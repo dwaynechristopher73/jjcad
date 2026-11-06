@@ -1812,12 +1812,36 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Enter on a refused value keeps the tool and its dialog",
    "spec": "docs/specs/phase-2-chunk-6b.md#f4",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL5"
    ],
    "started": "2026-11-06",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "2f5316d",
+    "f7090c8",
+    "5c3832a",
+    "475f303"
+   ],
+   "gate": {
+    "tree": "4c20bdf722e5be66d8a2cb5bf687dd167394e3ff",
+    "full": {
+     "count": 2337,
+     "seconds": 736.08,
+     "head": "5c3832a",
+     "date": "2026-11-06T10:59:04"
+    },
+    "screen": {
+     "count": 584,
+     "seconds": 526.64,
+     "head": "5c3832a",
+     "date": "2026-11-06T11:08:23"
+    }
+   },
+   "reviewer": "Round 1: 1 blocker, 3 majors, fixed in f7090c8 (S45). Round 2 on the fix alone: 1 blocker, 4 majors, fixed in 5c3832a (S46); every note taken or answered there. Decision 138's rounds spent.",
+   "explore": "p2c6b step 10 by real input in a whole run, all five tools; p2c5's 270 and p2c6's 60 views unchanged; six views read at full size by this session, all PASS (S47)",
+   "passed": "2026-11-06"
   },
   {
    "id": "F5",

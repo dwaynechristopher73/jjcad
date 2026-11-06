@@ -644,3 +644,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-06 07:57 gate full: passed, 2305 passed in 701.36 s, 12.2 min (run 20261106-075738588310-30304)
 - 2026-11-06 07:57 pass N11: 6eb3818, c169e11, d2035ad, b8f4d71; full 2305 passed in 701.36 s at d2035ad; reviewer: Round 1: 3 blockers, 3 majors, all fixed in c169e11 and d2035ad (S41). Round 2 on the fix alone: 0 blockers, 1 major, fixed in d2035ad (S42); every note taken or answered in S41 and S42.
 - 2026-11-06 07:57 start F4: started in session PL5
+- 2026-11-06 08:16 gate full: passed, 2317 passed in 714.53 s, 12.4 min (run 20261106-081645622269-26592)
+- 2026-11-06 08:26 gate screen: passed, 565 passed in 504.9 s, 9.0 min (run 20261106-082636437252-31352)
+- 2026-11-06 09:15 gate full: passed, 2326 passed in 724.48 s, 12.6 min (run 20261106-091506522553-23428)
+- 2026-11-06 09:25 gate screen: failed, 573 passed in 516.26 s, 1 failed, 573 passed in 516.26s (0:08:36), 9.1 min (run 20261106-092505204075-35148)
+- 2026-11-06 10:02 gate full: passed, 2337 passed in 738.17 s, 12.8 min (run 20261106-100239589757-35972)
+- 2026-11-06 10:12 gate screen: failed, 583 passed in 526.77 s, 1 failed, 583 passed in 526.77s (0:08:46), 9.3 min (run 20261106-101245454843-5740)
+- 2026-11-06 10:59 gate full: passed, 2337 passed in 736.08 s, 12.8 min (run 20261106-105904798831-36284)
+- 2026-11-06 11:08 gate screen: passed, 584 passed in 526.64 s, 9.3 min (run 20261106-110823743174-24820)
+- 2026-11-06 11:08 pass F4: 2f5316d, f7090c8, 5c3832a, 475f303; full 2337 passed in 736.08 s at 5c3832a; reviewer: Round 1: 1 blocker, 3 majors, fixed in f7090c8 (S45). Round 2 on the fix alone: 1 blocker, 4 majors, fixed in 5c3832a (S46); every note taken or answered there. Decision 138's rounds spent.
