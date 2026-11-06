@@ -1583,7 +1583,7 @@ def step_7(run: SketchRun) -> None:
         return
     time.sleep(0.4)
     restore_window(run, r, "step 7, the Rectangular Pattern dialog open")
-    shot0, origin0 = run.view(r, "step_07_dialog", "A circle. The Rectangular Pattern dialog in the Command panel with its defaults (U60): Objects, Direction 1 'X axis', Distance Type 'Extent', Quantity 1 '3', Distance 1 '10 mm', Direction Type 1, Direction 2 'Y axis', Quantity 2 '3', Distance 2 '10 mm', Direction Type 2, OK and Cancel; every row in view with no scroll bar (decision 43; the Sketch Palette shrunk to its title bar while the dialog needs the room, U71).", settle=0.4)
+    shot0, origin0 = run.view(r, "step_07_dialog", "A circle. The Rectangular Pattern dialog in the Command panel with its defaults (U60): Objects, Direction 1 'X axis', Distance Type 'Extent', Quantity 1 '3', Distance 1 '10', Direction Type 1, Direction 2 'Y axis', Quantity 2 '3', Distance 2 '10', Direction Type 2, OK and Cancel; every row in view with no scroll bar (decision 43; the Sketch Palette shrunk to its title bar while the dialog needs the room, U71).", settle=0.4)
     dialog_in_view(run, r, name, ("objects", "distance_type", "quantity1", "distance1", "quantity2", "distance2"))
     for key, expected in (("quantity1", "3"), ("distance1", "10"), ("quantity2", "3"), ("distance2", "10")):
         reading = widget_text(run, shot0, origin0, name, key, expected)
@@ -1637,7 +1637,7 @@ def step_7(run: SketchRun) -> None:
         run.fail(r, "no_edit_dialog", "a double-click on the pattern badge opened no dialog (U38)")
         return
     time.sleep(0.6)
-    shot3, origin3 = run.view(r, "step_07_edit_dialog", "The badge double-clicked: the Rectangular Pattern dialog reopens with the pattern's values (U38): Quantity 1 '3', Distance 1 '20 mm', Quantity 2 '2', Distance 2 '15 mm'; a check box at each copy.", settle=0.4)
+    shot3, origin3 = run.view(r, "step_07_edit_dialog", "The badge double-clicked: the Rectangular Pattern dialog reopens with the pattern's values (U38): Quantity 1 '3', Distance 1 '20', Quantity 2 '2', Distance 2 '15'; a check box at each copy.", settle=0.4)
     for key, expected in (("quantity1", "3"), ("distance1", "20"), ("quantity2", "2"), ("distance2", "15")):
         reading = widget_text(run, shot3, origin3, name, key, expected)
         r.check(short_match(reading, expected), f"the reopened dialog shows {key.replace('quantity', 'Quantity ').replace('distance', 'Distance ')} {expected} (U38; '{reading}')")
@@ -2081,7 +2081,7 @@ def step_11(run: SketchRun) -> None:
     bottom = lines_between(run, run.at(rect_mm[0], rect_mm[1]), run.at(rect_mm[0] + rect_mm[2], rect_mm[1]), 6.0)
     did = place_dimension(run, r, bottom_mid, (bottom_mid[0], bottom_mid[1] - 15.0), None)
     run.park()
-    shot0, origin0 = run.view(r, "step_11_dimensioned", "A 25 x 15 rectangle whose bottom side carries a dimension (its length, 25) below it.", settle=0.6)
+    shot0, origin0 = run.view(r, "step_11_dimensioned", "A rectangle of about 25 x 15, drawn by clicks, whose bottom side carries a dimension (its length, about 25: 25.259 at this zoom) below it.", settle=0.6)
     dim_rect = run.dimensions().get(did) if did else None
     r.check(did is not None and dim_rect is not None and run.text_drawn(shot0, origin0, dim_rect), f"the bottom side carries a dimension ({did}, the app draws '{run.dimension_label(did) if did else ''}')")
     badges = badges_referring(run, bottom) if bottom else []

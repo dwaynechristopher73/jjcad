@@ -106,6 +106,12 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 - Session: PL5, first (decision 205; N12 behind it). Part: chunk 6b-1 (the plan's section 4.1).
 
+### F6. The Dimension tool's prompt once a dimension is placed
+
+**ITEM F6:** Decision 207's reading of `p2c4.step_07_value_box` (S39): a dimension placed, its value box open and the tool waiting for its next pick, the status bar still reads "Pick a second point, line, circle or arc, or click where the dimension text goes", the prompt of the step just done. The tool says its first prompt once a dimension is placed; the golden put right by a corrected run. Source: decision 207 (S39). Research first? no.
+
+- Session: PL5, after F5 (decision 207). Part: chunk 6b-1 (the plan's section 4.1).
+
 ### N12. Chunk 4 findings (b) and (c): the right column widening; the closed spline's sharp turn
 
 **ITEM N12:** Chunk 4 findings (b) and (c): the right column widening about 60 px when Change Parameters opens; a closed spline through four points turning sharply at its last fit point. Source: PHASE2-PLAN chunk 6b. Research first? no.

@@ -1799,6 +1799,13 @@
    "status": "todo"
   },
   {
+   "id": "F6",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The Dimension tool's prompt once a dimension is placed",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f6",
+   "status": "todo"
+  },
+  {
    "id": "N12",
    "chunk": "phase-2-chunk-6b",
    "title": "Chunk 4 findings (b) and (c): the right column widening; the closed spline's sharp turn",

@@ -1719,7 +1719,7 @@ def step_15(run: GateRun) -> None:
     shot, origin = run.view(
         r,
         "step_15_filleted",
-        "An R20 arc rounds the corner: the bottom line now ends at (20, 0), the arc sweeps up to (40, 20) and the right line starts there; an R20 dimension and the tangent badges; the status bar reads 'Filleted this line and ... with a 20 mm radius' (X13, decision 177).",
+        "An R20 arc rounds the corner: the bottom line now ends at (20, 0), the arc sweeps up to (40, 20) and the right line starts there; an R20 dimension and the tangent badges; the status bar reads 'Filleted the first line and the second line with a 20 mm radius' (X13, decision 177).",
         settle=0.6,
     )
     arc = [blue_near(shot, origin, run.mm(*on_circle((20, 20), 20, a)), 2) for a in (-75, -45, -15)]
