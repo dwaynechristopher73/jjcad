@@ -926,8 +926,8 @@ def _across(line: Line, point: Any) -> float:
 
 def on_its_side(sketch: Sketch, link: Constraint) -> bool:
     """Whether a one-to-one link's line and arc copies lie on the side of their sources the link was made on. The solver
-    holds a distance, which has no side (KB A18), so a source carried past its copy meets the link from the far side and
-    the solve reads ok (N9's review). A cleaned link, or one that cannot be offset now, has nothing to compare."""
+    holds a distance, which has no side, so a source carried past its copy meets the link from the far side and the
+    solve reads ok (S35). A cleaned link, or one that cannot be offset now, has nothing to compare."""
     if not one_to_one(link):
         return True
     sources, copies, of = members(link)

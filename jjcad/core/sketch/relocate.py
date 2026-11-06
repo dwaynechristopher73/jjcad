@@ -139,8 +139,8 @@ def seat_dragged(sketch: Sketch, selection: Sequence[str], moved: Collection[str
     meet (S166). Where the sources go from ``start``, the entities before the move, comes from a first solve of a trial
     sketch without the links, the selection held; the copies are then seated at the link's distance, as ``offset.seat``
     does for a new distance, sources before their copies. A fixed copy stays: a Fix pins what it finds, so seating it would
-    take the Fix along. A cleaned link (KB A18), a copy that would collapse or a first solve that fails is left to the held
-    solve as it was."""
+    take the Fix along. A cleaned link (KB A18), a copy that would collapse or a first solve that fails stays where it stood
+    for the held solve, the side check in ``fits`` and the caller's judging what comes of it."""
     from jjcad.core.sketch.offset import members, one_to_one, seat_copies
 
     links = [c for c in sketch.constraints.values() if c.type == "offset" and one_to_one(c) and not set(members(c)[0]) <= set(moved)]
@@ -163,24 +163,22 @@ def seat_dragged(sketch: Sketch, selection: Sequence[str], moved: Collection[str
         dragged = [s for s in sources if s not in moved and s not in seated and s in trial.entities and _moved(start[s], trial.entities[s])]
         if not dragged and not seated & set(sources):
             continue
-        before = {s: sketch.entities[s] for s in dragged}
         sketch.entities.update({s: trial.entities[s] for s in dragged})
         if seat_copies(sketch, link, float(link.params.get("distance", 0.0)), keep=keep, whole=True):
             seated |= set(copies) - keep
-        else:
-            sketch.entities.update(before)
 
 
-def copies_on_their_sides(sketch: Sketch) -> bool:
-    """Every offset link's copies on the side it was made on (``offset.on_its_side``): what a solve that reads ok cannot say."""
+def links_off_their_side(sketch: Sketch) -> set[str]:
+    """The offset links whose copies are not on the side they were made on (``offset.on_its_side``): a Rotate or an older
+    file can leave one, and a solve reads it ok. Read before a move, so the move answers only for what it changes."""
     from jjcad.core.sketch.offset import on_its_side
 
-    return all(on_its_side(sketch, c) for c in sketch.constraints.values() if c.type == "offset")
+    return {c.id for c in sketch.constraints.values() if c.type == "offset" and not on_its_side(sketch, c)}
 
 
-def fits(sketch: Sketch, selection: Sequence[str]) -> bool:
+def fits(sketch: Sketch, selection: Sequence[str], off_side: Collection[str] = ()) -> bool:
     """Whether the rest can be solved with the (already rewritten) selection held where it is, every constraint
-    met and every offset copy on its side: a held move's trial, without a diagnosis (X15)."""
+    met and no offset link off its side but those in ``off_side``: a held move's trial, without a diagnosis (X15)."""
     backend = build_backend(sketch)
     for eid in dict.fromkeys(selection):
         if eid in sketch.entities:
@@ -192,7 +190,7 @@ def fits(sketch: Sketch, selection: Sequence[str]) -> bool:
         return False
     solved = sketch.copy()
     write_back(solved, backend)
-    return copies_on_their_sides(solved)
+    return links_off_their_side(solved) <= set(off_side)
 
 
 def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: str = "change") -> SettleResult:
@@ -233,4 +231,4 @@ def settle(sketch: Sketch, selection: Sequence[str], drop: bool = True, what: st
     raise SketchError(f"The {what} cannot be made: the sketch did not settle in {MAX_ROUNDS} rounds")
 
 
-__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "copies_on_their_sides", "fits", "fixed_entities", "follow_joints", "follow_offsets", "is_boundary", "items", "seat_dragged", "settle"]
+__all__ = ["FRAME_TYPES", "MAX_ROUNDS", "RESIDUAL", "SettleResult", "fits", "fixed_entities", "follow_joints", "follow_offsets", "is_boundary", "items", "links_off_their_side", "seat_dragged", "settle"]

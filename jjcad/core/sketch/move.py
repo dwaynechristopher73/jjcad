@@ -47,7 +47,7 @@ from typing import Any, Callable, NamedTuple
 
 from jjcad.core.sketch.describe import describe_entities
 from jjcad.core.sketch.model import Entity, Sketch, SketchError
-from jjcad.core.sketch.relocate import copies_on_their_sides, fits, follow_joints, follow_offsets, seat_dragged, settle
+from jjcad.core.sketch.relocate import fits, follow_joints, follow_offsets, links_off_their_side, seat_dragged, settle
 from jjcad.core.sketch.scale import plain_number
 from jjcad.core.sketch.transform import TRANSFORMABLE, Similarity, mapped_role, rotation_about, transformed, translation
 
@@ -266,6 +266,7 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
         return _copy(sketch, objects, sim, allocate)
     before = centre_of(sketch, objects)
     start = {eid: copy.deepcopy(e) for eid, e in sketch.entities.items()}
+    off_side = links_off_their_side(sketch)  # already so: the move answers only for what it changes
 
     def place(step: Similarity, joined: bool = False) -> None:
         """The selection and its offset partners where ``step`` takes them (X15), with ``joined`` what they are joined to, then the copies of what they drag along (S166)."""
@@ -285,8 +286,8 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
         after = centre_of(sketch, objects)
         return MoveResult(objects, {}, [], [], settled.dropped, False, (after[0] - before[0], after[1] - before[1]))
 
-    def landed() -> bool:  # every constraint met, and every offset copy on its side, which a solve cannot say (S35)
-        return settle(sketch, objects, drop=False, what="move").status == "ok" and copies_on_their_sides(sketch)
+    def landed() -> bool:  # every constraint met, and no offset copy put off its side, which a solve cannot say (S35)
+        return settle(sketch, objects, drop=False, what="move").status == "ok" and links_off_their_side(sketch) <= off_side
 
     slid = not landed()
     if slid:  # from where it stood the rest may not reach: a second start, what is joined moved along (S166)
@@ -299,7 +300,7 @@ def move_entities(sketch: Sketch, ids, spec: MoveSpec, allocate: Callable[[], st
             step = translation(sim.shift[0] * mid, sim.shift[1] * mid)
             for joined in (False, True):  # each share from either start, as the whole move was
                 place(step, joined)
-                if fits(sketch, objects):
+                if fits(sketch, objects, off_side):
                     lo, along = mid, joined
                     break
             else:

@@ -163,7 +163,7 @@ def test_a_line_joined_and_tangent_to_a_moved_arc_goes_with_it_however_far(rise)
     assert types_of(s) == constraints and editor.report.status == "ok"
 
 
-def test_the_second_start_leaves_what_a_fix_or_the_origin_holds():
+def test_the_second_start_leaves_what_a_fix_holds():
     """The line's far end is fixed, so nothing joined to it can go along: the arc's move is held as it was before N9."""
     from tests.unit.sketch.test_scale import line_and_tangent_arc
 
@@ -210,6 +210,39 @@ def test_a_dragged_arc_that_shrinks_past_the_offset_is_held_short_and_the_sketch
     moved = editor.sketch
     assert 0.0 < moved.entities["A2"].radius < 2.0 and moved.entities["A1"].radius == pytest.approx(moved.entities["A2"].radius + 10.0)
     assert editor.report.status == "ok"
+
+
+def test_a_link_already_on_the_far_side_does_not_hold_a_move_of_something_else():
+    """N9's review, round 2, blocker: the side check read every link in the sketch, so one already on its far side, which a
+    Rotate or an older file can leave and a solve reads ok, refused every move: a free circle "cannot move that way"."""
+    s = Sketch()
+    s.add_line((0.0, 0.0), (10.0, 0.0))  # L1
+    editor, _session = make(s)
+    assert editor.offset("L1", 2.0, 1, "one", "2"), editor.message
+    copy = editor.sketch.entities["L2"]
+    copy.start, copy.end = (copy.start[0], -copy.start[1]), (copy.end[0], -copy.end[1])  # the same distance, the far side
+    editor.sketch.add_circle((30.0, 30.0), 5.0)  # C1
+    editor.commit("Test geometry")
+    assert editor.move(["C1"], mv.MoveSpec("translate", 5.0, 5.0)), editor.message
+    assert editor.sketch.entities["C1"].center == (35.0, 35.0)
+
+
+def test_an_inner_copy_that_would_pass_through_its_source_is_held_short():
+    """N9's review, round 2, major: both sides offset, A1's centre fixed, so L1 dragged down shrinks A1. Past 10 mm the inner
+    link collapses and the outer one still seats A1, so the inner copy, left at R10 against a source of R1, solved to the
+    outside of it, 4 mm off its line, under a message that said done. The side check holds the move near 10 mm."""
+    from tests.unit.sketch.test_scale import line_and_tangent_arc
+
+    s = line_and_tangent_arc("right")
+    s.add_constraint("fix", ["A1.center"])
+    editor, _session = make(s)
+    assert editor.offset("L1", 2.0, 1, "two", "2"), editor.message
+    arcs = [e for e in editor.sketch.entities.values() if e.type == "arc" and e.id != "A1"]
+    inner = min(arcs, key=lambda arc: arc.radius).id
+    assert editor.move(["L1"], mv.MoveSpec("translate", 0.0, -11.0)), editor.message
+    assert editor.message.startswith("Moved this line as far as its constraints allow: 0 mm along X and -"), editor.message
+    moved = editor.sketch
+    assert 0.0 < moved.entities[inner].radius < moved.entities["A1"].radius and editor.report.status == "ok"
 
 
 def test_a_move_held_past_a_tangents_crossing_goes_as_far_as_the_chain_reaches():
