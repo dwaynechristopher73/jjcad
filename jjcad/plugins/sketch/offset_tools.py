@@ -261,8 +261,8 @@ class OffsetTool(SketchTool):
 
     def consume_enter(self) -> bool:
         """Enter from the canvas with a chain picked: OK through the dialog, so a refusal keeps the tool and the dialog and goes
-        on its line (decision 205); with nothing picked Enter ends the tool, as it ends any."""
-        if self.chain_id is None:
+        on its line (decision 205); with nothing picked and nothing typed that does not read Enter ends the tool, as it ends any."""
+        if self.chain_id is None and not (self.dialog is not None and self.dialog.unread(self)):
             return False
         if self.dialog is not None:
             self.dialog.accept()
@@ -402,11 +402,24 @@ class OffsetDialog(RefusalLine, QWidget):
         if tool is not None:
             tool.flip_side()
 
+    def unread(self, tool: OffsetTool) -> str:
+        """Why the typed distance does not read, the words OK gives ("" when it reads, or the field follows the cursor)."""
+        if not self.typed or not self.distance.text().strip():
+            return ""
+        try:
+            value = tool.editor.evaluate_text(self.distance.text(), "mm")
+        except (SketchError, ValueError) as exc:
+            return str(exc)
+        return "" if value else ZERO_DISTANCE
+
     def accept(self) -> None:
         tool = self._tool()
         if tool is None:
             return
-        if not tool.make(self.distance.text()):
+        why = self.unread(tool)
+        if why:
+            self.refuse_reading(why, tool)
+        elif not tool.make(self.distance.text()):
             editor = self.session.active_sketch
             self.refuse(editor.message if editor is not None else "The offset could not be made", tool)
 

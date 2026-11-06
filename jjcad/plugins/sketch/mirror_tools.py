@@ -110,7 +110,7 @@ class RefusalLine:
             tool.say(self.refusal)
 
     def refusal_over(self) -> None:
-        words, self.refusal, self.refused, self.reading = self.refusal, "", None, ""
+        words, self.refusal, self.refused = self.refusal, "", None
         if words:
             if self.message.text() == words:
                 self.message.setText("")
@@ -121,9 +121,10 @@ class RefusalLine:
 
 def enter_is_ok(tool, picked: bool = True) -> bool:
     """Enter from the canvas, the marking menu's OK or an empty line in the strip: OK through the dialog, so a refusal keeps the
-    tool and the dialog and goes on its line (decision 205). With nothing ``picked`` there is no refused value: Enter ends the
-    tool, as it ends any (reference, the mechanics shared by every tool), what ``make`` says staying to be read (S31)."""
-    if not picked:
+    tool and the dialog and goes on its line (decision 205). With nothing ``picked`` and nothing typed that does not read there is
+    no refused value: Enter ends the tool, as it ends any (reference, the mechanics shared by every tool), what ``make`` says
+    staying to be read (S31)."""
+    if not picked and not (tool.dialog is not None and tool.dialog.unread(tool)):
         return tool.make()
     if tool.dialog is not None:
         tool.dialog.accept()

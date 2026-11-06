@@ -412,9 +412,9 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Export SVG | `sketch.export_svg` | sketch | `export_svg_dialog` (`jjcad/plugins/sketch/export_tools.py:349`) |
 | Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:426`) |
 | Insert SVG | `sketch.insert_svg` | sketch | `insert_svg_dialog` (`jjcad/plugins/sketch/insert_svg_tools.py:619`) |
-| Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:396`) |
+| Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:397`) |
 | Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:482`) |
-| Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:442`) |
+| Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:455`) |
 | Circular Pattern | `sketch.pattern.circular.dialog` | sketch | `circular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:564`) |
 | Rectangular Pattern | `sketch.pattern.rectangular.dialog` | sketch | `rectangular_dialog` (`jjcad/plugins/sketch/pattern_tools.py:560`) |
 | Scale | `sketch.scale.dialog` | sketch | `scale_dialog` (`jjcad/plugins/sketch/scale_tools.py:278`) |

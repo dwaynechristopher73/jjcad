@@ -83,6 +83,16 @@ def test_a_3_x_2_pattern_of_a_circle_solves_with_the_seeds_dof_and_a_dragged_see
     assert math.dist(s.entities[members(the_pattern(s))[1][4][1][0]].center, (57.0, 24.0)) < 1e-6  # and the whole pattern
 
 
+def test_a_quantity_of_a_billion_is_refused_by_the_cap_with_no_list_of_its_instances():
+    """F4's review: 1e9 in a Quantity listed a billion instances on the keystroke that typed it, and the window froze."""
+    editor, _session = make(circle_sketch())
+    why = editor.pattern_refusal("rectangular", ["C1"], rect(q1=10**9, q2=1))
+    assert "999999999 copies" in why and "JJ CAD allows about" in why, why
+    params = default_params("circular", "mm")
+    why = editor.pattern_refusal("circular", ["C1"], dict(params, center="origin", quantity=10**9))
+    assert "999999999 copies" in why, why
+
+
 def test_a_drag_on_a_pattern_copy_by_its_body_or_a_point_is_refused_with_words_pointing_to_the_seed_and_the_seed_goes():
     """Decision 93 (U77): the copy changes only through its seed, as Scale and Move/Copy refuse it."""
     editor, _session = make(circle_sketch())

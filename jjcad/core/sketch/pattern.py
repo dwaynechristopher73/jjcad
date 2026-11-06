@@ -118,6 +118,14 @@ def all_indices(params: dict[str, Any]) -> list:
     return rect_indices(params) if params["kind"] == "rectangular" else circular_indices(params)
 
 
+def instance_count(params: dict[str, Any]) -> int:
+    """How many copies the settings ask for, suppressed ones included, by arithmetic: listing them at a Quantity of a billion
+    would hang the dialog on the keystroke that typed it."""
+    if params["kind"] == "rectangular":
+        return max(1, int(params["direction1"]["quantity"])) * max(1, int(params["direction2"]["quantity"])) - 1
+    return max(1, int(params["quantity"])) - 1
+
+
 def active_indices(params: dict[str, Any]) -> list:
     """The instances that have copies: every index less the suppressed ones."""
     suppressed = {_key(i) for i in params.get("suppressed", [])}
@@ -205,7 +213,8 @@ def refusal(sketch: Sketch, kind: str, ids, params: dict[str, Any]) -> str:
             return "The Total Angle must not be zero: the copies would lie on the original"
     else:
         return f"There is no pattern called {kind}"
-    copies = len(active_indices(params))
+    asked = instance_count(dict(params, kind=kind)) - len(params.get("suppressed", []))
+    copies = asked if asked > MAX_COPIED_POINTS else len(active_indices(dict(params, kind=kind)))  # past the cap whatever a copy adds: no list
     if copies == 0:
         return "Every copy is unticked: a pattern needs at least one copy"
     points = copied_points(sketch, objects)

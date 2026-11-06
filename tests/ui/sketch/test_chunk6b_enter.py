@@ -183,7 +183,7 @@ def test_a_half_typed_move_refused_then_taken_back_gives_the_line_and_the_bar_ok
 
 def test_a_refused_field_the_dialog_rewrites_leaves_no_refusal_beside_it(window, canvas, session, qtbot):
     """F4's review, blocker 1: d in Distance 1 refused, a selector clicked: the dialog puts the last value back in the field that
-    lost the keyboard, and the refusal stood beside it. The next OK makes the pattern."""
+    lost the keyboard, and the refusal stood beside it."""
     ed, empty = rectangle_sketch(window, canvas, session, qtbot)
     dialog, field, reason = rectangular_ready(window, canvas, session, qtbot)
     settle(qtbot, canvas, 3)
@@ -200,7 +200,7 @@ def test_a_refused_field_the_dialog_rewrites_leaves_no_refusal_beside_it(window,
     assert line_shown(window, qtbot, dialog, quiet, False), "the line stood beside a field that reads"
 
 
-def test_a_pick_or_another_field_leaves_the_refusal_of_a_field_that_still_does_not_read(window, canvas, session, qtbot):
+def test_a_pick_leaves_the_refusal_of_a_field_that_still_does_not_read(window, canvas, session, qtbot):
     """F4's review, major 2: d refused by OK, then another Point picked: the words went with d still in the field."""
     ed, empty = rectangle_sketch(window, canvas, session, qtbot)
     dialog, field, reason = scale_ready(window, canvas, session, qtbot)
@@ -214,6 +214,143 @@ def test_a_pick_or_another_field_leaves_the_refusal_of_a_field_that_still_does_n
     click(qtbot, canvas, at(canvas, session, 30.0, -12.5))  # the other corner
     settle(qtbot, canvas)
     assert field.text() == "d" and text_shown(window, qtbot, empty, True) and line_shown(window, qtbot, dialog, quiet, True), full_status(window)
+
+
+def test_a_valid_field_leaves_the_refusal_of_another_that_does_not_read(window, canvas, session, qtbot):
+    """F4's review, round 2, major 5: d refused in X Distance, a valid Y Distance typed: X Distance still does not read. On
+    Move/Copy, whose fields keep what was typed; a pattern's field that loses the keyboard is put back, which the rewrite test holds."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    empty, quiet = lit(message_area(window)), line_drawn(window, dialog)
+    type_field(qtbot, dialog, "dx", "d")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    type_field(qtbot, dialog, "dy", "7")
+    settle(qtbot, canvas)
+    assert dialog.fields["dx"].text() == "d" and full_status(window) == NOT_D, full_status(window)
+    assert line_shown(window, qtbot, dialog, quiet, True) and text_shown(window, qtbot, empty, True), "a valid field took the words of one that does not read"
+
+
+def test_the_same_move_typed_while_another_row_does_not_read_keeps_that_rows_words(window, canvas, session, qtbot):
+    """F4's review, round 2, major 5: Move/Copy's held branch with a reading standing."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    type_field(qtbot, dialog, "dx", "d")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    reading = grab(window, dialog.message)
+    assert full_status(window) == NOT_D, full_status(window)
+    qtbot.mouseClick(dialog.fields["dy"], LEFT)
+    focused_key(qtbot, Qt.Key.Key_End)
+    type_text(qtbot, "0")  # 12.50: the same move, X Distance still d
+    settle(qtbot, canvas)
+    qtbot.waitUntil(lambda: grab(window, dialog.message) == reading, timeout=1000)
+
+
+def test_an_older_refusal_answered_leaves_the_reading_and_it_goes_once_the_field_reads(window, canvas, session, qtbot):
+    """F4's review, round 2, blocker, road (a): OK refused the held move, then 12.5x, then a valid X Distance answered the older
+    refusal: the reading went with it, the line emptied beside 12.5x, and Backspace left the bar's words beside a value that reads."""
+    ed, dialog = held_line(qtbot, window, canvas, session)
+    empty, quiet = lit(message_area(window)), line_drawn(window, dialog)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(dialog.fields["dy"], LEFT)
+    focused_key(qtbot, Qt.Key.Key_End)
+    type_text(qtbot, "x")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    type_field(qtbot, dialog, "dx", "7")
+    settle(qtbot, canvas)
+    assert line_shown(window, qtbot, dialog, quiet, True), "the line emptied beside a field that does not read"
+    qtbot.mouseClick(dialog.fields["dy"], LEFT)
+    focused_key(qtbot, Qt.Key.Key_End)
+    focused_key(qtbot, Qt.Key.Key_Backspace)
+    settle(qtbot, canvas)
+    assert text_shown(window, qtbot, empty, False), f"the words stood beside a value that reads: {full_status(window)!r}"
+    assert line_shown(window, qtbot, dialog, quiet, False), "the line stood beside a value that reads"
+
+
+def test_the_sketch_changing_under_a_refused_field_leaves_no_words_beside_what_the_dialog_put_back(window, canvas, session, qtbot):
+    """F4's review, round 2, blocker, road (b): d refused in a pattern, the canvas clicked, Ctrl+Z: the dialog put the value back
+    and the words stood beside it."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    ed.sketch.add_line((-60.0, 30.0), (-40.0, 30.0))
+    ed.commit("A step to undo")
+    settle(qtbot, canvas, 3)
+    dialog, field, reason = rectangular_ready(window, canvas, session, qtbot)
+    settle(qtbot, canvas, 3)
+    quiet = line_drawn(window, dialog)
+    typed_in(qtbot, field, "d")
+    settle(qtbot, canvas)
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == reason, full_status(window)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    key(qtbot, window, Qt.Key.Key_Z, CTRL)
+    settle(qtbot, canvas, 3)
+    assert field.text() != "d", "the dialog left d in the field: this test needs the rewrite"
+    assert text_shown(window, qtbot, empty, False), f"the words stood beside what the dialog put back: {full_status(window)!r}"
+    assert line_shown(window, qtbot, dialog, quiet, False), "the line stood beside what the dialog put back"
+
+
+def test_offsets_refusal_stands_through_a_flip_while_its_field_does_not_read(window, canvas, session, qtbot):
+    """F4's review, round 2, major 2: Offset's OK read its field but its refusal was the other kind, so Flip took it."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    dialog, field, reason = offset_ready(window, canvas, session, qtbot)
+    quiet = line_drawn(window, dialog)
+    typed_in(qtbot, field, "d")
+    settle(qtbot, canvas)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(dialog.flip, LEFT)
+    settle(qtbot, canvas, 3)
+    assert field.text() == "d" and full_status(window) == reason, full_status(window)
+    assert text_shown(window, qtbot, empty, True) and line_shown(window, qtbot, dialog, quiet, True), "Flip took the refusal of a field that does not read"
+
+
+@pytest.mark.parametrize("tool", ["scale", "rectangular", "offset"])
+def test_enter_with_nothing_picked_and_a_value_that_does_not_read_keeps_the_tool(tool, window, canvas, session, qtbot):
+    """F4's review, round 2, major 3: something is typed, so it is no empty Enter: OK refuses it, and Enter as OK does."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    command = {"scale": "sketch.scale", "rectangular": "sketch.pattern.rectangular", "offset": "sketch.offset"}[tool]
+    dialog = start_tool(window, canvas, qtbot, command)
+    field = {"scale": lambda: dialog.factor, "rectangular": lambda: dialog.distance[1], "offset": lambda: dialog.distance}[tool]()
+    typed_in(qtbot, field, "d")
+    settle(qtbot, canvas)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))
+    key(qtbot, window, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert ed.tool is not None and dialogs(window).active_widget is dialog, f"Enter ended {tool} with a value that does not read"
+    assert full_status(window) == NOT_D and text_shown(window, qtbot, empty, True), full_status(window)
+
+
+def test_an_emptied_field_keeps_a_readings_words_on_the_line(window, canvas, session, qtbot):
+    """F4's review, round 2, major 4: d refused, then the Distance emptied: the line blanked with the bar's words standing."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    dialog, field, reason = rectangular_ready(window, canvas, session, qtbot)
+    settle(qtbot, canvas, 3)
+    quiet = line_drawn(window, dialog)
+    typed_in(qtbot, field, "d")
+    settle(qtbot, canvas)
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    focused_key(qtbot, Qt.Key.Key_Backspace)
+    settle(qtbot, canvas)
+    assert field.text() == "" and line_shown(window, qtbot, dialog, quiet, True), "emptying the field took the words from the line"
+
+
+def test_a_quantity_too_large_for_a_number_is_refused_in_words(window, canvas, session, qtbot):
+    """F4's review, a note: 1e999 reads as infinity, which no whole number is: it raised past the refusal into a crash report."""
+    ed, empty = rectangle_sketch(window, canvas, session, qtbot)
+    dialog, _field, _reason = rectangular_ready(window, canvas, session, qtbot)
+    typed_in(qtbot, dialog.quantity[1], "1e999")
+    settle(qtbot, canvas)
+    focused_key(qtbot, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    assert full_status(window) == "Quantity must be a whole number" and dialogs(window).active_widget is dialog, full_status(window)
 
 
 def test_a_move_refuses_a_row_that_does_not_read_and_a_hidden_row_refuses_nothing(window, canvas, session, qtbot):
