@@ -96,7 +96,7 @@ STEPS = [
     ),
     (
         9,
-        "N11: Ctrl+N, a sketch, a circle, Rectangular Pattern of two, 20 apart; the copy's centre dragged: it stays, the status bar reads this circle is a pattern copy, driven by its seed: drag the seed to change every copy; "
+        "N11: Ctrl+N, a sketch, a circle, Rectangular Pattern of two, 50 apart; the copy's centre dragged: it stays, the status bar reads this circle is a pattern copy, driven by its seed: drag the seed to change every copy; "
         "its rim dragged: the same; the seed's centre dragged: the seed and the copy go together.",
     ),
 ]
@@ -489,7 +489,8 @@ def step_7(run: Run) -> None:
     r = run.begin("7", "The sample; Create Sketch on XY; Finish Sketch", STEP_TEXT[7])
     launch = run.canvas()
     run.park()
-    run.view(r, "step_07_launch", "The sample part in the canvas, no face highlighted, the Solid tab's row with its panel names, before any sketch.", settle=0.4)
+    # step 5's closed table leaves its 6 s hint on the bar in a whole run, gone in a lone one: the strip is not this view's
+    run.view(r, "step_07_launch", "The sample part in the canvas, no face highlighted, the Solid tab's row with its panel names, before any sketch.", settle=0.4, mask_status_message=True)
     if not create_sketch_on_xy(run, r):
         return
     time.sleep(0.5)
@@ -570,10 +571,10 @@ def step_8(run: Run) -> None:
 
 
 def step_9(run: Run) -> None:
-    r = run.begin("9", "Ctrl+N; a sketch; a circle; Rectangular Pattern of two, Spacing 20; OK; the copy's centre dragged; its rim dragged; the seed's centre dragged", STEP_TEXT[9])
+    r = run.begin("9", "Ctrl+N; a sketch; a circle; Rectangular Pattern of two, Spacing 50; OK; the copy's centre dragged; its rim dragged; the seed's centre dragged", STEP_TEXT[9])
     if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
         return
-    seed, radius, copy = (-40.0, 20.0), 4.0, (-20.0, 20.0)
+    seed, radius, copy = (-40.0, 20.0), 12.0, (10.0, 20.0)  # large enough at any zoom: the frame falls short in a whole run, and the badge picks first
     p2c5.draw_circle(run, seed, radius)
     name = "pattern_rectangular_dialog"
     if not p2c5.click_button(run, r, "sketch.pattern.rectangular", "pattern.rectangular"):
@@ -586,7 +587,7 @@ def step_9(run: Run) -> None:
     time.sleep(0.3)
     if not p2c5.pick_combo(run, r, name, "distance_type", 1, "Spacing", "step_09_spacing", "The circle selected (Objects '1 selected'); Distance Type reads Spacing; a preview of the copies."):
         return
-    p2c5.type_field(run, r, name, "distance1", "20")
+    p2c5.type_field(run, r, name, "distance1", "50")
     p2c5.type_field(run, r, name, "quantity1", "2")
     p2c5.type_field(run, r, name, "quantity2", "1")
     time.sleep(0.4)
@@ -594,7 +595,7 @@ def step_9(run: Run) -> None:
         run.fail(r, "pattern_not_made", "OK did not close the dialog")
         return
     run.park()
-    run.view(r, "step_09_pattern", "Two circles 20 mm apart, the seed on the left, one pattern badge.", settle=0.4)
+    run.view(r, "step_09_pattern", "Two circles 50 mm apart, the seed on the left, one pattern badge.", settle=0.4)
     before = run.entities()
     words = "is a pattern copy, driven by its seed: drag the seed to change every copy"
     for part, where, view in (("centre", run.at(*copy), "step_09_centre_dragged"), ("rim", run.at(copy[0] + radius, copy[1]), "step_09_rim_dragged")):
@@ -605,11 +606,14 @@ def step_9(run: Run) -> None:
         said = run.status_text(None, None)
         r.check(words in said, f"the drag on the copy's {part} is refused in words ('{said[:140]}')")
         r.check(run.entities() == before, f"the drag on the copy's {part} changed nothing")
+        run.key_tool("l", "line")  # a command takes the words, so the next drag has to say them itself
+        press("esc")
+        time.sleep(0.3)
     start = run.at(*seed)
     run.drag(start, (start[0], start[1] - 40), steps=8)
     time.sleep(0.5)
     run.park()
-    run.view(r, "step_09_seed_dragged", "The seed dragged 40 px up by its centre: the seed and the copy gone up together, still 20 mm apart; the status bar keeps the last message until the next message or command (decision 57).", settle=0.4)
+    run.view(r, "step_09_seed_dragged", "The seed dragged 40 px up by its centre: the seed and the copy gone up together, still 50 mm apart; the status bar keeps the last message until the next message or command (decision 57).", settle=0.4)
     after = run.entities()
     r.check(after != before, "the seed's drag moved the pattern")
     press("esc")
