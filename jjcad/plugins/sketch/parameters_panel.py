@@ -260,6 +260,7 @@ class ParametersPanel(Region):
         self.message.setWordWrap(True)
         column.addWidget(self.message)
         self.refusal = ""  # the last refusal on the status bar, until an edit is taken
+        self.column_before = 0  # the right column's width before the table opened it out, until the table closes
         self.pending: dict[tuple[str, str, int], str] = {}  # (kind, name, column) -> text waiting for Apply
         self.draft: dict[str, str] | None = None  # the Add row until it has a name and an expression
         self._updating = False
@@ -284,16 +285,33 @@ class ParametersPanel(Region):
         setter = getattr(ui, "set_dock_visible", None)
         docks = getattr(ui, "docks", {})
         if callable(setter) and REGION_ID in docks:
-            setter(REGION_ID, True)
             dock = docks[REGION_ID]
+            opening = dock.isHidden()
+            setter(REGION_ID, True)
             dock.raise_()
             resize = getattr(ui, "resizeDocks", None)
             if callable(resize) and not dock.isFloating():
-                # five columns need the width: the right column opens out to the table's width
+                # five columns need the width: the right column opens out to the table's width, until it closes
+                if opening and dock.width() < DOCK_WIDTH:
+                    self.column_before = dock.width()
                 resize([dock], [max(dock.width(), DOCK_WIDTH)], Qt.Orientation.Horizontal)
                 resize([dock], [self.sizeHint().height()], Qt.Orientation.Vertical)
         self.refresh()
         self.tree.setFocus()
+
+    def dock_closed(self) -> None:
+        """The table closed: the column goes back to the width it had and the canvas takes its room again (chunk 4's finding
+        (b)), unless the user dragged the column since, which is theirs."""
+        before, self.column_before = self.column_before, 0
+        ui = self.session.ui
+        docks = getattr(ui, "docks", {})
+        dock = docks.get(REGION_ID)
+        if not before or dock is None or dock.isFloating() or dock.width() != DOCK_WIDTH:
+            return
+        area = ui.dockWidgetArea(dock)
+        column = [d for d in docks.values() if d.isVisible() and not d.isFloating() and ui.dockWidgetArea(d) == area]
+        if column:
+            ui.resizeDocks(column[:1], [before], Qt.Orientation.Horizontal)
 
     def on_session_event(self, event: str) -> None:
         if event in ("document", "history"):

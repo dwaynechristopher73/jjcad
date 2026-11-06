@@ -36,11 +36,34 @@ def chord_parameters(points: list[tuple[float, float]], closed: bool) -> list[fl
     return params[: len(points)]
 
 
+def periodic_tangent(points: list[tuple[float, float]]) -> tuple[float, float]:
+    """The first derivative at ``points[0]`` of the cubic through ``points`` that closes on itself smooth all the way round,
+    in chord-length parameters. OCCT's periodic interpolation estimates this one tangent from the neighbours and the rest
+    of the curve pays for it (N12: a radius of 0.04 mm at the last of four fit points); given this one it returns that curve."""
+    import numpy as np
+
+    n = len(points)
+    pts = np.array(points, dtype=float)
+    steps = [math.dist(points[i], points[(i + 1) % n]) for i in range(n)]
+    slopes = [(pts[(i + 1) % n] - pts[i]) / steps[i] for i in range(n)]
+    system = np.zeros((n, n))
+    rhs = np.zeros((n, 2))
+    for i in range(n):  # second derivatives equal at every fit point, the seam among them
+        system[i, i - 1] += steps[i - 1]
+        system[i, i] += 2.0 * (steps[i - 1] + steps[i])
+        system[i, (i + 1) % n] += steps[i]
+        rhs[i] = 6.0 * (slopes[i] - slopes[i - 1])
+    second = np.linalg.solve(system, rhs)
+    tangent = slopes[0] - steps[0] * (2.0 * second[0] + second[1]) / 6.0
+    return (float(tangent[0]), float(tangent[1]))
+
+
 def interpolate(points: list[tuple[float, float]], closed: bool = False, start_tangent: tuple[float, float] | None = None,
                 end_tangent: tuple[float, float] | None = None) -> Interpolation:
     """The interpolating B-spline through ``points`` (two or more, no two
-    consecutive ones together); closed makes a periodic curve. An open
-    curve may be given the direction it leaves its first point and arrives
+    consecutive ones together); closed makes a periodic curve, smooth at
+    every fit point (``periodic_tangent``). An open curve may be given the
+    direction it leaves its first point and arrives
     at its last (OCCT scales each to the chord): a spline started on a
     line's end, or one rebuilt with its end handles kept."""
     from OCP.Geom2dAPI import Geom2dAPI_Interpolate
@@ -58,6 +81,15 @@ def interpolate(points: list[tuple[float, float]], closed: bool = False, start_t
         arr.SetValue(i, gp_Pnt2d(float(x), float(y)))
     interp = Geom2dAPI_Interpolate(arr, bool(closed), 1e-9)
     tangents = [(1, start_tangent), (len(points), end_tangent)]
+    if closed and len(points) >= 3:
+        vecs = TColgp_Array1OfVec2d(1, len(points))
+        flags = TColStd_HArray1OfBoolean(1, len(points))
+        for i in range(1, len(points) + 1):
+            vecs.SetValue(i, gp_Vec2d(1.0, 0.0))
+            flags.SetValue(i, False)
+        vecs.SetValue(1, gp_Vec2d(*periodic_tangent(list(points))))
+        flags.SetValue(1, True)
+        interp.Load(vecs, flags, False)  # not scaled: this is the derivative itself
     if not closed and any(t is not None and math.hypot(*t) > 1e-12 for _i, t in tangents):
         vecs = TColgp_Array1OfVec2d(1, len(points))
         flags = TColStd_HArray1OfBoolean(1, len(points))

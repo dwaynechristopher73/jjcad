@@ -17,7 +17,8 @@ they were through a sketch, on the sample as step 5 is. Steps 8 and 9 are item N
 clears, gone once its field holds a valid value; a lone pattern copy's drag refused. Step 10 is item F4 (decision 205): Enter on a
 refused value keeps the tool and its dialog, in each of the five. Step 11 is item F5 (decision 205): an undo takes a selected
 sketch away and its label with it, the one such step a user can make while no tool draws a body. Step 12 is item F6 (decision
-207): a dimension placed, the Dimension tool says its first prompt again.
+207): a dimension placed, the Dimension tool says its first prompt again. Step 13 is item N12 (chunk 4's findings (b) and (c)): the
+right column goes back when Change Parameters closes, and a closed spline through four points is smooth all the way round.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -117,6 +118,11 @@ STEPS = [
         "F6: Ctrl+N, a sketch, a line; D, the line: the status bar reads Pick a second point, line, circle or arc, or click where the dimension text goes; a place: the value box open, the status bar back at Pick a line, point, circle or arc to dimension; "
         "Enter: the box gone, the tool running, the same prompt; Esc: the prompt gone with the tool.",
     ),
+    (
+        13,
+        "N12: Ctrl+N, a sketch; Change Parameters: the right column opens out, the canvas narrower; its close button: the column back, the canvas as wide as before; "
+        "Fit Point Spline, four clicks in a zigzag, a click on the first: one closed curve through all four, smooth at each, with no sharp turn at the last.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -132,6 +138,7 @@ STEP_TITLES = {
     10: "F4: Enter on a refused value keeps the tool and its dialog",
     11: "F5: an undo takes a selected sketch and its label away",
     12: "F6: a placed dimension puts the first prompt back",
+    13: "N12: the column goes back, and a closed spline is smooth",
 }
 
 
@@ -800,7 +807,41 @@ def step_12(run: Run) -> None:
     r.check(not said.strip(), f"the prompt went with the tool ('{said[:120]}')")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12}
+def step_13(run: Run) -> None:
+    r = run.begin("13", "Ctrl+N; a sketch; Change Parameters, its close button; Fit Point Spline, four clicks, a click on the first", STEP_TEXT[13])
+    if not new_document(run, r) or not create_sketch_on_xy(run, r):
+        return
+    before = run.canvas()
+    if open_parameters(run, r) is None:
+        return
+    opened = run.canvas()
+    run.view(r, "step_13_table_open", "Change Parameters open: the right column wider for the table's five columns, the canvas narrower.", settle=0.4, mask_status_message=True)
+    r.check(opened[2] < before[2], f"the column opened out (canvas {before[2]} px wide, {opened[2]} px with the table)")
+    close_parameters(run)
+    time.sleep(0.6)
+    after = run.canvas()
+    run.view(r, "step_13_table_closed", "Its close button: the table gone, the column back at its width, the canvas as wide as before it opened.", settle=0.4, mask_status_message=True)
+    r.check(after[2] == before[2], f"the canvas has its width back ({before[2]} px before, {after[2]} px now)")
+    run.click_toolbar_button("sketch.spline")
+    run.wait_tool("spline")
+    cx, cy, cw, ch = run.canvas()
+    middle = (cx + cw // 2, cy + ch // 2)
+    # p2c4's four points, in canvas pixels: the far end of the zigzag is where the curve turned sharply (a whole run's framing, S43)
+    clicks = [(middle[0] + dx, middle[1] + dy) for dx, dy in ((-160, 36), (-90, -42), (-18, 18), (54, -36))]
+    count = len(run.entities())
+    for point in clicks:
+        run.click_at(point)
+    run.click_at(clicks[0])
+    time.sleep(0.5)
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_13_closed_spline", "The four clicks and the first again: one closed curve through all four, smooth at each; the zigzag crosses itself once, with a rounded end at the last click where it used to turn back on itself.", settle=0.5, mask_status_message=True)
+    r.check(len(run.entities()) == count + 1, f"one spline was made ({count} entities before, {len(run.entities())} now)")
+    r.note("Confirm row U91 (the closed fit point spline's curve between its fit points): smooth at every fit point, in chord-length parameters.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

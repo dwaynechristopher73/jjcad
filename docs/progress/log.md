@@ -665,3 +665,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-06 15:55 gate full: passed, 2344 passed in 729.77 s, 12.7 min (run 20261106-155536041770-34932)
 - 2026-11-06 15:55 pass F5: 1577deb, 1a6cb63, 30cbda0; full 2344 passed in 729.77 s at 30cbda0; reviewer: FINDINGS, one round: 0 blocker, 1 major (a body and a sketch not held through a step), fixed in 1a6cb63, seen failing with each branch stubbed; notes taken or answered in S49
 - 2026-11-06 15:55 start F6: started in session PL6
+- 2026-11-06 16:01 gate quick: passed, 207 passed in 165.7 s, 3.0 min (run 20261106-160145887142-9916)
+- 2026-11-06 16:15 gate full: passed, 2348 passed in 732.17 s, 12.7 min (run 20261106-161516683655-32748)
+- 2026-11-06 16:25 gate screen: passed, 591 passed in 530.41 s, 9.4 min (run 20261106-162526601241-30032)
+- 2026-11-06 16:32 gate quick: passed, 392 passed in 264.66 s, 4.6 min (run 20261106-163221082973-32028)
+- 2026-11-06 17:05 gate quick: failed, 506 passed in 355.96 s, 1 failed, 499 passed in 346.38s (0:05:46), 6.1 min (run 20261106-170545226752-23496)
+- 2026-11-06 17:12 gate quick: passed, 524 passed in 356.28 s, 6.1 min (run 20261106-171221845897-36152)
+- 2026-11-06 17:34 gate full: passed, 2354 passed in 740.05 s, 12.9 min (run 20261106-173426311925-6812)
+- 2026-11-06 17:34 pass F6: f990b18, e831d80, 333928f, 1683695; full 2354 passed in 740.05 s at 1683695; reviewer: FINDINGS, one round: 0 blocker, 3 majors (a refused commit under the prompt, the prompt's lifetime untested, Cancel untested), fixed in e831d80, each seen failing on a stub; notes in S51. 333928f, a dimension drawn at any zoom (S52), found reading step 12, goes to N12's round
+- 2026-11-06 17:34 start N12: started in session PL6

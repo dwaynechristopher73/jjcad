@@ -1877,19 +1877,42 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The Dimension tool's prompt once a dimension is placed",
    "spec": "docs/specs/phase-2-chunk-6b.md#f6",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL6"
    ],
    "started": "2026-11-06",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "f990b18",
+    "e831d80",
+    "333928f",
+    "1683695"
+   ],
+   "gate": {
+    "tree": "ec0c5b7a6c93ed13bcc1528f71dc3baa8f8bab35",
+    "full": {
+     "count": 2354,
+     "seconds": 740.05,
+     "head": "1683695",
+     "date": "2026-11-06T17:34:26"
+    }
+   },
+   "reviewer": "FINDINGS, one round: 0 blocker, 3 majors (a refused commit under the prompt, the prompt's lifetime untested, Cancel untested), fixed in e831d80, each seen failing on a stub; notes in S51. 333928f, a dimension drawn at any zoom (S52), found reading step 12, goes to N12's round",
+   "explore": "p2c6b whole by real input: 12 steps PASS, 43 views PASS; step 12's three views read at full size and promoted in 1683695; p2c4 whole: 105 views PASS, p2c4.step_07_value_box read and promoted in 333928f; the other chunks' views go in the session's --all run",
+   "passed": "2026-11-06"
   },
   {
    "id": "N12",
    "chunk": "phase-2-chunk-6b",
    "title": "Chunk 4 findings (b) and (c): the right column widening; the closed spline's sharp turn",
    "spec": "docs/specs/phase-2-chunk-6b.md#n12",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL6"
+   ],
+   "started": "2026-11-06",
+   "blocked_by": null
   },
   {
    "id": "N13",
