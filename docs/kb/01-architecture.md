@@ -51,8 +51,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/preferences.py` | 115 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
 | `jjcad/core/registry.py` | 779 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
-| `jjcad/core/selection.py` | 53 | Selection helpers shared by core, the viewer and the UI (no Qt). |
-| `jjcad/core/session.py` | 264 | The editing session: one open document, its undo stack, and the selection. |
+| `jjcad/core/selection.py` | 70 | Selection helpers shared by core, the viewer and the UI (no Qt). |
+| `jjcad/core/session.py` | 275 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 301 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
 | `jjcad/core/sketch/constraints.py` | 340 | The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt). |
@@ -169,7 +169,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 654 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 42328 lines.
+138 modules, 42356 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

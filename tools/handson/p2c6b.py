@@ -15,7 +15,8 @@ sample, the app opened a second time with ``--sample``, as no tool draws a Box. 
 Translate takes along stays on its own side. Step 7 is item N10 (decisions 136, 145): the canvas and the part stay where
 they were through a sketch, on the sample as step 5 is. Steps 8 and 9 are item N11 (decisions 60, 92, 93): a refusal no timer
 clears, gone once its field holds a valid value; a lone pattern copy's drag refused. Step 10 is item F4 (decision 205): Enter on a
-refused value keeps the tool and its dialog, in each of the five.
+refused value keeps the tool and its dialog, in each of the five. Step 11 is item F5 (decision 205): an undo takes a selected
+sketch away and its label with it, the one such step a user can make while no tool draws a body.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -106,6 +107,10 @@ STEPS = [
         "Scale, the line, its end as the Point, d in Scale Factor, Enter; Rectangular Pattern, the line, d in Distance 1, Enter; Offset, the line, d in Offset position, Enter: each refused, d is not a parameter or dimension name, the dialog open, the d still in its field, nothing made; Esc. "
         "Circular Pattern, the line, the origin as Center Point, d in Quantity, Enter: refused, Quantity must be a whole number; Esc.",
     ),
+    (
+        11,
+        "F5: Ctrl+N; Create Sketch on XY, Finish Sketch; Sketch1's row in the Browser clicked: the status bar's selection label names it; Ctrl+Z: Sketch1 gone from the Browser, the label empty.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -119,6 +124,7 @@ STEP_TITLES = {
     8: "N11: a refusal stands until its field holds a valid value",
     9: "N11: a lone pattern copy's drag is refused",
     10: "F4: Enter on a refused value keeps the tool and its dialog",
+    11: "F5: an undo takes a selected sketch and its label away",
 }
 
 
@@ -703,7 +709,37 @@ def step_10(run: Run) -> None:
     r.note("Decision 205 and S44: Enter is OK by every road, and OK acts on what the fields say; Move/Copy's road is step 3's and N4's.")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10}
+def step_11(run: Run) -> None:
+    r = run.begin("11", "Ctrl+N; Create Sketch on XY, Finish Sketch; Sketch1's row clicked; Ctrl+Z", STEP_TEXT[11])
+    if not new_document(run, r) or not create_sketch_on_xy(run, r):
+        return
+    finish = run.toolbar().get("finish")
+    if not finish:
+        r.check(False, "no Finish Sketch button on the toolbar")
+        return
+    run.click_rect(finish)
+    run.wait_sketch(False)
+    time.sleep(0.5)
+    row = (run.app.read().get("browser_sketches") or {}).get("Sketch1")
+    if not row:
+        r.check(False, "no Sketch1 row in the Browser")
+        return
+    run.click_at((row[0] + row[2] // 2, row[1] + row[3] // 2))
+    time.sleep(0.4)
+    run.view(r, "step_11_selected", "Sketch1's row clicked: the row lit in the Browser, the status bar's selection label naming the sketch.", settle=0.4, mask_status_message=True)
+    said = run.selection_text(None, None)
+    r.check("Sketch1" in said, f"the label names the sketch ('{said}')")
+    pyautogui.hotkey("ctrl", "z")
+    time.sleep(0.6)
+    run.view(r, "step_11_undone", "Ctrl+Z: Sketch1 gone from the Browser, Sketches (0), and the status bar's selection label empty.", settle=0.4, mask_status_message=True)
+    said = run.selection_text(None, None)
+    r.check(not said.strip(), f"the label went with the sketch ('{said}')")
+    rows = run.app.read().get("browser_sketches") or {}
+    r.check("Sketch1" not in rows, f"the Browser no longer lists Sketch1 ({sorted(rows)})")
+    r.note("Decision 205 asked for a face or a body; no tool makes either yet, so the face and the body are tests/ui/sketch/test_chunk6b_selection.py's, by a real click and a real Ctrl+Z on a box made through the API.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

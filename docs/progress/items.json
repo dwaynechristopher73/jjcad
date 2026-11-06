@@ -1848,7 +1848,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "An undo that removes a selected face or body",
    "spec": "docs/specs/phase-2-chunk-6b.md#f5",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL6"
+   ],
+   "started": "2026-11-06",
+   "blocked_by": null
   },
   {
    "id": "F6",

@@ -12,6 +12,7 @@ for it comes when a command needs it.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Any
 
 from jjcad.core.naming import EDGE, FACE, VERTEX
 
@@ -43,6 +44,22 @@ def describe(ids: Iterable[str]) -> str:
         counts[kind] = counts.get(kind, 0) + 1
     parts = [f"{n} {kind if n == 1 else _PLURAL[kind]}" for kind, n in counts.items()]
     return ", ".join(parts) + " selected"
+
+
+def _in_document(document: Any, element_id: str) -> bool:
+    prefix, sep, rest = element_id.partition(":")
+    if not sep:
+        return element_id in document.bodies
+    if prefix in _PREFIX_KIND:
+        return any(element_id in body.names for body in document.bodies.values())
+    if prefix == "sketch":  # the Browser's row of a sketch
+        return any(feature.name == rest for feature in document.features)
+    return True  # a kind this module cannot read is its owner's to answer for
+
+
+def still_there(document: Any, ids: Iterable[str]) -> list[str]:
+    """``ids`` without what ``document`` no longer holds: a step took the face, the body or the sketch away (F5)."""
+    return [element_id for element_id in ids if _in_document(document, element_id)]
 
 
 def check_filter(kinds: Iterable[str]) -> frozenset[str]:

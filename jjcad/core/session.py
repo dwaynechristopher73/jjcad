@@ -29,6 +29,7 @@ from jjcad.core import fileformat, importers, logging_setup
 from jjcad.core.commands import Command, UndoStack
 from jjcad.core.document import Body, Document
 from jjcad.core.preferences import Preferences
+from jjcad.core.selection import still_there
 
 if TYPE_CHECKING:
     from jjcad.core.registry import Registry
@@ -104,7 +105,7 @@ class Session:
         """Execute an undoable command and tell the UI the history changed."""
         self.undo.push(command)
         self._mark_dirty()
-        self.notify("history")
+        self._history_changed()
 
     def withdraw(self, command: Command, dirty: bool = True) -> bool:
         """Undo the last step and forget it (``UndoStack.withdraw``): True when ``command`` was the last step, or was
@@ -117,22 +118,32 @@ class Session:
         elif self.dirty:
             self.dirty = False
             self.notify("dirty")
-        self.notify("history")
+        self._history_changed()
         return True
 
     def do_undo(self) -> Command | None:
         command = self.undo.undo()
         if command is not None:
             self._mark_dirty()
-            self.notify("history")
+            self._history_changed()
         return command
 
     def do_redo(self) -> Command | None:
         command = self.undo.redo()
         if command is not None:
             self._mark_dirty()
-            self.notify("history")
+            self._history_changed()
         return command
+
+    def _history_changed(self) -> None:
+        """Tell the UI the history moved. What the step took away leaves the selection first, so the view rebuilds without
+        it; "selection" follows, for the label and the Browser, which read it (F5, decision 205)."""
+        kept = still_there(self.document, self.selection)
+        changed = kept != self.selection
+        self.selection = kept
+        self.notify("history")
+        if changed:
+            self.notify("selection")
 
     # -- editing mode (API 1.6) -----------------------------------------------
     def set_mode(self, mode: str, active_sketch: Any = None) -> None:

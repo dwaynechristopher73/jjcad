@@ -653,3 +653,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-06 10:59 gate full: passed, 2337 passed in 736.08 s, 12.8 min (run 20261106-105904798831-36284)
 - 2026-11-06 11:08 gate screen: passed, 584 passed in 526.64 s, 9.3 min (run 20261106-110823743174-24820)
 - 2026-11-06 11:08 pass F4: 2f5316d, f7090c8, 5c3832a, 475f303; full 2337 passed in 736.08 s at 5c3832a; reviewer: Round 1: 1 blocker, 3 majors, fixed in f7090c8 (S45). Round 2 on the fix alone: 1 blocker, 4 majors, fixed in 5c3832a (S46); every note taken or answered there. Decision 138's rounds spent.
+- 2026-11-06 11:29 gate full: passed, 2337 passed in 733.77 s, 12.8 min (run 20261106-112950844703-16200)
+- 2026-11-06 14:39 gate quick: passed, 13 passed in 8.85 s, 0.3 min (run 20261106-143944190244-31208)
+- 2026-11-06 14:40 gate quick: passed, 13 passed in 8.79 s, 0.2 min (run 20261106-144036187088-18936)
+- 2026-11-06 14:40 start F5: started in session PL6

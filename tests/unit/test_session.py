@@ -2,7 +2,7 @@
 
 import pytest
 
-from jjcad.core.commands import AddFeature
+from jjcad.core.commands import AddFeature, RemoveFeature
 from jjcad.core.registry import CommandDialogSpec, CommandSpec, WorkspaceSpec
 from jjcad.core.session import Session
 from jjcad.plugins.solid.features import BoxFeature
@@ -106,3 +106,53 @@ def test_unsubscribe_matches_bound_methods():
     session.unsubscribe(listener.on_event)
     session.notify("dirty")
     assert listener.events == ["dirty"]
+
+
+def _with_box(registry):
+    session = Session(registry)
+    command = AddFeature(session.document, _box())
+    session.push(command)
+    return session, command
+
+
+def test_an_undo_takes_what_it_removes_out_of_the_selection_and_tells_after_the_history(registry):
+    """F5 (decision 205): the view rebuilds on "history", so "selection" comes after it; a redo brings the body back unselected."""
+    session, _command = _with_box(registry)
+    session.set_selection(["Body1", "F:Box1:top", "E:Box1:front|Box1:top", "V:Box1:front|Box1:left|Box1:top", "sketch:Box1"])
+    events = []
+    session.subscribe(events.append)
+    session.do_undo()
+    assert session.selection == []
+    assert events[-2:] == ["history", "selection"]
+    session.do_redo()
+    assert "Body1" in session.document.bodies and session.selection == []
+
+
+def test_a_step_keeps_what_it_leaves_and_says_nothing_of_the_selection(registry):
+    session, _command = _with_box(registry)
+    session.push(AddFeature(session.document, _box("Box2")))
+    session.set_selection(["F:Box1:top", "F:Box2:top", "addon:thing"])
+    session.do_undo()
+    assert session.selection == ["F:Box1:top", "addon:thing"]  # what this module cannot read stays
+    events = []
+    session.subscribe(events.append)
+    session.do_redo()
+    assert session.selection == ["F:Box1:top", "addon:thing"] and "selection" not in events
+
+
+def test_a_redo_a_push_and_a_withdraw_take_what_they_remove_out_of_the_selection(registry):
+    session, command = _with_box(registry)
+    feature = session.document.features[0]
+    session.set_selection(["Body1"])
+    session.push(RemoveFeature(session.document, feature))
+    assert session.selection == []
+    session.do_undo()
+    session.set_selection(["Body1"])
+    session.do_redo()
+    assert session.selection == []
+    session.do_undo()
+    session.do_undo()
+    session.do_redo()
+    session.set_selection(["F:Box1:top"])
+    assert session.withdraw(command, dirty=False)
+    assert session.selection == []
