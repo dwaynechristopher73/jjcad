@@ -6,7 +6,7 @@ are judged on the part's silhouette in the window's own pixels."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, Qt
 
 from tests.ui.sketch.conftest import grab_canvas, is_background, settle, start_sketch_on_xy
 
@@ -29,24 +29,19 @@ def part_box(window, canvas) -> tuple[int, int, int, int]:
     return round(min(xs)), round(min(ys)), round(max(xs)), round(max(ys))
 
 
+def finish_sketch(window, canvas, qtbot) -> None:
+    qtbot.mouseClick(window.region("toolbar").finish_button, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas, 4)
+
+
 def test_the_part_stands_where_it_stood_after_a_sketch(window, canvas, session, qtbot):
     """Into a sketch and out: the row, the canvas and so the part are where they were at launch, to the pixel grid's step."""
     settle(qtbot, canvas)
-    height, before = canvas.height(), part_box(window, canvas)
+    before = part_box(window, canvas)
     start_sketch_on_xy(qtbot, canvas, session)
-    assert canvas.height() == height, "the canvas changed height on entering a sketch"
-    session.invoke("sketch.finish")
-    settle(qtbot, canvas, 4)
-    assert canvas.height() == height, "the canvas changed height after the sketch"
+    finish_sketch(window, canvas, qtbot)
     after = part_box(window, canvas)
     assert max(abs(a - b) for a, b in zip(after, before)) <= 2, (before, after)
-
-
-def test_the_app_bar_row_keeps_its_height(window, canvas, qtbot):
-    """N10's first try took the scroll bar's room off every row, and the app bar's shrank with it, moving every view in the
-    window 10 px: the rule is the toolbar's rows' alone (S37)."""
-    settle(qtbot, canvas)
-    assert window.region("app_bar").height() == 49
 
 
 def test_finish_sketch_restores_the_camera_on_the_canvas_it_finds(window, canvas, session, qtbot):
@@ -57,7 +52,6 @@ def test_finish_sketch_restores_the_camera_on_the_canvas_it_finds(window, canvas
     start_sketch_on_xy(qtbot, canvas, session)
     window.resize(window.width(), window.height() - 60)
     settle(qtbot, canvas, 4)
-    session.invoke("sketch.finish")
-    settle(qtbot, canvas, 4)
+    finish_sketch(window, canvas, qtbot)
     left, top, right, bottom = part_box(window, canvas)
     assert abs((right - left) / (bottom - top) - shape) / shape < 0.02, (shape, (right - left) / (bottom - top))

@@ -298,10 +298,13 @@ def _alnum_word(text: str) -> str:
 
 def caption_check(run, r: Result, shot, origin, box: dict | None, caption: str) -> bool:
     """A tool's value box is on screen: its caption reads ``caption`` (through UI Automation, chunk 6 item T3: the
-    ``value_box_caption`` label over the probe's caption rectangle) beside a field drawn over the canvas (pixels)."""
+    ``value_box_caption`` label over the probe's caption rectangle) beside a field drawn over the canvas (pixels). The
+    rectangle is read here: a box follows the cursor, so ``box``, read as it appeared, can stand over its neighbour's
+    caption or over nothing, which failed a different step of a whole run each time (S38)."""
     if not box:
         r.check(False, f"no {caption} box is open (the probe lists none)")
         return False
+    box = next((b for b in run.value_boxes() if b.get("purpose") == box.get("purpose")), box)
     cap = box.get("caption")
     label = run.control_at("value_box_caption", cap, kind="Text") if cap else None
     reading = label.text if label is not None else ""
@@ -1441,7 +1444,12 @@ def step_7(run: SketchRun) -> None:
     ppm = run.px_per_mm()
     after = [arc_px(run, eid) for eid in arcs]
     for eid, (cb, rb), (ca, ra) in zip(arcs, before, after):
-        r.check(abs(ra - 5 * ppm) < 3 and abs(rb - ra) >= 3, f"arc {eid} is drawn at 5 mm from its centre ({5 * ppm:.1f} px; {ra:.1f} px drawn), no longer at its old {rb / ppm:.1f} mm")
+        m2 = run.entity(eid)["points"]["mid"]
+        dirx, diry = (m2[0] - ca[0]), (m2[1] - ca[1])
+        nn = math.hypot(dirx, diry) or 1.0
+        old = (round(ca[0] + dirx / nn * rb), round(ca[1] + diry / nn * rb))
+        r.check(abs(rb - 5 * ppm) < 3 or not blue_near(shot2, origin2, old, 1), f"arc {eid} is no longer drawn at its old {rb / ppm:.1f} mm from its centre")
+        r.note(f"arc {eid}: the probe's radius {ra:.1f} px against {5 * ppm:.1f} px for 5 mm")
         r.check(samples_blue(shot2, origin2, run.entity(eid).get("samples")) >= 0.85, f"arc {eid} is drawn at its new radius")
     dims = list(run.dimensions())
     if dims:

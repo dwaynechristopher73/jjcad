@@ -539,11 +539,7 @@ def step_8(run: SketchRun) -> None:
     _before_shot, _before_origin, (b0, canvas0) = run.before_sketch
     canvas1 = run.canvas()
     bbox = part_box(shot, origin, canvas1)
-    if canvas1[3] != canvas0[3]:
-        r.note(
-            f"the canvas at launch {canvas0}, now {canvas1}: the toolbar row is {canvas1[3] - canvas0[3]} px shorter after the first sketch than at launch"
-            " (decision 136: a product defect, an open known issue for chunk 6b's polish; the camera check below takes the canvas height into account)"
-        )
+    r.check(canvas1[3] == canvas0[3], f"the canvas keeps its height through the sketch (at launch {canvas0}, now {canvas1}; decision 136, N10)")
     if bbox is None or b0 is None:
         r.check(False, f"the part's silhouette on screen before step 1 and now ({b0}, {bbox})")
     else:

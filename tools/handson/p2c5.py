@@ -1416,7 +1416,7 @@ def step_5(run: SketchRun) -> None:
     run.park()
     shot2, origin2 = run.view(r, "step_05_four", "The dimension double-clicked, 4 typed, Enter: the outer loop moved out to 4 mm and the dimension reads 4.", settle=0.6)
     out4 = corner_pixels(shot2, origin2, 4.0)
-    r.check(all(out4) and not any(corner_pixels(shot2, origin2, 3.0, 0)), f"4 typed: the loop moved out to 4 mm (corners at 4 mm {out4}; at 3 mm {corner_pixels(shot2, origin2, 3.0)})")
+    r.check(all(out4) and not any(corner_pixels(shot2, origin2, 3.0, 0)), f"4 typed: the loop moved out to 4 mm (corners at 4 mm {out4}; at 3 mm {corner_pixels(shot2, origin2, 3.0, 0)})")
     run.reads(r, shot2, origin2, dims[0], "4", "the dimension reads 4")
     badge = next(iter(run.badges_of("offset").values()), [None])[0]
     if badge is None:
