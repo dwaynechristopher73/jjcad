@@ -1942,19 +1942,39 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A generated prompt needs no hand edit",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-f",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL7"
    ],
    "started": "2026-11-07",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "807a08d",
+    "7b5c419"
+   ],
+   "gate": {
+    "tree": "3467990e577b1bd2c9020d570eed58b3ca37dcf5",
+    "full": {
+     "count": 2376,
+     "seconds": 745.14,
+     "head": "7b5c419",
+     "date": "2026-11-07T04:59:15"
+    }
+   },
+   "reviewer": "FINDINGS, one round: 0 blocker, 3 majors (the last items' merge block trusted the prompt's making while the planner's edits can add items; the committed planner file asked every later session to redo its edits; a planner write dirtied a running session's tree), fixed in 7b5c419, each seen failing on a STUB: the trigger read at run time from items.py list, the planner file git-ignored, only decisions above the last asked for; notes taken or answered in S57",
+   "passed": "2026-11-07"
   },
   {
    "id": "N13",
    "chunk": "phase-2-chunk-6b",
    "title": "Chunk 4 finding (d): the nine cosmetics",
    "spec": "docs/specs/phase-2-chunk-6b.md#n13",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL7"
+   ],
+   "started": "2026-11-07",
+   "blocked_by": null
   },
   {
    "id": "N14",

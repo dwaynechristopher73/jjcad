@@ -15,7 +15,9 @@ point-on-curve coincident badge at the half-axis line's outer end
 ``badge_anchors`` gives, for every badge, the sketch point it belongs to
 and a pixel offset (perpendicular to the curve, so the badge sits beside
 the line rather than on it). Several badges on one entity are stacked
-along the curve so they never overlap, and the hit boxes are generous
+along the curve so they never overlap; several at one point (a Center
+Rectangle's centre on both diagonals) stand in a row centred under it with
+a gap between them (chunk 6b item N13). The hit boxes are generous
 (``BADGE_HIT_PIXELS``) because users hit the dimension when aiming for a
 badge (6.8). The overlay painter projects the anchors and draws the
 pictograms; picking uses the same rectangles.
@@ -31,7 +33,7 @@ pictograms also use.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
 
@@ -39,13 +41,26 @@ BADGE_SIZE = 12.0  # the pictogram, pixels
 BADGE_HIT_PIXELS = 16.0  # the hit box, generous (6.8)
 BADGE_OFFSET = 14.0  # from the curve to the badge centre, pixels
 BADGE_STEP = 16.0  # between stacked badges on one entity, pixels
+BADGE_GAP = 4.0  # between the badges in a row at one point, pixels (chunk 6b item N13)
 
 # the badge name per constraint type ("" for none)
 BADGE_OF = {
-    "horizontal": "hv", "vertical": "hv", "coincident": "coincident", "tangent": "tangent", "equal": "equal",
-    "parallel": "parallel", "perpendicular": "perpendicular", "fix": "", "midpoint": "midpoint",
-    "concentric": "concentric", "collinear": "collinear", "symmetric": "symmetric",
-    "polygon": "polygon", "slot_arc": "slot", "ellipse_major": "coincident", "ellipse_minor": "coincident",
+    "horizontal": "hv",
+    "vertical": "hv",
+    "coincident": "coincident",
+    "tangent": "tangent",
+    "equal": "equal",
+    "parallel": "parallel",
+    "perpendicular": "perpendicular",
+    "fix": "",
+    "midpoint": "midpoint",
+    "concentric": "concentric",
+    "collinear": "collinear",
+    "symmetric": "symmetric",
+    "polygon": "polygon",
+    "slot_arc": "slot",
+    "ellipse_major": "coincident",
+    "ellipse_minor": "coincident",
     "curvature": "curvature",
     "offset": "offset",  # chunk 5 item 5: two parallel strokes with a tie, midway between the chains (6.5)
     "pattern": "pattern",  # chunk 5 item 7: a grid of dots beside the seed, or dots on a ring at the centre (``pattern_circular``; 7, U63)
@@ -71,6 +86,7 @@ class BadgeAnchor:
     direction: tuple[float, float]  # the curve's unit tangent there (sketch coordinates), for the stacking and the offset
     slot: int  # 0, 1, 2... along the curve when several badges share an entity
     rotate: bool = False  # the Horizontal/Vertical comb turns for a vertical line
+    row: int = 0  # how many badges stand in a row at this badge's point (two or more), else 0
 
 
 def _unit(dx: float, dy: float) -> tuple[float, float]:
@@ -182,12 +198,14 @@ def _tangent_point(sketch: Sketch, a: str, b: str) -> tuple[float, float] | None
 def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
     """Every badge of the sketch with its anchor, stacked per entity."""
     out: list[BadgeAnchor] = []
+    keys: list[str] = []
     slots: dict[str, int] = {}  # entity or point ref -> badges placed there so far
 
     def place(cid: str, badge: str, key: str, at, direction, rotate: bool = False) -> None:
         slot = slots.get(key, 0)
         slots[key] = slot + 1
         out.append(BadgeAnchor(cid, badge, at, direction, slot, rotate))
+        keys.append(key)
 
     for constraint in sketch.constraints.values():
         badge = BADGE_OF.get(constraint.type, "")
@@ -261,7 +279,13 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
             for entity_id in refs:
                 at, direction = _curve_anchor(sketch, entity_id)
                 place(constraint.id, badge, entity_id, at, direction)
-    return out
+    # several badges at one point with no curve to stack along (a point or a centre, direction (1, 0)) stand in a row
+    # centred under it, not edge to edge from the point rightwards (N13)
+    at_point = [key.endswith(".center") or sketch.is_point_ref(key) and sketch.entity_of(key) == key for key in keys]
+    return [
+        replace(anchor, row=slots[key]) if point and slots[key] > 1 and anchor.direction == (1.0, 0.0) else anchor
+        for anchor, key, point in zip(out, keys, at_point, strict=True)
+    ]
 
 
 def badge_pixel_centre(anchor: BadgeAnchor, screen_at: tuple[float, float], screen_direction: tuple[float, float]) -> tuple[float, float]:
@@ -270,7 +294,7 @@ def badge_pixel_centre(anchor: BadgeAnchor, screen_at: tuple[float, float], scre
     stacked along it."""
     dx, dy = _unit(*screen_direction)
     nx, ny = -dy, dx  # perpendicular
-    along = anchor.slot * BADGE_STEP
+    along = (anchor.slot - (anchor.row - 1) / 2) * (BADGE_HIT_PIXELS + BADGE_GAP) if anchor.row > 1 else anchor.slot * BADGE_STEP
     return (screen_at[0] + nx * BADGE_OFFSET + dx * along, screen_at[1] + ny * BADGE_OFFSET + dy * along)
 
 

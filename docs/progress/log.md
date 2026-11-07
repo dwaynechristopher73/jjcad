@@ -685,3 +685,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 04:03 gate quick: passed, 13 passed in 8.84 s, 0.3 min (run 20261107-040336199784-11624)
 - 2026-11-07 04:06 gate quick: passed, 13 passed in 8.94 s, 0.2 min (run 20261107-040648404119-30748)
 - 2026-11-07 04:07 start M-F: started in session PL7
+- 2026-11-07 04:16 gate quick: passed, 68 passed in 30.64 s, 0.7 min (run 20261107-041630016789-9460)
+- 2026-11-07 04:30 gate full: passed, 2376 passed in 749.88 s, 13.0 min (run 20261107-043033618274-28172)
+- 2026-11-07 04:45 gate quick: passed, 105 passed in 65.88 s, 1.3 min (run 20261107-044529646827-23244)
+- 2026-11-07 04:59 gate full: passed, 2376 passed in 745.14 s, 12.9 min (run 20261107-045915264838-35848)
+- 2026-11-07 04:59 pass M-F: 807a08d, 7b5c419; full 2376 passed in 745.14 s at 7b5c419; reviewer: FINDINGS, one round: 0 blocker, 3 majors (the last items' merge block trusted the prompt's making while the planner's edits can add items; the committed planner file asked every later session to redo its edits; a planner write dirtied a running session's tree), fixed in 7b5c419, each seen failing on a STUB: the trigger read at run time from items.py list, the planner file git-ignored, only decisions above the last asked for; notes taken or answered in S57
+- 2026-11-07 04:59 start N13: started in session PL7

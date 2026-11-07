@@ -79,6 +79,7 @@ from OCP.Graphic3d import (
     Graphic3d_Vec2i,
     Graphic3d_ZLayerId_Default,
     Graphic3d_ZLayerId_Topmost,
+    Graphic3d_ZLayerSettings,
 )
 from OCP.Image import Image_AlienPixMap
 from OCP.OpenGl import OpenGl_Context, OpenGl_FrameBuffer, OpenGl_GraphicDriver
@@ -89,7 +90,7 @@ from OCP.SelectMgr import SelectMgr_EntityOwner
 from OCP.StdPrs import StdPrs_ToolTriangulatedShape
 from OCP.StdSelect import StdSelect_BRepOwner
 from OCP.TCollection import TCollection_AsciiString
-from OCP.TColStd import TColStd_IndexedDataMapOfStringString
+from OCP.TColStd import TColStd_IndexedDataMapOfStringString, TColStd_SequenceOfInteger
 from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE, TopAbs_VERTEX
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopLoc import TopLoc_Location
@@ -253,6 +254,7 @@ class Scene:
         self.viewer.SetDefaultLights()
         self.viewer.SetLightOn()
         self.context = AIS_InteractiveContext(self.viewer)
+        self.grid_layer = self._add_grid_layer()
         drawer = self.context.DefaultDrawer()
         drawer.SetFaceBoundaryDraw(True)
         self.selection_filter: frozenset[str] = DEFAULT_FILTER
@@ -673,10 +675,33 @@ class Scene:
         return sorted(self._sketches.get(name, {}).get("fill", {}))
 
     # -- the sketch grid ------------------------------------------------------------
+    def _add_grid_layer(self) -> int:
+        """A Z layer of its own for the active sketch's grid, drawn after the bodies with its own depth (a body under
+        the plane does not hide the grid) and before the topmost layer, where the active sketch is, so a profile's
+        translucent fill is drawn over the grid and tints it. Sharing the topmost layer, the grid's lines won the
+        depth test against the fill, which OCCT pushes back by its offset for faces, and were drawn over the fill in
+        their own grey (chunk 4 finding (d), chunk 6b item N13). OCP drops the new id (an out argument), so it is
+        read as the one layer the viewer did not have before."""
+        def layers() -> set[int]:
+            sequence = TColStd_SequenceOfInteger()
+            self.viewer.GetAllZLayers(sequence)
+            return {sequence.Value(i) for i in range(1, sequence.Length() + 1)}
+
+        before = layers()
+        settings = Graphic3d_ZLayerSettings()
+        settings.SetClearDepth(True)
+        settings.SetEnableDepthTest(True)
+        settings.SetEnableDepthWrite(True)
+        if not self.viewer.InsertLayerBefore(0, settings, Graphic3d_ZLayerId_Topmost):
+            raise RuntimeError("OCCT refused the sketch grid's Z layer")
+        (layer,) = layers() - before
+        return layer
+
     def show_sketch_grid(self, plane, extent: float = 100.0, spacing: float = 10.0, active: bool = True) -> None:
         """Grid lines every ``spacing`` mm out to ``extent`` on ``plane`` (a
-        ``SketchPlane``), the in-plane axes brighter; on the active sketch's
-        layer so a body under the plane does not hide it."""
+        ``SketchPlane``), the in-plane axes brighter; on the grid's own layer,
+        so a body under the plane does not hide it and the active sketch's
+        fills are drawn over it (``_add_grid_layer``)."""
         self.hide_sketch_grid()
         lines = []
         axes = []
@@ -686,7 +711,7 @@ class Scene:
             target = axes if i == 0 else lines
             target.append(BRepBuilderAPI_MakeEdge(plane.pnt(v, -extent), plane.pnt(v, extent)).Edge())
             target.append(BRepBuilderAPI_MakeEdge(plane.pnt(-extent, v), plane.pnt(extent, v)).Edge())
-        layer = Graphic3d_ZLayerId_Topmost if active else Graphic3d_ZLayerId_Default
+        layer = self.grid_layer if active else Graphic3d_ZLayerId_Default  # under the active sketch's layer (N13)
         for shapes, rgb, width, attr in ((lines, theme.SKETCH_GRID, 1.0, "_grid"), (axes, theme.SKETCH_AXES, 1.5, "_grid_axes")):
             ais = AIS_Shape(_compound(shapes))
             self._style_sketch_shape(ais, rgb, False, width)

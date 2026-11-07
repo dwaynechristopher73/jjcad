@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 
 from jjcad.core.sketch import Sketch
-from jjcad.core.sketch.badges import BADGE_HIT_PIXELS, BADGE_OFFSET, BADGE_STEP, badge_anchors, badge_rects, pick_badge
+from jjcad.core.sketch.badges import BADGE_GAP, BADGE_HIT_PIXELS, BADGE_OFFSET, BADGE_STEP, badge_anchors, badge_rects, pick_badge
 from tests.unit.sketch.test_selection import project
 
 
@@ -70,6 +70,33 @@ def test_badge_rects_are_generous_offset_from_the_curve_and_pickable():
     # the parallel badge on L1 sits one step further along the line
     k4 = [rect for a, rect in rects if a.constraint_id == "K4" and a.at == (20.0, 0.0)][0]
     assert abs(((k4[0] + k4[2]) / 2) - centre[0]) == pytest_approx(BADGE_STEP)
+
+
+def test_the_badges_stacked_at_one_point_stand_in_a_row_centred_under_it_with_a_gap():
+    """Chunk 6b item N13 (chunk 4 finding (d), p2c4 step 5): a Center Rectangle's centre point lies on both
+    diagonals, two point-on-curve badges at one point. They stood edge to edge from the point rightwards (16 px boxes
+    a 16 px step apart), so they read as one wide badge, the second crossed by the dashed diagonal; badges stacked at
+    one point now stand in a row centred under it, a gap between them. A badge alone at a point keeps its place, and
+    the badges stacked along a curve keep theirs."""
+    sketch = Sketch()
+    one = sketch.add_line((-25, -17.5), (25, 17.5)).id  # the diagonals of a 50 by 35 rectangle (p2c4 step 5's proportions)
+    other = sketch.add_line((-25, 17.5), (25, -17.5)).id
+    centre = sketch.add_point((0, 0)).id
+    sketch.add_constraint("coincident", [centre, one])
+    sketch.add_constraint("coincident", [centre, other])
+    rects = [rect for _anchor, rect in badge_rects(sketch, project)]
+    assert len(rects) == 2
+    (a0, a1, a2, a3), (b0, b1, b2, b3) = sorted(rects)
+    assert b0 - a2 >= BADGE_GAP - 1e-6 and a1 == b1, rects  # side by side, a gap between them
+    middle = project(0, 0)
+    assert (a0 + b2) / 2 == pytest_approx(middle[0])  # the row is centred under the point
+    assert a1 > middle[1]  # below it, as one badge at a point stands
+    lone = Sketch()
+    line = lone.add_line((0, 0), (40, 0)).id
+    lone.add_constraint("coincident", [lone.add_point((20, 5)).id, line])
+    ((anchor, rect),) = badge_rects(lone, project)
+    at = project(20, 5)
+    assert anchor.slot == 0 and ((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2) == (pytest_approx(at[0]), pytest_approx(at[1] + BADGE_OFFSET))
 
 
 def pytest_approx(value):

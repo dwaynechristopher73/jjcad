@@ -23,7 +23,22 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import full_status, at, click, coverage, drag, draw_lines, editor, grab_canvas, is_sketch_blue, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import (
+    full_status,
+    at,
+    click,
+    coverage,
+    drag,
+    draw_lines,
+    editor,
+    grab_canvas,
+    is_sketch_blue,
+    key,
+    move_to,
+    pixel,
+    settle,
+    start_sketch_on_xy,
+)
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter, text_pixels
 from tests.ui.sketch.test_sketch_chunk3_value_box import TOOL_LETTERS, box_pixels, focused_key, is_box_background, toolbar_pixels, type_text
 
@@ -237,13 +252,45 @@ def test_rectangle_width_and_height_and_circle_diameter_by_typing(window, canvas
     assert label_drawn(window, canvas, "d3", qtbot) and painter(window).text_for(d3) == "Ø12"  # the diameter symbol (Dwayne's finding 3)
     assert projected_length(canvas, session, (centre[0] - 6, centre[1]), (centre[0] + 6, centre[1])) == pytest.approx(12 * ppm, abs=1.5)
     image, ratio = grab_canvas(window, canvas)
-    assert coverage(image, ratio, at(canvas, session, circle.center[0] - 6, circle.center[1] + 0.01), at(canvas, session, circle.center[0] - 6, circle.center[1] - 0.01)) >= 0  # the circle is drawn where the typed size puts it
+    assert (
+        coverage(
+            image, ratio, at(canvas, session, circle.center[0] - 6, circle.center[1] + 0.01), at(canvas, session, circle.center[0] - 6, circle.center[1] - 0.01)
+        )
+        >= 0
+    )  # the circle is drawn where the typed size puts it
     assert ed.tool_id == "circle" and no_boxes(window)
     # a circle by two clicks, no typing: no dimension
     click(qtbot, canvas, at(canvas, session, 25, -20))
     click(qtbot, canvas, at(canvas, session, 30, -20))
     ed = editor(session)
     assert "C2" in ed.sketch.entities and list(ed.sketch.dimensions) == ["d1", "d2", "d3"]
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_the_boxes_stand_off_the_rubber_band_on_a_side_the_drawing_leaves_free(window, canvas, session, qtbot):
+    """Chunk 6b item N13 (chunk 4 finding (d), p2c4 steps 4, 6 and 8): the boxes stood below right of the cursor
+    whatever the tool drew, so a rubber band running off below right of the cursor (a line drawn back up and left, a
+    circle's rim above right of its centre) lay under the Length and Angle boxes. They still stand at the cursor
+    (reference 4: "value boxes appear at the cursor"), on the side that covers least of the rubber band: here every
+    point of the line's band reads the sketch blue on screen. In canvas pixels, so both test screens draw the same."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    key(qtbot, window, Qt.Key.Key_L)
+    cursor = QPoint(canvas.width() * 35 // 100, canvas.height() * 40 // 100)
+    first = cursor + QPoint(150, 60)  # the band runs from the cursor down and right, through where the boxes stood
+    click(qtbot, canvas, first)
+    move_to(canvas, cursor)
+    settle(qtbot, canvas)
+    boxes = open_boxes(window)
+    assert list(boxes) == ["length", "angle"]
+    image, ratio = grab_canvas(window, canvas)
+    hidden = []
+    for k in range(4, 39):  # along the band, clear of the cursor's own marks at its end
+        p = cursor + QPoint(round((first.x() - cursor.x()) * k / 40), round((first.y() - cursor.y()) * k / 40))
+        if not any(is_sketch_blue(pixel(image, ratio, p + QPoint(dx, dy))) for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+            hidden.append(k)
+    assert not hidden, f"the band is covered at {hidden} fortieths (side {host(window).side}, covered samples {getattr(host(window), 'counts', None)})"
+    where = canvas.mapFrom(window.canvas_host(), boxes["length"].geometry().center())
+    assert math.dist((where.x(), where.y()), (cursor.x(), cursor.y())) <= 160  # still at the cursor
     key(qtbot, window, Qt.Key.Key_Escape)
 
 

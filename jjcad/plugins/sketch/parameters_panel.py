@@ -60,7 +60,7 @@ from jjcad.ui import theme
 log = logging.getLogger(__name__)
 
 REGION_ID = "parameters"
-DOCK_WIDTH = 340  # the right column while the table is shown (five columns)
+DOCK_WIDTH = 352  # the right column while the table is shown (five columns), Comments' header whole in it (340 cut it: N13)
 COLUMN_WIDTH = 280  # the column as the window places it: what it goes back to with no width on record, a saved layout having brought the table back open
 COLUMN_WIDTHS = {0: 60, 1: 54, 2: 78, 3: 66}  # Name, Unit (wide enough for "No unit"), Expression, Value; Comments takes the rest, from where it stood
 NAME, UNIT, EXPR, VALUE, COMMENT = range(5)
@@ -139,13 +139,19 @@ class ParameterTree(QTreeWidget):
         self.editing: tuple[str, str, int] | None = None  # (kind, name, column) of the open editor
         self.after_close: Any = None  # a callable run once the editor is closed
 
+
     def event(self, event) -> bool:
         """F2 edits the current cell while the table has the keyboard: the
         window's F2 (Pan) would otherwise take it first (the plan's item 14:
         double-click and F2 edit a cell). Every other key goes on as before,
         so a tool letter starts its tool."""
-        if (event.type() == QEvent.Type.ShortcutOverride and event.key() == Qt.Key.Key_F2 and event.modifiers() == Qt.KeyboardModifier.NoModifier
-                and self.state() != QAbstractItemView.State.EditingState and self.currentIndex().isValid()):
+        if (
+            event.type() == QEvent.Type.ShortcutOverride
+            and event.key() == Qt.Key.Key_F2
+            and event.modifiers() == Qt.KeyboardModifier.NoModifier
+            and self.state() != QAbstractItemView.State.EditingState
+            and self.currentIndex().isValid()
+        ):
             event.accept()
             return True
         return super().event(event)

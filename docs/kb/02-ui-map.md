@@ -37,11 +37,11 @@ Every dock is a `QDockWidget` titled with its region's label (`main_window.py:54
 | `center` | Canvas | `canvas` | viewer | `ViewerWidget` (`jjcad/ui/viewer/widget.py:100`) |
 | `overlay_top_right` | (empty) |  |  |  |
 | `overlay_bottom` | Navigation bar | `navbar` | viewer | `NavBar` (`jjcad/plugins/viewer/navbar.py:23`) |
-| `bottom_dock` | Command line | `command_line` | shell | `CommandLine` (`jjcad/plugins/shell/command_line.py:69`) |
+| `bottom_dock` | Command line | `command_line` | shell | `CommandLine` (`jjcad/plugins/shell/command_line.py:70`) |
 | `bottom_dock` | Timeline | `timeline` | shell | `Timeline` (`jjcad/plugins/shell/timeline.py:19`) |
 | `right_dock` | Command | `command_dialogs` | shell | `CommandDialogs` (`jjcad/plugins/shell/command_dialogs.py:44`) |
 | `right_dock` | Sketch Palette | `sketch_palette` | sketch | `SketchPalette` (`jjcad/plugins/sketch/palette.py:37`) |
-| `right_dock` | Change Parameters | `parameters` | sketch | `ParametersPanel` (`jjcad/plugins/sketch/parameters_panel.py:206`) |
+| `right_dock` | Change Parameters | `parameters` | sketch | `ParametersPanel` (`jjcad/plugins/sketch/parameters_panel.py:212`) |
 
 View decorations (drawn inside the 3D view):
 

@@ -25,7 +25,7 @@ Esc clears the field and ends a running tool.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QSizePolicy, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import run_safely
@@ -38,6 +38,7 @@ REGION_ID = "command_line"
 IDLE_PROMPT = "Command:"
 STRIP_HEIGHT = 30
 FIELD_MIN_WIDTH = 240
+PROMPT_SHARE, FIELD_SHARE = 1, 2  # the strip's width between the prompt and the field (N13)
 MESSAGE_MS = 6000
 
 
@@ -82,10 +83,13 @@ class CommandLine(QWidget):
         # status bar does): a long message never widens the window (session 4c Fix B; it made the window 1406 px)
         self.prompt = ElidedLabel(IDLE_PROMPT, self)
         self.prompt.setObjectName("command_line_prompt")
-        row.addWidget(self.prompt, 0)
+        # the prompt and the field share the strip one to two whatever the prompt says: sized by its text, a message or
+        # a tool's prompt took the strip and the field shrank to its least (chunk 4 finding (d), chunk 6b item N13)
+        self.prompt.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        row.addWidget(self.prompt, PROMPT_SHARE)
         self.field = CommandLineField(self)
         self.field.setMinimumWidth(FIELD_MIN_WIDTH)  # the prompt gives way first; the field stays wide enough to type in
-        row.addWidget(self.field, 1)
+        row.addWidget(self.field, FIELD_SHARE)
         session.subscribe(self._on_session_event)
         self.refresh()
 

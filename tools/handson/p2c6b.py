@@ -123,6 +123,12 @@ STEPS = [
         "N12: Ctrl+N, a sketch; Change Parameters: the right column opens out, the canvas narrower; its close button: the column back, the canvas as wide as before; "
         "Fit Point Spline, four clicks in a zigzag, a click on the first: one closed curve through all four, smooth at each, with no sharp turn at the last.",
     ),
+    (
+        14,
+        "N13: Ctrl+N, a sketch; Center Rectangle, its centre, a corner: the two badges at the centre stand in a row under it, a gap between them; "
+        "a click inside it: the profile selected, the grid seen through its blue, tinted by it; Center Diameter Circle, its centre, the cursor on its rim above right: "
+        "the Diameter box and its caption stand off the rim, the whole circle in sight; Change Parameters: the Comments header reads whole.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -139,6 +145,7 @@ STEP_TITLES = {
     11: "F5: an undo takes a selected sketch and its label away",
     12: "F6: a placed dimension puts the first prompt back",
     13: "N12: the column goes back, and a closed spline is smooth",
+    14: "N13: badges in a row, the grid under a selected fill, the boxes off the rubber band, the Comments header",
 }
 
 
@@ -842,7 +849,51 @@ def step_13(run: Run) -> None:
     r.note("Confirm row U91 (the closed fit point spline's curve between its fit points): smooth at every fit point, in chord-length parameters.")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13}
+def step_14(run: Run) -> None:
+    r = run.begin("14", "Ctrl+N; a sketch; Center Rectangle; a click inside it; Center Diameter Circle, the rim above right; Change Parameters", STEP_TEXT[14])
+    if not new_document(run, r) or not create_sketch_on_xy(run, r):
+        return
+    cx, cy, cw, ch = run.canvas()  # in canvas pixels: a whole run's framing falls to 0.03 px a millimetre (S43)
+    centre = (cx + cw // 4, cy + ch // 2)
+    corner = (centre[0] + 90, centre[1] - 60)
+    if not run.pick_dropdown(r, "sketch.rectangle", "sketch.rectangle.center", "Center Rectangle", "step_14_dropdown_center"):
+        return
+    run.click_at(centre)
+    run.click_at(corner)
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_14_center_badges", "The Center Rectangle: under its centre point the two point-on-curve badges (an L with a dot) stand in a row, a gap between them, neither on a dashed diagonal.", settle=0.5, mask_status_message=True)
+    run.click_at((centre[0] - 50, centre[1] + 25))  # inside, between the diagonals
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_14_profile_selected", "A click inside it: the profile selected in the sketch blue; the grid's lines seen through the fill, tinted by it, not drawn over it in grey.", settle=0.5, mask_status_message=True)
+    picked = run.selection()
+    r.check(len(picked) == 1 and picked[0].startswith("profile:"), f"the profile is selected ({picked})")
+    press("esc")
+    time.sleep(0.3)
+    press("c")
+    run.wait_tool("circle")
+    middle = (cx + cw * 3 // 5, cy + ch * 3 // 5)
+    run.click_at(middle)
+    rim = (middle[0] + 78, middle[1] - 78)  # 110 px out, 45 degrees above right
+    pyautogui.moveTo(*rim, duration=0.3)
+    time.sleep(0.2)
+    pyautogui.moveTo(rim[0] + 1, rim[1], duration=0.1)
+    run.view(r, "step_14_circle_box", "Center Diameter Circle, the cursor on the rim above right of the centre: the Diameter box and its caption stand left of the cursor, off the rim; the rim below the cursor in sight (before N13 they covered it).", settle=0.5, mask_status_message=True)
+    press("esc")
+    time.sleep(0.3)
+    press("esc")
+    time.sleep(0.3)
+    if open_parameters(run, r) is None:
+        return
+    run.view(r, "step_14_table_header", "Change Parameters open in the sketch: the table's last header reads Comments whole (it read Comme, then Commen); Expression and Value a little narrower.", settle=0.4, mask_status_message=True)
+    close_parameters(run)
+    time.sleep(0.5)
+    r.note("The command line strip's field keeping its width under a message (N13) is p2c4 step 14's to show (step_14_unknown) in the close-out's whole run; tests/ui/sketch/test_sketch_chunk4_command_line.py reads it on pixels.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

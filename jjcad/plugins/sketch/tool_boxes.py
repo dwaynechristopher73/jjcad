@@ -11,24 +11,87 @@ and Esc to the editor's escape (the tool exits, the rubber band is
 discarded, U9). The widgets are ordinary Qt children of the canvas host,
 never native windows. While the command line has the keyboard the boxes
 leave it there (answer 1: the strip takes keys while it has them).
+
+The boxes stand at the cursor (reference 4), below right of it unless that
+covers more of the tool's rubber band than below left or above left does
+(above right is the inference glyph's place): a circle's rim, an arc or a
+line the tool is drawing stays in sight (chunk 4 finding (d), chunk 6b item
+N13). A side is kept until another covers less, so the boxes do not hop.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any
 
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication
 
+from jjcad.core.sketch.entity_types import spec_of
 from jjcad.ui.shortcuts import keeps_keyboard
-from jjcad.ui.value_box import BOX_WIDTH, ValueBox
+from jjcad.ui.value_box import BOX_WIDTH, CAPTION_GAP, ValueBox
 
 log = logging.getLogger(__name__)
 
 OFFSET_X = 26  # from the cursor to the left edge of the boxes, so the pointer never sits over them
 OFFSET_Y = 18
 ROW = 26  # one box under the other
+BOX_HALF_HEIGHT = 12  # a box's half height with its frame, for the room the boxes take
+SIDES = ((1, 1), (-1, 1), (-1, -1))  # below right (the first choice), below left, above left; above right is the glyph's
+SAMPLE_PIXELS = 3.0  # the rubber band sampled about this often
+
+
+def preview_pixels(tool: Any) -> list[tuple[float, float]]:
+    """The tool's rubber band (its ``preview_items``' curves) in canvas pixels, sampled about every ``SAMPLE_PIXELS``."""
+    project = getattr(tool, "project", None)
+    items = getattr(tool, "preview_items", None)
+    if not callable(project) or not callable(items):
+        return []
+    curves: list[list[tuple[float, float]]] = []
+    for item in items():
+        kind = item[0]
+        if kind in ("line", "dashed_line"):
+            curves.append([item[1], item[2]])
+        elif kind in ("circle", "arc"):
+            (cx, cy), r = item[1], item[2]
+            a0, a1 = (0.0, 2 * math.pi) if kind == "circle" else (item[3], item[4])
+            n = max(8, int(abs(a1 - a0) / (2 * math.pi) * 96))
+            curves.append([(cx + r * math.cos(a0 + (a1 - a0) * k / n), cy + r * math.sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)])
+        elif kind == "polyline":
+            curves.append(list(item[1]))
+        elif kind == "entity":
+            curves.append(list(spec_of(item[1]).sample(item[1])))
+    out: list[tuple[float, float]] = []
+    for curve in curves:
+        screen = [project(*p) for p in curve]
+        for (x0, y0), (x1, y1) in zip(screen, screen[1:]):
+            steps = max(1, int(math.hypot(x1 - x0, y1 - y0) / SAMPLE_PIXELS))
+            out.extend((x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps) for k in range(steps))
+        if screen:
+            out.append(screen[-1])
+    return out
+
+
+def boxes_room(position: tuple[float, float], side: tuple[int, int], rows: int, caption: int) -> tuple[float, float, float, float]:
+    """The canvas rectangle ``(x0, y0, x1, y1)`` the boxes and their captions take on a side of the cursor."""
+    x, y = position
+    sx, sy = side
+    near = x + sx * OFFSET_X
+    far = near + sx * BOX_WIDTH
+    x0, x1 = min(near, far), max(near, far)
+    x0 -= caption  # the captions stand left of their boxes
+    first = y + sy * OFFSET_Y
+    last = first + sy * (rows - 1) * ROW
+    return (x0, min(first, last) - BOX_HALF_HEIGHT, x1, max(first, last) + BOX_HALF_HEIGHT)
+
+
+def box_centre(position: tuple[float, float], side: tuple[int, int], rows: int, index: int) -> tuple[int, int]:
+    """The ``index``-th box's centre on a side of the cursor, the boxes in field order from the top."""
+    x, y = position
+    sx, sy = side
+    first = y + OFFSET_Y if sy > 0 else y - OFFSET_Y - (rows - 1) * ROW
+    return (round(x + sx * (OFFSET_X + BOX_WIDTH // 2)), round(first + index * ROW))
 
 
 class ToolValueBoxHost:
@@ -36,6 +99,7 @@ class ToolValueBoxHost:
         self.session = session
         self.widgets: list[ValueBox] = []
         self.tool: Any = None
+        self.side: tuple[int, int] = SIDES[0]  # where the boxes stand from the cursor, kept until another side covers less
 
     # -- widgets ----------------------------------------------------------------------------------------
     def _host(self):
@@ -82,12 +146,15 @@ class ToolValueBoxHost:
         host = self._host()
         if canvas is None or host is None:
             return
-        origin = canvas.mapTo(host, QPoint(round(boxes.position[0]), round(boxes.position[1])))
+        offset = canvas.mapTo(host, QPoint(0, 0))
+        self.side = self._side(tool, boxes)
+        rows = len(boxes.fields)
         for index, field in enumerate(boxes.fields):
             widget = self._widget(index)
             if widget is None:
                 return
-            centre = QPoint(origin.x() + OFFSET_X + BOX_WIDTH // 2, origin.y() + OFFSET_Y + index * ROW)
+            cx, cy = box_centre(boxes.position, self.side, rows, index)
+            centre = QPoint(offset.x() + cx, offset.y() + cy)
             purpose = f"tool:{field.key}"
             text = boxes.text(field.key)
             if not widget.isVisible() or widget.purpose != purpose:
@@ -101,7 +168,7 @@ class ToolValueBoxHost:
                 widget.lock()
             elif not boxes.is_locked(field.key) and widget.locked:
                 widget.unlock()
-        for widget in self.widgets[len(boxes.fields):]:
+        for widget in self.widgets[len(boxes.fields) :]:
             widget.close_box()
         active = boxes.keys.index(boxes.active)
         widget = self.widgets[active]
@@ -109,6 +176,25 @@ class ToolValueBoxHost:
             widget.take_focus()
             if not boxes.is_typed(boxes.active):
                 widget.selectAll()
+
+    def _side(self, tool: Any, boxes: Any) -> tuple[int, int]:
+        """The side of the cursor whose boxes cover least of the rubber band; the side they stand on now on a tie, so
+        they do not hop, and below right when nothing is covered (N13)."""
+        points = preview_pixels(tool)
+        if not points:
+            return SIDES[0]
+        caption = max((w.caption.width() + CAPTION_GAP for w in self.widgets[: len(boxes.fields)] if w.caption.text()), default=0)
+        rows = len(boxes.fields)
+
+        def covered(side: tuple[int, int]) -> int:
+            x0, y0, x1, y1 = boxes_room(boxes.position, side, rows, caption)
+            return sum(1 for x, y in points if x0 - 2 <= x <= x1 + 2 and y0 - 2 <= y <= y1 + 2)
+
+        counts = self.counts = {side: covered(side) for side in SIDES}  # kept for the tests' messages
+        if counts[SIDES[0]] == 0:
+            return SIDES[0]
+        best = min(counts.values())
+        return self.side if counts.get(self.side) == best else min(SIDES, key=lambda s: (counts[s], SIDES.index(s)))
 
     def hide(self) -> None:
         had_focus = any(w.hasFocus() for w in self.widgets if w.isVisible())

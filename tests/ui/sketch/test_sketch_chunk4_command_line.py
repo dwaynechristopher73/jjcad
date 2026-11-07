@@ -57,6 +57,26 @@ def changed(qtbot, window, widget, before, timeout_ms: int = 1000) -> bool:
     return True
 
 
+def field_span(window, bar) -> int:
+    """The field's width on screen: the run of its own background along a row just inside its top edge, above its text,
+    in a picture of the whole strip (chunk 6b item N13)."""
+    image = grab(window, bar)
+    y = bar.field.mapTo(bar, QPoint(0, 0)).y() + 4
+    x = bar.field.mapTo(bar, QPoint(bar.field.width() // 2, 0)).x()
+    ground = image.pixelColor(x, y)
+
+    def same(px: int) -> bool:
+        c = image.pixelColor(px, y)
+        return abs(c.red() - ground.red()) + abs(c.green() - ground.green()) + abs(c.blue() - ground.blue()) <= 12
+
+    left, right = x, x
+    while left > 0 and same(left - 1):
+        left -= 1
+    while right < image.width() - 1 and same(right + 1):
+        right += 1
+    return right - left + 1
+
+
 def lit(image) -> int:
     """Pixels of text on the dark strip (light ones)."""
     return sum(1 for x in range(image.width()) for y in range(image.height()) if image.pixelColor(x, y).lightness() > 140)
@@ -187,15 +207,20 @@ def test_the_strip_keeps_typed_letters_the_canvas_keeps_the_tool_keys_and_an_unk
     # an unknown alias: a plain message in place of the prompt
     focused_key(qtbot, Qt.Key.Key_Backspace)
     idle = grab(window, bar.prompt)
+    span = field_span(window, bar)
     enter_line(qtbot, "XYZ")
     assert bar.prompt.text().startswith("There is no command 'XYZ'.") and "L (Line)" in bar.prompt.text()
     assert changed(qtbot, window, bar.prompt, idle)
+    # chunk 6b item N13 (chunk 4 finding (d), p2c4 step 14): the field keeps its width while a message shows (it shrank to
+    # its least, 240 px, the message taking the rest), judged on the strip's picture
+    assert abs(field_span(window, bar) - span) <= 2, (span, field_span(window, bar))
     # a click on the canvas gives it the keyboard: L there starts Line, as before
     click(qtbot, canvas, away(canvas, session))
     assert QApplication.focusWidget() is canvas
     key(qtbot, window, Qt.Key.Key_L)
     assert editor(session).tool_id == "line"
     assert bar.prompt.text().startswith("Line:") and changed(qtbot, window, bar.prompt, idle)
+    assert abs(field_span(window, bar) - span) <= 2, "the field narrowed for the tool's prompt"
 
 
 def test_polar_points_without_at_are_from_the_origin(window, canvas, session, qtbot):

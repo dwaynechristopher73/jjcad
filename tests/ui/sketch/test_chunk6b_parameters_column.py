@@ -6,6 +6,7 @@ button and the title bar's close button, judged on the picture of the window's m
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QTreeWidget
 
 from jjcad.plugins.sketch.parameters_panel import DOCK_WIDTH
 from tests.ui.conftest import require_scene
@@ -54,6 +55,29 @@ def test_closing_it_inside_a_sketch_gives_the_width_back_too(window, canvas, ses
     assert canvas.width() < width
     close_table(window, canvas, qtbot)
     qtbot.waitUntil(lambda: canvas.width() == width, timeout=1000)
+
+
+def test_the_comments_header_reads_whole_with_the_table_open_in_a_sketch(window, canvas, session, qtbot):
+    """Item N13, chunk 4's finding (d) (p2c4 step 15): the table's last column took what the four before it left of the
+    narrow column, and its header read "Comme", later "Commen". The columns before it give way first, so the header's
+    ink spans the whole word and ends inside the section, judged on the header's own picture."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    settle(qtbot, canvas, 3)
+    open_table(window, canvas, qtbot, "sketch")
+    tree = window.docks["parameters"].findChild(QTreeWidget, "parameters_tree")
+    header = tree.header()
+    last = header.count() - 1
+    image = header.grab().toImage()
+    ratio = image.devicePixelRatio()
+    x0 = header.sectionViewportPosition(last)
+    x1 = min(x0 + header.sectionSize(last), header.width())
+    assert x0 < x1 <= header.width(), "the Comments column is off the table"
+    ground = image.pixelColor(int((x1 - 1) * ratio), 1).lightness()
+    ink = [x for x in range(x0, x1) if any(abs(image.pixelColor(int(x * ratio), int(y * ratio)).lightness() - ground) > 60 for y in range(header.height()))]
+    assert ink, "no header text drawn in the Comments column"
+    advance = header.fontMetrics().horizontalAdvance(tree.headerItem().text(last))
+    assert ink[-1] - ink[0] + 1 >= advance - 3, (ink[0], ink[-1], advance, x0, x1)  # the whole word, not "Commen"
+    assert ink[-1] <= x1 - 3, (ink[-1], x1)  # ending inside its section, not cut at its edge
 
 
 def test_a_column_the_user_dragged_keeps_the_width_they_gave_it(window, canvas, session, qtbot, qapp):

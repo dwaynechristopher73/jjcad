@@ -3,7 +3,7 @@
 
 Measured before the limits were written (this PC, RTX 3060 Ti, the test
 zoom): the canvas background reads (40, 40, 40), a filled profile (57, 57,
-57), a grid line (58, 58, 58) under the fill too, a selected profile
+57), a grid line (58, 58, 58) under the fill too (until chunk 6b item N13: the fill now tints it), a selected profile
 (44, 87, 115); a solid circle covers 0.96 of 48 sample points with a 1 px
 neighbourhood, a dashed one 0.71 (0.54 with no neighbourhood). The fill is
 judged by the median over a 1 mm lattice of samples, so the grid lines (5 mm
@@ -76,7 +76,11 @@ def circle_coverage(image, ratio, canvas, session, centre, radius: float, neighb
     for i in range(n):
         a = 2 * math.pi * i / n
         p = at(canvas, session, centre[0] + radius * math.cos(a), centre[1] + radius * math.sin(a))
-        if any(is_sketch_blue(pixel(image, ratio, p + QPoint(dx, dy))) for dx in range(-neighbourhood, neighbourhood + 1) for dy in range(-neighbourhood, neighbourhood + 1)):
+        if any(
+            is_sketch_blue(pixel(image, ratio, p + QPoint(dx, dy)))
+            for dx in range(-neighbourhood, neighbourhood + 1)
+            for dy in range(-neighbourhood, neighbourhood + 1)
+        ):
             hits += 1
     return hits / n
 
@@ -178,6 +182,13 @@ def test_a_centerline_splits_the_fill_and_a_click_selects_the_smallest_profile(w
     assert all(is_selected_fill(pixel(image, ratio, at(canvas, session, x, y))) for x, y in left)
     assert not any(is_selected_fill(pixel(image, ratio, at(canvas, session, x, y))) for x, y in right)
     assert median_inside(image, ratio, canvas, session, right) >= 50  # the right half keeps the plain fill
+    # chunk 6b item N13 (chunk 4 finding (d)): the grid is seen through the selected fill, tinted by it, never drawn
+    # over it in its own grey (the grid and the fill shared a layer, and OCCT's offset for faces let the grid's lines win)
+    for (x0, y0), (x1, y1) in (((-43, -12.5), (-37, -12.5)), ((-42.5, -13), (-42.5, -7))):  # across x = -40, across y = -10
+        a, b = at(canvas, session, x0, y0), at(canvas, session, x1, y1)
+        run = [pixel(image, ratio, QPoint(round(a.x() + (b.x() - a.x()) * k / 40), round(a.y() + (b.y() - a.y()) * k / 40))) for k in range(41)]
+        assert all(is_selected_fill(rgb) for rgb in run), [rgb for rgb in run if not is_selected_fill(rgb)]
+        assert max(map(brightness, run)) >= statistics.median(map(brightness, run)) + 4, run  # the grid line still shows through
     # a smaller rectangle inside the right half: a click in it selects the smallest region
     draw_rectangle(qtbot, window, canvas, session, (-25, -10), (-10, 10))
     click(qtbot, canvas, at(canvas, session, -15, 5))
@@ -256,4 +267,3 @@ def test_a_notch_s_half_turn_tangent_arc_leaves_its_circle_unshaded_drawn_either
     # the clicks land on whole pixels (about 0.1 mm off the round figures); the circle's other half would add 113 mm2
     assert len(ed.regions) == 1 and abs(ed.regions[0].area - (1200 - 72 - 18 * math.pi)) < 10.0, [r.area for r in ed.regions]
     assert not any(ed.regions[0].contains((-30, y)) for y in (1.0, 7.0)) and ed.regions[0].contains((-43, -12))
-
