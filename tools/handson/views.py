@@ -17,6 +17,14 @@ take seconds over, 274 times in p2c5), with T, P and A taken from ``tools/golden
 moves both rules at once; ``tests/unit/test_handson_report.py`` holds the two comparisons to the same figures. Once the
 differing pixels pass P the view fails whatever its clusters, so the cluster walk is skipped then: a driver update
 that shifts most pixels would otherwise walk about a million of them per view (T3's first review, finding 9).
+
+Since chunk 6b item M-G (decision 216) a view is a region view (``regions.py``: the widgets its words name, cropped
+and stacked) with the state dump's digest beside it: the approved state ``<view>.state.json`` sits by the approved
+picture, its sha256 in the manifest, and a view whose state differs is a FAIL. A golden approved another way
+(``capture`` other than ``regions.CAPTURE``) is NEW-VIEW. A promote takes only a candidate the session read at full size
+(its ``reading.json``: the verdict PASS and the sha256 of the picture read, ``record_readings``) and keeps the golden it
+replaces in ``handson_golden/.replaced/`` with its ledger until the planner chat's check (decision 209), which
+``checked`` then clears.
 """
 
 from __future__ import annotations
@@ -29,12 +37,14 @@ from pathlib import Path
 
 import numpy as np
 from golden import A, P, T  # tools/golden.py: tools/ is on sys.path wherever the handson package imports (S33's values)
+from handson import regions
 from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
 STORE = REPO / "handson_golden"
 PENDING = REPO / "golden_pending" / "handson"
 MANIFEST = REPO / "tools" / "handson" / "goldens.json"
+KEPT = ".replaced"  # under STORE: the goldens a promote replaced, kept until the planner chat's check (decision 209)
 MATCH_KEYS = ("renderer", "screen", "device_pixel_ratio")
 WINDOW_CORNER = 8  # the window's rounded corners, in pixels
 
@@ -155,54 +165,167 @@ def profile_match(golden: dict, here: dict) -> tuple[bool, str]:
     return (not differ, "; ".join(differ))
 
 
+def _write_json(path: Path, data) -> None:
+    path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
 def check_view(
-    chunk: str, view: str, image: Image.Image, profile: dict, masks=(), store: Path = STORE, pending: Path = PENDING, manifest: Path = MANIFEST
+    chunk: str,
+    view: str,
+    image: Image.Image,
+    profile: dict,
+    masks=(),
+    store: Path = STORE,
+    pending: Path = PENDING,
+    manifest: Path = MANIFEST,
+    state: dict | None = None,
+    layout=(),
+    capture: str = regions.CAPTURE,
 ) -> ViewResult:
-    """One view against its approved picture; writes nothing for a PASS, the candidate for a NEW-VIEW, and the before,
-    after and diff images for a FAIL (an earlier run's files cleared first)."""
+    """One view against its approved picture and, beside it, the approved state (``state``: the state dump's digest,
+    ``regions.digest``); writes nothing for a PASS, the candidate (its picture and state) for a NEW-VIEW, and the before,
+    after and diff images with both states for a FAIL (an earlier run's files cleared first). ``layout`` is the region
+    view's [(region, rect)] (``regions.compose``), kept in its info."""
     name = key(chunk, view)
     folder = pending / name
     if folder.is_dir():
         shutil.rmtree(folder)
     entry = load_manifest(manifest).get(name)
     approved = store / chunk / f"{view}.png"
+    approved_state = store / chunk / f"{view}.state.json"
     why_new = ""
     if entry is None:
         why_new = "no approved golden"
+    elif entry.get("capture", "window") != capture:
+        why_new = (
+            f"its golden was captured as a {entry.get('capture', 'whole window')} view, this run as a {capture} view (decision 216): approve it from this run"
+        )
     elif not approved.is_file():
         why_new = f"the approved golden is missing from {store.name} (the manifest lists it): re-approve it from this run"
     elif sha256(approved) != entry.get("sha256"):
         why_new = f"the picture in {store.name} is not the one approved (its sha256 differs from the manifest's): re-approve it from this run"
+    elif entry.get("state_sha256") and (not approved_state.is_file() or sha256(approved_state) != entry["state_sha256"]):
+        why_new = f"the approved state in {store.name} is missing or not the one approved (its sha256 differs from the manifest's): re-approve it from this run"
     else:
         ok, why = profile_match(entry.get("profile") or {}, profile)
         if not ok:
             why_new = f"another machine profile ({why})"
     folder.mkdir(parents=True)
+    base = {"name": name, "profile": profile, "settings": {"T": T, "P": P, "A": A}, "masks": [list(m) for m in masks], "capture": capture,
+            "layout": [[region, list(rect)] for region, rect in layout]}  # fmt: skip
+    if state is not None:
+        _write_json(folder / "state.json", state)
     if why_new:
         image.save(folder / "after.png")
-        info = {"name": name, "state": "NEW-VIEW", "profile": profile, "settings": {"T": T, "P": P, "A": A}, "masks": [list(m) for m in masks], "why": why_new}
-        (folder / "info.json").write_text(json.dumps(info, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        _write_json(folder / "info.json", dict(base, state="NEW-VIEW", why=why_new))
         return ViewResult(name, "NEW-VIEW", {}, why_new)
     before = Image.open(approved)
     figures = compare(before, image, masks)
     mask = figures.pop("_mask", None)
-    if figures["ok"]:
+    state_diffs = []
+    if entry.get("state_sha256"):
+        state_diffs = (
+            regions.differences(json.loads(approved_state.read_text(encoding="utf-8")), state)
+            if state is not None
+            else ["the state: no state dump was read in this run"]
+        )
+    if figures["ok"] and not state_diffs:
         shutil.rmtree(folder)
         return ViewResult(name, "PASS", figures)
     before.save(folder / "before.png")
     image.save(folder / "after.png")
     if mask is not None:
         diff_image(image, mask).save(folder / "diff.png")
-    info = {"name": name, "state": "FAIL", "profile": profile, "settings": {"T": T, "P": P, "A": A}, "masks": [list(m) for m in masks], "figures": figures}
-    (folder / "info.json").write_text(json.dumps(info, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    return ViewResult(name, "FAIL", figures, reason(figures))
+    if state_diffs:
+        shutil.copyfile(approved_state, folder / "before.state.json")
+        figures["state"] = state_diffs
+    _write_json(folder / "info.json", dict(base, state="FAIL", figures=figures))
+    why = [reason(figures)] if not figures["ok"] else []
+    if state_diffs:
+        why.append("the state differs from the approved one: " + "; ".join(state_diffs))
+    return ViewResult(name, "FAIL", figures, "; ".join(w for w in why if w))
+
+
+def reading(folder: Path) -> dict:
+    """A candidate's recorded reading (``reading.json``): ``verdict``, ``words``, ``sha256`` of the picture read."""
+    path = folder / "reading.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def record_readings(verdicts: dict, pending: Path = PENDING, today: str = "") -> list[str]:
+    """Each candidate's full-size reading, ``verdicts`` {``<chunk>.<view>``: {"verdict": PASS, FAIL or DOUBT, "words":
+    what the picture shows against its expected words}}, written to its ``reading.json`` with the sha256 of the picture
+    as it is now, so a picture that changes after its reading needs another (decision 216: a FAIL or NEW-VIEW picture
+    is read at full size before a promote; a ``diff.png`` or a contact sheet alone is no reading)."""
+    missing = [n for n in verdicts if not (pending / n / "after.png").is_file()]
+    if missing:
+        raise SystemExit(f"no hands-on candidate for: {', '.join(sorted(missing))}; no reading was recorded")
+    bad = [n for n, v in verdicts.items() if str(v.get("verdict", "")).upper() not in ("PASS", "FAIL", "DOUBT") or not str(v.get("words", "")).strip()]
+    if bad:
+        raise SystemExit(f"each reading needs a verdict (PASS, FAIL or DOUBT) and its words; not so for: {', '.join(sorted(bad))}; no reading was recorded")
+    for name, verdict in sorted(verdicts.items()):
+        folder = pending / name
+        _write_json(
+            folder / "reading.json",
+            {"verdict": str(verdict["verdict"]).upper(), "words": str(verdict["words"]).strip(), "sha256": sha256(folder / "after.png"), "read_on": today},
+        )
+        (folder / "reading.txt").write_text(f"{str(verdict['verdict']).upper()}: {str(verdict['words']).strip()}\n", encoding="utf-8")
+    return sorted(verdicts)
+
+
+def kept(store: Path = STORE) -> dict:
+    """The goldens a promote replaced and kept for the planner chat's check: {name: [{file, sha256, replaced_on}]}."""
+    ledger = store / KEPT / "kept.json"
+    return json.loads(ledger.read_text(encoding="utf-8")) if ledger.is_file() else {}
+
+
+def _keep(name: str, store: Path, today: str) -> None:
+    """The approved picture and state of ``name`` moved into ``store/.replaced`` before a promote replaces them."""
+    chunk, view = name.split(".", 1)
+    old = store / chunk / f"{view}.png"
+    if not old.is_file():
+        return
+    folder = store / KEPT
+    folder.mkdir(parents=True, exist_ok=True)
+    digest = sha256(old)
+    target = folder / f"{name}.{digest[:12]}.png"
+    shutil.move(str(old), target)
+    record = {"file": target.name, "sha256": digest, "replaced_on": today}
+    old_state = store / chunk / f"{view}.state.json"
+    if old_state.is_file():
+        state_target = folder / f"{name}.{digest[:12]}.state.json"
+        shutil.move(str(old_state), state_target)
+        record["state"] = state_target.name
+    ledger = kept(store)
+    ledger.setdefault(name, []).append(record)
+    _write_json(folder / "kept.json", ledger)
+
+
+def checked(names: list[str], everything: bool, store: Path = STORE) -> list[str]:
+    """The kept goldens of ``names`` (or all) deleted, once the planner chat has checked their replacements."""
+    ledger = kept(store)
+    chosen = sorted(ledger) if everything else names
+    if not chosen:
+        raise SystemExit("checked --handson needs the names the planner chat checked, or --all: nothing was cleared")
+    unknown = [n for n in chosen if n not in ledger]
+    if unknown:
+        raise SystemExit(f"no kept golden for: {', '.join(unknown)}; nothing was cleared")
+    for name in chosen:
+        for record in ledger.pop(name):
+            for file in (record["file"], record.get("state")):
+                if file and (store / KEPT / file).is_file():
+                    (store / KEPT / file).unlink()
+    _write_json(store / KEPT / "kept.json", ledger)
+    return chosen
 
 
 def promote(
     names: list[str], everything: bool, pending: Path = PENDING, store: Path = STORE, manifest: Path = MANIFEST, reviewed: dict | None = None, today: str = ""
 ) -> list[str]:
-    """Each named hands-on candidate (``<chunk>.<view>``, or every one) copied to ``store/<chunk>/<view>.png`` and entered
-    in the manifest with its sha256, profile and approval date; only the picture ``review`` recorded (``reviewed``)."""
+    """Each named hands-on candidate (``<chunk>.<view>``, or every one) copied to ``store/<chunk>/<view>.png`` (its state
+    to ``<view>.state.json``) and entered in the manifest with their sha256, profile, capture and approval date; only the
+    picture ``review`` recorded (``reviewed``) and the session read at full size with a PASS (``record_readings``); the
+    golden it replaces is kept in ``store/.replaced`` (``kept``, ``checked``)."""
     found = sorted(p.name for p in pending.glob("*") if (p / "info.json").is_file() and (p / "after.png").is_file())
     chosen = found if everything else names
     if everything and not found:
@@ -215,14 +338,37 @@ def promote(
     unseen = [n for n in chosen if (reviewed or {}).get(n) != sha256(pending / n / "after.png")]
     if unseen:
         raise SystemExit(f"the picture of {', '.join(unseen)} is not the one reviewed: run review --handson again and have it approved; nothing was promoted")
+    unread = [n for n in chosen if reading(pending / n).get("sha256") != sha256(pending / n / "after.png")]
+    if unread:
+        raise SystemExit(
+            f"{', '.join(unread)}: no full-size reading of this picture is recorded (decision 216): read each at full size and record it "
+            "with `python tools/golden.py read --handson --verdicts <file.json>`; nothing was promoted"
+        )
+    refused = [f"{n} ({reading(pending / n).get('verdict')})" for n in chosen if reading(pending / n).get("verdict") != "PASS"]
+    if refused:
+        raise SystemExit(f"a promote takes only a view read PASS; not so for: {', '.join(refused)}; nothing was promoted")
     entries = load_manifest(manifest)
     for name in chosen:
         chunk, view = name.split(".", 1)
+        _keep(name, store, today)
         target = store / chunk / f"{view}.png"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(pending / name / "after.png", target)
         info = json.loads((pending / name / "info.json").read_text(encoding="utf-8"))
-        entries[name] = {"sha256": sha256(target), "profile": info.get("profile", {}), "settings": info.get("settings", {}), "approved": today}
+        entry = {
+            "sha256": sha256(target),
+            "profile": info.get("profile", {}),
+            "settings": info.get("settings", {}),
+            "approved": today,
+            "capture": info.get("capture", "window"),
+        }
+        state_target = store / chunk / f"{view}.state.json"
+        if (pending / name / "state.json").is_file():
+            shutil.copyfile(pending / name / "state.json", state_target)
+            entry["state_sha256"] = sha256(state_target)
+        elif state_target.is_file():
+            state_target.unlink()
+        entries[name] = entry
         shutil.rmtree(pending / name)
     save_manifest(entries, manifest)
     return chosen

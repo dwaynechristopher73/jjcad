@@ -833,7 +833,7 @@ def test_every_view_new_then_open_takes_leaves_the_status_bar_s_message_out_of_t
     )  # fmt: skip
     run = p2c5.SketchRun(app, [])
     compared = {}
-    monkeypatch.setattr(run, "compare_view", lambda name, image, origin, extra_masks=(): compared.setdefault(name, list(extra_masks)))
+    monkeypatch.setattr(run, "compare_view", lambda name, image, origin, extra_masks=(), **_k: compared.setdefault(name, list(extra_masks)))  # M-G: layout, fields
     monkeypatch.setattr(run, "controls_named", lambda *_a, **_k: [])
     monkeypatch.setattr(run, "park", lambda: None)
     monkeypatch.setattr(p2c5, "_find_dialog", lambda title, timeout=4.0: None if title == "Unsaved changes" else object())

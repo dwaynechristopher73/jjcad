@@ -800,7 +800,9 @@ class Run:
         else:
             pyautogui.click()
 
-    def shot_region(self, name: str, region=None, settle: float = 0.0, not_compared: str = "", mask_status_message: bool = False) -> tuple[Image.Image, tuple[int, int], str]:
+    def shot_region(
+        self, name: str, region=None, settle: float = 0.0, not_compared: str = "", mask_status_message: bool = False
+    ) -> tuple[Image.Image, tuple[int, int], str]:
         """A screenshot of a screen region [x, y, w, h] (a dialog, a dropdown menu) or of the whole screen (None), saved
         as ``name``.png and compared with its hands-on golden like a window shot (T3's first review, finding 12); in a
         whole-screen shot the taskbar's band, outside the work area, is masked (its clock and buttons change). A view no
@@ -845,19 +847,77 @@ class Run:
         self.current = result
         return result
 
-    def shot(self, name: str, settle: float = 0.45, mask_status_message: bool = False) -> tuple[Image.Image, tuple[int, int], str]:
-        """A screenshot of the window, saved as ``name``.png and compared with its hands-on golden; with
-        ``mask_status_message`` the status bar's message area is left out of the comparison (``status_message_mask``)."""
+    def shot(self, name: str, settle: float = 0.45, mask_status_message: bool = False, words: str | None = None) -> tuple[Image.Image, tuple[int, int], str]:
+        """A view of the window, saved as ``name``.png and compared with its hands-on golden; with
+        ``mask_status_message`` the status bar's message area is left out of the comparison (``status_message_mask``).
+        Since M-G (decision 216) the view is the region its ``words`` are about (the step's expected words when none
+        are given): the widgets they name, found through UI Automation and stacked (``regions.py``); a chunk's
+        sentinels stay whole-window views. The window shot and its origin are returned whatever the view."""
+        from handson import regions, views
+
         time.sleep(settle)
         image, origin = self.app.screenshot()
         self.out_dir.mkdir(parents=True, exist_ok=True)
         path = self.out_dir / f"{name}.png"
-        image.save(path)
-        from handson import views
-
-        masks = views.window_edge_masks(image.size) + (self.status_message_mask(origin) if mask_status_message else [])
-        self.compare_view(name, image, origin, extra_masks=masks)
+        if words is None:
+            words = self.current.expected if self.current is not None else ""
+        chosen = ("window",) if regions.is_sentinel(self.out_dir.name, name) else regions.regions_for(words)
+        layout = []
+        if chosen != ("window",):
+            screen_masks = self.edit_field_rects() + (self.status_message_mask((0, 0)) if mask_status_message else [])
+            view, masks, layout = regions.compose(image, origin, self.region_rects(chosen), screen_masks)
+        if not layout or layout[0][0] == "window":
+            view, layout = image, [("window", (0, 0) + image.size)]
+            masks = views.window_edge_masks(image.size) + (self.status_message_mask(origin) if mask_status_message else [])
+            masks += [(x - origin[0], y - origin[1], w, h) for x, y, w, h in self.edit_field_rects()]
+        view.save(path)
+        self.compare_view(name, view, (0, 0), extra_masks=masks, layout=layout, fields=False)
         return image, origin, str(path.relative_to(REPO))
+
+    def edit_field_rects(self) -> list:
+        """The main window's edit fields on the screen (a caret blinks in them), through UI Automation; none on a failure."""
+        try:
+            return [c.rect for c in self.uia().controls(within="MainWindow") if c.type == "Edit" and not c.offscreen]
+        except Exception:  # noqa: BLE001 - no mask is better than no comparison
+            return []
+
+    def region_rects(self, chosen) -> list:
+        """The rectangles (screen pixels) of the ``chosen`` regions (``regions.REGIONS``) on the screen now, found through
+        UI Automation by their objectNames, in ``chosen``'s order; a region not on the screen (a closed dock) is left out."""
+        from handson import regions
+        from handson.uia import named
+
+        try:
+            controls = self.uia().controls(within="MainWindow")
+        except Exception:  # noqa: BLE001 - no region found: the view falls back to the whole window
+            return []
+        out = []
+        for region in chosen:
+            found = [c for c in controls if named(c.automation_id, regions.REGIONS[region]) and not c.offscreen and c.rect[2] > 0 and c.rect[3] > 0]
+            if found:
+                out.append((region, found[0].rect))
+        return out
+
+    def view_state(self) -> dict | None:
+        """The state dump's digest at a view (``regions.digest``): read once the file has been quiet for a quarter second
+        (the writer polls every 100 ms), at most 1.5 s on; None when there is none."""
+        from handson import regions
+
+        path = getattr(self.app, "state_path", None)
+        if path is None:
+            return None
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline:
+            try:
+                if time.time() - Path(path).stat().st_mtime >= 0.25:
+                    break
+            except OSError:
+                return None
+            time.sleep(0.05)
+        try:
+            return regions.digest(self.app.state())
+        except Exception:  # noqa: BLE001 - a dump half written or gone: no state check for this view
+            return None
 
     def status_message_mask(self, origin) -> list[tuple[int, int, int, int]]:
         """The status bar's message area, from the bar's left end to its first permanent widget (the probe's
@@ -893,18 +953,16 @@ class Run:
             self._profile = profile
         return self._profile
 
-    def compare_view(self, name: str, image: Image.Image, origin, extra_masks=()) -> dict:
-        """The view against its hands-on golden (``views.py``): PASS, FAIL or NEW-VIEW, kept for the report's Views
-        section; the edit fields of the main window are masked (a caret blinks), found through UI Automation, and so are
-        ``extra_masks`` (x, y, width, height in the image's own pixels)."""
+    def compare_view(self, name: str, image: Image.Image, origin, extra_masks=(), layout=(), fields: bool = True) -> dict:
+        """The view against its hands-on golden and its state against the approved state (``views.py``): PASS, FAIL or
+        NEW-VIEW, kept for the report's Views section; with ``fields`` the edit fields of the main window are masked (a
+        caret blinks), found through UI Automation, and so are ``extra_masks`` (x, y, width, height in the image's own
+        pixels); ``layout`` is a region view's regions."""
         from handson import views
 
-        try:
-            fields = [c.rect for c in self.uia().controls(within="MainWindow") if c.type == "Edit" and not c.offscreen]
-        except Exception:  # noqa: BLE001 - no mask is better than no comparison
-            fields = []
-        masks = [(x - origin[0], y - origin[1], w, h) for x, y, w, h in fields] + [tuple(m) for m in extra_masks]
-        result = views.check_view(self.out_dir.name, name, image, self.profile(), masks).to_dict()
+        rects = self.edit_field_rects() if fields else []
+        masks = [(x - origin[0], y - origin[1], w, h) for x, y, w, h in rects] + [tuple(m) for m in extra_masks]
+        result = views.check_view(self.out_dir.name, name, image, self.profile(), masks, state=self.view_state(), layout=layout).to_dict()
         VIEWS.setdefault(self.out_dir.name, {})[name] = result
         return result
 
@@ -1023,6 +1081,7 @@ class Run:
         return report
 
 
+
 # ---------------------------------------------------------------------------
 # The toolbar row (moved from p2c5 by T3D: every chunk's script clicks a toolbar
 # button only once it is wholly in view, KB B6)
@@ -1079,7 +1138,6 @@ def show_button(run: Run, r: Result, command_id: str) -> list[int] | None:
             run.hscroll_sign = -run.hscroll_sign
     r.check(False, f"{command_id} could not be scrolled wholly into view")
     return None
-
 
 
 # ---------------------------------------------------------------------------
@@ -1187,6 +1245,8 @@ def run_all(start: str, with_phase1: bool, rest: list[str], countdown_first: boo
             ran += 1
             notes.append(f"{chunk}: {(time.time() - started) / 60:.1f} min")
             if summary.get("stopped"):
+
+
                 notes.append(f"The run stopped at {chunk}: {summary['stopped']}")
                 break
         ended = True
@@ -1245,5 +1305,3 @@ def main() -> int:
     from handson import p2c5
 
     return p2c5.main(rest)
-
-

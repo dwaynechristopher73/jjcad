@@ -2003,7 +2003,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Region goldens with state checks",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-g",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL8"
+   ],
+   "started": "2026-11-07",
+   "blocked_by": null
   },
   {
    "id": "N14",

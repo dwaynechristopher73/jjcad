@@ -699,3 +699,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 06:35 gate full: passed, 2383 passed in 746.88 s, 13.0 min (run 20261107-063548709213-22584)
 - 2026-11-07 06:45 gate screen: passed, 605 passed in 537.57 s, 9.5 min (run 20261107-064518588267-36240)
 - 2026-11-07 06:48 pass N13: 32c45ac, aabcf2b; full 2383 passed in 746.88 s at aabcf2b; reviewer: FINDINGS, one round: 0 blocker, 4 majors (the strip's one-to-two share cut the tools' prompts; the boxes hopped back to below right on a zero; a side off the canvas counted as free; the band sampled unbounded with zoom), fixed in aabcf2b, each seen failing first; notes taken or answered in S60
+- 2026-11-07 07:02 gate full: passed, 2383 passed in 750.46 s, 13.0 min (run 20261107-070258939359-22488)
+- 2026-11-07 08:37 gate quick: passed, 13 passed in 8.9 s, 0.2 min (run 20261107-083748732537-33748)
+- 2026-11-07 08:39 gate quick: passed, 13 passed in 8.87 s, 0.2 min (run 20261107-083949127109-12008)
+- 2026-11-07 08:40 start M-G: started in session PL8

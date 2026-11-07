@@ -371,11 +371,30 @@ def handson_main(args) -> int:
             chosen = [name for name, _info in pending(root) if name.startswith(chunk + ".")]
             print(f"written: {_shown(contact_sheet(root, columns=4, scale=0.3, names=chosen, path=root / f'contact_sheet_{chunk}.png'))}")
         return 0
+    today = datetime.now().date().isoformat()
     if args.command == "promote":
-        done = views.promote(args.names, args.all, root, reviewed=reviewed_shas(root), today=datetime.now().date().isoformat())
+        done = views.promote(args.names, args.all, root, reviewed=reviewed_shas(root), today=today)
         print(f"promoted into {views.STORE.name} ({len(done)}); commit tools/handson/goldens.json, saying the hands-on goldens changed on purpose:")
         for name in done:
             print(f"  {name}  sha256 {views.load_manifest()[name]['sha256'][:12]}")
+        print(f"the goldens they replaced are kept in {views.STORE.name}/{views.KEPT} until the planner chat's check (`golden.py kept --handson`)")
+        return 0
+    if args.command == "read":
+        verdicts = json.loads(Path(args.verdicts).read_text(encoding="utf-8"))
+        done = views.record_readings(verdicts, root, today=today)
+        print(f"readings recorded ({len(done)}): " + ", ".join(f"{n} {verdicts[n]['verdict'].upper()}" for n in done))
+        return 0
+    if args.command == "kept":
+        ledger = views.kept()
+        print(
+            f"{sum(len(v) for v in ledger.values())} kept golden(s) of {len(ledger)} view(s) in {views.STORE.name}/{views.KEPT}, for the planner chat's check:"
+        )
+        for name, records in sorted(ledger.items()):
+            print(f"  {name}: " + ", ".join(f"{r['file']} (replaced {r['replaced_on']})" for r in records))
+        return 0
+    if args.command == "checked":
+        done = views.checked(args.names, args.all)
+        print(f"cleared ({len(done)}): {', '.join(done)}")
         return 0
     for name in discard(args.names, root):
         print(f"discarded: {name}")
@@ -394,11 +413,19 @@ def main(argv: list[str] | None = None, root: Path | None = None, screen: Path |
     p.add_argument("--all", action="store_true")
     d = sub.add_parser("discard", help="candidates out of golden_pending")
     d.add_argument("names", nargs="+")
-    for each in (r, p, d):
+    rd = sub.add_parser("read", help="--handson: the session's full-size readings of hands-on candidates (decision 216)")
+    rd.add_argument("--verdicts", required=True, help='a JSON file {"<chunk>.<view>": {"verdict": "PASS", "words": "..."}}')
+    k = sub.add_parser("kept", help="--handson: the replaced goldens kept for the planner chat's check (decision 209)")
+    c = sub.add_parser("checked", help="--handson: kept goldens cleared after the planner chat's check")
+    c.add_argument("names", nargs="*")
+    c.add_argument("--all", action="store_true")
+    for each in (r, p, d, rd, k, c):
         each.add_argument("--handson", action="store_true", help="the hands-on views' goldens (chunk 6 item T3), <chunk>.<view>")
     args = parser.parse_args(argv)
     if args.handson:
         return handson_main(args)
+    if args.command in ("read", "kept", "checked"):
+        parser.error(f"{args.command} is for the hands-on views: add --handson")
     if args.command == "review":
         path = review(root)
         print(f"written: {_shown(path)}")

@@ -222,6 +222,7 @@ def test_a_hands_on_view_is_new_view_then_passes_once_promoted_then_fails_with_i
     with pytest.raises(SystemExit, match="not the one reviewed"):
         views.promote([], True, pending, store, manifest, reviewed={})
     reviewed = {"p2c5.step_00_sketch": views.sha256(pending / "p2c5.step_00_sketch" / "after.png")}
+    views.record_readings({"p2c5.step_00_sketch": {"verdict": "PASS", "words": "the sketch as expected"}}, pending)  # M-G: read before a promote
     assert views.promote([], True, pending, store, manifest, reviewed=reviewed, today="2026-10-30") == ["p2c5.step_00_sketch"]
     entry = json.loads(manifest.read_text(encoding="utf-8"))["p2c5.step_00_sketch"]
     assert entry["sha256"] == views.sha256(store / "p2c5" / "step_00_sketch.png") and entry["approved"] == "2026-10-30" and entry["profile"] == profile

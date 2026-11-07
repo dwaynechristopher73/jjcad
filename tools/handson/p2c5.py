@@ -446,7 +446,7 @@ class SketchRun(_P4Run):
         checks made next are its first pass. ``mask_status_message``: the status bar's message area is left out of the
         golden comparison (``Run.status_message_mask``)."""
         name = self.unique(name)
-        image, origin, path = self.shot(name, settle=settle, mask_status_message=mask_status_message)
+        image, origin, path = self.shot(name, settle=settle, mask_status_message=mask_status_message, words=expected)
         self._add_view(r, name, path, expected)
         return image, origin
 
