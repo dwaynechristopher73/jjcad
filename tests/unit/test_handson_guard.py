@@ -456,6 +456,28 @@ def test_a_list_that_fails_after_the_opens_leaves_no_handle_open(scripts, tmp_pa
     assert "could not all be ended" in capsys.readouterr().err
 
 
+def test_the_close_s_own_walk_closes_what_it_opened_when_a_second_list_fails(scripts, tmp_path, monkeypatch):
+    """The N15 review's note: the walk ``end`` makes with a ``held`` list, called directly, its interpreter's second list
+    raising after the opens: the error goes on, every handle it opened is closed and none is left in ``held``."""
+    app, _killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+    events: list = []
+    fake_tree(scripts, monkeypatch, events)
+    first = scripts.driver.child_pids
+
+    def fails_second(parent):
+        if parent == APP_PID and ("list", APP_PID) in events:
+            events.append(("list", parent))
+            raise RuntimeError("Windows gave no list of the running processes (error 8)")
+        return first(parent)
+
+    monkeypatch.setattr(scripts.driver, "child_pids", fails_second)
+    held: list = []
+    with pytest.raises(RuntimeError, match="no list"):
+        app.descendants(held)
+    opened = sorted(pid for kind, pid in events if kind == "open")
+    assert opened and opened == sorted(pid for kind, pid in events if kind == "close") and held == [], (events, held)
+
+
 def test_the_app_s_process_list_holds_every_kept_handle_until_its_walk_is_done(scripts, tmp_path, monkeypatch):
     """Q13 (3): ``pids`` (no ``held`` list) keeps each kept child's handle open until the walk has listed the deeper
     level, so that level's second list is held as ``end``'s is; then every handle is closed."""

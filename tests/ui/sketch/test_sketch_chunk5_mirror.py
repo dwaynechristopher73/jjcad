@@ -75,8 +75,9 @@ def accent_share(window, widget) -> float:
 
 def colour_shares(window, widget) -> tuple[float, float]:
     """The share of the pixels on screen over ``widget`` that are the accent, and how its label reads on it (chunk 6b
-    item N15, decision 119's first weak point): the share of near-white pixels less ten times the share of dark ones, so
-    a white label on the accent scores above zero and a dark one below, whatever white its icon holds; one grab."""
+    item N15, decision 119's first weak point): the share of white pixels less ten times the share of dark ones, so a
+    white label on the accent scores above zero and a dark one below; "white" is above the theme's own text grey (TEXT,
+    216 on every channel, which a label left without its checked colour would take: the N15 review's major), one grab."""
     top_left = widget.mapTo(window, QPoint(0, 0))
     image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), widget.width(), widget.height()).toImage()
     pixels = {(x, y): image.pixelColor(x, y) for y in range(image.height()) for x in range(image.width())}
@@ -87,7 +88,7 @@ def colour_shares(window, widget) -> tuple[float, float]:
     x0, x1 = min(x for x, _ in on_accent) + 2, max(x for x, _ in on_accent) - 2
     y0, y1 = min(y for _, y in on_accent) + 2, max(y for _, y in on_accent) - 2
     face = [pixels[(x, y)] for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
-    white = sum(1 for c in face if min(c.red(), c.green(), c.blue()) >= 200)
+    white = sum(1 for c in face if min(c.red(), c.green(), c.blue()) >= 235)
     dark = sum(1 for c in face if max(c.red(), c.green(), c.blue()) <= 80)
     return len(on_accent) / len(pixels), (white - 10 * dark) / max(1, len(face))
 
