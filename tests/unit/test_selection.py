@@ -16,11 +16,11 @@ def test_kind_of_id():
 
 def test_describe():
     assert selection.describe([]) == ""
-    assert selection.describe(["F:Box1:top"]) == "1 face selected"
-    assert selection.describe(["F:Box1:top", "F:Box1:front", "E:Box1:front|Box1:top"]) == "2 faces, 1 edge selected"
-    assert selection.describe(["V:a|b|c", "V:a|b|d"]) == "2 vertices selected"
-    assert selection.describe(["Body1"]) == "Body1 selected"
-    assert selection.describe(["Body1", "Body2"]) == "2 bodies selected"
+    assert selection.describe(["F:Box1:top"]) == "1 Face selected"
+    assert selection.describe(["F:Box1:top", "F:Box1:front", "E:Box1:front|Box1:top"]) == "3 objects selected"
+    assert selection.describe(["V:a|b|c", "V:a|b|d"]) == "2 Vertices selected"
+    assert selection.describe(["Body1"]) == "1 Body selected"
+    assert selection.describe(["Body1", "Body2"]) == "2 Bodies selected"
 
 
 def test_check_filter():

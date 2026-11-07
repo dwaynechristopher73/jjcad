@@ -367,7 +367,7 @@ def test_a_dimension_is_selectable_and_deletable():
     editor.add_dimension("distance", ["L1.start", "L1.end"])
     editor.set_selection(["d1"])
     assert editor.selection == ["d1"] and editor.kind_of("d1") == "dimension"
-    assert editor.describe_selection() == "1 dimension selected"
+    assert editor.describe_selection() == "1 Sketch Dimension selected"
     assert editor.delete_selection() == ["d1"]
     assert "d1" not in editor.sketch.dimensions and editor.report.dof == 2
     assert labels(session)[-1] == "Delete"

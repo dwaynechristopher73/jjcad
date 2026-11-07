@@ -119,7 +119,7 @@ def test_selection_accepts_entities_points_and_constraints_and_rejects_the_rest(
     editor.set_selection(["L1", "L2.end", "K2", "C1.center", "L9", "L1.middle", "L1"])
     assert editor.selection == ["L1", "L2.end", "K2", "C1.center"]
     assert events == ["selection"]
-    assert editor.describe_selection() == "1 line, 2 points, 1 constraint selected"
+    assert editor.describe_selection() == "4 objects selected"
     editor.toggle_selected("L1")
     editor.toggle_selected("C1")
     assert editor.selection == ["L2.end", "K2", "C1.center", "C1"]

@@ -19,7 +19,41 @@ from jjcad.core.naming import EDGE, FACE, VERTEX
 SELECTION_KINDS = ("face", "edge", "vertex", "body")
 DEFAULT_FILTER = frozenset(("face", "edge", "vertex"))
 _PREFIX_KIND = {FACE: "face", EDGE: "edge", VERTEX: "vertex"}
-_PLURAL = {"face": "faces", "edge": "edges", "vertex": "vertices", "body": "bodies"}
+SKETCH_ROW = "sketch:"  # the Browser's row of a sketch (``plugins.shell.browser.SKETCH_PREFIX``)
+# A selection's words name each kind as Autodesk's Measure reference names the selection types ("Vertex", "Edge",
+# "Face", "Body"; chunk 6b item F7, decision 208); a Browser sketch row is a "Sketch", which no Autodesk page names
+# in a readout (Confirm row U94).
+TYPE_NAMES = {"face": ("Face", "Faces"), "edge": ("Edge", "Edges"), "vertex": ("Vertex", "Vertices"), "body": ("Body", "Bodies"), "sketch": ("Sketch", "Sketches")}
+MIXED = "objects"  # a selection of more than one type (U94)
+# Inside a sketch (``SketchEditor.kind_of``): Autodesk's Sketch Point, Sketch Line, Sketch Arc, Sketch Fit Point Spline
+# and Sketch Profile; the rest after Fusion's own object names, which no readout of Autodesk's shows (U94).
+SKETCH_TYPE_NAMES = {
+    "point": ("Sketch Point", "Sketch Points"),
+    "line": ("Sketch Line", "Sketch Lines"),
+    "arc": ("Sketch Arc", "Sketch Arcs"),
+    "circle": ("Sketch Circle", "Sketch Circles"),
+    "ellipse": ("Sketch Ellipse", "Sketch Ellipses"),
+    "ellipse_arc": ("Sketch Elliptical Arc", "Sketch Elliptical Arcs"),
+    "spline": ("Sketch Fit Point Spline", "Sketch Fit Point Splines"),
+    "bspline": ("Sketch Control Point Spline", "Sketch Control Point Splines"),
+    "text": ("Sketch Text", "Sketch Texts"),
+    "profile": ("Sketch Profile", "Sketch Profiles"),
+    "dimension": ("Sketch Dimension", "Sketch Dimensions"),
+    "constraint": ("Constraint", "Constraints"),
+}
+
+
+def selection_words(kinds: list[str], names: dict[str, tuple[str, str]]) -> str:
+    """Fusion's "<n> <type> selected" for a selection whose items are of ``kinds``: ``1 Face selected``, ``2 Sketch
+    Lines selected``, ``3 objects selected`` when the types differ (U94), ``""`` when empty. ``names`` maps a kind to
+    its singular and plural type name; a kind it lacks reads as itself."""
+    if not kinds:
+        return ""
+    n = len(kinds)
+    if len(set(kinds)) > 1:
+        return f"{n} {MIXED} selected"
+    one, many = names.get(kinds[0], (kinds[0], kinds[0] + "s"))
+    return f"{n} {one if n == 1 else many} selected"
 
 
 def kind_of_id(element_id: str) -> str:
@@ -31,19 +65,11 @@ def kind_of_id(element_id: str) -> str:
 
 
 def describe(ids: Iterable[str]) -> str:
-    """Status text for a selection: ``1 face selected``,
-    ``2 faces, 1 edge selected``, ``Body1 selected``, or ``""`` when empty."""
-    ids = list(ids)
-    if not ids:
-        return ""
-    if len(ids) == 1 and kind_of_id(ids[0]) == "body":
-        return f"{ids[0]} selected"
-    counts: dict[str, int] = {}
-    for element_id in ids:
-        kind = kind_of_id(element_id)
-        counts[kind] = counts.get(kind, 0) + 1
-    parts = [f"{n} {kind if n == 1 else _PLURAL[kind]}" for kind, n in counts.items()]
-    return ", ".join(parts) + " selected"
+    """Status text for a selection in Fusion's words (F7): ``1 Face selected``, ``2 Faces selected``, ``1 Body
+    selected``, ``1 Sketch selected`` (a Browser row), ``3 objects selected`` for more than one type, ``""`` when
+    empty; never an element's own name such as ``F:Box1:top`` or ``sketch:Sketch1`` (invariant 4)."""
+    kinds = ["sketch" if element_id.startswith(SKETCH_ROW) else kind_of_id(element_id) for element_id in ids]
+    return selection_words(kinds, TYPE_NAMES)
 
 
 def _in_document(document: Any, element_id: str) -> bool:

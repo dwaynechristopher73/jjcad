@@ -86,6 +86,7 @@ def _status(session: Session, text: str, timeout_ms: int = 4000) -> None:
 
 
 LOOK_AT_NEEDS = "Look At needs one flat face selected"
+LOOKING_AT = "Looking at the selected face"  # plain words, never the face's own name such as F:Box1:top (chunk 6b item F7)
 
 
 def planar_face_in_selection(session: Session):
@@ -113,9 +114,9 @@ def look_at(session: Session) -> None:
     found = planar_face_in_selection(session)
     if found is None:
         raise ValueError(LOOK_AT_NEEDS)
-    _body, face, face_id = found
+    _body, face, _face_id = found
     _view(session).look_at(topo.face_centroid(face), topo.plane_normal(face))
-    _status(session, f"Looking at {face_id}")
+    _status(session, LOOKING_AT)
 
 
 def isolate_label(session: Session) -> str:

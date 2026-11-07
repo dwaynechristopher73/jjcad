@@ -143,7 +143,7 @@ def _navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qap
     QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, centre)
     assert session.selection == ["F:Box1:top"]
     selection_label = window.findChild(QLabel, "status:selection")
-    assert selection_label is not None and selection_label.text() == "1 face selected"
+    assert selection_label is not None and selection_label.text() == "1 Face selected"
     corner = QPoint(4, 4)
     hover_with_real_cursor(canvas, corner, qtbot, until=lambda: canvas.hovered is None, what="nothing hovered")
     assert window.statusBar().currentMessage() == ""
@@ -274,7 +274,7 @@ def _navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qap
     renderer = window.findChild(QLabel, "status:renderer")
     assert renderer is not None and renderer.isVisible() and renderer.text() == canvas.renderer_info()["renderer"]
     check_still_seen(canvas, top_target, lambda: status.currentMessage() == "F:Box1:top", "the top face's ID in the status bar")
-    assert selection_label.isVisible() and selection_label.text() == "1 face selected"
+    assert selection_label.isVisible() and selection_label.text() == "1 Face selected"
     if sys.platform == "win32":
         assert "GDI" not in renderer.text()  # Microsoft's software fallback means no real OpenGL
     # the renderer text stops short of the window edge

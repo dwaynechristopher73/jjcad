@@ -174,7 +174,7 @@ def test_a_centerline_splits_the_fill_and_a_click_selects_the_smallest_profile(w
     assert editor(session).hover is None
     click(qtbot, canvas, at(canvas, session, -45, 5))
     ed = editor(session)
-    assert len(ed.selection) == 1 and ed.selection[0].startswith("profile:") and selection_label(window) == "1 profile selected"
+    assert len(ed.selection) == 1 and ed.selection[0].startswith("profile:") and selection_label(window) == "1 Sketch Profile selected"
     assert canvas.scene.sketch_fills("Sketch1") == ["plain", "selected"]
     image, ratio = grab_canvas(window, canvas)
     left = [(x, y) for x in (-47.5, -37.5) for y in (-17.5, -7.5, 2.5, 12.5)]  # between the grid lines

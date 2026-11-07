@@ -93,7 +93,7 @@ def test_the_origin_is_picked_like_a_point_before_a_curve_and_after_a_point_of_t
     assert "origin" not in box_select(s, (450.0, 350.0, 550.0, 450.0), project, crossing=True)
     editor, _session = make(s)
     editor.set_selection(["origin"])
-    assert editor.selection == ["origin"] and editor.kind_of("origin") == "point" and editor.describe_selection() == "1 point selected"
+    assert editor.selection == ["origin"] and editor.kind_of("origin") == "point" and editor.describe_selection() == "1 Sketch Point selected"
     with pytest.raises(SketchError, match="The sketch origin is part of every sketch and cannot be deleted"):
         editor.delete_selection()
     with pytest.raises(SketchError, match="The sketch origin does not move"):

@@ -18,7 +18,8 @@ clears, gone once its field holds a valid value; a lone pattern copy's drag refu
 refused value keeps the tool and its dialog, in each of the five. Step 11 is item F5 (decision 205): an undo takes a selected
 sketch away and its label with it, the one such step a user can make while no tool draws a body. Step 12 is item F6 (decision
 207): a dimension placed, the Dimension tool says its first prompt again. Step 13 is item N12 (chunk 4's findings (b) and (c)): the
-right column goes back when Change Parameters closes, and a closed spline through four points is smooth all the way round.
+right column goes back when Change Parameters closes, and a closed spline through four points is smooth all the way round. Step 16 is
+item F7 (decision 208): the selection in Fusion's words, and the S list's shortcut whole beside its scroll bar.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -111,7 +112,7 @@ STEPS = [
     ),
     (
         11,
-        "F5: Ctrl+N; Create Sketch on XY, Finish Sketch; Sketch1's row in the Browser clicked: the status bar's selection label names it; Ctrl+Z: Sketch1 gone from the Browser, the label empty; Ctrl+Y: Sketch1 back, the label still empty.",
+        "F5: Ctrl+N; Create Sketch on XY, Finish Sketch; Sketch1's row in the Browser clicked: the status bar's selection label reads 1 Sketch selected; Ctrl+Z: Sketch1 gone from the Browser, the label empty; Ctrl+Y: Sketch1 back, the label still empty.",
     ),
     (
         12,
@@ -134,6 +135,11 @@ STEPS = [
         "N14: Ctrl+N, a sketch, the Sketch row at its left end with Trim's button out of view; T: Trim running, its button lit and in view, the row scrolled to it; "
         "Esc: Trim ended, its button no longer lit, the row where it was.",
     ),
+    (
+        16,
+        "F7: Ctrl+N, a sketch, a line; the line clicked: the status bar's selection label reads 1 Sketch Line selected; Shift and the line's end clicked: 2 objects selected; Esc; "
+        "S: the command search's list; Down past 2-Point Rectangle: its row in view, its shortcut R whole beside the list's scroll bar; Esc.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -152,6 +158,7 @@ STEP_TITLES = {
     13: "N12: the column goes back, and a closed spline is smooth",
     14: "N13: badges in a row, the grid under a selected fill, the boxes off the rubber band, the Comments header",
     15: "N14: a running tool's button in view in the Sketch row",
+    16: "F7: the selection in Fusion's words, the S list's shortcut whole",
 }
 
 
@@ -753,9 +760,9 @@ def step_11(run: Run) -> None:
         return
     run.click_at((row[0] + row[2] // 2, row[1] + row[3] // 2))
     time.sleep(0.4)
-    run.view(r, "step_11_selected", "Sketch1's row clicked: the row lit in the Browser, the status bar's selection label naming the sketch.", settle=0.4, mask_status_message=True)
+    run.view(r, "step_11_selected", "Sketch1's row clicked: the row lit in the Browser, the status bar's selection label reading 1 Sketch selected (F7: before, sketch:Sketch1 selected).", settle=0.4, mask_status_message=True)
     said = run.selection_text(None, None)
-    r.check("Sketch1" in said, f"the label names the sketch ('{said}')")
+    r.check(said == "1 Sketch selected", f"the label reads 1 Sketch selected, Fusion's words, not the row's own name ('{said}')")
     pyautogui.hotkey("ctrl", "z")
     time.sleep(0.6)
     run.view(r, "step_11_undone", "Ctrl+Z: Sketch1 gone from the Browser, Sketches (0), and the status bar's selection label empty.", settle=0.4, mask_status_message=True)
@@ -924,7 +931,54 @@ def step_15(run: Run) -> None:
     press("esc")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15}
+def step_16(run: Run) -> None:
+    r = run.begin("16", "Ctrl+N; a sketch, a line; the line clicked; Shift, its end clicked; Esc; S, Down past 2-Point Rectangle; Esc", STEP_TEXT[16])
+    if not new_document(run, r) or not create_sketch_on_xy(run, r):
+        return
+    draw_line(run, [(-45, 20), (-25, 20)])
+    time.sleep(0.3)
+    run.click_mm(-35, 20)
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_16_line_selected", "The line clicked: the line in the selection blue; the status bar's selection label reads 1 Sketch Line selected (Fusion's type name; before F7, 1 line selected).", settle=0.4, mask_status_message=True)
+    said = run.selection_text(None, None)
+    r.check(said == "1 Sketch Line selected", f"the label reads 1 Sketch Line selected ('{said}')")
+    run.click_mm(-25, 20, hold=("shift",))
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_16_mixed", "Shift and the line's end clicked: the line and its end point selected; the label reads 2 objects selected, two types (Confirm row U94; before F7, 1 line, 1 point selected).", settle=0.4, mask_status_message=True)
+    said = run.selection_text(None, None)
+    r.check(said == "2 objects selected", f"the label reads 2 objects selected ('{said}')")
+    press("esc")
+    time.sleep(0.3)
+    run.park()
+    press("s")
+    if run.app.wait_for("command_search", True, timeout=2.0) is None:
+        r.check(False, "S did not open the command search box")
+        return
+    order = list((run.app.read().get("command_search") or {}).get("rows") or {})
+    if "sketch.rectangle" not in order:
+        r.check(False, f"the S list has no 2-Point Rectangle row ({order[:8]})")
+        press("esc")
+        return
+    for _ in range(order.index("sketch.rectangle") + 1):  # the highlight one row past it: its row in view, not lit
+        press("down")
+    time.sleep(0.4)
+    box = run.app.read().get("command_search") or {}
+    rect, geometry = (box.get("rows") or {}).get("sketch.rectangle"), box.get("geometry")
+    run.view(r, "step_16_search_list", "S, Down past 2-Point Rectangle: the command search's list scrolled, the 2-Point Rectangle row in view and not lit, its shortcut R whole at the right beside the list's scroll bar (before F7 the bar covered half the R).", settle=0.4, mask_status_message=True)
+    inside = bool(rect and geometry) and geometry[1] <= rect[1] and rect[1] + rect[3] <= geometry[1] + geometry[3]
+    r.check(inside, f"the 2-Point Rectangle row is in view ({rect} in the box {geometry})")
+    press("esc")
+    time.sleep(0.3)
+    r.note(
+        "Confirm row U94 (the status bar's words for a selection): Autodesk's type names, the count's wording and the words for more than one type built to the least mechanism. "
+        "The status bar cleared when a new document opens is p2c4 step 16's view (step_16_new_document) in the close-out's whole run, and Look At's words chunk5 step 4's; "
+        "tests/ui/sketch/test_chunk6b_status_words.py reads all of F7 on pixels, the R's glyph whole by its columns."
+    )
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

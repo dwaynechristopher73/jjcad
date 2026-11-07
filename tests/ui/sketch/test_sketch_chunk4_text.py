@@ -251,7 +251,7 @@ def test_the_selection_label_clears_when_explode_text_takes_the_selected_text(wi
     click(qtbot, canvas, at(canvas, session, *edge))
     label = window.findChild(QLabel, "status:selection")
     lit = lambda image: sum(1 for x in range(image.width()) for y in range(image.height()) if image.pixelColor(x, y).lightness() > 150)  # noqa: E731
-    assert label.text() == "1 text selected" and lit(grab_rect(window, label)) > 20  # drawn in the status bar
+    assert label.text() == "1 Sketch Text selected" and lit(grab_rect(window, label)) > 20  # drawn in the status bar
     menu = right_click_list(qtbot, canvas, window, at(canvas, session, *edge))
     choose(qtbot, canvas, menu, "sketch.text.explode")
     settle(qtbot, canvas)

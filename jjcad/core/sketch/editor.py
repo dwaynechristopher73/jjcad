@@ -18,8 +18,8 @@ The sketch selection (chunk 2, API 1.7 ``Session.sketch_selection``) is a
 list of items kept apart from the 3D element selection: entity IDs
 (``L1``), point references (``L1.end``, ``C1.center``), constraint IDs
 (``K3``, a badge) and profiles (``profile:0``, the index into ``regions``).
-``describe_selection`` gives the status bar text ("2 lines, 1 point
-selected"). Entering a sketch clears the 3D selection and leaving it
+``describe_selection`` gives the status bar text in Fusion's words ("2 Sketch
+Lines selected", "3 objects selected"; chunk 6b item F7). Entering a sketch clears the 3D selection and leaving it
 clears the sketch selection (plan 1.2 departure and the chunk 2 Confirm
 row).
 
@@ -43,6 +43,7 @@ from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
 from jjcad.core.expressions import PLAIN, Quantity, evaluate, names_in, number_text
 from jjcad.core.parameters import ModelParameter, Resolved, evaluate_parameters, gone_names_in, resolved_words
+from jjcad.core.selection import SKETCH_TYPE_NAMES, selection_words
 from jjcad.core.sketch.describe import describe_constraints, describe_entities, describe_ref
 from jjcad.core.sketch.dimension_display import offset_for_text
 from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_extent
@@ -453,16 +454,9 @@ class SketchEditor:
             self.notify("hover")
 
     def describe_selection(self) -> str:
-        """Status bar text: ``1 line selected``, ``2 lines, 1 point selected``, ``""`` when empty."""
-        if not self.selection:
-            return ""
-        counts: dict[str, int] = {}
-        for item in self.selection:
-            kind = self.kind_of(item)
-            counts[kind] = counts.get(kind, 0) + 1
-        plural = {"line": "lines", "arc": "arcs", "circle": "circles", "point": "points", "constraint": "constraints", "dimension": "dimensions", "profile": "profiles"}
-        parts = [f"{n} {kind if n == 1 else plural.get(kind, kind + 's')}" for kind, n in counts.items()]
-        return ", ".join(parts) + " selected"
+        """Status bar text in Fusion's words (chunk 6b item F7): ``1 Sketch Line selected``, ``2 Sketch Points
+        selected``, ``3 objects selected`` for more than one type (Confirm row U94), ``""`` when empty."""
+        return selection_words([self.kind_of(item) for item in self.selection], SKETCH_TYPE_NAMES)
 
     def delete_selection(self) -> list[str]:
         """Del: remove the selected entities with their constraints and

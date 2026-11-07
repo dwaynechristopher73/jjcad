@@ -67,7 +67,7 @@ The window is one piece, with these parts from top to bottom ([02-ui-map.md](02-
 | Command panel | the right column | a command's dialog while one is open (Text, the modify tools' dialogs, Insert DXF and Insert SVG, Export DXF and Export SVG, Change Active Units, the shortcut list); "No command dialog" while a sketch tool without a dialog runs, "No active command" otherwise |
 | Sketch Palette | the right column, while a sketch is open | the sketch's options (Linetype, Look At, the Show check boxes) and the running tool's variants |
 | Timeline | the strip at the bottom | one marker per feature in the order they were made; the play buttons are disabled until Phase 4 |
-| Status bar | the bottom edge | messages at the left; at the right the selection ("1 face selected"), the renderer and, while a sketch is open, the sketch's state at the far right |
+| Status bar | the bottom edge | messages at the left; at the right the selection ("1 Face selected"), the renderer and, while a sketch is open, the sketch's state at the far right |
 
 The Browser, the Command panel, the Sketch Palette, Change Parameters, the command line and the Timeline are **docks**: panels with a title bar that can be dragged to the other side, floated or hidden with their **x**. A hidden dock comes back from the **View** menu; **View > Reset layout** puts everything back where it starts and says "Layout reset to the default" in the status bar (`jjcad/plugins/shell/layout_commands.py`; `jjcad/ui/main_window.py:1120`).
 
@@ -117,9 +117,9 @@ Evidence: `tests/ui/test_viewer.py::test_viewcube_is_drawn_top_right_and_click_c
 
 ### 4.4 Look straight at a face
 
-1. Click the top face of the box: it turns blue and the status bar's right side reads "1 face selected".
+1. Click the top face of the box: it turns blue and the status bar's right side reads "1 Face selected".
 2. **Right-click** on the canvas: a ring of eight commands opens round the cursor (the *marking menu*, section 6). **Look At** sits at the lower right.
-3. Click **Look At**: the view turns square on to that face, centred, at the same zoom; the status bar reads "Looking at F:Box1:top".
+3. Click **Look At**: the view turns square on to that face, centred, at the same zoom; the status bar reads "Looking at the selected face".
 
 Common mistake: Look At with nothing, or a curved face, selected: the item is drawn grey and clicking it only puts "Look At needs one flat face selected" in the status bar.
 
@@ -129,10 +129,10 @@ Evidence: `tests/ui/test_marking_menu.py::test_look_at_faces_the_selected_flat_f
 
 Outside a sketch a click picks a face, an edge or a corner of a body (`jjcad/ui/viewer/widget.py:17-25`):
 
-1. **Click** the top face of the box: it turns blue; the status bar reads "1 face selected".
-2. **Ctrl + click** an edge: it is added, "1 edge, 1 face selected". **Ctrl + click** the face again: it is removed.
+1. **Click** the top face of the box: it turns blue; the status bar reads "1 Face selected".
+2. **Ctrl + click** an edge: it is added, "2 objects selected" (a face and an edge are two types). **Ctrl + click** the face again: it is removed.
 3. **Click empty canvas**, or press **Esc**: everything is deselected and the label clears.
-4. **Drag a box from left to right** round the whole part with the left button: a solid blue rectangle follows the cursor, and on release everything wholly inside it is selected: "10 vertices, 15 edges, 7 faces selected" for the sample box. **Drag from right to left** across part of it: a dashed rectangle, and everything the box *touches* is selected. **Ctrl** while dragging adds to the selection.
+4. **Drag a box from left to right** round the whole part with the left button: a solid blue rectangle follows the cursor, and on release everything wholly inside it is selected: "32 objects selected" for the sample box (10 vertices, 15 edges and 7 faces). **Drag from right to left** across part of it: a dashed rectangle, and everything the box *touches* is selected. **Ctrl** while dragging adds to the selection.
 5. Click **Body1** in the Browser: the whole body is selected in the view, and the other way round.
 
 Common mistake: a tiny drag while clicking: a move of 3 px or less is still a click (`CLICK_SLOP`), a longer one is a box.

@@ -143,7 +143,7 @@ def test_dimension_text_is_hoverable_selectable_deletable_and_its_drag_is_one_un
     assert ed.selection == ["d1"]
     image, ratio = grab_canvas(window, canvas)
     assert has_colour_near(image, ratio, centre, is_accent, radius=6)
-    assert ed.describe_selection() == "1 dimension selected"
+    assert ed.describe_selection() == "1 Sketch Dimension selected"
     click(qtbot, canvas, centre, modifiers=CTRL)
     assert ed.selection == [] and "d1" in ed.sketch.dimensions
     # drag the text: it follows the pointer and lands as one undo step

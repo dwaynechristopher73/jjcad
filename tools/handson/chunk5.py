@@ -17,7 +17,6 @@ from PIL import Image
 
 from handson.driver import (
     _alnum,
-    _counts_by_kind,
     _counts_total,
     _digits,
     _pixels,
@@ -53,12 +52,12 @@ STEPS = [
     (1, "Right-click empty canvas: a ring of eight items appears at the cursor, Undo on the left, Redo on the right, Home top-left, Fit top-right. Home and Fit are bright; Repeat Last, Undo, Redo, Look At, Delete and Isolate are grey (the sample opens with an empty undo history)."),
     (2, 'Click a grey item, for example Look At: the menu stays open and the status bar says "Look At needs one flat face selected". Press Esc: the menu closes.'),
     (3, 'Zoom in with the wheel, right-click, click Fit: the part is framed. Right-click again: the top item reads "Repeat Fit" and is bright.'),
-    (4, 'Right-click on the top face: it turns blue, the menu opens, Look At is bright. Click it: the view looks straight down at the face, centred, at the same zoom. The status bar says "Looking at F:Box1:top".'),
+    (4, 'Right-click on the top face: it turns blue, the menu opens, Look At is bright. Click it: the view looks straight down at the face, centred, at the same zoom. The status bar says "Looking at the selected face".'),
     (5, "Press Ctrl+7 for isometric, zoom in, then right-press on empty canvas, drag up and to the right past the centre, release: Fit runs with no second click."),
     (6, "Right-click near the bottom-left corner of the canvas: the whole ring stays inside the canvas. Click outside it on empty canvas: it closes and nothing else happens."),
     (7, "Press S: the search box opens near the cursor with the cursor in its field. Type `top` and press Enter: top view. Press S, type `fr`, press Down, then Enter: front view."),
     (8, "Press S, then Esc: it closes. Press Ctrl+/, click the filter field, press S: an s is typed and no search box opens."),
-    (9, "Press Ctrl+5 for the top view. Drag left-to-right around the whole part: a solid blue rectangle, then the status bar's right side reports 7 faces, 15 edges and 10 vertices selected. Click empty canvas to clear."),
+    (9, "Press Ctrl+5 for the top view. Drag left-to-right around the whole part: a solid blue rectangle, then the status bar's right side reports 32 objects selected (7 faces, 15 edges and 10 vertices; Fusion's words for more than one type since chunk 6b item F7). Click empty canvas to clear."),
     (10, "Drag right-to-left across the left half of the part: a dashed rectangle, and only touched elements are selected. Hold Ctrl and drag a second box: it adds. Press Esc to clear."),
     (11, 'Press Ctrl+Z (the sample opens with nothing to undo): the status bar says "Nothing to undo". Press Del: it says Delete comes with Phase 2 and 4.'),
     (12, "Open the two-body file, click Body2 in the Browser, right-click the canvas, click Isolate: the big box vanishes and the status bar says Body2 is isolated. Right-click, click Unisolate: it returns."),
@@ -204,7 +203,7 @@ def step_4(run: Run) -> Result:
         r.check(abs(bx - w / 2) < 0.06 * w and abs(by - h / 2) < 0.08 * h, f"the face is centred (bbox centre {bx:.0f},{by:.0f} vs canvas centre {w / 2:.0f},{h / 2:.0f})")
     r.human("'at the same zoom': the zoom cannot be read from the pixels across a change of view direction (compare the part's size before and after by eye)")
     status = run.status_text(shot2, origin2)
-    r.check(text_matches(status, "Looking at F:Box1:top"), f"status bar reads 'Looking at F:Box1:top' (OCR '{status}')")
+    r.check(text_matches(status, "Looking at the selected face"), f"status bar reads 'Looking at the selected face' (OCR '{status}')")
 
 
 def step_5(run: Run) -> Result:
@@ -418,8 +417,7 @@ def step_9(run: Run) -> Result:
     shot, origin, path = run.shot("step_09_selected")
     r.screenshots.append(path)
     sel = run.selection_text(shot, origin)
-    counts = _counts_by_kind(sel)
-    r.check(counts == {"face": 7, "edge": 15, "vertex": 10} and "selected" in sel.lower(), f"selection label reports 7 faces, 15 edges and 10 vertices selected (OCR '{sel}')")
+    r.check(_counts_total(sel) == 32 and "objects selected" in sel.lower(), f"selection label reports 32 objects selected, the 7 faces, 15 edges and 10 vertices (read '{sel}')")
     colour = shot.getpixel((run.body_top_centre()[0] - origin[0], run.body_top_centre()[1] - origin[1]))
     grey = max(colour[:3]) - min(colour[:3]) < 24 and 60 < max(colour[:3]) < 200
     r.check(not grey, f"the part is drawn highlighted, not plain grey (top face pixel {colour[:3]})")
@@ -510,7 +508,7 @@ def step_12(app: App, results: list[Result]) -> None:
     highlighted = fraction_near(row, PANEL_BG, 6) < 0.5  # the row no longer shows the panel background
     r.check(highlighted, f"the Body2 row is highlighted in the Browser (accent blue {accent:.0%}; with the pointer still on the row the hover grey shows instead of the selection blue)")
     sel = run.selection_text(shot1, origin1)
-    r.check(text_matches(sel, "Body2 selected", 0.75), f"selection label reads 'Body2 selected' (OCR '{sel}')")
+    r.check(text_matches(sel, "1 Body selected", 0.75), f"selection label reads '1 Body selected' (read '{sel}')")
     big_centre = app.read()["projected"]["Body1"]["top_centre"]
     cube_centre = app.read()["projected"]["Body2"]["top_centre"]
     menu = run.right_click(run.empty_point(shot1, origin1, margin=150))

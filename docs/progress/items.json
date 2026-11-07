@@ -2089,7 +2089,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The status bar in plain words",
    "spec": "docs/specs/phase-2-chunk-6b.md#f7",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL9"
+   ],
+   "started": "2026-11-07",
+   "blocked_by": null
   },
   {
    "id": "F8",

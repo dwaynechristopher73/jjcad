@@ -40,7 +40,7 @@ def test_status_bar_labels_fit_without_overlap_at_1366_by_768(qtbot, qapp, sessi
     status = window.statusBar()
     labels = [window.findChild(QLabel, name) for name in PERMANENT]
     assert all(label is not None and label.isVisible() for label in labels)
-    assert labels[0].text() == "2 faces, 1 edge selected"
+    assert labels[0].text() == "3 objects selected"
     assert labels[1].text().startswith("1,002,5") and " tris " in labels[1].text() and labels[1].text().endswith("fps")  # mesh plus the box
     assert labels[2].text() == canvas.renderer_info()["renderer"]
 

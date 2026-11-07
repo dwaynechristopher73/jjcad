@@ -142,6 +142,13 @@ class StatusBar(QStatusBar):
             self._until_command = ""
             self.clearMessage()
 
+    def document_opened(self) -> None:
+        """Another document opened (New, Open, a STEP or a DXF opened): what the bar said was about the one before, a
+        file's "Saved name.jjcad" on its timer too, so it goes (chunk 6b item F7, decision 208). What the opening
+        itself says is shown after the document changes, so it stays."""
+        self._until_command = ""
+        self.showMessage("", 0)
+
     def command_ended(self, words: str) -> None:
         """A command ended: ``words``, its own last prompt or refusal, go if they are still the bar's last message (P38, U88)."""
         if getattr(self, "_full", "") == words:
@@ -837,6 +844,10 @@ class MainWindow(QMainWindow):
             view.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _on_session_event(self, event: str) -> None:
+        if event == "document":
+            bar = self.statusBar()
+            if isinstance(bar, StatusBar):
+                bar.document_opened()
         if event in ("document", "dirty"):
             self._update_title()
         elif event == "mode":

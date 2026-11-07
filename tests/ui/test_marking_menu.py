@@ -223,7 +223,7 @@ def test_look_at_faces_the_selected_flat_face_square_on_without_changing_the_zoo
     w, h = canvas.scene.size()
     px, py = canvas.scene.project(*TOP)
     assert abs(px - w / 2) <= 2 and abs(py - h / 2) <= 2  # the face is centred
-    assert window.statusBar().currentMessage() == "Looking at F:Box1:top"
+    assert window.statusBar().currentMessage() == "Looking at the selected face"
     # a vertical face: world Z stays up on screen
     session.set_selection(["F:Box1:front"])
     session.run("view.look_at")

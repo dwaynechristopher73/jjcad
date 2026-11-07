@@ -53,7 +53,7 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     assert kid in data["sketch"]["badges"] and len(data["sketch"]["badges"][kid][0]) == 4
     click(qtbot, canvas, at(canvas, session, 20, 0))
     data = probe.snapshot()
-    assert data["sketch"]["selection"] == ["L2"] and data["sketch"]["selection_text"] == "1 line selected" and data["sketch"]["profiles"] == 0
+    assert data["sketch"]["selection"] == ["L2"] and data["sketch"]["selection_text"] == "1 Sketch Line selected" and data["sketch"]["profiles"] == 0
     # chunk 3: dimension text rectangles (screen coordinates)
     assert data["sketch"]["dimensions"] == {}
     editor(session).add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 6.0))
@@ -99,7 +99,7 @@ def test_probe_status_message_ends_at_the_selection_label(window, canvas, sessio
     draw_lines(qtbot, canvas, session, [(-30, 0), (10, 0)], window=window)
     narrow = probe.snapshot()["status_message"][2]
     click(qtbot, canvas, at(canvas, session, -10, 0))
-    qtbot.waitUntil(lambda: probe.snapshot()["sketch"]["selection_text"] == "1 line selected")
+    qtbot.waitUntil(lambda: probe.snapshot()["sketch"]["selection_text"] == "1 Sketch Line selected")
     ends_at_the_selection_label()  # the sketch label added, the selection label widened by its text
     assert probe.snapshot()["status_message"][2] < narrow
 

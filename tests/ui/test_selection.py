@@ -88,7 +88,7 @@ def test_click_selects_a_face_and_highlights_it(box, session, window, qtbot):
     assert _is_blue(top), top
     assert _is_grey(front), front
     label = window.findChild(QLabel, "status:selection")
-    assert label is not None and label.text() == "1 face selected"
+    assert label is not None and label.text() == "1 Face selected"
 
 
 def test_selection_colour_matches_the_theme_blue(box, session, qtbot):
@@ -175,7 +175,7 @@ def test_ctrl_click_adds_and_removes(box, session, window, qtbot):
     _click(canvas, qtbot, TOP)
     _click(canvas, qtbot, FRONT, ctrl)
     assert sorted(session.selection) == ["F:Box1:front", "F:Box1:top"]
-    assert window.findChild(QLabel, "status:selection").text() == "2 faces selected"
+    assert window.findChild(QLabel, "status:selection").text() == "2 Faces selected"
     _park_cursor(canvas)
     image = _screen(canvas)
     assert _is_blue(_pixel(canvas, image, TOP)) and _is_blue(_pixel(canvas, image, FRONT))
@@ -226,7 +226,7 @@ def test_browser_body_selection_highlights_the_body_in_the_view(box, session, wi
     _park_cursor(canvas)
     image = _screen(canvas)
     assert _is_blue(_pixel(canvas, image, TOP)) and _is_blue(_pixel(canvas, image, FRONT)) and _is_blue(_pixel(canvas, image, LEFT))
-    assert window.findChild(QLabel, "status:selection").text() == "Body1 selected"
+    assert window.findChild(QLabel, "status:selection").text() == "1 Body selected"
     # picking a face in the view replaces the body selection and the browser follows
     _click(canvas, qtbot, TOP)
     assert session.selection == ["F:Box1:top"]

@@ -109,7 +109,7 @@ def test_left_to_right_box_around_the_whole_part_selects_everything_inside(box, 
     assert canvas._band is not None and not canvas._band.isVisible() and not canvas.box_in_progress()
     assert sorted(canvas.scene.selected_ids()) == sorted(session.selection)
     label = window.findChild(QLabel, "status:selection")
-    assert label.text().endswith(" selected") and "6 faces" in label.text() and "12 edges" in label.text() and "8 vertices" in label.text()
+    assert label.text() == "26 objects selected"  # 6 faces, 12 edges and 8 vertices: more than one type (chunk 6b item F7, U94)
 
 
 def test_a_new_document_leaves_no_selection_label_on_the_status_bar(box, session, window, qtbot):

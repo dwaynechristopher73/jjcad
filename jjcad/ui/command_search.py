@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QLineEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHeaderView, QLineEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from jjcad.api.ui import icon, run_safely
 from jjcad.core.command_search import rank
@@ -66,7 +66,12 @@ class CommandSearch(QWidget):
         self.tree.setSelectionMode(QTreeWidget.SelectionMode.SingleSelection)
         self.tree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.tree.itemClicked.connect(self._row_clicked)
-        self.tree.header().setStretchLastSection(False)
+        header = self.tree.header()
+        header.setStretchLastSection(False)
+        # the shortcut column takes its text's width and the label the rest of the list's own width, which the scroll
+        # bar narrows: fixed widths (214 + 90) ran 6 px under the bar and cut the 2-Point Rectangle row's R (item F7)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         column.addWidget(self.tree)
         self._rows: list[tuple[str, bool, str]] = []  # command id, enabled, reason
         self.refresh()
@@ -130,8 +135,6 @@ class CommandSearch(QWidget):
             self.tree.addTopLevelItem(row)
         else:
             self.tree.setCurrentItem(self.tree.topLevelItem(0))
-        self.tree.setColumnWidth(1, 90)
-        self.tree.setColumnWidth(0, WIDTH - 12 - 90 - 4)
         row_height = self.tree.sizeHintForRow(0) if self.tree.topLevelItemCount() else 20
         shown = max(1, min(MAX_ROWS, self.tree.topLevelItemCount()))
         self.tree.setFixedHeight(shown * row_height + 6)

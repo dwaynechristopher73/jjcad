@@ -99,10 +99,10 @@ def test_click_ctrl_shift_empty_click_and_escape(window, canvas, session, qtbot)
     ed = editor(session)
     mids = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(ZIGZAG, ZIGZAG[1:])]
     click(qtbot, canvas, at(canvas, session, *mids[0]))
-    assert ed.selection == ["L1"] and selection_label(window) == "1 line selected"
+    assert ed.selection == ["L1"] and selection_label(window) == "1 Sketch Line selected"
     assert line_colour(window, canvas, session, ZIGZAG[0], ZIGZAG[1], is_accent) >= 0.7
     click(qtbot, canvas, at(canvas, session, *mids[1]), modifiers=CTRL)
-    assert ed.selection == ["L1", "L2"] and selection_label(window) == "2 lines selected"
+    assert ed.selection == ["L1", "L2"] and selection_label(window) == "2 Sketch Lines selected"
     assert line_colour(window, canvas, session, ZIGZAG[1], ZIGZAG[2], is_accent) >= 0.7
     click(qtbot, canvas, at(canvas, session, *mids[0]), modifiers=CTRL)  # Ctrl toggles off
     assert ed.selection == ["L2"]
@@ -168,7 +168,7 @@ def test_a_point_is_picked_before_its_curve_and_shows_as_a_marked_dot(window, ca
     settle(qtbot, canvas)
     assert ed.hover == "L1.start"
     click(qtbot, canvas, end)
-    assert ed.selection == ["L1.start"] and selection_label(window) == "1 point selected"
+    assert ed.selection == ["L1.start"] and selection_label(window) == "1 Sketch Point selected"
     image, ratio = grab_canvas(window, canvas)
     assert has_colour_near(image, ratio, end, is_accent, radius=5)  # the marked dot in the accent
     assert coverage(image, ratio, at(canvas, session, *ZIGZAG[0]), at(canvas, session, *ZIGZAG[1]), is_sketch_blue) >= 0.7  # the line itself not
@@ -189,7 +189,7 @@ def test_right_click_inside_a_sketch_picks_sketch_items_only(window, canvas, ses
     settle(qtbot, canvas)
     menu = window.marking_menu
     assert menu is not None and menu.isVisible()
-    assert ed.selection == ["L1"] and session.selection == [] and selection_label(window) == "1 line selected"
+    assert ed.selection == ["L1"] and session.selection == [] and selection_label(window) == "1 Sketch Line selected"
     delete_row = next(i for i in menu.list_items if i.spec.id == "edit.delete")
     assert menu.list_items[0] is delete_row and delete_row.enabled  # Delete first, then the constraints valid for a line
     menu.close_menu()
@@ -237,7 +237,7 @@ def test_finish_sketch_clears_the_sketch_selection_and_its_label(window, canvas,
     ed = editor(session)
     mid = ((ZIGZAG[0][0] + ZIGZAG[1][0]) / 2, (ZIGZAG[0][1] + ZIGZAG[1][1]) / 2)
     click(qtbot, canvas, at(canvas, session, *mid))
-    assert ed.selection == ["L1"] and selection_label(window) == "1 line selected"
+    assert ed.selection == ["L1"] and selection_label(window) == "1 Sketch Line selected"
     toolbar = window.region("toolbar")
     qtbot.mouseClick(toolbar.finish_button, Qt.MouseButton.LeftButton)
     settle(qtbot, canvas)
@@ -252,7 +252,7 @@ def test_finish_sketch_clears_the_sketch_selection_and_its_label(window, canvas,
     # the 3D selection label is back in use after the sketch: a face pick names it
     top = canvas.project_to_screen(20, 10, 10).toPoint()
     click(qtbot, canvas, top)
-    assert session.selection == ["F:Box1:top"] and selection_label(window) == "1 face selected"
+    assert session.selection == ["F:Box1:top"] and selection_label(window) == "1 Face selected"
 
 
 # -- direct drag (reference 6.9) ---------------------------------------------------------------

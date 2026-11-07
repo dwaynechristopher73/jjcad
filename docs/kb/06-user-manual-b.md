@@ -34,7 +34,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk2_feedback.py::test_determined_curve
 
 ## 2. Selecting and dragging inside a sketch
 
-1. Move the cursor over a line: it brightens. **Click** it: it turns the selection blue and the status bar's right side counts it ("1 line selected"; "2 lines, 1 point selected"; `jjcad/core/sketch/editor.py:415-425`). **Ctrl + click** a second line: both; **Ctrl + click** the first again: only the second; **Shift + click** adds too. **Esc** clears; the sketch stays open.
+1. Move the cursor over a line: it brightens. **Click** it: it turns the selection blue and the status bar's right side counts it ("1 Sketch Line selected"; "2 Sketch Lines selected"; a line and a point, "2 objects selected"; `jjcad/core/sketch/editor.py:456-459`). **Ctrl + click** a second line: both; **Ctrl + click** the first again: only the second; **Shift + click** adds too. **Esc** clears; the sketch stays open.
 2. **Drag a box** right-to-left (dashed) across part of the drawing: every curve it touches is selected; left-to-right (solid): only curves wholly inside.
 3. **Press** on a free end (a hollow dot) and **drag**: the line stretches live under the cursor; the other end stays. Release, then **Ctrl+Z**: it goes back in one step. Press on a circle's edge and drag: its radius changes; on its centre: it moves.
 4. A point is picked before the curve under it (so a drag at a corner takes the corner); a point that is fully held does not move when dragged, and nothing is recorded.
@@ -475,7 +475,7 @@ Evidence: `tests/unit/sketch/test_modify_tools.py::test_deleting_a_member_of_an_
 
 1. Select a circle and press **X** (Normal / Construction): it turns dashed and the shaded area inside it goes. **X** again: solid and shaded.
 2. With nothing selected press **X**: the palette's **Linetype** flips from Normal to Construction (and back), so what you draw next is construction; the status bar says so. (A JJ CAD reading of X with nothing selected, a Confirm row.)
-3. In the Sketch Palette set **Linetype** to **Centerline** and draw a line down through a rectangle: dashed, and the two halves shade as separate profiles; a click in one half selects it ("1 profile selected"). Set Linetype back to **Normal**.
+3. In the Sketch Palette set **Linetype** to **Centerline** and draw a line down through a rectangle: dashed, and the two halves shade as separate profiles; a click in one half selects it ("1 Sketch Profile selected"). Set Linetype back to **Normal**.
 4. Untick **Show Profile** in the palette: the fill goes and clicks no longer pick profiles.
 
 Evidence: `tests/ui/sketch/test_sketch_chunk2_profiles.py` (lines 97-195); `tests/ui/sketch/test_sketch_chunk2_commands.py::test_x_with_nothing_selected_flips_the_linetype_and_shows_no_dialog` (line 19); `tests/ui/sketch/test_sketch_chunk2_palette.py::test_linetype_selector_sets_new_geometry_and_converts_the_selection` (line 317); `handson_out/p2c2/REPORT.md` step 7. **BUILT**; **FUSION-REFERENCE §2.4**; the fill's look is U7 (**UNCONFIRMED**, accepted).
