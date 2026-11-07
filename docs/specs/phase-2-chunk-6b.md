@@ -162,17 +162,23 @@ Note (the planner chat, checked on Autodesk's pages 2026-11-06; decision 218): F
 
 - Session: after F8 (decision 217). Part: chunk 6b-1 (the plan's section 4.1).
 
+### F10. Change Parameters as Fusion's Parameters dialog
+
+**ITEM F10:** Decision 230: Change Parameters opens as Fusion's Parameters dialog: its own window over the canvas, not docked in the right column; the design updates as the parameters are edited, as Fusion's Automatic Update does (on by default); and it is closed before other design work goes on. Sources: the help, "Create or edit parameters" (SLD-MODIFY-CHANGE-PARAMETERS): "The Parameters dialog displays."; "Parameters in Fusion" (SLD-MODIFY-PARAMETERS): "Automatic Update is on by default and automatically updates the design in the background as you edit parameters."; Autodesk Support (forum thread "Dock "Change Parameters" dialog?"): "Since it's a dialog box and because you are essentially modifying the parametric timeline it cannot be up at the same time". This replaces chunk 3's answer 9 (the modeless right-dock region, `docs/PHASE2-PLAN.md`'s departure line), which ends that departure; the Sketch Palette is no longer squeezed by the table. Source: decision 230 (S59). Research first? no.
+
+- Session: after F9 (decision 231). Part: chunk 6b-1 (the plan's section 4.1).
+
 ### M-H. The idle-input check in place of the 30-second warning
 
 **ITEM M-H:** Decision 215: the 30-second warning becomes an idle-input check: a real-input run starts only after 5 minutes with no mouse or keyboard input, and `.gate/dwayne-here` pauses real input; the input guard's change reviewed before any real-input run (decision 138). Source: decision 215. Research first? no.
 
-- Session: before N16 (decision 215). Part: chunk 6b-1 (the plan's section 4.1).
+- Session: after F10, before N16 and before decision 215's scheduled task (decisions 215, 231). Part: chunk 6b-1 (the plan's section 4.1).
 
 ### M-G. Region goldens with state checks
 
 **ITEM M-G:** Decision 216: each hands-on step captures the region its words are about, located by the widget's geometry through UI Automation, the caret and clock-like parts masked, a few whole-window views per chunk kept as sentinels, a state-dump check (T1) beside every view; the session and the planner chat read FAIL and NEW-VIEW pictures at full size before a promote (decisions 47, 183 and 186 as amended); `tools/golden.py` keeps each replaced golden until the planner chat's check (decision 209), so no session copies them by hand again. Before N22. Source: decisions 209, 216. Research first? no.
 
-- Session: before N16, after M-H (decision 216). Part: chunk 6b-1 (the plan's section 4.1).
+- Session: first, before N14 (decision 231); its conversion run takes the place of PL7's open point, the whole p2c6b script and `handson_check.py --all` with N13's moved views. Part: chunk 6b-1 (the plan's section 4.1).
 
 ### N16. P1: Line's press-drag perpendicular arc
 

@@ -1999,6 +1999,13 @@
    "passed": "2026-11-07"
   },
   {
+   "id": "M-G",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Region goldens with state checks",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-g",
+   "status": "todo"
+  },
+  {
    "id": "N14",
    "chunk": "phase-2-chunk-6b",
    "title": "The running tool's button scrolled out of the Sketch row at 1366 px",
@@ -2034,17 +2041,17 @@
    "status": "todo"
   },
   {
+   "id": "F10",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Change Parameters as Fusion's Parameters dialog",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f10",
+   "status": "todo"
+  },
+  {
    "id": "M-H",
    "chunk": "phase-2-chunk-6b",
    "title": "The idle-input check in place of the 30-second warning",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-h",
-   "status": "todo"
-  },
-  {
-   "id": "M-G",
-   "chunk": "phase-2-chunk-6b",
-   "title": "Region goldens with state checks",
-   "spec": "docs/specs/phase-2-chunk-6b.md#m-g",
    "status": "todo"
   },
   {

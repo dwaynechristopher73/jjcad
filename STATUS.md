@@ -259,8 +259,8 @@ Build session PL7 (Opus 5.5), the seventh of chunk 6b, on `phase-2-chunk-6b` fro
 | M-F review: the merge trigger at run time, the planner's file ignored | `7b5c419` | quick: 105 passed in 65.88 s; full: 2376 passed in 745.14 s | 625 (42361087752), attempt 1, green, 1776 passed in 375.82 s, ui skipped |
 | N13: badges, the grid, the boxes, the header, the strip | `32c45ac` | quick: 5 failed, then 1939 passed in 703.61 s; full: 2379 passed in 749.13 s; screen: 602 passed in 536.13 s | 626 (42364694005), attempt 1, green, 1777 passed in 387.0 s, ui skipped |
 | N13 review: prompts whole, the boxes' side and the canvas, the band clipped | `aabcf2b` | quick: 1301 passed in 666.52 s; full: 2383 passed in 746.88 s; screen: 605 passed in 537.57 s | 627 (42367898567), attempt 1, green |
-| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+| Hand-off | `94dda4b` | full on its tree (the report) | 628 (42370914378), attempt 1, green, 2365 passed (headless 1778 in 333.43 s, ui 587 in 1212.17 s), read by session PL8 with `python tools/run_count.py 42370914378` |
 
 ## Next step
 
-The next session takes the prompt at `docs/research/next-session-prompt.md`: first the whole p2c6b script and `python tools/handson_check.py --all`, N13's moved views read at full size and promoted with their causes (S61), then N14, N15, F7 and on in file order. The open points are in `docs/progress/handoff.md`.
+Session PL8 (2026-11-07) recorded decisions 230 and 231: M-G goes first, its conversion run in place of the separate whole-script run (decision 231), then N14, N15, F7, F8, F9, F10 (Change Parameters as Fusion's dialog, decision 230), M-H and N16 on, in `docs/progress/items.json`'s order. The open points are in `docs/progress/handoff.md`.
