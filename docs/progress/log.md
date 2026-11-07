@@ -691,3 +691,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 04:59 gate full: passed, 2376 passed in 745.14 s, 12.9 min (run 20261107-045915264838-35848)
 - 2026-11-07 04:59 pass M-F: 807a08d, 7b5c419; full 2376 passed in 745.14 s at 7b5c419; reviewer: FINDINGS, one round: 0 blocker, 3 majors (the last items' merge block trusted the prompt's making while the planner's edits can add items; the committed planner file asked every later session to redo its edits; a planner write dirtied a running session's tree), fixed in 7b5c419, each seen failing on a STUB: the trigger read at run time from items.py list, the planner file git-ignored, only decisions above the last asked for; notes taken or answered in S57
 - 2026-11-07 04:59 start N13: started in session PL7
+- 2026-11-07 05:18 gate quick: failed, 1933 passed in 702.04 s, 5 failed, 1910 passed in 678.69s (0:11:18); 1 failed, 23 passed in 23.35s, 11.9 min (run 20261107-051828632397-31964)
+- 2026-11-07 05:36 gate quick: passed, 1939 passed in 703.61 s, 11.9 min (run 20261107-053626033296-34516)
+- 2026-11-07 05:50 gate full: passed, 2379 passed in 749.13 s, 13.0 min (run 20261107-055025002995-35732)
+- 2026-11-07 06:00 gate screen: passed, 602 passed in 536.13 s, 9.5 min (run 20261107-060044867485-11812)
+- 2026-11-07 06:21 gate quick: passed, 1301 passed in 666.52 s, 11.3 min (run 20261107-062154104516-27048)
+- 2026-11-07 06:35 gate full: passed, 2383 passed in 746.88 s, 13.0 min (run 20261107-063548709213-22584)
+- 2026-11-07 06:45 gate screen: passed, 605 passed in 537.57 s, 9.5 min (run 20261107-064518588267-36240)
+- 2026-11-07 06:48 pass N13: 32c45ac, aabcf2b; full 2383 passed in 746.88 s at aabcf2b; reviewer: FINDINGS, one round: 0 blocker, 4 majors (the strip's one-to-two share cut the tools' prompts; the boxes hopped back to below right on a zero; a side off the canvas counted as free; the band sampled unbounded with zoom), fixed in aabcf2b, each seen failing first; notes taken or answered in S60

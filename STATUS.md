@@ -248,6 +248,19 @@ Build session PL6 (Opus 5.5), the sixth of chunk 6b, on `phase-2-chunk-6b` from 
 | N12: 162 views promoted | `b7fd7b8` | full: 2369 passed in 742.77 s; screen: 600 passed in 539.31 s | 621 (42322373603), attempt 1, green, 1769 passed in 223.1 s, ui skipped |
 | Hand-off | `b6d833c` | full on its tree (the report) | 622 (42324392133), attempt 1, green, 2351 passed (headless 1769 in 423.32 s, ui 582 in 1456.15 s), read by session PL7 with `python tools/run_count.py 42324392133` |
 
+## Build session PL7 hand-off (2026-11-07)
+
+Build session PL7 (Opus 5.5), the seventh of chunk 6b, on `phase-2-chunk-6b` from PL6's closing commit `b6d833c`. Step 0 recorded decisions 210 to 229 verbatim and made the planner chat's section B edits (the SPEC, `items.json` with M-F first and F9, M-H, M-G added, the backlog's P1, P4 and P48 to P56, ROADMAP, the charter, CLAUDE.md's architecture rule 11, decision 219's carried fixes). M-F passed: a generated prompt needs no hand edit, the standing-rules range, the 30-second line, the open points capped at five, the merge block with a chunk's last open items, the planner chat's new decisions from the git-ignored `docs/research/planner-decisions.md`, and the body's digest in the header, each checked by `lint_prompt.py` (S56, S57). N13 passed: four of chunk 4's nine cosmetics no longer showed; the badge row at a point, the grid's own Z layer under the active sketch, the value boxes on the side that covers least of the rubber band, the table's column at 352 px for its Comments header and the command line strip's two-to-one share fixed (S58, S60); the Sketch Palette while the table is open goes to Dwayne (S59). Step 14's five views read, not promoted from a lone `--steps` run (S61). N14, N15 and F7 are not taken: the context passed 67 percent at N13's end. No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 210 to 229, M-F, F9, M-H, M-G | `be5e6ae` | quick: 13 passed in 8.94 s | 623 (42358376081), attempt 1, green, 1769 passed in 368.37 s, ui skipped |
+| M-F: a generated prompt needs no hand edit | `807a08d` | quick: 68 passed in 30.64 s; full: 2376 passed in 749.88 s | 624 (42359059348), attempt 1, green, 1776 passed in 324.2 s, ui skipped |
+| M-F review: the merge trigger at run time, the planner's file ignored | `7b5c419` | quick: 105 passed in 65.88 s; full: 2376 passed in 745.14 s | 625 (42361087752), attempt 1, green, 1776 passed in 375.82 s, ui skipped |
+| N13: badges, the grid, the boxes, the header, the strip | `32c45ac` | quick: 5 failed, then 1939 passed in 703.61 s; full: 2379 passed in 749.13 s; screen: 602 passed in 536.13 s | 626 (42364694005), attempt 1, green, 1777 passed in 387.0 s, ui skipped |
+| N13 review: prompts whole, the boxes' side and the canvas, the band clipped | `aabcf2b` | quick: 1301 passed in 666.52 s; full: 2383 passed in 746.88 s; screen: 605 passed in 537.57 s | 627 (42367898567), attempt 1, green |
+| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+
 ## Next step
 
-The next session takes the prompt at `docs/research/next-session-prompt.md`: N13, N14, N15 and on in file order. The open points are in `docs/progress/handoff.md`.
+The next session takes the prompt at `docs/research/next-session-prompt.md`: first the whole p2c6b script and `python tools/handson_check.py --all`, N13's moved views read at full size and promoted with their causes (S61), then N14, N15, F7 and on in file order. The open points are in `docs/progress/handoff.md`.

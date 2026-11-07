@@ -1969,12 +1969,34 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Chunk 4 finding (d): the nine cosmetics",
    "spec": "docs/specs/phase-2-chunk-6b.md#n13",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL7"
    ],
    "started": "2026-11-07",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "32c45ac",
+    "aabcf2b"
+   ],
+   "gate": {
+    "tree": "64af3dead56cb1cf9a96409daf1dc61a0dc581e1",
+    "full": {
+     "count": 2383,
+     "seconds": 746.88,
+     "head": "aabcf2b",
+     "date": "2026-11-07T06:35:48"
+    },
+    "screen": {
+     "count": 605,
+     "seconds": 537.57,
+     "head": "aabcf2b",
+     "date": "2026-11-07T06:45:18"
+    }
+   },
+   "reviewer": "FINDINGS, one round: 0 blocker, 4 majors (the strip's one-to-two share cut the tools' prompts; the boxes hopped back to below right on a zero; a side off the canvas counted as free; the band sampled unbounded with zoom), fixed in aabcf2b, each seen failing first; notes taken or answered in S60",
+   "explore": "p2c6b step 14 by real input with --steps on aabcf2b: first pass PASS, 5 views read at full size, all PASS (the badge row with its gap, the grid tinted under the selected fill, the circle's box clear of its rim, Comments whole, the Center Rectangle entry); not promoted from a lone --steps run: the whole p2c6b script and handson_check --all, with N13's moved views, go to the next session first (S61)",
+   "passed": "2026-11-07"
   },
   {
    "id": "N14",
