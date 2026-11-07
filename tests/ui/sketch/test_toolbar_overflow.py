@@ -9,7 +9,7 @@ display). Real clicks on the scroll bar; verdicts from the screen."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QColor, QGuiApplication
 
 from jjcad.ui import theme
 from jjcad.ui.app import apply_theme
@@ -78,19 +78,62 @@ def test_sketch_tab_row_scrolls_on_a_1024_screen_and_finish_stays_on_screen(qtbo
     _ = (QGuiApplication, theme)
 
 
-def lit_share(window, row, button) -> float:
+def test_a_split_button_whose_menu_picked_an_entry_is_not_left_drawn_hovered(window, canvas, session, qtbot):
+    """Chunk 6b item N14's whole run (S67): a split button's dropdown, opened by its arrow and an entry picked, left the
+    button drawn in the hover grey with the pointer elsewhere, since the menu took the pointer and the button never had
+    its leave event; the row rebuilt on every tool start had hidden it. Real clicks; the verdict from the window's
+    pixels."""
+    from tests.ui.sketch.test_sketch_chunk4_shapes import pick_from_dropdown
+
+    start_sketch_on_xy(qtbot, canvas, session)
+    settle(qtbot, canvas)
+    row = window.region("toolbar").panel_row("sketch")
+    button = row.button("sketch.rectangle")
+    hover = QColor(theme.BG_HOVER)
+
+    def hovered_share() -> float:
+        origin = button.mapTo(window, QPoint(0, 0))
+        ratio = window.devicePixelRatioF()
+        shot = window.screen().grabWindow(window.winId()).toImage()
+        samples = [(x, y) for x in range(0, button.width(), 2) for y in range(0, button.height(), 2)]
+        near = sum(1 for x, y in samples if max(abs(a - b) for a, b in zip(_rgb(shot.pixelColor(round((origin.x() + x) * ratio), round((origin.y() + y) * ratio))), _rgb(hover))) <= 6)
+        return near / len(samples)
+
+    assert hovered_share() < 0.1, "the button starts unhovered"
+    menu = button.menu()
+
+    def as_real_input_leaves_it() -> None:
+        # Real input leaves the button under the mouse when its menu closes (the hands-on run's p2c4 views); QTest's
+        # synthetic events do not, so the state is set here, at the menu's close, as real input leaves it.
+        button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, True)
+        button.update()
+
+    menu.aboutToHide.connect(as_real_input_leaves_it)
+    try:
+        pick_from_dropdown(qtbot, button, "sketch.rectangle.center")
+    finally:
+        menu.aboutToHide.disconnect(as_real_input_leaves_it)
+    settle(qtbot, canvas)
+    assert editor(session).tool_id == "rectangle.center"
+    share = hovered_share()
+    assert share < 0.1, f"the button is not left drawn hovered once its menu closed ({share:.2f} of it in the hover grey)"
+
+
+def lit_share(window, row, button) -> float | None:
     """The share of ``button``'s part inside the row's visible viewport drawn in the accent colour (a running tool's
-    button is drawn checked, in the accent), from a grab of the window; 0 when none of it is in view."""
+    button is drawn checked, in the accent), from a grab of the window; None when none of it is in view, and None too
+    when its part in view shows nothing drawn (only the row's background), so "out of view" is never read as "unlit"."""
     viewport = row.scroll.viewport()
     seen = viewport.rect().intersected(button.geometry().translated(button.parentWidget().mapTo(viewport, QPoint(0, 0))))
     if seen.isEmpty():
-        return 0.0
+        return None
     origin = viewport.mapTo(window, seen.topLeft())
     ratio = window.devicePixelRatioF()
     shot = window.screen().grabWindow(window.winId()).toImage()
-    samples = [(x, y) for x in range(0, seen.width(), 2) for y in range(0, seen.height(), 2)]
-    lit = sum(1 for x, y in samples if is_accent(_rgb(shot.pixelColor(round((origin.x() + x) * ratio), round((origin.y() + y) * ratio)))))
-    return lit / len(samples)
+    colours = [_rgb(shot.pixelColor(round((origin.x() + x) * ratio), round((origin.y() + y) * ratio))) for x in range(0, seen.width(), 2) for y in range(0, seen.height(), 2)]
+    if sum(1 for c in colours if not is_background(c)) <= 20:  # no icon, no label: not the button drawn there
+        return None
+    return sum(1 for c in colours if is_accent(c)) / len(colours)
 
 
 def test_a_tool_started_by_its_key_shows_its_lit_button_in_the_scrolled_row_and_its_end_keeps_the_row(window, canvas, session, qtbot):
@@ -104,17 +147,18 @@ def test_a_tool_started_by_its_key_shows_its_lit_button_in_the_scrolled_row_and_
     bar = row.scroll.horizontalScrollBar()
     trim = row.button("sketch.trim")
     assert bar.maximum() > 0 and bar.value() == 0, "the Sketch row overflows the window and starts at its left end"
-    assert lit_share(window, row, trim) == 0.0, "Trim's button starts out of view"
+    assert lit_share(window, row, trim) is None, "Trim's button starts out of view"
     key(qtbot, window, Qt.Key.Key_T)
     settle(qtbot, canvas)
     assert editor(session).tool_id == "trim"
     row = window.region("toolbar").panel_row("sketch")
     trim = row.button("sketch.trim")
     share = lit_share(window, row, trim)
-    assert share > 0.3, f"Trim's lit button shows in the row ({share:.2f} of its visible part in the accent colour)"
+    assert share is not None and share > 0.3, f"Trim's lit button shows in the row ({share} of its visible part in the accent colour)"
     value = row.scroll.horizontalScrollBar().value()
     key(qtbot, window, Qt.Key.Key_Escape)
     settle(qtbot, canvas)
     row = window.region("toolbar").panel_row("sketch")
     assert editor(session).tool_id in ("", None) and row.scroll.horizontalScrollBar().value() == value, "Esc ended Trim and the row stayed where it was"
-    assert lit_share(window, row, row.button("sketch.trim")) < 0.1, "Trim's button is no longer lit"
+    share = lit_share(window, row, row.button("sketch.trim"))
+    assert share is not None and share < 0.1, f"Trim's button is still drawn in view and no longer lit ({share})"

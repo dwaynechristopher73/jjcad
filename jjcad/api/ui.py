@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QAction, QIcon
+import shiboken6
+from PySide6.QtCore import QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QAction, QCursor, QIcon
 from PySide6.QtWidgets import QMenu, QMessageBox, QStyle, QStyleOptionToolButton, QToolButton, QWidget
 
 from jjcad.core.registry import CommandSpec
@@ -110,11 +111,24 @@ class CommandButton(QToolButton):
                 action.triggered.connect(lambda _checked=False, cid=item.id: run_safely(self.session, cid, self.window()))
                 self.actions_by_id[item.id] = action
             menu.aboutToShow.connect(self.refresh_checks)
+            menu.aboutToHide.connect(lambda: QTimer.singleShot(0, self._forget_hover))
             self.refresh_checks()
             self.setMenu(menu)
             self.setPopupMode(
                 QToolButton.ToolButtonPopupMode.InstantPopup if menu_only else QToolButton.ToolButtonPopupMode.MenuButtonPopup
             )
+
+    def _forget_hover(self) -> None:
+        """Once the dropdown's menu has closed, the button is drawn hovered only if the pointer is on it. The open menu
+        takes the pointer, so the button never had its leave event and Qt kept it under the mouse: it stayed in the hover
+        grey until the pointer next crossed it (chunk 6b item N14's whole run, p2c4's split buttons; the row rebuilt on
+        every tool start had hidden it by replacing the buttons)."""
+        if not shiboken6.isValid(self):
+            return
+        under = self.isVisible() and self.rect().contains(self.mapFromGlobal(QCursor.pos()))
+        if self.testAttribute(Qt.WidgetAttribute.WA_UnderMouse) != under:
+            self.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, under)
+            self.update()
 
     def refresh_checks(self) -> None:
         """Re-read every toggle entry's state (``CommandSpec.checked``)."""
