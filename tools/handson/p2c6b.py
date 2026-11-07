@@ -880,14 +880,14 @@ def step_14(run: Run) -> None:
     pyautogui.moveTo(*rim, duration=0.3)
     time.sleep(0.2)
     pyautogui.moveTo(rim[0] + 1, rim[1], duration=0.1)
-    run.view(r, "step_14_circle_box", "Center Diameter Circle, the cursor on the rim above right of the centre: the Diameter box and its caption stand left of the cursor, off the rim; the rim below the cursor in sight (before N13 they covered it).", settle=0.5, mask_status_message=True)
+    run.view(r, "step_14_circle_box", "Center Diameter Circle, the cursor on the rim above right of the centre: the Diameter box and its caption stand on the side of the cursor that covers least of the rim (read the view: a 110 px circle cannot leave every side clear of a box and its caption); before N13 they stood below right whatever the rim did.", settle=0.5, mask_status_message=True)
     press("esc")
     time.sleep(0.3)
     press("esc")
     time.sleep(0.3)
     if open_parameters(run, r) is None:
         return
-    run.view(r, "step_14_table_header", "Change Parameters open in the sketch: the table's last header reads Comments whole (it read Comme, then Commen); Expression and Value a little narrower.", settle=0.4, mask_status_message=True)
+    run.view(r, "step_14_table_header", "Change Parameters open in the sketch: the table's last header reads Comments whole (it read Comme, then Commen); the column opened 12 px wider than before, the other columns as they were.", settle=0.4, mask_status_message=True)
     close_parameters(run)
     time.sleep(0.5)
     r.note("The command line strip's field keeping its width under a message (N13) is p2c4 step 14's to show (step_14_unknown) in the close-out's whole run; tests/ui/sketch/test_sketch_chunk4_command_line.py reads it on pixels.")

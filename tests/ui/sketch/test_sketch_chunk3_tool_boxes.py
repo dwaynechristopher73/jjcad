@@ -275,7 +275,7 @@ def test_the_boxes_stand_off_the_rubber_band_on_a_side_the_drawing_leaves_free(w
     point of the line's band reads the sketch blue on screen. In canvas pixels, so both test screens draw the same."""
     start_sketch_on_xy(qtbot, canvas, session)
     key(qtbot, window, Qt.Key.Key_L)
-    cursor = QPoint(canvas.width() * 35 // 100, canvas.height() * 40 // 100)
+    cursor = QPoint(canvas.width() * 55 // 100, canvas.height() * 40 // 100)
     first = cursor + QPoint(150, 60)  # the band runs from the cursor down and right, through where the boxes stood
     click(qtbot, canvas, first)
     move_to(canvas, cursor)
@@ -292,6 +292,60 @@ def test_the_boxes_stand_off_the_rubber_band_on_a_side_the_drawing_leaves_free(w
     where = canvas.mapFrom(window.canvas_host(), boxes["length"].geometry().center())
     assert math.dist((where.x(), where.y()), (cursor.x(), cursor.y())) <= 160  # still at the cursor
     key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_the_boxes_keep_their_side_while_another_covers_no_less(window, canvas, session, qtbot):
+    """N13's review: below right came back whenever it covered nothing, so a line drawn right to left jumped its boxes
+    across the cursor each time the band dipped into below right's far end and left it. A side stays while no other
+    covers less."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    key(qtbot, window, Qt.Key.Key_L)
+    cursor = QPoint(canvas.width() * 55 // 100, canvas.height() * 40 // 100)
+    first = cursor + QPoint(150, 0)  # the band runs level to the right: nothing under below right
+    click(qtbot, canvas, first)
+    sides = []
+    for end in (first + QPoint(-150, 0), first + QPoint(-150, -20), first + QPoint(-150, 0)):
+        move_to(canvas, end)  # level with the first point, then just above it (the band dips into below right), then level again
+        settle(qtbot, canvas)
+        sides.append((host(window).side, dict(host(window).counts)))
+    assert sides[1][0] != (1, 1), f"the band under below right: the boxes leave it ({sides[1]})"
+    assert sides[2][0] == sides[1][0], f"they stay while no side covers less ({sides})"
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_a_side_off_the_canvas_is_not_chosen(window, canvas, session, qtbot):
+    """N13's review: a room off the canvas counted as free, and the boxes, each pulled back inside, stood over each
+    other: a Center Rectangle's corner near the canvas's top picked above left. A side that leaves the canvas loses."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    session.invoke("sketch.rectangle.center")
+    centre = QPoint(canvas.width() * 40 // 100, 90)
+    click(qtbot, canvas, centre)
+    corner = centre + QPoint(110, -66)  # 24 px under the canvas's top: above left's two rows would leave it
+    move_to(canvas, corner)
+    settle(qtbot, canvas)
+    boxes = open_boxes(window)
+    assert list(boxes) == ["width", "height"]
+    width, height = boxes["width"].geometry(), boxes["height"].geometry()
+    assert not width.intersects(height), (width, height, host(window).side, host(window).counts)
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_the_band_is_sampled_only_near_the_boxes_however_far_it_runs():
+    """N13's review: the band was sampled every 3 px along its whole length on every mouse move, so zoomed in a line
+    gave hundreds of thousands of samples. Only what lies near the boxes' rooms is sampled."""
+    from jjcad.plugins.sketch.tool_boxes import preview_pixels
+
+    class Far:  # a line a million pixels long through the cursor's neighbourhood
+        def project(self, x, y):
+            return (x * 1e6, y * 1e6)
+
+        def preview_items(self):
+            return [("line", (-1.0, 0.0), (1.0, 0.0))]
+
+    clip = (-300.0, -100.0, 300.0, 100.0)
+    points = preview_pixels(Far(), clip)
+    assert points and len(points) <= 2 * 600 / 3 + 10, len(points)
+    assert all(-302 <= x <= 302 and -102 <= y <= 102 for x, y in points)
 
 
 def test_tangent_arc_radius_typed_during_the_drag(window, canvas, session, qtbot):

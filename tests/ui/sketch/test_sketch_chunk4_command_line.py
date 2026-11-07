@@ -221,6 +221,12 @@ def test_the_strip_keeps_typed_letters_the_canvas_keeps_the_tool_keys_and_an_unk
     assert editor(session).tool_id == "line"
     assert bar.prompt.text().startswith("Line:") and changed(qtbot, window, bar.prompt, idle)
     assert abs(field_span(window, bar) - span) <= 2, "the field narrowed for the tool's prompt"
+    # and the tools' prompts read whole in the room the strip gives them (N13's review: a one-to-two share cut Center
+    # Diameter Circle's at 1366 px, Line's at 1024): the label paints its whole text, no shortening
+    key(qtbot, window, Qt.Key.Key_Escape)
+    key(qtbot, window, Qt.Key.Key_C)
+    assert editor(session).tool_id == "circle" and bar.prompt.text().startswith("Center Diameter Circle")
+    assert bar.prompt.shown_text() == bar.prompt.text(), bar.prompt.shown_text()
 
 
 def test_polar_points_without_at_are_from_the_origin(window, canvas, session, qtbot):

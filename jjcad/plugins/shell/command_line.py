@@ -38,7 +38,7 @@ REGION_ID = "command_line"
 IDLE_PROMPT = "Command:"
 STRIP_HEIGHT = 30
 FIELD_MIN_WIDTH = 240
-PROMPT_SHARE, FIELD_SHARE = 1, 2  # the strip's width between the prompt and the field (N13)
+PROMPT_SHARE, FIELD_SHARE = 2, 1  # the strip's width between the prompt and the field: the tools' prompts read whole at 1366 and 1024 px (N13)
 MESSAGE_MS = 6000
 
 
@@ -83,7 +83,7 @@ class CommandLine(QWidget):
         # status bar does): a long message never widens the window (session 4c Fix B; it made the window 1406 px)
         self.prompt = ElidedLabel(IDLE_PROMPT, self)
         self.prompt.setObjectName("command_line_prompt")
-        # the prompt and the field share the strip one to two whatever the prompt says: sized by its text, a message or
+        # the prompt and the field share the strip two to one whatever the prompt says: sized by its text, a message or
         # a tool's prompt took the strip and the field shrank to its least (chunk 4 finding (d), chunk 6b item N13)
         self.prompt.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         row.addWidget(self.prompt, PROMPT_SHARE)

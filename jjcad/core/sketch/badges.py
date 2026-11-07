@@ -219,7 +219,8 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
                 place(constraint.id, badge, refs[0], at, direction, rotate=kind == "vertical")
             else:
                 (x0, y0), (x1, y1) = sketch.point(refs[0]), sketch.point(refs[1])
-                place(constraint.id, badge, refs[0], ((x0 + x1) / 2, (y0 + y1) / 2), _unit(x1 - x0, y1 - y0), rotate=kind == "vertical")
+                # drawn midway between the points, so slotted by itself, not with the badges at its first point (N13's review)
+                place(constraint.id, badge, constraint.id, ((x0 + x1) / 2, (y0 + y1) / 2), _unit(x1 - x0, y1 - y0), rotate=kind == "vertical")
         elif kind == "coincident":
             if all(sketch.is_point_ref(r) for r in refs):
                 continue  # a joint shows no badge (14.9)

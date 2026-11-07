@@ -99,6 +99,21 @@ def test_the_badges_stacked_at_one_point_stand_in_a_row_centred_under_it_with_a_
     assert anchor.slot == 0 and ((rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2) == (pytest_approx(at[0]), pytest_approx(at[1] + BADGE_OFFSET))
 
 
+def test_a_two_point_horizontal_at_a_rows_point_stays_out_of_the_row():
+    """N13's review: a two-point Horizontal keyed at its first point but drawn midway joined the point's row, so a
+    Center Rectangle's centre with one showed its two badges as a row of three, off centre."""
+    sketch = Sketch()
+    one = sketch.add_line((-25, -17.5), (25, 17.5)).id
+    other = sketch.add_line((-25, 17.5), (25, -17.5)).id
+    centre = sketch.add_point((0, 0)).id
+    far = sketch.add_point((40, 0)).id
+    sketch.add_constraint("coincident", [centre, one])
+    sketch.add_constraint("coincident", [centre, other])
+    sketch.add_constraint("horizontal", [centre, far])
+    row = [a for a in badge_anchors(sketch) if a.badge == "coincident"]
+    assert [a.row for a in row] == [2, 2] and sorted(a.slot for a in row) == [0, 1]
+
+
 def pytest_approx(value):
     import pytest
 

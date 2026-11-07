@@ -12,11 +12,12 @@ discarded, U9). The widgets are ordinary Qt children of the canvas host,
 never native windows. While the command line has the keyboard the boxes
 leave it there (answer 1: the strip takes keys while it has them).
 
-The boxes stand at the cursor (reference 4), below right of it unless that
-covers more of the tool's rubber band than below left or above left does
-(above right is the inference glyph's place): a circle's rim, an arc or a
-line the tool is drawing stays in sight (chunk 4 finding (d), chunk 6b item
-N13). A side is kept until another covers less, so the boxes do not hop.
+The boxes stand at the cursor (reference 4), below right of it when they
+open, then on the side, of below right, below left and above left (above
+right is the inference glyph's place), that covers least of the tool's
+rubber band, a side off the canvas losing: a circle's rim, an arc or a line
+the tool is drawing stays in sight (chunk 4 finding (d), chunk 6b item N13).
+A side is kept until another covers less, so the boxes do not hop.
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ from __future__ import annotations
 import logging
 import math
 from typing import Any
+
+import shiboken6
 
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication
@@ -40,10 +43,33 @@ ROW = 26  # one box under the other
 BOX_HALF_HEIGHT = 12  # a box's half height with its frame, for the room the boxes take
 SIDES = ((1, 1), (-1, 1), (-1, -1))  # below right (the first choice), below left, above left; above right is the glyph's
 SAMPLE_PIXELS = 3.0  # the rubber band sampled about this often
+OFF_CANVAS = 100_000  # a room that leaves the canvas counts as covering more than any band can
 
 
-def preview_pixels(tool: Any) -> list[tuple[float, float]]:
-    """The tool's rubber band (its ``preview_items``' curves) in canvas pixels, sampled about every ``SAMPLE_PIXELS``."""
+def clipped(a: tuple[float, float], b: tuple[float, float], clip: tuple[float, float, float, float]) -> tuple | None:
+    """The part of the segment ``a``-``b`` inside the rectangle ``clip`` (Liang and Barsky), or None."""
+    (x0, y0), (x1, y1) = a, b
+    dx, dy = x1 - x0, y1 - y0
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x0 - clip[0]), (dx, clip[2] - x0), (-dy, y0 - clip[1]), (dy, clip[3] - y0)):
+        if p == 0:
+            if q < 0:
+                return None
+            continue
+        t = q / p
+        if p < 0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return None
+    return (x0 + dx * t0, y0 + dy * t0), (x0 + dx * t1, y0 + dy * t1)
+
+
+def preview_pixels(tool: Any, clip: tuple[float, float, float, float] | None = None) -> list[tuple[float, float]]:
+    """The tool's rubber band (its ``preview_items``' curves) in canvas pixels, sampled about every ``SAMPLE_PIXELS``;
+    with ``clip``, only its parts inside that rectangle, so a band zoomed a million pixels long costs no more than one
+    across the boxes (N13's review)."""
     project = getattr(tool, "project", None)
     items = getattr(tool, "preview_items", None)
     if not callable(project) or not callable(items):
@@ -65,11 +91,13 @@ def preview_pixels(tool: Any) -> list[tuple[float, float]]:
     out: list[tuple[float, float]] = []
     for curve in curves:
         screen = [project(*p) for p in curve]
-        for (x0, y0), (x1, y1) in zip(screen, screen[1:]):
+        for a, b in zip(screen, screen[1:]):
+            piece = clipped(a, b, clip) if clip is not None else (a, b)
+            if piece is None:
+                continue
+            (x0, y0), (x1, y1) = piece
             steps = max(1, int(math.hypot(x1 - x0, y1 - y0) / SAMPLE_PIXELS))
-            out.extend((x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps) for k in range(steps))
-        if screen:
-            out.append(screen[-1])
+            out.extend((x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps) for k in range(steps + 1))
     return out
 
 
@@ -147,7 +175,9 @@ class ToolValueBoxHost:
         if canvas is None or host is None:
             return
         offset = canvas.mapTo(host, QPoint(0, 0))
-        self.side = self._side(tool, boxes)
+        if not any(w.isVisible() for w in self.widgets if shiboken6.isValid(w)):
+            self.side = SIDES[0]  # boxes that open begin below right; while open, a side stays until another covers less
+        self.side = self._side(tool, boxes, (canvas.width(), canvas.height()))
         rows = len(boxes.fields)
         for index, field in enumerate(boxes.fields):
             widget = self._widget(index)
@@ -177,22 +207,26 @@ class ToolValueBoxHost:
             if not boxes.is_typed(boxes.active):
                 widget.selectAll()
 
-    def _side(self, tool: Any, boxes: Any) -> tuple[int, int]:
-        """The side of the cursor whose boxes cover least of the rubber band; the side they stand on now on a tie, so
-        they do not hop, and below right when nothing is covered (N13)."""
-        points = preview_pixels(tool)
-        if not points:
-            return SIDES[0]
-        caption = max((w.caption.width() + CAPTION_GAP for w in self.widgets[: len(boxes.fields)] if w.caption.text()), default=0)
+    def _side(self, tool: Any, boxes: Any, size: tuple[int, int]) -> tuple[int, int]:
+        """The side of the cursor whose boxes cover least of the rubber band, a side whose room leaves the canvas
+        losing to any that does not (its boxes would be pulled back inside, over each other); the side they stand on
+        now on a tie, so they do not hop (N13 and its review)."""
+        try:
+            caption = max((w.caption.width() + CAPTION_GAP for w in self.widgets[: len(boxes.fields)] if w.caption.text()), default=0)
+        except RuntimeError:  # the host went with its window: ``_widget`` makes them again
+            caption = 0
         rows = len(boxes.fields)
+        rooms = {side: boxes_room(boxes.position, side, rows, caption) for side in SIDES}
+        clip = (min(r[0] for r in rooms.values()) - 2, min(r[1] for r in rooms.values()) - 2, max(r[2] for r in rooms.values()) + 2, max(r[3] for r in rooms.values()) + 2)
+        points = preview_pixels(tool, clip)
+        width, height = size
 
         def covered(side: tuple[int, int]) -> int:
-            x0, y0, x1, y1 = boxes_room(boxes.position, side, rows, caption)
-            return sum(1 for x, y in points if x0 - 2 <= x <= x1 + 2 and y0 - 2 <= y <= y1 + 2)
+            x0, y0, x1, y1 = rooms[side]
+            off = x0 < 0 or y0 < 0 or x1 > width or y1 > height
+            return OFF_CANVAS * off + sum(1 for x, y in points if x0 - 2 <= x <= x1 + 2 and y0 - 2 <= y <= y1 + 2)
 
         counts = self.counts = {side: covered(side) for side in SIDES}  # kept for the tests' messages
-        if counts[SIDES[0]] == 0:
-            return SIDES[0]
         best = min(counts.values())
         return self.side if counts.get(self.side) == best else min(SIDES, key=lambda s: (counts[s], SIDES.index(s)))
 
