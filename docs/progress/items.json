@@ -2033,19 +2033,41 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The running tool's button scrolled out of the Sketch row at 1366 px",
    "spec": "docs/specs/phase-2-chunk-6b.md#n14",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL8"
    ],
    "started": "2026-11-07",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "820e675",
+    "7b59cf2",
+    "d2ae99c"
+   ],
+   "gate": {
+    "tree": "ea86523e209c98f8bc812a14f1fbf45a250b6e37",
+    "full": {
+     "count": 2396,
+     "seconds": 749.39,
+     "head": "d2ae99c",
+     "date": "2026-11-07T14:33:39"
+    }
+   },
+   "reviewer": "one round: 0 blocker, 0 major, VERDICT PASS; 5 notes, 3 taken in 7b59cf2 (the out-of-view check, the pixel check after Esc, KB B6), 2 answered (S65)",
+   "explore": "p2c6b step 15 by real input in the whole run after N14: PASS; the whole run found N14's own regression, a split button left hover-grey after its menu (S67), fixed in 7b59cf2 and proven by p2c4 run again; 97 moved views read at full size, 97 PASS, promoted (S68); p2c5's framing differed in one run of four (S66, an open fault of the script)",
+   "passed": "2026-11-07"
   },
   {
    "id": "N15",
    "chunk": "phase-2-chunk-6b",
    "title": "Test-only: the mirror selector test, Q13's minors, the solver-case floor, p2c4 step 9's caption",
    "spec": "docs/specs/phase-2-chunk-6b.md#n15",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL8"
+   ],
+   "started": "2026-11-07",
+   "blocked_by": null
   },
   {
    "id": "F7",

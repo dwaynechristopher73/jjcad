@@ -356,6 +356,8 @@ def fake_tree(scripts, monkeypatch, events: list | None = None, reused: bool = F
 
     def child_pids(parent):
         calls[parent] = calls.get(parent, 0) + 1
+        if events is not None:
+            events.append(("list", parent))  # Q13 (2): each list recorded, so its order against the opens is asserted
         found = lists.get(parent, [[]])
         return found[min(calls[parent], len(found)) - 1]
 
@@ -427,6 +429,42 @@ def test_a_child_that_gave_its_id_away_before_the_open_is_not_ended(scripts, tmp
     app.end()
     assert killed == [GRANDCHILD, APP_PID, LAUNCHER], killed
     assert ("open", REUSED) in events and ("close", REUSED) in events, events
+    lists = [i for i, event in enumerate(events) if event == ("list", APP_PID)]  # Q13 (2): the second list after the opens
+    assert len(lists) == 2 and lists[0] < events.index(("open", REUSED)) < lists[1], events
+
+
+def test_a_list_that_fails_after_the_opens_leaves_no_handle_open(scripts, tmp_path, monkeypatch, capsys):
+    """Q13 (1): the interpreter's children are opened and its second list raises (a snapshot failing milliseconds after
+    one succeeded): every handle the walk had opened is closed, none kept from reuse for the rest of ``--all``, and
+    the close still ends the launcher and says the rest could not all be ended."""
+    app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+    events: list = []
+    fake_tree(scripts, monkeypatch, events)
+    first = scripts.driver.child_pids
+
+    def fails_second(parent):
+        if parent == APP_PID and ("list", APP_PID) in events:
+            events.append(("list", parent))
+            raise RuntimeError("Windows gave no list of the running processes (error 8)")
+        return first(parent)
+
+    monkeypatch.setattr(scripts.driver, "child_pids", fails_second)
+    app.close()
+    opened = sorted(pid for kind, pid in events if kind == "open")
+    assert opened and opened == sorted(pid for kind, pid in events if kind == "close"), f"a handle was left open: {events}"
+    assert killed == [LAUNCHER], killed
+    assert "could not all be ended" in capsys.readouterr().err
+
+
+def test_the_app_s_process_list_holds_every_kept_handle_until_its_walk_is_done(scripts, tmp_path, monkeypatch):
+    """Q13 (3): ``pids`` (no ``held`` list) keeps each kept child's handle open until the walk has listed the deeper
+    level, so that level's second list is held as ``end``'s is; then every handle is closed."""
+    app, _killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
+    events: list = []
+    fake_tree(scripts, monkeypatch, events)
+    assert app.pids() == {77, APP_PID, GRANDCHILD}
+    last_list = max(i for i, event in enumerate(events) if event[0] == "list")
+    assert events.index(("close", APP_PID)) > last_list, f"the interpreter's handle was closed before the walk was done: {events}"
 
 
 def test_a_launcher_that_cannot_be_ended_is_said(scripts, tmp_path, monkeypatch, capsys):
@@ -843,6 +881,25 @@ def test_every_view_new_then_open_takes_leaves_the_status_bar_s_message_out_of_t
     edge = [(0, 0, 1366, 1), (0, 739, 1366, 1), (0, 0, 1, 740), (1365, 0, 1, 740), (0, 0, 8, 8), (1358, 0, 8, 8), (0, 732, 8, 8), (1358, 732, 8, 8)]  # the window's ring and corners (N1), in the 1366 x 740 shot
     assert compared["step_xx_file_new_document"] == [*edge, message] and compared["step_xx_file_opened"] == [*edge, message], compared
     assert scripts.driver.NOT_COMPARED[run.out_dir.name] == {"step_xx_file_open_dialog": p2c5.NATIVE_FILE_DIALOG}
+
+
+def test_a_value_box_s_caption_is_read_again_when_the_first_read_is_a_neighbour_s(scripts, monkeypatch):
+    """S82 (chunk 6b item N15): p2c4 step 9's Major caption once read 'Angle', the probe's caption rectangle and UI
+    Automation's labels a moment apart while the box followed the cursor; ``caption_check`` reads both again, up to three
+    times, before it judges."""
+    from PIL import Image
+
+    p2c4 = scripts.modules["p2c4"]
+    monkeypatch.setattr(p2c4.time, "sleep", lambda _s: None)
+    reads = iter(["Angle", "Major", "Major"])
+    run = types.SimpleNamespace(
+        value_boxes=lambda: [{"purpose": "major", "caption": [10, 10, 40, 16], "rect": [60, 10, 50, 20]}],
+        control_at=lambda name, rect, kind=None: types.SimpleNamespace(text=next(reads)),
+    )
+    r = scripts.driver.Result("9", "", "")
+    shot = Image.new("RGB", (200, 60), (200, 200, 200))  # the field drawn, not the canvas's background
+    assert p2c4.caption_check(run, r, shot, (0, 0), {"purpose": "major"}, "Major"), r.observed
+    assert "caption 'Major'" in r.observed[-1], r.observed
 
 
 def test_a_region_view_stacks_its_widgets_with_their_masks_moved_and_a_sentinel_stays_whole(scripts, tmp_path, monkeypatch):

@@ -290,8 +290,13 @@ def test_solver_case(path: Path):
     assert result.degenerate == []
 
 
-def test_there_are_at_least_seventy_cases():
-    assert len(CASE_FILES) >= 70
+def test_there_are_at_least_a_hundred_cases_conflicting_and_redundant_ones_among_them():
+    """ROADMAP Phase 2's floor (chunk 6b item N15; it read 70 before): at least 100 solver cases, including conflicting
+    and redundant constraints."""
+    assert len(CASE_FILES) >= 100, f"{len(CASE_FILES)} solver cases"
+    expects = [json.loads(path.read_text(encoding="utf-8"))["expect"] for path in CASE_FILES]
+    conflicting, redundant = sum(1 for e in expects if e.get("conflicting")), sum(1 for e in expects if e.get("redundant"))
+    assert conflicting >= 5 and redundant >= 5, f"{conflicting} conflicting and {redundant} redundant cases"
 
 
 @pytest.mark.parametrize("path", CASE_FILES, ids=[p.stem for p in CASE_FILES])

@@ -70,15 +70,26 @@ def is_theme_accent(rgb) -> bool:
 
 def accent_share(window, widget) -> float:
     """The share of the pixels on screen over ``widget`` that are the accent (a screen grab of the window there)."""
+    return colour_shares(window, widget)[0]
+
+
+def colour_shares(window, widget) -> tuple[float, float]:
+    """The share of the pixels on screen over ``widget`` that are the accent, and how its label reads on it (chunk 6b
+    item N15, decision 119's first weak point): the share of near-white pixels less ten times the share of dark ones, so
+    a white label on the accent scores above zero and a dark one below, whatever white its icon holds; one grab."""
     top_left = widget.mapTo(window, QPoint(0, 0))
     image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), widget.width(), widget.height()).toImage()
-    hits = total = 0
-    for y in range(image.height()):
-        for x in range(image.width()):
-            c = image.pixelColor(x, y)
-            total += 1
-            hits += is_theme_accent((c.red(), c.green(), c.blue()))
-    return hits / max(1, total)
+    pixels = {(x, y): image.pixelColor(x, y) for y in range(image.height()) for x in range(image.width())}
+    on_accent = [(x, y) for (x, y), c in pixels.items() if is_theme_accent((c.red(), c.green(), c.blue()))]
+    if not on_accent:
+        return 0.0, 0.0
+    # the label lies on the accent face: inside the accent pixels' box, less a 2 px rim (the dialog's dark ground is outside)
+    x0, x1 = min(x for x, _ in on_accent) + 2, max(x for x, _ in on_accent) - 2
+    y0, y1 = min(y for _, y in on_accent) + 2, max(y for _, y in on_accent) - 2
+    face = [pixels[(x, y)] for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+    white = sum(1 for c in face if min(c.red(), c.green(), c.blue()) >= 200)
+    dark = sum(1 for c in face if max(c.red(), c.green(), c.blue()) <= 80)
+    return len(on_accent) / len(pixels), (white - 10 * dark) / max(1, len(face))
 
 
 def test_the_active_selector_is_drawn_pressed_with_the_accent_and_the_other_is_not(window, canvas, session, qtbot):
@@ -99,22 +110,29 @@ def test_the_active_selector_is_drawn_pressed_with_the_accent_and_the_other_is_n
     shares = {}
 
     def drawn(active, inactive) -> bool:
-        shares["active"], shares["inactive"] = accent_share(window, active), accent_share(window, inactive)
-        return shares["active"] > 0.5 and shares["inactive"] < 0.05
+        (shares["active"], shares["label"]), shares["inactive"] = colour_shares(window, active), accent_share(window, inactive)
+        return shares["active"] > 0.5 and shares["label"] > 0.002 and shares["inactive"] < 0.05
 
-    try:
-        qtbot.waitUntil(lambda: drawn(dialog.objects, dialog.line), timeout=1000)
-    except Exception:  # noqa: BLE001 - pytest-qt's TimeoutError: the shares say what was drawn
-        pass
-    assert shares["active"] > 0.5, f"the active Objects selector is not drawn with the accent ({shares['active']:.0%} of its pixels)"
-    assert shares["inactive"] < 0.05, f"the inactive Mirror Line selector is drawn with the accent ({shares['inactive']:.0%})"
+    def measured(active, inactive) -> dict:
+        """The shares of this check alone (decision 119's second weak point: a bare ``except`` let a later check read the
+        first check's shares): cleared first, so a measurement that raised leaves none and the check fails on it."""
+        shares.clear()
+        try:
+            qtbot.waitUntil(lambda: drawn(active, inactive), timeout=1000)
+        except qtbot.TimeoutError:  # pytest-qt's timeout only: the shares say what was drawn
+            pass
+        assert {"active", "label", "inactive"} <= set(shares), f"the selectors were not measured ({shares})"
+        return dict(shares)
+
+    seen = measured(dialog.objects, dialog.line)
+    assert seen["active"] > 0.5, f"the active Objects selector is not drawn with the accent ({seen['active']:.0%} of its pixels)"
+    assert seen["label"] > 0.002, f"the active Objects selector's label is not drawn white on the accent ({seen['label']:.1%} of its pixels)"
+    assert seen["inactive"] < 0.05, f"the inactive Mirror Line selector is drawn with the accent ({seen['inactive']:.0%})"
     qtbot.mouseClick(dialog.line, LEFT)  # Mirror Line becomes the active selector
     assert dialog.line.isChecked() and not dialog.objects.isChecked()
-    try:
-        qtbot.waitUntil(lambda: drawn(dialog.line, dialog.objects), timeout=1000)
-    except Exception:  # noqa: BLE001
-        pass
-    assert shares["active"] > 0.5, f"the active Mirror Line selector is not drawn with the accent ({shares['active']:.0%})"
-    assert shares["inactive"] < 0.05, f"the inactive Objects selector is still drawn with the accent ({shares['inactive']:.0%})"
+    seen = measured(dialog.line, dialog.objects)
+    assert seen["active"] > 0.5, f"the active Mirror Line selector is not drawn with the accent ({seen['active']:.0%})"
+    assert seen["label"] > 0.002, f"the active Mirror Line selector's label is not drawn white on the accent ({seen['label']:.1%})"
+    assert seen["inactive"] < 0.05, f"the inactive Objects selector is still drawn with the accent ({seen['inactive']:.0%})"
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas)

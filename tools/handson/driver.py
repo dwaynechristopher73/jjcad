@@ -536,30 +536,47 @@ class App:
         (decision 131, Q11). Each child is opened before its start time is read, and kept only if the parent's children
         listed again after the open still name it (an id held open cannot pass to another process, so a child that ended
         and gave its id away between the first list and the open is dropped), so from its open until the caller is done
-        no id can stand for another process; a child already gone is left out. The handles of the processes kept go
-        into ``held`` for the caller to close (``end``), else they are closed at once."""
+        no id can stand for another process; a child already gone is left out. Every handle of a process kept is held
+        until the walk returns (Q13 (3): so a deeper level's second list is held for ``pids`` too) and then goes into
+        ``held`` for the caller to close (``end``), else it is closed then; a child left out is closed at once; and when a
+        list, an open or a start time raises, every handle the walk opened is closed before the error goes on (Q13 (1))."""
+        kept_handles: list = []
         levels, parents, seen = [], [int(self.proc.pid)], {int(self.proc.pid)}
-        while parents:
-            level = []
-            for parent in parents:
-                started = process_started(parent)
-                opened = []
-                for child in child_pids(parent):
-                    handle = None if child in seen else open_process(child)
-                    if handle:
-                        opened.append((child, handle, started >= 0 and process_started(child) >= started))
-                still = set(child_pids(parent)) if opened else set()
-                for child, handle, kept in opened:
-                    kept = kept and child in still
-                    if kept:
-                        level.append(child)
-                    if kept and held is not None:
-                        held.append(handle)
-                    else:
-                        close_handle(handle)
-            seen.update(level)
-            levels.append(level)
-            parents = level
+        try:
+            while parents:
+                level = []
+                for parent in parents:
+                    started = process_started(parent)
+                    opened: list = []
+                    try:
+                        for child in child_pids(parent):
+                            handle = None if child in seen else open_process(child)
+                            if handle:
+                                opened.append([child, handle, False])
+                                opened[-1][2] = started >= 0 and process_started(child) >= started
+                        still = set(child_pids(parent)) if opened else set()
+                    except BaseException:
+                        for _child, handle, _later in opened:
+                            close_handle(handle)
+                        raise
+                    for child, handle, later in opened:
+                        if later and child in still:
+                            level.append(child)
+                            kept_handles.append(handle)
+                        else:
+                            close_handle(handle)
+                seen.update(level)
+                levels.append(level)
+                parents = level
+        except BaseException:
+            for handle in kept_handles:
+                close_handle(handle)
+            raise
+        if held is not None:
+            held.extend(kept_handles)
+        else:
+            for handle in kept_handles:
+                close_handle(handle)
         return [pid for level in reversed(levels) for pid in level]
 
     def owns(self, pid: int, title: str) -> bool:

@@ -713,3 +713,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 11:46 gate full: passed, 2394 passed in 749.57 s, 13.0 min (run 20261107-114638495397-27912)
 - 2026-11-07 11:46 pass M-G: 3225ede, ee3b53b, 66ce6bf, e566761; full 2394 passed in 749.57 s at e566761; reviewer: one round: 0 blocker, 3 majors (a stopped probe, the schema numbers, the region branch untested), each fixed with a failing test first in ee3b53b; 7 notes, 6 taken, 1 answered (S63)
 - 2026-11-07 11:46 start N14: started in session PL8
+- 2026-11-07 12:00 gate quick: passed, 695 passed in 550.39 s, 9.4 min (run 20261107-120023421659-34732)
+- 2026-11-07 12:14 gate full: passed, 2395 passed in 747.59 s, 13.0 min (run 20261107-121421504905-35116)
+- 2026-11-07 12:23 gate screen: passed, 606 passed in 538.04 s, 9.5 min (run 20261107-122351853880-16604)
+- 2026-11-07 13:45 gate quick: passed, 635 passed in 565.73 s, 9.7 min (run 20261107-134501455303-31356)
+- 2026-11-07 13:59 gate full: passed, 2396 passed in 754.32 s, 13.1 min (run 20261107-135906181974-7580)
+- 2026-11-07 14:08 gate screen: passed, 607 passed in 538.93 s, 9.5 min (run 20261107-140837436916-35328)
+- 2026-11-07 14:19 gate quick: passed, 123 passed in 43.59 s, 0.9 min (run 20261107-141947296689-15656)
+- 2026-11-07 14:33 gate full: passed, 2396 passed in 749.39 s, 13.0 min (run 20261107-143339784123-20764)
+- 2026-11-07 14:33 pass N14: 820e675, 7b59cf2, d2ae99c; full 2396 passed in 749.39 s at d2ae99c; reviewer: one round: 0 blocker, 0 major, VERDICT PASS; 5 notes, 3 taken in 7b59cf2 (the out-of-view check, the pixel check after Esc, KB B6), 2 answered (S65)
+- 2026-11-07 14:33 start N15: started in session PL8

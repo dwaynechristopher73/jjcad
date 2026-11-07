@@ -304,10 +304,17 @@ def caption_check(run, r: Result, shot, origin, box: dict | None, caption: str) 
     if not box:
         r.check(False, f"no {caption} box is open (the probe lists none)")
         return False
-    box = next((b for b in run.value_boxes() if b.get("purpose") == box.get("purpose")), box)
-    cap = box.get("caption")
-    label = run.control_at("value_box_caption", cap, kind="Text") if cap else None
-    reading = label.text if label is not None else ""
+    purpose, reading = box.get("purpose"), ""
+    for attempt in range(3):  # S82: the probe's caption rectangle and UI Automation's labels can be a moment apart while
+        # the box follows the cursor, so the label overlapping it most was once a neighbour's (Angle for Major); read both again
+        if attempt:
+            time.sleep(0.15)
+        box = next((b for b in run.value_boxes() if b.get("purpose") == purpose), box)
+        cap = box.get("caption")
+        label = run.control_at("value_box_caption", cap, kind="Text") if cap else None
+        reading = label.text if label is not None else ""
+        if text_matches(reading, caption, 0.7):
+            break
     field = fraction_near(crop(shot, origin, box["rect"]).convert("RGB"), CANVAS_BG, 10)
     ok = text_matches(reading, caption, 0.7) and field < 0.5
     r.check(ok, f"a {caption} box is on screen (caption '{reading}', its field drawn over the canvas)")
