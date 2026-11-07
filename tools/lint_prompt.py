@@ -18,17 +18,20 @@ One row per check, PASS or FAIL, and exit 1 on any FAIL:
 - no placeholder marker (``tools/verify_report.py``'s list);
 - under 1,200 words (chunk 6 item M-C: a prompt describes the outcome; the rules live in CLAUDE.md);
 - the 30-second warning in the STANDING RULES (decision 218);
-- the OPEN POINTS at most five lines, after the BUILD ITEMS (decision 218);
+- the OPEN POINTS at most five lines, after the BUILD ITEMS (decision 218), and in a generated prompt the section there;
 - a prompt ``tools/make_prompt.py`` wrote: its body matches the digest in its header, so a hand edit fails (decision
   218: after M-F no generated prompt is edited by hand).
 
 With the repository (``lint(text, runner, repo)``, as ``main`` and ``tools/make_prompt.py`` call it) and a header that
 names its chunk (``Step: <chunk>, session``), three more against the records (decision 218):
 
-- the STANDING RULES reach the chunk's decisions file's last number;
+- the STANDING RULES reach the last decision: the chunk's decisions file's, or the planner chat's file's above it;
 - the DECISIONS name the planner chat's file (``docs/research/planner-decisions.md``) and the number its new decisions
   run on from;
 - decision 182's MERGE block exactly when the prompt holds every open item of the chunk (or is the close-out's).
+
+These read the records as they are, so they hold when the prompt is made (``tools/make_prompt.py`` runs them then); once
+the next session records decisions or passes items, a later run against the same prompt reads FAIL by design.
 
 Standard library plus ``git`` and ``gh``; the command runner is injectable for the tests.
 """
@@ -116,11 +119,13 @@ def record_rows(text: str, parts: dict[str, str], repo: Path) -> list[Row]:
     numbers = numbered(decisions_path.read_text(encoding="utf-8")) if decisions_path.is_file() else []
     last = max(numbers, default=0)
     rules = decisions_named(parts.get("STANDING RULES", ""))
+    planner = repo / PLANNER_FILE
+    newest = max([last, *(n for n in (numbered(planner.read_text(encoding="utf-8")) if planner.is_file() else []) if n > last)])
     rows.append(
         Row(
-            f"STANDING RULES reach decision {last}",
-            bool(numbers) and last in rules,
-            f"the decisions file's last is {last}" if numbers else f"no {decisions_path.name}",
+            f"STANDING RULES reach decision {newest}",
+            bool(numbers) and newest in rules,
+            f"the last decision is {newest}" if numbers else f"no {decisions_path.name}",
         )
     )
     decisions = parts.get("DECISIONS", "")
@@ -203,8 +208,8 @@ def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
     rows.append(Row(f"under {MAX_WORDS} words", words < MAX_WORDS, f"{words} words"))
     rows.append(Row("the 30-second warning in the STANDING RULES", WARNING in rules, "there" if WARNING in rules else f"no '{WARNING}'"))
     points = parts.get("OPEN POINTS")
-    if points is None:
-        rows.append(Row(f"OPEN POINTS: at most {MAX_OPEN_POINTS} lines, after BUILD ITEMS", True, "no OPEN POINTS section"))
+    if points is None:  # a hand-written prompt may have none; a generated one always has it
+        rows.append(Row(f"OPEN POINTS: at most {MAX_OPEN_POINTS} lines, after BUILD ITEMS", not header.startswith(GENERATED), "no OPEN POINTS section"))
     else:
         count = len([line for line in points.splitlines()[1:] if line.strip()])
         after = "BUILD ITEMS" in parts and text.index(parts["BUILD ITEMS"]) < text.index(points)

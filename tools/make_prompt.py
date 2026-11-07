@@ -12,10 +12,11 @@ The template is ``docs/prompt-template.md``; its fields are filled from:
   sha and reads the closing commit's own run;
 - ``{{DECISIONS}}``: the chunk's decisions file (``docs/status/<chunk>-decisions.md``): its last decision number, its
   last S-entry and its last M-entry; then the planner chat's new decisions (decision 218): those its file
-  ``docs/research/planner-decisions.md`` numbers above that last number, named when the file holds them as the prompt
-  is made, and in every prompt the sentence that has the first docs commit record any it holds above that number, so
-  decisions the planner chat writes after the prompt is made need no edit of it (numbers that do not run on from the
-  last one are refused);
+  ``docs/research/planner-decisions.md`` (git-ignored, so a write while a session runs leaves its tree clean) numbers
+  above that last number, named when the file holds them as the prompt is made, and in every prompt the sentence that
+  has the first docs commit record any it holds above that number and make the edits it lists for them, nothing when
+  it holds none, so decisions the planner chat writes after the prompt is made need no edit of it (numbers that do not
+  run on from the last one are refused);
 - ``{{LAST_DECISION}}``: the standing rules' range ends at the last decision, the planner chat's new ones included
   (decision 218);
 - ``{{ITEMS}}``: ``docs/progress/items.json``'s items of one chunk (the branch's own when it has items, else the first
@@ -25,8 +26,8 @@ The template is ``docs/prompt-template.md``; its fields are filled from:
   chunk passed and the branch not yet on ``main``, one ``ITEM CLOSE-OUT`` line: the close-out session's own prompt (N3);
 - ``{{MERGE}}``: decision 182's merge block in the close-out's prompt, the session that runs the checklist merging
   (decisions 181, 182, 199), and, worded for the case, in a prompt that holds every open item of its chunk: the
-  close-out run there once they pass and the context leaves room (decision 218); in any other prompt the line and the
-  gap after it go (N3, S14);
+  close-out run there once ``tools/items.py list`` shows every item of the chunk passed (the planner chat's edits may
+  add some) and the context leaves room (decision 218); in any other prompt the line and the gap after it go (N3, S14);
 - ``{{OPEN_POINTS}}``: the "Open points for Dwayne" section of ``docs/progress/handoff.md``, the hand-off note a
   session writes with its five headings (State, Items left, Open points for Dwayne, Minors decided, Method changes;
   a note missing one is refused), five lines at most: past five, the first four and a line saying how many more the
@@ -82,13 +83,13 @@ MERGE_BLOCK = (
 )
 # Decision 218: the prompt that holds a chunk's last open items carries the block too, worded for the case.
 MERGE_BLOCK_LAST = (
-    "MERGE (decision 182). This prompt holds every open item of {chunk}. Once each has passed and your context leaves room "
-    "(decision 155), run the close-out here: the chunk's whole hands-on script and `python tools/handson_check.py --all` by real input, "
+    "MERGE (decision 182). This prompt holds every open item of {chunk} as it was made. Once `python tools/items.py list` shows every "
+    "item of {chunk} passed (the planner chat's edits may add some) and your context leaves room (decision 155), run the close-out here: the chunk's whole hands-on script and `python tools/handson_check.py --all` by real input, "
     "every view read (decision 181), then the hand-off above, which makes no prompt. With every step PASS and the closing commit's run green: "
     "`git checkout main`, `git pull --ff-only`, `git merge --ff-only {branch}`, `git push origin <the closing commit's full sha>:refs/heads/main`, "
     "then `main`'s own run green, read with `python tools/run_count.py <its id>`, in your report; no merge commit, no rebase. "
-    "Any FAIL: no merge, the defect becomes an item, and that hand-off makes the next prompt. No room: hand off as usual, and the "
-    "next prompt is the close-out's."
+    "Any FAIL: no merge, the defect becomes an item, and that hand-off makes the next prompt. No room, or an item still open: hand "
+    "off as usual, and the next prompt is the close-out's or holds what is left."
 )
 
 
@@ -165,16 +166,15 @@ def planner_decisions(repo: Path, last: int) -> list[int]:
 
 
 def planner_sentence(last: int, new: list[int], path: str) -> str:
-    """The DECISIONS line's second half: the planner chat's file read at setup, whatever it holds when the prompt is made."""
+    """The DECISIONS line's second half: the planner chat's file read at setup, whatever it holds when the prompt is made;
+    only its decisions above the last recorded one are new, so a file already recorded asks for nothing again."""
     held = (
-        (f"decision {new[0]}" if len(new) == 1 else f"decisions {new[0]} to {new[-1]}") + " as this prompt is made, and any other it numbers"
-        if new
-        else "any decision it numbers"
+        ("holds " + (f"decision {new[0]}" if len(new) == 1 else f"decisions {new[0]} to {new[-1]}") + " as this prompt is made") if new else "when it is there"
     )
-    stand = f"Decisions 1 to {new[-1]} stand." if new else "Decisions 1 to <the last> stand."
     return (
-        f"New decisions: the planner chat's `{PLANNER_FILE}`, {held} above {last}. Your first docs commit records them verbatim in `{path}` "
-        f'("{stand}"), makes the edits the file lists and commits the file; after it take the items in `{ITEMS.as_posix()}`\'s order.'
+        f"New decisions: the planner chat's `{PLANNER_FILE}` (git-ignored), {held}. Your first docs commit records each it numbers above "
+        f'{last} verbatim in `{path}` ("Decisions 1 to <the last> stand.") and makes the edits it lists for them; nothing above {last}, '
+        f"nothing to do. Then take the items in `{ITEMS.as_posix()}`'s order, an item left in progress first."
     )
 
 

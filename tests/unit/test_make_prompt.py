@@ -300,8 +300,15 @@ def test_the_merge_block_goes_with_the_chunks_last_open_items(tmp_path):
     text, notes = make_prompt.build(repo, recorded)
     assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM D3", "ITEM D4"]
     block = merge_section(text)
-    assert block.startswith("MERGE (decision 182). This prompt holds every open item of c6.")
-    for words in ("context leaves room", "`git merge --ff-only phase-2-chunk-6`", ":refs/heads/main`", "Any FAIL: no merge", "hand off as usual"):
+    assert block.startswith("MERGE (decision 182). This prompt holds every open item of c6 as it was made.")
+    for words in (
+        "Once `python tools/items.py list` shows every item of c6 passed (the planner chat's edits may add some)",  # read at run time (review)
+        "context leaves room",
+        "`git merge --ff-only phase-2-chunk-6`",
+        ":refs/heads/main`",
+        "Any FAIL: no merge",
+        "No room, or an item still open: hand off as usual",
+    ):
         assert words in block, words
     assert text.index("STANDING RULES") < text.index("MERGE (decision 182)") < text.index("END OF PROMPT") and "\n\n\n" not in text
     assert all(r.ok for r in lint_prompt.lint(text, recorded, repo)), lint_prompt.table(lint_prompt.lint(text, recorded, repo))
@@ -398,6 +405,8 @@ def test_the_open_points_are_capped_at_five_lines_after_the_items(tmp_path):
     block = "OPEN POINTS (from the last hand-off):\n" + "\n".join(points) + "\n\n"
     above = text.replace(block, "").replace("BUILD ITEMS", block + "BUILD ITEMS", 1)
     assert "OPEN POINTS: at most 5 lines, after BUILD ITEMS" in failed(above, repo)
+    unread = text.replace("OPEN POINTS (from the last hand-off):", "OPEN POINTS from the last hand-off:")  # the old heading is no section
+    assert "OPEN POINTS: at most 5 lines, after BUILD ITEMS" in failed(unread, repo)
 
 
 def test_new_decisions_come_from_the_planner_chats_file(tmp_path):
@@ -413,8 +422,12 @@ def test_new_decisions_come_from_the_planner_chats_file(tmp_path):
     planner.write_text("# Planner\n\n## A. Decisions\n\n209. old.\n210. a.\n211. b.\n\n## B. Edits\n\n1. The SPEC.\n", encoding="utf-8")
     text, _notes = make_prompt.build(repo, recorded)
     decisions = lint_prompt.sections(text)["DECISIONS"]
-    assert "decisions 210 to 211" in decisions and "above 209" in decisions and '("Decisions 1 to 211 stand.")' in decisions
+    assert "decisions 210 to 211" in decisions and "above 209" in decisions and '("Decisions 1 to <the last> stand.")' in decisions
+    assert "nothing above 209, nothing to do" in decisions and "commits the file" not in decisions  # a recorded file asks for nothing again
     assert "179 to 211." in rules(text) and not failed(text, repo)
+    assert "STANDING RULES reach decision 211" in failed(text.replace("179 to 211.", "179 to 209."), repo)  # the planner's last counts
+    ignored = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "docs/research/planner-decisions.md" in ignored  # a planner write never dirties a session's tree (review)
     dropped = text.replace(decisions, decisions.split(" New decisions")[0])
     assert "DECISIONS name the planner chat's file above 209" in failed(dropped, repo)
     planner.write_text("210. a.\n212. c.\n", encoding="utf-8")
@@ -428,6 +441,7 @@ def test_a_hand_edit_of_a_generated_prompt_fails_the_linter(tmp_path):
     repo = a_repo(tmp_path)
     text, _notes = make_prompt.build(repo, recorded)
     assert lint_prompt.body_digest(text) in text.splitlines()[0]
+    assert lint_prompt.body_digest(text.replace("\n", "  \r\n")) == lint_prompt.body_digest(text)  # a CRLF checkout, trailing spaces
     edited = text.replace("ITEM M-D: word0", "ITEM M-D: word0 edited")
     assert failed(edited, repo) == ["no hand edit: the body matches the header's digest"]
     header_only = text.replace("[From: tools/make_prompt.py, ", "[From: tools/make_prompt.py, edited by hand, ")
