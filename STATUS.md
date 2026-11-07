@@ -229,6 +229,25 @@ Build session PL5 (Opus 5.5), the fifth of chunk 6b, on `phase-2-chunk-6b` from 
 | F4: six views promoted, the test's check | `475f303` | full: 2337 passed in 736.08 s; screen: 584 passed in 526.64 s | 609 (42249593401), attempt 1, green, 1753 passed in 252.61 s, ui skipped |
 | Hand-off | `ba88ec0` | full: 2337 passed in 733.77 s | 610 (42252939879), attempt 1, green, 2319 passed (headless 1753 in 325.41 s, ui 566 in 1240.73 s) |
 
+## Build session PL6 hand-off (2026-11-06)
+
+Build session PL6 (Opus 5.5), the sixth of chunk 6b, on `phase-2-chunk-6b` from PL5's closing commit `ba88ec0`. Step 0 recorded decisions 208 and 209 and added F7 and F8. F5 passed: run by real input first, the label stayed, a face and a body by a real click and Ctrl+Z on a box made through the API, a sketch by real OS input; a step now takes what it removes out of the selection on all four roads (S48, S49, U90). F6 passed: a placed dimension puts the first prompt back, and a commit the safety net refused keeps its words and opens no box (S50, S51). Reading step 12's view found an older fault, S52: a dimension was not drawn at all below about a pixel a millimetre, on a 430 mm line at 0.45 px, and read a few degrees off above it. N12 passed: OCCT's periodic interpolation was the cause of the sharp turn, not the four points, a radius of 0.04 mm against 0.84, and the right column goes back when Change Parameters closes (S53, S54); the review found a regression of the fix's own, zero and NaN tangents reaching `Load`, measured and fixed. 162 views read at full size and promoted, 141 PASS, 21 DOUBT settled, 0 FAIL (S55). N13 and N14 are not taken: the context reached 69 percent at N12's end. No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 208 and 209, F7 and F8 | `b5d7d7a` | quick: 13 passed in 8.79 s | 611 (42281744130), attempt 1, green, 1753 passed in 391.97 s, ui skipped |
+| F5: a step takes what it removes out of the selection | `1577deb` | quick: 841 passed in 629.84 s; full: 2344 passed in 729.93 s; screen: 588 passed in 527.87 s | 612 (42284544485), attempt 1, green, 1756 passed in 383.77 s, ui skipped |
+| F5 review: a body and a sketch held, step 11's Ctrl+Y | `1a6cb63` | quick: 107 passed in 42.06 s | 613 (42289449009), attempt 1, green, 1756 passed in 413.1 s, ui skipped |
+| F5: step 11's three views promoted | `30cbda0` | full: 2344 passed in 729.77 s | 614 (42292471486), attempt 1, green, 1756 passed in 368.97 s, ui skipped |
+| F6: a placed dimension puts the first prompt back | `f990b18` | quick: 207 passed in 165.7 s; full: 2348 passed in 732.17 s; screen: 591 passed in 530.41 s | 615 (42293315356), attempt 1, green, 1757 passed in 398.0 s, ui skipped |
+| F6 review: a refused commit, the prompt's lifetime, Cancel | `e831d80` | quick: 392 passed in 264.66 s | 616 (42297574710), attempt 1, green, 1757 passed in 385.95 s, ui skipped |
+| F6: a dimension drawn at any zoom (S52), step 12 in pixels | `333928f` | quick: 1 failed, 499 passed, the golden `sketch_dimensions`, then promoted; quick: 524 passed in 356.28 s | 617 (42302924217), attempt 1, green, 1759 passed in 313.09 s, ui skipped |
+| F6: step 12's three views promoted | `1683695` | full: 2354 passed in 740.05 s | 618 (42305774269), attempt 1, green, 1759 passed in 364.19 s, ui skipped |
+| N12: a closed spline smooth, the column given back | `4d41b25` | quick: 1909 passed in 680.57 s; full: 2363 passed in 739.05 s; screen: 1 failed, 597 passed, the ellipse test's one-pixel sampling, fixed in the next commit | 619 (42307701187), attempt 1, green, 1765 passed in 388.25 s, ui skipped |
+| N12 review: the seam's edge inputs, a saved layout, Qt's toggle | `839df25` | quick: 1926 passed in 694.84 s | 620 (42313000863), attempt 1, green, 1769 passed in 337.18 s, ui skipped |
+| N12: 162 views promoted | `b7fd7b8` | full: 2369 passed in 742.77 s; screen: 600 passed in 539.31 s | 621 (42322373603), attempt 1, green, 1769 passed in 223.1 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+
 ## Next step
 
-The next session takes the prompt at `docs/research/next-session-prompt.md`: F5, F6, N12 and on in file order. The open points are in `docs/progress/handoff.md`.
+The next session takes the prompt at `docs/research/next-session-prompt.md`: N13, N14, N15 and on in file order. The open points are in `docs/progress/handoff.md`.

@@ -674,3 +674,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-06 17:34 gate full: passed, 2354 passed in 740.05 s, 12.9 min (run 20261106-173426311925-6812)
 - 2026-11-06 17:34 pass F6: f990b18, e831d80, 333928f, 1683695; full 2354 passed in 740.05 s at 1683695; reviewer: FINDINGS, one round: 0 blocker, 3 majors (a refused commit under the prompt, the prompt's lifetime untested, Cancel untested), fixed in e831d80, each seen failing on a stub; notes in S51. 333928f, a dimension drawn at any zoom (S52), found reading step 12, goes to N12's round
 - 2026-11-06 17:34 start N12: started in session PL6
+- 2026-11-06 17:50 gate quick: passed, 1909 passed in 680.57 s, 11.5 min (run 20261106-175022320664-24392)
+- 2026-11-06 18:04 gate full: passed, 2363 passed in 739.05 s, 12.8 min (run 20261106-180404667571-26620)
+- 2026-11-06 18:14 gate screen: failed, 597 passed in 537.7 s, 1 failed, 597 passed in 537.70s (0:08:57), 9.5 min (run 20261106-181427487499-8260)
+- 2026-11-06 18:35 gate quick: passed, 1926 passed in 694.84 s, 11.8 min (run 20261106-183553009246-29312)
+- 2026-11-06 19:58 gate full: passed, 2369 passed in 742.77 s, 12.9 min (run 20261106-195819668599-36116)
+- 2026-11-06 20:07 gate screen: passed, 600 passed in 539.31 s, 9.5 min (run 20261106-200751300030-26132)
+- 2026-11-06 20:08 pass N12: 4d41b25, 839df25, b7fd7b8; full 2369 passed in 742.77 s at b7fd7b8; reviewer: FINDINGS, one round: 0 blocker, 4 majors (zero and NaN tangents reaching Load, a regression measured and fixed; the width lost over a saved layout; Qt's own toggle; a real separator drag), fixed in 839df25, each seen failing; a table dragged off the column answered in S54, measured; 333928f, S52, reviewed in the same round; notes in S54

@@ -1907,12 +1907,35 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Chunk 4 findings (b) and (c): the right column widening; the closed spline's sharp turn",
    "spec": "docs/specs/phase-2-chunk-6b.md#n12",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL6"
    ],
    "started": "2026-11-06",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "4d41b25",
+    "839df25",
+    "b7fd7b8"
+   ],
+   "gate": {
+    "tree": "731f231be43c747d78dea6d790076f51fe38ef50",
+    "full": {
+     "count": 2369,
+     "seconds": 742.77,
+     "head": "b7fd7b8",
+     "date": "2026-11-06T19:58:19"
+    },
+    "screen": {
+     "count": 600,
+     "seconds": 539.31,
+     "head": "b7fd7b8",
+     "date": "2026-11-06T20:07:51"
+    }
+   },
+   "reviewer": "FINDINGS, one round: 0 blocker, 4 majors (zero and NaN tangents reaching Load, a regression measured and fixed; the width lost over a saved layout; Qt's own toggle; a real separator drag), fixed in 839df25, each seen failing; a table dragged off the column answered in S54, measured; 333928f, S52, reviewed in the same round; notes in S54",
+   "explore": "handson --all then p2c6 and p2c6b whole by real input, the guard having stopped --all when the Claude window took the foreground; 162 views read at full size, 141 PASS, 21 DOUBT settled in S55, 0 FAIL; promoted in b7fd7b8",
+   "passed": "2026-11-06"
   },
   {
    "id": "N13",
