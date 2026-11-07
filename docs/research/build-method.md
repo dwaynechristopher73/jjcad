@@ -1,5 +1,7 @@
 # JJ CAD build method (decided 29 Oct 2026)
 
+The method is the repo's CLAUDE.md and the decisions file; this document is history (decision 219).
+
 Written by the CAD/CAM BUILD Project planner chat (the review chat, merged with the plan mediator by decision 110) from a research report of 29 Oct 2026 ("JJ CAD build method: removing waiting and rework while keeping quality"), checked against this repository and primary sources, and from Dwayne's decisions 105 to 111 of the same day. It is the spec for the build-method tooling (items B5 to B11 below) and the rule set the build sessions follow once that tooling exists. Section 2's decision texts are the ones recorded verbatim in `docs/status/phase-2-chunk-6-decisions.md`.
 
 **Bottom line.** Most of chunk 5's time went to late fix rounds and hand-offs, not to building. The method catches defects per item instead of per chunk (a fresh-context reviewer, the full local suite and a short explore pass on every item), turns every known slip into a hook or a script, checks reports and prompts by script, queues Dwayne's decisions instead of stopping on them, and runs a side stream in its own worktree once the gates exist. Quality stays first: a gate is never skipped to save time.
@@ -99,7 +101,7 @@ Written by the CAD/CAM BUILD Project planner chat (the review chat, merged with 
 
 - The per-prompt GO or HOLD by a mediator chat (decision 110): `lint_prompt.py` instead.
 - Manual sha, run and count checks by a chat: `verify_report.py` instead (the planner chat still reads the reports and judges their content).
-- One large explore pass per chunk: a short pass per UI item instead; the phase-close pass stays.
+- One large explore pass per chunk: a short pass per UI item instead; the phase-close pass stays. Superseded by decision 186 (a UI item writes its hands-on script steps and runs them by real input at its end; decision 219).
 - A build session stopping on a question it can queue: the decision queue instead (decision 101's stop list still stops it).
 
 ## 8. Amended 30 Oct 2026 (decisions 137 to 144)

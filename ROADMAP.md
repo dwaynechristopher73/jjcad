@@ -90,7 +90,7 @@ Added 2026-11-04 from the Phase 2 close-out plan (`docs/research/phase-2-closeou
 
 **Features**
 - E1. The command registry: every operation one typed, versioned command in `jjcad.api` with a params schema (JSON Schema's subset the registry's own validator checks: types, required, enums, ranges; no `jsonschema` package, decision 188), a permission class (E4) and the read-only, destructive and idempotent flags; buttons, menus, the marking menu, the S search and the command line call commands and nothing else; the registry exports as JSON. A named-engine slot (`register_engine`) for the solver first, the kinds of later phases after. The AutoConstrain seam (backlog row P39): a registered command that takes a proposed constraint set and applies it as one E3 transaction (one undo step), which the AI add-on after Phase 4 calls.
-- E2. Stable entity ids as handles: the sketch and element ids Phase 2 already keeps, held by one test per claim, handed out as a typed handle in the state dump and the API; a lookup that answers "exact" or "no longer exists" as an error object (the rest of SolidCraft B5's ladder waits for Phase 4's bodies).
+- E2. Stable entity ids as handles (with S49's fault: body ids renumbered at each regeneration, so a removed Box1 drops a selected `Body2` that lives on as `Body1`, are this item's to fix): the sketch and element ids Phase 2 already keeps, held by one test per claim, handed out as a typed handle in the state dump and the API; a lookup that answers "exact" or "no longer exists" as an error object (the rest of SolidCraft B5's ladder waits for Phase 4's bodies).
 - E3. Transactions: every mutating command runs as preview or commit; a transaction groups several commands as one undo step, all or nothing through a checkpoint (SolidCraft B1's batch rule; one AI message, one undo step); a structured JSON-lines transaction log with `history.list` and `history.diff` commands. Takes over chunk 6b item F3's rollback (decision 203).
 - E4. Permission classes read, edit, destructive, external and machine on every command; destructive and machine confirm in JJ CAD's own window; machine is refused on the headless and MCP paths, always.
 - E5. Headless parity: every command the window runs, the headless path runs with the same result, the 14 dialog commands and the 48 canvas-tool commands included.
@@ -206,6 +206,7 @@ Hands-on script steps: the card holder's pattern drafted, nested and written as 
 
 ### Phase 4: Solid modeling and timeline
 **Features**
+- The first chunk's geometry benchmark set (decision 229): Dwayne's four product families, NIST's public STEP test models made in commercial CAD, and hard cases (variable fillets, shells, tangent booleans, lofts and sweeps), run again at every phase that builds geometry (4, 7, 9, 10); a case where JJ CAD falls short of a world-class engine's published result becomes a backlog row worked until closed (own fixes from published methods first, then other open engines, a licensed engine only as Dwayne's stack decision); the research assistant's geometry-engine survey before this phase's planning
 - Extrude, revolve, sweep, loft, hole, cosmetic thread, rib
 - Fillet, chamfer, shell, draft, press-pull
 - Rectangular, circular, and path patterns; mirror
@@ -273,6 +274,9 @@ Hands-on script steps: the 20 mm cube exported as 3MF and sliced by the companio
 - Machine definitions (TOML or JSON: kinematics, travel, axes, arc support, feeds, dialect, per-machine tolerances) and post-plus-machine packages; starter posts GRBL, grblHAL, Ruida (the reverse-engineered format, meerk40t's MIT writer as the reference), HPGL, DMPL
 - Machine connect and streaming: the sender with resume from line, the G-code parser, level of detail for huge files; the 10 x 20 ft gantry's ganged auto-squared axes (grblHAL $8, $347 to $349)
 - A material library (the shop library pack's first rows)
+- Plasma cutting as a tool kind in the 2D Profile operation (decision 222, P50): kerf, pierce height and delay, lead-in and lead-out, the small-hole feed rule, torch on and off codes, inner cuts first, THC left to the controller; grblHAL and LinuxCNC QtPlasmaC posts; a plasma table joins the machine list; bevel plasma out of scope, as in Fusion
+- Laser raster engraving, a labelled non-Fusion addition with LightBurn as the leader (decision 223, P51): dither and grayscale modes, DPI, scan gap, overscan
+- DXF machine export: R2000 beside chunk 6's R2010 and R12, and a spline-to-arc option with a tolerance, a golden per version; Fusion's own DXF version checked first (decision 228, P55)
 
 **Tests**
 - Golden output per post on the card holder and the bracket; the preview's move list equal to the post's; a streamed file of a million moves without a stall (a timing test)
@@ -328,6 +332,7 @@ Phase 9 part 1 is the 2.5D CAM below, built after Phase 5.5 (decision 194); part
 - 2D: slot, trace, thread, bore, circular, 2D chamfer; 3D beyond parallel and waterline: scallop, pencil, steep and shallow, adaptive, horizontal; rest machining; feature recognition later
 - Tri-dexel stock simulation with holder, shank and fixture collision; mesh as CAM input
 - Posts: LinuxCNC, Mach4 (its G-code manual), Masso (docs.masso.com.au/supported-g-codes and cam-post-processors), Klipper; a deterministic G-code limit check against the machine definition; the shop library of materials, tools and machines
+- Part 1: Fusion's tool-library JSON as the shop library's import and export format, so vendors' libraries published for Fusion load as they are (decision 224, P52; or the Shop library pack); a Mach4 plasma post (decision 222)
 - OpenCAMLib as a dependency decision for Dwayne at this phase's planning: PyPI's newest wheel (2023.1.11) stops at CPython 3.11, so a source build for 3.12 or another 3D engine
 
 **Method:** start with 2.5D. No G-code is released unless the simulation and gouge check pass.
@@ -349,6 +354,7 @@ Hands-on script steps: written with the part's plan (decision 181).
 ### Phase 10: Surfaces and mesh
 **Features:** patch, loft, offset, trim, extend, and stitch surfaces; thicken; mesh remesh and reduce; mesh to solid for simple meshes.
 **Features (added 2026-11-04):** zebra, draft, curvature-map and continuity analyses; surface fillet; ruled, surface extrude, revolve and sweep, reverse normal, unstitch, untrim. No native subdivision surfaces: the Out-of-scope line on Fusion's Form workspace stands (a change there is Dwayne's).
+**Features (added 2026-11-06, decision 226):** FreeCAD .FCStd and Rhino .3dm import as backlog rows for this phase's planning (P53, P54), labelled non-Fusion. Parasolid, ACIS, JT and native CAD files are not planned: STEP and IGES only (decision 225).
 **Tests:** a surface checklist test over the 19 surface commands of the SolidCraft list, each built or on the Not Fusion list.
 **Pass criteria:** stitched closed surfaces become valid solids.
 Hands-on script steps: written with the phase's plan (decision 181).
@@ -398,7 +404,7 @@ Hands-on script steps: written with the phase's plan (decision 181).
 | Visual scripting | a node editor over jjcad.api, each node a registered command | Phase 9 part 1 (it leans on Phase 4) |
 | Simulation lite | linear static, modal and thermal through Gmsh and CalculiX in a worker | Phase 9 part 1 (it leans on Phase 5) |
 | KiCad bridge | Phase 12's electronics as a pack, the front door in 12c | Phase 6 |
-| Scan-to-part | adapters for PLY, OBJ, STL, 3MF and E57 with units and scale confidence; Open3D clean-up, Manifold repair, RANSAC primitive fitting; the measured error recorded in the manifest; the hide scan into the nesting container; Open3D and COLMAP as dependency decisions for Dwayne at the pack's planning | Phase 9 part 1 (it leans on Phase 5) |
+| Scan-to-part | adapters for PLY, OBJ, STL, 3MF and E57 with units and scale confidence; XYZ, PTS and ASC point lists with a units and axis-order prompt (decision 217 rule 2, P56); Open3D clean-up, Manifold repair, RANSAC primitive fitting; the measured error recorded in the manifest; the hide scan into the nesting container; Open3D and COLMAP as dependency decisions for Dwayne at the pack's planning | Phase 9 part 1 (it leans on Phase 5) |
 | Render | Blender Cycles in the background over the bridge; an in-app preview render as an option | Phase 12 |
 
 ---

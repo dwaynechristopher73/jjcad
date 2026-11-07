@@ -246,7 +246,7 @@ Build session PL6 (Opus 5.5), the sixth of chunk 6b, on `phase-2-chunk-6b` from 
 | N12: a closed spline smooth, the column given back | `4d41b25` | quick: 1909 passed in 680.57 s; full: 2363 passed in 739.05 s; screen: 1 failed, 597 passed, the ellipse test's one-pixel sampling, fixed in the next commit | 619 (42307701187), attempt 1, green, 1765 passed in 388.25 s, ui skipped |
 | N12 review: the seam's edge inputs, a saved layout, Qt's toggle | `839df25` | quick: 1926 passed in 694.84 s | 620 (42313000863), attempt 1, green, 1769 passed in 337.18 s, ui skipped |
 | N12: 162 views promoted | `b7fd7b8` | full: 2369 passed in 742.77 s; screen: 600 passed in 539.31 s | 621 (42322373603), attempt 1, green, 1769 passed in 223.1 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+| Hand-off | `b6d833c` | full on its tree (the report) | 622 (42324392133), attempt 1, green, 2351 passed (headless 1769 in 423.32 s, ui 582 in 1456.15 s), read by session PL7 with `python tools/run_count.py 42324392133` |
 
 ## Next step
 

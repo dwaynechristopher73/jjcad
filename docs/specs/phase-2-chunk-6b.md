@@ -118,6 +118,12 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 - Session: 3 (decision 199). Part: chunk 6b-1 (the plan's section 4.1).
 
+### M-F. A generated prompt needs no hand edit
+
+**ITEM M-F:** Decision 218: `tools/make_prompt.py` and `docs/prompt-template.md` take the standing-rules range from the decisions file's last number; carry the 30-second warning line (R1's idle-input check once M-H builds it); cap the open points at five lines after the items; add decision 182's merge block when the chunk's last item is todo; and take new decisions from a file the planner chat writes under `docs/research/`; `tools/lint_prompt.py` checks each. After M-F no generated prompt is edited by hand. Source: decision 218. Research first? no.
+
+- Session: PL7, first (decision 218). Part: chunk 6b-1 (the plan's section 4.1).
+
 ### N13. Chunk 4 finding (d): the nine cosmetics
 
 **ITEM N13:** Chunk 4 finding (d), the nine cosmetics: stacked badges under the rectangles' centre, the grid through a selected profile's fill, a dimension under the ViewCube after reopening, the see-through unsaved-changes prompt, value boxes over the preview, "Comme" and "Change Paran" cut at 1366 px, the strip's field shrinking, no caption backgrounds. Source: PHASE2-PLAN chunk 6b. Research first? no.
@@ -140,6 +146,8 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 **ITEM F7:** Decision 208: the status bar in plain words (invariant 4): no raw name such as `F:Box1:top` or `sketch:Sketch1 selected`, the S list's 2-Point Rectangle row with its whole shortcut, a file's "Saved ..." gone when a new document opens, Fusion's wording for a selection from Autodesk's words, else a Confirm row. Source: decision 208 (S39). Research first? yes: Autodesk's words for a selection, else a Confirm row.
 
+Note (the planner chat, checked on Autodesk's pages 2026-11-06; decision 218): Fusion shows a selection's readout at the canvas's lower right (the "default measure", API `GeneralPreferences.isDefaultMeasureShown`). Autodesk's Measure reference labels selections in its pictures as "<type> selected" ("edge selected", "sketch line selected") and names the types Sketch Point, Vertex, Sketch Line, Sketch Fit Point Spline, Edge, Sketch Arc, Sketch Profile, Face, Body, Component. The count wording is UNCONFIRMED: build "<n> <type> selected" with those names, plural above one, a mixed selection "<n> objects selected", as a Confirm row; never an internal name such as `F:Box1:top`.
+
 - Session: after N15 (decision 208). Part: chunk 6b-1 (the plan's section 4.1).
 
 ### F8. Enter with nothing picked ends Move/Copy
@@ -148,9 +156,27 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 - Session: after F7 (decision 208). Part: chunk 6b-1 (the plan's section 4.1).
 
+### F9. Create Sketch on an opened STEP model empties the view
+
+**ITEM F9:** Decision 217 rule 1, from S49: Create Sketch, or any step, on an opened STEP model empties the view (the imported body is gone until the file is opened again; the file is not touched). Fixed so the model stays and a sketch can be made on its plane or face, as Fusion makes a sketch on a face of an inserted body; root cause first, a real-input test seen failing. Source: decision 217 (S49). Research first? no.
+
+- Session: after F8 (decision 217). Part: chunk 6b-1 (the plan's section 4.1).
+
+### M-H. The idle-input check in place of the 30-second warning
+
+**ITEM M-H:** Decision 215: the 30-second warning becomes an idle-input check: a real-input run starts only after 5 minutes with no mouse or keyboard input, and `.gate/dwayne-here` pauses real input; the input guard's change reviewed before any real-input run (decision 138). Source: decision 215. Research first? no.
+
+- Session: before N16 (decision 215). Part: chunk 6b-1 (the plan's section 4.1).
+
+### M-G. Region goldens with state checks
+
+**ITEM M-G:** Decision 216: each hands-on step captures the region its words are about, located by the widget's geometry through UI Automation, the caret and clock-like parts masked, a few whole-window views per chunk kept as sentinels, a state-dump check (T1) beside every view; the session and the planner chat read FAIL and NEW-VIEW pictures at full size before a promote (decisions 47, 183 and 186 as amended); `tools/golden.py` keeps each replaced golden until the planner chat's check (decision 209), so no session copies them by hand again. Before N22. Source: decisions 209, 216. Research first? no.
+
+- Session: before N16, after M-H (decision 216). Part: chunk 6b-1 (the plan's section 4.1).
+
 ### N16. P1: Line's press-drag perpendicular arc
 
-**ITEM N16:** P1: Line's press-drag perpendicular arc (reference 5.1). Research first? no.
+**ITEM N16:** P1: Line's press-drag perpendicular arc (reference 5.1). Research first? no. Reworded by decision 210: Autodesk's help settles only the Line tool's press-drag from a chain's end, a tangent arc (SKT-CREATE-LINES: "click and drag to create an arc segment that is tangent to the previous line segment"). N16 builds, as a Confirm row (CN1), a press-drag that starts inside an existing line drawing a line perpendicular to it, and one that starts on an arc drawing a line tangent to it, each with a point-on-curve coincident at its start and a Perpendicular or Tangent constraint; no perpendicular arc.
 
 - Session: 4 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
 
@@ -162,7 +188,7 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 ### N18. P4: 2-Tangent Circle accepting arcs and circles
 
-**ITEM N18:** P4: 2-Tangent Circle accepting arcs and circles, kept as a Confirm row (5.3 UNCONFIRMED). Research first? no.
+**ITEM N18:** P4: 2-Tangent Circle accepting arcs and circles, kept as a Confirm row (5.3 UNCONFIRMED). Research first? no. Reworded by decision 211: Fusion's 2-Tangent and 3-Tangent Circle take lines only (SKT-CREATE-CIRCLES: "select 2 lines", "select 3 lines"; the API's `SketchCircles.addByTwoTangents` takes two SketchLine). Backlog P4 is dropped as not Fusion; N18 checks that JJ CAD's tangent circles refuse an arc or a circle with a plain message.
 
 - Session: 4 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
 
@@ -180,7 +206,7 @@ What this is: the SPEC of chunk 6b, the Phase 2 close (decision 199; the close-o
 
 ### N21. P22 and P30: the badges near what they tie
 
-**ITEM N21:** P22 and P30: a tangent circle's badges each near their own touch point; Mirror's Symmetry badges near the pairs they tie (decision 80). Research first? yes: Fusion's badge placement.
+**ITEM N21:** P22 and P30: a tangent circle's badges each near their own touch point; Mirror's Symmetry badges near the pairs they tie (decision 80). Research first? yes: Fusion's badge placement. Reworded by decision 212, a Confirm row (SKT-CREATE-MIRROR has no words on badges; the research note's reading of its picture): after a Mirror, each copy keeps a Symmetry badge beside its piece, and the mirror line's badges stay in a column on the line, inside its length, never past its ends or under the navigation bar.
 
 - Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
 
@@ -224,13 +250,13 @@ Decision 209: the changes that move every view go with this item, so the views m
 
 ### N28. P24: Extend that meets a collinear curve merges the two
 
-**ITEM N28:** P24: Extend that meets a collinear curve merges the two (the Fusion API's words). Research first? no (settled by the API reference).
+**ITEM N28:** P24: Extend that meets a collinear curve merges the two (the Fusion API's words). Research first? no (settled by the API reference). Added by the planner chat (2026-11-06): an arc extended until it closes becomes a circle (the API's `SketchCurve.extend`: "If an arc is extended so as to become a circle, the original arc is deleted and a new circle is returned").
 
 - Session: 6 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
 
 ### N29. P25: Offset of a convex corner between a spline and a neighbour
 
-**ITEM N29:** P25: Offset of a convex corner between a spline and a neighbour on the outside; built only if the research settles Fusion's corner rule, else it stays refused and moves to Phase 4. Research first? yes.
+**ITEM N29:** P25: Offset of a convex corner between a spline and a neighbour on the outside; built only if the research settles Fusion's corner rule, else it stays refused and moves to Phase 4. Research first? yes. Reworded by decision 213, a Confirm row (CN11; SKT-OFFSET is silent on corners; the API's wire-body `OffsetCornerTypes` names an Extended fill; `OffsetConstraintInput.isTopologyMatched` defaults to true): an outward offset round a convex corner next to a spline extends both offset curves until they meet at a sharp corner, the spline's offset along its end tangent; a plain refusal only when they cannot meet.
 
 - Session: 6 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
 

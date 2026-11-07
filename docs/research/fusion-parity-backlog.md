@@ -10,10 +10,10 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 
 | # | Fusion behaviour | Source | Status |
 |---|---|---|---|
-| P1 | Line: press-drag away from an existing edge draws a perpendicular arc (as well as the tangent arc) | §5.1, departure 17 | placed: chunk 6b |
+| P1 | Line: a press-drag that starts inside an existing line draws a line perpendicular to it, and one that starts on an arc draws a line tangent to it, each with a point-on-curve coincident at its start and a Perpendicular or Tangent constraint; no perpendicular arc. A Confirm row (CN1): Autodesk's help settles only the press-drag from a chain's end, a tangent arc (SKT-CREATE-LINES: "click and drag to create an arc segment that is tangent to the previous line segment") | §5.1, departure 17; decision 210 (2026-11-06, the research note `chunk-6b-fusion-notes.md` section 1) | placed: chunk 6b (N16, reworded by decision 210) |
 | P2 | Curvature (G2) spline to spline | §9.2, departure 19 | open to the Phase 2 close-out audit; 2026-11-04: placed: Phase 3 chunk 1 (decision 193) |
 | P3 | Curvature comb density and scale settings | §5.8, departure 29 | placed: chunk 6b |
-| P4 | 2-Tangent Circle accepting arcs and circles, not lines only | §5.3 (UNCONFIRMED), departure 13 | placed: chunk 6b |
+| P4 | 2-Tangent Circle accepting arcs and circles, not lines only | §5.3 (UNCONFIRMED), departure 13 | dropped: not Fusion (decision 211, 2026-11-06): Fusion's 2-Tangent and 3-Tangent Circle take lines only (SKT-CREATE-CIRCLES: "select 2 lines", "select 3 lines"; the API's `SketchCircles.addByTwoTangents` takes two SketchLine); N18 checks that JJ CAD's tangent circles refuse an arc or a circle with a plain message |
 | P5 | Midpoint snap and Midpoint constraint on arcs (lines only today) | §9.2, chunk 4 known issue | placed: chunk 6b |
 | P6 | Dimensioning an arc's sweep with the Sketch Dimension tool (only Center Point Arc's typed angle makes one today) | §10.1, chunk 4 known issue | open to the Phase 2 close-out audit (research done: §10.1 gives an arc its radius by D, no sweep); 2026-11-04: research (decision 192): stays open, the research assistant settles it from Autodesk's words (our reference's 10.1 is not Autodesk saying no) |
 | P7 | Control Point spline (degree 3 or 5, palette degree, Insert Control Point) | §5.8, plan 1.2 | open to the Phase 2 close-out audit; 2026-11-04: placed: Phase 3 chunk 1 (decision 193) |
@@ -55,6 +55,8 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 | P40 | Copy, cut and paste of sketch geometry (Fusion's Edit menu and Ctrl+C, Ctrl+X, Ctrl+V inside a sketch) | fusion-vs-solidcraft-gaps.md section 1 (the SolidCraft comparison); Autodesk's page to be cited by the research assistant | research, then placed: Phase 3 chunk 1 |
 | P41 | Insert Canvas: a photo placed in the sketch and calibrated to a known length, to trace a pattern | Autodesk help "Insert Canvas" (to be cited by the research assistant); gaps.md section 1 row "Insert Canvas (image) and calibrate" | placed: Phase 3 chunk 1 |
 | P44 | Sketch Chamfer: Equal Distance, Distance And Angle and Two Distance chamfers between sketch lines (Sketch > Modify > Chamfer) | Autodesk help "Add chamfers to sketch geometry" (help.autodesk.com/cloudhelp/ENU/Fusion-Sketch/files/SKT-ADD-CHAMFERS.htm) and "Sketch modification tools" (SKT-SKETCH-MODIFY-TOOLS.htm), read 2026-11-04 by session AP1 (ROADMAP's Not Fusion list, R19; fusion-vs-solidcraft-gaps.md line 46 had it as "not in Fusion") | open: found by R19's check; 2026-11-04: placed: Phase 3 chunk 1 with the other sketch rows of decision 193 (decision 200) |
+| P48 | Midpoint Line: Create > Midpoint Line, the midpoint clicked, then the length and angle | Autodesk help SKT-CREATE-MIDPOINT-LINES (found by the research notes, confirmed on Autodesk's pages 2026-11-06) | placed: Phase 3 chunk 1 with decision 193's sketch rows (decision 214) |
+| P49 | Offset's Match Topology option | Autodesk Learn, "How to modify sketch entities"; the API's `OffsetConstraintInput.isTopologyMatched`, default true (confirmed 2026-11-06) | placed: Phase 3 chunk 1 with decision 193's sketch rows (decision 214) |
 
 ## Phase 4: needs bodies or 3D (as planned)
 
@@ -85,3 +87,10 @@ Rows placed in later phases (2026-11-04, the close-out plan's K3):
 |---|---|---|---|
 | P42 | Insert McMaster-Carr part (a web catalogue inside Fusion) | gaps.md section 1 | open: with Phase 6's standard-parts library (ROADMAP Phase 6, R9); needs the vendor's web catalogue, so Dwayne decides then |
 | P43 | Decal: an image on a face | gaps.md section 1 | open: with the Render pack (after Phase 12, ROADMAP's Packs table as R18 applies); Phase 10's appearances otherwise |
+| P50 | Plasma cutting as a tool kind in the 2D Profile operation (MFG-2D-PROFILE-OVERVIEW: "The 2D Profile toolpath is for cutting sheets of material using a laser cutter, waterjet, or plasma cutter."): kerf, pierce height and delay, lead-in and lead-out, the small-hole feed rule, torch on and off codes, inner cuts first, THC left to the controller; grblHAL and LinuxCNC QtPlasmaC posts; bevel plasma out of scope, as in Fusion | decision 222 (FF-D1 of the Project doc `file-format-map.md`, 2026-11-06) | placed: Phase 5.5 (the Mach4 plasma post in Phase 9 part 1) |
+| P51 | Laser raster engraving: dither and grayscale modes, DPI, scan gap, overscan. A labelled non-Fusion addition, LightBurn the leader | decision 223 (FF-D2, 2026-11-06) | placed: Phase 5.5 |
+| P52 | Fusion's tool-library JSON as the Shop library's import and export format, so tool vendors' libraries published for Fusion load as they are | decision 224 (FF-D3, 2026-11-06) | placed: Phase 9 part 1 or the Shop library pack |
+| P53 | FreeCAD .FCStd import. Labelled non-Fusion | decision 226 (FF-D5, 2026-11-06) | placed: Phase 10's planning |
+| P54 | Rhino .3dm import. Labelled non-Fusion | decision 226 (FF-D5, 2026-11-06) | placed: Phase 10's planning |
+| P55 | DXF machine export adds R2000 and a spline-to-arc option with a tolerance, a golden per version (chunk 6's export already offers R2010 and R12 with splines as polylines, `dxf_export.py`); Fusion's own DXF version checked first (FF1) | decision 228 (FF-D7, narrowed, 2026-11-06) | placed: Phase 5.5 |
+| P56 | XYZ, PTS and ASC point lists imported, with a units and axis-order prompt | decision 217 rule 2 (2026-11-06) | placed: the Scan-to-part pack |

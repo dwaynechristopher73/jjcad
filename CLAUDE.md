@@ -56,7 +56,7 @@ A build session may not change these; only Dwayne changes them, by a numbered de
 8. **All commands are undoable** through the command pattern.
 9. **Units.** Lengths stored in millimetres; displayed in inches or millimetres per document setting.
 10. **Untrusted imports** (STEP, outside mesh files) are validated and healed in a subprocess.
-11. **Python on OCCT.** JJ CAD stays Python on OCCT; Rust only through PyO3 where the best library is Rust (nesting); SolidCraft and solidcore are design references, never dependencies; revisited only if Phase 4's oracle tests show OCCT failing where SolidCraft passes (Dwayne, 2026-10-23).
+11. **Python on OCCT.** JJ CAD stays Python on OCCT; Rust only through PyO3 where the best library is Rust (nesting); SolidCraft and solidcore are design references, never dependencies; revisited where Phase 4's benchmark set shows JJ CAD failing where a world-class engine's published result succeeds (decision 229).
 12. **Heavy work in workers.** Slicing, 3D CAM, stock simulation, nesting, scan reconstruction and large imports run in worker processes with progress and cancel on the Job class; the UI thread never runs heavy geometry (rule 10's subprocess is its first case). From Phase 2.5 item E11; binds once that item passes.
 
 ## Working rules

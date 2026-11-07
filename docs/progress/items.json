@@ -1938,6 +1938,13 @@
    "passed": "2026-11-06"
   },
   {
+   "id": "M-F",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A generated prompt needs no hand edit",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-f",
+   "status": "todo"
+  },
+  {
    "id": "N13",
    "chunk": "phase-2-chunk-6b",
    "title": "Chunk 4 finding (d): the nine cosmetics",
@@ -1970,6 +1977,27 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Enter with nothing picked ends Move/Copy",
    "spec": "docs/specs/phase-2-chunk-6b.md#f8",
+   "status": "todo"
+  },
+  {
+   "id": "F9",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Create Sketch on an opened STEP model empties the view",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f9",
+   "status": "todo"
+  },
+  {
+   "id": "M-H",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The idle-input check in place of the 30-second warning",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-h",
+   "status": "todo"
+  },
+  {
+   "id": "M-G",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Region goldens with state checks",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-g",
    "status": "todo"
   },
   {
