@@ -16,13 +16,26 @@ One row per check, PASS or FAIL, and exit 1 on any FAIL:
 - no "idle" session (the word never appears);
 - decisions 100 and 101 named in the STANDING RULES section;
 - no placeholder marker (``tools/verify_report.py``'s list);
-- under 1,200 words (chunk 6 item M-C: a prompt describes the outcome; the rules live in CLAUDE.md).
+- under 1,200 words (chunk 6 item M-C: a prompt describes the outcome; the rules live in CLAUDE.md);
+- the 30-second warning in the STANDING RULES (decision 218);
+- the OPEN POINTS at most five lines, after the BUILD ITEMS (decision 218);
+- a prompt ``tools/make_prompt.py`` wrote: its body matches the digest in its header, so a hand edit fails (decision
+  218: after M-F no generated prompt is edited by hand).
+
+With the repository (``lint(text, runner, repo)``, as ``main`` and ``tools/make_prompt.py`` call it) and a header that
+names its chunk (``Step: <chunk>, session``), three more against the records (decision 218):
+
+- the STANDING RULES reach the chunk's decisions file's last number;
+- the DECISIONS name the planner chat's file (``docs/research/planner-decisions.md``) and the number its new decisions
+  run on from;
+- decision 182's MERGE block exactly when the prompt holds every open item of the chunk (or is the close-out's).
 
 Standard library plus ``git`` and ``gh``; the command runner is injectable for the tests.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -36,7 +49,15 @@ END_LINE = "END OF PROMPT. If this line did not reach you, STOP."
 GUARD_COMMANDS = ("pwd", "platform.platform()", "git remote -v", "git worktree list", "tools/stream.py where")
 MAX_ITEMS = 5
 MAX_WORDS = 1200
+MAX_OPEN_POINTS = 5
+PLANNER_FILE = "docs/research/planner-decisions.md"
+WARNING = "30 seconds"
 _SECTION = re.compile(r"^(?!ITEM )([A-Z][A-Z0-9 -]{3,}?)(?:[.:(]|\s*$)")
+_DIGEST = re.compile(r"\bbody ([0-9a-f]{12})\b")
+_CHUNK = re.compile(r"\| Step: ([\w.-]+), session ")
+_LIST = re.compile(r"\bdecisions? (\d+(?: to \d+)?(?:(?:,| and|, and) \d+(?: to \d+)?)*)", re.IGNORECASE)
+_NUMBERED = re.compile(r"^(\d+)\. ")
+GENERATED = "[From: tools/make_prompt.py"
 
 
 def word_count(text: str) -> int:
@@ -58,16 +79,66 @@ def sections(text: str) -> dict[str, str]:
 
 
 def decisions_named(text: str) -> set[int]:
-    """Every decision number a text names: "decision 100", "decisions 99 to 101", "decisions 100 and 101"."""
-    named = {int(n) for n in re.findall(r"\bdecision (\d+)\b", text)}
-    for first, last in re.findall(r"\bdecisions (\d+) to (\d+)\b", text):
-        named.update(range(int(first), int(last) + 1))
-    for first, second in re.findall(r"\bdecisions (\d+) and (\d+)\b", text):
-        named.update((int(first), int(second)))
+    """Every decision number a text names: "decision 100", "decisions 99 to 101", "decisions 100 and 101", and a list
+    such as "decisions 99 to 101, 137 to 144, 155 and 179 to 229" (M-F)."""
+    named: set[int] = set()
+    for match in _LIST.finditer(text):
+        for part in re.split(r",\s*(?:and\s+)?|\s+and\s+", match.group(1)):
+            first, _, last = part.partition(" to ")
+            named.update(range(int(first), int(last or first) + 1))
     return named
 
 
-def lint(text: str, runner=run_command) -> list[Row]:
+def numbered(text: str) -> list[int]:
+    """The numbers of a file's numbered decisions (a line ``210. ...``)."""
+    return [int(m.group(1)) for m in map(_NUMBERED.match, text.splitlines()) if m]
+
+
+def body_digest(text: str) -> str:
+    """The digest of a prompt below its header line, its lines' trailing space and the file's newlines left out."""
+    body = "\n".join(line.rstrip() for line in text.splitlines()[1:]).strip()
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:12]
+
+
+def item_ids(text: str) -> list[str]:
+    return re.findall(r"^ITEM ([\w.-]+):", text, re.MULTILINE)
+
+
+def record_rows(text: str, parts: dict[str, str], repo: Path) -> list[Row]:
+    """Decision 218's checks against the repository's records, for a prompt whose header names its chunk."""
+    header = text.splitlines()[0] if text.strip() else ""
+    m = _CHUNK.search(header)
+    if not m:
+        return []
+    chunk = m.group(1)
+    rows: list[Row] = []
+    decisions_path = repo / "docs" / "status" / f"{chunk}-decisions.md"
+    numbers = numbered(decisions_path.read_text(encoding="utf-8")) if decisions_path.is_file() else []
+    last = max(numbers, default=0)
+    rules = decisions_named(parts.get("STANDING RULES", ""))
+    rows.append(
+        Row(
+            f"STANDING RULES reach decision {last}",
+            bool(numbers) and last in rules,
+            f"the decisions file's last is {last}" if numbers else f"no {decisions_path.name}",
+        )
+    )
+    decisions = parts.get("DECISIONS", "")
+    named = f"`{PLANNER_FILE}`" in decisions and f"above {last}" in decisions
+    rows.append(Row(f"DECISIONS name the planner chat's file above {last}", named, "named" if named else f"no `{PLANNER_FILE}` with 'above {last}'"))
+    items_path = repo / "docs" / "progress" / "items.json"
+    if items_path.is_file():
+        data = json.loads(items_path.read_text(encoding="utf-8"))
+        open_ids = {i["id"] for i in data.get("items", []) if i.get("chunk") == chunk and i.get("status") != "passed"}
+        ids = set(item_ids(parts.get("BUILD ITEMS", "")))
+        wanted = "CLOSE-OUT" in ids or bool(open_ids and open_ids <= ids)
+        has = "MERGE" in parts
+        detail = f"{'the chunk' if wanted else 'not the chunk'}'s last open items; block {'there' if has else 'absent'}"
+        rows.append(Row("MERGE block exactly with the chunk's last open items", wanted == has, detail))
+    return rows
+
+
+def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
     rows: list[Row] = []
 
     def ask(args: list[str]) -> str | None:
@@ -90,25 +161,68 @@ def lint(text: str, runner=run_command) -> list[Row]:
         raw = ask(["gh", "run", "view", run_id, "--json", "number,headSha"])
         info = json.loads(raw) if raw else {}
         good = str(info.get("number")) == number and (not sha or str(info.get("headSha", "")).startswith(sha))
-        rows.append(Row(f"run {number} ({run_id})" + (f" on {sha}" if sha else ""), good, f"gh: run {info.get('number', '?')} on {str(info.get('headSha', '?'))[:7]}"))
+        rows.append(
+            Row(f"run {number} ({run_id})" + (f" on {sha}" if sha else ""), good, f"gh: run {info.get('number', '?')} on {str(info.get('headSha', '?'))[:7]}")
+        )
     parts = sections(text)
     guard = parts.get("WHERE YOU RUN", "")
     missing = [c for c in GUARD_COMMANDS if c not in guard]
-    rows.append(Row("WHERE YOU RUN guard with its five commands", bool(guard) and not missing, "missing: " + ", ".join(missing) if guard and missing else ("no WHERE YOU RUN section" if not guard else "all five")))
+    rows.append(
+        Row(
+            "WHERE YOU RUN guard with its five commands",
+            bool(guard) and not missing,
+            "missing: " + ", ".join(missing) if guard and missing else ("no WHERE YOU RUN section" if not guard else "all five"),
+        )
+    )
     rows.append(Row("END line exact and last", bool(lines) and lines[-1].strip() == END_LINE, lines[-1][:80] if lines else "empty"))
     items = re.findall(r"^ITEM [\w.-]+:", parts.get("BUILD ITEMS", ""), re.MULTILINE)
     if not items:
         items = re.findall(r"^ITEM [\w.-]+:", text, re.MULTILINE) if "BUILD ITEMS" in parts else []
-    rows.append(Row(f"BUILD ITEMS with 1 to {MAX_ITEMS} ITEM lines", "BUILD ITEMS" in parts and 1 <= len(items) <= MAX_ITEMS, f"{len(items)} ITEM line(s)" if "BUILD ITEMS" in parts else "no BUILD ITEMS section"))
-    idle = re.findall(r"[^.\n]*\bidle\b[^.\n]*", text, re.IGNORECASE)
+    rows.append(
+        Row(
+            f"BUILD ITEMS with 1 to {MAX_ITEMS} ITEM lines",
+            "BUILD ITEMS" in parts and 1 <= len(items) <= MAX_ITEMS,
+            f"{len(items)} ITEM line(s)" if "BUILD ITEMS" in parts else "no BUILD ITEMS section",
+        )
+    )
+    # decision 215's idle-input check (the 30-second warning's successor) is not an idle session
+    idle = re.findall(r"[^.\n]*\bidle\b(?![- ]input)[^.\n]*", text, re.IGNORECASE)
     rows.append(Row("no idle session", not idle, idle[0].strip()[:80] if idle else "the word never appears"))
     rules = parts.get("STANDING RULES", "")
     named = sorted(decisions_named(rules) & {100, 101})
-    rows.append(Row("decisions 100 and 101 in the STANDING RULES", named == [100, 101], f"named: {', '.join(map(str, named)) or 'neither'}" if rules else "no STANDING RULES section"))
+    rows.append(
+        Row(
+            "decisions 100 and 101 in the STANDING RULES",
+            named == [100, 101],
+            f"named: {', '.join(map(str, named)) or 'neither'}" if rules else "no STANDING RULES section",
+        )
+    )
     found = placeholders_in(text)
     rows.append(Row("no placeholder", not found, ", ".join(found) or "none"))
     words = word_count(text)
     rows.append(Row(f"under {MAX_WORDS} words", words < MAX_WORDS, f"{words} words"))
+    rows.append(Row("the 30-second warning in the STANDING RULES", WARNING in rules, "there" if WARNING in rules else f"no '{WARNING}'"))
+    points = parts.get("OPEN POINTS")
+    if points is None:
+        rows.append(Row(f"OPEN POINTS: at most {MAX_OPEN_POINTS} lines, after BUILD ITEMS", True, "no OPEN POINTS section"))
+    else:
+        count = len([line for line in points.splitlines()[1:] if line.strip()])
+        after = "BUILD ITEMS" in parts and text.index(parts["BUILD ITEMS"]) < text.index(points)
+        rows.append(
+            Row(
+                f"OPEN POINTS: at most {MAX_OPEN_POINTS} lines, after BUILD ITEMS",
+                count <= MAX_OPEN_POINTS and after,
+                f"{count} line(s), {'after' if after else 'not after'} the items",
+            )
+        )
+    if header.startswith(GENERATED):
+        digest = _DIGEST.search(header)
+        same = bool(digest) and digest.group(1) == body_digest(text)
+        rows.append(
+            Row("no hand edit: the body matches the header's digest", same, f"header {digest.group(1) if digest else 'none'}, body {body_digest(text)}")
+        )
+    if repo is not None:
+        rows.extend(record_rows(text, parts, repo))
     return rows
 
 
@@ -117,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(argv) != 1:
         print(__doc__)
         return 2
-    rows = lint(Path(argv[0]).read_text(encoding="utf-8"))
+    rows = lint(Path(argv[0]).read_text(encoding="utf-8"), repo=Path(__file__).resolve().parents[1])
     print(table(rows))
     return 1 if any(not r.ok for r in rows) else 0
 

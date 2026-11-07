@@ -11,23 +11,34 @@ The template is ``docs/prompt-template.md``; its fields are filled from:
   commit, on a pushed HEAD whose run is green, and the next session's setup checks that HEAD's parent is the header's
   sha and reads the closing commit's own run;
 - ``{{DECISIONS}}``: the chunk's decisions file (``docs/status/<chunk>-decisions.md``): its last decision number, its
-  last S-entry and its last M-entry;
+  last S-entry and its last M-entry; then the planner chat's new decisions (decision 218): those its file
+  ``docs/research/planner-decisions.md`` numbers above that last number, named when the file holds them as the prompt
+  is made, and in every prompt the sentence that has the first docs commit record any it holds above that number, so
+  decisions the planner chat writes after the prompt is made need no edit of it (numbers that do not run on from the
+  last one are refused);
+- ``{{LAST_DECISION}}``: the standing rules' range ends at the last decision, the planner chat's new ones included
+  (decision 218);
 - ``{{ITEMS}}``: ``docs/progress/items.json``'s items of one chunk (the branch's own when it has items, else the first
   open item's), those a session left ``in-progress`` first (M4), then those with status ``todo``, each in file order
   (the SPEC's order), five at most and as many as keep the prompt under ``tools/lint_prompt.py``'s word limit, each with
   its SPEC section's text (the first paragraph under its heading in ``docs/specs/<chunk>.md``); with every item of the
   chunk passed and the branch not yet on ``main``, one ``ITEM CLOSE-OUT`` line: the close-out session's own prompt (N3);
 - ``{{MERGE}}``: decision 182's merge block in the close-out's prompt, the session that runs the checklist merging
-  (decisions 181, 182, 199); in any other prompt the line and the gap after it go (N3, S14);
+  (decisions 181, 182, 199), and, worded for the case, in a prompt that holds every open item of its chunk: the
+  close-out run there once they pass and the context leaves room (decision 218); in any other prompt the line and the
+  gap after it go (N3, S14);
 - ``{{OPEN_POINTS}}``: the "Open points for Dwayne" section of ``docs/progress/handoff.md``, the hand-off note a
   session writes with its five headings (State, Items left, Open points for Dwayne, Minors decided, Method changes;
-  a note missing one is refused);
+  a note missing one is refused), five lines at most: past five, the first four and a line saying how many more the
+  note holds, so the items keep their room (decision 218);
 - ``{{SESSION}}``, ``{{SESSION_LOWER}}``, ``{{BRANCH}}``, ``{{SPEC}}``: the next session's name (``--session``, else
   the letter after the last session in ``items.json``), the branch and the SPEC path.
 
-A hand-off note or a template holding a placeholder marker (``tools/verify_report.py``'s list) is refused. The
-generated prompt goes to ``docs/research/next-session-prompt.md`` and is linted by ``tools/lint_prompt.py`` with the
-same command runner; exit 1 on any FAIL. Standard library plus ``git`` and ``gh``; the runner is injectable.
+A hand-off note or a template holding a placeholder marker (``tools/verify_report.py``'s list) is refused. The header
+carries the digest of the body below it (``body <12 hex>``), so ``tools/lint_prompt.py`` fails a prompt edited by hand
+(decision 218). The generated prompt goes to ``docs/research/next-session-prompt.md`` and is linted by
+``tools/lint_prompt.py`` with the same command runner and the repository; exit 1 on any FAIL. Standard library plus
+``git`` and ``gh``; the runner is injectable.
 """
 
 from __future__ import annotations
@@ -41,7 +52,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lint_prompt import MAX_ITEMS, MAX_WORDS, lint, word_count  # noqa: E402
+from lint_prompt import MAX_ITEMS, MAX_OPEN_POINTS, MAX_WORDS, PLANNER_FILE, body_digest, lint, numbered, word_count  # noqa: E402
 from verify_report import Row, placeholders_in, run_command, table  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
@@ -51,7 +62,6 @@ HANDOFF = Path("docs") / "progress" / "handoff.md"
 OUT = Path("docs") / "research" / "next-session-prompt.md"
 OPEN_POINTS_HEADING = "Open points for Dwayne"
 _HEADING = re.compile(r"^(#+)\s*(.*)")
-_DECISION = re.compile(r"^(\d+)\. ")
 _S_ENTRY = re.compile(r"^- \*\*S(\d+)\b")
 _M_ENTRY = re.compile(r"^- \*\*M(\d+)\b")
 
@@ -69,6 +79,16 @@ MERGE_BLOCK = (
     "`git push origin <the closing commit's full sha>:refs/heads/main`, then `main`'s own run green, read with "
     "`python tools/run_count.py <its id>`, in your report; no merge commit, no rebase. Any FAIL: no merge, the defect becomes an item, "
     "and that hand-off makes the next prompt. Stop only after this."
+)
+# Decision 218: the prompt that holds a chunk's last open items carries the block too, worded for the case.
+MERGE_BLOCK_LAST = (
+    "MERGE (decision 182). This prompt holds every open item of {chunk}. Once each has passed and your context leaves room "
+    "(decision 155), run the close-out here: the chunk's whole hands-on script and `python tools/handson_check.py --all` by real input, "
+    "every view read (decision 181), then the hand-off above, which makes no prompt. With every step PASS and the closing commit's run green: "
+    "`git checkout main`, `git pull --ff-only`, `git merge --ff-only {branch}`, `git push origin <the closing commit's full sha>:refs/heads/main`, "
+    "then `main`'s own run green, read with `python tools/run_count.py <its id>`, in your report; no merge commit, no rebase. "
+    "Any FAIL: no merge, the defect becomes an item, and that hand-off makes the next prompt. No room: hand off as usual, and the "
+    "next prompt is the close-out's."
 )
 
 
@@ -123,8 +143,43 @@ def next_session(items: list[dict]) -> str:
     return f"{m.group(1)}{int(m.group(2)) + 1}" if m else f"{last.split('-')[0]}2"
 
 
-def decisions_line(text: str, path: str) -> str:
-    numbers = [int(m.group(1)) for m in map(_DECISION.match, text.splitlines()) if m]
+def capped(points: list[str]) -> list[str]:
+    """The open points, five lines at most: past five, the first four and a line saying how many more there are."""
+    if len(points) <= MAX_OPEN_POINTS:
+        return points
+    more = len(points) - (MAX_OPEN_POINTS - 1)
+    return points[: MAX_OPEN_POINTS - 1] + [f'- {more} more line(s) under "{OPEN_POINTS_HEADING}" in `{HANDOFF.as_posix()}`.']
+
+
+def planner_decisions(repo: Path, last: int) -> list[int]:
+    """The planner chat's new decisions: those its file numbers above the decisions file's last, running on from it."""
+    path = repo / PLANNER_FILE
+    if not path.is_file():
+        return []
+    new = sorted({n for n in numbered(path.read_text(encoding="utf-8")) if n > last})
+    if new and new != list(range(last + 1, new[-1] + 1)):
+        raise PromptError(
+            f"{PLANNER_FILE} numbers decisions {', '.join(map(str, new))} after {last}: they run on from {last + 1} with no gap, so the planner chat fixes the file first"
+        )
+    return new
+
+
+def planner_sentence(last: int, new: list[int], path: str) -> str:
+    """The DECISIONS line's second half: the planner chat's file read at setup, whatever it holds when the prompt is made."""
+    held = (
+        (f"decision {new[0]}" if len(new) == 1 else f"decisions {new[0]} to {new[-1]}") + " as this prompt is made, and any other it numbers"
+        if new
+        else "any decision it numbers"
+    )
+    stand = f"Decisions 1 to {new[-1]} stand." if new else "Decisions 1 to <the last> stand."
+    return (
+        f"New decisions: the planner chat's `{PLANNER_FILE}`, {held} above {last}. Your first docs commit records them verbatim in `{path}` "
+        f'("{stand}"), makes the edits the file lists and commits the file; after it take the items in `{ITEMS.as_posix()}`\'s order.'
+    )
+
+
+def decisions_line(text: str, path: str, new: list[int] | None = None) -> str:
+    numbers = numbered(text)
     s_entries = [int(m.group(1)) for m in map(_S_ENTRY.match, text.splitlines()) if m]
     m_entries = [int(m.group(1)) for m in map(_M_ENTRY.match, text.splitlines()) if m]
     if not numbers:
@@ -135,7 +190,11 @@ def decisions_line(text: str, path: str) -> str:
     if m_entries:
         parts.append(f"M1 to M{max(m_entries)}")
     return (
-        "DECISIONS. " + ", with the session-settled entries ".join(parts[:2]) + (f" and the method changes {parts[2]}" if len(parts) > 2 else "") + " in force."
+        "DECISIONS. "
+        + ", with the session-settled entries ".join(parts[:2])
+        + (f" and the method changes {parts[2]}" if len(parts) > 2 else "")
+        + " in force. "
+        + planner_sentence(max(numbers), new or [], path)
     )
 
 
@@ -185,7 +244,9 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         raise PromptError(
             f"{HANDOFF.as_posix()} lacks the section(s) {', '.join(missing)}: the note has five sections, one per heading, so the prompt carries the open points as written"
         )
-    open_points = section(handoff, OPEN_POINTS_HEADING) or ["- none"]
+    open_points = capped(section(handoff, OPEN_POINTS_HEADING) or ["- none"])
+    last = max(numbered(decisions), default=0)
+    new = planner_decisions(repo, last)
 
     session = session or next_session(data["items"])
     main_sha = ask(["git", "rev-parse", "origin/main"])[:7]
@@ -207,23 +268,34 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         "{{SESSION_LOWER}}": session.lower(),
         "{{BRANCH}}": branch,
         "{{SPEC}}": spec_path,
-        "{{DECISIONS}}": decisions_line(decisions, decisions_path),
+        "{{DECISIONS}}": decisions_line(decisions, decisions_path, new),
+        "{{LAST_DECISION}}": str(max([last, *new])),
         "{{OPEN_POINTS}}": "\n".join(open_points),
     }
 
+    open_ids = {i["id"] for i in mine if i.get("status") != "passed"}
+
     def filled_with(items: list[dict]) -> str:
         lines = [f"ITEM {i['id']}: {spec_text(spec_texts[specs[i['id']]], i['id'])}" for i in items] or [f"ITEM {CLOSE_OUT}: {CLOSE_OUT_TEXT}"]
+        if closing:
+            merge = MERGE_BLOCK.format(chunk=chunk, branch=branch) + "\n\n"
+        elif open_ids <= {i["id"] for i in items}:  # every open item of the chunk is here (decision 218)
+            merge = MERGE_BLOCK_LAST.format(chunk=chunk, branch=branch) + "\n\n"
+        else:
+            merge = ""
+        filled = template.replace(MERGE_LINE, merge)
+        for key, value in {**fields, "{{ITEMS}}": "\n".join(lines)}.items():
+            filled = filled.replace(key, value)
         # The prompt is a tracked file the closing commit carries, so the header describes the state the next session
         # sees: that commit on top of HEAD as it is now, with HEAD's run; the closing commit's own run is read at setup.
+        # The body's digest goes in it, so a hand edit fails the linter (decision 218).
         header = (
-            f"[From: tools/make_prompt.py, {date.today().isoformat()} | Step: {chunk}, session {session}: {', '.join(i['id'] for i in items) or CLOSE_OUT} | "
+            f"[From: tools/make_prompt.py, {date.today().isoformat()}, body {body_digest(filled)} | Step: {chunk}, session {session}: "
+            f"{', '.join(i['id'] for i in items) or CLOSE_OUT} | "
             f'main @ {main_sha}, {branch} @ {head[:7]} ("{subject}", run {run["number"]} ({run["databaseId"]}) on {head[:7]} green) '
             f"plus the closing commit on top of it, which carries this prompt and whose own run the setup reads]"
         )
-        filled = template.replace(MERGE_LINE, MERGE_BLOCK.format(chunk=chunk, branch=branch) + "\n\n" if closing else "")
-        for key, value in {**fields, "{{HEADER}}": header, "{{ITEMS}}": "\n".join(lines)}.items():
-            filled = filled.replace(key, value)
-        return filled
+        return filled.replace("{{HEADER}}", header)
 
     taken: list[dict] = []
     text = filled_with([]) if closing else ""
@@ -259,7 +331,7 @@ def main(argv: list[str] | None = None, repo: Path = REPO, runner=run_command) -
     out.write_text(text, encoding="utf-8", newline="\n")
     for note in notes:
         print(f"make_prompt: {note}")
-    rows: list[Row] = lint(text, runner)
+    rows: list[Row] = lint(text, runner, repo)
     print(table(rows))
     print(f"make_prompt: written to {out.as_posix()} ({word_count(text)} words)")
     return 1 if any(not r.ok for r in rows) else 0

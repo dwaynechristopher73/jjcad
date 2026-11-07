@@ -1,6 +1,7 @@
 """``tools/lint_prompt.py`` (chunk 6 items B6 and M-C), headless: a next-session prompt checked against recorded ``git``
 and ``gh`` outputs. A sound prompt passes; a stale main sha, a missing guard command, a lost END line, a sixth item,
-an idle session, a placeholder, standing rules without decision 101 and a prompt over 1,200 words each fail."""
+an idle session, a placeholder, standing rules without decision 101, a prompt over 1,200 words, standing rules without
+the 30-second warning and six open-point lines (M-F, decision 218) each fail."""
 
 from __future__ import annotations
 
@@ -27,9 +28,13 @@ ITEM B7: the reviewer subagent and the item routine.
 ITEM B8: the item list, the progress log, the decision queue and the SPEC.
 ITEM T1: the state dump.
 
+OPEN POINTS (from the last hand-off):
+- One point.
+
 STANDING RULES (CLAUDE.md applies in full)
 - Push every commit alone by sha (decision 100).
 - Open points: decision 101.
+- Before each real-input run or full gate, tell Dwayne 30 seconds ahead to leave the mouse and keyboard alone.
 
 END OF PROMPT. If this line did not reach you, STOP.
 """
@@ -64,10 +69,33 @@ def test_a_sound_prompt_passes_every_check():
         (PROMPT.replace("the state dump.", "the state dump, [MAIN_SHA]."), "placeholder"),
         (PROMPT.replace("- Open points: decision 101.\n", ""), "decisions 100 and 101"),
         (PROMPT.replace("ITEM T1: the state dump.", "ITEM T1: the state dump, " + "word " * 1250), "words"),
+        (PROMPT.replace("- Before each real-input run or full gate, tell Dwayne 30 seconds ahead to leave the mouse and keyboard alone.\n", ""), "30-second"),
+        (PROMPT.replace("- One point.\n", "".join(f"- Point {n}.\n" for n in range(6))), "OPEN POINTS"),
     ],
-    ids=["a stale main sha", "a missing guard command", "no stream check (B11)", "a line after END", "six items", "an idle session", "a placeholder", "no decision 101", "over 1,200 words"],
+    ids=[
+        "a stale main sha",
+        "a missing guard command",
+        "no stream check (B11)",
+        "a line after END",
+        "six items",
+        "an idle session",
+        "a placeholder",
+        "no decision 101",
+        "over 1,200 words",
+        "no 30-second warning (M-F)",
+        "six open-point lines (M-F)",
+    ],
 )
 def test_each_planted_fault_fails_its_check(prompt, check):
     rows = lint_prompt.lint(prompt, runner=recorded)
     bad = [r for r in rows if not r.ok]
     assert bad and any(check in r.claim for r in bad), lint_prompt.table(rows)
+
+
+def test_decision_215s_idle_input_check_is_not_an_idle_session():
+    """M-F: the 30-second warning's successor (decision 215, item M-H) is named in prompts; the word stays refused
+    anywhere else."""
+    named = PROMPT.replace("ITEM T1: the state dump.", "ITEM T1: the state dump, with R1's idle-input check and an idle input wait.")
+    assert all(r.ok for r in lint_prompt.lint(named, runner=recorded)), lint_prompt.table(lint_prompt.lint(named, runner=recorded))
+    session = named.replace("an idle input wait", "an idle session")
+    assert [r.ok for r in lint_prompt.lint(session, runner=recorded) if r.claim == "no idle session"] == [False]

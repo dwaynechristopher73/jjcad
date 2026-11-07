@@ -681,3 +681,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-06 19:58 gate full: passed, 2369 passed in 742.77 s, 12.9 min (run 20261106-195819668599-36116)
 - 2026-11-06 20:07 gate screen: passed, 600 passed in 539.31 s, 9.5 min (run 20261106-200751300030-26132)
 - 2026-11-06 20:08 pass N12: 4d41b25, 839df25, b7fd7b8; full 2369 passed in 742.77 s at b7fd7b8; reviewer: FINDINGS, one round: 0 blocker, 4 majors (zero and NaN tangents reaching Load, a regression measured and fixed; the width lost over a saved layout; Qt's own toggle; a real separator drag), fixed in 839df25, each seen failing; a table dragged off the column answered in S54, measured; 333928f, S52, reviewed in the same round; notes in S54
+- 2026-11-06 20:29 gate full: passed, 2369 passed in 746.42 s, 13.0 min (run 20261106-202921570269-33584)
+- 2026-11-07 04:03 gate quick: passed, 13 passed in 8.84 s, 0.3 min (run 20261107-040336199784-11624)
+- 2026-11-07 04:06 gate quick: passed, 13 passed in 8.94 s, 0.2 min (run 20261107-040648404119-30748)
+- 2026-11-07 04:07 start M-F: started in session PL7

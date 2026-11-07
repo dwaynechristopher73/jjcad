@@ -1942,7 +1942,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A generated prompt needs no hand edit",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-f",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL7"
+   ],
+   "started": "2026-11-07",
+   "blocked_by": null
   },
   {
    "id": "N13",

@@ -1,7 +1,10 @@
 """``tools/make_prompt.py`` (chunk 6 item M-C), headless: the next session's prompt built in a temporary repository from
 the template, ``items.json``, the SPEC, the decisions file and the hand-off note against recorded ``git`` and ``gh``
 output, and linted; five items at most with the rest named as left, fewer when the word limit would be passed; a
-hand-off note or template with a placeholder refused; ``tools/lint_prompt.py`` refusing a prompt over its word limit."""
+hand-off note or template with a placeholder refused; ``tools/lint_prompt.py`` refusing a prompt over its word limit.
+Item M-F (decision 218): the standing rules reach the decisions file's last number, the 30-second line, the open points
+capped at five lines after the items, the merge block with the chunk's last open items, new decisions from the planner
+chat's file, and a hand edit caught by the body's digest, each checked by the linter."""
 
 from __future__ import annotations
 
@@ -35,12 +38,14 @@ ROLE AND GOAL. You are JJ CAD build session {{SESSION}} on {{BRANCH}}; the repor
 BUILD ITEMS (SPEC `{{SPEC}}`)
 {{ITEMS}}
 
-OPEN POINTS from the last hand-off:
+OPEN POINTS (from the last hand-off):
 {{OPEN_POINTS}}
 
 STANDING RULES (CLAUDE.md applies in full)
+- CLAUDE.md as amended by decisions 99 to 101 and 179 to {{LAST_DECISION}}.
 - Push every commit alone by sha (decision 100).
 - Open points: decision 101.
+- Before each real-input run or full gate, tell Dwayne 30 seconds ahead to leave the mouse and keyboard alone.
 
 {{MERGE}}
 
@@ -97,7 +102,7 @@ def a_repo(tmp_path: Path, words_per_item: int = 20, todo=IDS) -> Path:
     )
     (tmp_path / "docs" / "specs" / "c6.md").write_text("# SPEC\n\n## 8. Items\n\n" + sections, encoding="utf-8")
     (tmp_path / "docs" / "status" / "c6-decisions.md").write_text(
-        "# decisions\n\n154. one.\n155. two.\n\n- **S102 (M-B):** a point.\n\n#### Method changes\n\n- **M1 (C5):** Before: a. After: b. Evidence: c. Risk: d. Commit `db73e28`.\n",
+        "# decisions\n\n208. one.\n209. two.\n\n- **S102 (M-B):** a point.\n\n#### Method changes\n\n- **M1 (C5):** Before: a. After: b. Evidence: c. Risk: d. Commit `db73e28`.\n",
         encoding="utf-8",
     )
     (tmp_path / "docs" / "progress" / "handoff.md").write_text(HANDOFF, encoding="utf-8")
@@ -137,7 +142,7 @@ def test_the_prompt_is_built_from_the_records_with_five_items_and_passes_the_lin
     assert [line.split(":")[0] for line in items] == ["ITEM M-C", "ITEM M-D", "ITEM M-E", "ITEM D1", "ITEM D2"]
     assert items[0].startswith("ITEM M-C: word0 word1") and items[0].endswith(" of M-C.") and "second paragraph" not in text
     assert (
-        "DECISIONS. Decisions 1 to 155 stand (`docs/status/c6-decisions.md`), with the session-settled entries S1 to S102 and the method changes M1 to M1 in force."
+        "DECISIONS. Decisions 1 to 209 stand (`docs/status/c6-decisions.md`), with the session-settled entries S1 to S102 and the method changes M1 to M1 in force."
         in text
     )
     assert (
@@ -147,7 +152,7 @@ def test_the_prompt_is_built_from_the_records_with_five_items_and_passes_the_lin
     assert "session M2 on phase-2-chunk-6; the report goes to .gate\\session-m2-report.md" in text and "SPEC `docs/specs/c6.md`" in text
     assert notes == ["items taken: M-C, M-D, M-E, D1, D2 (5 of 7 todo; 5 at most, under 1200 words)", "items left for a later prompt: D3, D4"]
     assert "MERGE" not in text and "{{" not in text and "\n\n\n" not in text  # items are left, so no merge block and no gap where it would stand
-    rows = lint_prompt.lint(text, recorded)
+    rows = lint_prompt.lint(text, recorded, repo)
     assert all(r.ok for r in rows), lint_prompt.table(rows)
     assert make_prompt.main(["--out", "out/prompt.md"], repo=repo, runner=recorded) == 0
     assert (repo / "out" / "prompt.md").read_text(encoding="utf-8") == text
@@ -229,7 +234,8 @@ def test_the_linter_refuses_a_prompt_over_its_word_limit():
     sound = (
         TEMPLATE.replace("{{HEADER}}", f"[From: planner | main @ {MAIN[:7]}]")
         .replace("{{ITEMS}}", "ITEM M-C: a short item.")
-        .replace("{{DECISIONS}}", "DECISIONS. Decisions 1 to 155 stand.")
+        .replace("{{DECISIONS}}", "DECISIONS. Decisions 1 to 209 stand.")
+        .replace("{{LAST_DECISION}}", "209")
         .replace("{{OPEN_POINTS}}", "- none")
     )
     for field in ("{{SESSION}}", "{{SESSION_LOWER}}", "{{BRANCH}}", "{{SPEC}}"):
@@ -281,20 +287,32 @@ def test_the_close_out_prompt_carries_decision_182s_merge_block(tmp_path):
     assert text.index("HAND-OFF.") < text.index("MERGE (decision 182)") < text.index("END OF PROMPT")
     assert "{{" not in text and "\n\n\n" not in text
     assert notes == ["no build item is left in c6: the close-out's prompt, with decision 182's merge block"]
-    rows = lint_prompt.lint(text, recorded)
+    rows = lint_prompt.lint(text, recorded, repo)
     assert all(r.ok for r in rows), lint_prompt.table(rows)
 
 
-def test_only_the_close_out_prompt_has_the_merge_block(tmp_path):
-    """Decision 199 gives the close-out a session of its own: the session of the chunk's last items builds them and hands
-    off, as every other does; neither an item left out nor a blocked one changes that."""
+def test_the_merge_block_goes_with_the_chunks_last_open_items(tmp_path):
+    """Decision 218 (M-F; S14 had the close-out's prompt alone carry it): a prompt that holds every open item of its chunk
+    carries decision 182's merge block, worded for the case: the close-out run here once the items pass and the context
+    leaves room, else the hand-off as usual. An item left out by the limit, or a blocked one, leaves the block out; the
+    linter checks both ways against items.json."""
     repo = a_repo(tmp_path, todo=IDS[-2:])
     text, notes = make_prompt.build(repo, recorded)
     assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM D3", "ITEM D4"]
-    assert not merge_section(text) and not [n for n in notes if "merge" in n]
-    assert not merge_section(make_prompt.build(repo, recorded, max_items=1)[0])
+    block = merge_section(text)
+    assert block.startswith("MERGE (decision 182). This prompt holds every open item of c6.")
+    for words in ("context leaves room", "`git merge --ff-only phase-2-chunk-6`", ":refs/heads/main`", "Any FAIL: no merge", "hand off as usual"):
+        assert words in block, words
+    assert text.index("STANDING RULES") < text.index("MERGE (decision 182)") < text.index("END OF PROMPT") and "\n\n\n" not in text
+    assert all(r.ok for r in lint_prompt.lint(text, recorded, repo)), lint_prompt.table(lint_prompt.lint(text, recorded, repo))
+    one = make_prompt.build(repo, recorded, max_items=1)[0]
+    assert not merge_section(one) and all(r.ok for r in lint_prompt.lint(one, recorded, repo))
+    without = text[: text.index("MERGE (decision 182)")] + "END OF PROMPT. If this line did not reach you, STOP.\n"
+    assert [r.ok for r in lint_prompt.lint(without, recorded, repo) if r.claim.startswith("MERGE block")] == [False]
     set_status(repo, "D1", "blocked")
-    assert not merge_section(make_prompt.build(repo, recorded)[0])
+    blocked = make_prompt.build(repo, recorded)[0]
+    assert not merge_section(blocked) and all(r.ok for r in lint_prompt.lint(blocked, recorded, repo))
+    assert [r.ok for r in lint_prompt.lint(text, recorded, repo) if r.claim.startswith("MERGE block")] == [False]
 
 
 def test_every_item_passed_gives_the_close_out_prompt_until_the_branch_is_merged(tmp_path):
@@ -325,7 +343,8 @@ def test_the_branchs_own_chunk_goes_first_so_a_chunk_closes_before_the_next_one_
     data["items"][-1]["chunk"] = "c7"
     path.write_text(json.dumps(data), encoding="utf-8")
     text, _notes = make_prompt.build(open_item, recorded, branch="c6")
-    assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM D3"] and not merge_section(text)
+    # D3 is c6's last open item, so its prompt carries the merge block (decision 218)
+    assert [line.split(":")[0] for line in text.splitlines() if line.startswith("ITEM ")] == ["ITEM D3"] and merge_section(text)
     assert [line.split(":")[0] for line in make_prompt.build(open_item, recorded, branch="main")[0].splitlines() if line.startswith("ITEM ")] == ["ITEM D3"]
 
 
@@ -335,3 +354,82 @@ def test_a_template_without_the_merge_line_is_refused(tmp_path):
         (repo / "docs" / "prompt-template.md").write_text(template, encoding="utf-8")
         with pytest.raises(make_prompt.PromptError, match="prompt-template.md has no \\{\\{MERGE\\}\\} line"):
             make_prompt.build(repo, recorded)
+
+
+def rules(text: str) -> str:
+    return lint_prompt.sections(text)["STANDING RULES"]
+
+
+def failed(text: str, repo: Path) -> list[str]:
+    return [r.claim for r in lint_prompt.lint(text, recorded, repo) if not r.ok]
+
+
+def test_the_standing_rules_reach_the_decisions_files_last_number_and_carry_the_30_second_line(tmp_path):
+    """M-F: the range is read from the decisions file, never typed; the linter fails a range short of it and a prompt
+    without the 30-second warning; the real template holds both."""
+    repo = a_repo(tmp_path)
+    text, _notes = make_prompt.build(repo, recorded)
+    assert "decisions 99 to 101 and 179 to 209." in rules(text) and "30 seconds ahead" in rules(text)
+    assert not failed(text, repo)
+    with (repo / "docs" / "status" / "c6-decisions.md").open("a", encoding="utf-8") as f:
+        f.write("\n210. three.\n")
+    assert [c for c in failed(text, repo) if c.startswith("STANDING RULES")] == ["STANDING RULES reach decision 210"]
+    assert "179 to 210." in rules(make_prompt.build(repo, recorded)[0])
+    quiet = text.replace("- Before each real-input run or full gate, tell Dwayne 30 seconds ahead to leave the mouse and keyboard alone.\n", "")
+    assert "the 30-second warning in the STANDING RULES" in failed(quiet, repo)
+    real = (REPO / "docs" / "prompt-template.md").read_text(encoding="utf-8")
+    assert "{{LAST_DECISION}}" in real and "30 seconds ahead" in real
+
+
+def test_the_open_points_are_capped_at_five_lines_after_the_items(tmp_path):
+    """M-F: a hand-off with more open points gives four and a line naming where the rest are, so the items keep their
+    room; the linter fails six lines, and open points above the items."""
+    repo = a_repo(tmp_path)
+    many = "".join(f"- Point {n}.\n" for n in range(1, 9))
+    (repo / "docs" / "progress" / "handoff.md").write_text(HANDOFF.replace("- Run 447's ui job ran on a body word.\n", many), encoding="utf-8")
+    text, _notes = make_prompt.build(repo, recorded)
+    points = lint_prompt.sections(text)["OPEN POINTS"].splitlines()[1:]
+    points = [p for p in points if p.strip()]
+    assert points[:4] == ["- Invariant 6's wording awaits a numbered decision.", "- Point 1.", "- Point 2.", "- Point 3."]
+    assert len(points) == 5 and points[4] == '- 5 more line(s) under "Open points for Dwayne" in `docs/progress/handoff.md`.'
+    assert not failed(text, repo)
+    six = text.replace(points[4], "- Point 4.\n- Point 5.")
+    assert "OPEN POINTS: at most 5 lines, after BUILD ITEMS" in failed(six, repo)
+    block = "OPEN POINTS (from the last hand-off):\n" + "\n".join(points) + "\n\n"
+    above = text.replace(block, "").replace("BUILD ITEMS", block + "BUILD ITEMS", 1)
+    assert "OPEN POINTS: at most 5 lines, after BUILD ITEMS" in failed(above, repo)
+
+
+def test_new_decisions_come_from_the_planner_chats_file(tmp_path):
+    """M-F: the planner chat writes its decisions to docs/research/planner-decisions.md; the prompt names those above the
+    decisions file's last number and tells the first docs commit to record them, and says so for any added after the
+    prompt is made; the standing rules reach the last; a gap in the numbering is refused."""
+    repo = a_repo(tmp_path)
+    plain, _notes = make_prompt.build(repo, recorded)
+    decisions = lint_prompt.sections(plain)["DECISIONS"]
+    assert "`docs/research/planner-decisions.md`" in decisions and "above 209" in decisions and "210" not in decisions
+    planner = repo / "docs" / "research" / "planner-decisions.md"
+    planner.parent.mkdir(parents=True, exist_ok=True)
+    planner.write_text("# Planner\n\n## A. Decisions\n\n209. old.\n210. a.\n211. b.\n\n## B. Edits\n\n1. The SPEC.\n", encoding="utf-8")
+    text, _notes = make_prompt.build(repo, recorded)
+    decisions = lint_prompt.sections(text)["DECISIONS"]
+    assert "decisions 210 to 211" in decisions and "above 209" in decisions and '("Decisions 1 to 211 stand.")' in decisions
+    assert "179 to 211." in rules(text) and not failed(text, repo)
+    dropped = text.replace(decisions, decisions.split(" New decisions")[0])
+    assert "DECISIONS name the planner chat's file above 209" in failed(dropped, repo)
+    planner.write_text("210. a.\n212. c.\n", encoding="utf-8")
+    with pytest.raises(make_prompt.PromptError, match="planner-decisions.md numbers decisions 210, 212 after 209"):
+        make_prompt.build(repo, recorded)
+
+
+def test_a_hand_edit_of_a_generated_prompt_fails_the_linter(tmp_path):
+    """Decision 218: after M-F no generated prompt is edited by hand. The header carries the body's digest; any edit
+    below it fails the linter, while a prompt the planner chat writes itself has no digest to check."""
+    repo = a_repo(tmp_path)
+    text, _notes = make_prompt.build(repo, recorded)
+    assert lint_prompt.body_digest(text) in text.splitlines()[0]
+    edited = text.replace("ITEM M-D: word0", "ITEM M-D: word0 edited")
+    assert failed(edited, repo) == ["no hand edit: the body matches the header's digest"]
+    header_only = text.replace("[From: tools/make_prompt.py, ", "[From: tools/make_prompt.py, edited by hand, ")
+    assert not failed(header_only, repo)
+    assert not [r for r in lint_prompt.lint(TEMPLATE.replace("{{HEADER}}", "[From: planner]"), recorded) if "digest" in r.claim]
