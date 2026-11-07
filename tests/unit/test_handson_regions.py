@@ -38,15 +38,22 @@ def _state(x: float = 10.0, path: str = r"C:\Temp\jjcad_handson_ab12\p2c5.jjcad"
     }  # fmt: skip
 
 
-def test_a_view_takes_the_regions_its_words_name_with_the_canvas_and_the_status_bar():
-    assert regions.regions_for("Ctrl+Z: the two mirrored circles and their badges gone.") == ("canvas", "status")
-    assert regions.regions_for("Ctrl+Z: Sketch1 gone from the Browser, Sketches (0), the status bar's label empty.") == ("browser", "canvas", "status")
-    assert regions.regions_for("Enter: refused: the dialog's message line reads 'Pick the mirror line: a straight line'; a line drawn") == (
-        "canvas", "command", "status",
-    )  # fmt: skip
-    assert regions.regions_for("2 * 3 typed in w's Expression: Value 15.24 cm in the table") == ("parameters", "status")
+ALWAYS = ("canvas", "command", "parameters", "command_line", "status")
+
+
+def test_a_view_takes_the_parts_a_step_works_in_always_and_the_others_its_words_name():
+    """M-G's conversion run: 40-odd views named a dialog's row ("Objects '1 selected'"), the strip's field or the canvas
+    in words no list foresaw, so the canvas, the Command panel, the table, the strip and the status bar are always in
+    (each when on the screen); the words add the app bar, the toolbar row, the Browser, the palette and the timeline."""
+    assert regions.regions_for("B clicked: Objects '1 selected', B in the selection colour.") == ALWAYS
+    assert regions.regions_for("Esc: only K left; nothing patterned.") == ALWAYS
+    assert regions.regions_for("Ctrl+Z: Sketch1 gone from the Browser, Sketches (0), the status bar's label empty.") == ("browser", *ALWAYS)
+    assert regions.regions_for("T: Trim's button lit in the Sketch row.") == ("toolbar", *ALWAYS)
+    assert regions.regions_for("A row clicked, then L: Line starts and no cell editor opens.") == ("toolbar", *ALWAYS)
+    assert regions.regions_for("Ctrl+Z again: the row reads 'Units: mm' again.") == ("browser", *ALWAYS)
+    assert regions.regions_for("Show Profile unticked in the palette; the timeline's marker") == ("canvas", "palette", *ALWAYS[1:4], "timeline", "status")
     assert regions.regions_for("Change Parameters open: the right column wider, the canvas narrower.") == ("window",)
-    assert regions.regions_for("") == ("canvas", "status")
+    assert regions.regions_for("") == ALWAYS
 
 
 def test_each_chunk_keeps_a_few_whole_window_sentinels_that_are_real_views():

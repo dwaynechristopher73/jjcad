@@ -5,9 +5,12 @@ moved every golden of every chunk. Since M-G a view is the region its words are 
 name (the status bar, the Browser, the Command panel, the Change Parameters table, the toolbar row, ...), located by
 their geometry through UI Automation (``uia.py``, read only) at the moment of the shot, each cropped out of the window
 shot and stacked one under another in the window's own order (``compose``), so a widget that only moved still matches.
-The canvas and the status bar are in every region view (whole-window views held them, so nothing they compared is
-lost); a view whose words are about a dialog or the table alone drops the canvas. A few whole-window views per chunk
-stay as sentinels (``SENTINELS``), so a change between the regions is still seen. The edit fields stay masked (a caret
+The canvas, the Command panel, the Change Parameters table, the command line strip and the status bar are in every
+region view whenever they are on the screen (``ALWAYS``): M-G's conversion run found 40-odd views whose words name a
+dialog's row ("Objects '1 selected'"), the strip's field or the canvas in words no list foresaw, so these parts are
+never left to the words; the words add the parts a step rarely touches (the app bar, the toolbar row, the Browser, the
+palette, the timeline), the ones a toolbar or layout change moves. A few whole-window views per chunk stay as sentinels
+(``SENTINELS``), so a change between the regions is still seen. The edit fields stay masked (a caret
 blinks) and so does the taskbar's clock in a whole-screen shot (``driver.Run.shot_region``).
 
 Beside every view, the state dump (T1, ``jjcad/core/state.py``) is reduced to what the run itself fixes (``digest``:
@@ -42,7 +45,7 @@ REGIONS = {
     "timeline": "dock:timeline",
     "status": "StatusBar",
 }
-ALWAYS = ("canvas", "status")
+ALWAYS = ("canvas", "command", "parameters", "command_line", "status")  # each when it is on the screen
 
 # A few whole-window views per chunk (decision 216): the first, one from the middle and the last of each script.
 SENTINELS = {
@@ -55,51 +58,27 @@ SENTINELS = {
     "p2c6b": ("step_01_new_row_inch", "step_08_box_8_s", "step_13_table_open"),
 }
 
-# What words name each region (case is ignored). A view's words are its own expected text (p2c5 on) or its step's.
+# What words add a part a step rarely touches (case is ignored). A view's words are its own expected text (p2c5 on) or
+# its step's.
 WORDS = {
     "app_bar": (r"\bapp bar\b", r"\btitle\b", r"\bdocument name\b", r"\bunsaved\b", r"\bsave button\b"),
-    "toolbar": (r"\btoolbar\b", r"\btabs?\b", r"\bbuttons?\b", r"\bsketch row\b", r"\bpanels?\b", r"\bfinish sketch\b"),
-    "browser": (r"\bbrowser\b", r"\bsketches \(", r"\bunits row\b"),
+    "toolbar": (
+        r"\btoolbar\b",
+        r"\btabs?\b",
+        r"\bbuttons?\b",
+        r"\bsketch row\b",
+        r"\bpanels?\b",
+        r"\bfinish sketch\b",
+        r"\blit\b",
+        r"\bhighlighted\b",
+        r"\bthe tool\b",
+        r"\b\w+ starts\b",
+    ),
+    "browser": (r"\bbrowser\b", r"\bsketches \(", r"\bunits row\b", r"\bunits: "),
     "palette": (r"\bpalette\b", r"\bshow profile\b", r"\blook at\b", r"\bslice\b"),
-    "command": (r"\bdialog\b", r"\bfields?\b", r"\bcommand panel\b", r"\bmessage line\b", r"\bok\b", r"\bcancel\b", r"\bselectors?\b"),
-    "parameters": (r"\bchange parameters\b", r"\btable\b", r"\bexpression\b", r"\bunit (list|column)\b", r"\bcomments?\b", r"\bparameters?\b"),
-    "command_line": (r"\bcommand line\b",),
     "timeline": (r"\btimeline\b", r"\bmarkers?\b"),
 }
 WHOLE = (r"\bwhole window\b", r"\bright column\b", r"\blayout\b", r"\bcanvas (narrower|wider|taller|shorter)\b", r"\bproportions\b")
-# Words that put the canvas in a view whose words otherwise name a dialog or the table alone.
-CANVAS_WORDS = (
-    r"\bcanvas\b",
-    r"\blines?\b",
-    r"\bcircles?\b",
-    r"\barcs?\b",
-    r"\brectangles?\b",
-    r"\bpoints?\b",
-    r"\bdimensions?\b",
-    r"\bbadges?\b",
-    r"\bpreview\b",
-    r"\bprofiles?\b",
-    r"\bsplines?\b",
-    r"\bpart\b",
-    r"\bbody\b",
-    r"\bface\b",
-    r"\bplanes?\b",
-    r"\bgrid\b",
-    r"\bcursor\b",
-    r"\bvalue box",
-    r"\bcopy\b",
-    r"\bcopies\b",
-    r"\bdrawn\b",
-    r"\bdragged\b",
-    r"\bsketch\b",
-    r"\bellipse",
-    r"\bslot",
-    r"\bpolygon",
-    r"\btext\b",
-    r"\bmanipulator\b",
-    r"\barrows?\b",
-    r"\bselection colour\b",
-)
 
 
 def is_sentinel(chunk: str, view: str) -> bool:
@@ -107,15 +86,12 @@ def is_sentinel(chunk: str, view: str) -> bool:
 
 
 def regions_for(words: str) -> tuple[str, ...]:
-    """The regions a view's ``words`` are about, in the window's order; ("window",) for words about the layout."""
+    """The regions a view's ``words`` are about, in the window's order: ``ALWAYS`` and the parts the words name;
+    ("window",) for words about the layout."""
     text = words or ""
     if any(re.search(p, text, re.IGNORECASE) for p in WHOLE):
         return ("window",)
-    named = {r for r, patterns in WORDS.items() if any(re.search(p, text, re.IGNORECASE) for p in patterns)}
-    chosen = set(ALWAYS) | named
-    panels = named & {"command", "parameters"}
-    if panels and not any(re.search(p, text, re.IGNORECASE) for p in CANVAS_WORDS):
-        chosen.discard("canvas")
+    chosen = set(ALWAYS) | {r for r, patterns in WORDS.items() if any(re.search(p, text, re.IGNORECASE) for p in patterns)}
     return tuple(r for r in REGIONS if r in chosen)
 
 
