@@ -155,12 +155,13 @@ def compose(image: Image.Image, origin, rects, masks=()):
 
 def digest(state: dict | None) -> dict | None:
     """What of a state dump a hands-on run fixes: the document's path as its file name (each run's folder is new), the
-    app's version left out (a golden outlives a release), and an incomplete probe's per-entity ``constrained`` left out
-    (the probe stops on a time budget, KB A4)."""
+    app's version and the dump's and the file's schema numbers left out (a golden outlives a release and a format bump),
+    and an incomplete probe's per-entity ``constrained`` left out (the probe stops on a time budget, KB A4), which
+    ``differences`` then takes as no difference (``OPTIONAL``)."""
     if not state:
         return None
-    out = {k: v for k, v in state.items() if k not in ("app",)}
-    document = dict(out.get("document") or {})
+    out = {k: v for k, v in state.items() if k not in ("app", "schema")}
+    document = {k: v for k, v in (out.get("document") or {}).items() if k != "file_schema"}
     if document.get("path"):
         document["path"] = PurePath(str(document["path"]).replace("\\", "/")).name
     out["document"] = document
@@ -174,9 +175,27 @@ def digest(state: dict | None) -> dict | None:
     return out
 
 
+OPTIONAL = ("sketch.solve.constrained",)  # a key one side may lack with no difference: an unfinished probe's (``digest``)
+
+
+def _number(value):
+    """A float from a number or a number written as text (a dimension with no expression dumps its value's ``repr``)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return None
+    return None
+
+
 def differences(approved, here, tolerance: float = TOLERANCE, path: str = "", limit: int = 5) -> list[str]:
     """Where ``here`` differs from ``approved`` (two digests), as "key: approved -> here" lines, at most ``limit``;
-    floats within ``tolerance`` of each other are the same."""
+    numbers (or numbers written as text) within ``tolerance`` of each other are the same, and a key in ``OPTIONAL``
+    missing on one side is no difference."""
     found: list[str] = []
 
     def walk(a, b, at):
@@ -186,12 +205,16 @@ def differences(approved, here, tolerance: float = TOLERANCE, path: str = "", li
             if a is not b:
                 found.append(f"{at or 'the state'}: {a!r} -> {b!r}")
             return
-        if isinstance(a, (int, float)) and isinstance(b, (int, float)):
-            if abs(float(a) - float(b)) > tolerance:
+        x, y = _number(a), _number(b)
+        if x is not None and y is not None:
+            if abs(x - y) > tolerance:
                 found.append(f"{at}: {a!r} -> {b!r}")
             return
         if isinstance(a, dict) and isinstance(b, dict):
             for k in sorted(set(a) | set(b)):
+                key = f"{at}.{k}" if at else str(k)
+                if (k not in a or k not in b) and key in OPTIONAL:
+                    continue
                 if k not in a:
                     found.append(f"{at}.{k}: (none) -> {_short(b[k])}".lstrip("."))
                 elif k not in b:

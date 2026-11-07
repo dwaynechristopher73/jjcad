@@ -198,7 +198,7 @@ def check_view(
         why_new = "no approved golden"
     elif entry.get("capture", "window") != capture:
         why_new = (
-            f"its golden was captured as a {entry.get('capture', 'whole window')} view, this run as a {capture} view (decision 216): approve it from this run"
+            f"its golden was approved before this capture ({entry.get('capture', 'a whole window, before M-G')}; now {capture}, decision 216): approve it from this run"
         )
     elif not approved.is_file():
         why_new = f"the approved golden is missing from {store.name} (the manifest lists it): re-approve it from this run"
@@ -216,6 +216,8 @@ def check_view(
     if state is not None:
         _write_json(folder / "state.json", state)
     if why_new:
+        if state is None:
+            why_new += "; no state dump was read with it, so its golden would carry no state check"
         image.save(folder / "after.png")
         _write_json(folder / "info.json", dict(base, state="NEW-VIEW", why=why_new))
         return ViewResult(name, "NEW-VIEW", {}, why_new)
@@ -260,7 +262,7 @@ def record_readings(verdicts: dict, pending: Path = PENDING, today: str = "") ->
     missing = [n for n in verdicts if not (pending / n / "after.png").is_file()]
     if missing:
         raise SystemExit(f"no hands-on candidate for: {', '.join(sorted(missing))}; no reading was recorded")
-    bad = [n for n, v in verdicts.items() if str(v.get("verdict", "")).upper() not in ("PASS", "FAIL", "DOUBT") or not str(v.get("words", "")).strip()]
+    bad = [n for n, v in verdicts.items() if not isinstance(v, dict) or str(v.get("verdict", "")).upper() not in ("PASS", "FAIL", "DOUBT") or not str(v.get("words", "")).strip()]
     if bad:
         raise SystemExit(f"each reading needs a verdict (PASS, FAIL or DOUBT) and its words; not so for: {', '.join(sorted(bad))}; no reading was recorded")
     for name, verdict in sorted(verdicts.items()):
@@ -327,7 +329,7 @@ def promote(
     picture ``review`` recorded (``reviewed``) and the session read at full size with a PASS (``record_readings``); the
     golden it replaces is kept in ``store/.replaced`` (``kept``, ``checked``)."""
     found = sorted(p.name for p in pending.glob("*") if (p / "info.json").is_file() and (p / "after.png").is_file())
-    chosen = found if everything else names
+    chosen = found if everything else list(dict.fromkeys(names))  # a name given twice is promoted once (M-G review, note 5)
     if everything and not found:
         raise SystemExit(f"no hands-on candidate in {pending.parent.name}/{pending.name}: nothing was promoted")
     if not chosen:

@@ -845,6 +845,53 @@ def test_every_view_new_then_open_takes_leaves_the_status_bar_s_message_out_of_t
     assert scripts.driver.NOT_COMPARED[run.out_dir.name] == {"step_xx_file_open_dialog": p2c5.NATIVE_FILE_DIALOG}
 
 
+def test_a_region_view_stacks_its_widgets_with_their_masks_moved_and_a_sentinel_stays_whole(scripts, tmp_path, monkeypatch):
+    """M-G review, major 3: ``Run.shot``'s region branch, driven with a fake UI Automation: the canvas and the status bar
+    found by their names and stacked, the edit field's mask, the status bar's message area and the window's bottom
+    corners moved into the stacked picture; a chunk's sentinel stays the whole window with its edge and field masks."""
+    from handson.uia import Control
+    from PIL import Image
+
+    p2c5 = scripts.modules["p2c5"]
+    probe = {"status_message": [5, 728, 1000, 22]}
+    app = types.SimpleNamespace(read=lambda: probe, screenshot=lambda: (Image.new("RGB", (1366, 740)), (5, 10)))
+    run = p2c5.SketchRun(app, [])
+    run.out_dir = tmp_path / "p2c5"
+    controls = [
+        Control("Pane", "", "QApplication.MainWindow.canvas_host", (297, 218, 782, 423), "", None),
+        Control("StatusBar", "", "QApplication.MainWindow.StatusBar", (5, 728, 1366, 22), "", None),
+        Control("Edit", "", "QApplication.MainWindow.canvas_host.value_box", (400, 300, 60, 20), "", None),
+    ]
+    monkeypatch.setattr(run, "uia", lambda: types.SimpleNamespace(controls=lambda within=None: controls))
+    compared = {}
+    monkeypatch.setattr(run, "compare_view", lambda name, image, origin, extra_masks=(), layout=(), fields=True: compared.setdefault(name, (image.size, list(extra_masks), list(layout), fields)))
+    r = p2c5.StepResult("4", "", "")
+    run.view(r, "step_04_line", "A line drawn; the status bar reads 'Pick the second point'.", mask_status_message=True)
+    size, masks, layout, fields = compared["step_04_line"]
+    assert layout == [("canvas", (0, 0, 782, 423)), ("status", (0, 431, 1366, 22))] and size == (1366, 453) and fields is False, (layout, size)
+    assert (103, 82, 60, 20) in masks, masks  # the value box's field (its caret), in the canvas's part
+    assert (0, 431, 1000, 22) in masks, masks  # the status bar's message area, in the status bar's part
+    assert (0, 445, 8, 8) in masks and (1358, 445, 8, 8) in masks, masks  # the window's bottom corners, where the status bar meets them
+    run.view(r, "step_00_new_document", "Ctrl+N: a new, empty document.")  # p2c5's first sentinel
+    size, masks, layout, fields = compared["step_00_new_document"]
+    assert layout == [("window", (0, 0, 1366, 740))] and size == (1366, 740) and fields is False, layout
+    assert (395, 290, 60, 20) in masks and (0, 732, 8, 8) in masks, masks  # the field and the bottom-left corner in the window's own pixels
+
+
+def test_the_state_beside_a_view_is_read_once_its_file_is_quiet(scripts, tmp_path):
+    """M-G review, major 3: ``view_state`` waits for the dump to be a quarter second old (the writer polls every 100
+    ms) and gives its digest."""
+    p2c5 = scripts.modules["p2c5"]
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps({"schema": "jjcad.state/1", "app": {"version": "0.1"}, "document": {"path": "C:/t/a.jjcad"}, "mode": "model"}), encoding="utf-8")
+    app = types.SimpleNamespace(state_path=path, state=lambda: json.loads(path.read_text(encoding="utf-8")))
+    run = p2c5.SketchRun(app, [])
+    start = time.monotonic()
+    state = run.view_state()
+    assert time.monotonic() - start >= 0.2, "the dump was read before it had been quiet a quarter second"
+    assert state == {"document": {"path": "a.jjcad"}, "mode": "model"}, state
+
+
 def test_a_region_shot_and_a_whole_screen_shot_leave_out_what_shows_behind_the_app(scripts, tmp_path, monkeypatch):
     """N1's review: the masks reach the comparison of a region shot and of a whole-screen one (the taskbar's band stays)."""
     from PIL import Image

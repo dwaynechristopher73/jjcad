@@ -864,7 +864,8 @@ class Run:
         chosen = ("window",) if regions.is_sentinel(self.out_dir.name, name) else regions.regions_for(words)
         layout = []
         if chosen != ("window",):
-            screen_masks = self.edit_field_rects() + (self.status_message_mask((0, 0)) if mask_status_message else [])
+            edges = [(x + origin[0], y + origin[1], w, h) for x, y, w, h in views.window_edge_masks(image.size)]  # the status bar meets the corners
+            screen_masks = self.edit_field_rects() + (self.status_message_mask((0, 0)) if mask_status_message else []) + edges
             view, masks, layout = regions.compose(image, origin, self.region_rects(chosen), screen_masks)
         if not layout or layout[0][0] == "window":
             view, layout = image, [("window", (0, 0) + image.size)]

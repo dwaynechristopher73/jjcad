@@ -300,7 +300,9 @@ def review(root: Path | None = None, handson: bool = False) -> Path:
             figures = f"{f.get('differing')} px ({f.get('percent')} %), cluster {f.get('largest_cluster')}"
         if info.get("versions"):
             figures += f"; versions changed: {info['versions']}"
-        images = " ".join(f"[{p}]({name}/{p}.png)" for p in ("before", "after", "diff") if (root / name / f"{p}.png").is_file())
+        if f.get("state"):  # a hands-on view's state check (M-G): a model change the picture may not show
+            figures += "; the state differs: " + "; ".join(f["state"]).replace("|", "/")
+        images =" ".join(f"[{p}]({name}/{p}.png)" for p in ("before", "after", "diff") if (root / name / f"{p}.png").is_file())
         reading_file = root / name / "reading.txt"
         reading = reading_file.read_text(encoding="utf-8").strip().replace("\n", " ").replace("|", "/") if reading_file.is_file() else ""
         rows.append(f"| `{name}` | {info.get('state', '')} | {figures} | {images} | {reading} | `{shas[name][:12]}` |")

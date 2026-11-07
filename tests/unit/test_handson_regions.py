@@ -94,6 +94,30 @@ def test_the_state_digest_keeps_what_the_run_fixes_and_compares_within_its_toler
     assert line.startswith("sketch.entities.L1: {'type': 'line'") and line.endswith("... -> (none)"), line
 
 
+def test_a_probe_stopped_on_its_time_budget_on_either_side_is_no_state_difference():
+    """M-G review, major 1: the probe's budget is wall-clock, so one run may finish it and the next not."""
+    complete, stopped = regions.digest(_state()), _state()
+    stopped["sketch"]["solve"]["probe_complete"] = False
+    assert regions.differences(complete, regions.digest(stopped)) == [] and regions.differences(regions.digest(stopped), complete) == []
+    other = _state()
+    other["sketch"]["solve"]["constrained"] = {"L1": True}
+    assert regions.differences(complete, regions.digest(other)) == ["sketch.solve.constrained.L1: False -> True"]
+
+
+def test_the_dump_s_and_the_file_s_schema_numbers_are_left_out_of_the_state():
+    """M-G review, major 2: a file-format bump would otherwise fail every view that holds a document."""
+    base, newer = _state(), _state()
+    base["document"]["file_schema"], newer["document"]["file_schema"], newer["schema"] = 9, 10, "jjcad.state/2"
+    assert "schema" not in regions.digest(base) and "file_schema" not in regions.digest(base)["document"]
+    assert regions.differences(regions.digest(base), regions.digest(newer)) == []
+
+
+def test_a_number_written_as_text_is_compared_within_the_tolerance():
+    """M-G review, note 4: a dimension with no expression dumps its value as text (``repr``)."""
+    assert regions.differences({"expression": "45.000000001"}, {"expression": "45.0"}) == []
+    assert regions.differences({"expression": "45.1"}, {"expression": "45.0"}) == ["expression: '45.1' -> '45.0'"]
+
+
 def test_a_view_whose_state_differs_fails_and_one_approved_as_a_whole_window_is_new(tmp_path):
     store, pending, manifest = tmp_path / "store", tmp_path / "pending", tmp_path / "goldens.json"
     kw = {"store": store, "pending": pending, "manifest": manifest}
