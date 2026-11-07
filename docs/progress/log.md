@@ -723,3 +723,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 14:33 gate full: passed, 2396 passed in 749.39 s, 13.0 min (run 20261107-143339784123-20764)
 - 2026-11-07 14:33 pass N14: 820e675, 7b59cf2, d2ae99c; full 2396 passed in 749.39 s at d2ae99c; reviewer: one round: 0 blocker, 0 major, VERDICT PASS; 5 notes, 3 taken in 7b59cf2 (the out-of-view check, the pixel check after Esc, KB B6), 2 answered (S65)
 - 2026-11-07 14:33 start N15: started in session PL8
+- 2026-11-07 14:41 gate quick: passed, 515 passed in 54.77 s, 1.1 min (run 20261107-144112402254-3172)
+- 2026-11-07 14:54 gate full: passed, 2399 passed in 736.38 s, 12.8 min (run 20261107-145457693734-31748)
+- 2026-11-07 15:08 gate full: passed, 2399 passed in 749.72 s, 13.0 min (run 20261107-150851727163-6808)
+- 2026-11-07 15:10 gate quick: passed, 108 passed in 47.9 s, 1.0 min (run 20261107-151049317321-28820)
+- 2026-11-07 15:24 gate full: passed, 2400 passed in 747.38 s, 13.0 min (run 20261107-152439158301-34256)
+- 2026-11-07 15:24 pass N15: 5249c26, 2172ab5; full 2400 passed in 747.38 s at 2172ab5; reviewer: one round (decision 134 asked Q13's fix reviewed): 0 blocker, 1 major (the white-label cut took the theme's text grey), fixed with a failing test first in 2172ab5; 5 notes, 3 taken, 2 answered (S69)

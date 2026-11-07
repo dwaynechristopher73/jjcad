@@ -262,6 +262,24 @@ Build session PL7 (Opus 5.5), the seventh of chunk 6b, on `phase-2-chunk-6b` fro
 | N13 review: prompts whole, the boxes' side and the canvas, the band clipped | `aabcf2b` | quick: 1301 passed in 666.52 s; full: 2383 passed in 746.88 s; screen: 605 passed in 537.57 s | 627 (42367898567), attempt 1, green |
 | Hand-off | `94dda4b` | full on its tree (the report) | 628 (42370914378), attempt 1, green, 2365 passed (headless 1778 in 333.43 s, ui 587 in 1212.17 s), read by session PL8 with `python tools/run_count.py 42370914378` |
 
+## Build session PL8 hand-off (2026-11-07)
+
+Build session PL8 (Opus 5.5), the eighth of chunk 6b, on `phase-2-chunk-6b` from PL7's closing commit `94dda4b`. Step 0 recorded decisions 230 (Change Parameters as Fusion's dialog, fix item F10) and 231 (M-G first). M-G passed: every hands-on view is a region view with a state check, a promote needs a recorded full-size reading and keeps the golden it replaces (S62 to S64); its conversion run's first reading failed 56 views on the region rule, which changed, and the second run's 607 views were all read PASS and promoted, the two runs' states the same in 607 views. N14 passed: the toolbar no longer rebuilds its row on a tool's start, the running tool's button scrolled into view (S65); its whole run found N14's own regression, a split button left hover-grey after its menu, fixed (S67), and p2c5's framing differing in one run of four, an open fault of the script (S66); 97 moved views read and promoted (S68). N15 passed: the mirror selector test's two weak points, Q13's three minors in `App.descendants`, the solver-case floor at 100, p2c4 step 9's caption re-read (S69). F7 and on are not taken: the context passed 70 percent at N15's end. No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 230 and 231, F10, M-G first | `6471400` | quick: 13 passed in 8.87 s | 629 (42378004458), attempt 1, green, 1778 passed in 370.36 s, ui skipped |
+| M-G: region views, state checks, readings, kept goldens | `3225ede` | quick: 143 passed in 48.87 s; full: 2389 passed in 749.7 s | 630 (42379086834), attempt 1, green, 1784 passed in 376.74 s, ui skipped |
+| M-G review: a stopped probe, the schema numbers, the region branch | `ee3b53b` | quick: 148 passed in 49.82 s; full: 2394 passed in 748.75 s | 631 (42381592137), attempt 1, green, 1789 passed in 385.27 s, ui skipped |
+| M-G: the region rule from the conversion run's readings | `66ce6bf` | quick: 48 passed in 29.02 s | 632 (42387320171), attempt 1, green, 1789 passed in 303.05 s, ui skipped |
+| M-G: 607 region goldens promoted, S64 | `e566761` | quick: 123 passed in 43.6 s; full: 2394 passed in 749.57 s | 633 (42391844877), attempt 1, green, 1789 passed in 318.81 s, ui skipped |
+| N14: a running tool's button stays in view | `820e675` | quick: 695 passed in 550.39 s; full: 2395 passed in 747.59 s; screen: 606 passed in 538.04 s | 634 (42394139447), attempt 1, green, 1789 passed in 325.1 s, ui skipped |
+| N14: a split button not left hovered, the review's notes, S65 to S67 | `7b59cf2` | quick: 635 passed in 565.73 s; full: 2396 passed in 754.32 s; screen: 607 passed in 538.93 s | 635 (42402843356), attempt 1, green, 1789 passed in 375.18 s, ui skipped |
+| N14: 97 moved views promoted, S68 | `d2ae99c` | quick: 123 passed in 43.59 s; full: 2396 passed in 749.39 s | 636 (42405688015), attempt 1, green, 1789 passed in 312.86 s, ui skipped |
+| N15: the mirror test, Q13, the solver floor, the caption read | `5249c26` | quick: 515 passed in 54.77 s; full: 2399 passed in 749.72 s (a first run's pointer moved by hand, run again) | 637 (42407441224), attempt 1, green, 1792 passed in 312.53 s, ui skipped |
+| N15 review: the label told from the text grey, S69 | `2172ab5` | quick: 108 passed in 47.9 s; full: 2400 passed in 747.38 s | 638 (42409811248), attempt 1, green, 1793 passed in 362.9 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+
 ## Next step
 
-Session PL8 (2026-11-07) recorded decisions 230 and 231: M-G goes first, its conversion run in place of the separate whole-script run (decision 231), then N14, N15, F7, F8, F9, F10 (Change Parameters as Fusion's dialog, decision 230), M-H and N16 on, in `docs/progress/items.json`'s order. The open points are in `docs/progress/handoff.md`.
+The next session takes the prompt at `docs/research/next-session-prompt.md`: F7 (the status bar in plain words, research first), F8, F9, F10 (Change Parameters as Fusion's dialog, decision 230), M-H, then N16 on, in `docs/progress/items.json`'s order. The open points are in `docs/progress/handoff.md`; the planner chat checks the hands-on goldens PL8 replaced (`python tools/golden.py kept --handson`, then `checked --handson`).

@@ -2062,12 +2062,27 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Test-only: the mirror selector test, Q13's minors, the solver-case floor, p2c4 step 9's caption",
    "spec": "docs/specs/phase-2-chunk-6b.md#n15",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL8"
    ],
    "started": "2026-11-07",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "5249c26",
+    "2172ab5"
+   ],
+   "gate": {
+    "tree": "08f5ee4164297cc29d5380daa4b264cbf507f90f",
+    "full": {
+     "count": 2400,
+     "seconds": 747.38,
+     "head": "2172ab5",
+     "date": "2026-11-07T15:24:39"
+    }
+   },
+   "reviewer": "one round (decision 134 asked Q13's fix reviewed): 0 blocker, 1 major (the white-label cut took the theme's text grey), fixed with a failing test first in 2172ab5; 5 notes, 3 taken, 2 answered (S69)",
+   "passed": "2026-11-07"
   },
   {
    "id": "F7",
