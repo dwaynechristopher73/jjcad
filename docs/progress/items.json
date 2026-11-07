@@ -2003,19 +2003,42 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Region goldens with state checks",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-g",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL8"
    ],
    "started": "2026-11-07",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "3225ede",
+    "ee3b53b",
+    "66ce6bf",
+    "e566761"
+   ],
+   "gate": {
+    "tree": "1bcb28b04e98465d75f458f524d28928b2139e42",
+    "full": {
+     "count": 2394,
+     "seconds": 749.57,
+     "head": "e566761",
+     "date": "2026-11-07T11:46:38"
+    }
+   },
+   "reviewer": "one round: 0 blocker, 3 majors (a stopped probe, the schema numbers, the region branch untested), each fixed with a failing test first in ee3b53b; 7 notes, 6 taken, 1 answered (S63)",
+   "explore": "two whole runs of every chunk by real input (handson_check.py --all): 99 PASS, 0 FAIL, 54 NEEDS-HUMAN each; 607 views read at full size, 607 PASS after the region rule's fix (S64), promoted; states of the two runs 607 the same",
+   "passed": "2026-11-07"
   },
   {
    "id": "N14",
    "chunk": "phase-2-chunk-6b",
    "title": "The running tool's button scrolled out of the Sketch row at 1366 px",
    "spec": "docs/specs/phase-2-chunk-6b.md#n14",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL8"
+   ],
+   "started": "2026-11-07",
+   "blocked_by": null
   },
   {
    "id": "N15",

@@ -703,3 +703,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 08:37 gate quick: passed, 13 passed in 8.9 s, 0.2 min (run 20261107-083748732537-33748)
 - 2026-11-07 08:39 gate quick: passed, 13 passed in 8.87 s, 0.2 min (run 20261107-083949127109-12008)
 - 2026-11-07 08:40 start M-G: started in session PL8
+- 2026-11-07 08:54 gate quick: passed, 143 passed in 48.87 s, 1.0 min (run 20261107-085404641656-13860)
+- 2026-11-07 09:10 gate full: passed, 2389 passed in 749.7 s, 13.0 min (run 20261107-091032969222-8252)
+- 2026-11-07 09:25 gate quick: passed, 148 passed in 49.82 s, 1.0 min (run 20261107-092555897468-24824)
+- 2026-11-07 09:39 gate full: passed, 2394 passed in 748.75 s, 13.0 min (run 20261107-093959350091-34128)
+- 2026-11-07 10:36 gate quick: passed, 48 passed in 28.83 s, 0.7 min (run 20261107-103650347693-34120)
+- 2026-11-07 10:37 gate quick: passed, 48 passed in 29.02 s, 0.7 min (run 20261107-103746599390-3820)
+- 2026-11-07 11:32 gate quick: passed, 123 passed in 43.6 s, 0.9 min (run 20261107-113240027165-21928)
+- 2026-11-07 11:46 gate full: passed, 2394 passed in 749.57 s, 13.0 min (run 20261107-114638495397-27912)
+- 2026-11-07 11:46 pass M-G: 3225ede, ee3b53b, 66ce6bf, e566761; full 2394 passed in 749.57 s at e566761; reviewer: one round: 0 blocker, 3 majors (a stopped probe, the schema numbers, the region branch untested), each fixed with a failing test first in ee3b53b; 7 notes, 6 taken, 1 answered (S63)
+- 2026-11-07 11:46 start N14: started in session PL8

@@ -15,7 +15,7 @@ from jjcad.ui import theme
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
 from tests.ui.conftest import activate, discard_changes, require_scene, simulated_screen
-from tests.ui.sketch.conftest import is_background, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import editor, is_background, key, settle, start_sketch_on_xy
 
 
 def _rgb(c) -> tuple[int, int, int]:
@@ -76,3 +76,45 @@ def test_sketch_tab_row_scrolls_on_a_1024_screen_and_finish_stays_on_screen(qtbo
     centre = finish.mapTo(window, finish.rect().center())
     assert is_accent(_rgb(shot.pixelColor(round(centre.x() * ratio), round(centre.y() * ratio)))), "Finish Sketch stayed put"
     _ = (QGuiApplication, theme)
+
+
+def lit_share(window, row, button) -> float:
+    """The share of ``button``'s part inside the row's visible viewport drawn in the accent colour (a running tool's
+    button is drawn checked, in the accent), from a grab of the window; 0 when none of it is in view."""
+    viewport = row.scroll.viewport()
+    seen = viewport.rect().intersected(button.geometry().translated(button.parentWidget().mapTo(viewport, QPoint(0, 0))))
+    if seen.isEmpty():
+        return 0.0
+    origin = viewport.mapTo(window, seen.topLeft())
+    ratio = window.devicePixelRatioF()
+    shot = window.screen().grabWindow(window.winId()).toImage()
+    samples = [(x, y) for x in range(0, seen.width(), 2) for y in range(0, seen.height(), 2)]
+    lit = sum(1 for x, y in samples if is_accent(_rgb(shot.pixelColor(round((origin.x() + x) * ratio), round((origin.y() + y) * ratio)))))
+    return lit / len(samples)
+
+
+def test_a_tool_started_by_its_key_shows_its_lit_button_in_the_scrolled_row_and_its_end_keeps_the_row(window, canvas, session, qtbot):
+    """Chunk 6b item N14 (decision 145): the Sketch row is wider than a 1366 px window, and starting a tool rebuilt the
+    row with its scroll at the left end, so a tool right of the first screenful (Trim, Fillet, the constraints) ran with
+    its lit button out of view. Trim started by its key now shows its lit button in the row; Esc ends it and the row
+    stays where it was. Real key presses; the verdict from the window's pixels."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    settle(qtbot, canvas)
+    row = window.region("toolbar").panel_row("sketch")
+    bar = row.scroll.horizontalScrollBar()
+    trim = row.button("sketch.trim")
+    assert bar.maximum() > 0 and bar.value() == 0, "the Sketch row overflows the window and starts at its left end"
+    assert lit_share(window, row, trim) == 0.0, "Trim's button starts out of view"
+    key(qtbot, window, Qt.Key.Key_T)
+    settle(qtbot, canvas)
+    assert editor(session).tool_id == "trim"
+    row = window.region("toolbar").panel_row("sketch")
+    trim = row.button("sketch.trim")
+    share = lit_share(window, row, trim)
+    assert share > 0.3, f"Trim's lit button shows in the row ({share:.2f} of its visible part in the accent colour)"
+    value = row.scroll.horizontalScrollBar().value()
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+    row = window.region("toolbar").panel_row("sketch")
+    assert editor(session).tool_id in ("", None) and row.scroll.horizontalScrollBar().value() == value, "Esc ended Trim and the row stayed where it was"
+    assert lit_share(window, row, row.button("sketch.trim")) < 0.1, "Trim's button is no longer lit"

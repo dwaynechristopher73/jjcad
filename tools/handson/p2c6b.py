@@ -37,7 +37,7 @@ from pathlib import Path
 import pyautogui
 
 from handson import p2c5
-from handson.driver import App, OUT_ROOT, OutsideApp, Result, fresh_out_dir, start_input, text_matches, unguard_input
+from handson.driver import ACCENT, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, start_input, text_matches, unguard_input
 from handson.p2c4 import press, typed
 from handson.p2c6 import (
     GateRun,
@@ -129,6 +129,11 @@ STEPS = [
         "a click inside it: the profile selected, the grid seen through its blue, tinted by it; Center Diameter Circle, its centre, the cursor on its rim above right: "
         "the Diameter box and its caption stand off the rim, the whole circle in sight; Change Parameters: the Comments header reads whole.",
     ),
+    (
+        15,
+        "N14: Ctrl+N, a sketch, the Sketch row at its left end with Trim's button out of view; T: Trim running, its button lit and in view, the row scrolled to it; "
+        "Esc: Trim ended, its button no longer lit, the row where it was.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -146,6 +151,7 @@ STEP_TITLES = {
     12: "F6: a placed dimension puts the first prompt back",
     13: "N12: the column goes back, and a closed spline is smooth",
     14: "N13: badges in a row, the grid under a selected fill, the boxes off the rubber band, the Comments header",
+    15: "N14: a running tool's button in view in the Sketch row",
 }
 
 
@@ -893,7 +899,32 @@ def step_14(run: Run) -> None:
     r.note("The command line strip's field keeping its width under a message (N13) is p2c4 step 14's to show (step_14_unknown) in the close-out's whole run; tests/ui/sketch/test_sketch_chunk4_command_line.py reads it on pixels.")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14}
+def step_15(run: Run) -> None:
+    r = run.begin("15", "Ctrl+N; a sketch; T; Esc", STEP_TEXT[15])
+    if not new_document(run, r) or not create_sketch_on_xy(run, r):
+        return
+    run.park()
+    shown = (run.toolbar().get("visible") or {}).get("sketch.trim")
+    r.check(not shown, f"the Sketch row starts at its left end with Trim's button out of view (its part in view: {shown})")
+    run.key_tool("t", "trim")
+    time.sleep(0.4)
+    shot, origin = run.view(r, "step_15_trim_lit", "T: Trim running; its button lit in the accent colour and in view in the Sketch row, the row scrolled to it (before N14 the row went back to its left end and Trim's lit button was out of the picture).", settle=0.5, mask_status_message=True)
+    shown = (run.toolbar().get("visible") or {}).get("sketch.trim")
+    lit = fraction_near(crop(shot, origin, shown), ACCENT, 40) if shown else 0.0
+    r.check(bool(shown) and lit > 0.2, f"Trim's button is in view and lit (its part in view {shown}, accent fraction {lit:.2f})")
+    where = (run.toolbar().get("buttons") or {}).get("sketch.trim")  # the button's place on the screen: the row's scroll
+    press("esc")
+    time.sleep(0.5)
+    shot, origin = run.view(r, "step_15_esc", "Esc: Trim ended: its button no longer lit, the row where it was with Trim still in view; the Command panel 'No active command'.", settle=0.4, mask_status_message=True)
+    shown = (run.toolbar().get("visible") or {}).get("sketch.trim")
+    lit = fraction_near(crop(shot, origin, shown), ACCENT, 40) if shown else 0.0
+    r.check(bool(shown) and lit < 0.05, f"Trim's button stays in view, no longer lit (accent fraction {lit:.2f})")
+    after = (run.toolbar().get("buttons") or {}).get("sketch.trim")
+    r.check(where is not None and after == where, f"the row stayed where it was (Trim's button at {where}, then {after})")
+    press("esc")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 
