@@ -2113,10 +2113,24 @@
    "status": "todo"
   },
   {
+   "id": "F11",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A Fix on a point draws that point green, not the curve it ends",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f11",
+   "status": "todo"
+  },
+  {
    "id": "M-H",
    "chunk": "phase-2-chunk-6b",
    "title": "The idle-input check in place of the 30-second warning",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-h",
+   "status": "todo"
+  },
+  {
+   "id": "M-I",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The weekly upstream digest and its lessons section",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-i",
    "status": "todo"
   },
   {

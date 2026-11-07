@@ -278,7 +278,7 @@ Build session PL8 (Opus 5.5), the eighth of chunk 6b, on `phase-2-chunk-6b` from
 | N14: 97 moved views promoted, S68 | `d2ae99c` | quick: 123 passed in 43.59 s; full: 2396 passed in 749.39 s | 636 (42405688015), attempt 1, green, 1789 passed in 312.86 s, ui skipped |
 | N15: the mirror test, Q13, the solver floor, the caption read | `5249c26` | quick: 515 passed in 54.77 s; full: 2399 passed in 749.72 s (a first run's pointer moved by hand, run again) | 637 (42407441224), attempt 1, green, 1792 passed in 312.53 s, ui skipped |
 | N15 review: the label told from the text grey, S69 | `2172ab5` | quick: 108 passed in 47.9 s; full: 2400 passed in 747.38 s | 638 (42409811248), attempt 1, green, 1793 passed in 362.9 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the planner chat (the report) |
+| Hand-off | `e85c888` | full: 2400 passed in 746.73 s (the record of tree `2ee6fc4c930f`) | 639 (42412196838), attempt 1, green, 2382 passed (headless 1793 in 400.03 s, ui 589 in 1452.55 s), read by session PL9 with `python tools/run_count.py 42412196838` |
 
 ## Next step
 

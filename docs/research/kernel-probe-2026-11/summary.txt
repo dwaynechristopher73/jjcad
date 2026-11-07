@@ -1,0 +1,61 @@
+# Probe summary, 7 Nov 2026 (python analyze.py). dV_rel/dA_rel against refs.json; "ref" names the chamfer meaning a value matched.
+# OCCT P4 over 9 fresh processes (3 here + 6 more): 6x 7347.645365 (right), 1x 57250.402876 (cavity inside out), 2x 32299.024121 (no cavity); all BRepCheck valid.
+
+case                                   kernel   ok                  V     dV_rel     dA_rel ref               spread faces    valid  t_s  error
+G1_groove                              occt     3/3     27210.381170   3.87e-12   3.77e-12 exact            0.0e+00 [6]      [True] 2.12
+G1_groove                              usdbrep  3/3     27210.383206   7.48e-08   4.86e-08 exact            0.0e+00 [6]      [True] 11.9
+G1_groove                              smlibpy  3/3     27210.383207   7.48e-08   5.41e-08 exact            0.0e+00 [6]      [True] 0.65
+G2_groove_floor_fillets                occt     3/3     27285.226861   3.44e-12   3.83e-12 exact            0.0e+00 [8]      [True] 2.35
+G2_groove_floor_fillets                usdbrep  3/3     27285.228897   7.46e-08   4.81e-08 exact            0.0e+00 [8]      [True] 13.61
+G2_groove_floor_fillets                smlibpy  3/3     27285.228897   7.46e-08   5.49e-08 exact            0.0e+00 [8]      [True] 1.23
+G3_groove_rim_fillets                  occt     0/3                                                                                   RuntimeError: fillet: IsDone() false
+G3_groove_rim_fillets                  usdbrep  3/3     26818.897315  -1.10e-06  -2.56e-06 exact            0.0e+00 [10]     [True] 21.73
+G3_groove_rim_fillets                  smlibpy  3/3     26818.897247  -1.10e-06  -2.57e-06 exact            0.0e+00 [10]     [True] 2.77
+G4_groove_rim_chamfers                 occt     0/3                                                                                   RuntimeError: chamfer: IsDone() false
+G4_groove_rim_chamfers                 usdbrep  3/3     26758.322565   1.06e-08  -1.18e-07 chamfer_ball     0.0e+00 [10]     [True] 12.17
+G4_groove_rim_chamfers                 smlibpy  3/3     26914.955674  -1.16e-03  -3.06e-03 chamfer_chord    0.0e+00 [10]     [True] 1.77
+G5_groove_mixed                        occt     0/3                                                                                   RuntimeError: chamfer: IsDone() false
+G5_groove_mixed                        usdbrep  3/3     26863.455811  -5.35e-07  -1.36e-06 chamfer_ball     0.0e+00 [12]     [True] 18.3
+G5_groove_mixed                        smlibpy  3/3     26941.772341  -5.81e-04  -1.57e-03 chamfer_chord    0.0e+00 [12]     [True] 3.32
+G6_groove_mixed_rotated                occt     3/3     26957.448086   5.54e-08   3.55e-08 chamfer_chord    0.0e+00 [9]      [True] 2.57
+G6_groove_mixed_rotated                usdbrep  3/3     26863.449034  -7.87e-07  -1.56e-06 chamfer_ball     0.0e+00 [11]     [True] 22.24
+G6_groove_mixed_rotated                smlibpy  3/3     26941.765408  -5.82e-04  -1.57e-03 chamfer_chord    0.0e+00 [11]     [True] 2.36
+G7_groove_floor_fillet_r_eq_c          occt     0/3                                                                                   RuntimeError: fillet: IsDone() false
+G7_groove_floor_fillet_r_eq_c          usdbrep  3/3     27766.714071   7.33e-08   4.59e-08 exact            0.0e+00 [7]      [True] 14.36
+G7_groove_floor_fillet_r_eq_c          smlibpy  3/3     27766.714071   7.33e-08   5.63e-08 exact            0.0e+00 [7]      [True] 1.18
+G8_groove_floor_fillet_r_c_minus       occt     3/3     27766.424271   3.23e-12   3.92e-12 exact            0.0e+00 [8]      [True] 2.52
+G8_groove_floor_fillet_r_c_minus       usdbrep  3/3     27766.426307   7.33e-08   4.54e-08 exact            0.0e+00 [8]      [True] 15.14
+G8_groove_floor_fillet_r_c_minus       smlibpy  3/3     27766.426307   7.34e-08   5.63e-08 exact            0.0e+00 [8]      [True] 1.27
+W1_watch_scale_G5                      occt     0/3                                                                                   RuntimeError: chamfer: IsDone() false
+W1_watch_scale_G5                      usdbrep  3/3         0.026863  -7.52e-06  -8.08e-06 chamfer_ball     0.0e+00 [12]     [True] 15.51
+W1_watch_scale_G5                      smlibpy  3/3         0.026942  -5.88e-04  -1.58e-03 chamfer_chord    0.0e+00 [12]     [True] 3.29
+B1_box_all_edges_r3                    occt     3/3     23340.849375  -1.39e-14  -3.85e-16 exact            0.0e+00 [26]     [True] 2.2
+B1_box_all_edges_r3                    usdbrep  3/3     23340.849376   2.38e-11   8.97e-11 exact            0.0e+00 [26]     [True] 3.67
+B1_box_all_edges_r3                    smlibpy  3/3     23340.849375  -1.71e-15  -2.89e-15 exact            0.0e+00 [26]     [True] 0.81
+B2_box_all_edges_r3_hollow_t1.5        occt     3/3      6509.774198  -2.54e-14  -4.19e-16 exact            4.2e-16 [52]     [True] 2.46
+B2_box_all_edges_r3_hollow_t1.5        usdbrep  3/3      6509.760035  -2.18e-06   1.90e-07 exact            0.0e+00 [52]     [True] 4.75
+B2_box_all_edges_r3_hollow_t1.5        smlibpy  3/3      6509.774198   1.26e-15  -4.40e-15 exact            0.0e+00 [52]     [True] 1.81
+T1_plate_tangent_hole                  occt     3/3     23716.814693  -1.53e-16   3.11e-16 exact            0.0e+00 [8]      [True] 2.18
+T1_plate_tangent_hole                  usdbrep  0/3                                                                                   RuntimeError: SmApiBrepComputeMassProperties failed: SM_ERR_INVALID_INPUT (1007) at SmPyTypes.cpp:493
+T1_plate_tangent_hole                  smlibpy  0/3                                                                                   ModelingError: cut: the kernel returned a result that is not a closed, manifold solid; a round face of a tool touches a face of the part tangentially
+P0_pocket                              occt     3/3     32305.828157                                        0.0e+00 [6]      [True] 2.6
+P0_pocket                              usdbrep  3/3     32305.828130                                        0.0e+00 [6]      [True] 12.0
+P0_pocket                              smlibpy  3/3     32305.828129                                        0.0e+00 [6]      [True] 0.76
+P1_pocket_fillets                      occt     3/3     32299.024121                                        0.0e+00 [15]     [True] 3.36
+P1_pocket_fillets                      usdbrep  3/3     32299.005203                                        0.0e+00 [15]     [True] 21.0
+P1_pocket_fillets                      smlibpy  0/3                                                                                   KernelError: fillet failed (SM_ERR): the kernel could not build the corner at (-4, 8, 17.8885) (unable to compute geometry); the radius may be too lar
+P2_pocket_floor_fillet_rim_chamfer     occt     3/3     32303.718634                                        0.0e+00 [15]     [True] 3.07
+P2_pocket_floor_fillet_rim_chamfer     usdbrep  3/3     32264.453599                                        0.0e+00 [15]     [True] 14.1
+P2_pocket_floor_fillet_rim_chamfer     smlibpy  0/3                                                                                   ModelingError: chamfer: the faces of an edge meet at an angle that changes along it (their normals are 101.5 to 126.9 degrees apart), and the bevel wo
+P3_pocket_ball_end_r_eq_c              occt     3/3     32364.576294                                        0.0e+00 [10]     [False 2.68
+P3_pocket_ball_end_r_eq_c              usdbrep  0/3                                                                                   RuntimeError: SmApiFilletEdges failed: SM_ERR (1001) at SmPyFillets.cpp:83
+P3_pocket_ball_end_r_eq_c              smlibpy  0/3                                                                                   KernelError: fillet failed (SM_ERR): the kernel could not build the round of the edge from (4, 8, 12) to (-4, 8, 12) (fillet surface computation failu
+P4_pocket_fillets_shelled              occt     3/3     23981.897869                                        2.1e+00 [30]     [True] 8.83
+P4_pocket_fillets_shelled              usdbrep  0/3                                                                                   RuntimeError: SmApiBrepComputeMassProperties failed: SM_ERR_INVALID_INPUT (1007) at SmPyTypes.cpp:493
+P4_pocket_fillets_shelled              smlibpy  0/3                                                                                   KernelError: fillet failed (SM_ERR): the kernel could not build the corner at (-4, 8, 17.8885) (unable to compute geometry); the radius may be too lar
+P5_pocket_fillets_sphere_turned        occt     3/3     32299.024160                                        0.0e+00 [14]     [True] 3.51
+P5_pocket_fillets_sphere_turned        usdbrep  0/3                                                                                   RuntimeError: SmApiBrepComputeMassProperties failed: SM_ERR (1001) at SmPyTypes.cpp:493
+P5_pocket_fillets_sphere_turned        smlibpy  0/3                                                                                   KernelError: fillet failed (SM_ERR): the kernel could not build the corner at (-4, 8, 17.8885) (unable to compute geometry); the radius may be too lar
+W2_watch_scale_G6                      occt     3/3         0.026957   5.71e-08   2.28e-08 chamfer_chord    0.0e+00 [9]      [True] 2.52
+W2_watch_scale_G6                      usdbrep  3/3         0.026863  -1.77e-05  -1.64e-05 chamfer_ball     0.0e+00 [11]     [True] 11.48
+W2_watch_scale_G6                      smlibpy  3/3         0.026941  -5.95e-04  -1.58e-03 chamfer_chord    0.0e+00 [11]     [True] 2.06

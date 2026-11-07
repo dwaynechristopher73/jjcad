@@ -251,6 +251,24 @@ Known limits (`docs/status/phase-1.md`, Phase 1 "Known issues and shortcuts"): i
 
 The module map in section 2 has every file's first docstring line.
 
+### 6.1 The Kernel interface and its boundary (decision 234, 2026-11-07)
+
+Decision 234 freezes the boundary now and clears it in Phase 4: Phase 2.5's kernel-boundary item adds an import-linter contract "OCP imports only under `jjcad/kernel`", with the 18 files outside it on `main @ 38729a1` as a measured exception list that may only shrink, and Phase 4's first item (decision 190, the OCCT 8.0.1 move behind `ocp_compat.py`) clears the list as each area is rebuilt, the 2D sketch files through a `kernel/geom2d` wrapper; the viewer's AIS use stays on the OCCT side of the boundary. This is the interface the rest of the app will call, a sketch to be filled in by those two items, not code yet:
+
+- faces from profiles;
+- extrude, revolve, sweep, loft;
+- booleans returning a status object;
+- fillet and chamfer;
+- shell, offset, thicken;
+- patterns and mirror;
+- tessellation to a neutral mesh with per-face ids;
+- mass properties, measure, bounding box, distance;
+- STEP and IGES;
+- a validity report;
+- history maps the app turns into stable names (rule 4).
+
+Forbidden anywhere outside `jjcad/kernel` once the item passes, held by the contract and a test: OCP `TopoDS_*` or `gp_*` types in the document model, the timeline, the file format or the command layer; kernel face indices or hash codes saved in history; `.brep` blobs as the only truth (the recipe, `history.json`, stays the truth, rule 3); a command calling OCP directly; viewer selection keyed on OCCT sub-shape identity instead of neutral per-face ids.
+
 ## 7. The PlaneGCS solver as used
 
 `jjcad/solver/backend.py:1-59` defines a small protocol, `SketchSolverBackend`, that takes the sketch's entities and constraints by JJ CAD's own IDs (`L1`, `L1.end`, `K3`, `d1`), solves, diagnoses and hands the coordinates back; nothing above it knows which library solves. Its docstring lists every constraint type a backend must accept and its references (lines 15-51). `jjcad/solver/planegcs_backend.py` is the one backend; `planegcs==0.9.6` is pinned (`pyproject.toml:15-16`; `docs/PHASE2-PLAN.md` 2.2).

@@ -44,6 +44,8 @@ Research report, 23 Oct 2026. Source: CAD/CAM BUILD Project chat; code read from
 
 ## 3. Kernel: truck versus OCCT for our parts
 
+**Superseded 2026-11-07 by docs/research/kernel-watch-learning-layer-2026-11.md section 1** (decision 232): the truck-era boolean fuzz figure, the fillet limits and the faceted threads below. The text is kept as it was.
+
 | Need | SolidCraft (truck + own ops) | OCCT (ours) | Source |
 |---|---|---|---|
 | Booleans | Retry-heavy; own fuzz: 53.8% of random designs clean, 27.1% fail, 18% take over 90 s | Mature BOPAlgo | `docs/robustness.md:157-169` |
