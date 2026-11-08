@@ -165,11 +165,11 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/__init__.py` | 8 | The OCCT viewer: a Qt-free ``Scene`` over V3d/AIS and the ``ViewerWidget``, a ``QOpenGLWidget`` the scene renders into, so Qt composites the canvas like any other widget (overlays, docks and status bar included). |
 | `jjcad/ui/viewer/interaction.py` | 37 | What an interaction handler receives from the canvas (API 1.6). |
 | `jjcad/ui/viewer/rubber_band.py` | 50 | The box-selection rectangle drawn over the canvas during a left drag. |
-| `jjcad/ui/viewer/scene.py` | 1210 | Qt-free wrapper over the OCCT viewer (V3d_Viewer, V3d_View, AIS_InteractiveContext). |
+| `jjcad/ui/viewer/scene.py` | 1212 | Qt-free wrapper over the OCCT viewer (V3d_Viewer, V3d_View, AIS_InteractiveContext). |
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 651 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 42732 lines.
+138 modules, 42734 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

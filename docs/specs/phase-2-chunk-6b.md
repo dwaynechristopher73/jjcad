@@ -252,6 +252,8 @@ Decision 209: the changes that move every view go with this item, so the views m
 
 **ITEM N24:** P28: the camera a new design opens with (decision 68). Research first? yes.
 
+- With it, the view an empty design's Home returns to (S85): F12 stopped the drift; Home there keeps the zoom and pan the user left.
+
 - Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
 
 ### N25. P29: the pattern dialogs' Suppress setting

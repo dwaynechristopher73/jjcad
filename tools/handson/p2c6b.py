@@ -1150,11 +1150,13 @@ def step_19(run: Run) -> None:
     press("esc")
     time.sleep(0.5)
     cx, cy, cw, ch = run.canvas()
-    for _ in range(3):
-        if run.right_click((cx + cw // 2, cy + ch // 3)) is not None:
-            run.click_item("nw")
-            time.sleep(0.8)
-    for _ in range(2):
+    for n in range(3):
+        if run.right_click((cx + cw // 2, cy + ch // 3)) is None:
+            r.check(False, f"the marking menu did not open for Home {n + 2}")  # a Home skipped would let the check pass (F12's review)
+            return
+        run.click_item("nw")
+        time.sleep(0.8)
+    for _ in range(2):  # an empty design's new document shows nothing new to confirm it by: the test holds Ctrl+N alone
         pyautogui.hotkey("ctrl", "n")
         time.sleep(1.0)
     if not show_planes(run):
