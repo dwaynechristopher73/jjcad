@@ -23,6 +23,14 @@ def test_describe():
     assert selection.describe(["Body1", "Body2"]) == "2 Bodies selected"
 
 
+def test_an_add_ons_sketch_type_reads_as_sketch_and_its_noun():
+    """F7's review: an entity type the table lacks reads in U94's form, "Sketch <Noun>", with English's plural."""
+    assert selection.sketch_type_name("slot") == ("Sketch Slot", "Sketch Slots")
+    assert selection.sketch_type_name("box_x", "box") == ("Sketch Box", "Sketch Boxes")
+    assert selection.sketch_type_name("tray", "assembly") == ("Sketch Assembly", "Sketch Assemblies")
+    assert selection.selection_words(["slot", "slot"], {"slot": selection.sketch_type_name("slot")}) == "2 Sketch Slots selected"
+
+
 def test_check_filter():
     assert selection.check_filter(["face", "edge"]) == {"face", "edge"}
     assert selection.DEFAULT_FILTER == {"face", "edge", "vertex"}

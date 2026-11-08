@@ -273,7 +273,7 @@ def _navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qap
     assert screen_rect.contains(window.frameGeometry()), (window.frameGeometry(), screen_rect)
     renderer = window.findChild(QLabel, "status:renderer")
     assert renderer is not None and renderer.isVisible() and renderer.text() == canvas.renderer_info()["renderer"]
-    check_still_seen(canvas, top_target, lambda: canvas.hovered == "F:Box1:top" and status.currentMessage() == "", "the top face hovered with no ID on the status bar")
+    check_still_seen(canvas, top_target, lambda: canvas.hovered == "F:Box1:top" and "F:" not in status.currentMessage(), "the top face hovered with no ID on the status bar")
     assert selection_label.isVisible() and selection_label.text() == "1 Face selected"
     if sys.platform == "win32":
         assert "GDI" not in renderer.text()  # Microsoft's software fallback means no real OpenGL

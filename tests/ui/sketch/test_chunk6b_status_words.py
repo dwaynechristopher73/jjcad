@@ -9,7 +9,7 @@ a new document opens. What is seen is judged on the screen's pixels.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
@@ -180,6 +180,30 @@ def test_hovering_a_face_writes_no_raw_name_and_keeps_a_tools_prompt(canvas, ses
     qtbot.waitUntil(lambda: (canvas.hovered or "").startswith("F:"), timeout=1000)
     settle(qtbot, canvas)
     assert bar.currentMessage() == PLANE_PROMPT, f"the hover replaced the prompt with '{bar.currentMessage()}'"
+    assert text_columns(grab(window, bar), 2, bar.height() - 2, 0, bar.message_room(), ratio, theme.BG_PANEL) == before
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_the_pointer_leaving_the_canvas_keeps_a_tools_prompt(canvas, session, window, qtbot):
+    """F7's review, round 2, its major: the canvas's Leave still wrote "" on the bar when something was hovered, the pair
+    of the hover's old write, so leaving the canvas for the Browser wiped Create Sketch's prompt while it waited."""
+    session.run("view.iso")
+    settle(qtbot, canvas)
+    session.invoke("sketch.create")
+    qtbot.wait(600)  # the camera turns to show the origin planes
+    settle(qtbot, canvas)
+    bar = window.statusBar()
+    assert bar.currentMessage() == PLANE_PROMPT
+    ratio = bar.devicePixelRatioF()
+    before = text_columns(grab(window, bar), 2, bar.height() - 2, 0, bar.message_room(), ratio, theme.BG_PANEL)
+    side = logical_point(canvas, *canvas.scene.project(40, 10, 5))
+    QTest.mouseMove(canvas, side)
+    move_to(canvas, side)
+    qtbot.waitUntil(lambda: (canvas.hovered or "").startswith("F:"), timeout=1000)
+    QApplication.sendEvent(canvas, QEvent(QEvent.Type.Leave))  # the pointer off the canvas, sent as move_to sends its moves
+    qtbot.waitUntil(lambda: canvas.hovered is None, timeout=1000)
+    settle(qtbot, canvas)
+    assert bar.currentMessage() == PLANE_PROMPT, f"leaving the canvas left '{bar.currentMessage()}' on the bar"
     assert text_columns(grab(window, bar), 2, bar.height() - 2, 0, bar.message_room(), ratio, theme.BG_PANEL) == before
     key(qtbot, window, Qt.Key.Key_Escape)
 

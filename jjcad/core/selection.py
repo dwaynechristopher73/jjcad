@@ -47,7 +47,17 @@ def sketch_type_name(kind: str, noun: str = "") -> tuple[str, str]:
     """U94's form for a sketch entity type the table lacks (an add-on's, API 1.9): ``Sketch <Noun>``, from the type's
     own noun when it has one (``slot`` -> ``Sketch Slot``, ``Sketch Slots``)."""
     word = " ".join(part.capitalize() for part in (noun or kind.replace("_", " ")).split())
-    return (f"Sketch {word}", f"Sketch {word}s")
+    return (f"Sketch {word}", f"Sketch {_plural(word)}")
+
+
+def _plural(word: str) -> str:
+    """English's regular plural: Boxes, Arches, Polylines, Bodies (a consonant's y), Keys."""
+    lower = word.lower()
+    if lower.endswith(("s", "x", "z", "ch", "sh")):
+        return word + "es"
+    if lower.endswith("y") and len(lower) > 1 and lower[-2] not in "aeiou":
+        return word[:-1] + "ies"
+    return word + "s"
 
 
 def selection_words(kinds: list[str], names: dict[str, tuple[str, str]]) -> str:

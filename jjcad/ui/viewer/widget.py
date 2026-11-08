@@ -600,9 +600,7 @@ class ViewerWidget(QOpenGLWidget):
         super().mouseDoubleClickEvent(event)
 
     def leaveEvent(self, event) -> None:  # noqa: N802
-        if self.hovered is not None:
-            self.hovered = None
-            self._status("")
+        self.hovered = None  # the hover writes nothing on the status bar, so its leaving clears nothing there (F7's review)
         super().leaveEvent(event)
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
