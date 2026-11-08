@@ -601,7 +601,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Move/Copy (`sketch.move.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/move_tools.py:486`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/move_tools.py:488`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Move/Copy dialog in the Command panel (§6.7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)

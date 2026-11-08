@@ -19,7 +19,8 @@ refused value keeps the tool and its dialog, in each of the five. Step 11 is ite
 sketch away and its label with it, the one such step a user can make while no tool draws a body. Step 12 is item F6 (decision
 207): a dimension placed, the Dimension tool says its first prompt again. Step 13 is item N12 (chunk 4's findings (b) and (c)): the
 right column goes back when Change Parameters closes, and a closed spline through four points is smooth all the way round. Step 16 is
-item F7 (decision 208): the selection in Fusion's words, and the S list's shortcut whole beside its scroll bar.
+item F7 (decision 208): the selection in Fusion's words, and the S list's shortcut whole beside its scroll bar. Step 17 is item F8
+(decision 208): Enter with nothing picked ends Move/Copy.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -140,6 +141,11 @@ STEPS = [
         "F7: Ctrl+N, a sketch, a line; the line clicked: the status bar's selection label reads 1 Sketch Line selected; Shift and the line's end clicked: 2 objects selected; Esc; "
         "S: the command search's list; Down past 2-Point Rectangle: its row in view, its shortcut R whole beside the list's scroll bar; Esc.",
     ),
+    (
+        17,
+        "F8: Ctrl+N, a sketch, a line, nothing selected; M: the Move/Copy dialog; a click on empty canvas, Enter: Move/Copy ends as every other tool does, the dialog gone, "
+        "the Command panel reading No active command, nothing moved.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -159,6 +165,7 @@ STEP_TITLES = {
     14: "N13: badges in a row, the grid under a selected fill, the boxes off the rubber band, the Comments header",
     15: "N14: a running tool's button in view in the Sketch row",
     16: "F7: the selection in Fusion's words, the S list's shortcut whole",
+    17: "F8: Enter with nothing picked ends Move/Copy",
 }
 
 
@@ -982,7 +989,34 @@ def step_16(run: Run) -> None:
     )
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16}
+def step_17(run: Run) -> None:
+    r = run.begin("17", "Ctrl+N; a sketch, a line; nothing selected; M; a click on empty canvas; Enter", STEP_TEXT[17])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+        return
+    draw_line(run, [(-45, 20), (-25, 20)])
+    run.rest()
+    press("esc")
+    time.sleep(0.3)
+    run.key_tool("m", "move")
+    if run.wait_dialog("move_dialog") is None:
+        run.fail(r, "no_move_dialog", "the Move/Copy dialog did not open")
+        return
+    time.sleep(0.4)
+    run.click_mm(-10, 40)  # empty canvas: nothing picked, the keyboard on the canvas
+    time.sleep(0.3)
+    run.park()
+    run.view(r, "step_17_move_open", "M with nothing selected, then a click on empty canvas: the Move/Copy dialog in the Command panel, Move Object reading Select; the line not selected.", settle=0.4, mask_status_message=True)
+    before = run.entities()
+    press("enter")
+    time.sleep(0.6)
+    run.view(r, "step_17_enter_ends", "Enter with nothing picked: Move/Copy ended as every other tool ends (the help: press Enter to finish): the dialog gone, the Command panel reading No active command; the line where it was (before F8 the tool and its dialog stayed).", settle=0.4, mask_status_message=True)
+    r.check(not run.tool(), f"the tool ended (the running tool: {run.tool()!r})")
+    r.check(run.wait_dialog("move_dialog", timeout=0.5) is None, "the Move/Copy dialog closed")
+    r.check(run.entities() == before, "nothing was moved")
+    r.note("S44 left Move/Copy's Enter on N4's road; decision 208 asked for this: with something picked Enter is still OK through the dialog, a refusal keeping the tool (U87, F4). tests/ui/sketch/test_chunk6b_enter.py holds it with the other four tools.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

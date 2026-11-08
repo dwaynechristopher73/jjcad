@@ -734,3 +734,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 17:37 gate quick: passed, 13 passed in 8.93 s, 0.2 min (run 20261107-173725268823-30580)
 - 2026-11-07 17:56 gate full for quick: passed, 2400 passed in 752.4 s, 13.2 min (run 20261107-175634447651-10032)
 - 2026-11-07 17:57 start F7: started in session PL9
+- 2026-11-07 18:19 gate full for quick: failed, 2403 passed in 750.17 s, 2 failed, 2403 passed in 750.17s (0:12:30), 13.1 min (run 20261107-181948151625-29228)
+- 2026-11-07 18:34 gate full for quick: passed, 2405 passed in 750.43 s, 13.1 min (run 20261107-183417644366-28720)
+- 2026-11-07 18:44 gate screen: passed, 612 passed in 540.48 s, 9.5 min (run 20261107-184433100410-4140)
+- 2026-11-07 19:00 gate quick: passed, 1413 passed in 678.32 s, 11.5 min (run 20261107-190050112701-35328)
+- 2026-11-07 19:14 gate full: passed, 2407 passed in 751.69 s, 13.1 min (run 20261107-191431150102-29452)
+- 2026-11-07 19:29 gate full: passed, 2409 passed in 756.25 s, 13.1 min (run 20261107-192950437847-14184)
+- 2026-11-07 19:47 gate full: passed, 2409 passed in 758.53 s, 13.2 min (run 20261107-194728954921-1996)
+- 2026-11-07 20:01 gate full: passed, 2409 passed in 757.17 s, 13.2 min (run 20261107-200121721535-13716)
+- 2026-11-07 20:01 pass F7: 3e6d244, c6e6304, ddbda9c, 68a4a1c; full 2409 passed in 757.17 s at 68a4a1c; reviewer: Two rounds. Round 1 (3e6d244): 1 blocker (a hover wrote the element id F:Box1:top on the status bar) fixed in c6e6304; 1 major (a file opened at launch emptied the layout note) fixed in c6e6304; notes taken or answered in S72. Round 2 on the blocker's fix alone: 1 major (the canvas Leave still wrote an empty message) fixed in ddbda9c; notes in S73.
+- 2026-11-07 20:01 start F8: started in session PL9

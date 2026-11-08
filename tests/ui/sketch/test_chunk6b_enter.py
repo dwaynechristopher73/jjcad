@@ -394,7 +394,13 @@ def test_a_circular_total_angle_that_does_not_read_is_refused_and_an_emptied_dis
     assert full_status(window) == "Type a value or an expression" and dialogs(window).active_widget is dialog, full_status(window)
 
 
-NOTHING = {"sketch.mirror": "mirror", "sketch.scale": "scale", "sketch.pattern.rectangular": "pattern.rectangular", "sketch.offset": "offset"}
+NOTHING = {
+    "sketch.mirror": "mirror",
+    "sketch.scale": "scale",
+    "sketch.pattern.rectangular": "pattern.rectangular",
+    "sketch.offset": "offset",
+    "sketch.move": "move",  # chunk 6b item F8 (decision 208, S44): Move/Copy ends as every other tool does
+}
 
 
 @pytest.mark.parametrize("command", list(NOTHING))

@@ -2089,19 +2089,42 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The status bar in plain words",
    "spec": "docs/specs/phase-2-chunk-6b.md#f7",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL9"
    ],
    "started": "2026-11-07",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "3e6d244",
+    "c6e6304",
+    "ddbda9c",
+    "68a4a1c"
+   ],
+   "gate": {
+    "tree": "2d619497761f8fa25f16398042606f2cc6093b27",
+    "full": {
+     "count": 2409,
+     "seconds": 757.17,
+     "head": "68a4a1c",
+     "date": "2026-11-07T20:01:21"
+    }
+   },
+   "reviewer": "Two rounds. Round 1 (3e6d244): 1 blocker (a hover wrote the element id F:Box1:top on the status bar) fixed in c6e6304; 1 major (a file opened at launch emptied the layout note) fixed in c6e6304; notes taken or answered in S72. Round 2 on the blocker's fix alone: 1 major (the canvas Leave still wrote an empty message) fixed in ddbda9c; notes in S73.",
+   "explore": "p2c6b steps 11 and 16 by real input (--steps 11,16, step 16 again after its framing fix 68a4a1c): every check ok; step_11_selected (1 Sketch selected), step_16_line_selected (1 Sketch Line selected), step_16_mixed (2 objects selected), step_16_search_list (the R whole beside the scroll bar) read at full size, PASS; the other step 11 views match their goldens. Not promoted from a lone run (S71): the --all run takes them.",
+   "passed": "2026-11-07"
   },
   {
    "id": "F8",
    "chunk": "phase-2-chunk-6b",
    "title": "Enter with nothing picked ends Move/Copy",
    "spec": "docs/specs/phase-2-chunk-6b.md#f8",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL9"
+   ],
+   "started": "2026-11-07",
+   "blocked_by": null
   },
   {
    "id": "F9",

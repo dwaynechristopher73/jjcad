@@ -338,7 +338,9 @@ class MoveTool(SketchTool):
         return True
 
     def consume_enter(self) -> bool:
-        return enter_is_ok(self)
+        # nothing picked is no refused value: Enter ends Move/Copy as it ends every other tool (chunk 6b item F8,
+        # decision 208); with objects picked it is OK through the dialog, a refusal keeping the tool (U87, F4)
+        return enter_is_ok(self, bool(self.objects))
 
     def cancel(self) -> None:
         self._close()
