@@ -297,6 +297,24 @@ Build session PL9 (Opus 5.5), the ninth of chunk 6b, on `phase-2-chunk-6b` from 
 | M3: the report in the closing commit (decision 247) | `9e191ba` | full: 2413 passed in 758.32 s | 648 (42439065603), attempt 1, green, 1796 passed in 381.35 s, ui skipped |
 | Hand-off | `eb0cbf0` | full: 2413 passed in 758.33 s (the record of tree `6beeca169a53`, all but the report copy, S78) | 649 (42440668642), attempt 1, green, 2395 passed (headless 1796 in 387.22 s, ui 599 in 1401.54 s), read by session PL10 with `python tools/run_count.py 42440668642` |
 
+## Build session PL10 hand-off (2026-11-08)
+
+Build session PL10 (Opus 5.5), the tenth of chunk 6b, on `phase-2-chunk-6b` from PL9's closing commit `eb0cbf0`. Step 0 recorded decision 248 (backlog P60, Fusion's default measure, placed in Phase 3 chunk 1) and made its edits (S79). S77's whole hands-on run: the 182 views F7 moved read at full size by their changed parts and promoted (S80); p2c6b steps 16 and 17 lost their line to a vanishing scale, Home and each new document zooming an empty design out further; the script's 60-notch framing was tried and put back, the goldens' framing kept (S83). F9 passed: an opened STEP model is the ground every regeneration starts from, so a sketch on its face or plane keeps it (S81; review S82, backlog P61 for saving it). F12 (the vanishing scale, decision 217 rule 1) was built and reviewed (S84, S85), and its whole run showed an empty design's Home then keeps the last document's centre, the origin planes under the navigation bar and 427 views moved: put back and blocked on queue row Q15, the empty design's home view being N24's research (S86). F10 not taken: the context passed 60 percent. No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decision 248, P60 placed, S79 | `a343c17` | quick: 13 passed in 8.89 s | 650 (42462859213), attempt 1, green, 1796 passed in 419.74 s, ui skipped |
+| S77: 182 views F7 moved promoted | `915378b` | quick: 127 passed in 45.74 s | 651 (42466918401), attempt 1, green, 1796 passed in 436.77 s, ui skipped |
+| p2c6b steps 16 and 17 framed from far out; F12 found, S80 | `1337f58` | quick: 139 passed in 56.6 s | 652 (42467144592), attempt 1, green, 1796 passed in 305.62 s, ui skipped |
+| F9: an opened STEP model stays through a step, S81 | `c9b232b` | quick: 1969 passed in 704.79 s; full: 2417 passed in 761.54 s; screen: 619 passed in 548.65 s | 653 (42468199009), attempt 1, green, 1798 passed in 368.58 s, ui skipped |
+| F9 review: the base bodies never written to, P61, S82 | `7d33bf6` | quick: 1961 passed in 704.63 s | 654 (42470887199), attempt 1, green, 1798 passed in 230.72 s, ui skipped |
+| frame() back to 16 notches, S83 | `d069cb0` | quick: 1964 passed in 704.49 s | 655 (42472330656), attempt 1, green, 1798 passed in 367.7 s, ui skipped |
+| F9: step 18's four views promoted | `7367482` | quick: 1978 passed in 699.72 s; full: 2417 passed in 758.92 s | 656 (42473311015), attempt 1, green, 1798 passed in 408.35 s, ui skipped |
+| F12: an empty design keeps its scale, S84 | `3b31028` | quick: 729 passed in 591.23 s; full: 2419 passed in 760.67 s; screen: 621 passed in 548.0 s | 657 (42476108926), attempt 1, green, 1798 passed in 315.34 s, ui skipped |
+| F12 review: a lone point, the view's place, S85 | `c8f7684` | quick: 726 passed in 587.57 s | 658 (42478864148), attempt 1, green, 1798 passed in 302.71 s, ui skipped |
+| F12 put back, blocked on Q15, S86 | `d877127` | quick: 725 passed in 592.18 s | 659 (42483205949), attempt 1, green, 1798 passed in 409.62 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+
 ## Next step
 
-The next session takes the prompt at `docs/research/next-session-prompt.md`: first the whole hands-on run with the views F7 and F8 moved read and promoted (S77, the open points in `docs/progress/handoff.md`), then F9 (an opened STEP model kept through a step), F10, F11, M-H, M-I, then N16 on, in `docs/progress/items.json`'s order. The planner chat checks PL9's report, committed at `docs/progress/reports/session-pl9-report.md` (decision 247), and places backlog row P60.
+The next session takes the prompt at `docs/research/next-session-prompt.md`: F10 (Change Parameters as Fusion's Parameters dialog), F11, M-H, M-I, then N16 on, in `docs/progress/items.json`'s order; F12 waits on Dwayne's answer to Q15 (N24's research first is the recommendation). The planner chat checks PL10's report, committed at `docs/progress/reports/session-pl10-report.md` (decision 247), places backlog row P61 and puts Q15 to Dwayne.
