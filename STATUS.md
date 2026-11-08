@@ -295,7 +295,7 @@ Build session PL9 (Opus 5.5), the ninth of chunk 6b, on `phase-2-chunk-6b` from 
 | F8 review: the unread value tested, S75 | `093f4cc` | full: 2411 passed in 756.95 s; screen: 617 passed in 546.62 s (pointer moved, S76) | 646 (42436154589), attempt 1, green, 1794 passed in 408.27 s, ui skipped |
 | S76: no test moves the real pointer | `38ada77` | full: 2412 passed in 758.16 s; screen: 617 passed in 547.33 s (both unmoved) | 647 (42437877929), attempt 1, green, 1795 passed in 379.64 s, ui skipped |
 | M3: the report in the closing commit (decision 247) | `9e191ba` | full: 2413 passed in 758.32 s | 648 (42439065603), attempt 1, green, 1796 passed in 381.35 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `eb0cbf0` | full: 2413 passed in 758.33 s (the record of tree `6beeca169a53`, all but the report copy, S78) | 649 (42440668642), attempt 1, green, 2395 passed (headless 1796 in 387.22 s, ui 599 in 1401.54 s), read by session PL10 with `python tools/run_count.py 42440668642` |
 
 ## Next step
 
