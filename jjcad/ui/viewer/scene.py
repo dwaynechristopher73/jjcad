@@ -99,7 +99,7 @@ from OCP.V3d import V3d_ImageDumpOptions, V3d_TypeOfOrientation, V3d_View, V3d_V
 
 from jjcad.core.document import Body, Document
 from jjcad.core.selection import DEFAULT_FILTER, check_filter
-from jjcad.core.sketch.display import base_style, style_groups
+from jjcad.core.sketch.display import base_style, shown_fixed_points, style_groups
 from jjcad.ui import theme
 
 log = logging.getLogger(__name__)
@@ -508,9 +508,10 @@ class Scene:
         ``SKETCH_STYLES`` to the edges (or vertices) drawn in it, and
         ``free_points`` are the 3D points drawn as hollow dots. ``active``
         puts the sketch on the topmost layer, over the bodies.
-        ``marked_points`` maps a style (``selected``, ``hover``) to 3D points
-        drawn as a ring with a centre dot in that style's colour (a selected
-        or hovered endpoint or centre, chunk 2). ``faces`` are the closed
+        ``marked_points`` maps a style (``fixed``, ``selected``, ``hover``) to
+        3D points drawn as a ring with a centre dot in that style's colour (a
+        fixed, selected or hovered endpoint or centre, chunks 2 and 6b F11; the
+        selected and hovered over the fixed). ``faces`` are the closed
         profiles, shaded in the translucent fill under the edges;
         ``selected_faces`` take the accent fill (a picked profile)."""
         entry = self._sketches.get(name)
@@ -613,7 +614,7 @@ class Scene:
             ais.SetColor(_rgb255(rgb))
             self.context.Redisplay(ais, False)
             self.context.SetZLayer(ais, layer)
-            self.context.SetDisplayPriority(ais, SKETCH_PRIORITY + 2)
+            self.context.SetDisplayPriority(ais, SKETCH_PRIORITY + (1 if style == "fixed" else 2))  # a selected or hovered dot over a fixed one
         self.redraw()
 
     @staticmethod
@@ -636,7 +637,8 @@ class Scene:
         # points show in the design until its palette's Show Points is turned off; session 4f fix 3)
         free = [result.plane.to_3d(*result.sketch.point(ref)) for ref in result.sketch.free_endpoints()] if result.sketch.options.get("show_points", True) else []
         faces = list(result.profiles) if result.sketch.options.get("show_profile", True) else []
-        self.show_sketch(result.name, styled, free, active=False, faces=faces)
+        fixed = {"fixed": [result.plane.to_3d(*result.sketch.point(ref)) for ref in shown_fixed_points(result.sketch)]}  # a point's Fix, as its curve's (F11)
+        self.show_sketch(result.name, styled, free, active=False, marked_points=fixed, faces=faces)
 
     def remove_sketch(self, name: str) -> None:
         entry = self._sketches.pop(name, None)

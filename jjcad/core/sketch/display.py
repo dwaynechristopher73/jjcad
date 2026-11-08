@@ -44,6 +44,15 @@ def fixed_points(sketch: Sketch) -> list[str]:
     return out
 
 
+def shown_fixed_points(sketch: Sketch) -> list[str]:
+    """The fixed points drawn as green dots, in an open sketch and a finished one alike: by the sketch's Show Points, as
+    its other points are, and none on construction geometry that Show Construction Geometries hides (F11's review)."""
+    if not sketch.options.get("show_points", True):
+        return []
+    hidden = not sketch.options.get("show_construction", True)
+    return [ref for ref in fixed_points(sketch) if not (hidden and sketch.entities[sketch.entity_of(ref)].linetype == "construction")]
+
+
 def conflicting_entities(sketch: Sketch, report: SolveReport) -> set[str]:
     out: set[str] = set()
     if report.status != "failed":
@@ -86,10 +95,11 @@ def style_groups(sketch: Sketch, report: SolveReport, selection: list[str] | tup
 
 def point_groups(sketch: Sketch, selection: list[str] | tuple[str, ...] = (), hover: str | None = None) -> dict[str, list[str]]:
     """Point references drawn as marked dots: ``fixed`` (a Fix on the point, unless selected or hovered; F11),
-    ``selected`` (in the selection) and ``hover`` (under the cursor, unless selected), drawn in that order."""
+    ``selected`` (in the selection) and ``hover`` (under the cursor, unless selected); the scene draws the selected and
+    hovered ones over the fixed ones."""
     groups: dict[str, list[str]] = {}
     selected = [s for s in selection if "." in s and sketch.is_point_ref(s)]
-    fixed = [ref for ref in fixed_points(sketch) if ref not in selected and ref != hover]
+    fixed = [ref for ref in shown_fixed_points(sketch) if ref not in selected and ref != hover]
     if fixed:
         groups["fixed"] = fixed
     if selected:

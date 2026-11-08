@@ -518,6 +518,7 @@ def step_5(run: SketchRun) -> None:
     run.select_tool("sketch.constraint.horizontal_vertical")
     run.click_at(b)
     run.click_at(c)
+    pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)  # off c, whose hover colour would hide its green (F11's review)
     shot2, origin2, path2 = run.shot("step_05_conflict", settle=0.3)
     r.screenshots.append(path2)
     message = run.message_text(shot2, origin2)
