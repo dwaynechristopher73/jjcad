@@ -360,13 +360,16 @@ def test_finish_hides_the_dimensions_until_the_browser_shows_them_and_a_double_c
 def test_the_keyboard_goes_back_to_the_canvas_when_the_box_closes_so_a_tool_key_still_works_with_the_parameters_table_open(window, canvas, session, qtbot):
     """p2c3 step 10: with the Change Parameters dock open, Enter in the dimension box
     left the keyboard on the table, so the next D went into a cell instead of starting
-    the Dimension tool."""
+    the Dimension tool. Since F10 the table is a dialog that holds the window while it is
+    open, so it is closed (OK) before the dimension, a row still current in it."""
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-50, -10), (-10, -10)], window=window)
     session.invoke("parameters.change")
-    qtbot.waitUntil(lambda: window.dock_visible("parameters"))
+    qtbot.waitUntil(lambda: window.dialog_visible("parameters"))
     table = window.region("parameters").tree
     table.setCurrentItem(table.topLevelItem(0))  # a row the table remembers, as after an edit
+    qtbot.mouseClick(window.region("parameters").ok_button, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: not window.dialog_visible("parameters"))
     ed = place_dimension(qtbot, window, canvas, session, (-30, -10), (-30, 5))
     box = open_box(window)
     type_text(qtbot, "45")

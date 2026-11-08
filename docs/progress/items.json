@@ -2182,7 +2182,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Change Parameters as Fusion's Parameters dialog",
    "spec": "docs/specs/phase-2-chunk-6b.md#f10",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL11"
+   ],
+   "started": "2026-11-08",
+   "blocked_by": null
   },
   {
    "id": "F11",

@@ -22,7 +22,8 @@ A *region* is one piece of the window that a plugin registers (`register_region`
 | `center` | the 3D canvas (section 5) | no |
 | `overlay_top_right` | nothing; the ViewCube is drawn inside the 3D view instead (section 5.2) | — |
 | `overlay_bottom` | the navigation bar (section 5.3), an ordinary widget over the canvas | — |
-| `right_dock` | the Command panel, the Sketch Palette and Change Parameters (section 6) | yes |
+| `right_dock` | the Command panel and the Sketch Palette (section 6) | yes |
+| `dialog` | Change Parameters (section 6.3): a window of its own over the canvas, modal while open (F10) | no |
 | `bottom_dock` | the command-line strip above the Timeline (section 7) | yes |
 
 Every dock is a `QDockWidget` titled with its region's label (`main_window.py:543`); the left and right docks may be moved to either side, the bottom docks only sit at the bottom (`DOCK_AREAS`, `main_window.py:73-84`); the two bottom docks are stacked, the command line above the timeline (`main_window.py:561`). Where the docks are, their sizes, which are hidden and which are minimized is saved to `layout.json` in the app data folder shortly after every change and on close, and restored at the next launch; a damaged file falls back to the default layout with a status-bar message (`jjcad/ui/layout_store.py:1-23`). A hidden dock comes back from the View menu (section 1.3), and the status bar says so when the user hides one (`main_window.py:908`).
@@ -41,7 +42,7 @@ Every dock is a `QDockWidget` titled with its region's label (`main_window.py:54
 | `bottom_dock` | Timeline | `timeline` | shell | `Timeline` (`jjcad/plugins/shell/timeline.py:19`) |
 | `right_dock` | Command | `command_dialogs` | shell | `CommandDialogs` (`jjcad/plugins/shell/command_dialogs.py:44`) |
 | `right_dock` | Sketch Palette | `sketch_palette` | sketch | `SketchPalette` (`jjcad/plugins/sketch/palette.py:37`) |
-| `right_dock` | Change Parameters | `parameters` | sketch | `ParametersPanel` (`jjcad/plugins/sketch/parameters_panel.py:212`) |
+| `dialog` | Parameters | `parameters` | sketch | `ParametersPanel` (`jjcad/plugins/sketch/parameters_panel.py:219`) |
 
 View decorations (drawn inside the 3D view):
 
@@ -500,7 +501,7 @@ Fusion: the Sketch Palette's Linetype, Look At, Sketch Grid, Snap, Show Profile,
 
 ### 6.3 Change Parameters
 
-A modeless dock (`ParametersPanel`, `jjcad/plugins/sketch/parameters_panel.py:188`) opened by Modify > Change Parameters on the Solid and Sketch tabs. A table with the columns Name, Unit, Expression, Value and Comments (line 61): *user parameters* (named values you add) and *model parameters* (every sketch dimension, as `d1`, `d2` …, renamable) grouped per feature. Buttons: Apply, Add ("A new user parameter: type its name, Tab, its expression") and Delete ("Delete the selected user parameter (refused while an expression uses it)") (lines 204-217); the Delete key does the same with a row selected (line 541); Tab moves between Name, Expression and Comments (line 62). A tool letter pressed with a row selected starts the tool; only a cell being edited keeps the letter (departure 16). Fusion: Modify > Change Parameters with Favorites, search, sort and CSV (**FUSION-REFERENCE §10.5**; the extras are **PLANNED**, backlog P12).
+Fusion's **Parameters** dialog (`ParametersPanel` in the main window's `dialog` slot, a window of its own over the middle of the canvas, modal: chunk 6b item F10, decision 230; a modeless dock before it) opened by Modify > Change Parameters on the Solid and Sketch tabs. A table with the columns Name, Unit, Expression, Value and Comments (line 61): *user parameters* (named values you add) and *model parameters* (every sketch dimension, as `d1`, `d2` …, renamable) grouped per feature. Buttons: Apply, Add ("A new user parameter: type its name, Tab, its expression"), Delete ("Delete the selected user parameter (refused while an expression uses it)") and OK ("Apply what waits and close the dialog"); Esc and the close button close it too; the Delete key does the same with a row selected; Tab moves between Name, Expression and Comments. While the dialog is open nothing else in the window takes a click or a key (U96). Fusion: Modify > Change Parameters with Favorites, search, sort and CSV (**FUSION-REFERENCE §10.5**; the extras are **PLANNED**, backlog P12).
 
 ## 7. The bottom dock
 

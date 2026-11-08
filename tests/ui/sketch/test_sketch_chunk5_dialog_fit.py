@@ -22,7 +22,6 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog, QFormLayout
 from jjcad.ui.main_window import DOCK_TITLE_HEIGHT
 from tests.ui.conftest import OUTPUT_DIR
 from tests.ui.sketch.conftest import LEFT, settle, start_sketch_on_xy
-from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, turn_on
 from tests.ui.sketch.test_sketch_chunk5_pattern import retype
 from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
@@ -175,16 +174,11 @@ def test_a_palette_the_user_minimized_stays_minimized_and_a_panel_with_no_minimi
     assert collapsed(window, palette)
     cancel(window, canvas, qtbot, open_modify_dialog(window, canvas, qtbot, "sketch.pattern.rectangular"))
     assert collapsed(window, palette), "a palette the user minimized came back expanded after the dialog"
-    # expanded by the user, Change Parameters shown in the same column: it has no minimize button and keeps its rows
+    # expanded by the user (Change Parameters, which shared the column until F10, is a dialog of its own now)
     qtbot.mouseClick(minimize, LEFT)
     settle(qtbot, canvas)
     assert not collapsed(window, palette)
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
-    settle(qtbot, canvas)
-    parameters = window.docks["parameters"]
-    assert parameters.isVisible() and window.dockWidgetArea(parameters) == window.dockWidgetArea(palette)
     dialog = open_modify_dialog(window, canvas, qtbot, "sketch.pattern.rectangular")
-    assert parameters.widget().height() > 0 and lit(grab(window, parameters.widget())) > 20, "Change Parameters lost its rows to the dialog"
     assert collapsed(window, palette)
     # the user's own clicks on the palette's button while the dialog is open make it the user's: expanded, minimized
     qtbot.mouseClick(minimize, LEFT)

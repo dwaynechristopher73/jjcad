@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.11.0.
+"""JJ CAD public plugin API, version 1.13.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -215,6 +215,13 @@ Version history:
            regeneration starts: an add-on feature's ``ctx.bodies`` holds them
            before the first feature runs, and ``ctx.new_body`` numbers after
            them.
+    1.13.0 Phase 2 chunk 6b item F10 (decision 230): the ``dialog`` slot: a
+           region placed there is held in a window of its own over the canvas
+           (titled with its label), hidden at placement and modal to the main
+           window while shown; ``ui.set_dialog_visible(region_id, visible)``
+           shows it (the first time over the middle of the canvas) or hides
+           it, ``ui.dialog_visible(region_id)`` reads it, ``ui.dialogs`` holds
+           the windows by region id. Change Parameters is its first region.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -280,7 +287,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.12.0"
+API_VERSION = "1.13.0"
 API_MAJOR = 1
 
 

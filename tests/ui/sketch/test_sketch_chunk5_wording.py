@@ -20,20 +20,21 @@ from tests.ui.sketch.conftest import LEFT, full_status, key, settle, start_sketc
 from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
 
 
-def test_hiding_change_parameters_says_its_toolbar_button_shows_it_again(window, canvas, session, qtbot):
+def test_closing_change_parameters_says_nothing_of_hiding_and_its_button_opens_it_again(window, canvas, session, qtbot):
+    """Until F10 the table was a dock whose close said "Change Parameters hidden. Its toolbar button shows it again.";
+    a dialog closed by OK is simply closed, as Fusion's, and its button opens it again."""
     button = toolbar_button(window, "solid", "parameters.change")
     qtbot.mouseClick(button, LEFT)
     settle(qtbot, canvas)
-    assert window.dock_visible("parameters")
-    close = window.docks["parameters"].titleBarWidget().close_button
-    assert close is not None and close.isVisible()
-    qtbot.mouseClick(close, LEFT)
+    assert window.dialog_visible("parameters")
+    qtbot.mouseClick(window.region("parameters").ok_button, LEFT)
     settle(qtbot, canvas)
-    assert not window.dock_visible("parameters")
-    assert full_status(window) == "Change Parameters hidden. Its toolbar button shows it again."
-    qtbot.mouseClick(button, LEFT)  # and it does
+    assert not window.dialog_visible("parameters")
+    assert "hidden" not in full_status(window), full_status(window)
+    qtbot.mouseClick(button, LEFT)  # and it opens again
     settle(qtbot, canvas)
-    assert window.dock_visible("parameters")
+    assert window.dialog_visible("parameters")
+    qtbot.mouseClick(window.region("parameters").ok_button, LEFT)
 
 
 def test_the_command_panel_header_says_no_command_dialog_while_a_sketch_tool_runs(window, canvas, session, qtbot):

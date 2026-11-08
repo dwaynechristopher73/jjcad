@@ -40,7 +40,7 @@ REGIONS = {
     "canvas": "canvas_host",
     "palette": "dock:sketch_palette",
     "command": "dock:command_dialogs",
-    "parameters": "dock:parameters",
+    "parameters": "dialog:parameters",  # a window of its own over the canvas since chunk 6b item F10
     "command_line": "dock:command_line",
     "timeline": "dock:timeline",
     "status": "StatusBar",

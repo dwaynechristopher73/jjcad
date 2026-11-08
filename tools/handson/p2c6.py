@@ -1128,7 +1128,8 @@ def open_parameters(run: GateRun, r: Result) -> dict | None:
 
 
 def close_parameters(run: GateRun) -> None:
-    close = (run.app.read().get("dock_close") or {}).get("parameters")
+    """OK on the Parameters dialog (chunk 6b item F10): it applies what waits and closes the dialog."""
+    close = (run.app.read().get("parameters") or {}).get("ok")
     if close:
         run.click_rect(close)
         run.app.wait_for("parameters", False, timeout=3.0)
@@ -2177,7 +2178,10 @@ def step_20(run: GateRun) -> None:
     cells = row_texts(run, row)
     run.view(r, "step_20_parameter_w", "Change Parameters, Add, w, Tab, 25, Enter: a user parameter w, its Unit mm, the table writing the unit after the number: Expression 25 mm, Value 25 mm (F2, decision 201).", settle=0.4)
     r.check(cells.get("unit") == "mm" and text_matches(cells.get("value", ""), "25 mm", 0.9), f"w reads Unit mm, Value 25 mm ({cells})")
+    close_parameters(run)  # the dialog holds the window while it is open (F10): Change Active Units with it closed
     if not change_units(run, r, "Inch", "search"):
+        return
+    if open_parameters(run, r) is None:
         return
     row = run.show_row("user:w")
     cells = row_texts(run, row)

@@ -12,7 +12,7 @@ A *plugin* (Fusion and the roadmap also say *add-on*) is a Python package that a
 ## 1. The version
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.12.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.13.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 **Versioning and deprecation** (`CLAUDE.md`, rule 7; `jjcad/api/__init__.py:195-196`): semantic versioning; anything removed is first deprecated for one major version. Every change so far added something, so every release from 1.0 to 1.11 is a minor version and nothing has been deprecated or removed (a search of `jjcad/` for "deprecat" finds only that docstring line). The loader checks the *major* version only: a plugin whose `api_major` differs from `API_MAJOR` is refused with the reason (`jjcad/core/plugins.py:74-77`; `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused`). There is no minor-version check: a plugin written for 1.10 that loads into a 1.9 build fails when it calls a method that build lacks (read from the code: `load_module`, `plugins.py:69-87`, has no other version test).

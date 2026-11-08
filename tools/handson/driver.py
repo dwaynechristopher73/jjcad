@@ -885,11 +885,17 @@ class Run:
         return image, origin, str(path.relative_to(REPO))
 
     def edit_field_rects(self) -> list:
-        """The main window's edit fields on the screen (a caret blinks in them), through UI Automation; none on a failure."""
-        try:
-            return [c.rect for c in self.uia().controls(within="MainWindow") if c.type == "Edit" and not c.offscreen]
-        except Exception:  # noqa: BLE001 - no mask is better than no comparison
-            return []
+        """The edit fields on the screen (a caret blinks in them) of the main window and of a region dialog (the Parameters
+        dialog, F10), through UI Automation; none on a failure."""
+        from handson import regions
+
+        out = []
+        for scope in ("MainWindow", *(name for name in regions.REGIONS.values() if name.startswith("dialog:"))):
+            try:
+                out += [c.rect for c in self.uia().controls(within=scope) if c.type == "Edit" and not c.offscreen]
+            except Exception:  # noqa: BLE001 - no mask is better than no comparison
+                continue
+        return out
 
     def region_rects(self, chosen) -> list:
         """The rectangles (screen pixels) of the ``chosen`` regions (``regions.REGIONS``) on the screen now, found through
@@ -904,6 +910,12 @@ class Run:
         out = []
         for region in chosen:
             found = [c for c in controls if named(c.automation_id, regions.REGIONS[region]) and not c.offscreen and c.rect[2] > 0 and c.rect[3] > 0]
+            if not found and regions.REGIONS[region].startswith("dialog:"):
+                # a region dialog is a window of its own (F10), outside the main window's tree: its own window, frame included
+                try:
+                    found = [c for c in self.uia().controls(within=regions.REGIONS[region]) if named(c.automation_id, regions.REGIONS[region]) and c.rect[2] > 0 and c.rect[3] > 0]
+                except Exception:  # noqa: BLE001 - not on the screen
+                    found = []
             if found:
                 out.append((region, found[0].rect))
         return out

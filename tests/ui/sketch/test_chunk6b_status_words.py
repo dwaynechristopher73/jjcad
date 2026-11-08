@@ -77,10 +77,11 @@ def test_look_at_says_what_it_looks_at_in_words(canvas, session, window, qtbot):
 
 
 def grab(window, widget) -> QImage:
-    """What the screen shows over ``widget``'s rectangle (device pixels)."""
-    screen = window.screen() or QGuiApplication.primaryScreen()
-    top_left = widget.mapTo(window, QPoint(0, 0))
-    image = screen.grabWindow(window.winId(), top_left.x(), top_left.y(), widget.width(), widget.height()).toImage()
+    """What the screen shows over ``widget``'s rectangle (device pixels), in its own window (the Parameters dialog's, F10)."""
+    host = widget.window()
+    screen = host.screen() or QGuiApplication.primaryScreen()
+    top_left = widget.mapTo(host, QPoint(0, 0))
+    image = screen.grabWindow(host.winId(), top_left.x(), top_left.y(), widget.width(), widget.height()).toImage()
     return image.convertToFormat(QImage.Format.Format_RGB888)
 
 

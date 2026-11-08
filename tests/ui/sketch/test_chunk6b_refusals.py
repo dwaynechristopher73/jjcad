@@ -102,8 +102,8 @@ def test_a_table_refusal_stays_past_the_old_timer_and_goes_with_the_next_edit_ta
     """Decisions 60 and 92: a refused cell goes back to what it held at once, so its refusal is not cleared by that, or nobody
     would read it; it stands until an edit is taken."""
     line_sketch(qtbot, window, canvas, session)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))  # before the dialog, which holds the window while it is open (F10)
     open_table(window, canvas, qtbot)
-    click(qtbot, canvas, at(canvas, session, *EMPTY))
     empty = lit(message_area(window))
     replace_cell(qtbot, window, "model", "d1", EXPR, "nothing")
     assert full_status(window) == NOT_READ, full_status(window)
@@ -115,18 +115,18 @@ def test_a_table_refusal_stays_past_the_old_timer_and_goes_with_the_next_edit_ta
 
 def test_a_table_refusal_goes_when_the_panel_closes(window, canvas, session, qtbot):
     """With no timer a refusal the panel took with it would stand with no table beside it: it goes with the panel, as a tool's
-    own words go with the tool (P38): the panel's close button, the bar's words replaced by the panel's hint on screen, and the
+    own words go with the tool (P38): the dialog closed by Esc (F10), the bar's words gone from the screen, and the
     table opened again with an empty line under it."""
     line_sketch(qtbot, window, canvas, session)
+    click(qtbot, canvas, at(canvas, session, *EMPTY))  # before the dialog, which holds the window while it is open (F10)
     open_table(window, canvas, qtbot)
-    click(qtbot, canvas, at(canvas, session, *EMPTY))
     empty, quiet = lit(message_area(window)), grab(window, panel(window).message)
     replace_cell(qtbot, window, "model", "d1", EXPR, "nothing")
     assert text_shown(window, qtbot, empty, True), "the refusal is not drawn"
     refused = message_area(window)
-    qtbot.mouseClick(window.docks["parameters"].titleBarWidget().close_button, LEFT)
+    qtbot.keyClick(panel(window).tree, Qt.Key.Key_Escape)
     settle(qtbot, canvas)
-    assert not window.docks["parameters"].isVisible()
+    assert not window.dialog_visible("parameters")
     qtbot.waitUntil(lambda: message_area(window) != refused, timeout=1000)
     open_table(window, canvas, qtbot)
     qtbot.waitUntil(lambda: grab(window, panel(window).message) == quiet, timeout=1000)
@@ -142,7 +142,7 @@ def test_closing_the_table_leaves_a_line_that_is_no_refusal(window, canvas, sess
     replace_cell(qtbot, window, "model", "d1", EXPR, "45")
     settle(qtbot, canvas)
     waits = grab(window, p.message)
-    qtbot.mouseClick(window.docks["parameters"].titleBarWidget().close_button, LEFT)
+    qtbot.keyClick(p.tree, Qt.Key.Key_Escape)  # Esc closes with the edit still waiting (OK would apply it)
     settle(qtbot, canvas)
     open_table(window, canvas, qtbot)
     qtbot.waitUntil(lambda: grab(window, p.message) == waits, timeout=1000)

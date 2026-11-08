@@ -140,6 +140,7 @@ SLOTS = (
     "overlay_bottom",  # drawn over the canvas (navigation bar)
     "bottom_dock",
     "right_dock",
+    "dialog",  # a window of its own over the canvas, modal while shown (Change Parameters, decision 230)
 )
 
 

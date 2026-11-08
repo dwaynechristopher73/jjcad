@@ -148,6 +148,8 @@ def test_the_height_is_a_model_parameter_and_the_frame_takes_a_dimension(window,
     settle(qtbot, canvas, 3)
     (text,) = texts_of(session)
     assert text.settings["height"] == 20.0
+    qtbot.mouseClick(panel(window).ok_button, Qt.MouseButton.LeftButton)  # the dialog holds the window until it closes (F10)
+    settle(qtbot, canvas)
     move_to(canvas, away(canvas, session))
     settle(qtbot, canvas, 3)
     big = piece_points(text)

@@ -383,9 +383,10 @@ class HandsOnProbe(QObject):
         return boxes[0] if boxes else None
 
     def _parameters(self, panel) -> dict[str, Any] | None:
-        """The Change Parameters dock while it is shown: its buttons, the
+        """The Change Parameters table while it is shown: its buttons, the
         Automatic Compute box and every row's cells by key ("user:width",
-        "model:d1", "draft", "group:Sketch1"), with the open cell editor (chunk 3 item 10)."""
+        "model:d1", "draft", "group:Sketch1"), with the open cell editor (chunk 3 item 10);
+        since chunk 6b item F10 its dialog's window, title bar and frame included, and OK."""
         if panel is None or not shiboken6.isValid(panel) or not panel.isVisible():
             return None
         rows: dict[str, dict[str, list[int] | None]] = {}
@@ -404,8 +405,11 @@ class HandsOnProbe(QObject):
             pass
         editor = QApplication.focusWidget()
         editing = _rect(editor) if isinstance(editor, QWidget) and editor.objectName() in ("parameters_cell", "parameters_unit") and panel.isAncestorOf(editor) else None
+        frame = panel.window().frameGeometry()
         return {
             "rect": _rect(panel),
+            "dialog": [frame.x(), frame.y(), frame.width(), frame.height()],
+            "ok": _rect(getattr(panel, "ok_button", None)),
             "auto": _rect(panel.auto),
             "auto_checked": bool(panel.auto.isChecked()),
             "apply": _rect(panel.apply_button),

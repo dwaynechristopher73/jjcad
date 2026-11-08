@@ -75,7 +75,7 @@ STEPS = [
     (12, "Text inside a rectangle: s typed in the Text dialog's String field is an s and opens nothing; JJ (height 12) read by OCR on the canvas; the outer profile clicked is filled with holes where the letters are (U18); the frame dashed with its corner points; a double-click on a letter opens Edit Text with String, Font and Height filled in, and OK with J2 changes the letters; the right-click list still has Edit Text; Explode Text gives green fixed curves with no free-end ring at any piece end (no sketch blue there) and leaves the selection label empty, and a double-click on them opens nothing. The window stays on the 1366 x 768 screen without View > Reset layout."),
     (13, "Snap to grid on (the palette box ticked), a line drawn by two off-grid clicks: both ends lie on grid lines."),
     (14, "View menu: Command line, with no tick before and a tick after; the strip sits above the timeline. L, 0,0, @40,0, @30<90, Esc: a 40 mm line and a 30 mm vertical one; the start typed at 0,0 joins the sketch origin, so no free-end ring there (session 4g fix 6). Enter on the empty strip repeats Line. s in the strip opens no search. An unknown alias reads a plain message. A rectangle typed back to 0,0 shades as a closed profile with no badge at the joint. L, 30<90 starts at (0, 30)."),
-    (15, "Two dimensions, named by the sketch's count (d9 and d10 in this run), the second set to the first / 2; Change Parameters: rename the first to side in its Name cell: the row reads side and the second's expression reads side / 2. A row clicked (no cell editor), then L: Line starts and no cell editor opens (the chunk 3 known issue, with real OS input)."),
+    (15, "Two dimensions, named by the sketch's count (d9 and d10 in this run), the second set to the first / 2; Change Parameters: rename the first to side in its Name cell: the row reads side and the second's expression reads side / 2. A row clicked (no cell editor), then L: nothing starts, the Parameters dialog holding the window until it closes (chunk 6b item F10, decision 230; before it Line started), and no cell editor opens (the chunk 3 known issue, with real OS input)."),
     (16, "Ctrl+S to a file; Ctrl+N; Ctrl+O the file and edit the sketch: every entity is back on screen. An edit, then Ctrl+N: the unsaved-changes prompt (Cancel). Finish Sketch."),
 ]
 STEP_TEXT = dict(STEPS)
@@ -1157,6 +1157,16 @@ def step_4(run: SketchRun) -> None:
     typed("60 deg")
     press("enter")
     time.sleep(0.8)
+    row = run.show_row(key)
+    shot8, origin8, path8 = run.shot("step_04_parameters_sixty", settle=0.5)
+    r.screenshots.append(path8)
+    if row:
+        value = run.cell_text(row["value"])
+        r.check(text_matches(value, "60 deg", 0.6), f"the row's Value reads 60 deg ('{value}')")
+    close = (run.app.read().get("parameters") or {}).get("ok")  # OK closes the Parameters dialog, which stands over the arc (F10)
+    if close:
+        run.click_rect(close)
+        run.app.wait_for("parameters", False, timeout=3.0)
     run.park()
     shot7, origin7, path7 = run.shot("step_04_sixty", settle=0.6)
     r.screenshots.append(path7)
@@ -1168,15 +1178,6 @@ def step_4(run: SketchRun) -> None:
     gone = [p for p in old_samples if min((math.dist(p, q) for q in new_samples), default=99) > 4]
     r.check(samples_blue(shot7, origin7, new_samples) >= 0.85 and gone and samples_blue(shot7, origin7, gone, radius=1) <= 0.15, f"the 60 degree arc is drawn and the part of the 90 degree arc beyond it is gone ({len(gone)} points checked)")
     run.reads(r, shot7, origin7, sweep_dim, "60", "the dimension reads 60")
-    row = run.show_row(key)
-    shot8, origin8, path8 = run.shot("step_04_parameters_sixty", settle=0.5)
-    r.screenshots.append(path8)
-    if row:
-        value = run.cell_text(row["value"])
-        r.check(text_matches(value, "60 deg", 0.6), f"the row's Value reads 60 deg ('{value}')")
-    close = (run.app.read().get("dock_close") or {}).get("parameters")
-    if close:
-        run.click_rect(close)
     confirm_rows(run.results, 4)
 
 
@@ -2427,10 +2428,9 @@ def step_15(run: SketchRun) -> None:
     r.screenshots.append(path5)
     table_after = crop(shot5, origin5, (run.parameters() or {}).get("rect") or panel["rect"])
     diff = region_diff(table_before, table_after)
-    r.check(run.button_highlighted(shot5, origin5, "sketch.line"), f"L started Line (the Line button highlighted; probe tool '{run.tool()}')")
+    r.check(not run.button_highlighted(shot5, origin5, "sketch.line") and not run.tool(), f"L started nothing: the dialog holds the window (F10; the Line button unlit, probe tool '{run.tool()}')")
     r.check(diff <= 0.5, f"no cell editor opened and no letter went into a cell (the table's pixels unchanged, difference {diff:.3f})")
-    press("esc")
-    close = (run.app.read().get("dock_close") or {}).get("parameters")
+    close = (run.app.read().get("parameters") or {}).get("ok")  # OK closes the Parameters dialog (F10)
     if close:
         run.click_rect(close)
 

@@ -1,7 +1,11 @@
-"""Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): a modeless
-right-dock region like the Sketch Palette, so the sketch updates on screen
-while the table is open. On the Sketch tab's Modify panel and the Solid
-tab's Modify panel (parameters belong to the document).
+"""Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): Fusion's
+Parameters dialog, a window of its own over the canvas (the main window's
+``dialog`` slot, chunk 6b item F10, decision 230; until then a modeless
+right-dock region). It is modal: nothing else reaches the window until it
+closes (OK, Esc or its close button), as Fusion's "cannot be up at the same
+time" as other design work; the design updates behind it as the parameters
+are edited. On the Sketch tab's Modify panel and the Solid tab's Modify
+panel (parameters belong to the document).
 
 The table has Name, Unit, Expression, Value and Comments columns. **User
 Parameters**: an Add row (the draft becomes a parameter once it has a name
@@ -17,13 +21,17 @@ dimensions by name (the d-number until renamed), driven ones greyed with
 the value in parentheses, Name, Expression and Comments editable; a rename
 keeps the dimension's ID and every expression follows (chunk 4 item 14).
 Tab in a cell moves to the next editable cell of the row (Name,
-Expression, Comments). Double-click or F2 edits a cell; with a row
-selected and no cell being edited, a tool letter starts its tool
-(departure 16). **Automatic Compute** (on by default) applies every edit at
-once; off batches the edits (shown in italics) until Apply. A refused edit
+Expression, Comments). Double-click or F2 edits a cell; a key typed with no
+cell being edited starts nothing (the dialog is modal). **Automatic Compute**
+(on by default; Autodesk: "Automatic Compute is on by default and
+automatically updates the design in the background as you edit
+parameters.") applies every edit at once; off batches the edits (shown in
+italics) until Apply or OK. OK (Autodesk: "Click OK.") applies what waits
+and closes the dialog; Esc and the close button close it, what waits kept
+in italics for the next time. A refused edit
 shows its message under the table and in the status bar, no timer clearing it
 (decision 60), and the cell goes back to what it was; the message goes with
-the next edit taken or the next command, and when the panel closes (decision 92).
+the next edit taken or the next command, and when the dialog closes (decision 92).
 Every edit is an undoable document command, so the unsaved-changes prompt
 applies.
 """
@@ -60,8 +68,7 @@ from jjcad.ui import theme
 log = logging.getLogger(__name__)
 
 REGION_ID = "parameters"
-DOCK_WIDTH = 352  # the right column while the table is shown (five columns), Comments' header whole in it (340 cut it: N13)
-COLUMN_WIDTH = 280  # the column as the window places it: what it goes back to with no width on record, a saved layout having brought the table back open
+DIALOG_SIZE = QSize(460, 340)  # the dialog's first size: five columns with Comments' header whole (N13), a dozen rows
 COLUMN_WIDTHS = {0: 60, 1: 54, 2: 78, 3: 66}  # Name, Unit (wide enough for "No unit"), Expression, Value; Comments takes the rest, from where it stood
 NAME, UNIT, EXPR, VALUE, COMMENT = range(5)
 HEADERS = ("Name", "Unit", "Expression", "Value", "Comments")
@@ -132,13 +139,13 @@ class UnitDelegate(QStyledItemDelegate):
 
 
 class ParameterTree(QTreeWidget):
+
     """Tab in a cell moves along the row's editable cells (Name, Expression, Comments), never into Unit or Value."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.editing: tuple[str, str, int] | None = None  # (kind, name, column) of the open editor
         self.after_close: Any = None  # a callable run once the editor is closed
-
 
     def event(self, event) -> bool:
         """F2 edits the current cell while the table has the keyboard: the
@@ -211,7 +218,6 @@ class ParameterTree(QTreeWidget):
 
 class ParametersPanel(Region):
     region_id = REGION_ID
-    dock_hidden_hint = "Its toolbar button shows it again."  # not in the View menu (session 4g finding (a))
 
     def __init__(self, session: Session, parent: QWidget | None = None) -> None:
         super().__init__(session, parent)
@@ -266,61 +272,50 @@ class ParametersPanel(Region):
         self.message.setObjectName("dim")
         self.message.setWordWrap(True)
         column.addWidget(self.message)
+        bottom = QHBoxLayout()
+        bottom.addStretch(1)
+        self.ok_button = QPushButton("OK", self)
+        self.ok_button.setObjectName("parameters_ok")
+        self.ok_button.setToolTip("Apply what waits and close the dialog")
+        self.ok_button.clicked.connect(self.ok)
+        bottom.addWidget(self.ok_button)
+        column.addLayout(bottom)
+        for button in (self.apply_button, self.add_button, self.delete_button, self.ok_button):
+            button.setAutoDefault(False)  # Enter belongs to the cell being edited, never to a button of the dialog
         self.refusal = ""  # the last refusal on the status bar, until an edit is taken
-        self.column_before = 0  # the column's width before the table opened it out, until the table closes
-        self.column_area = Qt.DockWidgetArea.RightDockWidgetArea  # the column it opened out
         self.pending: dict[tuple[str, str, int], str] = {}  # (kind, name, column) -> text waiting for Apply
         self.draft: dict[str, str] | None = None  # the Add row until it has a name and an expression
         self._updating = False
         self._refresh_wanted = False
         self.refresh()
 
-    # -- the dock ----------------------------------------------------------------------------------
+    # -- the dialog ----------------------------------------------------------------------------------
     def minimumSizeHint(self) -> QSize:  # noqa: N802 - Qt override
-        """Enough for the buttons and a few rows (the rest scroll), never enough to grow the window past the screen."""
-        return QSize(260, 190)
+        """Enough for the buttons and a few rows (the rest scroll)."""
+        return QSize(300, 200)
 
     def sizeHint(self) -> QSize:  # noqa: N802 - Qt override
-        """Tall and wide enough for the table: the host gives a dock shown on demand its hint's height."""
-        return QSize(DOCK_WIDTH, 320)
-
-    def dock_wanted(self) -> bool:
-        """Hidden at placement; the Change Parameters button shows it."""
-        return False
+        """The dialog's first size (``DIALOG_SIZE``); the user may resize it."""
+        return DIALOG_SIZE
 
     def show_panel(self) -> None:
-        ui = self.session.ui
-        setter = getattr(ui, "set_dock_visible", None)
-        docks = getattr(ui, "docks", {})
-        if callable(setter) and REGION_ID in docks:
-            dock = docks[REGION_ID]
-            opening = dock.isHidden()
+        """Change Parameters: the dialog over the canvas, the table read afresh, the keyboard in it."""
+        setter = getattr(self.session.ui, "set_dialog_visible", None)
+        if callable(setter) and REGION_ID in getattr(self.session.ui, "dialogs", {}):
             setter(REGION_ID, True)
-            dock.raise_()
-            resize = getattr(ui, "resizeDocks", None)
-            if callable(resize) and not dock.isFloating():
-                # five columns need the width: the right column opens out to the table's width, until it closes
-                if opening:
-                    self.column_area = ui.dockWidgetArea(dock)
-                    self.column_before = dock.width() if dock.width() < DOCK_WIDTH else 0
-                resize([dock], [max(dock.width(), DOCK_WIDTH)], Qt.Orientation.Horizontal)
-                resize([dock], [self.sizeHint().height()], Qt.Orientation.Vertical)
         self.refresh()
         self.tree.setFocus()
 
-    def _give_column_back(self) -> None:
-        """The table closed, by whatever road: the column goes back to the width it had and the canvas takes its room again
-        (chunk 4's finding (b)). A dock left in the column is what is read, the table having perhaps floated off it, and a
-        width other than the table's own is the user's drag, which stays."""
-        ui = self.session.ui
-        docks = getattr(ui, "docks", {})
-        dock = docks.get(REGION_ID)
-        if dock is None or not dock.isHidden():
-            return  # the window closing, or the table only floating
-        before, self.column_before = self.column_before or COLUMN_WIDTH, 0
-        mates = [d for key, d in docks.items() if key != REGION_ID and d.isVisible() and not d.isFloating() and ui.dockWidgetArea(d) == self.column_area]
-        if mates and mates[0].width() == DOCK_WIDTH:
-            ui.resizeDocks(mates[:1], [before], Qt.Orientation.Horizontal)
+    def ok(self) -> None:
+        """OK: what waits for Apply is applied, then the dialog closes; a waiting edit refused keeps it open with its
+        words, as a refused value keeps any dialog (F4)."""
+        if self.pending:
+            self.apply_pending()
+            if self.pending:
+                return
+        setter = getattr(self.session.ui, "set_dialog_visible", None)
+        if callable(setter) and REGION_ID in getattr(self.session.ui, "dialogs", {}):
+            setter(REGION_ID, False)
 
     def on_session_event(self, event: str) -> None:
         if event in ("document", "history"):
@@ -347,10 +342,8 @@ class ParametersPanel(Region):
             ended(words)
 
     def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
-        if not event.spontaneous():
-            if self.refusal:
-                self._taken()  # the panel closed: what it refused goes with it, as a tool's words do (P38)
-            QTimer.singleShot(0, self, self._give_column_back)  # once the layout has let the dock go
+        if not event.spontaneous() and self.refusal:
+            self._taken()  # the dialog closed: what it refused goes with it, as a tool's words do (P38)
         super().hideEvent(event)
 
     def refresh(self) -> None:

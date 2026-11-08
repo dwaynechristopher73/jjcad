@@ -325,7 +325,7 @@ def _set_edit_dimension_when_created(session: Session, value: bool) -> None:
 
 
 def change_parameters(session: Session) -> None:
-    """Modify > Change Parameters (reference 10.5): the modeless Parameters dock."""
+    """Modify > Change Parameters (reference 10.5): Fusion's Parameters dialog over the canvas, modal (decision 230)."""
     ui = session.ui
     regions = getattr(ui, "regions", {})
     panel = regions.get("parameters") if isinstance(regions, dict) else None
@@ -601,7 +601,7 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("app.file", export_tools.SVG_COMMAND, 4)
         for alias, command_id in COMMAND_ALIASES:
             ctx.register_command_alias(alias, command_id)
-        ctx.register_region("parameters", "right_dock", ParametersPanel, "Change Parameters", order=2)
+        ctx.register_region("parameters", "dialog", ParametersPanel, "Parameters", order=0)  # Fusion's Parameters dialog (decision 230)
         # Marking menu (plan 1.2, answer 14): Finish Sketch on S while a sketch is
         # open, Delete in the list under the ring; Cancel and OK on W and E while a tool runs.
         ctx.register_marking_menu_item("s", "sketch.finish", context="sketch")

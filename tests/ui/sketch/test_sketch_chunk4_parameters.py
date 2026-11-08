@@ -6,9 +6,11 @@ parameter's Name cell is edited by real typing (double-click, Ctrl+A,
 ``side``, Tab to its Expression): the dimension keeps its ID and the
 expression ``d1 / 2`` reads ``side / 2`` on screen; a name already used, or
 one that is not a valid name, is refused in plain English and the cell
-goes back. With a row clicked (no cell being edited), L starts Line and no
-cell editor opens (the table's pixels are unchanged); F2 and double-click
-still open a cell.
+goes back. With a row clicked (no cell being edited), L starts nothing and no
+cell editor opens: since chunk 6b item F10 the table is Fusion's Parameters
+dialog, which holds the window while it is open (decision 230), so the
+window's tool keys wait for it to close (the toolbar's pixels unchanged);
+F2 and double-click still open a cell.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from PySide6.QtWidgets import QApplication, QLineEdit
 from jjcad.plugins.sketch.parameters_panel import EXPR, NAME, ROLE_NAME
 from tests.ui.sketch.conftest import CTRL, LEFT, NONE, editor, full_status, settle
 from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, light_pixels, line_sketch, open_cell, panel, replace_cell, toolbar_button
-from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
+from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, toolbar_pixels, type_text
 
 
 def two_dimensions(qtbot, window, canvas, session):
@@ -87,23 +89,21 @@ def test_a_model_parameter_is_renamed_by_typing_and_its_expressions_follow_on_sc
     assert editor(session).sketch.dimensions["d1"].name == "side" and editor(session).sketch.dimensions["d2"].expr == "side / 2"
 
 
-def test_a_row_clicked_then_a_tool_letter_starts_the_tool_and_f2_still_edits(window, canvas, session, qtbot):
+def test_a_row_clicked_then_a_tool_letter_starts_nothing_and_f2_still_edits(window, canvas, session, qtbot):
     two_dimensions(qtbot, window, canvas, session)
     p = panel(window)
     click_cell(qtbot, window, "model", "d1", NAME)  # a row clicked: selected, no cell being edited
     assert QApplication.focusWidget() is p.tree and not editing_a_cell() and p.tree.currentItem().data(0, ROLE_NAME) == "d1"
     qtbot.wait(80)
-    table_before, _ratio = grab_cell(window, "model", "d1", NAME, qtbot)
+    toolbar_before = toolbar_pixels(window, canvas)
     focused_key(qtbot, Qt.Key.Key_L)
     ed = editor(session)
-    assert ed.tool_id == "line", ed.tool_id  # L started Line (the window's key)
-    assert not editing_a_cell() and p.tree.editing is None
+    assert ed.tool_id == "", ed.tool_id  # L started nothing: the dialog holds the window (decision 230)
+    assert not editing_a_cell() and p.tree.editing is None and window.dialog_visible("parameters")
     qtbot.wait(80)
-    table_after, _ratio = grab_cell(window, "model", "d1", NAME, qtbot)
-    assert table_after == table_before  # no cell editor drawn, no letter typed into the cell
-    assert cell_text(window, "model", "d1", NAME) == "d1" and ed.sketch.dimensions["d1"].name == ""
-    focused_key(qtbot, Qt.Key.Key_Escape)
-    assert ed.tool is None and session.mode == "sketch"
+    assert toolbar_pixels(window, canvas) == toolbar_before, "the toolbar changed: a tool letter was taken as a command"
+    assert cell_text(window, "model", "d1", NAME) == "d1" and ed.sketch.dimensions["d1"].name == ""  # no letter typed into the cell
+    assert session.mode == "sketch"
     # a key that is no command's key opens no cell editor either (the table edits on double-click and F2 only)
     click_cell(qtbot, window, "model", "d1", NAME)
     qtbot.wait(80)
@@ -129,11 +129,11 @@ def test_a_row_clicked_then_a_tool_letter_starts_the_tool_and_f2_still_edits(win
 
 
 @pytest.mark.parametrize("letter", [Qt.Key.Key_C, Qt.Key.Key_R])
-def test_other_tool_letters_with_a_row_clicked(window, canvas, session, qtbot, letter):
+def test_other_tool_letters_with_a_row_clicked_start_nothing(window, canvas, session, qtbot, letter):
     two_dimensions(qtbot, window, canvas, session)
     p = panel(window)
     click_cell(qtbot, window, "model", "d2", EXPR)
     assert QApplication.focusWidget() is p.tree and p.tree.currentItem().data(0, ROLE_NAME) == "d2" and not editing_a_cell()
     focused_key(qtbot, letter)
-    assert editor(session).tool_id == {Qt.Key.Key_C: "circle", Qt.Key.Key_R: "rectangle"}[letter] and not editing_a_cell()
+    assert editor(session).tool_id == "" and not editing_a_cell()  # the dialog holds the window (decision 230)
     assert cell_text(window, "model", "d2", EXPR) == "d1 / 2"

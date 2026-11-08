@@ -125,7 +125,7 @@ STEPS = [
     ),
     (
         13,
-        "N12: Ctrl+N, a sketch; Change Parameters: the right column opens out, the canvas narrower; its close button: the column back, the canvas as wide as before; "
+        "N12 and F10: Ctrl+N, a sketch; Change Parameters: Fusion's Parameters dialog, a window of its own over the canvas, the right column and the canvas as wide as before (decision 230; before F10 the column opened out); OK: the dialog gone, the canvas as it was; "
         "Fit Point Spline, four clicks in a zigzag, a click on the first: one closed curve through all four, smooth at each, with no sharp turn at the last.",
     ),
     (
@@ -844,19 +844,22 @@ def step_12(run: Run) -> None:
 
 
 def step_13(run: Run) -> None:
-    r = run.begin("13", "Ctrl+N; a sketch; Change Parameters, its close button; Fit Point Spline, four clicks, a click on the first", STEP_TEXT[13])
+    r = run.begin("13", "Ctrl+N; a sketch; Change Parameters, OK; Fit Point Spline, four clicks, a click on the first", STEP_TEXT[13])
     if not new_document(run, r) or not create_sketch_on_xy(run, r):
         return
     before = run.canvas()
     if open_parameters(run, r) is None:
         return
     opened = run.canvas()
-    run.view(r, "step_13_table_open", "Change Parameters open: the right column wider for the table's five columns, the canvas narrower.", settle=0.4, mask_status_message=True)
-    r.check(opened[2] < before[2], f"the column opened out (canvas {before[2]} px wide, {opened[2]} px with the table)")
+    dialog = (run.parameters() or {}).get("dialog")
+    run.view(r, "step_13_table_open", "Change Parameters open: the Parameters dialog, a window of its own titled Parameters, over the middle of the canvas; the right column and the canvas as wide as before (F10).", settle=0.4, mask_status_message=True)
+    r.check(opened[2] == before[2], f"the column stayed as it was (canvas {before[2]} px wide, {opened[2]} px with the dialog open)")
+    centre = (opened[0] + opened[2] / 2, opened[1] + opened[3] / 2)
+    r.check(bool(dialog) and dialog[0] <= centre[0] <= dialog[0] + dialog[2] and dialog[1] <= centre[1] <= dialog[1] + dialog[3], f"the dialog stands over the canvas's middle (dialog {dialog}, canvas {opened})")
     close_parameters(run)
     time.sleep(0.6)
     after = run.canvas()
-    run.view(r, "step_13_table_closed", "Its close button: the table gone, the column back at its width, the canvas as wide as before it opened.", settle=0.4, mask_status_message=True)
+    run.view(r, "step_13_table_closed", "OK: the dialog gone, the right column and the canvas as wide as before it opened.", settle=0.4, mask_status_message=True)
     r.check(after[2] == before[2], f"the canvas has its width back ({before[2]} px before, {after[2]} px now)")
     run.click_toolbar_button("sketch.spline")
     run.wait_tool("spline")

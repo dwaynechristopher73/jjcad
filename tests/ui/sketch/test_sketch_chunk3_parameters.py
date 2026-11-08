@@ -1,8 +1,8 @@
 """Phase 2 chunk 3 item 10: Change Parameters (reference 10.4, 10.5).
 
 Real QTest input, judged on pixels and the model: the Sketch tab's Modify
-panel button opens the modeless Parameters dock (the table's text on
-screen); Add then real typing with Tab between cells makes a user
+panel button opens the Parameters dialog over the canvas (the table's
+text on screen; a window of its own since chunk 6b item F10); Add then real typing with Tab between cells makes a user
 parameter whose Value cell reads 50.8 mm; a dimension set to ``width / 2``
 from the Model Parameters row measures 25.4 mm on screen; changing
 ``width`` in the table grows the line on screen without touching the
@@ -92,9 +92,10 @@ def grab_cell(window, kind: str, name: str, column: int, qtbot=None):
     QApplication.instance().processEvents()
     rect = p.cell_rect(kind, name, column)
     assert rect is not None and p.tree.viewport().rect().contains(rect), (rect, p.tree.viewport().rect())
-    top_left = p.tree.viewport().mapTo(window, rect.topLeft())
+    host = p.window()  # the Parameters dialog (F10)
+    top_left = p.tree.viewport().mapTo(host, rect.topLeft())
     ratio = p.devicePixelRatioF()
-    image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), rect.width(), rect.height()).toImage()
+    image = host.screen().grabWindow(host.winId(), top_left.x(), top_left.y(), rect.width(), rect.height()).toImage()
     return image, ratio
 
 
@@ -133,18 +134,18 @@ def line_sketch(qtbot, window, canvas, session):
 
 def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_rename_delete_and_automatic_compute(window, canvas, session, qtbot):
     ed = line_sketch(qtbot, window, canvas, session)
-    assert not window.dock_visible("parameters")
+    assert not window.dialog_visible("parameters")
     button = toolbar_button(window, "sketch", "parameters.change")
     qtbot.mouseClick(button, LEFT)
     settle(qtbot, canvas)
     p = panel(window)
-    assert window.dock_visible("parameters") and p.isVisible() and session.mode == "sketch"  # modeless: the sketch stays open
+    assert window.dialog_visible("parameters") and p.isVisible() and session.mode == "sketch"  # the sketch stays open behind the dialog
     assert p.row("group", "User Parameters") is not None and p.row("model", "d1") is not None
     # the group label spans the row: its text runs past the narrow Name column instead of being cut to "User Par..." (p2c3 step 4)
     group = p.row("group", "User Parameters")
     row_rect = p.tree.visualItemRect(group)
-    top_left = p.tree.viewport().mapTo(window, row_rect.topLeft())
-    row_image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), p.tree.viewport().width(), row_rect.height()).toImage()
+    top_left = p.tree.viewport().mapTo(p.window(), row_rect.topLeft())
+    row_image = p.window().screen().grabWindow(p.window().winId(), top_left.x(), top_left.y(), p.tree.viewport().width(), row_rect.height()).toImage()
     light_xs = [x for y in range(row_image.height()) for x in range(row_image.width()) if max(row_image.pixelColor(x, y).red(), row_image.pixelColor(x, y).green(), row_image.pixelColor(x, y).blue()) >= 150]
     assert light_xs and max(light_xs) > p.tree.columnWidth(NAME) + 4, (max(light_xs) if light_xs else None, p.tree.columnWidth(NAME))
     assert cell_text(window, "model", "d1", EXPR) == "40" and cell_text(window, "model", "d1", VALUE) == "40 mm"
@@ -215,11 +216,18 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     assert not p.row("user", "w").font(EXPR).italic()
     qtbot.mouseClick(p.auto, LEFT, NONE, QPoint(8, p.auto.height() // 2))
     assert p.auto.isChecked()
-    # a driven dimension: greyed, in parentheses, its expression not editable
+    # a driven dimension: greyed, in parentheses, its expression not editable; the line is drawn with the dialog closed,
+    # which holds the window while it is open (F10), and the dialog opened again
+    qtbot.mouseClick(p.ok_button, LEFT)
+    settle(qtbot, canvas)
+    assert not window.dialog_visible("parameters")
     draw_lines(qtbot, canvas, session, [(-50, 15), (-20, 15)], window=window)
     ed = editor(session)
     ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 8.0), driven=True)
     settle(qtbot, canvas)
+    qtbot.mouseClick(button, LEFT)
+    settle(qtbot, canvas)
+    assert window.dialog_visible("parameters")
     assert ed.sketch.dimensions["d2"].driven
     assert cell_text(window, "model", "d2", VALUE).startswith("(") and cell_text(window, "model", "d2", VALUE).endswith(" mm)")
     image, _ratio = grab_cell(window, "model", "d2", VALUE, qtbot)
@@ -268,10 +276,10 @@ def test_the_solid_tab_has_the_button_and_the_table_works_with_no_sketch_open(wi
     ed = line_sketch(qtbot, window, canvas, session)
     session.invoke("sketch.finish")
     settle(qtbot, canvas)
-    assert session.mode == "" and not window.dock_visible("parameters")
+    assert session.mode == "" and not window.dialog_visible("parameters")
     qtbot.mouseClick(toolbar_button(window, "solid", "parameters.change"), LEFT)
     settle(qtbot, canvas)
-    assert window.dock_visible("parameters") and session.mode == ""
+    assert window.dialog_visible("parameters") and session.mode == ""
     p = panel(window)
     assert p.row("group", "Sketch1") is not None and cell_text(window, "model", "d1", VALUE) == "40 mm"
     replace_cell(qtbot, window, "model", "d1", EXPR, "55")
@@ -313,6 +321,8 @@ def test_unsaved_changes_prompt_after_a_table_edit(window, canvas, session, qtbo
     assert user_row_names(window) == ["L", "W", "H", "R"]
     replace_cell(qtbot, window, "model", "d1", EXPR, "45")
     assert session.dirty
+    qtbot.mouseClick(panel(window).ok_button, LEFT)  # the dialog holds the window until it closes (F10)
+    settle(qtbot, canvas)
     seen: list = []
     _click_in_prompt(qtbot, QMessageBox.StandardButton.Discard, seen)
     QTest.keyClick(window, Qt.Key.Key_N, CTRL)

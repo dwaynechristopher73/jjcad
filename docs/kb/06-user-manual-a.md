@@ -69,7 +69,7 @@ The window is one piece, with these parts from top to bottom ([02-ui-map.md](02-
 | Timeline | the strip at the bottom | one marker per feature in the order they were made; the play buttons are disabled until Phase 4 |
 | Status bar | the bottom edge | messages at the left; at the right the selection ("1 Face selected"), the renderer and, while a sketch is open, the sketch's state at the far right |
 
-The Browser, the Command panel, the Sketch Palette, Change Parameters, the command line and the Timeline are **docks**: panels with a title bar that can be dragged to the other side, floated or hidden with their **x**. A hidden dock comes back from the **View** menu; **View > Reset layout** puts everything back where it starts and says "Layout reset to the default" in the status bar (`jjcad/plugins/shell/layout_commands.py`; `jjcad/ui/main_window.py:1120`).
+The Browser, the Command panel, the Sketch Palette, the command line and the Timeline are **docks** (Change Parameters is a dialog of its own since chunk 6b item F10): panels with a title bar that can be dragged to the other side, floated or hidden with their **x**. A hidden dock comes back from the **View** menu; **View > Reset layout** puts everything back where it starts and says "Layout reset to the default" in the status bar (`jjcad/plugins/shell/layout_commands.py`; `jjcad/ui/main_window.py:1120`).
 
 ### 3.1 Hide a panel and bring it back
 
@@ -306,7 +306,7 @@ Besides your `.jjcad` files, the app writes a few files of its own in `%LOCALAPP
 | Esc does not leave the sketch | it never does: click **Finish Sketch** |
 | A grey item in the right-click ring, or a greyed button | it cannot run now; click it and the reason appears in the status bar (for example "Look At needs one flat face selected") |
 | A short message flashed in the status bar and you missed it | messages stay a few seconds, a sketch message until the next message or the next command (Enter, Esc and the marking menu's OK and Cancel ending a tool keep what it did; its own prompt or refusal goes with it); a long one is shortened and the whole text is in its tooltip when you hover the status bar |
-| A panel is gone | **View** menu, tick it; **Change Parameters** comes back from its toolbar button; **View > Reset layout** restores everything |
+| A panel is gone | **View** menu, tick it; **View > Reset layout** restores everything |
 | The window is off screen or oddly sized after a monitor change | the saved layout is checked against the screens at launch and brought back on screen (`tests/ui/test_layout.py`, lines 222-275); otherwise **View > Reset layout** |
 | "Nothing to undo" | the undo list is empty; the sample document opens with nothing to undo |
 | You want to know a key | **Ctrl+/** lists every shortcut; **S** searches commands by name |

@@ -171,6 +171,8 @@ def test_the_side_docks_never_add_up_past_the_screen_with_the_command_line_and_p
     qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), Qt.MouseButton.LeftButton)
     settle(qtbot, canvas)
     parameters = window.region("parameters")
-    assert window.dock_visible("parameters") and parameters.isVisible()
+    assert window.dialog_visible("parameters") and parameters.isVisible()
     assert_on_screen(window, qtbot, "the command line on and Parameters open")
-    assert lit(grab(window, parameters.add_button)) > 20  # the panel is drawn on screen, its buttons in view
+    assert window.geometry().contains(parameters.window().geometry()), "the Parameters dialog stands off the window"
+    assert lit(grab(parameters.window(), parameters.add_button)) > 20  # the dialog is drawn on screen, its buttons in view
+    qtbot.mouseClick(parameters.ok_button, Qt.MouseButton.LeftButton)

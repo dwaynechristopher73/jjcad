@@ -23,6 +23,8 @@ Slots (see ``core.registry.SLOTS``):
     overlay_bottom       child of the canvas, bottom centre (navigation bar)
     bottom_dock          QDockWidget, bottom
     right_dock           QDockWidget, right
+    dialog               a window of its own over the canvas, hidden until
+                         shown, modal while shown (``RegionDialog``)
 
 Two transient widgets live over the canvas as children of the canvas host
 and are opened through ``session.ui``: the marking menu (right click,
@@ -42,6 +44,7 @@ from PySide6.QtCore import QByteArray, QEvent, QObject, QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QDockWidget,
     QFrame,
     QHBoxLayout,
@@ -318,6 +321,27 @@ class DockBody(QScrollArea):
         return QSize(width + self.verticalScrollBar().sizeHint().width(), height)
 
 
+class RegionDialog(QDialog):
+    """A region placed in the ``dialog`` slot (chunk 6b item F10, decision 230): its own window over the canvas, as
+    Fusion's Parameters dialog is ("The Parameters dialog displays.", Autodesk's "Create or edit parameters"), hidden at
+    placement and modal to the main window while shown, so it is closed before other design work goes on (Autodesk
+    Support: "Since it's a dialog box and because you are essentially modifying the parametric timeline it cannot be up
+    at the same time"; nothing reaches the main window meanwhile, the view included: U96). The first time it is shown it
+    stands over the middle of the canvas (``MainWindow.set_dialog_visible``), then where the user left it; Esc and its
+    title bar's close button hide it, as the region's own buttons may."""
+
+    def __init__(self, title: str, region: QWidget, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.region = region
+        self.placed = False  # given its first place over the canvas
+        self.setWindowTitle(title)
+        self.setWindowModality(Qt.WindowModality.WindowModal)
+        self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(region)
+
+
 OVERLAY_SLOTS = ("overlay_top_right", "overlay_bottom")
 OVERLAY_MARGIN = 12
 DOCK_WIDTH = 280
@@ -344,6 +368,7 @@ class MainWindow(QMainWindow):
         self._fitted_with_frame = False
         self.regions: dict[str, QWidget] = {}
         self.docks: dict[str, QDockWidget] = {}
+        self.dialogs: dict[str, RegionDialog] = {}
         self._minimized: set[str] = set()  # docks minimized to their title bar (the Sketch Palette; departure 36 as changed)
         self._open_heights: dict[str, dict[QDockWidget, int]] = {}  # a minimized dock's column as it was open, given back on expanding
         self._dialog_column: dict[QDockWidget, int] | None = None  # the Command panel's column before a dialog took its room, given back on close
@@ -527,8 +552,13 @@ class MainWindow(QMainWindow):
                 self.removeDockWidget(dock)
                 dock.setParent(None)  # restoreState matches docks by object name: no stale twins
                 dock.deleteLater()
+        for dialog in self.dialogs.values():
+            if shiboken6.isValid(dialog):
+                dialog.hide()
+                dialog.deleteLater()  # still the window's child: it never outlives the window it is owned by
         self.regions.clear()
         self.docks.clear()
+        self.dialogs.clear()
         self._minimized.clear()
         self._open_heights.clear()
         self._dialog_column = None
@@ -594,6 +624,10 @@ class MainWindow(QMainWindow):
                 self.resizeDocks([dock], [min(BOTTOM_DOCK_HEIGHT, widget.maximumHeight() + DOCK_TITLE_HEIGHT)], Qt.Orientation.Vertical)
             if not self._dock_wanted(widget):
                 dock.hide()  # a region shown only in a mode (the Sketch Palette) starts hidden, so it never sizes the window
+        elif spec.slot == "dialog":
+            dialog = RegionDialog(spec.label or spec.id, widget, self)
+            dialog.setObjectName(f"dialog:{spec.id}")
+            self.dialogs[spec.id] = dialog
         else:
             raise ValueError(f"Unknown slot {spec.slot!r}")
 
@@ -926,7 +960,7 @@ class MainWindow(QMainWindow):
         or hiding itself). ``announce``: the user hid it (its X, the View
         menu), so the status bar says where it comes back from (the View
         menu, or the region's ``dock_hidden_hint`` for one the View menu
-        does not list: Change Parameters); a panel that hides itself (the
+        does not list); a panel that hides itself (the
         Sketch Palette on Finish Sketch) says nothing (session 4d Fix D)."""
         dock = self.docks[region_id]
         if visible == (not dock.isHidden()):
@@ -951,6 +985,32 @@ class MainWindow(QMainWindow):
                 hint = getattr(self.regions.get(region_id), "dock_hidden_hint", "Show it again from the View menu.")
                 self.statusBar().showMessage(f"{dock.windowTitle()} hidden. {hint}", 6000)
         self._schedule_layout_save()
+
+    def dialog_visible(self, region_id: str) -> bool:
+        dialog = self.dialogs.get(region_id)
+        return dialog is not None and shiboken6.isValid(dialog) and dialog.isVisible()
+
+    def set_dialog_visible(self, region_id: str, visible: bool) -> None:
+        """Show or hide a ``dialog`` region's window (``RegionDialog``). Shown the first time, it takes the region's own
+        size and stands over the middle of the canvas, inside the window (so inside the screen the window was fitted
+        to), its title bar on the window's; afterwards it opens where it was left."""
+        dialog = self.dialogs[region_id]
+        if not visible:
+            dialog.hide()
+            return
+        if not dialog.placed:
+            dialog.placed = True
+            area = self.geometry()  # the window's client area on the screen
+            frame = QSize(self.frameGeometry().width() - area.width(), self.frameGeometry().height() - area.height())  # the dialog's frame is the window's kind
+            size = dialog.sizeHint().expandedTo(dialog.minimumSizeHint()).boundedTo(area.size() - frame)
+            centre = self._canvas_host.mapToGlobal(self._canvas_host.rect().center())
+            x = min(max(centre.x() - (size.width() + frame.width()) // 2, area.left()), area.right() + 1 - size.width() - frame.width())
+            y = min(max(centre.y() - (size.height() + frame.height()) // 2, area.top()), area.bottom() + 1 - size.height() - frame.height())
+            dialog.resize(size)
+            dialog.move(x, y)
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     def _fit_to_region(self, region_id: str) -> None:
         """A docked side dock asks for its region's own height."""

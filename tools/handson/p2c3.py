@@ -513,6 +513,16 @@ def step_3(run: SketchRun) -> None:
     run.reads(r, shot2, origin2, did, "60", "the text still reads 60")
 
 
+def ok_parameters(run) -> bool:
+    """OK on the Parameters dialog (chunk 6b item F10): it applies what waits and closes; the dialog holds the window
+    while it is open, so a step closes it before it works on the canvas. False when it did not close."""
+    ok = (run.app.read().get("parameters") or {}).get("ok")
+    if not ok:
+        return False
+    run.click_rect(ok)
+    return run.app.wait_for("parameters", False, timeout=3.0) is None
+
+
 def step_4(run: SketchRun) -> None:
     r = run.begin("4", "Change Parameters; Add, width, Tab, 2 in, Enter; the 60 dimension = width / 2", STEP_TEXT[4])
     if not run.click_toolbar_button("parameters.change"):  # past the 1366 px window's scrolled Sketch row (T3D)
@@ -521,12 +531,12 @@ def step_4(run: SketchRun) -> None:
     shot0, origin0, path0 = run.shot("step_04_panel", settle=0.7)
     r.screenshots.append(path0)
     if panel is None:
-        r.check(False, "the Change Parameters dock did not appear")
+        r.check(False, "the Change Parameters dialog did not appear")
         return
     auto = run.control_text("parameters_auto")
     groups = [c.name for c in run.controls_named("parameters_tree", kind="TreeItem") if c.name]
     r.check(text_matches(auto, "Automatic Compute", 0.7) and "User Parameters" in groups, f"the table is on screen (its check box '{auto}', its rows {groups[:8]})")
-    r.check((run.sketch() or {}) != {}, "the sketch stays open while the table is shown (modeless)")
+    r.check((run.sketch() or {}) != {}, "the sketch stays open behind the Parameters dialog")
     run.click_rect(panel["add"])
     time.sleep(0.4)
     typed("width")
@@ -545,6 +555,7 @@ def step_4(run: SketchRun) -> None:
         r.check(text_matches(reading, "50.8", 0.6), f"the Value cell reads 50.8 mm ('{reading}')")
         expr = run.cell_text(row["expression"])
         r.note(f"expression cell '{expr}'")
+    r.check(ok_parameters(run), "OK closed the Parameters dialog (it holds the window while open, F10)")
     did, rect = "d1", run.dimensions().get("d1")
     if rect is None:
         r.check(False, "no d1 text rectangle to edit")
@@ -568,6 +579,9 @@ def step_4(run: SketchRun) -> None:
     cov, ends = run.line_pixel_length(shot2, origin2, s, e)
     r.check(cov >= 0.7 and ends, f"the shorter side is drawn and stops at its end (coverage {cov:.2f})")
     run.reads(r, shot2, origin2, did, "fx: 25.4", "the dimension text reads fx: 25.4")
+    if not run.click_toolbar_button("parameters.change") or run.app.wait_for("parameters", True, timeout=4.0) is None:
+        r.check(False, "Change Parameters did not open again")
+        return
     row = run.show_row(f"model:{did}")
     shot3, origin3, path3 = run.shot("step_04_model_row", settle=0.6)
     r.screenshots.append(path3)
@@ -593,6 +607,15 @@ def step_5(run: SketchRun) -> None:
     typed("3 in")
     press("enter")
     time.sleep(0.8)
+    row = run.show_row("user:width")
+    shot_row, origin_row, path_row = run.shot("step_05_width_row", settle=0.5)
+    r.screenshots.append(path_row)
+    if row and row.get("value"):
+        reading = run.cell_text(row["value"])
+        r.check(text_matches(reading, "76.2", 0.6), f"the width row's Value reads 76.2 mm ('{reading}')")
+    else:
+        r.check(False, "the width row could not be scrolled onto the screen")
+    r.check(ok_parameters(run), "OK closed the Parameters dialog, the design behind it updated (F10)")
     s1, e1 = run.top_side()
     pyautogui.moveTo(*run.canvas_point(0.60, 0.10), duration=0.2)
     shot, origin, path = run.shot("step_05_three_inches", settle=0.7)
@@ -604,14 +627,6 @@ def step_5(run: SketchRun) -> None:
     r.check(cov >= 0.7 and ends, f"the longer side is drawn and stops at its end (coverage {cov:.2f})")
     r.check((run.sketch() or {}) != {} and run.value_box() is None, "the sketch was not touched (still open, no box)")
     run.reads(r, shot, origin, "d1", "fx: 38.1", "the dimension text reads fx: 38.1")
-    row = run.show_row("user:width")
-    shot_row, origin_row, path_row = run.shot("step_05_width_row", settle=0.5)
-    r.screenshots.append(path_row)
-    if row and row.get("value"):
-        reading = run.cell_text(row["value"])
-        r.check(text_matches(reading, "76.2", 0.6), f"the width row's Value reads 76.2 mm ('{reading}')")
-    else:
-        r.check(False, "the width row could not be scrolled onto the screen")
 
 
 def step_6(run: SketchRun) -> None:
