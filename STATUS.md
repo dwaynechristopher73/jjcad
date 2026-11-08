@@ -280,6 +280,23 @@ Build session PL8 (Opus 5.5), the eighth of chunk 6b, on `phase-2-chunk-6b` from
 | N15 review: the label told from the text grey, S69 | `2172ab5` | quick: 108 passed in 47.9 s; full: 2400 passed in 747.38 s | 638 (42409811248), attempt 1, green, 1793 passed in 362.9 s, ui skipped |
 | Hand-off | `e85c888` | full: 2400 passed in 746.73 s (the record of tree `2ee6fc4c930f`) | 639 (42412196838), attempt 1, green, 2382 passed (headless 1793 in 400.03 s, ui 589 in 1452.55 s), read by session PL9 with `python tools/run_count.py 42412196838` |
 
+## Build session PL9 hand-off (2026-11-07)
+
+Build session PL9 (Opus 5.5), the ninth of chunk 6b, on `phase-2-chunk-6b` from PL8's closing commit `e85c888`. Step 0 recorded decisions 232 to 247 verbatim and made their edits (ROADMAP Phases 2.5, 3, 4 and 14; the charter's section 4; CLAUDE.md's rule 11 and closing rule; the KB's Kernel interface sketch; backlog P57 to P59; Confirm rows U92, U93; F11 and M-I in `items.json` and the SPEC; the planner chat's three research files; `docs/research` out of ruff's reach) (S70). F7 passed: a selection in Fusion's "<n> <Type> selected" with Autodesk's type names (U94), Look At in words, the S list's shortcut whole beside its scroll bar, the bar emptied when another document opens, no hover id on the bar; two review rounds (S71 to S73); backlog P60 (Fusion's default measure) found. F8 passed: Enter with nothing picked ends Move/Copy (S74, S75). S76: F7's round-2 test moved the real pointer through `QTest.mouseMove`, found by the gate's pointer line, removed, a guard added. M3: the session report rides in the closing commit (decision 247). F9 is not taken and the whole hands-on run that promotes F7's and F8's moved views is the next session's first open point (S77): the context passed 65 percent at F8's end. No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 232 to 247, M-I, F11, S70 | `99e1109` | quick (ran full): 2400 passed in 752.4 s | 640 (42422962533), attempt 1, green, 1793 passed in 414.54 s, ui skipped |
+| F7: the status bar in Fusion's words, S71 | `3e6d244` | full: 2405 passed in 750.43 s; screen: 612 passed in 540.48 s | 641 (42425877732), attempt 1, green, 1793 passed in 376.37 s, ui skipped |
+| F7 review: no hover id, the layout note kept, S72 | `c6e6304` | quick: 1413 passed in 678.32 s; full: 2407 passed in 751.69 s | 642 (42427828570), attempt 1, green, 1793 passed in 389.48 s, ui skipped |
+| F7 review round 2: the Leave clears nothing, S73 | `ddbda9c` | full: 2409 passed in 756.25 s; 1024 x 728: 14 passed in 15.84 s | 643 (42430023073), attempt 1, green, 1794 passed in 385.23 s, ui skipped |
+| F7: p2c6b step 16 framed | `68a4a1c` | full: 2409 passed in 758.53 s (pointer moved, S76), again 2409 passed in 757.17 s (unmoved) | 644 (42431418625), attempt 1, green, 1794 passed in 385.51 s, ui skipped |
+| F8: Enter ends Move/Copy, S74 | `4fe97d9` | full: 2410 passed in 756.68 s; screen: 616 passed in 546.15 s (pointer moved, S76) | 645 (42433598398), attempt 1, green, 1794 passed in 239.33 s, ui skipped |
+| F8 review: the unread value tested, S75 | `093f4cc` | full: 2411 passed in 756.95 s; screen: 617 passed in 546.62 s (pointer moved, S76) | 646 (42436154589), attempt 1, green, 1794 passed in 408.27 s, ui skipped |
+| S76: no test moves the real pointer | `38ada77` | full: 2412 passed in 758.16 s; screen: 617 passed in 547.33 s (both unmoved) | 647 (42437877929), attempt 1, green, 1795 passed in 379.64 s, ui skipped |
+| M3: the report in the closing commit (decision 247) | `9e191ba` | full: 2413 passed in 758.32 s | 648 (42439065603), attempt 1, green, 1796 passed in 381.35 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+
 ## Next step
 
-The next session takes the prompt at `docs/research/next-session-prompt.md`: F7 (the status bar in plain words, research first), F8, F9, F10 (Change Parameters as Fusion's dialog, decision 230), M-H, then N16 on, in `docs/progress/items.json`'s order. The open points are in `docs/progress/handoff.md`; the planner chat checks the hands-on goldens PL8 replaced (`python tools/golden.py kept --handson`, then `checked --handson`).
+The next session takes the prompt at `docs/research/next-session-prompt.md`: first the whole hands-on run with the views F7 and F8 moved read and promoted (S77, the open points in `docs/progress/handoff.md`), then F9 (an opened STEP model kept through a step), F10, F11, M-H, M-I, then N16 on, in `docs/progress/items.json`'s order. The planner chat checks PL9's report, committed at `docs/progress/reports/session-pl9-report.md` (decision 247), and places backlog row P60.

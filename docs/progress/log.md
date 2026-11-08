@@ -751,3 +751,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 21:07 gate full: passed, 2412 passed in 758.16 s, 13.2 min (run 20261107-210716752179-36648)
 - 2026-11-07 21:16 gate screen: passed, 617 passed in 547.33 s, 9.7 min (run 20261107-211656468464-32712)
 - 2026-11-07 21:18 pass F8: 4fe97d9, 093f4cc; full 2412 passed in 758.16 s at 093f4cc; reviewer: One round (4fe97d9): 0 blockers, 1 major (Move/Copy's unread value on Enter with nothing picked had no test) fixed in 093f4cc; notes taken or answered in S75.
+- 2026-11-07 21:33 gate full: passed, 2413 passed in 758.32 s, 13.2 min (run 20261107-213312277513-23648)
+- 2026-11-07 21:33 method M3 (session PL9, 9e191ba): Before: a session's report lived only at .gate\session-<name>-report.md (git-ignored), so the planner chat could verify a session only on the PC; the prompt tem

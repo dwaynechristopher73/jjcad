@@ -1,34 +1,34 @@
-# Hand-off note: build session PL8 (chunk 6b's eighth session: M-G, N14, N15), 2026-11-07
+# Hand-off note: build session PL9 (chunk 6b's ninth session: F7, F8), 2026-11-07
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-chunk-6b`; decisions 1 to 231, S1 to S69 and M1, M2 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
-- Step 0 recorded decisions 230 (F10, Change Parameters as Fusion's dialog) and 231 (M-G first).
-- M-G passed: hands-on views are region views with a state check; `golden.py read --handson` records a full-size reading before `promote --handson`, which keeps each replaced golden in `handson_golden/.replaced/` (S62 to S64). 609 region goldens.
-- N14 passed: a tool's start keeps the Sketch row and scrolls its lit button into view; a split button no longer stays hover-grey after its menu (S65, S67, S68).
-- N15 passed: the mirror selector test, Q13's three minors in `App.descendants`, the solver-case floor at 100, p2c4 step 9's caption re-read (S69).
+- Branch `phase-2-chunk-6b`; decisions 1 to 247, S1 to S78 and M1 to M3 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
+- Step 0 recorded decisions 232 to 247 and made their edits (S70); F11 and M-I joined `items.json`.
+- F7 passed: the status bar in Fusion's words (U94), Look At in words, the S list's shortcut whole, the bar emptied on another document, no hover id (S71 to S73). F8 passed: Enter with nothing picked ends Move/Copy (S74, S75).
+- S76: a test of F7's moved the real pointer through `QTest.mouseMove`; removed, and `tests/unit/test_no_real_pointer_moves.py` guards decision 67.
+- M3 (decision 247): the session's report rides in the closing commit at `docs/progress/reports/session-<name>-report.md`.
 - Hand-off gate: `python tools/gate.py full`, in the report.
 
 ## Items left
 
-- F7, F8, F9, F10, M-H, then N16 to N30, `tools/make_prompt.py` taking them in file order.
+- F9, F10, F11, M-H, M-I, then N16 to N30, `tools/make_prompt.py` taking them in file order.
 
 ## Open points for Dwayne
 
-- For the planner chat: check the 697 hands-on goldens PL8 replaced (602 views) (`python tools/golden.py kept --handson`; clear the checked with `checked --handson`), each change's cause in S64 and S68.
-- S66: p2c5's framing differed in one whole run of four (every canvas view panned 0.027 mm in x; an open known issue in STATUS.md); fix the script keeping the goldens' framing, proven by two whole runs alike.
-- For the planner chat (S64): a Fix on a line's end draws the whole line green (`display.fixed_entities`); the reference's "geometry turns green" does not settle it: a Confirm row if no Autodesk source does.
-- `p2c3.step_00_sketch`'s origin point is hover-lit or not by the pointer's timing after the zoom (S68): its golden can flip between runs; park the pointer off the origin in the script.
-- `.gate/pl6-replaced-goldens/` (PL6's hand copies) is now superseded by the tool's own kept goldens; the planner chat may clear it after its check.
+- First, before F9 (S77): `python tools/handson_check.py --all`; read each FAIL and NEW-VIEW at full size and promote it with its cause: F7's words, Look At, the S list, the emptied bar and the hover; F8's Move/Copy; p2c6b steps 16 and 17's new views.
+- For the planner chat: place backlog row P60, Fusion's default measure (decision 217 rule 2), and list it for Dwayne.
+- For the planner chat: check the 697 hands-on goldens PL8 replaced (`python tools/golden.py kept --handson`, then `checked --handson`); `.gate/pl6-replaced-goldens/` may go after it.
+- S66: p2c5's framing differed in one whole run of four; fix the script keeping the goldens' framing, two whole runs alike.
+- `p2c3.step_00_sketch`'s origin point is hover-lit or not by the pointer's timing after the zoom (S68): park the pointer off the origin in the script.
 
 ## Minors decided
 
-- M-G's, N14's and N15's reviewer notes: taken or answered in S63, S65 and S69, one line each in the report.
+- F7's and F8's reviewer notes: taken or answered in S72, S73 and S75, one line each in the report.
 - Carried notes, kept here so the prompt has room for its items:
   - M-H will meet the linter's word check: decision 215's own words say "5 minutes idle"; `lint_prompt.py` lets "idle-input" and "idle input" through, not "idle" alone (S56).
-  - Body IDs are numbered at each regeneration (S49): ROADMAP's Phase 2.5 E2 now carries it.
+  - Body IDs are numbered at each regeneration (S49): ROADMAP's Phase 2.5 E2 carries it.
   - `badges.py` reads a direction over one millimetre, so a badge below a pixel a millimetre is offset the wrong way: for N21 (S54).
   - After a value box's refusal is answered the bar stays empty while the tool waits (S50, S51).
   - `p2c6.frame` stops at the first wheel notch inside 0.8 of its aim (S55): with decision 209's `frame` work, N22.
@@ -39,4 +39,4 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 
 ## Method changes
 
-- None this session (M-G is an item, decision 216).
+- M3 (decision 247): the session report committed in the closing commit; `make_prompt.py` refuses a template that does not say so.
