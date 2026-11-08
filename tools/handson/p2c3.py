@@ -326,6 +326,17 @@ def mid(a, b) -> tuple[int, int]:
     return ((a[0] + b[0]) // 2, (a[1] + b[1]) // 2)
 
 
+def clear_place_on(circle: dict, others_info: list[dict]) -> tuple[int, int]:
+    """The place on a circle, of eight round it, farthest from every other entity's points the probe gives: a point
+    picks before a curve (KB A11), so a pick where another entity's end touches the circle picks that end (the whole
+    run after F12 put the 40 x 25 rectangle's corner on the 12 mm circle's east point, and the dimension went to it)."""
+    c, e = circle["points"]["center"], circle["points"]["east"]
+    radius = math.dist(c, e)
+    others = [p for info in others_info for p in (info.get("points") or {}).values()]
+    places = [(round(c[0] + radius * math.cos(math.radians(a))), round(c[1] - radius * math.sin(math.radians(a)))) for a in range(0, 360, 45)]
+    return max(places, key=lambda place: min((math.dist(place, p) for p in others), default=0.0))
+
+
 def typed(text: str) -> None:
     pyautogui.typewrite(text, interval=0.04)
     time.sleep(0.25)
@@ -1171,8 +1182,9 @@ def step_10(run: SketchRun) -> None:
         circles = [info for info in run.entities().values() if info.get("type") == "circle"]
     if len(circles) >= 2:
         before = len(run.dimensions())
-        c0, e0 = circles[0]["points"]["center"], circles[0]["points"]["east"]
-        c1, e1 = circles[1]["points"]["center"], circles[1]["points"]["east"]
+        entities = run.entities()
+        c0, e0 = circles[0]["points"]["center"], clear_place_on(circles[0], [info for info in entities.values() if info != circles[0]])
+        c1, e1 = circles[1]["points"]["center"], clear_place_on(circles[1], [info for info in entities.values() if info != circles[1]])
         press("d")
         time.sleep(0.3)
         r.note(f"after D: tool {(run.sketch() or {}).get('tool')!r}")
