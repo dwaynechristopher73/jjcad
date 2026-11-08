@@ -311,13 +311,19 @@ def test_offsets_refusal_stands_through_a_flip_while_its_field_does_not_read(win
     assert text_shown(window, qtbot, empty, True) and line_shown(window, qtbot, dialog, quiet, True), "Flip took the refusal of a field that does not read"
 
 
-@pytest.mark.parametrize("tool", ["scale", "rectangular", "offset"])
+@pytest.mark.parametrize("tool", ["scale", "rectangular", "offset", "move"])
 def test_enter_with_nothing_picked_and_a_value_that_does_not_read_keeps_the_tool(tool, window, canvas, session, qtbot):
-    """F4's review, round 2, major 3: something is typed, so it is no empty Enter: OK refuses it, and Enter as OK does."""
+    """F4's review, round 2, major 3: something is typed, so it is no empty Enter: OK refuses it, and Enter as OK does.
+    Move/Copy since F8 (its review's major): its Enter with nothing picked takes this road too."""
     ed, empty = rectangle_sketch(window, canvas, session, qtbot)
-    command = {"scale": "sketch.scale", "rectangular": "sketch.pattern.rectangular", "offset": "sketch.offset"}[tool]
+    command = {"scale": "sketch.scale", "rectangular": "sketch.pattern.rectangular", "offset": "sketch.offset", "move": "sketch.move"}[tool]
     dialog = start_tool(window, canvas, qtbot, command)
-    field = {"scale": lambda: dialog.factor, "rectangular": lambda: dialog.distance[1], "offset": lambda: dialog.distance}[tool]()
+    field = {
+        "scale": lambda: dialog.factor,
+        "rectangular": lambda: dialog.distance[1],
+        "offset": lambda: dialog.distance,
+        "move": lambda: dialog.fields["dx"],  # X Distance, shown for Free Move
+    }[tool]()
     typed_in(qtbot, field, "d")
     settle(qtbot, canvas)
     click(qtbot, canvas, at(canvas, session, *EMPTY))

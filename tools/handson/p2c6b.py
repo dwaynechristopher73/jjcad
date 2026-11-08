@@ -1013,6 +1013,8 @@ def step_17(run: Run) -> None:
     r.check(not run.tool(), f"the tool ended (the running tool: {run.tool()!r})")
     r.check(run.wait_dialog("move_dialog", timeout=0.5) is None, "the Move/Copy dialog closed")
     r.check(run.entities() == before, "nothing was moved")
+    said = run.status_text(None, None)
+    r.check("Select the objects to move" in said, f"what the tool said stays on the status bar, S31 ('{said[:80]}')")
     r.note("S44 left Move/Copy's Enter on N4's road; decision 208 asked for this: with something picked Enter is still OK through the dialog, a refusal keeping the tool (U87, F4). tests/ui/sketch/test_chunk6b_enter.py holds it with the other four tools.")
 
 

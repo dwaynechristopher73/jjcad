@@ -13,7 +13,7 @@ about the pivot, grabbed anywhere on it (Free Move, Rotate); the overlay draws i
 ``manipulator`` preview item) with the amber grips at the tips and on the ring. While the objects and a move are
 set the result is previewed. OK moves through the editor (one undo step; Translate honours the constraints, Rotate
 and a Free Move with a turn drop the links that forbid it and name them (decision 40, U65), a Fix among the
-selection goes with it, Create Copy leaves the originals) and closes the dialog and the tool, one-shot (14.2); Enter is OK; Cancel, Esc or the panel's close
+selection goes with it, Create Copy leaves the originals) and closes the dialog and the tool, one-shot (14.2); Enter is OK, and with nothing picked and nothing typed that does not read it ends the tool as it ends any (chunk 6b item F8); Cancel, Esc or the panel's close
 button leave nothing. A move OK refuses is no longer previewed: the selection and the manipulator stand where the
 document holds them and the dialog keeps what was typed, until the move changes (P37, U87).
 """

@@ -119,7 +119,7 @@ class RefusalLine:
                 editor.take_back(words)
 
 
-def enter_is_ok(tool, picked: bool = True) -> bool:
+def enter_is_ok(tool, picked: bool) -> bool:  # ``picked`` has no default: its old True put Move/Copy on the OK road (F8)
     """Enter from the canvas, the marking menu's OK or an empty line in the strip: OK through the dialog, so a refusal keeps the
     tool and the dialog and goes on its line (decision 205). With nothing ``picked`` and nothing typed that does not read there is
     no refused value: Enter ends the tool, as it ends any (reference, the mechanics shared by every tool), what ``make`` says
