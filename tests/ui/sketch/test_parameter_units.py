@@ -60,9 +60,15 @@ def open_unit_list(qtbot, window, name: str, kind: str = "user") -> QComboBox:
     qtbot.mouseClick(p.tree.viewport(), LEFT, NONE, rect.center())
     qtbot.mouseDClick(p.tree.viewport(), LEFT, NONE, rect.center())
     QApplication.instance().processEvents()
-    box = QApplication.focusWidget()
-    assert isinstance(box, QComboBox) and box.objectName() == "parameters_unit", box
-    qtbot.waitUntil(lambda: box.view().isVisible(), timeout=2000)
+
+    def open_box() -> QComboBox | None:
+        """The table's open Unit editor (a closed one may wait for its deletion beside it)."""
+        return next((b for b in p.tree.findChildren(QComboBox, "parameters_unit") if b.isVisible()), None)
+
+    qtbot.waitUntil(lambda: open_box() is not None and open_box().view().isVisible(), timeout=2000)
+    box = open_box()
+    # the keyboard is with the drop-down or its open list, whichever the system's timing gave it (run 666: the list)
+    assert QApplication.focusWidget() in (box, box.view()), QApplication.focusWidget()
     return box
 
 
@@ -211,8 +217,10 @@ def test_the_unit_list_holds_fusions_units_and_the_value_follows_the_rows_unit(w
     assert [box.itemText(i) for i in range(box.count())] == UNITS
     focused_key(qtbot, Qt.Key.Key_Escape)
     qtbot.waitUntil(lambda: not box.view().isVisible(), timeout=2000)
-    focused_key(qtbot, Qt.Key.Key_Escape)
+    if panel(window).tree.state() == panel(window).tree.State.EditingState:
+        focused_key(qtbot, Qt.Key.Key_Escape)  # the editor still open: Esc closes it (a second Esc would close the dialog, F10)
     QApplication.instance().processEvents()
+    assert window.dialog_visible("parameters"), "Esc closed the Parameters dialog"
     choose_unit(qtbot, window, "w", "cm")
     draws(window, "w", UNIT, "cm", qtbot)
     draws(window, "w", VALUE, "5.08 cm", qtbot)
