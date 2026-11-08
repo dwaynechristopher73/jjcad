@@ -1096,7 +1096,7 @@ def step_18(run: Run) -> None:
     run.wait_sketch(False)
     time.sleep(0.8)
     run.park()
-    shot, origin = run.view(r, "step_18_finished", "Finish Sketch: the model where it stood before the sketch, its top face carrying Sketch1's origin; Body1 and Sketch1 in the Browser.", settle=0.5, mask_status_message=True)
+    shot, origin = run.view(r, "step_18_finished", "Finish Sketch: the model where it stood before the sketch, the empty sketch drawing nothing on its top face; Body1 and Sketch1 in the Browser.", settle=0.5, mask_status_message=True)
     seen, said = model_drawn(run, shot, origin)
     r.check(seen, f"the model is still drawn after Finish Sketch ({said})")
     r.check("Sketch1" in (run.app.read().get("browser_sketches") or {}), "Sketch1 is in the Browser")

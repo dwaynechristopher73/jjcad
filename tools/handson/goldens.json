@@ -11569,5 +11569,81 @@
   },
   "sha256": "33bba1d5cbb9f324c40da80d229e816704b8f94932990ca08ee17b6bf912d56e",
   "state_sha256": "692bf576b67cc09dadf925135674b9d0b6cf61b693542137bdf163d2a79a2c6a"
+ },
+ "p2c6b.step_18_finished": {
+  "approved": "2026-11-08",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "41d0133fddf14873e39dd37acc437ae635d94c8f8b4028221d8fcae83533edcc",
+  "state_sha256": "305724b7bb5f0cb55e843d597e8f66cc111effaddaf0f82fd805eb12fdb0fd56"
+ },
+ "p2c6b.step_18_on_face": {
+  "approved": "2026-11-08",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "44c516a9f4a43cf5355e9aacfa45153ef453cb93fdbcd69d126820ec1bc7d077",
+  "state_sha256": "a341d41f3e9a70420b89e854a1db4326c9dad569b8a9e5d944c35eff2782534e"
+ },
+ "p2c6b.step_18_opened": {
+  "approved": "2026-11-08",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "d97e41c9cb5104facfc1ab00287a5e9305292c03c55abe1a034645915242292c",
+  "state_sha256": "cd9ee16c26d27fad06d4c33f80da17f0086fa46648d2c02ba271933ac3d6ec4c"
+ },
+ "p2c6b.step_18_undone": {
+  "approved": "2026-11-08",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "4981e59c3598968b18a399ffabf567f1a8ccf6571a73c0482ab143936d662969",
+  "state_sha256": "222d501d27ca0e664b1439605b4d2f78438a1a225d01c4201a92ce0cd8e4fed6"
  }
 }
