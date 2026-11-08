@@ -327,6 +327,8 @@ Build session PL11 (Opus 5.5), the eleventh of chunk 6b, on `phase-2-chunk-6b` f
 | F10 review: OK on a refused cell, the update on pixels, S89 | `d402791` | quick: 733 passed in 590.44 s; full: 2418 passed in 763.46 s; screen: 620 passed in 548.4 s | 663 (42503072794), attempt 1, green, 1798 passed in 318.85 s, ui skipped |
 | F11: a fixed point green, not its curve, S91; F10's views read, S90 | `1b4bead` | quick: 1305 passed in 663.88 s; full: 2419 passed in 765.61 s; screen: 621 passed in 553.76 s | 664 (42507660797), attempt 1, green, 1798 passed in 333.8 s, ui skipped |
 | F11 review: a finished sketch's fixed points, S92 | `0e5fca4` | quick: 585 passed in 533.07 s; full: 2420 passed in 767.59 s; screen: 622 passed in 551.16 s | 665 (42510997526), attempt 1, green, 1798 passed in 382.4 s, ui skipped |
+| First closing commit | `4b178fc` | full: 2420 passed in 766.39 s (record `907692170d32`, its tree but the report copy); quick: 127 passed in 45.51 s | 666 (42514760652), attempt 1, red: ui 1 failed, 603 passed in 1240.41 s; headless 1798 passed in 414.44 s (the Runs list, S94) |
+| Fix run 666: the unit list's helper, S94 | `a9ca7e1` | quick: 145 passed in 80.1 s | 667 (42517104405), attempt 1, green, 2402 passed (headless 1798 in 364.75 s, ui 604 in 1249.63 s) |
 | Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
 
 ## Next step

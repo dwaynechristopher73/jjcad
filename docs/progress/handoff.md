@@ -9,6 +9,7 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 - F10 passed: Change Parameters is Fusion's Parameters dialog, modal, over the canvas, a `dialog` region slot, plugin API 1.13.0 (S88, S89).
 - F11 passed: a Fix on a point greens that point, not its curve, open or finished sketch; p2c2 step 5's views promoted (S91, S92).
 - F10 moved views in every chunk: the table views and every region view holding the Command panel (the right column re-split); read and promoted in F12's whole run (S90).
+- The first closing commit's run 666 went red on a test helper that read the keyboard's widget for the Unit drop-down (S94); fixed by `a9ca7e1`, run 667 green.
 - Hand-off gate: `python tools/gate.py full`, in the report.
 
 ## Items left

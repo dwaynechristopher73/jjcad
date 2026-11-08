@@ -1,6 +1,6 @@
 # Build session PL11 report (chunk 6b, 2026-11-08)
 
-Opus 5.5, on `phase-2-chunk-6b` from PL10's closing commit `162bb2d` (run 660 (42485168528) green, 2399 passed). Items: F10 and F11 passed; F12 with N24 and M-H left to the next session (the context passed 60 percent after F11, and F12's whole `--all` run with its readings does not fit). Step 0 recorded decisions 249 and 250. No red run, no stop-list point, no queue row.
+Opus 5.5, on `phase-2-chunk-6b` from PL10's closing commit `162bb2d` (run 660 (42485168528) green, 2399 passed). Items: F10 and F11 passed; F12 with N24 and M-H left to the next session (the context passed 60 percent after F11, and F12's whole `--all` run with its readings does not fit). Step 0 recorded decisions 249 and 250. One red run, 666 on the first closing commit (a test helper, S94), fixed by `a9ca7e1` (run 667 green); no stop-list point, no queue row.
 
 ## Setup
 
@@ -18,12 +18,18 @@ Opus 5.5, on `phase-2-chunk-6b` from PL10's closing commit `162bb2d` (run 660 (4
 | F10 review: OK on a refused cell, the update on pixels, S89 | `d402791` | quick: 733 passed in 590.44 s; full: 2418 passed in 763.46 s; screen: 620 passed in 548.4 s | 663 (42503072794), attempt 1, green, 1798 passed in 318.85 s, ui skipped |
 | F11: a fixed point green, not its curve, S91; F10's views read, S90 | `1b4bead` | quick: 1305 passed in 663.88 s; full: 2419 passed in 765.61 s; screen: 621 passed in 553.76 s | 664 (42507660797), attempt 1, green, 1798 passed in 333.8 s, ui skipped |
 | F11 review: a finished sketch's fixed points, S92 | `0e5fca4` | quick: 585 passed in 533.07 s; full: 2420 passed in 767.59 s; screen: 622 passed in 551.16 s | 665 (42510997526), attempt 1, green, 1798 passed in 382.4 s, ui skipped |
+| First closing commit | `4b178fc` | full: 2420 passed in 766.39 s (record `907692170d32`, its tree but the report copy); quick: 127 passed in 45.51 s | 666 (42514760652), attempt 1, red: ui 1 failed, 603 passed in 1240.41 s; headless 1798 passed in 414.44 s |
+| Fix run 666: the unit list's helper, S94 | `a9ca7e1` | quick: 145 passed in 80.1 s | 667 (42517104405), attempt 1, green, 2402 passed (headless 1798 in 364.75 s, ui 604 in 1249.63 s) |
 
 `python tools/items.py pass`: "F10 passed: a1426dc, d402791; full 2418 passed in 763.46 s" and "F11 passed: 1b4bead, 0e5fca4; full 2420 passed in 767.59 s". `python tools/items.py answer Q15 --decision 249 --at "2026-11-08 09:34"`: "Q15 answered by decision 249".
 
 Each new test was seen failing first against a STUB, the file restored from its copy and `git grep -n --untracked STUB -- jjcad tests tools` empty after each run (exit 1). F10: the region back in the right dock, "waitUntil timed out in 2000 milliseconds" (the window test and the Comments header test), "line" (a tool letter started Line) and "assert False" (the closing test); the dialog NonModal, "a toolbar click went past the open dialog"; the edits held, "40.0 == 25"; OK not applying, the length stayed 40. F10's review: "OK closed the dialog on a refused value"; "OK closed the dialog on a refused waiting edit"; the pixel update test with the edits held, "40.0 == 25". F11: the old `fixed_entities`, "the line is not drawn in its own colour"; no green point group, "the fixed end is not green". F11's review: none passed in a finished sketch, "the finished sketch shows no green fixed point"; Show Points ignored, "a fixed point's dot is drawn though the sketch's Show Points is off".
 
 Three quick gates on F10's review fix failed before the fourth passed, each on the new window test's band of screen pixels beside the dialog (the Windows 11 shadow at 20 px; then at 1024 x 728 the gate's window laid out otherwise than a lone run's, the trace showing the camera still): the band check was replaced by the canvas's width and the Command panel's geometry (S89). The trace files those gates wrote were the plugin's record of that test's failure; the three canvas-grab tests of the stop rule passed in each.
+
+## The red run
+
+Run 666 (42514760652) on the first closing commit `4b178fc`: `python tools/run_count.py 42514760652`: "2401 passed (headless 1798 in 414.44 s, ui 603 in 1240.41 s); 1 failed". `gh run view 42514760652 --log-failed`: `tests/ui/sketch/test_parameter_units.py::test_the_unit_list_holds_fusions_units_and_the_value_follows_the_rows_unit`, "AssertionError: <PySide6.QtWidgets.QListView ...>" at `test_parameter_units.py:64`: the helper took `QApplication.focusWidget()` for the row's Unit drop-down and, at its second opening, found the drop-down's open list; with the table in the Parameters dialog (F10), a window of its own, which of the two holds the keyboard is the runner's timing. A test fault: the helper finds the open editor among the table's children, the test's second Esc goes only to an editor still open (an Esc with no editor open closes the dialog), S94. Fix `a9ca7e1` (`P2: chunk 6b PL11 fix run 666: ...`), its run 667 (42517104405) green: "2402 passed (headless 1798 in 364.75 s, ui 604 in 1249.63 s)". The prompt was remade on it and this second closing commit made (decision 100).
 
 ## Real-input runs
 
@@ -45,7 +51,7 @@ Three quick gates on F10's review fix failed before the fourth passed, each on t
 
 ## Session-settled entries
 
-S87 (step 0's edits), S88 (F10: the dialog slot, OK, Esc, Automatic Compute's name as Autodesk's pages read it today), S89 (F10's review round, the region views' fallback, the window test's band check), S90 (F10's views: what moves, promoted with F12's run), S91 (F11's root cause and fix), S92 (F11's review round), S93 (the prompt's session name and its items' paragraphs). Confirm row U96 (the window and the canvas while the Parameters dialog is open; Esc and the close button with edits waiting), U95 (decision 249's).
+S87 (step 0's edits), S88 (F10: the dialog slot, OK, Esc, Automatic Compute's name as Autodesk's pages read it today), S89 (F10's review round, the region views' fallback, the window test's band check), S90 (F10's views: what moves, promoted with F12's run), S91 (F11's root cause and fix), S92 (F11's review round), S93 (the prompt's session name and its items' paragraphs), S94 (run 666: the unit list's helper after F10). Confirm row U96 (the window and the canvas while the Parameters dialog is open; Esc and the close button with edits waiting), U95 (decision 249's).
 
 ## Method changes
 
@@ -60,4 +66,4 @@ S87 (step 0's edits), S88 (F10: the dialog slot, OK, Esc, Automatic Compute's na
 
 ## Hand-off gate
 
-`python tools/gate.py full` on the closing commit's tree but its report copy (record `907692170d32`, S78): "full: 2420 passed in 766.39 s", goldens 18 compared, no trace written, "the real pointer at (683, 20) before and (683, 20) after". The report copy is then added under a quick gate (S78).
+`python tools/gate.py full` on the second closing commit's tree but its report copy (record `3b9e8079d607`, S78): "full: 2420 passed in 764.48 s", goldens 18 compared, no trace written, "the real pointer at (683, 20) before and (683, 20) after". The report copy is then added under a quick gate (S78). The first closing commit's gate: record `907692170d32`, "full: 2420 passed in 766.39 s".
