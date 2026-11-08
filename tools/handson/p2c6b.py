@@ -40,7 +40,7 @@ from pathlib import Path
 import pyautogui
 
 from handson import p2c5
-from handson.driver import ACCENT, CANVAS_BG, REPO, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, start_input, text_matches, unguard_input
+from handson.driver import ACCENT, REPO, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, start_input, text_matches, unguard_input
 from handson.p2c1 import _find_dialog
 from handson.p2c4 import press, typed
 from handson.p2c6 import (
@@ -1031,13 +1031,17 @@ def step_17(run: Run) -> None:
 
 
 def model_drawn(run: Run, shot, origin) -> tuple[bool, str]:
-    """The model's top face centre on the screen, from the probe, and its pixel there: not the canvas background."""
+    """The model's top face on the screen, from the probe: the pixels a little off its centre (where a face sketch's origin
+    glyph sits) in the model's shaded grey-blue, at least 100 in every channel, blue the most: not the background, a grid
+    line or the sketch's blue (the review of F9)."""
     body = (run.app.read().get("projected") or {}).get("Body1")
     if not body:
         return False, "no Body1 in the document"
     x, y = body["top_centre"]
-    colour = shot.convert("RGB").getpixel((x - origin[0], y - origin[1]))
-    return not all(abs(int(c) - t) <= 14 for c, t in zip(colour, CANVAS_BG)), f"Body1's top centre at {body['top_centre']} reads {colour}"
+    image = shot.convert("RGB")
+    colours = [image.getpixel((x + dx - origin[0], y + dy - origin[1])) for dx, dy in ((-14, -8), (14, -8), (-14, 8), (14, 8))]
+    model = [c for c in colours if min(c) >= 100 and c[0] <= c[1] <= c[2] and c[2] - c[0] <= 40]
+    return len(model) >= 3, f"Body1's top face round {body['top_centre']} reads {colours}"
 
 
 def step_18(run: Run) -> None:
@@ -1096,6 +1100,7 @@ def step_18(run: Run) -> None:
     seen, said = model_drawn(run, shot, origin)
     r.check(seen, f"the model is still drawn after Finish Sketch ({said})")
     r.check("Sketch1" in (run.app.read().get("browser_sketches") or {}), "Sketch1 is in the Browser")
+    run.canvas_keyboard()  # the canvas takes the keyboard: the command line strip keeps Ctrl+Z for its own text (KB B3)
     pyautogui.hotkey("ctrl", "z")
     time.sleep(0.8)
     run.park()

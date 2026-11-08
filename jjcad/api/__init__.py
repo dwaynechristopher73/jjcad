@@ -210,7 +210,11 @@ Version history:
            going on to the caller, and one whose redo fails stays to redo;
            every command's ``do`` is all or nothing, ``RemoveFeature``,
            ``SetFeatureParams`` and ``SetSuppressed`` putting theirs back and
-           raising ``RegenError``.
+           raising ``RegenError``. Item F9: ``Document.base_bodies``, the
+           bodies no feature makes (an opened STEP model), is where every
+           regeneration starts: an add-on feature's ``ctx.bodies`` holds them
+           before the first feature runs, and ``ctx.new_body`` numbers after
+           them.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

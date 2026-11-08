@@ -2,8 +2,9 @@
 
 A ``Document`` owns named parameters and a list of ``Feature`` objects.
 ``regenerate()`` replays the features in order, rebuilding every body from
-scratch. Features never hold geometry themselves; geometry lives in bodies
-that the regeneration produces.
+scratch, starting from the ``base_bodies`` no feature makes (an opened STEP
+model, chunk 6b item F9), which it never changes. Features never hold
+geometry themselves; geometry lives in bodies that the regeneration produces.
 """
 
 from __future__ import annotations

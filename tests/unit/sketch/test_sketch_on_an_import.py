@@ -54,3 +54,5 @@ def test_a_body_a_step_makes_is_numbered_after_the_models(sketch_registry):
     session.push(AddFeature(document, BoxFeature("Box1", {"length": 10.0, "width": 10.0, "height": 10.0})))
     assert sorted(document.bodies) == ["Body1", "Body2"]
     assert document.bodies["Body1"].created_by == "import:inch_box.step" and document.bodies["Body2"].created_by == "Box1"
+    session.do_undo()  # the Box's body goes with its step: the model's own bodies are never written to
+    assert list(document.bodies) == ["Body1"] and list(document.base_bodies) == ["Body1"]
