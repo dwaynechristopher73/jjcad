@@ -795,3 +795,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-08 12:28 gate screen: passed, 620 passed in 548.4 s, 9.7 min (run 20261108-122831274853-23764)
 - 2026-11-08 12:44 pass F10: a1426dc, d402791; full 2418 passed in 763.46 s at d402791; reviewer: round 1: 0 blocker, 3 majors, all fixed in d402791 (OK keeps the dialog open on a refused open cell or waiting edit, two tests; the update behind the dialog judged on screen pixels); notes taken or answered in S89
 - 2026-11-08 12:44 start F11: started in session PL11
+- 2026-11-08 12:58 gate quick: passed, 1305 passed in 663.88 s, 11.3 min (run 20261108-125859787228-40468)
+- 2026-11-08 13:13 gate full: passed, 2419 passed in 765.61 s, 13.3 min (run 20261108-131301652663-25732)
+- 2026-11-08 13:23 gate screen: passed, 621 passed in 553.76 s, 9.8 min (run 20261108-132340638418-9592)
+- 2026-11-08 13:38 gate quick: passed, 585 passed in 533.07 s, 9.1 min (run 20261108-133800773143-40240)
+- 2026-11-08 13:52 gate full: passed, 2420 passed in 767.59 s, 13.3 min (run 20261108-135206440267-7036)
+- 2026-11-08 14:01 gate screen: passed, 622 passed in 551.16 s, 9.7 min (run 20261108-140149929444-39404)
+- 2026-11-08 14:05 pass F11: 1b4bead, 0e5fca4; full 2420 passed in 767.59 s at 0e5fca4; reviewer: round 1: 0 blocker, 2 majors, both fixed in 0e5fca4 (p2c2 step 5's conflict shot off the hover; a finished sketch draws its fixed points green, a test seen failing); notes taken in S92

@@ -315,6 +315,19 @@ Build session PL10 (Opus 5.5), the tenth of chunk 6b, on `phase-2-chunk-6b` from
 | F12 put back, blocked on Q15, S86 | `d877127` | quick: 725 passed in 592.18 s | 659 (42483205949), attempt 1, green, 1798 passed in 409.62 s, ui skipped |
 | Hand-off | `162bb2d` | full: 2417 passed in 762.69 s (record `e18739131d9e`, the tree but its report copy, S78) | 660 (42485168528), attempt 1, green, 2399 passed (headless 1798 in 376.82 s, ui 601 in 1420.89 s), read by session PL11 with `python tools/run_count.py 42485168528` |
 
+## Build session PL11 hand-off (2026-11-08)
+
+Build session PL11 (Opus 5.5), the eleventh of chunk 6b, on `phase-2-chunk-6b` from PL10's closing commit `162bb2d`. Step 0 recorded decisions 249 (Q15 answered: a new design and an empty design's Home show the default home view, the launch view; Confirm row U95) and 250 (backlog P61 placed in Phase 2.5), moved F12 and N24 to right after F11 and cleared the 879 kept hands-on goldens the planner chat checked (S87). F10 passed: Change Parameters is Fusion's Parameters dialog, a window of its own over the canvas, modal, through a new `dialog` region slot (plugin API 1.13.0), OK applying what waits; review round 1's three majors fixed (S88, S89). F10's views: p2c3 steps 0 to 5 and the whole p2c6b script by real input read, every difference F10's (the dialog; the right column re-split once the dock left it), promoted with F12's whole run (S90). F11 passed: a Fix on a point greens that point, not the curve it ends, in an open sketch and a finished one; review round 1's two majors fixed; p2c2 whole by real input, step 5's three views read and promoted (S91, S92). No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 249 and 250, Q15 answered, S87 | `d0b0ca0` | quick: 13 passed in 8.94 s | 661 (42491702131), attempt 1, green, 1798 passed in 385.26 s, ui skipped |
+| F10: Change Parameters as Fusion's Parameters dialog, S88 | `a1426dc` | quick: 2069 passed in 797.36 s; full: 2416 passed in 755.89 s; screen: 618 passed in 541.97 s | 662 (42496272929), attempt 1, green, 1798 passed in 300.37 s, ui skipped |
+| F10 review: OK on a refused cell, the update on pixels, S89 | `d402791` | quick: 733 passed in 590.44 s; full: 2418 passed in 763.46 s; screen: 620 passed in 548.4 s | 663 (42503072794), attempt 1, green, 1798 passed in 318.85 s, ui skipped |
+| F11: a fixed point green, not its curve, S91; F10's views read, S90 | `1b4bead` | quick: 1305 passed in 663.88 s; full: 2419 passed in 765.61 s; screen: 621 passed in 553.76 s | 664 (42507660797), attempt 1, green, 1798 passed in 333.8 s, ui skipped |
+| F11 review: a finished sketch's fixed points, S92 | `0e5fca4` | quick: 585 passed in 533.07 s; full: 2420 passed in 767.59 s; screen: 622 passed in 551.16 s | 665 (42510997526), attempt 1, green, 1798 passed in 382.4 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+
 ## Next step
 
-The next session takes the prompt at `docs/research/next-session-prompt.md`: F10 (Change Parameters as Fusion's Parameters dialog), F11, M-H, M-I, then N16 on, in `docs/progress/items.json`'s order; F12 waits on Dwayne's answer to Q15 (N24's research first is the recommendation). The planner chat checks PL10's report, committed at `docs/progress/reports/session-pl10-report.md` (decision 247), places backlog row P61 and puts Q15 to Dwayne.
+The next session takes the prompt at `docs/research/next-session-prompt.md`: F12 with N24 (decision 249: an empty design's Home and a new design show the default home view; one whole `handson_check.py --all` run reads and promotes the views F12 and F10 move, S90), then M-H, M-I and N16 on, in `docs/progress/items.json`'s order. The planner chat checks PL11's report, committed at `docs/progress/reports/session-pl11-report.md` (decision 247), and the 3 kept hands-on goldens of p2c2 step 5 (F11).

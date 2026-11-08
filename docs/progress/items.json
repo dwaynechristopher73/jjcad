@@ -2216,12 +2216,34 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A Fix on a point draws that point green, not the curve it ends",
    "spec": "docs/specs/phase-2-chunk-6b.md#f11",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL11"
    ],
    "started": "2026-11-08",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "1b4bead",
+    "0e5fca4"
+   ],
+   "gate": {
+    "tree": "25881900250d3a192a117490852f55ecc80466eb",
+    "full": {
+     "count": 2420,
+     "seconds": 767.59,
+     "head": "0e5fca4",
+     "date": "2026-11-08T13:52:06"
+    },
+    "screen": {
+     "count": 622,
+     "seconds": 551.16,
+     "head": "0e5fca4",
+     "date": "2026-11-08T14:01:49"
+    }
+   },
+   "reviewer": "round 1: 0 blocker, 2 majors, both fixed in 0e5fca4 (p2c2 step 5's conflict shot off the hover; a finished sketch draws its fixed points green, a test seen failing); notes taken in S92",
+   "explore": "whole p2c2 by real input on 0e5fca4: every step PASS, step 5's checks ok (the two fixed ends green, the line its own colour, UnFix clears both); step_05_fixed, step_05_conflict, step_05_redundant read at full size PASS and promoted with F11 as the cause",
+   "passed": "2026-11-08"
   },
   {
    "id": "F12",
