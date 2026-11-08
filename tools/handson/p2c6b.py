@@ -933,10 +933,14 @@ def step_15(run: Run) -> None:
 
 def step_16(run: Run) -> None:
     r = run.begin("16", "Ctrl+N; a sketch, a line; the line clicked; Shift, its end clicked; Esc; S, Down past 2-Point Rectangle; Esc", STEP_TEXT[16])
-    if not new_document(run, r) or not create_sketch_on_xy(run, r):
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):  # framed as step 3 is, the line's clicks on the canvas
         return
     draw_line(run, [(-45, 20), (-25, 20)])
     time.sleep(0.3)
+    lines = [e for e in run.entities() if e.startswith("L")]
+    if not lines:
+        r.check(False, f"no line was drawn ({run.entities()})")
+        return
     run.click_mm(-35, 20)
     time.sleep(0.4)
     run.park()
