@@ -101,7 +101,7 @@ def strip_in_a_new_document(window, canvas, session, qtbot):
     QTest.keyClick(window, Qt.Key.Key_N, CTRL)
     QApplication.instance().processEvents()
     assert session.document.features == [] and QApplication.activeModalWidget() is None
-    start_sketch_on_xy(qtbot, canvas, session, zoom=0.4)
+    start_sketch_on_xy(qtbot, canvas, session, zoom=10.0)  # from the default home view a new design opens on (N24) to about 3 px a millimetre
     turn_on(window, qtbot)
     settle(qtbot, canvas)
     bar = strip(window)

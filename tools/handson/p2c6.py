@@ -424,8 +424,8 @@ def create_sketch_on_xy(run: GateRun, r: Result) -> bool:
     if not run.click_toolbar_button("sketch.create"):
         return False
     planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
-    # the planes' squares move while the camera turns to show them (a new document keeps the last one's camera, P28,
-    # so after a sketch seen face on it turns): the probe's square read again once it has held still
+    # the planes' squares move while the camera turns to show them (from a view turned face on, as a sketch's or a
+    # standard view's): the probe's square read again once it has held still
     for _ in range(12):
         time.sleep(0.25)
         again = run.app.read().get("origin_planes") or {}
@@ -952,8 +952,8 @@ def new_document(run: GateRun, r: Result) -> bool:
         run.click_control(dont)
     time.sleep(1.0)
     cx, cy, cw, ch = run.canvas()
-    if run.right_click((cx + cw // 2, cy + ch // 3)) is not None:  # Home: a new document keeps the last camera (P28), which
-        run.click_item("nw")  # in run 2 put step 14's XY square under the navigation bar
+    if run.right_click((cx + cw // 2, cy + ch // 3)) is not None:  # Home: a new design opens on the default home view and an
+        run.click_item("nw")  # empty design's Home keeps it (F12, N24); before them run 2's step 14 XY square stood under the navigation bar
         time.sleep(1.0)
     left = run.app.read().get("browser_sketches") or {}
     if left:

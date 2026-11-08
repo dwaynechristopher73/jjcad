@@ -235,8 +235,8 @@ class ViewerWidget(QOpenGLWidget):
             self._shown = self.session.document
             self.scene.set_selection(self.session.selection)
             first_body = was_empty and self.scene.body_count() > 0  # not every edit of a document with no body yet: a sketch commit there keeps the view
-            if new_document or first_body:
-                self.scene.fit(self._reserve_px())  # a different document, or the first body: frame it
+            if (new_document or first_body) and not self.scene.fit(self._reserve_px()):  # a different document, or the first body: frame it
+                self.scene.default_home(self._reserve_px())  # a new design with nothing to frame: the default home view, never the last one's (N24)
         elif event == "selection":
             if self._live() and not self._syncing_selection:
                 self.scene.set_selection(self.session.selection)

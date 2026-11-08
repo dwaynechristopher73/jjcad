@@ -264,6 +264,7 @@ class Scene:
         self.view: V3d_View = self.viewer.CreateView()
         self.view.SetBackgroundColor(_colour(BACKGROUND))
         self.view.SetImmediateUpdate(False)
+        self._default_camera = self.save_camera()  # the camera the view starts with: the default home view's (decision 249)
         self.window: Aspect_NeutralWindow | None = None
         self._bodies: dict[str, tuple[AIS_Shape, Body]] = {}
         self.hidden_bodies: set[str] = set()  # Isolate: bodies erased from the view (kept across regeneration)
@@ -1041,27 +1042,41 @@ class Scene:
         self.redraw()
 
     # -- camera -------------------------------------------------------------
-    def fit(self, reserve_bottom: int = 0) -> None:
+    def fit(self, reserve_bottom: int = 0) -> bool:
         """Frame the model. ``reserve_bottom`` physical pixels along the
         bottom edge (the navigation bar) are kept clear: the model is zoomed
         out to fit the remaining height and centred in it. The sketch grid
         is left out of the framing: it is sized from the view's own scale
         (the controller's adaptive spacing), so framing it kept the view as it
         was and Fit inside a sketch never reached the geometry (chunk 6 item
-        X4: an inserted DXF stayed a speck)."""
+        X4: an inserted DXF stayed a speck). With nothing to frame (an empty
+        design, or one whose only geometry is a point, a box OCCT's FitAll
+        cannot frame either) the view is left as it is and False returned:
+        FitAll leaves the camera there, and the reserve's zoom-out and pan
+        once ran all the same, so each Fit, Home or new document zoomed an
+        empty design out a little further (chunk 6b item F12, S80)."""
         grid = [ais for ais in (self._grid, self._grid_axes) if ais is not None]
         for ais in grid:
             self.context.Erase(ais, False)
-        self.view.FitAll(FIT_MARGIN, False)
+        bounds = self.view.View().MinMaxValues(False)  # the ViewCube, transform-persistent, is left out
+        framed = not bounds.IsVoid() and not bounds.CornerMin().IsEqual(bounds.CornerMax(), 1e-9)
+        if framed:
+            self.view.FitAll(FIT_MARGIN, False)
         for ais in grid:
             self.context.Display(ais, 0, -1, False)
             self.context.Deactivate(ais)
+        if framed:
+            self._keep_clear(reserve_bottom)
+        self.view.ZFitAll()
+        self.redraw()
+        return framed
+
+    def _keep_clear(self, reserve_bottom: int) -> None:
+        """Zoom out so the view's height fits above ``reserve_bottom`` physical pixels and centre it there."""
         _width, height = self.size()
         if reserve_bottom > 0 and height > reserve_bottom:
             self.view.SetZoom((height - reserve_bottom) / height, True)
             self.view.Pan(0, int(reserve_bottom // 2), 1.0, True)
-        self.view.ZFitAll()
-        self.redraw()
 
     def set_view(self, name: str, fit: bool = True, reserve_bottom: int = 0) -> None:
         self.view.SetProj(VIEWS[name])
@@ -1071,7 +1086,23 @@ class Scene:
             self.redraw()
 
     def home(self, reserve_bottom: int = 0) -> None:
-        self.set_view(HOME_VIEW, reserve_bottom=reserve_bottom)
+        """Fusion's Go Home ("Returns the camera to the home view", Autodesk's ViewCube reference): the home corner with
+        the model framed; with nothing to frame, the default home view (decision 249)."""
+        self.view.SetProj(VIEWS[HOME_VIEW])
+        if not self.fit(reserve_bottom):
+            self.default_home(reserve_bottom)
+
+    def default_home(self, reserve_bottom: int = 0) -> None:
+        """The default home view (decision 249, Confirm row U95): the view the app launches with on an empty design, the
+        same each time, whatever the user or the last document left: the camera the view started with (its scale, the
+        origin at its centre) turned to the home corner, then kept clear of the navigation bar as at launch, which puts
+        the origin in the middle of the canvas above it. ``SetProj`` alone keeps the origin where it stands on the
+        screen and the scale as it is (chunk 6b items F12 and N24, S86)."""
+        self.restore_camera(self._default_camera)
+        self.view.SetProj(VIEWS[HOME_VIEW])
+        self._keep_clear(reserve_bottom)
+        self.view.ZFitAll()
+        self.redraw()
 
     def look_at(self, centre: tuple[float, float, float], normal: tuple[float, float, float]) -> None:
         """Turn the camera to face a planar face square on and centre it,

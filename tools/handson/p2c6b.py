@@ -21,7 +21,8 @@ sketch away and its label with it, the one such step a user can make while no to
 right column goes back when Change Parameters closes, and a closed spline through four points is smooth all the way round. Step 16 is
 item F7 (decision 208): the selection in Fusion's words, and the S list's shortcut whole beside its scroll bar. Step 17 is item F8
 (decision 208): Enter with nothing picked ends Move/Copy. Step 18 is item F9 (decision 217 rule 1): a sketch on an opened STEP
-model's face keeps the model, through Finish Sketch and Ctrl+Z.
+model's face keeps the model, through Finish Sketch and Ctrl+Z. Step 19 is items F12 and N24 (decision 249): a new design and an
+empty design's Home show the default home view, the view the app launches with, the same each time.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -37,6 +38,7 @@ import time
 import traceback
 from pathlib import Path
 
+import numpy as np
 import pyautogui
 
 from handson import p2c5
@@ -154,6 +156,13 @@ STEPS = [
         "F9: Ctrl+N; Ctrl+O, tests/data/inch_box.step typed, Enter: the model, a 1 x 2 x 0.5 inch block, open for viewing; Create Sketch, its top face clicked: a sketch on the face, seen square on, the model drawn under the grid; "
         "Finish Sketch: the model where it was, Sketch1 in the Browser; Ctrl+Z: Sketch1 gone, the model still there (before F9 the step emptied the view and the face could not be found).",
     ),
+    (
+        19,
+        "F12 and N24: Ctrl+N; Create Sketch: the three origin plane squares round the origin in the middle of the canvas above the navigation bar, the view the app launches with; Esc; "
+        "the wheel four notches in off the middle and a middle-button pan; Home from the marking menu; Create Sketch: the squares as after Ctrl+N; Esc; Home three times and Fit twice "
+        "from the marking menu; Create Sketch: the same; Esc; the wheel and the pan again; Ctrl+N twice; Create Sketch: the same; Esc (before F12 each Home, Fit and new document "
+        "zoomed an empty design out further and Home kept the zoom and the place the user left; before N24 a new design opened on the last design's camera).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -175,6 +184,7 @@ STEP_TITLES = {
     16: "F7: the selection in Fusion's words, the S list's shortcut whole",
     17: "F8: Enter with nothing picked ends Move/Copy",
     18: "F9: a sketch on an opened STEP model keeps the model",
+    19: "F12 and N24: an empty design's Home and a new design show the launch view",
 }
 
 
@@ -1114,7 +1124,93 @@ def step_18(run: Run) -> None:
     r.note("Saving the model with its sketches stays refused (view only): Phase 4's Import into a design. tests/ui/sketch/test_chunk6b_step_model.py holds F9 on pixels, the XY plane too.")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18}
+def planes_drawn(run: Run, shot, origin) -> tuple[int, float, float]:
+    """Create Sketch's origin plane squares on the screen: the canvas pixels off its background, the ViewCube's corner
+    and the navigation bar's strip left out; how many and their middle (tests/ui/sketch/test_chunk6b_empty_home.py reads
+    them so)."""
+    cx, cy, cw, ch = run.canvas()
+    image = np.asarray(shot.convert("RGB"), dtype=np.int16)
+    region = image[cy - origin[1] : cy - origin[1] + ch - 70, cx - origin[0] : cx - origin[0] + cw]
+    off = (np.abs(region - 40) > 14).any(axis=2)
+    off[:151, max(0, cw - 150) :] = False  # the ViewCube, 90 px in from the top right corner
+    ys, xs = np.nonzero(off)
+    if not len(xs):
+        return 0, 0.0, 0.0
+    return int(len(xs)), cx + float(xs.mean()), cy + float(ys.mean())
+
+
+def planes_view(run: Run, r: Result, name: str, words: str) -> tuple[int, float, float] | None:
+    """Create Sketch, its view and the squares read from it, then Esc: no sketch made."""
+    if not run.click_toolbar_button("sketch.create"):
+        return None
+    if run.app.wait_for("origin_planes", True, timeout=4.0) is None:
+        r.check(False, "Create Sketch showed no origin planes")
+        return None
+    time.sleep(0.6)
+    run.park()
+    shot, origin = run.view(r, name, words, settle=0.5, mask_status_message=True)
+    drawn = planes_drawn(run, shot, origin)
+    press("esc")
+    time.sleep(0.5)
+    return drawn
+
+
+def move_the_view(run: Run) -> None:
+    """Four wheel notches in about a point off the middle, then a middle-button pan: as a user leaves a view."""
+    cx, cy, cw, ch = run.canvas()
+    run.wheel(4, at=(cx + cw // 3, cy + ch // 3))
+    run.drag((cx + cw // 2, cy + ch // 2), (cx + cw // 2 + 60, cy + ch // 2 + 25), button="middle", steps=10)
+    time.sleep(0.4)
+    run.park()
+
+
+def marking_menu(run: Run, r: Result, direction: str, what: str) -> bool:
+    cx, cy, cw, ch = run.canvas()
+    if run.right_click((cx + cw // 2, cy + ch // 3)) is None:
+        r.check(False, f"the marking menu did not open for {what}")  # a press skipped would let the check pass (F12's review, S85)
+        return False
+    run.click_item(direction)
+    time.sleep(0.8)
+    return True
+
+
+def step_19(run: Run) -> None:
+    r = run.begin("19", "Ctrl+N; Create Sketch; Esc; wheel, pan; Home; Create Sketch; Esc; Home x3, Fit x2; Create Sketch; Esc; wheel, pan; Ctrl+N x2; Create Sketch; Esc", STEP_TEXT[19])
+    if not new_document(run, r):
+        return
+    first = planes_view(run, r, "step_19_new_design", "Ctrl+N, then Create Sketch: the three translucent origin plane squares round the origin from the iso corner, small, in the middle of the canvas above the navigation bar: the view the app launches with (N24, U95).")
+    if first is None:
+        return
+    cx, cy, cw, ch = run.canvas()
+    navbar = run.app.read().get("navbar")
+    top = (navbar[1] - 12) if navbar else cy + ch - 59  # the canvas keeps the navigation bar and its 12 px margins clear (main_window.OVERLAY_MARGIN)
+    middle = (cx + cw / 2, (cy + top) / 2)
+    r.check(first[0] > 50 and abs(first[1] - middle[0]) <= 2 and abs(first[2] - middle[1]) <= 2, f"the squares ({first[0]} pixels) stand round ({first[1]:.1f}, {first[2]:.1f}), the middle above the navigation bar ({middle[0]:.1f}, {middle[1]:.1f})")
+
+    def same(again, what: str) -> None:
+        r.check(
+            again is not None and abs(again[0] - first[0]) <= 0.03 * first[0] and abs(again[1] - first[1]) <= 1.5 and abs(again[2] - first[2]) <= 1.5,
+            f"{what}: the squares cover {again[0] if again else None} pixels round ({again[1] if again else 0:.1f}, {again[2] if again else 0:.1f}); after Ctrl+N {first[0]} round ({first[1]:.1f}, {first[2]:.1f})",
+        )
+
+    move_the_view(run)
+    if not marking_menu(run, r, "nw", "Home"):
+        return
+    same(planes_view(run, r, "step_19_home", "Zoomed in and panned, then Home: the squares as after Ctrl+N, the same size in the same place (before F12 Home kept the zoom and the place left and zoomed out a little)."), "Home after a zoom and a pan")
+    for direction, what in (("nw", "Home 2"), ("nw", "Home 3"), ("ne", "Fit 1"), ("nw", "Home 4"), ("ne", "Fit 2")):
+        if not marking_menu(run, r, direction, what):
+            return
+    same(planes_view(run, r, "step_19_presses", "Home three times and Fit twice more: the squares unchanged (before F12 each press zoomed the empty design out further, the squares shrinking)."), "three more Homes and two Fits")
+    move_the_view(run)
+    for _ in range(2):
+        pyautogui.hotkey("ctrl", "n")
+        time.sleep(1.0)
+    run.park()
+    same(planes_view(run, r, "step_19_new_again", "Zoomed and panned, then Ctrl+N twice: each new design opens on the launch view, the squares as after the first Ctrl+N (before N24 a new design kept the last one's camera)."), "two new designs after a zoom and a pan")
+    r.note("U95 (decision 249): the default home view is the launch view; Home in a design that holds geometry frames it as before. tests/ui/sketch/test_chunk6b_empty_home.py holds F12 and N24 on pixels against the launch view, Fit and a lone point too.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

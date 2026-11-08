@@ -29,7 +29,7 @@ def test_drawing_in_a_new_document_leaves_the_view_where_it_was(window, canvas, 
     QTest.keyClick(window, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)  # a new document: no body
     QApplication.instance().processEvents()
     assert session.document.features == [] and QApplication.activeModalWidget() is None
-    start_sketch_on_xy(qtbot, canvas, session, zoom=1.0)
+    start_sketch_on_xy(qtbot, canvas, session, zoom=20.0)  # a new design opens far out on the default home view (N24): in close to draw
     view = projection(canvas, session)
     assert view[2] > 1.0, view
     points = [(-20.0, -5.0), (10.0, -5.0), (10.0, 12.0)]
