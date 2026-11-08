@@ -197,8 +197,7 @@ def test_the_pointer_leaving_the_canvas_keeps_a_tools_prompt(canvas, session, wi
     ratio = bar.devicePixelRatioF()
     before = text_columns(grab(window, bar), 2, bar.height() - 2, 0, bar.message_room(), ratio, theme.BG_PANEL)
     side = logical_point(canvas, *canvas.scene.project(40, 10, 5))
-    QTest.mouseMove(canvas, side)
-    move_to(canvas, side)
+    move_to(canvas, side)  # an event sent to the canvas: QTest.mouseMove would move the real pointer (invariant 4)
     qtbot.waitUntil(lambda: (canvas.hovered or "").startswith("F:"), timeout=1000)
     QApplication.sendEvent(canvas, QEvent(QEvent.Type.Leave))  # the pointer off the canvas, sent as move_to sends its moves
     qtbot.waitUntil(lambda: canvas.hovered is None, timeout=1000)
