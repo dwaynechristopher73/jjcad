@@ -84,6 +84,7 @@ def planes_drawn(window, canvas, qtbot, skip: QPoint | None = None) -> tuple[int
     hits = [(x, y) for x in range(x0, x1) for y in range(y0, y1) if not cube(x, y) and not is_background(pixel(image, ratio, QPoint(x, y)))]
     if skip is not None:
         hits = [(x, y) for x, y in hits if max(abs(x - skip.x()), abs(y - skip.y())) > 8]
+    assert hits, f"nothing drawn round the origin planes but the point at {skip}"
     return len(hits), sum(x for x, _ in hits) / len(hits), sum(y for _, y in hits) / len(hits)
 
 
@@ -154,23 +155,25 @@ def test_a_new_design_opens_on_the_launch_view(window, canvas, session, qtbot):
 
 
 def test_home_in_a_design_holding_one_point_shows_the_launch_view(window, canvas, session, qtbot):
-    """A sketch with one point, finished: the design's bounds are that point, no extent to frame. The point's dot is
-    left out of the count, where (10, 10) mm stands in the launch view; the count is held to 10 per cent, as the point
+    """A sketch with one point, finished, the view then moved: the design's bounds are that point, no extent to frame,
+    and Home shows the launch view (not the view left, F12's review). The point's dot, clear of the squares, is left
+    out of the count where (100, -60) mm stands in the launch view; the count is held to 10 per cent, as the point
     changes the depth range ZFitAll sets and the squares' edges, which cross at the axes, fight over a few pixels (a
     drift's zoom-out by the navigation bar's reserve takes a quarter of them away)."""
     launch_view(window, canvas, qtbot)
-    dot = canvas.project_to_screen(10.0, 10.0, 0.0).toPoint()
+    dot = canvas.project_to_screen(100.0, -60.0, 0.0).toPoint()
     first = planes_drawn(window, canvas, qtbot, dot)
     start_sketch_on_xy(qtbot, canvas, session, zoom=1.0)
-    canvas.scene.zoom(20.0)  # in close, so the point is clicked off the origin
+    canvas.scene.zoom(5.0)  # in a little, the point clicked well clear of the origin and of the ViewCube
     settle(qtbot, canvas)
     qtbot.mouseClick(toolbar_button(window, "sketch", "sketch.point"), LEFT)
     settle(qtbot, canvas)
-    click(qtbot, canvas, at(canvas, session, 10, 10))
+    click(qtbot, canvas, at(canvas, session, 100, -60))
     key(qtbot, window, Qt.Key.Key_Escape)
     finish_sketch(window, canvas, qtbot)
     points = [e for e in session.document.sketches["Sketch1"].sketch.entities.values()]
-    assert [e.type for e in points] == ["point"] and points[0].at == pytest.approx((10.0, 10.0), abs=0.5), points
+    assert [e.type for e in points] == ["point"] and points[0].at == pytest.approx((100.0, -60.0), abs=1.0), points
+    move_the_view(canvas, qtbot)  # Finish Sketch put back the camera the sketch started from, the launch view
     press(window, canvas, qtbot, "view.home")
     same_view(planes_drawn(window, canvas, qtbot, dot), first, rel=0.1)
     for command_id in ("view.home", "view.fit", "view.home"):

@@ -1176,8 +1176,11 @@ def marking_menu(run: Run, r: Result, direction: str, what: str) -> bool:
 
 def step_19(run: Run) -> None:
     r = run.begin("19", "Ctrl+N; Create Sketch; Esc; wheel, pan; Home; Create Sketch; Esc; Home x3, Fit x2; Create Sketch; Esc; wheel, pan; Ctrl+N x2; Create Sketch; Esc", STEP_TEXT[19])
-    if not new_document(run, r):
+    if not new_document(run, r):  # ends with Home: a bare Ctrl+N then, so the first picture is the new design's own
         return
+    pyautogui.hotkey("ctrl", "n")
+    time.sleep(1.0)
+    run.park()
     first = planes_view(run, r, "step_19_new_design", "Ctrl+N, then Create Sketch: the three translucent origin plane squares round the origin from the iso corner, small, in the middle of the canvas above the navigation bar: the view the app launches with (N24, U95).")
     if first is None:
         return
