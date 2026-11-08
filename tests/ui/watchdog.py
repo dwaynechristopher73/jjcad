@@ -45,7 +45,8 @@ class ModalWatchdog:
 
     def check(self) -> None:
         widget = QApplication.activeModalWidget()
-        if widget is None:
+        if widget is None or widget.objectName().startswith("dialog:"):
+            # a region dialog (the Parameters dialog, F10) is shown, never run in a loop of its own: a test goes on past it
             self._first_seen.clear()
             return
         now = time.monotonic()

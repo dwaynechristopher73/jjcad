@@ -8,6 +8,7 @@ table and went back when it closed; the column now stays as it is.
 from __future__ import annotations
 
 import ctypes
+import math
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
@@ -16,16 +17,10 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QTreeWidget
 
 from jjcad.plugins.sketch.parameters_panel import EXPR
-from tests.ui.sketch.conftest import LEFT, NONE, editor, settle, start_sketch_on_xy
-from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, line_sketch, panel, replace_cell, toolbar_button
-
-
-def band(window, canvas):
-    """The whole width of the window at the canvas's middle rows, as the screen shows it: the canvas, the columns, and
-    where each ends (whatever window stands over them)."""
-    y = canvas.mapToGlobal(QPoint(0, canvas.height() // 2)).y()
-    left = window.mapToGlobal(QPoint(0, 0)).x()
-    return QGuiApplication.primaryScreen().grabWindow(0, left, y - 20, window.width(), 40).toImage()
+from tests.ui.sketch.conftest import CTRL, LEFT, NONE, at, editor, full_status, is_sketch_blue, settle, start_sketch_on_xy
+from tests.ui.sketch.test_chunk6b_status_words import grab
+from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, line_sketch, open_cell, panel, replace_cell, toolbar_button
+from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 
 
 def screen_at(widget, rect: QRect):
@@ -49,8 +44,12 @@ def click_ok(window, canvas, qtbot) -> None:
 
 
 def test_change_parameters_opens_its_own_window_over_the_canvas_and_the_column_stays(window, canvas, session, qtbot):
+    """The dialog on the screen over the middle of the canvas (the screen's pixels there change, and change again when
+    OK takes it away); the right column and the canvas keep their places and widths (their geometry: a band of the
+    screen's pixels beside the dialog changed with the run, the window's layout and the shadow Windows draws round it)."""
     settle(qtbot, canvas, 3)
-    width, before = canvas.width(), band(window, canvas)
+    width = canvas.width()
+    column = window.docks["command_dialogs"].geometry()
     middle = QRect(canvas.width() // 2 - 30, canvas.height() // 2 - 30, 60, 60)
     under = screen_at(canvas, middle)
     dialog = open_dialog(window, canvas, qtbot, "solid")
@@ -62,19 +61,9 @@ def test_change_parameters_opens_its_own_window_over_the_canvas_and_the_column_s
     assert host.contains(frame.center(), True) and abs(frame.center().x() - host.center().x()) <= 2, (frame, host)
     qtbot.waitUntil(lambda: screen_at(canvas, middle) != under, timeout=1000)  # the screen shows the dialog over the canvas
     over = screen_at(canvas, middle)
-    # the right column and the canvas keep their width: the canvas right of the dialog is on the screen as it was, to its
-    # edge (the columns' words take the window's inactive colours while the dialog has the keyboard, so they are not read)
-    assert canvas.width() == width, "the right column opened out for the table"
-    now = band(window, canvas)
-    left = window.mapToGlobal(QPoint(0, 0)).x()
-    x1, edge = frame.right() - left, canvas.mapToGlobal(QPoint(canvas.width(), 0)).x() - left
-    # 20 px clear of the dialog's shadow and of the canvas's edge, which Windows and the inactive window shade; on the
-    # runner's 1024 px screen the canvas is narrower than the dialog, which then stands over all of it
-    right_of = [(x, y) for x in range(x1 + 20, edge - 40) for y in range(0, before.height(), 4)]
-    changed = [(x, y) for x, y in right_of if now.pixelColor(x, y) != before.pixelColor(x, y)]
-    assert not changed, f"the canvas right of the dialog changed at {changed[:3]} of x {x1 + 20} to {edge - 40}"
+    assert canvas.width() == width and window.docks["command_dialogs"].geometry() == column, "the right column moved for the table"
     click_ok(window, canvas, qtbot)
-    assert not window.dialog_visible("parameters") and canvas.width() == width
+    assert not window.dialog_visible("parameters") and canvas.width() == width and window.docks["command_dialogs"].geometry() == column
     qtbot.waitUntil(lambda: screen_at(canvas, middle) != over, timeout=1000)  # the dialog gone from the screen
 
 
@@ -101,20 +90,83 @@ def test_the_dialog_takes_the_window_until_it_closes(window, canvas, session, qt
     qtbot.waitUntil(lambda: canvas.scene.origin_planes_shown, timeout=1000)  # Create Sketch's planes, the dialog closed
 
 
+def sketch_blue_on_screen(canvas, session, x: float, y: float) -> bool:
+    """The screen shows the sketch's blue within 3 px of the sketch point (x, y) mm, whatever window stands there."""
+    g = canvas.mapToGlobal(at(canvas, session, x, y))
+    image = QGuiApplication.primaryScreen().grabWindow(0, g.x() - 3, g.y() - 3, 7, 7).toImage()
+    return any(is_sketch_blue(image.pixelColor(i, j).getRgb()[:3]) for i in range(image.width()) for j in range(image.height()))
+
+
+def along(a, b, t: float) -> tuple[float, float]:
+    return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+
+
+def off_segment(p, a, b) -> float:
+    """Millimetres from point p to the segment a-b."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+    return math.dist(p, along(a, b, t))
+
+
 def test_the_design_updates_behind_the_dialog_as_a_parameter_is_edited(window, canvas, session, qtbot):
-    """Automatic Compute, on by default: d1 typed as 25 in its Model Parameters row draws the line 25 mm long while the
-    dialog is still open (the canvas's own picture, under the dialog)."""
+    """Automatic Compute, on by default: d1 typed as 25 in its Model Parameters row redraws the line 25 mm long on the
+    screen while the dialog is still open. The dialog is moved clear of the line first (where it stands is not what this
+    tests): the line's old far stretch turns to background and its new length stays drawn, judged on the screen's pixels."""
     line_sketch(qtbot, window, canvas, session)
     dialog = open_dialog(window, canvas, qtbot, "sketch")
     assert panel(window).auto.isChecked() and panel(window).auto.text() == "Automatic Compute"
+    right = canvas.mapToGlobal(QPoint(canvas.width(), 0))
+    dialog.move(right.x() - 40, dialog.frameGeometry().y())
+    settle(qtbot, canvas, 3)
+    line = editor(session).sketch.entities["L1"]
+    a0, b0 = tuple(line.start), tuple(line.end)
+    assert all(sketch_blue_on_screen(canvas, session, *along(a0, b0, t)) for t in (0.1, 0.5, 0.9)), "the line is not on the screen beside the dialog"
     replace_cell(qtbot, window, "model", "d1", EXPR, "25")
     settle(qtbot, canvas, 3)
-    assert dialog.isVisible() and editor(session).sketch.entities["L1"].length == pytest.approx(25, abs=1e-6)
-    from tests.ui.sketch.test_sketch_chunk3_tool_boxes import pixels_per_mm, projected_length
-
     line = editor(session).sketch.entities["L1"]
-    assert projected_length(canvas, session, line.start, line.end) == pytest.approx(25 * pixels_per_mm(canvas, session), abs=1.5)
+    assert dialog.isVisible() and line.length == pytest.approx(25, abs=1e-6)
+    a1, b1 = tuple(line.start), tuple(line.end)
+    gone = [p for p in (along(a0, b0, t / 20) for t in range(1, 20)) if off_segment(p, a1, b1) > 4]
+    assert len(gone) >= 3, (a0, b0, a1, b1)
+    qtbot.waitUntil(lambda: not any(sketch_blue_on_screen(canvas, session, *p) for p in gone), timeout=1000)  # redrawn behind the open dialog
+    assert sketch_blue_on_screen(canvas, session, *along(a1, b1, 0.5)), "the 25 mm line is not drawn"
     click_ok(window, canvas, qtbot)
+
+
+def test_ok_on_a_cell_being_edited_with_a_refused_value_keeps_the_dialog_and_its_words(window, canvas, session, qtbot):
+    """The review's major 1: OK takes the open cell first; refused, the dialog stays open with the refusal under the table
+    and on the status bar, as a refused value keeps any dialog (F4), and d1 keeps 40."""
+    line_sketch(qtbot, window, canvas, session)
+    open_dialog(window, canvas, qtbot, "sketch")
+    p = panel(window)
+    quiet = grab(window, p.message)
+    open_cell(qtbot, window, "model", "d1", EXPR)
+    focused_key(qtbot, Qt.Key.Key_A, CTRL)
+    type_text(qtbot, "nothing")
+    click_ok(window, canvas, qtbot)
+    assert window.dialog_visible("parameters"), "OK closed the dialog on a refused value"
+    assert full_status(window) == "nothing is not a parameter or dimension name", full_status(window)
+    qtbot.waitUntil(lambda: grab(window, p.message) != quiet, timeout=1000)  # the words drawn under the table
+    assert editor(session).sketch.dimensions["d1"].expr == "40" and cell_text(window, "model", "d1", EXPR) == "40"
+    click_ok(window, canvas, qtbot)  # nothing refused now: OK closes
+    assert not window.dialog_visible("parameters")
+
+
+def test_ok_with_a_refused_waiting_edit_keeps_the_dialog_and_the_edit_waiting(window, canvas, session, qtbot):
+    """The review's major 3: Automatic Compute off, `nothing` waits in d1; OK applies it, it is refused, and the dialog
+    stays open with the refusal under the table and the edit still waiting in italics."""
+    line_sketch(qtbot, window, canvas, session)
+    open_dialog(window, canvas, qtbot, "sketch")
+    p = panel(window)
+    qtbot.mouseClick(p.auto, LEFT, NONE, QPoint(8, p.auto.height() // 2))
+    replace_cell(qtbot, window, "model", "d1", EXPR, "nothing")
+    assert p.pending
+    quiet = grab(window, p.message)
+    click_ok(window, canvas, qtbot)
+    assert window.dialog_visible("parameters"), "OK closed the dialog on a refused waiting edit"
+    assert full_status(window) == "nothing is not a parameter or dimension name", full_status(window)
+    qtbot.waitUntil(lambda: grab(window, p.message) != quiet, timeout=1000)  # the refusal drawn under the table
+    assert p.pending and p.row("model", "d1").font(EXPR).italic() and editor(session).sketch.dimensions["d1"].expr == "40"
 
 
 def test_ok_applies_the_edits_that_wait_and_esc_closes_keeping_them(window, canvas, session, qtbot):

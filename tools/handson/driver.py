@@ -913,7 +913,8 @@ class Run:
             if not found and regions.REGIONS[region].startswith("dialog:"):
                 # a region dialog is a window of its own (F10), outside the main window's tree: its own window, frame included
                 try:
-                    found = [c for c in self.uia().controls(within=regions.REGIONS[region]) if named(c.automation_id, regions.REGIONS[region]) and c.rect[2] > 0 and c.rect[3] > 0]
+                    name = regions.REGIONS[region]
+                    found = [c for c in self.uia().controls(within=name) if named(c.automation_id, name) and not c.offscreen and c.rect[2] > 0 and c.rect[3] > 0]
                 except Exception:  # noqa: BLE001 - not on the screen
                     found = []
             if found:

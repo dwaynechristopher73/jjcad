@@ -46,6 +46,7 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemDelegate,
     QAbstractItemView,
+    QApplication,
     QCheckBox,
     QComboBox,
     QHBoxLayout,
@@ -150,8 +151,8 @@ class ParameterTree(QTreeWidget):
     def event(self, event) -> bool:
         """F2 edits the current cell while the table has the keyboard: the
         window's F2 (Pan) would otherwise take it first (the plan's item 14:
-        double-click and F2 edit a cell). Every other key goes on as before,
-        so a tool letter starts its tool."""
+        double-click and F2 edit a cell). Every other key goes on as before;
+        no tool letter starts a tool while the dialog holds the window (F10)."""
         if (
             event.type() == QEvent.Type.ShortcutOverride
             and event.key() == Qt.Key.Key_F2
@@ -258,7 +259,7 @@ class ParametersPanel(Region):
         self.tree.setIndentation(12)
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(False)
-        # double-click or F2 edits a cell; no AnyKeyPressed: with a row selected and no cell being edited, a tool letter starts the tool (departure 16)
+        # double-click or F2 edits a cell; no AnyKeyPressed: a key typed with a row selected and no cell being edited goes in no cell
         self.tree.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
         self.tree.setItemDelegate(UnitDelegate(self.tree))
         header = self.tree.header()
@@ -277,12 +278,14 @@ class ParametersPanel(Region):
         self.ok_button = QPushButton("OK", self)
         self.ok_button.setObjectName("parameters_ok")
         self.ok_button.setToolTip("Apply what waits and close the dialog")
+        self.ok_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a click leaves an open cell open for ``ok`` to take
         self.ok_button.clicked.connect(self.ok)
         bottom.addWidget(self.ok_button)
         column.addLayout(bottom)
         for button in (self.apply_button, self.add_button, self.delete_button, self.ok_button):
             button.setAutoDefault(False)  # Enter belongs to the cell being edited, never to a button of the dialog
         self.refusal = ""  # the last refusal on the status bar, until an edit is taken
+        self.refusals = 0  # how many edits were refused, so OK knows whether the cell it took was
         self.pending: dict[tuple[str, str, int], str] = {}  # (kind, name, column) -> text waiting for Apply
         self.draft: dict[str, str] | None = None  # the Add row until it has a name and an expression
         self._updating = False
@@ -307,8 +310,16 @@ class ParametersPanel(Region):
         self.tree.setFocus()
 
     def ok(self) -> None:
-        """OK: what waits for Apply is applied, then the dialog closes; a waiting edit refused keeps it open with its
-        words, as a refused value keeps any dialog (F4)."""
+        """OK: a cell still being edited is taken first, then what waits for Apply; the dialog closes only when neither
+        is refused, so a refusal stays on the screen with the dialog, as a refused value keeps any dialog (F4). OK takes
+        no focus on a click (``TabFocus``), so the open cell is still open here to be taken."""
+        refusals = self.refusals
+        editor = QApplication.focusWidget()
+        if self.tree.state() == QAbstractItemView.State.EditingState and isinstance(editor, QWidget) and self.tree.isAncestorOf(editor):
+            self.tree.commitData(editor)
+            self.tree.closeEditor(editor, QAbstractItemDelegate.EndEditHint.NoHint)
+        if self.refusals != refusals:
+            return
         if self.pending:
             self.apply_pending()
             if self.pending:
@@ -326,6 +337,7 @@ class ParametersPanel(Region):
 
     # -- the table ------------------------------------------------------------------------------------
     def _status(self, text: str) -> None:
+        self.refusals += 1
         self.message.setText(text)
         bar = getattr(self.session.ui, "statusBar", None)
         if callable(bar):

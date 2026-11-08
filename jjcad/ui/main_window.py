@@ -998,6 +998,8 @@ class MainWindow(QMainWindow):
         if not visible:
             dialog.hide()
             return
+        if dialog.placed and not any(screen.availableGeometry().contains(dialog.frameGeometry().center()) for screen in QGuiApplication.screens()):
+            dialog.placed = False  # left on a screen that is gone: over the canvas again
         if not dialog.placed:
             dialog.placed = True
             area = self.geometry()  # the window's client area on the screen
