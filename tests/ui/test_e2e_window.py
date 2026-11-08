@@ -135,11 +135,11 @@ def _navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qap
     corners = [canvas.scene.project(x, y, z) for x in (0, 40) for y in (0, 20) for z in (0, 10)]
     assert all(0 < cx < w and 0 < cy < h - reserve for cx, cy in corners), corners
 
-    # 2. hover with the real cursor: status bar shows the element ID; a click selects it
+    # 2. hover with the real cursor: the face highlights and the status bar names no element ID (F7); a click selects it
     session.run("view.top")
     centre = QPoint(canvas.width() // 2, (canvas.height() - canvas.reserved_bottom) // 2)
     hover_with_real_cursor(canvas, centre, qtbot, until=lambda: canvas.hovered == "F:Box1:top", what="the top face hovered")
-    assert window.statusBar().currentMessage() == "F:Box1:top"
+    assert window.statusBar().currentMessage() == ""  # the highlight is the feedback, as in Fusion: no F:Box1:top on the bar (F7)
     QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, centre)
     assert session.selection == ["F:Box1:top"]
     selection_label = window.findChild(QLabel, "status:selection")
@@ -266,14 +266,14 @@ def _navigation_dock_and_resize_interactions(canvas, window, session, qtbot, qap
     status_rect = QRect(status.mapTo(window, QPoint(0, 0)), status.size())
     assert timeline_rect.bottom() <= status_rect.top() + 1, (timeline_rect, status_rect)
 
-    # status bar visible inside the window and the screen, renderer on the right, hover ID on the left
+    # status bar visible inside the window and the screen, renderer on the right, no hover ID on the left (F7)
     assert status.isVisible() and status.height() > 10
     assert status_rect.bottom() <= window.height() and status_rect.width() >= window.width() - 2
     screen_rect = (window.screen() or QGuiApplication.primaryScreen()).availableGeometry()
     assert screen_rect.contains(window.frameGeometry()), (window.frameGeometry(), screen_rect)
     renderer = window.findChild(QLabel, "status:renderer")
     assert renderer is not None and renderer.isVisible() and renderer.text() == canvas.renderer_info()["renderer"]
-    check_still_seen(canvas, top_target, lambda: status.currentMessage() == "F:Box1:top", "the top face's ID in the status bar")
+    check_still_seen(canvas, top_target, lambda: canvas.hovered == "F:Box1:top" and status.currentMessage() == "", "the top face hovered with no ID on the status bar")
     assert selection_label.isVisible() and selection_label.text() == "1 Face selected"
     if sys.platform == "win32":
         assert "GDI" not in renderer.text()  # Microsoft's software fallback means no real OpenGL

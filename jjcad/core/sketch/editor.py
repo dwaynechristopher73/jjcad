@@ -43,13 +43,14 @@ from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
 from jjcad.core.expressions import PLAIN, Quantity, evaluate, names_in, number_text
 from jjcad.core.parameters import ModelParameter, Resolved, evaluate_parameters, gone_names_in, resolved_words
-from jjcad.core.selection import SKETCH_TYPE_NAMES, selection_words
+from jjcad.core.selection import SKETCH_TYPE_NAMES, selection_words, sketch_type_name
 from jjcad.core.sketch.describe import describe_constraints, describe_entities, describe_ref
 from jjcad.core.sketch.dimension_display import offset_for_text
 from jjcad.core.sketch.dimensions import check_value, measure, order_refs_for_extent
 from jjcad.solver.backend import DEGENERATE_LENGTH
 from jjcad.core.sketch.constraints import ConstraintSpec, horizontal_vertical_names
 from jjcad.core.sketch.drag import DragSession
+from jjcad.core.sketch.entity_types import entity_spec
 from jjcad.core.sketch.model import Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, plain_copy
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
 from jjcad.core.sketch.snaps import SnapContext
@@ -456,7 +457,15 @@ class SketchEditor:
     def describe_selection(self) -> str:
         """Status bar text in Fusion's words (chunk 6b item F7): ``1 Sketch Line selected``, ``2 Sketch Points
         selected``, ``3 objects selected`` for more than one type (Confirm row U94), ``""`` when empty."""
-        return selection_words([self.kind_of(item) for item in self.selection], SKETCH_TYPE_NAMES)
+        kinds = [self.kind_of(item) for item in self.selection]
+        names = dict(SKETCH_TYPE_NAMES)
+        for kind in set(kinds) - names.keys():  # an add-on's entity type (API 1.9): "Sketch <Noun>" (F7's review)
+            try:
+                noun = entity_spec(kind).noun
+            except SketchError:
+                noun = ""
+            names[kind] = sketch_type_name(kind, noun)
+        return selection_words(kinds, names)
 
     def delete_selection(self) -> list[str]:
         """Del: remove the selected entities with their constraints and

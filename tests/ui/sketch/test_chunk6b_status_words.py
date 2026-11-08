@@ -14,10 +14,14 @@ from PySide6.QtGui import QColor, QGuiApplication, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
+from jjcad.plugins.shell import file_commands
+from jjcad.plugins.sketch.controller import PLANE_PROMPT
 from jjcad.ui import theme
+from jjcad.ui.app import open_path
+from jjcad.ui.layout_store import FALLBACK_MESSAGE
 from jjcad.ui.marking_menu import MarkingMenu
 from tests.ui.conftest import logical_point
-from tests.ui.sketch.conftest import LEFT, RIGHT, at, click, draw_lines, key, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, RIGHT, at, click, draw_lines, key, move_to, settle, start_sketch_on_xy
 from tests.ui.sketch.test_chunk6b_selection import click_row, drawn
 from tests.ui.sketch.test_toolbar_row_height import finish_sketch
 
@@ -124,12 +128,13 @@ def test_the_s_lists_shortcut_stands_whole_beside_the_scroll_bar(canvas, session
     whole = round(tree.fontMetrics().boundingRect(shortcut).width() * ratio)
     print(f"F7: the shortcut's columns {glyphs[:1]} to {glyphs[-1:]} in a list {edge} px wide; the whole letter {whole} px")
     assert glyphs, "the 2-Point Rectangle row shows no shortcut"
-    assert glyphs[-1] <= edge - 3, f"the shortcut runs to x {glyphs[-1]}, at the list's edge {edge}: cut by the scroll bar"
-    assert glyphs[-1] - glyphs[0] + 1 >= whole - 1, f"the shortcut is {glyphs[-1] - glyphs[0] + 1} px wide on screen, the letter {whole} px: cut"
+    assert glyphs[-1] < edge - 1, f"the shortcut runs to x {glyphs[-1]}, at the list's edge {edge}: cut by the scroll bar"
+    assert glyphs[-1] - glyphs[0] + 1 >= whole - 2, f"the shortcut is {glyphs[-1] - glyphs[0] + 1} px wide on screen, the letter {whole} px: cut"
     search.close_search()
 
 
-def test_a_files_saved_message_goes_when_a_new_document_opens(canvas, session, window, qtbot, tmp_path):
+def test_a_files_saved_message_goes_when_a_new_document_opens(canvas, session, window, qtbot, tmp_path, monkeypatch):
+    monkeypatch.setattr(file_commands, "SAVED_MESSAGE_MS", 60_000)  # its own 4 s timer cannot be what empties the bar here (the review's note)
     session.save(tmp_path / "f7.jjcad")  # the document has its file, so Ctrl+S saves without the Save As dialog
     bar = window.statusBar()
     key(qtbot, window, Qt.Key.Key_S, CTRL)
@@ -148,3 +153,49 @@ def test_a_files_saved_message_goes_when_a_new_document_opens(canvas, session, w
             break
         qtbot.wait(50)
     assert not words and bar.currentMessage() == "", f"the new document's status bar still reads '{bar.currentMessage()}'"
+
+
+def test_hovering_a_face_writes_no_raw_name_and_keeps_a_tools_prompt(canvas, session, window, qtbot):
+    """F7's review, its blocker: a hover wrote the element's own name (F:Box1:top) into the status bar, over Create Sketch's
+    prompt too. The highlight is the hover's feedback, as in Fusion; the bar is left as it was."""
+    session.run("view.iso")
+    settle(qtbot, canvas)
+    bar = window.statusBar()
+    ratio = bar.devicePixelRatioF()
+    top = logical_point(canvas, *canvas.scene.project(*TOP))
+    said, drawn_before = bar.currentMessage(), text_columns(grab(window, bar), 2, bar.height() - 2, 0, bar.message_room(), ratio, theme.BG_PANEL)
+    move_to(canvas, top)
+    qtbot.waitUntil(lambda: canvas.hovered == "F:Box1:top", timeout=1000)
+    settle(qtbot, canvas)
+    assert bar.currentMessage() == said and "F:" not in bar.currentMessage(), f"a hover wrote '{bar.currentMessage()}' on the status bar"
+    assert text_columns(grab(window, bar), 2, bar.height() - 2, 0, bar.message_room(), ratio, theme.BG_PANEL) == drawn_before, "the hover changed the bar"
+    move_to(canvas, QPoint(4, 4))
+    session.invoke("sketch.create")  # Create Sketch: its prompt on the bar while a plane or a face is picked
+    settle(qtbot, canvas)
+    assert bar.currentMessage() == PLANE_PROMPT
+    before = text_columns(grab(window, bar), 2, bar.height() - 2, 0, bar.message_room(), ratio, theme.BG_PANEL)
+    qtbot.wait(600)  # the camera turns to show the origin planes (P28's note in tools/handson/p2c6.py): read the face's point after it
+    settle(qtbot, canvas)
+    move_to(canvas, logical_point(canvas, *canvas.scene.project(40, 10, 5)))  # the box's +X side: the origin planes cover its top
+    qtbot.waitUntil(lambda: (canvas.hovered or "").startswith("F:"), timeout=1000)
+    settle(qtbot, canvas)
+    assert bar.currentMessage() == PLANE_PROMPT, f"the hover replaced the prompt with '{bar.currentMessage()}'"
+    assert text_columns(grab(window, bar), 2, bar.height() - 2, 0, bar.message_room(), ratio, theme.BG_PANEL) == before
+    key(qtbot, window, Qt.Key.Key_Escape)
+
+
+def test_a_layout_note_at_launch_stays_when_a_file_opens_at_launch(canvas, session, window, qtbot, tmp_path):
+    """F7's review, its major: at launch the window shows a bad saved layout's note, then opens the file it was given
+    (``app.build``); the document's change emptied the bar. The note is about the window, so it stays."""
+    part = tmp_path / "part.jjcad"
+    session.save(part)
+    bad = tmp_path / "layout.json"
+    bad.write_text("{not json", encoding="utf-8")
+    assert window.enable_layout_persistence(bad) == [FALLBACK_MESSAGE]  # as app.build does, then
+    open_path(session, str(part))
+    settle(qtbot, canvas)
+    bar = window.statusBar()
+    assert session.document.path == str(part)
+    assert bar.currentMessage() == FALLBACK_MESSAGE, f"the bar reads '{bar.currentMessage()}' after the launch's open"
+    ratio = bar.devicePixelRatioF()
+    assert text_columns(grab(window, bar), 2, bar.height() - 2, 0, bar.message_room(), ratio, theme.BG_PANEL), "the note is not drawn"

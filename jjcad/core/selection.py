@@ -43,6 +43,13 @@ SKETCH_TYPE_NAMES = {
 }
 
 
+def sketch_type_name(kind: str, noun: str = "") -> tuple[str, str]:
+    """U94's form for a sketch entity type the table lacks (an add-on's, API 1.9): ``Sketch <Noun>``, from the type's
+    own noun when it has one (``slot`` -> ``Sketch Slot``, ``Sketch Slots``)."""
+    word = " ".join(part.capitalize() for part in (noun or kind.replace("_", " ")).split())
+    return (f"Sketch {word}", f"Sketch {word}s")
+
+
 def selection_words(kinds: list[str], names: dict[str, tuple[str, str]]) -> str:
     """Fusion's "<n> <type> selected" for a selection whose items are of ``kinds``: ``1 Face selected``, ``2 Sketch
     Lines selected``, ``3 objects selected`` when the types differ (U94), ``""`` when empty. ``names`` maps a kind to

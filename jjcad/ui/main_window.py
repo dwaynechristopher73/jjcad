@@ -142,10 +142,19 @@ class StatusBar(QStatusBar):
             self._until_command = ""
             self.clearMessage()
 
+    def show_window_note(self, text: str, timeout: int) -> None:
+        """A message about the window, not the document (the saved layout could not be used): a document opened at
+        launch, just after it, leaves it shown (F7's review)."""
+        self.showMessage(text, timeout)
+        self._window_note = text
+
     def document_opened(self) -> None:
         """Another document opened (New, Open, a STEP or a DXF opened): what the bar said was about the one before, a
         file's "Saved name.jjcad" on its timer too, so it goes (chunk 6b item F7, decision 208). What the opening
-        itself says is shown after the document changes, so it stays."""
+        itself says is shown after the document changes, so it stays, and so does a note about the window."""
+        note = getattr(self, "_window_note", "")
+        if note and getattr(self, "_full", "") == note and self.currentMessage():
+            return
         self._until_command = ""
         self.showMessage("", 0)
 
@@ -1044,7 +1053,11 @@ class MainWindow(QMainWindow):
         if data is not None:
             notes.extend(self.apply_layout(data))
         if notes:
-            self.statusBar().showMessage(notes[0], 8000)
+            bar = self.statusBar()
+            if isinstance(bar, StatusBar):
+                bar.show_window_note(notes[0], 8000)
+            else:
+                bar.showMessage(notes[0], 8000)
         return notes
 
     def apply_layout(self, data: dict[str, Any]) -> list[str]:

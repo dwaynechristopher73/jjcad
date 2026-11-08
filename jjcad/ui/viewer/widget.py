@@ -525,10 +525,9 @@ class ViewerWidget(QOpenGLWidget):
                 self.scene.zoom_drag(py - last_y)
             self._drag = (kind, px, py)
         else:
-            element_id = self.scene.pick(px, py)
-            if element_id != self.hovered:
-                self.hovered = element_id
-                self._status(element_id or "")
+            # the highlight is the hover's feedback, as in Fusion: the status bar is not written, so no element's own name
+            # (F:Box1:top) reaches it and a tool's prompt stays (chunk 6b item F7's review, decision 208)
+            self.hovered = self.scene.pick(px, py)
             self.scene.redraw()  # hover highlight of decorations
         event.accept()
 

@@ -743,14 +743,6 @@ def _counts_total(text: str) -> int:
     return sum(int(n) for n in re.findall(r"\d+", _digits(text)))
 
 
-def _counts_by_kind(text: str) -> dict[str, int]:
-    """{'face': 7, 'edge': 15, 'vertex': 10} from a selection label, in any order."""
-    out: dict[str, int] = {}
-    for number, kind in re.findall(r"(\d+)\s+(vert|edge|face)", _digits(text).lower()):
-        out[{"vert": "vertex", "edge": "edge", "face": "face"}[kind]] = int(number)
-    return out
-
-
 
 class Run:
     def __init__(self, app: App, results: list[Result], out_dir: Path | None = None) -> None:
