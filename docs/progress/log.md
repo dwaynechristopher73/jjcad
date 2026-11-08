@@ -802,3 +802,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-08 13:52 gate full: passed, 2420 passed in 767.59 s, 13.3 min (run 20261108-135206440267-7036)
 - 2026-11-08 14:01 gate screen: passed, 622 passed in 551.16 s, 9.7 min (run 20261108-140149929444-39404)
 - 2026-11-08 14:05 pass F11: 1b4bead, 0e5fca4; full 2420 passed in 767.59 s at 0e5fca4; reviewer: round 1: 0 blocker, 2 majors, both fixed in 0e5fca4 (p2c2 step 5's conflict shot off the hover; a finished sketch draws its fixed points green, a test seen failing); notes taken in S92
+- 2026-11-08 14:21 gate full: passed, 2420 passed in 766.39 s, 13.3 min (run 20261108-142117740158-38180)
+- 2026-11-08 14:22 gate quick: passed, 127 passed in 45.51 s, 0.9 min (run 20261108-142243658587-39332)
+- 2026-11-08 14:50 gate quick: passed, 145 passed in 80.1 s, 1.5 min (run 20261108-145055023428-37848)
+- 2026-11-08 15:29 gate full: passed, 2420 passed in 764.48 s, 13.3 min (run 20261108-152911535522-33988)
+- 2026-11-08 15:29 gate quick: passed, 13 passed in 9.95 s, 0.2 min (run 20261108-152957314867-40628)
+- 2026-11-08 16:38 gate quick: passed, 13 passed in 9.02 s, 0.2 min (run 20261108-163816040363-36380)
+- 2026-11-08 16:39 start F12: started in session PL12

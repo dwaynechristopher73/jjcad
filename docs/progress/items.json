@@ -2250,9 +2250,10 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Home in an empty design zooms out further each time",
    "spec": "docs/specs/phase-2-chunk-6b.md#f12",
-   "status": "todo",
+   "status": "in-progress",
    "sessions": [
-    "PL10"
+    "PL10",
+    "PL12"
    ],
    "started": "2026-11-08",
    "blocked_by": null,

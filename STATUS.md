@@ -329,7 +329,7 @@ Build session PL11 (Opus 5.5), the eleventh of chunk 6b, on `phase-2-chunk-6b` f
 | F11 review: a finished sketch's fixed points, S92 | `0e5fca4` | quick: 585 passed in 533.07 s; full: 2420 passed in 767.59 s; screen: 622 passed in 551.16 s | 665 (42510997526), attempt 1, green, 1798 passed in 382.4 s, ui skipped |
 | First closing commit | `4b178fc` | full: 2420 passed in 766.39 s (record `907692170d32`, its tree but the report copy); quick: 127 passed in 45.51 s | 666 (42514760652), attempt 1, red: ui 1 failed, 603 passed in 1240.41 s; headless 1798 passed in 414.44 s (the Runs list, S94) |
 | Fix run 666: the unit list's helper, S94 | `a9ca7e1` | quick: 145 passed in 80.1 s | 667 (42517104405), attempt 1, green, 2402 passed (headless 1798 in 364.75 s, ui 604 in 1249.63 s) |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `7b97f76` | full: 2420 passed in 764.48 s (record `3b9e8079d607`, the tree but its report copy, S78) | 668 (42520432136), attempt 1, green, 2402 passed (headless 1798 in 380.59 s, ui 604 in 1515.86 s), read by session PL12 with `python tools/run_count.py 42520432136` |
 
 ## Next step
 
