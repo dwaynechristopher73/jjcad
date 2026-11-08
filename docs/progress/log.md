@@ -770,3 +770,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-08 06:06 gate full: passed, 2417 passed in 758.92 s, 13.2 min (run 20261108-060652575632-22512)
 - 2026-11-08 06:07 pass F9: c9b232b, 7d33bf6, 7367482; full 2417 passed in 758.92 s at 7367482; reviewer: one round, PASS, 0 blocker, 0 major; notes: the base dict's copy tested, the module docstring, step 18's colour check and canvas keyboard, the API history line taken in 7d33bf6; saving an opened STEP model to backlog P61 (S82)
 - 2026-11-08 06:07 start F12: started in session PL10
+- 2026-11-08 06:19 gate quick: failed, 723 passed in 585.93 s, 1 failed, 721 passed in 583.21s (0:09:43), 9.9 min (run 20261108-061916418290-38360)
+- 2026-11-08 06:30 gate quick: passed, 729 passed in 591.23 s, 10.1 min (run 20261108-063052307700-37180)
+- 2026-11-08 06:44 gate full: passed, 2419 passed in 760.67 s, 13.2 min (run 20261108-064459221947-39152)
+- 2026-11-08 06:55 gate screen: passed, 621 passed in 548.0 s, 9.7 min (run 20261108-065529363488-37920)
+- 2026-11-08 07:08 gate quick: passed, 726 passed in 587.57 s, 10.0 min (run 20261108-070824911110-39888)
+- 2026-11-08 07:53 block F12: Q15, F12 (Home in an empty design zooms out further each time) was built and reviewed, but its whole hands-on run showed an empty design's Home then keeps whatever centre the last document left: the origin planes stood under the navigation bar, p2c6 could not start its sketches, and 427 views of five chunks moved. Which view should an empty design's Home return to (its centre and scale)? That is Fusion behaviour no Autodesk source in hand settles, N24's research (decision 68). The fix is put back until then (S86).

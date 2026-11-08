@@ -1046,22 +1046,16 @@ class Scene:
         is left out of the framing: it is sized from the view's own scale
         (the controller's adaptive spacing), so framing it kept the view as it
         was and Fit inside a sketch never reached the geometry (chunk 6 item
-        X4: an inserted DXF stayed a speck). With nothing to frame (an empty
-        design, or one whose only geometry is a point) the view keeps its
-        scale and place: OCCT's FitAll leaves the camera, and the reserve's
-        zoom-out and pan ran all the same, so every Home, Fit or new document
-        zoomed out a little further (chunk 6b item F12, its review)."""
+        X4: an inserted DXF stayed a speck)."""
         grid = [ais for ais in (self._grid, self._grid_axes) if ais is not None]
         for ais in grid:
             self.context.Erase(ais, False)
-        bounds = self.view.View().MinMaxValues(False)
-        empty = bounds.IsVoid() or bounds.CornerMin().IsEqual(bounds.CornerMax(), 1e-9)  # FitAll frames neither
         self.view.FitAll(FIT_MARGIN, False)
         for ais in grid:
             self.context.Display(ais, 0, -1, False)
             self.context.Deactivate(ais)
         _width, height = self.size()
-        if not empty and reserve_bottom > 0 and height > reserve_bottom:
+        if reserve_bottom > 0 and height > reserve_bottom:
             self.view.SetZoom((height - reserve_bottom) / height, True)
             self.view.Pan(0, int(reserve_bottom // 2), 1.0, True)
         self.view.ZFitAll()

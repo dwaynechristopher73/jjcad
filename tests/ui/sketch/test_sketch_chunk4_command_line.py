@@ -244,12 +244,10 @@ def test_polar_points_without_at_are_from_the_origin(window, canvas, session, qt
     assert math.dist(second.start, (0.0, 30.0)) < 1e-9 and math.dist(second.end, (0.0, 60.0)) < 1e-9, (second.start, second.end)
     focused_key(qtbot, Qt.Key.Key_Escape)
     assert ed.tool is None and not ed.sketch.dimensions and {c.type for c in ed.sketch.constraints.values()} == {"coincident"}
-    canvas.scene.zoom(0.75)  # (0, 60) mm on the canvas: a new empty design no longer zooms out by itself (F12)
     far = at(canvas, session, -30, -20)
     move_to(canvas, far)
     settle(qtbot, canvas, 3)
     image, ratio = grab_canvas(window, canvas)
-    assert canvas.rect().contains(at(canvas, session, 0, 60)), at(canvas, session, 0, 60)
     assert coverage(image, ratio, at(canvas, session, 30, 0), at(canvas, session, 0, 30)) >= 0.9  # on screen from (30, 0) to (0, 30)
     assert coverage(image, ratio, at(canvas, session, 0, 30), at(canvas, session, 0, 60)) >= 0.9
     assert not has_colour_near(image, ratio, at(canvas, session, 30, 15), is_sketch_blue)  # not from the last point: no line from (30, 0) up to (30, 30)

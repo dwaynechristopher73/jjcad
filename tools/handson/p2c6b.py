@@ -21,8 +21,7 @@ sketch away and its label with it, the one such step a user can make while no to
 right column goes back when Change Parameters closes, and a closed spline through four points is smooth all the way round. Step 16 is
 item F7 (decision 208): the selection in Fusion's words, and the S list's shortcut whole beside its scroll bar. Step 17 is item F8
 (decision 208): Enter with nothing picked ends Move/Copy. Step 18 is item F9 (decision 217 rule 1): a sketch on an opened STEP
-model's face keeps the model, through Finish Sketch and Ctrl+Z. Step 19 is item F12 (decision 217 rule 1): Home and a new
-document leave an empty design's scale as it is.
+model's face keeps the model, through Finish Sketch and Ctrl+Z.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -155,12 +154,6 @@ STEPS = [
         "F9: Ctrl+N; Ctrl+O, tests/data/inch_box.step typed, Enter: the model, a 1 x 2 x 0.5 inch block, open for viewing; Create Sketch, its top face clicked: a sketch on the face, seen square on, the model drawn under the grid; "
         "Finish Sketch: the model where it was, Sketch1 in the Browser; Ctrl+Z: Sketch1 gone, the model still there (before F9 the step emptied the view and the face could not be found).",
     ),
-    (
-        19,
-        "F12: Ctrl+N, Home; Create Sketch: the three origin plane squares; Esc; Home three times from the marking menu, Ctrl+N twice; Create Sketch: "
-        "the squares the same size on the screen as after the first Home (before F12 each Home and each new document zoomed an empty design out further, "
-        "the squares shrinking until a sketch opened too small to draw in); Esc.",
-    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -182,7 +175,6 @@ STEP_TITLES = {
     16: "F7: the selection in Fusion's words, the S list's shortcut whole",
     17: "F8: Enter with nothing picked ends Move/Copy",
     18: "F9: a sketch on an opened STEP model keeps the model",
-    19: "F12: Home in an empty design keeps its scale",
 }
 
 
@@ -1119,57 +1111,7 @@ def step_18(run: Run) -> None:
     r.note("Saving the model with its sketches stays refused (view only): Phase 4's Import into a design. tests/ui/sketch/test_chunk6b_step_model.py holds F9 on pixels, the XY plane too.")
 
 
-def planes_area(run: Run, shot, origin) -> int:
-    """Create Sketch's origin plane squares: the canvas pixels off its background, every second one, the ViewCube's corner
-    and the navigation bar's strip left out (tests/ui/sketch/test_chunk6b_empty_home.py reads them so)."""
-    cx, cy, cw, ch = run.canvas()
-    image = shot.convert("RGB")
-    drawn = 0
-    for x in range(cx, cx + cw - 220, 2):
-        for y in range(cy, cy + ch - 70, 2):
-            colour = image.getpixel((x - origin[0], y - origin[1]))
-            drawn += not all(abs(int(c) - 40) <= 14 for c in colour)
-    return drawn
-
-
-def show_planes(run: Run) -> bool:
-    if not run.click_toolbar_button("sketch.create"):
-        return False
-    run.app.wait_for("origin_planes", True, timeout=4.0)
-    time.sleep(1.0)
-    run.park()
-    return True
-
-
-def step_19(run: Run) -> None:
-    r = run.begin("19", "Ctrl+N, Home; Create Sketch; Esc; Home three times, Ctrl+N twice; Create Sketch; Esc", STEP_TEXT[19])
-    if not new_document(run, r) or not show_planes(run):  # new_document: Ctrl+N, then Home from the marking menu
-        return
-    shot, origin = run.view(r, "step_19_planes_first", "Ctrl+N and Home, then Create Sketch: the three translucent origin plane squares round the origin from the iso corner, the status bar asking for a plane.", settle=0.5, mask_status_message=True)
-    first = planes_area(run, shot, origin)
-    press("esc")
-    time.sleep(0.5)
-    cx, cy, cw, ch = run.canvas()
-    for n in range(3):
-        if run.right_click((cx + cw // 2, cy + ch // 3)) is None:
-            r.check(False, f"the marking menu did not open for Home {n + 2}")  # a Home skipped would let the check pass (F12's review)
-            return
-        run.click_item("nw")
-        time.sleep(0.8)
-    for _ in range(2):  # an empty design's new document shows nothing new to confirm it by: the test holds Ctrl+N alone
-        pyautogui.hotkey("ctrl", "n")
-        time.sleep(1.0)
-    if not show_planes(run):
-        return
-    shot, origin = run.view(r, "step_19_planes_again", "Three more Homes and two new documents, then Create Sketch: the squares the same size as after the first Home (before F12 they had shrunk to about a third of their area).", settle=0.5, mask_status_message=True)
-    again = planes_area(run, shot, origin)
-    r.check(first > 200 and abs(again - first) <= 0.03 * first, f"the squares cover {again} pixels, {first} after the first Home")
-    press("esc")
-    time.sleep(0.3)
-    r.note("N24 (P28) settles the camera a new design opens with; F12 only stops an empty design's Home, Fit and new document zooming it out further. tests/ui/sketch/test_chunk6b_empty_home.py holds it on pixels, Fit too.")
-
-
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19}
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 
