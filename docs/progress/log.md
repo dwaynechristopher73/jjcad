@@ -783,3 +783,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-08 09:48 answer Q15: decision 249, answered 2026-11-08 09:34
 - 2026-11-08 09:49 gate quick: passed, 13 passed in 8.94 s, 0.2 min (run 20261108-094924784277-33976)
 - 2026-11-08 09:52 start F10: started in session PL11
+- 2026-11-08 10:28 gate quick: failed, 2067 passed in 796.79 s, 2 failed, 1975 passed in 695.95s (0:11:35), 13.4 min (run 20261108-102836998762-39436)
+- 2026-11-08 10:43 gate quick: passed, 2069 passed in 797.36 s, 13.5 min (run 20261108-104328882774-38316)
+- 2026-11-08 10:57 gate full: passed, 2416 passed in 755.89 s, 13.1 min (run 20261108-105733668839-15260)
+- 2026-11-08 11:08 gate screen: passed, 618 passed in 541.97 s, 9.6 min (run 20261108-110803264914-37028)
+- 2026-11-08 11:28 gate quick: failed, 732 passed in 591.28 s, 1 failed, 725 passed in 584.12s (0:09:44), 10.0 min (run 20261108-112856872353-25900)
+- 2026-11-08 11:40 gate quick: failed, 732 passed in 591.6 s, 1 failed, 725 passed in 584.29s (0:09:44), 10.0 min (run 20261108-114022983467-38920)
+- 2026-11-08 11:51 gate quick: failed, 732 passed in 590.45 s, 1 failed, 725 passed in 583.16s (0:09:43), 10.0 min (run 20261108-115142857006-9592)
+- 2026-11-08 12:03 gate quick: passed, 733 passed in 590.44 s, 10.0 min (run 20261108-120358586182-6244)
+- 2026-11-08 12:17 gate full: passed, 2418 passed in 763.46 s, 13.3 min (run 20261108-121759699563-35680)
+- 2026-11-08 12:28 gate screen: passed, 620 passed in 548.4 s, 9.7 min (run 20261108-122831274853-23764)
+- 2026-11-08 12:44 pass F10: a1426dc, d402791; full 2418 passed in 763.46 s at d402791; reviewer: round 1: 0 blocker, 3 majors, all fixed in d402791 (OK keeps the dialog open on a refused open cell or waiting edit, two tests; the update behind the dialog judged on screen pixels); notes taken or answered in S89
+- 2026-11-08 12:44 start F11: started in session PL11

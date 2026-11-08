@@ -2182,19 +2182,46 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Change Parameters as Fusion's Parameters dialog",
    "spec": "docs/specs/phase-2-chunk-6b.md#f10",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL11"
    ],
    "started": "2026-11-08",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "a1426dc",
+    "d402791"
+   ],
+   "gate": {
+    "tree": "372dc7cafe09031ac50d5595c75e7ff843ebaa31",
+    "full": {
+     "count": 2418,
+     "seconds": 763.46,
+     "head": "d402791",
+     "date": "2026-11-08T12:17:59"
+    },
+    "screen": {
+     "count": 620,
+     "seconds": 548.4,
+     "head": "d402791",
+     "date": "2026-11-08T12:28:31"
+    }
+   },
+   "reviewer": "round 1: 0 blocker, 3 majors, all fixed in d402791 (OK keeps the dialog open on a refused open cell or waiting edit, two tests; the update behind the dialog judged on screen pixels); notes taken or answered in S89",
+   "explore": "p2c3 steps 0-5 by real input on a1426dc: steps 4, 5 PASS, views unchanged; whole p2c6b by real input on d402791: no check FAIL but steps 16-17 (S80, F12's); 32 changed views read at full size: 27 PASS, 5 FAIL on words only (canvas content under the modal dialog), words reworded; promotion in decision 249's whole --all run (S90)",
+   "passed": "2026-11-08"
   },
   {
    "id": "F11",
    "chunk": "phase-2-chunk-6b",
    "title": "A Fix on a point draws that point green, not the curve it ends",
    "spec": "docs/specs/phase-2-chunk-6b.md#f11",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL11"
+   ],
+   "started": "2026-11-08",
+   "blocked_by": null
   },
   {
    "id": "F12",

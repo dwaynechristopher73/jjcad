@@ -54,7 +54,7 @@ STEPS = [
     (2, "Drag right-to-left a crossing box covering the left part of the rectangle and the free end of the near-vertical zigzag line: the rectangle sides it touches (top, left and bottom: the bottom-left corner lies inside the box, so Phase 1's crossing rule takes the bottom side too) and that one zigzag line are selected, nothing else. Esc. Drag left-to-right over the same area: only the fully covered rectangle side (the left one) is selected."),
     (3, "Press on the free end of the near-vertical zigzag line, drag it 80 px, release: the line stretched with the cursor (mid-drag screenshot shows the endpoint under the pointer, the other end unmoved), Ctrl+Z puts it back. Press on the circle's edge and drag: the radius changes; press on its centre and drag: it moves (both undone afterwards)."),
     (4, "Select the slanted zigzag line, click Horizontal/Vertical: it snaps to the nearer axis (horizontal), a badge appears beside it, the label drops by one degree of freedom. Click the near-vertical line (the tool stayed active): it snaps vertical. Ctrl+click the badge: it takes the selection colour and the constraint stays (U24). Esc."),
-    (5, "Fix both ends of the steep zigzag line (Fix, two clicks; the line turns green). Click Horizontal/Vertical and click the two fixed points: nothing changes and the status bar names the Fix constraints the new one conflicts with (the geometric conflict is refused). Click Horizontal/Vertical again and click the horizontal line itself: the status bar says \"Already satisfied by the existing constraints, so nothing was added\" and no badge is added (redundant, refused; wording is JJ CAD's). UnFix the two points (the green goes)."),
+    (5, "Fix both ends of the steep zigzag line (Fix, two clicks; its two ends turn green and the line keeps its own colour: only geometry that is itself fixed is green, chunk 6b item F11, decision 246, U93). Click Horizontal/Vertical and click the two fixed points: nothing changes and the status bar names the Fix constraints the new one conflicts with (the geometric conflict is refused). Click Horizontal/Vertical again and click the horizontal line itself: the status bar says \"Already satisfied by the existing constraints, so nothing was added\" and no badge is added (redundant, refused; wording is JJ CAD's). UnFix the two points (the green goes)."),
     (6, "Equal: click the tool, the horizontal line, then the vertical line: the second takes the first's length. Coincident: the rectangle's top-right corner, then the circle's centre: the circle jumps to the corner (undone afterwards so the circle stays clear). Click the chain joint of the two zigzag lines: it is selected with no badge; right-click, Delete Coincident: the two ends come apart as hollow dots."),
     (7, "Select the circle, press X: it turns dashed and the profile fill inside it vanishes. X again: solid and filled. Set Linetype to Centerline in the palette, draw a line down through the rectangle: dashed, and the two halves are shaded as separate profiles (a click in the left half shades only that half in the selection colour). Linetype back to Normal."),
     (8, "Select everything with a box, click Fix: every curve is green, the label reads \"Fully constrained\", the Browser icon shows the padlock. Click Fix (UnFix) on the horizontal line: it loses the green, the label and the icon revert."),
@@ -485,6 +485,17 @@ def step_4(run: SketchRun) -> None:
     confirm_rows(run.results, 4)
 
 
+def green_dot(shot, origin, p, radius: int = 4) -> bool:
+    """A fixed point's green dot within ``radius`` px of the screen point ``p`` (F11)."""
+    x0, y0 = int(p[0] - origin[0]), int(p[1] - origin[1])
+    for dx in range(-radius, radius + 1):
+        for dy in range(-radius, radius + 1):
+            x, y = x0 + dx, y0 + dy
+            if 0 <= x < shot.size[0] and 0 <= y < shot.size[1] and is_green(shot.getpixel((x, y))):
+                return True
+    return False
+
+
 def step_5(run: SketchRun) -> None:
     r = run.begin("5", "Fix two points; H/V on them (conflict); H/V on the horizontal line (redundant); UnFix", STEP_TEXT[5])
     bc = run.lines.get("BC")
@@ -501,7 +512,8 @@ def step_5(run: SketchRun) -> None:
     pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
     shot, origin, path = run.shot("step_05_fixed", settle=0.6)
     r.screenshots.append(path)
-    r.check(coverage(shot, origin, b, c, predicate=is_green) >= 0.5, "the line between the two fixed points is green")
+    r.check(green_dot(shot, origin, b) and green_dot(shot, origin, c), "the two fixed points are green (F11)")
+    r.check(coverage(shot, origin, b, c, predicate=is_green) <= 0.2, "the line between them keeps its own colour, not green (F11, U93)")
     badges_before = len(run.badge_rects())
     run.select_tool("sketch.constraint.horizontal_vertical")
     run.click_at(b)
@@ -511,7 +523,7 @@ def step_5(run: SketchRun) -> None:
     message = run.message_text(shot2, origin2)
     r.check("conflict" in message.lower() and "fix" in message.lower() or "K" in message, f"the status bar names the conflict ('{message}')")
     r.check(len(run.badge_rects()) == badges_before, "no badge was added")
-    r.check(coverage(shot2, origin2, b, c, predicate=is_green) >= 0.5, "the fixed line is unchanged (still green between the same points)")
+    r.check(green_dot(shot2, origin2, b) and green_dot(shot2, origin2, c) and coverage(shot2, origin2, b, c, predicate=is_green) <= 0.2, "the fixed points unchanged: both still green, the line its own colour")
     pyautogui.press("esc")
     time.sleep(0.3)
     run.select_tool("sketch.constraint.horizontal_vertical")
@@ -530,7 +542,7 @@ def step_5(run: SketchRun) -> None:
     pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
     shot4, origin4, path4 = run.shot("step_05_unfixed", settle=0.6)
     r.screenshots.append(path4)
-    r.check(coverage(shot4, origin4, b, c, predicate=is_green) <= 0.2, "UnFix: the green is gone")
+    r.check(coverage(shot4, origin4, b, c, predicate=is_green) <= 0.2 and not green_dot(shot4, origin4, b) and not green_dot(shot4, origin4, c), "UnFix: the green is gone from both points")
     confirm_rows(run.results, 5)
 
 
