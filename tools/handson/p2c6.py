@@ -402,18 +402,24 @@ class GateRun(_P5Run):
 
 def frame(run: GateRun, r: Result, centre, span_mm: float) -> None:
     """Zoom with the wheel until about ``span_mm`` fills the canvas height, then pan ``centre`` to the canvas middle with a
-    middle-button drag: where the script works, nothing judged."""
+    middle-button drag: where the script works, nothing judged. A scale that reads 0 is far out, not unknown: the origin
+    and (100, 0) mm fall on one pixel (a whole run's sketch on a new document opened under 0.005 px a millimetre after
+    many Homes in empty documents, F12), so the wheel zooms in, its forward turn zooming in as every run has shown; a
+    readable scale still learns the wheel's sense. 60 notches reach from there (16 reached about ten times, S80)."""
     cx, cy, cw, ch = run.canvas()
     middle = (cx + cw // 2, cy + ch // 2)
     target = ch / span_mm
     sign = 1
-    for _ in range(16):
+    for _ in range(60):
+        if not (run.sketch() or {}).get("origin"):
+            break  # no sketch to frame
         scale = run.px_per_mm()
-        if not scale or 0.8 * target <= scale <= 1.25 * target:
+        if 0.8 * target <= scale <= 1.25 * target:
             break
         zoom_in = scale < target
         run.wheel(sign if zoom_in else -sign, at=middle)
-        if (run.px_per_mm() > scale) != zoom_in:  # this wheel zooms the other way
+        after = run.px_per_mm()
+        if scale and after and (after > scale) != zoom_in:  # this wheel zooms the other way
             sign = -sign
     run.drag(run.mm(*centre), middle, button="middle", steps=10)
     time.sleep(0.4)

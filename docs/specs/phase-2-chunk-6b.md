@@ -162,6 +162,12 @@ Note (the planner chat, checked on Autodesk's pages 2026-11-06; decision 218): F
 
 - Session: after F8 (decision 217). Part: chunk 6b-1 (the plan's section 4.1).
 
+### F12. Home in an empty design zooms out further each time
+
+**ITEM F12:** Decision 217 rule 1, from S80: Home (and Fit) in a design with nothing in it zooms the view out a little further each time: OCCT's `FitAll` has nothing to frame and the navigation bar's reserve still zooms out, so after many new documents in one session (a new document keeps the last camera, P28) a sketch opens far too small to draw in (a whole hands-on run's sketch under 0.005 px a millimetre). Fixed so Home in an empty design gives the same view each time it is pressed, as Fusion's Home returns to its home view; the camera a new design opens with stays N24's (P28). Root cause first, a test seen failing. Source: S80 (PL10). Research first? no.
+
+- Session: after F9 (decision 217 rule 1, S80). Part: chunk 6b-1 (the plan's section 4.1).
+
 ### F10. Change Parameters as Fusion's Parameters dialog
 
 **ITEM F10:** Decision 230: Change Parameters opens as Fusion's Parameters dialog: its own window over the canvas, not docked in the right column; the design updates as the parameters are edited, as Fusion's Automatic Update does (on by default); and it is closed before other design work goes on. Sources: the help, "Create or edit parameters" (SLD-MODIFY-CHANGE-PARAMETERS): "The Parameters dialog displays."; "Parameters in Fusion" (SLD-MODIFY-PARAMETERS): "Automatic Update is on by default and automatically updates the design in the background as you edit parameters."; Autodesk Support (forum thread "Dock "Change Parameters" dialog?"): "Since it's a dialog box and because you are essentially modifying the parametric timeline it cannot be up at the same time". This replaces chunk 3's answer 9 (the modeless right-dock region, `docs/PHASE2-PLAN.md`'s departure line), which ends that departure; the Sketch Palette is no longer squeezed by the table. Source: decision 230 (S59). Research first? no.

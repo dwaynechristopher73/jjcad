@@ -2156,6 +2156,13 @@
    "status": "todo"
   },
   {
+   "id": "F12",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Home in an empty design zooms out further each time",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f12",
+   "status": "todo"
+  },
+  {
    "id": "F10",
    "chunk": "phase-2-chunk-6b",
    "title": "Change Parameters as Fusion's Parameters dialog",

@@ -997,6 +997,9 @@ def step_17(run: Run) -> None:
     run.rest()
     press("esc")
     time.sleep(0.3)
+    if not [e for e in run.entities() if e.startswith("L")]:  # a whole run once lost the line to an unframed view (S80)
+        r.check(False, f"no line was drawn ({run.entities()})")
+        return
     run.key_tool("m", "move")
     if run.wait_dialog("move_dialog") is None:
         run.fail(r, "no_move_dialog", "the Move/Copy dialog did not open")
