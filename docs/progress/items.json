@@ -2153,19 +2153,41 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Create Sketch on an opened STEP model empties the view",
    "spec": "docs/specs/phase-2-chunk-6b.md#f9",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL10"
    ],
    "started": "2026-11-08",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "c9b232b",
+    "7d33bf6",
+    "7367482"
+   ],
+   "gate": {
+    "tree": "a6aee6f2410fa2dbf7cdf88e23de248d6474fa50",
+    "full": {
+     "count": 2417,
+     "seconds": 758.92,
+     "head": "7367482",
+     "date": "2026-11-08T06:06:52"
+    }
+   },
+   "reviewer": "one round, PASS, 0 blocker, 0 major; notes: the base dict's copy tested, the module docstring, step 18's colour check and canvas keyboard, the API history line taken in 7d33bf6; saving an opened STEP model to backlog P61 (S82)",
+   "explore": "p2c6b step 18 by real input on d069cb0: every check ok, its four new views read at full size PASS and promoted in 7367482 (the model opened, the sketch on its top face, Finish Sketch, Ctrl+Z)",
+   "passed": "2026-11-08"
   },
   {
    "id": "F12",
    "chunk": "phase-2-chunk-6b",
    "title": "Home in an empty design zooms out further each time",
    "spec": "docs/specs/phase-2-chunk-6b.md#f12",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL10"
+   ],
+   "started": "2026-11-08",
+   "blocked_by": null
   },
   {
    "id": "F10",
