@@ -2178,23 +2178,6 @@
    "passed": "2026-11-08"
   },
   {
-   "id": "F12",
-   "chunk": "phase-2-chunk-6b",
-   "title": "Home in an empty design zooms out further each time",
-   "spec": "docs/specs/phase-2-chunk-6b.md#f12",
-   "status": "blocked",
-   "sessions": [
-    "PL10"
-   ],
-   "started": "2026-11-08",
-   "blocked_by": [
-    "Q15"
-   ],
-   "questions": [
-    "Q15"
-   ]
-  },
-  {
    "id": "F10",
    "chunk": "phase-2-chunk-6b",
    "title": "Change Parameters as Fusion's Parameters dialog",
@@ -2206,6 +2189,28 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A Fix on a point draws that point green, not the curve it ends",
    "spec": "docs/specs/phase-2-chunk-6b.md#f11",
+   "status": "todo"
+  },
+  {
+   "id": "F12",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Home in an empty design zooms out further each time",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f12",
+   "status": "todo",
+   "sessions": [
+    "PL10"
+   ],
+   "started": "2026-11-08",
+   "blocked_by": null,
+   "questions": [
+    "Q15"
+   ]
+  },
+  {
+   "id": "N24",
+   "chunk": "phase-2-chunk-6b",
+   "title": "P28: the camera a new design opens with",
+   "spec": "docs/specs/phase-2-chunk-6b.md#n24",
    "status": "todo"
   },
   {
@@ -2276,13 +2281,6 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P27: Symmetric on two lines joined on the line of symmetry",
    "spec": "docs/specs/phase-2-chunk-6b.md#n23",
-   "status": "todo"
-  },
-  {
-   "id": "N24",
-   "chunk": "phase-2-chunk-6b",
-   "title": "P28: the camera a new design opens with",
-   "spec": "docs/specs/phase-2-chunk-6b.md#n24",
    "status": "todo"
   },
   {

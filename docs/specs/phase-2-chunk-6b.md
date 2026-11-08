@@ -164,9 +164,9 @@ Note (the planner chat, checked on Autodesk's pages 2026-11-06; decision 218): F
 
 ### F12. Home in an empty design zooms out further each time
 
-**ITEM F12:** Decision 217 rule 1, from S80: Home (and Fit) in a design with nothing in it zooms the view out a little further each time: OCCT's `FitAll` has nothing to frame and the navigation bar's reserve still zooms out, so after many new documents in one session (a new document keeps the last camera, P28) a sketch opens far too small to draw in (a whole hands-on run's sketch under 0.005 px a millimetre). Fixed so Home in an empty design gives the same view each time it is pressed, as Fusion's Home returns to its home view; the camera a new design opens with stays N24's (P28). Root cause first, a test seen failing. Source: S80 (PL10). Research first? no.
+**ITEM F12:** Decision 217 rule 1, from S80: Home (and Fit) in a design with nothing in it zooms the view out a little further each time: OCCT's `FitAll` has nothing to frame and the navigation bar's reserve still zooms out, so after many new documents in one session (a new document keeps the last camera, P28) a sketch opens far too small to draw in (a whole hands-on run's sketch under 0.005 px a millimetre). Fixed so Home in an empty design gives the same view each time it is pressed, as Fusion's Home returns to its home view. Decision 249 (Q15) names that view: a new design and an empty design's Home both show the default home view, the view the app launches with (the isometric corner, the origin at the centre, the launch scale), the same at every press, never zooming out further and never keeping the last document's centre or scale (Confirm row U95); Home in a design that holds geometry does not change. Built together with N24, right after F11; F12's put-back code (S84, S85) may be the starting point, its keeping of the last centre replaced by the launch view. The hands-on views the change moves in every chunk are read at full size and promoted with this cause in one whole `handson_check.py --all` run (decision 216), and p2c6b steps 16 and 17 pass again. Root cause first, a test seen failing. Source: S80 (PL10); decision 249. Research first? no.
 
-- Session: after F9 (decision 217 rule 1, S80). Part: chunk 6b-1 (the plan's section 4.1).
+- Session: right after F11, built together with N24 (decision 249; first placed after F9 by decision 217 rule 1, S80). Part: chunk 6b-1 (the plan's section 4.1).
 
 ### F10. Change Parameters as Fusion's Parameters dialog
 
@@ -250,11 +250,11 @@ Decision 209: the changes that move every view go with this item, so the views m
 
 ### N24. P28: the camera a new design opens with
 
-**ITEM N24:** P28: the camera a new design opens with (decision 68). Research first? yes.
+**ITEM N24:** P28: the camera a new design opens with (decision 68), built together with F12 right after F11 (decision 249): a new design shows the default home view, the view the app launches with (the isometric corner, the origin at the centre, the launch scale), as an empty design's Home does (Confirm row U95); a design opens in its own tab with its own Home view, never on the previous design's canvas (the research notes' P28, `docs/research/chunk-6b-fusion-notes.md` section 9). Research first? yes: what Autodesk says is decision 249's sources; where it is silent, U95.
 
-- With it, the view an empty design's Home returns to (S85): F12 stopped the drift; Home there keeps the zoom and pan the user left.
+- With it, the view an empty design's Home returns to (S85, decision 249): the default home view at every press, never the last document's centre or scale.
 
-- Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+- Session: right after F12, built with it (decision 249; first session 5 by decision 199). Part: chunk 6b-2 (the plan's section 4.2), taken in chunk 6b-1's order.
 
 ### N25. P29: the pattern dialogs' Suppress setting
 

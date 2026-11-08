@@ -313,7 +313,7 @@ Build session PL10 (Opus 5.5), the tenth of chunk 6b, on `phase-2-chunk-6b` from
 | F12: an empty design keeps its scale, S84 | `3b31028` | quick: 729 passed in 591.23 s; full: 2419 passed in 760.67 s; screen: 621 passed in 548.0 s | 657 (42476108926), attempt 1, green, 1798 passed in 315.34 s, ui skipped |
 | F12 review: a lone point, the view's place, S85 | `c8f7684` | quick: 726 passed in 587.57 s | 658 (42478864148), attempt 1, green, 1798 passed in 302.71 s, ui skipped |
 | F12 put back, blocked on Q15, S86 | `d877127` | quick: 725 passed in 592.18 s | 659 (42483205949), attempt 1, green, 1798 passed in 409.62 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `162bb2d` | full: 2417 passed in 762.69 s (record `e18739131d9e`, the tree but its report copy, S78) | 660 (42485168528), attempt 1, green, 2399 passed (headless 1798 in 376.82 s, ui 601 in 1420.89 s), read by session PL11 with `python tools/run_count.py 42485168528` |
 
 ## Next step
 
