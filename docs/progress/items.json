@@ -2119,12 +2119,34 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Enter with nothing picked ends Move/Copy",
    "spec": "docs/specs/phase-2-chunk-6b.md#f8",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL9"
    ],
    "started": "2026-11-07",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "4fe97d9",
+    "093f4cc"
+   ],
+   "gate": {
+    "tree": "a9ba984818b4fc25d676259fdaa8a3f254c9311b",
+    "full": {
+     "count": 2412,
+     "seconds": 758.16,
+     "head": "093f4cc",
+     "date": "2026-11-07T21:07:16"
+    },
+    "screen": {
+     "count": 617,
+     "seconds": 547.33,
+     "head": "093f4cc",
+     "date": "2026-11-07T21:16:56"
+    }
+   },
+   "reviewer": "One round (4fe97d9): 0 blockers, 1 major (Move/Copy's unread value on Enter with nothing picked had no test) fixed in 093f4cc; notes taken or answered in S75.",
+   "explore": "p2c6b step 17 by real input (--steps 17): every check ok (the tool ended, the dialog closed, nothing moved, 'Select the objects to move' on the bar); step_17_move_open and step_17_enter_ends read at full size, PASS. NEW-VIEW: not promoted from a lone run (S71); the --all run takes them.",
+   "passed": "2026-11-07"
   },
   {
    "id": "F9",

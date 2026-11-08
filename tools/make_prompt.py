@@ -71,6 +71,8 @@ HANDOFF_SECTIONS = ("State", "Items left", OPEN_POINTS_HEADING, "Minors decided"
 CLOSE_OUT = "CLOSE-OUT"
 CLOSE_OUT_TEXT = "this session builds nothing and starts no item; it runs the close-out the MERGE section says."
 MERGE_LINE = "{{MERGE}}\n\n"
+# Decision 247 (M3): the session's report, as verify_report.py passed it, rides in the closing commit at this path
+COMMITTED_REPORT = "docs/progress/reports/session-{{SESSION_LOWER}}-report.md"
 # Decisions 181 and 182, and the push gate's rule for main; the commands are the ones session AP1's merge ran.
 MERGE_BLOCK = (
     "MERGE (decision 182). Every item of {chunk} has passed. Run the chunk's whole hands-on script and "
@@ -216,6 +218,8 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
         raise PromptError(f"{TEMPLATE.as_posix()} holds a placeholder marker ({', '.join(found)}): fix the template first")
     if MERGE_LINE not in template:
         raise PromptError(f"{TEMPLATE.as_posix()} has no {{{{MERGE}}}} line with a gap after it: the close-out's prompt would lose decision 182's merge block")
+    if COMMITTED_REPORT not in template:
+        raise PromptError(f"{TEMPLATE.as_posix()} names no `{COMMITTED_REPORT}`: the closing commit would not carry the session's report (decision 247)")
     data = json.loads(read(repo, ITEMS))
     branch = branch or ask(["git", "rev-parse", "--abbrev-ref", "HEAD"])
     # an item a session left in progress comes first, then the todo items in file order (M4: session M4 stopped inside X4)

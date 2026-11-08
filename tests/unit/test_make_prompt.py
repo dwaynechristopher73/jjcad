@@ -31,7 +31,7 @@ TEMPLATE = """{{HEADER}}
 
 WHERE YOU RUN. Print `pwd`, `python -c "import platform; print(platform.platform())"`, `git remote -v`, `git worktree list` and `.venv\\Scripts\\python.exe tools/stream.py where`; stop on anything but this PC's checkout.
 
-ROLE AND GOAL. You are JJ CAD build session {{SESSION}} on {{BRANCH}}; the report goes to .gate\\session-{{SESSION_LOWER}}-report.md.
+ROLE AND GOAL. You are JJ CAD build session {{SESSION}} on {{BRANCH}}; the report goes to .gate\\session-{{SESSION_LOWER}}-report.md, also committed as `docs/progress/reports/session-{{SESSION_LOWER}}-report.md`.
 
 {{DECISIONS}}
 
@@ -205,6 +205,20 @@ def test_a_hand_off_note_or_template_with_a_placeholder_is_refused_and_so_is_an_
     (repo / "docs" / "specs" / "c6.md").write_text("# SPEC\n", encoding="utf-8")
     with pytest.raises(make_prompt.PromptError, match="the SPEC has no section for M-C"):
         make_prompt.build(repo, recorded)
+
+
+def test_the_session_report_is_committed_in_the_closing_commit(tmp_path):
+    """Decision 247 (M3): the report verify_report.py passed is also committed as docs/progress/reports/
+    session-<name>-report.md in the closing commit; a template whose prompt would not say so is refused, and the real
+    template's prompt names the next session's own file."""
+    repo = a_repo(tmp_path)
+    (repo / "docs" / "prompt-template.md").write_text(TEMPLATE.replace(", also committed as `docs/progress/reports/session-{{SESSION_LOWER}}-report.md`", ""), encoding="utf-8")
+    with pytest.raises(make_prompt.PromptError, match="decision 247"):
+        make_prompt.build(repo, recorded)
+    real = (REPO / "docs" / "prompt-template.md").read_text(encoding="utf-8")
+    (repo / "docs" / "prompt-template.md").write_text(real, encoding="utf-8")
+    text = make_prompt.build(repo, recorded)[0]
+    assert "docs/progress/reports/session-m2-report.md" in text and "{{" not in text
 
 
 def test_an_item_from_another_spec_file_is_read_from_that_file(tmp_path):

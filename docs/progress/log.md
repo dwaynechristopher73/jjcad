@@ -744,3 +744,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 20:01 gate full: passed, 2409 passed in 757.17 s, 13.2 min (run 20261107-200121721535-13716)
 - 2026-11-07 20:01 pass F7: 3e6d244, c6e6304, ddbda9c, 68a4a1c; full 2409 passed in 757.17 s at 68a4a1c; reviewer: Two rounds. Round 1 (3e6d244): 1 blocker (a hover wrote the element id F:Box1:top on the status bar) fixed in c6e6304; 1 major (a file opened at launch emptied the layout note) fixed in c6e6304; notes taken or answered in S72. Round 2 on the blocker's fix alone: 1 major (the canvas Leave still wrote an empty message) fixed in ddbda9c; notes in S73.
 - 2026-11-07 20:01 start F8: started in session PL9
+- 2026-11-07 20:16 gate full: passed, 2410 passed in 756.68 s, 13.1 min (run 20261107-201656803699-6808)
+- 2026-11-07 20:27 gate screen: passed, 616 passed in 546.15 s, 9.6 min (run 20261107-202704390208-2932)
+- 2026-11-07 20:42 gate full: passed, 2411 passed in 756.95 s, 13.1 min (run 20261107-204220827973-36700)
+- 2026-11-07 20:51 gate screen: passed, 617 passed in 546.62 s, 9.6 min (run 20261107-205159780225-24744)
+- 2026-11-07 21:07 gate full: passed, 2412 passed in 758.16 s, 13.2 min (run 20261107-210716752179-36648)
+- 2026-11-07 21:16 gate screen: passed, 617 passed in 547.33 s, 9.7 min (run 20261107-211656468464-32712)
+- 2026-11-07 21:18 pass F8: 4fe97d9, 093f4cc; full 2412 passed in 758.16 s at 093f4cc; reviewer: One round (4fe97d9): 0 blockers, 1 major (Move/Copy's unread value on Enter with nothing picked had no test) fixed in 093f4cc; notes taken or answered in S75.
