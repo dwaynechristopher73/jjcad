@@ -40,7 +40,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/command_line.py` | 106 | The command line's input (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box). |
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 609 | Undoable document edits (command pattern, rule 8). |
-| `jjcad/core/document.py` | 318 | Document model: an ordered, replayable feature history. |
+| `jjcad/core/document.py` | 324 | Document model: an ordered, replayable feature history. |
 | `jjcad/core/expressions.py` | 709 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
 | `jjcad/core/fileformat.py` | 325 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/importers.py` | 205 | Importing geometry from outside files, in a subprocess. |
@@ -52,7 +52,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/registry.py` | 779 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
 | `jjcad/core/selection.py` | 113 | Selection helpers shared by core, the viewer and the UI (no Qt). |
-| `jjcad/core/session.py` | 275 | The editing session: one open document, its undo stack, and the selection. |
+| `jjcad/core/session.py` | 277 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 326 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
 | `jjcad/core/sketch/constraints.py` | 340 | The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt). |
@@ -152,7 +152,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/app.py` | 99 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/command_search.py` | 209 | The S-key command search, after Fusion 360's shortcut box. |
 | `jjcad/ui/elided_label.py` | 74 | Text that never widens its window: the status bar's shortening (Dwayne's chunk 3 finding 4) and a one-line label that uses it. |
-| `jjcad/ui/handson_probe.py` | 686 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
+| `jjcad/ui/handson_probe.py` | 687 | Test-only hook for the automated hands-on check (``tools/handson_check.py``). |
 | `jjcad/ui/icons.py` | 58 | Bundled icons (Tabler Icons, MIT, see ``assets/LICENSE-tabler-icons.txt``), tinted for the dark theme. |
 | `jjcad/ui/layout_store.py` | 191 | Saved window and dock layout: ``<app data>/layout.json``. |
 | `jjcad/ui/main_window.py` | 1279 | The main window: a host of named slots, with no content of its own. |
@@ -169,7 +169,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 651 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-138 modules, 42714 lines.
+138 modules, 42723 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

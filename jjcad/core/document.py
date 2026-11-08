@@ -25,6 +25,7 @@ from jjcad.kernel.shapes import OpResult
 
 log = logging.getLogger(__name__)
 _D_NUMBER = re.compile(r"^d(\d+)$")
+_BODY_NUMBER = re.compile(r"^Body(\d+)$")
 
 
 class RegenError(RuntimeError):
@@ -48,11 +49,13 @@ class RegenContext:
 
     def __init__(self, document: Document) -> None:
         self.document = document
-        self.bodies: dict[str, Body] = {}
+        # The replay starts from the bodies no feature makes (an opened STEP model, F9), so a step keeps them and a
+        # sketch finds its face on them; a body a feature makes is numbered after theirs.
+        self.bodies: dict[str, Body] = dict(document.base_bodies)
         # Sketch results by feature name (``core.sketch.SketchResult``); sketches
         # are not bodies (Phase 2).
         self.sketches: dict[str, Any] = {}
-        self._body_counter = 0
+        self._body_counter = max((int(m.group(1)) for body_id in self.bodies if (m := _BODY_NUMBER.match(body_id))), default=0)
 
     def resolve(self, value: Any) -> float:
         """A feature parameter is a number or the name of a document parameter (its value in millimetres)."""
@@ -144,6 +147,9 @@ class Document:
         # history (a STEP opened for viewing). It cannot be saved: its
         # bodies would not survive a reload, which regenerates the history.
         self.view_only: bool = False
+        # Those bodies: every regeneration starts from them (``RegenContext``), so a sketch on the model, its undo
+        # or any other step keeps the model (chunk 6b item F9, decision 217 rule 1).
+        self.base_bodies: dict[str, Body] = {}
         self.source: str | None = None  # the file the bodies came from
         self.open_message: str = ""  # what opening the file changed, for the status bar (decision 176; not saved)
 

@@ -753,3 +753,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-07 21:18 pass F8: 4fe97d9, 093f4cc; full 2412 passed in 758.16 s at 093f4cc; reviewer: One round (4fe97d9): 0 blockers, 1 major (Move/Copy's unread value on Enter with nothing picked had no test) fixed in 093f4cc; notes taken or answered in S75.
 - 2026-11-07 21:33 gate full: passed, 2413 passed in 758.32 s, 13.2 min (run 20261107-213312277513-23648)
 - 2026-11-07 21:33 method M3 (session PL9, 9e191ba): Before: a session's report lived only at .gate\session-<name>-report.md (git-ignored), so the planner chat could verify a session only on the PC; the prompt tem
+- 2026-11-07 21:56 gate full: passed, 2413 passed in 758.33 s, 13.2 min (run 20261107-215620434036-24320)
+- 2026-11-07 21:57 gate quick: passed, 13 passed in 9.94 s, 0.2 min (run 20261107-215710891774-23760)
+- 2026-11-08 03:23 gate quick: passed, 13 passed in 8.93 s, 0.3 min (run 20261108-032325460430-21944)
+- 2026-11-08 03:24 gate quick: passed, 13 passed in 8.89 s, 0.2 min (run 20261108-032451373185-1580)
+- 2026-11-08 04:22 gate quick: passed, 127 passed in 45.74 s, 1.0 min (run 20261108-042216196179-37700)
+- 2026-11-08 04:24 gate quick: failed, 138 passed in 56.85 s, 1 failed, 138 passed in 56.85s, 1.1 min (run 20261108-042412718228-39364)
+- 2026-11-08 04:25 gate quick: passed, 139 passed in 56.6 s, 1.1 min (run 20261108-042530058933-33888)
+- 2026-11-08 04:25 start F9: started in session PL10

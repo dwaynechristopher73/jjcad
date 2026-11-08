@@ -594,6 +594,7 @@ class HandsOnProbe(QObject):
                     checks[key] = {"rect": _rect(box), "checked": bool(box.isChecked())}
         return {
             "name": editor.name,
+            "plane": {"origin": [float(c) for c in editor.plane.origin], "normal": [float(c) for c in editor.plane.normal]},  # chunk 6b F9: a face's sketch told from a plane's
             "tool": editor.tool_id,
             "label": editor.label(),
             "solve_ms": round(float(getattr(editor.report, "seconds", 0.0)) * 1000, 3),  # chunk 6 X9: the last solve, a figure for p2c6's report (the status bar shows none)

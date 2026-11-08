@@ -20,7 +20,8 @@ sketch away and its label with it, the one such step a user can make while no to
 207): a dimension placed, the Dimension tool says its first prompt again. Step 13 is item N12 (chunk 4's findings (b) and (c)): the
 right column goes back when Change Parameters closes, and a closed spline through four points is smooth all the way round. Step 16 is
 item F7 (decision 208): the selection in Fusion's words, and the S list's shortcut whole beside its scroll bar. Step 17 is item F8
-(decision 208): Enter with nothing picked ends Move/Copy.
+(decision 208): Enter with nothing picked ends Move/Copy. Step 18 is item F9 (decision 217 rule 1): a sketch on an opened STEP
+model's face keeps the model, through Finish Sketch and Ctrl+Z.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
@@ -39,7 +40,8 @@ from pathlib import Path
 import pyautogui
 
 from handson import p2c5
-from handson.driver import ACCENT, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, start_input, text_matches, unguard_input
+from handson.driver import ACCENT, CANVAS_BG, REPO, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, start_input, text_matches, unguard_input
+from handson.p2c1 import _find_dialog
 from handson.p2c4 import press, typed
 from handson.p2c6 import (
     GateRun,
@@ -59,6 +61,7 @@ from handson.p2c6 import (
 )
 
 OUT_DIR = OUT_ROOT / "p2c6b"
+INCH_BOX = REPO / "tests" / "data" / "inch_box.step"  # 1 x 2 x 0.5 inch, a corner on the origin
 TITLE = "Phase 2 chunk 6b (p2c6b, the Phase 2 close's items)"
 STEPS = [
     (
@@ -146,6 +149,11 @@ STEPS = [
         "F8: Ctrl+N, a sketch, a line, nothing selected; M: the Move/Copy dialog; a click on empty canvas, Enter: Move/Copy ends as every other tool does, the dialog gone, "
         "the Command panel reading No active command, nothing moved.",
     ),
+    (
+        18,
+        "F9: Ctrl+N; Ctrl+O, tests/data/inch_box.step typed, Enter: the model, a 1 x 2 x 0.5 inch block, open for viewing; Create Sketch, its top face clicked: a sketch on the face, seen square on, the model drawn under the grid; "
+        "Finish Sketch: the model where it was, Sketch1 in the Browser; Ctrl+Z: Sketch1 gone, the model still there (before F9 the step emptied the view and the face could not be found).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -166,6 +174,7 @@ STEP_TITLES = {
     15: "N14: a running tool's button in view in the Sketch row",
     16: "F7: the selection in Fusion's words, the S list's shortcut whole",
     17: "F8: Enter with nothing picked ends Move/Copy",
+    18: "F9: a sketch on an opened STEP model keeps the model",
 }
 
 
@@ -1021,7 +1030,83 @@ def step_17(run: Run) -> None:
     r.note("S44 left Move/Copy's Enter on N4's road; decision 208 asked for this: with something picked Enter is still OK through the dialog, a refusal keeping the tool (U87, F4). tests/ui/sketch/test_chunk6b_enter.py holds it with the other four tools.")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17}
+def model_drawn(run: Run, shot, origin) -> tuple[bool, str]:
+    """The model's top face centre on the screen, from the probe, and its pixel there: not the canvas background."""
+    body = (run.app.read().get("projected") or {}).get("Body1")
+    if not body:
+        return False, "no Body1 in the document"
+    x, y = body["top_centre"]
+    colour = shot.convert("RGB").getpixel((x - origin[0], y - origin[1]))
+    return not all(abs(int(c) - t) <= 14 for c, t in zip(colour, CANVAS_BG)), f"Body1's top centre at {body['top_centre']} reads {colour}"
+
+
+def step_18(run: Run) -> None:
+    r = run.begin("18", "Ctrl+N; Ctrl+O inch_box.step; Create Sketch, the top face; Finish Sketch; Ctrl+Z", STEP_TEXT[18])
+    if not new_document(run, r):
+        return
+    pyautogui.hotkey("ctrl", "o")
+    if _find_dialog("Open", timeout=5.0) is None:
+        r.check(False, "the Open dialog did not appear")
+        return
+    time.sleep(0.5)
+    pyautogui.typewrite(str(INCH_BOX), interval=0.01)
+    pyautogui.press("enter")
+    run.app.wait_bodies(1, timeout=60.0)
+    time.sleep(1.0)
+    run.app.activate()
+    run.park()
+    shot, origin = run.view(r, "step_18_opened", "inch_box.step opened: the 1 x 2 x 0.5 inch block fitted in the canvas, the title reading inch_box.step (view only), Body1 in the Browser.", settle=0.5, mask_status_message=True)
+    seen, said = model_drawn(run, shot, origin)
+    r.check(seen, f"the model is drawn ({said})")
+    if not run.click_toolbar_button("sketch.create"):
+        return
+    run.app.wait_for("origin_planes", True, timeout=4.0)
+    top = None
+    for _ in range(12):  # the camera turns to show the planes: the face's centre read again once it has held still
+        time.sleep(0.25)
+        again = ((run.app.read().get("projected") or {}).get("Body1") or {}).get("top_centre")
+        if again is not None and again == top:
+            break
+        top = again
+    if top is None:
+        r.check(False, "the probe gives no place for the model's top face")
+        return
+    run.click_at(top)
+    sketch = run.wait_sketch(True)
+    if sketch is None:
+        run.fail(r, "no_sketch", f"no sketch started on the top face (clicked at {top}); before F9 the face was not found")
+        return
+    time.sleep(0.8)
+    run.park()
+    shot, origin = run.view(r, "step_18_on_face", "The top face clicked: a sketch on it, the face seen square on (auto look at), the sketch grid over the model's grey face, Sketch1 in the Browser; before F9 the face could not be found.", settle=0.5, mask_status_message=True)
+    plane = (run.app.read().get("sketch") or {}).get("plane") or {}
+    normal, height = plane.get("normal") or [], (plane.get("origin") or [0, 0, 0])[2]
+    r.check(len(normal) == 3 and abs(normal[2] - 1) < 1e-6 and abs(height - 12.7) < 1e-6, f"the sketch is on the top face, 12.7 mm up, facing +Z (the plane {plane})")
+    seen, said = model_drawn(run, shot, origin)
+    r.check(seen, f"the model is still drawn under the sketch ({said})")
+    finish = run.toolbar().get("finish")
+    if not finish:
+        r.check(False, "no Finish Sketch button")
+        return
+    run.click_rect(finish)
+    run.wait_sketch(False)
+    time.sleep(0.8)
+    run.park()
+    shot, origin = run.view(r, "step_18_finished", "Finish Sketch: the model where it stood before the sketch, its top face carrying Sketch1's origin; Body1 and Sketch1 in the Browser.", settle=0.5, mask_status_message=True)
+    seen, said = model_drawn(run, shot, origin)
+    r.check(seen, f"the model is still drawn after Finish Sketch ({said})")
+    r.check("Sketch1" in (run.app.read().get("browser_sketches") or {}), "Sketch1 is in the Browser")
+    pyautogui.hotkey("ctrl", "z")
+    time.sleep(0.8)
+    run.park()
+    shot, origin = run.view(r, "step_18_undone", "Ctrl+Z: Sketch1 gone from the Browser; the model still drawn, Body1 in the Browser (before F9 the step's undo left no body).", settle=0.5, mask_status_message=True)
+    seen, said = model_drawn(run, shot, origin)
+    r.check(seen, f"the model is still drawn after the undo ({said})")
+    r.check(not (run.app.read().get("browser_sketches") or {}), "no sketch is left in the Browser")
+    r.note("Saving the model with its sketches stays refused (view only): Phase 4's Import into a design. tests/ui/sketch/test_chunk6b_step_model.py holds F9 on pixels, the XY plane too.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

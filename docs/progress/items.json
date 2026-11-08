@@ -2153,7 +2153,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Create Sketch on an opened STEP model empties the view",
    "spec": "docs/specs/phase-2-chunk-6b.md#f9",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL10"
+   ],
+   "started": "2026-11-08",
+   "blocked_by": null
   },
   {
    "id": "F12",

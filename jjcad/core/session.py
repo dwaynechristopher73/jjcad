@@ -216,12 +216,14 @@ class Session:
         return self.show_imported(result.source, result.bodies)
 
     def show_imported(self, source: str, bodies: list[Body]) -> Document:
-        """A new view-only document holding ``bodies`` from ``source``."""
+        """A new view-only document holding ``bodies`` from ``source``: the ground every step's regeneration starts
+        from (F9), so a sketch can be made on the model's planes and faces as Fusion makes one on an inserted body."""
         document = Document()
         document.view_only = True
         document.source = str(source)
         for body in bodies:
-            document.bodies[body.id] = body
+            document.base_bodies[body.id] = body
+        document.bodies = dict(document.base_bodies)
         self._set_document(document)
         return document
 
