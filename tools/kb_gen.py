@@ -136,7 +136,7 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "sketch.circle": ("Center Diameter Circle, C (§5.3)", "FUSION-REFERENCE §5.3"),
     "sketch.circle.2point": ("2-Point Circle (§5.3)", "FUSION-REFERENCE §5.3"),
     "sketch.circle.3point": ("3-Point Circle (§5.3)", "FUSION-REFERENCE §5.3"),
-    "sketch.circle.2tangent": ("2-Tangent Circle (§5.3); JJ CAD takes lines only (plan departure 13; backlog P4)", "FUSION-REFERENCE §5.3 (lines only: UNCONFIRMED)"),
+    "sketch.circle.2tangent": ("2-Tangent Circle (§5.3); lines only, as Fusion's (decision 211; an arc or a circle refused, chunk 6b item N18)", "FUSION-REFERENCE §5.3 (lines only: decision 211)"),
     "sketch.circle.3tangent": ("3-Tangent Circle (§5.3); JJ CAD takes the circle nearest the picks (plan departure 14)", "FUSION-REFERENCE §5.3"),
     "sketch.arc": ("3-Point Arc (§5.4; live bulge U15)", "FUSION-REFERENCE §5.4"),
     "sketch.arc.center": ("Center Point Arc (§5.4; the sweep follows the cursor U15)", "FUSION-REFERENCE §5.4"),

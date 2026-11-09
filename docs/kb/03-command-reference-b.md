@@ -22,16 +22,16 @@ The notes in sections 1 to 14 say what each group of commands does, with its Fus
 ## 3. The rectangles
 
 - **2-Point Rectangle** (R, `RectangleTool`, `tools.py:910`): two corners by clicks or by press-drag; four lines joined by badge-less coincidents, two Horizontal and two Vertical constraints and no Perpendicular (the solver reports one on top of those as redundant; U13 a Confirm row, accepted 2026-10-17). Boxes Width, Height. p2c1 step 5, p2c3 step 8. **FUSION-REFERENCE §5.2**.
-- **3-Point Rectangle** (`ThreePointRectangleTool`, `shape_tools.py:152`): a corner, the second corner (the width and the turn), a point that sets the height; Perpendicular on the first two sides and Parallel on the opposite pairs, no Horizontal (spike C: dof 5). Boxes Distance 1, then Distance 2. p2c4 step 5. **FUSION-REFERENCE §5.2**, constraint set U13.
-- **Center Rectangle** (`CenterRectangleTool`, `shape_tools.py:347`): the centre, a corner; four lines (Horizontal, Parallel, Perpendicular, Parallel), two dashed construction diagonals and a construction centre point on both with their point-on-line badges; no Symmetric constraint (U13). Boxes Width, Height. p2c4 step 5. **FUSION-REFERENCE §5.2**.
+- **3-Point Rectangle** (`ThreePointRectangleTool`, `shape_tools.py:157`): a corner, the second corner (the width and the turn), a point that sets the height; Perpendicular on the first two sides and Parallel on the opposite pairs, no Horizontal (spike C: dof 5). Boxes Distance 1, then Distance 2. p2c4 step 5. **FUSION-REFERENCE §5.2**, constraint set U13.
+- **Center Rectangle** (`CenterRectangleTool`, `shape_tools.py:352`): the centre, a corner; four lines (Horizontal, Parallel, Perpendicular, Parallel), two dashed construction diagonals and a construction centre point on both with their point-on-line badges; no Symmetric constraint (U13). Boxes Width, Height. p2c4 step 5. **FUSION-REFERENCE §5.2**.
 
-Shared rules (`shape_tools.py:1-36`): every corner takes its snap's constraint; a switch in the palette's Feature Options starts the other tool and drops the picks so far (departure 15). Evidence: `tests/ui/sketch/test_sketch_chunk4_shapes.py`, `tests/unit/sketch/test_shape_geometry.py`.
+Shared rules (`shape_tools.py:1-40`): every corner takes its snap's constraint; a switch in the palette's Feature Options starts the other tool and drops the picks so far (departure 15). Evidence: `tests/ui/sketch/test_sketch_chunk4_shapes.py`, `tests/unit/sketch/test_shape_geometry.py`.
 
 ## 4. The circles
 
 - **Center Diameter Circle** (C, `CircleTool`, `tools.py:1042`): the centre, then a point on the circumference; box Diameter. A centre placed on another circle's centre writes Concentric; a circle clicked through an existing point gets a point-on-circle coincident. p2c1 step 5, p2c3 step 8, p2c4 step 6 (the Ø20 reading). **FUSION-REFERENCE §5.3**.
-- **2-Point Circle** (`shape_tools.py:582`): the two ends of a diameter; box Diameter. **3-Point Circle** (`shape_tools.py:619`): three points on it; no box. p2c4 step 6. **FUSION-REFERENCE §5.3**.
-- **2-Tangent Circle** (`shape_tools.py:719`): pick two lines, then a point or a typed Radius: the circle touches both on the side the cursor is on, with two Tangent constraints (U12 second half). Lines only (departure 13; whether Fusion takes arcs and circles too is backlog P4, research). **3-Tangent Circle** (`shape_tools.py:766`): pick three lines; of the circles touching all three, the one whose touching points lie nearest the picks (departure 14). p2c4 step 6 (the 2-Tangent radius 8 with two tangent badges; the incircle of a triangle); Dwayne's own check found the 3-Tangent badges stacked on one side (backlog P22, cosmetic). **FUSION-REFERENCE §5.3**.
+- **2-Point Circle** (`shape_tools.py:587`): the two ends of a diameter; box Diameter. **3-Point Circle** (`shape_tools.py:624`): three points on it; no box. p2c4 step 6. **FUSION-REFERENCE §5.3**.
+- **2-Tangent Circle** (`shape_tools.py:731`): pick two lines, then a point or a typed Radius: the circle touches both on the side the cursor is on, with two Tangent constraints (U12 second half). Lines only, as Fusion's (decision 211; backlog P4 dropped as not Fusion): an arc, a circle or another curve clicked is refused in plain words naming it, `2-Tangent Circle takes lines only, not a Sketch Arc: pick a line` (`not_a_line`, `shape_tools.py:638`; chunk 6b item N18, `tests/ui/sketch/test_chunk6b_tangent_circles.py`), and nothing is picked; 3-Tangent likewise. **3-Tangent Circle** (`shape_tools.py:778`): pick three lines; of the circles touching all three, the one whose touching points lie nearest the picks (departure 14). p2c4 step 6 (the 2-Tangent radius 8 with two tangent badges; the incircle of a triangle); Dwayne's own check found the 3-Tangent badges stacked on one side (backlog P22, cosmetic). **FUSION-REFERENCE §5.3**.
 
 Evidence for all: `tests/ui/sketch/test_sketch_chunk4_shapes.py`, `tests/unit/sketch/test_shape_geometry.py`.
 
@@ -65,7 +65,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 ## 10. Point and Text
 
-- **Point** (`PointTool`, `shape_tools.py:788`): each click places a construction point; Esc exits (U16). p2c4 step 11. **FUSION-REFERENCE §5.10**.
+- **Point** (`PointTool`, `shape_tools.py:800`): each click places a construction point; Esc exits (U16). p2c4 step 11. **FUSION-REFERENCE §5.10**.
 - **Text** (`TextTool`, `jjcad/plugins/sketch/text_tools.py:74`; module notes lines 1-23): two clicks place the frame's opposite corners, each taking its snap's constraint, then the Text dialog opens in the Command panel (its fields are in [02-ui-map.md](02-ui-map.md), section 10). The letters are built once, on OK, from the system's fonts through OCCT (`jjcad/kernel/text.py`), so a missing font or letter, an empty string or a height that does not read keeps the dialog open with a plain message; Cancel, the panel's X or Esc drops the text. The height becomes a `text_height` model parameter (departure 9, 32(c)); the frame is drawn dashed with its two corner points and can be dimensioned (32(d), (e)); the letters take part in profiles (U18). **Edit Text** (`sketch.text.edit`): by a double-click on the text or its right-click entry (departure 32(h) as changed, following Fusion). **Explode Text** (`sketch.text.explode`): the letters become green fixed lines and B-splines joined end to end (departures 10 and 32(i); backlog P18 built), and the text with its parameter is removed. Evidence: `tests/ui/sketch/test_sketch_chunk4_text.py`, `tests/unit/test_kernel_text.py`, `tests/unit/sketch/test_text_editing.py`; p2c4 step 12. **FUSION-REFERENCE §5.11**; Text On Path **PLANNED** (backlog P9).
 
 ## 11. Sketch Dimension (D), its overrides and Toggle Driven
@@ -239,7 +239,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: the Center Diameter Circle button's menu.
 - Tooltip: Draw a circle from the two ends of a diameter
-- Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:582`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
+- Sketch tool `circle.2point`: handler `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:587`), repeats until Esc or Enter; value boxes: Diameter (mm, diameter).
 - Feature Options group `circle`.
 - Fusion equivalent: 2-Point Circle (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -249,17 +249,17 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: the Center Diameter Circle button's menu.
 - Tooltip: Pick two lines, then a point or a radius: a circle touching both
-- Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:719`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
+- Sketch tool `circle.2tangent`: handler `TwoTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:731`), repeats until Esc or Enter; value boxes: Radius (mm, radius).
 - Feature Options group `circle`.
-- Fusion equivalent: 2-Tangent Circle (§5.3); JJ CAD takes lines only (plan departure 13; backlog P4)
-- Label: **FUSION-REFERENCE §5.3 (lines only: UNCONFIRMED)**
+- Fusion equivalent: 2-Tangent Circle (§5.3); lines only, as Fusion's (decision 211; an arc or a circle refused, chunk 6b item N18)
+- Label: **FUSION-REFERENCE §5.3 (lines only: decision 211)**
 
 #### 3-Point Circle (`sketch.circle.3point`)
 
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: the Center Diameter Circle button's menu.
 - Tooltip: Draw a circle through three points
-- Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:619`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `circle.3point`: handler `ThreePointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:624`), repeats until Esc or Enter; value boxes: none.
 - Feature Options group `circle`.
 - Fusion equivalent: 3-Point Circle (§5.3)
 - Label: **FUSION-REFERENCE §5.3**
@@ -269,7 +269,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: the Center Diameter Circle button's menu.
 - Tooltip: Pick three lines: the circle touching all three nearest the picks
-- Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:766`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `circle.3tangent`: handler `ThreeTangentCircleTool` (`jjcad/plugins/sketch/shape_tools.py:778`), repeats until Esc or Enter; value boxes: none.
 - Feature Options group `circle`.
 - Fusion equivalent: 3-Tangent Circle (§5.3); JJ CAD takes the circle nearest the picks (plan departure 14)
 - Label: **FUSION-REFERENCE §5.3**
@@ -681,7 +681,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: a button; command line alias `PO`.
 - Tooltip: Place sketch points; each click places one, Esc ends
-- Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:788`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `point`: handler `PointTool` (`jjcad/plugins/sketch/shape_tools.py:800`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Point (§5.10; Esc exits U16)
 - Label: **FUSION-REFERENCE §5.10**
 
@@ -730,7 +730,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: the 2-Point Rectangle button's menu.
 - Tooltip: Draw a rectangle from a corner, the next corner (its turn) and its height
-- Sketch tool `rectangle.3point`: handler `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:152`), repeats until Esc or Enter; value boxes: Distance 1 (mm, distance); then Distance 2 (mm, distance).
+- Sketch tool `rectangle.3point`: handler `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:157`), repeats until Esc or Enter; value boxes: Distance 1 (mm, distance); then Distance 2 (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: 3-Point Rectangle (§5.2; constraint set U13)
 - Label: **FUSION-REFERENCE §5.2**
@@ -740,7 +740,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:127`).
 - Reached from: Sketch > Create: the 2-Point Rectangle button's menu.
 - Tooltip: Draw a rectangle from its centre and a corner, with construction diagonals and a centre point
-- Sketch tool `rectangle.center`: handler `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:347`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
+- Sketch tool `rectangle.center`: handler `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:352`), repeats until Esc or Enter; value boxes: Width (mm, distance), Height (mm, distance).
 - Feature Options group `rectangle`.
 - Fusion equivalent: Center Rectangle (§5.2; no symmetric constraint U13)
 - Label: **FUSION-REFERENCE §5.2**

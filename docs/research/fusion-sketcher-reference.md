@@ -158,7 +158,7 @@ Keys from the official shortcut list: L Line, R 2-Point Rectangle, C Center Diam
 | 2-Tangent | pick two lines, then a point (or type radius) | radius |
 | 3-Tangent | pick three lines; circle created | none |
 
-- Tangent modes write tangent constraints: implied, UNCONFIRMED by text. Whether 2-Tangent accepts arcs as well as lines: UNCONFIRMED.
+- Tangent modes write tangent constraints: implied, UNCONFIRMED by text. Whether 2-Tangent accepts arcs as well as lines: settled, lines only (decision 211, 2026-11-06: SKT-CREATE-CIRCLES, "select 2 lines" and "select 3 lines"; the API's `SketchCircles.addByTwoTangents` takes two SketchLine); 3-Tangent likewise.
 
 ### 5.4 Arc
 

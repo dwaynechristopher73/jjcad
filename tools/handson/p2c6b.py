@@ -25,6 +25,7 @@ model's face keeps the model, through Finish Sketch and Ctrl+Z. Step 19 is items
 empty design's Home show the default home view, the view the app launches with, the same each time. Step 20 is item N16 (decision
 210, Confirm row U98): Line's press-drag from inside a line draws a line perpendicular to it, from an arc a line tangent to it. Step
 21 is item N17 (backlog P3, Confirm row U99): Toggle Curvature Display opens Setup Curvature Display, the comb's Density and Scale.
+Step 22 is item N18 (decision 211): 2-Tangent and 3-Tangent Circle refuse an arc or a circle in plain words naming it.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -183,6 +184,13 @@ STEPS = [
         "teeth, twice as long; OK: the dialog gone, the comb kept; right-click, Toggle Curvature Display: the comb gone, no dialog (before N17 the comb's "
         "density and scale were fixed and Toggle opened nothing).",
     ),
+    (
+        22,
+        "N18 (decision 211): Ctrl+N, a sketch; a line and its press-drag tangent arc; a circle; 2-Tangent Circle, the arc clicked: the status bar reads "
+        "2-Tangent Circle takes lines only, not a Sketch Arc: pick a line, nothing picked; the circle clicked: not a Sketch Circle; the line clicked: "
+        "picked, drawn selected; Esc; 3-Tangent Circle, the arc, then the circle: each refused the same way (before N18 the words read takes lines; "
+        "pick a line, naming neither; Fusion's tangent circles take lines only).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -207,6 +215,7 @@ STEP_TITLES = {
     19: "F12 and N24: an empty design's Home and a new design show the launch view",
     20: "N16: a press-drag from inside a line or an arc draws a line square or tangent to it",
     21: "N17: Toggle Curvature Display opens Setup Curvature Display, Density and Scale",
+    22: "N18: the tangent circles refuse an arc or a circle in plain words",
 }
 
 
@@ -1414,8 +1423,79 @@ def step_21(run: Run) -> None:
            "tests/ui/sketch/test_chunk6b_comb_settings.py holds them on pixels, Cancel and Esc too.")
 
 
+def refused_pick(run: Run, r: Result, at_mm, label: str, noun: str, name: str) -> None:
+    """A tangent circle tool running: a click on a curve it cannot take, the status bar's words read, nothing picked."""
+    run.click_mm(*at_mm)
+    time.sleep(0.4)
+    run.park()
+    words = f"{label} takes lines only, not a {noun}: pick a line"
+    run.view(r, name, f"{label}, the {noun.split()[-1].lower()} clicked: the status bar reads '{words}'; the curve not drawn selected, nothing picked.", settle=0.4)
+    said = run.status_text(None, None)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    r.check(said.startswith(words[:40]) and not sketch.get("selection"),
+            f"refused in plain words ('{said[:120]}'), nothing picked (selection {sketch.get('selection')})")
+
+
+def step_22(run: Run) -> None:
+    r = run.begin("22", "Ctrl+N; a sketch; a line and its press-drag tangent arc; a circle; 2-Tangent Circle, the arc, the circle, the line; Esc; 3-Tangent Circle, the arc, the circle; Esc",
+                  STEP_TEXT[22])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    run.key_tool("l", "line")
+    run.click_mm(-40, -25)
+    run.click_mm(-10, -25)
+    press_drag_arc(run, (-10, -25), (0, -15))
+    press("esc")
+    time.sleep(0.4)
+    run.key_tool("c", "circle")
+    run.click_mm(-20, 15)
+    run.click_mm(-12, 15)
+    press("esc")
+    time.sleep(0.4)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    entities = sketch.get("entities") or {}
+    arc_id = next((eid for eid, e in entities.items() if e.get("type") == "arc"), None)
+    circle_id = next((eid for eid, e in entities.items() if e.get("type") == "circle"), None)
+    line_id = next((eid for eid, e in entities.items() if e.get("type") == "line"), None)
+    if arc_id is None or circle_id is None or line_id is None:
+        r.check(False, f"a line, an arc and a circle to click (entities: {sorted(entities)})")
+        return
+    arc = entities[arc_id]["params"]
+    middle = (arc["start_angle"] + arc["end_angle"]) / 2
+    on_arc = (arc["center"][0] + arc["radius"] * math.cos(middle), arc["center"][1] + arc["radius"] * math.sin(middle))
+    circle = entities[circle_id]["params"]
+    on_circle = (circle["center"][0] + circle["radius"], circle["center"][1])
+    (x0, y0), (x1, y1) = entities[line_id]["params"]["start"], entities[line_id]["params"]["end"]
+
+    if not run.pick_dropdown(r, "sketch.circle", "sketch.circle.2tangent", "2-Tangent Circle", "step_22_dropdown_2tangent"):
+        return
+    refused_pick(run, r, on_arc, "2-Tangent Circle", "Sketch Arc", "step_22_two_arc")
+    refused_pick(run, r, on_circle, "2-Tangent Circle", "Sketch Circle", "step_22_two_circle")
+    run.click_mm((x0 + x1) / 2, (y0 + y1) / 2)
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_22_two_line", "The line clicked: taken, drawn in the selection colour; the tool waiting for its second line.", settle=0.4, mask_status_message=True)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    r.check(sketch.get("selection") == [line_id] and sketch.get("tool") == "circle.2tangent", f"the line picked (selection {sketch.get('selection')}, tool {sketch.get('tool')})")
+    press("esc")
+    time.sleep(0.4)
+    press("esc")
+    time.sleep(0.3)
+
+    if not run.pick_dropdown(r, "sketch.circle", "sketch.circle.3tangent", "3-Tangent Circle", "step_22_dropdown_3tangent"):
+        return
+    refused_pick(run, r, on_arc, "3-Tangent Circle", "Sketch Arc", "step_22_three_arc")
+    refused_pick(run, r, on_circle, "3-Tangent Circle", "Sketch Circle", "step_22_three_circle")
+    press("esc")
+    time.sleep(0.3)
+    circles = [eid for eid, e in (((run.app.state() or {}).get("sketch") or {}).get("entities") or {}).items() if e.get("type") == "circle"]
+    r.check(circles == [circle_id], f"no circle made from the refused picks (circles {circles})")
+    r.note("Decision 211: Fusion's 2-Tangent and 3-Tangent Circle take lines only (SKT-CREATE-CIRCLES: 'select 2 lines', 'select 3 lines'); the refusal's words "
+           "are JJ CAD's, Fusion's object names in them. tests/ui/sketch/test_chunk6b_tangent_circles.py holds both tools on the status bar's pixels.")
+
+
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21}
+                20: step_20, 21: step_21, 22: step_22}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

@@ -22,11 +22,15 @@ write what the snap stands for; Ctrl gives no snap.
 - **3-Point Circle:** three points on it; no box.
 - **2-Tangent Circle:** pick two lines, then a point (or type the Radius):
   the circle touches both, on the side of each the cursor is on; two
-  Tangent constraints (U12). Lines only (departure 13).
+  Tangent constraints (U12).
 - **3-Tangent Circle:** pick three lines: of the circles touching all three
   (the incircle and the excircles of a triangle) the one whose touching
   points lie nearest the picks is made, and the solve starts there
   (departure 14; spike C: the solve lands on the circle nearest its start).
+- Both take lines only, as Fusion's do (SKT-CREATE-CIRCLES: "select 2
+  lines", "select 3 lines"; decision 211): an arc, a circle or another
+  curve clicked is refused in plain words naming it (``not_a_line``, chunk
+  6b item N18), and nothing is picked.
 - **Point:** each click places a construction point; Esc exits (U16).
 
 A circle passes through an existing point it was clicked on (a
@@ -40,6 +44,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from jjcad.core.selection import SKETCH_TYPE_NAMES, sketch_type_name
 from jjcad.core.sketch.hittest import PICK_PIXELS, pick_kinds
 from jjcad.core.sketch.snaps import Snap
 from jjcad.core.sketch.value_boxes import ValueField
@@ -630,8 +635,15 @@ class ThreePointCircleTool(_PointsCircleTool):
         return circumcircle(self.points[0], self.points[1], cursor)
 
 
+def not_a_line(label: str, kind: str) -> str:
+    """The refusal of a curve a tangent circle cannot take, named in Fusion's words (decision 211, chunk 6b item N18):
+    ``2-Tangent Circle takes lines only, not a Sketch Arc: pick a line``."""
+    name = (SKETCH_TYPE_NAMES.get(kind) or sketch_type_name(kind))[0]
+    return f"{label} takes lines only, not a {name}: pick a line"
+
+
 class _TangentCircleTool(SketchTool):
-    """Circles touching picked lines (2-Tangent, 3-Tangent; lines only, departure 13)."""
+    """Circles touching picked lines (2-Tangent, 3-Tangent): lines only, as Fusion's (decision 211)."""
 
     LINES = 2
 
@@ -669,7 +681,7 @@ class _TangentCircleTool(SketchTool):
             item = self._pick(event)
             if item is None:
                 entity = self.editor.sketch.entities.get(pick_kinds(self.editor.sketch, event.xy, self.project, ("line", "arc", "circle", "curve"), PICK_PIXELS) or "")
-                self.say(f"{self.label} takes lines; pick a line" if entity is not None else f"{self.label}: pick a line")
+                self.say(not_a_line(self.label, entity.type) if entity is not None else f"{self.label}: pick a line")
                 return True
             if item in self.lines:
                 return True

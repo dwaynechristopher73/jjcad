@@ -88,7 +88,7 @@ CONFIRM = [
     ("U15", 4, "Center Point Arc sweep follows the cursor's travel; 3-Point Arc's bulge preview updates live"),
     ("U13", 5, "3-Point Rectangle writes perpendicular and parallel only; Center Rectangle has no symmetric constraint"),
     ("U12 (second half)", 6, "2-Tangent and 3-Tangent circles write tangent constraints"),
-    ("Tangent circles", 6, "JJ CAD reading: 2-Tangent Circle takes lines only and 3-Tangent Circle takes the circle nearest the picks (departures 13, 14)"),
+    ("Tangent circles", 6, "2-Tangent Circle takes lines only, as Fusion's (decision 211); JJ CAD reading: 3-Tangent Circle takes the circle nearest the picks (departure 14)"),
     ("Concentric", 6, "JJ CAD reading: a centre snap between circles writes Concentric"),
     ("U14", 8, "the polygon is one composite polygon constraint (one badge), and deleting it leaves free lines"),
     ("Polygon centre point", 8, "JJ CAD reading: the polygon's construction centre point (departure 7)"),
