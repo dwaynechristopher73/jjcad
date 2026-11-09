@@ -838,3 +838,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-08 23:01 gate screen: passed, 627 passed in 558.16 s, 9.8 min (run 20261108-230148966591-32712)
 - 2026-11-08 23:06 pass F13: 4335459, fbd5a08, 19de811; full 2426 passed in 773.65 s at 19de811; reviewer: round 1 on 4335459: 1 blocker (regeneration read the previous regeneration's driven measurement through model_parameters, an undone edit did not restore a d3 = d2 line), fixed in fbd5a08 (model_parameters stored again; as_measured for the table and the state query; seen failing on 4335459), notes taken (step 2's driven id) or answered (S97); round 2 on fbd5a08 alone: blocker closed, 1 major (the older dependent question parked with the planner chat) fixed in 19de811 as Confirm row U97, notes taken (the state query tested, its schema line) or answered (the expression kept as stored, round 1's note 1 withdrawn)
 - 2026-11-08 23:06 start F14: started in session PL13
+- 2026-11-08 23:07 gate quick: passed, 127 passed in 44.62 s, 0.9 min (run 20261108-230752419843-39408)
+- 2026-11-08 23:37 gate quick: failed, 1337 passed in 669.35 s, a check failed, 11.4 min (run 20261108-233722777583-34324)
+- 2026-11-08 23:49 gate quick: passed, 1337 passed in 668.66 s, 11.4 min (run 20261108-234916438401-37972)
+- 2026-11-09 00:03 gate full: passed, 2427 passed in 775.52 s, 13.5 min (run 20261109-000358095249-8888)
+- 2026-11-09 00:17 gate quick: passed, 1337 passed in 668.84 s, 11.4 min (run 20261109-001714643118-37672)
+- 2026-11-09 00:20 gate quick: passed, 61 passed in 40.13 s, 0.8 min (run 20261109-002038436162-39076)
+- 2026-11-09 00:32 gate quick: passed, 1359 passed in 683.25 s, 11.6 min (run 20261109-003243343058-13596)
+- 2026-11-09 00:47 gate full: passed, 2427 passed in 773.66 s, 13.4 min (run 20261109-004705560897-40428)
+- 2026-11-09 00:56 gate screen: passed, 628 passed in 557.01 s, 9.8 min (run 20261109-005654950707-3184)
+- 2026-11-09 01:07 pass F14: f52a744, a9fdef7; full 2427 passed in 773.66 s at a9fdef7; reviewer: round 1 on f52a744: 0 blocker, 1 major (no GLSL version: the program compiled as 1.10, Mesa refuses gl_PointCoord there and OCCT drew on with its own sprites, silently), fixed in a9fdef7 (#version 120; the marker test fails on any OCCT GLSL error, seen failing on an unbuildable version; run 682's Mesa log confirmed the major on f52a744); notes taken (OCCT's alpha, a whole marker's 45 pixels) or answered (compatibility profile, clip planes, TOM_BALL, the desktop grab) (S99)

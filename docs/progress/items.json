@@ -2349,12 +2349,34 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A sketch point's marker drawn without its cross bar",
    "spec": "docs/specs/phase-2-chunk-6b.md#f14",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL13"
    ],
    "started": "2026-11-08",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "f52a744",
+    "a9fdef7"
+   ],
+   "gate": {
+    "tree": "06c901f6a91f66ab9f2c8dbf25a46125154953b8",
+    "full": {
+     "count": 2427,
+     "seconds": 773.66,
+     "head": "a9fdef7",
+     "date": "2026-11-09T00:47:05"
+    },
+    "screen": {
+     "count": 628,
+     "seconds": 557.01,
+     "head": "a9fdef7",
+     "date": "2026-11-09T00:56:54"
+    }
+   },
+   "reviewer": "round 1 on f52a744: 0 blocker, 1 major (no GLSL version: the program compiled as 1.10, Mesa refuses gl_PointCoord there and OCCT drew on with its own sprites, silently), fixed in a9fdef7 (#version 120; the marker test fails on any OCCT GLSL error, seen failing on an unbuildable version; run 682's Mesa log confirmed the major on f52a744); notes taken (OCCT's alpha, a whole marker's 45 pixels) or answered (compatibility profile, clip planes, TOM_BALL, the desktop grab) (S99)",
+   "explore": "p2c4 whole by real input on a9fdef7: 17 PASS, 0 FAIL, 22 NEEDS-HUMAN (Confirm rows); step 11's new check passes (each point's marker whole); views 99 PASS, 7 FAIL (F14's seven, goldens from before F12's framing), each read at full size beside its golden by a reader subagent with every marker enlarged: 7 PASS (45 px, both bars, symmetric), promoted with F14's cause and F12's framing and F10's layout",
+   "passed": "2026-11-09"
   },
   {
    "id": "M-H",
