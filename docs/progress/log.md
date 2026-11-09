@@ -854,3 +854,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 01:49 gate quick: passed, 13 passed in 10.44 s, 0.2 min (run 20261109-014948069408-9772)
 - 2026-11-09 03:31 gate quick: passed, 13 passed in 9.07 s, 0.2 min (run 20261109-033158878658-39744)
 - 2026-11-09 03:32 start M-H: started in session PL14
+- 2026-11-09 03:33 gate quick: passed, 13 passed in 9.04 s, 0.2 min (run 20261109-033304974273-41148)
+- 2026-11-09 03:57 gate quick: passed, 335 passed in 130.6 s, 2.4 min (run 20261109-035730975524-39420)
+- 2026-11-09 04:10 gate full: passed, 2445 passed in 772.33 s, 12.9 min (run 20261109-041049250304-41852)
+- 2026-11-09 04:26 gate quick: passed, 193 passed in 76.79 s, 1.5 min (run 20261109-042631421865-27988)
+- 2026-11-09 04:34 gate quick: passed, 204 passed in 79.21 s, 1.5 min (run 20261109-043431941495-34364)
+- 2026-11-09 04:47 gate full: passed, 2463 passed in 772.97 s, 12.9 min (run 20261109-044754242871-1652)
+- 2026-11-09 04:49 pass M-H: bc582cf, 5b26013, 491b6d2; full 2463 passed in 772.97 s at 491b6d2; reviewer: round 1 on bc582cf: 1 blocker (--no-countdown and --all --no-countdown skipped the start wait) fixed in 5b26013; 3 majors (a step raising mid-press left the run holding input and no pause came after it; a pause inside App.activate gave two title-bar clicks within the double-click time; p2c5, p2c6 and p2c6b reports got no waits) fixed in 491b6d2, each seen failing first; notes taken (the first real-input run read for false pauses) or answered (S101); round 2 on 5b26013 alone: no findings, its notes taken in 491b6d2
+- 2026-11-09 04:50 start M-I: started in session PL14

@@ -2383,19 +2383,41 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The idle-input check in place of the 30-second warning",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-h",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL14"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "bc582cf",
+    "5b26013",
+    "491b6d2"
+   ],
+   "gate": {
+    "tree": "edca26bdb7b099fa9900231eb8c63ceafdde0b77",
+    "full": {
+     "count": 2463,
+     "seconds": 772.97,
+     "head": "491b6d2",
+     "date": "2026-11-09T04:47:54"
+    }
+   },
+   "reviewer": "round 1 on bc582cf: 1 blocker (--no-countdown and --all --no-countdown skipped the start wait) fixed in 5b26013; 3 majors (a step raising mid-press left the run holding input and no pause came after it; a pause inside App.activate gave two title-bar clicks within the double-click time; p2c5, p2c6 and p2c6b reports got no waits) fixed in 491b6d2, each seen failing first; notes taken (the first real-input run read for false pauses) or answered (S101); round 2 on 5b26013 alone: no findings, its notes taken in 491b6d2",
+   "explore": "p2c1 by real input after the review (tools/handson_check.py --chunk p2c1): 10 PASS, 0 FAIL, 8 NEEDS-HUMAN (the Confirm rows), views 28 PASS, 0 FAIL, 0 NEW-VIEW; one idle-input wait at the start (0.0 min), no pause for input from outside the run",
+   "passed": "2026-11-09"
   },
   {
    "id": "M-I",
    "chunk": "phase-2-chunk-6b",
    "title": "The weekly upstream digest and its lessons section",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-i",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL14"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
   },
   {
    "id": "N16",
