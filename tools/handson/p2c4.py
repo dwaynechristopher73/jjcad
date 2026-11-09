@@ -71,7 +71,7 @@ STEPS = [
     (8, "Polygon (Circumscribed) with Sides 6 typed: a hexagon with one polygon badge; the badge clicked and deleted: the six lines stay, free (the degrees of freedom rise)."),
     (9, "Ellipse: centre click, 30, Tab, 30, click, 15, Enter: an ellipse with semi-axes 30 and 15 at 30 degrees, its dashed half-axis lines and three dimensions."),
     (10, "Spline through four clicks ended by the green check; Enter ends the tool; the spline clicked shows its end handles and a clicked fit point shows its own handle; a second spline is dropped by Esc with nothing made (U16; departure 24 withdrawn); Close Spline from the right-click list closes the first."),
-    (11, "Point: two clicks place two points; Esc exits the tool (U16): a later click places nothing."),
+    (11, "Point: two clicks place two points, each marker a circle with both bars of its plus (chunk 6b item F14); Esc exits the tool (U16): a later click places nothing."),
     (12, "Text inside a rectangle: s typed in the Text dialog's String field is an s and opens nothing; JJ (height 12) read by OCR on the canvas; the outer profile clicked is filled with holes where the letters are (U18); the frame dashed with its corner points; a double-click on a letter opens Edit Text with String, Font and Height filled in, and OK with J2 changes the letters; the right-click list still has Edit Text; Explode Text gives green fixed curves with no free-end ring at any piece end (no sketch blue there) and leaves the selection label empty, and a double-click on them opens nothing. The window stays on the 1366 x 768 screen without View > Reset layout."),
     (13, "Snap to grid on (the palette box ticked), a line drawn by two off-grid clicks: both ends lie on grid lines."),
     (14, "View menu: Command line, with no tick before and a tick after; the strip sits above the timeline. L, 0,0, @40,0, @30<90, Esc: a 40 mm line and a 30 mm vertical one; the start typed at 0,0 joins the sketch origin, so no free-end ring there (session 4g fix 6). Enter on the empty strip repeats Line. s in the strip opens no search. An unknown alias reads a plain message. A rectangle typed back to 0,0 shades as a closed profile with no badge at the joint. L, 30<90 starts at (0, 30)."),
@@ -1765,6 +1765,8 @@ def step_11(run: SketchRun) -> None:
     r.screenshots.append(path0)
     counts = [count_near(shot0, origin0, p, 3, is_drawn) for p in (a, b)]
     r.check(all(c >= 4 for c in counts), f"two points are drawn at the clicks ({counts} bright pixels)")
+    faults = [marker_fault(shot0, origin0, p) for p in (a, b)]
+    r.check(not any(faults), f"each point's marker is whole, a circle with both bars of its plus (F14) ({faults})")
     r.check(not run.button_highlighted(shot0, origin0, "sketch.point"), "Esc exited the Point tool (its button no longer highlighted)")
     c = run.click_mm(40.0, 18.0)
     run.park()
@@ -1774,6 +1776,24 @@ def step_11(run: SketchRun) -> None:
     r.check(n <= 1, f"a click after Esc places nothing ({n} bright pixels there)")
     r.note(f"points in the sketch (probe, a note): {len(run.entity_ids('point'))}")
     confirm_rows(run.results, 11)
+
+
+def marker_fault(shot, origin, p) -> str:
+    """'' when the point marker at screen point ``p`` is whole (chunk 6b item F14): 11 x 11 px of the sketch blue, both
+    bars of its plus 11 px long, the same upside down and mirrored; else what is wrong."""
+    image = crop(shot, origin, [int(p[0]) - 8, int(p[1]) - 8, 17, 17]).convert("RGB")
+    lit = {(x, y) for y in range(image.height) for x in range(image.width) if is_letter_blue(image.getpixel((x, y)))}
+    if not lit:
+        return "nothing drawn"
+    xs, ys = [q[0] for q in lit], [q[1] for q in lit]
+    x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+    rows = [sum(1 for q in lit if q[1] == y) for y in range(y0, y1 + 1)]
+    cols = [sum(1 for q in lit if q[0] == x) for x in range(x0, x1 + 1)]
+    if (x1 - x0 + 1, y1 - y0 + 1) != (11, 11) or max(rows) != 11 or max(cols) != 11:
+        return f"{x1 - x0 + 1} x {y1 - y0 + 1} px, the longest row {max(rows)} and column {max(cols)}"
+    if {(x, y1 + y0 - y) for x, y in lit} != lit or {(x1 + x0 - x, y) for x, y in lit} != lit:
+        return f"rows {rows} not symmetric"
+    return ""
 
 
 def is_letter_blue(c) -> bool:

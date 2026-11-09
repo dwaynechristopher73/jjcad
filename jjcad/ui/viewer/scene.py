@@ -75,6 +75,10 @@ from OCP.Graphic3d import (
     Graphic3d_DiagnosticInfo_Basic,
     Graphic3d_MaterialAspect,
     Graphic3d_NameOfMaterial,
+    Graphic3d_ShaderObject,
+    Graphic3d_ShaderProgram,
+    Graphic3d_TOS_FRAGMENT,
+    Graphic3d_TOS_VERTEX,
     Graphic3d_TypeOfReflection,
     Graphic3d_Vec2i,
     Graphic3d_ZLayerId_Default,
@@ -160,6 +164,51 @@ def _colour(rgb: tuple[float, float, float]) -> Quantity_Color:
 
 def _rgb255(rgb: tuple[int, int, int]) -> Quantity_Color:
     return _colour((rgb[0] / 255, rgb[1] / 255, rgb[2] / 255))
+
+
+# A sketch point's marker (Aspect_TOM_O at 7/3 and Aspect_TOM_PLUS at 1.5, each a 13 x 13 px OCCT point sprite of 1 px
+# strokes; Aspect_TOM_O_POINT for a marked point) samples its bitmap from gl_PointCoord with no snapping of its centre.
+# A centre exactly on a pixel's edge, as every clicked point's is (``ConvertWithProj`` takes a whole pixel, and the
+# point projects back onto that pixel's corner), samples on texel edges, and the nearest lookup repeats or skips rows:
+# the cross bar or the circle's bottom row went (chunk 6b item F14, ``tools/spikes/sketch_point_marker.py``). This
+# program puts each sprite's centre on the pixel grid first, an odd sprite on a pixel's centre and an even one on its
+# corner, which is where every other position already draws it, so only a marker on an exact edge changes.
+_SNAPPED_MARKER_VERTEX = """
+uniform vec4 occViewport;
+void main()
+{
+  vec4 aPos = occProjectionMatrix * occWorldViewMatrix * occModelWorldMatrix * occVertex;
+  vec2 aWin = (aPos.xy / aPos.w * 0.5 + 0.5) * occViewport.zw;
+  float anOdd = 0.5 * mod (occPointSize, 2.0);
+  aWin = floor (aWin + vec2 (0.5 - anOdd)) + vec2 (anOdd);
+  aPos.xy = (aWin / occViewport.zw * 2.0 - 1.0) * aPos.w;
+  gl_Position = aPos;
+}
+"""
+_SNAPPED_MARKER_FRAGMENT = """
+uniform sampler2D occSamplerPointSprite;
+void main()
+{
+  vec4 aColor = occColor;
+  aColor.a *= occTexture2D (occSamplerPointSprite, vec2 (gl_PointCoord.x, 1.0 - gl_PointCoord.y)).a;
+  if (aColor.a <= 0.1) discard;
+  occSetFragColor (aColor);
+}
+"""
+_snapped_marker_program: Graphic3d_ShaderProgram | None = None
+
+
+def _sketch_point_aspect(marker, colour: Quantity_Color, scale: float) -> Prs3d_PointAspect:
+    """A sketch point's marker aspect (one of OCCT's bitmap markers), drawn whole at any sub-pixel place (F14)."""
+    global _snapped_marker_program
+    if _snapped_marker_program is None:
+        program = Graphic3d_ShaderProgram()
+        program.AttachShader(Graphic3d_ShaderObject.CreateFromSource_s(Graphic3d_TOS_VERTEX, TCollection_AsciiString(_SNAPPED_MARKER_VERTEX)))
+        program.AttachShader(Graphic3d_ShaderObject.CreateFromSource_s(Graphic3d_TOS_FRAGMENT, TCollection_AsciiString(_SNAPPED_MARKER_FRAGMENT)))
+        _snapped_marker_program = program
+    aspect = Prs3d_PointAspect(marker, colour, scale)
+    aspect.Aspect().SetShaderProgram(_snapped_marker_program)
+    return aspect
 
 
 def _compound(shapes) -> TopoDS_Compound:
@@ -561,7 +610,7 @@ class Scene:
                 entry["points"] = ais
             else:
                 ais.SetShape(compound)
-            ais.Attributes().SetPointAspect(Prs3d_PointAspect(Aspect_TOM_O, _rgb255(rgb), theme.SKETCH_POINT_SIZE / 3.0))
+            ais.Attributes().SetPointAspect(_sketch_point_aspect(Aspect_TOM_O, _rgb255(rgb), theme.SKETCH_POINT_SIZE / 3.0))
             ais.SetColor(_rgb255(rgb))
             self.context.Redisplay(ais, False)
             self.context.SetZLayer(ais, layer)
@@ -611,7 +660,7 @@ class Scene:
                 entry["marked"][style] = ais
             else:
                 ais.SetShape(compound)
-            ais.Attributes().SetPointAspect(Prs3d_PointAspect(Aspect_TOM_O_POINT, _rgb255(rgb), theme.SKETCH_MARKED_POINT_SIZE / 3.0))
+            ais.Attributes().SetPointAspect(_sketch_point_aspect(Aspect_TOM_O_POINT, _rgb255(rgb), theme.SKETCH_MARKED_POINT_SIZE / 3.0))
             ais.SetColor(_rgb255(rgb))
             self.context.Redisplay(ais, False)
             self.context.SetZLayer(ais, layer)
@@ -625,7 +674,7 @@ class Scene:
         drawer = ais.Attributes()
         for setter in (drawer.SetLineAspect, drawer.SetWireAspect, drawer.SetFreeBoundaryAspect, drawer.SetUnFreeBoundaryAspect, drawer.SetSeenLineAspect):
             setter(aspect)
-        drawer.SetPointAspect(Prs3d_PointAspect(Aspect_TOM_PLUS, colour, 1.5))
+        drawer.SetPointAspect(_sketch_point_aspect(Aspect_TOM_PLUS, colour, 1.5))
         ais.SetColor(colour)
         ais.SetWidth(width)
 
