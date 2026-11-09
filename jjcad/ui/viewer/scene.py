@@ -172,7 +172,12 @@ def _rgb255(rgb: tuple[int, int, int]) -> Quantity_Color:
 # point projects back onto that pixel's corner), samples on texel edges, and the nearest lookup repeats or skips rows:
 # the cross bar or the circle's bottom row went (chunk 6b item F14, ``tools/spikes/sketch_point_marker.py``). This
 # program puts each sprite's centre on the pixel grid first, an odd sprite on a pixel's centre and an even one on its
-# corner, which is where every other position already draws it, so only a marker on an exact edge changes.
+# corner, which is where every other position already draws it, so only a marker on an exact edge changes. Its
+# fragment stage is OCCT's own for an alpha bitmap sprite. GLSL 1.20 (every compatibility context; gl_PointCoord is
+# 1.20's, and Mesa refuses it in the 1.10 a header-less program gets); the bitmap's alpha read as `.a`, which holds in
+# the compatibility profile Qt's default format gives (a core profile stores it as GL_R8, read `.r`); no clip planes,
+# which no JJ CAD view sets. A program that does not build leaves OCCT's own sprite program drawing, and its GLSL
+# error printed (TKOpenGl), which the marker test fails on.
 _SNAPPED_MARKER_VERTEX = """
 uniform vec4 occViewport;
 void main()
@@ -190,7 +195,7 @@ uniform sampler2D occSamplerPointSprite;
 void main()
 {
   vec4 aColor = occColor;
-  aColor.a *= occTexture2D (occSamplerPointSprite, vec2 (gl_PointCoord.x, 1.0 - gl_PointCoord.y)).a;
+  aColor.a = occTexture2D (occSamplerPointSprite, vec2 (gl_PointCoord.x, 1.0 - gl_PointCoord.y)).a;
   if (aColor.a <= 0.1) discard;
   occSetFragColor (aColor);
 }
@@ -203,6 +208,7 @@ def _sketch_point_aspect(marker, colour: Quantity_Color, scale: float) -> Prs3d_
     global _snapped_marker_program
     if _snapped_marker_program is None:
         program = Graphic3d_ShaderProgram()
+        program.SetHeader(TCollection_AsciiString("#version 120"))
         program.AttachShader(Graphic3d_ShaderObject.CreateFromSource_s(Graphic3d_TOS_VERTEX, TCollection_AsciiString(_SNAPPED_MARKER_VERTEX)))
         program.AttachShader(Graphic3d_ShaderObject.CreateFromSource_s(Graphic3d_TOS_FRAGMENT, TCollection_AsciiString(_SNAPPED_MARKER_FRAGMENT)))
         _snapped_marker_program = program

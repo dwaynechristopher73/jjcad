@@ -1779,8 +1779,8 @@ def step_11(run: SketchRun) -> None:
 
 
 def marker_fault(shot, origin, p) -> str:
-    """'' when the point marker at screen point ``p`` is whole (chunk 6b item F14): 11 x 11 px of the sketch blue, both
-    bars of its plus 11 px long, the same upside down and mirrored; else what is wrong."""
+    """'' when the point marker at screen point ``p`` is whole (chunk 6b item F14): 11 x 11 px and 45 px of the sketch
+    blue, both bars of its plus 11 px long, the same upside down and mirrored; else what is wrong."""
     image = crop(shot, origin, [int(p[0]) - 8, int(p[1]) - 8, 17, 17]).convert("RGB")
     lit = {(x, y) for y in range(image.height) for x in range(image.width) if is_letter_blue(image.getpixel((x, y)))}
     if not lit:
@@ -1789,8 +1789,8 @@ def marker_fault(shot, origin, p) -> str:
     x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
     rows = [sum(1 for q in lit if q[1] == y) for y in range(y0, y1 + 1)]
     cols = [sum(1 for q in lit if q[0] == x) for x in range(x0, x1 + 1)]
-    if (x1 - x0 + 1, y1 - y0 + 1) != (11, 11) or max(rows) != 11 or max(cols) != 11:
-        return f"{x1 - x0 + 1} x {y1 - y0 + 1} px, the longest row {max(rows)} and column {max(cols)}"
+    if (x1 - x0 + 1, y1 - y0 + 1) != (11, 11) or max(rows) != 11 or max(cols) != 11 or len(lit) != 45:
+        return f"{x1 - x0 + 1} x {y1 - y0 + 1} px, {len(lit)} lit of a whole marker's 45, the longest row {max(rows)} and column {max(cols)}"
     if {(x, y1 + y0 - y) for x, y in lit} != lit or {(x1 + x0 - x, y) for x, y in lit} != lit:
         return f"rows {rows} not symmetric"
     return ""
