@@ -2587,12 +2587,28 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P5: the Midpoint snap and constraint on arcs",
    "spec": "docs/specs/phase-2-chunk-6b.md#n19",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL16"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "1881d7f",
+    "cdc695e"
+   ],
+   "gate": {
+    "tree": "d2612596f8c67228b22457608e19beea21bb8e68",
+    "full": {
+     "count": 2524,
+     "seconds": 799.74,
+     "head": "cdc695e",
+     "date": "2026-11-09T15:47:35"
+    }
+   },
+   "reviewer": "round 1 on 1881d7f: 0 blocker, 2 majors (Shift's yield to Line's tangent taken where no tangent exists; the Midpoint refused on a point already held on the arc), both fixed in cdc695e with tests seen failing first, not reviewed again (majors, decision 138); notes: case 183 (a sweep past a half turn) taken; the Tangent badge after a press-drag from an arc's middle goes to N21; the line form not recorded on its line and a fixed point moved by the tool answered as before N19 (S108)",
+   "explore": "p2c6b whole script by real input (2026-11-09, on cdc695e): every step's first pass PASS, 79 views PASS against their goldens; steps 22 and 23's 10 new views read at full size, all PASS (step 23's Shift view after the script's move fix, S108: the midpoint marker on the arc's middle, the Midpoint glyph by the cursor); the 10 promoted",
+   "passed": "2026-11-09"
   },
   {
    "id": "N20",

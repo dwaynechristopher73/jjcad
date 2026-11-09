@@ -911,3 +911,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 14:29 gate screen: passed, 639 passed in 576.75 s, 9.7 min (run 20261109-142940043561-40428)
 - 2026-11-09 14:32 pass N18: 9655162; full 2509 passed in 796.54 s at 9655162; reviewer: no round: the code change is the refusal's wording alone (not_a_line), with its test and docs (decision 138; S106)
 - 2026-11-09 14:32 start N19: started in session PL16
+- 2026-11-09 14:56 gate quick: passed, 2024 passed in 743.41 s, 12.6 min (run 20261109-145604178428-30476)
+- 2026-11-09 15:09 gate full: passed, 2520 passed in 799.02 s, 13.3 min (run 20261109-150952785134-3084)
+- 2026-11-09 15:20 gate screen: passed, 642 passed in 576.41 s, 9.6 min (run 20261109-152000510159-29012)
+- 2026-11-09 15:33 gate quick: passed, 538 passed in 440.85 s, 8.3 min (0.8 min of it the idle-input wait) (run 20261109-153338798812-38988)
+- 2026-11-09 15:47 gate full: passed, 2524 passed in 799.74 s, 13.4 min (run 20261109-154735612364-41220)
+- 2026-11-09 16:04 pass N19: 1881d7f, cdc695e; full 2524 passed in 799.74 s at cdc695e; reviewer: round 1 on 1881d7f: 0 blocker, 2 majors (Shift's yield to Line's tangent taken where no tangent exists; the Midpoint refused on a point already held on the arc), both fixed in cdc695e with tests seen failing first, not reviewed again (majors, decision 138); notes: case 183 (a sweep past a half turn) taken; the Tangent badge after a press-drag from an arc's middle goes to N21; the line form not recorded on its line and a fixed point moved by the tool answered as before N19 (S108)
