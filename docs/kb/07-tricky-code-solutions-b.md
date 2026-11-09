@@ -1328,7 +1328,7 @@ Written before the fix and seen failing on the tree without it: "AssertionError:
 
 **What was tried.** Run 411 (`cd3aa3f`, goldens only) had already failed the redisplay test judged on one pass's median; `8328d32` kept the better of two passes (run 415 green). Run 460 (41240955494): `fdd2b01` (red-run fix session F1; S113, S114, run 461 green) swept every `perf_counter` use under `tests/` (24 files) for an assert on the slowest of many samples, found the snap test alone, and timed its 300 queries twice, each pass on a fresh context, each query's faster time kept; checked with stubs on both tiers: a single 25 ms pause on the 90th query failed the old assert (25.154 ms against 2 ms) and passed the new (0.222 ms worst of the faster passes, 25.139 ms the slowest single query), and every query 10 ms slower failed the new one (10.244 ms against 2 ms). Run 464 (41251457052): `39f0616` (S117, run 465 green) raised the runner's probe tier from 250 to 500 ms, ten times the PC's 50, the PC tier and the solve's 250 ms unchanged. Run 485 (41322078381): `9fe3249` (S133, run 486 green) solves each case twice on a fresh backend and keeps the faster, reproduced first with a scratch pytest plugin pausing the first probe 0.6 s at the runner tier ("probe=626.85 ms", failed; with the fix "total=26.61 ms, the faster of 2 (the slower 627.82 ms)", passed). Dwayne's decision 168 (2026-11-01) made it the standing rule, and `9394475` (S136, test-only, run 491 green) converted every timing test still on one sample.
 
-**Proven solution.** The rule, `CLAUDE.md`'s Tests rule: "timing tests only for what could stall, each judging the faster of two timings of the same work (each query or case timed twice, the slowest single sample printed), never one wall-clock sample (decision 168)". The snap timing, `tests/unit/sketch/test_snaps.py:314-324`:
+**Proven solution.** The rule, `CLAUDE.md`'s Tests rule: "timing tests only for what could stall, each judging the faster of two timings of the same work (each query or case timed twice, the slowest single sample printed), never one wall-clock sample (decision 168)". The snap timing, `tests/unit/sketch/test_snaps.py:328-338`:
 
 ```python
     passes = []
@@ -1344,7 +1344,7 @@ Written before the fix and seen failing on the tree without it: "AssertionError:
     worst, raw = best[-1], max(max(p) for p in passes)
 ```
 
-The solver cases, `tests/unit/sketch/test_solver_cases.py:254-266`, with the tiers at `:43-45`:
+The solver cases, `tests/unit/sketch/test_solver_cases.py:260-272`, with the tiers at `:43-45`:
 
 ```python
     # Run 485 (41322078381): one pause of the shared runner made case 169's probe 650 ms against its 79 ms on run 484,

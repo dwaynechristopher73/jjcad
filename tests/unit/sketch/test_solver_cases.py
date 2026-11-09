@@ -173,6 +173,12 @@ def run_check(backend, check: list) -> None:
         for ref in (f"{b}.start", f"{b}.end"):
             px, py = backend.point(ref)
             assert abs((px - x0) * da[1] - (py - y0) * da[0]) <= 1e-7, (check, ref)
+    elif kind == "midpoint" and args[1].startswith("A"):
+        # an arc's middle: half way round its sweep, whichever way it turns (chunk 6b item N19)
+        p, arc_id = args
+        cx, cy, r, a0, a1 = backend.arc(arc_id)
+        middle = (a0 + a1) / 2
+        assert math.dist(backend.point(p), (cx + r * math.cos(middle), cy + r * math.sin(middle))) <= 1e-7, (check, backend.point(p))
     elif kind in ("point_on_line", "midpoint"):
         p, line_id = args
         (x0, y0), (x1, y1) = backend.point(f"{line_id}.start"), backend.point(f"{line_id}.end")

@@ -24,7 +24,7 @@ Constraint types a backend must accept (``type``, ``refs``, optional
     equal          [line, line] (length) or [circle | arc, circle | arc] (radius)
     tangent        [curve, curve]
     concentric     [circle | arc, circle | arc]
-    midpoint       [point, line]
+    midpoint       [point, line | arc] (an arc's middle half way round its sweep)
     collinear      [line, line]
     symmetric      [point, point, axis], [line, line, axis] or [circle | arc, circle | arc, axis],
                    the axis a line (mirror) or a point (point symmetry); for Mirror's copies

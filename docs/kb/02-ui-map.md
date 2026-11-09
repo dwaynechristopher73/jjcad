@@ -233,7 +233,7 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 | Parallel | `sketch.constraint.parallel` | button |  |  | Make two lines parallel |
 | Perpendicular | `sketch.constraint.perpendicular` | button |  |  | Make two lines perpendicular |
 | Fix/UnFix | `sketch.constraint.fix` | button |  |  | Pin a point or a curve where it is; the same tool on fixed geometry unpins it |
-| Midpoint | `sketch.constraint.midpoint` | button |  |  | Put a point at the middle of a line |
+| Midpoint | `sketch.constraint.midpoint` | button |  |  | Put a point at the middle of a line or an arc |
 | Concentric | `sketch.constraint.concentric` | button |  |  | Give two circles or arcs one centre |
 | Collinear | `sketch.constraint.collinear` | button |  |  | Put two lines in one line |
 | Curvature | `sketch.constraint.curvature` | button |  |  | Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end |

@@ -2554,19 +2554,45 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P4: 2-Tangent Circle accepting arcs and circles",
    "spec": "docs/specs/phase-2-chunk-6b.md#n18",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL16"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "9655162"
+   ],
+   "gate": {
+    "tree": "a78c6f8cb6ffd7731dd4b01e8d5f035fd72072ee",
+    "full": {
+     "count": 2509,
+     "seconds": 796.54,
+     "head": "9655162",
+     "date": "2026-11-09T14:19:32"
+    },
+    "screen": {
+     "count": 639,
+     "seconds": 576.75,
+     "head": "9655162",
+     "date": "2026-11-09T14:29:40"
+    }
+   },
+   "reviewer": "no round: the code change is the refusal's wording alone (not_a_line), with its test and docs (decision 138; S106)",
+   "explore": "p2c6b step 22 by real input (--steps 22, 2026-11-09): the script's first pass PASS; its 7 views read at full size, all PASS: 2-Tangent and 3-Tangent each refuse the arc (not a Sketch Arc) and the circle (not a Sketch Circle) on the status bar, nothing picked, the curves left sketch blue; the line taken and drawn selected; both dropdowns list the tool; to be promoted from the whole script's next run (S106)",
+   "passed": "2026-11-09"
   },
   {
    "id": "N19",
    "chunk": "phase-2-chunk-6b",
    "title": "P5: the Midpoint snap and constraint on arcs",
    "spec": "docs/specs/phase-2-chunk-6b.md#n19",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL16"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
   },
   {
    "id": "N20",

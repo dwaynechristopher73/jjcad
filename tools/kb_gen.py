@@ -199,7 +199,7 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "sketch.constraint.parallel": ("Parallel (§9.2)", "FUSION-REFERENCE §9.2"),
     "sketch.constraint.perpendicular": ("Perpendicular (§9.2)", "FUSION-REFERENCE §9.2"),
     "sketch.constraint.fix": ("Fix / UnFix (§9.2)", "FUSION-REFERENCE §9.2"),
-    "sketch.constraint.midpoint": ("Midpoint (§9.2); lines only today, arcs are backlog P5", "FUSION-REFERENCE §9.2 (arcs: PLANNED, backlog P5)"),
+    "sketch.constraint.midpoint": ("Midpoint (§9.2): a point and a line or an arc (arcs since chunk 6b item N19, backlog P5)", "FUSION-REFERENCE §9.2"),
     "sketch.constraint.concentric": ("Concentric (§9.2)", "FUSION-REFERENCE §9.2"),
     "sketch.constraint.collinear": ("Collinear (§9.2)", "FUSION-REFERENCE §9.2"),
     "sketch.constraint.curvature": ("Curvature, G2 (§9.2): spline to line and spline to arc only, spline to spline is backlog P2 (plan departure 19)", "FUSION-REFERENCE §9.2 (spline to spline: PLANNED, backlog P2)"),

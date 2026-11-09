@@ -149,10 +149,11 @@ def validate_distinct(sketch: Sketch, items: list[str]) -> list[str] | None:
 
 
 def validate_midpoint(sketch: Sketch, items: list[str]) -> list[str] | None:
+    """A point and a line or an arc (9.2; an arc since chunk 6b item N19)."""
     a, b = items
     if kind_of(sketch, a) != "point":
         a, b = b, a
-    if kind_of(sketch, a) != "point" or kind_of(sketch, b) != "line" or _same_entity(sketch, a, b):
+    if kind_of(sketch, a) != "point" or kind_of(sketch, b) not in ("line", "arc") or _same_entity(sketch, a, b):
         return None
     return [a, b]
 
@@ -274,6 +275,15 @@ def prepare_concentric(sketch: Sketch, refs: list[str]) -> None:
 
 def prepare_midpoint(sketch: Sketch, refs: list[str]) -> None:
     point, line_id = refs
+    curve = sketch.entities[line_id]
+    if isinstance(curve, Arc):  # half way round its sweep (``snaps.arc_middle``, the solver's angle)
+        middle = (curve.start_angle + curve.end_angle) / 2
+        mx, my = curve.center[0] + curve.radius * math.cos(middle), curve.center[1] + curve.radius * math.sin(middle)
+        if sketch.is_origin(point):  # the origin does not move: the arc is shifted onto it
+            curve.set_geometry((curve.center[0] - mx, curve.center[1] - my), curve.radius, curve.start_angle, curve.end_angle)
+            return
+        sketch.set_point(point, mx, my)
+        return
     (x0, y0), (x1, y1) = _ends(sketch, line_id)
     if sketch.is_origin(point):  # the origin does not move: the line is shifted onto it
         dx, dy = -(x0 + x1) / 2, -(y0 + y1) / 2
@@ -315,8 +325,8 @@ BUILTIN_SPECS: tuple[ConstraintSpec, ...] = (
                    "Make two lines perpendicular", validate=validate_distinct),
     ConstraintSpec("fix", "Fix/UnFix", "sketch-locked", "", (("point", *CURVE),),
                    "Pin a point or a curve where it is; the same tool on fixed geometry unpins it", validate=validate_fix, explain=explain_fix),
-    ConstraintSpec("midpoint", "Midpoint", "constraint-midpoint", "midpoint", (("point", "line"), ("point", "line")),
-                   "Put a point at the middle of a line", validate=validate_midpoint, prepare=prepare_midpoint),
+    ConstraintSpec("midpoint", "Midpoint", "constraint-midpoint", "midpoint", (("point", "line", "arc"), ("point", "line", "arc")),
+                   "Put a point at the middle of a line or an arc", validate=validate_midpoint, prepare=prepare_midpoint),
     ConstraintSpec("concentric", "Concentric", "constraint-concentric", "concentric", (ROUND, ROUND),
                    "Give two circles or arcs one centre", validate=validate_distinct, prepare=prepare_concentric, repeats_with_first=True),
     ConstraintSpec("collinear", "Collinear", "constraint-collinear", "collinear", (("line",), ("line",)),

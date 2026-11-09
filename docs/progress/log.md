@@ -905,3 +905,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 12:57 gate quick: passed, 13 passed in 9.16 s, 0.2 min (run 20261109-125735062315-38056)
 - 2026-11-09 13:49 gate quick: passed, 13 passed in 9.19 s, 0.2 min (run 20261109-134922118290-40136)
 - 2026-11-09 13:49 start N18: started in session PL16
+- 2026-11-09 13:50 gate quick: passed, 13 passed in 9.17 s, 0.2 min (run 20261109-135008060724-38628)
+- 2026-11-09 14:05 gate quick: passed, 1208 passed in 599.25 s, 10.2 min (run 20261109-140545332132-19872)
+- 2026-11-09 14:19 gate full: passed, 2509 passed in 796.54 s, 13.3 min (run 20261109-141932010695-39140)
+- 2026-11-09 14:29 gate screen: passed, 639 passed in 576.75 s, 9.7 min (run 20261109-142940043561-40428)
+- 2026-11-09 14:32 pass N18: 9655162; full 2509 passed in 796.54 s at 9655162; reviewer: no round: the code change is the refusal's wording alone (not_a_line), with its test and docs (decision 138; S106)
+- 2026-11-09 14:32 start N19: started in session PL16

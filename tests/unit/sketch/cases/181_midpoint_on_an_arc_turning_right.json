@@ -1,0 +1,58 @@
+{
+ "name": "midpoint_on_an_arc_turning_right",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 10,
+   "start_angle": 2.0,
+   "end_angle": 0.5
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    3,
+    4
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "A1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "midpoint",
+   "refs": [
+    "P1",
+    "A1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "P1": [
+    3.1532236239526865,
+    9.489846193555863
+   ]
+  },
+  "checks": [
+   [
+    "midpoint",
+    "P1",
+    "A1"
+   ]
+  ]
+ }
+}

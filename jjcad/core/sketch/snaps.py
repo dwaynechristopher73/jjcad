@@ -5,7 +5,8 @@ Fusion has no OSNAP mode set: hovering near geometry shows a marker for the
 endpoint, midpoint, centre, on-curve point or intersection under the
 cursor, dashed tracking lines show alignment, and clicking while a marker
 shows writes the matching constraint (2.3). Ctrl suppresses every snap for
-that pick; Shift forces the midpoint of the line under the cursor and, in
+that pick; Shift forces the midpoint of the line or arc under the cursor
+(9.2: Midpoint takes a line or an arc; chunk 6b item N19) and, in
 Line, makes the line tangent to a clicked circle (2.3, 11). Hovering a
 curve for a moment adds it to the inference set, so parallel and
 perpendicular hints appear for it (2.3; the 400 ms dwell is the UI's,
@@ -123,7 +124,8 @@ class SnapContext:
 
     sketch: Sketch
     points: list[tuple[str, str, Point2]] = field(default_factory=list)  # (ref, kind, position); kind "endpoint" or "center"
-    midpoints: list[tuple[str, Point2]] = field(default_factory=list)  # (line ID, position)
+    midpoints: list[tuple[str, Point2]] = field(default_factory=list)  # (line or arc ID, position)
+    middles: dict[str, Point2] = field(default_factory=dict)  # a line's or an arc's middle, by its ID (Shift's forced midpoint)
     segments: list[tuple[str, Point2, Point2]] = field(default_factory=list)  # every curve's polyline
     intersections: list[tuple[Point2, str, str]] = field(default_factory=list)  # (position, curve a, curve b)
     lines: dict[str, tuple[Point2, Point2]] = field(default_factory=dict)
@@ -178,10 +180,12 @@ def build_context(sketch: Sketch) -> SnapContext:
     occt_curves: list[_Curve] = []
     for entity in curves:
         spec = spec_of(entity)
-        if isinstance(entity, Line):
-            mid = ((entity.start[0] + entity.end[0]) / 2, (entity.start[1] + entity.end[1]) / 2)
+        if isinstance(entity, (Line, Arc)):
+            mid = arc_middle(entity) if isinstance(entity, Arc) else ((entity.start[0] + entity.end[0]) / 2, (entity.start[1] + entity.end[1]) / 2)
             context.midpoints.append((entity.id, mid))
             context.midpoint_grid.add(len(context.midpoints) - 1, mid[0], mid[1], mid[0], mid[1])
+            context.middles[entity.id] = mid
+        if isinstance(entity, Line):
             context.lines[entity.id] = (entity.start, entity.end)
         poly = spec.sample(entity)
         for a, b in zip(poly, poly[1:]):
@@ -308,13 +312,22 @@ def find_intersections(context: SnapContext, query: SnapQuery) -> list[Snap]:
     return [Snap("intersection", xy, refs=(a, b), pixels=d / query.mm_per_px, glyph="coincident")]
 
 
+def arc_middle(arc: Arc) -> Point2:
+    """An arc's midpoint: half way round its sweep, whichever way it turns (the solver's Midpoint holds the same angle)."""
+    middle = (arc.start_angle + arc.end_angle) / 2
+    return (arc.center[0] + arc.radius * math.cos(middle), arc.center[1] + arc.radius * math.sin(middle))
+
+
 def find_midpoints(context: SnapContext, query: SnapQuery) -> list[Snap]:
-    """A line's midpoint near the cursor; with Shift, the midpoint of the line under the cursor wherever it is along it."""
+    """A line's or an arc's midpoint near the cursor; with Shift, the midpoint of the line or arc under the cursor
+    wherever it is along it (9.2, chunk 6b item N19). Shift over an arc once Line has its start is Line's tangent
+    (2.3, 11: ``find_tangent_to_circle``), so the arc offers no midpoint there."""
     if query.shift:
         hit = _nearest_curve(context, query, CURVE_PIXELS * query.mm_per_px)
-        if hit is not None and hit[0] in context.lines:
-            start, end = context.lines[hit[0]]
-            mid = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
+        if query.tangent_to_circles and query.anchor is not None and hit is not None and hit[0] not in context.lines:
+            return []
+        if hit is not None and hit[0] in context.middles:
+            mid = context.middles[hit[0]]
             return [Snap("midpoint", mid, hit[0], pixels=math.dist(mid, query.point) / query.mm_per_px, rank=-1, glyph="midpoint")]
     tol = POINT_PIXELS * query.mm_per_px
     best = None

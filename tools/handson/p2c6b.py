@@ -25,7 +25,8 @@ model's face keeps the model, through Finish Sketch and Ctrl+Z. Step 19 is items
 empty design's Home show the default home view, the view the app launches with, the same each time. Step 20 is item N16 (decision
 210, Confirm row U98): Line's press-drag from inside a line draws a line perpendicular to it, from an arc a line tangent to it. Step
 21 is item N17 (backlog P3, Confirm row U99): Toggle Curvature Display opens Setup Curvature Display, the comb's Density and Scale.
-Step 22 is item N18 (decision 211): 2-Tangent and 3-Tangent Circle refuse an arc or a circle in plain words naming it.
+Step 22 is item N18 (decision 211): 2-Tangent and 3-Tangent Circle refuse an arc or a circle in plain words naming it. Step 23 is
+item N19 (backlog P5): an arc's middle is a midpoint snap Shift forces, and the Midpoint tool takes a point and an arc.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -191,6 +192,13 @@ STEPS = [
         "picked, drawn selected; Esc; 3-Tangent Circle, the arc, then the circle: each refused the same way (before N18 the words read takes lines; "
         "pick a line, naming neither; Fusion's tangent circles take lines only).",
     ),
+    (
+        23,
+        "N19 (backlog P5, reference 9.2): Ctrl+N, a sketch; two lines, each with its press-drag tangent arc; L, Shift held over the lower arc near its start: "
+        "the midpoint marker on the arc's middle, the Midpoint glyph beside the cursor; the Shift-click, a click, Esc: a line from the arc's middle with a "
+        "Midpoint badge; Point, a click below the arcs, Esc; Midpoint, the point, the upper arc: the point at that arc's middle with a Midpoint badge "
+        "(before N19 Shift over an arc gave its on-curve point and Midpoint took lines only).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -216,6 +224,7 @@ STEP_TITLES = {
     20: "N16: a press-drag from inside a line or an arc draws a line square or tangent to it",
     21: "N17: Toggle Curvature Display opens Setup Curvature Display, Density and Scale",
     22: "N18: the tangent circles refuse an arc or a circle in plain words",
+    23: "N19: an arc's midpoint as a snap and a Midpoint constraint",
 }
 
 
@@ -1494,8 +1503,98 @@ def step_22(run: Run) -> None:
            "are JJ CAD's, Fusion's object names in them. tests/ui/sketch/test_chunk6b_tangent_circles.py holds both tools on the status bar's pixels.")
 
 
+def arc_of(sketch: dict, arc_id: str) -> tuple[tuple[float, float], tuple[float, float]]:
+    """An arc's middle (half way round its sweep) and a point on it a fifth of the way from its start, in sketch mm."""
+    arc = sketch["entities"][arc_id]["params"]
+    (cx, cy), radius, a0, a1 = arc["center"], arc["radius"], arc["start_angle"], arc["end_angle"]
+
+    def on(angle: float) -> tuple[float, float]:
+        return (cx + radius * math.cos(angle), cy + radius * math.sin(angle))
+
+    return on((a0 + a1) / 2), on(a0 + (a1 - a0) * 0.2)
+
+
+def step_23(run: Run) -> None:
+    r = run.begin("23", "Ctrl+N; a sketch; two lines with press-drag arcs; L, Shift over the lower arc, Shift-click, a click, Esc; Point, a click, Esc; Midpoint, the point, the upper arc",
+                  STEP_TEXT[23])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    for y in (-25.0, 10.0):
+        run.key_tool("l", "line")
+        run.click_mm(-40, y)
+        run.click_mm(-10, y)
+        press_drag_arc(run, (-10, y), (5, y + 15))
+        press("esc")
+        time.sleep(0.4)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    arcs = sorted((eid for eid, e in (sketch.get("entities") or {}).items() if e.get("type") == "arc"),
+                  key=lambda eid: sketch["entities"][eid]["params"]["center"][1])
+    if len(arcs) != 2:
+        r.check(False, f"two press-drag arcs (entities: {sorted(sketch.get('entities') or {})})")
+        return
+    lower, upper = arcs
+    middle, near_start = arc_of(sketch, lower)
+    before = set(sketch.get("entities") or {})
+    run.key_tool("l", "line")
+    pyautogui.moveTo(*run.mm(*near_start), duration=0.2)
+    pyautogui.keyDown("shift")
+    try:
+        pyautogui.moveTo(*run.mm(near_start[0] + 0.2, near_start[1]), duration=0.1)  # a move with Shift held
+        time.sleep(0.3)
+        run.view(r, "step_23_shift_marker", "L, Shift held over the lower arc near its start: the blue-cyan midpoint marker (a small triangle) on the arc's middle, "
+                 "away from the cursor, and the Midpoint glyph beside the cursor.", settle=0.4, mask_status_message=True)
+        pyautogui.click()
+    finally:
+        pyautogui.keyUp("shift")
+    time.sleep(0.4)
+    run.click_mm(20, -35)
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_23_shift_placed", "The Shift-click, a click, Esc: a new line from the lower arc's middle down to the right, a Midpoint badge (an outlined "
+             "downward triangle) beside the arc's middle.", settle=0.5, mask_status_message=True)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    found = new_line(sketch, before)
+    if found is None:
+        r.check(False, f"one new line from the arc's middle (entities: {sorted(sketch.get('entities') or {})})")
+        return
+    lid, line = found
+    middle, _start = arc_of(sketch, lower)
+    off = math.dist(line["params"]["start"], middle)
+    r.check(has_constraint(sketch, "midpoint", [f"{lid}.start", lower]) and off < 1e-6, f"{lid}'s start held at {lower}'s middle by a Midpoint ({off:.1e} mm off it)")
+
+    run.click_toolbar_button("sketch.point")
+    run.wait_tool("point")
+    run.click_mm(25, -3)  # level and plumb with no point: a dwell's tracking writes nothing
+    press("esc")
+    time.sleep(0.4)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    points =[eid for eid, e in (sketch.get("entities") or {}).items() if e.get("type") == "point"]
+    if len(points) != 1:
+        r.check(False, f"one point placed (points {points})")
+        return
+    _middle, upper_low = arc_of(sketch, upper)
+    run.click_toolbar_button("sketch.constraint.midpoint")
+    run.wait_tool("constraint.midpoint")
+    run.click_mm(25, -3)
+    run.click_mm(*upper_low)
+    time.sleep(0.4)
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_23_tool", "Midpoint, the point, the upper arc: the point gone from below the arcs to the upper arc's middle, a Midpoint badge beside it.",
+             settle=0.5, mask_status_message=True)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    upper_middle, _low = arc_of(sketch, upper)
+    at = sketch["entities"][points[0]]["params"]["at"]
+    r.check(has_constraint(sketch, "midpoint", [points[0], upper]) and math.dist(at, upper_middle) < 1e-6,
+            f"{points[0]} held at {upper}'s middle by a Midpoint (at ({at[0]:.3f}, {at[1]:.3f}), the middle ({upper_middle[0]:.3f}, {upper_middle[1]:.3f}))")
+    r.note("Reference 9.2: Midpoint takes a point and a line or an arc; 2.3: Shift forces a midpoint. tests/ui/sketch/test_chunk6b_arc_midpoint.py holds the "
+           "marker, the badge and the press-drag from an arc's middle on pixels.")
+
+
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

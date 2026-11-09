@@ -755,14 +755,13 @@ class LineTool(SketchTool):
     def _press_curve(self, snap: Snap | None) -> tuple[str, str, tuple[float, float]] | None:
         """N16 (backlog P1 as decision 210 reworded it; Confirm row U98): a first press that lands on the inside of a
         line or on an arc (an on-curve snap) and is dragged draws the line perpendicular to that line, or tangent to
-        that arc, at the press: the constraint, the curve and the unit direction the drag runs along. A line's midpoint
-        is inside it too (the midpoint snap wins near the middle, and anywhere with Shift; S104): the drag starts there,
-        held by a Midpoint. A crossing of two curves, Ctrl (no snap), a circle, an ellipse or a spline: as before."""
+        that arc, at the press: the constraint, the curve and the unit direction the drag runs along. A line's or an
+        arc's midpoint is inside it too (the midpoint snap wins near the middle, and anywhere with Shift; S104, and on
+        an arc since N19): the drag starts there, held by a Midpoint. A crossing of two curves, Ctrl (no snap), a
+        circle, an ellipse or a spline: as before."""
         if snap is None or snap.kind not in ("on_curve", "midpoint") or not snap.ref:
             return None
         entity = self.editor.sketch.entities.get(snap.ref)
-        if snap.kind == "midpoint" and not isinstance(entity, Line):
-            return None
         if isinstance(entity, Line):
             dx, dy = entity.end[0] - entity.start[0], entity.end[1] - entity.start[1]
             kind, (ux, uy) = "perpendicular", (-dy, dx)

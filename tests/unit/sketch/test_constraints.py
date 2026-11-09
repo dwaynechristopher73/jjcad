@@ -16,7 +16,7 @@ from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.constraints import BUILTIN_SPECS, kind_of, nearer_axis, spec_by_type
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.hittest import pick_kinds
-from jjcad.core.sketch.model import SketchError
+from jjcad.core.sketch.model import ORIGIN, SketchError
 from jjcad.core.sketch.solve import solve_sketch
 from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_selection import FakeSession, project
@@ -70,6 +70,7 @@ def test_specs_accept_the_kinds_of_the_reference_table():
     assert pe.refs_for(sketch, ["L1", "L3"]) == ["L1", "L3"]
     assert fx.refs_for(sketch, ["C1"]) == ["C1"] and fx.refs_for(sketch, ["L2.end"]) == ["L2.end"]
     assert mi.refs_for(sketch, ["L3", "C1.center"]) == ["C1.center", "L3"] and mi.refs_for(sketch, ["L3.start", "L3"]) is None
+    assert mi.refs_for(sketch, ["A1", "L1.start"]) == ["L1.start", "A1"] and mi.refs_for(sketch, ["C1", "L1.start"]) is None  # an arc (N19), not a circle
     assert cc.refs_for(sketch, ["C1", "A1"]) == ["C1", "A1"] and cc.refs_for(sketch, ["C1", "L1"]) is None
     assert cl.refs_for(sketch, ["L1", "L3"]) == ["L1", "L3"]
     assert sy.refs_for(sketch, ["L1.start", "L2.end", "L3"]) == ["L1.start", "L2.end", "L3"]
@@ -127,6 +128,18 @@ def test_equal_copies_the_first_pick_and_coincident_moves_the_second_pick():
     assert editor.sketch.constraints["K3"].badge is False  # point to point: no badge (14.9)
     assert editor.add_constraint(spec_by_type("equal"), ["C1", "A1"])
     assert editor.sketch.entities["A1"].radius == pytest.approx(6)
+
+
+def test_midpoint_on_an_arc_shifts_the_arc_onto_the_origin_which_does_not_move():
+    """Chunk 6b item N19 (9.2): the sketch origin as the point, the arc is moved so its middle (half way round its sweep)
+    lies on the origin, its size and sweep kept, as a line is shifted onto it."""
+    editor, _session = make(zigzag_and_circle())
+    assert editor.add_constraint(spec_by_type("midpoint"), [ORIGIN, "A1"]), editor.message
+    arc = editor.sketch.entities["A1"]
+    middle = (arc.start_angle + arc.end_angle) / 2
+    assert (arc.center[0] + arc.radius * math.cos(middle), arc.center[1] + arc.radius * math.sin(middle)) == pytest.approx((0, 0), abs=1e-7)
+    assert arc.radius == pytest.approx(5) and arc.end_angle - arc.start_angle == pytest.approx(math.pi)
+    assert editor.report.status == "ok" and not editor.report.redundant, editor.report
 
 
 def test_fix_turns_into_unfix_on_fixed_geometry():

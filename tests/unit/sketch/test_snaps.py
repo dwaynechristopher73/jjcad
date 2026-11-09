@@ -98,9 +98,23 @@ def test_midpoint_near_and_forced_by_shift():
     forced = find(ctx2, q((5.0, 1.0), shift=True))  # far from the middle, on the line
     assert forced.kind == "midpoint" and forced.ref == "L1" and forced.point == (20, 0)
     assert snap_constraints(forced, "L2.start") == [("midpoint", ["L2.start", "L1"])]
-    s3 = Sketch()
-    s3.add_arc((0, 0), 10, 0, math.pi)
-    assert find(build_context(s3), q((7.2, 7.2), shift=True)).kind == "on_curve"  # no arc midpoint in the solver (known issue)
+
+
+def test_an_arcs_midpoint_near_and_forced_by_shift_whichever_way_it_turns():
+    """Chunk 6b item N19 (9.2: Midpoint takes a line or an arc): near an arc's middle the midpoint snap wins over the
+    curve, and Shift anywhere on it forces the middle, half way round its sweep for an arc turning left or right."""
+    middle = (20 * math.cos(math.pi / 4), 20 * math.sin(math.pi / 4))
+    low = (20 * math.cos(0.4), 20 * math.sin(0.4))  # on the arc, 16 px from its end and 15 px from its middle
+    for start, end in ((0.0, math.pi / 2), (math.pi / 2, 0.0)):
+        s = Sketch()
+        s.add_arc((0, 0), 20, start, end)  # A1
+        ctx = build_context(s)
+        near = find(ctx, q((middle[0] + 0.8, middle[1] + 0.6)))
+        assert near.kind == "midpoint" and near.ref == "A1" and near.point == pytest.approx(middle), (start, near)
+        assert find(ctx, q(low)).kind == "on_curve"  # without Shift, far from the middle: the curve
+        forced = find(ctx, q(low, shift=True))
+        assert forced.kind == "midpoint" and forced.ref == "A1" and forced.point == pytest.approx(middle), (start, forced)
+        assert snap_constraints(forced, "L1.start") == [("midpoint", ["L1.start", "A1"])]
 
 
 def test_on_curve_lands_exactly_on_circles_ellipses_and_splines():

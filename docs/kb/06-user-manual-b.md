@@ -58,7 +58,7 @@ A **constraint** is a rule the sketch keeps true whatever else moves. Some you a
 | Equal | two lines, or two arcs or circles | the second takes the first's length or radius |
 | Parallel, Perpendicular, Collinear | two lines | the rule says it |
 | Fix/UnFix | points or curves (several at once from a selection) | pinned where they are, drawn green; on fixed geometry the same tool unpins |
-| Midpoint | a point and a line | the point moves to the middle of the line (lines only; arcs are backlog P5) |
+| Midpoint | a point and a line or an arc | the point moves to the middle of the line, or half way round the arc |
 | Concentric | two circles or arcs | one centre |
 | Curvature | a spline's end and a line or arc that meets it end to end | a smooth (G2) join (spline to spline is backlog P2) |
 | Symmetry | two entities, then the mirror line or point | mirrored about it |
@@ -124,7 +124,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk2_badges.py::test_badge_appears_is_h
 While a create tool runs, the cursor **snaps** to exact places and a small marker shows which: an endpoint or centre, a midpoint, the crossing of two curves, a point on a curve, the sketch origin. A dashed **tracking line** shows an alignment with a point you rested on. Beside the cursor a glyph (the badge's pictogram) says which constraint the click will write (`jjcad/plugins/sketch/tools.py:9-23`; the table of snaps and their precedence is [03-command-reference-a.md](03-command-reference-a.md) section 4.2).
 
 1. Press **L**, move the cursor onto an arc's end: the endpoint marker and the coincident glyph appear. Hold **Ctrl**: both vanish (Ctrl gives no snap for that pick). Click the end and move on along the arc's direction: the tangent glyph; click: the new line leaves the arc smoothly with a Tangent badge.
-2. Hold **Shift** over the middle of a line: the midpoint marker sits at its middle wherever the cursor is along it; click: a Midpoint badge.
+2. Hold **Shift** over a line or an arc: the midpoint marker sits at its middle wherever the cursor is along it; click: a Midpoint badge. (With Line's first point placed, Shift over an arc or a circle makes the line tangent to it instead.)
 3. Move onto the crossing of two lines: the intersection marker; a click there joins the point to both lines.
 4. **Rest the cursor** on a line's endpoint for about half a second (the 400 ms *dwell* adds it to the tool's *inference set*), start a line elsewhere and move level with that endpoint: a dashed tracking line runs from it and the horizontal glyph shows; click: a Horizontal badge between the two points. Rest on a line's body, start a line and move nearly parallel to it: the parallel glyph, and a Parallel badge on the click.
 5. In the Sketch Palette tick **Snap to grid**, then click two points off the grid lines: both ends land on grid crossings. An object snap still wins over the grid.
@@ -561,7 +561,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_command_line.py` (lines 100-284); 
 | Tab, Shift+Tab | next value box (locking a typed value), previous box |
 | Del | deletes the selection: curves with their constraints and dimensions, a badge (the constraint), a dimension |
 | Ctrl+Z, Ctrl+Y | undo, redo: one step per placed entity, drag, constraint or dimension |
-| Shift (held) | the midpoint of the line under the cursor; with Line, tangent to a clicked circle |
+| Shift (held) | the midpoint of the line or arc under the cursor; with Line's first point placed, tangent to a clicked circle or arc |
 | Ctrl (held) | no snap and no inference for that pick |
 | S | the command search; Ctrl+/ the shortcut list |
 
@@ -648,6 +648,6 @@ Evidence: `tests/ui/sketch/test_export_svg.py` (lines 73 to 132: the file writte
 >
 > **Phase 14**: a Preferences dialog (backlog A1), toolbar customization (A2), the add-on manager.
 >
-> **Sketch features Fusion has and JJ CAD does not yet**, each a row of `docs/research/fusion-parity-backlog.md` (the list there is canonical; these are the ones a user is likely to look for): Control Point spline (P7), Conic curve (P8), Text On Path (P9), the Freeform and Paint selections and the selection filters (P10, P11), Change Parameters' Favorites, search, sort and CSV (P12), Grid Settings (P14), Edit Polygon on the badge (P15), 2-Tangent Circle on arcs (P4), Midpoint on arcs (P5), dimensioning an arc's sweep with D (P6), an Extend that merges with a collinear curve (P24), the outward offset of a corner between a spline and its neighbour (P25), SVG text inserted as a text object (P31), Insert SVG's Control Point Frame (with P7). The sketch origin pickable for a dimension or a constraint (P20) was built in chunk 5.
+> **Sketch features Fusion has and JJ CAD does not yet**, each a row of `docs/research/fusion-parity-backlog.md` (the list there is canonical; these are the ones a user is likely to look for): Control Point spline (P7), Conic curve (P8), Text On Path (P9), the Freeform and Paint selections and the selection filters (P10, P11), Change Parameters' Favorites, search, sort and CSV (P12), Grid Settings (P14), Edit Polygon on the badge (P15), dimensioning an arc's sweep with D (P6), an Extend that merges with a collinear curve (P24), the outward offset of a corner between a spline and its neighbour (P25), SVG text inserted as a text object (P31), Insert SVG's Control Point Frame (with P7). The sketch origin pickable for a dimension or a constraint (P20) was built in chunk 5.
 >
 > **The rest of Fusion's units** (backlog P33): Change Active Units' Centimeter, Meter and Foot, its Set as Default box and Preferences' default unit for new designs. JJ CAD shows millimetres or inches (section 12.1) and stores every length in millimetres (`CLAUDE.md`, rule 9).

@@ -55,7 +55,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/session.py` | 277 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 326 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
-| `jjcad/core/sketch/constraints.py` | 340 | The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt). |
+| `jjcad/core/sketch/constraints.py` | 350 | The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt). |
 | `jjcad/core/sketch/curve_types.py` | 525 | The chunk 4 entity types: ellipse, fit-point spline, control-point B-spline and text (Phase 2 chunk 4 item 3; no Qt), and chunk 5's elliptical arc, what Trim and Break leave of an ellipse (item 2). Registered through the same ``EntitySpec`` table as the built-ins (``core.sketch.entity_types``) and, by the sketch plugin, through API 1.9 like an add-on's. |
 | `jjcad/core/sketch/describe.py` | 267 | Constraints and geometry named in plain English (Phase 2 chunk 3 item 5, chunk 2 finding 5; no Qt). |
 | `jjcad/core/sketch/dimension_display.py` | 480 | How a dimension is drawn (Phase 2 chunk 3 item 6, reference 3 and 10; no Qt). The screen geometry of a dimension's text, dimension line, extension lines, arrow heads and angle arc, the text's place in sketch coordinates, the label text, and the ``DimensionSpec`` a plugin registers through API 1.8 ``register_sketch_dimension(type, spec)``. |
@@ -79,7 +79,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/regions.py` | 802 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
 | `jjcad/core/sketch/relocate.py` | 234 | Relocating selected geometry rewritten in place (Phase 2 chunk 5 items 8 and 9: Scale, Move/Copy; reference 6.6, 6.7, 14.14; U39, U40; departure 41; no Qt). |
 | `jjcad/core/sketch/scale.py` | 153 | The sketch Scale: the model operation (Phase 2 chunk 5 item 8; reference 6.6; U21, U39; P20; departure 41; no Qt). |
-| `jjcad/core/sketch/snaps.py` | 534 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
+| `jjcad/core/sketch/snaps.py` | 547 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
 | `jjcad/core/sketch/solve.py` | 302 | Build the solver system from a ``Sketch``, run it and write the result back. |
 | `jjcad/core/sketch/splines.py` | 273 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
 | `jjcad/core/sketch/svg.py` | 655 | SVG reading, our own parser (Phase 2 chunk 6 item X6; decisions 161 and 162; no Qt). |
@@ -140,7 +140,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/staged.py` | 243 | A create tool placed by a fixed sequence of clicks, each with its own value boxes (chunk 4 item 10: Polygon, Slot, Ellipse; reference 5.5 to 5.7). |
 | `jjcad/plugins/sketch/text_tools.py` | 379 | Text (Phase 2 chunk 4 item 12; reference 5.11, U18; departures 9, 10 and 32). |
 | `jjcad/plugins/sketch/tool_boxes.py` | 266 | The create tools' value boxes on screen (Phase 2 chunk 3 item 9): one ``ValueBox`` widget per field of the running tool's ``ToolValueBoxes`` (API 1.8), drawn beside the cursor on the canvas host and kept in step with the tool's state after every move, keystroke and placement. |
-| `jjcad/plugins/sketch/tools.py` | 1223 | Chunk 1 sketch tools as canvas interaction handlers (API 1.6): Line (L), 2-Point Rectangle (R), Center Diameter Circle (C). |
+| `jjcad/plugins/sketch/tools.py` | 1222 | Chunk 1 sketch tools as canvas interaction handlers (API 1.6): Line (L), 2-Point Rectangle (R), Center Diameter Circle (C). |
 | `jjcad/plugins/solid/__init__.py` | 31 | Built-in solid-modelling plugin. Phase 0 provides Box and Fillet; Phase 4 adds the rest. Registered through the public API like any third-party add-on. |
 | `jjcad/plugins/solid/features.py` | 42 | Box and Fillet features. |
 | `jjcad/plugins/viewer/__init__.py` | 214 | Built-in viewer plugin: the canvas (OCCT view), the ViewCube, the navigation bar and the view commands. Registered through the public API like any add-on (rule 2). |
@@ -148,7 +148,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/viewer/viewcube.py` | 60 | The ViewCube: OCCT's ``AIS_ViewCube`` drawn in the top-right corner of the view. Registered as a view decoration (API 1.2), so it is built by the canvas when the scene starts and removed with it. |
 | `jjcad/solver/__init__.py` | 1 | jjcad.solver |
 | `jjcad/solver/backend.py` | 173 | The sketch solver behind a small protocol, so the backend can be swapped. |
-| `jjcad/solver/planegcs_backend.py` | 1960 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
+| `jjcad/solver/planegcs_backend.py` | 1979 | PlaneGCS (FreeCAD's sketch solver) through the ``planegcs`` wheel. |
 | `jjcad/ui/__init__.py` | 1 | jjcad.ui |
 | `jjcad/ui/app.py` | 99 | Qt application entry: load plugins, build the session and the host window. |
 | `jjcad/ui/command_search.py` | 209 | The S-key command search, after Fusion 360's shortcut box. |
@@ -170,7 +170,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 651 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-139 modules, 43195 lines.
+139 modules, 43236 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -284,7 +284,7 @@ The rules that backend holds (`planegcs_backend.py:1-55`; why each was needed is
 6. **The sketch origin and axes** are fixed references the backend creates on first use (`backend.py` `ORIGIN`, `AXES`; `docs/status/phase-2-chunk-4-decisions.md`, session 4g fix 6).
 7. **A held solve for Scale and Move/Copy** (chunk 5 items 8 and 9): `hold_entity` fixes every parameter of a selected entity where the tool put it and `residuals` reports each constraint's worst equation error after the solve (`backend.py:155-156`), because PlaneGCS reports "ok" on a violated constraint whose parameters are all held when nothing else is free; `relocate.settle` judges the solve by both (A21).
 
-**Each connected piece on its own** (chunk 6 item X1, decision 104; `jjcad/core/sketch/solve.py:1-24`, `solve_sketch`, lines 243-302): the entities joined by a constraint or a dimension are one piece (an offset distance joins its link's curves; the origin and the axes join nothing, each backend makes its own fixed copy), and each piece is loaded, solved and diagnosed on its own backend, the probes sharing one 50 ms budget spent by their own time. The pieces share no equation, so the DOF is their sum and their conflicts and redundancies are the sketch's; a failed solve's DOF is the one difference from a single backend (S115). The value-only path (a dimension or parameter edit) keeps one backend. The backend skips the probe for a piece nothing anchors (no Fix, constant, pin, origin or axis reference, offset or pattern: every point moves with a translation, so nothing is determined; `_anchored`, `planegcs_backend.py:1744`) and finds an entity's points through an index by entity instead of a prefix search. The spike `tools/spikes/sketch_import_pieces.py` measured the gain (S115): 500 free slots of four segments 52.7 s on one backend and 153 ms in pieces; 2,000 fixed slots of 8,000 segments 16.6 s and 487 ms. One large free piece still costs its own diagnosis (47 s at 2,000 segments): **OPEN**, for Phase 2.5 with the large-pattern cost (A22). Evidence: `tests/unit/sketch/test_pieces.py`, each limit three times the spike's figure on Dwayne's PC and four times that on the runner, the faster of two passes.
+**Each connected piece on its own** (chunk 6 item X1, decision 104; `jjcad/core/sketch/solve.py:1-24`, `solve_sketch`, lines 243-302): the entities joined by a constraint or a dimension are one piece (an offset distance joins its link's curves; the origin and the axes join nothing, each backend makes its own fixed copy), and each piece is loaded, solved and diagnosed on its own backend, the probes sharing one 50 ms budget spent by their own time. The pieces share no equation, so the DOF is their sum and their conflicts and redundancies are the sketch's; a failed solve's DOF is the one difference from a single backend (S115). The value-only path (a dimension or parameter edit) keeps one backend. The backend skips the probe for a piece nothing anchors (no Fix, constant, pin, origin or axis reference, offset or pattern: every point moves with a translation, so nothing is determined; `_anchored`, `planegcs_backend.py:1763`) and finds an entity's points through an index by entity instead of a prefix search. The spike `tools/spikes/sketch_import_pieces.py` measured the gain (S115): 500 free slots of four segments 52.7 s on one backend and 153 ms in pieces; 2,000 fixed slots of 8,000 segments 16.6 s and 487 ms. One large free piece still costs its own diagnosis (47 s at 2,000 segments): **OPEN**, for Phase 2.5 with the large-pattern cost (A22). Evidence: `tests/unit/sketch/test_pieces.py`, each limit three times the spike's figure on Dwayne's PC and four times that on the runner, the faster of two passes.
 
 The plain-English messages that name the culprits ("the Coincident constraint joining ... conflicts with ...") are written in `jjcad/core/sketch/describe.py`, from the report. The entries behind rules 1 to 7 are A1 to A5 and A17 to A21 in [07-tricky-code-solutions-a.md](07-tricky-code-solutions-a.md).
 

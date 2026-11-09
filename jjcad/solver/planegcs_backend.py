@@ -1049,12 +1049,31 @@ class PlaneGCSBackend:
         return [self._sketch.coincident(self._point_id(a), self._point_id(b), driving=driving)]
 
     def _c_midpoint(self, cid, refs, value, driving) -> list[int]:
+        """A point at the middle of a line (the ends symmetric about it) or of an arc (9.2; chunk 6b item N19): on the
+        arc's circle, its angle about the centre a parameter half way between the arc's two angles (m - a0 = h and
+        a1 - m = h, h free), four equations on two new parameters, two degrees of freedom. The angle form holds the
+        middle of either sweep, a negative one or one past a half turn, where the chord's perpendicular from the centre
+        also meets the far side (the spike's cases: dof 0 on a fixed arc, 5 on a free arc and a free point)."""
         self._need(cid, refs, 2)
-        point, line = refs
+        point, curve = refs
         if not self._is_point(point):
-            point, line = line, point
-        self._curve(line, "line")
-        return [self._sketch.symmetric_point(self._point_id(f"{line}.start"), self._point_id(f"{line}.end"), self._point_id(point), driving=driving)]
+            point, curve = curve, point
+        kind, sid = self._curve(curve, "line", "arc")
+        pt = self._point_id(point)
+        if kind == "line":
+            return [self._sketch.symmetric_point(self._point_id(f"{curve}.start"), self._point_id(f"{curve}.end"), pt, driving=driving)]
+        s = self._sketch
+        a0, a1 = self._params[curve][3], self._params[curve][4]
+        v0, v1 = float(s.get_param(a0)), float(s.get_param(a1))
+        middle, half = s.add_param((v0 + v1) / 2), s.add_param((v1 - v0) / 2)
+        self._internal_params += [middle, half]
+        self._points_on_curves.append((point, curve))  # on the arc: a Tangent there takes the angle form (KB A1)
+        return [
+            s.point_on_arc(pt, sid, driving=driving),
+            s.p2p_angle(self._point_id(f"{curve}.center"), pt, middle, driving=driving),
+            s.difference(a0, middle, half, driving=driving),
+            s.difference(middle, a1, half, driving=driving),
+        ]
 
     def _c_collinear(self, cid, refs, value, driving) -> list[int]:
         l1, l2 = self._two_lines(cid, refs)
