@@ -809,3 +809,17 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-08 15:29 gate quick: passed, 13 passed in 9.95 s, 0.2 min (run 20261108-152957314867-40628)
 - 2026-11-08 16:38 gate quick: passed, 13 passed in 9.02 s, 0.2 min (run 20261108-163816040363-36380)
 - 2026-11-08 16:39 start F12: started in session PL12
+- 2026-11-08 16:39 gate quick: passed, 13 passed in 8.98 s, 0.2 min (run 20261108-163935414430-40456)
+- 2026-11-08 17:06 gate quick: passed, 741 passed in 598.7 s, 10.2 min (run 20261108-170636712625-38528)
+- 2026-11-08 17:20 gate full: passed, 2424 passed in 766.57 s, 13.3 min (run 20261108-172052919112-36876)
+- 2026-11-08 17:31 gate screen: passed, 626 passed in 550.08 s, 9.7 min (run 20261108-173118579627-40256)
+- 2026-11-08 17:35 gate quick: passed, 121 passed in 53.02 s, 1.1 min (run 20261108-173509825894-40372)
+- 2026-11-08 17:49 gate full: passed, 2424 passed in 765.79 s, 13.3 min (run 20261108-174924970284-39952)
+- 2026-11-08 17:59 gate screen: passed, 626 passed in 550.49 s, 9.7 min (run 20261108-175907930583-3788)
+- 2026-11-08 18:54 gate quick: passed, 113 passed in 47.38 s, 1.0 min (run 20261108-185458273440-38596)
+- 2026-11-08 19:55 gate quick: passed, 139 passed in 59.05 s, 1.2 min (run 20261108-195509305464-37868)
+- 2026-11-08 20:00 gate quick: passed, 139 passed in 56.86 s, 1.1 min (run 20261108-200021404830-39164)
+- 2026-11-08 20:14 gate full: passed, 2424 passed in 770.17 s, 13.4 min (run 20261108-201441390917-38504)
+- 2026-11-08 20:14 pass F12: 33c6972, 2615d65, 7f7dd60, 64e8cfd, 8a836e1; full 2424 passed in 770.17 s at 8a836e1; reviewer: round 1 on 33c6972: 0 blocker, 0 major, VERDICT PASS; notes taken in 2615d65 (the lone point's Home from a moved view and the point clear of the squares, both seen failing on STUBs; step 19's first picture a bare Ctrl+N; U95 names Fit with nothing to frame and a lone point), the rest answered in the report
+- 2026-11-08 20:14 start N24: started in session PL12
+- 2026-11-08 20:14 pass N24: 33c6972, 2615d65, 8a836e1; full 2424 passed in 770.17 s at 8a836e1; reviewer: built and reviewed with F12 (decision 249): round 1 on 33c6972, 0 blocker, 0 major, VERDICT PASS; notes as F12's

@@ -2250,7 +2250,7 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Home in an empty design zooms out further each time",
    "spec": "docs/specs/phase-2-chunk-6b.md#f12",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL10",
     "PL12"
@@ -2259,14 +2259,55 @@
    "blocked_by": null,
    "questions": [
     "Q15"
-   ]
+   ],
+   "commits": [
+    "33c6972",
+    "2615d65",
+    "7f7dd60",
+    "64e8cfd",
+    "8a836e1"
+   ],
+   "gate": {
+    "tree": "ff032bbfde65efe90d26cc5f0063709091b4ca67",
+    "full": {
+     "count": 2424,
+     "seconds": 770.17,
+     "head": "8a836e1",
+     "date": "2026-11-08T20:14:41"
+    }
+   },
+   "reviewer": "round 1 on 33c6972: 0 blocker, 0 major, VERDICT PASS; notes taken in 2615d65 (the lone point's Home from a moved view and the point clear of the squares, both seen failing on STUBs; step 19's first picture a bare Ctrl+N; U95 names Fit with nothing to frame and a lone point), the rest answered in the report",
+   "explore": "handson_check.py --all by real input on 2615d65 (46.7 min, no stop line), p2c3 again on 7f7dd60, p2c5, p2c6 and p2c6b again on 64e8cfd's scripts: no failed check in any chunk; p2c6b step 19 (F12, N24) PASS, steps 16 and 17 draw their lines and pass their checks; 495 views read at full size, 487 PASS promoted with F12's and F10's causes, 8 FAIL not promoted (F13 1, F14 7), S96",
+   "passed": "2026-11-08"
   },
   {
    "id": "N24",
    "chunk": "phase-2-chunk-6b",
    "title": "P28: the camera a new design opens with",
    "spec": "docs/specs/phase-2-chunk-6b.md#n24",
-   "status": "todo"
+   "status": "passed",
+   "sessions": [
+    "PL12"
+   ],
+   "started": "2026-11-08",
+   "blocked_by": null,
+   "commits": [
+    "33c6972",
+    "2615d65",
+    "8a836e1"
+   ],
+   "gate": {
+    "tree": "ff032bbfde65efe90d26cc5f0063709091b4ca67",
+    "full": {
+     "count": 2424,
+     "seconds": 770.17,
+     "head": "8a836e1",
+     "date": "2026-11-08T20:14:41"
+    }
+   },
+   "reviewer": "built and reviewed with F12 (decision 249): round 1 on 33c6972, 0 blocker, 0 major, VERDICT PASS; notes as F12's",
+   "explore": "p2c6b step 19 by real input on 64e8cfd's script: Ctrl+N after a moved view and twice more shows the launch view, step_19_new_design and step_19_new_again one picture with Home's, read PASS and promoted (S96); test_a_new_design_opens_on_the_launch_view seen failing on the old fit",
+   "passed": "2026-11-08"
   },
   {
    "id": "F13",
