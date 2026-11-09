@@ -2269,6 +2269,20 @@
    "status": "todo"
   },
   {
+   "id": "F13",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A driven row of the Parameters dialog keeps its old value under Automatic Compute",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f13",
+   "status": "todo"
+  },
+  {
+   "id": "F14",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A sketch point's marker drawn without its cross bar",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f14",
+   "status": "todo"
+  },
+  {
    "id": "M-H",
    "chunk": "phase-2-chunk-6b",
    "title": "The idle-input check in place of the 30-second warning",

@@ -168,6 +168,18 @@ Note (the planner chat, checked on Autodesk's pages 2026-11-06; decision 218): F
 
 - Session: right after F11, built together with N24 (decision 249; first placed after F9 by decision 217 rule 1, S80). Part: chunk 6b-1 (the plan's section 4.1).
 
+### F13. A driven row of the Parameters dialog keeps its old value under Automatic Compute
+
+**ITEM F13:** Decision 217 rule 1, from S96 (F12's whole hands-on run, `p2c3.step_05_width_row`): in the Parameters dialog with Automatic Compute on, `width` typed as 3 in, `d1 = width / 2` reads 38.1 mm and the design behind the dialog has updated, but the driven `d2`, the same side's length (p2c3 step 2), still reads (25.4 mm). A driven row shows the measured value of the design as it now stands, refreshed with every automatic update as the driving rows are (decision 230: "Automatic Update is on by default and automatically updates the design in the background as you edit parameters."). Root cause first (the table's model rows come from `document.model_parameters()` while the sketch is open), a real-input test on rendered pixels seen failing, `p2c3.step_05_width_row` read and promoted with the cause named. Research first? no.
+
+- Session: right after F12 and N24 (decision 217 rule 1). Part: chunk 6b-1 (the plan's section 4.1).
+
+### F14. A sketch point's marker drawn without its cross bar
+
+**ITEM F14:** Decision 217 rule 1, from S96 (F12's whole hands-on run, p2c4 steps 5, 8 and 11): a sketch point's marker (a circle with a plus: a Center Rectangle's or a polygon's centre point, a point made with the Point tool) is drawn without its horizontal stroke and its bottom row at the sub-pixel places the launch view's framing gives, where every golden shows it whole (`p2c4.step_11_points`' golden had already lost its bottom row). A point's marker is drawn whole wherever it stands on the screen. Root cause first (how the marker image is drawn at a fractional pixel), a test on rendered pixels seen failing at such a place, the seven p2c4 views (`step_05_center_rectangle`, `step_05_three_point_rectangle`, `step_08_hexagon`, `step_08_badge_selected`, `step_08_badge_deleted`, `step_11_points`, `step_11_after_esc_click`) read and promoted with the cause named. Research first? no.
+
+- Session: right after F13 (decision 217 rule 1). Part: chunk 6b-1 (the plan's section 4.1).
+
 ### F10. Change Parameters as Fusion's Parameters dialog
 
 **ITEM F10:** Decision 230: Change Parameters opens as Fusion's Parameters dialog: its own window over the canvas, not docked in the right column; the design updates as the parameters are edited, as Fusion's Automatic Update does (on by default); and it is closed before other design work goes on. Sources: the help, "Create or edit parameters" (SLD-MODIFY-CHANGE-PARAMETERS): "The Parameters dialog displays."; "Parameters in Fusion" (SLD-MODIFY-PARAMETERS): "Automatic Update is on by default and automatically updates the design in the background as you edit parameters."; Autodesk Support (forum thread "Dock "Change Parameters" dialog?"): "Since it's a dialog box and because you are essentially modifying the parametric timeline it cannot be up at the same time". This replaces chunk 3's answer 9 (the modeless right-dock region, `docs/PHASE2-PLAN.md`'s departure line), which ends that departure; the Sketch Palette is no longer squeezed by the table. Source: decision 230 (S59). Research first? no.
