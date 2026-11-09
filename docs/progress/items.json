@@ -2554,7 +2554,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P4: 2-Tangent Circle accepting arcs and circles",
    "spec": "docs/specs/phase-2-chunk-6b.md#n18",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL16"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
   },
   {
    "id": "N19",

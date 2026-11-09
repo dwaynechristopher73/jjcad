@@ -900,3 +900,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 12:27 gate quick: passed, 181 passed in 83.27 s, 5.7 min (4.1 min of it the idle-input wait) (run 20261109-122710950286-31740)
 - 2026-11-09 12:40 gate full: passed, 2507 passed in 792.56 s, 13.2 min (run 20261109-124049108097-37336)
 - 2026-11-09 12:41 pass N17: a5f4030, c8c7959, 43d0547, 52283d1; full 2507 passed in 792.56 s at 52283d1; reviewer: round 1: 1 blocker (the panel's x and Esc from the window kept the preview) and 2 majors (Finish Sketch and a replacing dialog; the after-OK check), fixed in c8c7959; round 2 on the fix alone: 1 blocker (a replaced dialog cleared the next one's spline) and 1 major (the deletion's take-back untested), fixed in 43d0547, no third round; notes taken or answered in S105
+- 2026-11-09 12:55 gate full: passed, 2507 passed in 803.84 s, 13.4 min (run 20261109-125505646804-33888)
+- 2026-11-09 12:57 gate quick: passed, 13 passed in 10.24 s, 0.2 min (run 20261109-125716540366-41680)
+- 2026-11-09 12:57 gate quick: passed, 13 passed in 9.16 s, 0.2 min (run 20261109-125735062315-38056)
+- 2026-11-09 13:49 gate quick: passed, 13 passed in 9.19 s, 0.2 min (run 20261109-134922118290-40136)
+- 2026-11-09 13:49 start N18: started in session PL16

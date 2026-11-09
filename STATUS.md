@@ -397,7 +397,7 @@ Build session PL15 (Opus 5.5), the fifteenth of chunk 6b, on `phase-2-chunk-6b` 
 | N17 review round 1: every close but OK takes it back | `c8c7959` | quick: 169 passed in 88.36 s | 705 (42657541586), attempt 1, green, 1870 passed in 343.33 s, ui skipped |
 | N17 review round 2: a second spline's dialog | `43d0547` | quick: 171 passed in 93.38 s | 706 (42659240084), attempt 1, green, 1870 passed in 305.7 s, ui skipped |
 | N17: step 21's check, its views promoted | `52283d1` | quick: 181 passed in 83.27 s; full: 2507 passed in 792.56 s | 707 (42664804470), attempt 1, green, 1870 passed in 382.39 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `6914b52` | full: 2507 passed in 803.84 s (record `cb0f5caa30da`, the tree but its report copy, S78) | 708 (42669677179), attempt 1, green, 2489 passed (headless 1870 in 251.53 s, ui 619 in 1242.75 s), read by session PL16 with `python tools/run_count.py 42669677179` |
 
 ## Next step
 
