@@ -117,7 +117,8 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Center Point Arc Slot | `sketch.slot.center_point_arc` | Sketch > Create: the Center to Center Slot button's menu | Center Point Arc Slot (§5.7; plan departure 21) | FUSION-REFERENCE §5.7 |
 | Overall Slot | `sketch.slot.overall` | Sketch > Create: the Center to Center Slot button's menu | Overall Slot (§5.7) | FUSION-REFERENCE §5.7 |
 | Fit Point Spline | `sketch.spline` | Sketch > Create: a button; command line alias `SPL` | Fit Point Spline (§5.8; Esc drops it, U16 confirmed 2026-10-20) | FUSION-REFERENCE §5.8 |
-| Toggle Curvature Display | `sketch.spline.comb` | marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline` | Toggle Curvature Display (§5.8); fixed comb density and scale (plan departure 29; backlog P3) | FUSION-REFERENCE §5.8 |
+| Toggle Curvature Display | `sketch.spline.comb` | marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline` | Toggle Curvature Display (§5.8); turning a comb on opens Setup Curvature Display (chunk 6b item N17, backlog P3) | FUSION-REFERENCE §5.8 |
+| Setup Curvature Display | `sketch.spline.comb_setup` | a command dialog in the Command panel (right dock) | Setup Curvature Display, its Density and Scale (§5.8; SKT-CREATE-SPLINES; Confirm row U99 for what Autodesk does not say) | FUSION-REFERENCE §5.8; UNCONFIRMED U99 |
 | Activate Curvature Handle | `sketch.spline.curvature_handle` | marking menu context list, a sketch open, no tool running when `on_handle`; marking menu context list, a sketch tool running when `on_handle` | Activate / Deactivate Curvature Handle (§5.8; plan departure 26) | FUSION-REFERENCE §5.8 |
 | Insert Fit Point | `sketch.spline.insert_fit_point` | marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline` | Insert Fit Point on a spline's right-click (§5.8; plan departure 28) | FUSION-REFERENCE §5.8 |
 | Close Spline | `sketch.spline.open_close` | marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline` | Close Spline / Open Spline on a spline's right-click (§5.8; plan departure 27) | FUSION-REFERENCE §5.8 |
@@ -153,7 +154,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-120 commands: 5 BUILT, 86 FUSION-REFERENCE, 2 PLANNED, 27 UNCONFIRMED.
+121 commands: 5 BUILT, 87 FUSION-REFERENCE, 2 PLANNED, 27 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

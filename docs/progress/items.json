@@ -2496,19 +2496,40 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P1: Line's press-drag perpendicular arc",
    "spec": "docs/specs/phase-2-chunk-6b.md#n16",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL15"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "c5db568",
+    "728abfb"
+   ],
+   "gate": {
+    "tree": "c8f075f5fcfec46c6799821840e3615dd0622553",
+    "full": {
+     "count": 2503,
+     "seconds": 783.26,
+     "head": "728abfb",
+     "date": "2026-11-09T10:51:41"
+    }
+   },
+   "reviewer": "round 1: 0 blocker, 3 majors, all fixed in 728abfb (the midpoint snap on a line starts the press-drag, S104; the click test made to fail without the guard and a drag along the line tested; the chain going on tested), not reviewed again (majors, decision 138); notes taken: the too-short fallback resets the band and glyph, the glyph's kind and a clean solve asserted, the other side of the normal tested, U98 and 5.1 and the KB say what stays as before; answered: a circle stays as before (decision 210 names an arc)",
+   "explore": "p2c6b's whole script by real input: 20 steps PASS, 69 views PASS, 0 FAIL, step 20's 4 NEW-VIEW read at full size PASS and promoted in 728abfb; screen 631 passed",
+   "passed": "2026-11-09"
   },
   {
    "id": "N17",
    "chunk": "phase-2-chunk-6b",
    "title": "P3: the curvature comb's density and scale settings",
    "spec": "docs/specs/phase-2-chunk-6b.md#n17",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL15"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
   },
   {
    "id": "N18",

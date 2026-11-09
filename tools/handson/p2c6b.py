@@ -23,7 +23,8 @@ item F7 (decision 208): the selection in Fusion's words, and the S list's shortc
 (decision 208): Enter with nothing picked ends Move/Copy. Step 18 is item F9 (decision 217 rule 1): a sketch on an opened STEP
 model's face keeps the model, through Finish Sketch and Ctrl+Z. Step 19 is items F12 and N24 (decision 249): a new design and an
 empty design's Home show the default home view, the view the app launches with, the same each time. Step 20 is item N16 (decision
-210, Confirm row U98): Line's press-drag from inside a line draws a line perpendicular to it, from an arc a line tangent to it.
+210, Confirm row U98): Line's press-drag from inside a line draws a line perpendicular to it, from an arc a line tangent to it. Step
+21 is item N17 (backlog P3, Confirm row U99): Toggle Curvature Display opens Setup Curvature Display, the comb's Density and Scale.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -47,7 +48,8 @@ import pyautogui
 from handson import p2c5
 from handson.driver import ACCENT, REPO, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, start_input, text_matches, unguard_input
 from handson.p2c1 import _find_dialog
-from handson.p2c4 import press, typed
+from handson.p2c4 import body_point, choose_from_list, press, typed
+from handson.p2c5 import type_field, widget_rect
 from handson.p2c6 import (
     GateRun,
     add_parameter,
@@ -174,6 +176,13 @@ STEPS = [
         "press-drag tangent arc; L pressed on the arc and dragged off its tangent: the rubber band runs along the arc's tangent at the press, the Tangent glyph beside the cursor; "
         "released, Esc: the new line placed touching the arc there (before N16 such a press-drag only set the line's first point).",
     ),
+    (
+        21,
+        "N17 (Confirm row U99): Ctrl+N, a sketch, a spline through four clicks, Enter; the spline clicked, right-click, Toggle Curvature Display: the violet comb "
+        "drawn and Setup Curvature Display open in the Command panel, its Density and Scale; Density 10 and Scale 2 typed: the comb at once with ten "
+        "teeth, twice as long; OK: the dialog gone, the comb kept; right-click, Toggle Curvature Display: the comb gone, no dialog (before N17 the comb's "
+        "density and scale were fixed and Toggle opened nothing).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -197,6 +206,7 @@ STEP_TITLES = {
     18: "F9: a sketch on an opened STEP model keeps the model",
     19: "F12 and N24: an empty design's Home and a new design show the launch view",
     20: "N16: a press-drag from inside a line or an arc draws a line square or tangent to it",
+    21: "N17: Toggle Curvature Display opens Setup Curvature Display, Density and Scale",
 }
 
 
@@ -1325,8 +1335,75 @@ def step_20(run: Run) -> None:
            "tests/ui/sketch/test_chunk6b_line_press_drag.py holds both on pixels.")
 
 
+COMB_VIOLET = (200, 120, 230)  # theme.SKETCH_COMB
+
+
+def comb_pixels(run: Run, shot, origin) -> int:
+    """The comb's violet pixels on the canvas (within 40 of the theme's colour in each channel)."""
+    cx, cy, cw, ch = run.canvas()
+    image = np.asarray(crop(shot, origin, (cx, cy, cw, ch)).convert("RGB")).astype(int)
+    near = np.all(np.abs(image - np.array(COMB_VIOLET)) <= 40, axis=2)
+    return int(near.sum())
+
+
+def step_21(run: Run) -> None:
+    r = run.begin("21", "Ctrl+N; a sketch; a spline, Enter; the spline clicked, right-click, Toggle Curvature Display; Density 10, Scale 2; OK; right-click, Toggle Curvature Display", STEP_TEXT[21])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    run.click_toolbar_button("sketch.spline")
+    run.wait_tool("spline")
+    for x, y in ((-30.0, -10.0), (-10.0, 12.0), (10.0, -6.0), (30.0, 10.0)):
+        run.click_mm(x, y)
+    press("enter")  # the spline in progress finished, the tool ended
+    time.sleep(0.5)
+    splines = run.entity_ids("spline")
+    if not splines:
+        r.check(False, "no spline to show a comb on")
+        return
+    info = run.entity(splines[0])
+    on = body_point(info)
+    run.click_at(on)
+    time.sleep(0.4)
+    if not choose_from_list(run, r, on, "sketch.spline.comb", "Toggle Curvature Display", "step_21_list"):
+        return
+    run.park()
+    shot, origin = run.view(r, "step_21_dialog", "Toggle Curvature Display chosen: the spline's violet curvature comb drawn, its teeth on the side away from each turn; "
+                            "Setup Curvature Display open in the Command panel with Density (a whole number) and Scale (1.00) and OK and Cancel.", settle=0.6, mask_status_message=True)
+    dialog = run.app.read().get("modify_dialog") or {}
+    first = comb_pixels(run, shot, origin)
+    r.check(dialog.get("name") == "comb_dialog" and {"comb_density", "comb_scale", "comb_ok"} <= set(dialog.get("widgets") or {}) and first > 100,
+            f"Setup Curvature Display open (dialog {dialog.get('name')}, widgets {sorted(dialog.get('widgets') or {})}) and the comb drawn ({first} violet pixels)")
+    if not type_field(run, r, "comb_dialog", "density", "10") or not type_field(run, r, "comb_dialog", "scale", "2"):
+        return
+    run.park()
+    shot, origin = run.view(r, "step_21_density_scale", "Density 10 and Scale 2 typed: the comb at once with ten teeth, about twice as long as before, the dialog still open.",
+                            settle=0.6, mask_status_message=True)
+    longer = comb_pixels(run, shot, origin)
+    r.check(longer > first * 1.2, f"the comb redrawn with its teeth longer at Scale 2 ({longer} violet pixels, {first} at the start)")
+    ok = widget_rect(run, r, "comb_dialog", "ok")
+    if ok is None:
+        return
+    run.click_rect(ok)
+    time.sleep(0.5)
+    run.park()
+    shot, origin = run.view(r, "step_21_ok", "OK: Setup Curvature Display gone, the Command panel back to No active command; the comb as it was set, ten teeth twice as long.",
+                            settle=0.6, mask_status_message=True)
+    kept = comb_pixels(run, shot, origin)
+    r.check(run.app.read().get("modify_dialog") is None and kept > longer * 0.85, f"OK closed the dialog and kept the comb ({kept} violet pixels; {longer} before OK)")
+    if not choose_from_list(run, r, on, "sketch.spline.comb", "Toggle Curvature Display", "step_21_list_again"):
+        return
+    run.park()
+    shot, origin = run.view(r, "step_21_off", "Toggle Curvature Display again: the comb gone and no dialog opened; the spline as before.", settle=0.6, mask_status_message=True)
+    gone = comb_pixels(run, shot, origin)
+    r.check(run.app.read().get("modify_dialog") is None and gone < 20, f"the comb gone with no dialog ({gone} violet pixels)")
+    press("esc")
+    r.note("Confirm row U99 (Autodesk names the dialog, Setup Curvature Display, and its Density and Scale; Density's 2 to 100 is its Curvature Comb Analysis "
+           "page's): the number boxes, the live preview, Cancel taking the command back and each spline's own settings are built to the least mechanism. "
+           "tests/ui/sketch/test_chunk6b_comb_settings.py holds them on pixels, Cancel and Esc too.")
+
+
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20}
+                20: step_20, 21: step_21}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

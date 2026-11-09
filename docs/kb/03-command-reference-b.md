@@ -61,7 +61,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_arcs.py`, `tests/unit/sketch/test_
 
 ## 9. Fit Point Spline, and its right-click entries
 
-`jjcad/plugins/sketch/spline_tools.py:1-18` (`SplineTool`, line 33): each click places a fit point with its snap's constraint; a thin preview shows the curve through the points and the cursor; a click on the first point closes the spline (three points or more), the green check beside the last point finishes it open, Enter finishes and ends the tool, **Esc drops the spline in progress** and exits (U16, confirmed from an Autodesk staff answer; departure 24 withdrawn). A press-drag start on a line's or arc's end leaves along it with a Tangent constraint. A selected spline shows amber handles: the two end handles of an open spline, and the tangent handle of a clicked fit point (departures 25 and 31). The right-click entries on one selected spline: **Close Spline / Open Spline** (departure 27), **Insert Fit Point** then a click on the spline (departure 28), **Toggle Curvature Display** (a violet curvature comb, fixed density and scale: backlog P3; departure 29), **Activate / Deactivate Curvature Handle** on an end handle (departure 26). The Curvature (G2) constraint holds a spline's end to a line or an arc (spline to spline is backlog P2; departure 19). Evidence: `tests/ui/sketch/test_sketch_chunk4_spline.py`, `tests/unit/sketch/test_spline_editing.py`, `tests/unit/sketch/test_curve_types.py`; p2c4 step 10. **FUSION-REFERENCE §5.8**; Control Point spline **PLANNED** (backlog P7).
+`jjcad/plugins/sketch/spline_tools.py:1-18` (`SplineTool`, line 33): each click places a fit point with its snap's constraint; a thin preview shows the curve through the points and the cursor; a click on the first point closes the spline (three points or more), the green check beside the last point finishes it open, Enter finishes and ends the tool, **Esc drops the spline in progress** and exits (U16, confirmed from an Autodesk staff answer; departure 24 withdrawn). A press-drag start on a line's or arc's end leaves along it with a Tangent constraint. A selected spline shows amber handles: the two end handles of an open spline, and the tangent handle of a clicked fit point (departures 25 and 31). The right-click entries on one selected spline: **Close Spline / Open Spline** (departure 27), **Insert Fit Point** then a click on the spline (departure 28), **Toggle Curvature Display** (a violet curvature comb, departure 29; turning it on opens **Setup Curvature Display** in the Command panel, its Density, the teeth along the spline from 2 to 100, and Scale, times the longest tooth, each shown on the comb at once, OK keeping them, Cancel or Esc taking the command back; each spline its own, never saved: chunk 6b item N17, backlog P3, **UNCONFIRMED** U99), **Activate / Deactivate Curvature Handle** on an end handle (departure 26). The Curvature (G2) constraint holds a spline's end to a line or an arc (spline to spline is backlog P2; departure 19). Evidence: `tests/ui/sketch/test_sketch_chunk4_spline.py`, `tests/ui/sketch/test_chunk6b_comb_settings.py`, `tests/unit/sketch/test_spline_editing.py`, `tests/unit/sketch/test_curve_types.py`; p2c4 step 10, p2c6b step 21. **FUSION-REFERENCE §5.8**; Control Point spline **PLANNED** (backlog P7).
 
 ## 10. Point and Text
 
@@ -835,12 +835,20 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `toggle_comb` (`jjcad/plugins/sketch/spline_tools.py:276`).
 - Reached from: marking menu context list, a sketch open, no tool running when `has_one_spline`; marking menu context list, a sketch tool running when `has_one_spline`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
-- Fusion equivalent: Toggle Curvature Display (§5.8); fixed comb density and scale (plan departure 29; backlog P3)
+- Fusion equivalent: Toggle Curvature Display (§5.8); turning a comb on opens Setup Curvature Display (chunk 6b item N17, backlog P3)
 - Label: **FUSION-REFERENCE §5.8**
+
+#### Setup Curvature Display (`sketch.spline.comb_setup`)
+
+- Category Sketch; owner `sketch`; callback `comb_setup` (`jjcad/plugins/sketch/comb_dialog.py:26`).
+- Reached from: a command dialog in the Command panel (right dock).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Fusion equivalent: Setup Curvature Display, its Density and Scale (§5.8; SKT-CREATE-SPLINES; Confirm row U99 for what Autodesk does not say)
+- Label: **FUSION-REFERENCE §5.8; UNCONFIRMED U99**
 
 #### Activate Curvature Handle (`sketch.spline.curvature_handle`)
 
-- Category Sketch; owner `sketch`; callback `curvature_handle` (`jjcad/plugins/sketch/spline_tools.py:298`).
+- Category Sketch; owner `sketch`; callback `curvature_handle` (`jjcad/plugins/sketch/spline_tools.py:306`).
 - Reached from: marking menu context list, a sketch open, no tool running when `on_handle`; marking menu context list, a sketch tool running when `on_handle`.
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last; label changes with the state (`curvature_handle_label`).
 - Fusion equivalent: Activate / Deactivate Curvature Handle (§5.8; plan departure 26)

@@ -255,8 +255,19 @@ def curvature(curve, u: float) -> tuple[tuple[float, float], tuple[float, float]
     return (p.X(), p.Y()), (-d1.Y() / speed, d1.X() / speed), k
 
 
-def comb(curve, spans: int, teeth_per_span: int = 8) -> list[tuple[tuple[float, float], tuple[float, float], float]]:
-    """The curvature comb's teeth along ``curve``: (point, unit normal, signed curvature)."""
+COMB_DENSITY_RANGE = (2, 100)  # Setup Curvature Display's Density, the teeth along the curve (Autodesk: "Range: 2-100"; N17)
+COMB_SCALE_RANGE = (0.1, 10.0)  # its Scale, times the comb's longest tooth (no Autodesk range; Confirm row U99)
+
+
+def comb(curve, spans: int, teeth_per_span: int = 8, teeth: int | None = None) -> list[tuple[tuple[float, float], tuple[float, float], float]]:
+    """The curvature comb's teeth along ``curve``: (point, unit normal, signed curvature). ``teeth``, the Density set in
+    Setup Curvature Display (N17), counts them; without it, ``teeth_per_span`` a span and at least 17, as before N17."""
     u0, u1 = curve.FirstParameter(), curve.LastParameter()
-    n = max(16, teeth_per_span * max(1, spans))
+    n = max(1, int(teeth) - 1) if teeth is not None else max(16, teeth_per_span * max(1, spans))
     return [curvature(curve, u0 + (u1 - u0) * i / n) for i in range(n + 1)]
+
+
+def comb_teeth_count(spans: int, teeth_per_span: int = 8) -> int:
+    """The Density Setup Curvature Display shows for a comb not yet set: the teeth ``comb`` draws by default, within the
+    Density's range."""
+    return min(COMB_DENSITY_RANGE[1], max(16, teeth_per_span * max(1, spans)) + 1)

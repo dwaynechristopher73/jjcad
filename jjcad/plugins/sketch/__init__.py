@@ -26,7 +26,7 @@ from jjcad.plugins.sketch.palette import SketchPalette
 from jjcad.plugins.sketch.parameters_panel import ParametersPanel
 from jjcad.plugins.sketch.arc_tools import CenterPointArcTool, TangentArcTool, ThreePointArcTool
 from jjcad.plugins.sketch.ellipse_tools import EllipseTool
-from jjcad.plugins.sketch import export_tools, insert_svg_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
+from jjcad.plugins.sketch import comb_dialog, export_tools, insert_svg_tools, insert_tools, mirror_tools, move_tools, offset_tools, pattern_tools, scale_tools, spline_tools, text_tools
 from jjcad.plugins.sketch.polygon_tools import CircumscribedPolygonTool, EdgePolygonTool, InscribedPolygonTool
 from jjcad.plugins.sketch.slot_tools import (
     CenterPointArcSlotTool,
@@ -436,6 +436,9 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("spline_insert", "sketch.spline.insert_fit_point", spline_tools.InsertFitPointTool)
         ctx.register_command("sketch.spline.open_close", "Close Spline", spline_tools.open_close_spline, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.open_close_label)
         ctx.register_command("sketch.spline.comb", "Toggle Curvature Display", spline_tools.toggle_comb, "Sketch", hidden=True, repeatable=False)
+        # Setup Curvature Display (chunk 6b item N17): opened by Toggle Curvature Display turning a comb on
+        ctx.register_command(comb_dialog.COMMAND, comb_dialog.TITLE, comb_dialog.comb_setup, "Sketch", hidden=True, repeatable=False)
+        ctx.register_command_dialog(comb_dialog.COMMAND, comb_dialog.comb_dialog)
         ctx.register_command("sketch.spline.curvature_handle", "Activate Curvature Handle", spline_tools.curvature_handle, "Sketch", hidden=True, repeatable=False, dynamic_label=spline_tools.curvature_handle_label)
         ctx.register_sketch_tool("point", "sketch.point", PointTool)
         # Text (chunk 4 item 12; reference 5.11): the tool places the frame, the dialog sits in the

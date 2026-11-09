@@ -885,3 +885,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 09:37 gate full: passed, 2498 passed in 780.96 s, 13.0 min (run 20261109-093717745492-7428)
 - 2026-11-09 09:37 pass M-J: db4018f, de5d186; full 2498 passed in 780.96 s at de5d186; reviewer: round 1: 0 blocker, 3 majors, all fixed in de5d186 (the wait inside the desktop lock with the run's environment built in it; the smoke set's UI node ids tested; the minutes waited logged apart and left out of decision 113's mean), its fix not reviewed again (a major's, decision 138); notes taken in de5d186 (NO_WAIT in the other quick calls, a folder holding tests/ui counts, the prompt template's idle line, the KB row's timeout advice); the S101 open point closes at the hand-off
 - 2026-11-09 09:37 start N16: started in session PL15
+- 2026-11-09 09:53 gate quick: passed, 1166 passed in 580.33 s, 9.9 min (run 20261109-095310364232-40256)
+- 2026-11-09 10:06 gate full: passed, 2501 passed in 781.69 s, 13.1 min (run 20261109-100640998225-40440)
+- 2026-11-09 10:16 gate screen: passed, 631 passed in 560.8 s, 9.4 min (run 20261109-101627473133-40084)
+- 2026-11-09 10:38 gate quick: passed, 424 passed in 336.97 s, 8.5 min (2.7 min of it the idle-input wait) (run 20261109-103801176929-28832)
+- 2026-11-09 10:51 gate full: passed, 2503 passed in 783.26 s, 13.1 min (run 20261109-105141645562-30700)
+- 2026-11-09 10:51 pass N16: c5db568, 728abfb; full 2503 passed in 783.26 s at 728abfb; reviewer: round 1: 0 blocker, 3 majors, all fixed in 728abfb (the midpoint snap on a line starts the press-drag, S104; the click test made to fail without the guard and a drag along the line tested; the chain going on tested), not reviewed again (majors, decision 138); notes taken: the too-short fallback resets the band and glyph, the glyph's kind and a clean solve asserted, the other side of the normal tested, U98 and 5.1 and the KB say what stays as before; answered: a circle stays as before (decision 210 names an arc)
+- 2026-11-09 10:51 start N17: started in session PL15

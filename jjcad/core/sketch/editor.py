@@ -137,6 +137,8 @@ class SketchEditor:
         self.snap_context_builds = 0  # how often the snap tables were built (once per commit; the tests read it)
         self._crossings: Any = None  # geometry2d.CrossingCache for the modify tools' hover (a new one per commit)
         self.combs: set[str] = set()  # splines showing their curvature comb (display only, departure 29)
+        self.comb_settings: dict[str, tuple[int, float]] = {}  # a comb's Density and Scale from Setup Curvature Display (N17), display only
+        self.comb_setup: str | None = None  # the spline Setup Curvature Display is open for (N17)
         self.handle_hit: tuple[str, str] | None = None  # the spline handle a right-click landed on: (spline, t0/t1/k0/k1/f<i>a/f<i>b)
         session.subscribe(self._on_session_event)
         self._refresh_regions()
@@ -1443,6 +1445,16 @@ class SketchEditor:
             self.combs.add(spline_id)
         self.notify("sketch")
         return spline_id in self.combs
+
+    def set_comb_settings(self, spline_id: str, settings: tuple[int, float] | None) -> None:
+        """Setup Curvature Display (N17, reference 5.8, Confirm row U99): the comb's Density (its teeth along the spline)
+        and Scale (times its longest tooth), each spline its own, display state as the comb is; None: the comb as it
+        was drawn before N17."""
+        if settings is None:
+            self.comb_settings.pop(spline_id, None)
+        else:
+            self.comb_settings[spline_id] = (int(settings[0]), float(settings[1]))
+        self.notify("preview")
 
     def drag_refusal(self, item: str) -> str:
         """Why a drag on ``item`` is refused ("" when it may go): a lone pattern copy (decision 93, U77)."""

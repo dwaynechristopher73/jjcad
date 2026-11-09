@@ -274,10 +274,18 @@ def open_close_label(session) -> str:
 
 
 def toggle_comb(session) -> None:
+    """Toggle Curvature Display (5.8): a shown comb goes; a comb turned on opens Setup Curvature Display (N17, U99), its
+    Density and Scale, the comb shown meanwhile."""
     found = _one_spline(session)
     if found is None:
         raise SketchError("Select one spline to show its curvature")
-    found[0].toggle_comb(found[1])
+    editor, spline_id = found
+    if editor.toggle_comb(spline_id):
+        editor.comb_setup = spline_id
+        session.invoke(COMB_SETUP)
+
+
+COMB_SETUP = "sketch.spline.comb_setup"  # comb_dialog.COMMAND, named here so this module stays free of Qt
 
 
 def _handle(session):

@@ -73,7 +73,7 @@ FIT_POINT_RADIUS = 2.5
 HANDLE_SIZE = 7.0  # a spline handle's end, pixels across
 GRIP_RADIUS = 4.5  # a tool's grip (API 1.10: Fillet's radius handle), pixels
 ORIGIN_CROSS = 6.0  # the sketch origin's cross when hovered or selected (P20), half its size in pixels
-COMB_PIXELS = 40.0  # the curvature comb's longest tooth (departure 29)
+COMB_PIXELS = 40.0  # the curvature comb's longest tooth at Scale 1 (departure 29; Setup Curvature Display's Scale, N17)
 TANGENT_MARK = 4.0  # the X at a tangent point, half size
 
 
@@ -592,18 +592,19 @@ class SketchPainter:
         painter.setBrush(Qt.BrushStyle.NoBrush)
 
     def comb_teeth(self, editor, spline_id: str) -> list[tuple[tuple[float, float], tuple[float, float]]]:
-        """The comb's teeth in sketch mm, (on the curve, tip): drawn on the side away from the turn,
-        the longest ``COMB_PIXELS`` long (departure 29: density and scale are fixed)."""
+        """The comb's teeth in sketch mm, (on the curve, tip): drawn on the side away from the turn, the longest
+        ``COMB_PIXELS`` times the comb's Scale long, as many as its Density (Setup Curvature Display, N17)."""
         entity = editor.sketch.entities.get(spline_id)
         if entity is None or entity.type != "spline":
             return []
         e = entity
-        teeth = splines.comb(splines.curve2d(e.poles, e.knots, e.mults, e.degree, e.closed), len(e.knots))
+        density, times = editor.comb_settings.get(spline_id, (None, 1.0))
+        teeth = splines.comb(splines.curve2d(e.poles, e.knots, e.mults, e.degree, e.closed), len(e.knots), teeth=density)
         largest = max((abs(k) for _p, _n, k in teeth), default=0.0)
         if largest < 1e-12:
             return [(p, p) for p, _n, _k in teeth]
         px_per_mm = pixels_per_mm(self._project) or 1.0  # read over a span, not one millimetre in whole pixels (X21)
-        scale = COMB_PIXELS / px_per_mm / largest
+        scale = COMB_PIXELS * times / px_per_mm / largest
         return [(p, (p[0] - n[0] * k * scale, p[1] - n[1] * k * scale)) for p, n, k in teeth]
 
     def _paint_combs(self, painter, editor) -> None:
