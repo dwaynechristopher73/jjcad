@@ -109,7 +109,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ 3294edf` (2026-11-02
 
 ### 2.1 Running it
 
-`tools/handson_check.py` is a launcher (`tools/handson_check.py:1-51`); the work is in `tools/handson/`: `driver.py` (launching the app, real input, OCR, pixel helpers, the report) and one module of steps per chunk. Install its extra once: `pip install -e ".[handson]"` (pyautogui, numpy, Pillow and the Windows OCR packages, `pyproject.toml:69-89`).
+`tools/handson_check.py` is a launcher (`tools/handson_check.py:1-51`); the work is in `tools/handson/`: `driver.py` (launching the app, real input, OCR, pixel helpers, the report) and one module of steps per chunk. Install its extra once: `pip install -e ".[handson]"` (pyautogui, numpy, Pillow and the Windows OCR packages, `pyproject.toml:70-90`).
 
 | Command | Runs |
 |---|---|
@@ -139,7 +139,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ 3294edf` (2026-11-02
 - **A step's shot can come before the app catches up**: session 4e's review found a false PASS that way, and `p2c4` step 4 now waits for the probe's value box to read the expected angle (at most 1.5 s, a timing aid, never a verdict) before its shot (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4g)", fix 8).
 - **Native dialogs are typed into**: `p2c1` step 9 drives the Save As and Open dialogs by typing a path and Enter and reads them by OCR (`docs/status/phase-2-chunk-1.md`, "Chunk 1 known issues").
 - **One path is Dwayne's**: the Phase 1 timing run reads `C:\Users\dwayn\Downloads\M100.step` unless `--big` names another file (`driver.py:47`).
-- **numpy and Pillow are declared** since chunk 5 item 0 (2026-10-24; `pyproject.toml:71-74`): the KB build had found `tools/handson/driver.py:35-37` importing both with the `handson` extra listing neither (`docs/status/known-issues-closed.md`, "From the knowledge-base build"). `matplotlib` did not join the extra, since nothing imports it.
+- **numpy and Pillow are declared** since chunk 5 item 0 (2026-10-24; `pyproject.toml:72-75`): the KB build had found `tools/handson/driver.py:35-37` importing both with the `handson` extra listing neither (`docs/status/known-issues-closed.md`, "From the knowledge-base build"). `matplotlib` did not join the extra, since nothing imports it.
 - **Confirm rows are NEEDS-HUMAN by design**, so a perfect run is never all PASS.
 - **`p2c6` reads a few things beside the pixels** (S144; S146, note 4): the window's last solve time comes from the probe (`solve_ms`) and is printed in the report, never a verdict, since the status bar shows none (the acceptance test holds the 50 ms limit); the curve counts, the closed sketch (DX23) and the centreline's construction linetype are read from the probe beside the pixel checks.
 - **`p2c6` step 5 draws the SVG in a child process**: Qt's SVG renderer (`PySide6.QtSvg`, in the stack) runs in a separate Python, so the script's own DPI awareness is untouched; opening the file in a browser is a step of Dwayne's checklist (S144).
