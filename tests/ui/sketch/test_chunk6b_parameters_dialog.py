@@ -15,11 +15,13 @@ from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QTreeWidget
+from pytestqt.exceptions import TimeoutError as QtTimeoutError
 
-from jjcad.plugins.sketch.parameters_panel import EXPR
-from tests.ui.sketch.conftest import CTRL, LEFT, NONE, at, editor, full_status, is_sketch_blue, settle, start_sketch_on_xy
+from jjcad.api import SetParameterExpression
+from jjcad.plugins.sketch.parameters_panel import EXPR, VALUE
+from tests.ui.sketch.conftest import CTRL, LEFT, NONE, at, draw_lines, editor, full_status, is_sketch_blue, settle, start_sketch_on_xy
 from tests.ui.sketch.test_chunk6b_status_words import grab
-from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, line_sketch, open_cell, panel, replace_cell, toolbar_button
+from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, line_sketch, open_cell, panel, replace_cell, toolbar_button
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 
 
@@ -130,6 +132,53 @@ def test_the_design_updates_behind_the_dialog_as_a_parameter_is_edited(window, c
     assert len(gone) >= 3, (a0, b0, a1, b1)
     qtbot.waitUntil(lambda: not any(sketch_blue_on_screen(canvas, session, *p) for p in gone), timeout=1000)  # redrawn behind the open dialog
     assert sketch_blue_on_screen(canvas, session, *along(a1, b1, 0.5)), "the 25 mm line is not drawn"
+    click_ok(window, canvas, qtbot)
+
+
+def differing(a, b, step: int = 40) -> int:
+    """Pixels of two same-sized images that differ by more than ``step`` in a channel (a size mismatch counts all)."""
+    if a.size() != b.size():
+        return max(a.width() * a.height(), b.width() * b.height())
+    return sum(
+        1
+        for y in range(a.height())
+        for x in range(a.width())
+        if max(abs(u - v) for u, v in zip(a.pixelColor(x, y).getRgb()[:3], b.pixelColor(x, y).getRgb()[:3])) > step
+    )
+
+
+def test_a_driven_row_reads_the_design_as_it_now_stands_after_each_automatic_update(window, canvas, session, qtbot):
+    """Item F13 (S96, p2c3 step 5; decision 230: Automatic Update "automatically updates the design in the background as
+    you edit parameters"): ``width`` typed as 3 in, ``d1 = width / 2`` grows the side to 38.1 mm behind the dialog and the
+    driven ``d2``, the same side's length, reads (38.1 mm) on the screen with it, not the (25.4 mm) it read before. Judged
+    on the screen's pixels against the Value cell of a driven row that measures 38.1 mm from the start (``d4`` on a second
+    line that ``d3`` holds at 38.1): the two cells match, and did not before the edit."""
+    ed = line_sketch(qtbot, window, canvas, session)  # L1, 40 mm, with d1 driving
+    session.push(SetParameterExpression(session.document, "width", "2 in", unit="mm"))
+    ed = editor(session)
+    assert ed.set_dimension_expression("d1", "width / 2")
+    ed.add_dimension("distance", ["L1.start", "L1.end"], text_offset=(0.0, -8.0), driven=True)  # d2, the same side
+    draw_lines(qtbot, canvas, session, [(-50, 15), (-20, 15)], window=window)
+    ed = editor(session)
+    ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 8.0))
+    assert ed.set_dimension_expression("d3", "38.1")
+    ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 16.0), driven=True)  # d4: (38.1 mm) from the start
+    settle(qtbot, canvas)
+    ed = editor(session)
+    assert ed.sketch.dimensions["d2"].driven and ed.sketch.dimensions["d4"].driven and not ed.sketch.dimensions["d3"].driven
+    dialog = open_dialog(window, canvas, qtbot, "sketch")
+    assert panel(window).auto.isChecked()
+    reference, _ratio = grab_cell(window, "model", "d4", VALUE, qtbot)
+    before, _ratio = grab_cell(window, "model", "d2", VALUE, qtbot)
+    assert differing(before, reference) >= 10, "the driven side's (25.4 mm) reads the same as (38.1 mm) on the screen"
+    replace_cell(qtbot, window, "user", "width", EXPR, "3 in")
+    settle(qtbot, canvas, 3)
+    assert dialog.isVisible() and editor(session).sketch.entities["L1"].length == pytest.approx(38.1, abs=1e-6)
+    assert cell_text(window, "model", "d1", VALUE) == "38.1 mm"
+    try:
+        qtbot.waitUntil(lambda: differing(grab_cell(window, "model", "d2", VALUE, qtbot)[0], reference) <= 2, timeout=1000)
+    except QtTimeoutError:
+        pytest.fail(f"the driven d2 reads {cell_text(window, 'model', 'd2', VALUE)!r} beside the side drawn 38.1 mm long")
     click_ok(window, canvas, qtbot)
 
 

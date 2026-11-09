@@ -51,6 +51,7 @@ class SketchFeature(Feature):
             self.params = Sketch().to_params()
         self._solve_cache: tuple[str, SolveReport] | None = None  # (structure key, last good report)
         self.last_solve_was_value_only = False
+        self._measured: dict[str, float] = {}  # each driven dimension's value as the last regeneration measured it (F13)
 
     def sketch(self) -> Sketch:
         """A working copy of the stored sketch."""
@@ -64,14 +65,18 @@ class SketchFeature(Feature):
         report = solve_sketch(sketch, previous=previous)
         self.last_solve_was_value_only = previous is not None and report.status == "ok" and report.probe_seconds == 0.0 and previous.status == "ok"
         self._solve_cache = (key, report) if report.status == "ok" else None
+        # a driven dimension is measured on the solved copy; the params keep the value of the sketch's last edit, so a
+        # parameter that moved the geometry would leave the driven row's old value in the table (F13)
+        self._measured = {d.id: d.value for d in sketch.dimensions.values() if d.driven}
         ctx.sketches[self.name] = build_result(self.name, sketch, plane, report)
 
     # -- model parameters (reference 10.5) --------------------------------------------------
     def model_parameters(self) -> list[ModelParameter]:
-        """The dimensions by name (the d-number, or the name a rename gave it, chunk 4 item 14), each with its ID."""
+        """The dimensions by name (the d-number, or the name a rename gave it, chunk 4 item 14), each with its ID; a
+        driven one with the value the last regeneration measured, the design as it now stands (F13, decision 230)."""
         out = []
         for d in self.params.get("dimensions", []):
-            value = float(d["value"])
+            value = float(self._measured.get(d["id"], d["value"]) if d.get("driven") else d["value"])
             out.append(ModelParameter(
                 d.get("name") or d["id"], str(d.get("expr") or number_text(value)), value, unit_of(d["type"]),  # an angle or a sweep in degrees
                 bool(d.get("driven", False)), self.name, str(d.get("comment", "")), id=d["id"],
