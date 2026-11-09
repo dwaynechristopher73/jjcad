@@ -3,8 +3,8 @@
 Every chunk's script runs with the input guard on: each ``main`` (Phase 1's ``chunk5`` and ``p2c1`` to ``p2c6``, each
 app of ``chunk5`` too) starts its input through ``driver.start_input``, so its steps run with the guard on, a refusal
 stops the run with the "STOPPED by the input guard" line ``--all`` reads from ``summary.json``, the guard is off once
-``main`` returns, and with ``--no-countdown`` (every chunk of ``--all``) the title bar gets one click, never two in a
-row (a double-click maximizes or restores the window). ``driver.run_all`` runs the chunks in order, resumes with the
+``main`` returns, and the title bar gets one click, never two in a row (a double-click maximizes or restores the
+window); no option skips decision 215's idle-input wait (chunk 6b item M-H). ``driver.run_all`` runs the chunks in order, resumes with the
 earlier run's rows, stops the whole run at a stopped chunk, records a script that raised and goes on, refuses
 ``--steps`` and writes its table in every case. p2c5's finalized report shows an unread view that matches its golden
 as PASS in its row as in its Totals.
@@ -167,17 +167,15 @@ def scripts(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("chunk", CHUNKS)
-def test_every_step_runs_with_the_input_guard_on_and_one_title_bar_click_without_the_idle_input_wait(scripts, chunk):
-    summary = scripts.run(chunk, ["--no-countdown"])
+def test_every_step_runs_with_the_input_guard_on_and_one_title_bar_click(scripts, chunk):
+    summary = scripts.run(chunk, [])
     apps = [a.tag for a in scripts.apps]
     assert scripts.guard_seen and all(pid == APP_PID for pid in scripts.guard_seen), f"{chunk}: a step ran with the guard {scripts.guard_seen} (apps {apps})"
     assert len(scripts.guard_seen) == {"chunk5": 3, "p2c6b": 2}.get(chunk, 1), scripts.guard_seen  # chunk5: the sample, two_boxes and the big part; p2c6b: new, the sample
     assert scripts.opened == [None] * len(apps), f"{chunk}: an app was launched with the guard on: {scripts.opened}"
     for tag in apps:
         clicks = [e for e in scripts.events if e == ("activate", tag)]
-        assert len(clicks) == 1, f"{chunk}: {len(clicks)} title-bar clicks for the {tag} app with --no-countdown: {scripts.events}"
-    assert None not in scripts.own_at_launch, f"{chunk}: --no-countdown came after an app's launch, which waits for idle input: {scripts.own_at_launch}"
-    assert ("wait",) not in scripts.events, f"{chunk}: an idle-input wait with --no-countdown and nobody at the PC: {scripts.events}"
+        assert len(clicks) == 1, f"{chunk}: {len(clicks)} title-bar clicks for the {tag} app: {scripts.events}"
     assert scripts.driver._GUARDED == {}, f"{chunk}: the input guard is still on after main returned"
     assert summary["stopped"] == "", summary
     unguarded = [name for name, on in zip(scripts.sent, scripts.sent_guarded) if not on]
@@ -188,14 +186,14 @@ def test_every_step_runs_with_the_input_guard_on_and_one_title_bar_click_without
 @pytest.mark.parametrize("chunk", CHUNKS)
 def test_a_refusal_by_the_input_guard_stops_the_run_and_says_so_in_its_summary(scripts, chunk):
     scripts.stop = True
-    summary = scripts.run(chunk, ["--no-countdown"])
+    summary = scripts.run(chunk, [])
     assert summary["stopped"].startswith("STOPPED by the input guard: the test's refusal"), f"{chunk}: {summary['stopped']!r}"
     assert len(scripts.guard_seen) == 1 and len(scripts.apps) == 1, f"{chunk}: the run went on after the refusal ({[a.tag for a in scripts.apps]})"
     assert scripts.driver._GUARDED == {}
 
 
 @pytest.mark.parametrize("chunk", CHUNKS)
-def test_without_no_countdown_the_first_app_is_launched_before_the_run_has_waited_and_gets_one_title_bar_click(scripts, chunk):
+def test_the_first_app_is_launched_before_the_run_has_waited_so_it_waits_there_and_gets_one_title_bar_click(scripts, chunk):
     """Decision 215 (M-H): the real ``App`` waits for idle input before its launch while the run has not waited yet
     (``test_the_app_s_launch_comes_after_the_idle_input_wait``); the five-second countdown and its second click are gone."""
     scripts.run(chunk, [])
@@ -215,7 +213,7 @@ def test_a_run_of_the_sample_step_alone_opens_one_app_and_waits_before_it(script
 def test_a_second_app_that_does_not_start_still_writes_the_first_apps_report(scripts):
     """F3's review: the run's folder was emptied at its start, so a launch failing with no report lost steps 1 to 4."""
     scripts.never_ready = "sample"
-    summary = scripts.run("p2c6b", ["--no-countdown"])
+    summary = scripts.run("p2c6b", [])
     assert "the sample app did not start" in summary["stopped"], summary
     assert scripts.guard_seen == [APP_PID] and scripts.driver._GUARDED == {}
 
@@ -303,6 +301,11 @@ def test_caps_lock_is_switched_at_most_once_a_process(scripts):
 
 
 # ---------------------------------------------------------------------------- decision 215's idle-input check (chunk 6b item M-H)
+def under_way(driver) -> None:
+    """The run as it stands once its start wait has passed: its own-input time read."""
+    driver._RUN["own"] = driver.idle_input.tick()
+
+
 def test_the_app_s_launch_comes_after_the_idle_input_wait(scripts, monkeypatch):
     """The real ``App``: its window takes the front, so a run that has not waited yet waits before the launch, and a run
     under way waits there while ``.gate/dwayne-here`` is there; with nobody at the PC a later launch is not held."""
@@ -336,7 +339,7 @@ def test_input_from_outside_the_run_pauses_its_next_input_and_brings_the_app_bac
             scripts.events.append(("activate", "app"))
 
     monkeypatch.setattr(driver, "foreground_owner", lambda: front[-1])
-    driver.no_start_wait()
+    under_way(driver)
     driver.guard_input(APP_PID)
     driver._RUN["app"] = Stand()
     scripts.foreign = driver._RUN["own"] + 500  # half a second after the run's own last input
@@ -350,7 +353,7 @@ def test_input_from_outside_the_run_pauses_its_next_input_and_brings_the_app_bac
 
 def test_the_run_s_own_input_is_never_taken_for_input_from_outside(scripts):
     driver = scripts.driver
-    driver.no_start_wait()
+    under_way(driver)
     driver.guard_input(APP_PID)
     before = driver._RUN["own"]
     driver.pyautogui.press("esc")
@@ -363,7 +366,7 @@ def test_the_run_s_own_input_is_never_taken_for_input_from_outside(scripts):
 
 def test_dwayne_here_pauses_a_pointer_move_too(scripts):
     driver = scripts.driver
-    driver.no_start_wait()
+    under_way(driver)
     driver.guard_input(APP_PID)
     scripts.here = True
     driver.pyautogui.moveTo(10, 10)
@@ -373,7 +376,7 @@ def test_dwayne_here_pauses_a_pointer_move_too(scripts):
 
 def test_no_pause_comes_while_the_run_holds_a_key_and_input_from_outside_waits_for_its_release(scripts):
     driver = scripts.driver
-    driver.no_start_wait()
+    under_way(driver)
     driver.guard_input(APP_PID)
     driver.pyautogui.keyDown("shift")
     scripts.foreign = driver._RUN["own"] + 500  # someone touches the PC mid-gesture
@@ -389,7 +392,7 @@ def test_a_pause_before_an_input_sent_with_the_guard_off_stops_the_run_with_noth
     """The only unguarded input is ``App.activate``'s click, which waits before its own check of the window; a wait
     inside the click itself would leave that check stale, so the run stops there."""
     driver = scripts.driver
-    driver.no_start_wait()
+    under_way(driver)
     scripts.here = True
     with pytest.raises(driver.OutsideApp, match="while the input guard was off"):
         driver.pyautogui.press("esc")
@@ -805,25 +808,32 @@ def test_all_runs_every_chunk_in_order_with_one_idle_input_wait_at_the_first_lau
     """Decision 215 (M-H): no chunk is told to skip the wait, so the first chunk's first launch waits (the run has not
     waited yet) and every later launch only pauses for ``.gate/dwayne-here`` or input from outside the run."""
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path)
-    assert scripts.driver.run_all("p2c1", False, [], wait_first=True) == 0
+    assert scripts.driver.run_all("p2c1", False, []) == 0
     assert [c for c, _argv in calls] == P2 and all(argv == [] for _c, argv in calls), calls
     assert scripts.driver._RUN["own"] is None, "the run was marked as waited before any launch: the first launch would not wait"
     rows = table(out_root)
     assert list(rows) == [*P2, "**all**"] and rows["**all**"].startswith("| **all** | 7 | 7 | 0 | 0 | 0 | 7 |"), rows
 
 
-def test_all_with_no_countdown_marks_the_run_as_waited_once_and_tells_no_chunk(scripts, monkeypatch, tmp_path):
+@pytest.mark.parametrize("chunk", CHUNKS)
+def test_no_option_skips_the_idle_input_wait(scripts, chunk, monkeypatch, tmp_path):
+    """M-H's review, round 1's blocker: decision 215 starts a real-input run only once 5 minutes pass with no input, so
+    ``--no-countdown`` is gone from every script and from ``--all``, as the gate's ``--countdown`` is."""
+    with pytest.raises(SystemExit):
+        scripts.modules[chunk].main(["--no-countdown"])
+    assert scripts.apps == [] and scripts.sent == [], (scripts.apps, scripts.sent)
     calls, _out_root = fake_mains(scripts, monkeypatch, tmp_path)
-    assert scripts.driver.run_all("p2c1", False, ["--no-countdown"], wait_first=False) == 0
-    assert all(argv == [] for _c, argv in calls) and scripts.driver._RUN["own"] is not None, (calls, scripts.driver._RUN)
+    with pytest.raises(SystemExit, match="--no-countdown is gone"):
+        scripts.driver.run_all("p2c1", False, ["--no-countdown"])
+    assert calls == [], calls
 
 
 def test_all_with_phase1_runs_chunk5_first_and_a_resume_keeps_the_earlier_rows_without_running_them(scripts, monkeypatch, tmp_path):
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path)
-    assert scripts.driver.run_all("p2c1", True, [], wait_first=False) == 0
+    assert scripts.driver.run_all("p2c1", True, []) == 0
     assert [c for c, _a in calls] == ["chunk5", *P2]
     calls.clear()
-    assert scripts.driver.run_all("p2c3", True, [], wait_first=False) == 0
+    assert scripts.driver.run_all("p2c3", True, []) == 0
     assert [c for c, _a in calls] == ["p2c3", "p2c4", "p2c5", "p2c6", "p2c6b"], "a resume ran an earlier chunk (or chunk5)"
     rows = table(out_root)
     assert list(rows) == ["chunk5", *P2, "**all**"], rows
@@ -833,7 +843,7 @@ def test_all_with_phase1_runs_chunk5_first_and_a_resume_keeps_the_earlier_rows_w
 
 def test_all_stops_the_whole_run_at_a_chunk_the_input_guard_stopped(scripts, monkeypatch, tmp_path):
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path, {"p2c2": "STOPPED by the input guard: the window in front is 'Settings'."})
-    assert scripts.driver.run_all("p2c1", False, [], wait_first=False) == 1
+    assert scripts.driver.run_all("p2c1", False, []) == 1
     assert [c for c, _a in calls] == ["p2c1", "p2c2"]
     rows = table(out_root)
     assert "(stopped: STOPPED by the input guard" in rows["p2c2"] and "p2c3" not in rows, rows
@@ -841,11 +851,11 @@ def test_all_stops_the_whole_run_at_a_chunk_the_input_guard_stopped(scripts, mon
 
 def test_all_records_a_script_that_raised_and_goes_on_but_a_fail_safe_stops_it(scripts, monkeypatch, tmp_path):
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path, {"p2c2": RuntimeError("the app window did not appear in time")})
-    assert scripts.driver.run_all("p2c1", False, [], wait_first=False) == 1
+    assert scripts.driver.run_all("p2c1", False, []) == 1
     assert [c for c, _a in calls] == P2, "the run stopped at a chunk that raised"
     assert "(failed: the script raised RuntimeError('the app window did not appear in time'))" in table(out_root)["p2c2"]
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path, {"p2c3": scripts.driver.OutsideApp("the window in front is 'Settings'")})
-    assert scripts.driver.run_all("p2c1", False, [], wait_first=False) == 1
+    assert scripts.driver.run_all("p2c1", False, []) == 1
     assert [c for c, _a in calls] == ["p2c1", "p2c2", "p2c3"], "the run went on after a fail-safe stop"
     rows = table(out_root)
     assert "(stopped: OutsideApp: the window in front is 'Settings')" in rows["p2c3"] and "p2c4" not in rows, rows
@@ -854,7 +864,7 @@ def test_all_records_a_script_that_raised_and_goes_on_but_a_fail_safe_stops_it(s
 def test_all_writes_its_table_when_the_run_is_interrupted(scripts, monkeypatch, tmp_path):
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path, {"p2c2": KeyboardInterrupt()})
     with pytest.raises(KeyboardInterrupt):
-        scripts.driver.run_all("p2c1", False, [], wait_first=False)
+        scripts.driver.run_all("p2c1", False, [])
     text = (out_root / "all" / "REPORT.md").read_text(encoding="utf-8")
     assert "| p2c1 |" in text and "The run was interrupted" in text, text
 
@@ -862,7 +872,7 @@ def test_all_writes_its_table_when_the_run_is_interrupted(scripts, monkeypatch, 
 def test_all_refuses_steps_and_runs_nothing(scripts, monkeypatch, tmp_path):
     calls, _out_root = fake_mains(scripts, monkeypatch, tmp_path)
     with pytest.raises(SystemExit, match="--steps is not taken"):
-        scripts.driver.run_all("p2c1", False, ["--steps", "1"], wait_first=False)
+        scripts.driver.run_all("p2c1", False, ["--steps", "1"])
     assert calls == [], "a chunk ran with --steps"
 
 

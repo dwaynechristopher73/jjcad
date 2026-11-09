@@ -15,7 +15,6 @@ Usage (from the repo root, inside .venv, with ``pip install -e .[handson]``)::
     python tools/handson_check.py --chunk p2c1       # Phase 2 chunk 1
     python tools/handson_check.py --chunk chunk5     # the Phase 1 chunk 5 list
     python tools/handson_check.py --steps 1,2,3      # some steps only
-    python tools/handson_check.py --no-countdown     # no idle-input wait (decision 215) before the first launch
     python tools/handson_check.py --all              # p2c1 to p2c6b in order (chunk 6 item T3, D6)
     python tools/handson_check.py --all --from p2c3  # resume; --with-phase1 adds Phase 1's chunk5
 

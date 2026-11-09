@@ -299,13 +299,6 @@ _RUN: dict = {"own": None, "held": 0, "outside": False, "depth": 0, "raw": False
 PAUSES: list[str] = []  # each wait, said in the notes of the report written next (write_report)
 
 
-def no_start_wait() -> None:
-    """``--no-countdown``: the run starts without the idle-input wait (its caller waited, or a test); a run under way
-    keeps its own-input time, so a later chunk of ``--all`` still pauses for input from outside."""
-    if _RUN["own"] is None:
-        _RUN["own"] = idle_input.tick()
-
-
 def _sent() -> None:
     """The run's own input has gone out: input stamped later than now is someone else's."""
     if _RUN["own"] is not None:
@@ -1302,11 +1295,11 @@ def _blank_summary(chunk: str, **why) -> dict:
     return {"chunk": chunk, "steps": dict.fromkeys(report.VERDICTS, 0), "views": dict.fromkeys(report.STATES, 0), "shown": [], "stopped": "", **why}
 
 
-def run_all(start: str, with_phase1: bool, rest: list[str], wait_first: bool = True) -> int:
+def run_all(start: str, with_phase1: bool, rest: list[str]) -> int:
     """Every chunk's script in one go (D6, chunk 6 item T3): p2c1 to p2c6b in order, Phase 1's chunk5 first with
     ``with_phase1``, each with a fresh app and its own report, one idle-input wait at the start (the first app's
-    launch; none with ``wait_first`` False, ``--no-countdown``), later launches and inputs pausing only for
-    ``.gate/dwayne-here`` or input from outside the run (decision 215). ``start`` resumes at a
+    launch; no option skips it, M-H's review), later launches and inputs pausing only for ``.gate/dwayne-here`` or
+    input from outside the run (decision 215). ``start`` resumes at a
     chunk: the chunks before it are not run (chunk5 runs only from the beginning) and their summaries from the earlier
     run go into the table, marked so. A chunk the input guard or the fail-safe stops ends the whole run; a script that
     raises (an app that never started) is recorded as failed and the run goes on with the next chunk, each having its
@@ -1316,7 +1309,8 @@ def run_all(start: str, with_phase1: bool, rest: list[str], wait_first: bool = T
 
     if any(a.startswith("--steps") for a in rest):
         raise SystemExit("--all runs every step of every chunk: --steps is not taken")
-    rest = [a for a in rest if a != "--no-countdown"]
+    if "--no-countdown" in rest:
+        raise SystemExit("--no-countdown is gone: a run starts only once 5 minutes pass with no mouse or keyboard input (decision 215)")
     ordered = (["chunk5"] if with_phase1 else []) + list(ALL_CHUNKS)
     first = 0 if start == ALL_CHUNKS[0] else ordered.index(start)
     summaries, notes = [], []
@@ -1327,8 +1321,6 @@ def run_all(start: str, with_phase1: bool, rest: list[str], wait_first: bool = T
         else:
             notes.append(f"{chunk}: not run (the run resumed at {start}) and no summary of it from an earlier run.")
     chunks = ordered[first:]
-    if not wait_first:
-        no_start_wait()
     began, ran, ended = time.time(), 0, False
     try:
         for chunk in chunks:
@@ -1379,7 +1371,7 @@ def main() -> int:
     parser.add_argument("--with-phase1", action="store_true", help="with --all: Phase 1's chunk5 first")
     args, rest = parser.parse_known_args()
     if args.all:
-        return run_all(args.start, args.with_phase1, rest, wait_first="--no-countdown" not in rest)
+        return run_all(args.start, args.with_phase1, rest)
     if args.chunk == "chunk5":
         from handson import chunk5
 

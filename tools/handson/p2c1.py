@@ -6,7 +6,7 @@ are reported as NEEDS-HUMAN with "confirm against Fusion if available, else
 accept the stated expectation".
 
 Run with ``python tools/handson_check.py --chunk p2c1`` (``--steps 1,2`` for
-some steps, ``--no-countdown``; plain ``python tools/handson_check.py`` runs
+some steps, the idle-input wait first, decision 215; plain ``python tools/handson_check.py`` runs
 p2c5, and ``--all`` every chunk). The report goes to
 ``handson_out/p2c1/REPORT.md``, each view checked against its hands-on golden.
 """
@@ -40,7 +40,6 @@ from handson.driver import (
     Run,
     save_path,
     show_button,
-    no_start_wait,
     start_input,
     text_matches,
     unguard_input,
@@ -726,10 +725,7 @@ SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Phase 2 chunk 1 hands-on check")
     parser.add_argument("--steps", default="", help="comma-separated steps to run (default: 1 to 10)")
-    parser.add_argument("--no-countdown", action="store_true")
     args = parser.parse_args(argv)
-    if args.no_countdown:
-        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(SAMPLE_STEPS)
     fresh_out_dir(OUT_DIR)  # the report folder and this chunk's earlier hands-on candidates cleared
     results: list[Result] = []

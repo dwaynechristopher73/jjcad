@@ -38,7 +38,6 @@ from handson.driver import (
     REPO,
     Result,
     Run,
-    no_start_wait,
     start_input,
     text_matches,
     unguard_input,
@@ -602,10 +601,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--steps", default="", help="comma-separated sample steps to run (default: 1 to 11)")
     parser.add_argument("--skip-extra", action="store_true", help="skip the two_boxes and big-part runs")
     parser.add_argument("--big", default=str(DEFAULT_BIG), help="STEP file for the timing run")
-    parser.add_argument("--no-countdown", action="store_true")
     args = parser.parse_args(argv)
-    if args.no_countdown:
-        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(SAMPLE_STEPS)
     fresh_out_dir(OUT_DIR)  # the report folder and this chunk's earlier hands-on candidates cleared
     results: list[Result] = []

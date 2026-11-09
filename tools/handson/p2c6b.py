@@ -25,7 +25,7 @@ model's face keeps the model, through Finish Sketch and Ctrl+Z. Step 19 is items
 empty design's Home show the default home view, the view the app launches with, the same each time.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
-and verdicts from the last run's ``views.json``; ``--no-countdown``), then ``python tools/handson_check.py --chunk p2c6b
+and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
 --finalize <seen.json>`` (no app). The report goes to ``handson_out/p2c6b/REPORT.md``, each view checked against its
 hands-on golden.
 """
@@ -42,7 +42,7 @@ import numpy as np
 import pyautogui
 
 from handson import p2c5
-from handson.driver import ACCENT, REPO, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, no_start_wait, start_input, text_matches, unguard_input
+from handson.driver import ACCENT, REPO, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, start_input, text_matches, unguard_input
 from handson.p2c1 import _find_dialog
 from handson.p2c4 import press, typed
 from handson.p2c6 import (
@@ -1220,13 +1220,10 @@ ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Phase 2 chunk 6b hands-on check (the steps each item of the chunk adds)")
     parser.add_argument("--steps", default="", help="comma-separated steps to run (default: all); a re-run keeps the other steps' views from the last run")
-    parser.add_argument("--no-countdown", action="store_true")
     parser.add_argument(
         "--finalize", default="", metavar="SEEN_JSON", help="no app: rewrite handson_out/p2c6b/REPORT.md from views.json and the session's readings"
     )
     args = parser.parse_args(argv)
-    if args.no_countdown:
-        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     if args.finalize:
         return p2c5.finalize(Path(args.finalize), OUT_DIR)
     wanted = sorted({int(s) for s in args.steps.split(",") if s.strip()}) or list(SAMPLE_STEPS)

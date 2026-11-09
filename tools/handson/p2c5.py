@@ -29,7 +29,7 @@ if available, else accept the stated expectation". The probe (``JJCAD_HANDSON_RE
 every first-pass verdict comes from the screenshots.
 
 Run: ``python tools/handson_check.py --chunk p2c5`` (``--steps 13,14`` for some steps, step 0 always first;
-``--no-countdown``). It writes ``handson_out/p2c5/REPORT.md``, whose views' last two columns read "(to be read)", and
+the idle-input wait first, decision 215). It writes ``handson_out/p2c5/REPORT.md``, whose views' last two columns read "(to be read)", and
 ``views.json`` with every view. Then ``python tools/handson_check.py --chunk p2c5 --finalize <seen.json>`` (no app
 launched) rewrites REPORT.md from the session's readings: ``{"<screenshot file name>": {"seen": "...", "verdict":
 "PASS" or "FAIL", "why": "..."}}``.
@@ -69,7 +69,6 @@ from handson.driver import (
     Result,
     save_path,
     show_button,
-    no_start_wait,
     start_input,
     stopped_by,
     text_matches,
@@ -3331,11 +3330,8 @@ def finalize(seen_path: Path, out_dir: Path = OUT_DIR) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Phase 2 chunk 5 hands-on check (decision 47: a view per check, read by the session)")
     parser.add_argument("--steps", default="", help="comma-separated steps to run (default: all, in the order of ORDER; step 0 always runs first)")
-    parser.add_argument("--no-countdown", action="store_true")
     parser.add_argument("--finalize", default="", metavar="SEEN_JSON", help="no app: rewrite handson_out/p2c5/REPORT.md from views.json and the session's readings")
     args = parser.parse_args(argv)
-    if args.no_countdown:
-        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     if args.finalize:
         return finalize(Path(args.finalize))
     chosen = {int(s) for s in args.steps.split(",") if s.strip()} or set(ALL_STEPS)

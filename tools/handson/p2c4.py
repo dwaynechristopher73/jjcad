@@ -13,7 +13,7 @@ on an empty sketch, except steps 13 to 15, whose geometry step 16 saves and
 reopens.
 
 Run with ``python tools/handson_check.py --chunk p2c4`` (``--steps 3,4`` for
-some steps; step 0 always runs first; ``--no-countdown``). The report goes
+some steps; step 0 always runs first; the idle-input wait first, decision 215). The report goes
 to ``handson_out/p2c4/REPORT.md``.
 """
 
@@ -47,7 +47,6 @@ from handson.driver import (
     Result,
     save_path,
     show_button,
-    no_start_wait,
     start_input,
     text_matches,
     unguard_input,
@@ -2587,10 +2586,7 @@ ALL_STEPS ={0: step_0, 1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Phase 2 chunk 4 hands-on check")
     parser.add_argument("--steps", default="", help="comma-separated steps to run (default: 0 to 16; step 0 always runs first)")
-    parser.add_argument("--no-countdown", action="store_true")
     args = parser.parse_args(argv)
-    if args.no_countdown:
-        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(ALL_STEPS)
     if 0 not in wanted:
         wanted = [0, *wanted]

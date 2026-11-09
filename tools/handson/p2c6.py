@@ -22,7 +22,7 @@ the script's pixel, UI Automation and OCR verdicts its first pass only. A Claude
 what it sees and PASS or FAIL into a ``seen.json``, and ``--finalize`` writes the final report from it.
 
 Run with ``python tools/handson_check.py --chunk p2c6`` (``--steps 14,15`` re-runs some steps, keeping the other steps'
-views and verdicts from the last run's ``views.json``: a step that builds on others is re-run with them; ``--no-countdown``),
+views and verdicts from the last run's ``views.json``: a step that builds on others is re-run with them; the idle-input wait first, decision 215),
 then ``python tools/handson_check.py --chunk p2c6 --finalize <seen.json>`` (no app). The report goes to
 ``handson_out/p2c6/REPORT.md``, each view checked against its hands-on golden.
 """
@@ -55,7 +55,6 @@ from handson.driver import (
     OutsideApp,
     region_diff,
     Result,
-    no_start_wait,
     start_input,
     text_matches,
     unguard_input,
@@ -2268,13 +2267,10 @@ def merged(earlier: dict, data: dict, steps: list[int]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Phase 2 chunk 6 hands-on check (the Phase 2 gate and chunk 6's checklist, X18)")
     parser.add_argument("--steps", default="", help="comma-separated steps to run (default: 1 to 20); a re-run keeps the other steps' views from the last run")
-    parser.add_argument("--no-countdown", action="store_true")
     parser.add_argument(
         "--finalize", default="", metavar="SEEN_JSON", help="no app: rewrite handson_out/p2c6/REPORT.md from views.json and the session's readings"
     )
     args = parser.parse_args(argv)
-    if args.no_countdown:
-        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     if args.finalize:
         return p2c5.finalize(Path(args.finalize), OUT_DIR)
     wanted = sorted({int(s) for s in args.steps.split(",") if s.strip()}) or list(SAMPLE_STEPS)
