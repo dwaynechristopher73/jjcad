@@ -22,7 +22,8 @@ right column goes back when Change Parameters closes, and a closed spline throug
 item F7 (decision 208): the selection in Fusion's words, and the S list's shortcut whole beside its scroll bar. Step 17 is item F8
 (decision 208): Enter with nothing picked ends Move/Copy. Step 18 is item F9 (decision 217 rule 1): a sketch on an opened STEP
 model's face keeps the model, through Finish Sketch and Ctrl+Z. Step 19 is items F12 and N24 (decision 249): a new design and an
-empty design's Home show the default home view, the view the app launches with, the same each time.
+empty design's Home show the default home view, the view the app launches with, the same each time. Step 20 is item N16 (decision
+210, Confirm row U98): Line's press-drag from inside a line draws a line perpendicular to it, from an arc a line tangent to it.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -33,6 +34,8 @@ hands-on golden.
 from __future__ import annotations
 
 import argparse
+import ctypes
+import math
 import sys
 import time
 import traceback
@@ -58,6 +61,7 @@ from handson.p2c6 import (
     merged,
     new_document,
     open_parameters,
+    press_drag_arc,
     row_texts,
     sketch_on_xy,
 )
@@ -163,6 +167,13 @@ STEPS = [
         "from the marking menu; Create Sketch: the same; Esc; the wheel and the pan again; Ctrl+N twice; Create Sketch: the same; Esc (before F12 each Home, Fit and new document "
         "zoomed an empty design out further and Home kept the zoom and the place the user left; before N24 a new design opened on the last design's camera).",
     ),
+    (
+        20,
+        "N16 (Confirm row U98): Ctrl+N, a sketch; a line; L pressed inside it, right of its middle, and dragged up and to the right: the rubber band runs straight off the line, "
+        "square to it, not to the cursor, the Perpendicular glyph beside the cursor; released, Esc: the new line placed square to the first, its foot on it. A line and its "
+        "press-drag tangent arc; L pressed on the arc and dragged off its tangent: the rubber band runs along the arc's tangent at the press, the Tangent glyph beside the cursor; "
+        "released, Esc: the new line placed touching the arc there (before N16 such a press-drag only set the line's first point).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -185,6 +196,7 @@ STEP_TITLES = {
     17: "F8: Enter with nothing picked ends Move/Copy",
     18: "F9: a sketch on an opened STEP model keeps the model",
     19: "F12 and N24: an empty design's Home and a new design show the launch view",
+    20: "N16: a press-drag from inside a line or an arc draws a line square or tangent to it",
 }
 
 
@@ -1213,7 +1225,108 @@ def step_19(run: Run) -> None:
     r.note("U95 (decision 249): the default home view is the launch view; Home in a design that holds geometry frames it as before. tests/ui/sketch/test_chunk6b_empty_home.py holds F12 and N24 on pixels against the launch view, Fit and a lone point too.")
 
 
-SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19}
+def new_line(sketch: dict, before: set[str]) -> tuple[str, dict] | None:
+    """The one line the step added, by the state dump."""
+    added = [(eid, e) for eid, e in (sketch.get("entities") or {}).items() if eid not in before and e.get("type") == "line"]
+    return added[0] if len(added) == 1 else None
+
+
+def has_constraint(sketch: dict, kind: str, refs: list[str], ordered: bool = False) -> bool:
+    found = [list(c.get("refs") or []) for c in (sketch.get("constraints") or {}).values() if c.get("type") == kind]
+    return any(f == refs if ordered else set(f) == set(refs) for f in found)
+
+
+def press_drag_from(run: Run, r: Result, start_mm, path_mm, name: str, words: str) -> None:
+    """L's first press at ``start_mm`` and moves through ``path_mm`` with the button held, the preview's view taken before the
+    release; the press waits out Windows' double-click time after the last click (p2c6's press_drag_arc)."""
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    pyautogui.moveTo(*run.mm(*start_mm), duration=0.2)
+    time.sleep(0.2)
+    pyautogui.mouseDown()
+    try:
+        for point in path_mm:
+            pyautogui.moveTo(*run.mm(*point), duration=0.08)
+        run.view(r, name, words, settle=0.5, mask_status_message=True)
+    finally:
+        pyautogui.mouseUp()
+    time.sleep(0.4)
+
+
+def step_20(run: Run) -> None:
+    r = run.begin("20", "Ctrl+N; a sketch; a line; L, press-drag from inside it; Esc; a line and a press-drag tangent arc; L, press-drag from the arc; Esc", STEP_TEXT[20])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    draw_line(run, [(-30, 10), (30, 10)])
+    time.sleep(0.3)
+    before = set(((run.app.state() or {}).get("sketch") or {}).get("entities") or {})
+    run.key_tool("l", "line")
+    press_drag_from(run, r, (12, 10), [(13, 14), (15, 20), (18, 26), (20, 30)], "step_20_perpendicular_preview",
+                    "L pressed on the line 12 mm right of its middle and dragged up and to the right, the button still down: the rubber band runs straight up off the line, "
+                    "square to it, not to the cursor, with the Perpendicular glyph (an upside-down T) beside the cursor.")
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_20_perpendicular_placed", "Released, then Esc: the new line stands on the first one 12 mm right of its middle, square to it, drawn in the sketch blue, with "
+             "a Perpendicular badge and a point-on-curve badge (an L with a dot) near its foot.", settle=0.5, mask_status_message=True)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    found = new_line(sketch, before)
+    if found is None:
+        r.check(False, f"one new line placed by the press-drag (entities: {sorted((sketch.get('entities') or {}))})")
+        return
+    lid, line = found
+    (x0, y0), (x1, y1) = line["params"]["start"], line["params"]["end"]
+    (ax, ay), (bx, by) = sketch["entities"]["L1"]["params"]["start"], sketch["entities"]["L1"]["params"]["end"]
+    square = abs((bx - ax) * (x1 - x0) + (by - ay) * (y1 - y0)) / (math.hypot(bx - ax, by - ay) * math.hypot(x1 - x0, y1 - y0))
+    r.check(has_constraint(sketch, "perpendicular", [lid, "L1"]) and has_constraint(sketch, "coincident", [f"{lid}.start", "L1"], ordered=True) and square < 1e-6,
+            f"{lid} from ({x0:.2f}, {y0:.2f}) to ({x1:.2f}, {y1:.2f}): Perpendicular to L1 and its start coincident on L1 (cosine {square:.1e})")
+
+    press("l")
+    run.wait_tool("line")
+    run.click_mm(-40, -25)
+    run.click_mm(-10, -25)
+    press_drag_arc(run, (-10, -25), (0, -15))
+    press("esc")
+    time.sleep(0.4)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    arc_id = next((eid for eid, e in (sketch.get("entities") or {}).items() if e.get("type") == "arc"), None)
+    if arc_id is None:
+        r.check(False, "the press-drag tangent arc to start from")
+        return
+    arc = sketch["entities"][arc_id]["params"]
+    (cx, cy), radius = arc["center"], arc["radius"]
+    a0, a1 = arc["start_angle"], arc["end_angle"]
+    angle = (a0 + a1) / 2 + (a1 - a0) / 6  # inside the arc, off its middle
+    on = (cx + radius * math.cos(angle), cy + radius * math.sin(angle))
+    tangent, radial = (-math.sin(angle), math.cos(angle)), (math.cos(angle), math.sin(angle))
+    far = (on[0] + 18 * tangent[0] + 3 * radial[0], on[1] + 18 * tangent[1] + 3 * radial[1])
+    before = set(sketch.get("entities") or {})
+    run.key_tool("l", "line")
+    press_drag_from(run, r, on, [(on[0] + k * (far[0] - on[0]) / 4, on[1] + k * (far[1] - on[1]) / 4) for k in range(1, 5)], "step_20_tangent_preview",
+                    "L pressed on the arc between its middle and its end and dragged off its tangent, the button still down: the rubber band runs along the arc's tangent at "
+                    "the press, not to the cursor, with the Tangent glyph beside the cursor.")
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_20_tangent_placed", "Released, then Esc: the new line leaves the arc at the press, touching it there and running on along its tangent, with a Tangent "
+             "badge and a point-on-curve badge near its foot.", settle=0.5, mask_status_message=True)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    found = new_line(sketch, before)
+    if found is None:
+        r.check(False, f"one new line placed by the press-drag from the arc (entities: {sorted((sketch.get('entities') or {}))})")
+        return
+    lid, line = found
+    (x0, y0), (x1, y1) = line["params"]["start"], line["params"]["end"]
+    reach = abs((x1 - x0) * (cy - y0) - (y1 - y0) * (cx - x0)) / math.hypot(x1 - x0, y1 - y0)
+    on_arc = abs(math.dist((x0, y0), (cx, cy)) - radius)
+    r.check(has_constraint(sketch, "tangent", [lid, arc_id]) and has_constraint(sketch, "coincident", [f"{lid}.start", arc_id], ordered=True) and abs(reach - radius) < 1e-6 and on_arc < 1e-6,
+            f"{lid}: Tangent to {arc_id} and its start coincident on it (the centre {reach:.4f} mm from the line, the radius {radius:.4f}; the start {on_arc:.1e} mm off the arc)")
+    r.note("Confirm row U98 (decision 210, the plan's CN1): Autodesk's help settles only Line's press-drag from a chain's end (a tangent arc); a press-drag from inside a line "
+           "drawing a line perpendicular to it, and from an arc a line tangent to it, is the reference's inference, built as its expectation. "
+           "tests/ui/sketch/test_chunk6b_line_press_drag.py holds both on pixels.")
+
+
+SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
+                20: step_20}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

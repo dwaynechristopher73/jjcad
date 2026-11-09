@@ -28,7 +28,10 @@ the tool kept for a new first point; the green check at the current end or
 a double-click ends it and keeps Line; Esc leaves the tool, discarding the
 rubber-band segment. Press-drag from the last endpoint makes a tangent arc
 (tangent constraint to the previous curve, U12) and the chain goes on from
-the arc's end.
+the arc's end. A first press on the inside of an existing line, dragged,
+draws a line perpendicular to it from the press, and on an arc a line
+tangent to it there: a point-on-curve coincident at the start and a
+Perpendicular or Tangent (chunk 6b item N16, decision 210; Confirm row U98).
 
 2-Point Rectangle: two corners, by clicks or by press-drag: four lines,
 badge-less coincidents at the corners, two horizontal and two vertical
@@ -61,7 +64,7 @@ from jjcad.core.sketch.dimensions import order_refs_for_extent
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.entity_types import end_direction
 from jjcad.core.sketch.hittest import pixels_per_mm
-from jjcad.core.sketch.model import Line
+from jjcad.core.sketch.model import Arc, Line
 from jjcad.core.sketch.snaps import POINT_PIXELS, Snap, SnapQuery, find_points, snap_constraints
 from jjcad.core.sketch.snaps import find as find_snap
 from jjcad.core.sketch.snaps import finders as snap_finders
@@ -646,6 +649,7 @@ class LineTool(SketchTool):
         self.direction: tuple[float, float] | None = None  # tangent direction at the current end
         self.arc_preview = None
         self.fresh_start = False  # the press just placed the first point: its release adds nothing
+        self.press_curve: tuple[str, str, tuple[float, float]] | None = None  # the first press's line or arc a press-drag leaves (N16)
         self.line_boxes = self.boxes
         self.arc_boxes = self.make_boxes(ARC_FIELDS)
 
@@ -661,6 +665,7 @@ class LineTool(SketchTool):
 
     def end_chain(self) -> None:
         self.start = self.start_ref = self.start_snap = None
+        self.press_curve = None
         self.snap_hit = None
         self.chain_entities = []
         self.previous = None
@@ -727,6 +732,7 @@ class LineTool(SketchTool):
             point, snap = self.find_snap(event)
             self.start, self.start_ref = point, self.point_ref_of(snap)
             self.start_snap = snap if self.start_ref is None else None
+            self.press_curve = self._press_curve(snap)
             self._continue_from_curve_end()
             self.snap_hit = None
             self.cursor = point
@@ -746,6 +752,36 @@ class LineTool(SketchTool):
         if direction is not None:
             self.previous, self.direction = entity.id, direction
 
+    def _press_curve(self, snap: Snap | None) -> tuple[str, str, tuple[float, float]] | None:
+        """N16 (backlog P1 as decision 210 reworded it; Confirm row U98): a first press that lands on the inside of a
+        line or on an arc (an on-curve snap) and is dragged draws the line perpendicular to that line, or tangent to
+        that arc, at the press: the constraint, the curve and the unit direction the drag runs along."""
+        if snap is None or snap.kind != "on_curve" or not snap.ref:
+            return None
+        entity = self.editor.sketch.entities.get(snap.ref)
+        if isinstance(entity, Line):
+            dx, dy = entity.end[0] - entity.start[0], entity.end[1] - entity.start[1]
+            kind, (ux, uy) = "perpendicular", (-dy, dx)
+        elif isinstance(entity, Arc):
+            rx, ry = snap.point[0] - entity.center[0], snap.point[1] - entity.center[1]
+            kind, (ux, uy) = "tangent", (-ry, rx)
+        else:
+            return None
+        norm = math.hypot(ux, uy)
+        return (kind, entity.id, (ux / norm, uy / norm)) if norm > 1e-12 else None
+
+    def _along_press_curve(self, raw: tuple[float, float]) -> tuple[tuple[float, float], Snap]:
+        """The press-drag's end: the cursor projected on the press curve's normal or tangent through the start, and the
+        snap it stands for (the Perpendicular or Tangent glyph beside the cursor; the constraint when placed)."""
+        assert self.press_curve is not None and self.start is not None
+        kind, curve, (ux, uy) = self.press_curve
+        sx, sy = self.start
+        t = (raw[0] - sx) * ux + (raw[1] - sy) * uy
+        end = (sx + t * ux, sy + t * uy)
+        if kind == "tangent":  # snap_constraints: a tracking tangent writes Tangent between the arc and the new line
+            return end, Snap("tangent", end, curve, group="tracking", lines=((self.start, end),), glyph="tangent")
+        return end, Snap("perpendicular", end, refs=(curve,), group="tracking", lines=((self.start, end),), glyph="perpendicular")
+
     def _update_arc_preview(self, target) -> None:
         if self.start is None or self.direction is None or target is None:
             return
@@ -762,6 +798,10 @@ class LineTool(SketchTool):
         super().move(event)
         if self.start is None:
             self.cursor, self.snap_hit = self.find_snap(event)
+            self.changed()
+            return True
+        if self.fresh_start and self.dragging and self.press_curve is not None and event.plane_point is not None:
+            self.cursor, self.snap_hit = self._along_press_curve(event.plane_point)  # N16: along the normal or the tangent
             self.changed()
             return True
         if self.dragging and self.press_pos is not None and self.chain_active() and self.direction is not None and event.plane_point is not None:
@@ -788,6 +828,14 @@ class LineTool(SketchTool):
         self.press_pos = None
         if self.fresh_start:
             self.fresh_start = False
+            press_curve, self.press_curve = self.press_curve, None
+            if not click and press_curve is not None and (event.plane_point or self.cursor_raw) is not None:
+                self.press_curve = press_curve
+                end, snap = self._along_press_curve(event.plane_point or self.cursor_raw)
+                self.press_curve = None
+                if not self.too_small(self.start, end):
+                    self._add_line_to(end, snap)  # N16: the coincident on the curve at the start, Perpendicular or Tangent
+                    return True
             if click or self.arc_preview is None:
                 self.show_boxes(self.line_boxes)  # the first point is in: Length and Angle beside the cursor (5.1)
                 return True

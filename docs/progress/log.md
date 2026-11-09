@@ -878,3 +878,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 08:49 gate full for quick: passed, 2496 passed in 775.87 s, 16.6 min (run 20261109-084946575067-37848)
 - 2026-11-09 08:50 pass UP1: ffee2e4, 02152fa, 6bbb139; full 2496 passed in 775.87 s at 02152fa; reviewer: PASS, round 1: no blocker or major; five notes taken in 02152fa (S103's rollback lines, three KB citations, the changelog named in licences.md, the changelog's words, getdata's deprecation recorded); the gate's record lacks Pillow's version: run 697 (42618829354) on ffee2e4 installed Pillow-13.0.0 on windows-latest, 1868 passed
 - 2026-11-09 08:50 start M-J: started in session PL15
+- 2026-11-09 08:54 gate quick: passed, 302 passed in 116.56 s, 2.1 min (run 20261109-085455459890-38976)
+- 2026-11-09 09:08 gate full: passed, 2497 passed in 778.82 s, 13.0 min (run 20261109-090823097088-17344)
+- 2026-11-09 09:21 gate quick: failed, 240 passed in 107.58 s, 1 failed, 240 passed in 107.58s (0:01:47), 1.9 min (run 20261109-092110512722-31940)
+- 2026-11-09 09:23 gate quick: passed, 241 passed in 110.27 s, 2.0 min (run 20261109-092348891972-28380)
+- 2026-11-09 09:37 gate full: passed, 2498 passed in 780.96 s, 13.0 min (run 20261109-093717745492-7428)
+- 2026-11-09 09:37 pass M-J: db4018f, de5d186; full 2498 passed in 780.96 s at de5d186; reviewer: round 1: 0 blocker, 3 majors, all fixed in de5d186 (the wait inside the desktop lock with the run's environment built in it; the smoke set's UI node ids tested; the minutes waited logged apart and left out of decision 113's mean), its fix not reviewed again (a major's, decision 138); notes taken in de5d186 (NO_WAIT in the other quick calls, a folder holding tests/ui counts, the prompt template's idle line, the KB row's timeout advice); the S101 open point closes at the hand-off
+- 2026-11-09 09:37 start N16: started in session PL15

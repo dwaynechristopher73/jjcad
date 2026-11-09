@@ -2469,19 +2469,39 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The quick gate waits for idle input before UI tests",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-j",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL15"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "db4018f",
+    "de5d186"
+   ],
+   "gate": {
+    "tree": "53f276d4b4acb7332beb07ffcb19275a73aa4133",
+    "full": {
+     "count": 2498,
+     "seconds": 780.96,
+     "head": "de5d186",
+     "date": "2026-11-09T09:37:17"
+    }
+   },
+   "reviewer": "round 1: 0 blocker, 3 majors, all fixed in de5d186 (the wait inside the desktop lock with the run's environment built in it; the smoke set's UI node ids tested; the minutes waited logged apart and left out of decision 113's mean), its fix not reviewed again (a major's, decision 138); notes taken in de5d186 (NO_WAIT in the other quick calls, a folder holding tests/ui counts, the prompt template's idle line, the KB row's timeout advice); the S101 open point closes at the hand-off",
+   "passed": "2026-11-09"
   },
   {
    "id": "N16",
    "chunk": "phase-2-chunk-6b",
    "title": "P1: Line's press-drag perpendicular arc",
    "spec": "docs/specs/phase-2-chunk-6b.md#n16",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL15"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
   },
   {
    "id": "N17",
