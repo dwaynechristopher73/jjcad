@@ -1,30 +1,31 @@
-# Hand-off note: build session PL15 (chunk 6b's fifteenth session: UP1, M-J, N16, N17), 2026-11-09
+# Hand-off note: build session PL16 (chunk 6b's sixteenth session: N18, N19, N20 begun), 2026-11-09
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-chunk-6b`; decisions 1 to 262, S1 to S105 and M1 to M3 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
-- Step 0 recorded decisions 259 to 262 (Pillow 13.0.0, the digest's read permission, the quick gate's idle-input wait, the installers' notices file) and added items UP1 and M-J.
-- UP1 passed: Pillow 13.0.0 through decision 236's steps; every chunk's hands-on script on it, 619 of 622 views unchanged, the three others F14's point marker (S103: the rollback tag stays local, the root `CHANGELOG.md`).
-- M-J passed: a quick gate whose run reaches a UI test takes the desktop lock and waits for idle input first; the minutes waited are logged apart from decision 113's mean.
-- N16 passed: Line's press-drag from inside a line (its midpoint too) draws a perpendicular line, from an arc a tangent one (Confirm row U98, S104). N17 passed: Toggle Curvature Display opens Setup Curvature Display, Density and Scale (Confirm row U99, S105).
+- Branch `phase-2-chunk-6b`; decisions 1 to 262, S1 to S109 and M1 to M3 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
+- N18 passed: 2-Tangent and 3-Tangent Circle refuse an arc or a circle in plain words naming it (Fusion's lines only, decision 211; departure 13 and backlog P4 closed; S106).
+- N19 passed: an arc's middle is a midpoint snap Shift forces, and Midpoint takes a point and an arc (S107; round 1: 2 majors fixed in `cdc695e`, S108; Confirm row U100).
+- p2c6b run whole by real input on `cdc695e`: every step PASS; steps 22 and 23's 10 new views read and promoted (`4566067`).
+- N20 in progress: Grid Settings from the navigation bar's Grids and Snaps menu, Fixed's major and minor lines and snap, the grid's scale along an orbited view's short axis (Confirm row U101, backlog P62, S109); first commit `6210cb9` with the 18 screen goldens the wider bar moved.
 - No red run. Hand-off gate: `python tools/gate.py full`, in the report.
 
 ## Items left
 
-- N18 to N23 and N25 to N30, `tools/make_prompt.py` taking them in file order.
+- N20 (in progress: its full gate, its review, hands-on step 24, and an `--all` run with every hands-on view the wider navigation bar moved read and promoted, decision 183), then N21 to N23 and N25 to N30, `tools/make_prompt.py` taking them in file order.
 
 ## Open points for Dwayne
 
 - After the merge into `main`: dispatch the digest once (`gh workflow run upstream-digest.yml`) and read its issue.
-- For the planner chat: Pillow 12.3.0's rollback tag `pin/pillow-12.3.0` is on this PC only, since a pushed tag starts a tests run (S103); push it by hand, or give `tests.yml` a branch filter, if a remote copy is wanted.
-- For the planner chat: Confirm rows U98 (N16's press-drags) and U99 (Setup Curvature Display's controls) built to the least mechanism; the three hands-on goldens UP1's promotion replaced, kept in `handson_golden/.replaced` (`golden.py kept --handson`); N16's and N17's ten views were new.
+- For the planner chat: Pillow 12.3.0's rollback tag `pin/pillow-12.3.0` is on this PC only (S103); push it by hand, or give `tests.yml` a branch filter, if a remote copy is wanted.
+- For the planner chat: Confirm rows U100 (Shift over an arc in Line, the tangent kept) and U101 (Grid Settings' dialog, an app-wide preference); backlog P62 (the rest of the Grids and Snaps menu); the 18 screen goldens `6210cb9` promoted (the navigation bar, and 8 pixels where the ViewCube's letters cross a grid line, cause not traced).
 - S66: p2c5's framing in one whole run of four. S68: `p2c3.step_00_sketch`'s origin hover by timing.
 
 ## Minors decided
 
-- UP1's, M-J's, N16's and N17's review notes taken in their commits or answered in S103 to S105, one line each in the report.
+- N18: no review round (a message's wording, decision 138); the refusal of a pick stays until the next message (decision 57), S106.
+- N19's notes: case 183 taken; the Tangent badge after a press-drag from an arc's middle is N21's; the line form and a fixed point's move answered as before N19 (S108).
 - Carried notes:
   - Body IDs are numbered at each regeneration (S49): ROADMAP's Phase 2.5 E2 carries it.
   - `badges.py` reads a direction over one millimetre, so a badge below a pixel a millimetre is offset the wrong way: for N21 (S54). N16's tangent line has its point-on-curve badge half under a Tangent badge: for N21 too.
@@ -38,4 +39,4 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 
 ## Method changes
 
-- None this session (M-J is a method item built to its decision; no M-entry).
+- None this session.
