@@ -63,7 +63,7 @@ from PySide6.QtWidgets import (
 from jjcad.api import DeleteParameter, RenameParameter, Session, SetModelParameterExpression, SetParameterExpression
 from jjcad.api.ui import Region
 from jjcad.core.expressions import LENGTH, PLAIN, TEXT, UNITS, ExpressionError, format_number, parse, unit_kind
-from jjcad.core.parameters import OWN_UNITS, typed_number, typed_text, unit_changed
+from jjcad.core.parameters import OWN_UNITS, as_measured, typed_number, typed_text, unit_changed
 from jjcad.ui import theme
 
 log = logging.getLogger(__name__)
@@ -375,7 +375,7 @@ class ParametersPanel(Region):
                 self._draft_row(user_group)
             model_group = self._group("Model Parameters")
             by_feature: dict[str, list] = {}
-            for m in document.model_parameters():
+            for m in as_measured(document.model_parameters(), document.sketches):  # a driven row as the design now stands (F13)
                 by_feature.setdefault(m.feature, []).append(m)
             for feature_name, members in by_feature.items():
                 sketch_group = self._group(feature_name, parent=model_group)

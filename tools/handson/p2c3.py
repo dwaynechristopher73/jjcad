@@ -474,6 +474,7 @@ def step_2(run: SketchRun) -> None:
     r.check(run.value_box("dimension:") is None, "no value box opened for the driven dimension")
     new_id = [d for d in dims if d != "d1"]
     if new_id:
+        run.driven_id = new_id[0]  # step 5 reads its row in the Parameters dialog (F13)
         run.reads(r, shot2, origin2, new_id[0], "(60)", "the new dimension is shown in parentheses (driven)")
     press("esc")
     time.sleep(0.4)
@@ -626,12 +627,13 @@ def step_5(run: SketchRun) -> None:
         r.check(text_matches(reading, "76.2", 0.6), f"the width row's Value reads 76.2 mm ('{reading}')")
     else:
         r.check(False, "the width row could not be scrolled onto the screen")
-    driven = run.show_row("model:d2")  # step 2's driven duplicate of the same side, refreshed with the update (F13)
+    did = getattr(run, "driven_id", "d2")  # step 2's driven duplicate of the same side, refreshed with the update (F13)
+    driven = run.show_row(f"model:{did}")
     if driven and driven.get("value"):
         reading = run.cell_text(driven["value"])
-        r.check(text_matches(reading, "(38.1 mm)", 0.6), f"the driven d2 row's Value reads (38.1 mm) with it ('{reading}', F13)")
+        r.check(text_matches(reading, "(38.1 mm)", 0.6), f"the driven {did} row's Value reads (38.1 mm) with it ('{reading}', F13)")
     else:
-        r.check(False, "the driven d2 row could not be scrolled onto the screen")
+        r.check(False, f"the driven {did} row could not be scrolled onto the screen")
     r.check(ok_parameters(run), "OK closed the Parameters dialog, the design behind it updated (F10)")
     s1, e1 = run.top_side()
     pyautogui.moveTo(*run.canvas_point(0.60, 0.10), duration=0.2)

@@ -34,7 +34,7 @@ name.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Iterable
 
 from jjcad.core.expressions import (
@@ -211,6 +211,23 @@ class ModelParameter:
     @property
     def dimension_id(self) -> str:
         return self.id or self.name
+
+
+def as_measured(model: Iterable[ModelParameter], sketches: Any) -> list[ModelParameter]:
+    """The model parameters as the Parameters table and the state query show them: a driven dimension with the value
+    its sketch's last regeneration measured (the solved copy in ``Document.sketches``: the design as it now stands, item
+    F13, decision 230), its expression that number; the stored value when its sketch has no result (suppressed, or
+    after a regeneration that raised). Every other reader (the evaluation of expressions, the commands, the editor)
+    keeps the stored values, so a regeneration depends on the saved params alone (architecture rules 3 and 8)."""
+    out: list[ModelParameter] = []
+    for m in model:
+        result = sketches.get(m.feature) if m.driven else None
+        dimension = getattr(getattr(result, "sketch", None), "dimensions", {}).get(m.dimension_id) if result is not None else None
+        if dimension is not None:
+            value = float(dimension.value)
+            m = replace(m, value=value, expr=number_text(value))
+        out.append(m)
+    return out
 
 
 # ---------------------------------------------------------------------------

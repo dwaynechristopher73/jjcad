@@ -46,6 +46,7 @@ from typing import Any
 
 import jjcad
 from jjcad.core import fileformat
+from jjcad.core.parameters import as_measured
 
 STATE_SCHEMA = "jjcad.state/1"
 DIGITS = 9
@@ -76,7 +77,7 @@ def _document(session: Any) -> dict[str, Any]:
         "parameters": [{"name": name, "expression": r["expr"], "value": r["value"], "unit": r["unit"], "comment": r["comment"]}
                        for name, r in document.parameters.items()],
         "model_parameters": [{"id": m.id or m.name, "name": m.name, "expression": m.expr, "value": m.value, "unit": m.unit, "driven": m.driven,
-                              "feature": m.feature, "comment": m.comment} for m in document.model_parameters()],
+                              "feature": m.feature, "comment": m.comment} for m in as_measured(document.model_parameters(), document.sketches)],
     }
 
 
