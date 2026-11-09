@@ -87,7 +87,7 @@ class Scripts:
         driver, scripts = self.driver, self
         monkeypatch.setattr(driver, "foreground_owner", lambda: (APP_PID, "Untitled - JJ CAD 0.0.1"))
         idle = driver.idle_input  # decision 215's idle-input check against this fake world, never Windows' own reading
-        monkeypatch.setattr(idle, "wait_for_quiet", lambda *args, **kwargs: scripts.events.append(("wait",)) or 0.0)
+        monkeypatch.setattr(idle, "wait_for_quiet", lambda *args, **kwargs: scripts.events.append(("wait",)) or setattr(scripts, "here", False) or 0.0)  # it returns once the file is gone
         monkeypatch.setattr(idle, "here", lambda path=None: scripts.here)
         monkeypatch.setattr(idle, "tick", lambda: next(scripts.ticks))
         monkeypatch.setattr(idle, "input_after", lambda mark, slack_ms=250: scripts.foreign is not None and scripts.foreign > mark + slack_ms)
@@ -374,18 +374,56 @@ def test_dwayne_here_pauses_a_pointer_move_too(scripts):
     driver.unguard_input()
 
 
-def test_no_pause_comes_while_the_run_holds_a_key_and_input_from_outside_waits_for_its_release(scripts):
+def test_a_wait_mid_gesture_lets_go_of_the_held_key_first(scripts):
+    """M-H's review, round 1: nothing is held down through a wait, and a wait is never put off for a release."""
     driver = scripts.driver
     under_way(driver)
     driver.guard_input(APP_PID)
     driver.pyautogui.keyDown("shift")
     scripts.foreign = driver._RUN["own"] + 500  # someone touches the PC mid-gesture
     driver.pyautogui.moveTo(20, 20)
-    driver.pyautogui.keyUp("shift")
-    assert scripts.events == [] and scripts.sent == ["keyDown", "moveTo", "keyUp"], (scripts.events, scripts.sent)
-    driver.pyautogui.press("esc")
-    assert scripts.events == [("wait",)] and scripts.sent[-1] == "press", (scripts.events, scripts.sent)
+    assert scripts.sent == ["keyDown", "keyUp", "moveTo"] and scripts.events == [("wait",)], (scripts.sent, scripts.events)
+    assert driver._RUN["held"] == {} and "shift key let go first" in driver.PAUSES[0], (driver._RUN["held"], driver.PAUSES)
     driver.unguard_input()
+
+
+def test_a_button_a_raising_step_left_held_is_let_go_in_the_app_before_the_file_s_wait(scripts, monkeypatch):
+    """M-H's review, round 1's major: a step that raised between a press and its release left the run holding the
+    button, and from then on no input paused for ``.gate/dwayne-here``. The release goes where the run's last pointer
+    input was (the guard checked it as the app's), so it reaches the app as the press did."""
+    driver = scripts.driver
+    monkeypatch.setattr(driver, "check_input", lambda what, point=None: None)  # the guard's window check is not at issue
+    under_way(driver)
+    driver.guard_input(APP_PID)
+    driver.pyautogui.mouseDown(button="right")  # the step raises here: no mouseUp
+    scripts.here = True
+    driver.pyautogui.press("esc")  # the next step's first input
+    assert scripts.sent == ["mouseDown", "moveTo", "mouseUp", "press"] and scripts.events == [("wait",)], (scripts.sent, scripts.events)
+    assert "right button let go first" in driver.PAUSES[0], driver.PAUSES
+    driver.unguard_input()
+
+
+def test_a_wait_at_the_app_s_own_title_bar_click_brings_one_click_not_two(scripts, tmp_path, monkeypatch):
+    """M-H's review, round 1's major: a wait inside ``App.activate`` with another window in front clicked the title bar
+    to bring the app back and then made activate's own click about half a second later, a double-click that maximizes
+    or restores the window. Now activate's own click, after its own check of the window there, is the only one."""
+    driver = scripts.driver
+    app, _killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Untitled - JJ CAD 0.0.1", front="notes.txt - Notepad", guarded=APP_PID)
+    under_way(driver)
+    driver.guard_input(APP_PID)
+    driver._RUN["app"] = app
+    scripts.here = True
+    app.activate()
+    assert scripts.sent == ["click"] and scripts.events == [("wait",)], (scripts.sent, scripts.events)
+    driver.unguard_input()
+
+
+@pytest.mark.parametrize("chunk", CHUNKS)
+def test_every_chunk_s_report_says_when_the_run_waited(scripts, chunk):
+    """M-H's review, round 1's major: p2c5, p2c6 and p2c6b write their reports themselves, so the waits went to none."""
+    scripts.run(chunk, [])
+    report = (scripts.modules[chunk].OUT_DIR / "REPORT.md").read_text(encoding="utf-8")
+    assert "Idle-input check at" in report and "(the run's start, before pyautogui.press" in report, report[:3000]
 
 
 def test_a_pause_before_an_input_sent_with_the_guard_off_stops_the_run_with_nothing_sent(scripts):
@@ -816,12 +854,16 @@ def test_all_runs_every_chunk_in_order_with_one_idle_input_wait_at_the_first_lau
 
 
 @pytest.mark.parametrize("chunk", CHUNKS)
-def test_no_option_skips_the_idle_input_wait(scripts, chunk, monkeypatch, tmp_path):
+def test_no_script_takes_an_option_that_skips_the_idle_input_wait(scripts, chunk, capsys):
     """M-H's review, round 1's blocker: decision 215 starts a real-input run only once 5 minutes pass with no input, so
-    ``--no-countdown`` is gone from every script and from ``--all``, as the gate's ``--countdown`` is."""
-    with pytest.raises(SystemExit):
+    ``--no-countdown`` is gone from every script, as the gate's ``--countdown`` is."""
+    with pytest.raises(SystemExit) as stopped:
         scripts.modules[chunk].main(["--no-countdown"])
+    assert stopped.value.code == 2 and "unrecognized arguments: --no-countdown" in capsys.readouterr().err
     assert scripts.apps == [] and scripts.sent == [], (scripts.apps, scripts.sent)
+
+
+def test_all_refuses_no_countdown_before_any_chunk_runs(scripts, monkeypatch, tmp_path):
     calls, _out_root = fake_mains(scripts, monkeypatch, tmp_path)
     with pytest.raises(SystemExit, match="--no-countdown is gone"):
         scripts.driver.run_all("p2c1", False, ["--no-countdown"])

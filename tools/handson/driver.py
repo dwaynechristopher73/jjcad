@@ -267,8 +267,12 @@ def _target(name: str, args, kwargs) -> list:
 
 def guard_input(app_pid: int) -> None:
     """From now on every pyautogui click, drag, scroll and key is checked against the app's process first (the
-    wrappers ``_wrap`` put on pyautogui at import); a handle on that process is held until ``unguard_input``."""
-    unguard_input()
+    wrappers ``_wrap`` put on pyautogui at import); a handle on that process is held until ``unguard_input``. The run's
+    notes stay where ``start_input`` put them (``unguard_input``, at the run's end, takes them off)."""
+    handle = _GUARDED.get("handle")
+    if handle:
+        close_handle(handle)
+    _GUARDED.clear()
     _GUARDED["pid"] = int(app_pid)
     handle = open_process(int(app_pid))
     if handle:
@@ -280,6 +284,7 @@ def unguard_input() -> None:
     if handle:
         close_handle(handle)
     _GUARDED.clear()
+    _RUN["notes"] = None  # a wait from here on goes to the next guarded run's notes (PAUSES)
 
 
 # ---------------------------------------------------------------------------
@@ -287,16 +292,16 @@ def unguard_input() -> None:
 # run's first app launch waits until 5 minutes pass with no mouse or keyboard input. From then on, before every input
 # the run sends (a pointer move too) and before each later launch, .gate/dwayne-here or input from outside the run
 # (stamped after the run's own last input) pauses it the same way, and the guarded app is then brought back to the
-# front through its title bar. A button or key the run holds down is let go before any pause can come.
+# front through its title bar. Every button and key the run holds down is let go before a wait (M-H's review).
 # ---------------------------------------------------------------------------
 
 _MOVES = {"moveTo", "moveRel", "move"}  # no window check (a move clicks nothing), but the pause and the run's own time
-_PRESS = {"mouseDown": 1, "keyDown": 1, "mouseUp": -1, "keyUp": -1}  # buttons and keys the run holds down
-# own: Windows' tick after the run's own last input (None until the run's start wait); held: buttons and keys down;
-# outside: input from outside seen while one was held; depth: inside a wrapped call (pyautogui's own nested calls are
-# part of it); raw: App.activate's click after a pause (its own check of the window, no guard check); app: the guarded app
-_RUN: dict = {"own": None, "held": 0, "outside": False, "depth": 0, "raw": False, "app": None}
-PAUSES: list[str] = []  # each wait, said in the notes of the report written next (write_report)
+# own: Windows' tick after the run's own last input (None until the run's start wait); held: the buttons ("mouse", b)
+# and keys ("key", k) the run holds down; at: the pointer after the run's last pointer input (the guard checked it);
+# depth: inside a wrapped call (pyautogui's own nested calls are part of it); raw: a title-bar click that App.activate's
+# own check covers after a wait, no guard check; app: the guarded app; notes: the guarded run's notes, its report's
+_RUN: dict = {"own": None, "held": {}, "at": None, "depth": 0, "raw": False, "app": None, "notes": None}
+PAUSES: list[str] = []  # waits with no guarded run's notes to go to: into the next start_input's notes (or write_report's)
 
 
 def _sent() -> None:
@@ -305,35 +310,70 @@ def _sent() -> None:
         _RUN["own"] = idle_input.tick()
 
 
+def _held_after(name: str, args, kwargs) -> None:
+    """The buttons and keys the run holds, after its own ``name`` call (pyautogui's defaults: the primary button)."""
+    if name in ("mouseDown", "mouseUp"):
+        key = ("mouse", kwargs.get("button", args[2] if len(args) > 2 else "primary"))
+    elif name in ("keyDown", "keyUp"):
+        key = ("key", kwargs.get("key", args[0] if args else ""))
+    else:
+        return
+    if name.endswith("Down"):
+        _RUN["held"][key] = True
+    else:
+        _RUN["held"].pop(key, None)
+
+
+def release_held() -> list[str]:
+    """Let go of every button and key the run holds, through pyautogui's own functions (no pause, no guard check): a
+    button at the run's last pointer place, which the guard checked as the app's, so its release goes to the app as
+    its press did (a step that raised between a press and its release left it held; M-H's review). Returns what it let go."""
+    released = []
+    for kind, which in list(_RUN["held"]):
+        if kind == "mouse":
+            if _RUN["at"] is not None:
+                pyautogui.moveTo._original(*_RUN["at"])
+            pyautogui.mouseUp._original(button=which)
+        else:
+            pyautogui.keyUp._original(which)
+        released.append(f"{which} {'button' if kind == 'mouse' else 'key'}")
+    _RUN["held"].clear()
+    _sent()
+    return released
+
+
+def _note(line: str) -> None:
+    """A wait's line: into the guarded run's notes, which every chunk's report writes, else kept for the next."""
+    (_RUN["notes"] if _RUN["notes"] is not None else PAUSES).append(line)
+
+
 START = "the run's start"
 
 
-def pause_for_dwayne(what: str) -> str:
+def pause_for_dwayne(what: str, refront: bool = True) -> str:
     """Wait before ``what`` until ``.gate/dwayne-here`` is absent and 5 minutes pass with no mouse or keyboard input,
     when the run has not waited yet (``START``), the file is there or input came from outside the run; returns why it
-    waited, "" when it did not. While the run holds a button or key down nothing waits: input from outside is kept for
-    the first input after the release. After a wait mid-run the guarded app is brought back to the front
-    (``_refront``)."""
+    waited, "" when it did not. Every button and key the run holds is let go first (``release_held``). After a wait
+    mid-run the guarded app is brought back to the front (``_refront``) unless ``refront`` is False: ``App.activate``
+    makes that click itself, so a second would follow within the double-click time (M-H's review)."""
     if _RUN["raw"]:
         return ""
     own = _RUN["own"]
-    if own is not None and idle_input.input_after(own):
-        _RUN["outside"] = True
-    if _RUN["held"]:
-        return ""
     if own is None:
         why = START
     elif idle_input.here():
         why = ".gate/dwayne-here"
-    elif _RUN["outside"]:
+    elif idle_input.input_after(own):
         why = "input from outside the run"
     else:
         return ""
+    released = release_held() if _RUN["held"] else []
     began = time.strftime("%H:%M:%S")
     waited = idle_input.wait_for_quiet()
-    _RUN["own"], _RUN["outside"] = idle_input.tick(), False
-    PAUSES.append(f"Idle-input check at {began} ({why}, before {what}): real input went on after {waited / 60:.1f} min, once 5 minutes had passed with no mouse or keyboard input (decision 215).")
-    if own is not None:
+    _RUN["own"] = idle_input.tick()
+    let_go = f"; {' and '.join(released)} let go first" if released else ""
+    _note(f"Idle-input check at {began} ({why}, before {what}{let_go}): real input went on after {waited / 60:.1f} min, once 5 minutes had passed with no mouse or keyboard input (decision 215).")
+    if own is not None and refront:
         _refront()
     return why
 
@@ -374,7 +414,9 @@ def _wrap(name: str, original):
         finally:
             _RUN["depth"] -= 1
             if outer:
-                _RUN["held"] = max(0, _RUN["held"] + _PRESS.get(name, 0))
+                _held_after(name, args, kwargs)
+                if name in _POINTER or name in _MOVES:
+                    _RUN["at"] = tuple(pyautogui.position())
                 _sent()
 
     wrapped._original = original
@@ -682,14 +724,21 @@ class App:
         """Bring the window to the front with a click on its title bar, once the window under that point is this app's
         (``owns``): the click comes before the input guard is on, and another window over the title bar would take it
         (T3's second and third reviews); else ``OutsideApp``, nothing sent. The idle-input pause comes before that check,
-        and the frame is read afresh (after a pause Dwayne may have moved the window; M-H)."""
-        pause_for_dwayne("the title-bar click")
+        and the frame is read afresh (after a pause Dwayne may have moved the window; M-H). After a wait mid-run this
+        click is the one that brings the app back to the front, so the guard's check that the app is already in front
+        does not apply to it, and no second click follows (M-H's review: two within the double-click time)."""
+        why = pause_for_dwayne("the title-bar click", refront=False)
         x, y, w, h = self.read()["window_frame"]
         point = (x + w // 2, y + 12)
         pid, title = window_at(point)
         if not self.owns(pid, title):
             raise OutsideApp(f"the window under the app's title bar at {point} is '{title}' (process {pid}), not this app's; no click was sent")
-        pyautogui.click(*point)
+        raw = _RUN["raw"]
+        _RUN["raw"] = raw or bool(why and why != START)
+        try:
+            pyautogui.click(*point)
+        finally:
+            _RUN["raw"] = raw
         time.sleep(0.4)
         self.read()
 
@@ -753,7 +802,11 @@ def start_input(app: App, notes: list[str]) -> int:
     before the app's launch (``App``, decision 215; the five-second countdown and its second click before M-H).
     Returns the app's window process (``App.window_pid``); the caller switches the guard off with ``unguard_input`` in
     its ``finally``."""
-    _RUN["held"], _RUN["app"] = 0, app
+    if _RUN["held"]:
+        notes.append(f"Let go at the start: {' and '.join(release_held())}, held since an earlier app's run (M-H's review).")
+    _RUN["app"], _RUN["notes"] = app, notes  # each wait from here on is a line of this run's notes, whichever writer reports
+    notes.extend(PAUSES)  # the waits before this start (the app's launch)
+    PAUSES.clear()
     app.activate()
     time.sleep(0.6)
     pid, title = foreground_owner()
