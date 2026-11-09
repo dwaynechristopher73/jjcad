@@ -18,7 +18,7 @@ The schema, ``jjcad.state/1`` (``tests/unit/test_state_dump.py`` keeps this tabl
 | ``document`` | ``path``, ``modified``, ``display_unit``, ``file_schema``, ``view_only``, ``features``, ``parameters`` (the user parameters), ``model_parameters`` (the sketch dimensions ``d1``...) |
 | ``document.features`` | each: ``name``, ``type``, ``suppressed`` |
 | ``document.parameters`` | each: ``name``, ``expression``, ``value``, ``unit``, ``comment`` |
-| ``document.model_parameters`` | each: ``id``, ``name``, ``expression``, ``value``, ``unit``, ``driven``, ``feature``, ``comment`` |
+| ``document.model_parameters`` | each: ``id``, ``name``, ``expression``, ``value``, ``unit``, ``driven``, ``feature``, ``comment``; a driven one's ``value`` as the last regeneration measured it (``parameters.as_measured``, item F13) |
 | ``mode`` | ``"model"`` or ``"sketch"`` |
 | ``selection`` | the 3D selection by stable name (``F:Box1:top``) |
 | ``undo`` | ``depth``, ``redo_depth``, ``labels`` and ``redo_labels`` (oldest first) |

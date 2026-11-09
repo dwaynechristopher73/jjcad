@@ -6,8 +6,11 @@ driven ``d2`` as measured after the edit."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
+from jjcad.core import state
 from jjcad.core.commands import SetParameterExpression
 from jjcad.core.document import Document
 from jjcad.core.parameters import as_measured
@@ -40,6 +43,8 @@ def test_an_undone_edit_gives_back_the_design_an_expression_naming_a_driven_dime
     assert solved_length(document, "L1") == pytest.approx(38.1)
     shown = {m.name: m for m in as_measured(document.model_parameters(), document.sketches)}
     assert shown["d2"].driven and shown["d2"].value == pytest.approx(38.1), shown["d2"]  # the table's driven row (F13)
+    queried = {m["name"]: m for m in state._document(SimpleNamespace(document=document, dirty=False))["model_parameters"]}
+    assert queried["d2"]["value"] == pytest.approx(38.1), queried["d2"]  # the state query reads it the same way
     after_edit = solved_length(document, "L2")
     edit.undo()
     assert solved_length(document, "L1") == pytest.approx(25.4)
