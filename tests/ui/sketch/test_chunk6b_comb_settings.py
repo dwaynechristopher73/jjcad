@@ -19,7 +19,7 @@ from tests.ui.sketch.conftest import LEFT, at, click, count_matching, editor, gr
 from tests.ui.sketch.test_sketch_chunk3_dimension_tool import choose
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk4_polygon_slot_ellipse import away
-from tests.ui.sketch.test_sketch_chunk4_spline import draw_spline, is_comb_violet, right_click_list, select, splines_of
+from tests.ui.sketch.test_sketch_chunk4_spline import FIT, draw_spline, is_comb_violet, right_click_list, select, splines_of
 
 
 def toggle(qtbot, canvas, window, session, spline) -> None:
@@ -170,6 +170,52 @@ def test_esc_from_the_canvas_another_dialog_and_finish_sketch_close_it_as_cancel
     assert session.mode != "sketch"
     taken_back("Finish Sketch", [])
     assert window.region("command_dialogs").active_widget is None, "a dialog left in the Command panel after Finish Sketch"
+
+
+def test_a_second_spline_s_dialog_works_and_a_deleted_spline_takes_the_command_back(window, canvas, session, qtbot):
+    """N17's review, round 2: with spline A's Setup Curvature Display open, Toggle Curvature Display on spline B takes A's
+    back and opens a working dialog for B (its own Density moves B's comb, its Cancel takes B's comb off: the blocker);
+    a spline deleted with its dialog open closes the dialog as Cancel, and an undo brings the spline back with no comb."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_spline(window, canvas, session, qtbot)
+    draw_spline(window, canvas, session, qtbot, points=[(x * 0.5, y * 0.5 + 20.0) for x, y in FIT])  # half size above A, inside the canvas
+    first, second = sorted(splines_of(session), key=lambda s: s.fit[0][1])
+    toggle(qtbot, canvas, window, session, first)
+    type_into(qtbot, dialog_of(window).density, "30")
+    settle(qtbot, canvas, 3)
+    tips_a = [t for _p, t in painter(window).comb_teeth(editor(session), first.id)]
+
+    toggle(qtbot, canvas, window, session, second)  # A's dialog replaced by B's
+    dialog = dialog_of(window)
+    assert dialog is not None and dialog.spline_id == second.id, "Toggle Curvature Display on B opened no working dialog for B"
+    assert first.id not in editor(session).combs and first.id not in editor(session).comb_settings, "A's preview kept when B's dialog took the panel"
+    type_into(qtbot, dialog.density, "12")
+    settle(qtbot, canvas, 3)
+    assert len(painter(window).comb_teeth(editor(session), second.id)) == 12, "B's Density does not move B's comb"
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    _teeth, middles, _tips = shown(window, canvas, session, second.id)
+    assert middles >= 0.6, f"B's comb at Density 12 is not drawn ({middles:.2f})"
+    image, ratio = grab_canvas(window, canvas)
+    assert sum(has_colour_near(image, ratio, at(canvas, session, *t), is_comb_violet, radius=2) for t in tips_a) == 0, "A's comb is still drawn"
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas, 3)
+    assert second.id not in editor(session).combs and second.id not in editor(session).comb_settings, "B's Cancel left B's comb on"
+
+    toggle(qtbot, canvas, window, session, second)  # B's comb on, its dialog open; then B deleted
+    tips_b = [t for _p, t in painter(window).comb_teeth(editor(session), second.id)]
+    select(qtbot, canvas, session, second)
+    key(qtbot, window, Qt.Key.Key_Delete)
+    settle(qtbot, canvas, 3)
+    assert second.id not in editor(session).sketch.entities, "the spline was not deleted"
+    assert dialog_of(window) is None, "Setup Curvature Display stayed open on a deleted spline"
+    key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    settle(qtbot, canvas, 3)
+    assert second.id in editor(session).sketch.entities and second.id not in editor(session).combs, "the undo brought the spline back with its comb"
+    move_to(canvas, away(canvas, session))
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert sum(has_colour_near(image, ratio, at(canvas, session, *t), is_comb_violet, radius=2) for t in tips_b) == 0, "the undone spline's comb is drawn"
 
 
 def test_cancel_and_esc_take_the_command_back_the_comb_off_and_its_settings_as_they_were(window, canvas, session, qtbot):

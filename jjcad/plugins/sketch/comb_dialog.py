@@ -39,6 +39,8 @@ class CombDialog(QWidget):
         editor = session.active_sketch
         self.editor = editor
         self.spline_id = getattr(editor, "comb_setup", None) if editor is not None else None
+        if editor is not None:
+            editor.comb_setup = None  # taken as the dialog opens: a dialog it replaces never clears the next one's (round 2's blocker)
         entity = editor.sketch.entities.get(self.spline_id) if editor is not None and self.spline_id else None
         self.before = editor.comb_settings.get(self.spline_id) if entity is not None else None
         density, scale = self.before or (splines.comb_teeth_count(len(entity.knots)) if entity is not None else 17, 1.0)
@@ -81,8 +83,8 @@ class CombDialog(QWidget):
         self.scale.valueChanged.connect(self._show)
         self._done = False  # OK or the take-back ran: nothing else may run
         close = getattr(parent, "close_button", None)
-        if close is not None:  # the panel's x, and Esc from the window through it (decision 62): Cancel
-            close.clicked.connect(self._take_back)
+        if close is not None:  # the panel's x, and Esc from the window through it (decision 62): Cancel; the panel's own close
+            close.clicked.connect(self._take_back)  # runs first and its title change takes it back, so this one is the guard behind it
         changed = getattr(parent, "dock_title_changed", None)
         if changed is not None:  # another command's dialog took the panel: Cancel
             changed.connect(self._panel_changed)
@@ -124,7 +126,6 @@ class CombDialog(QWidget):
     def _finish(self) -> None:
         self._done = True
         if self.editor is not None:
-            self.editor.comb_setup = None
             self.editor.unsubscribe(self._on_editor_event)
 
     def _panel_changed(self, _title: str) -> None:
