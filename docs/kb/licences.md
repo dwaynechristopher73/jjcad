@@ -25,12 +25,19 @@ Back to [INDEX.md](INDEX.md). Written by chunk 6b item M-I on 2026-11-09 from Py
 
 | Package | Version | PyPI's field at the version | The LICENSE file at the version | Note |
 |---|---|---|---|---|
-| Pillow | 12.3.0 | MIT-CMU | MIT-CMU (tag `12.3.0`) | OSV lists 59 advisories against 12.3.0 (published 2026-10-21 and after); 13.0.0 is out: for the planner chat (decision 236). |
 | pyautogui | 0.9.54 | BSD | BSD-3-Clause (the sdist; the repository has no tags) | PyPI says BSD, less specific. |
+| Pillow | 12.3.0 | MIT-CMU | MIT-CMU (tag `12.3.0`) | OSV lists 59 advisories against 12.3.0 (published 2026-10-21 and after); 13.0.0 is out: for the planner chat (decision 236). |
 | winrt-runtime | 3.2.1 | MIT | MIT (pywinrt tag `v3.2.1`); the sdist and the wheel ship no licence file |  |
+| winrt-Windows.Media.Ocr | 3.2.1 | MIT | not read: the same pywinrt project as winrt-runtime (MIT at tag `v3.2.1`) |  |
+| winrt-Windows.Graphics.Imaging | 3.2.1 | MIT | not read: the same pywinrt project as winrt-runtime (MIT at tag `v3.2.1`) |  |
+| winrt-Windows.Storage.Streams | 3.2.1 | MIT | not read: the same pywinrt project as winrt-runtime (MIT at tag `v3.2.1`) |  |
+| winrt-Windows.Foundation | 3.2.1 | MIT | not read: the same pywinrt project as winrt-runtime (MIT at tag `v3.2.1`) |  |
+| winrt-Windows.Foundation.Collections | 3.2.1 | MIT | not read: the same pywinrt project as winrt-runtime (MIT at tag `v3.2.1`) |  |
+| winrt-Windows.Globalization | 3.2.1 | MIT | not read: the same pywinrt project as winrt-runtime (MIT at tag `v3.2.1`) |  |
 | pywinauto | 0.6.9 | BSD 3-clause | BSD-3-Clause (tag `0.6.9`) |  |
 | comtypes | 1.4.17 | MIT | MIT (tag `1.4.17`) |  |
 | pywin32 | 312 | PSF | no root file at tag `b312`: win32, com and pythonwin BSD-3-Clause; adodbapi LGPL-2.1; MAPIStubLibrary MIT; IDLE the PSF stack; Scintilla its own | **Disagrees**: PyPI's PSF matches the IDLE part only: for the planner chat. |
+| six | 1.17.0 | MIT | not read (a dev or test tool, never shipped) |  |
 
 ### The dev extra (`dev`)
 
@@ -56,13 +63,6 @@ Back to [INDEX.md](INDEX.md). Written by chunk 6b item M-I on 2026-11-09 from Py
 | parso | 0.8.7 | MIT | not read (a dev or test tool, never shipped) |  |
 | pony | 0.7.20 | Apache-2.0 | not read (a dev or test tool, never shipped) |  |
 | toml | 0.10.2 | MIT | not read (a dev or test tool, never shipped) |  |
-| six | 1.17.0 | MIT | not read (a dev or test tool, never shipped) |  |
-| winrt-Windows.Media.Ocr | 3.2.1 | MIT | not read (a dev or test tool, never shipped) |  |
-| winrt-Windows.Graphics.Imaging | 3.2.1 | MIT | not read (a dev or test tool, never shipped) |  |
-| winrt-Windows.Storage.Streams | 3.2.1 | MIT | not read (a dev or test tool, never shipped) |  |
-| winrt-Windows.Foundation | 3.2.1 | MIT | not read (a dev or test tool, never shipped) |  |
-| winrt-Windows.Foundation.Collections | 3.2.1 | MIT | not read (a dev or test tool, never shipped) |  |
-| winrt-Windows.Globalization | 3.2.1 | MIT | not read (a dev or test tool, never shipped) |  |
 
 ## Not pinned yet
 

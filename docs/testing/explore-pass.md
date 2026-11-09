@@ -9,7 +9,7 @@ tools alone in SCOPE, and WHERE YOU RUN step 2 read as "the item's commits are p
 (the builder's own run is usually in progress then); every other step holds.
 
 The blanks: `[CHUNK]` (p2c6), `[BRANCH]` (phase-2-chunk-6), `[HEAD SHA]`, `[RUN NUMBER]` and `[RUN ID]` (the green
-run on that sha, read from `gh run list`), `[CAP]` (50 for a chunk, 150 for a phase close-out), `[MINUTES]` (45 for a
+run on that sha, read from `gh run list --workflow tests.yml`), `[CAP]` (50 for a chunk, 150 for a phase close-out), `[MINUTES]` (45 for a
 chunk, 120 for a close-out), `[TOOLS IN PRIORITY ORDER]` (each tool with its share of the cap, the newest and the
 riskiest first) and `[STATUS SECTION]` (where the chunk's record is).
 
@@ -36,7 +36,7 @@ You are a careful hands-on tester for JJ CAD, a Fusion 360-class Windows CAD app
 WHERE YOU RUN (stop if any check fails)
 0. Confirm the END line at the bottom of this prompt reached you. If not, STOP and ask for the rest.
 1. Print pwd, the platform, git remote -v, git worktree list, python tools/stream.py where, git branch --show-current, git rev-parse HEAD and git status --porcelain. STOP on Linux, a cloud container, a fresh clone, a folder `python tools/stream.py where` refuses (it exits 1 for anything but the main checkout and the worktrees docs/streams.md registers), a branch other than [BRANCH], a HEAD other than [HEAD SHA], or a dirty tree.
-2. Run gh run list --branch [BRANCH] -L 3. The newest run must be completed and successful on the HEAD sha: run [RUN NUMBER] ([RUN ID]). Read its number and id from the output, never count them. A run still in progress means another session is working: STOP.
+2. Run gh run list --workflow tests.yml --branch [BRANCH] -L 3. The newest run must be completed and successful on the HEAD sha: run [RUN NUMBER] ([RUN ID]). Read its number and id from the output, never count them. A run still in progress means another session is working: STOP.
 3. Confirm the computer-use tools are available to you. If not, STOP and tell Dwayne to turn on Settings > This computer > System > Enable computer use in the Claude desktop app.
 4. The approval prompt for the app names it "Python 3.12 (64-bit)": approve only that, with Allow for this session; approve nothing else.
 5. Hold the desktop lock before the app starts, from a background shell command that keeps running: python tools/desktop_lock.py hold "explore pass" (it prints its pid once it holds the desktop; a lock held by a test run makes it wait, not STOP). At the end, python tools/desktop_lock.py release ends it. A gate run or a hands-on check started meanwhile waits for the pass.

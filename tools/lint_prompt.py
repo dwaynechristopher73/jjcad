@@ -17,6 +17,7 @@ One row per check, PASS or FAIL, and exit 1 on any FAIL:
 - decisions 100 and 101 named in the STANDING RULES section;
 - no placeholder marker (``tools/verify_report.py``'s list);
 - under 1,200 words (chunk 6 item M-C: a prompt describes the outcome; the rules live in CLAUDE.md);
+- every ``gh run list`` it names reads ``--workflow tests.yml`` (decision 235: a digest run is never a sha's run);
 - the idle-input check in the STANDING RULES (decision 218 carried the 30-second warning there; decision 215 and item
   M-H made it the idle-input check: a real-input run or full gate starts once 5 minutes pass with no input);
 - the OPEN POINTS at most five lines, after the BUILD ITEMS (decision 218), and in a generated prompt the section there;
@@ -172,7 +173,8 @@ def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
             Row(
                 f"run {number} ({run_id})" + (f" on {sha}" if sha else ""),
                 good,
-                f"gh: run {info.get('number', '?')} on {str(info.get('headSha', '?'))[:7]}" + ("" if tests else f", a run of the {info.get('workflowName', '?')} workflow, not tests"),
+                f"gh: run {info.get('number', '?')} on {str(info.get('headSha', '?'))[:7]}"
+                + ("" if tests else f", a run of the {info.get('workflowName', '?')} workflow, not tests"),
             )
         )
     parts = sections(text)
@@ -213,6 +215,9 @@ def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
     words = word_count(text)
     rows.append(Row(f"under {MAX_WORDS} words", words < MAX_WORDS, f"{words} words"))
     rows.append(Row("the idle-input check in the STANDING RULES", IDLE_CHECK in rules, "there" if IDLE_CHECK in rules else f"no '{IDLE_CHECK}'"))
+    lists = re.findall(r"gh run list[^`\n]*", text)  # decision 235: a digest run is never a sha's run (M-I's review)
+    bare = [found for found in lists if "--workflow tests.yml" not in found]
+    rows.append(Row("every gh run list reads the tests workflow", not bare, bare[0][:80] if bare else f"{len(lists)} named, each with --workflow tests.yml"))
     points = parts.get("OPEN POINTS")
     if points is None:  # a hand-written prompt may have none; a generated one always has it
         rows.append(Row(f"OPEN POINTS: at most {MAX_OPEN_POINTS} lines, after BUILD ITEMS", not header.startswith(GENERATED), "no OPEN POINTS section"))

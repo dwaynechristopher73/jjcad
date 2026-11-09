@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import http.client
 import json
 import os
 import re
@@ -66,8 +67,8 @@ class Fetch:
                 return json.loads(response.read().decode("utf-8") or "null")
         except urllib.error.HTTPError as exc:
             raise FetchError(f"HTTP {exc.code}") from exc
-        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-            raise FetchError(str(exc)) from exc
+        except (urllib.error.URLError, OSError, http.client.HTTPException, ValueError) as exc:  # a reset or cut read too (M-I's review)
+            raise FetchError(f"{type(exc).__name__}: {exc}") from exc
 
 
 def pins(pyproject_text: str) -> dict[str, str]:
@@ -141,8 +142,9 @@ def github_latest(repo: str, fetch: Callable) -> tuple[str, str, str]:
     except FetchError as exc:
         if "HTTP 404" not in str(exc):
             raise
-    tags = fetch(f"{GITHUB}/repos/{repo}/tags?per_page=1")
-    return (tags[0]["name"] if tags else "no release or tag"), "", f"https://github.com/{repo}/tags"
+    tags = fetch(f"{GITHUB}/repos/{repo}/tags?per_page=100")  # listed by name, not date: the highest version is taken
+    newest = max((t["name"] for t in tags), key=lambda name: [int(n) for n in re.findall(r"\d+", name)], default="no release or tag")
+    return newest, "", f"https://github.com/{repo}/tags"
 
 
 def _against(label: str, now: str, recorded: str | None) -> str:
@@ -182,19 +184,26 @@ def failure_class(title: str, ladder: dict[str, list[str]]) -> str:
     failed"), the ladder class of one of its words if there is one, else the operation itself; else the first ladder
     class the title names as a word (STEP only in capitals: "a Newton step" is not a STEP file); else ""."""
     head = re.match(r"^([A-Z][A-Z0-9 ]*[A-Z0-9]):", title)
-    if head:
-        operation = head.group(1)
-        return operation if operation in ladder else next((w for w in operation.split() if w in ladder), operation)
-    for word in re.findall(r"[A-Za-z]+", title):
+    if head and head.group(1) in ladder:
+        return head.group(1)
+    for word in re.findall(r"[A-Za-z]+", title):  # the whole title, the head's words first ("OCCT: fillet fails" is FILLET)
         key = word.upper()
         if key in ladder and (key != "STEP" or word == "STEP"):
             return key
-    return ""
+    return head.group(1) if head else ""  # an operation no ladder class covers: proposed as a new part
 
 
-def _search(repo: str, query: str, since: str, fetch: Callable) -> list[dict]:
-    q = urllib.parse.quote(f"repo:{repo} {query} updated:>={since}")
-    return fetch(f"{GITHUB}/search/issues?q={q}&per_page=50").get("items", [])
+SEARCH_PAGE = 100  # GitHub's largest search page; what a search holds beyond it is said, with the search's link
+
+
+def _search(repo: str, query: str, since: str, fetch: Callable, unread: list[str]) -> list[dict]:
+    words = f"repo:{repo} {query} updated:>={since}"
+    found = fetch(f"{GITHUB}/search/issues?q={urllib.parse.quote(words)}&per_page={SEARCH_PAGE}")
+    items = found.get("items", [])
+    if found.get("total_count", 0) > len(items) or found.get("incomplete_results"):
+        link = f"https://github.com/{repo}/issues?q={urllib.parse.quote(words)}"
+        unread.append(f"{repo}: the search {query} holds {found.get('total_count')} items and {len(items)} are listed: [the rest]({link})")
+    return items
 
 
 def lessons(cfg: dict, fetch: Callable, now: datetime) -> tuple[list[str], list[str], list[str]]:
@@ -215,22 +224,26 @@ def lessons(cfg: dict, fetch: Callable, now: datetime) -> tuple[list[str], list[
                 return []
 
         for label in source.get("labels", []):
-            for hit in read(f"issues labelled {label}", lambda label=label: _search(repo, f'is:issue label:"{label}"', day, fetch)):
+            for hit in read(f"issues labelled {label}", lambda label=label: _search(repo, f'is:issue label:"{label}"', day, fetch, unread)):
                 items.setdefault(hit["html_url"], (repo, "issue", hit["title"]))
         for word in source.get("title_starts", []):
-            for hit in read(f"issues titled {word}", lambda word=word: _search(repo, f"is:issue in:title {word}", day, fetch)):
-                if hit["title"].upper().startswith(word):
+            for hit in read(f"issues titled {word}", lambda word=word: _search(repo, f"is:issue in:title {word}", day, fetch, unread)):
+                if hit["title"].startswith(word):  # the capitals at the start: "Threading ..." is no THREAD report
                     items.setdefault(hit["html_url"], (repo, "issue", hit["title"]))
         for word in source.get("pr_titles_with", []):
-            for hit in read(f"PRs naming {word}", lambda word=word: _search(repo, f"is:pr in:title {word}", day, fetch)):
+            for hit in read(f"PRs naming {word}", lambda word=word: _search(repo, f"is:pr in:title {word}", day, fetch, unread)):
                 if word.lower() in hit["title"].lower():
                     items.setdefault(hit["html_url"], (repo, "PR", hit["title"]))
         for path in source.get("paths", []):
-            targets = [path]
-            if "*" in path:
-                folder, pattern = path.rsplit("/", 1) if "/" in path else ("", path)
-                listing = read(f"the folder of {path}", lambda folder=folder: fetch(f"{GITHUB}/repos/{repo}/contents/{folder}"))
-                targets = [entry["path"] for entry in listing if fnmatch.fnmatch(entry.get("name", ""), pattern)]
+            # each watched path is looked up first, so a file that moved or a glob matching nothing is said, never a
+            # quiet week (M-I's review)
+            folder, pattern = path.rsplit("/", 1) if "/" in path else ("", path)
+            listing = read(f"the folder of {path}", lambda folder=folder: fetch(f"{GITHUB}/repos/{repo}/contents/{folder}"))
+            if not isinstance(listing, list):
+                listing = []
+            targets = [entry["path"] for entry in listing if fnmatch.fnmatch(entry.get("name", ""), pattern)]
+            if listing and not targets:
+                unread.append(f"{repo}: no file at {path}: the watch list's path needs reading again")
             for target in targets:
                 commits = read(
                     f"commits to {target}",
@@ -242,13 +255,17 @@ def lessons(cfg: dict, fetch: Callable, now: datetime) -> tuple[list[str], list[
         for release in read("releases", lambda: fetch(f"{GITHUB}/repos/{repo}/releases?per_page=10")):
             if (release.get("published_at") or "") >= stamp:
                 items.setdefault(release["html_url"], (repo, "release", release.get("name") or release.get("tag_name", "")))
-    lines, uncovered = [], {}
+    grouped: dict[tuple[str, str, str], list[str]] = {}  # the same title from the same source: one line (SolidCraft's reports repeat)
     for link, (repo, what, title) in items.items():
+        grouped.setdefault((repo, what, title), []).append(link)
+    lines, uncovered = [], {}
+    for (repo, what, title), links in grouped.items():
         kind = failure_class(title, ladder)
         parts = ladder.get(kind, []) if kind else []
-        lines.append(f"- {title} ({repo}, {what}): {link}; ladder: {', '.join(parts) if parts else 'none'}")
+        shown = ", ".join(links[:3]) + (f" and {len(links) - 3} more" if len(links) > 3 else "")
+        lines.append(f"- {title} ({repo}, {what}){f' x{len(links)}' if len(links) > 1 else ''}: {shown}; ladder: {', '.join(parts) if parts else 'none'}")
         if kind and not parts:
-            uncovered.setdefault(kind, []).append(link)
+            uncovered.setdefault(kind, []).extend(links)
     proposals = [
         f"- {kind}: {len(links)} item(s), e.g. {', '.join(links[:3])}: a proposed new ladder part, for the planner chat (decision 245)"
         for kind, links in uncovered.items()
@@ -306,8 +323,36 @@ def digest(fetch: Callable, now: datetime, watch: Path = WATCH, pyproject: Path 
     return render(rows, advisories(pinned, fetch), projects, lessons(cfg.get("lessons", {}), fetch, now), now, run)
 
 
+ISSUE_LIMIT = 65536  # GitHub refuses a longer issue body (HTTP 422)
+
+
+def fit(body: str, limit: int = ISSUE_LIMIT - 1024) -> str:
+    """The body cut to ``limit`` characters, lessons lines first from the end, the cut said in their place (M-I's
+    review: a busy week of SolidCraft reports came to 70,514 characters); the run's log keeps the whole digest."""
+    if len(body) <= limit:
+        return body
+    head, mark, rest = body.partition("## Lessons (decision 245)\n\n")
+    lines = rest.split("\n")
+    end = next((i for i, line in enumerate(lines) if not line.startswith("- ")), len(lines))
+    items, tail = lines[:end], lines[end:]
+    cut = 0
+    while True:
+        note = (
+            [f"- {cut} more lessons line(s) left out to keep the issue under GitHub's {ISSUE_LIMIT:,} characters: the run's log holds the whole digest."]
+            if cut
+            else []
+        )
+        text = head + mark + "\n".join(items + note + tail)
+        if len(text) <= limit or not items:
+            return text if len(text) <= limit else text[: limit - 120] + "\n\n(cut here to fit GitHub's issue limit: the run's log holds the whole digest)\n"
+        items.pop()
+        cut += 1
+
+
 def post(body: str, repository: str, fetch: Callable) -> str:
-    """Keep one open issue titled ``TITLE`` current: its body replaced, or the issue opened. Returns its link."""
+    """Keep one open issue titled ``TITLE`` current, its body cut to GitHub's limit (``fit``): the body replaced, or
+    the issue opened. Returns its link."""
+    body = fit(body)
     for issue in fetch(f"{GITHUB}/repos/{repository}/issues?state=open&per_page=100"):
         if issue.get("title") == TITLE and "pull_request" not in issue:
             return fetch(f"{GITHUB}/repos/{repository}/issues/{issue['number']}", {"body": body}, "PATCH")["html_url"]

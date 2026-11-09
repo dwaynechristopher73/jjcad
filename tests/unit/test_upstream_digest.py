@@ -91,6 +91,7 @@ class Net:
             ("commits?path=tests/KNOWN_FAILING.md", [{"html_url": "https://github.com/tangency-labs/solidcraft/commit/abc", "commit": {"message": "EXTRUDE: a coincident wall\n\nbody"}}]),
             ("solidcraft/releases?", [{"html_url": "https://github.com/tangency-labs/solidcraft/releases/tag/v0.31.0", "name": "v0.31.0", "published_at": "2026-11-08T10:00:00Z"},
                                       {"html_url": "https://github.com/tangency-labs/solidcraft/releases/tag/v0.29.0", "name": "v0.29.0", "published_at": "2026-10-01T10:00:00Z"}]),
+            ("usd-brep/contents/", [{"name": "KNOWN_ISSUES.md", "path": "KNOWN_ISSUES.md"}]),
             ("usd-brep/commits?path=KNOWN_ISSUES.md", digest.FetchError("HTTP 403")),
             ("usd-brep/releases?", []),
         ] + (extra or [])  # fmt: skip
@@ -123,7 +124,7 @@ def row(body: str, name: str) -> str:
 def test_every_exact_pin_is_read_once_with_its_extras_dropped():
     assert digest.pins(PYPROJECT) == {"planegcs": "0.9.6", "Pillow": "12.3.0", "pyright": "1.1.414"}
     real = digest.pins((REPO / "pyproject.toml").read_text(encoding="utf-8"))
-    assert real["cadquery-ocp"] == "7.8.1.1.post1" and "PySide6" in real and "pyright" in real, real
+    assert {"cadquery-ocp", "PySide6", "pyright", "pyautogui"} <= set(real), real
 
 
 @pytest.mark.parametrize(
@@ -175,6 +176,8 @@ def test_a_watched_projects_new_version_licence_or_python_is_bold_against_what_i
         ("Kernel: a Newton step moves away from its root", ""),
         ("STEP import drops two faces", "STEP"),
         ("Fillet fails on a seam", "FILLET"),
+        ("OCCT: fillet fails on a sphere seam", "FILLET"),  # M-I's review: an unmapped head never hides the title's class
+        ("PERF: shell after fillet slow", "SHELL"),
     ],
 )
 def test_an_items_failure_class_is_read_from_its_title(title, kind):
@@ -196,6 +199,66 @@ def test_the_lessons_list_each_item_once_with_its_ladder_parts_and_propose_a_par
     assert "- NVIDIA-Omniverse/usd-brep: commits to KNOWN_ISSUES.md could not be read (HTTP 403)" in lines
 
 
+def test_a_reset_connection_is_a_source_not_read_and_the_token_goes_to_github_alone(monkeypatch):
+    """M-I's review, round 1's major: urlopen lets a reset or a cut read through unwrapped, which stopped the whole run."""
+    sent = []
+
+    def urlopen(request, timeout):
+        sent.append((request.full_url, request.get_header("Authorization")))
+        raise ConnectionResetError(10054, "reset by peer")
+
+    monkeypatch.setattr(digest.urllib.request, "urlopen", urlopen)
+    fetch = digest.Fetch("the-token")
+    for url in (f"{digest.PYPI}/numpy/json", f"{digest.GITHUB}/repos/x/y/releases/latest", digest.OSV):
+        with pytest.raises(digest.FetchError, match="ConnectionResetError"):
+            fetch(url)
+    assert [auth for _url, auth in sent] == [None, "Bearer the-token", None], sent
+
+
+def test_a_busy_week_is_cut_to_githubs_issue_limit_and_the_cut_is_said():
+    """M-I's review, round 1's major: the real dry run came to 70,514 characters, and GitHub refuses over 65,536."""
+    lessons = [
+        f"- FILLET: operation failed #{n} (tangency-labs/solidcraft, issue): https://github.com/tangency-labs/solidcraft/issues/{n}; ladder: G2"
+        for n in range(1000)
+    ]
+    body = (
+        "# Upstream digest\n\n## Pins\n\n"
+        + "| x |\n" * 50
+        + "\n## Lessons (decision 245)\n\n"
+        + "\n".join(lessons)
+        + "\n\n### Not read this week\n\n- one source\n"
+    )
+    cut = digest.fit(body)
+    assert len(body) > digest.ISSUE_LIMIT >= len(cut), (len(body), len(cut))
+    assert re.search(r"- \d+ more lessons line\(s\) left out to keep the issue under GitHub's 65,536 characters", cut) and cut.endswith("- one source\n"), cut[
+        -400:
+    ]
+    net = Net([("repos/o/r/issues?state=open", []), ("repos/o/r/issues", {"html_url": "u"})])
+    digest.post(body, "o/r", net)
+    assert len(net.calls[-1][1]["body"]) <= digest.ISSUE_LIMIT, "the issue is written with the cut body"
+
+
+def test_items_beyond_a_search_page_and_a_watched_path_with_no_file_are_said(files):
+    """M-I's review, round 1's major: a search's items past its page, and a path that names no file, went unsaid."""
+    net = Net(
+        [
+            ("is%3Apr", {"total_count": 140, "items": [issue("Bump solidcore to 1.0.2", 5, pr=True)]}),
+            ("usd-brep/contents/", [{"name": "CHANGELOG.md", "path": "CHANGELOG.md"}]),
+        ]
+    )
+    net.table = net.table[-2:] + net.table  # these two answers first
+    unread = body_of(files, net).split("### Not read this week", 1)[1]
+    assert "the search is:pr in:title solidcore holds 140 items and 1 are listed: [the rest](https://github.com/tangency-labs/solidcraft/issues?q=" in unread, (
+        unread
+    )
+    assert "NVIDIA-Omniverse/usd-brep: no file at KNOWN_ISSUES.md: the watch list's path needs reading again" in unread, unread
+
+
+def test_a_tag_only_projects_newest_tag_is_its_highest_version_not_its_first_name():
+    net = Net([("repos/o/r/releases/latest", digest.FetchError("HTTP 404")), ("repos/o/r/tags", [{"name": "v1.0.9"}, {"name": "v1.0.10"}, {"name": "v1.0.2"}])])
+    assert digest.github_latest("o/r", net)[0] == "v1.0.10"
+
+
 def test_the_one_open_issue_is_edited_and_a_missing_one_opened():
     repo = "dwaynechristopher73/jjcad"
     found = Net([(f"repos/{repo}/issues?state=open", [{"title": "Upstream digest", "number": 9, "pull_request": {}}, {"title": "Upstream digest", "number": 7}]),
@@ -212,8 +275,10 @@ def test_the_workflow_runs_weekly_on_ubuntu_reads_and_writes_issues_only_and_nev
     code = "\n".join(line.split("#", 1)[0].rstrip() for line in text.splitlines() if line.split("#", 1)[0].strip())
     on = code.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
     assert re.findall(r"^  (\w+):", on, re.MULTILINE) == ["schedule", "workflow_dispatch"], on  # no push, so a sha's runs are the tests workflow's
-    permissions = code.split("\npermissions:\n", 1)[1].split("\njobs:", 1)[0]
-    assert sorted(line.strip() for line in permissions.splitlines()) == ["contents: read", "issues: write"], permissions
+    after = code.split("\npermissions:\n", 1)[1].splitlines()
+    permissions = [line.strip() for line in after[: next(i for i, line in enumerate(after) if not line.startswith("  "))]]
+    assert sorted(permissions) == ["contents: read", "issues: write"], permissions
+    assert "\nconcurrency:\n  group: upstream-digest" in code, "two dispatches at once would open two issues"
     assert "runs-on: ubuntu-latest" in code and "python tools/upstream_digest.py --post" in code
     assert "git push" not in code and "git commit" not in code and "persist-credentials: false" in code
 

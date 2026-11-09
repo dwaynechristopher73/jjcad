@@ -45,7 +45,9 @@ def recorded(args):
     table = {
         ("git", "rev-parse", "origin/main"): "e18e190a1b2c3d4e5f60718293a4b5c6d7e8f901\n",
         ("git", "merge-base", "--is-ancestor", "6bdecd3", "origin/phase-2-chunk-6"): "",
-        ("gh", "run", "view", "40865000000", "--json", "number,headSha,workflowName"): json.dumps({"number": 366, "headSha": "6bdecd3ba42496455612577460ca91cdb683e5ff", "workflowName": "tests"}),
+        ("gh", "run", "view", "40865000000", "--json", "number,headSha,workflowName"): json.dumps(
+            {"number": 366, "headSha": "6bdecd3ba42496455612577460ca91cdb683e5ff", "workflowName": "tests"}
+        ),
     }
     try:
         return table[tuple(args)]
@@ -70,8 +72,17 @@ def test_a_sound_prompt_passes_every_check():
         (PROMPT.replace("the state dump.", "the state dump, [MAIN_SHA]."), "placeholder"),
         (PROMPT.replace("- Open points: decision 101.\n", ""), "decisions 100 and 101"),
         (PROMPT.replace("ITEM T1: the state dump.", "ITEM T1: the state dump, " + "word " * 1250), "words"),
-        (PROMPT.replace("- Each real-input run and full gate starts itself once 5 minutes pass with no mouse or keyboard input (decision 215's idle-input check).\n", ""), "idle-input check"),
+        (
+            PROMPT.replace(
+                "- Each real-input run and full gate starts itself once 5 minutes pass with no mouse or keyboard input (decision 215's idle-input check).\n", ""
+            ),
+            "idle-input check",
+        ),
         (PROMPT.replace("- One point.\n", "".join(f"- Point {n}.\n" for n in range(6))), "OPEN POINTS"),
+        (
+            PROMPT.replace("- Open points: decision 101.\n", "- Open points: decision 101.\n- HEAD's run green (`gh run list --commit <sha>`).\n"),
+            "tests workflow",
+        ),
     ],
     ids=[
         "a stale main sha",
@@ -85,6 +96,7 @@ def test_a_sound_prompt_passes_every_check():
         "over 1,200 words",
         "no idle-input check (M-F, M-H)",
         "six open-point lines (M-F)",
+        "a run list of every workflow (M-I)",
     ],
 )
 def test_each_planted_fault_fails_its_check(prompt, check):

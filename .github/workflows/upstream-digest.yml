@@ -19,6 +19,9 @@ permissions:
   contents: read
   issues: write
 
+concurrency:  # two dispatches at once would each find no issue and open one
+  group: upstream-digest
+
 jobs:
   digest:
     runs-on: ubuntu-latest
