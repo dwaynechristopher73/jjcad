@@ -11816,5 +11816,81 @@
   },
   "sha256": "dc17ebb1b34491ae56cf503d5d53e68b88f8f4c035284bed70d50a830f73c3b4",
   "state_sha256": "f250be6535e60a0d17667f5039335d3ca8d4883f2ca8d7655914fcd9884ffb78"
+ },
+ "p2c6b.step_20_perpendicular_placed": {
+  "approved": "2026-11-09",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "4cc0c17e270affba478a7a577168a3e57c748a2b43cfbc2461ec20b8e1160cce",
+  "state_sha256": "5d566df7bf653924ca34e163a659088085c268ea41a3cec9e8d980da7d4cc170"
+ },
+ "p2c6b.step_20_perpendicular_preview": {
+  "approved": "2026-11-09",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "d33075edcac888e2c3efb84a59d524e080f7501f8bc649b1b8a5c063ff4b59d7",
+  "state_sha256": "5c4342ad60b8670608cf422f29dac8b8f5ddb2538c54a44fc3af7c27f539d680"
+ },
+ "p2c6b.step_20_tangent_placed": {
+  "approved": "2026-11-09",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "988e6898aacd588e06fcabf82fc4371a38db75972a26aaff650a83a6424b9d70",
+  "state_sha256": "a3fb86af85fdffb3fd9dd805a41d857ca866468fad1a1f5cb7fca9ee3c9d5c73"
+ },
+ "p2c6b.step_20_tangent_preview": {
+  "approved": "2026-11-09",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "41ac977ad56e9ac7436c327ce791b031ec84dfd3feb1f6159999eddef3783e50",
+  "state_sha256": "dc5ff9b81f6915e91ebbd142fee02cfb6d7928642ac954563c43c8b878005d64"
  }
 }
