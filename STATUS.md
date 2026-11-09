@@ -363,6 +363,22 @@ Build session PL13 (Opus 5.5), the thirteenth of chunk 6b, on `phase-2-chunk-6b`
 | F14: p2c4's seven marker views promoted, S100 | `7d3ca28` | quick: 127 passed in 44.74 s | 685 (42571411792), attempt 1, green, 1799 passed in 430.81 s, ui skipped |
 | Hand-off | `d73fc31` | full: 2427 passed in 772.79 s (record `f1469a6f054b`, the tree but its report copy, S78) | 686 (42575488164), attempt 1, green, 2409 passed (headless 1799 in 374.54 s, ui 610 in 1233.41 s), read by session PL14 with `python tools/run_count.py 42575488164` |
 
+## Build session PL14 hand-off (2026-11-09)
+
+Build session PL14 (Opus 5.5), the fourteenth of chunk 6b, on `phase-2-chunk-6b` from PL13's closing commit `d73fc31`. Step 0 recorded decision 258 (Mesa stays off this PC; the hosted ui job is the Mesa check) and U97's two Autodesk quotations. M-H passed: decision 215's idle-input check, one check in `tools/idle_input.py` for the gate's `full` and `screen` and the hands-on scripts, which start only once 5 minutes pass with no mouse or keyboard input and pause for `.gate/dwayne-here` or input from outside the run; review round 1's blocker (`--no-countdown` skipped the wait) and three majors fixed, round 2 no findings; p2c1 by real input after the review (S101). M-I passed: the weekly `upstream-digest` workflow and `tools/upstream_digest.py` with its lessons section, the run readers reading the `tests` workflow alone, CLAUDE.md's Upgrades rule, `docs/kb/licences.md` and `kernel-lessons.md`; review round 1's blocker (watched projects not read against a record) and five majors fixed, round 2 no findings (S102). No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decision 258, U97's sources, run 686's counts, M-H started | `ca6a17f` | quick: 13 passed in 9.04 s | 687 (42586793086), attempt 1, green, 1799 passed in 421.56 s, ui skipped |
+| M-H: the idle-input check in place of the countdowns | `bc582cf` | quick: 335 passed in 130.6 s; full: 2445 passed in 772.33 s | 688 (42589737955), attempt 1, green, 1817 passed in 420.58 s, ui skipped |
+| M-H review: no option skips the idle-input wait | `5b26013` | quick: 193 passed in 76.79 s | 689 (42593475377), attempt 1, green, 1824 passed in 237.96 s, ui skipped |
+| M-H review: held input let go, one title-bar click, waits in every report | `491b6d2` | quick: 204 passed in 79.21 s; full: 2463 passed in 772.97 s | 690 (42594520006), attempt 1, green, 1835 passed in 385.22 s, ui skipped |
+| M-H passed, S101; M-I started | `7a733e0` | quick: 13 passed in 10.09 s | 691 (42596484209), attempt 1, green, 1835 passed in 340.85 s, ui skipped |
+| M-I: the weekly upstream digest and the tests-only run readers | `b50830d` | quick at the full level: 2488 passed in 773.97 s; full: 2488 passed in 774.68 s | 692 (42599600733), attempt 1, green, 1860 passed in 254.22 s, ui skipped |
+| M-I review: watched projects read against their records | `f477870` | quick: 61 passed in 30.41 s | 693 (42603046901), attempt 1, green, 1861 passed in 363.66 s, ui skipped |
+| M-I review: the five majors, the setup's run lists | `02723dd` | quick at the full level: 2496 passed in 775.0 s | 694 (42605377531), attempt 1, green, 1868 passed in 376.17 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+
 ## Next step
 
-The next session takes the prompt at `docs/research/next-session-prompt.md`: M-H, M-I, then N16 on, in `docs/progress/items.json`'s order. The planner chat checks PL13's report, committed at `docs/progress/reports/session-pl13-report.md` (decision 247), Confirm row U97, and the 9 hands-on goldens this session replaced (`python tools/golden.py kept --handson`), which it clears itself (decision 257).
+The next session takes the prompt at `docs/research/next-session-prompt.md`: N16 on, in `docs/progress/items.json`'s order. The planner chat checks PL14's report, committed at `docs/progress/reports/session-pl14-report.md` (decision 247), S101 and S102, and the licence notes in `docs/kb/licences.md`. The digest's first run follows the chunk's merge into `main` (`gh workflow run upstream-digest.yml`).

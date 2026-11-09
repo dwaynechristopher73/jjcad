@@ -2412,12 +2412,28 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The weekly upstream digest and its lessons section",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-i",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL14"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "b50830d",
+    "f477870",
+    "02723dd"
+   ],
+   "gate": {
+    "tree": "96c2a136465217b740b0e5c9a1cfe06f9ed2be37",
+    "full": {
+     "count": 2496,
+     "seconds": 775.0,
+     "head": "f477870",
+     "date": "2026-11-09T05:59:18"
+    }
+   },
+   "reviewer": "round 1 on b50830d: 1 blocker (watched projects never read for a new version, a changed licence or a changed requires-python) fixed in f477870; 5 majors (Fetch let a reset connection stop the run; no bound on the issue body, the real dry run 70,514 characters against GitHub's 65,536; items past a search page or at a missing path dropped unsaid; the setup's gh run list read every workflow; an unmapped upper-case head hid the title's class) fixed in 02723dd, each seen failing first; notes taken in 02723dd or answered (S102); round 2 on f477870 alone: no findings, notes answered (S102)",
+   "passed": "2026-11-09"
   },
   {
    "id": "N16",

@@ -1,32 +1,30 @@
-# Hand-off note: build session PL13 (chunk 6b's thirteenth session: F13, F14), 2026-11-09
+# Hand-off note: build session PL14 (chunk 6b's fourteenth session: M-H, M-I), 2026-11-09
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-chunk-6b`; decisions 1 to 257, S1 to S100 and M1 to M3 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
-- Step 0 recorded decisions 251 to 257 (JJ Control, the `.jjjob` package, platforms, controllers, safety lines, placement, kept goldens) with their ROADMAP, charter, CLAUDE.md and KB edits, and committed the research doc they rest on.
-- F13 passed: a driven row of the Parameters dialog reads the design as it now stands after each automatic update; regeneration still replays the stored values (review blocker fixed; S97, S98). Confirm row U97: an expression naming a driven dimension.
-- F14 passed: a sketch point's marker is drawn whole wherever it stands (a custom OCCT program puts each sprite's centre on the pixel grid, GLSL 1.20; S99, S100).
-- Runs 681 (a runner timing tier) and 682 (Mesa refused the first marker program) red, each fixed by its own commit (S99; the run-681 commit).
-- Hand-off gate: `python tools/gate.py full`, in the report.
+- Branch `phase-2-chunk-6b`; decisions 1 to 258, S1 to S102 and M1 to M3 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
+- Step 0 recorded decision 258 (Mesa stays off this PC; the hosted ui job is the Mesa check) and Confirm row U97's two Autodesk quotations (it stands as built).
+- M-H passed: `gate.py full` and `screen` and the hands-on scripts start only once 5 minutes pass with no mouse or keyboard input (`tools/idle_input.py`, GetLastInputInfo) and pause for `.gate/dwayne-here` or input from outside the run; `--no-countdown` is gone (S101).
+- M-I passed: the weekly `upstream-digest` workflow (first run after the merge into `main`), `tools/upstream_digest.py`, the run readers reading the `tests` workflow alone, CLAUDE.md's Upgrades rule, `docs/kb/licences.md` and `kernel-lessons.md` (S102).
+- No red run. Hand-off gate: `python tools/gate.py full`, in the report.
 
 ## Items left
 
-- M-H, M-I, N16 to N23 and N25 to N30, `tools/make_prompt.py` taking them in file order.
+- N16 to N23 and N25 to N30, `tools/make_prompt.py` taking them in file order.
 
 ## Open points for Dwayne
 
-- For the planner chat: the 9 hands-on goldens this session replaced (`python tools/golden.py kept --handson`; decision 257: the planner chat clears them).
-- Confirm row U97 (F13's review): whether Fusion gives an expression naming a driven dimension the same compute's measurement.
-- Mesa is not on this PC (a download is yours to allow): the marker program was checked on llvmpipe by the hosted ui job only.
+- For the planner chat: Pillow 12.3.0 has 59 OSV advisories (published from 2026-10-21) and 13.0.0 is out; a pin move under decision 236.
+- For the planner chat, licences (`docs/kb/licences.md`): the cadquery-ocp wheel ships no OCCT notice, the PySide6 wheels only a Qt-Commercial licence file, and pywin32's PyPI field disagrees with its parts.
+- After the merge into `main`: dispatch the digest once (`gh workflow run upstream-digest.yml`) and read its issue.
+- For the planner chat: the quick gate's UI tests run with no idle-input wait (S101), relevant once decision 215's scheduled task runs sessions.
 - S66: p2c5's framing in one whole run of four. S68: `p2c3.step_00_sketch`'s origin hover by timing.
 
 ## Minors decided
 
-- F13's review notes (rounds 1 and 2) and F14's (round 1) taken in their commits or answered in S97 and S99, one line each in the report.
-- Other chunks' hands-on goldens of clicked points may hold the broken marker F14 fixed: within tolerance in p2c4's other 99 views; the next whole run reads any that move (S100).
-- M-H, for its builder: the gate's 30-second countdown and the hands-on 5-second one become one check, Windows' last-input time (`GetLastInputInfo`) waited on until 300 s quiet, `.gate/dwayne-here` holding it; the hands-on input guard calls the same pause before every input, pointer moves too. The prompt linter lets "idle-input" through, not "idle" alone (S56).
+- M-H's review notes (rounds 1 and 2) and M-I's (rounds 1 and 2) taken in their commits or answered in S101 and S102, one line each in the report.
 - Carried notes:
   - Body IDs are numbered at each regeneration (S49): ROADMAP's Phase 2.5 E2 carries it.
   - `badges.py` reads a direction over one millimetre, so a badge below a pixel a millimetre is offset the wrong way: for N21 (S54).
@@ -35,8 +33,8 @@ The last session's state in ten lines or fewer, written at its hand-off and read
   - Text, Edit Text and the Insert dialogs keep their messages until OK or Cancel (S40). Where two fields do not read, the words stay the first's until all read (S46).
   - Older, carried: for N22 the Sketch row's scroll bar hides its panel names; a copy's side is judged for one-to-one links in a Translate only (S35, S36); a row goes to the bottom on a rename and on a delete's undo; the Browser's sketch row goes unlit after a step that keeps it (S49).
   - For a later script pass: p2c3 step 2's `FAIL:` line inside a NEEDS-HUMAN step; p2c3 step 8's new line; the Length box's caret in `p2c3.step_07_boxes` and `step_07_padlock` (S4); `p2c5.step_13_distance_d` (S8); p2c5 step 12's note expecting schema 8 (the file is 9). U85 stays for the research assistant.
-  - Later method items, not reached: a commit of `tools/handson/goldens.json` alone runs about 140 tests in the quick gate; `--steps` on p2c4 or p2c5 clears that chunk's other views; a quick gate that reaches `jjcad/ui/viewer` runs about 1,340 tests in 11 minutes.
+  - Later method items, not reached: a commit of `tools/handson/goldens.json` alone runs about 140 tests in the quick gate; `--steps` on p2c4 or p2c5 clears that chunk's other views; a quick gate that reaches `jjcad/ui/viewer` runs about 1,340 tests in 11 minutes; a change to the tools the whole suite reaches runs the quick gate at the full level (13 minutes).
 
 ## Method changes
 
-- None this session.
+- None this session (M-H and M-I are method items built to their decisions; no M-entry).
