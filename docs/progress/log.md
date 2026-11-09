@@ -868,3 +868,7 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 05:42 gate quick: passed, 61 passed in 30.41 s, 0.7 min (run 20261109-054252113994-37188)
 - 2026-11-09 05:59 gate full for quick: passed, 2496 passed in 775.0 s, 13.0 min (run 20261109-055918006275-28436)
 - 2026-11-09 05:59 pass M-I: b50830d, f477870, 02723dd; full 2496 passed in 775.0 s at f477870; reviewer: round 1 on b50830d: 1 blocker (watched projects never read for a new version, a changed licence or a changed requires-python) fixed in f477870; 5 majors (Fetch let a reset connection stop the run; no bound on the issue body, the real dry run 70,514 characters against GitHub's 65,536; items past a search page or at a missing path dropped unsaid; the setup's gh run list read every workflow; an unmapped upper-case head hid the title's class) fixed in 02723dd, each seen failing first; notes taken in 02723dd or answered (S102); round 2 on f477870 alone: no findings, notes answered (S102)
+- 2026-11-09 06:21 gate full: passed, 2496 passed in 776.08 s, 13.0 min (run 20261109-062120674667-39568)
+- 2026-11-09 06:22 gate quick: passed, 13 passed in 10.08 s, 0.2 min (run 20261109-062237965249-41840)
+- 2026-11-09 07:19 gate quick: passed, 13 passed in 9.02 s, 0.2 min (run 20261109-071932086369-41248)
+- 2026-11-09 07:20 start UP1: started in session PL15

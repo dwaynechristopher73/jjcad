@@ -210,6 +210,18 @@ Note (the planner chat, checked on Autodesk's pages 2026-11-06; decision 218): F
 
 - Session: first, before N14 (decision 231); its conversion run takes the place of PL7's open point, the whole p2c6b script and `handson_check.py --all` with N13's moved views. Part: chunk 6b-1 (the plan's section 4.1).
 
+### UP1. Pillow 13.0.0
+
+**ITEM UP1:** Decision 259: Pillow moves from 12.3.0 to 13.0.0 as its own build item, through decision 236's eight steps: the licence re-checked at 13.0.0 and recorded in `docs/kb/licences.md`; the wheel installed clean in a fresh venv; 12.3.0's pin tagged for rollback; the pin moved in `pyproject.toml`; the full gate and the hands-on smoke run green with every golden and hands-on view unchanged (a view that moves is read at full size and its cause named before any promote); a changelog line and a KB note. Reason: OSV lists 59 advisories against 12.3.0 and none against 13.0.0; 13.0.0 has a `cp312-cp312-win_amd64` wheel. Source: decision 259. Research first? no.
+
+- Session: PL15, first, before M-J and N16 (decision 259). Part: chunk 6b-1 (the plan's section 4.1).
+
+### M-J. The quick gate's idle-input wait
+
+**ITEM M-J:** Decision 261: `python tools/gate.py quick` waits for `tools/idle_input.py`'s check (no mouse or keyboard input for 5 minutes, `.gate/dwayne-here` absent; S101) before its pytest run collects any UI test, and a quick gate that reaches no UI test does not wait; the same wait and the same plain sentence as the full and screen levels, no option that skips it. A test seen failing first on the quick level's start; the change to the gate's start reviewed before any real-input run (decision 138). Decision 215's scheduled task is set up only after M-J passes; CLAUDE.md's Setup or gate wording follows if it names the quick gate's UI tests. Source: decision 261. Research first? no.
+
+- Session: PL15, right after UP1 (decision 261). Part: chunk 6b-1 (the plan's section 4.1).
+
 ### N16. P1: Line's press-drag perpendicular arc
 
 **ITEM N16:** P1: Line's press-drag perpendicular arc (reference 5.1). Research first? no. Reworded by decision 210: Autodesk's help settles only the Line tool's press-drag from a chain's end, a tangent arc (SKT-CREATE-LINES: "click and drag to create an arc segment that is tangent to the previous line segment"). N16 builds, as a Confirm row (CN1), a press-drag that starts inside an existing line drawing a line perpendicular to it, and one that starts on an arc drawing a line tangent to it, each with a point-on-curve coincident at its start and a Perpendicular or Tangent constraint; no perpendicular arc.

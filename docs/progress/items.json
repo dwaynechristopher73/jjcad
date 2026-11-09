@@ -2436,6 +2436,25 @@
    "passed": "2026-11-09"
   },
   {
+   "id": "UP1",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Pillow 13.0.0",
+   "spec": "docs/specs/phase-2-chunk-6b.md#up1",
+   "status": "in-progress",
+   "sessions": [
+    "PL15"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
+  },
+  {
+   "id": "M-J",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The quick gate waits for idle input before UI tests",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-j",
+   "status": "todo"
+  },
+  {
    "id": "N16",
    "chunk": "phase-2-chunk-6b",
    "title": "P1: Line's press-drag perpendicular arc",

@@ -377,7 +377,7 @@ Build session PL14 (Opus 5.5), the fourteenth of chunk 6b, on `phase-2-chunk-6b`
 | M-I: the weekly upstream digest and the tests-only run readers | `b50830d` | quick at the full level: 2488 passed in 773.97 s; full: 2488 passed in 774.68 s | 692 (42599600733), attempt 1, green, 1860 passed in 254.22 s, ui skipped |
 | M-I review: watched projects read against their records | `f477870` | quick: 61 passed in 30.41 s | 693 (42603046901), attempt 1, green, 1861 passed in 363.66 s, ui skipped |
 | M-I review: the five majors, the setup's run lists | `02723dd` | quick at the full level: 2496 passed in 775.0 s | 694 (42605377531), attempt 1, green, 1868 passed in 376.17 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `2ff838d` | full: 2496 passed in 776.08 s (record `ff513ab9ad14`, the tree but its report copy, S78) | 695 (42608591789), attempt 1, green, 2478 passed (headless 1868 in 416.3 s, ui 610 in 1520.16 s), read by session PL15 with `python tools/run_count.py 42608591789` |
 
 ## Next step
 
