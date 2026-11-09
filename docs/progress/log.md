@@ -828,3 +828,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-08 20:45 gate quick: passed, 13 passed in 9.88 s, 0.2 min (run 20261108-204504241925-30512)
 - 2026-11-08 21:24 gate quick: passed, 13 passed in 9.06 s, 0.2 min (run 20261108-212407322398-33688)
 - 2026-11-08 21:26 start F13: started in session PL13
+- 2026-11-08 21:27 gate quick: passed, 13 passed in 8.97 s, 0.2 min (run 20261108-212715032972-27812)
+- 2026-11-08 21:27 gate quick: passed, 13 passed in 9.03 s, 0.2 min (run 20261108-212731398472-39744)
+- 2026-11-08 21:42 gate quick: passed, 994 passed in 571.29 s, 9.7 min (run 20261108-214243923875-37344)
+- 2026-11-08 21:57 gate full: passed, 2425 passed in 774.12 s, 13.4 min (run 20261108-215716321371-35328)
+- 2026-11-08 22:17 gate quick: passed, 1040 passed in 614.07 s, 10.4 min (run 20261108-221745425036-3896)
+- 2026-11-08 22:37 gate quick: passed, 1402 passed in 676.72 s, 11.5 min (run 20261108-223740398497-28540)
+- 2026-11-08 22:51 gate full: passed, 2426 passed in 773.65 s, 13.4 min (run 20261108-225158414034-33744)
+- 2026-11-08 23:01 gate screen: passed, 627 passed in 558.16 s, 9.8 min (run 20261108-230148966591-32712)
+- 2026-11-08 23:06 pass F13: 4335459, fbd5a08, 19de811; full 2426 passed in 773.65 s at 19de811; reviewer: round 1 on 4335459: 1 blocker (regeneration read the previous regeneration's driven measurement through model_parameters, an undone edit did not restore a d3 = d2 line), fixed in fbd5a08 (model_parameters stored again; as_measured for the table and the state query; seen failing on 4335459), notes taken (step 2's driven id) or answered (S97); round 2 on fbd5a08 alone: blocker closed, 1 major (the older dependent question parked with the planner chat) fixed in 19de811 as Confirm row U97, notes taken (the state query tested, its schema line) or answered (the expression kept as stored, round 1's note 1 withdrawn)
+- 2026-11-08 23:06 start F14: started in session PL13

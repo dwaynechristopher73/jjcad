@@ -2314,19 +2314,47 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A driven row of the Parameters dialog keeps its old value under Automatic Compute",
    "spec": "docs/specs/phase-2-chunk-6b.md#f13",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL13"
    ],
    "started": "2026-11-08",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "4335459",
+    "fbd5a08",
+    "19de811"
+   ],
+   "gate": {
+    "tree": "328510dead5cb4d54beead2716bd02d79c45f95a",
+    "full": {
+     "count": 2426,
+     "seconds": 773.65,
+     "head": "19de811",
+     "date": "2026-11-08T22:51:58"
+    },
+    "screen": {
+     "count": 627,
+     "seconds": 558.16,
+     "head": "19de811",
+     "date": "2026-11-08T23:01:48"
+    }
+   },
+   "reviewer": "round 1 on 4335459: 1 blocker (regeneration read the previous regeneration's driven measurement through model_parameters, an undone edit did not restore a d3 = d2 line), fixed in fbd5a08 (model_parameters stored again; as_measured for the table and the state query; seen failing on 4335459), notes taken (step 2's driven id) or answered (S97); round 2 on fbd5a08 alone: blocker closed, 1 major (the older dependent question parked with the planner chat) fixed in 19de811 as Confirm row U97, notes taken (the state query tested, its schema line) or answered (the expression kept as stored, round 1's note 1 withdrawn)",
+   "explore": "p2c3 whole by real input on 19de811: 8 PASS, 0 FAIL, 13 NEEDS-HUMAN (Confirm rows and the 12 px OCR, as before); step 5: the driven d2 row reads (38.1 mm) with the width edit; views 40 PASS, 2 FAIL (step_05_width_row: new size and d2 25.4 -> 38.1; step_05_three_inches: pixel-identical, state d2 25.4 -> 38.1), both read PASS at full size and promoted with F13's cause (and F10's and F12's for the width row)",
+   "passed": "2026-11-08"
   },
   {
    "id": "F14",
    "chunk": "phase-2-chunk-6b",
    "title": "A sketch point's marker drawn without its cross bar",
    "spec": "docs/specs/phase-2-chunk-6b.md#f14",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL13"
+   ],
+   "started": "2026-11-08",
+   "blocked_by": null
   },
   {
    "id": "M-H",
