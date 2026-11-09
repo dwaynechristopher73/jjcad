@@ -30,7 +30,9 @@ from jjcad.core.selection import kind_of_id
 from jjcad.core.sketch.editor import SketchEditor
 from jjcad.core.sketch.badges import pick_badge
 from jjcad.core.sketch.dimension_display import pick_dimension
-from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, pick, pixels_per_mm
+from jjcad.core.sketch import grid
+from jjcad.core.sketch.grid import GRID_MIN_PIXELS, GRID_SPACING, GRID_STEPS  # noqa: F401 - the tests read them here
+from jjcad.core.sketch.hittest import PICK_PIXELS, box_select, grid_pixels_per_mm, pick, pixels_per_mm
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.profiles import make_edge
 from jjcad.core.sketch.regions import pick_region
@@ -52,10 +54,8 @@ OVER_CONSTRAINED_TEXT = (
 )
 NOT_FLAT = "That is not a flat face. Pick one of the origin planes or a flat face of a body"
 GRID_EXTENT = 100.0
-GRID_SPACING = 10.0
-GRID_STEPS = (0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0)  # mm
-GRID_MIN_PIXELS = 24.0  # the adaptive grid picks the smallest step at least this far apart on screen
 GRID_LINES = 60  # lines each side of the origin
+# the grid's spacing, Adaptive or Grid Settings' Fixed (chunk 6b item N20): ``jjcad.core.sketch.grid``
 STATUS_KEY = "sketch"
 _controllers: dict[int, SketchController] = {}
 # Tests replace this with a callable answering the over-constraint question (True: Create driven) so a
@@ -396,7 +396,8 @@ class SketchController:
         self.editor: SketchEditor | None = None
         self.pick: PlanePick | None = None
         self.pending_tool = ""
-        self.grid_spacing: float = 0.0  # the adaptive grid's current step (0 while hidden)
+        self.grid_spacing: float = 0.0  # the grid's major step as drawn (0 while hidden)
+        self.grid_minor: float = 0.0  # a Fixed grid's minor step as drawn (0: none)
         self.dimension_box = DimensionValueBox(session)  # the one value box, over a dimension's text (item 8)
         self.tool_boxes = ToolValueBoxHost(session)  # the create tools' boxes beside the cursor (item 9)
         self._double_click_canvas = None  # the canvas whose double_clicked signal is connected
@@ -632,7 +633,7 @@ class SketchController:
         self.session.set_mode("")
         if scene is not None:
             scene.hide_sketch_grid()
-            self.grid_spacing = 0.0
+            self.grid_spacing, self.grid_minor = 0.0, 0.0
             result = self.session.document.sketches.get(editor.name)
             if result is not None:
                 scene.remove_sketch(editor.name)
@@ -670,46 +671,53 @@ class SketchController:
         if self.editor is not None and self.editor.tool is not None:
             self.editor.enter()
 
-    # -- the grid (reference 2.2: adaptive spacing) -------------------------------------------
-    def pixels_per_mm(self) -> float:
+    # -- the grid (reference 2.2: Adaptive, or Grid Settings' Fixed, chunk 6b item N20) ------------
+    def _project(self):
         editor, canvas = self.editor, self.session.view
         if editor is None or canvas is None:
-            return 0.0
+            return None
+
         def project(x: float, y: float) -> tuple[float, float]:
             p = canvas.plane_to_screen(editor.plane, x, y)
             return (p.x(), p.y())
 
-        return pixels_per_mm(project)  # read over a span, not one millimetre in whole pixels (X21)
+        return project
+
+    def pixels_per_mm(self) -> float:
+        project = self._project()
+        return pixels_per_mm(project) if project is not None else 0.0  # read over a span, not one millimetre in whole pixels (X21)
+
+    def grid_pixels_per_mm(self) -> float:
+        """The grid's scale, along the plane's foreshortened axis in an orbited view (S189 note 2)."""
+        project = self._project()
+        return grid_pixels_per_mm(project) if project is not None else 0.0
 
     def adaptive_spacing(self) -> float:
-        """The smallest step of GRID_STEPS, and of its 1-2-5 series on past them, at least GRID_MIN_PIXELS apart on
-        screen (X21: the series stopped at 1000 mm, so far enough out the lines bunched again)."""
-        ppm = self.pixels_per_mm()
-        if ppm <= 0:
-            return GRID_SPACING
-        for step in GRID_STEPS:
-            if step * ppm >= GRID_MIN_PIXELS:
-                return step
-        step, k = GRID_STEPS[-1], 0
-        while step * ppm < GRID_MIN_PIXELS:
-            step *= (2.0, 2.5, 2.0)[k % 3]  # 2000, 5000, 10000, ...
-            k += 1
-        return step
+        """The adaptive grid's step at the zoom (``grid.adaptive_step``)."""
+        return grid.adaptive_step(self.grid_pixels_per_mm())
+
+    def grid_lines(self) -> tuple[float, float]:
+        """(the major lines' spacing, the minor lines' or 0) by Grid Settings (``grid.grid_lines``)."""
+        return grid.grid_lines(*grid.settings(self.session.preferences), self.grid_pixels_per_mm())
+
+    def snap_step(self) -> float:
+        """What Snap to grid rounds a pick to: Fixed's minor spacing, else the adaptive step (``grid.snap_step``)."""
+        return grid.snap_step(*grid.settings(self.session.preferences), self.grid_pixels_per_mm())
 
     def update_grid(self, force: bool = False) -> None:
-        """Show the grid at the adaptive spacing (Sketch Grid on) or hide it."""
+        """Show the grid by Grid Settings (Sketch Grid on) or hide it; drawn again only when its spacing changes."""
         editor, canvas = self.editor, self.session.view
         if editor is None or canvas is None or canvas.scene is None or not canvas.scene.is_attached:
             return
         if not editor.sketch.options.get("grid", True):
             if canvas.scene.grid_shown:
                 canvas.scene.hide_sketch_grid()
-            self.grid_spacing = 0.0
+            self.grid_spacing, self.grid_minor = 0.0, 0.0
             return
-        spacing = self.adaptive_spacing()
-        if force or spacing != self.grid_spacing or not canvas.scene.grid_shown:
-            self.grid_spacing = spacing
-            canvas.scene.show_sketch_grid(editor.plane, spacing * GRID_LINES, spacing, active=True)
+        spacing, minor = self.grid_lines()
+        if force or spacing != self.grid_spacing or minor != self.grid_minor or not canvas.scene.grid_shown:
+            self.grid_spacing, self.grid_minor = spacing, minor
+            canvas.scene.show_sketch_grid(editor.plane, spacing * GRID_LINES, spacing, active=True, minor=minor)
 
     def _on_frame_painted(self) -> None:
         if self.editor is not None and self.session.mode == "sketch":

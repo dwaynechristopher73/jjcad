@@ -28,7 +28,7 @@ Inside a sketch the canvas tells you the state of every piece ([02-ui-map.md](02
 | the Browser's icon on the sketch row | a **padlock** when fully constrained, a quarter circle otherwise |
 | a small cross at the sketch origin | the origin is hovered (the hover colour) or selected (the selection colour); it is a point you can pick for a dimension, a constraint, a pattern's centre, Scale's point or Move/Copy's pivot (since chunk 5, backlog P20) |
 
-The grid's spacing follows the zoom (`jjcad/plugins/sketch/controller.py:54-58`); the palette's Show check boxes hide badges, points, dimensions, the fill and construction geometry (section 9).
+The grid's spacing follows the zoom (`jjcad/core/sketch/grid.py:18-19`); the palette's Show check boxes hide badges, points, dimensions, the fill and construction geometry (section 9).
 
 Evidence: `tests/ui/sketch/test_sketch_chunk2_feedback.py::test_determined_curve_goes_neutral_and_the_browser_shows_the_padlock` (line 88), `::test_unsolvable_sketch_loads_red_with_the_over_constrained_label` (65); `tests/ui/sketch/test_sketch_chunk2_badges.py` (lines 54-100); `handson_out/p2c2/REPORT.md` steps 1, 5, 8, 10. **BUILT**; **FUSION-REFERENCE §3** for the roles of the colours (the values are JJ CAD's); the red on load is U8 (**UNCONFIRMED**, accepted).
 
@@ -159,7 +159,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk3_dimension_tool.py::test_one_line_b
 
 ### 4.2 An over-constrained dimension: create it driven
 
-1. Press **D**, click the same top side again, move the cursor up and to the right at a slant, and click. A box titled **Over-constrained dimension** says: "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. Create it as a driven (reference) dimension instead?" with **Create driven** and **Cancel** (`jjcad/plugins/sketch/controller.py:48-52, 459-479`).
+1. Press **D**, click the same top side again, move the cursor up and to the right at a slant, and click. A box titled **Over-constrained dimension** says: "This dimension would over-constrain the sketch: that measure is already set by the other constraints and dimensions. Create it as a driven (reference) dimension instead?" with **Create driven** and **Cancel** (`jjcad/plugins/sketch/controller.py:50-54, 460-480`).
 2. Click **Create driven**: the new dimension appears in parentheses, `(60)`, with no value box (there is nothing to type: it follows the geometry). **Cancel** makes nothing and leaves the tool running.
 3. Click the `(60)` text (selected), **right-click**, click **Toggle Driving**: it would now drive, and the earlier 60 is the one that is redundant. Right-click, **Toggle Driven** to put it back.
 

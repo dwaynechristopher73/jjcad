@@ -327,6 +327,7 @@ class Scene:
         self._sketches: dict[str, dict[str, Any]] = {}  # sketch name -> {"styles": {style: AIS_Shape}, "points": AIS_Shape | None, "active": bool}
         self._grid: AIS_Shape | None = None
         self._grid_axes: AIS_Shape | None = None
+        self._grid_minor: AIS_Shape | None = None  # a Fixed grid's minor lines (chunk 6b item N20)
         self._origin_planes: dict[str, AIS_Shape] = {}
         self._decorations: list[tuple[str, Any]] = []
         self.renderer: dict[str, str] = {}
@@ -439,7 +440,7 @@ class Scene:
             self._meshes.clear()
             self._sketches.clear()
             self._origin_planes.clear()
-            self._grid = self._grid_axes = None
+            self._grid = self._grid_axes = self._grid_minor = None
             if self.window is not None:
                 self.view.Remove()
         finally:
@@ -755,22 +756,34 @@ class Scene:
         (layer,) = layers() - before
         return layer
 
-    def show_sketch_grid(self, plane, extent: float = 100.0, spacing: float = 10.0, active: bool = True) -> None:
+    def show_sketch_grid(self, plane, extent: float = 100.0, spacing: float = 10.0, active: bool = True, minor: float = 0.0) -> None:
         """Grid lines every ``spacing`` mm out to ``extent`` on ``plane`` (a
-        ``SketchPlane``), the in-plane axes brighter; on the grid's own layer,
-        so a body under the plane does not hide it and the active sketch's
-        fills are drawn over it (``_add_grid_layer``)."""
+        ``SketchPlane``), the in-plane axes brighter, and with ``minor`` a
+        fainter line every ``minor`` mm between them (Grid Settings' Fixed,
+        chunk 6b item N20); on the grid's own layer, so a body under the plane
+        does not hide it and the active sketch's fills are drawn over it
+        (``_add_grid_layer``)."""
         self.hide_sketch_grid()
         lines = []
         axes = []
+        minors = []
         n = int(extent // spacing)
         for i in range(-n, n + 1):
             v = i * spacing
             target = axes if i == 0 else lines
             target.append(BRepBuilderAPI_MakeEdge(plane.pnt(v, -extent), plane.pnt(v, extent)).Edge())
             target.append(BRepBuilderAPI_MakeEdge(plane.pnt(-extent, v), plane.pnt(extent, v)).Edge())
+        if minor > 0:
+            per = round(spacing / minor)
+            for i in range(-n * per, n * per + 1):
+                if i % per:
+                    v = i * minor
+                    minors.append(BRepBuilderAPI_MakeEdge(plane.pnt(v, -extent), plane.pnt(v, extent)).Edge())
+                    minors.append(BRepBuilderAPI_MakeEdge(plane.pnt(-extent, v), plane.pnt(extent, v)).Edge())
         layer = self.grid_layer if active else Graphic3d_ZLayerId_Default  # under the active sketch's layer (N13)
-        for shapes, rgb, width, attr in ((lines, theme.SKETCH_GRID, 1.0, "_grid"), (axes, theme.SKETCH_AXES, 1.5, "_grid_axes")):
+        styles = [(minors, theme.SKETCH_GRID_MINOR, 1.0, "_grid_minor")] if minors else []
+        styles += [(lines, theme.SKETCH_GRID, 1.0, "_grid"), (axes, theme.SKETCH_AXES, 1.5, "_grid_axes")]
+        for shapes, rgb, width, attr in styles:
             ais = AIS_Shape(_compound(shapes))
             self._style_sketch_shape(ais, rgb, False, width)
             self.context.Display(ais, 0, -1, False)
@@ -781,7 +794,7 @@ class Scene:
         self.redraw()
 
     def hide_sketch_grid(self) -> None:
-        for attr in ("_grid", "_grid_axes"):
+        for attr in ("_grid", "_grid_axes", "_grid_minor"):
             ais = getattr(self, attr)
             if ais is not None:
                 self.context.Remove(ais, False)

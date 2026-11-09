@@ -1,5 +1,7 @@
 """Navigation bar: the strip at the bottom centre of the canvas with orbit,
-pan and zoom modes, fit, home and the standard views.
+pan and zoom modes, fit, home, the standard views and the Grids and Snaps
+menu with Grid Settings (Autodesk: "On the navigation toolbar ... select the
+Grids and Snaps menu", "Select Grid Settings"; chunk 6b item N20).
 
 An ordinary child widget over the canvas (the canvas is a QOpenGLWidget
 that Qt composites), so it can be translucent and rounded.
@@ -17,6 +19,7 @@ from jjcad.api.ui import CommandButton, Region, icon, run_safely, theme
 MODE_COMMANDS = {"view.orbit": "orbit", "view.pan": "pan", "view.zoom": "zoom"}
 BUTTONS = ("view.orbit", "view.pan", "view.zoom", "view.fit", "view.home")
 VIEW_MENU = ("view.top", "view.bottom", "view.front", "view.back", "view.left", "view.right", "view.iso")
+GRID_MENU = ("view.grid_settings",)  # Fusion's Grids and Snaps menu: Grid Settings built (N20), the rest backlog P62
 ICON_SIZE = 20
 
 
@@ -58,6 +61,20 @@ class NavBar(Region):
                 action.triggered.connect(lambda _checked=False, cid=command_id: run_safely(session, cid, self.window()))
         self.views.setMenu(menu)
         row.addWidget(self.views)
+        self.grids = QToolButton(self)
+        self.grids.setObjectName("cmd:view.grids_menu")
+        self.grids.setIcon(icon("grid-pattern"))
+        self.grids.setToolTip("Grids and Snaps")
+        self.grids.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        grids = QMenu(self.grids)
+        for command_id in GRID_MENU:
+            if registry.has_command(command_id):
+                spec = registry.command(command_id)
+                action = grids.addAction(icon(spec.icon or "grid-pattern"), spec.label)
+                action.setObjectName(f"action:{command_id}")
+                action.triggered.connect(lambda _checked=False, cid=command_id: run_safely(session, cid, self.window()))
+        self.grids.setMenu(grids)
+        row.addWidget(self.grids)
         self.refresh()
 
     def on_session_event(self, event: str) -> None:

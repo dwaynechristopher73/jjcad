@@ -537,7 +537,7 @@ Found at planning: `register_sketch_entity` (2.5, API 1.7) was never built, so e
 | P11 Selection filters, Select Through, Select By Boundary | audit | Not in Phase 2's scope; selection filters matter once bodies are pickable (Phase 4). |
 | P12 Change Parameters: Favorites, search, sort, CSV | audit | Excluded by 1.2. |
 | P13 Preference "Scale entire sketch on first dimension" | audit | 1.2: "not built in Phase 2". |
-| P14 Grid Settings (adaptive or fixed spacing, subdivisions) | 6b | A palette dialog (§2.2), small, no tool depends on it. |
+| P14 Grid Settings (adaptive or fixed spacing, subdivisions) | 6b | A palette dialog (§2.2), small, no tool depends on it. Built by chunk 6b item N20 (2026-11-09) where Autodesk puts it, the navigation bar's Grids and Snaps menu (U101); the rest of that menu is backlog P62. |
 | P15 Edit Polygon on the badge (research) | audit, research done | §5.5: "one report of right-click the polygon badge → Edit Polygon (not reproduced by others)"; the reference has no second source, so it is not established Fusion behaviour; keep it open for the audit. |
 | P16 A self-crossing spline splits its own profile (research) | audit | Fusion's behaviour is not in the reference and cannot be settled from it; the region split's self-intersection is also its own piece of geometry work. |
 | P20 The sketch origin pickable for a dimension, a constraint, a centre or a pivot | **chunk 5, item 7** (in full, its own commit before the patterns: decision 22 of 2026-10-25) | Circular Pattern's centre, Scale's point and Move/Copy's pivot need it; the dimension and constraint picks come with the same change. |

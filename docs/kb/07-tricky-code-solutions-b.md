@@ -502,7 +502,7 @@ A double-click is `pyautogui.click(clicks=2, interval=0.12)` (`tools/handson/p2c
 
 **Why it is tricky.** Three shells with three quoting rules meet in one session (PowerShell for the terminal, Git Bash for the tools, Python for the scripts), and the symptoms (a mangled commit message, a changed byte in a test file) show up far from their cause.
 
-**Proven solution.** The rules that hold, each from a session that paid for it: a commit message is written to a file and committed with `git commit -F <file>` (the pass 1 to 4 commits, `git log`); repository files are edited with the Edit tool or a Python script, never `Get-Content`/`Set-Content` (`docs/status/phase-2-chunk-4.md`, "Chunk 4 known issues (session 1)"); a long script is written with the Write tool to the scratchpad and run with the venv's Python by absolute path, never pasted into a bash heredoc (the chunk 2 first-session lessons, `docs/status/phase-2-chunk-2.md`, "Chunk 2 build state"); a spike that prints its progress runs with `python -u` (the spike docstrings say so); the KB generator writes LF and its staleness check reads files with universal newlines, so a CRLF working copy still checks fresh and git's "LF will be replaced by CRLF" warnings are harmless (`rewrite`, `tools/kb_gen.py:889`, reads each file with `Path.read_text`, which opens it with universal newlines; found in pass 1).
+**Proven solution.** The rules that hold, each from a session that paid for it: a commit message is written to a file and committed with `git commit -F <file>` (the pass 1 to 4 commits, `git log`); repository files are edited with the Edit tool or a Python script, never `Get-Content`/`Set-Content` (`docs/status/phase-2-chunk-4.md`, "Chunk 4 known issues (session 1)"); a long script is written with the Write tool to the scratchpad and run with the venv's Python by absolute path, never pasted into a bash heredoc (the chunk 2 first-session lessons, `docs/status/phase-2-chunk-2.md`, "Chunk 2 build state"); a spike that prints its progress runs with `python -u` (the spike docstrings say so); the KB generator writes LF and its staleness check reads files with universal newlines, so a CRLF working copy still checks fresh and git's "LF will be replaced by CRLF" warnings are harmless (`rewrite`, `tools/kb_gen.py:890`, reads each file with `Path.read_text`, which opens it with universal newlines; found in pass 1).
 
 **Proof.** The commits of this branch and `STATUS.md` as cited; `tests/unit/test_kb_gen.py:62` (`test_rendering_twice_gives_the_same_text`).
 
@@ -518,7 +518,7 @@ A double-click is `pyautogui.click(clicks=2, interval=0.12)` (`tools/handson/p2c
 
 **What was tried.** `9431b9a` (the generator) then `07482a0` (the fix, with the test seen failing first at `assert text.endswith(end marker + tail)`).
 
-**Proven solution.** Blocks are located by the marker regex's positions and only the bodies are replaced, `tools/kb_gen.py:822-849` (`block_spans`) and `:843-859`:
+**Proven solution.** Blocks are located by the marker regex's positions and only the bodies are replaced, `tools/kb_gen.py:823-850` (`block_spans`) and `:843-859`:
 
 ```python
 def rewrite_text(text: str, ctx: Context) -> tuple[str, list[str]]:
@@ -554,7 +554,7 @@ def rewrite_text(text: str, ctx: Context) -> tuple[str, list[str]]:
 
 **Why it is tricky.** `tests/unit/test_kb_gen.py` loads `tools/kb_gen.py` from its file with `importlib.util.spec_from_file_location` and never registers the module in `sys.modules`. The module uses `from __future__ import annotations`, so a dataclass's field annotations are strings, and `dataclasses` resolves them through `sys.modules[cls.__module__].__dict__`, which is `None` for a module loaded that way.
 
-**Proven solution.** The record is a `NamedTuple`, `tools/kb_gen.py:916-927`:
+**Proven solution.** The record is a `NamedTuple`, `tools/kb_gen.py:917-928`:
 
 ```python
 class LineReference(NamedTuple):
@@ -634,7 +634,7 @@ Ending a tool from inside it is not a command starting (decisions 77(c) and 85, 
             starting(command_id)  # the window clears a message shown until the next command (decision 57)
 ```
 
-The four register with it (`jjcad/plugins/sketch/__init__.py:413-419`, `jjcad/plugins/viewer/__init__.py:183-188`). Enter in the command line strip calls `editor.enter()` directly and kept the message before the fix too.
+The four register with it (`jjcad/plugins/sketch/__init__.py:413-419`, `jjcad/plugins/viewer/__init__.py:185-190`). Enter in the command line strip calls `editor.enter()` directly and kept the message before the fix too.
 
 **Proof.** `tests/ui/test_status_bar.py:23` (`test_status_bar_labels_fit_without_overlap_at_1366_by_768`: the first sentence when it fits, a word cut with the ellipsis when it does not, and a third message whose first sentence is itself too long); `tests/ui/sketch/test_sketch_window_fits_screen.py:133` (a 30-letter unknown alias: the prompt shortened, the whole message in the tooltip, the window on screen; seen failing with a plain `QLabel`, frame (8, 8, 1813, 704)). Runs 124 and 187 green. Decision 57: `tests/ui/sketch/test_sketch_chunk5_status.py:55` (Rotate's message still drawn in the bar's message area 8 s after OK, gone once L starts the Line tool; seen failing with the 4000 ms timer put back and with the clear on a command start taken out). Decisions 77(c) and 85: `tests/ui/sketch/test_sketch_chunk5_status.py:100` (a fillet made, then Enter with nothing pending ends Fillet: "Filleted ..." stays in the bar's text and on the screen, from the canvas and from the strip; seen failing with each part stubbed in turn, "Enter on the canvas ended Fillet and the status bar reads ''") and `:134` (the same for Esc and the marking menu's OK and Cancel, one case each; seen failing with each registration put back to `within_command=False`, and the pixel check shown to bite by a stub that kept the text only in the tooltip). Run 335 green; decision 85's tests passed in run 346, red on the timing test alone (B26), and run 347 is green.
 
@@ -737,7 +737,7 @@ A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sket
 
 **What was tried.** Run 181 (`710c049`) was fixed on the test side first (`799c2db`: the wrapper records only the move each `move_to` sent); session 4d found the app defect on the way and reported it; Dwayne decided; session 4e step 0(b) (`ef0bbd1`) fixed the root, measured first with a throwaway probe (`docs/status/phase-2-chunk-4-decisions.md`, "Chunk 4 decisions (session 4e)").
 
-**Proven solution.** `tools.py:501-503`, `:264-271` and `:199-207`:
+**Proven solution.** `tools.py:502-504`, `:264-271` and `:199-207`:
 
 ```python
     def move(self, event) -> bool:
@@ -780,7 +780,7 @@ A Browser row is clicked before it is double-clicked (`tests/ui/sketch/test_sket
 
 **Why it is tricky.** Each is a library default doing what it says: OCCT's `AIS_SelectionScheme_Add` in `SelectRectangle` toggles owners that are already selected; OCCT's default highlight styles carry a material with a strong specular term, so a face whose normal faces the camera catches the headlight's peak; Qt's stylesheet renderer draws a menu entry's icon in the indicator column and then never draws the check mark; and the Phase 1 "fit on the first body" rule read as "fit while the scene has no body".
 
-**Proven solution.** The union, `jjcad/ui/viewer/scene.py:940-948` (`select_rectangle` runs the rectangle with Replace and sets the selection to the previous IDs plus the new ones); the matte material, `scene.py:199-205`:
+**Proven solution.** The union, `jjcad/ui/viewer/scene.py:953-961` (`select_rectangle` runs the rectangle with Replace and sets the selection to the previous IDs plus the new ones); the matte material, `scene.py:199-205`:
 
 ```python
 def _matte_material() -> Graphic3d_MaterialAspect:
@@ -813,7 +813,7 @@ The tick is the entry's icon, `jjcad/api/ui.py:29-39` (`set_check_mark`: the bun
 
 **What was tried.** `c863863` (item 9b, run 287): the ring as a grip through the tool's own `handle_at`, and Move/Copy's release deciding between a drag and a click. `433269d` (session 8d, decision 71, run 331): Offset's and Scale's releases take Move/Copy's order; Fillet's was left as it was, since its grip exists only while a pair is pending, when a click does nothing (U49; decision 82 keeps it). `81e65d0` (session 8e, decision 83, run 343): the shared grip handling starts a grip's drag only past the click slop, for every grip.
 
-**Proven solution.** A grip's drag waits for the click slop (3 px, `CLICK_SLOP`, `jjcad/plugins/sketch/tools.py:69`), `jjcad/plugins/sketch/tools.py:501-508` (`SketchTool.move`):
+**Proven solution.** A grip's drag waits for the click slop (3 px, `CLICK_SLOP`, `jjcad/plugins/sketch/tools.py:69`), `jjcad/plugins/sketch/tools.py:502-509` (`SketchTool.move`):
 
 ```python
     def move(self, event) -> bool:
@@ -850,7 +850,7 @@ The ring is a grip through Move/Copy's own `handle_at`, `move_tools.py:228-236` 
         return None
 ```
 
-`SketchTool.let_go` (`jjcad/plugins/sketch/tools.py:349-360`) ends a grip's drag and says whether one was held; a press let go within the click slop is a click, which goes on to pick what is under it, the value unchanged. Fillet's release still returns on `let_go` (`jjcad/plugins/sketch/modify_tools.py:145-148`). The ring's drag turns the preview by the angle from the hub (`drag_handle`, `move_tools.py:249-263`).
+`SketchTool.let_go` (`jjcad/plugins/sketch/tools.py:350-361`) ends a grip's drag and says whether one was held; a press let go within the click slop is a click, which goes on to pick what is under it, the value unchanged. Fillet's release still returns on `let_go` (`jjcad/plugins/sketch/modify_tools.py:145-148`). The ring's drag turns the preview by the angle from the hub (`drag_handle`, `move_tools.py:249-263`).
 
 **Proof.** `tests/unit/test_api_1_10.py:316` (the ring is grabbed anywhere round it); `tests/ui/sketch/test_sketch_chunk5_move.py:66` (four sides clicked with the manipulator already showing after the first; Create Copy by a drag of the X arrow) and `:117` (Rotate a slot by a drag of the ring; the status bar names the dropped Horizontal). Decision 71: `tests/ui/sketch/test_sketch_chunk5_offset.py:193` (two lines 10 mm apart, the grip on the lower one: a click on it picks the lower line, drawn selected) and `tests/ui/sketch/test_sketch_chunk5_scale.py:81` (the grip at (10, 20), where a fifth line crosses: a click with Entities active adds it), each seen failing with its guard put back to `if self.let_go():`. Decision 83: a press on the grip, a 2 px move with the button held (the value checked during the hold) and a release, then a 6 px drag that moves the value, `test_sketch_chunk5_offset.py:231`, `test_sketch_chunk5_scale.py:124`, `tests/ui/sketch/test_sketch_chunk5_fillet.py:162` and `test_sketch_chunk5_move.py:166`, all four seen failing before the fix and with the old condition stubbed back (the four figures above). Runs 287, 331 and 343 green.
 
@@ -923,7 +923,7 @@ The grip sits on the anchor's image, `(px + (anchor - p) * factor)`, and a drag 
 
 **Rooted and fixed by fault session R1 (2026-11-01; S125, S127, S128 in `docs/status/phase-2-chunk-6-decisions.md`; `1685c3a`, `b0690a3`).** Not Mesa's and not the driver's: a `Scene` held past its window's close (a failed assertion's frame kept `canvas.scene` through pytest's rewritten `@py_assert` temporaries, S124) carried its OCCT objects to a later garbage collection, where OCCT's `OpenGl_Context` destructor deleted their GL objects by name in whatever GL context was current, the next window's; that window's buffers of the same names vanished under its next draw (on NVIDIA the driver's worker thread read a null table; on Mesa a `glDeleteBuffers` of a live name nulls the vertex array's binding, the frame below). Proven both ways on `tools/spikes/redraw_fault/repro_m4.py`: nothing current at the dead scene's finalization, 0 of 3 died; the victim's context made current at it, 3 of 3 died. The fix: `Scene.release` destroys `context`, `view`, `viewer`, `driver` and `display` under the widget's own context, in its `finally`, after each decoration's teardown in its own `try`; `ViewCube.teardown` drops its `AIS_ViewCube`, whose camera animation holds the view; a decoration's `teardown()` must drop every OCCT object it holds (API 1.2's docstring). Tests: `tests/ui/test_redraw_fault.py` and `tests/ui/redraw_fault_scenario.py` (the scenarios in a child pytest with its own `--basetemp`, since their failure is the process dying). The stop rule stays until Dwayne closes it (decision 164). The heading keeps its name for the links into it; what follows is the fault as the chunk 5 session left it.
 
-**Problem.** Runs 265, 266 and 267 (2026-10-25; `ccacfc6`, `689c95b`, `6fde5ab`) each died with "Windows fatal exception: access violation" inside OCCT's `V3d_View::Redraw` (`jjcad/ui/viewer/scene.py:330`, from `ViewerWidget.paintGL`) during `tests/ui/sketch/test_sketch_chunk4_inference.py::test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits`, the 132nd test, at the first redraw after its 400-entity "Mix" commit, on the runner's Mesa 26.2.4 llvmpipe. Never on NVIDIA, never on this PC.
+**Problem.** Runs 265, 266 and 267 (2026-10-25; `ccacfc6`, `689c95b`, `6fde5ab`) each died with "Windows fatal exception: access violation" inside OCCT's `V3d_View::Redraw` (`jjcad/ui/viewer/scene.py:331`, from `ViewerWidget.paintGL`) during `tests/ui/sketch/test_sketch_chunk4_inference.py::test_a_line_tool_move_at_400_entities_stays_within_the_spike_limits`, the 132nd test, at the first redraw after its 400-entity "Mix" commit, on the runner's Mesa 26.2.4 llvmpipe. Never on NVIDIA, never on this PC.
 
 **Why it is tricky.** The faulting frame is in Mesa, not JJ CAD: `libgallium_wgl!setup_arrays` (`st_atom_array.cpp:454`) in `glDrawElements` from OCCT's primitive-array draw, a null vertex-buffer binding on the buffer-object path; OCCT (OCP) and PySide carry export symbols only. Nothing reproduced on this PC under llvmpipe in 70 loops (the test alone 30 times, its file 30 times, the sketch files in run order 10 times). The three crashing runs each had the navigation test fail earlier in the same process (B24), and no run since that fix has crashed. Getting a dump at all took three attempts: ProcDump attached as a debugger slowed the suite about twenty-fold (runs 268 and 269 hit the 30-minute timeout at about 160 tests); Windows Error Reporting's LocalDumps wrote nothing (run 272) because the runner's shell carries process error mode 0x8003, whose `SEM_NOGPFAULTERRORBOX` bit makes the system end a crashing child without WER, and a child inherits its parent's mode; and once that was cleared the capture caught the step worker's deliberate test crashes too (run 275's 269 MB artifact), which would have fired the stop rule on every green run.
 
@@ -1002,7 +1002,7 @@ The stop rule (`STATUS.md`, "Rules in force"): if the message shows in any run a
 
 **Problem.** Step 0c's commit `b9e2859` renamed the workflow's pytest step and added lines to `.github/workflows/tests.yml` without running `python tools/kb_gen.py`, and run 275 went red on `test_every_committed_block_is_fresh`: the scripts block lists the workflow with its line count (101 before, 116 after). Twice before, a local full run failed the same way: item 5b's registration written into the working tree while `3ac379e`'s run went (two freshness tests failed; the committed tables were fresh for that commit's code), and item 8's edits made after its tables were regenerated (the module map's line counts).
 
-**Why it is tricky.** The `CLAUDE.md` rule names commands, menus, toolbars, shortcuts and aliases, but the blocks also record every script's and module's line count (`render_scripts`, `tools/kb_gen.py:750-755`, lists the workflow by line count; the module map and the test inventory count lines and tests), so any edit of a listed file changes a block, and the test compares the committed tables with the working tree as it is when the test runs.
+**Why it is tricky.** The `CLAUDE.md` rule names commands, menus, toolbars, shortcuts and aliases, but the blocks also record every script's and module's line count (`render_scripts`, `tools/kb_gen.py:751-756`, lists the workflow by line count; the module map and the test inventory count lines and tests), so any edit of a listed file changes a block, and the test compares the committed tables with the working tree as it is when the test runs.
 
 **What was tried.** `c4606a0` (run 276, green): the scripts block regenerated for `b9e2859`'s tree, as its own commit naming the run; the two commits made locally while run 275 ran (schema 8, the pattern model) were taken out of the history and put back on top of the fix, unchanged but for their regenerated tables (`9a3449b`, `ff129f9`); item 8's run was repeated with the tables regenerated (1433 passed).
 
@@ -1050,7 +1050,7 @@ def _curved(shape) -> bool:
         explorer.Next()
 ```
 
-`show_sketch` calls it on each style's shapes before `_compound` (`scene.py:531`) and on the profile faces (`scene.py:573`).
+`show_sketch` calls it on each style's shapes before `_compound` (`scene.py:532`) and on the profile faces (`scene.py:574`).
 
 **Proof.** `tests/ui/sketch/test_sketch_chunk5_scale.py:175` (`test_a_half_millimetre_circle_and_arc_beside_a_6_m_line_are_drawn_round`: a 0.5 mm circle and a quarter arc of 0.25 mm radius beside a 6 m line at about 254 px per mm; on the screen grab 25 rim points drawn and none of 15 chord points; seen failing first, "22 of the 25 rim points are not drawn", and the chord check shown to bite with the rim check left out, "12 of the 15 chord points are drawn"); `tests/ui/sketch/test_sketch_timing.py:41` (`test_redisplaying_the_active_sketch_per_frame_stays_within_the_spike_limits`: 400 edges built and redisplayed within 15 ms on a GPU and 60 ms on a software renderer, B7, the figure printed and appended every run). Run 339 green with the first fix; run 346 red as above; run 347 (`10073b8`) green.
 

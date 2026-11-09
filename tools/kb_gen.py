@@ -113,6 +113,7 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "view.fps": ("none: a JJ CAD development aid (the frame-rate readout)", "BUILT (JJ CAD addition)"),
     "view.look_at": ("Look At on a face (the Browser's right-click Look At, §1); as a ring item UNCONFIRMED (§12, U33)", "UNCONFIRMED (U33)"),
     "view.isolate": ("Isolate in the context list (§12); the SW wedge is a JJ CAD placement (U33)", "UNCONFIRMED (U33)"),
+    "view.grid_settings": ("Grid Settings in the navigation bar's Grids and Snaps menu (§2.2; Autodesk's grid spacing article); the rest of that menu backlog P62", "FUSION-REFERENCE §2.2 (the dialog's details: U101)"),
     # solid (Phase 0 features, no on-screen control until Phase 4)
     "solid.box": ("Create > Box (Phase 4); today a registered command with no button, used by the sample document and the tests", "PLANNED: Phase 4"),
     "solid.fillet": ("Modify > Fillet (Phase 4); today a registered command with no button, used by the sample document and the tests", "PLANNED: Phase 4"),

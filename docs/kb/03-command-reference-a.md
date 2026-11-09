@@ -165,7 +165,7 @@ What they do, with the evidence:
 
 What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
-- **Fit, Home, Orbit, Pan, Zoom, the standard views** (lines 49-55, 164-192): Fit frames the model, leaving the sketch grid out of the framing so that inside a sketch it reaches the sketch's geometry (chunk 6 item X4, S123 (5): the grid, sized from the view's own scale, had kept the view as it was; `Scene.fit`, `jjcad/ui/viewer/scene.py:1012-1026`; `tests/ui/sketch/test_insert_svg.py::test_ok_fits_the_view_to_geometry_placed_out_of_sight`), Home is the isometric home view, Orbit/Pan/Zoom arm a mode the left button then performs (the navigation bar's buttons show it checked), the seven standard views turn the camera. Evidence: `tests/ui/test_viewer.py`; chunk5 steps 3, 5, 7 (local, 2026-10-17). **BUILT**.
+- **Fit, Home, Orbit, Pan, Zoom, the standard views** (lines 49-55, 164-192): Fit frames the model, leaving the sketch grid out of the framing so that inside a sketch it reaches the sketch's geometry (chunk 6 item X4, S123 (5): the grid, sized from the view's own scale, had kept the view as it was; `Scene.fit`, `jjcad/ui/viewer/scene.py:1025-1039`; `tests/ui/sketch/test_insert_svg.py::test_ok_fits_the_view_to_geometry_placed_out_of_sight`), Home is the isometric home view, Orbit/Pan/Zoom arm a mode the left button then performs (the navigation bar's buttons show it checked), the seven standard views turn the camera. Evidence: `tests/ui/test_viewer.py`; chunk5 steps 3, 5, 7 (local, 2026-10-17). **BUILT**.
 - **Clear selection** (Esc, lines 57-79): disarms a navigation mode first; then, with no sketch tool running, cancels an open command's dialog as its Cancel (Change Active Units, Export DXF and SVG, Insert DXF; chunk 6 item X17, S173: the window's Esc shortcut takes the key before any dialog sees it; the command line's Esc does the same, S176); then asks the canvas interaction (inside a sketch: ends the running tool with its dialog, cancels a plane pick, clears the sketch selection, never leaves the sketch); otherwise clears the 3D selection. Evidence: `tests/ui/sketch/test_sketch_chunk1.py`, `tests/ui/test_selection.py`, `tests/ui/sketch/test_document_units.py` and `tests/ui/sketch/test_export_dxf.py` (Esc wherever the keyboard is); p2c1 step 2, p2c2 step 1. **BUILT**.
 - **Look At** (lines 88-118): needs exactly one flat face selected ("Look At needs one flat face selected" otherwise); turns the view square on to it, centred, at the same zoom, with "Looking at F:Box1:top" in the status bar. Evidence: chunk5 steps 2 and 4 (step 4's "same zoom" was confirmed by Dwayne by hand, `STATUS.md`). **BUILT**.
 - **Isolate / Unisolate** (lines 121-149): hides every body but the selected ones; a view state, not saved in the file, dropped when another document opens; needs two bodies and a selection, else the reason is shown. Evidence: `tests/ui/test_selection.py`; chunk5 step 12 with `tests/data/two_boxes.step`. **BUILT**.
@@ -174,7 +174,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 <!-- kb:generated start:commands/viewer -->
 #### Clear selection (`select.clear`)
 
-- Category Select; owner `viewer`; callback `clear_selection` (`jjcad/plugins/viewer/__init__.py:57`).
+- Category Select; owner `viewer`; callback `clear_selection` (`jjcad/plugins/viewer/__init__.py:59`).
 - Reached from: key Esc.
 - Not repeated by Repeat Last.
 - Tooltip: Deselect everything (a navigation mode, then an open command's dialog, is cleared first)
@@ -183,7 +183,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Back (`view.back`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:174`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
 - Reached from: key Ctrl+2.
 - Tooltip: Back view
 - Fusion equivalent: Back view; Ctrl+2 as above
@@ -191,7 +191,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Benchmark (`view.benchmark`)
 
-- Category View; owner `viewer`; callback `benchmark` (`jjcad/plugins/viewer/__init__.py:153`).
+- Category View; owner `viewer`; callback `benchmark` (`jjcad/plugins/viewer/__init__.py:155`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Tooltip: Load the one-million-triangle benchmark mesh and show the frame rate
 - Fusion equivalent: none: a JJ CAD development aid (the one-million-triangle benchmark, ROADMAP Phase 1)
@@ -199,7 +199,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Bottom (`view.bottom`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:174`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
 - Reached from: key Ctrl+6.
 - Tooltip: Bottom view
 - Fusion equivalent: Bottom view; Ctrl+6 as above
@@ -207,7 +207,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Fit (`view.fit`)
 
-- Category View; owner `viewer`; callback `fit` (`jjcad/plugins/viewer/__init__.py:49`).
+- Category View; owner `viewer`; callback `fit` (`jjcad/plugins/viewer/__init__.py:51`).
 - Reached from: key F6; marking menu NE wedge, a sketch open, no tool running; marking menu NE wedge, a sketch tool running; marking menu NE wedge, outside a sketch.
 - Tooltip: Fit the model in the view
 - Fusion equivalent: Fit on the navigation bar; the NE wedge is a JJ CAD placement (§12 lists no Fit wedge; U33)
@@ -215,7 +215,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Frame rate (`view.fps`)
 
-- Category View; owner `viewer`; callback `toggle_fps` (`jjcad/plugins/viewer/__init__.py:157`).
+- Category View; owner `viewer`; callback `toggle_fps` (`jjcad/plugins/viewer/__init__.py:159`).
 - Reached from: App bar (right) > View: the View button's menu.
 - A toggle; its tick reads `fps_visible`.
 - Tooltip: Show or hide the frame-rate readout
@@ -224,15 +224,24 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Front (`view.front`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:174`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
 - Reached from: key Ctrl+1.
 - Tooltip: Front view
 - Fusion equivalent: Front view; Ctrl+1 is SolidWorks' key, Fusion's default preset has none (`jjcad/plugins/viewer/__init__.py`, STANDARD_VIEWS)
 - Label: **UNCONFIRMED**
 
+#### Grid Settings (`view.grid_settings`)
+
+- Category View; owner `viewer`; callback `grid_settings` (`jjcad/plugins/viewer/grid_settings.py:27`).
+- Reached from: a command dialog in the Command panel (right dock).
+- Not repeated by Repeat Last.
+- Tooltip: Adaptive or Fixed grid spacing, Fixed's major spacing and subdivisions
+- Fusion equivalent: Grid Settings in the navigation bar's Grids and Snaps menu (§2.2; Autodesk's grid spacing article); the rest of that menu backlog P62
+- Label: **FUSION-REFERENCE §2.2 (the dialog's details: U101)**
+
 #### Home (`view.home`)
 
-- Category View; owner `viewer`; callback `home` (`jjcad/plugins/viewer/__init__.py:53`).
+- Category View; owner `viewer`; callback `home` (`jjcad/plugins/viewer/__init__.py:55`).
 - Reached from: marking menu NW wedge, a sketch open, no tool running; marking menu NW wedge, a sketch tool running; marking menu NW wedge, outside a sketch.
 - Tooltip: Home view (isometric)
 - Fusion equivalent: the ViewCube's Home (outside the reference); the NW wedge is a JJ CAD placement (U33)
@@ -240,7 +249,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Isometric (`view.iso`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:174`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
 - Reached from: key Ctrl+7.
 - Tooltip: Isometric view
 - Fusion equivalent: Isometric (Home) view; Ctrl+7 as above
@@ -248,7 +257,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Isolate (`view.isolate`)
 
-- Category View; owner `viewer`; callback `isolate` (`jjcad/plugins/viewer/__init__.py:139`).
+- Category View; owner `viewer`; callback `isolate` (`jjcad/plugins/viewer/__init__.py:141`).
 - Reached from: marking menu SW wedge, a sketch open, no tool running; marking menu SW wedge, a sketch tool running; marking menu SW wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `isolate_enabled` says so; label changes with the state (`isolate_label`).
 - Tooltip: Hide every body except the selected ones (again: show them all)
@@ -257,7 +266,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Left (`view.left`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:174`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
 - Reached from: key Ctrl+3.
 - Tooltip: Left view
 - Fusion equivalent: Left view; Ctrl+3 as above
@@ -265,7 +274,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Look At (`view.look_at`)
 
-- Category View; owner `viewer`; callback `look_at` (`jjcad/plugins/viewer/__init__.py:111`).
+- Category View; owner `viewer`; callback `look_at` (`jjcad/plugins/viewer/__init__.py:113`).
 - Reached from: marking menu SE wedge, a sketch open, no tool running; marking menu SE wedge, a sketch tool running; marking menu SE wedge, outside a sketch.
 - Available when `look_at_enabled` says so.
 - Tooltip: Look straight at the selected flat face
@@ -274,7 +283,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Orbit (`view.orbit`)
 
-- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:166`).
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:168`).
 - Reached from: key F4.
 - Tooltip: Orbit with the left button (Shift + middle drag always orbits)
 - Fusion equivalent: Orbit; F4 is Fusion's Inventor key preset (`jjcad/plugins/viewer/__init__.py`, the navigation comment)
@@ -282,7 +291,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Pan (`view.pan`)
 
-- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:166`).
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:168`).
 - Reached from: key F2.
 - Tooltip: Pan with the left button (middle drag always pans)
 - Fusion equivalent: Pan; F2 is Fusion's Inventor key preset (same comment)
@@ -290,7 +299,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Right (`view.right`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:174`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
 - Reached from: key Ctrl+4.
 - Tooltip: Right view
 - Fusion equivalent: Right view; Ctrl+4 as above
@@ -298,7 +307,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Top (`view.top`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:174`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
 - Reached from: key Ctrl+5.
 - Tooltip: Top view
 - Fusion equivalent: Top view; Ctrl+5 as above
@@ -306,7 +315,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Zoom (`view.zoom`)
 
-- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:166`).
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:168`).
 - Reached from: key F3.
 - Tooltip: Zoom with the left button (wheel always zooms)
 - Fusion equivalent: Zoom; F3 is Fusion's Inventor key preset (same comment)
@@ -346,9 +355,9 @@ A *sketch tool* is the interaction handler the canvas runs while its command is 
 <!-- kb:generated start:sketch-tools -->
 | Tool | Command | ID | Repeats | Handler | Value boxes |
 |---|---|---|---|---|---|
-| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:637`) | Length (mm, distance), Angle (deg, angle) |
-| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:985`) | Width (mm, distance), Height (mm, distance) |
-| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1117`) | Diameter (mm, diameter) |
+| `line` | Line | `sketch.line` | yes | `LineTool` (`jjcad/plugins/sketch/tools.py:638`) | Length (mm, distance), Angle (deg, angle) |
+| `rectangle` | 2-Point Rectangle | `sketch.rectangle` | yes | `RectangleTool` (`jjcad/plugins/sketch/tools.py:986`) | Width (mm, distance), Height (mm, distance) |
+| `circle` | Center Diameter Circle | `sketch.circle` | yes | `CircleTool` (`jjcad/plugins/sketch/tools.py:1118`) | Diameter (mm, diameter) |
 | `rectangle.3point` | 3-Point Rectangle | `sketch.rectangle.3point` | yes | `ThreePointRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:157`) | Distance 1 (mm, distance); then Distance 2 (mm, distance) |
 | `rectangle.center` | Center Rectangle | `sketch.rectangle.center` | yes | `CenterRectangleTool` (`jjcad/plugins/sketch/shape_tools.py:352`) | Width (mm, distance), Height (mm, distance) |
 | `circle.2point` | 2-Point Circle | `sketch.circle.2point` | yes | `TwoPointCircleTool` (`jjcad/plugins/sketch/shape_tools.py:587`) | Diameter (mm, diameter) |

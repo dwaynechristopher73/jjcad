@@ -10,8 +10,9 @@ Commands: ``view.fit``, ``view.home``, ``view.orbit``, ``view.pan``,
 show the frame rate), ``view.fps`` (toggle the frame-rate label),
 ``view.look_at`` (face the selected planar face square on) and
 ``view.isolate`` (hide every body but the selected ones; Unisolate when
-something is isolated). Marking menu wedges (API 1.5): Fit at NE, Home at
-NW, Look At at SE, Isolate at SW.
+something is isolated) and ``view.grid_settings`` (Grid Settings, from the
+navigation bar's Grids and Snaps menu; chunk 6b item N20). Marking menu
+wedges (API 1.5): Fit at NE, Home at NW, Look At at SE, Isolate at SW.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from OCP.GeomAbs import GeomAbs_Plane
 from jjcad.api import Plugin, PluginContext, Session
 from jjcad.core.selection import kind_of_id
 from jjcad.kernel import topo
+from jjcad.plugins.viewer import grid_settings
 from jjcad.plugins.viewer.navbar import NavBar
 from jjcad.plugins.viewer.viewcube import ViewCube
 from jjcad.ui.viewer import ViewerWidget
@@ -205,6 +207,11 @@ class ViewerPlugin(Plugin):
             tooltip="Hide every body except the selected ones (again: show them all)",
             enabled=isolate_enabled, dynamic_label=isolate_label, repeatable=False,
         )
+        ctx.register_command(
+            grid_settings.COMMAND, grid_settings.TITLE, grid_settings.grid_settings, "View", icon="grid-pattern",
+            tooltip="Adaptive or Fixed grid spacing, Fixed's major spacing and subdivisions", repeatable=False,
+        )
+        ctx.register_command_dialog(grid_settings.COMMAND, grid_settings.grid_dialog)
         ctx.register_marking_menu_item("ne", "view.fit")
         ctx.register_marking_menu_item("nw", "view.home")
         ctx.register_marking_menu_item("se", "view.look_at")

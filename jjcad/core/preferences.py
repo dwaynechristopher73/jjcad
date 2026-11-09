@@ -4,7 +4,8 @@ Schema 1 holds the sketch preferences of the Fusion reference (section 13):
 ``auto_look_at_sketch`` (default on, U1) and, from Phase 2 chunk 3,
 ``edit_dimension_when_created`` (default on, U31: the value box opens when
 a dimension is placed) and, from chunk 4, ``show_command_line`` (default
-off: the View menu's Command line strip). A key missing from the file takes its default, so
+off: the View menu's Command line strip), and from chunk 6b (item N20) Grid Settings' ``grid_mode``,
+``grid_major_mm`` and ``grid_subdivisions``. A key missing from the file takes its default, so
 adding a key needs no schema bump. Writes are atomic (a temporary file
 beside the target, then ``os.replace``), reads tolerate a missing, corrupt
 or foreign-version file by falling back to the defaults (logged), so a bad
@@ -30,6 +31,10 @@ DEFAULTS: dict[str, Any] = {
     "auto_look_at_sketch": True,
     "edit_dimension_when_created": True,
     "show_command_line": False,  # the command line strip (chunk 4 item 13, answer 6: hidden until turned on)
+    # Grid Settings (reference 2.2; chunk 6b item N20, Confirm row U101): Adaptive by default; Fixed's major spacing and subdivisions
+    "grid_mode": "adaptive",
+    "grid_major_mm": 10.0,
+    "grid_subdivisions": 5,
 }
 
 

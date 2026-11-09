@@ -98,12 +98,12 @@ Evidence: `tests/ui/test_viewer.py::test_middle_drag_pans` (line 128), `::test_s
 
 ### 4.2 The navigation bar: modes, Fit, Home, the standard views
 
-The strip at the bottom centre of the canvas holds, left to right, **Orbit**, **Pan**, **Zoom**, **Fit**, **Home** and a cube button **Standard views** (`jjcad/plugins/viewer/navbar.py:17-19, 47-60`).
+The strip at the bottom centre of the canvas holds, left to right, **Orbit**, **Pan**, **Zoom**, **Fit**, **Home** and a cube button **Standard views** (`jjcad/plugins/viewer/navbar.py:19-21, 50-63`).
 
-1. Click **Orbit** (or press **F4**): the button draws pressed; now a **left** drag on the canvas orbits. **Pan** (F2) and **Zoom** (F3) work the same way. Press **Esc** to leave the mode: the button is released (`jjcad/plugins/viewer/__init__.py:57-64, 177-180`).
+1. Click **Orbit** (or press **F4**): the button draws pressed; now a **left** drag on the canvas orbits. **Pan** (F2) and **Zoom** (F3) work the same way. Press **Esc** to leave the mode: the button is released (`jjcad/plugins/viewer/__init__.py:59-66, 179-182`).
 2. Click **Fit** (or press **F6**): the model fills the view.
 3. Click **Home**: the view returns to the isometric home view (the one the app starts with).
-4. Click the cube button **Standard views**: a menu lists Top, Bottom, Front, Back, Left, Right, Isometric. Click **Top**: the view looks straight down. The same views have keys: **Ctrl+1** Front, **Ctrl+2** Back, **Ctrl+3** Left, **Ctrl+4** Right, **Ctrl+5** Top, **Ctrl+6** Bottom, **Ctrl+7** Isometric (`jjcad/plugins/viewer/__init__.py:28-40`).
+4. Click the cube button **Standard views**: a menu lists Top, Bottom, Front, Back, Left, Right, Isometric. Click **Top**: the view looks straight down. The same views have keys: **Ctrl+1** Front, **Ctrl+2** Back, **Ctrl+3** Left, **Ctrl+4** Right, **Ctrl+5** Top, **Ctrl+6** Bottom, **Ctrl+7** Isometric (`jjcad/plugins/viewer/__init__.py:30-42`).
 
 Common mistake: forgetting an armed mode, so the next left click orbits instead of selecting: press Esc first (Esc disarms a mode before it does anything else).
 
@@ -175,7 +175,7 @@ A **sketch** is a flat drawing on a **plane** (one of the three origin planes XY
 
 ### 7.1 Create the sketch and pick its plane
 
-1. Start with the sample part (section 2.1). Click **Create Sketch** (Solid tab, Create panel, the first button). Three translucent squares appear at the origin (one per origin plane) and the status bar reads "Select a plane for the sketch: an origin plane or a flat face" (`jjcad/plugins/sketch/controller.py:47, 528-537`).
+1. Start with the sample part (section 2.1). Click **Create Sketch** (Solid tab, Create panel, the first button). Three translucent squares appear at the origin (one per origin plane) and the status bar reads "Select a plane for the sketch: an origin plane or a flat face" (`jjcad/plugins/sketch/controller.py:49, 529-538`).
 2. Click the **XY** square (the flat one, lying in the box's base). The screen changes all at once: the view turns to look straight down at the plane (the option *Auto look at sketch* is on by default); the toolbar shows the **Sketch** tab alone, with **Finish Sketch** at its right end in the accent blue; a grid covers the plane with its two axes brighter, and the ViewCube shows its **TOP** face; the **Sketch Palette** appears in the right column; the Browser's Sketches folder reads **Sketches (1)** with **Sketch1** in it; the Timeline gets a Sketch1 marker; the status bar's right end reads **Sketch1: Fully constrained** (an empty sketch counts as fully constrained). While you edit it, the sketch is drawn on top of the body.
 
 Common mistakes: clicking the rounded (fillet) face of the box instead of a square: the status bar says "That is not a flat face. Pick one of the origin planes or a flat face of a body" and keeps asking. Clicking the box's flat top face: that is allowed and makes the sketch on that face, which is fine too. Pressing a tool key (L, R or C) *before* Create Sketch: that starts Create Sketch for you, with the tool ready once the plane is picked (`jjcad/plugins/sketch/__init__.py:126-134`).

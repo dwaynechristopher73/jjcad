@@ -138,6 +138,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Fit | `view.fit` | key F6; marking menu NE wedge, a sketch open, no tool running; marking menu NE wedge, a sketch tool running; marking menu NE wedge, outside a sketch | Fit on the navigation bar; the NE wedge is a JJ CAD placement (§12 lists no Fit wedge; U33) | UNCONFIRMED (U33) |
 | Frame rate | `view.fps` | App bar (right) > View: the View button's menu | none: a JJ CAD development aid (the frame-rate readout) | BUILT (JJ CAD addition) |
 | Front | `view.front` | key Ctrl+1 | Front view; Ctrl+1 is SolidWorks' key, Fusion's default preset has none (`jjcad/plugins/viewer/__init__.py`, STANDARD_VIEWS) | UNCONFIRMED |
+| Grid Settings | `view.grid_settings` | a command dialog in the Command panel (right dock) | Grid Settings in the navigation bar's Grids and Snaps menu (§2.2; Autodesk's grid spacing article); the rest of that menu backlog P62 | FUSION-REFERENCE §2.2 (the dialog's details: U101) |
 | Home | `view.home` | marking menu NW wedge, a sketch open, no tool running; marking menu NW wedge, a sketch tool running; marking menu NW wedge, outside a sketch | the ViewCube's Home (outside the reference); the NW wedge is a JJ CAD placement (U33) | UNCONFIRMED (U33) |
 | Isometric | `view.iso` | key Ctrl+7 | Isometric (Home) view; Ctrl+7 as above | UNCONFIRMED |
 | Isolate | `view.isolate` | marking menu SW wedge, a sketch open, no tool running; marking menu SW wedge, a sketch tool running; marking menu SW wedge, outside a sketch | Isolate in the context list (§12); the SW wedge is a JJ CAD placement (U33) | UNCONFIRMED (U33) |
@@ -154,7 +155,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-121 commands: 5 BUILT, 87 FUSION-REFERENCE, 2 PLANNED, 27 UNCONFIRMED.
+122 commands: 5 BUILT, 88 FUSION-REFERENCE, 2 PLANNED, 27 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

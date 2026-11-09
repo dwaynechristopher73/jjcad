@@ -109,6 +109,7 @@ SKETCH_PROFILE_FILL = (255, 255, 255)  # the translucent fill of a closed profil
 SKETCH_PROFILE_FILL_ALPHA = 0.08  # white at 8 percent over a closed profile (chunk 2)
 SKETCH_PROFILE_SELECTED_ALPHA = 0.35  # a selected profile: the accent at 35 percent
 SKETCH_GRID = (58, 58, 58)  # grid lines on the plane
+SKETCH_GRID_MINOR = (48, 48, 48)  # a Fixed grid's minor lines between them, fainter (Grid Settings, chunk 6b item N20)
 SKETCH_AXES = (104, 104, 104)  # the in-plane X and Y axes
 SKETCH_CHECK = (90, 200, 120)  # the green check mark at a chain's current endpoint
 ORIGIN_PLANE = (120, 170, 230)  # the three translucent squares while a plane is picked

@@ -2615,7 +2615,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P14: Grid Settings, with S189 note 2",
    "spec": "docs/specs/phase-2-chunk-6b.md#n20",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL16"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
   },
   {
    "id": "N21",

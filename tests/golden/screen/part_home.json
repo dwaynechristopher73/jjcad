@@ -1,5 +1,5 @@
 {
- "approved": "2026-11-05",
+ "approved": "2026-11-09",
  "compare_settings": {
   "A": 40,
   "P": 0.1,
@@ -15,6 +15,6 @@
   1366,
   768
  ],
- "sha256": "29972eb6342a7a8930a9a3ddb5ecdbf7e2e5995484592f0b7d3c42eb515992d5",
+ "sha256": "3beef1ea9ad5845e136bbaf139d4e5c3b760e26503b34cfdf09c880576926385",
  "simulated_screen": "1024x728"
 }

@@ -34,18 +34,31 @@ ORIGIN_YIELD_PX = 1e-6  # the origin's distance is read this much longer: a poin
 Project = Callable[[float, float], tuple[float, float]]
 
 
-def pixels_per_mm(project: Project) -> float:
-    """Screen pixels per millimetre along the plane's x axis, read over a span at least 100 px long: the projection
-    is in whole pixels, so one millimetre read 0 or 1 below a pixel per millimetre, and the grid fell back to its
-    10 mm default and the snaps' reach shrank (X21)."""
+def pixels_per_mm(project: Project, axis: tuple[float, float] = (1.0, 0.0)) -> float:
+    """Screen pixels per millimetre along the plane's x axis (or ``axis``), read over a span at least 100 px long: the
+    projection is in whole pixels, so one millimetre read 0 or 1 below a pixel per millimetre, and the grid fell back to
+    its 10 mm default and the snaps' reach shrank (X21)."""
     a = project(0.0, 0.0)
     span = 1.0
     while True:
-        b = project(span, 0.0)
+        b = project(axis[0] * span, axis[1] * span)
         length = math.hypot(b[0] - a[0], b[1] - a[1])
         if length >= 100.0 or span >= 1e6:
             return length / span
         span *= 10.0
+
+
+FORESHORTENED = 0.98  # the plane's y axis read this much shorter than its x axis or more: an orbited view
+
+
+def grid_pixels_per_mm(project: Project) -> float:
+    """The grid's scale: the plane's y axis where a view foreshortens it (an orbited sketch), else its x axis (S189 note
+    2, chunk 6b item N20: read along x only, an orbited view drew the lines across the foreshortened axis bunched). Square
+    on, the two reads differ only by the projection's whole-pixel rounding, under 1 per cent over the 100 px span, and the
+    x read keeps the grid it had."""
+    along_x = pixels_per_mm(project)
+    along_y = pixels_per_mm(project, (0.0, 1.0))
+    return along_y if along_y < along_x * FORESHORTENED else along_x
 
 
 def _segment_distance(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:

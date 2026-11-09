@@ -917,3 +917,5 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 15:33 gate quick: passed, 538 passed in 440.85 s, 8.3 min (0.8 min of it the idle-input wait) (run 20261109-153338798812-38988)
 - 2026-11-09 15:47 gate full: passed, 2524 passed in 799.74 s, 13.4 min (run 20261109-154735612364-41220)
 - 2026-11-09 16:04 pass N19: 1881d7f, cdc695e; full 2524 passed in 799.74 s at cdc695e; reviewer: round 1 on 1881d7f: 0 blocker, 2 majors (Shift's yield to Line's tangent taken where no tangent exists; the Midpoint refused on a point already held on the arc), both fixed in cdc695e with tests seen failing first, not reviewed again (majors, decision 138); notes: case 183 (a sweep past a half turn) taken; the Tangent badge after a press-drag from an arc's middle goes to N21; the line form not recorded on its line and a fixed point moved by the tool answered as before N19 (S108)
+- 2026-11-09 16:06 gate quick: passed, 155 passed in 55.12 s, 2.1 min (1.0 min of it the idle-input wait) (run 20261109-160639386366-16604)
+- 2026-11-09 16:06 start N20: started in session PL16

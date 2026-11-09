@@ -236,11 +236,12 @@ class SketchTool:
 
     # snapping (reference 2.3, 9.3, 14.7; chunk 4 item 7 on the item 5 finders) -------------------
     def grid_step(self) -> float | None:
-        """The grid spacing while Snap to grid is on (the adaptive step; the grid snaps even when hidden, 2.1)."""
+        """The grid step while Snap to grid is on (the adaptive step, or a Fixed grid's minor spacing, chunk 6b item N20;
+        the grid snaps even when hidden, 2.1)."""
         if not self.editor.option("snap_grid"):
             return None
         ctl = getattr(self, "ctl", None)
-        return ctl.adaptive_spacing() if ctl is not None else None
+        return ctl.snap_step() if ctl is not None else None
 
     def find_snap(self, event, anchor=None, anchor_ref: str | None = None, placing: str = "point", tangent_to_circles: bool = False,
                   continue_direction=None, continue_from: str | None = None, exclude=frozenset()) -> tuple[tuple[float, float], Snap | None]:
