@@ -2440,19 +2440,41 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Pillow 13.0.0",
    "spec": "docs/specs/phase-2-chunk-6b.md#up1",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL15"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "ffee2e4",
+    "02152fa",
+    "6bbb139"
+   ],
+   "gate": {
+    "tree": "243f9338ecac408d77a9006d3221a7b7eef8c5e7",
+    "full": {
+     "count": 2496,
+     "seconds": 775.87,
+     "head": "02152fa",
+     "date": "2026-11-09T08:49:46"
+    }
+   },
+   "reviewer": "PASS, round 1: no blocker or major; five notes taken in 02152fa (S103's rollback lines, three KB citations, the changelog named in licences.md, the changelog's words, getdata's deprecation recorded); the gate's record lacks Pillow's version: run 697 (42618829354) on ffee2e4 installed Pillow-13.0.0 on windows-latest, 1868 passed",
+   "explore": "handson_check.py --all on Pillow 13.0.0: 7 of 7 chunks, 619 views PASS, 3 FAIL (p2c6b step 14, F14's whole point marker, read PASS and promoted in 6bbb139), 0 NEW-VIEW",
+   "passed": "2026-11-09"
   },
   {
    "id": "M-J",
    "chunk": "phase-2-chunk-6b",
    "title": "The quick gate waits for idle input before UI tests",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-j",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL15"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
   },
   {
    "id": "N16",

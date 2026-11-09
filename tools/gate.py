@@ -7,7 +7,10 @@
                                              the static checks (tools/static_checks.py check, B9); a docs-only
                                              change runs kb_gen --check, kb_gen --refs and the KB test; a change
                                              that reaches the whole suite runs the static checks, then the full
-                                             level instead
+                                             level instead; a run that reaches a UI test (tests/ui, the smoke set
+                                             names some) starts once 5 minutes pass with no mouse or keyboard
+                                             input, held while .gate/dwayne-here is there, as full does (decision
+                                             261, item M-J); one that reaches none does not wait
     python tools/gate.py full                the whole suite as every local full run is made since chunk 4
                                              session 4d: the trace plugin on, started once 5 minutes pass with no
                                              mouse or keyboard input and held while .gate/dwayne-here is there
@@ -353,9 +356,10 @@ def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome]
     return 0
 
 
-def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, select: Callable | None = None, desktop: Callable = desktop_lock) -> int:
+def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, select: Callable | None = None, desktop: Callable = desktop_lock,
+          wait: Callable = idle_wait) -> int:
     """The quick level, inside the run lock. Its pytest run takes the desktop lock itself when it collects a UI test
-    (``tests/conftest.py``)."""
+    (``tests/conftest.py``); before that run it waits for decision 215's idle-input check (decision 261, item M-J)."""
     base = base or base_of(repo)
     changed = changed_files(repo, base)
     if is_docs_only(changed):
@@ -377,9 +381,9 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
             log_run(repo, "quick", False, 0, 0.0, "the static checks failed")
             return 1
         print("quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, and its record stands for quick")
-        return full(repo, runner=runner, desktop=desktop)
+        return full(repo, runner=runner, wait=wait, desktop=desktop)
     with run_lock(repo, "quick"):
-        return code_quick(repo, base, changed, reached, runner, cut_notes)
+        return code_quick(repo, base, changed, reached, runner, cut_notes, wait=wait)
 
 
 def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner) -> int:
@@ -390,7 +394,15 @@ def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner) -> int
     return finish(repo, "quick", tree, base, [outcome], ok and outcome.ok, notes)
 
 
-def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], runner: Runner, cut_notes: list[str] | None = None) -> int:
+def is_ui_target(target: str) -> bool:
+    """A test file or node id of the UI tier, the folder ``tests/ui`` (``tests/conftest.py``'s rule): collecting it
+    shows windows."""
+    path = target.split("::", 1)[0].replace("\\", "/")
+    return path == "tests/ui" or path.startswith("tests/ui/")
+
+
+def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], runner: Runner, cut_notes: list[str] | None = None,
+               wait: Callable = idle_wait) -> int:
     tree = tree_id(repo)
     outcomes: list[Outcome] = []
     notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}", *(cut_notes or [])]
@@ -403,11 +415,18 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
     env, log = traced_env(repo, {"JJCAD_RANDOM_ORDER_SEEDS": "1"} if one_seed else None)
     if one_seed:
         notes.append("quick: the random-order test runs one seed (JJCAD_RANDOM_ORDER_SEEDS=1); the change does not reach it")
-    outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", "-p", "trace_diag", REPORT], env))
-    ui_tests = [p for p in changed_tests if p.startswith("tests/ui/")]
+    plugins = ["-p", "trace_diag"]
+    if any(is_ui_target(t) for t in targets):  # decision 261 (item M-J): the wait before the run collects a UI test
+        waited = wait(repo)
+        plugins += ["-p", IDLE_PLUGIN]  # each test held while .gate/dwayne-here is there, as at full and screen
+        notes.append(f"quick: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)")
+    else:
+        notes.append("quick: no UI test reached: no idle-input wait")
+    outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, REPORT], env))
+    ui_tests = [p for p in changed_tests if is_ui_target(p)]
     if ui_tests:
         small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
-        outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", "-p", "trace_diag", REPORT], small_env))
+        outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, REPORT], small_env))
         notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
     ok = all(o.ok for o in outcomes) and kb_check(repo)
     ok = static_check(repo, base) and ok

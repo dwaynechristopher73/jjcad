@@ -12,8 +12,9 @@ last input came from outside the run (``input_after``).
     python tools/idle_input.py here     write .gate/dwayne-here: real input pauses (the gate's next test, a script's next input)
     python tools/idle_input.py away     remove it: a paused run goes on once 5 minutes pass with no input
 
-Loaded as a pytest plugin (``-p tools.idle_input``, by the gate's ``full`` and ``screen``), it holds each test while
-``.gate/dwayne-here`` is there: a test already running finishes, the next starts after the wait.
+Loaded as a pytest plugin (``-p tools.idle_input``, by the gate's ``full`` and ``screen``, and by ``quick`` when its run
+reaches a UI test, decision 261), it holds each test while ``.gate/dwayne-here`` is there: a test already running
+finishes, the next starts after the wait.
 """
 
 from __future__ import annotations
@@ -132,8 +133,9 @@ def wait_for_quiet(
 
 
 def pytest_runtest_setup(item) -> None:
-    """The gate's ``full`` and ``screen`` levels: while ``.gate/dwayne-here`` is there the next test waits for it to go
-    and for 5 minutes with no input (the level's start waited the same way, ``tools/gate.py``)."""
+    """The gate's ``full`` and ``screen`` levels and a ``quick`` that reaches a UI test: while ``.gate/dwayne-here`` is
+    there the next test waits for it to go and for 5 minutes with no input (the level's start waited the same way,
+    ``tools/gate.py``)."""
     if here():
         wait_for_quiet(say=lambda line: print(f"\n{line}", file=sys.__stdout__, flush=True))
 

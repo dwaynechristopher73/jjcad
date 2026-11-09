@@ -229,6 +229,44 @@ def test_a_level_that_shows_windows_starts_after_the_idle_input_wait_and_holds_i
         gate.main([level, "--countdown", "0"])
 
 
+def test_a_quick_gate_that_reaches_a_ui_test_waits_for_idle_input_first_and_one_that_reaches_none_does_not(repo, capsys):
+    """Decision 261 (item M-J): ``quick`` waits for decision 215's idle-input check before its pytest run collects a UI
+    test (a ``tests/ui`` file in its targets: reached, changed or in the smoke set), inside its run lock, and every run
+    of that gate holds its tests on ``.gate/dwayne-here`` (the plugin); a quick gate that reaches no UI test does not
+    wait; the change that reaches the whole suite runs the full level with the same wait; no option skips it."""
+    order = []
+
+    def wait(at):
+        order.append(("wait", at, (repo / ".gate" / "run.lock").exists()))
+        return 150.0
+
+    def plugin(args):
+        return any(args[i : i + 2] == ["-p", "tools.idle_input"] for i in range(len(args)))
+
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # no ui\n")
+    headless = FakeRunner(during=lambda: order.append(("suite",)))
+    assert gate.quick(repo, base="HEAD", runner=headless, wait=wait, desktop=NO_DESKTOP) == 0
+    assert order == [("suite",)], f"a quick gate that reaches no UI test waited: {order}"
+    assert not plugin(headless.calls[0]), headless.calls[0]
+    assert "quick: no UI test reached: no idle-input wait" in capsys.readouterr().out
+
+    order.clear()
+    (repo / "tests" / "ui").mkdir(parents=True, exist_ok=True)
+    edit(repo, "tests/ui/test_window.py", "def test_window():\n    assert True\n")
+    shown = FakeRunner(during=lambda: order.append(("suite",)))
+    assert gate.quick(repo, base="HEAD", runner=shown, wait=wait, desktop=NO_DESKTOP) == 0
+    assert order == [("wait", repo, True), ("suite",), ("suite",)], order  # the wait first, then the run and the small screen's
+    assert len(shown.calls) == 2 and all(plugin(args) for args in shown.calls), shown.calls
+    assert "quick: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited 2.5 min)" in capsys.readouterr().out
+
+    order.clear()
+    whole = FakeRunner(during=lambda: order.append(("suite",)))
+    assert gate.quick(repo, base="HEAD", runner=whole, select=lambda repo, changed: None, wait=wait, desktop=NO_DESKTOP) == 0
+    assert order == [("wait", repo, True), ("suite",)], order
+    with pytest.raises(SystemExit):  # no option skips the wait
+        gate.main(["quick", "--no-wait"])
+
+
 def test_the_change_starts_at_the_branch_s_last_pushed_commit_so_a_commit_answers_for_itself(repo, tmp_path):
     """N2: a commit is pushed by its sha, so a chunk branch has no upstream and the base was the merge base with origin/main:
     every quick gate answered for all the chunk's changes. A pushed branch starts from its last push."""

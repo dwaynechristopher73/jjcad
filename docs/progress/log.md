@@ -872,3 +872,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 06:22 gate quick: passed, 13 passed in 10.08 s, 0.2 min (run 20261109-062237965249-41840)
 - 2026-11-09 07:19 gate quick: passed, 13 passed in 9.02 s, 0.2 min (run 20261109-071932086369-41248)
 - 2026-11-09 07:20 start UP1: started in session PL15
+- 2026-11-09 07:21 gate quick: passed, 13 passed in 9.02 s, 0.2 min (run 20261109-072103206414-40724)
+- 2026-11-09 07:38 gate full for quick: passed, 2496 passed in 774.17 s, 13.0 min (run 20261109-073858453170-39000)
+- 2026-11-09 07:48 gate quick: passed, 13 passed in 11.86 s, 0.3 min (run 20261109-074852611286-39060)
+- 2026-11-09 08:49 gate full for quick: passed, 2496 passed in 775.87 s, 16.6 min (run 20261109-084946575067-37848)
+- 2026-11-09 08:50 pass UP1: ffee2e4, 02152fa, 6bbb139; full 2496 passed in 775.87 s at 02152fa; reviewer: PASS, round 1: no blocker or major; five notes taken in 02152fa (S103's rollback lines, three KB citations, the changelog named in licences.md, the changelog's words, getdata's deprecation recorded); the gate's record lacks Pillow's version: run 697 (42618829354) on ffee2e4 installed Pillow-13.0.0 on windows-latest, 1868 passed
+- 2026-11-09 08:50 start M-J: started in session PL15
