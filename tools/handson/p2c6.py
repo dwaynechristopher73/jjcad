@@ -1268,7 +1268,12 @@ def step_8(run: GateRun) -> None:
         "D on the card's bottom line, its text placed below it, Enter: the dimension reads about 3.54 (the 90 mm side in inches).",
         settle=0.6,
     )
-    r.check(reading.strip().startswith("3.54"), f"the dimension's box read about 3.54 inches (UI Automation '{reading}')")
+    try:
+        inches = float(reading.strip().split()[0])
+    except (ValueError, IndexError):
+        inches = None
+    # the side is clicked, not typed: at F12's launch-view scale it came out 89.84 mm, 3.5369 in (S96)
+    r.check(inches is not None and abs(inches - 90 / 25.4) <= 0.02, f"the dimension's box read about 3.54 inches, the 90 mm side to half a millimetre (UI Automation '{reading}')")
     if did:
         run.reads(r, shot, origin, did, "3.54")
     else:
@@ -2159,7 +2164,7 @@ def step_20(run: GateRun) -> None:
     run.view(
         r,
         "step_20_svg_preview",
-        "No sketch was open: Insert SVG, insert_flag.svg, XY: a new sketch in the Browser, the manipulator on the flag at the origin, the dialog open; the 40 mm flag itself a few pixels across under the manipulator's hub at the camera step 19 left (a new document keeps the last camera, P28), the grid at its adaptive step (X21).",
+        "No sketch was open: Insert SVG, insert_flag.svg, XY: a new sketch in the Browser, the manipulator on the flag at the origin, the dialog open; the 40 mm flag itself a few pixels across under the manipulator's hub, the new design on the default home view (N24), the grid at its adaptive step (X21).",
         settle=0.4,
     )
     pyautogui.hotkey("ctrl", "z")

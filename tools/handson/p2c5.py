@@ -1030,6 +1030,35 @@ def after_ok(run: SketchRun, r: Result, label: str, home: str = "canvas", undone
 # ---------------------------------------------------------------------------
 
 
+def zoom_in_while_it_fits(run: SketchRun, centre, most: int) -> int:
+    """Wheel notches in at ``centre``, ``most`` at most, each only while the next keeps every place the steps draw at on
+    the canvas, clear of the navigation bar and the ViewCube (step 0's check, 4 px to spare), judged from where the probe
+    puts them after the notch before (a notch scales their distance from the cursor by ``ZOOM_FACTOR_PER_NOTCH``; judged
+    from the far-out start the probe's whole pixels grew elevenfold and missed by 9 px). Returns the notches taken. Since
+    F12 and N24 a new design opens on the launch view, where the old Ctrl+N zoomed out by the navigation bar's reserve
+    first, and 17 notches from it put the lower-left group at the canvas's foot: step 1's stroke lost a line there (S96)."""
+    nav = run.app.read().get("navbar")
+    cx, cy, cw, ch = run.canvas()
+
+    def next_fits() -> bool:
+        for x0, y0 in (run.at(*p_mm) for p_mm in EXTENT_POINTS):
+            x, y = centre[0] + (x0 - centre[0]) * ZOOM_FACTOR_PER_NOTCH, centre[1] + (y0 - centre[1]) * ZOOM_FACTOR_PER_NOTCH
+            inside = cx + 12 <= x <= cx + cw - 12 and cy + 12 <= y <= cy + ch - 12
+            on_nav = bool(nav) and nav[0] - 10 <= x <= nav[0] + nav[2] + 10 and nav[1] - 10 <= y <= nav[1] + nav[3] + 10
+            in_cube = x >= cx + cw - 144 and y <= cy + 144
+            if not inside or on_nav or in_cube:
+                return False
+        return True
+
+    taken = 0
+    while taken < most and next_fits():
+        pyautogui.moveTo(*centre)
+        pyautogui.scroll(120)
+        taken += 1
+        time.sleep(0.35)  # the probe writes every 100 ms: the places read again after this notch
+    return taken
+
+
 def step_0(run: SketchRun) -> None:
     r = run.begin("0", "S and Esc at launch; Ctrl+N; Create Sketch on XY; zoom in", STEP_TEXT[0])
     run.park()
@@ -1065,14 +1094,11 @@ def step_0(run: SketchRun) -> None:
     time.sleep(0.8)
     run.base_undo = run.undo_count()  # an empty sketch: every later step goes back to this many undo steps
     centre = run.canvas_point(0.5, 0.5)
-    for _ in range(ZOOM_NOTCHES):
-        pyautogui.moveTo(*centre)
-        pyautogui.scroll(120)
-        time.sleep(0.12)
+    taken = zoom_in_while_it_fits(run, centre, ZOOM_NOTCHES)
     time.sleep(0.8)
     ppm = run.px_per_mm()
     run.step0_ppm = ppm  # the scale every later new sketch is zoomed to (zoom_to_step0)
-    r.note(f"zoomed in {ZOOM_NOTCHES} notches at the canvas centre: {ppm:.2f} px per mm (probe)")
+    r.note(f"zoomed in at the canvas centre {taken} notches, as far as every drawing place fits ({ZOOM_NOTCHES} at most): {ppm:.2f} px per mm (probe)")
     run.park()
     shot1, origin1 = run.view(r, "step_00_sketch", "Sketch1 open on the XY plane and zoomed in: the sketch grid with the two axis lines crossing at the origin; the Sketch tab's toolbar; the Sketch Palette with Snap to grid unticked; the status bar's sketch label reading Sketch1 with its degrees of freedom; the strip still above the timeline.", settle=0.6)
     box = ((run.palette() or {}).get("boxes") or {}).get("snap_grid")

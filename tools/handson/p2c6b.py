@@ -1147,7 +1147,7 @@ def planes_view(run: Run, r: Result, name: str, words: str) -> tuple[int, float,
         r.check(False, "Create Sketch showed no origin planes")
         return None
     time.sleep(0.6)
-    run.park()
+    run.rest()  # on the canvas's empty corner: parked off the canvas, the last move over it could leave a square lit (the whole run's step_19_presses)
     shot, origin = run.view(r, name, words, settle=0.5, mask_status_message=True)
     drawn = planes_drawn(run, shot, origin)
     press("esc")
