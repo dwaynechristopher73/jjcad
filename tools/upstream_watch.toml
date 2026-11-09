@@ -3,113 +3,172 @@
 # there at each run; the projects below are watched besides. A pin moves only through a build item under decision
 # 236's eight steps: the digest names an upgrade, it never makes one (no Dependabot, no bot branches).
 #
-# Each project: its name, its group, and where its releases are read: `pypi` (PyPI's JSON: the latest version and
-# whether it has a cp312 win_amd64 wheel) and/or `github` (owner/repo: the latest release, else the latest tag).
+# Each project: its name, its group, and where its releases are read: `pypi` (PyPI's JSON: the latest version, its
+# licence and requires-python, and whether it has a cp312 win_amd64 wheel) and/or `github` (owner/repo: the latest
+# release, else the latest tag); then the values recorded at the last read (`version`, `licence`, `python`, `tag`;
+# the first written by M-I on 2026-11-09). The digest bolds a value that differs from its record, so a new version,
+# a changed licence or a changed requires-python stays named until a build session reads it and records the new
+# value (decision 236, step 1; a licence change goes to Dwayne).
 
 [[project]]
 name = "OCCT"
 group = "kernel"
 github = "Open-Cascade-SAS/OCCT"
+tag = "V8.0.1"
 
 [[project]]
 name = "CadQuery/OCP"
 group = "kernel"
 pypi = "cadquery-ocp"
 github = "CadQuery/OCP"
+version = "8.0.1.1.0"
+licence = "Apache-2.0"
+python = "<3.15,>=3.11"
+tag = "8.0.1.1"
 
 [[project]]
 name = "usd-brep"
 group = "kernel"
 pypi = "usd-brep"
 github = "NVIDIA-Omniverse/usd-brep"
+version = "1.0.1"
+licence = "Apache-2.0 AND LicenseRef-TOST-1.0 AND BSD-2-Clause AND BSD-3-Clause AND MIT AND BSL-1.0"
+python = "<3.13,>=3.12"
+tag = "v1.0.1"
 
 [[project]]
 name = "smlibpy"  # decision 241: beside usd-brep, the second-opinion validator's driver
 group = "kernel"
 pypi = "smlibpy"
 github = "awv-informatik/smlibpy"
+version = "0.6.2"
+licence = "MIT AND Apache-2.0 AND OFL-1.1"
+python = ">=3.10"
+tag = "v0.6.2"
 
 [[project]]
 name = "solidcore"
 group = "kernel"
 github = "tangency-labs/solidcore"
+tag = "solidcore-v1.0.1"
 
 [[project]]
 name = "truck"
 group = "kernel"
 github = "ricosjp/truck"
+tag = "truck-topology-v0.6.0"
 
 [[project]]
 name = "PySide6"
 group = "UI"
 pypi = "PySide6"
+version = "6.12.0"
+licence = "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"
+python = "<3.16,>=3.10"
 
 [[project]]
 name = "planegcs"
 group = "sketch and 2D"
 pypi = "planegcs"
+version = "0.9.6"
+licence = "LGPL-2.1-or-later"
+python = ">=3.12"
 
 [[project]]
 name = "pyclipr"
 group = "sketch and 2D"
 pypi = "pyclipr"
+version = "0.1.8"
+licence = "Boost Software License - Version 1.0 - August 17th, 2003"
+python = ">=3.9"
 
 [[project]]
 name = "Clipper2"
 group = "sketch and 2D"
 github = "AngusJohnson/Clipper2"
+tag = "Clipper2_2.0.1"
 
 [[project]]
 name = "ezdxf"
 group = "sketch and 2D"
 pypi = "ezdxf"
 github = "mozman/ezdxf"
+version = "1.4.5"
+licence = "MIT License"
+python = ">=3.10"
+tag = "v1.4.5"
 
 [[project]]
 name = "jagua-rs"
 group = "nesting"
 github = "JeroenGar/jagua-rs"
+tag = "v2.0.0"
 
 [[project]]
 name = "sparrow"
 group = "nesting"
 github = "JeroenGar/sparrow"
+tag = "v0.3.0"
 
 [[project]]
 name = "spyrrow"
 group = "nesting"
 pypi = "spyrrow"
 github = "PaulDL-RS/spyrrow"
+version = "0.9.0"
+licence = "not stated"
+python = ">=3.10"
+tag = "v0.9.0"
 
 [[project]]
 name = "OpenCAMLib"
 group = "CAM and mesh"
 pypi = "opencamlib"
 github = "aewallin/opencamlib"
+version = "2023.1.11"
+licence = "GNU LESSER GENERAL PUBLIC LICENSE Version 2.1, February 1999"
+python = ">=3.6"
+tag = "2023.01.11"
 
 [[project]]
 name = "manifold3d"
 group = "CAM and mesh"
 pypi = "manifold3d"
 github = "elalish/manifold"
+version = "3.5.4"
+licence = "Apache Software License"
+python = ">=3.9"
+tag = "v3.5.4"
 
 [[project]]
 name = "lib3mf"
 group = "CAM and mesh"
 pypi = "lib3mf"
 github = "3MFConsortium/lib3mf"
+version = "2.5.0"
+licence = "BSD License"
+python = "any"
+tag = "v2.5.0"
 
 [[project]]
 name = "mcp"
 group = "AI and install"
 pypi = "mcp"
 github = "modelcontextprotocol/python-sdk"
+version = "2.3.0"
+licence = "MIT"
+python = ">=3.10"
+tag = "v2.3.0"
 
 [[project]]
 name = "velopack"
 group = "AI and install"
 pypi = "velopack"
 github = "velopack/velopack"
+version = "1.2.161"
+licence = "MIT"
+python = ">=3.8"
+tag = "1.2.161"
 
 # base: numpy, Pillow, pyautogui and the dev tools are pins, read from pyproject.toml.
 
@@ -117,43 +176,57 @@ github = "velopack/velopack"
 name = "SolidCraft"
 group = "references"
 github = "tangency-labs/solidcraft"
+tag = "v0.30.1"
 
 [[project]]
 name = "FreeCAD"
 group = "references"
 github = "FreeCAD/FreeCAD"
+tag = "1.1.4"
 
 [[project]]
 name = "build123d"
 group = "references"
 pypi = "build123d"
 github = "gumyr/build123d"
+version = "0.13.0"
+licence = "Apache-2.0"
+python = "<3.15,>=3.11"
+tag = "v0.13.0"
 
 [[project]]
 name = "CadQuery"
 group = "references"
 pypi = "cadquery"
 github = "CadQuery/cadquery"
+version = "2.8.0"
+licence = "Apache Public License 2.0"
+python = ">=3.11"
+tag = "v2.8.0"
 
 [[project]]
 name = "KiCad"
 group = "references"
 github = "KiCad/kicad-source-mirror"
+tag = "10.0.8"
 
 [[project]]
 name = "PrusaSlicer"
 group = "references"
 github = "prusa3d/PrusaSlicer"
+tag = "version_2.9.7"
 
 [[project]]
 name = "OrcaSlicer"
 group = "references"
 github = "SoftFever/OrcaSlicer"
+tag = "v2.5.0"
 
 [[project]]
 name = "Blender"
 group = "references"
 github = "blender/blender"
+tag = "v5.2.3"
 
 # The lessons section (decision 245): public repos only, through GitHub's API with the workflow's own token.
 [lessons]

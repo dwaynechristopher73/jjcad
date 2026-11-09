@@ -27,6 +27,15 @@ WATCH = """
 name = "solidcore"
 group = "kernel"
 github = "tangency-labs/solidcore"
+tag = "solidcore-v1.0.1"
+
+[[project]]
+name = "smlibpy"
+group = "kernel"
+pypi = "smlibpy"
+version = "0.6.2"
+licence = "MIT AND Apache-2.0 AND OFL-1.1"
+python = ">=3.10"
 
 [lessons]
 days = 8
@@ -74,6 +83,7 @@ class Net:
             ("osv.dev", {"results": [{}, {"vulns": [{"id": f"GHSA-{n}"} for n in range(5)]}, {}]}),
             ("repos/tangency-labs/solidcore/releases/latest", digest.FetchError("HTTP 404")),
             ("repos/tangency-labs/solidcore/tags", [{"name": "solidcore-v1.0.1"}]),
+            ("pypi/smlibpy/json", pypi("0.7.0", ["smlibpy-0.7.0-cp312-cp312-win_amd64.whl"], "GPL-3.0-only", ">=3.13")),
             ("label%3A%22area%3Akernel%22", {"items": [issue("SHELL: operation failed", 1), issue("Kernel: a Newton step moves away", 2)]}),
             ("in%3Atitle%20DRAFT", {"items": [issue("DRAFT: operation failed", 3), issue("Mid-title DRAFT is not a start", 4)]}),
             ("is%3Apr", {"items": [issue("Bump solidcore to 1.0.2", 5, pr=True), issue("solidcore", 5, pr=True)]}),
@@ -143,7 +153,17 @@ def test_a_pin_row_says_the_new_version_its_wheel_and_a_changed_licence_or_pytho
 
 
 def test_a_watched_project_without_releases_is_read_from_its_tags(files):
-    assert "| kernel | solidcore | GitHub [solidcore-v1.0.1](https://github.com/tangency-labs/solidcore/tags) |" in body_of(files)
+    assert "| kernel | solidcore | GitHub solidcore-v1.0.1 [link](https://github.com/tangency-labs/solidcore/tags) |" in body_of(files)
+
+
+def test_a_watched_projects_new_version_licence_or_python_is_bold_against_what_is_recorded(files):
+    """M-I's review, round 1's blocker: decision 235 checks every watched project, not only the pins, for a new version,
+    a changed licence and a changed requires-python (smlibpy, spyrrow, manifold3d, lib3mf and velopack are watched,
+    not pinned, and on decision 236's never-without-Dwayne list)."""
+    smlibpy = next(line for line in body_of(files).splitlines() if "| smlibpy |" in line)
+    assert "**PyPI 0.7.0** (recorded: 0.6.2)" in smlibpy, smlibpy
+    assert "**licence GPL-3.0-only** (recorded: MIT AND Apache-2.0 AND OFL-1.1)" in smlibpy, smlibpy
+    assert "**requires-python >=3.13** (recorded: >=3.10)" in smlibpy and "Windows 3.12 wheel: yes" in smlibpy, smlibpy
 
 
 @pytest.mark.parametrize(

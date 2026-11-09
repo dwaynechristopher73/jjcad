@@ -145,20 +145,33 @@ def github_latest(repo: str, fetch: Callable) -> tuple[str, str, str]:
     return (tags[0]["name"] if tags else "no release or tag"), "", f"https://github.com/{repo}/tags"
 
 
+def _against(label: str, now: str, recorded: str | None) -> str:
+    """``label now``, in bold with the recorded value beside it when the two differ (decision 235: a new version, a
+    changed licence or a changed requires-python is named)."""
+    return f"{label} {now}" if now == recorded else f"**{label} {now}** (recorded: {recorded or 'nothing'})"
+
+
 def project_row(project: dict, fetch: Callable) -> dict:
+    """A watched project as it stands against the values ``tools/upstream_watch.toml`` records for it: PyPI's latest
+    version, its licence and requires-python, and whether it has a Windows wheel for 3.12; GitHub's latest release or
+    tag. A difference is bold until a build session records the new value (decision 236's step 1, the digest names it)."""
     row = {"name": project["name"], "group": project["group"], "found": []}
     if project.get("pypi"):
         try:
             data = fetch(f"{PYPI}/{project['pypi']}/json")
-            newest = data["info"]["version"]
+            info = data["info"]
+            newest = info["version"]
             files = (data.get("releases") or {}).get(newest) or data.get("urls") or []
-            row["found"].append(f"PyPI {newest} (Windows 3.12 wheel: {windows_wheel(files)})")
+            row["found"].append(
+                f"{_against('PyPI', newest, project.get('version'))} (Windows 3.12 wheel: {windows_wheel(files)}); "
+                f"{_against('licence', licence(info), project.get('licence'))}; {_against('requires-python', info.get('requires_python') or 'any', project.get('python'))}"
+            )
         except FetchError as exc:
             row["found"].append(f"PyPI could not be read ({exc})")
     if project.get("github"):
         try:
             tag, date, link = github_latest(project["github"], fetch)
-            row["found"].append(f"GitHub [{tag}]({link})" + (f" {date}" if date else ""))
+            row["found"].append(f"{_against('GitHub', tag, project.get('tag'))} [link]({link})" + (f" {date}" if date else ""))
         except FetchError as exc:
             row["found"].append(f"GitHub could not be read ({exc})")
     return row
