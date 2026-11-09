@@ -361,7 +361,7 @@ Build session PL13 (Opus 5.5), the thirteenth of chunk 6b, on `phase-2-chunk-6b`
 | F14 review: the marker program declares GLSL 1.20, S99 | `a9fdef7` | quick: 1359 passed in 683.25 s; full: 2427 passed in 773.66 s; screen: 628 passed in 557.01 s | 683 (42567951479), attempt 1, green, 1799 passed in 387.18 s, ui skipped |
 | Fix run 682: Mesa's record, S99 | `29f348d` | quick: 13 passed in 9.2 s | 684 (42571279077), attempt 1, green, 2409 passed (headless 1799 in 318.37 s, ui 610 in 1430.26 s; the marker test passing on llvmpipe) |
 | F14: p2c4's seven marker views promoted, S100 | `7d3ca28` | quick: 127 passed in 44.74 s | 685 (42571411792), attempt 1, green, 1799 passed in 430.81 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `d73fc31` | full: 2427 passed in 772.79 s (record `f1469a6f054b`, the tree but its report copy, S78) | 686 (42575488164), attempt 1, green, 2409 passed (headless 1799 in 374.54 s, ui 610 in 1233.41 s), read by session PL14 with `python tools/run_count.py 42575488164` |
 
 ## Next step
 

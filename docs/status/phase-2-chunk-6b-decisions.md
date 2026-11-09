@@ -2,7 +2,13 @@
 
 What this is: the decisions file of chunk 6b, the Phase 2 close (the close-out plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` section 4; its SPEC is `docs/specs/phase-2-chunk-6b.md`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md); those from 199 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (decision 101) of chunk 6b's sessions are below, S1 onward, each with its reason and source; the planner chat audits every one.
 
-Decisions 1 to 257 stand.
+Decisions 1 to 258 stand.
+
+#### Decision 258 (Dwayne, 2026-11-09): Mesa stays off this PC; the hosted ui job is the Mesa check
+
+Decided by Dwayne through the planner chat on 2026-11-09; the text below is copied verbatim from the planner chat's file for session PL14 (`docs/research/planner-decisions.md`, git-ignored, decision 218).
+
+258. (PL13's open point; a dependency; Dwayne, 2026-11-09, as recommended) Mesa is not installed on Dwayne's PC for now. GitHub's hosted ui job, which runs every UI test on Mesa's llvmpipe at each hand-off and each red run's fix (decision 153), stays the Mesa check for new drawing code (PL13's marker program: run 682 red on its missing GLSL version, run 684 green once `a9fdef7` declared 1.20). The planner chat puts a local Mesa check to Dwayne again after a second Mesa-only red run. Edits: none; the open point is closed in `docs/progress/handoff.md` at this session's hand-off.
 
 #### Decisions 251 to 257 (Dwayne, 2026-11-08): JJ Control, the `.jjjob` package, platforms, controllers, safety lines, placement, kept goldens
 

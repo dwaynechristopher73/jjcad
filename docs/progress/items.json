@@ -2383,7 +2383,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The idle-input check in place of the 30-second warning",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-h",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL14"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
   },
   {
    "id": "M-I",

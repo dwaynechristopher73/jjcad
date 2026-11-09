@@ -848,3 +848,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 00:47 gate full: passed, 2427 passed in 773.66 s, 13.4 min (run 20261109-004705560897-40428)
 - 2026-11-09 00:56 gate screen: passed, 628 passed in 557.01 s, 9.8 min (run 20261109-005654950707-3184)
 - 2026-11-09 01:07 pass F14: f52a744, a9fdef7; full 2427 passed in 773.66 s at a9fdef7; reviewer: round 1 on f52a744: 0 blocker, 1 major (no GLSL version: the program compiled as 1.10, Mesa refuses gl_PointCoord there and OCCT drew on with its own sprites, silently), fixed in a9fdef7 (#version 120; the marker test fails on any OCCT GLSL error, seen failing on an unbuildable version; run 682's Mesa log confirmed the major on f52a744); notes taken (OCCT's alpha, a whole marker's 45 pixels) or answered (compatibility profile, clip planes, TOM_BALL, the desktop grab) (S99)
+- 2026-11-09 01:08 gate quick: passed, 13 passed in 9.2 s, 0.2 min (run 20261109-010831013247-19780)
+- 2026-11-09 01:09 gate quick: passed, 127 passed in 44.74 s, 0.9 min (run 20261109-010956203253-37532)
+- 2026-11-09 01:48 gate full: passed, 2427 passed in 772.79 s, 13.4 min (run 20261109-014855559199-39980)
+- 2026-11-09 01:49 gate quick: passed, 13 passed in 10.44 s, 0.2 min (run 20261109-014948069408-9772)
+- 2026-11-09 03:31 gate quick: passed, 13 passed in 9.07 s, 0.2 min (run 20261109-033158878658-39744)
+- 2026-11-09 03:32 start M-H: started in session PL14
