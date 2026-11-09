@@ -142,6 +142,22 @@ def test_midpoint_on_an_arc_shifts_the_arc_onto_the_origin_which_does_not_move()
     assert editor.report.status == "ok" and not editor.report.redundant, editor.report
 
 
+def test_midpoint_on_a_point_already_on_the_arc_takes_its_point_on_curve_coincident_s_place():
+    """N19's review, major 2: a point held on an arc by a point-on-curve coincident (N16's press-drag from an arc, a line
+    end clicked onto it) takes the Midpoint: the Midpoint holds it on the arc, so the coincident goes (as Curvature takes
+    a Tangent's place), where the Midpoint was refused as already satisfied."""
+    editor, _session = make(zigzag_and_circle())
+    assert editor.add_constraint(spec_by_type("coincident"), ["L3.start", "A1"]), editor.message
+    assert editor.add_constraint(spec_by_type("midpoint"), ["L3.start", "A1"]), editor.message
+    sketch = editor.sketch
+    arc = sketch.entities["A1"]
+    middle = (arc.start_angle + arc.end_angle) / 2
+    assert sketch.point("L3.start") == pytest.approx((arc.center[0] + arc.radius * math.cos(middle), arc.center[1] + arc.radius * math.sin(middle)), abs=1e-7)
+    assert not [c for c in sketch.constraints.values() if c.type == "coincident" and set(c.refs) == {"L3.start", "A1"}]
+    assert [c for c in sketch.constraints.values() if c.type == "midpoint" and c.refs == ["L3.start", "A1"]]
+    assert editor.report.status == "ok" and not editor.report.redundant and not editor.report.partially_redundant, editor.report
+
+
 def test_fix_turns_into_unfix_on_fixed_geometry():
     editor, session = make(zigzag_and_circle())
     fix = spec_by_type("fix")

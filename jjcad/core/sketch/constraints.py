@@ -277,6 +277,12 @@ def prepare_midpoint(sketch: Sketch, refs: list[str]) -> None:
     point, line_id = refs
     curve = sketch.entities[line_id]
     if isinstance(curve, Arc):  # half way round its sweep (``snaps.arc_middle``, the solver's angle)
+        # The Midpoint holds the point on the arc, so a point-on-curve coincident between them goes, as Curvature takes a
+        # Tangent's place (N19's review, major 2: the arc form's point-on-arc equation is a tag of its own, which the
+        # diagnosis named redundant, so the Midpoint was refused as already satisfied).
+        for cid, constraint in list(sketch.constraints.items()):
+            if constraint.type == "coincident" and set(constraint.refs) == {point, line_id}:
+                sketch.remove_constraint(cid)
         middle = (curve.start_angle + curve.end_angle) / 2
         mx, my = curve.center[0] + curve.radius * math.cos(middle), curve.center[1] + curve.radius * math.sin(middle)
         if sketch.is_origin(point):  # the origin does not move: the arc is shifted onto it

@@ -1,0 +1,58 @@
+{
+ "name": "midpoint_on_an_arc_past_a_half_turn",
+ "entities": [
+  {
+   "id": "A1",
+   "type": "arc",
+   "center": [
+    0,
+    0
+   ],
+   "radius": 10,
+   "start_angle": 0.1,
+   "end_angle": 4.0
+  },
+  {
+   "id": "P1",
+   "type": "point",
+   "at": [
+    4,
+    -9
+   ]
+  }
+ ],
+ "constraints": [
+  {
+   "id": "K1",
+   "type": "fix",
+   "refs": [
+    "A1"
+   ]
+  },
+  {
+   "id": "K2",
+   "type": "midpoint",
+   "refs": [
+    "P1",
+    "A1"
+   ]
+  }
+ ],
+ "expect": {
+  "status": "ok",
+  "dof": 0,
+  "points": {
+   "P1": [
+    -4.610726913767127,
+    8.873623686333755
+   ]
+  },
+  "checks": [
+   [
+    "midpoint",
+    "P1",
+    "A1"
+   ]
+  ]
+ }
+}

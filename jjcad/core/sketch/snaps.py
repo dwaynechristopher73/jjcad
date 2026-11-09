@@ -320,13 +320,15 @@ def arc_middle(arc: Arc) -> Point2:
 
 def find_midpoints(context: SnapContext, query: SnapQuery) -> list[Snap]:
     """A line's or an arc's midpoint near the cursor; with Shift, the midpoint of the line or arc under the cursor
-    wherever it is along it (9.2, chunk 6b item N19). Shift over an arc once Line has its start is Line's tangent
-    (2.3, 11: ``find_tangent_to_circle``), so the arc offers no midpoint there."""
+    wherever it is along it (9.2, chunk 6b item N19). Where Shift offers Line's tangent to an arc (2.3, 11:
+    ``find_tangent_to_circle``, once Line has its start outside the arc's circle), that arc offers no midpoint, near or
+    forced (Confirm row U100); anywhere else Shift forces the middle (N19's review, major 1)."""
+    tangent_to: str | None = None
     if query.shift:
         hit = _nearest_curve(context, query, CURVE_PIXELS * query.mm_per_px)
-        if query.tangent_to_circles and query.anchor is not None and hit is not None and hit[0] not in context.lines:
-            return []
-        if hit is not None and hit[0] in context.middles:
+        if hit is not None and find_tangent_to_circle(context, query):
+            tangent_to = hit[0]
+        elif hit is not None and hit[0] in context.middles:
             mid = context.middles[hit[0]]
             return [Snap("midpoint", mid, hit[0], pixels=math.dist(mid, query.point) / query.mm_per_px, rank=-1, glyph="midpoint")]
     tol = POINT_PIXELS * query.mm_per_px
@@ -334,7 +336,7 @@ def find_midpoints(context: SnapContext, query: SnapQuery) -> list[Snap]:
     for index in context.midpoint_grid.near(query.point, tol):
         entity_id, xy = context.midpoints[index]
         d = math.dist(xy, query.point)
-        if d <= tol and entity_id not in query.exclude and (best is None or d < best[0]):
+        if d <= tol and entity_id not in query.exclude and entity_id != tangent_to and (best is None or d < best[0]):
             best = (d, xy, entity_id)
     if best is None:
         return []

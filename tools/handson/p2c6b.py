@@ -1503,15 +1503,15 @@ def step_22(run: Run) -> None:
            "are JJ CAD's, Fusion's object names in them. tests/ui/sketch/test_chunk6b_tangent_circles.py holds both tools on the status bar's pixels.")
 
 
-def arc_of(sketch: dict, arc_id: str) -> tuple[tuple[float, float], tuple[float, float]]:
-    """An arc's middle (half way round its sweep) and a point on it a fifth of the way from its start, in sketch mm."""
+def arc_of(sketch: dict, arc_id: str, fraction: float = 0.2) -> tuple[tuple[float, float], tuple[float, float]]:
+    """An arc's middle (half way round its sweep) and a point on it ``fraction`` of the way from its start, in sketch mm."""
     arc = sketch["entities"][arc_id]["params"]
     (cx, cy), radius, a0, a1 = arc["center"], arc["radius"], arc["start_angle"], arc["end_angle"]
 
     def on(angle: float) -> tuple[float, float]:
         return (cx + radius * math.cos(angle), cy + radius * math.sin(angle))
 
-    return on((a0 + a1) / 2), on(a0 + (a1 - a0) * 0.2)
+    return on((a0 + a1) / 2), on(a0 + (a1 - a0) * fraction)
 
 
 def step_23(run: Run) -> None:
@@ -1534,12 +1534,15 @@ def step_23(run: Run) -> None:
         return
     lower, upper = arcs
     middle, near_start = arc_of(sketch, lower)
+    _middle, further = arc_of(sketch, lower, 0.3)
     before = set(sketch.get("entities") or {})
     run.key_tool("l", "line")
     pyautogui.moveTo(*run.mm(*near_start), duration=0.2)
     pyautogui.keyDown("shift")
     try:
-        pyautogui.moveTo(*run.mm(near_start[0] + 0.2, near_start[1]), duration=0.1)  # a move with Shift held
+        # a move with Shift held, a few pixels along the arc: the first real run's 0.2 mm was under a pixel, so no move
+        # reached the app and its marker stayed the on-curve one of the move before Shift (S108)
+        pyautogui.moveTo(*run.mm(*further), duration=0.15)
         time.sleep(0.3)
         run.view(r, "step_23_shift_marker", "L, Shift held over the lower arc near its start: the blue-cyan midpoint marker (a small triangle) on the arc's middle, "
                  "away from the cursor, and the Midpoint glyph beside the cursor.", settle=0.4, mask_status_message=True)

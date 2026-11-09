@@ -117,6 +117,25 @@ def test_an_arcs_midpoint_near_and_forced_by_shift_whichever_way_it_turns():
         assert snap_constraints(forced, "L1.start") == [("midpoint", ["L1.start", "A1"])]
 
 
+def test_shift_in_line_yields_an_arcs_midpoint_only_to_a_tangent_it_offers():
+    """N19's review, major 1: once Line has its start, Shift over an arc is Line's tangent (2.3, 11) only where a tangent is
+    offered; from inside the arc's circle (a line from its centre) Shift forces the arc's middle, and Shift over a curve
+    with no tangent (an ellipse) leaves a line's midpoint beside it."""
+    s = Sketch()
+    s.add_arc((0, 0), 20, 0.0, math.pi / 2)  # A1
+    ctx = build_context(s)
+    low = (20 * math.cos(0.4), 20 * math.sin(0.4))
+    from_centre = find(ctx, q(low, shift=True, tangent_to_circles=True, anchor=(0.0, 0.0)))
+    assert from_centre.kind == "midpoint" and from_centre.ref == "A1", from_centre
+    assert from_centre.point == pytest.approx((20 * math.cos(math.pi / 4), 20 * math.sin(math.pi / 4)))
+    assert find(ctx, q(low, shift=True, tangent_to_circles=True, anchor=(60.0, 0.0))).kind == "tangent"  # from outside: the tangent
+    s2 = Sketch()
+    s2.add_line((0, 0), (40, 0))  # L1, its middle at (20, 0)
+    s2._add(Ellipse(s2.new_id("ellipse"), "normal", center=(20, 3), major=8, minor=2))  # its lowest point (20, 1), over the middle
+    beside = find(build_context(s2), q((20.0, 1.2), shift=True, tangent_to_circles=True, anchor=(-30.0, 0.0)))
+    assert beside.kind == "midpoint" and beside.ref == "L1" and beside.point == (20, 0), beside
+
+
 def test_on_curve_lands_exactly_on_circles_ellipses_and_splines():
     from OCP.Geom2dAPI import Geom2dAPI_ProjectPointOnCurve
     from OCP.gp import gp_Pnt2d
