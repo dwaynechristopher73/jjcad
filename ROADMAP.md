@@ -4,11 +4,11 @@ Three tiers:
 
 1. **Base platform** (Stage A): one program that everything else plugs into.
 2. **Modules** (Stages B to D): add-ons built on the base through the public plugin API.
-3. **Companion programs**: separate free tools launched from the app with automatic file handoff, used where a dedicated program gives a better result than building our own.
+3. **Companion programs**: separate free tools launched from the app with automatic file handoff, used where a dedicated program gives a better result than building our own. JJ Control, a companion built by us (decision 251): the machine sender and operator screen, handed each job as a `.jjjob` package (decision 252).
 
 ## Build order (decisions 105 to 107, 2026-10-29; the lane under decision 106; decisions 187 and 194, 2026-11-04)
 
-An order of building, not of importance: 3D is core (decision 105). 1. Phase 2 close: chunk 6b (the sketcher's polish). 2. Phase 2.5 Engine foundations; it gates Phase 3 with its items E1 to E6. 3. Phase 3 Leather, with the thin output lane in its last chunk (Send to LightBurn, HPGL and DMPL) (decision 187). 4. Phase 4 Solid modeling and timeline. 5. Phase 5 3D printing. 6. Phase 5.5 Laser, knife and plotter output with machine connect (the full output lane). 7. Phase 9 part 1: 2.5D CAM (face, contour, pocket, drill, adaptive). 8. Phases 6, 7 and 8 (Assemblies; Sheet metal and leather folding; Drawings), then Phase 9 part 2 (lathe and 4- and 5-axis), then Stage D (decision 194; the sections below keep their numbers, and Stage C's first line says where each is built). Packs (the Packs table) come any time after the phase they lean on. The Phase 2.5 close-out planning restates each phase's size against the machines' arrival (section 5 of the close-out plan).
+An order of building, not of importance: 3D is core (decision 105). 1. Phase 2 close: chunk 6b (the sketcher's polish). 2. Phase 2.5 Engine foundations; it gates Phase 3 with its items E1 to E6. 3. Phase 3 Leather, with the thin output lane in its last chunk (Send to LightBurn, HPGL and DMPL) (decision 187). 4. Phase 4 Solid modeling and timeline. 5. Phase 5 3D printing. 6. Phase 5.5 Laser, knife and plotter output with machine connect (the full output lane). 7. Phase 9 part 1: 2.5D CAM (face, contour, pocket, drill, adaptive). 8. Phases 6, 7 and 8 (Assemblies; Sheet metal and leather folding; Drawings), then Phase 9 part 2 (lathe and 4- and 5-axis), then Stage D (decision 194; the sections below keep their numbers, and Stage C's first line says where each is built). Packs (the Packs table) come any time after the phase they lean on. The Phase 2.5 close-out planning restates each phase's size against the machines' arrival (section 5 of the close-out plan). Amended 2026-11-08 (decision 256): JJ Control v0 comes with the thin lane in Phase 3's last chunk, the HPGL and DMPL sent over the machine's port moving to it; Phase 5.5 splits into 5.5a (JJ CAD's output lane) and 5.5b (JJ Control v1, machine connect).
 
 **Gate rule.** A phase starts only after the previous phase passes all of its automated tests and Dwayne has completed its hands-on check. Superseded 2026-11-04 for the hands-on check: see "Hands-on script steps" below (decisions 181, 186).
 
@@ -94,7 +94,7 @@ Added 2026-11-04 from the Phase 2 close-out plan (`docs/research/phase-2-closeou
 - The kernel boundary (decision 234; numbered and placed by Phase 2.5's planning, after E1 in the order; it depends on nothing in chunk 6b): an import-linter contract "OCP imports only under `jjcad/kernel`", with the 18 files outside it on `main @ 38729a1` (`core/document.py`, `core/naming.py`, `core/fileformat.py`, `core/sketch/{regions,entity_types,splines,modify,profiles,geometry2d,offset,snaps,curve_types}.py`, `solver/planegcs_backend.py`, `ui/viewer/scene.py`, `ui/handson_probe.py`, `plugins/viewer/__init__.py`, `plugins/viewer/viewcube.py`, `plugins/sketch/controller.py`) as a measured exception list that may only shrink: a new file outside `jjcad/kernel` importing OCP, or a listed file gaining a second OCP import site, fails the gate. Forbidden from then on anywhere outside `jjcad/kernel`, held by the contract and a test: OCP `TopoDS_*` or `gp_*` types in the document model, the timeline, the file format or the command layer; kernel face indices or hash codes saved in history; `.brep` blobs as the only truth (the recipe, `history.json`, stays the truth, rule 3); a command calling OCP directly; viewer selection keyed on OCCT sub-shape identity instead of neutral per-face ids. Phase 4's first item clears the list (decision 190). The Kernel interface it guards is sketched in `docs/kb/01-architecture.md`.
 - E2. Stable entity ids as handles (with S49's fault: body ids renumbered at each regeneration, so a removed Box1 drops a selected `Body2` that lives on as `Body1`, are this item's to fix): the sketch and element ids Phase 2 already keeps, held by one test per claim, handed out as a typed handle in the state dump and the API; a lookup that answers "exact" or "no longer exists" as an error object (the rest of SolidCraft B5's ladder waits for Phase 4's bodies).
 - E3. Transactions: every mutating command runs as preview or commit; a transaction groups several commands as one undo step, all or nothing through a checkpoint (SolidCraft B1's batch rule; one AI message, one undo step); a structured JSON-lines transaction log with `history.list` and `history.diff` commands. Takes over chunk 6b item F3's rollback (decision 203).
-- E4. Permission classes read, edit, destructive, external and machine on every command; destructive and machine confirm in JJ CAD's own window; machine is refused on the headless and MCP paths, always.
+- E4. Permission classes read, edit, destructive, external and machine on every command; destructive and machine confirm in JJ CAD's own window; machine is refused on the headless and MCP paths, always. JJ CAD's Send to JJ Control is `external` (decision 255); the `machine` class stays, used by JJ Control's registry for its human-only commands.
 - E5. Headless parity: every command the window runs, the headless path runs with the same result, the 14 dialog commands and the 48 canvas-tool commands included.
 - E6. Error objects: every refusal carries a code, its plain-language sentence (unchanged: invariant 4) and the commands that would fix it; the window shows the sentence and offers the fix.
 - E7. The query API, minimal: summary, measure (volume, area, bounding box, centre of mass), snapshot (the state dump) and diff, headless; the state dump of chunk 6's T1 is its first output.
@@ -188,7 +188,8 @@ Port and extend the existing browser prototype (Jack James Pattern Works).
 - Output: layered DXF, SVG, HPGL, tiled 1:1 PDF with calibration square, clicker-die outlines
 - Fold and skive allowances as parametric offsets, like the seam allowance (the 3D fold preview stays Phase 7)
 - Nesting: part-in-part, a Quick Nest distinct from the full run, stretch zones, cost per part in the yield report; the nesting-engine test at the phase's start [a dependency decision for Dwayne at Phase 3's planning: the own NFP and genetic nester against jagua-rs's bin-packing engine (MPL-2.0, allowed in-process by decision 196) with an own optimizer through PyO3; spyrrow (MIT) for rectangular stock; section 9 of the close-out plan]
-- The thin output lane (decision 187): layered DXF and SVG with the line roles as named layers and a one-click Send to LightBurn companion link; HPGL and DMPL for the Summa-class knife cutter and plotter, sent over the machine's port where the vendor documents it, else a file; registration marks; the hands-on step that cuts a card holder's outline on each machine, marked "machine not here" until it arrives
+- The thin output lane (decision 187): layered DXF and SVG with the line roles as named layers and a one-click Send to LightBurn companion link; HPGL and DMPL for the Summa-class knife cutter and plotter, sent over the machine's port where the vendor documents it, else a file; registration marks; the hands-on step that cuts a card holder's outline on each machine, marked "machine not here" until it arrives. Superseded 2026-11-08 for the sending over the machine's port: see the JJ Control v0 bullet below (decision 256).
+- JJ Control v0 with the thin lane (decisions 251, 252 and 256): `jjshop` v0 (the HPGL and DMPL writer and reader, `.jjjob` v1), JJ Control's first window (connect to a serial port, load a package or a file, backplot, send, pause, stop) with one knife or plotter profile, and JJ CAD's Machines panel as a stub ("Send to JJ Control" by file); about one chunk of 6 to 8 items, sized at Phase 3's planning; the HPGL and DMPL sent over the machine's port are JJ Control's, Send to LightBurn and the files stay JJ CAD's; one repository, three top-level packages (`jjcad/`, `jjshop/`, `jjcontrol/`), their import-linter contracts and CLAUDE.md's layout line made when the packages are created
 - Insert Canvas (a photo to trace, calibrated) (P41); DXF TEXT and MTEXT as editable sketch text (P32); SVG text as a text object if research settles it (P31)
 - Control-point spline, conic curve, curvature (G2) spline to spline, the scale-on-first-dimension preference, Sketch Chamfer, Fillet between 2 parallel lines and at a point at 2 intersecting lines (P2, P7, P8, P13, P44, P46, with P31 and P32; decisions 193, 200 and 204)
 - The MCP server as a bundled add-on over Phase 2.5's registry (E8) with the live-app transport (the close-out plan's D1), `machine.*` never exposed; product skills shipped with it (decision 198; the in-app assistant panel is Phase 4's)
@@ -273,6 +274,7 @@ Hands-on script steps: a shop part modelled by script with three dimension chang
 - Mesh import and repair; mesh booleans with Manifold
 - Companion link: send to PrusaSlicer or OrcaSlicer with a chosen profile
 - 3MF is the default hand-off; the slicer runs as a subprocess (a GPL slicer never in-process, decision 196); a resin step (hollow, drains, supports); a layer and G-code preview with time and filament readouts; plates as projects; one "Make it" entry shared with the output lane
+- A printer send (Moonraker, PrusaLink) goes through JJ Control's printer profile; the slicer's own upload stays allowed (decision 256)
 
 **Tests**
 - Known thin-wall and overhang parts are flagged
@@ -286,23 +288,25 @@ Hands-on script steps: a shop part modelled by script with three dimension chang
 **Hands-on check:** print a 20 mm calibration cube; it measures within 0.1 mm.
 Hands-on script steps: the 20 mm cube exported as 3MF and sliced by the companion, the G-code's layer count read; the shop step: the printed cube measured (within 0.1 mm; decision 195: logged when Dwayne measures it, not a gate).
 
-### Phase 5.5: Laser, knife and plotter output with machine connect (decision 106; the full output lane after Phase 5, decisions 187 and 194)
+### Phase 5.5: Laser, knife and plotter output with machine connect (decision 106; the full output lane after Phase 5, decisions 187 and 194; split into 5.5a and 5.5b, decision 256)
+Split 2026-11-08 (decision 256). **5.5a (JJ CAD):** the toolpath format, the operations, machine-definition authoring, the posts, the preview, "Make it" then Send, to JJ Control as a `.jjjob` package by file or through JJ Control's local HTTP API (decision 252). **5.5b (JJ Control v1):** grblHAL over serial and Ethernet, Ruida upload, printers, the job queue, readouts, jog, home, probe, resume from line, level of detail for huge files, alarms, the pre-job checks (decision 255), the machine library and `GET /machines`, the contract tests, the gantry's ganged auto-squared axes. The features below are 5.5a's unless they say 5.5b.
 **Features**
 - One editable toolpath format inside the .jjcad document: moves with operation, tool, feed, laser power, knife angle and lift flags; true arcs; shared with Phase 9
 - Laser, drag-knife, tangential-knife and plotter operations: kerf as a cut setting applied in the toolpath, lead-ins, tabs, cut order (inner first, by priority, least travel), pierce dwell, knife overcut, corner lift and rotate, registration marks
 - Preview with time in the viewer; the preview equals the post
 - Machine definitions (TOML or JSON: kinematics, travel, axes, arc support, feeds, dialect, per-machine tolerances) and post-plus-machine packages; starter posts GRBL, grblHAL, Ruida (the reverse-engineered format, meerk40t's MIT writer as the reference), HPGL, DMPL
-- Machine connect and streaming: the sender with resume from line, the G-code parser, level of detail for huge files; the 10 x 20 ft gantry's ganged auto-squared axes (grblHAL $8, $347 to $349)
+- Machine connect and streaming: the sender with resume from line, the G-code parser, level of detail for huge files; the 10 x 20 ft gantry's ganged auto-squared axes (grblHAL $8, $347 to $349). Superseded 2026-11-08: 5.5b's, in JJ Control (decision 256).
 - A material library (the shop library pack's first rows)
 - Plasma cutting as a tool kind in the 2D Profile operation (decision 222, P50): kerf, pierce height and delay, lead-in and lead-out, the small-hole feed rule, torch on and off codes, inner cuts first, THC left to the controller; grblHAL and LinuxCNC QtPlasmaC posts; a plasma table joins the machine list; bevel plasma out of scope, as in Fusion
 - Laser raster engraving, a labelled non-Fusion addition with LightBurn as the leader (decision 223, P51): dither and grayscale modes, DPI, scan gap, overscan
 - DXF machine export: R2000 beside chunk 6's R2010 and R12, and a spline-to-arc option with a tolerance, a golden per version; Fusion's own DXF version checked first (decision 228, P55)
+- 5.5b, JJ Control v1 (decisions 252, 254, 255 and 256). The controllers its machine profiles follow (decision 254): grblHAL on an Ethernet-capable board (Teensy 4.1 class) for routers, mills, the knife, the plotter and the 10 x 20 ft gantry (Ethernet first, USB serial second); LinuxCNC with a Mesa card for plasma and anything that needs torch height or real-time control (QtPlasmaC runs the torch height); Ruida on the CO2 lasers (the whole job uploaded and run from the controller's memory); 3D printers through Moonraker or PrusaLink; Mach4, Masso, Centroid and other used machines' controllers get a file and a setup sheet. The `.jjjob` package (decision 252: a ZIP holding `job.json`, the posted file, the toolpath JSON it was posted from, a thumbnail and a setup sheet) by file or through JJ Control's local HTTP API (found by mDNS: upload a job, read the jobs, the status and the machines); an upload never starts a job (decision 255); one `.jjjob` fixture suite runs in both programs' tests; testing without machines: the grblHAL simulator over TCP, a Ruida fake on the documented UDP protocol, an HPGL loopback over a virtual serial pair
 
 **Tests**
-- Golden output per post on the card holder and the bracket; the preview's move list equal to the post's; a streamed file of a million moves without a stall (a timing test)
+- Golden output per post on the card holder and the bracket; the preview's move list equal to the post's; a streamed file of a million moves without a stall (a timing test; 5.5b's, in JJ Control, decision 256)
 
 **Pass criteria**
-- The same toolpath previewed, posted and streamed gives the same moves; a kerf change moves the cut and not the geometry
+- The same toolpath previewed, posted and streamed gives the same moves (the preview equals the post equals JJ Control's backplot, decision 256); a kerf change moves the cut and not the geometry
 
 Hands-on script steps: a card holder's outline cut file written for the laser (Ruida and GRBL), the knife (HPGL, DMPL) and the plotter, each previewed with its time; the shop steps: one cut on each machine when it is here (decision 195: logged when Dwayne does it, not a gate).
 
@@ -349,6 +353,7 @@ Phase 9 part 1 is the 2.5D CAM below, built after Phase 5.5 (decision 194); part
 - Stock-removal simulation
 - Post-processors: GRBL, LinuxCNC, Marlin, laser, knife, on a versioned post API. The laser and knife posts: Superseded 2026-11-04: see Phase 5.5 (decision 194).
 - The toolpath format of Phase 5.5 for milling; backplot with step-through; edit tools that re-post; G-code import into the format; arc fitting at a per-machine tolerance; the preview-equals-post rule; operation templates
+- JJ Control's share (decision 256): CAM, the posts and the preview stay JJ CAD's; backplot geometry lives in `jjshop`; streaming is JJ Control's; the preview equals the post equals the backplot
 - 2D: slot, trace, thread, bore, circular, 2D chamfer; 3D beyond parallel and waterline: scallop, pencil, steep and shallow, adaptive, horizontal; rest machining; feature recognition later
 - Tri-dexel stock simulation with holder, shank and fixture collision; mesh as CAM input
 - Posts: LinuxCNC, Mach4 (its G-code manual), Masso (docs.masso.com.au/supported-g-codes and cam-post-processors), Klipper; a deterministic G-code limit check against the machine definition; the shop library of materials, tools and machines
@@ -363,7 +368,7 @@ Phase 9 part 1 is the 2.5D CAM below, built after Phase 5.5 (decision 194); part
 Hands-on script steps: the air cut's G-code simulated and posted, the preview equal to the post; the shop steps: the air cut, then foam or scrap leather.
 
 ### Phase 9 part 2: Lathe and 4- and 5-axis
-**Features:** turning profile to post; a fourth axis; machine kinematics files; huge-file streaming.
+**Features:** turning profile to post; a fourth axis; machine kinematics files; huge-file streaming. Huge-file streaming: Superseded 2026-11-08: JJ Control's (decision 256).
 **Pass criteria:** a turned part's G-code matches its reference.
 Hands-on script steps: written with the part's plan (decision 181).
 
@@ -392,6 +397,9 @@ Hands-on script steps: written with the phase's plan (decision 181).
 | Organic sculpting | Blender | Round trip: mesh out, mesh back in as a body. Superseded 2026-11-04: see "The Blender bridge" below |
 | Electronics | KiCad | Import board STEP into an assembly; export enclosure outline to KiCad. Superseded 2026-11-04: see "Electronics" below |
 | Version history | Git | Hidden behind a Versions panel |
+| Machine control | JJ Control | The `.jjjob` package by file or local API (decision 252) |
+
+**JJ Control (decisions 251 and 256):** a companion built by us, the machine sender and operator screen; JJ CAD's thin Machines panel (an add-on on Phase 2.5's E12 manifest) shows the machines JJ Control knows and their state, with Send to JJ Control and Open in JJ Control; JJ CAD never opens a serial port or a machine socket.
 
 **The Blender bridge (scope decision S1, scope-blender-electronics-cloud.md, 2026-10-25).** A JJ CAD add-on inside Blender giving it a "JJ Organic" workspace; a local socket; send a body as a mesh, pull the mesh back as a body; background renders and turntables; an optional MCP so an assistant can script Blender; the add-on carries its own GPL licence file; no Blender inside JJ CAD.
 
@@ -411,6 +419,7 @@ Hands-on script steps: written with the phase's plan (decision 181).
 ### Phase 14: Add-on kit, installer, and updates
 **Features:** public API documentation; plugin template; Add-on Manager for installing, updating, and removing third-party add-ons; Windows installer; auto-update; file migrations; running CadQuery and build123d scripts.
 **Features (added 2026-11-04):** the Add-on Manager reads the manifest of Phase 2.5 (E12). Packaging: Velopack with PyInstaller --onedir or Nuitka, a dependency decision for Dwayne at this phase's planning (the research leans to PyInstaller), with a smoke test that the frozen executable's --step-worker path runs. A welcome card (recent files, units, machines, theme, no account), shop defaults and the two remaining guided lessons (decision 238; the buckle lesson's phase left to Phase 4's planning); the Preferences dialog (A1) with the S search extended over preferences and help topics and a "where it lives" column, listing the Beginner/Expert mode (decision 240); Pin to Toolbar and the panels' default icons (A2, with P26); a light theme with colour-blind-safe status colours. The update policy (auto-update's defaults) and the raw-scripting defaults (CadQuery and build123d in a sandboxed worker) are left to this phase's planning, not written now.
+**Features (added 2026-11-08, decision 256):** two installers (JJ CAD; JJ Control for Windows) and a Linux build of JJ Control (deb or AppImage), a Pi image later.
 **Tests:** API compatibility across versions; version-1 files open in the current build.
 **Pass criteria:** a sample third-party add-on installs, updates, and uninstalls cleanly; every older sample file opens.
 Hands-on script steps: written with the phase's plan (decision 181).

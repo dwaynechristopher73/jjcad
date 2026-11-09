@@ -2314,7 +2314,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A driven row of the Parameters dialog keeps its old value under Automatic Compute",
    "spec": "docs/specs/phase-2-chunk-6b.md#f13",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL13"
+   ],
+   "started": "2026-11-08",
+   "blocked_by": null
   },
   {
    "id": "F14",

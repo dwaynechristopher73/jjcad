@@ -343,7 +343,7 @@ Build session PL12 (Opus 5.5), the twelfth of chunk 6b, on `phase-2-chunk-6b` fr
 | F12: p2c3 step 10 picks each circle clear of other points | `7f7dd60` | quick: 113 passed in 47.38 s | 672 (42537462593), attempt 1, green, 1798 passed in 241.06 s, ui skipped |
 | F12: p2c5's zoom, p2c6 step 8's tolerance, p2c6b step 19's rest | `64e8cfd` | quick: 139 passed in 59.05 s | 673 (42542792624), attempt 1, green, 1798 passed in 382.89 s, ui skipped |
 | F12: 487 views promoted, F13 and F14 found, S96 | `8a836e1` | quick: 139 passed in 56.86 s; full: 2424 passed in 770.17 s | 674 (42543226924), attempt 1, green, 1798 passed in 365.06 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `272d03e` | full: 2424 passed in 763.36 s (record `c8572bd1c23d`, the tree but its report copy, S78) | 675 (42547217232), attempt 1, green, 2406 passed (headless 1798 in 371.0 s, ui 608 in 1063.33 s), read by session PL13 with `python tools/run_count.py 42547217232` |
 
 ## Next step
 

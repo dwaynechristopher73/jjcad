@@ -823,3 +823,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-08 20:14 pass F12: 33c6972, 2615d65, 7f7dd60, 64e8cfd, 8a836e1; full 2424 passed in 770.17 s at 8a836e1; reviewer: round 1 on 33c6972: 0 blocker, 0 major, VERDICT PASS; notes taken in 2615d65 (the lone point's Home from a moved view and the point clear of the squares, both seen failing on STUBs; step 19's first picture a bare Ctrl+N; U95 names Fit with nothing to frame and a lone point), the rest answered in the report
 - 2026-11-08 20:14 start N24: started in session PL12
 - 2026-11-08 20:14 pass N24: 33c6972, 2615d65, 8a836e1; full 2424 passed in 770.17 s at 8a836e1; reviewer: built and reviewed with F12 (decision 249): round 1 on 33c6972, 0 blocker, 0 major, VERDICT PASS; notes as F12's
+- 2026-11-08 20:30 gate full: passed, 2424 passed in 772.39 s, 13.4 min (run 20261108-203020507006-32344)
+- 2026-11-08 20:44 gate full: passed, 2424 passed in 763.36 s, 13.3 min (run 20261108-204419161209-29472)
+- 2026-11-08 20:45 gate quick: passed, 13 passed in 9.88 s, 0.2 min (run 20261108-204504241925-30512)
+- 2026-11-08 21:24 gate quick: passed, 13 passed in 9.06 s, 0.2 min (run 20261108-212407322398-33688)
+- 2026-11-08 21:26 start F13: started in session PL13
