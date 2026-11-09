@@ -1,0 +1,211 @@
+"""``tools/upstream_digest.py`` and ``.github/workflows/upstream-digest.yml`` (chunk 6b item M-I; decisions 235, 236,
+241 and 245), headless: the weekly digest built against a fake network (PyPI, OSV and GitHub answered from a table),
+the one issue kept current, the workflow's triggers and permissions, and the watch list's groups and lessons sources."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import sys
+import tomllib
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("upstream_digest", REPO / "tools" / "upstream_digest.py")
+digest = importlib.util.module_from_spec(spec)
+sys.modules["upstream_digest"] = digest
+spec.loader.exec_module(digest)
+
+NOW = datetime(2026, 11, 9, 6, 17, tzinfo=timezone.utc)
+PYPROJECT = 'dependencies = [\n  "planegcs==0.9.6",\n  "Pillow==12.3.0",\n]\ndev = ["pyright[nodejs]==1.1.414", "Pillow==12.3.0"]\n'
+WATCH = """
+[[project]]
+name = "solidcore"
+group = "kernel"
+github = "tangency-labs/solidcore"
+
+[lessons]
+days = 8
+
+[[lessons.repo]]
+name = "SolidCraft"
+github = "tangency-labs/solidcraft"
+labels = ["area:kernel"]
+title_starts = ["DRAFT"]
+pr_titles_with = ["solidcore"]
+paths = ["tests/KNOWN_FAILING*"]
+
+[[lessons.repo]]
+name = "usd-brep"
+github = "NVIDIA-Omniverse/usd-brep"
+paths = ["KNOWN_ISSUES.md"]
+
+[lessons.ladder]
+SHELL = ["B2", "P4"]
+DRAFT = []
+STEP = ["S1"]
+"""
+
+
+def pypi(version: str, files: list[str], licence: str, python: str) -> dict:
+    return {"info": {"version": version, "license_expression": licence, "requires_python": python}, "releases": {version: [{"filename": f} for f in files]}}
+
+
+def issue(title: str, number: int, pr: bool = False) -> dict:
+    return {"title": title, "html_url": f"https://github.com/tangency-labs/solidcraft/{'pull' if pr else 'issues'}/{number}", "number": number}
+
+
+class Net:
+    """The network as a table of (a piece of the URL, the answer); an answer that is an exception is raised."""
+
+    def __init__(self, extra: list | None = None) -> None:
+        self.calls: list[tuple] = []
+        self.table = [
+            ("pypi/planegcs/0.9.6/json", pypi("0.9.6", [], "LGPL-2.1-or-later", ">=3.10")),
+            ("pypi/planegcs/json", pypi("0.9.7", ["planegcs-0.9.7-cp312-cp312-win_amd64.whl"], "SSPL-1.0", ">=3.11")),
+            ("pypi/Pillow/12.3.0/json", pypi("12.3.0", [], "MIT-CMU", ">=3.10")),
+            ("pypi/Pillow/json", pypi("12.3.0", ["pillow-12.3.0-cp312-cp312-win_amd64.whl"], "MIT-CMU", ">=3.10")),
+            ("pypi/pyright/1.1.414/json", pypi("1.1.414", [], "MIT", ">=3.7")),
+            ("pypi/pyright/json", digest.FetchError("HTTP 503")),
+            ("osv.dev", {"results": [{}, {"vulns": [{"id": f"GHSA-{n}"} for n in range(5)]}, {}]}),
+            ("repos/tangency-labs/solidcore/releases/latest", digest.FetchError("HTTP 404")),
+            ("repos/tangency-labs/solidcore/tags", [{"name": "solidcore-v1.0.1"}]),
+            ("label%3A%22area%3Akernel%22", {"items": [issue("SHELL: operation failed", 1), issue("Kernel: a Newton step moves away", 2)]}),
+            ("in%3Atitle%20DRAFT", {"items": [issue("DRAFT: operation failed", 3), issue("Mid-title DRAFT is not a start", 4)]}),
+            ("is%3Apr", {"items": [issue("Bump solidcore to 1.0.2", 5, pr=True), issue("solidcore", 5, pr=True)]}),
+            ("contents/tests", [{"name": "KNOWN_FAILING.md", "path": "tests/KNOWN_FAILING.md"}, {"name": "conftest.py", "path": "tests/conftest.py"}]),
+            ("commits?path=tests/KNOWN_FAILING.md", [{"html_url": "https://github.com/tangency-labs/solidcraft/commit/abc", "commit": {"message": "EXTRUDE: a coincident wall\n\nbody"}}]),
+            ("solidcraft/releases?", [{"html_url": "https://github.com/tangency-labs/solidcraft/releases/tag/v0.31.0", "name": "v0.31.0", "published_at": "2026-11-08T10:00:00Z"},
+                                      {"html_url": "https://github.com/tangency-labs/solidcraft/releases/tag/v0.29.0", "name": "v0.29.0", "published_at": "2026-10-01T10:00:00Z"}]),
+            ("usd-brep/commits?path=KNOWN_ISSUES.md", digest.FetchError("HTTP 403")),
+            ("usd-brep/releases?", []),
+        ] + (extra or [])  # fmt: skip
+
+    def __call__(self, url: str, body: dict | None = None, method: str | None = None):
+        self.calls.append((url, body, method))
+        for piece, answer in self.table:
+            if piece in url:
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+        raise AssertionError(f"no answer for {url}")
+
+
+@pytest.fixture
+def files(tmp_path):
+    (tmp_path / "pyproject.toml").write_text(PYPROJECT, encoding="utf-8")
+    (tmp_path / "watch.toml").write_text(WATCH, encoding="utf-8")
+    return tmp_path
+
+
+def body_of(files, net=None) -> str:
+    return digest.digest(net or Net(), NOW, watch=files / "watch.toml", pyproject=files / "pyproject.toml")
+
+
+def row(body: str, name: str) -> str:
+    return next(line for line in body.splitlines() if line.startswith(f"| {name} |"))
+
+
+def test_every_exact_pin_is_read_once_with_its_extras_dropped():
+    assert digest.pins(PYPROJECT) == {"planegcs": "0.9.6", "Pillow": "12.3.0", "pyright": "1.1.414"}
+    real = digest.pins((REPO / "pyproject.toml").read_text(encoding="utf-8"))
+    assert real["cadquery-ocp"] == "7.8.1.1.post1" and "PySide6" in real and "pyright" in real, real
+
+
+@pytest.mark.parametrize(
+    "files, said",
+    [
+        (["x-1-cp312-cp312-win_amd64.whl"], "yes"),
+        (["x-1-cp39-abi3-win_amd64.whl"], "yes (abi3)"),
+        (["x-1-cp313-abi3-win_amd64.whl"], "no"),
+        (["x-1-py3-none-win_amd64.whl"], "yes (any Python 3)"),
+        (["x-1-py3-none-any.whl"], "yes (pure Python)"),
+        (["x-1-cp312-cp312-manylinux_2_28_x86_64.whl", "x-1.tar.gz"], "no"),
+    ],
+)
+def test_a_release_has_a_windows_wheel_for_python_3_12_or_not(files, said):
+    assert digest.windows_wheel([{"filename": f} for f in files]) == said
+
+
+def test_a_pin_row_says_the_new_version_its_wheel_and_a_changed_licence_or_python_in_bold(files):
+    body = body_of(files)
+    planegcs = row(body, "planegcs")
+    assert "**0.9.7**" in planegcs and "| yes |" in planegcs, planegcs
+    assert "**LGPL-2.1-or-later; SSPL-1.0**" in planegcs and "**>=3.10; >=3.11**" in planegcs, planegcs
+    assert row(body, "Pillow").startswith("| Pillow | 12.3.0 | 12.3.0 | yes | MIT-CMU; MIT-CMU | >=3.10; >=3.10 | **5: GHSA-0, GHSA-1, GHSA-2 and 2 more**"), (
+        row(body, "Pillow")
+    )
+    assert "PyPI could not be read (HTTP 503)" in row(body, "pyright"), "a source that cannot be read is said in its row, and the digest goes on"
+
+
+def test_a_watched_project_without_releases_is_read_from_its_tags(files):
+    assert "| kernel | solidcore | GitHub [solidcore-v1.0.1](https://github.com/tangency-labs/solidcore/tags) |" in body_of(files)
+
+
+@pytest.mark.parametrize(
+    "title, kind",
+    [
+        ("SHELL: operation failed", "SHELL"),
+        ("OFFSET FACE: operation failed", "OFFSET"),
+        ("EXTRUDE: operation failed", "EXTRUDE"),
+        ("Kernel: a Newton step moves away from its root", ""),
+        ("STEP import drops two faces", "STEP"),
+        ("Fillet fails on a seam", "FILLET"),
+    ],
+)
+def test_an_items_failure_class_is_read_from_its_title(title, kind):
+    ladder = {"SHELL": ["B2"], "OFFSET": ["B2"], "STEP": ["S1"], "FILLET": ["G2"]}
+    assert digest.failure_class(title, ladder) == kind
+
+
+def test_the_lessons_list_each_item_once_with_its_ladder_parts_and_propose_a_part_for_an_uncovered_class(files):
+    lines = body_of(files).split("## Lessons (decision 245)", 1)[1]
+    assert "- SHELL: operation failed (tangency-labs/solidcraft, issue): https://github.com/tangency-labs/solidcraft/issues/1; ladder: B2, P4" in lines
+    assert "Newton step" in lines and "issues/2; ladder: none" in lines, "a Newton step is no STEP file"
+    assert "issues/3; ladder: none" in lines and "issues/4" not in lines, "titles must start with DRAFT"
+    assert lines.count("pull/5") == 1, "one line per item"
+    assert "(tangency-labs/solidcraft, commit to tests/KNOWN_FAILING.md): https://github.com/tangency-labs/solidcraft/commit/abc" in lines
+    assert "releases/tag/v0.31.0" in lines and "v0.29.0" not in lines, "releases in the window only"
+    proposals = lines.split("### Proposed new ladder parts", 1)[1].split("###", 1)[0]
+    assert re.search(r"- DRAFT: 1 item\(s\), e\.g\. \S+issues/3: a proposed new ladder part", proposals), proposals
+    assert re.search(r"- EXTRUDE: 1 item\(s\), e\.g\. \S+commit/abc", proposals), proposals
+    assert "- NVIDIA-Omniverse/usd-brep: commits to KNOWN_ISSUES.md could not be read (HTTP 403)" in lines
+
+
+def test_the_one_open_issue_is_edited_and_a_missing_one_opened():
+    repo = "dwaynechristopher73/jjcad"
+    found = Net([(f"repos/{repo}/issues?state=open", [{"title": "Upstream digest", "number": 9, "pull_request": {}}, {"title": "Upstream digest", "number": 7}]),
+                 (f"repos/{repo}/issues/7", {"html_url": "https://github.com/x/issues/7"})])  # fmt: skip
+    assert digest.post("body", repo, found) == "https://github.com/x/issues/7"
+    assert found.calls[-1] == (f"{digest.GITHUB}/repos/{repo}/issues/7", {"body": "body"}, "PATCH"), found.calls
+    none = Net([(f"repos/{repo}/issues?state=open", []), (f"repos/{repo}/issues", {"html_url": "https://github.com/x/issues/8"})])
+    assert digest.post("body", repo, none) == "https://github.com/x/issues/8"
+    assert none.calls[-1] == (f"{digest.GITHUB}/repos/{repo}/issues", {"title": "Upstream digest", "body": "body"}, None), none.calls
+
+
+def test_the_workflow_runs_weekly_on_ubuntu_reads_and_writes_issues_only_and_never_commits():
+    text = (REPO / ".github" / "workflows" / "upstream-digest.yml").read_text(encoding="utf-8")
+    code = "\n".join(line.split("#", 1)[0].rstrip() for line in text.splitlines() if line.split("#", 1)[0].strip())
+    on = code.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+    assert re.findall(r"^  (\w+):", on, re.MULTILINE) == ["schedule", "workflow_dispatch"], on  # no push, so a sha's runs are the tests workflow's
+    permissions = code.split("\npermissions:\n", 1)[1].split("\njobs:", 1)[0]
+    assert sorted(line.strip() for line in permissions.splitlines()) == ["contents: read", "issues: write"], permissions
+    assert "runs-on: ubuntu-latest" in code and "python tools/upstream_digest.py --post" in code
+    assert "git push" not in code and "git commit" not in code and "persist-credentials: false" in code
+
+
+def test_the_watch_list_holds_decision_235s_groups_and_decision_245s_sources():
+    cfg = tomllib.loads((REPO / "tools" / "upstream_watch.toml").read_text(encoding="utf-8"))
+    groups = {p["group"] for p in cfg["project"]}
+    assert groups == {"kernel", "UI", "sketch and 2D", "nesting", "CAM and mesh", "AI and install", "references"}, groups
+    kernel = [p["name"] for p in cfg["project"] if p["group"] == "kernel"]
+    assert kernel.index("smlibpy") == kernel.index("usd-brep") + 1, kernel  # decision 241: beside usd-brep
+    repos = [r["github"] for r in cfg["lessons"]["repo"]]
+    assert repos == ["tangency-labs/solidcraft", "tangency-labs/solidcore", "NVIDIA-Omniverse/usd-brep", "awv-informatik/smlibpy"], repos
+    assert cfg["lessons"]["repo"][0]["title_starts"] == ["FILLET", "CHAMFER", "SHELL", "DRAFT", "THREAD", "STEP"]
+    assert all(p.get("pypi") or p.get("github") for p in cfg["project"]), "every project names where its releases are read"
+    assert json.dumps(cfg).count("discord") == 0, "SolidCraft's Discord is not read (decision 245)"

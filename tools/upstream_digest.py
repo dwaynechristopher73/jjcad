@@ -1,0 +1,328 @@
+"""The weekly upstream digest (decision 235) and its lessons section (decision 245), chunk 6b item M-I.
+
+    python tools/upstream_digest.py           the digest as Markdown on stdout; no issue written
+    python tools/upstream_digest.py --post    the same, and the one open issue titled "Upstream digest" kept current
+
+Run once a week by ``.github/workflows/upstream-digest.yml`` on ubuntu-latest (``issues: write``, never a commit).
+For every exact pin in ``pyproject.toml`` it reads PyPI's JSON: the latest version, whether that version has a
+``cp312 win_amd64`` wheel, the licence field and ``requires-python`` at the pinned and the latest version, and OSV's
+published advisories against the pinned version (OSV's API, so no new dependency). For each project in
+``tools/upstream_watch.toml`` it reads PyPI and GitHub's latest release (else its latest tag). The lessons section
+reads four public repositories through GitHub's API: SolidCraft's kernel issues by label and title, its PRs naming
+solidcore, the commits touching each repository's known-failing and patch files, and the releases of all four; one
+line per item with the ladder parts that cover its failure class, a class with none proposed as a new part for the
+planner chat. A source that cannot be read is said in its row; the digest goes on.
+
+No Dependabot and no bot branches: a pin moves only through a build item under decision 236. Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import os
+import re
+import sys
+import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+WATCH = REPO / "tools" / "upstream_watch.toml"
+PYPROJECT = REPO / "pyproject.toml"
+TITLE = "Upstream digest"
+PYPI = "https://pypi.org/pypi"
+GITHUB = "https://api.github.com"
+OSV = "https://api.osv.dev/v1/querybatch"
+_PIN = re.compile(r'"([A-Za-z0-9_.\-]+)(?:\[[^\]]*\])?==([^";\s]+)"')
+_ABI3 = re.compile(r"-cp3(\d+)-abi3-win_amd64\.whl$")
+
+
+class FetchError(Exception):
+    """A source that could not be read; its message is said in the digest."""
+
+
+class Fetch:
+    """GET or POST a URL and read its JSON; GitHub's API with the token when one is given."""
+
+    def __init__(self, token: str | None = None) -> None:
+        self.token = token
+
+    def __call__(self, url: str, body: dict | None = None, method: str | None = None):
+        headers = {"Accept": "application/json", "User-Agent": "jjcad-upstream-digest"}
+        if self.token and url.startswith(GITHUB):
+            headers["Authorization"] = f"Bearer {self.token}"
+        data = json.dumps(body).encode() if body is not None else None
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(url, data=data, headers=headers, method=method or ("POST" if data is not None else "GET"))
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.loads(response.read().decode("utf-8") or "null")
+        except urllib.error.HTTPError as exc:
+            raise FetchError(f"HTTP {exc.code}") from exc
+        except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+            raise FetchError(str(exc)) from exc
+
+
+def pins(pyproject_text: str) -> dict[str, str]:
+    """Every exact pin in ``pyproject.toml``, each name once (as first written)."""
+    found: dict[str, str] = {}
+    for name, version in _PIN.findall(pyproject_text):
+        found.setdefault(name, version)
+    return found
+
+
+def windows_wheel(files: list[dict]) -> str:
+    """Whether a release installs on Windows' Python 3.12 from a wheel: a cp312 win_amd64 one, an abi3 one built for
+    3.12 or older, a pure Python one, or none."""
+    names = [f.get("filename", "") for f in files]
+    if any(n.endswith("-cp312-cp312-win_amd64.whl") for n in names):
+        return "yes"
+    if any((m := _ABI3.search(n)) and int(m.group(1)) <= 12 for n in names):
+        return "yes (abi3)"
+    if any(n.endswith("-none-win_amd64.whl") and "py3" in n for n in names):
+        return "yes (any Python 3)"
+    if any(n.endswith("-none-any.whl") and "py3" in n for n in names):
+        return "yes (pure Python)"
+    return "no"
+
+
+def licence(info: dict) -> str:
+    """The licence PyPI states for a version: its SPDX expression, else its licence field's first line, else its
+    licence classifiers."""
+    if info.get("license_expression"):
+        return str(info["license_expression"]).strip()
+    text = (info.get("license") or "").strip().splitlines()
+    if text and text[0].strip():
+        return text[0].strip()[:60]
+    classifiers = [c.split(" :: ")[-1] for c in info.get("classifiers") or [] if c.startswith("License ::")]
+    return ", ".join(classifiers) or "not stated"
+
+
+def pin_row(name: str, version: str, fetch: Callable) -> dict:
+    row = {"name": name, "pinned": version}
+    try:
+        latest = fetch(f"{PYPI}/{name}/json")
+        at = fetch(f"{PYPI}/{name}/{version}/json")
+    except FetchError as exc:
+        return row | {"error": f"PyPI could not be read ({exc})"}
+    newest = latest["info"]["version"]
+    files = (latest.get("releases") or {}).get(newest) or latest.get("urls") or []
+    return row | {
+        "latest": newest,
+        "wheel": windows_wheel(files),
+        "licence": (licence(at["info"]), licence(latest["info"])),
+        "python": (at["info"].get("requires_python") or "any", latest["info"].get("requires_python") or "any"),
+    }
+
+
+def advisories(pinned: dict[str, str], fetch: Callable) -> dict[str, list[str]] | str:
+    """OSV's published advisories against each pinned version, or why they could not be read."""
+    names = list(pinned)
+    queries = [{"package": {"name": n, "ecosystem": "PyPI"}, "version": pinned[n]} for n in names]
+    try:
+        results = fetch(OSV, {"queries": queries}).get("results", [])
+    except FetchError as exc:
+        return f"OSV could not be read ({exc})"
+    return {n: [v["id"] for v in (r or {}).get("vulns", [])] for n, r in zip(names, results, strict=False) if (r or {}).get("vulns")}
+
+
+def github_latest(repo: str, fetch: Callable) -> tuple[str, str, str]:
+    """The latest release's tag, date and link, else the latest tag's name (no date) and the repository's tags page."""
+    try:
+        release = fetch(f"{GITHUB}/repos/{repo}/releases/latest")
+        return release.get("tag_name", "?"), (release.get("published_at") or "")[:10], release.get("html_url", "")
+    except FetchError as exc:
+        if "HTTP 404" not in str(exc):
+            raise
+    tags = fetch(f"{GITHUB}/repos/{repo}/tags?per_page=1")
+    return (tags[0]["name"] if tags else "no release or tag"), "", f"https://github.com/{repo}/tags"
+
+
+def project_row(project: dict, fetch: Callable) -> dict:
+    row = {"name": project["name"], "group": project["group"], "found": []}
+    if project.get("pypi"):
+        try:
+            data = fetch(f"{PYPI}/{project['pypi']}/json")
+            newest = data["info"]["version"]
+            files = (data.get("releases") or {}).get(newest) or data.get("urls") or []
+            row["found"].append(f"PyPI {newest} (Windows 3.12 wheel: {windows_wheel(files)})")
+        except FetchError as exc:
+            row["found"].append(f"PyPI could not be read ({exc})")
+    if project.get("github"):
+        try:
+            tag, date, link = github_latest(project["github"], fetch)
+            row["found"].append(f"GitHub [{tag}]({link})" + (f" {date}" if date else ""))
+        except FetchError as exc:
+            row["found"].append(f"GitHub could not be read ({exc})")
+    return row
+
+
+def failure_class(title: str, ladder: dict[str, list[str]]) -> str:
+    """An item's failure class: an upper-case operation before a colon (SolidCraft's reports read "SHELL: operation
+    failed"), the ladder class of one of its words if there is one, else the operation itself; else the first ladder
+    class the title names as a word (STEP only in capitals: "a Newton step" is not a STEP file); else ""."""
+    head = re.match(r"^([A-Z][A-Z0-9 ]*[A-Z0-9]):", title)
+    if head:
+        operation = head.group(1)
+        return operation if operation in ladder else next((w for w in operation.split() if w in ladder), operation)
+    for word in re.findall(r"[A-Za-z]+", title):
+        key = word.upper()
+        if key in ladder and (key != "STEP" or word == "STEP"):
+            return key
+    return ""
+
+
+def _search(repo: str, query: str, since: str, fetch: Callable) -> list[dict]:
+    q = urllib.parse.quote(f"repo:{repo} {query} updated:>={since}")
+    return fetch(f"{GITHUB}/search/issues?q={q}&per_page=50").get("items", [])
+
+
+def lessons(cfg: dict, fetch: Callable, now: datetime) -> tuple[list[str], list[str], list[str]]:
+    """The lessons lines, the proposed new ladder parts and the sources that could not be read."""
+    ladder = cfg.get("ladder", {})
+    since = now - timedelta(days=int(cfg.get("days", 8)))
+    day, stamp = since.strftime("%Y-%m-%d"), since.strftime("%Y-%m-%dT%H:%M:%SZ")
+    items: dict[str, tuple[str, str, str]] = {}  # link -> (repository, what, title)
+    unread: list[str] = []
+    for source in cfg.get("repo", []):
+        repo = source["github"]
+
+        def read(what: str, call: Callable, repo=repo) -> list:
+            try:
+                return call()
+            except FetchError as exc:
+                unread.append(f"{repo}: {what} could not be read ({exc})")
+                return []
+
+        for label in source.get("labels", []):
+            for hit in read(f"issues labelled {label}", lambda label=label: _search(repo, f'is:issue label:"{label}"', day, fetch)):
+                items.setdefault(hit["html_url"], (repo, "issue", hit["title"]))
+        for word in source.get("title_starts", []):
+            for hit in read(f"issues titled {word}", lambda word=word: _search(repo, f"is:issue in:title {word}", day, fetch)):
+                if hit["title"].upper().startswith(word):
+                    items.setdefault(hit["html_url"], (repo, "issue", hit["title"]))
+        for word in source.get("pr_titles_with", []):
+            for hit in read(f"PRs naming {word}", lambda word=word: _search(repo, f"is:pr in:title {word}", day, fetch)):
+                if word.lower() in hit["title"].lower():
+                    items.setdefault(hit["html_url"], (repo, "PR", hit["title"]))
+        for path in source.get("paths", []):
+            targets = [path]
+            if "*" in path:
+                folder, pattern = path.rsplit("/", 1) if "/" in path else ("", path)
+                listing = read(f"the folder of {path}", lambda folder=folder: fetch(f"{GITHUB}/repos/{repo}/contents/{folder}"))
+                targets = [entry["path"] for entry in listing if fnmatch.fnmatch(entry.get("name", ""), pattern)]
+            for target in targets:
+                commits = read(
+                    f"commits to {target}",
+                    lambda target=target: fetch(f"{GITHUB}/repos/{repo}/commits?path={urllib.parse.quote(target)}&since={stamp}&per_page=30"),
+                )
+                for commit in commits:
+                    message = commit["commit"]["message"].splitlines()[0]
+                    items.setdefault(commit["html_url"], (repo, f"commit to {target}", message))
+        for release in read("releases", lambda: fetch(f"{GITHUB}/repos/{repo}/releases?per_page=10")):
+            if (release.get("published_at") or "") >= stamp:
+                items.setdefault(release["html_url"], (repo, "release", release.get("name") or release.get("tag_name", "")))
+    lines, uncovered = [], {}
+    for link, (repo, what, title) in items.items():
+        kind = failure_class(title, ladder)
+        parts = ladder.get(kind, []) if kind else []
+        lines.append(f"- {title} ({repo}, {what}): {link}; ladder: {', '.join(parts) if parts else 'none'}")
+        if kind and not parts:
+            uncovered.setdefault(kind, []).append(link)
+    proposals = [
+        f"- {kind}: {len(links)} item(s), e.g. {', '.join(links[:3])}: a proposed new ladder part, for the planner chat (decision 245)"
+        for kind, links in uncovered.items()
+    ]
+    return lines, proposals, unread
+
+
+def _cell(text: str) -> str:
+    return str(text).replace("|", "\\|")
+
+
+def render(rows: list[dict], advised: dict | str, projects: list[dict], lesson: tuple[list[str], list[str], list[str]], now: datetime, run: str = "") -> str:
+    out = [
+        f"# {TITLE}",
+        "",
+        f"Read {now:%Y-%m-%d %H:%M} UTC by `tools/upstream_digest.py`{run} (decisions 235 and 245). No Dependabot and no bot branches: a pin moves only through a build item under decision 236's eight steps; **bold** marks what changed.",
+        "",
+    ]
+    out += [
+        "## Pins (`pyproject.toml`)",
+        "",
+        "| Package | Pinned | Latest | cp312 win_amd64 wheel (latest) | Licence (pinned; latest) | requires-python (pinned; latest) | Advisories (pinned) |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for row in rows:
+        found = advised.get(row["name"], []) if isinstance(advised, dict) else []
+        if "error" in row:
+            out.append(f"| {row['name']} | {row['pinned']} | {row['error']} | | | | {', '.join(found)} |")
+            continue
+        latest = row["latest"] if row["latest"] == row["pinned"] else f"**{row['latest']}**"
+        lic = "; ".join(row["licence"]) if row["licence"][0] == row["licence"][1] else f"**{row['licence'][0]}; {row['licence'][1]}**"
+        py = "; ".join(row["python"]) if row["python"][0] == row["python"][1] else f"**{row['python'][0]}; {row['python'][1]}**"
+        named = ", ".join(found[:3]) + (f" and {len(found) - 3} more" if len(found) > 3 else "")
+        advised_cell = f"**{len(found)}: {named}** ([OSV](https://osv.dev/list?ecosystem=PyPI&q={row['name']}))" if found else "none"
+        out.append(f"| {row['name']} | {row['pinned']} | {latest} | {row['wheel']} | {_cell(lic)} | {_cell(py)} | {advised_cell} |")
+    if isinstance(advised, str):
+        out += ["", f"Advisories: {advised}."]
+    out += ["", "## Watched projects (`tools/upstream_watch.toml`)", "", "| Group | Project | Latest |", "|---|---|---|"]
+    out += [f"| {p['group']} | {p['name']} | {'; '.join(p['found'])} |" for p in projects]
+    lines, proposals, unread = lesson
+    out += ["", "## Lessons (decision 245)", ""]
+    out += lines or ["- Nothing new in the window."]
+    if proposals:
+        out += ["", "### Proposed new ladder parts (for the planner chat; never added on their own)", "", *proposals]
+    if unread:
+        out += ["", "### Not read this week", "", *[f"- {u}" for u in unread]]
+    return "\n".join(out) + "\n"
+
+
+def digest(fetch: Callable, now: datetime, watch: Path = WATCH, pyproject: Path = PYPROJECT, run: str = "") -> str:
+    cfg = tomllib.loads(watch.read_text(encoding="utf-8"))
+    pinned = pins(pyproject.read_text(encoding="utf-8"))
+    rows = [pin_row(name, version, fetch) for name, version in pinned.items()]
+    projects = [project_row(p, fetch) for p in cfg.get("project", [])]
+    return render(rows, advisories(pinned, fetch), projects, lessons(cfg.get("lessons", {}), fetch, now), now, run)
+
+
+def post(body: str, repository: str, fetch: Callable) -> str:
+    """Keep one open issue titled ``TITLE`` current: its body replaced, or the issue opened. Returns its link."""
+    for issue in fetch(f"{GITHUB}/repos/{repository}/issues?state=open&per_page=100"):
+        if issue.get("title") == TITLE and "pull_request" not in issue:
+            return fetch(f"{GITHUB}/repos/{repository}/issues/{issue['number']}", {"body": body}, "PATCH")["html_url"]
+    return fetch(f"{GITHUB}/repos/{repository}/issues", {"title": TITLE, "body": body})["html_url"]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="upstream_digest.py", description=__doc__.splitlines()[0])
+    parser.add_argument("--post", action="store_true", help="keep the repository's one open 'Upstream digest' issue current")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    fetch = Fetch(os.environ.get("GITHUB_TOKEN"))
+    run = os.environ.get("GITHUB_RUN_ID")
+    body = digest(fetch, datetime.now(timezone.utc), run=f" in run {run}" if run else "")
+    print(body)
+    if args.post:
+        repository = os.environ.get("GITHUB_REPOSITORY")
+        if not repository or not fetch.token:
+            print("--post needs GITHUB_REPOSITORY and GITHUB_TOKEN (the workflow sets both): no issue written.", file=sys.stderr)
+            return 1
+        try:
+            print(f"issue: {post(body, repository, fetch)}")
+        except FetchError as exc:
+            print(f"The issue could not be written ({exc}).", file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

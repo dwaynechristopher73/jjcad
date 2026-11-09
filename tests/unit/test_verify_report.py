@@ -25,8 +25,8 @@ SHA = "50f3a0b"
 UNPUSHED = "9abcdef"
 LOG = "headless\tRun the headless tests\t2026-10-29T11:00:00Z ===== 1142 passed in 131.25s (0:02:11) =====\nui\tRun the UI tests\t2026-10-29T11:12:00Z ===== 401 passed in 760.08s (0:12:40) =====\n"
 BOTH_JOBS = [{"name": "headless", "conclusion": "success"}, {"name": "ui", "conclusion": "success"}]
-RUN = {"number": 363, "databaseId": 40862017565, "attempt": 1, "status": "completed", "conclusion": "success", "headSha": "50f3a0b1d48ce9dabb4b213bed9f1fd4cecae116", "event": "push", "displayTitle": "P2: chunk 6 item B1", "jobs": BOTH_JOBS}
-RUN_KEY = ("gh", "run", "view", "40862017565", "--json", "number,databaseId,attempt,status,conclusion,headSha,event,displayTitle,jobs")
+RUN = {"number": 363, "databaseId": 40862017565, "attempt": 1, "status": "completed", "conclusion": "success", "headSha": "50f3a0b1d48ce9dabb4b213bed9f1fd4cecae116", "event": "push", "displayTitle": "P2: chunk 6 item B1", "jobs": BOTH_JOBS, "workflowName": "tests"}
+RUN_KEY = ("gh", "run", "view", "40862017565", "--json", "number,databaseId,attempt,status,conclusion,headSha,event,displayTitle,jobs,workflowName")
 GOOD = f"""| Commit | Run |
 |---|---|
 | `{SHA}` (B1) | run 363 (40862017565), attempt 1, green, 1543 passed (headless 1142 in 131.25 s, ui 401 in 760.08 s) |
@@ -283,3 +283,10 @@ def test_a_gate_records_tree_id_is_no_commit_claim():
     assert not [r for r in rows if tree[:-1] in r.claim], verify_report.table(rows)
     rows = verify_report.verify(GOOD + f"\nThe commit `{tree}`, and the record `{UNPUSHED}`.\n", runner=Recorded())
     assert [r.claim for r in failed(rows)] == [f"sha {tree}", f"commit {UNPUSHED}"], verify_report.table(rows)
+
+
+def test_a_digest_run_cited_as_a_commits_run_fails_its_row():
+    """Decision 235 (item M-I): a report's run must be the tests workflow's; a digest run never counts as a sha's run."""
+    rows = verify_report.verify(GOOD, runner=Recorded({RUN_KEY: json.dumps(RUN | {"workflowName": "upstream-digest"})}), branch="phase-2-chunk-6")
+    bad = [r for r in failed(rows) if r.claim == "run 363 (40862017565) is a tests run"]
+    assert bad and "upstream-digest workflow" in bad[0].detail, verify_report.table(rows)

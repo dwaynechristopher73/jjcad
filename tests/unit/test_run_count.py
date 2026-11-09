@@ -36,3 +36,16 @@ def test_a_push_whose_ui_job_was_skipped_counts_its_headless_line_and_names_the_
     jobs = [{"name": "headless", "conclusion": "success"}, {"name": "ui", "conclusion": "skipped"}]
     assert run_count.skipped_jobs(jobs) == ["ui"]
     assert run_count.skipped_jobs([{"name": "headless", "conclusion": "success"}, {"name": "ui", "conclusion": "failure"}]) == []
+
+
+def test_a_digest_run_is_refused_as_no_shas_run(monkeypatch, capsys):
+    """Decision 235 (item M-I): an upstream-digest run counts no tests and is no sha's run; nothing past it is read."""
+
+    def gh(*args):
+        if args[:2] == ("run", "view") and "--json" in args:
+            return '{"jobs": [{"name": "digest", "conclusion": "success"}], "workflowName": "upstream-digest"}'
+        raise AssertionError(f"read past the refusal: {args}")
+
+    monkeypatch.setattr(run_count, "gh", gh)
+    assert run_count.main(["42"]) == 1
+    assert "belongs to the upstream-digest workflow, not tests" in capsys.readouterr().out

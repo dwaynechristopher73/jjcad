@@ -63,9 +63,13 @@ def main(argv: list[str] | None = None) -> int:
         print(__doc__)
         return 2
     run_id = argv[0]
+    meta = json.loads(gh("run", "view", run_id, "--json", "jobs,workflowName"))
+    if meta.get("workflowName") != "tests":  # decision 235: an upstream-digest run is never a sha's run
+        print(f"run {run_id} belongs to the {meta.get('workflowName')} workflow, not tests: it counts no tests and is no sha's run (decision 235)")
+        return 1
     counts = count_lines(gh("run", "view", run_id, "--log"))
     artifacts = [a["name"] for a in json.loads(gh("api", f"repos/{REPOSITORY}/actions/runs/{run_id}/artifacts")).get("artifacts", [])]
-    skipped = skipped_jobs(json.loads(gh("run", "view", run_id, "--json", "jobs")).get("jobs", []))
+    skipped = skipped_jobs(meta.get("jobs", []))
     for c in counts:
         print(f"{c.job}: {c.line}")
     for name in skipped:

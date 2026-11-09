@@ -45,7 +45,7 @@ def recorded(args):
     table = {
         ("git", "rev-parse", "origin/main"): "e18e190a1b2c3d4e5f60718293a4b5c6d7e8f901\n",
         ("git", "merge-base", "--is-ancestor", "6bdecd3", "origin/phase-2-chunk-6"): "",
-        ("gh", "run", "view", "40865000000", "--json", "number,headSha"): json.dumps({"number": 366, "headSha": "6bdecd3ba42496455612577460ca91cdb683e5ff"}),
+        ("gh", "run", "view", "40865000000", "--json", "number,headSha,workflowName"): json.dumps({"number": 366, "headSha": "6bdecd3ba42496455612577460ca91cdb683e5ff", "workflowName": "tests"}),
     }
     try:
         return table[tuple(args)]
@@ -100,3 +100,15 @@ def test_decision_215s_idle_input_check_is_not_an_idle_session():
     assert all(r.ok for r in lint_prompt.lint(named, runner=recorded)), lint_prompt.table(lint_prompt.lint(named, runner=recorded))
     session = named.replace("an idle input wait", "an idle session")
     assert [r.ok for r in lint_prompt.lint(session, runner=recorded) if r.claim == "no idle session"] == [False]
+
+
+def test_a_digest_run_named_in_the_header_fails_its_row():
+    """Decision 235 (item M-I): the header's run must be the tests workflow's; a digest run on the same sha is not."""
+
+    def digest(args):
+        if args[:3] == ["gh", "run", "view"]:
+            return json.dumps({"number": 366, "headSha": "6bdecd3ba42496455612577460ca91cdb683e5ff", "workflowName": "upstream-digest"})
+        return recorded(args)
+
+    rows = [r for r in lint_prompt.lint(PROMPT, runner=digest) if r.claim.startswith("run 366")]
+    assert rows and not rows[0].ok and "not tests" in rows[0].detail, lint_prompt.table(rows)

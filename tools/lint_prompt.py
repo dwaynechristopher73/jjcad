@@ -164,11 +164,16 @@ def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
             on = ask(["git", "merge-base", "--is-ancestor", sha, f"origin/{branch}"]) is not None
             rows.append(Row(f"{branch} @ {sha}", on, f"on origin/{branch}" if on else f"not on origin/{branch}"))
     for number, run_id, sha in re.findall(r"\brun (\d+) \((\d+)\)(?: on ([0-9a-f]{7,40}))?", header):
-        raw = ask(["gh", "run", "view", run_id, "--json", "number,headSha"])
+        raw = ask(["gh", "run", "view", run_id, "--json", "number,headSha,workflowName"])
         info = json.loads(raw) if raw else {}
-        good = str(info.get("number")) == number and (not sha or str(info.get("headSha", "")).startswith(sha))
+        tests = info.get("workflowName") == "tests"  # a digest run never counts as a sha's run (decision 235)
+        good = tests and str(info.get("number")) == number and (not sha or str(info.get("headSha", "")).startswith(sha))
         rows.append(
-            Row(f"run {number} ({run_id})" + (f" on {sha}" if sha else ""), good, f"gh: run {info.get('number', '?')} on {str(info.get('headSha', '?'))[:7]}")
+            Row(
+                f"run {number} ({run_id})" + (f" on {sha}" if sha else ""),
+                good,
+                f"gh: run {info.get('number', '?')} on {str(info.get('headSha', '?'))[:7]}" + ("" if tests else f", a run of the {info.get('workflowName', '?')} workflow, not tests"),
+            )
         )
     parts = sections(text)
     guard = parts.get("WHERE YOU RUN", "")

@@ -64,7 +64,8 @@ _RUNS_UI = re.compile(r"hand-off|fix (?:for )?run \d", re.IGNORECASE)  # decisio
 # The words .github/workflows/tests.yml reads anywhere in a commit message to run the ui job (decision 153); the commit
 # guard keeps them in the subject (M2).
 UI_JOB_WORDS = re.compile(r"hand-off|fix (?:for )?run ", re.IGNORECASE)
-_FIELDS = "number,databaseId,attempt,status,conclusion,headSha,event,displayTitle,jobs"
+_FIELDS = "number,databaseId,attempt,status,conclusion,headSha,event,displayTitle,jobs,workflowName"
+TESTS_WORKFLOW = "tests"  # the one workflow whose run is a sha's run: an upstream-digest run never is (decision 235)
 # The invariants guard and the M-entries (chunk 6 item M-B, decision 137).
 INVARIANTS_START = "<!-- invariants: changed only by Dwayne's decision -->"
 INVARIANTS_END = "<!-- /invariants -->"
@@ -351,6 +352,9 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
                 rows.append(Row(f"run {number} ({run_id})", False, "gh knows no run with that id"))
                 continue
             rows.append(Row(f"run {number} ({run_id})", str(info.get("number")) == number, f"gh: run {info.get('number')}, attempt {info.get('attempt')}, {info.get('status')} {info.get('conclusion') or ''}".strip()))
+            if info.get("workflowName") != TESTS_WORKFLOW:
+                rows.append(Row(f"run {number} ({run_id}) is a {TESTS_WORKFLOW} run", False, f"gh: a run of the {info.get('workflowName')} workflow, which never counts as a sha's run (decision 235)"))
+                continue
             attempt = re.search(r"attempt (\d+)", segment)
             if re.search(r"\bgreen\b", segment):
                 good = info.get("status") == "completed" and info.get("conclusion") == "success" and (not attempt or str(info.get("attempt")) == attempt.group(1))

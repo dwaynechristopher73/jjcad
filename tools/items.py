@@ -479,7 +479,7 @@ def run_results(shas: list[str], runner: Runner) -> list[dict] | str:
         code, full = runner(["git", "rev-parse", f"{sha}^{{commit}}"])
         if code:
             return f"{sha} is not a commit here"
-        code, text = runner(["gh", "run", "list", "--commit", full.strip(), "--json", "number,databaseId,status,conclusion,attempt"])
+        code, text = runner(["gh", "run", "list", "--commit", full.strip(), "--workflow", "tests.yml", "--json", "number,databaseId,status,conclusion,attempt"])  # decision 235
         if code:
             return f"gh run list failed: {cell(text)[:120]}"
         out += json.loads(text or "[]")

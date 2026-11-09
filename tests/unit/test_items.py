@@ -274,3 +274,23 @@ def test_the_committed_item_list_holds_session_as_items_as_passed():
         assert by_id[item_id]["status"] == "passed" and by_id[item_id]["sessions"] == ["A"] and by_id[item_id]["commits"]
     assert by_id["B1"]["rework"] == ["6bdecd3"]
     assert len({item["id"] for item in data["items"]}) == len(data["items"])
+
+
+def test_a_digest_run_on_an_items_commit_is_not_one_of_its_runs(tmp_path):
+    """Decision 235 (item M-I): gh lists a commit's digest run beside its tests run unless asked for the tests workflow."""
+    repo = make_repo(tmp_path)
+    full_record(repo)
+    tests_run = {"number": 370, "databaseId": 40870000001, "status": "completed", "conclusion": "success", "attempt": 1}
+    digest_run = {"number": 372, "databaseId": 40870000003, "status": "completed", "conclusion": "failure", "attempt": 1}
+    plain = fake_git()
+
+    def runner(command):
+        if command[:3] == ["gh", "run", "list"]:
+            asked = command[command.index("--workflow") + 1] if "--workflow" in command else None
+            return 0, json.dumps([tests_run] if asked == "tests.yml" else [digest_run, tests_run])
+        return plain(command)
+
+    items.cmd_start(repo, "I1", "B")
+    items.cmd_pass(repo, "I1", ["1111111"], "no findings", None, runner=runner)
+    line = next(x for x in items.cmd_metrics(repo, runner=runner) if x.startswith("red runs"))
+    assert line.startswith("red runs: 0 of 1 completed runs"), line

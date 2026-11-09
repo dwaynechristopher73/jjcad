@@ -158,3 +158,18 @@ def test_gh_out_of_reach_lets_a_branch_push_go_with_a_warning(repo):
     warnings = []
     assert push_gate.decide(PUSH, repo, warn=warnings.append) is None
     assert warnings and "red-run check is skipped" in warnings[0]
+
+
+def test_the_runs_the_gate_reads_are_the_tests_workflows_alone(monkeypatch):
+    """Decision 235 (item M-I): a digest run on the pushed sha or the branch is never read as its run."""
+    seen = []
+
+    class Done:
+        returncode, stdout, stderr = 0, "[]", ""
+
+    monkeypatch.setattr(push_gate.subprocess, "run", lambda args, **kwargs: seen.append(args) or Done())
+    repo = push_gate.GitRepo(REPO)
+    repo.latest_completed_run("phase-2-chunk-6b")
+    repo.runs_on(SHA)
+    assert len(seen) == 2 and all(args[args.index("--workflow") + 1] == "tests.yml" for args in seen if "--workflow" in args), seen
+    assert all("--workflow" in args for args in seen), seen

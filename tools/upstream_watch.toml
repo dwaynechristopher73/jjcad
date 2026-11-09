@@ -1,0 +1,201 @@
+# The upstream watch (decision 235, chunk 6b item M-I) and its lessons sources (decision 245), read once a week by
+# tools/upstream_digest.py in .github/workflows/upstream-digest.yml. Every exact pin in pyproject.toml is read from
+# there at each run; the projects below are watched besides. A pin moves only through a build item under decision
+# 236's eight steps: the digest names an upgrade, it never makes one (no Dependabot, no bot branches).
+#
+# Each project: its name, its group, and where its releases are read: `pypi` (PyPI's JSON: the latest version and
+# whether it has a cp312 win_amd64 wheel) and/or `github` (owner/repo: the latest release, else the latest tag).
+
+[[project]]
+name = "OCCT"
+group = "kernel"
+github = "Open-Cascade-SAS/OCCT"
+
+[[project]]
+name = "CadQuery/OCP"
+group = "kernel"
+pypi = "cadquery-ocp"
+github = "CadQuery/OCP"
+
+[[project]]
+name = "usd-brep"
+group = "kernel"
+pypi = "usd-brep"
+github = "NVIDIA-Omniverse/usd-brep"
+
+[[project]]
+name = "smlibpy"  # decision 241: beside usd-brep, the second-opinion validator's driver
+group = "kernel"
+pypi = "smlibpy"
+github = "awv-informatik/smlibpy"
+
+[[project]]
+name = "solidcore"
+group = "kernel"
+github = "tangency-labs/solidcore"
+
+[[project]]
+name = "truck"
+group = "kernel"
+github = "ricosjp/truck"
+
+[[project]]
+name = "PySide6"
+group = "UI"
+pypi = "PySide6"
+
+[[project]]
+name = "planegcs"
+group = "sketch and 2D"
+pypi = "planegcs"
+
+[[project]]
+name = "pyclipr"
+group = "sketch and 2D"
+pypi = "pyclipr"
+
+[[project]]
+name = "Clipper2"
+group = "sketch and 2D"
+github = "AngusJohnson/Clipper2"
+
+[[project]]
+name = "ezdxf"
+group = "sketch and 2D"
+pypi = "ezdxf"
+github = "mozman/ezdxf"
+
+[[project]]
+name = "jagua-rs"
+group = "nesting"
+github = "JeroenGar/jagua-rs"
+
+[[project]]
+name = "sparrow"
+group = "nesting"
+github = "JeroenGar/sparrow"
+
+[[project]]
+name = "spyrrow"
+group = "nesting"
+pypi = "spyrrow"
+github = "PaulDL-RS/spyrrow"
+
+[[project]]
+name = "OpenCAMLib"
+group = "CAM and mesh"
+pypi = "opencamlib"
+github = "aewallin/opencamlib"
+
+[[project]]
+name = "manifold3d"
+group = "CAM and mesh"
+pypi = "manifold3d"
+github = "elalish/manifold"
+
+[[project]]
+name = "lib3mf"
+group = "CAM and mesh"
+pypi = "lib3mf"
+github = "3MFConsortium/lib3mf"
+
+[[project]]
+name = "mcp"
+group = "AI and install"
+pypi = "mcp"
+github = "modelcontextprotocol/python-sdk"
+
+[[project]]
+name = "velopack"
+group = "AI and install"
+pypi = "velopack"
+github = "velopack/velopack"
+
+# base: numpy, Pillow, pyautogui and the dev tools are pins, read from pyproject.toml.
+
+[[project]]
+name = "SolidCraft"
+group = "references"
+github = "tangency-labs/solidcraft"
+
+[[project]]
+name = "FreeCAD"
+group = "references"
+github = "FreeCAD/FreeCAD"
+
+[[project]]
+name = "build123d"
+group = "references"
+pypi = "build123d"
+github = "gumyr/build123d"
+
+[[project]]
+name = "CadQuery"
+group = "references"
+pypi = "cadquery"
+github = "CadQuery/cadquery"
+
+[[project]]
+name = "KiCad"
+group = "references"
+github = "KiCad/kicad-source-mirror"
+
+[[project]]
+name = "PrusaSlicer"
+group = "references"
+github = "prusa3d/PrusaSlicer"
+
+[[project]]
+name = "OrcaSlicer"
+group = "references"
+github = "SoftFever/OrcaSlicer"
+
+[[project]]
+name = "Blender"
+group = "references"
+github = "blender/blender"
+
+# The lessons section (decision 245): public repos only, through GitHub's API with the workflow's own token.
+[lessons]
+days = 8  # the window read at each weekly run, a day's overlap with the last
+
+[[lessons.repo]]
+name = "SolidCraft"
+github = "tangency-labs/solidcraft"
+labels = ["area:kernel", "kernel-perf"]
+title_starts = ["FILLET", "CHAMFER", "SHELL", "DRAFT", "THREAD", "STEP"]
+pr_titles_with = ["solidcore"]
+paths = ["tests/KNOWN_FAILING*"]
+
+[[lessons.repo]]
+name = "solidcore"
+github = "tangency-labs/solidcore"
+paths = ["plan/upstream-issues", "known_failing.json"]
+
+[[lessons.repo]]
+name = "usd-brep"
+github = "NVIDIA-Omniverse/usd-brep"
+paths = ["CHANGELOG.md", "KNOWN_ISSUES.md"]
+
+[[lessons.repo]]
+name = "smlibpy"
+github = "awv-informatik/smlibpy"
+paths = ["third_party/patches/README.md"]
+
+# The challenge ladder (decision 244; docs/research/kernel-challenge-suite-smlib-2026-11.md section 4): the parts that
+# cover each failure class, read from an item's title. A class with no part is listed as a proposed new part for the
+# planner chat and never added on its own.
+[lessons.ladder]
+FILLET = ["G2", "G3", "G7", "G8", "B1", "P1", "V1"]
+CHAMFER = ["G4", "P2"]
+SHELL = ["B2", "P4"]
+DRAFT = []
+THREAD = ["H1"]
+STEP = ["S1"]
+SEAM = ["G3", "G5", "G6", "W1", "W2", "P5"]
+TANGENT = ["T1"]
+APEX = ["A1"]
+VERTEX = ["A1"]
+BOOLEAN = ["T1", "P0"]
+OFFSET = ["B2", "P4"]
+POCKET = ["P0", "P1", "P3"]

@@ -256,7 +256,7 @@ def build(repo: Path, runner=run_command, session: str | None = None, branch: st
     main_sha = ask(["git", "rev-parse", "origin/main"])[:7]
     head = ask(["git", "rev-parse", "HEAD"])
     subject = ask(["git", "log", "-1", "--format=%s", "HEAD"])
-    runs = json.loads(ask(["gh", "run", "list", "--commit", head, "--json", "number,databaseId,status,conclusion"]) or "[]")
+    runs = json.loads(ask(["gh", "run", "list", "--commit", head, "--workflow", "tests.yml", "--json", "number,databaseId,status,conclusion"]) or "[]")  # never a digest run (decision 235)
     if not runs:
         raise PromptError(
             f"gh lists no run on {head[:7]}: the prompt is made on a pushed commit whose run is green, right before the closing commit that carries it"

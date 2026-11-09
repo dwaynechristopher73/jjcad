@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 ACCEPTED = {"quick", "full"}
 MAIN = "main"
+TESTS = "tests.yml"  # the runs read: the tests workflow's alone, never an upstream-digest run (decision 235)
 _FORCE = ("-f", "--force", "--force-if-includes", "--mirror", "--all", "--tags")
 _DELETE = ("-d", "--delete", "--prune")
 _VALUE_OPTIONS = ("-o", "--push-option", "--repo", "--receive-pack", "--exec", "--signed")
@@ -191,11 +192,11 @@ class GitRepo:
         return json.loads(proc.stdout or "[]")
 
     def latest_completed_run(self, branch: str) -> dict | None:
-        runs = self.gh("run", "list", "--branch", branch, "--status", "completed", "--limit", "1", "--json", "number,databaseId,conclusion,headSha")
+        runs = self.gh("run", "list", "--branch", branch, "--workflow", TESTS, "--status", "completed", "--limit", "1", "--json", "number,databaseId,conclusion,headSha")
         return runs[0] if runs else None
 
     def runs_on(self, sha: str) -> list[dict]:
-        return self.gh("run", "list", "--commit", sha, "--limit", "5", "--json", "number,databaseId,status,conclusion,headBranch")
+        return self.gh("run", "list", "--commit", sha, "--workflow", TESTS, "--limit", "5", "--json", "number,databaseId,status,conclusion,headBranch")
 
 
 def target(push: Push, repo) -> tuple[str, str]:

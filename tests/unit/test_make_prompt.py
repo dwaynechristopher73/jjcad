@@ -116,10 +116,10 @@ def recorded(args):
         ("git", "rev-parse", "HEAD"): HEAD + "\n",
         ("git", "rev-list", "--count", "origin/main..HEAD"): "12\n",
         ("git", "log", "-1", "--format=%s", "HEAD"): "P2: chunk 6 M-C review round 1: the header names the closing commit\n",
-        ("gh", "run", "list", "--commit", HEAD, "--json", "number,databaseId,status,conclusion"): json.dumps([RUN]),
+        ("gh", "run", "list", "--commit", HEAD, "--workflow", "tests.yml", "--json", "number,databaseId,status,conclusion"): json.dumps([RUN]),
         ("git", "merge-base", "--is-ancestor", HEAD[:7], "origin/phase-2-chunk-6"): "",
         ("git", "merge-base", "--is-ancestor", HEAD[:7], "origin/c6"): "",
-        ("gh", "run", "view", "41204625027", "--json", "number,headSha"): json.dumps({"number": 441, "headSha": HEAD}),
+        ("gh", "run", "view", "41204625027", "--json", "number,headSha,workflowName"): json.dumps({"number": 441, "headSha": HEAD, "workflowName": "tests"}),
     }
     try:
         return table[tuple(args)]
@@ -461,3 +461,18 @@ def test_a_hand_edit_of_a_generated_prompt_fails_the_linter(tmp_path):
     header_only = text.replace("[From: tools/make_prompt.py, ", "[From: tools/make_prompt.py, edited by hand, ")
     assert not failed(header_only, repo)
     assert not [r for r in lint_prompt.lint(TEMPLATE.replace("{{HEADER}}", "[From: planner]"), recorded) if "digest" in r.claim]
+
+
+def test_a_digest_run_on_head_is_never_read_as_heads_run(tmp_path):
+    """Decision 235 (item M-I): gh lists HEAD's digest run first unless asked for the tests workflow; the prompt's run is
+    the tests run, and a failed digest run does not stop the prompt."""
+    repo = a_repo(tmp_path)
+    digest = {"number": 442, "databaseId": 41204625099, "status": "completed", "conclusion": "failure"}
+
+    def ask(args):
+        if args[:3] == ["gh", "run", "list"] and "--workflow" not in args:
+            return json.dumps([digest, RUN])
+        return recorded(args)
+
+    text, _notes = make_prompt.build(repo, ask)
+    assert "run 441 (41204625027)" in text and "run 442" not in text, text[:600]
