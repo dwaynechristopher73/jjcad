@@ -2524,12 +2524,30 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P3: the curvature comb's density and scale settings",
    "spec": "docs/specs/phase-2-chunk-6b.md#n17",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL15"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "a5f4030",
+    "c8c7959",
+    "43d0547",
+    "52283d1"
+   ],
+   "gate": {
+    "tree": "f4b23c68679dd860fd0342b50fbf2784d9f8161e",
+    "full": {
+     "count": 2507,
+     "seconds": 792.56,
+     "head": "52283d1",
+     "date": "2026-11-09T12:40:49"
+    }
+   },
+   "reviewer": "round 1: 1 blocker (the panel's x and Esc from the window kept the preview) and 2 majors (Finish Sketch and a replacing dialog; the after-OK check), fixed in c8c7959; round 2 on the fix alone: 1 blocker (a replaced dialog cleared the next one's spline) and 1 major (the deletion's take-back untested), fixed in 43d0547, no third round; notes taken or answered in S105",
+   "explore": "p2c6b's whole script by real input on 43d0547 and again after step 21's check fix: 21 steps PASS, 73 views PASS, 0 FAIL, step 21's 6 NEW-VIEW read at full size PASS and promoted in 52283d1; screen 635 passed",
+   "passed": "2026-11-09"
   },
   {
    "id": "N18",

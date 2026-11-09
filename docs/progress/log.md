@@ -892,3 +892,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 10:51 gate full: passed, 2503 passed in 783.26 s, 13.1 min (run 20261109-105141645562-30700)
 - 2026-11-09 10:51 pass N16: c5db568, 728abfb; full 2503 passed in 783.26 s at 728abfb; reviewer: round 1: 0 blocker, 3 majors, all fixed in 728abfb (the midpoint snap on a line starts the press-drag, S104; the click test made to fail without the guard and a drag along the line tested; the chain going on tested), not reviewed again (majors, decision 138); notes taken: the too-short fallback resets the band and glyph, the glyph's kind and a clean solve asserted, the other side of the normal tested, U98 and 5.1 and the KB say what stays as before; answered: a circle stays as before (decision 210 names an arc)
 - 2026-11-09 10:51 start N17: started in session PL15
+- 2026-11-09 11:13 gate quick: passed, 2008 passed in 733.27 s, 12.4 min (run 20261109-111358913821-32300)
+- 2026-11-09 11:27 gate full: passed, 2505 passed in 787.99 s, 13.2 min (run 20261109-112736281639-41504)
+- 2026-11-09 11:37 gate screen: passed, 635 passed in 566.58 s, 9.5 min (run 20261109-113730946488-40788)
+- 2026-11-09 11:42 gate quick: passed, 169 passed in 88.36 s, 1.7 min (run 20261109-114232593099-36880)
+- 2026-11-09 11:52 gate quick: passed, 171 passed in 93.38 s, 1.8 min (run 20261109-115256940547-40944)
+- 2026-11-09 12:27 gate quick: passed, 181 passed in 83.27 s, 5.7 min (4.1 min of it the idle-input wait) (run 20261109-122710950286-31740)
+- 2026-11-09 12:40 gate full: passed, 2507 passed in 792.56 s, 13.2 min (run 20261109-124049108097-37336)
+- 2026-11-09 12:41 pass N17: a5f4030, c8c7959, 43d0547, 52283d1; full 2507 passed in 792.56 s at 52283d1; reviewer: round 1: 1 blocker (the panel's x and Esc from the window kept the preview) and 2 majors (Finish Sketch and a replacing dialog; the after-OK check), fixed in c8c7959; round 2 on the fix alone: 1 blocker (a replaced dialog cleared the next one's spline) and 1 major (the deletion's take-back untested), fixed in 43d0547, no third round; notes taken or answered in S105

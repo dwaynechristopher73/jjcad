@@ -379,6 +379,26 @@ Build session PL14 (Opus 5.5), the fourteenth of chunk 6b, on `phase-2-chunk-6b`
 | M-I review: the five majors, the setup's run lists | `02723dd` | quick at the full level: 2496 passed in 775.0 s | 694 (42605377531), attempt 1, green, 1868 passed in 376.17 s, ui skipped |
 | Hand-off | `2ff838d` | full: 2496 passed in 776.08 s (record `ff513ab9ad14`, the tree but its report copy, S78) | 695 (42608591789), attempt 1, green, 2478 passed (headless 1868 in 416.3 s, ui 610 in 1520.16 s), read by session PL15 with `python tools/run_count.py 42608591789` |
 
+## Build session PL15 hand-off (2026-11-09)
+
+Build session PL15 (Opus 5.5), the fifteenth of chunk 6b, on `phase-2-chunk-6b` from PL14's closing commit `2ff838d`. Step 0 recorded decisions 259 to 262 (Pillow 13.0.0 as item UP1, the digest's `contents: read`, the quick gate's idle-input wait as item M-J, Phase 14's notices file) and added UP1 and M-J. UP1 passed: Pillow 13.0.0 through decision 236's steps, every chunk's hands-on script on it with 619 of 622 views unchanged and the other three F14's point marker (S103). M-J passed: a quick gate that reaches a UI test takes the desktop lock and waits for idle input first, its minutes waited logged apart (review round 1: 3 majors fixed). N16 passed: Line's press-drag from inside a line or its midpoint draws a perpendicular line, from an arc a tangent one (Confirm row U98, S104; round 1: 3 majors fixed). N17 passed: Toggle Curvature Display opens Setup Curvature Display, Density and Scale (Confirm row U99, S105; round 1: a blocker and 2 majors, round 2: a blocker in the fix and a major, all fixed). No red run.
+
+| Item | Commit | Local gate | Actions run |
+|---|---|---|---|
+| Step 0: decisions 259 to 262, UP1 and M-J added, run 695's counts, UP1 started | `c25e0c7` | quick: 13 passed in 9.02 s | 696 (42616342468), attempt 1, green, 1868 passed in 383.4 s, ui skipped |
+| UP1: Pillow 12.3.0 to 13.0.0 | `ffee2e4` | quick at the full level: 2496 passed in 774.17 s | 697 (42618829354), attempt 1, green, 1868 passed in 378.96 s, ui skipped |
+| UP1 review notes | `02152fa` | quick: 13 passed in 11.86 s | 698 (42620171413), attempt 1, green, 1868 passed in 425.86 s, ui skipped |
+| UP1: p2c6b step 14's views, F14's marker | `6bbb139` | quick at the full level: 2496 passed in 775.87 s | 699 (42628975583), attempt 1, green, 1868 passed in 222.95 s, ui skipped |
+| M-J: the quick gate's idle-input wait | `db4018f` | quick: 302 passed in 116.56 s; full: 2497 passed in 778.82 s | 700 (42629720717), attempt 1, green, 1869 passed in 378.66 s, ui skipped |
+| M-J review: the desktop lock, the smoke set, the wait logged apart | `de5d186` | quick: 241 passed in 110.27 s; full: 2498 passed in 780.96 s | 701 (42634316454), attempt 1, green, 1870 passed in 409.21 s, ui skipped |
+| N16: Line's press-drag from a line or an arc | `c5db568` | quick: 1166 passed in 580.33 s; full: 2501 passed in 781.69 s; screen: 631 passed in 560.8 s | 702 (42639102830), attempt 1, green, 1870 passed in 343.5 s, ui skipped |
+| N16 review: the midpoint, the click, the chain | `728abfb` | quick: 424 passed in 336.97 s; full: 2503 passed in 783.26 s | 703 (42646713008), attempt 1, green, 1870 passed in 378.16 s, ui skipped |
+| N17: Setup Curvature Display | `a5f4030` | quick: 2008 passed in 733.27 s; full: 2505 passed in 787.99 s; screen: 635 passed in 566.58 s | 704 (42652710328), attempt 1, green, 1870 passed in 386.41 s, ui skipped |
+| N17 review round 1: every close but OK takes it back | `c8c7959` | quick: 169 passed in 88.36 s | 705 (42657541586), attempt 1, green, 1870 passed in 343.33 s, ui skipped |
+| N17 review round 2: a second spline's dialog | `43d0547` | quick: 171 passed in 93.38 s | 706 (42659240084), attempt 1, green, 1870 passed in 305.7 s, ui skipped |
+| N17: step 21's check, its views promoted | `52283d1` | quick: 181 passed in 83.27 s; full: 2507 passed in 792.56 s | 707 (42664804470), attempt 1, green, 1870 passed in 382.39 s, ui skipped |
+| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+
 ## Next step
 
-The next session takes the prompt at `docs/research/next-session-prompt.md`: N16 on, in `docs/progress/items.json`'s order. The planner chat checks PL14's report, committed at `docs/progress/reports/session-pl14-report.md` (decision 247), S101 and S102, and the licence notes in `docs/kb/licences.md`. The digest's first run follows the chunk's merge into `main` (`gh workflow run upstream-digest.yml`).
+The next session takes the prompt at `docs/research/next-session-prompt.md`: N18 on, in `docs/progress/items.json`'s order. The planner chat checks PL15's report, committed at `docs/progress/reports/session-pl15-report.md` (decision 247), S103 to S105, Confirm rows U98 and U99, and the three hands-on goldens UP1's promotion kept (`golden.py kept --handson`). The digest's first run follows the chunk's merge into `main` (`gh workflow run upstream-digest.yml`).
