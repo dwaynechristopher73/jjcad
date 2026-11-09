@@ -282,7 +282,7 @@ def test_numpy_pillow_and_the_handson_extra_are_pinned_exactly():
     import tomllib
 
     extras = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]
-    shared = {"numpy==2.5.4", "Pillow==12.3.0"}
+    shared = {"numpy==2.5.4", "Pillow==13.0.0"}  # Pillow 13.0.0 since chunk 6b item UP1 (decision 259)
     winrt = ("runtime", "Windows.Media.Ocr", "Windows.Graphics.Imaging", "Windows.Storage.Streams", "Windows.Foundation",
              "Windows.Foundation.Collections", "Windows.Globalization")  # fmt: skip
     assert shared <= set(extras["dev"]), extras["dev"]

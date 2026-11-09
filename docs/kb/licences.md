@@ -26,7 +26,7 @@ Back to [INDEX.md](INDEX.md). Written by chunk 6b item M-I on 2026-11-09 from Py
 | Package | Version | PyPI's field at the version | The LICENSE file at the version | Note |
 |---|---|---|---|---|
 | pyautogui | 0.9.54 | BSD | BSD-3-Clause (the sdist; the repository has no tags) | PyPI says BSD, less specific. |
-| Pillow | 12.3.0 | MIT-CMU | MIT-CMU (tag `12.3.0`) | OSV lists 59 advisories against 12.3.0 (published 2026-10-21 and after); 13.0.0 is out: for the planner chat (decision 236). |
+| Pillow | 13.0.0 | MIT-CMU (`License-Expression: MIT-CMU` in the wheel's METADATA) | MIT-CMU (tag `13.0.0`, `293218ad059d`) | Moved from 12.3.0 by chunk 6b item UP1 (decision 259; OSV listed 59 advisories against 12.3.0, none against 13.0.0). The `cp312-cp312-win_amd64` wheel's LICENSE carries the same twelve bundled libraries as 12.3.0's at patch versions (harfbuzz 14.5.0, libjpeg-turbo 3.2.0, tiff 4.7.2, xz 5.8.4), their licences unchanged; libjpeg-turbo's text names libspng for its cjpeg and djpeg programs, which the wheel does not ship. Rollback: the local tag `pin/pillow-12.3.0` (S103). |
 | winrt-runtime | 3.2.1 | MIT | MIT (pywinrt tag `v3.2.1`); the sdist and the wheel ship no licence file |  |
 | winrt-Windows.Media.Ocr | 3.2.1 | MIT | not read: the same pywinrt project as winrt-runtime (MIT at tag `v3.2.1`) |  |
 | winrt-Windows.Graphics.Imaging | 3.2.1 | MIT | not read: the same pywinrt project as winrt-runtime (MIT at tag `v3.2.1`) |  |

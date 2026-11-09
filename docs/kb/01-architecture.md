@@ -392,7 +392,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 | typing-extensions | typing-extensions==4.16.0 | extra `dev` |
 | pygments | pygments==2.21.0 | extra `dev` |
 | numpy | numpy==2.5.4 | extra `dev` |
-| Pillow | Pillow==12.3.0 | extra `dev` |
+| Pillow | Pillow==13.0.0 | extra `dev` |
 | hypothesis | hypothesis==6.170.14 | extra `dev` |
 | mutmut | mutmut==2.5.1 | extra `dev` |
 | glob2 | glob2==0.7 | extra `dev` |
@@ -403,7 +403,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 | six | six==1.17.0 | extra `dev` |
 | pyautogui | pyautogui==0.9.54 | extra `handson` |
 | numpy | numpy==2.5.4 | extra `handson` |
-| Pillow | Pillow==12.3.0 | extra `handson` |
+| Pillow | Pillow==13.0.0 | extra `handson` |
 | winrt-runtime | winrt-runtime==3.2.1 | extra `handson` |
 | winrt-Windows.Media.Ocr | winrt-Windows.Media.Ocr==3.2.1 | extra `handson` |
 | winrt-Windows.Graphics.Imaging | winrt-Windows.Graphics.Imaging==3.2.1 | extra `handson` |

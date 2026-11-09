@@ -49,9 +49,10 @@ dev = [
     "typing-extensions==4.16.0",
     "pygments==2.21.0",
     # numpy and Pillow, which the hands-on tests import on the runner (tests/unit/test_handson_report.py and
-    # test_handson_guard.py), named and pinned at the versions every run has used (decision 131, Q10).
+    # test_handson_guard.py), named and pinned at the versions every run has used (decision 131, Q10); Pillow
+    # 13.0.0 since chunk 6b item UP1 (decision 259; rollback: the local tag pin/pillow-12.3.0).
     "numpy==2.5.4",
-    "Pillow==12.3.0",
+    "Pillow==13.0.0",
     # The property tests and the nightly runs (chunk 6 item B10), pinned exactly at the versions pip brought into
     # .venv at session C6 (decision 152): Hypothesis (MPL-2.0); mutmut at 2.5.1 (BSD), the last release that runs on
     # native Windows (3.x asks for WSL; decision 154, Q14), with the five packages it brings pinned at the versions
@@ -71,7 +72,7 @@ dev = [
 handson = [
     "pyautogui==0.9.54",
     "numpy==2.5.4",
-    "Pillow==12.3.0",
+    "Pillow==13.0.0",
     "winrt-runtime==3.2.1",
     "winrt-Windows.Media.Ocr==3.2.1",
     "winrt-Windows.Graphics.Imaging==3.2.1",
