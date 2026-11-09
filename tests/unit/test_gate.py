@@ -109,7 +109,7 @@ def test_a_docs_only_change_is_classified_docs_only_and_a_py_change_is_not(repo)
 def test_a_changed_module_selects_the_tests_that_import_it_and_the_smoke_set(repo):
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # changed\n")
     runner = FakeRunner()
-    assert gate.quick(repo, base="HEAD", runner=runner) == 0
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=runner) == 0
     args = runner.calls[0]
     assert "tests/unit/test_shapes.py" in args, f"the test importing the changed module was not run: {args}"
     assert "tests/unit/test_names.py::test_name" in args, f"the smoke set was not run: {args}"
@@ -122,9 +122,9 @@ def test_quick_fails_when_the_static_checks_fail_on_either_path(repo):
     edit(repo, "tools/static_checks.py", "import sys\nprint('ruff: a new finding: jjcad/core/shapes.py|F401 (+1)')\nsys.exit(1)\n")
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # static\n")
     tree = gate.tree_id(repo)
-    assert gate.quick(repo, base="HEAD", runner=FakeRunner(), desktop=NO_DESKTOP) == 1
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=FakeRunner(), desktop=NO_DESKTOP) == 1
     whole = FakeRunner()
-    assert gate.quick(repo, base="HEAD", runner=whole, select=lambda repo, changed: None, desktop=NO_DESKTOP) == 1
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=whole, select=lambda repo, changed: None, desktop=NO_DESKTOP) == 1
     assert whole.calls == [], "the full level ran although the static checks failed"
     assert gate.read_record(repo, tree) == {}, "a level whose static checks failed wrote a record"
 
@@ -163,7 +163,7 @@ def test_a_tree_changed_during_the_run_writes_none(repo):
 def test_every_level_run_passing_or_not_is_logged_with_its_level_and_minutes(repo):
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # logged\n")
     assert gate.full(repo, runner=FakeRunner(ok=True), wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP) == 0
-    assert gate.quick(repo, base="HEAD", runner=FakeRunner(ok=False), desktop=NO_DESKTOP) == 1
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=FakeRunner(ok=False), desktop=NO_DESKTOP) == 1
     log = repo / gate.RUNS_LOG
     assert log.is_file(), "no gate run was logged"
     runs = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
@@ -201,7 +201,7 @@ def test_a_level_holds_the_run_lock_and_full_the_desktop_lock_while_the_suite_ru
 
     assert gate.full(repo, runner=FakeRunner(during=during), wait=NO_WAIT, pointer=lambda: None, desktop=desktop) == 0
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # quick\n")
-    assert gate.quick(repo, base="HEAD", runner=FakeRunner(during=during), desktop=desktop) == 0
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=FakeRunner(during=during), desktop=desktop) == 0
     assert seen == [("full", os.getpid(), True), ("quick", os.getpid(), False)], seen
     assert desktop.purposes == ["gate.py full"]
     assert not (repo / ".gate" / "run.lock").exists(), "the run lock was left behind"
@@ -229,40 +229,79 @@ def test_a_level_that_shows_windows_starts_after_the_idle_input_wait_and_holds_i
         gate.main([level, "--countdown", "0"])
 
 
-def test_a_quick_gate_that_reaches_a_ui_test_waits_for_idle_input_first_and_one_that_reaches_none_does_not(repo, capsys):
+def test_a_quick_gate_that_reaches_a_ui_test_waits_for_idle_input_first_and_one_that_reaches_none_does_not(repo, capsys, monkeypatch):
     """Decision 261 (item M-J): ``quick`` waits for decision 215's idle-input check before its pytest run collects a UI
     test (a ``tests/ui`` file in its targets: reached, changed or in the smoke set), inside its run lock, and every run
     of that gate holds its tests on ``.gate/dwayne-here`` (the plugin); a quick gate that reaches no UI test does not
-    wait; the change that reaches the whole suite runs the full level with the same wait; no option skips it."""
-    order = []
+    wait; the change that reaches the whole suite runs the full level with the same wait; no option skips it.
+    M-J's review: the wait sits inside the desktop lock, as full's and screen's do, with the pytest run's environment
+    built inside it, so the child runs in the gate's lock and never waits on a busy one after the check (major 1);
+    the smoke set's UI node ids, the path of every code change's quick gate, wait too (major 2); the run's minutes
+    spent waiting are logged apart (major 3)."""
+    holder = "JJCAD_DESKTOP_LOCK_HOLDER"
+    monkeypatch.delenv(holder, raising=False)  # run inside a real gate, this pytest process names that gate's lock
+    order, purposes = [], []
+
+    @contextmanager
+    def desktop(purpose):  # stands in for the desktop lock: the holder's name in the environment while held
+        purposes.append(purpose)
+        before = os.environ.get(holder)
+        os.environ[holder] = "gate|test"
+        try:
+            yield
+        finally:
+            os.environ.pop(holder, None) if before is None else os.environ.__setitem__(holder, before)
 
     def wait(at):
-        order.append(("wait", at, (repo / ".gate" / "run.lock").exists()))
+        order.append(("wait", at, (repo / ".gate" / "run.lock").exists(), os.environ.get(holder)))
         return 150.0
+
+    class Runner(FakeRunner):
+        def __call__(self, repo_, args, env=None):
+            order.append(("suite", (env or {}).get(holder)))
+            return super().__call__(repo_, args, env)
 
     def plugin(args):
         return any(args[i : i + 2] == ["-p", "tools.idle_input"] for i in range(len(args)))
 
+    def last_logged():
+        return json.loads((repo / ".gate" / "runs.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # no ui\n")
-    headless = FakeRunner(during=lambda: order.append(("suite",)))
-    assert gate.quick(repo, base="HEAD", runner=headless, wait=wait, desktop=NO_DESKTOP) == 0
-    assert order == [("suite",)], f"a quick gate that reaches no UI test waited: {order}"
+    headless = Runner()
+    assert gate.quick(repo, base="HEAD", runner=headless, wait=wait, desktop=desktop) == 0
+    assert order == [("suite", None)] and purposes == [], f"a quick gate that reaches no UI test waited or took the desktop: {order}, {purposes}"
     assert not plugin(headless.calls[0]), headless.calls[0]
     assert "quick: no UI test reached: no idle-input wait" in capsys.readouterr().out
+    assert last_logged().get("waited", 0) == 0
 
     order.clear()
     (repo / "tests" / "ui").mkdir(parents=True, exist_ok=True)
     edit(repo, "tests/ui/test_window.py", "def test_window():\n    assert True\n")
-    shown = FakeRunner(during=lambda: order.append(("suite",)))
-    assert gate.quick(repo, base="HEAD", runner=shown, wait=wait, desktop=NO_DESKTOP) == 0
-    assert order == [("wait", repo, True), ("suite",), ("suite",)], order  # the wait first, then the run and the small screen's
-    assert len(shown.calls) == 2 and all(plugin(args) for args in shown.calls), shown.calls
+    edit(repo, "tools/gate_smoke.txt", "# the smoke set\ntests/unit/test_names.py::test_name\ntests/ui/test_window.py::test_window\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "a UI test in the smoke set")
+    edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # the smoke set's UI test\n")
+    smoke = Runner()
+    assert gate.quick(repo, base="HEAD", runner=smoke, wait=wait, desktop=desktop) == 0
+    assert order == [("wait", repo, True, "gate|test"), ("suite", "gate|test")], order  # inside both locks, the child in the gate's
+    assert purposes == ["gate.py quick"] and plugin(smoke.calls[0]), (purposes, smoke.calls)
     assert "quick: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited 2.5 min)" in capsys.readouterr().out
+    assert last_logged()["waited"] == 2.5
 
     order.clear()
-    whole = FakeRunner(during=lambda: order.append(("suite",)))
-    assert gate.quick(repo, base="HEAD", runner=whole, select=lambda repo, changed: None, wait=wait, desktop=NO_DESKTOP) == 0
-    assert order == [("wait", repo, True), ("suite",)], order
+    edit(repo, "tests/ui/test_window.py", "def test_window():\n    assert 1\n")
+    shown = Runner()
+    assert gate.quick(repo, base="HEAD", runner=shown, wait=wait, desktop=desktop) == 0
+    assert order == [("wait", repo, True, "gate|test"), ("suite", "gate|test"), ("suite", "gate|test")], order  # then the small screen's
+    assert len(shown.calls) == 2 and all(plugin(args) for args in shown.calls), shown.calls
+
+    order.clear()
+    whole = Runner()
+    assert gate.quick(repo, base="HEAD", runner=whole, select=lambda repo, changed: None, wait=wait, desktop=desktop) == 0
+    assert order[0][:3] == ("wait", repo, True) and len(order) == 2, order
+    assert last_logged()["waited"] == 2.5
+    assert [gate.is_ui_target(t) for t in ("tests/ui/a/test_b.py::test_c", "tests\\ui", "tests", "tests/unit/test_x.py", "tests/uix/test_y.py")] == [True, True, True, False, False]
     with pytest.raises(SystemExit):  # no option skips the wait
         gate.main(["quick", "--no-wait"])
 
@@ -386,6 +425,6 @@ def test_every_level_asks_pytest_for_the_failed_errored_and_skipped_lines_the_ga
     gate.screen(repo, runner=runner, wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP)
     (repo / "tests" / "ui").mkdir()
     edit(repo, "tests/ui/test_view.py", "def test_view():\n    assert True\n")
-    assert gate.quick(repo, base="HEAD", runner=runner, select=lambda repo, changed: [], desktop=NO_DESKTOP) == 0
+    assert gate.quick(repo, base="HEAD", wait=NO_WAIT, runner=runner, select=lambda repo, changed: [], desktop=NO_DESKTOP) == 0
     assert len(runner.calls) == 4 and "tests/ui/test_view.py" in runner.calls[3], runner.calls
     assert all(gate.REPORT in call and "-rs" not in call for call in runner.calls), runner.calls

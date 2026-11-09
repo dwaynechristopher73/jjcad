@@ -42,7 +42,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -323,35 +323,38 @@ def smoke_tests(repo: Path) -> list[str]:
 Runner = Callable[[Path, list[str], "dict | None"], Outcome]
 
 
-def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: str = "") -> None:
-    """One line in ``.gate/runs.jsonl`` for this run: level, result, count and minutes (decision 113)."""
+def log_run(repo: Path, level: str, ok: bool, count: int, seconds: float, note: str = "", waited: float = 0.0) -> None:
+    """One line in ``.gate/runs.jsonl`` for this run: level, result, count and minutes (decision 113), and the minutes of
+    them spent on the idle-input wait (``waited``, given in seconds), which ``tools/items.py metrics`` leaves out of
+    decision 113's mean (M-J's review, major 3)."""
     end = datetime.now()
     entry = {"run": f"{end:%Y%m%d-%H%M%S%f}-{os.getpid()}", "level": level, "asked": ASKED[0] or level, "ok": ok, "count": count, "seconds": seconds,
-             "minutes": round((time.time() - RUN_START[0]) / 60, 1), "end": f"{end:%Y-%m-%d %H:%M}", "note": note}
+             "minutes": round((time.time() - RUN_START[0]) / 60, 1), "waited": round(waited / 60, 1), "end": f"{end:%Y-%m-%d %H:%M}", "note": note}
     path = repo / RUNS_LOG
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(entry) + "\n")
 
 
-def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome], ok: bool, notes: list[str]) -> int:
-    """Print the level's result and write its record when it passed on an unchanged tree; log the run either way."""
+def finish(repo: Path, level: str, tree: str, base: str, outcomes: list[Outcome], ok: bool, notes: list[str], waited: float = 0.0) -> int:
+    """Print the level's result and write its record when it passed on an unchanged tree; log the run either way, with
+    the seconds it spent on the idle-input wait."""
     count, seconds = counted(outcomes)
     for note in notes:
         print(note)
     after = tree_id(repo)
     if ok and after != tree:
         print(f"{level}: {count} passed in {seconds} s, but the working tree changed during the run (tree {tree[:12]} before, {after[:12]} after): no record written.")
-        log_run(repo, level, False, count, seconds, "the working tree changed during the run")
+        log_run(repo, level, False, count, seconds, "the working tree changed during the run", waited)
         return 1
     if not ok:
         failed = "; ".join(o.summary for o in outcomes if not o.ok) or "a check failed"
         print(f"{level}: FAILED ({failed}): no record written.")
-        log_run(repo, level, False, count, seconds, failed)
+        log_run(repo, level, False, count, seconds, failed, waited)
         return 1
     entry = {"level": level, "head": git(repo, "rev-parse", "HEAD"), "tree": tree, "base": base, "count": count, "seconds": seconds, **versions(), "date": datetime.now().isoformat(timespec="seconds")}
     path = write_record(repo, tree, level, entry)
-    log_run(repo, level, True, count, seconds)
+    log_run(repo, level, True, count, seconds, waited=waited)
     print(f"{level}: {count} passed in {seconds} s; record written: {path.relative_to(repo)}")
     return 0
 
@@ -383,7 +386,7 @@ def quick(repo: Path, base: str | None = None, runner: Runner = run_pytest, sele
         print("quick: the change reaches the whole suite (pyproject.toml, .github or tests/conftest.py): the full level runs instead, and its record stands for quick")
         return full(repo, runner=runner, wait=wait, desktop=desktop)
     with run_lock(repo, "quick"):
-        return code_quick(repo, base, changed, reached, runner, cut_notes, wait=wait)
+        return code_quick(repo, base, changed, reached, runner, cut_notes, wait=wait, desktop=desktop)
 
 
 def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner) -> int:
@@ -395,14 +398,14 @@ def docs_quick(repo: Path, base: str, changed: list[str], runner: Runner) -> int
 
 
 def is_ui_target(target: str) -> bool:
-    """A test file or node id of the UI tier, the folder ``tests/ui`` (``tests/conftest.py``'s rule): collecting it
-    shows windows."""
-    path = target.split("::", 1)[0].replace("\\", "/")
-    return path == "tests/ui" or path.startswith("tests/ui/")
+    """A test file, node id or folder whose collection can hold a test of the UI tier, the folder ``tests/ui``
+    (``tests/conftest.py``'s rule): one inside it, or a folder holding it (``tests``)."""
+    path = target.split("::", 1)[0].replace("\\", "/").rstrip("/")
+    return path == "tests/ui" or path.startswith("tests/ui/") or (bool(path) and "tests/ui".startswith(path + "/"))
 
 
 def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], runner: Runner, cut_notes: list[str] | None = None,
-               wait: Callable = idle_wait) -> int:
+               wait: Callable = idle_wait, desktop: Callable = desktop_lock) -> int:
     tree = tree_id(repo)
     outcomes: list[Outcome] = []
     notes = [f"quick: {len(changed)} changed file(s) since {base[:12]}", *(cut_notes or [])]
@@ -412,27 +415,33 @@ def code_quick(repo: Path, base: str, changed: list[str], reached: list[str], ru
     targets = files + [node for node in smoke if node.split("::")[0] not in files]
     notes.append(f"quick: {len(reached)} reachable test file(s), {len(changed_tests)} changed, {len(smoke)} smoke test(s)")
     one_seed = RANDOM_ORDER not in files
-    env, log = traced_env(repo, {"JJCAD_RANDOM_ORDER_SEEDS": "1"} if one_seed else None)
     if one_seed:
         notes.append("quick: the random-order test runs one seed (JJCAD_RANDOM_ORDER_SEEDS=1); the change does not reach it")
-    plugins = ["-p", "trace_diag"]
-    if any(is_ui_target(t) for t in targets):  # decision 261 (item M-J): the wait before the run collects a UI test
-        waited = wait(repo)
-        plugins += ["-p", IDLE_PLUGIN]  # each test held while .gate/dwayne-here is there, as at full and screen
-        notes.append(f"quick: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)")
-    else:
-        notes.append("quick: no UI test reached: no idle-input wait")
-    outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, REPORT], env))
-    ui_tests = [p for p in changed_tests if is_ui_target(p)]
-    if ui_tests:
-        small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
-        outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, REPORT], small_env))
-        notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
+    shows_windows = any(is_ui_target(t) for t in targets)
+    waited = 0.0
+    # Decision 261 (item M-J): a run that collects a UI test waits for the idle-input check inside the desktop lock, as
+    # full and screen do (M-J's review, major 1); its environment is built inside the lock, so the pytest child names
+    # the gate as its holder (JJCAD_DESKTOP_LOCK_HOLDER) and runs in it, never waiting on a busy lock after the check.
+    with desktop("gate.py quick") if shows_windows else nullcontext():
+        env, log = traced_env(repo, {"JJCAD_RANDOM_ORDER_SEEDS": "1"} if one_seed else None)
+        plugins = ["-p", "trace_diag"]
+        if shows_windows:
+            waited = wait(repo)
+            plugins += ["-p", IDLE_PLUGIN]  # each test held while .gate/dwayne-here is there, as at full and screen
+            notes.append(f"quick: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)")
+        else:
+            notes.append("quick: no UI test reached: no idle-input wait")
+        outcomes.append(runner(repo, [*dict.fromkeys(targets), "-q", "-p", "no:cacheprovider", *plugins, REPORT], env))
+        ui_tests = [p for p in changed_tests if is_ui_target(p)]
+        if ui_tests:
+            small_env, _ = traced_env(repo, {"JJCAD_TEST_SCREEN": SMALL_SCREEN})
+            outcomes.append(runner(repo, [*ui_tests, "-q", "-p", "no:cacheprovider", *plugins, REPORT], small_env))
+            notes.append(f"quick: {len(ui_tests)} changed UI test file(s) again at JJCAD_TEST_SCREEN={SMALL_SCREEN}")
     ok = all(o.ok for o in outcomes) and kb_check(repo)
     ok = static_check(repo, base) and ok
     notes += golden_note("quick", outcomes) + new_view_note("quick", outcomes)
     notes.append("quick: " + ("no trace written" if not log.exists() else f"trace written: {log}"))
-    return finish(repo, "quick", tree, base, outcomes, ok, notes)
+    return finish(repo, "quick", tree, base, outcomes, ok, notes, waited=waited)
 
 
 def static_check(repo: Path, base: str) -> bool:
@@ -482,7 +491,7 @@ def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None
                  f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
-        return finish(repo, level, tree, base, [outcome], outcome.ok, notes)
+        return finish(repo, level, tree, base, [outcome], outcome.ok, notes, waited=waited)
 
 
 def full(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:

@@ -211,6 +211,28 @@ def test_quick_over_five_minutes_on_average_is_flagged(tmp_path):
     assert line == "gate quick: 2 run(s), mean 5.2 min, longest 6.5 min: over decision 113's 5 minutes on average, so the planner chat reopens test selection"
 
 
+def test_a_gate_run_s_idle_input_wait_is_logged_apart_and_left_out_of_decision_113_s_mean(tmp_path):
+    """M-J's review, major 3: since decision 261 a quick gate that reaches a UI test waits for idle input first, up to 5
+    minutes after the last input; its minutes count from the gate's start, so the wait alone could raise decision 113's
+    flag on test selection. The log line carries the minutes waited, read back from the log, and the mean leaves them
+    out."""
+    repo = make_repo(tmp_path)
+    runs = repo / items.RUNS
+    runs.parent.mkdir(parents=True)
+    entries = [
+        {"run": "r1", "level": "quick", "asked": "quick", "ok": True, "count": 302, "seconds": 116.56, "minutes": 7.2, "waited": 5.0, "end": "2026-11-09 10:00"},
+        {"run": "r2", "level": "quick", "asked": "quick", "ok": True, "count": 13, "seconds": 9.0, "minutes": 0.3, "end": "2026-11-09 10:05"},
+    ]
+    runs.write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
+    items.cmd_start(repo, "I1", "B")
+    log = (repo / items.LOG).read_text(encoding="utf-8").splitlines()
+    assert "- 2026-11-09 10:00 gate quick: passed, 302 passed in 116.56 s, 7.2 min (5.0 min of it the idle-input wait) (run r1)" in log
+    assert "- 2026-11-09 10:05 gate quick: passed, 13 passed in 9.0 s, 0.3 min (run r2)" in log
+    runs.write_text("", encoding="utf-8")  # the log alone now holds them: the wait is read back from its line
+    line = next(x for x in items.cmd_metrics(repo, offline=True) if x.startswith("gate quick"))
+    assert line == "gate quick: 2 run(s), mean 1.2 min, longest 2.2 min (the idle-input wait left out)", line
+
+
 def test_the_red_run_rate_is_read_from_each_commits_runs(tmp_path):
     repo = make_repo(tmp_path)
     full_record(repo)

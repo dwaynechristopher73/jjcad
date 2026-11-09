@@ -71,7 +71,10 @@ _M_LINE = re.compile(r"^- \*\*M(\d+)\b")
 MAX_ITEMS_A_SESSION = 5
 MAX_BLOCKED = 3
 QUICK_MINUTES_LIMIT = 5.0
-_GATE_LINE = re.compile(r"^- (?P<at>[\d-]+ [\d:]+) gate (?P<level>\w+)(?: for (?P<asked>\w+))?: (?P<result>passed|failed)\b.*, (?P<minutes>[\d.]+) min \(run (?P<run>[\w-]+)\)$")
+_GATE_LINE = re.compile(
+    r"^- (?P<at>[\d-]+ [\d:]+) gate (?P<level>\w+)(?: for (?P<asked>\w+))?: (?P<result>passed|failed)\b.*, (?P<minutes>[\d.]+) min"
+    r"(?: \((?P<waited>[\d.]+) min of it the idle-input wait\))? \(run (?P<run>[\w-]+)\)$"
+)
 _QUEUE_ROW = re.compile(r"^\| (?P<id>Q\d+) \|")
 _NIGHT_LINE = re.compile(r"^- [\d-]+ [\d:]+ nightly [\d-]+ \(night (?P<night>[\w-]+)\):")
 
@@ -189,7 +192,8 @@ def gate_line(entry: dict) -> str:
     result = "passed" if entry.get("ok") else "failed"
     detail = f", {entry['count']} passed in {entry['seconds']} s" if entry.get("count") else ""
     note = f", {cell(entry['note'])}" if entry.get("note") else ""
-    return f"- {entry['end']} gate {entry['level']}{asked}: {result}{detail}{note}, {entry['minutes']} min (run {entry['run']})"
+    waited = f" ({entry['waited']} min of it the idle-input wait)" if entry.get("waited") else ""  # decision 261; M-J's review, major 3
+    return f"- {entry['end']} gate {entry['level']}{asked}: {result}{detail}{note}, {entry['minutes']} min{waited} (run {entry['run']})"
 
 
 def sync(repo: Path) -> list[str]:
@@ -523,18 +527,23 @@ def cmd_metrics(repo: Path, chunk: str | None = None, offline: bool = False, run
         lines.append("Dwayne-minutes per item: 0 (no answered question in the queue; target under 10)")
     runs_seen = {r["run"]: r for r in logged_runs(repo)}
     for entry in gate_runs(repo):
-        runs_seen.setdefault(entry["run"], {"level": entry["level"], "minutes": str(entry["minutes"]), "result": "passed" if entry.get("ok") else "failed"})
+        runs_seen.setdefault(entry["run"], {"level": entry["level"], "minutes": str(entry["minutes"]), "waited": str(entry.get("waited") or 0),
+                                            "result": "passed" if entry.get("ok") else "failed"})
     by_level: dict[str, list[float]] = {}
+    waits: set[str] = set()  # the levels with a run that waited for idle input
     for r in runs_seen.values():
-        by_level.setdefault(r["level"], []).append(float(r["minutes"]))
+        waited = float(r.get("waited") or 0)  # decision 261: the idle-input wait is not the gate's own time (M-J's review, major 3)
+        if waited:
+            waits.add(r["level"])
+        by_level.setdefault(r["level"], []).append(max(float(r["minutes"]) - waited, 0.0))
     if not by_level:
         lines.append("gate runs: none logged yet")
     for level in sorted(by_level):
         values = by_level[level]
         mean = sum(values) / len(values)
-        flag = ""
+        flag = " (the idle-input wait left out)" if level in waits else ""
         if level == "quick" and mean > QUICK_MINUTES_LIMIT:
-            flag = f": over decision 113's {QUICK_MINUTES_LIMIT:g} minutes on average, so the planner chat reopens test selection"
+            flag += f": over decision 113's {QUICK_MINUTES_LIMIT:g} minutes on average, so the planner chat reopens test selection"
         lines.append(f"gate {level}: {len(values)} run(s), mean {mean:.1f} min, longest {max(values):.1f} min{flag}")
     return lines
 
