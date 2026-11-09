@@ -99,8 +99,11 @@ def imported(segments: int, case: str) -> tuple[Sketch, int]:
 
 
 # The limits from the spike's figures (S115; solve_sketch on this PC, 2026-10-31): the PC tier about three times the
-# figure, the shared runner's four times the PC's (the solver cases' tiers are five times apart). Before X1 the same
-# sketches took 52.7 s (2,000 free slots), 2.6 s (2,000 with one slot unfixed) and 16.6 s (8,000 fixed).
+# figure, the shared runner's six times the PC's. Before X1 the same sketches took 52.7 s (2,000 free slots), 2.6 s
+# (2,000 with one slot unfixed) and 16.6 s (8,000 fixed), each still over its runner limit (2.8 s, 2.2 s, 8.8 s). Run 681:
+# four times the PC's was too tight for a slow runner: 400 segments, fixed slots, took 257.1 ms best of two (332.3 ms the
+# slower; 12.1 times this PC's 21.2 ms) against 234 ms, a hundred small pieces each paying its own load and diagnosis.
+RUNNER_TIER = 6
 SPIKE_MS = {
     (400, "fixed slots"): 19.5,
     (400, "free slots"): 31.0,
@@ -233,7 +236,7 @@ def test_a_piece_after_a_large_import_gets_the_whole_probe_budget():
 @pytest.mark.parametrize("segments, case", sorted(SPIKE_MS), ids=[f"{n}-{c.replace(' ', '_')}" for n, c in sorted(SPIKE_MS)])
 def test_an_imported_sketch_solves_and_diagnoses_within_the_spike_limits(segments, case):
     sketch, determined = imported(segments, case)
-    limit = 3 * SPIKE_MS[(segments, case)] / 1000 * (4 if RUNNER else 1)
+    limit = 3 * SPIKE_MS[(segments, case)] / 1000 * (RUNNER_TIER if RUNNER else 1)
     times: list[float] = []
     report = faster_of_two(sketch, times, write=True)  # the better of two passes (B7), whose report is judged (decision 168)
     line = (
