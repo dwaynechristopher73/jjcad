@@ -1338,12 +1338,22 @@ def step_20(run: Run) -> None:
 COMB_VIOLET = (200, 120, 230)  # theme.SKETCH_COMB
 
 
-def comb_pixels(run: Run, shot, origin) -> int:
+def comb_mask(run: Run, shot, origin):
     """The comb's violet pixels on the canvas (within 40 of the theme's colour in each channel)."""
     cx, cy, cw, ch = run.canvas()
     image = np.asarray(crop(shot, origin, (cx, cy, cw, ch)).convert("RGB")).astype(int)
-    near = np.all(np.abs(image - np.array(COMB_VIOLET)) <= 40, axis=2)
-    return int(near.sum())
+    return np.all(np.abs(image - np.array(COMB_VIOLET)) <= 40, axis=2)
+
+
+def comb_pixels(run: Run, shot, origin) -> int:
+    return int(comb_mask(run, shot, origin).sum())
+
+
+def comb_reach(run: Run, shot, origin) -> int:
+    """The area of the box round the comb's violet pixels: its teeth's reach off the spline. Ten teeth at Scale 2 hold
+    about as many violet pixels as the starting comb, but reach twice as far (p2c6b step 21's first real run)."""
+    ys, xs = np.nonzero(comb_mask(run, shot, origin))
+    return int((xs.max() - xs.min() + 1) * (ys.max() - ys.min() + 1)) if len(xs) else 0
 
 
 def step_21(run: Run) -> None:
@@ -1371,6 +1381,7 @@ def step_21(run: Run) -> None:
                             "Setup Curvature Display open in the Command panel with Density (a whole number) and Scale (1.00) and OK and Cancel.", settle=0.6, mask_status_message=True)
     dialog = run.app.read().get("modify_dialog") or {}
     first = comb_pixels(run, shot, origin)
+    first_reach = comb_reach(run, shot, origin)
     r.check(dialog.get("name") == "comb_dialog" and {"comb_density", "comb_scale", "comb_ok"} <= set(dialog.get("widgets") or {}) and first > 100,
             f"Setup Curvature Display open (dialog {dialog.get('name')}, widgets {sorted(dialog.get('widgets') or {})}) and the comb drawn ({first} violet pixels)")
     if not type_field(run, r, "comb_dialog", "density", "10") or not type_field(run, r, "comb_dialog", "scale", "2"):
@@ -1379,7 +1390,8 @@ def step_21(run: Run) -> None:
     shot, origin = run.view(r, "step_21_density_scale", "Density 10 and Scale 2 typed: the comb at once with ten teeth, about twice as long as before, the dialog still open.",
                             settle=0.6, mask_status_message=True)
     longer = comb_pixels(run, shot, origin)
-    r.check(abs(longer - first) > 0.05 * first, f"the comb redrawn at Density 10 and Scale 2 ({longer} violet pixels, {first} at the start; the view's reading judges ten teeth twice as long)")
+    reach = comb_reach(run, shot, origin)
+    r.check(reach > first_reach * 1.4, f"the comb redrawn reaching further at Scale 2 (its box {reach} square pixels, {first_reach} at the start; the view's reading counts the ten teeth)")
     ok = widget_rect(run, r, "comb_dialog", "ok")
     if ok is None:
         return
