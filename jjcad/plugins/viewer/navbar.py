@@ -67,6 +67,7 @@ class NavBar(Region):
         self.grids.setToolTip("Grids and Snaps")
         self.grids.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         grids = QMenu(self.grids)
+        grids.setObjectName("menu:view.grids_menu")  # as a toolbar dropdown's menu is named: the hands-on scripts find its entries inside it
         for command_id in GRID_MENU:
             if registry.has_command(command_id):
                 spec = registry.command(command_id)

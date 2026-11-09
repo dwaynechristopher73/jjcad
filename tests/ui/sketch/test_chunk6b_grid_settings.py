@@ -34,6 +34,7 @@ def open_grid_settings(qtbot, window) -> QWidget:
     from a timer, the menu running its own loop)."""
     button = window.region("navbar").grids
     menu = button.menu()
+    assert menu.objectName() == "menu:view.grids_menu"  # the name the hands-on step finds Grid Settings' entry inside (p2c6b step 24)
     action = next(a for a in menu.actions() if a.objectName() == f"action:{COMMAND}")
     seen: list[str] = []
 

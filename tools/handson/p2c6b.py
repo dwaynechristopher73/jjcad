@@ -26,7 +26,8 @@ empty design's Home show the default home view, the view the app launches with, 
 210, Confirm row U98): Line's press-drag from inside a line draws a line perpendicular to it, from an arc a line tangent to it. Step
 21 is item N17 (backlog P3, Confirm row U99): Toggle Curvature Display opens Setup Curvature Display, the comb's Density and Scale.
 Step 22 is item N18 (decision 211): 2-Tangent and 3-Tangent Circle refuse an arc or a circle in plain words naming it. Step 23 is
-item N19 (backlog P5): an arc's middle is a midpoint snap Shift forces, and the Midpoint tool takes a point and an arc.
+item N19 (backlog P5): an arc's middle is a midpoint snap Shift forces, and the Midpoint tool takes a point and an arc. Step 24 is
+item N20 (backlog P14, Confirm row U101): Grid Settings from the navigation bar's Grids and Snaps menu, Adaptive or Fixed.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -199,6 +200,14 @@ STEPS = [
         "Midpoint badge; Point, a click below the arcs, Esc; Midpoint, the point, the upper arc: the point at that arc's middle with a Midpoint badge "
         "(before N19 Shift over an arc gave its on-curve point and Midpoint took lines only).",
     ),
+    (
+        24,
+        "N20 (backlog P14, reference 2.2; Confirm row U101): Ctrl+N, a sketch; the navigation bar's Grids and Snaps, Grid Settings: the dialog opens with Adaptive "
+        "chosen, Major Grid Spacing and Minor Subdivisions greyed; Fixed, 20 and 4, OK: major grid lines 20 mm apart, three fainter minor lines between "
+        "each pair; Snap to grid, a line by two clicks off the grid: its ends on the 5 mm minor crossings; Grid Settings, Major Grid Spacing wide, OK: "
+        "refused in plain words, the dialog open; Cancel: nothing changed; Grid Settings, Adaptive, OK: the grid's lines alike again, spaced by the zoom "
+        "(before N20 the grid was adaptive only, with no settings).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -225,6 +234,7 @@ STEP_TITLES = {
     21: "N17: Toggle Curvature Display opens Setup Curvature Display, Density and Scale",
     22: "N18: the tangent circles refuse an arc or a circle in plain words",
     23: "N19: an arc's midpoint as a snap and a Midpoint constraint",
+    24: "N20: Grid Settings, Adaptive or Fixed with major and minor lines",
 }
 
 
@@ -1596,8 +1606,178 @@ def step_23(run: Run) -> None:
            "marker, the badge and the press-drag from an arc's middle on pixels.")
 
 
+GRIDS_BUTTON, GRIDS_MENU, GRID_ENTRY = "cmd:view.grids_menu", "menu:view.grids_menu", "action:view.grid_settings"
+GRID_REFUSAL = "Major Grid Spacing must be a length, such as 10 mm"
+
+
+def open_grid_settings(run: Run, r: Result, menu_view: str = "") -> bool:
+    """The navigation bar's Grids and Snaps clicked, Grid Settings clicked in its menu: both found and read through UI
+    Automation, the clicks pyautogui's; the menu's grab is kept as ``menu_view`` when one is named."""
+    button = run.control(GRIDS_BUTTON, within="navbar")
+    if button is None:
+        r.check(False, f"the navigation bar has no Grids and Snaps (UI Automation found no {GRIDS_BUTTON} in it)")
+        return False
+    run.click_control(button)
+    menu = run.app.wait_for("popup_menu", True, timeout=3.0)
+    if not menu:
+        r.check(False, "the Grids and Snaps menu did not open")
+        return False
+    time.sleep(0.35)
+    if menu_view:
+        _image, _origin, path = run.shot_region(menu_view, menu["rect"])
+        r.screenshots.append(path)
+    entry = run.control(GRID_ENTRY, within=GRIDS_MENU)
+    if entry is None:
+        r.check(False, f"the Grids and Snaps menu lists Grid Settings: UI Automation found no {GRID_ENTRY} in it (the probe lists {list(menu.get('actions') or {})})")
+        press("esc")
+        return False
+    if menu_view:
+        r.check(text_matches(entry.name, "Grid Settings", 0.8), f"the Grids and Snaps menu lists Grid Settings ('{entry.name}')")
+    run.click_control(entry)
+    run.app.wait_for("popup_menu", False, timeout=3.0)
+    deadline = time.time() + 3.0
+    while time.time() < deadline and (run.modify_dialog() or {}).get("name") != "grid_dialog":
+        time.sleep(0.05)
+    if (run.modify_dialog() or {}).get("name") != "grid_dialog":
+        r.check(False, "Grid Settings did not open beside the canvas")
+        return False
+    time.sleep(0.3)
+    return True
+
+
+def click_choice(run: Run, r: Result, key: str) -> bool:
+    """A click on Grid Settings' Adaptive or Fixed, on its round mark at the left of its row."""
+    rect = widget_rect(run, r, "grid_dialog", key)
+    if rect is None:
+        return False
+    pyautogui.moveTo(rect[0] + 10, rect[1] + rect[3] // 2, duration=0.2)
+    pyautogui.click()
+    time.sleep(0.3)
+    return True
+
+
+def click_grid_ok(run: Run, r: Result) -> bool:
+    ok = widget_rect(run, r, "grid_dialog", "ok")
+    if ok is None:
+        return False
+    run.click_rect(ok)
+    time.sleep(0.4)
+    return True
+
+
+def grid_levels(run: Run, shot, origin, xs, y: float = 12.5) -> list[int]:
+    """How light the canvas is on the sketch's vertical grid lines x = ``xs`` (mm), read at height ``y`` between the
+    horizontal ones: the lightest red value within a pixel of each point (the background about 40, a line lighter)."""
+    out = []
+    for x in xs:
+        px, py = run.mm(x, y)
+        box = (px - origin[0] - 1, py - origin[1] - 1, px - origin[0] + 2, py - origin[1] + 2)
+        out.append(int(np.asarray(shot.convert("RGB").crop(box))[:, :, 0].max()))
+    return out
+
+
+def adaptive_spacing(ppm: float) -> float:
+    """The adaptive grid's spacing at ``ppm`` pixels a millimetre (reference 2.2: the smallest 1-2-5 step 24 px apart or more)."""
+    return next((s for s in (0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0) if s * ppm >= 24.0), 100.0)
+
+
+def step_24(run: Run) -> None:
+    r = run.begin("24", "Ctrl+N; a sketch; Grids and Snaps, Grid Settings; Fixed, 20, 4, OK; Snap to grid, Line, two clicks, Esc; Grid Settings, wide, OK; Cancel; "
+                  "Grid Settings, Adaptive, OK", STEP_TEXT[24])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    run.park()
+    if not open_grid_settings(run, r, "step_24_menu"):
+        return
+    run.park()
+    run.view(r, "step_24_dialog", "Grids and Snaps, Grid Settings: Grid Settings open beside the canvas, Adaptive chosen and Fixed under it, Major Grid Spacing "
+             "(10 mm) and Minor Subdivisions (5) greyed, OK and Cancel; the sketch's grid as it was.", settle=0.5, mask_status_message=True)
+    widgets = (run.modify_dialog() or {}).get("widgets") or {}
+    wanted = {"grid_adaptive", "grid_fixed", "grid_major", "grid_subdivisions", "grid_ok", "grid_cancel"}
+    adaptive = run.control("grid_adaptive", within="dock:command_dialogs")
+    r.check(wanted <= set(widgets) and adaptive is not None and adaptive.checked is True and not widgets["grid_major"]["enabled"] and not widgets["grid_subdivisions"]["enabled"],
+            f"Grid Settings open with Adaptive chosen (UI Automation: {adaptive.checked if adaptive else 'not found'}) and Fixed's two fields greyed (widgets {sorted(widgets)})")
+    if not click_choice(run, r, "fixed") or not type_field(run, r, "grid_dialog", "major", "20") or not type_field(run, r, "grid_dialog", "subdivisions", "4"):
+        return
+    if not click_grid_ok(run, r):
+        return
+    run.wait_dialog_gone()
+    run.park()
+    shot, origin = run.view(r, "step_24_fixed", "Fixed, Major Grid Spacing 20, Minor Subdivisions 4, OK: Grid Settings gone; the sketch's grid with major lines 20 mm "
+                            "apart and three fainter minor lines between each pair, 5 mm apart.", settle=0.6, mask_status_message=True)
+    background, minor, major = grid_levels(run, shot, origin, (22.5, 25.0, 20.0))
+    r.check(run.modify_dialog() is None and minor >= background + 4 and major >= minor + 4,
+            f"the Fixed grid drawn: the major line x = 20 mm ({major}) lighter than the minor line x = 25 mm ({minor}), that lighter than the canvas between them at 22.5 mm ({background})")
+
+    box = run.palette_box("snap_grid")
+    if box is None:
+        r.check(False, "the Snap to grid box is not on screen in the palette")
+        return
+    pyautogui.moveTo(box[0] + 9, box[1] + box[3] // 2, duration=0.2)
+    pyautogui.click()
+    time.sleep(0.3)
+    before = set(((run.app.state() or {}).get("sketch") or {}).get("entities") or {})
+    run.click_toolbar_button("sketch.line")
+    run.wait_tool("line")
+    run.click_mm(7.3, -21.8)
+    run.click_mm(23.6, -8.9)
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_24_snapped", "Snap to grid ticked in the palette; Line, a click near (7, -22), a click near (24, -9), Esc: the line drawn from one minor grid "
+             "crossing to another, (5, -20) to (25, -10), not where the clicks were.", settle=0.5, mask_status_message=True)
+    found = new_line((run.app.state() or {}).get("sketch") or {}, before)
+    if found is None:
+        r.check(False, "one line drawn with Snap to grid on")
+    else:
+        start, end = found[1]["params"]["start"], found[1]["params"]["end"]
+        r.check(math.dist(start, (5.0, -20.0)) < 1e-6 and math.dist(end, (25.0, -10.0)) < 1e-6,
+                f"the clicks snapped to the 5 mm minor step: the line from ({start[0]:.3f}, {start[1]:.3f}) to ({end[0]:.3f}, {end[1]:.3f})")
+    box = run.palette_box("snap_grid")  # back to the default
+    if box:
+        pyautogui.moveTo(box[0] + 9, box[1] + box[3] // 2, duration=0.2)
+        pyautogui.click()
+        time.sleep(0.3)
+
+    if not open_grid_settings(run, r) or not type_field(run, r, "grid_dialog", "major", "wide") or not click_grid_ok(run, r):
+        return
+    run.park()
+    run.view(r, "step_24_refused", f"Grid Settings again, Major Grid Spacing wide, OK: Grid Settings still open, under its fields '{GRID_REFUSAL}', "
+             "the status bar reading the same; the grid as it was.", settle=0.5)
+    message = run.control_text("grid_message", within="dock:command_dialogs")
+    said = run.status_text(None, None)
+    r.check((run.modify_dialog() or {}).get("name") == "grid_dialog" and message == GRID_REFUSAL and said.startswith(GRID_REFUSAL),
+            f"refused in plain words, the dialog open (its message '{message}', the status bar '{said[:120]}')")
+    cancel = widget_rect(run, r, "grid_dialog", "cancel")
+    if cancel is None:
+        return
+    run.click_rect(cancel)
+    run.wait_dialog_gone()
+    run.park()
+    time.sleep(0.5)
+    shot, origin = run.app.screenshot()
+    again = grid_levels(run, shot, origin, (22.5, 25.0, 20.0))
+    r.check(run.modify_dialog() is None and again == [background, minor, major], f"Cancel closed Grid Settings and changed nothing (the grid's levels {again}, before {[background, minor, major]})")
+
+    if not open_grid_settings(run, r) or not click_choice(run, r, "adaptive") or not click_grid_ok(run, r):
+        return
+    run.wait_dialog_gone()
+    run.park()
+    shot, origin = run.view(r, "step_24_adaptive", "Grid Settings, Adaptive, OK: Grid Settings gone; the grid's lines all alike again, spaced by the zoom, no fainter "
+                            "lines between them; the snapped line as it was.", settle=0.6, mask_status_message=True)
+    step = adaptive_spacing(run.px_per_mm())
+    k = max(1, round(10.0 / step))
+    between, first, second = grid_levels(run, shot, origin, (step * (k + 0.5), step * k, step * (k + 1)))
+    r.check(run.modify_dialog() is None and min(first, second) >= between + 4 and abs(first - second) < 4,
+            f"the adaptive grid back: lines {step:g} mm apart at {run.px_per_mm():.2f} px a millimetre, x = {step * k:g} mm ({first}) and {step * (k + 1):g} mm ({second}) "
+            f"alike and lighter than the canvas between them ({between})")
+    r.note("Autodesk's 'How to edit your grid spacing in Fusion': the navigation toolbar's Grids and Snaps menu, Grid Settings, 'Change from Adaptive or Fixed', Fixed "
+           "setting 'major grid spacing length, and the amount of subdivisions'. Confirm row U101: the dialog's place and fields, the settings app-wide, the fainter "
+           "minor lines. tests/ui/sketch/test_chunk6b_grid_settings.py holds the Fixed grid, the snap and the refusal on pixels.")
+
+
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 
