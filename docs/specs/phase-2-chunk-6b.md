@@ -262,6 +262,8 @@ Note (the planner chat, checked on Autodesk's pages 2026-11-06; decision 218): F
 
 **ITEM N22:** P26: Fusion's toolbar panels, each label opening a dropdown of all its tools, only the default icons on the row, so the Sketch tab fits 1366 x 768 (decision 44). Research first? yes: which icons each panel shows by default.
 
+Decision 263: Fusion's default row of 25 icons, the drop-downs and the narrow-window rule as that decision's text; no research left for the row.
+
 Decision 209: the changes that move every view go with this item, so the views move once: the app bar's 10 px (49 against 39 px, S37, S38), the overlay's 2 px in y (`V3d_View.Convert`'s rounding, S39) and `p2c6.frame`'s zoom (S43); before them, a promote keeps each replaced golden until the planner chat's check (decision 137).
 
 - Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).

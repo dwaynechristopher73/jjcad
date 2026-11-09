@@ -411,7 +411,7 @@ Build session PL16 (Opus 5.5), the sixteenth of chunk 6b, on `phase-2-chunk-6b` 
 | N19 review: Shift's yield, a Midpoint over a point-on-arc | `cdc695e` | quick: 538 passed in 440.85 s; full: 2524 passed in 799.74 s | 712 (42694202837), attempt 1, green, 1882 passed in 335.26 s, ui skipped |
 | N18 and N19: p2c6b steps 22 and 23's views promoted | `4566067` | quick: 155 passed in 55.12 s | 713 (42699373481), attempt 1, green, 1882 passed in 382.44 s, ui skipped |
 | N20 (in progress): Grid Settings, the 18 screen goldens | `6210cb9` | quick: 1498 passed in 716.27 s | 714 (42706982002), attempt 1, green, 1885 passed in 418.97 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `1a327da` | full: 2529 passed in 797.62 s (record `f597d2970880`, the tree but its report copy, S78) | 715 (42710795261), attempt 1, green, 2511 passed (headless 1885 in 415.62 s, ui 626 in 1248.05 s), read by session PL17 with `python tools/run_count.py 42710795261` |
 
 ## Next step
 
