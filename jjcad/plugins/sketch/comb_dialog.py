@@ -79,27 +79,66 @@ class CombDialog(QWidget):
         column.addStretch(1)
         self.density.valueChanged.connect(self._show)
         self.scale.valueChanged.connect(self._show)
+        self._done = False  # OK or the take-back ran: nothing else may run
+        close = getattr(parent, "close_button", None)
+        if close is not None:  # the panel's x, and Esc from the window through it (decision 62): Cancel
+            close.clicked.connect(self._take_back)
+        changed = getattr(parent, "dock_title_changed", None)
+        if changed is not None:  # another command's dialog took the panel: Cancel
+            changed.connect(self._panel_changed)
+        if editor is not None:  # the sketch finished or the spline gone while the dialog is open: Cancel (N17's review)
+            editor.subscribe(self._on_editor_event)
 
     def _show(self, *_args) -> None:
         """Each change on the comb at once (U99)."""
-        if self.editor is not None and self.spline_id in self.editor.sketch.entities:
+        if not self._done and self.editor is not None and self.spline_id in self.editor.sketch.entities:
             self.editor.set_comb_settings(self.spline_id, (self.density.value(), self.scale.value()))
 
     def accept(self) -> None:
+        if self._done:
+            return
         self._show()
+        self._finish()
         self._close()
 
     def reject(self) -> None:
         """Cancel and Esc take the command back: the comb off, its settings as they were before the dialog."""
-        if self.editor is not None and self.spline_id in self.editor.sketch.entities:
-            self.editor.set_comb_settings(self.spline_id, self.before)
-            if self.spline_id in self.editor.combs:
-                self.editor.toggle_comb(self.spline_id)
+        self._take_back()
         self._close()
 
-    def _close(self) -> None:
+    def _take_back(self) -> None:
+        """Cancel's work, once, whichever way the dialog closes but OK: the comb off and its settings as before, the spline
+        there or not (a spline deleted or undone away keeps no comb a redo could bring back)."""
+        if self._done:
+            return
+        ed = self.editor
+        if ed is not None and self.spline_id:
+            ed.set_comb_settings(self.spline_id, self.before)
+            if self.spline_id in ed.combs:
+                if self.spline_id in ed.sketch.entities:
+                    ed.toggle_comb(self.spline_id)
+                else:
+                    ed.combs.discard(self.spline_id)
+        self._finish()
+
+    def _finish(self) -> None:
+        self._done = True
         if self.editor is not None:
             self.editor.comb_setup = None
+            self.editor.unsubscribe(self._on_editor_event)
+
+    def _panel_changed(self, _title: str) -> None:
+        if getattr(self.region, "active_widget", None) is not self:
+            self._take_back()
+
+    def _on_editor_event(self, event: str) -> None:
+        if self._done or self.editor is None:
+            return
+        if event == "leave" or (event == "sketch" and self.spline_id not in self.editor.sketch.entities):
+            self._take_back()
+            self._close()
+
+    def _close(self) -> None:
         close = getattr(self.region, "close_command", None)
         if callable(close) and getattr(self.region, "active_widget", None) is self:
             close()

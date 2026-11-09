@@ -526,7 +526,7 @@ Found at planning: `register_sketch_entity` (2.5, API 1.7) was never built, so e
 |---|---|---|
 | P1 Line press-drag perpendicular arc | 6b | A Line-tool addition (§5.1), small, unrelated to chunk 5's tools; chunk 5 already has 12 items. |
 | P2 Curvature (G2) spline to spline | audit | Needs its own spike (spike E tried line and arc only); not asked for by any Phase 2 gate sketch. |
-| P3 Curvature comb density and scale settings | 6b | A right-click settings entry on the comb (§5.8); small. |
+| P3 Curvature comb density and scale settings | 6b | A right-click settings entry on the comb (§5.8); small. Built by item N17 as Autodesk's Setup Curvature Display, opened when Toggle Curvature Display turns a comb on (U99). |
 | P4 2-Tangent Circle on arcs and circles (research) | 6b, research settled as far as the reference goes | §5.3 says "whether 2-Tangent accepts arcs as well as lines: UNCONFIRMED"; no further source is in the reference, so it stays a Confirm row: build arcs and circles accepted (the tangent form exists) in 6b and confirm. |
 | P5 Midpoint snap and constraint on arcs | 6b | The solver's Midpoint is point and line (chunk 2); an arc form is small and does not block any chunk 5 tool. |
 | P6 Dimension an arc's sweep with D (research) | audit, research done | §10.1's table gives an arc one dimension by D: its radius (Radius/Diameter by right-click); no row dimensions a sweep, and Fusion's angle dimension takes two lines. The reference does not support a sweep by D; keep it open for Dwayne's call at the audit, not built as Fusion behaviour. |

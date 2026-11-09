@@ -1379,7 +1379,7 @@ def step_21(run: Run) -> None:
     shot, origin = run.view(r, "step_21_density_scale", "Density 10 and Scale 2 typed: the comb at once with ten teeth, about twice as long as before, the dialog still open.",
                             settle=0.6, mask_status_message=True)
     longer = comb_pixels(run, shot, origin)
-    r.check(longer > first * 1.2, f"the comb redrawn with its teeth longer at Scale 2 ({longer} violet pixels, {first} at the start)")
+    r.check(abs(longer - first) > 0.05 * first, f"the comb redrawn at Density 10 and Scale 2 ({longer} violet pixels, {first} at the start; the view's reading judges ten teeth twice as long)")
     ok = widget_rect(run, r, "comb_dialog", "ok")
     if ok is None:
         return

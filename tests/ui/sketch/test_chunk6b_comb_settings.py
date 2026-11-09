@@ -15,7 +15,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
 from jjcad.core.sketch import splines
-from tests.ui.sketch.conftest import LEFT, at, count_matching, editor, grab_canvas, has_colour_near, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, count_matching, editor, grab_canvas, has_colour_near, key, move_to, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk3_dimension_tool import choose
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk4_polygon_slot_ellipse import away
@@ -94,6 +94,7 @@ def test_toggle_curvature_display_opens_setup_curvature_display_whose_density_an
     )
 
     previewed = count_matching(image, is_comb_violet)  # the comb as the dialog showed it, whatever overlays cover
+    _teeth, middles_set, _tips = shown(window, canvas, session, spline.id)  # Density 10 at Scale 2, the same overlays as after OK
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas, 3)
     assert dialog_of(window) is None, "OK left the dialog open"
@@ -101,6 +102,11 @@ def test_toggle_curvature_display_opens_setup_curvature_display_whose_density_an
     image, ratio = grab_canvas(window, canvas)
     kept = count_matching(image, is_comb_violet)
     assert previewed > 50 and kept >= 0.85 * previewed, f"OK did not keep the comb as previewed: {kept} violet pixels after, {previewed} before"
+    assert has_colour_near(image, ratio, at(canvas, session, *far), is_comb_violet, radius=2), "after OK the longest tooth is no longer twice as long"
+    _teeth, middles, _tips = shown(window, canvas, session, spline.id)  # N17's review, major 3: the comb as set, on pixels
+    assert len(painter(window).comb_teeth(editor(session), spline.id)) == 10 and middles >= middles_set - 0.1, (
+        f"after OK the comb has not its ten teeth ({middles:.2f} drawn, {middles_set:.2f} before OK)"
+    )
     teeth = [(p, t) for p, t in painter(window).comb_teeth(editor(session), spline.id)]
 
     toggle(qtbot, canvas, window, session, spline)  # a second Toggle Curvature Display: the comb goes, no dialog
@@ -115,6 +121,55 @@ def test_toggle_curvature_display_opens_setup_curvature_display_whose_density_an
     assert dialog is not None and dialog.density.value() == 10 and abs(dialog.scale.value() - 2.0) < 1e-9
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas)
+
+
+def test_esc_from_the_canvas_another_dialog_and_finish_sketch_close_it_as_cancel(window, canvas, session, qtbot):
+    """N17's review, blocker and major 1: Esc with the keyboard on the canvas goes through the panel's x (decision 62),
+    another command's dialog takes the panel, Finish Sketch ends the sketch: each closes Setup Curvature Display as Cancel,
+    the comb off and its settings as they were, never as OK."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_spline(window, canvas, session, qtbot)
+    (spline,) = splines_of(session)
+
+    def opened_at_30():
+        toggle(qtbot, canvas, window, session, spline)
+        dialog = dialog_of(window)
+        assert dialog is not None
+        type_into(qtbot, dialog.density, "30")
+        settle(qtbot, canvas, 3)
+        return [t for _p, t in painter(window).comb_teeth(editor(session), spline.id)]
+
+    def taken_back(how: str, tips) -> None:
+        settle(qtbot, canvas, 3)
+        assert dialog_of(window) is None, f"{how}: Setup Curvature Display still open"
+        ed = session.active_sketch
+        if ed is not None:
+            assert spline.id not in ed.combs and spline.id not in ed.comb_settings and ed.comb_setup is None, f"{how} kept the comb as previewed"
+            move_to(canvas, away(canvas, session))
+            settle(qtbot, canvas, 3)
+            image, ratio = grab_canvas(window, canvas)
+            assert sum(has_colour_near(image, ratio, at(canvas, session, *t), is_comb_violet, radius=2) for t in tips) == 0, f"{how}: the comb is still drawn"
+
+    tips = opened_at_30()
+    click(qtbot, canvas, away(canvas, session))  # the keyboard on the canvas, not in the dialog's boxes
+    key(qtbot, window, Qt.Key.Key_Escape)
+    taken_back("Esc from the canvas", tips)
+
+    tips = opened_at_30()
+    select(qtbot, canvas, session, spline)
+    key(qtbot, window, Qt.Key.Key_M)  # Move/Copy's dialog takes the Command panel
+    settle(qtbot, canvas)
+    assert window.region("command_dialogs").active_command != "sketch.spline.comb_setup"
+    taken_back("Move/Copy's dialog", tips)
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas)
+
+    opened_at_30()
+    qtbot.mouseClick(window.region("toolbar").finish_button, LEFT)
+    settle(qtbot, canvas, 4)
+    assert session.mode != "sketch"
+    taken_back("Finish Sketch", [])
+    assert window.region("command_dialogs").active_widget is None, "a dialog left in the Command panel after Finish Sketch"
 
 
 def test_cancel_and_esc_take_the_command_back_the_comb_off_and_its_settings_as_they_were(window, canvas, session, qtbot):
