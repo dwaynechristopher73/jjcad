@@ -40,6 +40,7 @@ from handson.driver import (
     Run,
     save_path,
     show_button,
+    no_start_wait,
     start_input,
     text_matches,
     unguard_input,
@@ -727,6 +728,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--steps", default="", help="comma-separated steps to run (default: 1 to 10)")
     parser.add_argument("--no-countdown", action="store_true")
     args = parser.parse_args(argv)
+    if args.no_countdown:
+        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(SAMPLE_STEPS)
     fresh_out_dir(OUT_DIR)  # the report folder and this chunk's earlier hands-on candidates cleared
     results: list[Result] = []
@@ -738,7 +741,7 @@ def main(argv: list[str] | None = None) -> int:
         app = App(["--sample"], "sample")
         try:
             app.wait_ready()
-            start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
+            start_input(app, notes)  # the input guard on (KB B10)
             run = SketchRun(app, results)
             run.circles = []
             run.before_sketch = None

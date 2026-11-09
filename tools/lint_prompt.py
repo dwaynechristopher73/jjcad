@@ -17,7 +17,8 @@ One row per check, PASS or FAIL, and exit 1 on any FAIL:
 - decisions 100 and 101 named in the STANDING RULES section;
 - no placeholder marker (``tools/verify_report.py``'s list);
 - under 1,200 words (chunk 6 item M-C: a prompt describes the outcome; the rules live in CLAUDE.md);
-- the 30-second warning in the STANDING RULES (decision 218);
+- the idle-input check in the STANDING RULES (decision 218 carried the 30-second warning there; decision 215 and item
+  M-H made it the idle-input check: a real-input run or full gate starts once 5 minutes pass with no input);
 - the OPEN POINTS at most five lines, after the BUILD ITEMS (decision 218), and in a generated prompt the section there;
 - a prompt ``tools/make_prompt.py`` wrote: its body matches the digest in its header, so a hand edit fails (decision
   218: after M-F no generated prompt is edited by hand).
@@ -54,7 +55,7 @@ MAX_ITEMS = 5
 MAX_WORDS = 1200
 MAX_OPEN_POINTS = 5
 PLANNER_FILE = "docs/research/planner-decisions.md"
-WARNING = "30 seconds"
+IDLE_CHECK = "5 minutes pass with no mouse or keyboard input"  # decision 215's line (item M-H), the 30-second warning's successor
 _SECTION = re.compile(r"^(?!ITEM )([A-Z][A-Z0-9 -]{3,}?)(?:[.:(]|\s*$)")
 _DIGEST = re.compile(r"\bbody ([0-9a-f]{12})\b")
 _CHUNK = re.compile(r"\| Step: ([\w.-]+), session ")
@@ -206,7 +207,7 @@ def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
     rows.append(Row("no placeholder", not found, ", ".join(found) or "none"))
     words = word_count(text)
     rows.append(Row(f"under {MAX_WORDS} words", words < MAX_WORDS, f"{words} words"))
-    rows.append(Row("the 30-second warning in the STANDING RULES", WARNING in rules, "there" if WARNING in rules else f"no '{WARNING}'"))
+    rows.append(Row("the idle-input check in the STANDING RULES", IDLE_CHECK in rules, "there" if IDLE_CHECK in rules else f"no '{IDLE_CHECK}'"))
     points = parts.get("OPEN POINTS")
     if points is None:  # a hand-written prompt may have none; a generated one always has it
         rows.append(Row(f"OPEN POINTS: at most {MAX_OPEN_POINTS} lines, after BUILD ITEMS", not header.startswith(GENERATED), "no OPEN POINTS section"))

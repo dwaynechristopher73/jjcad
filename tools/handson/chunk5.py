@@ -38,6 +38,7 @@ from handson.driver import (
     REPO,
     Result,
     Run,
+    no_start_wait,
     start_input,
     text_matches,
     unguard_input,
@@ -603,6 +604,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--big", default=str(DEFAULT_BIG), help="STEP file for the timing run")
     parser.add_argument("--no-countdown", action="store_true")
     args = parser.parse_args(argv)
+    if args.no_countdown:
+        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(SAMPLE_STEPS)
     fresh_out_dir(OUT_DIR)  # the report folder and this chunk's earlier hands-on candidates cleared
     results: list[Result] = []
@@ -613,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
         app = App(["--sample"], "sample")
         try:
             app.wait_ready()
-            start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
+            start_input(app, notes)  # the input guard on (KB B10)
             run = Run(app, results, OUT_DIR)
             for number in wanted:
                 try:
@@ -632,7 +635,7 @@ def main(argv: list[str] | None = None) -> int:
             app = App([str(TWO_BOXES)], "two_boxes")
             try:
                 app.wait_ready()
-                start_input(app, notes, countdown_first=False)  # each app of the run is guarded (T3's first review, finding 2)
+                start_input(app, notes)  # each app of the run is guarded (T3's first review, finding 2)
                 step_12(app, results)
             except pyautogui.FailSafeException:
                 raise  # the input guard or the fail-safe stops the whole run
@@ -648,7 +651,7 @@ def main(argv: list[str] | None = None) -> int:
                 app = App([str(big)], "big")
                 try:
                     app.wait_ready()
-                    start_input(app, notes, countdown_first=False)
+                    start_input(app, notes)
                     big_part_timing(app, results, big)
                 except pyautogui.FailSafeException:
                     raise

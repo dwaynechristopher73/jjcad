@@ -9,9 +9,11 @@
                                              that reaches the whole suite runs the static checks, then the full
                                              level instead
     python tools/gate.py full                the whole suite as every local full run is made since chunk 4
-                                             session 4d: the trace plugin on, a 30 s countdown with hands off the
-                                             mouse and keyboard, the real pointer read before and after
-    python tools/gate.py screen              tests/ui at JJCAD_TEST_SCREEN=1024x728, traced, after the countdown
+                                             session 4d: the trace plugin on, started once 5 minutes pass with no
+                                             mouse or keyboard input and held while .gate/dwayne-here is there
+                                             (decision 215's idle-input check, tools/idle_input.py), the real
+                                             pointer read before and after
+    python tools/gate.py screen              tests/ui at JJCAD_TEST_SCREEN=1024x728, traced, after the same wait
     python tools/gate.py status              each level's record for the working tree and for HEAD
 
 A passing level writes ``.gate/records/<tree>.json``, keyed by the id of the working tree as tested (every
@@ -45,7 +47,7 @@ from typing import NamedTuple
 REPO = Path(__file__).resolve().parents[1]
 LEVELS = ("quick", "screen", "full")
 SMALL_SCREEN = "1024x728"
-COUNTDOWN = 30
+IDLE_PLUGIN = "tools.idle_input"  # holds the next test while .gate/dwayne-here is there (decision 215, item M-H)
 SMOKE_FILE = Path("tools") / "gate_smoke.txt"
 TRACE_PLUGIN = Path("tools") / "spikes" / "canvas_grab"
 RANDOM_ORDER = "tests/unit/sketch/test_modify_random_order.py"
@@ -292,16 +294,15 @@ def read_pointer() -> tuple[int, int] | None:
     return (point.x, point.y)
 
 
-def hands_off(seconds: int) -> None:
-    if seconds <= 0:
-        return
-    print(f"Hands off the mouse and keyboard: the run starts in {seconds} s (move the Claude window off the test monitor).", flush=True)
-    while seconds > 0:
-        step = min(10, seconds)
-        time.sleep(step)
-        seconds -= step
-        if seconds:
-            print(f"  {seconds} s", flush=True)
+def idle_wait(repo: Path) -> float:
+    """Decision 215's idle-input check in place of the 30-second countdown (item M-H, ``tools/idle_input.py``): the
+    level starts once 5 minutes pass with no mouse or keyboard input and ``.gate/dwayne-here`` is absent. Returns the
+    seconds it waited."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import idle_input
+
+    print("Keep the Claude window off the test monitor; the run starts itself once the PC is left alone.", flush=True)
+    return idle_input.wait_for_quiet(path=repo / ".gate" / "dwayne-here", say=lambda line: print(line, flush=True))
 
 
 def counted(outcomes: list[Outcome]) -> tuple[int, float]:
@@ -442,33 +443,35 @@ def kb_refs(repo: Path, base: str) -> bool:
     return proc.returncode == 0 and not broken
 
 
-def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None, runner: Runner, countdown: int, pointer: Callable, desktop: Callable) -> int:
-    """A level that shows windows: inside the desktop lock and the run lock, after the hands-off countdown."""
+def traced_level(repo: Path, level: str, args: list[str], extra_env: dict | None, runner: Runner, wait: Callable, pointer: Callable, desktop: Callable) -> int:
+    """A level that shows windows: inside the desktop lock and the run lock, after the idle-input wait (decision 215),
+    each test held while ``.gate/dwayne-here`` is there."""
     base = base_of(repo)
     tree = tree_id(repo)
     with desktop(f"gate.py {level}"), run_lock(repo, level):
         env, log = traced_env(repo, extra_env)
-        hands_off(countdown)
+        waited = wait(repo)
         before = pointer()
-        plugins = ["-p", "trace_diag"]
+        plugins = ["-p", "trace_diag", "-p", IDLE_PLUGIN]
         if level == "full":  # the whole suite: what each test file ran, for the next quick's cut (tools/gate_reach.py)
             plugins += ["-p", "tools.gate_reach"]
             env[REACH_VAR] = str(repo / REACH_RECORD)
         outcome = runner(repo, [*args, *plugins, REPORT], env)
         after = pointer()
         notes = [f"{level}: {outcome.summary}", *golden_note(level, [outcome]), *new_view_note(level, [outcome]),
-                 f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}")]
+                 f"{level}: " + ("no trace written" if not log.exists() else f"trace written: {log}"),
+                 f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited {waited / 60:.1f} min)"]
         if before is not None:
             notes.append(f"{level}: the real pointer at {before} before and {after} after" + ("" if before == after else " (moved during the run)"))
         return finish(repo, level, tree, base, [outcome], outcome.ok, notes)
 
 
-def full(repo: Path, runner: Runner = run_pytest, countdown: int = COUNTDOWN, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
-    return traced_level(repo, "full", [], None, runner, countdown, pointer, desktop)
+def full(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
+    return traced_level(repo, "full", [], None, runner, wait, pointer, desktop)
 
 
-def screen(repo: Path, runner: Runner = run_pytest, countdown: int = COUNTDOWN, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
-    return traced_level(repo, "screen", ["tests/ui"], {"JJCAD_TEST_SCREEN": SMALL_SCREEN}, runner, countdown, pointer, desktop)
+def screen(repo: Path, runner: Runner = run_pytest, wait: Callable = idle_wait, pointer: Callable = read_pointer, desktop: Callable = desktop_lock) -> int:
+    return traced_level(repo, "screen", ["tests/ui"], {"JJCAD_TEST_SCREEN": SMALL_SCREEN}, runner, wait, pointer, desktop)
 
 
 def status(repo: Path) -> int:
@@ -494,9 +497,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="level", required=True)
     q = sub.add_parser("quick", help="the tests the change reaches, the smoke set, kb_gen --check")
     q.add_argument("--base", help="the revision the change starts from (default: the branch's last pushed commit)")
-    for name in ("full", "screen"):
-        p = sub.add_parser(name)
-        p.add_argument("--countdown", type=int, default=COUNTDOWN, help="seconds of hands-off warning before the run")
+    sub.add_parser("full", help="the whole suite, once 5 minutes pass with no mouse or keyboard input (decision 215)")
+    sub.add_parser("screen", help="tests/ui at 1024x728, once 5 minutes pass with no mouse or keyboard input")
     sub.add_parser("status")
     args = parser.parse_args(argv)
     RUN_START[0], ASKED[0] = time.time(), args.level
@@ -505,9 +507,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.level == "quick":
             return quick(REPO, args.base)
         if args.level == "full":
-            return full(REPO, countdown=args.countdown)
+            return full(REPO)
         if args.level == "screen":
-            return screen(REPO, countdown=args.countdown)
+            return screen(REPO)
         return status(REPO)
     except GateError as exc:
         print(f"gate.py {args.level}: {exc}: no record written.")

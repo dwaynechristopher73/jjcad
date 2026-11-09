@@ -42,7 +42,7 @@ import numpy as np
 import pyautogui
 
 from handson import p2c5
-from handson.driver import ACCENT, REPO, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, start_input, text_matches, unguard_input
+from handson.driver import ACCENT, REPO, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, no_start_wait, start_input, text_matches, unguard_input
 from handson.p2c1 import _find_dialog
 from handson.p2c4 import press, typed
 from handson.p2c6 import (
@@ -1225,6 +1225,8 @@ def main(argv: list[str] | None = None) -> int:
         "--finalize", default="", metavar="SEEN_JSON", help="no app: rewrite handson_out/p2c6b/REPORT.md from views.json and the session's readings"
     )
     args = parser.parse_args(argv)
+    if args.no_countdown:
+        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     if args.finalize:
         return p2c5.finalize(Path(args.finalize), OUT_DIR)
     wanted = sorted({int(s) for s in args.steps.split(",") if s.strip()}) or list(SAMPLE_STEPS)
@@ -1238,15 +1240,13 @@ def main(argv: list[str] | None = None) -> int:
     screen = pyautogui.size()
     notes.append(f"Screen {screen.width} x {screen.height}; pyautogui fail-safe on (top-left corner aborts).")
     try:
-        countdown = not args.no_countdown
         for launch, label, numbers in (([], "new", [n for n in wanted if n not in ON_THE_SAMPLE]), (["--sample"], "sample", [n for n in wanted if n in ON_THE_SAMPLE])):
             if not numbers:
                 continue
             app = App(launch, label)
             try:
                 app.wait_ready()
-                start_input(app, notes, countdown_first=countdown)  # the input guard on (KB B10)
-                countdown = False  # one countdown a run
+                start_input(app, notes)  # the input guard on (KB B10)
                 run = Run(app, results)
                 for number in numbers:
                     try:

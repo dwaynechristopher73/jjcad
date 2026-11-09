@@ -1,7 +1,8 @@
 """``tools/lint_prompt.py`` (chunk 6 items B6 and M-C), headless: a next-session prompt checked against recorded ``git``
 and ``gh`` outputs. A sound prompt passes; a stale main sha, a missing guard command, a lost END line, a sixth item,
 an idle session, a placeholder, standing rules without decision 101, a prompt over 1,200 words, standing rules without
-the 30-second warning and six open-point lines (M-F, decision 218) each fail."""
+the idle-input check (M-F's 30-second warning, its successor since M-H) and six open-point lines (M-F, decision 218)
+each fail."""
 
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ OPEN POINTS (from the last hand-off):
 STANDING RULES (CLAUDE.md applies in full)
 - Push every commit alone by sha (decision 100).
 - Open points: decision 101.
-- Before each real-input run or full gate, tell Dwayne 30 seconds ahead to leave the mouse and keyboard alone.
+- Each real-input run and full gate starts itself once 5 minutes pass with no mouse or keyboard input (decision 215's idle-input check).
 
 END OF PROMPT. If this line did not reach you, STOP.
 """
@@ -69,7 +70,7 @@ def test_a_sound_prompt_passes_every_check():
         (PROMPT.replace("the state dump.", "the state dump, [MAIN_SHA]."), "placeholder"),
         (PROMPT.replace("- Open points: decision 101.\n", ""), "decisions 100 and 101"),
         (PROMPT.replace("ITEM T1: the state dump.", "ITEM T1: the state dump, " + "word " * 1250), "words"),
-        (PROMPT.replace("- Before each real-input run or full gate, tell Dwayne 30 seconds ahead to leave the mouse and keyboard alone.\n", ""), "30-second"),
+        (PROMPT.replace("- Each real-input run and full gate starts itself once 5 minutes pass with no mouse or keyboard input (decision 215's idle-input check).\n", ""), "idle-input check"),
         (PROMPT.replace("- One point.\n", "".join(f"- Point {n}.\n" for n in range(6))), "OPEN POINTS"),
     ],
     ids=[
@@ -82,7 +83,7 @@ def test_a_sound_prompt_passes_every_check():
         "a placeholder",
         "no decision 101",
         "over 1,200 words",
-        "no 30-second warning (M-F)",
+        "no idle-input check (M-F, M-H)",
         "six open-point lines (M-F)",
     ],
 )

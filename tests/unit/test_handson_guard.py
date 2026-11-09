@@ -19,6 +19,7 @@ import ctypes
 import importlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -34,7 +35,7 @@ CHUNKS = ("chunk5", "p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6", "p2c6b")
 APP_PID = 4242
 INPUT = (
     "click", "doubleClick", "tripleClick", "rightClick", "middleClick", "mouseDown", "mouseUp", "dragTo", "drag", "scroll",
-    "hscroll", "vscroll", "press", "hotkey", "write", "typewrite", "keyDown", "keyUp", "moveTo", "moveRel", "dragRel",
+    "hscroll", "vscroll", "press", "hotkey", "write", "typewrite", "keyDown", "keyUp", "moveTo", "moveRel", "move", "dragRel",
 )  # fmt: skip
 
 
@@ -66,7 +67,11 @@ class Scripts:
     """The driver and the six chunk scripts imported against the fake, with a fake app and one probe step each."""
 
     def __init__(self, tmp_path: Path, monkeypatch) -> None:
-        self.events: list[tuple] = []  # ("activate", tag), ("countdown",), ("close", tag, the guard's pid then)
+        self.events: list[tuple] = []  # ("activate", tag), ("wait",) for an idle-input wait, ("close", tag, the guard's pid then)
+        self.own_at_launch: list = []  # the run's own-input time as each app was launched: None, so the real App waits first
+        self.here = False  # .gate/dwayne-here, as idle_input.here reads it
+        self.foreign: int | None = None  # the tick of input from outside the run, if any
+        self.ticks = iter(range(1000, 10**9, 1000))  # Windows' tick clock: a second further at each read
         self.guard_seen: list = []  # the guard's pid in each probe step
         self.apps: list = []
         self.opened: list = []  # the guard's pid as each app was launched
@@ -81,7 +86,11 @@ class Scripts:
         monkeypatch.setattr(self.views, "PENDING", tmp_path / "golden_pending" / "handson")  # each main clears its chunk's candidates
         driver, scripts = self.driver, self
         monkeypatch.setattr(driver, "foreground_owner", lambda: (APP_PID, "Untitled - JJ CAD 0.0.1"))
-        monkeypatch.setattr(driver, "countdown", lambda seconds=5: scripts.events.append(("countdown",)))
+        idle = driver.idle_input  # decision 215's idle-input check against this fake world, never Windows' own reading
+        monkeypatch.setattr(idle, "wait_for_quiet", lambda *args, **kwargs: scripts.events.append(("wait",)) or 0.0)
+        monkeypatch.setattr(idle, "here", lambda path=None: scripts.here)
+        monkeypatch.setattr(idle, "tick", lambda: next(scripts.ticks))
+        monkeypatch.setattr(idle, "input_after", lambda mark, slack_ms=250: scripts.foreign is not None and scripts.foreign > mark + slack_ms)
         monkeypatch.setattr(driver, "caps_lock_on", lambda: True)  # read as on, so the switch's key press is sent and checked
         self.open_process = driver.open_process  # the real one, for the test that guards a real process
         monkeypatch.setattr(driver, "open_process", lambda pid: None)  # no handle on whatever real process has the fake id
@@ -95,6 +104,7 @@ class Scripts:
                 self.proc = types.SimpleNamespace(pid=1, poll=lambda: None, returncode=None)
                 scripts.apps.append(self)
                 scripts.opened.append(driver._GUARDED.get("pid"))
+                scripts.own_at_launch.append(driver._RUN["own"])
 
             def wait_ready(self, timeout: float = 60.0) -> dict:
                 if self.tag == scripts.never_ready:
@@ -157,7 +167,7 @@ def scripts(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("chunk", CHUNKS)
-def test_every_step_runs_with_the_input_guard_on_and_one_title_bar_click_without_the_countdown(scripts, chunk):
+def test_every_step_runs_with_the_input_guard_on_and_one_title_bar_click_without_the_idle_input_wait(scripts, chunk):
     summary = scripts.run(chunk, ["--no-countdown"])
     apps = [a.tag for a in scripts.apps]
     assert scripts.guard_seen and all(pid == APP_PID for pid in scripts.guard_seen), f"{chunk}: a step ran with the guard {scripts.guard_seen} (apps {apps})"
@@ -166,7 +176,8 @@ def test_every_step_runs_with_the_input_guard_on_and_one_title_bar_click_without
     for tag in apps:
         clicks = [e for e in scripts.events if e == ("activate", tag)]
         assert len(clicks) == 1, f"{chunk}: {len(clicks)} title-bar clicks for the {tag} app with --no-countdown: {scripts.events}"
-    assert ("countdown",) not in scripts.events
+    assert None not in scripts.own_at_launch, f"{chunk}: --no-countdown came after an app's launch, which waits for idle input: {scripts.own_at_launch}"
+    assert ("wait",) not in scripts.events, f"{chunk}: an idle-input wait with --no-countdown and nobody at the PC: {scripts.events}"
     assert scripts.driver._GUARDED == {}, f"{chunk}: the input guard is still on after main returned"
     assert summary["stopped"] == "", summary
     unguarded = [name for name, on in zip(scripts.sent, scripts.sent_guarded) if not on]
@@ -184,19 +195,21 @@ def test_a_refusal_by_the_input_guard_stops_the_run_and_says_so_in_its_summary(s
 
 
 @pytest.mark.parametrize("chunk", CHUNKS)
-def test_with_the_countdown_the_second_title_bar_click_comes_after_it(scripts, chunk):
+def test_without_no_countdown_the_first_app_is_launched_before_the_run_has_waited_and_gets_one_title_bar_click(scripts, chunk):
+    """Decision 215 (M-H): the real ``App`` waits for idle input before its launch while the run has not waited yet
+    (``test_the_app_s_launch_comes_after_the_idle_input_wait``); the five-second countdown and its second click are gone."""
     scripts.run(chunk, [])
     first = scripts.apps[0].tag
-    assert scripts.events[:3] == [("activate", first), ("countdown",), ("activate", first)], f"{chunk}: {scripts.events}"
-    assert scripts.events.count(("countdown",)) == 1, f"{chunk}: {scripts.events}"
+    assert scripts.own_at_launch[0] is None, f"{chunk}: the run was marked as waited before its first launch: {scripts.own_at_launch}"
+    assert scripts.events.count(("activate", first)) == 1, f"{chunk}: not one title-bar click for the {first} app: {scripts.events}"
     assert scripts.guard_seen and all(pid == APP_PID for pid in scripts.guard_seen)
 
 
-def test_a_run_of_the_sample_step_alone_opens_one_app_and_takes_the_countdown(scripts):
-    """p2c6b's step 5 by ``--steps 5``: the launch for steps 1 to 4 is skipped, and the countdown is not spent on it."""
+def test_a_run_of_the_sample_step_alone_opens_one_app_and_waits_before_it(scripts):
+    """p2c6b's step 5 by ``--steps 5``: the launch for steps 1 to 4 is skipped, and the start wait is not spent on it."""
     scripts.run("p2c6b", ["--steps", "5"])
     assert [a.tag for a in scripts.apps] == ["sample"] and scripts.guard_seen == [APP_PID]
-    assert scripts.events[:3] == [("activate", "sample"), ("countdown",), ("activate", "sample")], scripts.events
+    assert scripts.own_at_launch == [None], scripts.own_at_launch
 
 
 def test_a_second_app_that_does_not_start_still_writes_the_first_apps_report(scripts):
@@ -244,7 +257,7 @@ def test_an_older_process_naming_the_launcher_as_its_parent_is_not_the_app(scrip
     assert app.pids() == {77, APP_PID}, app.pids()
     assert app.owns(APP_PID, "Untitled - JJ CAD 0.0.1") and not app.owns(APP_PID, "Console"), "a window of the app's process that is not JJ CAD's"
     with pytest.raises(driver.OutsideApp, match=rf"'File Explorer' \(process {ORPHAN}\), not this app's; no click was sent"):
-        driver.start_input(app, [], countdown_first=False)
+        driver.start_input(app, [])
     assert scripts.sent == [] and driver._GUARDED == {}
 
 
@@ -284,9 +297,103 @@ def test_caps_lock_is_switched_at_most_once_a_process(scripts):
     app = types.SimpleNamespace(activate=lambda: None, owns=lambda pid, title: True, guarded_pid=0)
     notes: list[str] = []
     for _ in range(3):
-        scripts.driver.start_input(app, notes, countdown_first=False)
+        scripts.driver.start_input(app, notes)
         scripts.driver.unguard_input()
     assert scripts.sent.count("press") == 1 and sum("Caps Lock" in n for n in notes) == 1, (scripts.sent, notes)
+
+
+# ---------------------------------------------------------------------------- decision 215's idle-input check (chunk 6b item M-H)
+def test_the_app_s_launch_comes_after_the_idle_input_wait(scripts, monkeypatch):
+    """The real ``App``: its window takes the front, so a run that has not waited yet waits before the launch, and a run
+    under way waits there while ``.gate/dwayne-here`` is there; with nobody at the PC a later launch is not held."""
+    driver, apps = scripts.driver, []
+    monkeypatch.setattr(driver.subprocess, "Popen", lambda *args, **kwargs: scripts.events.append(("launch",)) or types.SimpleNamespace(pid=1))
+    try:
+        apps.append(driver.App(["--sample"], "sample"))
+        assert scripts.events == [("wait",), ("launch",)], scripts.events
+        apps.append(driver.App([], "new"))
+        assert scripts.events[2:] == [("launch",)], f"a later launch waited with nobody at the PC: {scripts.events}"
+        scripts.here = True
+        apps.append(driver.App([], "new"))
+        assert scripts.events[3:] == [("wait",), ("launch",)], scripts.events
+    finally:
+        for app in apps:
+            shutil.rmtree(app.data_dir, ignore_errors=True)
+    assert [n.split("(")[1].split(")")[0] for n in driver.PAUSES] == ["the run's start, before the sample app's launch", ".gate/dwayne-here, before the new app's launch"], driver.PAUSES
+
+
+def test_input_from_outside_the_run_pauses_its_next_input_and_brings_the_app_back_first(scripts, monkeypatch):
+    """Dwayne's input mid-run (stamped after the run's own last input) holds the next input until 5 minutes pass with no
+    input; then the app's title bar is clicked (its own check, not the guard's: another window is in front) and the
+    input goes on under the guard."""
+    driver = scripts.driver
+    front = [(4343, "notes.txt - Notepad")]
+
+    class Stand:
+        def activate(self):
+            driver.pyautogui.click(8, 8)  # App.activate's title-bar click
+            front.append((APP_PID, "Untitled - JJ CAD 0.0.1"))
+            scripts.events.append(("activate", "app"))
+
+    monkeypatch.setattr(driver, "foreground_owner", lambda: front[-1])
+    driver.no_start_wait()
+    driver.guard_input(APP_PID)
+    driver._RUN["app"] = Stand()
+    scripts.foreign = driver._RUN["own"] + 500  # half a second after the run's own last input
+    driver.pyautogui.press("esc")
+    driver.pyautogui.press("esc")
+    assert scripts.events == [("wait",), ("activate", "app")], scripts.events
+    assert scripts.sent == ["click", "press", "press"], scripts.sent
+    assert len(driver.PAUSES) == 1 and "(input from outside the run, before pyautogui.press)" in driver.PAUSES[0], driver.PAUSES
+    driver.unguard_input()
+
+
+def test_the_run_s_own_input_is_never_taken_for_input_from_outside(scripts):
+    driver = scripts.driver
+    driver.no_start_wait()
+    driver.guard_input(APP_PID)
+    before = driver._RUN["own"]
+    driver.pyautogui.press("esc")
+    scripts.foreign = before + 500  # the press's own stamp: after the run's time before it, before its time after it
+    driver.pyautogui.moveTo(10, 10)
+    driver.pyautogui.press("esc")
+    assert scripts.events == [] and scripts.sent == ["press", "moveTo", "press"], (scripts.events, scripts.sent)
+    driver.unguard_input()
+
+
+def test_dwayne_here_pauses_a_pointer_move_too(scripts):
+    driver = scripts.driver
+    driver.no_start_wait()
+    driver.guard_input(APP_PID)
+    scripts.here = True
+    driver.pyautogui.moveTo(10, 10)
+    assert scripts.events == [("wait",)] and scripts.sent == ["moveTo"], (scripts.events, scripts.sent)
+    driver.unguard_input()
+
+
+def test_no_pause_comes_while_the_run_holds_a_key_and_input_from_outside_waits_for_its_release(scripts):
+    driver = scripts.driver
+    driver.no_start_wait()
+    driver.guard_input(APP_PID)
+    driver.pyautogui.keyDown("shift")
+    scripts.foreign = driver._RUN["own"] + 500  # someone touches the PC mid-gesture
+    driver.pyautogui.moveTo(20, 20)
+    driver.pyautogui.keyUp("shift")
+    assert scripts.events == [] and scripts.sent == ["keyDown", "moveTo", "keyUp"], (scripts.events, scripts.sent)
+    driver.pyautogui.press("esc")
+    assert scripts.events == [("wait",)] and scripts.sent[-1] == "press", (scripts.events, scripts.sent)
+    driver.unguard_input()
+
+
+def test_a_pause_before_an_input_sent_with_the_guard_off_stops_the_run_with_nothing_sent(scripts):
+    """The only unguarded input is ``App.activate``'s click, which waits before its own check of the window; a wait
+    inside the click itself would leave that check stale, so the run stops there."""
+    driver = scripts.driver
+    driver.no_start_wait()
+    scripts.here = True
+    with pytest.raises(driver.OutsideApp, match="while the input guard was off"):
+        driver.pyautogui.press("esc")
+    assert scripts.sent == [], scripts.sent
 
 
 # ---------------------------------------------------------------------------- the close's fallback and the guard's handle (decision 131, Q11)
@@ -602,12 +709,12 @@ def test_another_jj_cad_on_the_pc_is_never_clicked_driven_or_closed(scripts, tmp
     driver, mine = scripts.driver, "Sketch for the bench - JJ CAD 0.0.1"
     app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under=mine, front=mine, other_pid=5150)
     with pytest.raises(driver.OutsideApp, match=r"\(process 5150\), not this app's; no click was sent"):
-        driver.start_input(app, [], countdown_first=False)
+        driver.start_input(app, [])
     app.close()
     assert scripts.sent == [] and killed == [APP_PID, LAUNCHER], (scripts.sent, killed)
     monkeypatch.setattr(driver, "window_at", lambda point: (APP_PID, "Untitled - JJ CAD 0.0.1"))  # the app's title bar, the other JJ CAD in front
     with pytest.raises(driver.OutsideApp, match=r"\(process 5150\), not this app's; the run did not start"):
-        driver.start_input(app, [], countdown_first=False)
+        driver.start_input(app, [])
     assert scripts.sent == ["click"] and driver._GUARDED == {}, (scripts.sent, driver._GUARDED)
     scripts.sent.clear()
     killed.clear()
@@ -622,7 +729,7 @@ def test_no_click_and_no_alt_f4_go_to_a_window_that_is_not_jj_cad(scripts, tmp_p
     driver, jj = scripts.driver, "Untitled - JJ CAD 0.0.1"
     app, killed = semi_real_app(scripts, tmp_path, monkeypatch, under="Settings", front="Settings")
     with pytest.raises(driver.OutsideApp, match=r"'Settings' \(process 99\), not this app's; no click was sent"):
-        driver.start_input(app, [], countdown_first=False)
+        driver.start_input(app, [])
     app.close()
     assert scripts.sent == [] and killed == [APP_PID, LAUNCHER], (scripts.sent, killed)
     (tmp_path / "b").mkdir()
@@ -694,21 +801,29 @@ def table(out_root: Path) -> dict[str, str]:
     return {line.split(" | ")[0].lstrip("| ").split(" (")[0]: line for line in text.splitlines() if line.startswith("| ") and not line.startswith("| Chunk")}
 
 
-def test_all_runs_every_chunk_in_order_each_without_its_own_countdown_and_writes_one_table(scripts, monkeypatch, tmp_path):
+def test_all_runs_every_chunk_in_order_with_one_idle_input_wait_at_the_first_launch_and_writes_one_table(scripts, monkeypatch, tmp_path):
+    """Decision 215 (M-H): no chunk is told to skip the wait, so the first chunk's first launch waits (the run has not
+    waited yet) and every later launch only pauses for ``.gate/dwayne-here`` or input from outside the run."""
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path)
-    assert scripts.driver.run_all("p2c1", False, ["--no-countdown"], countdown_first=True) == 0
-    assert [c for c, _argv in calls] == P2 and all(argv == ["--no-countdown"] for _c, argv in calls), calls
-    assert scripts.events.count(("countdown",)) == 1  # one countdown for the whole run
+    assert scripts.driver.run_all("p2c1", False, [], wait_first=True) == 0
+    assert [c for c, _argv in calls] == P2 and all(argv == [] for _c, argv in calls), calls
+    assert scripts.driver._RUN["own"] is None, "the run was marked as waited before any launch: the first launch would not wait"
     rows = table(out_root)
     assert list(rows) == [*P2, "**all**"] and rows["**all**"].startswith("| **all** | 7 | 7 | 0 | 0 | 0 | 7 |"), rows
 
 
+def test_all_with_no_countdown_marks_the_run_as_waited_once_and_tells_no_chunk(scripts, monkeypatch, tmp_path):
+    calls, _out_root = fake_mains(scripts, monkeypatch, tmp_path)
+    assert scripts.driver.run_all("p2c1", False, ["--no-countdown"], wait_first=False) == 0
+    assert all(argv == [] for _c, argv in calls) and scripts.driver._RUN["own"] is not None, (calls, scripts.driver._RUN)
+
+
 def test_all_with_phase1_runs_chunk5_first_and_a_resume_keeps_the_earlier_rows_without_running_them(scripts, monkeypatch, tmp_path):
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path)
-    assert scripts.driver.run_all("p2c1", True, [], countdown_first=False) == 0
+    assert scripts.driver.run_all("p2c1", True, [], wait_first=False) == 0
     assert [c for c, _a in calls] == ["chunk5", *P2]
     calls.clear()
-    assert scripts.driver.run_all("p2c3", True, [], countdown_first=False) == 0
+    assert scripts.driver.run_all("p2c3", True, [], wait_first=False) == 0
     assert [c for c, _a in calls] == ["p2c3", "p2c4", "p2c5", "p2c6", "p2c6b"], "a resume ran an earlier chunk (or chunk5)"
     rows = table(out_root)
     assert list(rows) == ["chunk5", *P2, "**all**"], rows
@@ -718,7 +833,7 @@ def test_all_with_phase1_runs_chunk5_first_and_a_resume_keeps_the_earlier_rows_w
 
 def test_all_stops_the_whole_run_at_a_chunk_the_input_guard_stopped(scripts, monkeypatch, tmp_path):
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path, {"p2c2": "STOPPED by the input guard: the window in front is 'Settings'."})
-    assert scripts.driver.run_all("p2c1", False, [], countdown_first=False) == 1
+    assert scripts.driver.run_all("p2c1", False, [], wait_first=False) == 1
     assert [c for c, _a in calls] == ["p2c1", "p2c2"]
     rows = table(out_root)
     assert "(stopped: STOPPED by the input guard" in rows["p2c2"] and "p2c3" not in rows, rows
@@ -726,11 +841,11 @@ def test_all_stops_the_whole_run_at_a_chunk_the_input_guard_stopped(scripts, mon
 
 def test_all_records_a_script_that_raised_and_goes_on_but_a_fail_safe_stops_it(scripts, monkeypatch, tmp_path):
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path, {"p2c2": RuntimeError("the app window did not appear in time")})
-    assert scripts.driver.run_all("p2c1", False, [], countdown_first=False) == 1
+    assert scripts.driver.run_all("p2c1", False, [], wait_first=False) == 1
     assert [c for c, _a in calls] == P2, "the run stopped at a chunk that raised"
     assert "(failed: the script raised RuntimeError('the app window did not appear in time'))" in table(out_root)["p2c2"]
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path, {"p2c3": scripts.driver.OutsideApp("the window in front is 'Settings'")})
-    assert scripts.driver.run_all("p2c1", False, [], countdown_first=False) == 1
+    assert scripts.driver.run_all("p2c1", False, [], wait_first=False) == 1
     assert [c for c, _a in calls] == ["p2c1", "p2c2", "p2c3"], "the run went on after a fail-safe stop"
     rows = table(out_root)
     assert "(stopped: OutsideApp: the window in front is 'Settings')" in rows["p2c3"] and "p2c4" not in rows, rows
@@ -739,7 +854,7 @@ def test_all_records_a_script_that_raised_and_goes_on_but_a_fail_safe_stops_it(s
 def test_all_writes_its_table_when_the_run_is_interrupted(scripts, monkeypatch, tmp_path):
     calls, out_root = fake_mains(scripts, monkeypatch, tmp_path, {"p2c2": KeyboardInterrupt()})
     with pytest.raises(KeyboardInterrupt):
-        scripts.driver.run_all("p2c1", False, [], countdown_first=False)
+        scripts.driver.run_all("p2c1", False, [], wait_first=False)
     text = (out_root / "all" / "REPORT.md").read_text(encoding="utf-8")
     assert "| p2c1 |" in text and "The run was interrupted" in text, text
 
@@ -747,7 +862,7 @@ def test_all_writes_its_table_when_the_run_is_interrupted(scripts, monkeypatch, 
 def test_all_refuses_steps_and_runs_nothing(scripts, monkeypatch, tmp_path):
     calls, _out_root = fake_mains(scripts, monkeypatch, tmp_path)
     with pytest.raises(SystemExit, match="--steps is not taken"):
-        scripts.driver.run_all("p2c1", False, ["--steps", "1"], countdown_first=False)
+        scripts.driver.run_all("p2c1", False, ["--steps", "1"], wait_first=False)
     assert calls == [], "a chunk ran with --steps"
 
 

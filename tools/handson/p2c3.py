@@ -40,6 +40,7 @@ from handson.driver import (
     OutsideApp,
     Result,
     save_path,
+    no_start_wait,
     start_input,
     text_matches,
     unguard_input,
@@ -1237,6 +1238,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--steps", default="", help="comma-separated steps to run (default: 0 to 10; step 0 always runs first)")
     parser.add_argument("--no-countdown", action="store_true")
     args = parser.parse_args(argv)
+    if args.no_countdown:
+        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     wanted = [int(s) for s in args.steps.split(",") if s.strip()] or list(ALL_STEPS)
     if 0 not in wanted:
         wanted = [0, *wanted]
@@ -1251,7 +1254,7 @@ def main(argv: list[str] | None = None) -> int:
         app = App(["--sample"], "sample")
         try:
             app.wait_ready()
-            start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
+            start_input(app, notes)  # the input guard on (KB B10)
             run = SketchRun(app, results)
             for number in wanted:
                 try:

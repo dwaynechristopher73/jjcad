@@ -2,7 +2,7 @@
 the template, ``items.json``, the SPEC, the decisions file and the hand-off note against recorded ``git`` and ``gh``
 output, and linted; five items at most with the rest named as left, fewer when the word limit would be passed; a
 hand-off note or template with a placeholder refused; ``tools/lint_prompt.py`` refusing a prompt over its word limit.
-Item M-F (decision 218): the standing rules reach the decisions file's last number, the 30-second line, the open points
+Item M-F (decision 218): the standing rules reach the decisions file's last number, the idle-input line (the 30-second line before M-H), the open points
 capped at five lines after the items, the merge block with the chunk's last open items, new decisions from the planner
 chat's file, and a hand edit caught by the body's digest, each checked by the linter."""
 
@@ -45,7 +45,7 @@ STANDING RULES (CLAUDE.md applies in full)
 - CLAUDE.md as amended by decisions 99 to 101 and 179 to {{LAST_DECISION}}.
 - Push every commit alone by sha (decision 100).
 - Open points: decision 101.
-- Before each real-input run or full gate, tell Dwayne 30 seconds ahead to leave the mouse and keyboard alone.
+- Each real-input run and full gate starts itself once 5 minutes pass with no mouse or keyboard input (decision 215's idle-input check).
 
 {{MERGE}}
 
@@ -385,21 +385,21 @@ def failed(text: str, repo: Path) -> list[str]:
     return [r.claim for r in lint_prompt.lint(text, recorded, repo) if not r.ok]
 
 
-def test_the_standing_rules_reach_the_decisions_files_last_number_and_carry_the_30_second_line(tmp_path):
+def test_the_standing_rules_reach_the_decisions_files_last_number_and_carry_the_idle_input_line(tmp_path):
     """M-F: the range is read from the decisions file, never typed; the linter fails a range short of it and a prompt
-    without the 30-second warning; the real template holds both."""
+    without the idle-input check (decision 215, item M-H); the real template holds both."""
     repo = a_repo(tmp_path)
     text, _notes = make_prompt.build(repo, recorded)
-    assert "decisions 99 to 101 and 179 to 209." in rules(text) and "30 seconds ahead" in rules(text)
+    assert "decisions 99 to 101 and 179 to 209." in rules(text) and "5 minutes pass with no mouse or keyboard input" in rules(text)
     assert not failed(text, repo)
     with (repo / "docs" / "status" / "c6-decisions.md").open("a", encoding="utf-8") as f:
         f.write("\n210. three.\n")
     assert [c for c in failed(text, repo) if c.startswith("STANDING RULES")] == ["STANDING RULES reach decision 210"]
     assert "179 to 210." in rules(make_prompt.build(repo, recorded)[0])
-    quiet = text.replace("- Before each real-input run or full gate, tell Dwayne 30 seconds ahead to leave the mouse and keyboard alone.\n", "")
-    assert "the 30-second warning in the STANDING RULES" in failed(quiet, repo)
+    quiet = text.replace("- Each real-input run and full gate starts itself once 5 minutes pass with no mouse or keyboard input (decision 215's idle-input check).\n", "")
+    assert "the idle-input check in the STANDING RULES" in failed(quiet, repo)
     real = (REPO / "docs" / "prompt-template.md").read_text(encoding="utf-8")
-    assert "{{LAST_DECISION}}" in real and "30 seconds ahead" in real
+    assert "{{LAST_DECISION}}" in real and "5 minutes pass with no mouse or keyboard input" in real and "30 seconds" not in real
 
 
 def test_the_open_points_are_capped_at_five_lines_after_the_items(tmp_path):

@@ -36,6 +36,11 @@ def NO_DESKTOP(purpose):
     """A stand-in for the desktop lock, so these tests never touch the real one."""
     return nullcontext()
 
+
+def NO_WAIT(repo):
+    """A stand-in for the idle-input wait (decision 215), so these tests never wait for the PC to be left alone."""
+    return 0.0
+
 FILES = {
     "jjcad/__init__.py": "",
     "jjcad/core/__init__.py": "",
@@ -127,12 +132,12 @@ def test_quick_fails_when_the_static_checks_fail_on_either_path(repo):
 def test_a_passing_level_writes_a_record_keyed_by_the_tree_and_a_failing_one_writes_none(repo):
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # passes\n")
     tree = gate.tree_id(repo)
-    assert gate.full(repo, runner=FakeRunner(ok=True), countdown=0, pointer=lambda: None, desktop=NO_DESKTOP) == 0
+    assert gate.full(repo, runner=FakeRunner(ok=True), wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP) == 0
     record = gate.read_record(repo, tree)
     assert record["levels"]["full"]["count"] == 3 and record["levels"]["full"]["tree"] == tree
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # fails\n")
     failing_tree = gate.tree_id(repo)
-    assert gate.full(repo, runner=FakeRunner(ok=False), countdown=0, pointer=lambda: None, desktop=NO_DESKTOP) == 1
+    assert gate.full(repo, runner=FakeRunner(ok=False), wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP) == 1
     assert gate.read_record(repo, failing_tree) == {}, "a failing level wrote a record"
 
 
@@ -150,14 +155,14 @@ def test_a_tree_changed_during_the_run_writes_none(repo):
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # before\n")
     tree = gate.tree_id(repo)
     runner = FakeRunner(ok=True, during=lambda: edit(repo, "jjcad/core/names.py", "def name():\n    return 'edited during the run'\n"))
-    assert gate.full(repo, runner=runner, countdown=0, pointer=lambda: None, desktop=NO_DESKTOP) == 1
+    assert gate.full(repo, runner=runner, wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP) == 1
     assert gate.read_record(repo, tree) == {}, "a run whose tree changed wrote a record"
     assert gate.read_record(repo, gate.tree_id(repo)) == {}
 
 
 def test_every_level_run_passing_or_not_is_logged_with_its_level_and_minutes(repo):
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # logged\n")
-    assert gate.full(repo, runner=FakeRunner(ok=True), countdown=0, pointer=lambda: None, desktop=NO_DESKTOP) == 0
+    assert gate.full(repo, runner=FakeRunner(ok=True), wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP) == 0
     assert gate.quick(repo, base="HEAD", runner=FakeRunner(ok=False), desktop=NO_DESKTOP) == 1
     log = repo / gate.RUNS_LOG
     assert log.is_file(), "no gate run was logged"
@@ -194,12 +199,34 @@ def test_a_level_holds_the_run_lock_and_full_the_desktop_lock_while_the_suite_ru
         lock = json.loads((repo / ".gate" / "run.lock").read_text(encoding="utf-8"))
         seen.append((lock["level"], lock["pid"], desktop.held))
 
-    assert gate.full(repo, runner=FakeRunner(during=during), countdown=0, pointer=lambda: None, desktop=desktop) == 0
+    assert gate.full(repo, runner=FakeRunner(during=during), wait=NO_WAIT, pointer=lambda: None, desktop=desktop) == 0
     edit(repo, "jjcad/core/shapes.py", "def area():\n    return 1  # quick\n")
     assert gate.quick(repo, base="HEAD", runner=FakeRunner(during=during), desktop=desktop) == 0
     assert seen == [("full", os.getpid(), True), ("quick", os.getpid(), False)], seen
     assert desktop.purposes == ["gate.py full"]
     assert not (repo / ".gate" / "run.lock").exists(), "the run lock was left behind"
+
+
+@pytest.mark.parametrize("level", ["full", "screen"])
+def test_a_level_that_shows_windows_starts_after_the_idle_input_wait_and_holds_its_tests_on_dwayne_here(repo, capsys, level):
+    """Decision 215 (item M-H): the 30-second countdown became the idle-input wait, inside both locks and before the
+    suite and the pointer's first reading; the suite runs with the plugin that holds each test while
+    ``.gate/dwayne-here`` is there; the level says how long it waited."""
+    desktop, order = DesktopRecorder(), []
+
+    def wait(at):
+        order.append(("wait", at, desktop.held, (repo / ".gate" / "run.lock").exists()))
+        return 150.0
+
+    runner = FakeRunner(during=lambda: order.append(("suite",)))
+    pointer = lambda: order.append(("pointer",))  # noqa: E731
+    assert getattr(gate, level)(repo, runner=runner, wait=wait, pointer=pointer, desktop=desktop) == 0
+    assert order == [("wait", repo, True, True), ("pointer",), ("suite",), ("pointer",)], order
+    args = runner.calls[0]
+    assert any(args[i : i + 2] == ["-p", "tools.idle_input"] for i in range(len(args))), args
+    assert f"{level}: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited 2.5 min)" in capsys.readouterr().out
+    with pytest.raises(SystemExit):  # no option skips or shortens the wait
+        gate.main([level, "--countdown", "0"])
 
 
 def test_the_change_starts_at_the_branch_s_last_pushed_commit_so_a_commit_answers_for_itself(repo, tmp_path):
@@ -240,11 +267,11 @@ def test_the_full_level_keeps_the_reach_record_and_no_other_level_does(repo, mon
         seen[tuple(args)] = dict(env or {})
         return runner(root, args, env)
 
-    assert gate.full(repo, runner=run, countdown=0, pointer=lambda: None, desktop=lambda _purpose: nullcontext()) == 0
+    assert gate.full(repo, runner=run, wait=NO_WAIT, pointer=lambda: None, desktop=lambda _purpose: nullcontext()) == 0
     args, env = next(iter(seen.items()))
     assert "tools.gate_reach" in args and env[gate.REACH_VAR].endswith("reach.json")
     seen.clear()
-    assert gate.screen(repo, runner=run, countdown=0, pointer=lambda: None, desktop=lambda _purpose: nullcontext()) == 0
+    assert gate.screen(repo, runner=run, wait=NO_WAIT, pointer=lambda: None, desktop=lambda _purpose: nullcontext()) == 0
     args, env = next(iter(seen.items()))
     assert "tools.gate_reach" not in args and gate.REACH_VAR not in env
 
@@ -317,8 +344,8 @@ def test_every_level_asks_pytest_for_the_failed_errored_and_skipped_lines_the_ga
     review, decision 125)."""
     assert set("fEs") <= set(gate.REPORT[2:]) and gate.REPORT.startswith("-r")
     runner = FakeRunner()
-    gate.full(repo, runner=runner, countdown=0, pointer=lambda: None, desktop=NO_DESKTOP)
-    gate.screen(repo, runner=runner, countdown=0, pointer=lambda: None, desktop=NO_DESKTOP)
+    gate.full(repo, runner=runner, wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP)
+    gate.screen(repo, runner=runner, wait=NO_WAIT, pointer=lambda: None, desktop=NO_DESKTOP)
     (repo / "tests" / "ui").mkdir()
     edit(repo, "tests/ui/test_view.py", "def test_view():\n    assert True\n")
     assert gate.quick(repo, base="HEAD", runner=runner, select=lambda repo, changed: [], desktop=NO_DESKTOP) == 0

@@ -11,6 +11,9 @@ canvas; every view is also compared with its hands-on golden (``views.py``).
 The probe file written by the app (``JJCAD_HANDSON_RECTS``) only says where to
 click and what to crop.
 pyautogui's fail-safe stays on: the mouse in the top-left corner aborts.
+A run starts only once 5 minutes pass with no mouse or keyboard input and pauses
+the same way for ``.gate/dwayne-here`` or input from outside it (decision 215's
+idle-input check, ``tools/idle_input.py``).
 """
 
 from __future__ import annotations
@@ -27,7 +30,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import tkinter as tk
 from ctypes import wintypes
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,6 +38,7 @@ import numpy as np
 import pyautogui
 from PIL import Image, ImageChops
 
+import idle_input  # tools/idle_input.py: tools/ is on the path, as for the handson package
 from handson import report, state_file
 
 REPO = Path(__file__).resolve().parents[2]  # tools/handson/driver.py -> the repo root
@@ -263,28 +266,13 @@ def _target(name: str, args, kwargs) -> list:
 
 
 def guard_input(app_pid: int) -> None:
-    """From now on every pyautogui click, drag, scroll and key is checked against the app's process first; a handle on
-    that process is held until ``unguard_input``."""
+    """From now on every pyautogui click, drag, scroll and key is checked against the app's process first (the
+    wrappers ``_wrap`` put on pyautogui at import); a handle on that process is held until ``unguard_input``."""
     unguard_input()
     _GUARDED["pid"] = int(app_pid)
     handle = open_process(int(app_pid))
     if handle:
         _GUARDED["handle"] = handle
-    for name in _POINTER | _KEYS:
-        original = getattr(pyautogui, name)
-        if getattr(original, "_guarded", False):
-            continue
-
-        def guarded(*args, _call=original, _name=name, **kwargs):
-            if _name in _POINTER:
-                for point in _target(_name, args, kwargs):
-                    check_input(f"pyautogui.{_name}", point)
-            else:
-                check_input(f"pyautogui.{_name}{args!r}")
-            return _call(*args, **kwargs)
-
-        guarded._guarded = True
-        setattr(pyautogui, name, guarded)
 
 
 def unguard_input() -> None:
@@ -292,6 +280,117 @@ def unguard_input() -> None:
     if handle:
         close_handle(handle)
     _GUARDED.clear()
+
+
+# ---------------------------------------------------------------------------
+# Decision 215's idle-input check (chunk 6b item M-H, tools/idle_input.py), in place of the five-second countdown. The
+# run's first app launch waits until 5 minutes pass with no mouse or keyboard input. From then on, before every input
+# the run sends (a pointer move too) and before each later launch, .gate/dwayne-here or input from outside the run
+# (stamped after the run's own last input) pauses it the same way, and the guarded app is then brought back to the
+# front through its title bar. A button or key the run holds down is let go before any pause can come.
+# ---------------------------------------------------------------------------
+
+_MOVES = {"moveTo", "moveRel", "move"}  # no window check (a move clicks nothing), but the pause and the run's own time
+_PRESS = {"mouseDown": 1, "keyDown": 1, "mouseUp": -1, "keyUp": -1}  # buttons and keys the run holds down
+# own: Windows' tick after the run's own last input (None until the run's start wait); held: buttons and keys down;
+# outside: input from outside seen while one was held; depth: inside a wrapped call (pyautogui's own nested calls are
+# part of it); raw: App.activate's click after a pause (its own check of the window, no guard check); app: the guarded app
+_RUN: dict = {"own": None, "held": 0, "outside": False, "depth": 0, "raw": False, "app": None}
+PAUSES: list[str] = []  # each wait, said in the notes of the report written next (write_report)
+
+
+def no_start_wait() -> None:
+    """``--no-countdown``: the run starts without the idle-input wait (its caller waited, or a test); a run under way
+    keeps its own-input time, so a later chunk of ``--all`` still pauses for input from outside."""
+    if _RUN["own"] is None:
+        _RUN["own"] = idle_input.tick()
+
+
+def _sent() -> None:
+    """The run's own input has gone out: input stamped later than now is someone else's."""
+    if _RUN["own"] is not None:
+        _RUN["own"] = idle_input.tick()
+
+
+START = "the run's start"
+
+
+def pause_for_dwayne(what: str) -> str:
+    """Wait before ``what`` until ``.gate/dwayne-here`` is absent and 5 minutes pass with no mouse or keyboard input,
+    when the run has not waited yet (``START``), the file is there or input came from outside the run; returns why it
+    waited, "" when it did not. While the run holds a button or key down nothing waits: input from outside is kept for
+    the first input after the release. After a wait mid-run the guarded app is brought back to the front
+    (``_refront``)."""
+    if _RUN["raw"]:
+        return ""
+    own = _RUN["own"]
+    if own is not None and idle_input.input_after(own):
+        _RUN["outside"] = True
+    if _RUN["held"]:
+        return ""
+    if own is None:
+        why = START
+    elif idle_input.here():
+        why = ".gate/dwayne-here"
+    elif _RUN["outside"]:
+        why = "input from outside the run"
+    else:
+        return ""
+    began = time.strftime("%H:%M:%S")
+    waited = idle_input.wait_for_quiet()
+    _RUN["own"], _RUN["outside"] = idle_input.tick(), False
+    PAUSES.append(f"Idle-input check at {began} ({why}, before {what}): real input went on after {waited / 60:.1f} min, once 5 minutes had passed with no mouse or keyboard input (decision 215).")
+    if own is not None:
+        _refront()
+    return why
+
+
+def _refront() -> None:
+    """After a wait mid-run: the guarded app back in front with a click on its title bar, after ``App.activate``'s own
+    check that the window there is the app's (another window over it stops the run, nothing sent)."""
+    app, pid = _RUN["app"], _GUARDED.get("pid")
+    if app is None or not pid or foreground_owner()[0] == pid:
+        return
+    _RUN["raw"] = True
+    try:
+        app.activate()
+    finally:
+        _RUN["raw"] = False
+
+
+def _wrap(name: str, original):
+    """pyautogui's ``name`` with the idle-input pause and the run's own-input time around it, and for a click, drag,
+    scroll or key the input guard's check (``check_input``) after the pause. A pause mid-run before an input sent with
+    the guard off stops the run: that input's caller checked the window before the pause (``App.activate``, which
+    waits before its check, so only a race reaches this)."""
+
+    def wrapped(*args, **kwargs):
+        outer = _RUN["depth"] == 0
+        why = pause_for_dwayne(f"pyautogui.{name}") if outer else ""
+        if why and why != START and not _GUARDED.get("pid"):
+            raise OutsideApp(f"pyautogui.{name} from {_caller()} refused: the run paused just before it ({why}) while the input guard was off; the run stops here")
+        if not _RUN["raw"]:
+            if name in _POINTER:
+                for point in _target(name, args, kwargs):
+                    check_input(f"pyautogui.{name}", point)
+            elif name in _KEYS:
+                check_input(f"pyautogui.{name}{args!r}")
+        _RUN["depth"] += 1
+        try:
+            return original(*args, **kwargs)
+        finally:
+            _RUN["depth"] -= 1
+            if outer:
+                _RUN["held"] = max(0, _RUN["held"] + _PRESS.get(name, 0))
+                _sent()
+
+    wrapped._original = original
+    return wrapped
+
+
+for _name in sorted(_POINTER | _KEYS | _MOVES):
+    _current = getattr(pyautogui, _name)
+    setattr(pyautogui, _name, _wrap(_name, getattr(_current, "_original", _current)))  # once: a re-import wraps the original
 
 # Theme colours (jjcad/ui/theme.py and the scene background), as they land on screen.
 CANVAS_BG = (40, 40, 40)
@@ -461,6 +560,7 @@ class App:
             prefs = {"schema_version": PREFERENCES_SCHEMA, **self.preferences}
             (self.data_dir / "preferences.json").write_text(json.dumps(prefs, indent=2), encoding="utf-8")
         env = dict(os.environ, JJCAD_HANDSON_RECTS=str(self.rects_path), JJCAD_STATE_DUMP=str(self.state_path), JJCAD_DATA_DIR=str(self.data_dir))
+        pause_for_dwayne(f"the {tag} app's launch")  # its window takes the front: the run's start wait comes first (decision 215)
         self.proc = subprocess.Popen([PYTHON, "-m", "jjcad", *args], cwd=str(REPO), env=env)
         self.rects: dict = {}
         self.guarded_pid = 0  # the app's window process once start_input has switched the input guard on
@@ -588,8 +688,10 @@ class App:
     def activate(self) -> None:
         """Bring the window to the front with a click on its title bar, once the window under that point is this app's
         (``owns``): the click comes before the input guard is on, and another window over the title bar would take it
-        (T3's second and third reviews); else ``OutsideApp``, nothing sent."""
-        x, y, w, h = self.rects["window_frame"]
+        (T3's second and third reviews); else ``OutsideApp``, nothing sent. The idle-input pause comes before that check,
+        and the frame is read afresh (after a pause Dwayne may have moved the window; M-H)."""
+        pause_for_dwayne("the title-bar click")
+        x, y, w, h = self.read()["window_frame"]
         point = (x + w // 2, y + 12)
         pid, title = window_at(point)
         if not self.owns(pid, title):
@@ -650,41 +752,16 @@ class App:
                 print(f"The app's launcher (process {self.proc.pid}) could not be ended ({exc}); end it in Task Manager before the next run.", file=sys.stderr)
 
 
-# ---------------------------------------------------------------------------
-# Countdown
-# ---------------------------------------------------------------------------
-
-
-def countdown(seconds: int = 5) -> None:
-    root = tk.Tk()
-    root.title("hands-on check")
-    root.attributes("-topmost", True)
-    root.overrideredirect(True)
-    sw, sh = pyautogui.size()
-    width, height = 360, 90
-    root.geometry(f"{width}x{height}+{sw - width - 20}+{sh - height - 70}")
-    root.configure(bg="#2f8fd8")
-    label = tk.Label(root, text="", font=("Segoe UI", 14, "bold"), bg="#2f8fd8", fg="white", justify="center")
-    label.pack(expand=True, fill="both")
-    for remaining in range(seconds, 0, -1):
-        label.configure(text=f"Hands-on check starts in {remaining} s\nmouse to the top-left corner aborts")
-        root.update()
-        time.sleep(1)
-    root.destroy()
-
-
-def start_input(app: App, notes: list[str], countdown_first: bool = True) -> int:
+def start_input(app: App, notes: list[str]) -> int:
     """The start of every chunk's run (T3's first review, findings 2 and 3; KB B10): the app brought to the front with
-    one click on its title bar, the countdown unless ``countdown_first`` is False (``--no-countdown``, and every chunk
-    of ``--all``) and a second click after it, then the input guard on, so every click, drag, scroll and key from here
-    checks that the app's process owns the window in front and the window under the pointer, and stops the run if not.
-    Without the countdown there is no second click: one straight after the first would be a double-click on the title
-    bar, which maximizes or restores the window. Returns the app's window process (``App.window_pid``); the caller
-    switches the guard off with ``unguard_input`` in its ``finally``."""
+    one click on its title bar (a second straight after it would be a double-click, which maximizes or restores the
+    window), then the input guard on, so every click, drag, scroll and key from here checks that the app's process owns
+    the window in front and the window under the pointer, and stops the run if not. The run's idle-input wait came
+    before the app's launch (``App``, decision 215; the five-second countdown and its second click before M-H).
+    Returns the app's window process (``App.window_pid``); the caller switches the guard off with ``unguard_input`` in
+    its ``finally``."""
+    _RUN["held"], _RUN["app"] = 0, app
     app.activate()
-    if countdown_first:
-        countdown(5)
-        app.activate()
     time.sleep(0.6)
     pid, title = foreground_owner()
     if not app.owns(pid, title):
@@ -1115,9 +1192,11 @@ def hwheel(delta: int) -> None:
     """A real horizontal wheel tilt (WM_MOUSEHWHEEL) at the pointer, one notch 120: pyautogui's ``hscroll`` sends a
     vertical wheel on Windows (its ``_hscroll`` calls ``_scroll``, read in .venv), so the tilt goes through ``mouse_event``
     itself, the same call pyautogui makes for the vertical wheel."""
+    pause_for_dwayne("the horizontal wheel")  # decision 215's idle-input check, as for pyautogui's input
     check_input("the horizontal wheel", pyautogui.position())  # the input guard: never another program's window
     ctypes.windll.user32.mouse_event(0x01000, 0, 0, int(delta), 0)  # MOUSEEVENTF_HWHEEL
     time.sleep(0.05)
+    _sent()
 
 
 def show_button(run: Run, r: Result, command_id: str) -> list[int] | None:
@@ -1169,6 +1248,8 @@ def show_button(run: Run, r: Result, command_id: str) -> list[int] | None:
 
 
 def write_report(results: list[Result], notes: list[str], out_dir: Path, title: str) -> Path:
+    notes = [*notes, *PAUSES]  # the idle-input waits since the last report (decision 215)
+    PAUSES.clear()
     lines = [f"# {title} hands-on check (automated)", "", f"Run on {time.strftime('%Y-%m-%d %H:%M')} with real mouse and keyboard input (pyautogui); every verdict is judged from the screenshots in this folder.", ""]
     for note in notes:
         lines.append(f"- {note}")
@@ -1221,9 +1302,11 @@ def _blank_summary(chunk: str, **why) -> dict:
     return {"chunk": chunk, "steps": dict.fromkeys(report.VERDICTS, 0), "views": dict.fromkeys(report.STATES, 0), "shown": [], "stopped": "", **why}
 
 
-def run_all(start: str, with_phase1: bool, rest: list[str], countdown_first: bool = True) -> int:
+def run_all(start: str, with_phase1: bool, rest: list[str], wait_first: bool = True) -> int:
     """Every chunk's script in one go (D6, chunk 6 item T3): p2c1 to p2c6b in order, Phase 1's chunk5 first with
-    ``with_phase1``, each with a fresh app and its own report, one countdown at the start. ``start`` resumes at a
+    ``with_phase1``, each with a fresh app and its own report, one idle-input wait at the start (the first app's
+    launch; none with ``wait_first`` False, ``--no-countdown``), later launches and inputs pausing only for
+    ``.gate/dwayne-here`` or input from outside the run (decision 215). ``start`` resumes at a
     chunk: the chunks before it are not run (chunk5 runs only from the beginning) and their summaries from the earlier
     run go into the table, marked so. A chunk the input guard or the fail-safe stops ends the whole run; a script that
     raises (an app that never started) is recorded as failed and the run goes on with the next chunk, each having its
@@ -1244,8 +1327,8 @@ def run_all(start: str, with_phase1: bool, rest: list[str], countdown_first: boo
         else:
             notes.append(f"{chunk}: not run (the run resumed at {start}) and no summary of it from an earlier run.")
     chunks = ordered[first:]
-    if countdown_first:
-        countdown(5)
+    if not wait_first:
+        no_start_wait()
     began, ran, ended = time.time(), 0, False
     try:
         for chunk in chunks:
@@ -1254,7 +1337,7 @@ def run_all(start: str, with_phase1: bool, rest: list[str], countdown_first: boo
             summary_path.unlink(missing_ok=True)
             summary = None
             try:
-                importlib.import_module(f"handson.{chunk}").main([*rest, "--no-countdown"])
+                importlib.import_module(f"handson.{chunk}").main(rest)  # the run's one start wait is the first launch's (M-H)
             except pyautogui.FailSafeException as exc:  # a guard's or the fail-safe's stop outside the script's own handler
                 summary = _blank_summary(chunk, stopped=f"{type(exc).__name__}: {exc}")
             except Exception as exc:  # noqa: BLE001 - one chunk's failure is recorded; the next chunk has its own app
@@ -1296,7 +1379,7 @@ def main() -> int:
     parser.add_argument("--with-phase1", action="store_true", help="with --all: Phase 1's chunk5 first")
     args, rest = parser.parse_known_args()
     if args.all:
-        return run_all(args.start, args.with_phase1, rest, countdown_first="--no-countdown" not in rest)
+        return run_all(args.start, args.with_phase1, rest, wait_first="--no-countdown" not in rest)
     if args.chunk == "chunk5":
         from handson import chunk5
 

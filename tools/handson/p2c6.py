@@ -55,6 +55,7 @@ from handson.driver import (
     OutsideApp,
     region_diff,
     Result,
+    no_start_wait,
     start_input,
     text_matches,
     unguard_input,
@@ -2272,6 +2273,8 @@ def main(argv: list[str] | None = None) -> int:
         "--finalize", default="", metavar="SEEN_JSON", help="no app: rewrite handson_out/p2c6/REPORT.md from views.json and the session's readings"
     )
     args = parser.parse_args(argv)
+    if args.no_countdown:
+        no_start_wait()  # the idle-input wait skipped: its caller waited (--all) or a test (decision 215, M-H)
     if args.finalize:
         return p2c5.finalize(Path(args.finalize), OUT_DIR)
     wanted = sorted({int(s) for s in args.steps.split(",") if s.strip()}) or list(SAMPLE_STEPS)
@@ -2292,7 +2295,7 @@ def main(argv: list[str] | None = None) -> int:
         app = App([], "new")
         try:
             app.wait_ready()
-            start_input(app, notes, countdown_first=not args.no_countdown)  # the input guard on (KB B10)
+            start_input(app, notes)  # the input guard on (KB B10)
             run = GateRun(app, results)
             for number in wanted:
                 try:
