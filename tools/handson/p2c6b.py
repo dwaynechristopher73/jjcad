@@ -1592,8 +1592,10 @@ def step_23(run: Run) -> None:
         r.check(False, f"two press-drag arcs (entities: {sorted(sketch.get('entities') or {})})")
         return
     lower, upper = arcs
-    middle, near_start = arc_of(sketch, lower)
-    _middle, further = arc_of(sketch, lower, 0.3)
+    # near the arc's start, well short of its middle: the Midpoint glyph stands beside the cursor, and from 0.3 of the
+    # way round it lay over the marker on the arc's middle once `frame` reached its aim (chunk 6b item N22's reading)
+    middle, near_start = arc_of(sketch, lower, 0.10)
+    _middle, further = arc_of(sketch, lower, 0.17)
     before = set(sketch.get("entities") or {})
     run.key_tool("l", "line")
     pyautogui.moveTo(*run.mm(*near_start), duration=0.2)

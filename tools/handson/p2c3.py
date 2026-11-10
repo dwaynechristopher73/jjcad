@@ -839,9 +839,11 @@ def step_8(run: SketchRun) -> None:
     ppm = run.ppm or 1.0
     before_dims, before_entities = len(run.dimensions()), len(run.entities())
     # Line at 45 degrees
-    # low on the canvas's right, clear of the navigation bar, where the whole 30 mm line fits with its dimensions: from
-    # (0.30, 0.26) it ran off the canvas's top edge, in the approved pictures too (chunk 6b item N22's reading)
-    start = run.canvas_point(0.78, 0.90)
+    # From here the 30 mm line runs off the canvas's top edge at this zoom, as in every approved picture. Drawn low on
+    # the right, where it fits whole, it lay along the canvas's foot in step 9's home view, its texts under the
+    # navigation bar, and step 10's dimension between the circles came out level (chunk 6b item N22's third whole run):
+    # the place stays until a script pass moves the step's geometry together.
+    start = run.canvas_point(0.30, 0.26)
     press("l")
     time.sleep(0.2)
     run.click_at(start)
@@ -863,8 +865,15 @@ def step_8(run: SketchRun) -> None:
     shot1, origin1, path1 = run.shot("step_08_line_45", settle=0.6)
     r.screenshots.append(path1)
     expected_end = (round(start[0] + 30 * ppm * math.cos(math.radians(45))), round(start[1] - 30 * ppm * math.sin(math.radians(45))))
-    cov, ends = run.line_pixel_length(shot1, origin1, start, expected_end)
-    r.check(cov >= 0.7 and ends, f"a 30 mm line at 45 degrees is drawn from {start} to {expected_end} and stops there (coverage {cov:.2f})")
+    # The part on the canvas is judged, the stop only where the end is on it; the length and the angle are the two
+    # dimensions read below. (The canvas's height sets the scale: 7.45 px a millimetre since N22 made it 27 px taller.)
+    _cx, cy, _cw, _ch = run.canvas()
+    on_canvas = min(1.0, (start[1] - (cy + 6)) / max(1, start[1] - expected_end[1]))
+    seen_end = (round(start[0] + (expected_end[0] - start[0]) * on_canvas), round(start[1] + (expected_end[1] - start[1]) * on_canvas))
+    cov, ends = run.line_pixel_length(shot1, origin1, start, seen_end)
+    if on_canvas < 1.0:
+        r.note(f"the line's end {expected_end} lies past the canvas's top edge (y {cy}): {on_canvas:.2f} of the line is on the canvas and judged")
+    r.check(cov >= 0.85 and (ends or on_canvas < 1.0), f"a 30 mm line at 45 degrees is drawn from {start} towards {expected_end}, as far as {seen_end} on the canvas, and stops at its end where that is in view (coverage {cov:.2f})")
     r.check(len(dims) == before_dims + 2, f"two dimensions came with it ({list(dims)})")
     if len(dims) == before_dims + 2:
         new_ids = list(dims)[-2:]
