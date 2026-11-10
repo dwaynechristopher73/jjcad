@@ -634,7 +634,8 @@ class SketchPainter:
             return
         selected = set(editor.selection)
         hover = editor.hover
-        for anchor, (x0, y0, x1, y1) in badge_rects(editor.sketch, self._project):
+        bounds = (0.0, 0.0, float(self.canvas.width()), float(self.canvas.height()))  # a badge keeps to the canvas (N21, decision 127)
+        for anchor, (x0, y0, x1, y1) in badge_rects(editor.sketch, self._project, bounds):
             box = QRectF(x0, y0, x1 - x0, y1 - y0)
             self.badge_boxes.setdefault(anchor.constraint_id, []).append(box)
             if anchor.constraint_id in selected:

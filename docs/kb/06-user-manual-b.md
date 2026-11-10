@@ -307,7 +307,7 @@ Evidence: `tests/ui/sketch/test_sketch_chunk4_shapes.py` (lines 125-246); `hands
 3. **2-Tangent Circle**: click two lines, then click a point (or type a Radius, say `8`): the circle touches both lines on the side the cursor is, with two Tangent badges. Lines only, as in Fusion: an arc or circle clicked is refused on the status bar, which names it (`2-Tangent Circle takes lines only, not a Sketch Arc: pick a line`), and nothing is picked.
 4. **3-Tangent Circle**: click three lines of a triangle: the circle touching all three nearest the picks (inside the triangle: its incircle). Lines only, refused the same way.
 
-Common mistake: with a 2-Tangent Circle, clicking the point on the wrong side of the corner: the circle is drawn on the cursor's side; Ctrl+Z and click on the other side. A known cosmetic fault: the 3-Tangent Circle's three tangent badges stack on one side of the circle (backlog P22).
+Common mistake: with a 2-Tangent Circle, clicking the point on the wrong side of the corner: the circle is drawn on the cursor's side; Ctrl+Z and click on the other side. A tangent circle's badges stand in pairs where the circle touches each line (chunk 6b item N21; before it the 3-Tangent Circle's three stacked on one side of the circle, backlog P22).
 
 Evidence: `tests/ui/sketch/test_sketch_chunk4_shapes.py` (lines 281-376); `tests/ui/sketch/test_chunk6b_tangent_circles.py` (the refusals, chunk 6b item N18); `handson_out/p2c4/REPORT.md` step 6; `handson_out/p2c6b/REPORT.md` step 22. **BUILT**; **FUSION-REFERENCE §5.3**; lines only for both tangent circles is Fusion's (decision 211), 3-Tangent nearest the picks departure 14.
 

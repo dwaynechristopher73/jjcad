@@ -14,13 +14,23 @@ point-on-curve coincident badge at the half-axis line's outer end
 
 ``badge_anchors`` gives, for every badge, the sketch point it belongs to
 and a pixel offset (perpendicular to the curve, so the badge sits beside
-the line rather than on it). Several badges on one entity are stacked
-along the curve so they never overlap; several at one point (a Center
-Rectangle's centre on both diagonals) stand in a row centred under it with
-a gap between them (chunk 6b item N13). The hit boxes are generous
+the line rather than on it). Several badges at one place on an entity are
+stacked along the curve so they never overlap; several at one point (a
+Center Rectangle's centre on both diagonals) stand in a row centred under
+it with a gap between them (chunk 6b item N13). The hit boxes are generous
 (``BADGE_HIT_PIXELS``) because users hit the dimension when aiming for a
 badge (6.8). The overlay painter projects the anchors and draws the
 pictograms; picking uses the same rectangles.
+
+Chunk 6b item N21 (backlog P22 and P30, decisions 80, 127 and 212), each
+badge near what it ties: a Tangent's two badges sit at the point where the
+curves touch, found from the geometry where no joint marks it (a tangent
+circle's on its lines, P22); a stack on a line that would run past the
+line's end is centred on its middle and closed up to fit inside its length
+(a Mirror's Symmetry badges on the mirror line, P30); two badges of
+different places that would cover each other stand side by side; and a
+badge that would cross the canvas's edge goes to the curve's other side
+(a slot's Equal badge, decision 127).
 
 Lines, circles and arcs are placed exactly as in chunk 2; every other
 entity type is looked up in the registry (API 1.9, chunk 4 item 7) and its
@@ -42,6 +52,7 @@ BADGE_HIT_PIXELS = 16.0  # the hit box, generous (6.8)
 BADGE_OFFSET = 14.0  # from the curve to the badge centre, pixels
 BADGE_STEP = 16.0  # between stacked badges on one entity, pixels
 BADGE_GAP = 4.0  # between the badges in a row at one point, pixels (chunk 6b item N13)
+GIVES_WAY = frozenset({"tangent", "curvature", "coincident"})  # the badges at a point: placed after the ones at a curve's middle (N21)
 
 # the badge name per constraint type ("" for none)
 BADGE_OF = {
@@ -87,6 +98,9 @@ class BadgeAnchor:
     slot: int  # 0, 1, 2... along the curve when several badges share an entity
     rotate: bool = False  # the Horizontal/Vertical comb turns for a vertical line
     row: int = 0  # how many badges stand in a row at this badge's point (two or more), else 0
+    count: int = 1  # how many badges are stacked at this place on the entity (N21)
+    ends: tuple[tuple[float, float], tuple[float, float]] | None = None  # a line's two ends, for a stack at its middle (N21)
+    place: str = ""  # the entity or point the badge is stacked on: with ``at``, its stack (N21)
 
 
 def _unit(dx: float, dy: float) -> tuple[float, float]:
@@ -195,17 +209,46 @@ def _tangent_point(sketch: Sketch, a: str, b: str) -> tuple[float, float] | None
     return None
 
 
+def _touch_point(sketch: Sketch, a: str, b: str) -> tuple[float, float] | None:
+    """Where two tangent curves touch, from their geometry (N21, P22: a tangent circle shares no point with its
+    lines): a line and a circle or an arc at the foot of the perpendicular from the centre; two of circles and arcs on
+    the line of their centres, on the side their radii say. None for any other pair, or two concentric ones."""
+    one, other = sketch.entities[a], sketch.entities[b]
+    if isinstance(one, Line) and isinstance(other, (Circle, Arc)):
+        (x0, y0), (x1, y1) = one.start, one.end
+        dx, dy = x1 - x0, y1 - y0
+        length2 = dx * dx + dy * dy
+        if length2 < 1e-24:
+            return None
+        t = ((other.center[0] - x0) * dx + (other.center[1] - y0) * dy) / length2
+        return (x0 + t * dx, y0 + t * dy)
+    if isinstance(one, (Circle, Arc)) and isinstance(other, Line):
+        return _touch_point(sketch, b, a)
+    if isinstance(one, (Circle, Arc)) and isinstance(other, (Circle, Arc)):
+        (ax, ay), (bx, by) = one.center, other.center
+        gap = math.hypot(bx - ax, by - ay)
+        if gap < 1e-9:
+            return None
+        ux, uy = (bx - ax) / gap, (by - ay) / gap
+        outer, inner = (ax + ux * one.radius, ay + uy * one.radius), (ax - ux * one.radius, ay - uy * one.radius)
+        return min((outer, inner), key=lambda p: abs(math.dist(p, other.center) - other.radius))
+    return None
+
+
 def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
-    """Every badge of the sketch with its anchor, stacked per entity."""
+    """Every badge of the sketch with its anchor, stacked per place on its entity."""
     out: list[BadgeAnchor] = []
     keys: list[str] = []
-    slots: dict[str, int] = {}  # entity or point ref -> badges placed there so far
+    places: list[tuple[str, float, float]] = []
+    slots: dict[tuple[str, float, float], int] = {}  # (entity or point ref, where on it) -> badges placed there so far
 
     def place(cid: str, badge: str, key: str, at, direction, rotate: bool = False) -> None:
-        slot = slots.get(key, 0)
-        slots[key] = slot + 1
-        out.append(BadgeAnchor(cid, badge, at, direction, slot, rotate))
+        where = (key, round(at[0], 6), round(at[1], 6))  # a line's Tangent badge at its end is not one of its middle's stack (N21)
+        slot = slots.get(where, 0)
+        slots[where] = slot + 1
+        out.append(BadgeAnchor(cid, badge, at, direction, slot, rotate, place=key))
         keys.append(key)
+        places.append(where)
 
     for constraint in sketch.constraints.values():
         badge = BADGE_OF.get(constraint.type, "")
@@ -258,8 +301,10 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
             line_id = refs[1] if point == refs[0] else refs[0]
             at, direction = _curve_anchor(sketch, line_id)
             place(constraint.id, badge, line_id, at, direction)
-        elif kind in ("tangent", "curvature"):  # one per curve at the shared point
+        elif kind in ("tangent", "curvature"):  # one per curve at the shared point, or where the curves touch
             shared = _tangent_point(sketch, refs[0], refs[1])
+            if shared is None and kind == "tangent":
+                shared = _touch_point(sketch, refs[0], refs[1])
             for entity_id in refs:
                 at, direction = _curve_anchor(sketch, entity_id)
                 if shared is not None:
@@ -283,42 +328,114 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
     # several badges at one point with no curve to stack along (a point or a centre, direction (1, 0)) stand in a row
     # centred under it, not edge to edge from the point rightwards (N13)
     at_point = [key.endswith(".center") or sketch.is_point_ref(key) and sketch.entity_of(key) == key for key in keys]
-    return [
-        replace(anchor, row=slots[key]) if point and slots[key] > 1 and anchor.direction == (1.0, 0.0) else anchor
-        for anchor, key, point in zip(out, keys, at_point, strict=True)
-    ]
+    placed = []
+    for anchor, key, where, point in zip(out, keys, places, at_point, strict=True):
+        count = slots[where]
+        if point and count > 1 and anchor.direction == (1.0, 0.0):
+            anchor = replace(anchor, row=count)
+        elif count > 1:
+            entity = sketch.entities.get(key)
+            ends = None
+            if isinstance(entity, Line) and math.dist(anchor.at, ((entity.start[0] + entity.end[0]) / 2, (entity.start[1] + entity.end[1]) / 2)) < 1e-6:
+                ends = (entity.start, entity.end)  # a stack at a line's middle: kept inside the line's length
+            anchor = replace(anchor, count=count, ends=ends)
+        placed.append(anchor)
+    return placed
 
 
-def badge_pixel_centre(anchor: BadgeAnchor, screen_at: tuple[float, float], screen_direction: tuple[float, float]) -> tuple[float, float]:
+def badge_pixel_centre(
+    anchor: BadgeAnchor, screen_at: tuple[float, float], screen_direction: tuple[float, float], half_length: float | None = None, side: float = 1.0
+) -> tuple[float, float]:
     """The badge's centre in pixels from its projected anchor and projected
-    curve direction: offset to the left of the curve (screen y down) and
-    stacked along it."""
+    curve direction: offset to the left of the curve (screen y down; to its
+    right with ``side`` -1) and stacked along it. A stack at a line's middle
+    (``half_length``: the pixels from there to the line's end) that would run
+    past the end is centred on the middle, and closed up where it is longer
+    than the line, so it stays inside the line's length (N21, P30)."""
     dx, dy = _unit(*screen_direction)
-    nx, ny = -dy, dx  # perpendicular
-    along = (anchor.slot - (anchor.row - 1) / 2) * (BADGE_HIT_PIXELS + BADGE_GAP) if anchor.row > 1 else anchor.slot * BADGE_STEP
+    nx, ny = -dy * side, dx * side  # perpendicular
+    if anchor.row > 1:
+        along = (anchor.slot - (anchor.row - 1) / 2) * (BADGE_HIT_PIXELS + BADGE_GAP)
+    else:
+        along = anchor.slot * BADGE_STEP
+        if half_length is not None and anchor.count > 1 and (anchor.count - 1) * BADGE_STEP + BADGE_HIT_PIXELS / 2 > half_length:
+            step = min(BADGE_STEP, max(2 * half_length - BADGE_HIT_PIXELS, 0.0) / (anchor.count - 1))
+            along = (anchor.slot - (anchor.count - 1) / 2) * step
     return (screen_at[0] + nx * BADGE_OFFSET + dx * along, screen_at[1] + ny * BADGE_OFFSET + dy * along)
 
 
-def badge_rects(sketch: Sketch, project) -> list[tuple[BadgeAnchor, tuple[float, float, float, float]]]:
+def _screen_direction(project, at: tuple[float, float], direction: tuple[float, float]) -> tuple[float, float]:
+    """A curve's direction at ``at`` on screen, read over a span at least 50 px long: over one millimetre a
+    projection in whole pixels read (0, 0) below a pixel a millimetre, and the badge went to the wrong side (S54)."""
+    ax, ay = project(*at)
+    span = 1.0
+    while True:
+        bx, by = project(at[0] + direction[0] * span, at[1] + direction[1] * span)
+        if math.hypot(bx - ax, by - ay) >= 50.0 or span >= 1e6:
+            return (bx - ax, by - ay)
+        span *= 10.0
+
+
+def _covers(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
+    """Two hit rectangles overlap by more than a pixel each way."""
+    return min(a[2], b[2]) - max(a[0], b[0]) > 1.0 and min(a[3], b[3]) - max(a[1], b[1]) > 1.0
+
+
+def badge_rects(sketch: Sketch, project, bounds: tuple[float, float, float, float] | None = None) -> list[tuple[BadgeAnchor, tuple[float, float, float, float]]]:
     """Every badge with its hit rectangle ``(x0, y0, x1, y1)`` in pixels,
     from the anchors projected with ``project(x, y) -> (px, py)``. Shared by
     the overlay painter (which draws the pictogram centred in it) and the
-    picker, so a click lands where the badge is drawn."""
-    out = []
+    picker, so a click lands where the badge is drawn. A badge that would
+    cover one of another place (a Tangent's two at the touch point, a
+    point-on-curve's under a Tangent's) takes the nearest place along its
+    curve that stands clear; the badges at a curve's middle (Equal,
+    Parallel, Horizontal/Vertical and the like) are placed first and keep
+    theirs, the ones at a point (Tangent, Curvature, Coincident) give way.
+    With ``bounds`` (the canvas, in the same pixels) a badge of a place on
+    the canvas that would cross its edge goes to the curve's other side
+    when it fits there (N21)."""
+    anchors = badge_anchors(sketch)
+    rects: dict[int, tuple[float, float, float, float]] = {}
+    stacks: dict[int, tuple[str, tuple[float, float]]] = {}  # each placed badge's stack: what it is stacked on, and where
     half = BADGE_HIT_PIXELS / 2
-    for anchor in badge_anchors(sketch):
-        ax, ay = project(*anchor.at)
-        tx, ty = anchor.direction
-        bx, by = project(anchor.at[0] + tx, anchor.at[1] + ty)
-        cx, cy = badge_pixel_centre(anchor, (ax, ay), (bx - ax, by - ay))
-        out.append((anchor, (cx - half, cy - half, cx + half, cy + half)))
-    return out
+
+    def inside(rect) -> bool:
+        return bounds is None or (rect[0] >= bounds[0] and rect[1] >= bounds[1] and rect[2] <= bounds[2] and rect[3] <= bounds[3])
+
+    for index in sorted(range(len(anchors)), key=lambda i: (anchors[i].badge in GIVES_WAY, i)):
+        anchor = anchors[index]
+        at = project(*anchor.at)
+        direction = _screen_direction(project, anchor.at, anchor.direction)
+        half_length = math.dist(at, project(*anchor.ends[1])) if anchor.ends is not None else None
+        stack = (anchor.place, (round(at[0], 3), round(at[1], 3)))
+        dx, dy = _unit(*direction)
+        clear = BADGE_HIT_PIXELS / max(abs(dx), abs(dy))  # along a slanted curve two boxes stand clear only this far apart (16 px along it leaves them overlapping)
+        rect = None
+        for side in (1.0, -1.0):
+            bx, by = badge_pixel_centre(anchor, at, direction, half_length, side)
+            candidate = (bx - half, by - half, bx + half, by + half)
+            for k in (0, 1, -1, 2, -2, 3, -3, 4, -4):  # the nearest place along its curve clear of the badges of other places
+                cx, cy = bx + dx * clear * k, by + dy * clear * k
+                moved = (cx - half, cy - half, cx + half, cy + half)
+                if not any(_covers(moved, rects[i]) for i in rects if stacks[i] != stack):
+                    candidate = moved
+                    break
+            if rect is None:
+                rect = candidate
+            if inside(candidate):
+                rect = candidate
+                break
+            if bounds is None or not (bounds[0] <= at[0] <= bounds[2] and bounds[1] <= at[1] <= bounds[3]):
+                break  # a place off the canvas keeps its side
+        rects[index] = rect
+        stacks[index] = stack
+    return [(anchor, rects[index]) for index, anchor in enumerate(anchors)]
 
 
-def pick_badge(sketch: Sketch, screen: tuple[float, float], project) -> str | None:
+def pick_badge(sketch: Sketch, screen: tuple[float, float], project, bounds: tuple[float, float, float, float] | None = None) -> str | None:
     """The constraint whose badge is under a screen point, nearest centre first."""
     best: tuple[float, str] | None = None
-    for anchor, (x0, y0, x1, y1) in badge_rects(sketch, project):
+    for anchor, (x0, y0, x1, y1) in badge_rects(sketch, project, bounds):
         if x0 <= screen[0] <= x1 and y0 <= screen[1] <= y1:
             d = math.dist(screen, ((x0 + x1) / 2, (y0 + y1) / 2))
             if best is None or d < best[0]:

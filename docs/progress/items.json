@@ -2646,7 +2646,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P22 and P30: the badges near what they tie",
    "spec": "docs/specs/phase-2-chunk-6b.md#n21",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL17"
+   ],
+   "started": "2026-11-09",
+   "blocked_by": null
   },
   {
    "id": "N22",

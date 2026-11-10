@@ -27,7 +27,8 @@ empty design's Home show the default home view, the view the app launches with, 
 21 is item N17 (backlog P3, Confirm row U99): Toggle Curvature Display opens Setup Curvature Display, the comb's Density and Scale.
 Step 22 is item N18 (decision 211): 2-Tangent and 3-Tangent Circle refuse an arc or a circle in plain words naming it. Step 23 is
 item N19 (backlog P5): an arc's middle is a midpoint snap Shift forces, and the Midpoint tool takes a point and an arc. Step 24 is
-item N20 (backlog P14, Confirm row U101): Grid Settings from the navigation bar's Grids and Snaps menu, Adaptive or Fixed.
+item N20 (backlog P14, Confirm row U101): Grid Settings from the navigation bar's Grids and Snaps menu, Adaptive or Fixed. Step 25 is item
+N21 (backlog P22 and P30, decision 212): a Mirror's Symmetry badges on the mirror line inside its length, a tangent circle's badges where it touches.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -208,6 +209,13 @@ STEPS = [
         "refused in plain words, the dialog open; Cancel: nothing changed; Grid Settings, Adaptive, OK: the grid's lines alike again, spaced by the zoom "
         "(before N20 the grid was adaptive only, with no settings).",
     ),
+    (
+        25,
+        "N21 (backlog P30 and P22, decision 212): Ctrl+N, a sketch; eight short lines left of a short upright line; Mirror, the eight, the upright line, OK: "
+        "each line and each copy with a Symmetry badge beside it, the mirror line's eight badges in one column beside it, inside its length, none past its "
+        "ends. Ctrl+N, a sketch; three lines as a triangle; 3-Tangent Circle, the three lines: the circle inside, a pair of Tangent badges where it touches "
+        "each line, none stacked at its side (before N21 the mirror line's column ran past its end, and the circle's three badges stacked at its right).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -235,6 +243,7 @@ STEP_TITLES = {
     22: "N18: the tangent circles refuse an arc or a circle in plain words",
     23: "N19: an arc's midpoint as a snap and a Midpoint constraint",
     24: "N20: Grid Settings, Adaptive or Fixed with major and minor lines",
+    25: "N21: a mirror line's badges inside its length, a tangent circle's where it touches",
 }
 
 
@@ -1779,8 +1788,95 @@ def step_24(run: Run) -> None:
            "minor lines. tests/ui/sketch/test_chunk6b_grid_settings.py holds the Fixed grid, the snap and the refusal on pixels.")
 
 
+def badge_boxes(run: Run, kind: str) -> dict[str, list[list[int]]]:
+    """The probe's badge rectangles (screen pixels) of the sketch's constraints of one type, by constraint."""
+    sketch = run.sketch() or {}
+    kinds = sketch.get("constraint_types") or {}
+    return {cid: rects for cid, rects in (sketch.get("badges") or {}).items() if kinds.get(cid) == kind}
+
+
+def step_25(run: Run) -> None:
+    r = run.begin("25", "Ctrl+N; a sketch; eight lines and an upright line; Mirror, the eight, the upright line, OK; Ctrl+N; a sketch; a triangle; 3-Tangent Circle, its three lines",
+                  STEP_TEXT[25])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    rows = [-16.0 + 4.0 * i for i in range(8)]
+    for y in rows:
+        draw_line(run, [(-38.0, y + 3.0), (-22.0, y)])  # well off level: no Horizontal is inferred, so each carries its Symmetry badge alone
+    draw_line(run, [(6.0, -9.0), (6.0, 9.0)])  # the mirror line, off the sketch's y axis
+    press("esc")
+    time.sleep(0.4)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    lines = {eid: e["params"] for eid, e in (sketch.get("entities") or {}).items() if e.get("type") == "line"}
+    upright = next((eid for eid, p in lines.items() if abs(p["start"][0] - p["end"][0]) < 0.5 and abs(p["start"][0] - 6.0) < 1.0), None)
+    if upright is None or len(lines) != 9:
+        r.check(False, f"eight lines and the upright mirror line to pick (lines {sorted(lines)})")
+        return
+    if not run.click_toolbar_button("sketch.mirror"):
+        return
+    run.wait_tool("mirror")
+    for y in rows:
+        run.click_mm(-30.0, y + 1.5)
+    selector = widget_rect(run, r, "mirror_dialog", "line")
+    if selector is None:
+        return
+    run.click_rect(selector)
+    time.sleep(0.3)
+    run.click_mm(6.0, -6.0)
+    time.sleep(0.4)
+    ok = widget_rect(run, r, "mirror_dialog", "ok")
+    if ok is None:
+        return
+    run.click_rect(ok)
+    run.wait_dialog_gone()
+    run.park()
+    run.view(r, "step_25_mirror", "Mirror, the eight lines, the upright line, OK: eight copies right of the upright line; each line and each copy with a Symmetry badge "
+             "(a bracket pair) beside it; the mirror line's eight Symmetry badges in one column beside it, inside its length, none past its ends.", settle=0.6, mask_status_message=True)
+    boxes = badge_boxes(run, "symmetric")
+    top, bottom = run.mm(6.0, 9.0)[1], run.mm(6.0, -9.0)[1]
+    column_x = run.mm(6.0, 0.0)[0]
+    on_line = [rect for rects in boxes.values() for rect in rects if abs(rect[0] + rect[2] / 2 - column_x) <= 24]
+    r.check(len(boxes) == 8 and len(on_line) == 8 and all(top - 2 <= rect[1] and rect[1] + rect[3] <= bottom + 2 for rect in on_line),  # the probe's boxes are whole pixels
+            f"eight Symmetry constraints ({len(boxes)}), their eight badges on the mirror line inside its length (rows {sorted(rect[1] for rect in on_line)}, the line's ends at {top} and {bottom})")
+
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    corners = [(-28.0, -16.0), (28.0, -16.0), (0.0, 32.497)]  # side 56
+    draw_line(run, [corners[0], corners[1], corners[2], corners[0]])
+    press("esc")
+    time.sleep(0.4)
+    if not run.pick_dropdown(r, "sketch.circle", "sketch.circle.3tangent", "3-Tangent Circle", "step_25_dropdown_3tangent"):
+        return
+    for a, b in ((corners[0], corners[1]), (corners[1], corners[2]), (corners[2], corners[0])):
+        run.click_mm(a[0] + (b[0] - a[0]) * 0.25, a[1] + (b[1] - a[1]) * 0.25)  # a quarter along each, away from where the circle will touch it
+    time.sleep(0.5)
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_25_tangent_circle", "3-Tangent Circle, the triangle's three lines: the circle inside the triangle touching each side at its middle; a pair of Tangent "
+             "badges (a circle with a line) where it touches each side, none stacked at the circle's right.", settle=0.6, mask_status_message=True)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    circles = [e["params"] for e in (sketch.get("entities") or {}).values() if e.get("type") == "circle"]
+    boxes = badge_boxes(run, "tangent")
+    if len(circles) != 1:
+        r.check(False, f"one circle made by 3-Tangent Circle (circles {len(circles)})")
+        return
+    cx, cy, radius = circles[0]["center"][0], circles[0]["center"][1], circles[0]["radius"]
+    touches = [((corners[i][0] + corners[(i + 1) % 3][0]) / 2, (corners[i][1] + corners[(i + 1) % 3][1]) / 2) for i in range(3)]
+    far = []
+    for rects in boxes.values():
+        for rect in rects:
+            middle = (rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)
+            if min(math.dist(middle, run.mm(*touch)) for touch in touches) > 34:
+                far.append(rect)
+    r.check(len(boxes) == 3 and all(len(rects) == 2 for rects in boxes.values()) and not far,
+            f"three Tangent constraints ({len(boxes)}), each with its two badges within 34 px of a touch point (badges elsewhere: {far}); the circle at ({cx:.2f}, {cy:.2f}), radius {radius:.2f}")
+    r.note("Reference 9.2: one Tangent badge per entity near the tangent point. Decision 212 (a Confirm row; Autodesk's Mirror page has no words on badges): each copy keeps a "
+           "Symmetry badge beside its piece, the mirror line's in a column on the line, inside its length. tests/ui/sketch/test_chunk6b_badge_placement.py holds both on pixels.")
+
+
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

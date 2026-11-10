@@ -203,7 +203,8 @@ class SketchSelect:
         if handle is not None:
             return handle
         if sketch.options.get("show_constraints", True):
-            badge = pick_badge(sketch, event.xy, self._project)
+            view = self.session.view
+            badge = pick_badge(sketch, event.xy, self._project, (0.0, 0.0, float(view.width()), float(view.height())))  # where the painter drew it
             if badge is not None:
                 return badge
         dimension = self._dimension_at(event.xy)  # dimension text next: drawn over the geometry
