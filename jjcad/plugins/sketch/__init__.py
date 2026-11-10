@@ -104,6 +104,11 @@ def tool_running(session: Session):
     return True if session.mode == "sketch" and editor is not None and editor.tool is not None else NO_TOOL
 
 
+def no_tool_running(session: Session) -> bool:
+    """What lights the Select panel's icon (decision 268): a sketch is open and no sketch tool runs in it."""
+    return session.mode == "sketch" and session.active_sketch is not None and session.active_sketch.tool is None
+
+
 def create_sketch(session: Session) -> None:
     ctl.controller(session).start_plane_pick()
 
@@ -611,6 +616,11 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("sketch.insert", insert_svg_tools.COMMAND, 1, on_row=False)
         ctx.add_to_panel("solid.insert", insert_svg_tools.COMMAND, 1)
         ctx.register_file_opener(insert_svg_tools.OPENER, "SVG", ("*.svg",), insert_svg_tools.open_svg)
+        # Fusion's SELECT panel, the row's last (decision 268): Select's icon, lit while no tool runs, and under its name
+        # Select and Window Selection (the viewer plugin's commands); the Solid tab's waits for Phase 4 (S121)
+        ctx.register_panel("sketch.select", "Select", tab="sketch", order=4)
+        ctx.add_to_panel("sketch.select", "select.select", 0, lit=no_tool_running)
+        ctx.add_to_panel("sketch.select", "select.window", 1, on_row=False)
         # Export DXF (chunk 6 item X5; [A8] [A9]): the Browser's right-click on a sketch, Fusion's route, and File >
         # Export DXF on the app bar beside Save (a JJ CAD addition, the SPEC's section 5)
         ctx.register_command(export_tools.COMMAND, "Export DXF", export_tools.export_dxf, "File", icon="file-export",

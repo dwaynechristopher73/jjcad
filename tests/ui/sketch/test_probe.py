@@ -71,7 +71,7 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     # origin, the constraint types
     data = probe.snapshot()
     names = data["toolbar"]["panel_menus"]
-    assert set(names) == {"sketch.create", "sketch.modify", "sketch.constraints", "sketch.insert"} and all(len(r) == 4 and r[2] > 0 for r in names.values())
+    assert set(names) == {"sketch.create", "sketch.modify", "sketch.constraints", "sketch.insert", "sketch.select"} and all(len(r) == 4 and r[2] > 0 for r in names.values())
     where = data["toolbar"]["menu_of"]
     assert where["sketch.line"] == {"panel": "sketch.create", "group": None} and where["sketch.arc.tangent"] == {"panel": "sketch.create", "group": "group:sketch.arc"}
     assert where["sketch.break"] == {"panel": "sketch.modify", "group": None} and where["sketch.insert_svg"]["panel"] == "sketch.insert"

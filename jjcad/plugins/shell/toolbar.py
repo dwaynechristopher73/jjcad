@@ -8,13 +8,17 @@ the right end of the row as a button in the accent colour.
 
 from __future__ import annotations
 
+import logging
+
 from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QTabBar, QVBoxLayout, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import CommandButton, Region, theme
 from jjcad.plugins.shell.panels import PanelRow
 
-FINISH_STYLE = f"QToolButton {{ background-color: {theme.ACCENT}; color: white; border: 1px solid {theme.ACCENT}; border-radius: 3px; padding: 3px 10px; }} QToolButton:hover {{ background-color: {theme.ACCENT_HOVER}; }}"
+log = logging.getLogger(__name__)
+
+FINISH_STYLE =f"QToolButton {{ background-color: {theme.ACCENT}; color: white; border: 1px solid {theme.ACCENT}; border-radius: 3px; padding: 3px 10px; }} QToolButton:hover {{ background-color: {theme.ACCENT_HOVER}; }}"
 
 
 class Toolbar(Region):
@@ -76,6 +80,7 @@ class Toolbar(Region):
             self.tabs.addTab(spec.label)
             page = PanelRow(self.session, spec.id, self, fit=True)
             self._mark_running_tool(page)
+            self._relight_after_clicks(page)
             if spec.finish_command and self.session.registry.has_command(spec.finish_command):
                 button = CommandButton(self.session, self.session.registry.command(spec.finish_command), page, text_under_icon=True)
                 button.setObjectName(f"finish:{spec.id}")
@@ -91,16 +96,38 @@ class Toolbar(Region):
             self.stack.setCurrentIndex(0)
 
     def _mark_running_tool(self, page: PanelRow) -> None:
-        """The button of the sketch tool that is running shows checked (API 1.6)."""
+        """The button of the sketch tool that is running shows checked (API 1.6); a row item with ``lit`` (API 1.14:
+        the Select panel's Select, lit while no tool runs, decision 268) shows checked while it says so."""
         editor = self.session.active_sketch
         tool_id = getattr(editor, "tool_id", "") if editor is not None else ""
         for panel in page.panels:
             for button in panel.buttons:
-                spec = self.session.registry.sketch_tool_for_command(button.command_id)
-                running = bool(tool_id) and spec is not None and spec.tool_id == tool_id
+                item = panel.row_items.get(button.command_id)
+                if item is not None and item.lit is not None:
+                    running = self._lit(item)
+                else:
+                    spec = self.session.registry.sketch_tool_for_command(button.command_id)
+                    running = bool(tool_id) and spec is not None and spec.tool_id == tool_id
                 button.setCheckable(True)  # Qt ignores setChecked on a button that is not checkable: uncheck it first
                 button.setChecked(running)
                 button.setCheckable(running)
+
+    def _lit(self, item) -> bool:
+        try:
+            return bool(item.lit(self.session))
+        except Exception:  # noqa: BLE001 - a broken add-on's lit() must not break the row
+            log.exception("lit() of %s failed", item.command_id)
+            return False
+
+    def _relight_after_clicks(self, page: PanelRow) -> None:
+        """A lit button is a checked one, and Qt unchecks a checked button that is clicked. A sketch tool's button is
+        marked again by the tool's own start; an item lit by ``lit`` may change nothing when clicked (Select with no
+        tool running), so the row is marked again after each click on it."""
+        for panel in page.panels:
+            for button in panel.buttons:
+                item = panel.row_items.get(button.command_id)
+                if item is not None and item.lit is not None:
+                    button.clicked.connect(lambda _checked=False: self._show_running_tool())
 
     def current_tab(self) -> str | None:
         index = self.tabs.currentIndex()

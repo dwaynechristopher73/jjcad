@@ -181,9 +181,27 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 - Fusion equivalent: Esc: exits the tool, clears the selection, never leaves the sketch (§11, §14.1)
 - Label: **FUSION-REFERENCE §11**
 
+#### Select (`select.select`)
+
+- Category Select; owner `viewer`; callback `select` (`jjcad/plugins/viewer/__init__.py:84`).
+- Reached from: Sketch > Select: an icon on the row and the panel's drop-down.
+- Not repeated by Repeat Last.
+- Tooltip: Selection is always on: click an object, Ctrl-click or Shift-click for more, drag a box for several. Clicked while a tool runs, ends that tool
+- Fusion equivalent: the SELECT panel's Select, its icon lit while no tool runs (Autodesk's "Selection in Fusion": "Selection is always active"; decision 268); a click while a tool runs ends the tool as Esc does (Confirm row U102)
+- Label: **UNCONFIRMED (U102)**
+
+#### Window Selection (`select.window`)
+
+- Category Select; owner `viewer`; callback `select` (`jjcad/plugins/viewer/__init__.py:84`).
+- Reached from: Sketch > Select: the panel's drop-down.
+- Not repeated by Repeat Last.
+- Tooltip: Drag a box on the canvas: left to right selects what lies whole inside it, right to left what it touches
+- Fusion equivalent: Select > Window Selection, the default selection mode (Autodesk's "Selection in Fusion"; decision 268); Freeform and Paint selection are backlog P10
+- Label: **UNCONFIRMED (U102)**
+
 #### Back (`view.back`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:186`).
 - Reached from: key Ctrl+2.
 - Tooltip: Back view
 - Fusion equivalent: Back view; Ctrl+2 as above
@@ -191,7 +209,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Benchmark (`view.benchmark`)
 
-- Category View; owner `viewer`; callback `benchmark` (`jjcad/plugins/viewer/__init__.py:155`).
+- Category View; owner `viewer`; callback `benchmark` (`jjcad/plugins/viewer/__init__.py:165`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Tooltip: Load the one-million-triangle benchmark mesh and show the frame rate
 - Fusion equivalent: none: a JJ CAD development aid (the one-million-triangle benchmark, ROADMAP Phase 1)
@@ -199,7 +217,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Bottom (`view.bottom`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:186`).
 - Reached from: key Ctrl+6.
 - Tooltip: Bottom view
 - Fusion equivalent: Bottom view; Ctrl+6 as above
@@ -215,7 +233,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Frame rate (`view.fps`)
 
-- Category View; owner `viewer`; callback `toggle_fps` (`jjcad/plugins/viewer/__init__.py:159`).
+- Category View; owner `viewer`; callback `toggle_fps` (`jjcad/plugins/viewer/__init__.py:169`).
 - Reached from: App bar (right) > View: the View button's menu.
 - A toggle; its tick reads `fps_visible`.
 - Tooltip: Show or hide the frame-rate readout
@@ -224,7 +242,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Front (`view.front`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:186`).
 - Reached from: key Ctrl+1.
 - Tooltip: Front view
 - Fusion equivalent: Front view; Ctrl+1 is SolidWorks' key, Fusion's default preset has none (`jjcad/plugins/viewer/__init__.py`, STANDARD_VIEWS)
@@ -249,7 +267,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Isometric (`view.iso`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:186`).
 - Reached from: key Ctrl+7.
 - Tooltip: Isometric view
 - Fusion equivalent: Isometric (Home) view; Ctrl+7 as above
@@ -257,7 +275,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Isolate (`view.isolate`)
 
-- Category View; owner `viewer`; callback `isolate` (`jjcad/plugins/viewer/__init__.py:141`).
+- Category View; owner `viewer`; callback `isolate` (`jjcad/plugins/viewer/__init__.py:151`).
 - Reached from: marking menu SW wedge, a sketch open, no tool running; marking menu SW wedge, a sketch tool running; marking menu SW wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `isolate_enabled` says so; label changes with the state (`isolate_label`).
 - Tooltip: Hide every body except the selected ones (again: show them all)
@@ -266,7 +284,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Left (`view.left`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:186`).
 - Reached from: key Ctrl+3.
 - Tooltip: Left view
 - Fusion equivalent: Left view; Ctrl+3 as above
@@ -274,7 +292,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Look At (`view.look_at`)
 
-- Category View; owner `viewer`; callback `look_at` (`jjcad/plugins/viewer/__init__.py:113`).
+- Category View; owner `viewer`; callback `look_at` (`jjcad/plugins/viewer/__init__.py:123`).
 - Reached from: marking menu SE wedge, a sketch open, no tool running; marking menu SE wedge, a sketch tool running; marking menu SE wedge, outside a sketch.
 - Available when `look_at_enabled` says so.
 - Tooltip: Look straight at the selected flat face
@@ -283,7 +301,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Orbit (`view.orbit`)
 
-- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:168`).
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:178`).
 - Reached from: key F4.
 - Tooltip: Orbit with the left button (Shift + middle drag always orbits)
 - Fusion equivalent: Orbit; F4 is Fusion's Inventor key preset (`jjcad/plugins/viewer/__init__.py`, the navigation comment)
@@ -291,7 +309,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Pan (`view.pan`)
 
-- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:168`).
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:178`).
 - Reached from: key F2.
 - Tooltip: Pan with the left button (middle drag always pans)
 - Fusion equivalent: Pan; F2 is Fusion's Inventor key preset (same comment)
@@ -299,7 +317,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Right (`view.right`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:186`).
 - Reached from: key Ctrl+4.
 - Tooltip: Right view
 - Fusion equivalent: Right view; Ctrl+4 as above
@@ -307,7 +325,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Top (`view.top`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:176`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:186`).
 - Reached from: key Ctrl+5.
 - Tooltip: Top view
 - Fusion equivalent: Top view; Ctrl+5 as above
@@ -315,7 +333,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Zoom (`view.zoom`)
 
-- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:168`).
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:178`).
 - Reached from: key F3.
 - Tooltip: Zoom with the left button (wheel always zooms)
 - Fusion equivalent: Zoom; F3 is Fusion's Inventor key preset (same comment)

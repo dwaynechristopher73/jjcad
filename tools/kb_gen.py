@@ -109,6 +109,8 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "view.bottom": ("Bottom view; Ctrl+6 as above", "UNCONFIRMED"),
     "view.iso": ("Isometric (Home) view; Ctrl+7 as above", "UNCONFIRMED"),
     "select.clear": ("Esc: exits the tool, clears the selection, never leaves the sketch (§11, §14.1)", "FUSION-REFERENCE §11"),
+    "select.select": ("the SELECT panel's Select, its icon lit while no tool runs (Autodesk's \"Selection in Fusion\": \"Selection is always active\"; decision 268); a click while a tool runs ends the tool as Esc does (Confirm row U102)", "UNCONFIRMED (U102)"),
+    "select.window": ("Select > Window Selection, the default selection mode (Autodesk's \"Selection in Fusion\"; decision 268); Freeform and Paint selection are backlog P10", "UNCONFIRMED (U102)"),
     "view.benchmark": ("none: a JJ CAD development aid (the one-million-triangle benchmark, ROADMAP Phase 1)", "BUILT (JJ CAD addition)"),
     "view.fps": ("none: a JJ CAD development aid (the frame-rate readout)", "BUILT (JJ CAD addition)"),
     "view.look_at": ("Look At on a face (the Browser's right-click Look At, §1); as a ring item UNCONFIRMED (§12, U33)", "UNCONFIRMED (U33)"),

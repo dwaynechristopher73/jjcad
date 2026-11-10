@@ -233,7 +233,10 @@ Version history:
            wide for the window hides icons from the right end of its longest
            panel until it fits, each still run from its panel's drop-down;
            the toolbar's rows no longer scroll. The app bar's panels are
-           unchanged.
+           unchanged. ``add_to_panel(..., lit=)`` draws a row icon lit while
+           ``lit(session)`` is true: the Sketch tab's Select panel (decision
+           268), whose commands ``select.select`` and ``select.window`` end
+           the running tool as Esc does and leave the selection as it is.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -457,6 +460,7 @@ class PluginContext:
         on_row: bool = True,
         group_label: str = "",
         separator_before: bool = False,
+        lit: Callable[..., bool] | None = None,
     ) -> None:
         """Place a command button in a panel. ``dropdown`` lists commands
         offered in a menu under an arrow beside the button (API 1.3). With
@@ -469,11 +473,15 @@ class PluginContext:
         an item in that drop-down alone. There an item with ``dropdown`` is
         a submenu of those commands, named ``group_label`` ("Rectangle"; the
         command's label without one), and its row button carries no arrow;
-        ``separator_before`` draws a line above the item."""
+        ``separator_before`` draws a line above the item. ``lit(session) ->
+        bool`` draws the item's row icon lit while it returns True, read
+        again whenever a tool starts or ends (Fusion's Select, lit while no
+        tool runs); without it an icon is lit while its own sketch tool
+        runs."""
         self._registry.add_panel_item(
             PanelItemSpec(
                 panel_id, command_id, self.plugin_name, order, tuple(dropdown), menu_only,
-                on_row, group_label, separator_before,
+                on_row, group_label, separator_before, lit,
             )
         )
 

@@ -127,7 +127,10 @@ class PanelItemSpec:
     is reached from that drop-down alone. There an item with ``dropdown``
     is a submenu of those commands named ``group_label`` (Create >
     Rectangle > Center Rectangle), its row button plain, and
-    ``separator_before`` draws a line above the item."""
+    ``separator_before`` draws a line above the item. ``lit(session) ->
+    bool`` draws the item's row icon lit while it returns True (the Select
+    panel's Select, lit while no tool runs, decision 268); without it an
+    icon is lit while its own sketch tool runs."""
 
     panel: str
     command_id: str
@@ -138,6 +141,7 @@ class PanelItemSpec:
     on_row: bool = True
     group_label: str = ""
     separator_before: bool = False
+    lit: Callable[..., bool] | None = None
 
 
 # Slots the main window offers. A region is placed in exactly one slot.

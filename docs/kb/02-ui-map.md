@@ -33,7 +33,7 @@ Every dock is a `QDockWidget` titled with its region's label (`main_window.py:54
 |---|---|---|---|---|
 | `app_bar` | Application bar | `app_bar` | shell | `AppBar` (`jjcad/plugins/shell/app_bar.py:23`) |
 | `workspace_selector` | Workspace | `workspace_selector` | shell | `WorkspaceSelector` (`jjcad/plugins/shell/workspace_selector.py:17`) |
-| `toolbar` | Toolbar | `toolbar` | shell | `Toolbar` (`jjcad/plugins/shell/toolbar.py:20`) |
+| `toolbar` | Toolbar | `toolbar` | shell | `Toolbar` (`jjcad/plugins/shell/toolbar.py:24`) |
 | `left_dock` | Browser | `browser` | shell | `Browser` (`jjcad/plugins/shell/browser.py:59`) |
 | `center` | Canvas | `canvas` | viewer | `ViewerWidget` (`jjcad/ui/viewer/widget.py:100`) |
 | `overlay_top_right` | (empty) |  |  |  |
@@ -245,6 +245,13 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 |---|---|---|---|---|---|
 | Insert DXF | `sketch.insert_dxf` | the panel's drop-down only |  |  | Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry |
 | Insert SVG | `sketch.insert_svg` | the panel's drop-down only |  |  | Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry |
+
+*Select* panel (`sketch.select`): 
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Select | `select.select` | icon on the row; the panel's drop-down |  |  | Selection is always on: click an object, Ctrl-click or Shift-click for more, drag a box for several. Clicked while a tool runs, ends that tool |
+| Window Selection | `select.window` | the panel's drop-down only |  |  | Drag a box on the canvas: left to right selects what lies whole inside it, right to left what it touches |
 
 **Leather** workspace: no toolbar tabs registered.
 

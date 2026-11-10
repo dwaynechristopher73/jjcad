@@ -45,6 +45,8 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Keyboard shortcuts | `help.shortcuts` | App bar (right) > Help: a button; a command dialog in the Command panel (right dock); key Ctrl+/ | Unknown: check docs/research/fusion-sketcher-reference.md (Fusion lists keys under Preferences; no list dialog in it) | UNCONFIRMED |
 | Change Parameters | `parameters.change` | Sketch > Modify: the panel's drop-down; Solid > Modify: an icon on the row and the panel's drop-down | Modify > Change Parameters (§10.5); Favorites, search, sort and CSV are backlog P12 | FUSION-REFERENCE §10.5 |
 | Clear selection | `select.clear` | key Esc | Esc: exits the tool, clears the selection, never leaves the sketch (§11, §14.1) | FUSION-REFERENCE §11 |
+| Select | `select.select` | Sketch > Select: an icon on the row and the panel's drop-down | the SELECT panel's Select, its icon lit while no tool runs (Autodesk's "Selection in Fusion": "Selection is always active"; decision 268); a click while a tool runs ends the tool as Esc does (Confirm row U102) | UNCONFIRMED (U102) |
+| Window Selection | `select.window` | Sketch > Select: the panel's drop-down | Select > Window Selection, the default selection mode (Autodesk's "Selection in Fusion"; decision 268); Freeform and Paint selection are backlog P10 | UNCONFIRMED (U102) |
 | Accept | `sketch.accept` | key Return | Enter commits the value and finishes the tool (§11) | FUSION-REFERENCE §11 |
 | 3-Point Arc | `sketch.arc` | Sketch > Create: the panel's drop-down, Arc submenu; command line alias `A` | 3-Point Arc (§5.4; live bulge U15) | FUSION-REFERENCE §5.4 |
 | Center Point Arc | `sketch.arc.center` | Sketch > Create: the panel's drop-down, Arc submenu | Center Point Arc (§5.4; the sweep follows the cursor U15) | FUSION-REFERENCE §5.4 |
@@ -155,7 +157,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-122 commands: 5 BUILT, 88 FUSION-REFERENCE, 2 PLANNED, 27 UNCONFIRMED.
+124 commands: 5 BUILT, 88 FUSION-REFERENCE, 2 PLANNED, 29 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

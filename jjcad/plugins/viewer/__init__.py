@@ -81,6 +81,16 @@ def clear_selection(session: Session) -> None:
     session.set_selection([])
 
 
+def select(session: Session) -> None:
+    """Select and Window Selection, Fusion's SELECT panel (decision 268; Autodesk's "Selection in Fusion": "Selection is
+    always active", "Window selection is the default selection mode"). With no tool running nothing changes, the
+    selection included; while a sketch tool runs it ends that tool as Esc does (Confirm row U102: no Autodesk page
+    found says what the click does then)."""
+    editor = session.active_sketch if session.mode == "sketch" else None
+    if getattr(editor, "tool", None) is not None:
+        editor.escape()
+
+
 def _status(session: Session, text: str, timeout_ms: int = 4000) -> None:
     status_bar = getattr(session.ui, "statusBar", None)
     if callable(status_bar):
@@ -199,6 +209,13 @@ class ViewerPlugin(Plugin):
         # command stays (decision 85)
         ctx.register_command("select.clear", "Clear selection", clear_selection, "Select", icon="x", tooltip="Deselect everything (a navigation mode, then an open command's dialog, is cleared first)", shortcut="Esc", repeatable=False,
                              within_command=True)
+        # Fusion's SELECT panel (decision 268): Select, and Window Selection, the one selection mode JJ CAD has (Freeform
+        # and Paint selection, the Selection Tools, Selection Priority and the filters are backlog P10 and P11). Neither is
+        # a new command to the status bar or the marking menu's Repeat: each ends the running tool as Esc does
+        ctx.register_command("select.select", "Select", select, "Select", icon="select-window", repeatable=False, within_command=True,
+                             tooltip="Selection is always on: click an object, Ctrl-click or Shift-click for more, drag a box for several. Clicked while a tool runs, ends that tool")
+        ctx.register_command("select.window", "Window Selection", select, "Select", icon="select-window", repeatable=False, within_command=True,
+                             tooltip="Drag a box on the canvas: left to right selects what lies whole inside it, right to left what it touches")
         ctx.register_command("view.benchmark", "Benchmark", benchmark, "View", icon="bolt", tooltip="Load the one-million-triangle benchmark mesh and show the frame rate")
         ctx.register_command("view.fps", "Frame rate", toggle_fps, "View", icon="adjustments", tooltip="Show or hide the frame-rate readout", checked=fps_visible)
         ctx.register_command("view.look_at", "Look At", look_at, "View", icon="eye", tooltip="Look straight at the selected flat face", enabled=look_at_enabled)

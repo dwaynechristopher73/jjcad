@@ -15,10 +15,11 @@ from jjcad.ui import theme
 from jjcad.ui.app import apply_theme
 from jjcad.ui.main_window import MainWindow
 from tests.ui.conftest import activate, discard_changes, require_scene, simulated_screen
-from tests.ui.sketch.conftest import editor, is_background, key, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import at, click, draw_lines, editor, is_background, key, settle, start_sketch_on_xy, toolbar_run
 
 CREATE_ROW = ["sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension"]
 MODIFY_ROW = ["sketch.fillet", "sketch.trim", "sketch.offset"]
+SELECT_ROW = ["select.select"]
 CONSTRAINTS_ROW = [
     f"sketch.constraint.{kind}"
     for kind in (
@@ -135,13 +136,13 @@ def test_the_sketch_row_is_fusions_default_icons_under_named_panels_and_fits_a_1
     settle(qtbot, canvas)
     toolbar = window.region("toolbar")
     row = sketch_row(window)
-    assert [p.panel_id for p in row.panels] == ["sketch.create", "sketch.modify", "sketch.constraints", "sketch.insert"]
-    assert [[b.command_id for b in p.buttons] for p in row.panels] == [CREATE_ROW, MODIFY_ROW, CONSTRAINTS_ROW, []]
+    assert [p.panel_id for p in row.panels] == ["sketch.create", "sketch.modify", "sketch.constraints", "sketch.insert", "sketch.select"]
+    assert [[b.command_id for b in p.buttons] for p in row.panels] == [CREATE_ROW, MODIFY_ROW, CONSTRAINTS_ROW, [], SELECT_ROW]
     beside = window.width() - row.scroll.viewport().width()  # what the window holds beside the panels: the workspace list, Finish Sketch
     needed = beside + row.sizeHint().width()
     assert needed <= SCREEN_1366, f"the Sketch row with every icon needs a {needed} px window; a 1366 px screen gives {SCREEN_1366}"
     if window.width() >= needed:  # Dwayne's screen: every icon shows; the runner's 1024 px one is the next test's
-        assert shown(row) == {"sketch.create": 6, "sketch.modify": 3, "sketch.constraints": 12, "sketch.insert": 0}
+        assert shown(row) == {"sketch.create": 6, "sketch.modify": 3, "sketch.constraints": 12, "sketch.insert": 0, "sketch.select": 1}
     shot = shot_of(window)
     viewport = row.scroll.viewport()
     for panel in row.panels:
@@ -174,6 +175,7 @@ def test_a_panels_name_opens_the_drop_down_of_all_its_tools_and_a_tool_run_from_
         "sketch.modify": MODIFY_MENU,
         "sketch.constraints": CONSTRAINTS_MENU,
         "sketch.insert": ["Insert DXF", "Insert SVG"],
+        "sketch.select": ["Select", "Window Selection"],
     }
     assert row.button("sketch.ellipse") is None
     assert toolbar_run(qtbot, window, "sketch.ellipse") >= 20, "the Ellipse entry's label is drawn in the drop-down"
@@ -201,6 +203,44 @@ def test_a_running_tools_icon_is_lit_and_esc_puts_it_out(window, canvas, session
     settle(qtbot, canvas)
     share = share_in(window, trim, is_accent)
     assert editor(session).tool_id in ("", None) and share < 0.1, f"Esc ended Trim and its icon is plain ({share:.2f})"
+
+
+def test_selects_icon_is_lit_while_no_tool_runs_and_select_ends_a_running_tool_keeping_the_selection(window, canvas, session, qtbot):
+    """Decision 268, Fusion's SELECT panel: the row's last panel, one icon, lit in the accent colour while no tool runs
+    (Autodesk's "Selection is always active"), its drop-down listing Select and Window Selection. A click on the icon
+    with no tool running changes nothing: the icon stays lit and the selection stays. While Trim runs the icon is plain;
+    a click on it ends Trim as Esc does and the icon lights again; Window Selection, picked in the drop-down, ends a
+    running Line the same way (Confirm row U102). Real clicks and keys; the verdicts from the window's pixels."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    draw_lines(qtbot, canvas, session, [(-30, 10), (30, 10)], window=window)
+    click(qtbot, canvas, at(canvas, session, 0, 10))
+    settle(qtbot, canvas)
+    picked = list(editor(session).selection)
+    assert len(picked) == 1, f"the line is selected by a click on it: {picked}"
+    row = sketch_row(window)
+    panel = row.panels[-1]
+    assert panel.panel_id == "sketch.select" and [b.command_id for b in panel.shown_buttons()] == SELECT_ROW and panel.menu_button.text() == "SELECT"
+    assert [a.text() for a in panel.menu.actions()] == ["Select", "Window Selection"]
+    select, trim = row.button("select.select"), row.button("sketch.trim")
+    assert drawn_in(window, select) > 15, "Select's icon is drawn"
+
+    def lit(button) -> float:
+        settle(qtbot, canvas)
+        return share_in(window, button, is_accent)
+
+    assert lit(select) > 0.3, f"Select's icon is lit while no tool runs ({lit(select):.2f} of it in the accent colour)"
+    qtbot.mouseClick(select, Qt.MouseButton.LeftButton)
+    assert lit(select) > 0.3, f"a click on Select with no tool running leaves it lit ({lit(select):.2f})"
+    assert list(editor(session).selection) == picked, "and leaves the selection as it was"
+    key(qtbot, window, Qt.Key.Key_T)
+    assert editor(session).tool_id == "trim" and lit(trim) > 0.3 and lit(select) < 0.1, f"while Trim runs its icon is lit and Select's is plain ({lit(select):.2f})"
+    qtbot.mouseClick(select, Qt.MouseButton.LeftButton)
+    assert editor(session).tool_id in ("", None), "a click on Select ends the running tool, as Esc does"
+    assert lit(select) > 0.3 and lit(trim) < 0.1, f"and Select's icon is lit again, Trim's plain ({lit(select):.2f}, {lit(trim):.2f})"
+    key(qtbot, window, Qt.Key.Key_L)
+    assert editor(session).tool_id == "line" and lit(select) < 0.1
+    assert toolbar_run(qtbot, window, "select.window") >= 20, "the Window Selection entry's label is drawn in the drop-down"
+    assert editor(session).tool_id in ("", None) and lit(select) > 0.3, "Window Selection, picked in the drop-down, ends the running tool too"
 
 
 def test_a_narrow_window_hides_icons_from_the_longest_panel_first_and_a_hidden_tool_runs_from_its_drop_down(qtbot, qapp, session):
@@ -240,7 +280,7 @@ def test_a_narrow_window_hides_icons_from_the_longest_panel_first_and_a_hidden_t
     key(qtbot, window, Qt.Key.Key_Escape)
     wide = window.width()
     seen = []
-    for width in (900, 760, 620):
+    for width in (900, 760, 660):  # 660: the five panels' names alone, with Finish Sketch, take about 630 px (the Select panel, decision 268)
         window.resize(width, window.height())
         settle(qtbot, canvas, 3)
         counts = shown(row)

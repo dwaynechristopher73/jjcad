@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMenu, QScrollArea, Q
 
 from jjcad.api import Session
 from jjcad.api.ui import CommandButton, command_action, forget_hover_after, icon, theme
-from jjcad.core.registry import PanelSpec
+from jjcad.core.registry import PanelItemSpec, PanelSpec
 
 MENU_ARROW_PX = 10  # the down arrow beside a panel's name
 
@@ -49,10 +49,12 @@ class PanelWidget(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
         self.buttons: list[CommandButton] = []
+        self.row_items: dict[str, PanelItemSpec] = {}  # the row's items by command: the toolbar reads an item's ``lit``
         items = [item for item in session.registry.panel_items(spec.id) if session.registry.has_command(item.command_id)]
         for item in items:
             if not item.on_row:
                 continue
+            self.row_items[item.command_id] = item
             # a named panel's drop-down holds an item's variants as a submenu, so its row button is plain
             split = not with_label or item.menu_only
             dropdown = [session.registry.command(cid) for cid in item.dropdown if session.registry.has_command(cid)] if split else []

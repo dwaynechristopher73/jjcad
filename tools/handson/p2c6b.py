@@ -1907,6 +1907,7 @@ SKETCH_ROW = [
     "sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension",
     "sketch.fillet", "sketch.trim", "sketch.offset",
     *(f"sketch.constraint.{kind}" for kind in ("horizontal_vertical", "coincident", "tangent", "equal", "parallel", "perpendicular", "fix", "midpoint", "concentric", "collinear", "symmetric", "curvature")),
+    "select.select",  # the Select panel's one icon (decision 268)
 ]
 CREATE_ENTRIES = ["Line", "Rectangle", "Circle", "Arc", "Polygon", "Ellipse", "Slot", "Fit Point Spline", "Point", "Text", "Mirror", "Circular Pattern", "Rectangular Pattern", "Sketch Dimension"]
 MODIFY_ENTRIES = ["Fillet", "Trim", "Extend", "Break", "Scale", "Offset", "Move/Copy", "Change Parameters"]
@@ -1938,13 +1939,14 @@ def pick_entry(run: Run, r: Result, command_id: str, label: str, shot_name: str,
 
 
 def step_26(run: Run) -> None:
-    r = run.begin("26", "Ctrl+N; a sketch; CREATE, Ellipse; Esc; Create > Slot > Overall Slot; Esc; Modify > Break; Esc; Line's icon; Esc", STEP_TEXT[26])
+    r = run.begin("26", "Ctrl+N; a sketch; CREATE, Ellipse; Esc; Create > Slot > Overall Slot; Esc; Modify > Break; Esc; Line's icon; Select's icon", STEP_TEXT[26])
     if not new_document(run, r) or not create_sketch_on_xy(run, r):
         return
     run.park()
     shot, origin = run.view(r, "step_26_row", "A new sketch: the Sketch row whole in the window, no scroll bar, icons alone with no words under them: Create's six (a line, a rectangle, "
                             "a circle, a spline, the mirror, the dimension), Modify's three (Fillet, Trim, Offset), the twelve constraints; under the icons each panel's name "
-                            "with a small down arrow: CREATE, MODIFY, CONSTRAINTS, and INSERT with no icon above it; Finish Sketch at the row's right end in blue.", settle=0.5, mask_status_message=True)
+                            "with a small down arrow: CREATE, MODIFY, CONSTRAINTS, INSERT with no icon above it, and SELECT under one icon (a dashed box with a pointer) "
+                            "lit in blue, since no tool runs; Finish Sketch at the row's right end in blue.", settle=0.5, mask_status_message=True)
     toolbar = run.toolbar()
     icons = toolbar.get("visible") or {}
     in_order = sorted((cid for cid, rect in icons.items() if rect), key=lambda cid: icons[cid][0])
@@ -1957,7 +1959,8 @@ def step_26(run: Run) -> None:
     r.check(bool(finish) and right_most <= finish[0] and finish[0] + finish[2] <= window_right and fraction_near(crop(shot, origin, finish), ACCENT, 40) > 0.3,
             f"Finish Sketch stands right of the last icon, inside the window, in the accent colour (the last icon ends at {right_most}, Finish Sketch {finish}, the window's right edge {window_right})")
     names = {panel: run.control_text(f"panel_menu:{panel}") for panel in toolbar.get("panel_menus") or {}}
-    r.check(names == {"sketch.create": "CREATE", "sketch.modify": "MODIFY", "sketch.constraints": "CONSTRAINTS", "sketch.insert": "INSERT"}, f"the panels' names read {names}")
+    r.check(names == {"sketch.create": "CREATE", "sketch.modify": "MODIFY", "sketch.constraints": "CONSTRAINTS", "sketch.insert": "INSERT", "sketch.select": "SELECT"}, f"the panels' names read {names}")
+    r.check(run.lit_buttons(shot, origin) == ["select.select"], f"with no tool running Select's icon is lit, and no other (decision 268; lit: {run.lit_buttons(shot, origin)})")
 
     if not pick_entry(run, r, "sketch.ellipse", "Ellipse", "step_26_create_menu", CREATE_ENTRIES, "CREATE opens the drop-down of every Create tool, in the help's order"):
         return
@@ -1987,8 +1990,15 @@ def step_26(run: Run) -> None:
     run.park()
     shot, origin = run.view(r, "step_26_line_lit", "Line's icon clicked: Line running, its icon, the first of the Sketch row, lit in the accent colour; no other icon lit.", settle=0.5, mask_status_message=True)
     r.check(run.lit_buttons(shot, origin) == ["sketch.line"], f"Line's own icon is lit while it runs, and no other ({run.lit_buttons(shot, origin)})")
-    press("esc")
-    time.sleep(0.3)
+    if not run.click_toolbar_button("select.select"):
+        return
+    r.check(run.wait_tool(""), f"a click on Select's icon ends Line, as Esc does (probe tool '{run.tool()}')")
+    run.park()
+    shot, origin = run.view(r, "step_26_select_lit", "Select's icon clicked while Line ran: Line ended, its icon plain again, and Select's icon, the row's last, lit in the accent colour; "
+                            "no other icon lit.", settle=0.5, mask_status_message=True)
+    r.check(run.lit_buttons(shot, origin) == ["select.select"], f"Select's icon is lit again once no tool runs, and no other ({run.lit_buttons(shot, origin)})")
+    r.note("Decision 268: Fusion's SELECT panel, its one icon lit while no tool runs, Select and Window Selection in its drop-down; a click on Select while a tool runs ends it as "
+           "Esc does (Confirm row U102: no Autodesk page found says what that click does).")
     r.note("Decision 263: the row is Autodesk's picture of the Sketch tab (SKT-3D-SKETCH); a family's variants are a submenu (Autodesk's 'Create > Rectangle > Center Rectangle'); the "
            "drop-downs' order and the narrow-window rule are Confirm row U102. tests/ui/sketch/test_toolbar_panels.py holds the row, the drop-downs and the narrow window on pixels.")
 
