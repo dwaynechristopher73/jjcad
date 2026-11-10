@@ -2713,7 +2713,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The scheduled task's start check",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-k",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL20"
+   ],
+   "started": "2026-11-10",
+   "blocked_by": null
   },
   {
    "id": "N23",

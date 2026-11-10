@@ -24,6 +24,7 @@ Run everything from the repo root inside the project virtual environment (`.venv
 | Every chunk's hands-on script in one go | `python tools/handson_check.py --all` |
 | The side streams | `python tools/stream.py where`, `list`, `new <name>`, `merge <name>`, `rejoin <name>` |
 | The nightly runs | `python tools/nightly.py` (a Desktop scheduled task; `docs/testing/nightly-task.md`) |
+| The scheduled build task's start check | `python tools/session_start.py` (GO or STOP in one line; `docs/testing/build-task.md`, decision 266) |
 | The report and the prompt checks | `python tools/verify_report.py <report.md> --branch <b>`, `python tools/lint_prompt.py <prompt.md>` |
 | Run the app | `python -m jjcad`; `--sample`; `<file.jjcad or .step>`; `--benchmark` (the one-million-triangle benchmark) |
 

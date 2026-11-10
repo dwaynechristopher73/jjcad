@@ -1,0 +1,263 @@
+"""The scheduled task's start check (chunk 6b item M-K, decision 266): may a build session start itself here, now?
+
+    python tools/session_start.py     prints one line, "GO: ..." or "STOP: ..." with its reason, and exits 0 or 1
+
+The Desktop scheduled task ``jjcad-build`` (``docs/testing/build-task.md``) runs this before anything else: on STOP it
+prints the sentence and ends; on GO it carries out ``docs/research/next-session-prompt.md``. A session Dwayne starts by
+pasting a prompt is not held by it: that prompt's own SETUP stands. The check reads and changes nothing (no fetch, no
+file written); it uses the standard library, ``git`` and ``gh`` only. It stops, in this order, when:
+
+1. the working tree is not clean, or a stash is held;
+2. the branch is not the chunk's (the one the prompt's header names);
+3. HEAD is not level with origin's branch (``git ls-remote``);
+4. HEAD's subject is not a session's hand-off;
+5. the prompt's header sha is not HEAD's parent;
+6. HEAD's run of ``tests.yml`` is not green at attempt 1 (a rerun is not evidence);
+7. ``.gate/run.lock`` is held by a live process;
+8. three items are blocked;
+9. ``docs/progress/handoff.md`` says STOP: a line of it starts with the word STOP in capitals;
+10. the one-ahead cap fails: ``.gate/planner-ok`` (git-ignored, written by the planner chat on the PC: the full sha of
+    the last hand-off commit it has checked) names neither HEAD nor the hand-off commit before HEAD on the branch.
+
+It fails closed: a part that cannot be read (no ``gh``, no prompt, a broken JSON file) is a STOP saying so.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+TOOLS = Path(__file__).resolve().parent
+PROMPT = Path("docs") / "research" / "next-session-prompt.md"
+HANDOFF = Path("docs") / "progress" / "handoff.md"
+ITEMS = Path("docs") / "progress" / "items.json"
+RUN_LOCK = Path(".gate") / "run.lock"
+PLANNER_OK = Path(".gate") / "planner-ok"
+WORKFLOW = "tests.yml"
+MAX_BLOCKED = 3
+QUOTE_CHARS = 160
+# A closing commit's subject, as tools/verify_report.py reads it (a test holds the two equal).
+HANDOFF_SUBJECT = re.compile(r"\bsession [A-Za-z0-9]+ hand-off\b", re.IGNORECASE)
+# The first line tools/make_prompt.py writes: "... | Step: <chunk>, session <S>: <items> | main @ <sha>, <branch> @ <sha> (".
+HEADER = re.compile(
+    r"^\[From: tools/make_prompt\.py, .*? \| Step: (?P<chunk>[^,\s]+), session (?P<session>[A-Za-z0-9]+): .*? \| "
+    r"main @ [0-9a-f]+, (?P<branch>\S+) @ (?P<sha>[0-9a-f]{7,40}) \("
+)
+# The hand-off note says STOP with a line that starts with the word, after any list, heading, quote or emphasis mark.
+STOP_LINE = re.compile(r"^[\s>#*_-]*STOP\b")
+
+Runner = Callable[[list[str]], str]
+
+
+class Stop(Exception):
+    """The reason no session starts: one plain sentence."""
+
+
+def run_command(args: list[str], cwd: Path) -> str:
+    try:
+        proc = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")  # noqa: S603
+    except OSError as exc:
+        raise Stop(f"`{args[0]}` could not be started ({exc}), so the start check cannot finish.") from None
+    if proc.returncode:
+        detail = " ".join((proc.stderr or proc.stdout).split())[:QUOTE_CHARS]
+        raise Stop(f"`{' '.join(args)}` failed ({detail or 'exit ' + str(proc.returncode)}), so the start check cannot finish.")
+    return proc.stdout.strip()
+
+
+def pid_alive(pid: int) -> bool:
+    sys.path.insert(0, str(TOOLS))
+    from desktop_lock import pid_alive as alive  # noqa: PLC0415 - standard library only, like this file
+
+    return alive(pid)
+
+
+def short(text: str) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= QUOTE_CHARS else text[: QUOTE_CHARS - 3].rstrip() + "..."
+
+
+def read(repo: Path, path: Path, what: str) -> str:
+    try:
+        return (repo / path).read_text(encoding="utf-8")
+    except OSError:
+        raise Stop(f"{path.as_posix()} ({what}) is missing or cannot be read.") from None
+
+
+def header(repo: Path) -> re.Match[str]:
+    lines = read(repo, PROMPT, "the next session's prompt").splitlines()
+    found = HEADER.match(lines[0]) if lines else None
+    if not found:
+        raise Stop(f"{PROMPT.as_posix()} does not start with the header tools/make_prompt.py writes, so its chunk and commit cannot be read.")
+    return found
+
+
+# ---------------------------------------------------------------------------- the ten stops, in decision 266's order
+def tree_is_clean(repo: Path, git: Runner, gh: Runner) -> None:
+    changed = [line for line in git(["status", "--porcelain"]).splitlines() if line.strip()]
+    if changed:
+        raise Stop(
+            f"the working tree is not clean: {len(changed)} changed or untracked file(s), the first `{changed[0].split(maxsplit=1)[-1]}`;"
+            " a session is working in the folder or left work behind."
+        )
+    stashes = [line for line in git(["stash", "list"]).splitlines() if line.strip()]
+    if stashes:
+        raise Stop(f"the repository holds {len(stashes)} stash(es) (`git stash list`): work is set aside that no commit carries.")
+
+
+def branch_is_the_chunks(repo: Path, git: Runner, gh: Runner) -> None:
+    branch, chunk = git(["rev-parse", "--abbrev-ref", "HEAD"]), header(repo)["chunk"]
+    if branch != chunk:
+        raise Stop(f"the branch is `{branch}`, not the chunk's branch `{chunk}` that {PROMPT.as_posix()} names.")
+
+
+def head_is_level_with_origin(repo: Path, git: Runner, gh: Runner) -> None:
+    branch, head = git(["rev-parse", "--abbrev-ref", "HEAD"]), git(["rev-parse", "HEAD"])
+    listed = git(["ls-remote", "origin", f"refs/heads/{branch}"]).split()
+    if not listed:
+        raise Stop(f"origin has no branch `{branch}`: HEAD {head[:7]} is not pushed.")
+    if listed[0] != head:
+        raise Stop(f"HEAD {head[:7]} is not level with origin's `{branch}`, which is at {listed[0][:7]}.")
+
+
+def head_is_a_hand_off(repo: Path, git: Runner, gh: Runner) -> None:
+    subject = git(["log", "-1", "--format=%s", "HEAD"])
+    if not HANDOFF_SUBJECT.search(subject):
+        raise Stop(f"HEAD's subject is not a session's hand-off (\"{short(subject)}\"): the last session has not handed off.")
+
+
+def prompt_is_for_this_commit(repo: Path, git: Runner, gh: Runner) -> None:
+    named = header(repo)["sha"]
+    try:
+        parent = git(["rev-parse", "HEAD^"])
+    except Stop:
+        raise Stop("HEAD has no parent commit, so the prompt's header sha cannot be its parent.") from None
+    if not parent.startswith(named):
+        raise Stop(f"{PROMPT.as_posix()}'s header names {named}, not HEAD's parent {parent[:7]}: the prompt was not made for this hand-off.")
+
+
+def heads_run_is_green(repo: Path, git: Runner, gh: Runner) -> None:
+    head = git(["rev-parse", "HEAD"])
+    out = gh(["run", "list", "--workflow", WORKFLOW, "--commit", head, "--json", "number,databaseId,status,conclusion,attempt"])
+    try:
+        runs = json.loads(out or "[]")
+    except ValueError:
+        raise Stop(f"gh's list of HEAD's runs is not JSON ({short(out)}), so HEAD's run cannot be read.") from None
+    if not runs:
+        raise Stop(f"gh lists no run of {WORKFLOW} on HEAD {head[:7]}: the hand-off commit's run has not started.")
+    for run in runs:
+        number, state = run.get("number"), run.get("conclusion") or run.get("status") or "unknown"
+        if run.get("status") != "completed":
+            raise Stop(f"run {number} on HEAD {head[:7]} is not finished ({state}): the hand-off waits for its green run.")
+        if run.get("conclusion") != "success":
+            raise Stop(f"run {number} on HEAD {head[:7]} is not green ({state}): a red run stops new work until its fix.")
+        if run.get("attempt") != 1:
+            raise Stop(f"run {number} on HEAD {head[:7]} is green at attempt {run.get('attempt')}, not attempt 1: a rerun is not evidence.")
+
+
+def no_gate_run_is_going(repo: Path, git: Runner, gh: Runner, alive: Callable[[int], bool] = pid_alive) -> None:
+    path = repo / RUN_LOCK
+    if not path.is_file():
+        return
+    try:
+        lock = json.loads(path.read_text(encoding="utf-8"))
+        pid = lock.get("pid")
+    except (OSError, ValueError, AttributeError):
+        raise Stop(f"{RUN_LOCK.as_posix()} is there and cannot be read, so a gate run may be going.") from None
+    if isinstance(pid, int) and alive(pid):
+        raise Stop(f"a gate run holds {RUN_LOCK.as_posix()} (level {lock.get('level', '?')}, pid {pid}, started {lock.get('start', '?')}).")
+
+
+def fewer_than_three_blocked(repo: Path, git: Runner, gh: Runner) -> None:
+    try:
+        items = json.loads(read(repo, ITEMS, "the items"))["items"]
+        blocked = [item["id"] for item in items if item.get("status") == "blocked"]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop(f"{ITEMS.as_posix()} cannot be read as the items' list.") from None
+    if len(blocked) >= MAX_BLOCKED:
+        raise Stop(f"{len(blocked)} items are blocked ({', '.join(blocked)}): Dwayne answers the decision queue before another session starts.")
+
+
+def hand_off_note_does_not_say_stop(repo: Path, git: Runner, gh: Runner) -> None:
+    for line in read(repo, HANDOFF, "the last session's hand-off note").splitlines():
+        if STOP_LINE.match(line):
+            raise Stop(f'{HANDOFF.as_posix()} says STOP: "{short(line.strip())}"')
+
+
+def planner_has_checked_all_but_the_last(repo: Path, git: Runner, gh: Runner) -> None:
+    head = git(["rev-parse", "HEAD"])
+    before = None
+    for line in git(["log", "--first-parent", "--format=%H%x00%s", "HEAD"]).splitlines()[1:]:
+        sha, _, subject = line.partition("\0")
+        if HANDOFF_SUBJECT.search(subject):
+            before = sha
+            break
+    try:
+        checked = (repo / PLANNER_OK).read_text(encoding="utf-8-sig").strip()
+    except OSError:
+        raise Stop(f"{PLANNER_OK.as_posix()} is missing: the planner chat has not recorded the last hand-off it checked (the one-ahead cap).") from None
+    if checked not in {head, before}:
+        allowed = f"HEAD {head[:7]}" + (f" nor the hand-off before it, {before[:7]}" if before else "")
+        raise Stop(
+            f'the one-ahead cap: {PLANNER_OK.as_posix()} names "{short(checked) or "nothing"}", neither {allowed}; '
+            "the planner chat checks the earlier hand-off before another session starts."
+        )
+
+
+CHECKS: tuple[Callable[[Path, Runner, Runner], None], ...] = (
+    tree_is_clean,
+    branch_is_the_chunks,
+    head_is_level_with_origin,
+    head_is_a_hand_off,
+    prompt_is_for_this_commit,
+    heads_run_is_green,
+    no_gate_run_is_going,
+    fewer_than_three_blocked,
+    hand_off_note_does_not_say_stop,
+    planner_has_checked_all_but_the_last,
+)
+
+
+def check(repo: Path, gh: Runner | None = None) -> tuple[bool, str]:
+    """(True, the GO line) or (False, the STOP line): the first of decision 266's stops that holds, or a part that
+    cannot be read."""
+
+    def git(args: list[str]) -> str:
+        return run_command(["git", *args], repo)
+
+    def real_gh(args: list[str]) -> str:
+        return run_command(["gh", *args], repo)
+
+    try:
+        if not repo.is_dir():
+            raise Stop(f"there is no folder {repo}.")
+        for stop in CHECKS:
+            stop(repo, git, gh or real_gh)
+        found = header(repo)
+        return True, f"GO: session {found['session']}'s prompt ({PROMPT.as_posix()}) on `{found['chunk']}` at HEAD {git(['rev-parse', 'HEAD'])[:7]}."
+    except Stop as exc:
+        return False, f"STOP: {exc}"
+    except Exception as exc:  # noqa: BLE001 - the check fails closed on its own fault
+        return False, f"STOP: the start check failed on its own fault ({type(exc).__name__}: {short(str(exc))})."
+
+
+def main(argv: list[str] | None = None, repo: Path | None = None, gh: Runner | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(errors="replace")  # a cp1252 pipe never raises on a non-ASCII subject
+    except Exception:  # noqa: BLE001, S110 - a stream without reconfigure prints as it is
+        pass
+    args = sys.argv[1:] if argv is None else argv
+    if args:
+        print(f"STOP: tools/session_start.py takes no argument (got {' '.join(args)}).")
+        return 1
+    go, line = check(repo or REPO, gh)
+    print(line)
+    return 0 if go else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

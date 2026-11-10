@@ -962,3 +962,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-10 13:36 gate quick: passed, 446 passed in 364.46 s, 10.0 min (3.7 min of it the idle-input wait) (run 20261110-133658212961-4568)
 - 2026-11-10 17:38 gate full: passed, 2556 passed in 867.49 s, 22.9 min (8.4 min of it the idle-input wait) (run 20261110-173856174325-47344)
 - 2026-11-10 17:39 pass N22: 515de4d, dbb567c, 874b60f, d69e3f1, 6851b07, e43b488; full 2556 passed in 867.49 s at 6851b07; reviewer: PASS, round 1 on b0c578b..dbb567c: no blocker or major; seven notes, four taken in 874b60f (Select disarms a navigation mode, the app bar's 39 px tested, step 26's words, a space), three answered (S122)
+- 2026-11-10 18:02 gate full: passed, 2556 passed in 859.38 s, 14.4 min (run 20261110-180245859105-14544)
+- 2026-11-10 18:04 gate quick: passed, 13 passed in 11.06 s, 0.3 min (run 20261110-180426659432-29728)
+- 2026-11-10 18:47 gate quick: passed, 13 passed in 9.47 s, 0.2 min (run 20261110-184714116620-42268)
+- 2026-11-10 18:49 gate quick: passed, 13 passed in 9.48 s, 0.2 min (run 20261110-184906916172-46884)
+- 2026-11-10 18:49 start M-K: started in session PL20
