@@ -51,6 +51,10 @@ QPushButton:hover {{ background-color: {BG_HOVER}; }}
 QPushButton:default {{ background-color: {ACCENT}; color: white; }}
 QPushButton:checked {{ background-color: {ACCENT}; color: white; }}
 
+QRadioButton::indicator {{ width: 12px; height: 12px; border-radius: 7px; border: 1px solid {TEXT_DIM}; background-color: {BG_RAISED}; }}
+QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {ACCENT}; background-color: white; }}
+QRadioButton::indicator:disabled {{ border-color: {BG_HOVER}; }}
+
 QTabBar::tab {{ background-color: {BG_PANEL}; color: {TEXT_DIM}; padding: 5px 14px; border: none; }}
 QTabBar::tab:selected {{ color: {TEXT}; border-bottom: 2px solid {ACCENT}; }}
 QTabBar::tab:hover {{ color: {TEXT}; }}

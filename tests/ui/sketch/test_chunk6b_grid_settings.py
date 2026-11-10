@@ -15,11 +15,13 @@ import time
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, QTimer, Qt
+from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
 from jjcad.core.sketch import grid
 from jjcad.plugins.sketch import controller as ctl
+from jjcad.ui import theme
 from tests.ui.sketch.conftest import LEFT, MIDDLE, SHIFT, at, click, drag, editor, full_status, grab_canvas, has_colour_near, is_background, key, pixel, settle, start_sketch_on_xy
 from tests.ui.sketch.test_sketch_chunk2_palette import tick, wheel
 
@@ -228,3 +230,32 @@ def test_an_orbited_sketch_keeps_its_grid_lines_apart_across_the_foreshortened_a
     on_line, off_line = at(canvas, session, -step / 2, step), at(canvas, session, -step / 2, step / 2)
     assert has_colour_near(image, ratio, on_line, lambda rgb: not is_background(rgb), radius=1), pixel(image, ratio, on_line)
     assert is_background(pixel(image, ratio, off_line)), pixel(image, ratio, off_line)
+
+def mark_pixels(window, button) -> int:
+    """How many pixels of the theme's accent blue the screen shows in the left 22 px of a choice's row: its round mark."""
+    host = button.window()
+    screen = host.screen() or QApplication.primaryScreen()
+    top_left = button.mapTo(host, QPoint(0, 0))
+    image = screen.grabWindow(host.winId(), top_left.x(), top_left.y(), 22, button.height()).toImage()
+    accent = QColor(theme.ACCENT)
+    count = 0
+    for x in range(image.width()):
+        for y in range(image.height()):
+            c = image.pixelColor(x, y)
+            if abs(c.red() - accent.red()) <= 30 and abs(c.green() - accent.green()) <= 30 and abs(c.blue() - accent.blue()) <= 30:
+                count += 1
+    return count
+
+
+def test_the_chosen_mode_shows_its_mark(window, canvas, session, qtbot, adaptive_after):
+    """p2c6b step 24's first whole run, read: the chosen mode's round mark was not drawn at all (the Windows style's
+    checked radio button on the dark theme), so the dialog did not show which of Adaptive and Fixed was set. The chosen
+    one carries a blue ring round a white dot, the other none of the blue, on the screen."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    dialog = open_grid_settings(qtbot, window)
+    qtbot.waitUntil(lambda: mark_pixels(window, dialog.adaptive) >= 30, timeout=1000)
+    assert mark_pixels(window, dialog.fixed) == 0
+    qtbot.mouseClick(dialog.fixed, LEFT, Qt.KeyboardModifier.NoModifier, QPoint(8, dialog.fixed.height() // 2))
+    qtbot.waitUntil(lambda: mark_pixels(window, dialog.fixed) >= 30, timeout=1000)
+    assert mark_pixels(window, dialog.adaptive) == 0
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
