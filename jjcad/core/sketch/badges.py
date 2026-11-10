@@ -52,6 +52,7 @@ BADGE_HIT_PIXELS = 16.0  # the hit box, generous (6.8)
 BADGE_OFFSET = 14.0  # from the curve to the badge centre, pixels
 BADGE_STEP = 16.0  # between stacked badges on one entity, pixels
 BADGE_GAP = 4.0  # between the badges in a row at one point, pixels (chunk 6b item N13)
+CELL = 32.0  # the side of the cells the placed badges are sorted into, pixels
 GIVES_WAY = frozenset({"tangent", "curvature", "coincident"})  # the badges at a point: placed after the ones at a curve's middle (N21)
 
 # the badge name per constraint type ("" for none)
@@ -333,12 +334,13 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
         count = slots[where]
         if point and count > 1 and anchor.direction == (1.0, 0.0):
             anchor = replace(anchor, row=count)
-        elif count > 1:
+        else:
             entity = sketch.entities.get(key)
             ends = None
             if isinstance(entity, Line) and math.dist(anchor.at, ((entity.start[0] + entity.end[0]) / 2, (entity.start[1] + entity.end[1]) / 2)) < 1e-6:
-                ends = (entity.start, entity.end)  # a stack at a line's middle: kept inside the line's length
-            anchor = replace(anchor, count=count, ends=ends)
+                ends = (entity.start, entity.end)  # a badge at a line's middle: kept inside the line's length
+            if count > 1 or ends is not None:
+                anchor = replace(anchor, count=count, ends=ends)
         placed.append(anchor)
     return placed
 
@@ -397,12 +399,21 @@ def badge_rects(sketch: Sketch, project, bounds: tuple[float, float, float, floa
     anchors = badge_anchors(sketch)
     rects: dict[int, tuple[float, float, float, float]] = {}
     stacks: dict[int, tuple[str, tuple[float, float]]] = {}  # each placed badge's stack: what it is stacked on, and where
+    cells: dict[tuple[int, int], list[int]] = {}  # the placed badges by 32 px cell, so a badge is checked against its neighbours only (N21's review)
     half = BADGE_HIT_PIXELS / 2
 
     def inside(rect) -> bool:
         return bounds is None or (rect[0] >= bounds[0] and rect[1] >= bounds[1] and rect[2] <= bounds[2] and rect[3] <= bounds[3])
 
-    for index in sorted(range(len(anchors)), key=lambda i: (anchors[i].badge in GIVES_WAY, i)):
+    def around(rect) -> list[tuple[int, int]]:
+        return [(i, j) for i in range(int(rect[0] // CELL), int(rect[2] // CELL) + 1) for j in range(int(rect[1] // CELL), int(rect[3] // CELL) + 1)]
+
+    def covered(rect, stack) -> bool:
+        return any(stacks[i] != stack and _covers(rect, rects[i]) for cell in around(rect) for i in cells.get(cell, ()))
+
+    # a line's column of several badges first (it must stay inside the line), then the other badges at a curve's middle, then those at a point
+    order = sorted(range(len(anchors)), key=lambda i: (anchors[i].badge in GIVES_WAY, not (anchors[i].ends is not None and anchors[i].count > 1), i))
+    for index in order:
         anchor = anchors[index]
         at = project(*anchor.at)
         direction = _screen_direction(project, anchor.at, anchor.direction)
@@ -413,11 +424,14 @@ def badge_rects(sketch: Sketch, project, bounds: tuple[float, float, float, floa
         rect = None
         for side in (1.0, -1.0):
             bx, by = badge_pixel_centre(anchor, at, direction, half_length, side)
+            along = (bx - at[0]) * dx + (by - at[1]) * dy  # how far along the curve from its place the badge stands
             candidate = (bx - half, by - half, bx + half, by + half)
             for k in (0, 1, -1, 2, -2, 3, -3, 4, -4):  # the nearest place along its curve clear of the badges of other places
+                if k and half_length is not None and abs(along + clear * k) > half_length - half:
+                    continue  # never past its line's end (decision 212): it rather covers a badge than leaves the line
                 cx, cy = bx + dx * clear * k, by + dy * clear * k
                 moved = (cx - half, cy - half, cx + half, cy + half)
-                if not any(_covers(moved, rects[i]) for i in rects if stacks[i] != stack):
+                if not covered(moved, stack):
                     candidate = moved
                     break
             if rect is None:
@@ -429,6 +443,8 @@ def badge_rects(sketch: Sketch, project, bounds: tuple[float, float, float, floa
                 break  # a place off the canvas keeps its side
         rects[index] = rect
         stacks[index] = stack
+        for cell in around(rect):
+            cells.setdefault(cell, []).append(index)
     return [(anchor, rects[index]) for index, anchor in enumerate(anchors)]
 
 

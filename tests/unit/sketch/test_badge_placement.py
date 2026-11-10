@@ -176,3 +176,53 @@ def test_a_pair_at_a_touch_point_on_a_slanted_line_stands_close():
     (_a, one), (_b, other) = badge_rects(sketch, project)
     assert not covering([one, other])
     assert math.dist(centre(one), centre(other)) <= BADGE_HIT_PIXELS / math.cos(math.radians(30)) + 1e-6, math.dist(centre(one), centre(other))
+
+
+def test_a_mirror_lines_badge_gives_way_inside_the_lines_length_only():
+    """N21's review, major 1: copies close beside a short mirror line put their badges where its column stands, and a
+    column badge giving way moved up to four steps along the line, past its end. The line's column is placed first, and
+    a badge of a line never leaves the line's length to stand clear."""
+    sketch = Sketch()
+    line = sketch.add_line((0.0, -5.0), (0.0, 5.0)).id  # 40 px long
+    for i in range(3):
+        y = -4.0 + 4.0 * i
+        one = sketch.add_line((-7.0, y), (-3.0, y)).id
+        other = sketch.add_line((7.0, y), (3.0, y)).id  # its badge stands 14 px under its middle, 16 px right of the mirror line
+        sketch.add_constraint("symmetric", [one, other, line])
+    top, bottom = project(0.0, 5.0)[1], project(0.0, -5.0)[1]
+    rects = badge_rects(sketch, project)
+    on_axis = [rect for anchor, rect in rects if anchor.place == line]
+    assert len(on_axis) == 3 and all(top <= rect[1] and rect[3] <= bottom for rect in on_axis), (top, bottom, on_axis)
+    lone = Sketch()
+    short = lone.add_line((0.0, 0.0), (6.0, 0.0)).id  # 24 px long
+    lone.add_line((3.0, -3.5), (3.0, -10.0))  # its start 14 px under the short line's middle
+    lone.add_constraint("vertical", ["L2"])
+    lone.add_constraint("horizontal", [short])
+    ((_a, kept),) = [(a, r) for a, r in badge_rects(lone, project) if a.place == short]
+    assert project(0.0, 0.0)[0] <= kept[0] and kept[2] <= project(6.0, 0.0)[0], kept  # a lone badge too: beside its own line
+
+
+def test_placing_five_hundred_badges_takes_a_few_milliseconds():
+    """N21's review, major 3: each badge was checked against every badge placed before it, on every paint and every
+    pick. The placed badges are sorted into cells and a badge is checked against its neighbours only: 500 badges are
+    placed within the limit, the faster of two runs (the tier keyed on CI, the figure printed every run)."""
+    import os
+    import time
+
+    sketch = Sketch()
+    for i in range(250):
+        x, y = 12.0 * (i % 25), 9.0 * (i // 25)
+        one = sketch.add_line((x, y), (x + 8.0, y + 1.0)).id
+        other = sketch.add_line((x, y + 4.0), (x + 8.0, y + 5.0)).id
+        sketch.add_constraint("parallel", [one, other])
+    samples = []
+    for _ in range(2):
+        start = time.perf_counter()
+        rects = badge_rects(sketch, project, (0.0, 0.0, 2000.0, 1200.0))
+        samples.append(time.perf_counter() - start)
+    assert len(rects) == 500 and not covering([rect for _anchor, rect in rects][:60])
+    limit = 0.06 if os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI") else 0.012  # 4.0 ms on this PC; 21.5 ms before the cells
+    print(
+        f"\nbadge placement: 500 badges in {min(samples) * 1000:.1f} ms, the faster of 2 (slowest single sample {max(samples) * 1000:.1f} ms); limit {limit * 1000:.0f} ms"
+    )
+    assert min(samples) <= limit, f"placing 500 badges took {min(samples) * 1000:.1f} ms"
