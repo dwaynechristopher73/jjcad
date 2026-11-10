@@ -2615,12 +2615,31 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P14: Grid Settings, with S189 note 2",
    "spec": "docs/specs/phase-2-chunk-6b.md#n20",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL16"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "6210cb9",
+    "b034874",
+    "5cb222e",
+    "8d8e705",
+    "a930b9d"
+   ],
+   "gate": {
+    "tree": "460ec06d01bb5c68584f0ced3379c8194599dd35",
+    "full": {
+     "count": 2535,
+     "seconds": 809.26,
+     "head": "8d8e705",
+     "date": "2026-11-09T21:26:11"
+    }
+   },
+   "reviewer": "One round on 6210cb9 and b034874: FINDINGS, 0 blockers, 2 majors, 8 notes (S111). Major 1 (a Fixed grid's minor lines built over the whole extent, 24000 edges, 189.8 ms) fixed in 5cb222e: built round the view only, 5.4 ms, a timing test and a pan test. Major 2 (no test on the controller's foreshortened read) fixed in 5cb222e: a UI test orbits a sketch by real drags. Notes 1, 2, 4 and 6 taken in 5cb222e (the lines' gap as the scale, nan, the range refusal and Esc tested, step 24's tolerance); notes 3, 5 and 7 answered and note 8 corrected in S111. No second round: no blocker.",
+   "explore": "p2c6b whole by real input on a930b9d (2026-11-09 21:58): all 24 steps PASS, Views: 95 PASS, 0 FAIL, 0 NEW-VIEW. Before it, three whole runs read: step 24's views found the chosen mode's mark missing (fixed in 8d8e705, S112) and Fixed's switched-off fields drawn as live (fixed in a930b9d, S113); 92 views read and promoted (84 moved by the wider navigation bar, read on 12 distinct bar cuts; 2 list views; step 24's 6 new ones at full size). The earlier chunks' moved views go with N22's whole run (S110).",
+   "passed": "2026-11-09"
   },
   {
    "id": "N21",

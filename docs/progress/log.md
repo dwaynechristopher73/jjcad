@@ -919,3 +919,18 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 16:04 pass N19: 1881d7f, cdc695e; full 2524 passed in 799.74 s at cdc695e; reviewer: round 1 on 1881d7f: 0 blocker, 2 majors (Shift's yield to Line's tangent taken where no tangent exists; the Midpoint refused on a point already held on the arc), both fixed in cdc695e with tests seen failing first, not reviewed again (majors, decision 138); notes: case 183 (a sweep past a half turn) taken; the Tangent badge after a press-drag from an arc's middle goes to N21; the line form not recorded on its line and a fixed point moved by the tool answered as before N19 (S108)
 - 2026-11-09 16:06 gate quick: passed, 155 passed in 55.12 s, 2.1 min (1.0 min of it the idle-input wait) (run 20261109-160639386366-16604)
 - 2026-11-09 16:06 start N20: started in session PL16
+- 2026-11-09 16:28 gate quick: failed, 1462 passed in 716.89 s, 19 failed, 1460 passed in 713.65s (0:11:53), 12.1 min (run 20261109-162805848861-39352)
+- 2026-11-09 16:41 gate quick: failed, 1497 passed in 715.87 s, 1 failed, 1495 passed in 712.62s (0:11:52), 12.1 min (run 20261109-164158084203-39588)
+- 2026-11-09 16:54 gate quick: passed, 1498 passed in 716.27 s, 12.2 min (run 20261109-165440628002-38312)
+- 2026-11-09 17:17 gate full: passed, 2529 passed in 797.62 s, 13.3 min (run 20261109-171738709494-35120)
+- 2026-11-09 17:18 gate quick: passed, 13 passed in 10.32 s, 0.2 min (run 20261109-171856860862-40132)
+- 2026-11-09 18:14 gate quick: passed, 13 passed in 9.41 s, 0.2 min (run 20261109-181439971286-9956)
+- 2026-11-09 18:16 gate quick: passed, 13 passed in 9.33 s, 0.2 min (run 20261109-181600062216-41432)
+- 2026-11-09 18:40 gate quick: passed, 765 passed in 602.2 s, 13.0 min (2.8 min of it the idle-input wait) (run 20261109-184052344014-41604)
+- 2026-11-09 18:55 gate full: passed, 2529 passed in 804.58 s, 13.4 min (run 20261109-185517835437-1136)
+- 2026-11-09 19:05 gate screen: passed, 644 passed in 577.98 s, 9.7 min (run 20261109-190536479569-43052)
+- 2026-11-09 19:29 gate quick: passed, 1366 passed in 706.9 s, 12.0 min (run 20261109-192902129453-36160)
+- 2026-11-09 19:42 gate full: passed, 2533 passed in 809.8 s, 13.5 min (run 20261109-194256668397-38996)
+- 2026-11-09 20:53 gate full: passed, 2534 passed in 809.05 s, 13.5 min (run 20261109-205337289070-41548)
+- 2026-11-09 21:26 gate full: passed, 2535 passed in 809.26 s, 15.7 min (2.2 min of it the idle-input wait) (run 20261109-212611262890-29364)
+- 2026-11-09 21:59 pass N20: 6210cb9, b034874, 5cb222e, 8d8e705, a930b9d; full 2535 passed in 809.26 s at 8d8e705; reviewer: One round on 6210cb9 and b034874: FINDINGS, 0 blockers, 2 majors, 8 notes (S111). Major 1 (a Fixed grid's minor lines built over the whole extent, 24000 edges, 189.8 ms) fixed in 5cb222e: built round the view only, 5.4 ms, a timing test and a pan test. Major 2 (no test on the controller's foreshortened read) fixed in 5cb222e: a UI test orbits a sketch by real drags. Notes 1, 2, 4 and 6 taken in 5cb222e (the lines' gap as the scale, nan, the range refusal and Esc tested, step 24's tolerance); notes 3, 5 and 7 answered and note 8 corrected in S111. No second round: no blocker.
