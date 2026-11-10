@@ -452,7 +452,7 @@ Build session PL19, the nineteenth of chunk 6b, on `phase-2-chunk-6b` from PL18'
 | N22: a dialog's message line asks for its room; the scripts after the first whole runs | `d69e3f1` | quick: 466 passed in 387.23 s | 732 (42871119294), attempt 1, green, 1897 passed in 216.66 s, ui skipped |
 | N22: p2c3 step 8's line back, p2c6b step 23's hover | `6851b07` | quick: 446 passed in 364.46 s | 733 (42877087806), attempt 1, green, 1897 passed in 340.57 s, ui skipped |
 | N22: the 652 hands-on views promoted; N22 passed | `e43b488` | full: 2556 passed in 867.49 s | 734 (42916536140), attempt 1, green, 1897 passed in 386.71 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `31c7e1f` | full: 2556 passed in 859.38 s (record `8dd14d68d59d`, the tree but its report copy, S78) | 735 (42920253687), attempt 1, green, 2538 passed (headless 1897 in 401.24 s, ui 641 in 1584.38 s), read by session PL20 with `python tools/run_count.py 42920253687` |
 
 ## Next step
 
