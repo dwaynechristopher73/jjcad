@@ -68,6 +68,7 @@ QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
     background-color: {BG_RAISED}; border: 1px solid {BORDER}; border-radius: 3px; padding: 3px 6px;
     selection-background-color: {ACCENT};
 }}
+QLineEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QComboBox:disabled {{ color: {TEXT_DIM}; background-color: {BG_PANEL}; }}
 QWidget[{COMPACT_ROWS_PROPERTY}="true"] QLineEdit, QWidget[{COMPACT_ROWS_PROPERTY}="true"] QComboBox,
 QWidget[{COMPACT_ROWS_PROPERTY}="true"] QSpinBox, QWidget[{COMPACT_ROWS_PROPERTY}="true"] QDoubleSpinBox {{ padding: 1px 6px; }}
 QWidget[{COMPACT_ROWS_PROPERTY}="true"] QPushButton {{ padding: 2px 12px; }}

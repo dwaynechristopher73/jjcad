@@ -259,3 +259,25 @@ def test_the_chosen_mode_shows_its_mark(window, canvas, session, qtbot, adaptive
     qtbot.waitUntil(lambda: mark_pixels(window, dialog.fixed) >= 30, timeout=1000)
     assert mark_pixels(window, dialog.adaptive) == 0
     qtbot.mouseClick(dialog.cancel_button, LEFT)
+
+def lightest(window, widget) -> int:
+    """The lightest pixel the screen shows inside ``widget``, 3 px in from its edges: its text."""
+    host = widget.window()
+    screen = host.screen() or QApplication.primaryScreen()
+    top_left = widget.mapTo(host, QPoint(3, 3))
+    image = screen.grabWindow(host.winId(), top_left.x(), top_left.y(), widget.width() - 6, widget.height() - 6).toImage()
+    return max(max(c.red(), c.green(), c.blue()) for c in (image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height())))
+
+
+def test_fixeds_two_fields_are_drawn_dim_while_adaptive_is_chosen(window, canvas, session, qtbot, adaptive_after):
+    """p2c6b step 24's second whole run, read: with Adaptive chosen the two fields took no input but were drawn exactly
+    as fields that do (the theme had no look for a field that is switched off), so nothing showed they belong to Fixed.
+    Their text is drawn dim while Adaptive is chosen and light once Fixed is, on the screen."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    dialog = open_grid_settings(qtbot, window)
+    for field in (dialog.major, dialog.subdivisions):
+        qtbot.waitUntil(lambda field=field: 100 <= lightest(window, field) <= 160, timeout=1000)
+    qtbot.mouseClick(dialog.fixed, LEFT, Qt.KeyboardModifier.NoModifier, QPoint(8, dialog.fixed.height() // 2))
+    for field in (dialog.major, dialog.subdivisions):
+        qtbot.waitUntil(lambda field=field: lightest(window, field) >= 200, timeout=1000)
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
