@@ -2646,12 +2646,34 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P22 and P30: the badges near what they tie",
    "spec": "docs/specs/phase-2-chunk-6b.md#n21",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL17"
    ],
    "started": "2026-11-09",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "3c5bb16",
+    "f446aed"
+   ],
+   "gate": {
+    "tree": "43ed951a557a30892436b71b22866a060fcdc32a",
+    "full": {
+     "count": 2548,
+     "seconds": 812.21,
+     "head": "3c5bb16",
+     "date": "2026-11-09T23:34:20"
+    },
+    "screen": {
+     "count": 651,
+     "seconds": 584.82,
+     "head": "3c5bb16",
+     "date": "2026-11-09T23:20:46"
+    }
+   },
+   "reviewer": "One round on 3c5bb16: FINDINGS, 0 blockers, 3 majors, 5 notes (S115). Major 1 (a mirror-line badge giving way could pass the line's end) fixed in f446aed: a line's column placed first, a line's badge never leaves its length. Major 2 (the canvas-edge rule untested on the window) fixed in f446aed: a UI test reads the flipped badge on the grab and clicks it. Major 3 (every badge checked against every other on each paint and pick, 21.5 ms for 500) fixed in f446aed: neighbours only, 4.0 ms, a timing test. The five notes answered in S115; the note on the navigation bar goes to the planner chat. No second round: no blocker.",
+   "explore": "p2c6b whole by real input on f446aed: no stop, no failed check; 7 moved views (steps 14, 20, 23) and step 25's 3 new ones read and promoted. After the promote: a complete run (2026-11-10 00:09), 24 of 25 steps PASS, 97 views PASS, step 19's first view with the origin plane squares lit (102 pixels; not N21's, S116); then a run stopped by the input guard after 21 steps (Google Drive's window in front), those 21 PASS, step 19 among them, 83 views PASS. The earlier chunks' moved views go with N22's whole run (S110).",
+   "passed": "2026-11-10"
   },
   {
    "id": "N22",

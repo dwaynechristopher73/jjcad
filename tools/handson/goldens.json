@@ -11453,7 +11453,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "5187224b3301ab66d50bc1b4c8f30fd275319d6d20b79e7a37e4690cd36b8354",
+  "sha256": "905e19d52b7af6c835a621e42c61e071480edd84d3501af763756c520a6411bd",
   "state_sha256": "4a9df7f1805d03be0e8994b3eabc45f78adb16b5040055744e8c96b209c3f38e"
  },
  "p2c6b.step_14_circle_box": {
@@ -11472,7 +11472,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "0d378047e38b2d4cbb3af6744e52e2fdecdb047b4dec67506d9571a48929e293",
+  "sha256": "70108757cae0ffcae9d90be411d28e5d56e984671f773c002dce3e4bbe38ff01",
   "state_sha256": "e8db8166189e75d4b13397392ab82f3253f29fa5baba7cb295f0cfc1169ffb8f"
  },
  "p2c6b.step_14_dropdown_center": {
@@ -11510,7 +11510,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "a2e4655be2b31bcd5325fa029295f3166372af4b1af2fdd4b4e44826a6037405",
+  "sha256": "473801fa866c9e25ae9f436d8b3ab0667979804f93ccb335eded3e2f40c40e4f",
   "state_sha256": "28d77a7e836c422abd0bae7e96b63b3a9e36e5a18231e71f61d15d45ed641f45"
  },
  "p2c6b.step_14_table_header": {
@@ -11529,7 +11529,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "3cae9f839db5cbbb685570246248fabeee3f919afd1270b87390541ff6cfc445",
+  "sha256": "1cbe3d76ca0d8f303168c806d50d578124ee718154673168fa2fb1b43dc12d06",
   "state_sha256": "4a9df7f1805d03be0e8994b3eabc45f78adb16b5040055744e8c96b209c3f38e"
  },
  "p2c6b.step_15_esc": {
@@ -11871,7 +11871,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "0f3848bace4ff94461b0415266722e14b4664bec771c447a9bf7a4167cdfa9ec",
+  "sha256": "4302d0f73ce6b70b202c8ba41f346cdc0c1999f868883287a8cc7d8ea35a6238",
   "state_sha256": "a3fb86af85fdffb3fd9dd805a41d857ca866468fad1a1f5cb7fca9ee3c9d5c73"
  },
  "p2c6b.step_20_tangent_preview": {
@@ -12175,7 +12175,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "c24ef75e93dce9ca2f85d324233113ec7bb953d73207821c89a1c08713be5e19",
+  "sha256": "26b693c51c6c612171653e5bacc480e5764313fdf76dbdd3e1f375b8e249a3a7",
   "state_sha256": "72e2dddeb598a0cb6030908e738fa9f39c08065e78982a5298f093430a1e2c32"
  },
  "p2c6b.step_23_tool": {
@@ -12194,7 +12194,7 @@
    "P": 0.1,
    "T": 16
   },
-  "sha256": "249ded2b7ed64920b056d7ab3d1280220908199738889c872c824e062084c28a",
+  "sha256": "d362f9fdbff89878263a3e51e79b4dc515c3d3b7575449141c02b262a512fb95",
   "state_sha256": "116c4ac39c68cf1776ca205d427a1d9a83c372a5c041a280131d66c957fff4e7"
  },
  "p2c6b.step_24_adaptive": {
@@ -12310,5 +12310,62 @@
   },
   "sha256": "b46216e1c454d4957baa3d68bf31fb9615773731eb32510f0de325725572b2b8",
   "state_sha256": "64b9237741b0031ddd5ebed5fbbe762510c1fbbaa567a7aff0af6831c902e64a"
+ },
+ "p2c6b.step_25_dropdown_3tangent": {
+  "approved": "2026-11-09",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "9952e0506b9885fe3ce3bfc58b9d4dcfec40a7c8fa0ec38712f73fe50598d548",
+  "state_sha256": "42d12cd66e01632dd2f69ced3f533a0268dbe858625729a253ffc437c807356c"
+ },
+ "p2c6b.step_25_mirror": {
+  "approved": "2026-11-09",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "c4eb17a07af8c0d1d3d1fcdb40ba2f9b8d9ebdc11727b73862b448f2c32be8cc",
+  "state_sha256": "b25dc0ac72a2d7f5409c59a383b92d0ea457cc1a1f8fd7a05f8318076728adfc"
+ },
+ "p2c6b.step_25_tangent_circle": {
+  "approved": "2026-11-09",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "f0819cc50372ac314e265845c82168373681711ff56c80d431968db09e3c0f1e",
+  "state_sha256": "453964ccbc270776db6ba486278e700f75a64565f8d5ca58721932ebdf36a093"
  }
 }
