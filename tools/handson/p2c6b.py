@@ -234,12 +234,13 @@ STEPS = [
     ),
     (
         26,
-        "N22 (backlog P26, decisions 44 and 263; Confirm row U102): Ctrl+N, a sketch: the Sketch row whole in the window with no scroll bar, icons alone: Create's "
-        "Line, 2-Point Rectangle, Center Diameter Circle, Fit Point Spline, Mirror and Sketch Dimension, Modify's Fillet, Trim and Offset, the twelve constraints, "
-        "each panel's name with a down arrow under its icons (CREATE, MODIFY, CONSTRAINTS, INSERT), Finish Sketch at the right. CREATE clicked: the drop-down of "
-        "every Create tool, Ellipse clicked: Ellipse runs and no icon is lit; Esc. Create > Slot > Overall Slot: the Slot submenu's five slots, Overall Slot runs; "
-        "Esc. Modify > Break: the Modify drop-down, Break runs; Esc. Line's icon clicked: Line runs, its icon lit; Esc (before N22 the row scrolled, 13 of its 34 "
-        "buttons in view, each with its name under it).",
+        "N22 (backlog P26, decisions 44, 263 and 268; Confirm row U102): Ctrl+N, a sketch: the Sketch row whole in the window with no scroll bar, icons alone: "
+        "Create's Line, 2-Point Rectangle, Center Diameter Circle, Fit Point Spline, Mirror and Sketch Dimension, Modify's Fillet, Trim and Offset, the twelve "
+        "constraints, Select's one icon lit while no tool runs, each panel's name with a down arrow under its icons (CREATE, MODIFY, CONSTRAINTS, INSERT, SELECT), "
+        "Finish Sketch at the right. CREATE clicked: the drop-down of every Create tool, Ellipse clicked: Ellipse runs and no icon is lit; Esc. Create > Slot > "
+        "Overall Slot: the Slot submenu's five slots, Overall Slot runs; Esc. Modify > Break: the Modify drop-down, Break runs; Esc. Line's icon clicked: Line runs, "
+        "its icon lit and Select's plain; Select's icon clicked: Line ends and Select's icon is lit again (before N22 the row scrolled, 13 of its 34 buttons in "
+        "view, each with its name under it).",
     ),
 ]
 STEP_TEXT = dict(STEPS)

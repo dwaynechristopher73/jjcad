@@ -241,6 +241,27 @@ def test_selects_icon_is_lit_while_no_tool_runs_and_select_ends_a_running_tool_k
     assert editor(session).tool_id == "line" and lit(select) < 0.1
     assert toolbar_run(qtbot, window, "select.window") >= 20, "the Window Selection entry's label is drawn in the drop-down"
     assert editor(session).tool_id in ("", None) and lit(select) > 0.3, "Window Selection, picked in the drop-down, ends the running tool too"
+    key(qtbot, window, Qt.Key.Key_F4)
+    assert canvas.mode == "orbit", "F4 arms Orbit on the left button"
+    qtbot.mouseClick(select, Qt.MouseButton.LeftButton)
+    settle(qtbot, canvas)
+    assert canvas.mode is None, "a click on Select disarms an armed navigation mode, as Esc does: the left button selects again"
+
+
+def test_the_app_bar_is_as_tall_as_its_buttons_and_no_taller_in_a_window_its_row_scrolls_in(window, canvas, session, qtbot):
+    """Decision 209 (S37, S38): the app bar's row asked for a scroll bar's height and kept it for good, 49 px for 39.
+    The bar is as tall as its buttons need, in a wide window and in one so narrow that its row scrolls."""
+    bar = window.region("app_bar")
+    need = bar.panels.inner.sizeHint().height()
+    assert bar.height() == need, f"the app bar is {bar.height()} px tall; its buttons need {need}"
+    wide = window.width()
+    window.resize(620, window.height())
+    settle(qtbot, canvas, 3)
+    assert bar.panels.scroll.horizontalScrollBar().maximum() > 0, "at 620 px the app bar's row is wider than its room and scrolls"
+    assert bar.height() == need, f"in the narrow window the app bar is {bar.height()} px tall; its buttons need {need}"
+    window.resize(wide, window.height())
+    settle(qtbot, canvas, 3)
+    assert bar.height() == need
 
 
 def test_a_narrow_window_hides_icons_from_the_longest_panel_first_and_a_hidden_tool_runs_from_its_drop_down(qtbot, qapp, session):

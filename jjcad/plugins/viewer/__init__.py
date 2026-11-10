@@ -85,7 +85,11 @@ def select(session: Session) -> None:
     """Select and Window Selection, Fusion's SELECT panel (decision 268; Autodesk's "Selection in Fusion": "Selection is
     always active", "Window selection is the default selection mode"). With no tool running nothing changes, the
     selection included; while a sketch tool runs it ends that tool as Esc does (Confirm row U102: no Autodesk page
-    found says what the click does then)."""
+    found says what the click does then), and an armed navigation mode (Orbit, Pan or Zoom on the left button), which
+    Esc disarms first, goes with it: after Select the left button selects."""
+    view = session.view
+    if view is not None and getattr(view, "mode", None) is not None:
+        view.set_mode(None)
     editor = session.active_sketch if session.mode == "sketch" else None
     if getattr(editor, "tool", None) is not None:
         editor.escape()
