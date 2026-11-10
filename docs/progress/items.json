@@ -2688,6 +2688,13 @@
    "blocked_by": null
   },
   {
+   "id": "M-K",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The scheduled task's start check",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-k",
+   "status": "todo"
+  },
+  {
    "id": "N23",
    "chunk": "phase-2-chunk-6b",
    "title": "P27: Symmetric on two lines joined on the line of symmetry",

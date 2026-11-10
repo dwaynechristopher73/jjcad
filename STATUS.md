@@ -438,7 +438,7 @@ Build session PL18 (Fable 5.2 at its default effort, decision 264), the eighteen
 |---|---|---|---|
 | Step 0: decision 265, run 725's counts | `b0c578b` | quick: 13 passed in 9.32 s | 726 (42783848275), attempt 1, green, 1897 passed in 317.91 s, ui skipped |
 | N22 (in progress): the toolbar panels, the overlay, the scripts, the 18 screen goldens | `515de4d` | quick: 2396 passed in 1188.58 s | 727 (42802301348), attempt 1, green, 1897 passed in 378.78 s, ui skipped |
-| Hand-off | this closing commit | full and screen on its tree (the report) | read by the next session (the report) |
+| Hand-off | `c40d746` | full: 2552 passed in 858.0 s (record `52deb788318e`, the tree but its report copy, S78); screen: 655 passed in 627.02 s | 728 (42807133174), attempt 1,green, 2534 passed (headless 1897 in 419.85 s, ui 637 in 1616.02 s), read by session PL19 with `python tools/run_count.py 42807133174` |
 
 ## Next step
 

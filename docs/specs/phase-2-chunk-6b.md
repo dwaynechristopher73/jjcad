@@ -268,7 +268,15 @@ Decision 263: Fusion's default row of 25 icons, the drop-downs and the narrow-wi
 
 Decision 209: the changes that move every view go with this item, so the views move once: the app bar's 10 px (49 against 39 px, S37, S38), the overlay's 2 px in y (`V3d_View.Convert`'s rounding, S39) and `p2c6.frame`'s zoom (S43); before them, a promote keeps each replaced golden until the planner chat's check (decision 137).
 
+Decision 268: the Select panel and its Select command now; Inspect with Measure (F7).
+
 - Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+
+### M-K. The scheduled task's start check
+
+**ITEM M-K:** Decision 266: the scheduled task's start check is a script before the task is switched on. `python tools/session_start.py` prints GO, or STOP with its reason in one plain sentence, and exits 0 or 1; standard library, `git` and `gh` only. It stops when: the tree is not clean or holds a stash; the branch is not the chunk's; HEAD is not level with origin; HEAD's subject is not a session's hand-off; `docs/research/next-session-prompt.md`'s header sha is not HEAD's parent; HEAD's run is not green at attempt 1; `.gate/run.lock` is held by a live process; three items are blocked; `docs/progress/handoff.md` says STOP; or the one-ahead cap fails: `.gate/planner-ok` (git-ignored, written by the planner chat on the PC, holding the full sha of the last hand-off commit it has checked) names neither HEAD nor the hand-off commit before HEAD on the branch. Headless tests on a temporary repository with recorded `gh` output, each stop seen failing first. A session Dwayne starts by pasting a prompt is not held by it: the prompt's own SETUP stands. `docs/testing/build-task.md` holds the scheduled task `jjcad-build`'s one fixed instruction (run the start check; on STOP print its sentence and end; on GO carry out `docs/research/next-session-prompt.md`), its model Opus 5.5 at xhigh (decision 143), the effort set without a typed step by the means Claude Code's model page documents, each run's report naming its model and effort. Dwayne sets the task up from the planner chat's steps once M-K has passed. Source: decision 266. Research first? no.
+
+- Session: PL19, right after N22 passes (decision 266). Part: chunk 6b-2 (the plan's section 4.2).
 
 ### N23. P27: Symmetric on two lines joined on the line of symmetry
 

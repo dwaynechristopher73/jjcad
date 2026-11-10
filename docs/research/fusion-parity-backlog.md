@@ -68,7 +68,7 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 | F4 | E (Extrude) and other Solid tools finish the sketch | §1, §11, U4 | open |
 | F5 | Auto hide sketch on feature creation; auto-project preferences | §13 | open |
 | F6 | Redefine Sketch Plane | §1 | open |
-| F7 | Measure (I) | §11 | open |
+| F7 | Measure (I) | §11 | open; its Inspect panel on the Sketch and Solid rows appears with it (decision 268) |
 
 ## Phase 14: preferences and add-ons
 
