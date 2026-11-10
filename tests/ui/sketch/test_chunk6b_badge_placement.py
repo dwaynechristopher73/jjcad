@@ -11,10 +11,8 @@ import math
 from PySide6.QtCore import QPoint, QPointF
 from PySide6.QtWidgets import QApplication
 
-from tests.ui.sketch.conftest import LEFT, at, click, editor, grab_canvas, move_to, pixel, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, editor, grab_canvas, move_to, pixel, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey
-from tests.ui.sketch.test_sketch_chunk4_shapes import create_button, pick_from_dropdown
-from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 
 MIRROR_LINE = ((-8.0, -22.0), (-8.0, -4.0))  # left of the y axis and above the navigation bar, on the 1024 x 728 screen too
 LINES = [((-36.0, -22.5 + 2.5 * i), (-24.0, -22.5 + 2.5 * i)) for i in range(8)]  # left of the mirror line, under the x axis
@@ -32,7 +30,7 @@ def test_a_mirror_of_eight_lines_keeps_the_mirror_lines_badges_inside_its_length
     mirror_line = ed.sketch.add_line(*MIRROR_LINE, linetype="construction").id
     ed.commit("Test geometry")
     settle(qtbot, canvas, 3)
-    qtbot.mouseClick(modify_button(window, "sketch.mirror"), LEFT)
+    toolbar_run(qtbot, window, "sketch.mirror")
     QApplication.instance().processEvents()
     dialog = window.region("command_dialogs").active_widget
     assert dialog is not None and dialog.objectName() == "mirror_dialog"
@@ -69,7 +67,7 @@ def test_a_three_tangent_circles_badges_sit_where_it_touches_each_line(window, c
         ed.sketch.add_line(a, b)
     ed.commit("Test geometry")
     settle(qtbot, canvas, 3)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), "sketch.circle.3tangent")
+    toolbar_run(qtbot, window, "sketch.circle.3tangent", menu=True)
     settle(qtbot, canvas, 3)
     for a, b in TRIANGLE:  # each line clicked a quarter along it, away from where the circle will touch it
         click(qtbot, canvas, at(canvas, session, a[0] + (b[0] - a[0]) * 0.25, a[1] + (b[1] - a[1]) * 0.25))

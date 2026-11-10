@@ -38,13 +38,14 @@ from tests.ui.sketch.conftest import (
     move_to,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
 )
-from tests.ui.sketch.test_sketch_chunk2_constraints import constraint_button, is_fix_green
+from tests.ui.sketch.test_sketch_chunk2_constraints import is_fix_green
 from tests.ui.sketch.test_sketch_chunk3_dimension_tool import choose, listed
 from tests.ui.sketch.test_sketch_chunk4_arcs import blue_at
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk4_polygon_slot_ellipse import away, badge_drawn
-from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of, create_button
+from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of
 
 FIT = [(-40.0, -10.0), (-15.0, 15.0), (10.0, -5.0), (35.0, 12.0)]
 
@@ -83,7 +84,7 @@ def preview_polyline(session) -> list[tuple[float, float]]:
 
 
 def start_spline(window, canvas, session, qtbot) -> None:
-    qtbot.mouseClick(create_button(window, "sketch.spline"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.spline")
     settle(qtbot, canvas)
     assert editor(session).tool_id == "spline"
 
@@ -495,7 +496,7 @@ def test_curvature_tool_joins_the_spline_to_the_line_with_its_badge_departure_30
     dof = editor(session).report.dof
     c = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, False)
     assert abs(splines.curvature(c, c.FirstParameter())[2]) > 1e-3
-    qtbot.mouseClick(constraint_button(window, "curvature"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.constraint.curvature")
     settle(qtbot, canvas)
     assert editor(session).tool_id == "constraint.curvature"
     click(qtbot, canvas, at(canvas, session, *body_point(spline)))
@@ -514,7 +515,7 @@ def test_curvature_tool_joins_the_spline_to_the_line_with_its_badge_departure_30
     assert badge_drawn(window, canvas, curvature.id)
     # a spline and a line that do not meet: a plain refusal
     draw_lines(qtbot, canvas, session, [(-45, 30), (-15, 30)], window=window)
-    qtbot.mouseClick(constraint_button(window, "curvature"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.constraint.curvature")
     click(qtbot, canvas, at(canvas, session, *body_point(spline)))
     click(qtbot, canvas, at(canvas, session, -30, 30))
     assert editor(session).message == "Curvature joins the spline's end to the end of the line or arc; join them at a point first"

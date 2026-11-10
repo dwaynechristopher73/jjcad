@@ -442,16 +442,23 @@ class HandsOnProbe(QObject):
         try:
             out["tab"] = toolbar.current_tab()
             row = toolbar.panel_row()
-            out["arrows"] = {}
             out["visible"] = {}
+            out["panel_menus"] = {}  # chunk 6b item N22: each panel's name, the button that opens its drop-down
+            out["menu_of"] = {}  # where a command's entry is: its panel and, inside a family's submenu, the group's entry
             for panel in row.panels:
                 for button in panel.buttons:
+                    if button.isHidden():  # an icon a narrow window hid: its tool runs from the panel's drop-down
+                        continue
                     out["buttons"][button.command_id] = _rect(button)
-                    out["visible"][button.command_id] = _visible_rect(button)  # chunk 4: None while scrolled out of view
-                    if button.menu() is not None and not getattr(button, "menu_only", False) and hasattr(button, "arrow_rect"):
-                        out["arrows"][button.command_id] = _global_rect(button, button.arrow_rect())
-            bar = getattr(getattr(row, "scroll", None), "horizontalScrollBar", lambda: None)()  # chunk 5: the row's scroll bar on a small screen (a real click on its end scrolls the row)
-            out["scroll_bar"] = _rect(bar) if isinstance(bar, QWidget) else None
+                    out["visible"][button.command_id] = _visible_rect(button)
+                menu_button = getattr(panel, "menu_button", None)
+                if menu_button is None or panel.menu is None:
+                    continue
+                out["panel_menus"][panel.panel_id] = _rect(menu_button)
+                for action in panel.menu.actions():
+                    for entry in action.menu().actions() if action.menu() is not None else [action]:
+                        if entry.objectName().startswith("action:"):
+                            out["menu_of"][entry.objectName()[len("action:"):]] = {"panel": panel.panel_id, "group": action.objectName() if action.menu() is not None else None}
             finish = getattr(toolbar, "finish_button", None)
             out["finish"] = _rect(finish) if finish is not None and shiboken6.isValid(finish) else None
             out["tabs"] = {toolbar.tabs.tabText(i): _global_rect(toolbar.tabs, toolbar.tabs.tabRect(i)) for i in range(toolbar.tabs.count())}
@@ -502,7 +509,7 @@ class HandsOnProbe(QObject):
 
         def to_screen(x: float, y: float) -> list[int]:
             p = canvas.plane_to_screen(editor.plane, x, y)
-            point = canvas.mapToGlobal(QPoint(round(p.x()), round(p.y())))
+            point = canvas.mapToGlobal(QPoint(round(p.x()), round(p.y())))  # on the pixel grid already (plane_to_screen)
             return [point.x(), point.y()]
 
         entities: dict[str, Any] = {}

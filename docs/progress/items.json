@@ -2680,7 +2680,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P26: Fusion's toolbar panels",
    "spec": "docs/specs/phase-2-chunk-6b.md#n22",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL18"
+   ],
+   "started": "2026-11-10",
+   "blocked_by": null
   },
   {
    "id": "N23",

@@ -20,7 +20,7 @@ from jjcad.ui import theme
 from jjcad.ui.icons import icon, pixmap
 from jjcad.ui.region import Region
 
-__all__ = ["Region", "CommandButton", "icon", "pixmap", "theme", "run_safely", "set_check_mark"]
+__all__ = ["Region", "CommandButton", "command_action", "forget_hover_after", "icon", "pixmap", "theme", "run_safely", "set_check_mark"]
 
 log = logging.getLogger(__name__)
 
@@ -57,13 +57,56 @@ def run_safely(session: Session, command_id: str, parent: QWidget | None = None)
         QMessageBox.warning(parent, "Command failed", f"{command_id}: {exc}")
 
 
+def command_action(session: Session, menu: QMenu, spec: CommandSpec, owner: QWidget) -> QAction:
+    """A menu entry that runs a registered command: its icon, label and shortcut, named ``action:<command id>``. A
+    command with ``checked`` gets a checkable entry with no icon, its tick set by ``set_check_mark``."""
+    # A checkable entry shows a tick instead of its icon (see set_check_mark).
+    action = menu.addAction(spec.label) if spec.checked is not None else menu.addAction(icon(spec.icon or "square-rotated"), spec.label)
+    action.setObjectName(f"action:{spec.id}")
+    action.setToolTip(spec.tooltip or spec.label)
+    if spec.shortcut:
+        action.setShortcut(spec.shortcut)  # shown in the menu; the window owns the binding
+        action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+    if spec.checked is not None:
+        action.setCheckable(True)
+    action.triggered.connect(lambda _checked=False, cid=spec.id: run_safely(session, cid, owner.window()))
+    return action
+
+
+def forget_hover_after(button: QToolButton, menu: QMenu) -> None:
+    """Once ``menu``, opened from ``button``, has closed, the button is drawn hovered only if the pointer is on it. The
+    open menu takes the pointer, so the button never had its leave event and Qt kept it under the mouse: it stayed in
+    the hover grey until the pointer next crossed it (chunk 6b item N14's whole run, p2c4's split buttons; the row
+    rebuilt on every tool start had hidden it by replacing the buttons). A toolbar panel's name, which opens the
+    panel's drop-down, takes the same care (item N22)."""
+
+    def forget() -> None:
+        if not shiboken6.isValid(button):
+            return
+        under = button.isVisible() and button.rect().contains(button.mapFromGlobal(QCursor.pos()))
+        if button.testAttribute(Qt.WidgetAttribute.WA_UnderMouse) != under:
+            button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, under)
+            button.update()
+
+    menu.aboutToHide.connect(lambda: QTimer.singleShot(0, forget))
+
+
+def named_tooltip(spec: CommandSpec) -> str:
+    """The tooltip of a button that shows an icon alone: the command's name and key first, then what it does, as
+    Fusion's toolbar tooltips are headed by the command's name (chunk 6b item N22)."""
+    name = f"{spec.label} ({spec.shortcut})" if spec.shortcut else spec.label
+    return f"{name}\n{spec.tooltip}" if spec.tooltip and spec.tooltip != spec.label else name
+
+
 class CommandButton(QToolButton):
     """A toolbar button bound to a registered command. With ``dropdown``
     (other command specs) an arrow beside the button opens a menu of them;
     the button itself still runs its own command. With ``menu_only`` the
     whole button opens the menu (the View menu) and the command only lends
     its label and icon. A dropdown entry whose command has ``checked`` shows
-    a check mark, refreshed each time the menu opens."""
+    a check mark, refreshed each time the menu opens. ``named_tip`` heads the
+    tooltip with the command's name (a toolbar panel's icon, which shows no
+    text)."""
 
     def __init__(
         self,
@@ -74,6 +117,7 @@ class CommandButton(QToolButton):
         size: int = 24,
         dropdown: list[CommandSpec] | tuple[CommandSpec, ...] = (),
         menu_only: bool = False,
+        named_tip: bool = False,
     ) -> None:
         super().__init__(parent)
         self.session = session
@@ -88,7 +132,7 @@ class CommandButton(QToolButton):
         tip = spec.tooltip or spec.label
         if spec.shortcut:
             tip = f"{tip} ({spec.shortcut})"
-        self.setToolTip(tip)
+        self.setToolTip(named_tooltip(spec) if named_tip else tip)
         self.setToolButtonStyle(
             Qt.ToolButtonStyle.ToolButtonTextUnderIcon if text_under_icon else Qt.ToolButtonStyle.ToolButtonIconOnly
         )
@@ -98,37 +142,17 @@ class CommandButton(QToolButton):
             menu = QMenu(self)
             menu.setObjectName(f"menu:{spec.id}")
             for item in dropdown:
-                # A checkable entry shows a tick instead of its icon (see set_check_mark).
-                action = menu.addAction(item.label) if item.checked is not None else menu.addAction(icon(item.icon or "square-rotated"), item.label)
-                action.setObjectName(f"action:{item.id}")
-                action.setToolTip(item.tooltip or item.label)
-                if item.shortcut:
-                    action.setShortcut(item.shortcut)  # shown in the menu; the window owns the binding
-                    action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+                action = command_action(self.session, menu, item, self)
                 if item.checked is not None:
-                    action.setCheckable(True)
                     self._checked_items.append((action, item))
-                action.triggered.connect(lambda _checked=False, cid=item.id: run_safely(self.session, cid, self.window()))
                 self.actions_by_id[item.id] = action
             menu.aboutToShow.connect(self.refresh_checks)
-            menu.aboutToHide.connect(lambda: QTimer.singleShot(0, self._forget_hover))
+            forget_hover_after(self, menu)
             self.refresh_checks()
             self.setMenu(menu)
             self.setPopupMode(
                 QToolButton.ToolButtonPopupMode.InstantPopup if menu_only else QToolButton.ToolButtonPopupMode.MenuButtonPopup
             )
-
-    def _forget_hover(self) -> None:
-        """Once the dropdown's menu has closed, the button is drawn hovered only if the pointer is on it. The open menu
-        takes the pointer, so the button never had its leave event and Qt kept it under the mouse: it stayed in the hover
-        grey until the pointer next crossed it (chunk 6b item N14's whole run, p2c4's split buttons; the row rebuilt on
-        every tool start had hidden it by replacing the buttons)."""
-        if not shiboken6.isValid(self):
-            return
-        under = self.isVisible() and self.rect().contains(self.mapFromGlobal(QCursor.pos()))
-        if self.testAttribute(Qt.WidgetAttribute.WA_UnderMouse) != under:
-            self.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, under)
-            self.update()
 
     def refresh_checks(self) -> None:
         """Re-read every toggle entry's state (``CommandSpec.checked``)."""

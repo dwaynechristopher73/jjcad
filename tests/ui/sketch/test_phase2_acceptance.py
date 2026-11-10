@@ -46,10 +46,10 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     status_label,
+    toolbar_run,
 )
 from tests.ui.sketch.test_sketch_chunk2_feedback import icon_pixels, is_neutral
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, type_text
-from tests.ui.sketch.test_sketch_chunk4_shapes import create_button
 from jjcad.plugins.sketch.tools import DWELL_MS
 
 RUNNER = bool(os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI"))
@@ -162,7 +162,7 @@ def test_the_bracket_drawn_and_fully_dimensioned_in_the_window_reads_fully_const
     key(qtbot, window, Qt.Key.Key_Escape)
     settle(qtbot, canvas)
     # the slot: its two centres, then its width
-    qtbot.mouseClick(create_button(window, "sketch.slot"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.slot")
     settle(qtbot, canvas)
     assert editor(session).tool_id == "slot.center_to_center"
     click(qtbot, canvas, at(canvas, session, *SLOT[0]))

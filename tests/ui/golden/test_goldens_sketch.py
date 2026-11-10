@@ -10,8 +10,7 @@ from PySide6.QtCore import Qt
 
 from jjcad.api import state_dump
 from jjcad.solver.backend import ORIGIN
-from tests.ui.sketch.conftest import LEFT, at, click, key, move_to, settle, start_sketch_on_xy
-from tests.ui.sketch.test_sketch_chunk4_shapes import create_button
+from tests.ui.sketch.conftest import at, click, key, move_to, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk4_spline import draw_spline
 from tests.unit.sketch.conftest import rectangle
 
@@ -122,12 +121,12 @@ def test_sketch_curves(golden, golden_canvas, golden_window, session, qtbot):
     ed.commit("Golden geometry")
     settle(qtbot, golden_canvas)
     canvas, window = golden_canvas, golden_window
-    qtbot.mouseClick(create_button(window, "sketch.polygon"), LEFT)  # a hexagon by the Polygon tool
+    toolbar_run(qtbot, window, "sketch.polygon")  # a hexagon by the Polygon tool
     settle(qtbot, canvas)
     click(qtbot, canvas, at(canvas, session, -35.0, 5.0))
     click(qtbot, canvas, at(canvas, session, -27.5, 5.0))
     key(qtbot, window, Qt.Key.Key_Escape)
-    qtbot.mouseClick(create_button(window, "sketch.slot"), LEFT)  # a slot by the Slot tool
+    toolbar_run(qtbot, window, "sketch.slot")  # a slot by the Slot tool
     settle(qtbot, canvas)
     click(qtbot, canvas, at(canvas, session, -45.0, -25.0))
     click(qtbot, canvas, at(canvas, session, -20.0, -25.0))

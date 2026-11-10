@@ -23,13 +23,13 @@ from jjcad.core.sketch.curve_types import text_pieces
 from jjcad.plugins.sketch import text_tools
 from jjcad.plugins.sketch.parameters_panel import EXPR
 from jjcad.ui import theme
-from tests.ui.sketch.conftest import CTRL, at, click, editor, grab_canvas, has_colour_near, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import CTRL, at, click, editor, grab_canvas, has_colour_near, key, move_to, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_dimension_tool import choose, listed
-from tests.ui.sketch.test_sketch_chunk3_parameters import panel, replace_cell, toolbar_button
+from tests.ui.sketch.test_sketch_chunk3_parameters import panel, replace_cell
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, toolbar_pixels, type_text
 from tests.ui.sketch.test_sketch_chunk4_arcs import blue_at
 from tests.ui.sketch.test_sketch_chunk4_polygon_slot_ellipse import away
-from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of, create_button
+from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of
 from tests.ui.sketch.test_sketch_chunk4_spline import right_click_list
 
 FRAME = ((-45.0, -12.0), (35.0, 12.0))
@@ -77,7 +77,7 @@ def replace_field(qtbot, field, text: str) -> None:
 
 
 def start_text(window, canvas, session, qtbot, frame=FRAME):
-    qtbot.mouseClick(create_button(window, "sketch.text"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.text")
     settle(qtbot, canvas)
     assert editor(session).tool_id == "text"
     for p in frame:
@@ -141,7 +141,7 @@ def test_the_height_is_a_model_parameter_and_the_frame_takes_a_dimension(window,
     (height,) = [d for d in editor(session).sketch.dimensions.values() if d.type == "text_height"]
     small = piece_points(text)
     # the Parameters table: the height's row, its expression changed to 20
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
     assert panel(window).row("model", height.id) is not None
     replace_cell(qtbot, window, "model", height.id, EXPR, "20")

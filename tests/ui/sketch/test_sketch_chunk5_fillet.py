@@ -26,12 +26,12 @@ from tests.ui.sketch.conftest import (
     move_to,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
 )
 from tests.ui.sketch.test_sketch_chunk2 import is_accent
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter, text_pixels
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import open_boxes
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, is_box_background, type_text
-from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.unit.sketch.conftest import rectangle
 
 AWAY = (-45.0, 30.0)  # a cursor place off every curve
@@ -48,7 +48,7 @@ def start_fillet(window, canvas, session, qtbot):
     rectangle(ed.sketch, -30, -12.5, 60, 30)  # L1 bottom, L2 right, L3 top, L4 left
     ed.commit("Test rectangle")
     settle(qtbot, canvas, 3)
-    qtbot.mouseClick(modify_button(window, "sketch.fillet"), LEFT)
+    toolbar_run(qtbot, window, "sketch.fillet")
     QApplication.instance().processEvents()
     assert ed.tool_id == "fillet"
     return ed

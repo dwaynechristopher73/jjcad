@@ -20,8 +20,8 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from jjcad.core.commands import SetParameter
 from jjcad.plugins.sketch.insert_svg_tools import COMMAND
-from tests.ui.sketch.conftest import LEFT, at, click, coverage, drag, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy
-from tests.ui.sketch.test_insert_dxf import answer_file_dialogs, green_pixels, is_fixed_green, retype, row_button
+from tests.ui.sketch.conftest import LEFT, at, click, coverage, drag, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.test_insert_dxf import answer_file_dialogs, green_pixels, is_fixed_green, retype
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_dialog_fit import collapsed, form_rows
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
@@ -48,7 +48,7 @@ def share(window, canvas, session, segments, predicate) -> float:
 
 
 def open_dialog(window, canvas, qtbot, tab: str):
-    qtbot.mouseClick(row_button(window, tab, COMMAND), LEFT)
+    toolbar_run(qtbot, window, COMMAND, tab)
     settle(qtbot, canvas, 3)  # the file selection opens first, from a timer once the dialog is up ([A6] step 1)
     dialogs = window.region("command_dialogs")
     assert dialogs.active_command == COMMAND
@@ -289,7 +289,7 @@ def test_cancel_esc_the_panel_s_close_or_another_dialog_after_the_plane_pick_lea
     elif how == "ctrl_z":
         key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # "Sketch1 was undone, so the sketch was closed"
     else:
-        qtbot.mouseClick(row_button(window, "sketch", "sketch.insert_dxf"), LEFT)  # Insert DXF takes the panel
+        toolbar_run(qtbot, window, "sketch.insert_dxf", "sketch")  # Insert DXF takes the panel
     settle(qtbot, canvas, 3)
     qtbot.waitUntil(lambda: window.region("command_dialogs").active_command != COMMAND, timeout=2000)
     assert session.mode == "" and not [f for f in session.document.features if f.type_name == "Sketch"]

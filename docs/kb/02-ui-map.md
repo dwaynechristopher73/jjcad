@@ -159,13 +159,13 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
-| Create Sketch | `sketch.create` | button |  |  | Start a sketch on an origin plane or a flat face |
+| Create Sketch | `sketch.create` | icon on the row; the panel's drop-down |  |  | Start a sketch on an origin plane or a flat face |
 
 *Modify* panel (`solid.modify`): 
 
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
-| Change Parameters | `parameters.change` | button |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
+| Change Parameters | `parameters.change` | icon on the row; the panel's drop-down |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
 
 *Construct* panel (`solid.construct`): no buttons yet.
 
@@ -175,8 +175,8 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
-| Insert DXF | `sketch.insert_dxf` | button |  |  | Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry |
-| Insert SVG | `sketch.insert_svg` | button |  |  | Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry |
+| Insert DXF | `sketch.insert_dxf` | icon on the row; the panel's drop-down |  |  | Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry |
+| Insert SVG | `sketch.insert_svg` | icon on the row; the panel's drop-down |  |  | Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry |
 
 *Select* panel (`solid.select`): no buttons yet.
 
@@ -194,57 +194,57 @@ A button with an arrow beside it opens a menu of related commands (the Save butt
 
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
-| Line | `sketch.line` | button | L |  | Draw lines; click points, press-drag for a tangent arc |
-| 2-Point Rectangle | `sketch.rectangle` | button | R | 2-Point Rectangle R; 3-Point Rectangle; Center Rectangle | Draw a rectangle from two corners |
-| Center Diameter Circle | `sketch.circle` | button | C | Center Diameter Circle C; 2-Point Circle; 3-Point Circle; 2-Tangent Circle; 3-Tangent Circle | Draw a circle from its centre and a point on it |
-| 3-Point Arc | `sketch.arc` | button |  | 3-Point Arc; Center Point Arc; Tangent Arc | Draw an arc from its two ends and a point on it |
-| Circumscribed Polygon | `sketch.polygon` | button |  | Circumscribed Polygon; Inscribed Polygon; Edge Polygon | Draw a regular polygon from its centre; the radius reaches the middle of a side |
-| Ellipse | `sketch.ellipse` | button |  |  | Draw an ellipse from its centre, an axis end and a point on it |
-| Center to Center Slot | `sketch.slot` | button |  | Center to Center Slot; Overall Slot; Center Point Slot; 3-Point Arc Slot; Center Point Arc Slot | Draw a slot from its two arc centres, then its width |
-| Fit Point Spline | `sketch.spline` | button |  |  | Draw a spline through points; click its start to close it or the green check to finish, Enter ends |
-| Point | `sketch.point` | button |  |  | Place sketch points; each click places one, Esc ends |
-| Text | `sketch.text` | button |  |  | Place text: click two opposite corners of its frame, then type it in the dialog |
-| Mirror | `sketch.mirror` | button |  |  | Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint |
-| Rectangular Pattern | `sketch.pattern.rectangular` | button |  |  | Copy objects along one or two directions, each copy tied to the original by a pattern constraint |
-| Circular Pattern | `sketch.pattern.circular` | button |  |  | Copy objects round a centre point, each copy tied to the original by a pattern constraint |
-| Sketch Dimension | `sketch.dimension` | button | D |  | Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type |
+| Line | `sketch.line` | icon on the row; the panel's drop-down | L |  | Draw lines; click points, press-drag for a tangent arc |
+| 2-Point Rectangle | `sketch.rectangle` | icon on the row; the panel's drop-down (Rectangle submenu) | R | 2-Point Rectangle R; 3-Point Rectangle; Center Rectangle | Draw a rectangle from two corners |
+| Center Diameter Circle | `sketch.circle` | icon on the row; the panel's drop-down (Circle submenu) | C | Center Diameter Circle C; 2-Point Circle; 3-Point Circle; 2-Tangent Circle; 3-Tangent Circle | Draw a circle from its centre and a point on it |
+| 3-Point Arc | `sketch.arc` | the panel's drop-down only (Arc submenu) |  | 3-Point Arc; Center Point Arc; Tangent Arc | Draw an arc from its two ends and a point on it |
+| Circumscribed Polygon | `sketch.polygon` | the panel's drop-down only (Polygon submenu) |  | Circumscribed Polygon; Inscribed Polygon; Edge Polygon | Draw a regular polygon from its centre; the radius reaches the middle of a side |
+| Ellipse | `sketch.ellipse` | the panel's drop-down only |  |  | Draw an ellipse from its centre, an axis end and a point on it |
+| Center to Center Slot | `sketch.slot` | the panel's drop-down only (Slot submenu) |  | Center to Center Slot; Overall Slot; Center Point Slot; 3-Point Arc Slot; Center Point Arc Slot | Draw a slot from its two arc centres, then its width |
+| Fit Point Spline | `sketch.spline` | icon on the row; the panel's drop-down |  |  | Draw a spline through points; click its start to close it or the green check to finish, Enter ends |
+| Point | `sketch.point` | the panel's drop-down only |  |  | Place sketch points; each click places one, Esc ends |
+| Text | `sketch.text` | the panel's drop-down only |  |  | Place text: click two opposite corners of its frame, then type it in the dialog |
+| Mirror | `sketch.mirror` | icon on the row; the panel's drop-down |  |  | Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint |
+| Circular Pattern | `sketch.pattern.circular` | the panel's drop-down only |  |  | Copy objects round a centre point, each copy tied to the original by a pattern constraint |
+| Rectangular Pattern | `sketch.pattern.rectangular` | the panel's drop-down only |  |  | Copy objects along one or two directions, each copy tied to the original by a pattern constraint |
+| Sketch Dimension | `sketch.dimension` | icon on the row; the panel's drop-down | D |  | Dimension a line, two points, two lines, a circle or an arc; the cursor zone picks the type |
 
 *Modify* panel (`sketch.modify`): 
 
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
-| Fillet | `sketch.fillet` | button |  |  | Round the corner between two curves: click both, type the radius or drag its handle, Enter; the radius carries to the next pair |
-| Trim | `sketch.trim` | button | T |  | Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces |
-| Extend | `sketch.extend` | button |  |  | Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on |
-| Break | `sketch.break` | button |  |  | Split a curve where other curves cross it; Shift-click to add more curves |
-| Offset | `sketch.offset` | button | O |  | Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK |
-| Scale | `sketch.scale` | button |  |  | Scale the selected entities about a point by a factor; plain-number dimensions among them follow |
-| Move/Copy | `sketch.move` | button | M |  | Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values |
-| Change Parameters | `parameters.change` | button |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
+| Fillet | `sketch.fillet` | icon on the row; the panel's drop-down |  |  | Round the corner between two curves: click both, type the radius or drag its handle, Enter; the radius carries to the next pair |
+| Trim | `sketch.trim` | icon on the row; the panel's drop-down | T |  | Remove the piece of a curve up to the nearest curves crossing it; press-drag across several pieces |
+| Extend | `sketch.extend` | the panel's drop-down only |  |  | Lengthen a line or an arc from the end nearest the cursor to the next curve; click again to go on |
+| Break | `sketch.break` | the panel's drop-down only |  |  | Split a curve where other curves cross it; Shift-click to add more curves |
+| Scale | `sketch.scale` | the panel's drop-down only |  |  | Scale the selected entities about a point by a factor; plain-number dimensions among them follow |
+| Offset | `sketch.offset` | icon on the row; the panel's drop-down | O |  | Copy a chain of curves a distance to one side: click a curve, type the distance or drag its handle, OK |
+| Move/Copy | `sketch.move` | the panel's drop-down only | M |  | Move or copy the selected entities: translate, rotate about a pivot, point to point or to a position; drag the arrows or the ring, or type the values |
+| Change Parameters | `parameters.change` | the panel's drop-down only |  |  | User and model parameters in a table: add, rename, edit expressions and comments |
 
 *Constraints* panel (`sketch.constraints`): 
 
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
-| Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | button |  |  | Make a line, or two points, horizontal or vertical, whichever is nearer |
-| Coincident | `sketch.constraint.coincident` | button |  |  | Join two points, or put a point on a curve |
-| Tangent | `sketch.constraint.tangent` | button |  |  | Make a curve tangent to a line or another curve |
-| Equal | `sketch.constraint.equal` | button |  |  | Give the second entity the first one's length or radius |
-| Parallel | `sketch.constraint.parallel` | button |  |  | Make two lines parallel |
-| Perpendicular | `sketch.constraint.perpendicular` | button |  |  | Make two lines perpendicular |
-| Fix/UnFix | `sketch.constraint.fix` | button |  |  | Pin a point or a curve where it is; the same tool on fixed geometry unpins it |
-| Midpoint | `sketch.constraint.midpoint` | button |  |  | Put a point at the middle of a line or an arc |
-| Concentric | `sketch.constraint.concentric` | button |  |  | Give two circles or arcs one centre |
-| Collinear | `sketch.constraint.collinear` | button |  |  | Put two lines in one line |
-| Curvature | `sketch.constraint.curvature` | button |  |  | Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end |
-| Symmetry | `sketch.constraint.symmetric` | button |  |  | Mirror two entities about a line or a point: pick both, then the axis |
+| Horizontal/Vertical | `sketch.constraint.horizontal_vertical` | icon on the row; the panel's drop-down |  |  | Make a line, or two points, horizontal or vertical, whichever is nearer |
+| Coincident | `sketch.constraint.coincident` | icon on the row; the panel's drop-down |  |  | Join two points, or put a point on a curve |
+| Tangent | `sketch.constraint.tangent` | icon on the row; the panel's drop-down |  |  | Make a curve tangent to a line or another curve |
+| Equal | `sketch.constraint.equal` | icon on the row; the panel's drop-down |  |  | Give the second entity the first one's length or radius |
+| Parallel | `sketch.constraint.parallel` | icon on the row; the panel's drop-down |  |  | Make two lines parallel |
+| Perpendicular | `sketch.constraint.perpendicular` | icon on the row; the panel's drop-down |  |  | Make two lines perpendicular |
+| Fix/UnFix | `sketch.constraint.fix` | icon on the row; the panel's drop-down |  |  | Pin a point or a curve where it is; the same tool on fixed geometry unpins it |
+| Midpoint | `sketch.constraint.midpoint` | icon on the row; the panel's drop-down |  |  | Put a point at the middle of a line or an arc |
+| Concentric | `sketch.constraint.concentric` | icon on the row; the panel's drop-down |  |  | Give two circles or arcs one centre |
+| Collinear | `sketch.constraint.collinear` | icon on the row; the panel's drop-down |  |  | Put two lines in one line |
+| Symmetry | `sketch.constraint.symmetric` | icon on the row; the panel's drop-down |  |  | Mirror two entities about a line or a point: pick both, then the axis |
+| Curvature | `sketch.constraint.curvature` | icon on the row; the panel's drop-down |  |  | Make a spline's end continue a line or an arc smoothly (curvature, G2); they must meet end to end |
 
 *Insert* panel (`sketch.insert`): 
 
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
-| Insert DXF | `sketch.insert_dxf` | button |  |  | Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry |
-| Insert SVG | `sketch.insert_svg` | button |  |  | Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry |
+| Insert DXF | `sketch.insert_dxf` | the panel's drop-down only |  |  | Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry |
+| Insert SVG | `sketch.insert_svg` | the panel's drop-down only |  |  | Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry |
 
 **Leather** workspace: no toolbar tabs registered.
 

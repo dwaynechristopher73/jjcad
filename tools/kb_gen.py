@@ -252,13 +252,22 @@ class Context:
 
         for panel in reg.panels():
             place = self.panel_place[panel.id]
+            named = named_panel(reg, panel)  # a toolbar tab's panel: its name opens the drop-down of all its tools (API 1.14)
             for item in reg.panel_items(panel.id):
                 if item.menu_only:
                     add(item.command_id, f"{place}: the menu button (opens its menu only)")
-                else:
+                elif not named:
                     add(item.command_id, f"{place}: a button")
+                elif item.dropdown:
+                    if item.on_row:
+                        add(item.command_id, f"{place}: an icon on the row")
+                else:
+                    add(item.command_id, f"{place}: {'an icon on the row and ' if item.on_row else ''}the panel's drop-down")
                 for entry in item.dropdown:
-                    add(entry, f"{place}: the {self.labels.get(item.command_id, item.command_id)} button's menu")
+                    if named:
+                        add(entry, f"{place}: the panel's drop-down, {item.group_label or self.labels.get(item.command_id, item.command_id)} submenu")
+                    else:
+                        add(entry, f"{place}: the {self.labels.get(item.command_id, item.command_id)} button's menu")
         for tab in reg.toolbar_tabs(None, context=None):
             if tab.finish_command:
                 add(tab.finish_command, f"the {tab.label} tab's right end (the finish button, accent colour)")
@@ -497,13 +506,26 @@ def render_workspaces(ctx: Context, param: str = "") -> str:
     return table(["Workspace", "ID", "Enabled", "Order", "Owner"], rows)
 
 
+def named_panel(reg, panel) -> bool:
+    """A toolbar tab's panel, whose name opens the drop-down of all its tools (API 1.14); the app bar's panels have no
+    names and keep each button's own menu."""
+    return any(tab.id == panel.tab and tab.workspace for tab in reg.toolbar_tabs(None, context=None))
+
+
 def _button_rows(ctx: Context, panel_id: str) -> list[list[Any]]:
     reg = ctx.registry
     rows = []
+    named = any(named_panel(reg, panel) for panel in reg.panels() if panel.id == panel_id)
     for item in reg.panel_items(panel_id):
         spec = reg.command(item.command_id)
         key = ctx.bound_keys.get(spec.id, "")
-        kind = "menu button (opens its menu only)" if item.menu_only else "button"
+        if item.menu_only:
+            kind = "menu button (opens its menu only)"
+        elif not named:
+            kind = "button"
+        else:
+            where = "icon on the row; the panel's drop-down" if item.on_row else "the panel's drop-down only"
+            kind = f"{where} ({item.group_label or spec.label} submenu)" if item.dropdown else where
         entries = []
         for cid in item.dropdown:
             entry = reg.command(cid)

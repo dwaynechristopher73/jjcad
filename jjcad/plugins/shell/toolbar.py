@@ -40,7 +40,7 @@ class Toolbar(Region):
     def on_session_event(self, event: str) -> None:
         if event in ("workspace", "mode"):
             if self.tab_ids and self._tab_set() == self._built_for:
-                self._show_running_tool()  # a tool started or ended: the row keeps its tab and its scroll (chunk 6b item N14)
+                self._show_running_tool()  # a tool started or ended: the row keeps its tab and its buttons (chunk 6b item N14)
             else:
                 self._build()
 
@@ -51,15 +51,11 @@ class Toolbar(Region):
         return (self.session.workspace, self.context, tuple(spec.id for spec in specs))
 
     def _show_running_tool(self) -> None:
-        """The running tool's button marked on every tab, and scrolled into view on its row when the row is wider than the
-        window (1366 px and less): rebuilding the row on every tool start put its scroll back at the start, so a tool
-        right of the first screenful (Trim, Fillet, the constraints) ran with its lit button out of view (decision 145)."""
+        """The running tool's button marked on every tab. The row is not rebuilt for it (decision 145), and since the
+        row fits its window (chunk 6b item N22) a lit button is in view wherever it shows; a tool with no button on the
+        row, one run from a panel's drop-down or one whose icon a narrow window hid, lights none (U34)."""
         for index in range(self.stack.count()):
-            page = self.stack.widget(index)
-            self._mark_running_tool(page)
-            running = next((b for panel in page.panels for b in panel.buttons if b.isChecked()), None)
-            if running is not None:
-                page.scroll.ensureWidgetVisible(running, 8, 0)
+            self._mark_running_tool(self.stack.widget(index))
 
     @property
     def context(self) -> str:
@@ -78,7 +74,7 @@ class Toolbar(Region):
         self.finish_button: CommandButton | None = None
         for spec in self.session.registry.toolbar_tabs(self.session.workspace, self.context):
             self.tabs.addTab(spec.label)
-            page = PanelRow(self.session, spec.id, self, room_for_bar=False)
+            page = PanelRow(self.session, spec.id, self, fit=True)
             self._mark_running_tool(page)
             if spec.finish_command and self.session.registry.has_command(spec.finish_command):
                 button = CommandButton(self.session, self.session.registry.command(spec.finish_command), page, text_under_icon=True)

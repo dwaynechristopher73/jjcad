@@ -139,17 +139,17 @@ def test_the_preview_takes_the_cursors_side_the_grip_drags_the_distance_two_side
     centre = grip.center().toPoint()
     image, ratio = grab_canvas(window, canvas)
     assert has_colour_near(image, ratio, centre, is_grip_amber, 1), "the grip's pixels are not there"
-    target = at(canvas, session, 0, -27.5)  # 15 mm off the bottom line
+    target = at(canvas, session, 0, -26.5)  # 14 mm off the bottom line (at 15 the inner loop of this 30 mm tall rectangle has no height)
     qtbot.mousePress(canvas, LEFT, Qt.KeyboardModifier.NoModifier, centre)
     for i in range(1, 6):
         p = centre + (target - centre) * i / 5
         move_to(canvas, QPoint(round(p.x()), round(p.y())), LEFT)
     qtbot.mouseRelease(canvas, LEFT, Qt.KeyboardModifier.NoModifier, target)
     settle(qtbot, canvas, 3)
-    assert abs(ed.tool.distance - 15.0) < 0.5 and abs(float(dialog.distance.text()) - 15.0) < 0.5  # the grip set the distance
+    assert abs(ed.tool.distance - 14.0) < 0.5 and abs(float(dialog.distance.text()) - 14.0) < 0.5  # the grip set the distance
     move_to(canvas, at(canvas, session, 0, -40))
     settle(qtbot, canvas, 2)
-    assert abs(ed.tool.distance - 15.0) < 0.5  # a dragged distance no longer follows the cursor
+    assert abs(ed.tool.distance - 14.0) < 0.5  # a dragged distance no longer follows the cursor
     choose_direction(qtbot, dialog, "Two Sides")
     assert ed.tool.mode == "two" and len(ed.tool.preview) == 8  # a loop each side
     qtbot.mouseClick(dialog.flip, LEFT)

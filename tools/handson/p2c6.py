@@ -400,24 +400,62 @@ class GateRun(_P5Run):
         return target.exists()
 
 
+WHEEL_NOTCH = 1.15  # the app's zoom factor a wheel notch (jjcad.ui.viewer.scene.WHEEL_ZOOM_STEP)
+
+
+def _probe_moved(read, before, timeout: float = 1.5):
+    """What ``read()`` gives once it differs from ``before``, the probe having caught up with the input just sent, or
+    its last reading after ``timeout`` seconds (the input changed nothing)."""
+    deadline = time.monotonic() + timeout
+    now = read()
+    while now == before and time.monotonic() < deadline:
+        time.sleep(0.1)
+        now = read()
+    return now
+
+
+def _pan_to_middle(run: GateRun, centre, middle) -> None:
+    """``centre`` (sketch millimetres) brought to the canvas middle by middle-button drags, each pressed and let go well
+    inside the canvas, a third of it at most a drag: the point itself may stand off the canvas, where a press would be
+    another program's (the input guard stopped S80's run there, S83)."""
+    _cx, _cy, cw, ch = run.canvas()
+    for _ in range(8):
+        at = run.mm(*centre)
+        dx, dy = middle[0] - at[0], middle[1] - at[1]
+        if abs(dx) <= 2 and abs(dy) <= 2:
+            return
+        step = (max(-cw // 3, min(cw // 3, dx)), max(-ch // 3, min(ch // 3, dy)))
+        start = (middle[0] - step[0] // 2, middle[1] - step[1] // 2)
+        run.drag(start, (start[0] + step[0], start[1] + step[1]), button="middle", steps=10)
+        _probe_moved(lambda: run.mm(*centre), at)
+        time.sleep(0.2)
+
+
 def frame(run: GateRun, r: Result, centre, span_mm: float) -> None:
-    """Zoom with the wheel until about ``span_mm`` fills the canvas height, then pan ``centre`` to the canvas middle with a
-    middle-button drag: where the script works, nothing judged."""
+    """Pan ``centre`` to the canvas middle, then zoom there with the wheel, notch by notch, until about ``span_mm`` fills
+    the canvas height: where the script works, nothing judged. The wheel over the middle keeps the point under it, and a
+    last drag takes up what was left. Each notch waits for the probe to show its scale: read at once, the scale was the
+    one before the notch, the wheel was taken to turn the wrong way and every frame fell short of its aim, at a cap of
+    16 notches (S43, S55, S83; decision 209 mends it with chunk 6b item N22, where every view moves once)."""
     cx, cy, cw, ch = run.canvas()
     middle = (cx + cw // 2, cy + ch // 2)
     target = ch / span_mm
+    _pan_to_middle(run, centre, middle)
     sign = 1
-    for _ in range(16):
+    for _ in range(60):
         scale = run.px_per_mm()
-        if not scale or 0.8 * target <= scale <= 1.25 * target:
+        if not scale or abs(math.log(scale / target)) <= math.log(WHEEL_NOTCH) / 2:  # within half a notch of the aim
             break
         zoom_in = scale < target
         run.wheel(sign if zoom_in else -sign, at=middle)
-        if (run.px_per_mm() > scale) != zoom_in:  # this wheel zooms the other way
+        after = _probe_moved(run.px_per_mm, scale)
+        if after == scale:  # the wheel moved nothing
+            break
+        if (after > scale) != zoom_in:  # this wheel zooms the other way
             sign = -sign
-    run.drag(run.mm(*centre), middle, button="middle", steps=10)
+    _pan_to_middle(run, centre, middle)
     time.sleep(0.4)
-    r.note(f"framed: {run.px_per_mm():.2f} px a millimetre (aimed at {target:.2f}), the point {centre} mm dragged to the canvas middle")
+    r.note(f"framed: {run.px_per_mm():.2f} px a millimetre (aimed at {target:.2f}), the point {centre} mm brought to the canvas middle")
 
 
 def create_sketch_on_xy(run: GateRun, r: Result) -> bool:

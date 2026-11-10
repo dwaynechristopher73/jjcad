@@ -25,10 +25,9 @@ from PySide6.QtWidgets import QApplication
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.sample import sample_document
 from jjcad.core.session import Session
-from tests.ui.sketch.conftest import LEFT, at, click, coverage, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, coverage, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, strip
-from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 
 CTRL = Qt.KeyboardModifier.ControlModifier
 CENTRE, RADIUS = (-25.0, -10.0), 4.0  # C1
@@ -102,7 +101,7 @@ def test_at_launch_with_the_strip_shown_s_on_the_canvas_opens_the_search_box(win
 def test_after_a_toolbar_dialogs_ok_s_opens_the_search_box_and_ctrl_z_undoes_the_dialogs_step(window, canvas, session, qtbot):
     ed = make_line_and_circle(qtbot, canvas, session)
     click(qtbot, canvas, at(canvas, session, CENTRE[0] + RADIUS, CENTRE[1]))  # C1 selected
-    qtbot.mouseClick(modify_button(window, "sketch.mirror"), LEFT)  # Mirror from the toolbar
+    toolbar_run(qtbot, window, "sketch.mirror")  # Mirror from the toolbar
     dialog = window.region("command_dialogs").active_widget
     assert dialog is not None and ed.tool_id == "mirror"
     click(qtbot, canvas, at(canvas, session, *ON_LINE))  # the mirror line
@@ -163,7 +162,7 @@ def test_a_tool_with_no_dialog_started_from_the_toolbar_leaves_the_keyboard_on_t
     assert session.document.features == [] and QApplication.activeModalWidget() is None
     ed = make_line_and_circle(qtbot, canvas, session)
     click(qtbot, canvas, at(canvas, session, 40.0, 32.5))  # the canvas holds the keyboard
-    qtbot.mouseClick(modify_button(window, "sketch.break"), LEFT)
+    toolbar_run(qtbot, window, "sketch.break")
     assert ed.tool_id == "break"
     # the click leaves the keyboard where it was; which control Qt passed it to when the row took it differs (the strip
     # on Dwayne's screen in item A, a timeline marker in this window), so the holder itself is the check here

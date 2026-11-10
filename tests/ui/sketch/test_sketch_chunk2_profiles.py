@@ -121,7 +121,9 @@ def test_closed_profile_is_shaded_and_x_makes_a_circle_dashed_with_its_fill_gone
     ed = editor(session)
     assert len(ed.regions) == 2 and ed.sketch.entities["C1"].linetype == "normal"
     image, ratio = grab_canvas(window, canvas)
-    assert circle_coverage(image, ratio, canvas, session, (cx, cy), r, 1) >= 0.9
+    drawn = ed.sketch.entities["C1"]  # the circle the two clicks gave, a pixel either way from (cx, cy) and r
+    assert math.dist(drawn.center, (cx, cy)) < 0.4 and abs(drawn.radius - r) < 0.4, (drawn.center, drawn.radius)
+    assert circle_coverage(image, ratio, canvas, session, drawn.center, drawn.radius, 1) >= 0.9
     assert brightness(pixel(image, ratio, at(canvas, session, cx + 3, cy + 3))) >= empty + 10
     # select the circle by its edge and press X: dashed, construction, no fill inside, the rectangle's fill stays
     click(qtbot, canvas, at(canvas, session, cx + r, cy))

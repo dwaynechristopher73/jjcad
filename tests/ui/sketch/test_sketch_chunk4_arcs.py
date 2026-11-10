@@ -32,13 +32,15 @@ from tests.ui.sketch.conftest import (
     move_to,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
+    family_entries,
 )
 from tests.ui.sketch.test_sketch_chunk2_badges import is_badge_grey
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter, text_pixels
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import open_boxes
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk4_inference import count_in
-from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of, create_button, pick_from_dropdown
+from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of
 
 
 def arcs_of(session) -> list:
@@ -58,13 +60,12 @@ def walk(canvas, session, centre, r, a_from, a_to, steps=12) -> None:
 
 def test_the_arc_dropdown_lists_the_three_arcs(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    button = create_button(window, "sketch.arc")
-    assert [a.text() for a in button.menu().actions()] == ["3-Point Arc", "Center Point Arc", "Tangent Arc"]
-    assert pick_from_dropdown(qtbot, button, "sketch.arc.tangent") >= 20
+    assert family_entries(window, "sketch.arc") == ["3-Point Arc", "Center Point Arc", "Tangent Arc"]  # Create > Arc (chunk 6b item N22)
+    assert toolbar_run(qtbot, window, "sketch.arc.tangent") >= 20  # the entry's label is drawn
     assert editor(session).tool_id == "arc.tangent"
     key(qtbot, window, Qt.Key.Key_Escape)
     settle(qtbot, canvas)
-    qtbot.mouseClick(create_button(window, "sketch.arc"), Qt.MouseButton.LeftButton)  # the button itself (re-fetched: the row rebuilds on a tool change): 3-Point Arc
+    toolbar_run(qtbot, window, "sketch.arc")  # Create > Arc > 3-Point Arc
     settle(qtbot, canvas)
     assert editor(session).tool_id == "arc.3point"
     assert window.region("sketch_palette").feature_types.currentText() == "3-Point Arc"
@@ -74,7 +75,7 @@ def test_the_arc_dropdown_lists_the_three_arcs(window, canvas, session, qtbot):
 def test_three_point_arc_bulges_live_to_the_cursors_side_and_passes_the_third_click(window, canvas, session, qtbot):
     """U15: the 3-Point Arc's bulge preview updates live."""
     start_sketch_on_xy(qtbot, canvas, session)
-    qtbot.mouseClick(create_button(window, "sketch.arc"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.arc")
     settle(qtbot, canvas)
     click(qtbot, canvas, at(canvas, session, -40, -10))
     click(qtbot, canvas, at(canvas, session, -10, -10))
@@ -105,7 +106,7 @@ def test_three_point_arc_bulges_live_to_the_cursors_side_and_passes_the_third_cl
 
 def test_three_point_arc_takes_a_typed_chord_length(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    qtbot.mouseClick(create_button(window, "sketch.arc"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.arc")
     settle(qtbot, canvas)
     click(qtbot, canvas, at(canvas, session, -40, -10))
     move_to(canvas, at(canvas, session, -15, -10))
@@ -127,7 +128,7 @@ def test_three_point_arc_takes_a_typed_chord_length(window, canvas, session, qtb
 def test_center_point_arc_sweep_follows_the_cursor_both_ways(window, canvas, session, qtbot):
     """U15: the Center Point Arc's sweep follows the cursor."""
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.arc"), "sketch.arc.center")
+    toolbar_run(qtbot, window, "sketch.arc.center", menu=True)
     centre, r = (-25.0, 0.0), 15.0
     click(qtbot, canvas, at(canvas, session, *centre))
     click(qtbot, canvas, at(canvas, session, centre[0] + r, centre[1]))
@@ -166,7 +167,7 @@ def test_center_point_arc_preview_holds_its_sweep_through_a_pause_after_an_endpo
     start_sketch_on_xy(qtbot, canvas, session)
     centre, r = (-10.0, 0.0), 15.0
     draw_lines(qtbot, canvas, session, [(centre[0] + r, centre[1]), (centre[0] + r, centre[1] + 20)], window=window)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.arc"), "sketch.arc.center")
+    toolbar_run(qtbot, window, "sketch.arc.center", menu=True)
     click(qtbot, canvas, at(canvas, session, *centre))
     click(qtbot, canvas, at(canvas, session, centre[0] + r, centre[1]))  # on the line's end: the endpoint snap starts the dwell
     tool = editor(session).tool
@@ -195,7 +196,7 @@ def test_center_point_arc_preview_holds_its_sweep_through_a_pause_after_an_endpo
 
 def test_center_point_arc_typed_90_gives_a_90_degree_arc_with_its_angle_dimension(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.arc"), "sketch.arc.center")
+    toolbar_run(qtbot, window, "sketch.arc.center", menu=True)
     centre, r = (-25.0, 0.0), 15.0
     click(qtbot, canvas, at(canvas, session, *centre))
     click(qtbot, canvas, at(canvas, session, centre[0] + r, centre[1]))
@@ -222,10 +223,10 @@ def test_the_parameters_table_takes_a_sweep_as_an_angle(window, canvas, session,
     "90 mm" and ``60 deg`` typed into its Expression was refused ("needs a
     length"). A sweep is an angle, as ``Dimension.unit`` says."""
     from jjcad.plugins.sketch.parameters_panel import EXPR, UNIT, VALUE
-    from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, light_pixels, replace_cell, toolbar_button
+    from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, light_pixels, replace_cell
 
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.arc"), "sketch.arc.center")
+    toolbar_run(qtbot, window, "sketch.arc.center", menu=True)
     centre, r = (-25.0, 0.0), 15.0
     click(qtbot, canvas, at(canvas, session, *centre))
     click(qtbot, canvas, at(canvas, session, centre[0] + r, centre[1]))
@@ -237,7 +238,7 @@ def test_the_parameters_table_takes_a_sweep_as_an_angle(window, canvas, session,
     (dimension,) = editor(session).sketch.dimensions.values()
     name = dimension.parameter_name
     click(qtbot, canvas, at(canvas, session, 60, 40))  # the canvas, away from the arc
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
     assert cell_text(window, "model", name, UNIT) == "deg" and cell_text(window, "model", name, VALUE) == "90 deg"
     image, _ratio = grab_cell(window, "model", name, VALUE, qtbot)
@@ -261,7 +262,7 @@ def test_the_parameters_table_takes_a_sweep_as_an_angle(window, canvas, session,
 def test_tangent_arc_needs_a_curve_end_and_leaves_a_line_along_it_with_a_tangent_badge(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-45, -20), (-15, -20)], window=window)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.arc"), "sketch.arc.tangent")
+    toolbar_run(qtbot, window, "sketch.arc.tangent", menu=True)
     click(qtbot, canvas, at(canvas, session, 10, 15))  # empty canvas
     assert "starts on the end of a line or an arc" in full_status(window) and editor(session).tool.start is None
     end = at(canvas, session, -15, -20)
@@ -294,7 +295,7 @@ def test_tangent_arc_needs_a_curve_end_and_leaves_a_line_along_it_with_a_tangent
 def test_tangent_arc_takes_a_typed_radius(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-45, -20), (-15, -20)], window=window)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.arc"), "sketch.arc.tangent")
+    toolbar_run(qtbot, window, "sketch.arc.tangent", menu=True)
     click(qtbot, canvas, at(canvas, session, -15, -20) + QPoint(1, 1))
     move_to(canvas, at(canvas, session, -2, -8))
     assert list(open_boxes(window)) == ["radius"]

@@ -186,7 +186,7 @@ def test_a_finished_sketch_shows_its_free_points_by_its_own_show_points(window, 
         assert canvas.rect().contains(free)
         image, ratio = grab_canvas(window, canvas)
         assert has_colour_near(image, ratio, free + QPoint(8, 0), is_sketch_blue, 1)  # the line itself is drawn there
-        return has_colour_near(image, ratio, free + QPoint(0, -4), is_sketch_blue, 1)  # above a horizontal line's free end: only its ring
+        return has_colour_near(image, ratio, free + QPoint(0, -6), is_sketch_blue, 1)  # above a horizontal line's free end: only its ring (a 13 px sprite, its stroke 6 px up; S118)
 
     assert not finish_and_look(), "a free end's ring is drawn though the sketch's Show Points is off"
     # edit it again from the Browser, Show Points on: after Finish the ring is drawn
@@ -280,7 +280,7 @@ def test_show_boxes_act_on_the_screen_and_are_saved_with_the_sketch(window, canv
     assert ed.sketch.entities["C1"].linetype == "construction"
     image, ratio = grab_canvas(window, canvas)
     badge = badge_centre(window, kid)
-    dot = at(canvas, session, -45, 30) + QPoint(0, -4)
+    dot = at(canvas, session, -45, 30) + QPoint(0, -6)  # the free end's ring, 6 px above the point (S118)
     assert has_colour_near(image, ratio, badge, is_badge_grey, radius=7)
     assert has_colour_near(image, ratio, dot, is_sketch_blue, 1)
     assert fill_median(image, ratio, canvas, session, -45, -15, -15, 15) >= empty + 10

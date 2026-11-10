@@ -233,7 +233,8 @@ def test_circle_diameter_right_click_radius_before_placing_only_and_driven(windo
     ed = editor(session)
     d1 = ed.sketch.dimensions["d1"]
     assert d1.type == "radius" and d1.value == pytest.approx(10, abs=0.3) and not d1.driven
-    assert painter(window).text_for(d1) == "R10" or painter(window).text_for(d1).startswith("R10.")  # the R of a radius (finding 3)
+    shown = painter(window).text_for(d1)  # the R of a radius (finding 3), then the value the two clicks gave, a pixel either way
+    assert shown.startswith("R") and float(shown[1:]) == pytest.approx(10, abs=0.3), shown
     # after placement no override is offered (14.12)
     menu = right_click(qtbot, canvas, window, at(canvas, session, 60, 40))
     assert not any(i in listed(menu) for i in DIMENSION_IDS), listed(menu)

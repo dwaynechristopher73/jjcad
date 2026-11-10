@@ -365,9 +365,12 @@ def test_the_ten_modify_commands_are_registered_with_their_tools_dialogs_keys_an
         assert reg.sketch_tool_for_command(command_id) is not None, command_id  # each runs a sketch tool on the canvas
         assert aliases[alias] == command_id, alias  # departure 40
     modify = [item.command_id for item in reg.panel_items("sketch.modify")]
-    assert modify[:7] == ["sketch.fillet", "sketch.trim", "sketch.extend", "sketch.break", "sketch.offset", "sketch.scale", "sketch.move"]
+    # the panels' order is the drop-downs' since chunk 6b item N22 (decision 263): the help's "Sketch modification tools"
+    # list for Modify, Circular Pattern before Rectangular in Create; Fillet, Trim and Offset alone keep an icon on the row
+    assert modify[:7] == ["sketch.fillet", "sketch.trim", "sketch.extend", "sketch.break", "sketch.scale", "sketch.offset", "sketch.move"]
+    assert [item.command_id for item in reg.panel_items("sketch.modify") if item.on_row] == ["sketch.fillet", "sketch.trim", "sketch.offset"]
     create = [item.command_id for item in reg.panel_items("sketch.create")]
-    assert [c for c in create if c in expected] == ["sketch.mirror", "sketch.pattern.rectangular", "sketch.pattern.circular"]
+    assert [c for c in create if c in expected] == ["sketch.mirror", "sketch.pattern.circular", "sketch.pattern.rectangular"]
     dialogs = (offset_tools.DIALOG, scale_tools.DIALOG, move_tools.DIALOG, mirror_tools.DIALOG, pattern_tools.RECT_DIALOG, pattern_tools.CIRC_DIALOG)
     assert move_tools.DIALOG == "sketch.move.dialog" and len(set(dialogs)) == 6
     for dialog_id in dialogs:  # each a registered command dialog the tool opens in the Command panel (departure 42)

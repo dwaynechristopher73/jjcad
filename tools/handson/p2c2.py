@@ -453,15 +453,14 @@ def step_4(run: SketchRun) -> None:
         r.check(abs((by + bh / 2) - s[1]) <= 30, "the badge sits beside the line")
     dof1 = run.dof_from_label(run.label_text(shot, origin))
     r.check(dof0 is not None and dof1 == dof0 - 1, f"the label dropped by one degree of freedom ({dof0} -> {dof1})")
-    # the row scrolls back to its start once the tool runs (the toolbar rebuilds on the mode change), taking the button
-    # out of view at 1366 px: an open known issue in STATUS.md for chunk 6b (T3D); scrolled back into view with the
-    # horizontal wheel over the row (no click), the button is read in a shot of its own
+    # the tool's icon read in a shot of its own, the pointer off the row (the row fits the window and never scrolls,
+    # chunk 6b item N22; before it the row went back to its left end and the wheel brought the button into view)
     hv = show_button(run, r, "sketch.constraint.horizontal_vertical")
     if hv is not None:
         pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
         shot_lit, origin_lit, path_lit = run.shot("step_04_tool_active", settle=0.4)
         r.screenshots.append(path_lit)
-        r.check(fraction_near(crop(shot_lit, origin_lit, hv), ACCENT, 40) > 0.2, "the Horizontal/Vertical tool stayed active (button highlighted, scrolled into view)")
+        r.check(fraction_near(crop(shot_lit, origin_lit, hv), ACCENT, 40) > 0.2, "the Horizontal/Vertical tool stayed active (its icon lit on the row)")
     run.click_at(mid(c, d))
     pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
     shot2, origin2, path2 = run.shot("step_04_vertical", settle=0.6)

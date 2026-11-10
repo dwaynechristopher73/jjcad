@@ -68,7 +68,7 @@ from handson.driver import (
     region_diff,
     Result,
     save_path,
-    show_button,
+    run_from_toolbar,
     start_input,
     stopped_by,
     text_matches,
@@ -593,10 +593,8 @@ class SketchRun(_P4Run):
 
 
 def click_button(run: SketchRun, r: Result, command_id: str, tool: str) -> bool:
-    rect = show_button(run, r, command_id)
-    if rect is None:
+    if not run_from_toolbar(run, r, command_id):  # its icon, or its panel's drop-down (chunk 6b item N22)
         return False
-    run.click_rect(rect)
     ok = run.wait_tool(tool)
     if not ok:
         run.fail(r, f"no_{tool.replace('.', '_')}", f"the {command_id} button did not start its tool (probe tool '{run.tool()}')")

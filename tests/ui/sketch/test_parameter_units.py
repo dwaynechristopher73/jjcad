@@ -14,8 +14,8 @@ from jjcad.api import SetParameterExpression
 from jjcad.core.units import Unit
 from jjcad.plugins.shell.document_settings import set_unit
 from jjcad.plugins.sketch.parameters_panel import COMMENT, EXPR, NAME, UNIT, VALUE
-from tests.ui.sketch.conftest import LEFT, NONE, settle
-from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, line_sketch, panel, replace_cell, toolbar_button
+from tests.ui.sketch.conftest import LEFT, NONE, settle, toolbar_run
+from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, line_sketch, panel, replace_cell
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 
 UNITS = ["mm", "cm", "m", "in", "ft", "yd", "mil", "micron", "deg", "rad", "grad", "Text", "No unit"]
@@ -23,7 +23,7 @@ UNITS = ["mm", "cm", "m", "in", "ft", "yd", "mil", "micron", "deg", "rad", "grad
 
 def open_table(qtbot, window, canvas, session) -> None:
     line_sketch(qtbot, window, canvas, session)
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
 
 

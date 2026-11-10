@@ -18,10 +18,9 @@ from PySide6.QtWidgets import QApplication
 
 from jjcad.core.sketch.badges import badge_rects
 from jjcad.core.sketch.pattern import default_params
-from tests.ui.sketch.conftest import LEFT, at, click, full_status, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, full_status, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key
-from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 
 CTRL = Qt.KeyboardModifier.ControlModifier
 CENTRE, RADIUS = (-25.0, -10.0), 4.0  # C1, the second commit: the one Ctrl+Z takes away
@@ -79,7 +78,7 @@ def test_undo_redo_and_delete_under_an_open_modify_dialog_leave_the_tool_working
     if start == "M":
         focused_key(qtbot, Qt.Key.Key_M)  # the canvas holds the keyboard after the click
     else:
-        qtbot.mouseClick(modify_button(window, start), LEFT)
+        toolbar_run(qtbot, window, start)
     QApplication.instance().processEvents()
     assert ed.tool_id == tool_id
     dialog = window.region("command_dialogs").active_widget
@@ -124,7 +123,7 @@ def test_after_ctrl_z_takes_one_of_two_objects_the_rectangular_pattern_patterns_
     ed.commit("Test circle")
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *RIM))
-    qtbot.mouseClick(modify_button(window, "sketch.pattern.rectangular"), LEFT)
+    toolbar_run(qtbot, window, "sketch.pattern.rectangular")
     dialog = window.region("command_dialogs").active_widget
     click(qtbot, canvas, at(canvas, session, *ON_LINE))
     assert ed.tool.objects == ["C1", "L1"] and dialog.objects.text() == "2 selected"
@@ -173,7 +172,7 @@ def test_a_direction_line_ctrl_z_takes_away_goes_back_to_the_sketch_axis_and_ok_
     ed.commit("Test line")
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *RIM))
-    qtbot.mouseClick(modify_button(window, "sketch.pattern.rectangular"), LEFT)
+    toolbar_run(qtbot, window, "sketch.pattern.rectangular")
     dialog = window.region("command_dialogs").active_widget
     qtbot.mouseClick(dialog.direction[1], LEFT)
     click(qtbot, canvas, at(canvas, session, *ON_LINE))
@@ -204,7 +203,7 @@ def test_offset_reads_its_chain_again_when_ctrl_z_takes_one_curve_of_it(window, 
     settle(qtbot, canvas, 2)
     assert set(ed.sketch.entities) == {"L1", "L2"}
     click(qtbot, canvas, at(canvas, session, *ON_LINE))  # L1 selected
-    qtbot.mouseClick(modify_button(window, "sketch.offset"), LEFT)
+    toolbar_run(qtbot, window, "sketch.offset")
     assert ed.tool_id == "offset" and list(ed.tool.chain.ids) and set(ed.tool.chain.ids) == {"L1", "L2"}
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     focused_key(qtbot, Qt.Key.Key_Z, CTRL)  # L2's commit undone

@@ -31,16 +31,16 @@ from tests.ui.sketch.conftest import (
     move_to,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
 )
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
-from tests.ui.sketch.test_sketch_chunk3_parameters import line_sketch, panel, replace_cell, toolbar_button
+from tests.ui.sketch.test_sketch_chunk3_parameters import line_sketch, panel, replace_cell
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, place_dimension, type_text, value_box
 from tests.ui.sketch.test_sketch_chunk4_command_line import changed, grab, lit
 from tests.ui.sketch.test_sketch_chunk5_move import RECT, dialogs, drawn_at, held_line, press_drag, side_mids, type_field
 from tests.ui.sketch.test_sketch_chunk5_offset import offset_dialog, start_offset
 from tests.ui.sketch.test_sketch_chunk5_pattern import retype
 from tests.ui.sketch.test_sketch_chunk5_status import EMPTY, READ_WAIT_MS, fillet_a_corner, message_area, rectangle_sketch, text_shown
-from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.ui.test_command_search import open_search
 from tests.unit.sketch.conftest import rectangle
 from tests.unit.sketch.test_pattern import rect
@@ -94,7 +94,7 @@ def test_a_value_boxs_refusal_stays_past_the_old_timer_and_goes_once_the_box_hol
 
 
 def open_table(window, canvas, qtbot):
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas, 3)
 
 
@@ -179,7 +179,7 @@ def test_a_refused_dialog_value_leaves_the_status_bar_once_the_field_reads_and_n
 
 
 def start_tool(window, canvas, qtbot, command: str) -> object:
-    qtbot.mouseClick(modify_button(window, command), LEFT)
+    toolbar_run(qtbot, window, command)
     QApplication.instance().processEvents()
     settle(qtbot, canvas)
     return dialogs(window).active_widget

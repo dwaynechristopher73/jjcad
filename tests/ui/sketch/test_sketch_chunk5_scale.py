@@ -10,12 +10,11 @@ import math
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QFormLayout
 
-from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, has_colour_near, is_sketch_blue, move_to, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk2 import is_accent
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
 from tests.ui.sketch.test_sketch_chunk5_fillet import is_grip_amber
-from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.unit.sketch.conftest import rectangle
 
 CORNER = (-30.0, -20.0)  # the square's bottom-left corner, the point scaled about
@@ -40,7 +39,7 @@ def test_scale_a_square_by_2_about_its_corner_by_real_input_draws_it_twice_the_s
     image, ratio = grab_canvas(window, canvas)
     assert all(has_colour_near(image, ratio, at(canvas, session, *m), is_sketch_blue, 1) for m in mids(SIDE))
     assert not any(has_colour_near(image, ratio, at(canvas, session, *m), is_sketch_blue, 1) for m in mids(2 * SIDE)[1:3])  # nothing at twice the size yet
-    qtbot.mouseClick(modify_button(window, "sketch.scale"), LEFT)  # the Modify panel's Scale (no key, reference 11)
+    toolbar_run(qtbot, window, "sketch.scale")  # the Modify panel's Scale (no key, reference 11)
     QApplication.instance().processEvents()
     assert ed.tool_id == "scale"
     dialog = dialogs(window).active_widget
@@ -88,7 +87,7 @@ def test_a_click_on_the_factor_grip_over_another_curve_adds_that_curve_to_the_en
     ed.sketch.add_line((4.0, 26.0), (16.0, 14.0))  # L5, across (10, 20), the far corner scaled by 2
     ed.commit("Test geometry")
     settle(qtbot, canvas, 3)
-    qtbot.mouseClick(modify_button(window, "sketch.scale"), LEFT)
+    toolbar_run(qtbot, window, "sketch.scale")
     QApplication.instance().processEvents()
     dialog = dialogs(window).active_widget
     assert dialog is not None and dialog.objectName() == "scale_dialog"
@@ -133,7 +132,7 @@ def test_a_press_on_the_factor_grip_moved_2_px_is_a_click_that_picks_and_6_px_dr
     ed.sketch.add_line((4.0, 26.0), (16.0, 14.0))  # L5, across (10, 20), the far corner scaled by 2
     ed.commit("Test geometry")
     settle(qtbot, canvas, 3)
-    qtbot.mouseClick(modify_button(window, "sketch.scale"), LEFT)
+    toolbar_run(qtbot, window, "sketch.scale")
     QApplication.instance().processEvents()
     dialog = dialogs(window).active_widget
     for m in mids(SIDE):

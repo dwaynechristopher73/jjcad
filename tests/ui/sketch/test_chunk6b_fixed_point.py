@@ -11,7 +11,6 @@ from PySide6.QtCore import QPoint, Qt
 
 from jjcad.ui import theme
 from tests.ui.sketch.conftest import (
-    LEFT,
     at,
     click,
     coverage,
@@ -24,8 +23,8 @@ from tests.ui.sketch.conftest import (
     move_to,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
 )
-from tests.ui.sketch.test_sketch_chunk2_constraints import constraint_button
 from tests.ui.sketch.test_sketch_chunk2_palette import tick
 
 
@@ -34,7 +33,7 @@ def is_fixed_green(rgb) -> bool:
 
 
 def fix(qtbot, window, canvas, session, x: float, y: float) -> None:
-    qtbot.mouseClick(constraint_button(window, "fix"), LEFT)
+    toolbar_run(qtbot, window, "sketch.constraint.fix")
     click(qtbot, canvas, at(canvas, session, x, y))
     key(qtbot, window, Qt.Key.Key_Escape)
     move_to(canvas, at(canvas, session, 40, 40))  # the cursor away, so nothing is lit by its hover

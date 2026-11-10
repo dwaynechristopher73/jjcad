@@ -16,8 +16,7 @@ from PySide6.QtCore import Qt
 from jjcad.plugins.shell import file_commands
 from jjcad.plugins.sketch.controller import controller
 from tests.ui.conftest import logical_point
-from tests.ui.sketch.conftest import LEFT, click, editor, grab_canvas, key, pixel, settle
-from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
+from tests.ui.sketch.conftest import click, editor, grab_canvas, key, pixel, settle, toolbar_run
 from tests.ui.sketch.test_toolbar_row_height import finish_sketch
 
 INCH_BOX = Path(__file__).resolve().parents[2] / "data" / "inch_box.step"  # 1 x 2 x 0.5 inch, a corner on the origin
@@ -57,7 +56,7 @@ def drawn(window, canvas) -> float:
 
 
 def create_sketch(window, canvas, session, qtbot) -> None:
-    qtbot.mouseClick(toolbar_button(window, "solid", "sketch.create"), LEFT)
+    toolbar_run(qtbot, window, "sketch.create", "solid")
     settle(qtbot, canvas)
     assert controller(session).picking_plane
 

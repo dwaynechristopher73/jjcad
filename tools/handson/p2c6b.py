@@ -29,6 +29,8 @@ Step 22 is item N18 (decision 211): 2-Tangent and 3-Tangent Circle refuse an arc
 item N19 (backlog P5): an arc's middle is a midpoint snap Shift forces, and the Midpoint tool takes a point and an arc. Step 24 is
 item N20 (backlog P14, Confirm row U101): Grid Settings from the navigation bar's Grids and Snaps menu, Adaptive or Fixed. Step 25 is item
 N21 (backlog P22 and P30, decision 212): a Mirror's Symmetry badges on the mirror line inside its length, a tangent circle's badges where it touches.
+Step 26 is item N22 (backlog P26, decisions 44 and 263, Confirm row U102): Fusion's toolbar panels, the Sketch row of default icons whole in the
+window and every tool in the drop-down its panel's name opens.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -50,7 +52,21 @@ import numpy as np
 import pyautogui
 
 from handson import p2c5
-from handson.driver import ACCENT, REPO, App, OUT_ROOT, OutsideApp, Result, crop, fraction_near, fresh_out_dir, start_input, text_matches, unguard_input
+from handson.driver import (
+    ACCENT,
+    REPO,
+    App,
+    OUT_ROOT,
+    OutsideApp,
+    Result,
+    crop,
+    fraction_near,
+    fresh_out_dir,
+    open_panel_menu,
+    start_input,
+    text_matches,
+    unguard_input,
+)
 from handson.p2c1 import _find_dialog
 from handson.p2c4 import body_point, choose_from_list, press, typed
 from handson.p2c5 import type_field, widget_rect
@@ -216,6 +232,15 @@ STEPS = [
         "ends. Ctrl+N, a sketch; three lines as a triangle; 3-Tangent Circle, the three lines: the circle inside, a pair of Tangent badges where it touches "
         "each line, none stacked at its side (before N21 the mirror line's column ran past its end, and the circle's three badges stacked at its right).",
     ),
+    (
+        26,
+        "N22 (backlog P26, decisions 44 and 263; Confirm row U102): Ctrl+N, a sketch: the Sketch row whole in the window with no scroll bar, icons alone: Create's "
+        "Line, 2-Point Rectangle, Center Diameter Circle, Fit Point Spline, Mirror and Sketch Dimension, Modify's Fillet, Trim and Offset, the twelve constraints, "
+        "each panel's name with a down arrow under its icons (CREATE, MODIFY, CONSTRAINTS, INSERT), Finish Sketch at the right. CREATE clicked: the drop-down of "
+        "every Create tool, Ellipse clicked: Ellipse runs and no icon is lit; Esc. Create > Slot > Overall Slot: the Slot submenu's five slots, Overall Slot runs; "
+        "Esc. Modify > Break: the Modify drop-down, Break runs; Esc. Line's icon clicked: Line runs, its icon lit; Esc (before N22 the row scrolled, 13 of its 34 "
+        "buttons in view, each with its name under it).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -244,6 +269,7 @@ STEP_TITLES = {
     23: "N19: an arc's midpoint as a snap and a Midpoint constraint",
     24: "N20: Grid Settings, Adaptive or Fixed with major and minor lines",
     25: "N21: a mirror line's badges inside its length, a tangent circle's where it touches",
+    26: "N22: Fusion's toolbar panels: the default icons on the row, every tool in its panel's drop-down",
 }
 
 
@@ -999,11 +1025,13 @@ def step_15(run: Run) -> None:
     if not new_document(run, r) or not create_sketch_on_xy(run, r):
         return
     run.park()
+    shot, origin = run.view(r, "step_15_row", "A new sketch: the Sketch row whole in the window with no scroll bar, Trim's icon in the Modify panel in view and unlit (chunk 6b item N22; before it the row scrolled and Trim started out of view).", settle=0.4, mask_status_message=True)
     shown = (run.toolbar().get("visible") or {}).get("sketch.trim")
-    r.check(not shown, f"the Sketch row starts at its left end with Trim's button out of view (its part in view: {shown})")
+    lit = fraction_near(crop(shot, origin, shown), ACCENT, 40) if shown else 1.0
+    r.check(bool(shown) and lit < 0.05, f"Trim's icon starts in view and unlit (its place {shown}, accent fraction {lit:.2f})")
     run.key_tool("t", "trim")
     time.sleep(0.4)
-    shot, origin = run.view(r, "step_15_trim_lit", "T: Trim running; its button lit in the accent colour and in view in the Sketch row, the row scrolled to it (before N14 the row went back to its left end and Trim's lit button was out of the picture).", settle=0.5, mask_status_message=True)
+    shot, origin = run.view(r, "step_15_trim_lit", "T: Trim running; its icon lit in the accent colour in the Sketch row, where it stood (before N14 the row went back to its left end and Trim's lit button was out of the picture).", settle=0.5, mask_status_message=True)
     shown = (run.toolbar().get("visible") or {}).get("sketch.trim")
     lit = fraction_near(crop(shot, origin, shown), ACCENT, 40) if shown else 0.0
     r.check(bool(shown) and lit > 0.2, f"Trim's button is in view and lit (its part in view {shown}, accent fraction {lit:.2f})")
@@ -1875,8 +1903,98 @@ def step_25(run: Run) -> None:
            "Symmetry badge beside its piece, the mirror line's in a column on the line, inside its length. tests/ui/sketch/test_chunk6b_badge_placement.py holds both on pixels.")
 
 
+SKETCH_ROW = [
+    "sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension",
+    "sketch.fillet", "sketch.trim", "sketch.offset",
+    *(f"sketch.constraint.{kind}" for kind in ("horizontal_vertical", "coincident", "tangent", "equal", "parallel", "perpendicular", "fix", "midpoint", "concentric", "collinear", "symmetric", "curvature")),
+]
+CREATE_ENTRIES = ["Line", "Rectangle", "Circle", "Arc", "Polygon", "Ellipse", "Slot", "Fit Point Spline", "Point", "Text", "Mirror", "Circular Pattern", "Rectangular Pattern", "Sketch Dimension"]
+MODIFY_ENTRIES = ["Fillet", "Trim", "Extend", "Break", "Scale", "Offset", "Move/Copy", "Change Parameters"]
+SLOT_ENTRIES = ["Center to Center Slot", "Overall Slot", "Center Point Slot", "3-Point Arc Slot", "Center Point Arc Slot"]
+
+
+def pick_entry(run: Run, r: Result, command_id: str, label: str, shot_name: str, entries: list[str], what: str) -> bool:
+    """Open the drop-down that lists ``command_id`` by real clicks (its panel's name, then its family's entry for a
+    variant), compare the open menu's grab with its hands-on golden, check its entries read ``entries`` in order, and
+    click the command's entry, found and read through UI Automation."""
+    opened = open_panel_menu(run, r, command_id)
+    if opened is None:
+        return False
+    menu, menu_name = opened
+    _image, _origin, path = run.shot_region(shot_name, menu["rect"])
+    r.screenshots.append(path)
+    listed = [entry["text"] for entry in (menu.get("actions") or {}).values()]
+    r.check(listed == entries, f"{what} ({listed})")
+    entry = run.control(f"action:{command_id}", within=menu_name)
+    if entry is None:
+        r.check(False, f"UI Automation finds the {label} entry in {menu_name}")
+        pyautogui.press("esc", presses=2, interval=0.15)
+        return False
+    r.check(text_matches(entry.name, label, 0.7), f"the entry reads {label} ('{entry.name}')")
+    run.click_control(entry)
+    run.app.wait_for("popup_menu", False, timeout=3.0)
+    time.sleep(0.35)
+    return True
+
+
+def step_26(run: Run) -> None:
+    r = run.begin("26", "Ctrl+N; a sketch; CREATE, Ellipse; Esc; Create > Slot > Overall Slot; Esc; Modify > Break; Esc; Line's icon; Esc", STEP_TEXT[26])
+    if not new_document(run, r) or not create_sketch_on_xy(run, r):
+        return
+    run.park()
+    shot, origin = run.view(r, "step_26_row", "A new sketch: the Sketch row whole in the window, no scroll bar, icons alone with no words under them: Create's six (a line, a rectangle, "
+                            "a circle, a spline, the mirror, the dimension), Modify's three (Fillet, Trim, Offset), the twelve constraints; under the icons each panel's name "
+                            "with a small down arrow: CREATE, MODIFY, CONSTRAINTS, and INSERT with no icon above it; Finish Sketch at the row's right end in blue.", settle=0.5, mask_status_message=True)
+    toolbar = run.toolbar()
+    icons = toolbar.get("visible") or {}
+    in_order = sorted((cid for cid, rect in icons.items() if rect), key=lambda cid: icons[cid][0])
+    r.check(in_order == SKETCH_ROW, f"the row shows Fusion's default icons in order, each whole in view ({len(in_order)} icons; not as decision 263 lists them: {[c for c in in_order if c not in SKETCH_ROW] + [c for c in SKETCH_ROW if c not in in_order]})")
+    faint = [cid for cid in in_order if np.count_nonzero(np.asarray(crop(shot, origin, icons[cid]).convert("L")) > 150) < 12]
+    r.check(not faint, f"each icon is drawn (icons with under 12 bright pixels: {faint})")
+    finish = toolbar.get("finish")
+    right_most = max((icons[cid][0] + icons[cid][2] for cid in in_order), default=0)
+    window_right = origin[0] + shot.width
+    r.check(bool(finish) and right_most <= finish[0] and finish[0] + finish[2] <= window_right and fraction_near(crop(shot, origin, finish), ACCENT, 40) > 0.3,
+            f"Finish Sketch stands right of the last icon, inside the window, in the accent colour (the last icon ends at {right_most}, Finish Sketch {finish}, the window's right edge {window_right})")
+    names = {panel: run.control_text(f"panel_menu:{panel}") for panel in toolbar.get("panel_menus") or {}}
+    r.check(names == {"sketch.create": "CREATE", "sketch.modify": "MODIFY", "sketch.constraints": "CONSTRAINTS", "sketch.insert": "INSERT"}, f"the panels' names read {names}")
+
+    if not pick_entry(run, r, "sketch.ellipse", "Ellipse", "step_26_create_menu", CREATE_ENTRIES, "CREATE opens the drop-down of every Create tool, in the help's order"):
+        return
+    r.check(run.wait_tool("ellipse"), f"Ellipse, clicked in the drop-down, runs (probe tool '{run.tool()}')")
+    run.park()
+    shot, origin = run.view(r, "step_26_ellipse_runs", "Ellipse run from the Create drop-down: the drop-down closed, the Sketch row as before with no icon lit (Ellipse has no icon on the row), "
+                            "CREATE's name no longer highlighted.", settle=0.5, mask_status_message=True)
+    r.check(not run.lit_buttons(shot, origin), f"no icon is lit for a tool run from a drop-down (U34; lit: {run.lit_buttons(shot, origin)})")
+    press("esc")
+    time.sleep(0.4)
+
+    if not pick_entry(run, r, "sketch.slot.overall", "Overall Slot", "step_26_slot_menu", SLOT_ENTRIES, "Create > Slot opens the submenu of the five slots"):
+        return
+    r.check(run.wait_tool("slot.overall"), f"Create > Slot > Overall Slot runs Overall Slot (probe tool '{run.tool()}')")
+    press("esc")
+    time.sleep(0.4)
+
+    if not pick_entry(run, r, "sketch.break", "Break", "step_26_modify_menu", MODIFY_ENTRIES, "MODIFY opens the drop-down of every Modify tool, in the help's order"):
+        return
+    r.check(run.wait_tool("break"), f"Break, clicked in the Modify drop-down, runs (probe tool '{run.tool()}')")
+    press("esc")
+    time.sleep(0.4)
+
+    if not run.click_toolbar_button("sketch.line"):
+        return
+    run.wait_tool("line")
+    run.park()
+    shot, origin = run.view(r, "step_26_line_lit", "Line's icon clicked: Line running, its icon, the first of the Sketch row, lit in the accent colour; no other icon lit.", settle=0.5, mask_status_message=True)
+    r.check(run.lit_buttons(shot, origin) == ["sketch.line"], f"Line's own icon is lit while it runs, and no other ({run.lit_buttons(shot, origin)})")
+    press("esc")
+    time.sleep(0.3)
+    r.note("Decision 263: the row is Autodesk's picture of the Sketch tab (SKT-3D-SKETCH); a family's variants are a submenu (Autodesk's 'Create > Rectangle > Center Rectangle'); the "
+           "drop-downs' order and the narrow-window rule are Confirm row U102. tests/ui/sketch/test_toolbar_panels.py holds the row, the drop-downs and the narrow window on pixels.")
+
+
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

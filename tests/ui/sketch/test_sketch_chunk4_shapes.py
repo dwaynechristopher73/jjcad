@@ -43,16 +43,14 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     status_label,
+    toolbar_run,
+    family_entries,
 )
 from tests.ui.sketch.test_sketch_chunk2_badges import is_badge_grey
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter, text_pixels
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import open_boxes
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
 from tests.ui.sketch.test_sketch_chunk4_inference import count_in
-
-
-def create_button(window, command_id: str):
-    return window.region("toolbar").panel_row("sketch").button(command_id)
 
 
 def dof(window) -> int:
@@ -71,8 +69,10 @@ def lines_of(session) -> list:
 
 
 def pick_from_dropdown(qtbot, button, command_id: str) -> int:
-    """Open the button's dropdown with a real click on its arrow, read the drawn entries off the
-    screen, click ``command_id``'s entry; returns the drawn text pixels of that entry."""
+    """Open a button's own dropdown (the app bar's Save and View buttons; a toolbar panel's tools are reached with
+    ``toolbar_run``, chunk 6b item N22) with a real click on its arrow, or on the button where the whole of it opens
+    the menu, read the drawn entries off the screen, click ``command_id``'s entry; returns the drawn text pixels of
+    that entry."""
     menu, action = button.menu(), button.action(command_id)
     assert menu is not None and action is not None
     drawn: list[int] = []
@@ -96,7 +96,7 @@ def pick_from_dropdown(qtbot, button, command_id: str) -> int:
         qtbot.mouseClick(menu, Qt.MouseButton.LeftButton, pos=rect.center())
 
     QTimer.singleShot(150, choose)
-    qtbot.mouseClick(button, Qt.MouseButton.LeftButton, pos=button.arrow_rect().center())
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton, pos=button.rect().center() if button.menu_only else button.arrow_rect().center())
     qtbot.waitUntil(lambda: bool(drawn) and not menu.isVisible(), timeout=8000)
     return drawn[0]
 
@@ -124,19 +124,16 @@ def choose_feature_type(qtbot, window, label: str) -> None:
 
 def test_the_rectangle_and_circle_dropdowns_list_their_types_and_start_them(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    rectangle = create_button(window, "sketch.rectangle")
-    assert [a.text() for a in rectangle.menu().actions()] == ["2-Point Rectangle", "3-Point Rectangle", "Center Rectangle"]
-    assert pick_from_dropdown(qtbot, rectangle, "sketch.rectangle.center") >= 20  # the entry's label is drawn
+    assert family_entries(window, "sketch.rectangle") == ["2-Point Rectangle", "3-Point Rectangle", "Center Rectangle"]  # Create > Rectangle (chunk 6b item N22)
+    assert toolbar_run(qtbot, window, "sketch.rectangle.center") >= 20  # the entry's label is drawn
     assert editor(session).tool_id == "rectangle.center"
     key(qtbot, window, Qt.Key.Key_Escape)
-    circle = create_button(window, "sketch.circle")
-    assert [a.text() for a in circle.menu().actions()] == ["Center Diameter Circle", "2-Point Circle", "3-Point Circle", "2-Tangent Circle", "3-Tangent Circle"]
-    assert pick_from_dropdown(qtbot, circle, "sketch.circle.3tangent") >= 20
+    assert family_entries(window, "sketch.circle") == ["Center Diameter Circle", "2-Point Circle", "3-Point Circle", "2-Tangent Circle", "3-Tangent Circle"]
+    assert toolbar_run(qtbot, window, "sketch.circle.3tangent") >= 20
     assert editor(session).tool_id == "circle.3tangent"
     key(qtbot, window, Qt.Key.Key_Escape)
     assert editor(session).tool is None
-    point = create_button(window, "sketch.point")
-    assert point is not None and point.isVisible()
+    assert window.region("toolbar").panel_row("sketch").action("sketch.point") is not None  # Point, in the Create drop-down
 
 
 def test_feature_options_switch_the_running_tool_and_drop_the_picks_so_far(window, canvas, session, qtbot):
@@ -176,7 +173,7 @@ def test_feature_options_switch_the_running_tool_and_drop_the_picks_so_far(windo
 def test_center_rectangle_shows_dashed_diagonals_and_a_centre_point_and_has_no_symmetry(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     before = dof(window)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.rectangle"), "sketch.rectangle.center")
+    toolbar_run(qtbot, window, "sketch.rectangle.center", menu=True)
     centre = (-25.0, 5.0)
     click(qtbot, canvas, at(canvas, session, *centre))
     corner = at(canvas, session, -5, 20)
@@ -213,7 +210,7 @@ def test_center_rectangle_centre_point_shows_its_two_point_on_line_coincident_ba
     """Review finding (session 3, step 0): the centre point sits on both diagonals by two point-on-line
     coincidents, and a point-on-line coincident shows its badge (reference 9.2; Strater's set includes them)."""
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.rectangle"), "sketch.rectangle.center")
+    toolbar_run(qtbot, window, "sketch.rectangle.center", menu=True)
     centre = (-20.0, 0.0)
     away = at(canvas, session, 60, 40)
     move_to(canvas, away)
@@ -246,7 +243,7 @@ def test_center_rectangle_centre_point_shows_its_two_point_on_line_coincident_ba
 def test_three_point_rectangle_turns_with_its_first_side_takes_typed_distances_and_writes_perpendicular_and_parallel(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     before = dof(window)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.rectangle"), "sketch.rectangle.3point")
+    toolbar_run(qtbot, window, "sketch.rectangle.3point", menu=True)
     p0 = (-40.0, -20.0)
     click(qtbot, canvas, at(canvas, session, *p0))
     move_to(canvas, at(canvas, session, -15, -8))
@@ -280,7 +277,7 @@ def test_three_point_rectangle_turns_with_its_first_side_takes_typed_distances_a
 
 def test_two_point_circle_typed_20_reads_diameter_20(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), "sketch.circle.2point")
+    toolbar_run(qtbot, window, "sketch.circle.2point", menu=True)
     click(qtbot, canvas, at(canvas, session, -40, 0))
     move_to(canvas, at(canvas, session, -15, 4))
     assert list(open_boxes(window)) == ["diameter"]
@@ -299,7 +296,7 @@ def test_two_point_circle_typed_20_reads_diameter_20(window, canvas, session, qt
 
 def test_three_point_circle_passes_its_three_clicks(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), "sketch.circle.3point")
+    toolbar_run(qtbot, window, "sketch.circle.3point", menu=True)
     centre, r = (-25.0, 0.0), 15.0
     clicked = []
     for angle in (0.3, 2.0, 4.2):
@@ -324,7 +321,7 @@ def test_two_tangent_circle_with_radius_8_touches_both_lines_and_refuses_an_arc(
     click(qtbot, canvas, at(canvas, session, 25, 20))
     click(qtbot, canvas, at(canvas, session, 35, 20))
     key(qtbot, window, Qt.Key.Key_Escape)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), "sketch.circle.2tangent")
+    toolbar_run(qtbot, window, "sketch.circle.2tangent", menu=True)
     click(qtbot, canvas, at(canvas, session, 35, 20))  # a circle: lines only (departure 13)
     assert "takes lines" in full_status(window) and not editor(session).tool.lines
     click(qtbot, canvas, at(canvas, session, -45, 5))
@@ -356,7 +353,7 @@ def test_three_tangent_circle_picked_inside_a_triangle_is_its_incircle(window, c
     draw_lines(qtbot, canvas, session, [(-45, -20), (-5, -20), (-45, 10), (-45, -20)], window=window)
     sketch = editor(session).sketch
     corners = [sketch.entities[i].start for i in ("L1", "L2", "L3")]
-    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), "sketch.circle.3tangent")
+    toolbar_run(qtbot, window, "sketch.circle.3tangent", menu=True)
     for line_id, t in (("L1", 0.5), ("L2", 0.5), ("L3", 0.5)):
         line = sketch.entities[line_id]
         click(qtbot, canvas, at(canvas, session, line.start[0] + (line.end[0] - line.start[0]) * t, line.start[1] + (line.end[1] - line.start[1]) * t))
@@ -394,12 +391,12 @@ def test_tangent_circles_shade_their_discs_and_the_regions_round_them(window, ca
     empty = {name: fill_median(blank, ratio, canvas, session, *sq) for name, sq in squares.items()}
     triangle = [(-45.0, -20.0), (-5.0, -20.0), (-45.0, 10.0)]  # legs 40 and 30: the incircle's radius is 10
     draw_lines(qtbot, canvas, session, [*triangle, triangle[0]], window=window)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), "sketch.circle.3tangent")
+    toolbar_run(qtbot, window, "sketch.circle.3tangent", menu=True)
     for a, b in zip(triangle, triangle[1:] + triangle[:1]):
         click(qtbot, canvas, at(canvas, session, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
     key(qtbot, window, Qt.Key.Key_Escape)
     draw_lines(qtbot, canvas, session, [(10.0, 15.0), (10.0, -20.0), (50.0, -20.0)], window=window)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), "sketch.circle.2tangent")
+    toolbar_run(qtbot, window, "sketch.circle.2tangent", menu=True)
     click(qtbot, canvas, at(canvas, session, 10.0, 5.0))
     click(qtbot, canvas, at(canvas, session, 30.0, -20.0))
     move_to(canvas, at(canvas, session, 25.0, -5.0))
@@ -438,7 +435,7 @@ def test_tangent_circles_shade_their_discs_and_the_regions_round_them(window, ca
 def test_point_places_construction_points_one_on_a_line_with_a_badge_and_esc_ends_it(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, [(-45, -20), (-5, -20)], window=window)
-    qtbot.mouseClick(create_button(window, "sketch.point"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.point")
     settle(qtbot, canvas)
     assert editor(session).tool_id == "point"
     click(qtbot, canvas, at(canvas, session, 15, 10))

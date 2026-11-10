@@ -46,7 +46,7 @@ from handson.driver import (
     region_diff,
     Result,
     save_path,
-    show_button,
+    run_from_menu,
     start_input,
     text_matches,
     unguard_input,
@@ -80,7 +80,7 @@ STEPS = [
 ]
 STEP_TEXT = dict(STEPS)
 CONFIRM = [
-    ("U34", 1, "a tool started from a toolbar button's dropdown (Tangent Arc, Center Point Arc, the Center and 3-Point Rectangles, the 2-Point and tangent circles) highlights no toolbar button; a button lights only while its own tool runs (session 4g fix 7: Fusion highlights the running tool's own icon; for a dropdown tool no source settles it)"),
+    ("U34", 1, "a tool run from a panel's drop-down (Tangent Arc, Center Point Arc, the Center and 3-Point Rectangles, the 2-Point and tangent circles; since chunk 6b item N22 every tool with no icon on the row) lights no icon; an icon lights only while its own tool runs (session 4g fix 7: Fusion highlights the running tool's own icon; for a drop-down tool no source settles it)"),
     ("U25", 2, "tangent inference while continuing from an arc: the tangent glyph and constraint for a line leaving an arc's end along it"),
     ("U25", 3, "inference glyphs beside the cursor (tracking, parallel) from the badge pictograms"),
     ("Tracking writes H/V", 3, "JJ CAD reading: a tracking alignment writes a horizontal or vertical point constraint"),
@@ -461,41 +461,15 @@ class SketchRun(_P3Run):
         time.sleep(0.3)
 
     def pick_dropdown(self, r: Result, button: str, entry: str, label: str, name: str) -> bool:
-        """Open a Create button's dropdown with a real click on its arrow, read the entry's label through UI Automation
-        (chunk 6 item T3), click it; the menu's grab is compared with its hands-on golden (``Run.shot_region``)."""
-        if show_button(self, r, button) is None:  # the row scrolled to show the button whole first (T3D)
+        """A family's variant run from the Create drop-down by real clicks (chunk 6b item N22: Create > Arc > Tangent Arc,
+        ``driver.run_from_menu``): the panel's name, the family's entry ``button``, then ``entry`` in its submenu, read
+        through UI Automation (chunk 6 item T3) against ``label``; the submenu's grab is compared with its hands-on
+        golden (``Run.shot_region``)."""
+        where = (self.toolbar().get("menu_of") or {}).get(entry) or {}
+        if where.get("group") != f"group:{button}":
+            r.check(False, f"{label} is not in {button}'s group of a panel's drop-down (the probe: {where})")
             return False
-        arrow = (self.toolbar().get("arrows") or {}).get(button)
-        if not arrow:
-            r.check(False, f"no dropdown arrow on {button}")
-            return False
-        self.click_rect(arrow)
-        menu = self.app.wait_for("popup_menu", True, timeout=3.0)
-        if not menu:
-            r.check(False, f"the {button} dropdown did not open")
-            return False
-        time.sleep(0.35)
-        item = (menu.get("actions") or {}).get(f"action:{entry}")
-        if not item:
-            r.check(False, f"{label} is not in the dropdown ({list((menu.get('actions') or {}))})")
-            press("esc")
-            return False
-        _image, _origin, path = self.shot_region(name, menu["rect"])
-        r.screenshots.append(path)
-        control = self.control(f"action:{entry}", within=f"menu:{button}")
-        if control is not None:
-            reading = control.name
-            r.check(text_matches(reading, label, 0.7), f"the dropdown lists {label} ('{reading}')")
-            self.click_control(control)
-        else:
-            r.check(False, f"the dropdown lists {label}: UI Automation found no {entry} entry in it (the probe's rectangle clicked instead)")
-            x, y, w, h = item["rect"]
-            pyautogui.moveTo(x + w // 2, y + h // 2, duration=0.2)
-            time.sleep(0.15)
-            pyautogui.click()
-        self.app.wait_for("popup_menu", False, timeout=3.0)
-        time.sleep(0.35)
-        return True
+        return run_from_menu(self, r, entry, label, name)
 
     def ocr_status(self, shot, origin, expected: str = "") -> str:
         """The status bar's message through UI Automation (``Run.status_text``, chunk 6 item T3; the name stays for the
@@ -658,7 +632,7 @@ def step_1(run: SketchRun) -> None:
     r.screenshots.append(path0)
     message = run.ocr_status(shot0, origin0, "Tangent Arc starts on the end of a line or an arc")
     r.check(text_matches(message, "Tangent Arc starts on the end of a line or an arc", 0.7), f"a first click in empty canvas reads a plain message (status bar '{message}')")
-    r.note(f"U34 reading (session 4g fix 7): while Tangent Arc, picked from the dropdown, runs, the Arc button is drawn highlighted: {run.button_highlighted(shot0, origin0, 'sketch.arc')} (JJ CAD lights none)")
+    r.note(f"U34 reading (session 4g fix 7): while Tangent Arc, run from Create > Arc, runs, the icons drawn lit on the row: {run.lit_buttons(shot0, origin0)} (JJ CAD lights none)")
     end = tuple(run.entity(line)["points"]["end"]) if line else b
     run.click_at((end[0] + 2, end[1] + 1))
     target = run.at(-24.0, 2.0)  # the arc ends at about 55 degrees: its tangent is clear of the vertical and horizontal inference
@@ -1559,7 +1533,12 @@ def step_9(run: SketchRun) -> None:
     time.sleep(0.5)
     shot0, origin0, path0 = run.shot("step_09_after_enter", settle=0.4)
     r.screenshots.append(path0)
-    r.check(run.button_highlighted(shot0, origin0, "sketch.ellipse"), "the tool runs on for the next ellipse (5.6; the Ellipse button still highlighted)")
+    # the tool runs on: Ellipse has no icon on the row to stay lit (chunk 6b item N22), so the next ellipse is begun,
+    # its Major box read, and Esc drops it and ends the tool
+    run.click_mm(30.0, 22.0)
+    pyautogui.moveTo(*run.at(42.0, 28.0), duration=0.3)
+    again = run.wait_box("tool:major")
+    r.check(bool(again), f"the tool runs on for the next ellipse (5.6; a click begins one: its Major box opens, {again})")
     press("esc")
     run.park()
     shot1, origin1, path1 = run.shot("step_09_ellipse", settle=0.6)
@@ -1767,7 +1746,6 @@ def step_11(run: SketchRun) -> None:
     r.check(all(c >= 4 for c in counts), f"two points are drawn at the clicks ({counts} bright pixels)")
     faults = [marker_fault(shot0, origin0, p) for p in (a, b)]
     r.check(not any(faults), f"each point's marker is whole, a circle with both bars of its plus (F14) ({faults})")
-    r.check(not run.button_highlighted(shot0, origin0, "sketch.point"), "Esc exited the Point tool (its button no longer highlighted)")
     c = run.click_mm(40.0, 18.0)
     run.park()
     shot1, origin1, path1 = run.shot("step_11_after_esc_click", settle=0.5)

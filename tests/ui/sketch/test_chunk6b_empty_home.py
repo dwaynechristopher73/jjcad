@@ -21,8 +21,7 @@ from PySide6.QtWidgets import QApplication
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
 from tests.ui.conftest import move_mouse
-from tests.ui.sketch.conftest import LEFT, MIDDLE, at, click, grab_canvas, is_background, key, pixel, settle, start_sketch_on_xy
-from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
+from tests.ui.sketch.conftest import LEFT, MIDDLE, at, click, grab_canvas, is_background, key, pixel, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_toolbar_row_height import finish_sketch
 
 CTRL = Qt.KeyboardModifier.ControlModifier
@@ -65,7 +64,7 @@ def planes_drawn(window, canvas, qtbot, skip: QPoint | None = None) -> tuple[int
     """Create Sketch's origin plane squares: the canvas pixels not its background (found on every second pixel, the
     ViewCube's corner and the navigation bar's strip left out, then counted on every pixel around them), how many and
     their middle in logical pixels; then Esc, no sketch made. ``skip``: a drawn point's place, its dot not counted."""
-    qtbot.mouseClick(toolbar_button(window, "solid", "sketch.create"), LEFT)
+    toolbar_run(qtbot, window, "sketch.create", "solid")
     settle(qtbot, canvas, 3)
     assert canvas.scene.origin_planes_shown
     image, ratio = grab_canvas(window, canvas)
@@ -166,7 +165,7 @@ def test_home_in_a_design_holding_one_point_shows_the_launch_view(window, canvas
     start_sketch_on_xy(qtbot, canvas, session, zoom=1.0)
     canvas.scene.zoom(5.0)  # in a little, the point clicked well clear of the origin and of the ViewCube
     settle(qtbot, canvas)
-    qtbot.mouseClick(toolbar_button(window, "sketch", "sketch.point"), LEFT)
+    toolbar_run(qtbot, window, "sketch.point", "sketch")
     settle(qtbot, canvas)
     click(qtbot, canvas, at(canvas, session, 100, -60))
     key(qtbot, window, Qt.Key.Key_Escape)

@@ -11,8 +11,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QGuiApplication
 
-from tests.ui.sketch.conftest import LEFT, at, click, editor, key, move_to, settle, start_sketch_on_xy
-from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
+from tests.ui.sketch.conftest import at, click, editor, key, move_to, settle, start_sketch_on_xy, toolbar_run
 
 HALF = 8  # the window round each marker: 17 x 17 logical pixels
 BACKGROUND = (40, 40, 40)
@@ -54,7 +53,7 @@ def whole(lit: set[tuple[int, int]]) -> str:
 
 def test_a_clicked_points_marker_is_drawn_whole_wherever_it_stands(window, canvas, session, qtbot, capfd):
     start_sketch_on_xy(qtbot, canvas, session)
-    qtbot.mouseClick(toolbar_button(window, "sketch", "sketch.point"), LEFT)
+    toolbar_run(qtbot, window, "sketch.point", "sketch")
     settle(qtbot, canvas)
     middle = QPoint(canvas.width() // 2, canvas.height() // 2)
     places = [middle + QPoint(dx, dy) for dx in (-120, -67, -13, 41, 94) for dy in (-77, -26, 25, 76)]

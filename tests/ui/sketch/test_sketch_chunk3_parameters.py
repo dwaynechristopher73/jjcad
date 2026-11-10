@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QApplication, QLineEdit, QMessageBox
 
 from jjcad.plugins.sketch.parameters_panel import COMMENT, EXPR, NAME, VALUE
 from jjcad.ui import theme
-from tests.ui.sketch.conftest import full_status, CTRL, LEFT, NONE, at, draw_lines, editor, key, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import full_status, CTRL, LEFT, NONE, at, draw_lines, editor, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter
 from tests.ui.sketch.test_sketch_chunk3_tool_boxes import pixels_per_mm, projected_length
 from tests.ui.sketch.test_sketch_chunk3_value_box import TOOL_LETTERS, focused_key, open_box, place_dimension, toolbar_pixels, type_text
@@ -135,8 +135,7 @@ def line_sketch(qtbot, window, canvas, session):
 def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_rename_delete_and_automatic_compute(window, canvas, session, qtbot):
     ed = line_sketch(qtbot, window, canvas, session)
     assert not window.dialog_visible("parameters")
-    button = toolbar_button(window, "sketch", "parameters.change")
-    qtbot.mouseClick(button, LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")  # Modify > Change Parameters (chunk 6b item N22)
     settle(qtbot, canvas)
     p = panel(window)
     assert window.dialog_visible("parameters") and p.isVisible() and session.mode == "sketch"  # the sketch stays open behind the dialog
@@ -225,7 +224,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     ed = editor(session)
     ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 8.0), driven=True)
     settle(qtbot, canvas)
-    qtbot.mouseClick(button, LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
     assert window.dialog_visible("parameters")
     assert ed.sketch.dimensions["d2"].driven
@@ -256,7 +255,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
 
 def test_tool_letters_typed_into_a_cell_stay_letters_and_escape_cancels_the_edit(window, canvas, session, qtbot):
     line_sketch(qtbot, window, canvas, session)
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
     before = toolbar_pixels(window, canvas)
     field = open_cell(qtbot, window, "model", "d1", EXPR)
@@ -277,7 +276,7 @@ def test_the_solid_tab_has_the_button_and_the_table_works_with_no_sketch_open(wi
     session.invoke("sketch.finish")
     settle(qtbot, canvas)
     assert session.mode == "" and not window.dialog_visible("parameters")
-    qtbot.mouseClick(toolbar_button(window, "solid", "parameters.change"), LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "solid")
     settle(qtbot, canvas)
     assert window.dialog_visible("parameters") and session.mode == ""
     p = panel(window)
@@ -314,7 +313,7 @@ def test_unsaved_changes_prompt_after_a_table_edit(window, canvas, session, qtbo
     assert session.document.features == [] and QApplication.activeModalWidget() is None
     session.run("file.open", str(tmp_path / "params.jjcad"))
     settle(qtbot, canvas)
-    qtbot.mouseClick(toolbar_button(window, "solid", "parameters.change"), LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "solid")
     settle(qtbot, canvas)
     # Dwayne's finding 5: the user parameters keep their creation order through save and reopen, in the table too
     assert list(session.document.parameters) == ["L", "W", "H", "R"]
@@ -342,7 +341,7 @@ def test_each_value_reads_in_its_row_s_unit_after_change_active_units_to_inch(wi
     from jjcad.plugins.sketch.parameters_panel import UNIT
 
     line_sketch(qtbot, window, canvas, session)
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
     p = panel(window)
     qtbot.mouseClick(p.add_button, LEFT)
@@ -381,7 +380,7 @@ def test_enter_on_an_untouched_dimension_of_a_whole_length_draws_the_shortest_nu
     focused_key(qtbot, Qt.Key.Key_Return)
     settle(qtbot, canvas)
     key(qtbot, window, Qt.Key.Key_Escape)
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
     image, ratio = grab_cell(window, "model", "d1", EXPR, qtbot)
     drawn = [x for x in range(image.width()) if any(image.pixelColor(x, y).lightness() >= 150 for y in range(image.height()))]

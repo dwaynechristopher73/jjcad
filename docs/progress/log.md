@@ -941,3 +941,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-09 23:20 gate screen: passed, 651 passed in 584.82 s, 9.8 min (run 20261109-232046600808-45604)
 - 2026-11-09 23:34 gate full: passed, 2548 passed in 812.21 s, 13.6 min (run 20261109-233420895452-38404)
 - 2026-11-10 00:27 pass N21: 3c5bb16, f446aed; full 2548 passed in 812.21 s at 3c5bb16; reviewer: One round on 3c5bb16: FINDINGS, 0 blockers, 3 majors, 5 notes (S115). Major 1 (a mirror-line badge giving way could pass the line's end) fixed in f446aed: a line's column placed first, a line's badge never leaves its length. Major 2 (the canvas-edge rule untested on the window) fixed in f446aed: a UI test reads the flipped badge on the grab and clicks it. Major 3 (every badge checked against every other on each paint and pick, 21.5 ms for 500) fixed in f446aed: neighbours only, 4.0 ms, a timing test. The five notes answered in S115; the note on the navigation bar goes to the planner chat. No second round: no blocker.
+- 2026-11-10 00:43 gate quick: passed, 2052 passed in 744.91 s, 16.4 min (3.8 min of it the idle-input wait) (run 20261110-004354280161-42520)
+- 2026-11-10 01:06 gate full: passed, 2548 passed in 812.39 s, 13.6 min (run 20261110-010628132378-43480)
+- 2026-11-10 01:07 gate quick: passed, 13 passed in 10.72 s, 0.3 min (run 20261110-010753304787-27088)
+- 2026-11-10 03:33 gate quick: passed, 13 passed in 9.43 s, 0.2 min (run 20261110-033358908474-37220)
+- 2026-11-10 03:35 gate quick: passed, 13 passed in 9.32 s, 0.2 min (run 20261110-033515463830-43308)
+- 2026-11-10 03:36 start N22: started in session PL18

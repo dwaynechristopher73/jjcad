@@ -35,6 +35,8 @@ from tests.ui.sketch.conftest import (
     move_to,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
+    family_entries,
 )
 from tests.ui.sketch.test_sketch_chunk2_badges import is_badge_grey
 from tests.ui.sketch.test_sketch_chunk3_dimensions import painter, text_centre
@@ -42,7 +44,7 @@ from tests.ui.sketch.test_sketch_chunk3_tool_boxes import no_boxes, open_boxes
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, type_text
 from tests.ui.sketch.test_sketch_chunk4_arcs import blue_at, walk
 from tests.ui.sketch.test_sketch_chunk4_inference import count_in
-from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of, create_button, dof, lines_of, pick_from_dropdown
+from tests.ui.sketch.test_sketch_chunk4_shapes import constraints_of, dof, lines_of
 
 
 def entities(session, kind: str) -> list:
@@ -80,21 +82,18 @@ def arc_drawn(image, ratio, canvas, session, arc, samples: int = 9) -> float:
 
 def test_polygon_dropdown_lists_the_three_modes(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    polygon = create_button(window, "sketch.polygon")
-    assert [a.text() for a in polygon.menu().actions()] == ["Circumscribed Polygon", "Inscribed Polygon", "Edge Polygon"]
-    assert pick_from_dropdown(qtbot, polygon, "sketch.polygon.edge") >= 20
+    assert family_entries(window, "sketch.polygon") == ["Circumscribed Polygon", "Inscribed Polygon", "Edge Polygon"]  # Create > Polygon (chunk 6b item N22)
+    assert toolbar_run(qtbot, window, "sketch.polygon.edge") >= 20  # the entry's label is drawn
     assert editor(session).tool_id == "polygon.edge"
     key(qtbot, window, Qt.Key.Key_Escape)
-    slot = create_button(window, "sketch.slot")
-    assert [a.text() for a in slot.menu().actions()] == ["Center to Center Slot", "Overall Slot", "Center Point Slot", "3-Point Arc Slot", "Center Point Arc Slot"]
-    ellipse = create_button(window, "sketch.ellipse")
-    assert ellipse is not None and ellipse.isVisible()
+    assert family_entries(window, "sketch.slot") == ["Center to Center Slot", "Overall Slot", "Center Point Slot", "3-Point Arc Slot", "Center Point Arc Slot"]
+    assert window.region("toolbar").panel_row("sketch").action("sketch.ellipse") is not None  # Ellipse, in the Create drop-down
 
 
 def test_circumscribed_polygon_sides_typed_has_one_badge_and_deleting_it_frees_the_lines(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     before = dof(window)
-    qtbot.mouseClick(create_button(window, "sketch.polygon"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.polygon")
     settle(qtbot, canvas)
     assert editor(session).tool_id == "polygon.circumscribed"
     centre = (-15.0, 0.0)
@@ -142,7 +141,7 @@ def test_circumscribed_polygon_sides_typed_has_one_badge_and_deleting_it_frees_t
 
 def test_inscribed_polygon_typed_radius_puts_its_vertices_on_that_circle_with_a_dimension(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.polygon"), "sketch.polygon.inscribed")
+    toolbar_run(qtbot, window, "sketch.polygon.inscribed", menu=True)
     centre = (-10.0, 0.0)
     click(qtbot, canvas, at(canvas, session, *centre))
     type_text(qtbot, "20")
@@ -166,7 +165,7 @@ def test_inscribed_polygon_typed_radius_puts_its_vertices_on_that_circle_with_a_
 
 def test_edge_polygon_first_side_is_the_two_clicks_and_sides_picks_the_count(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.polygon"), "sketch.polygon.edge")
+    toolbar_run(qtbot, window, "sketch.polygon.edge", menu=True)
     click(qtbot, canvas, at(canvas, session, -20, -15))
     type_text(qtbot, "20")
     focused_key(qtbot, Qt.Key.Key_Tab)
@@ -189,7 +188,10 @@ def test_edge_polygon_first_side_is_the_two_clicks_and_sides_picks_the_count(win
     names = sorted(d.type for d in editor(session).sketch.dimensions.values())
     assert names == ["angle", "distance"]
     image, ratio = grab_canvas(window, canvas)
-    assert all(side_drawn(image, ratio, canvas, session, line) >= 0.8 for line in sides)
+    assert all(side_drawn(image, ratio, canvas, session, line) >= 0.8 for line in sides[1:])
+    # the first side carries its 0 degree dimension: the dimension's grey ray lies on the side itself from its start (a
+    # row and a half above it until chunk 6b item N22, S118), a third of the side on the runner's small canvas
+    assert side_drawn(image, ratio, canvas, session, first) >= 0.6
 
 
 # -- slots -------------------------------------------------------------------------------------------------
@@ -198,7 +200,7 @@ def test_edge_polygon_first_side_is_the_two_clicks_and_sides_picks_the_count(win
 def test_center_to_center_slot_has_dof_5_and_d_on_an_end_arc_typed_5_changes_both(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     before = dof(window)
-    qtbot.mouseClick(create_button(window, "sketch.slot"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.slot")
     settle(qtbot, canvas)
     assert editor(session).tool_id == "slot.center_to_center"
     click(qtbot, canvas, at(canvas, session, -30, 0))
@@ -241,7 +243,7 @@ def test_center_to_center_slot_has_dof_5_and_d_on_an_end_arc_typed_5_changes_bot
 
 def test_overall_and_center_point_slots_take_typed_values(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.slot"), "sketch.slot.overall")
+    toolbar_run(qtbot, window, "sketch.slot.overall", menu=True)
     click(qtbot, canvas, at(canvas, session, -45, 15))
     type_text(qtbot, "40")
     focused_key(qtbot, Qt.Key.Key_Tab)
@@ -257,7 +259,7 @@ def test_overall_and_center_point_slots_take_typed_values(window, canvas, sessio
     assert all(a.radius == pytest.approx(5.0, abs=1e-6) for a in arcs)
     assert sorted(d.type for d in sketch.dimensions.values()) == ["angle", "distance", "distance"]
     # Center Point: the centre, one arc centre at a typed half-length, the width by a click
-    pick_from_dropdown(qtbot, create_button(window, "sketch.slot"), "sketch.slot.center_point")
+    toolbar_run(qtbot, window, "sketch.slot.center_point", menu=True)
     click(qtbot, canvas, at(canvas, session, -20, -15))
     type_text(qtbot, "15")
     focused_key(qtbot, Qt.Key.Key_Tab)
@@ -281,7 +283,7 @@ def test_overall_and_center_point_slots_take_typed_values(window, canvas, sessio
 def test_three_point_arc_slot_draws_its_outer_and_inner_arcs_with_one_slot_badge(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     before = dof(window)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.slot"), "sketch.slot.3point_arc")
+    toolbar_run(qtbot, window, "sketch.slot.3point_arc", menu=True)
     click(qtbot, canvas, at(canvas, session, -35, -10))
     click(qtbot, canvas, at(canvas, session, 5, -10))
     assert no_boxes(window)  # no box for the point on the arc
@@ -309,7 +311,7 @@ def test_center_point_arc_slot_sweep_changed_from_45_to_300_keeps_the_slot_on_it
     """Spike C's known issue: a curved slot's sweep jump from 45 to 300 degrees converged to the
     complement; the ``sweep`` dimension's move before the solve keeps it on its side."""
     start_sketch_on_xy(qtbot, canvas, session)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.slot"), "sketch.slot.center_point_arc")
+    toolbar_run(qtbot, window, "sketch.slot.center_point_arc", menu=True)
     centre = (-10.0, 0.0)
     click(qtbot, canvas, at(canvas, session, *centre))
     type_text(qtbot, "20")
@@ -354,7 +356,7 @@ def test_center_point_arc_slot_sweep_changed_from_45_to_300_keeps_the_slot_on_it
 def test_ellipse_30_tab_30_click_15_enter_has_those_axes_dashed_half_axis_lines_and_their_badges(window, canvas, session, qtbot):
     start_sketch_on_xy(qtbot, canvas, session)
     before = dof(window)
-    qtbot.mouseClick(create_button(window, "sketch.ellipse"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.ellipse")
     settle(qtbot, canvas)
     centre = (-10.0, 0.0)
     click(qtbot, canvas, at(canvas, session, *centre))

@@ -91,7 +91,7 @@ def test_create_sketch_plane_pick_camera_and_sketch_tab(window, canvas, session,
     # the Sketch tab replaced the Solid tab; Finish Sketch sits at its right end in the accent colour
     assert toolbar.tabs.count() == 1 and toolbar.tabs.tabText(0) == "Sketch"
     row = toolbar.panel_row("sketch")
-    assert [b.command_id for b in row.panels[0].buttons] == ["sketch.line", "sketch.rectangle", "sketch.circle", "sketch.arc", "sketch.polygon", "sketch.ellipse", "sketch.slot", "sketch.spline", "sketch.point", "sketch.text", "sketch.mirror", "sketch.pattern.rectangular", "sketch.pattern.circular", "sketch.dimension"]  # Sketch Dimension joined Create in chunk 3, Point in chunk 4 item 8, Arc in item 9, Polygon, Ellipse and Slot in item 10, Spline in item 11, Text in item 12, Mirror in chunk 5 item 6, the patterns in item 7
+    assert [b.command_id for b in row.panels[0].buttons] == ["sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension"]  # Fusion's default Create icons (chunk 6b item N22, decision 263); the panel's drop-down lists every Create tool (test_toolbar_panels.py)
     finish = toolbar.finish_button
     assert finish is not None and finish.isVisible() and finish.text() == "Finish Sketch"
     screen = window.screen()
@@ -106,7 +106,7 @@ def test_create_sketch_plane_pick_camera_and_sketch_tab(window, canvas, session,
         1 for x in range(0, line_button.width(), 2) for y in range(0, line_button.height(), 2)
         if not is_background(_rgb(shot.pixelColor(round((origin.x() + x) * ratio), round((origin.y() + y) * ratio))))
     )
-    assert drawn > 20  # the button's icon and label are drawn
+    assert drawn > 20  # the button's icon is drawn
     assert status_label(window) == "Sketch1: Fully constrained"  # an empty sketch counts as constrained
     assert canvas.scene.grid_shown and canvas.scene.sketch_is_active("Sketch1")
 
@@ -311,7 +311,8 @@ def test_free_endpoints_are_hollow_dots_and_joints_are_not(window, canvas, sessi
     image, ratio = _grab(window, canvas)
     # a free end: ring pixels around it in the direction no line takes
     free = at(canvas, session, -40, -10)
-    probe = free + QPoint(0, -4)  # above a horizontal line's free end: only the ring can be there
+    probe = free + QPoint(0, -6)  # above a horizontal line's free end: only the ring can be there, a 13 px sprite whose
+    # stroke runs 6 px from the point (4 px served while ``at`` stood a row or two above the point: chunk 6b item N22, S118)
     assert has_colour_near(image, ratio, probe, is_sketch_blue, 1), pixel(image, ratio, probe)
     # the joint at (-10, -10) of a horizontal and a vertical line: the outer corner shows nothing
     joint = at(canvas, session, -10, -10)

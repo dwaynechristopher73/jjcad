@@ -14,8 +14,9 @@ import math
 import os
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QImage, QMouseEvent
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
 from jjcad.core.plugins import PluginManager
@@ -156,15 +157,107 @@ def key(qtbot, window, k, modifiers=NONE) -> None:
 # -- sketch helpers ------------------------------------------------------------------------
 
 
+def toolbar_run(qtbot, window, command_id: str, tab: str | None = None, menu: bool = False) -> int:
+    """Run a command from the toolbar by real input, the way the user reaches it (chunk 6b item N22): a click on its
+    icon where the row shows one; otherwise, or with ``menu``, a click on its panel's name and then on its entry in
+    the drop-down, or the arrow keys and Enter through its family's submenu when it has one (Create > Arc > Tangent
+    Arc). Returns the bright pixels drawn in the entry's row of the menu, read off the screen (0 for an icon), so a
+    caller can assert that the entry's label is drawn."""
+    row = window.region("toolbar").panel_row(tab)
+    button = row.button(command_id)
+    if button is not None and not menu and not button.isHidden():
+        qtbot.mouseClick(button, LEFT)
+        return 0
+    panel = next((p for p in row.panels if p.action(command_id) is not None), None)
+    assert panel is not None, f"{command_id} has neither an icon on the {row.tab_id} row nor an entry in a panel's drop-down"
+    action, top = panel.action(command_id), panel.menu
+    sub = next((a.menu() for a in top.actions() if a.menu() is not None and action in a.menu().actions()), None)
+    drawn: list[int] = []
+    failure: list[str] = []
+
+    def bright(menu_widget) -> int:
+        screen = menu_widget.screen() or QGuiApplication.primaryScreen()
+        image = screen.grabWindow(menu_widget.winId()).toImage().convertToFormat(QImage.Format.Format_RGB888)
+        rect, ratio = menu_widget.actionGeometry(action), menu_widget.devicePixelRatioF()
+        return sum(
+            1 for x in range(rect.left(), rect.right()) for y in range(rect.top(), rect.bottom())
+            if min(image.pixelColor(round(x * ratio), round(y * ratio)).getRgb()[:3]) >= 150
+        )
+
+    def choose() -> None:
+        if not top.isVisible():
+            QTimer.singleShot(50, choose)
+            return
+        try:
+            QTest.qWait(150)
+            target = top
+            if sub is not None:
+                # A family's variant is picked with the arrow keys: Down to the family, Right opens its submenu at once,
+                # Down to the variant, Enter. A QTest click on the family opens the submenu 20 ms later, on QMenu's
+                # timer, and in one whole UI run of chunk 6b item N22 that submenu never showed for 21 picks, which
+                # passed alone minutes later (the cause not found: the same events were logged with the real pointer on
+                # the menu and off it); the keys open it with no timer. The hands-on scripts click it for real.
+                for _ in range(len(top.actions()) + 2):
+                    if top.activeAction() == sub.menuAction():
+                        break
+                    QTest.keyClick(top, Qt.Key.Key_Down)
+                if top.activeAction() != sub.menuAction():
+                    failure.append(f"the Down key did not reach {sub.menuAction().text()} in the drop-down")
+                    return
+                QTest.keyClick(top, Qt.Key.Key_Right)
+                for _ in range(40):
+                    if sub.isVisible():
+                        break
+                    QTest.qWait(50)
+                if not sub.isVisible():
+                    failure.append(f"the {sub.menuAction().text()} submenu did not open")
+                    return
+                QTest.qWait(150)
+                for _ in range(len(sub.actions()) + 2):
+                    if sub.activeAction() == action:
+                        break
+                    QTest.keyClick(sub, Qt.Key.Key_Down)
+                if sub.activeAction() != action:
+                    failure.append(f"the Down key did not reach {action.text()} in the {sub.menuAction().text()} submenu")
+                    return
+                QTest.qWait(100)
+                drawn.append(bright(sub))
+                QTest.keyClick(sub, Qt.Key.Key_Return)
+                return
+            drawn.append(bright(target))
+            qtbot.mouseClick(target, LEFT, pos=target.actionGeometry(action).center())
+        finally:
+            if failure or not drawn:
+                top.close()  # never leave the drop-down's event loop running under a failed pick
+
+    QTimer.singleShot(150, choose)
+    qtbot.mouseClick(panel.menu_button, LEFT)  # the press opens the drop-down and returns once it has closed
+    qtbot.waitUntil(lambda: (bool(drawn) or bool(failure)) and not top.isVisible(), timeout=8000)
+    assert not failure, failure[0]
+    return drawn[0]
+
+
+def family_entries(window, command_id: str, tab: str | None = None) -> list[str]:
+    """The entries of a tool family's submenu in its panel's drop-down (Create > Arc), named by the family's own
+    command (``sketch.arc``); empty when no panel of the tab has that family."""
+    for panel in window.region("toolbar").panel_row(tab).panels:
+        for action in panel.menu.actions() if panel.menu is not None else []:
+            if action.objectName() == f"group:{command_id}":
+                return [entry.text() for entry in action.menu().actions()]
+    return []
+
+
 def editor(session):
     assert session.mode == "sketch" and session.active_sketch is not None, "not in a sketch"
     return session.active_sketch
 
 
 def at(canvas, session, x: float, y: float) -> QPoint:
-    """Sketch coordinates to a logical canvas point."""
-    p = canvas.plane_to_screen(editor(session).plane, x, y)
-    return QPoint(round(p.x()), round(p.y()))
+    """Sketch coordinates to the logical canvas pixel the place lies in: the floor of its place (``project_to_screen``,
+    not rounded). OCCT draws a one-pixel line (the grid) on that pixel and a two-pixel stroke (a curve) on it and its
+    neighbour, so a read there meets either; a click there is the pixel's corner, under a pixel from the place."""
+    p = canvas.project_to_screen(*editor(session).plane.to_3d(x, y))
+    return QPoint(math.floor(p.x()), math.floor(p.y()))
 
 
 def start_sketch_on_xy(qtbot, canvas, session, zoom: float = TOOL_ZOOM):
@@ -177,7 +270,10 @@ def start_sketch_on_xy(qtbot, canvas, session, zoom: float = TOOL_ZOOM):
     assert session.mode == "sketch"
     if zoom != 1.0:
         canvas.scene.zoom(zoom)
-        settle(qtbot, canvas)
+        # three frames: the adaptive grid takes its new spacing a frame after a zoom made on the scene itself, and the
+        # screen shows a frame a little after it is painted; with two, a grab taken at once could still hold the old
+        # grid, twice as dense (the notch test's blank grab at 1024 x 728, 3 runs of 6, chunk 6b item N22)
+        settle(qtbot, canvas, 3)
     return editor(session)
 
 

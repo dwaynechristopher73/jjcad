@@ -26,6 +26,9 @@ COMPACT_ROWS_PROPERTY = "compact_rows"
 # A widget that sets this property True draws no background of its own: the pattern dialogs' copy check boxes over the
 # canvas, so a copy under a box still shows and only the tick covers it (decision 73)
 SEE_THROUGH_PROPERTY = "see_through"
+# A toolbar panel's name, the button that opens the panel's drop-down, sets this property True: drawn as a quiet label
+# in the small font that lights under the pointer (chunk 6b item N22)
+PANEL_MENU_PROPERTY = "panel_menu"
 
 DARK_STYLESHEET = f"""
 QMainWindow, QWidget {{ background-color: {BG_BASE}; color: {TEXT}; font-size: {FONT_PT}pt; }}
@@ -95,6 +98,9 @@ QWidget#app_bar, QWidget#toolbar_row {{ background-color: {BG_PANEL}; }}
 QWidget#panel {{ background-color: transparent; }}
 QWidget#palette_body, QWidget#dialog_body, QWidget#dock_body {{ background-color: {BG_PANEL}; }}
 QLabel#panel_label {{ color: {TEXT_DIM}; font-size: {SMALL_FONT_PT}pt; }}
+QToolButton[{PANEL_MENU_PROPERTY}="true"] {{ color: {TEXT_DIM}; font-size: {SMALL_FONT_PT}pt; padding: 0px 4px; border: none; }}
+QToolButton[{PANEL_MENU_PROPERTY}="true"]:hover {{ color: {TEXT}; background-color: {BG_HOVER}; }}
+QToolButton[{PANEL_MENU_PROPERTY}="true"]:pressed {{ color: white; background-color: {ACCENT}; }}
 QFrame#panel_separator {{ background-color: {BORDER}; }}
 """
 

@@ -66,9 +66,16 @@ def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path)
     palette = probe.snapshot()["palette"]
     assert palette is not None and palette["linetype_value"] == "normal" and palette["look_at"] is not None
     assert {"show_profile", "show_constraints", "grid", "auto_look_at_sketch"} <= set(palette["boxes"]) and palette["checked"]["grid"] is True
-    # chunk 4: the dropdown arrows, the docks (the command line hidden by default), the sketch origin, the constraint types
+    # chunk 4, as chunk 6b item N22 left it: each panel's name (the button that opens its drop-down) and where each
+    # command's entry is, a family's variant inside its group; the docks (the command line hidden by default), the sketch
+    # origin, the constraint types
     data = probe.snapshot()
-    assert {"sketch.rectangle", "sketch.circle", "sketch.arc"} <= set(data["toolbar"]["arrows"]) and "sketch.line" not in data["toolbar"]["arrows"]
+    names = data["toolbar"]["panel_menus"]
+    assert set(names) == {"sketch.create", "sketch.modify", "sketch.constraints", "sketch.insert"} and all(len(r) == 4 and r[2] > 0 for r in names.values())
+    where = data["toolbar"]["menu_of"]
+    assert where["sketch.line"] == {"panel": "sketch.create", "group": None} and where["sketch.arc.tangent"] == {"panel": "sketch.create", "group": "group:sketch.arc"}
+    assert where["sketch.break"] == {"panel": "sketch.modify", "group": None} and where["sketch.insert_svg"]["panel"] == "sketch.insert"
+    assert "sketch.arc" not in data["toolbar"]["buttons"] and "arrows" not in data["toolbar"] and "scroll_bar" not in data["toolbar"]
     assert data["command_line"] is None and data["docks"]["command_line"] is None and data["docks"]["timeline"] is not None
     assert "view.layout_menu" in data["app_bar"] and data["popup_menu"] is None and data["text_dialog"] is None
     origin = canvas.mapToGlobal(at(canvas, session, 0, 0))
@@ -124,8 +131,6 @@ def test_probe_lists_the_chunk_5_dialog_grips_manipulator_highlights_check_boxes
     data = probe.snapshot()
     assert data["modify_dialog"] is None and data["sketch"]["grips"] == {} and data["sketch"]["highlights"] == [] and data["sketch"]["manipulator"] is None
     assert data["sketch"]["origin_cross"] is None and data["sketch"]["pattern_checks"] == {}
-    bar = data["toolbar"]["scroll_bar"]  # the Sketch tab row's scroll bar: a rectangle while the row overflows the screen, else None
-    assert bar is None or (len(bar) == 4 and bar[2] > 0), bar
     # Trim: the highlight piece under the cursor (the piece of L5 right of its crossing with L6)
     key(qtbot, window, Qt.Key.Key_T)
     assert ed.tool_id == "trim"

@@ -1002,17 +1002,21 @@ def test_no_older_script_clicks_a_toolbar_button_at_its_full_rectangle():
     assert not found, f"toolbar buttons clicked at the probe's full rectangle, not through click_toolbar_button: {found}"
 
 
-def test_a_dropdown_arrow_is_clicked_only_once_its_button_is_shown(scripts, monkeypatch):
-    """T3D, round 1's finding 4: p2c4's ``pick_dropdown`` asks ``show_button`` for the button before it clicks the
-    arrow beside it, so an arrow scrolled out of the 1366 px row is never clicked where the probe's rectangle says."""
+def test_a_drop_down_entry_is_clicked_only_where_the_probe_places_it_in_its_panels_menu(scripts):
+    """Chunk 6b item N22 (T3D, round 1's finding 4, as the panels left it): p2c4's ``pick_dropdown`` runs a family's
+    variant through the Create drop-down (``driver.run_from_menu``). A variant the probe places in no group, or in
+    another family's, is never clicked for: the step fails with its line and no input is sent; and one whose panel's
+    drop-down does not open after the click on the panel's name fails there, the entry never clicked."""
     p2c4 = scripts.modules["p2c4"]
-    shown = []
-    monkeypatch.setattr(p2c4, "show_button", lambda run, r, command_id: shown.append(command_id))  # None: it cannot be shown
-    probe = {"toolbar": {"buttons": {"sketch.arc": [1300, 120, 80, 55]}, "visible": {"sketch.arc": None}, "arrows": {"sketch.arc": [1370, 120, 12, 55]}}}
-    run = p2c4.SketchRun(types.SimpleNamespace(read=lambda: probe, wait_for=lambda *_a, **_k: {"rect": [0, 0, 1, 1], "actions": {}}), [])
+    toolbar = {"tab": "sketch", "buttons": {}, "visible": {}, "panel_menus": {"sketch.create": [100, 170, 60, 14]},
+               "menu_of": {"sketch.arc.center": {"panel": "sketch.create", "group": "group:sketch.arc"}}}
+    run = p2c4.SketchRun(types.SimpleNamespace(read=lambda: {"toolbar": toolbar}, wait_for=lambda *_a, **_k: None), [])
     r = scripts.driver.Result("4", "", "")
-    assert run.pick_dropdown(r, "sketch.arc", "arc.center", "Center Point Arc", "step_04_arc_menu") is False
-    assert shown == ["sketch.arc"] and "click" not in scripts.sent, (shown, scripts.sent)
+    assert run.pick_dropdown(r, "sketch.circle", "sketch.arc.center", "Center Point Arc", "step_04_arc_menu") is False
+    assert run.pick_dropdown(r, "sketch.arc", "sketch.arc.tangent", "Tangent Arc", "step_04_arc_menu") is False
+    assert "click" not in scripts.sent, scripts.sent
+    assert run.pick_dropdown(r, "sketch.arc", "sketch.arc.center", "Center Point Arc", "step_04_arc_menu") is False  # the name clicked, no drop-down
+    assert scripts.sent.count("click") == 1 and any("did not open its drop-down" in line for line in r.observed), (scripts.sent, r.observed)
 
 
 def test_p2c1_s_camera_and_plane_checks_leave_out_what_is_not_the_part(scripts):

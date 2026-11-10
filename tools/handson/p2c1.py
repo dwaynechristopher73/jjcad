@@ -39,7 +39,7 @@ from handson.driver import (
     Result,
     Run,
     save_path,
-    show_button,
+    run_from_toolbar,
     start_input,
     text_matches,
     unguard_input,
@@ -210,14 +210,10 @@ class SketchRun(Run):
         return (self.toolbar().get("buttons") or {}).get(command_id)
 
     def click_toolbar_button(self, command_id: str) -> bool:
-        """A toolbar button clicked once the row shows it whole (``driver.show_button``: chunk 5's tools pushed the Sketch
-        tab's row past the 1366 px window, so it scrolls, KB B6; T3D); False, with the step's FAIL line, when it cannot
-        be shown."""
-        rect = show_button(self, self.current, command_id)
-        if rect is None:
-            return False
-        self.click_rect(rect)
-        return True
+        """A command run from the toolbar the way the user reaches it (``driver.run_from_toolbar``; chunk 6b item N22):
+        a click on its icon where the row shows one, else on its panel's name and its entry in the drop-down; False,
+        with the step's FAIL line, when it is in neither."""
+        return run_from_toolbar(self, self.current, command_id)
 
     def click_rect(self, rect, dx: int = 0, dy: int = 0) -> None:
         x, y, w, h = rect

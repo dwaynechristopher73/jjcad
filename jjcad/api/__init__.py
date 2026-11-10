@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.13.0.
+"""JJ CAD public plugin API, version 1.14.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -222,6 +222,18 @@ Version history:
            shows it (the first time over the middle of the canvas) or hides
            it, ``ui.dialog_visible(region_id)`` reads it, ``ui.dialogs`` holds
            the windows by region id. Change Parameters is its first region.
+    1.14.0 Phase 2 chunk 6b item N22 (decisions 44 and 263): Fusion's
+           toolbar panels. A toolbar tab's panel shows its name with a down
+           arrow that opens a drop-down of every item of the panel; its row
+           buttons are icons alone, each tooltip starting with the command's
+           name. ``add_to_panel(..., on_row=False)`` lists an item in the
+           drop-down alone; ``group_label`` names the submenu an item with
+           ``dropdown`` becomes there (its row button then carries no
+           arrow); ``separator_before`` draws a line above it. A row too
+           wide for the window hides icons from the right end of its longest
+           panel until it fits, each still run from its panel's drop-down;
+           the toolbar's rows no longer scroll. The app bar's panels are
+           unchanged.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -287,7 +299,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.13.0"
+API_VERSION = "1.14.0"
 API_MAJOR = 1
 
 
@@ -442,13 +454,27 @@ class PluginContext:
         order: int = 0,
         dropdown: tuple[str, ...] | list[str] = (),
         menu_only: bool = False,
+        on_row: bool = True,
+        group_label: str = "",
+        separator_before: bool = False,
     ) -> None:
         """Place a command button in a panel. ``dropdown`` lists commands
         offered in a menu under an arrow beside the button (API 1.3). With
         ``menu_only`` the button only opens that menu and ``command_id``
-        lends its label and icon (API 1.4)."""
+        lends its label and icon (API 1.4).
+
+        API 1.14: a toolbar tab's panel shows its name with a down arrow
+        that opens a drop-down of every item of the panel, in ``order``, so
+        the row carries only the icons worth a place: ``on_row=False`` lists
+        an item in that drop-down alone. There an item with ``dropdown`` is
+        a submenu of those commands, named ``group_label`` ("Rectangle"; the
+        command's label without one), and its row button carries no arrow;
+        ``separator_before`` draws a line above the item."""
         self._registry.add_panel_item(
-            PanelItemSpec(panel_id, command_id, self.plugin_name, order, tuple(dropdown), menu_only)
+            PanelItemSpec(
+                panel_id, command_id, self.plugin_name, order, tuple(dropdown), menu_only,
+                on_row, group_label, separator_before,
+            )
         )
 
     def register_region(

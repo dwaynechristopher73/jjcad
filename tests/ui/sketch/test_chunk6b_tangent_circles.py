@@ -11,9 +11,8 @@ import math
 
 import pytest
 
-from tests.ui.sketch.conftest import at, click, editor, full_status, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import at, click, editor, full_status, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit
-from tests.ui.sketch.test_sketch_chunk4_shapes import create_button, pick_from_dropdown
 from tests.ui.sketch.test_sketch_chunk5_status import EMPTY, message_area, text_shown
 
 LINE = ((-45.0, -20.0), (-5.0, -20.0))
@@ -37,7 +36,7 @@ def tangent_sketch(window, canvas, session, qtbot):
 @pytest.mark.parametrize(("command_id", "label"), [("sketch.circle.2tangent", "2-Tangent Circle"), ("sketch.circle.3tangent", "3-Tangent Circle")])
 def test_a_tangent_circle_refuses_an_arc_and_a_circle_in_plain_words_and_takes_a_line_after(window, canvas, session, qtbot, command_id, label):
     line, arc, circle, empty = tangent_sketch(window, canvas, session, qtbot)
-    pick_from_dropdown(qtbot, create_button(window, "sketch.circle"), command_id)
+    toolbar_run(qtbot, window, command_id, menu=True)
     settle(qtbot, canvas, 3)
     tool = editor(session).tool
     assert tool is not None and tool.label == label

@@ -119,7 +119,15 @@ class PanelItemSpec:
     a menu under an arrow beside the button (Save / Save As, as in Fusion);
     the button itself still runs ``command_id``. With ``menu_only`` the
     whole button opens the menu and ``command_id`` only lends its label
-    and icon (the View menu; API 1.4)."""
+    and icon (the View menu; API 1.4).
+
+    API 1.14 (Fusion's toolbar panels): a panel of a toolbar tab shows its
+    name with a down arrow, which opens a drop-down listing every item of
+    the panel in ``order``. ``on_row=False`` keeps an item off the row: it
+    is reached from that drop-down alone. There an item with ``dropdown``
+    is a submenu of those commands named ``group_label`` (Create >
+    Rectangle > Center Rectangle), its row button plain, and
+    ``separator_before`` draws a line above the item."""
 
     panel: str
     command_id: str
@@ -127,6 +135,9 @@ class PanelItemSpec:
     order: int = 0
     dropdown: tuple[str, ...] = ()
     menu_only: bool = False
+    on_row: bool = True
+    group_label: str = ""
+    separator_before: bool = False
 
 
 # Slots the main window offers. A region is placed in exactly one slot.

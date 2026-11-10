@@ -51,9 +51,9 @@ from tests.ui.sketch.conftest import (
     pixel,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
 )
 from tests.ui.sketch.test_sketch_chunk2_badges import is_badge_grey
-from tests.ui.sketch.test_sketch_chunk2_constraints import constraint_button
 from tests.ui.sketch.test_sketch_chunk2_palette import tick
 from tests.ui.test_benchmark import is_software_renderer
 from tests.unit.sketch.test_regions_curves import mixed_sketch
@@ -445,7 +445,7 @@ def test_a_constraint_tool_shows_its_pictogram_beside_the_cursor(window, canvas,
         image, ratio = grab_canvas(window, canvas)
         beside = QRectF(empty.x() + 7, empty.y() - 25, 18, 18)
         assert count_in(image, ratio, beside) <= 2  # nothing before the tool runs
-        qtbot.mouseClick(constraint_button(window, kind), Qt.MouseButton.LeftButton)
+        toolbar_run(qtbot, window, f"sketch.constraint.{kind}")
         settle(qtbot, canvas)
         move_to(canvas, empty)
         settle(qtbot, canvas)

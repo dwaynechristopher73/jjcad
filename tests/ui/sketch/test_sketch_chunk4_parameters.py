@@ -20,8 +20,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QLineEdit
 
 from jjcad.plugins.sketch.parameters_panel import EXPR, NAME, ROLE_NAME
-from tests.ui.sketch.conftest import CTRL, LEFT, NONE, editor, full_status, settle
-from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, light_pixels, line_sketch, open_cell, panel, replace_cell, toolbar_button
+from tests.ui.sketch.conftest import CTRL, LEFT, NONE, editor, full_status, settle, toolbar_run
+from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, light_pixels, line_sketch, open_cell, panel, replace_cell
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, toolbar_pixels, type_text
 
 
@@ -35,7 +35,7 @@ def two_dimensions(qtbot, window, canvas, session):
     ed.add_dimension("distance", ["L2.start", "L2.end"], text_offset=(0.0, 8.0))
     assert ed.set_dimension_expression("d2", "d1 / 2")
     settle(qtbot, canvas)
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), LEFT)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
     return ed
 

@@ -15,7 +15,6 @@ import re
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QApplication
 
 from tests.ui.sketch.conftest import (
     full_status,
@@ -36,6 +35,7 @@ from tests.ui.sketch.conftest import (
     settle,
     start_sketch_on_xy,
     status_label,
+    toolbar_run,
 )
 
 ZIGZAG = [(-50, -10), (-30, 8), (-10, -12), (10, 6)]
@@ -47,25 +47,9 @@ def is_fix_green(rgb) -> bool:
 
 
 def constraint_button(window, type_name: str):
-    """The Constraints panel's button, scrolled into view first by real clicks on the row's scroll
-    bar when the row overflows a small screen (run 152: on the runner the Sketch tab's row is wider
-    than the window since item 10's three Create buttons, and the H/V button started out clipped)."""
-    from PySide6.QtTest import QTest
-
-    row = window.region("toolbar").panel_row("sketch")
-    button = row.button(f"sketch.constraint.{type_name}")
-    if button is None:
-        return None
-    bar = row.scroll.horizontalScrollBar()
-    viewport = row.scroll.viewport()
-    for _ in range(40):
-        left = button.mapTo(viewport, QPoint(0, 0)).x()
-        if 0 <= left and left + button.width() <= viewport.width():
-            break
-        step = QPoint(bar.width() - 3, bar.height() // 2) if left + button.width() > viewport.width() else QPoint(3, bar.height() // 2)
-        QTest.mouseClick(bar, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, step)  # the arrow at that end
-        QApplication.instance().processEvents()
-    return button
+    """The Constraints panel's icon for a constraint type, or None where the row has none. On a screen too narrow for
+    the row the icon may be hidden (chunk 6b item N22): a test that runs the tool goes through ``toolbar_run``."""
+    return window.region("toolbar").panel_row("sketch").button(f"sketch.constraint.{type_name}")
 
 
 def _rgb(c) -> tuple[int, int, int]:
@@ -89,7 +73,7 @@ def test_constraints_panel_horizontal_vertical_tool_stays_active_and_takes_the_n
         1 for x in range(0, button.width(), 2) for y in range(0, button.height(), 2)
         if not is_background(_rgb(shot.pixelColor(round((origin.x() + x) * ratio), round((origin.y() + y) * ratio))))
     )
-    assert drawn > 20  # the button's glyph and label are drawn
+    assert drawn > 10  # the icon's glyph is drawn (no label under it since chunk 6b item N22: 18 of its pixels on this grid)
     qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
     settle(qtbot, canvas)
     button = constraint_button(window, "horizontal_vertical")  # the toolbar rebuilds its row on the mode change
@@ -122,7 +106,7 @@ def test_equal_resizes_the_second_pick_and_a_conflict_is_refused_naming_both(win
     draw_lines(qtbot, canvas, session, [(10, 10), (30, 20)], window=window)  # shorter, slanted
     ed = editor(session)
     first = ed.sketch.entities["L1"].length
-    qtbot.mouseClick(constraint_button(window, "equal"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.constraint.equal")
     click(qtbot, canvas, at(canvas, session, -30, -10))
     click(qtbot, canvas, at(canvas, session, 20, 15))
     ed = editor(session)
@@ -133,7 +117,7 @@ def test_equal_resizes_the_second_pick_and_a_conflict_is_refused_naming_both(win
     key(qtbot, window, Qt.Key.Key_Escape)
     # fix both ends of the first line, then Horizontal/Vertical between a fixed point and a point at another height conflicts
     for ref in ("L1.start", "L1.end"):
-        qtbot.mouseClick(constraint_button(window, "fix"), Qt.MouseButton.LeftButton)
+        toolbar_run(qtbot, window, "sketch.constraint.fix")
         click(qtbot, canvas, at(canvas, session, *editor(session).sketch.point(ref)))
         key(qtbot, window, Qt.Key.Key_Escape)
     ed = editor(session)
@@ -145,7 +129,7 @@ def test_equal_resizes_the_second_pick_and_a_conflict_is_refused_naming_both(win
     ed = editor(session)
     constraints_before = list(ed.sketch.constraints)
     geometry_before = {eid: e.to_dict() for eid, e in ed.sketch.entities.items()}
-    qtbot.mouseClick(constraint_button(window, "horizontal_vertical"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.constraint.horizontal_vertical")
     click(qtbot, canvas, at(canvas, session, *ed.sketch.point("L1.start")))
     click(qtbot, canvas, at(canvas, session, *ed.sketch.point("L2.end")))
     ed = editor(session)
@@ -220,7 +204,7 @@ def test_fix_turns_geometry_green_and_counts_as_constrained_and_unfix_reverts(wi
     draw_lines(qtbot, canvas, session, [(-40, -10), (-10, 5)], window=window)
     ed = editor(session)
     a, b = at(canvas, session, *ed.sketch.point("L1.start")), at(canvas, session, *ed.sketch.point("L1.end"))
-    qtbot.mouseClick(constraint_button(window, "fix"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.constraint.fix")
     click(qtbot, canvas, at(canvas, session, -25, -2.5))
     ed = editor(session)
     assert ed.report.dof == 0 and ed.report.constrained["L1"] is True and ed.fix_on("L1") is not None

@@ -25,11 +25,11 @@ from tests.ui.sketch.conftest import (
     pixel,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
 )
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter
 from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
 from tests.ui.sketch.test_sketch_chunk5_offset import choose_direction
-from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 
 CTRL = Qt.KeyboardModifier.ControlModifier
 SEED = (-25.0, -10.0)  # the seed circle's centre
@@ -64,7 +64,7 @@ def test_a_3_x_2_rectangular_pattern_of_a_circle_by_real_input_shows_six_circles
     copies = [(SEED[0] + i * 20.0, SEED[1] + j * 15.0) for j in (0, 1) for i in (0, 1, 2) if (i, j) != (0, 0)]
     image, ratio = grab_canvas(window, canvas)
     assert not any(has_colour_near(image, ratio, at(canvas, session, *rim(c)), is_sketch_blue, 1) for c in copies)  # nothing there yet
-    qtbot.mouseClick(modify_button(window, "sketch.pattern.rectangular"), LEFT)  # the Create panel's Rectangular Pattern (no key, reference 11)
+    toolbar_run(qtbot, window, "sketch.pattern.rectangular")  # the Create panel's Rectangular Pattern (no key, reference 11)
     QApplication.instance().processEvents()
     assert ed.tool_id == "pattern.rectangular"
     dialog = dialogs(window).active_widget
@@ -120,7 +120,7 @@ def test_a_check_box_unticks_one_copy_and_the_badges_double_click_reopens_the_di
     ed.commit("Test geometry")
     settle(qtbot, canvas, 3)
     ed.set_selection(["C1"])  # selected before the tool starts: the Objects
-    qtbot.mouseClick(modify_button(window, "sketch.pattern.rectangular"), LEFT)
+    toolbar_run(qtbot, window, "sketch.pattern.rectangular")
     QApplication.instance().processEvents()
     dialog = dialogs(window).active_widget
     assert ed.tool.objects == ["C1"] and dialog.objects.text() == "1 selected"
@@ -180,7 +180,7 @@ def test_copies_closer_than_a_check_box_still_show_through_the_boxes_and_every_t
     canvas.scene.zoom(2.8 / ((at(canvas, session, 10.0, 0.0).x() - at(canvas, session, 0.0, 0.0).x()) / 10.0))
     settle(qtbot, canvas, 3)
     ppm = (at(canvas, session, 10.0, 0.0).x() - at(canvas, session, 0.0, 0.0).x()) / 10.0
-    qtbot.mouseClick(modify_button(window, "sketch.pattern.rectangular"), LEFT)
+    toolbar_run(qtbot, window, "sketch.pattern.rectangular")
     QApplication.instance().processEvents()
     dialog = dialogs(window).active_widget
     assert ed.tool.objects == ["C1"] and dialog.distance_type.currentText() == "Extent"  # decision 28's 3 x 3 over 10 mm
@@ -218,7 +218,7 @@ def test_a_circular_pattern_of_six_about_the_origin_by_real_input_shows_six_circ
     ed.commit("Test geometry")
     settle(qtbot, canvas, 3)
     copies = [(22.0 * math.cos(k * math.pi / 3), 22.0 * math.sin(k * math.pi / 3)) for k in range(1, 6)]
-    qtbot.mouseClick(modify_button(window, "sketch.pattern.circular"), LEFT)
+    toolbar_run(qtbot, window, "sketch.pattern.circular")
     QApplication.instance().processEvents()
     assert ed.tool_id == "pattern.circular"
     dialog = dialogs(window).active_widget

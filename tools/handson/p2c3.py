@@ -260,6 +260,11 @@ class SketchRun(_SketchRun):
             return False
         return fraction_near(crop(shot, origin, rect).convert("RGB"), ACCENT, 30) > 0.15
 
+    def lit_buttons(self, shot: Image.Image, origin) -> list[str]:
+        """The commands whose icon on the row is drawn in the accent colour (a running tool's own icon; a tool run from
+        a panel's drop-down lights none, U34)."""
+        return [cid for cid, rect in (self.toolbar().get("buttons") or {}).items() if rect and fraction_near(crop(shot, origin, rect).convert("RGB"), ACCENT, 30) > 0.15]
+
     def toolbar_crop(self, shot: Image.Image, origin) -> Image.Image:
         rects = [r for r in (self.toolbar().get("buttons") or {}).values() if r]
         x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)

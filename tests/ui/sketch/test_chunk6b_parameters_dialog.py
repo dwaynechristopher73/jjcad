@@ -19,7 +19,7 @@ from pytestqt.exceptions import TimeoutError as QtTimeoutError
 
 from jjcad.api import SetParameterExpression
 from jjcad.plugins.sketch.parameters_panel import EXPR, VALUE
-from tests.ui.sketch.conftest import CTRL, LEFT, NONE, at, draw_lines, editor, full_status, is_sketch_blue, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import CTRL, LEFT, NONE, at, draw_lines, editor, full_status, is_sketch_blue, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_chunk6b_status_words import grab
 from tests.ui.sketch.test_sketch_chunk3_parameters import cell_text, grab_cell, line_sketch, open_cell, panel, replace_cell, toolbar_button
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, type_text
@@ -32,7 +32,7 @@ def screen_at(widget, rect: QRect):
 
 
 def open_dialog(window, canvas, qtbot, tab: str):
-    qtbot.mouseClick(toolbar_button(window, tab, "parameters.change"), LEFT)
+    toolbar_run(qtbot, window, "parameters.change", tab)
     settle(qtbot, canvas, 3)
     qtbot.waitUntil(lambda: window.dialog_visible("parameters"), timeout=2000)
     dialog = window.dialogs["parameters"]

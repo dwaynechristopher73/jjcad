@@ -169,8 +169,8 @@ def _rgb255(rgb: tuple[int, int, int]) -> Quantity_Color:
 
 # A sketch point's marker (Aspect_TOM_O at 7/3 and Aspect_TOM_PLUS at 1.5, each a 13 x 13 px OCCT point sprite of 1 px
 # strokes; Aspect_TOM_O_POINT for a marked point) samples its bitmap from gl_PointCoord with no snapping of its centre.
-# A centre exactly on a pixel's edge, as every clicked point's is (``ConvertWithProj`` takes a whole pixel, and the
-# point projects back onto that pixel's corner), samples on texel edges, and the nearest lookup repeats or skips rows:
+# A centre exactly on a pixel's edge, as every clicked point's is (a click's place is a whole pixel's corner, and the
+# point projects back onto it: ``Scene.eye_ray``, ``V3d_View.ConvertWithProj`` before it), samples on texel edges, and the nearest lookup repeats or skips rows:
 # the cross bar or the circle's bottom row went (chunk 6b item F14, ``tools/spikes/sketch_point_marker.py``). This
 # program puts each sprite's centre on the pixel grid first, an odd sprite on a pixel's centre and an even one on its
 # corner, which is where every other position already draws it, so only a marker on an exact edge changes. Its
@@ -1253,9 +1253,32 @@ class Scene:
         if dy:
             self.zoom(WHEEL_ZOOM_STEP ** (-dy / 20.0))
 
-    def project(self, x: float, y: float, z: float) -> tuple[int, int]:
-        """Model point to physical pixel."""
-        return self.view.Convert(float(x), float(y), float(z))
+    def project(self, x: float, y: float, z: float) -> tuple[float, float]:
+        """Model point to its place on the render target in physical pixels, measured from the top-left corner, where
+        OCCT draws it: pixel column 3 runs from 3.0 to 4.0, so the pixel a place lies in is its floor.
+
+        The camera's own projection, kept as it comes. ``V3d_View.Convert(x, y, z)`` cuts it to whole pixels after
+        taking one row off (``height - 1 - y``): measured on a 782 x 450 canvas, the sketch origin's place is (391.0,
+        225.0) with the axes drawn on rows 224 and 225 and columns 390 and 391, and ``Convert`` gave (391, 224); a line
+        drawn on rows 156 and 157 came back as row 155. So everything the overlay draws (dimensions, badges, glyphs,
+        value boxes) stood one to two pixels above the geometry it belongs to, in y only (S39; decision 209, chunk 6b
+        item N22)."""
+        width, height = self.size()
+        point = self.view.Camera().Project(gp_Pnt(float(x), float(y), float(z)))
+        return ((point.X() + 1.0) * 0.5 * width, (1.0 - point.Y()) * 0.5 * height)
+
+    def eye_ray(self, px: float, py: float) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+        """The eye ray through a place on the render target, in ``project``'s pixels: a point on it and its direction
+        (unit length, towards the eye, as ``V3d_View.ConvertWithProj`` gives it). ``project``'s own inverse: the model
+        point the ray meets projects back to (px, py). ``ConvertWithProj(px, py)`` answers for the place one row down,
+        (px, py + 1), the same row off as ``Convert`` (S39)."""
+        width, height = self.size()
+        nx, ny = 2.0 * px / width - 1.0, 1.0 - 2.0 * py / height
+        camera = self.view.Camera()
+        near, far = camera.UnProject(gp_Pnt(nx, ny, -1.0)), camera.UnProject(gp_Pnt(nx, ny, -11.0))
+        dx, dy, dz = near.X() - far.X(), near.Y() - far.Y(), near.Z() - far.Z()
+        length = math.sqrt(dx * dx + dy * dy + dz * dz) or 1.0
+        return (near.X(), near.Y(), near.Z()), (dx / length, dy / length, dz / length)
 
     # -- frames -------------------------------------------------------------
     def dump(self, width: int, height: int, decorations: bool = True, fit: bool = False, highlights: bool = True) -> bytes:

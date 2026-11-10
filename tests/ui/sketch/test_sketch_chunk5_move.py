@@ -306,8 +306,10 @@ def test_an_undo_under_the_dialog_previews_a_refused_move_again(window, canvas, 
 def test_a_press_on_the_x_arrow_moved_2_px_leaves_the_move_and_6_px_drags_it(window, canvas, session, qtbot):
     """Decision 83 (Dwayne, 2026-10-28; session 8d's (qqqqqq)): the manipulator's grips drag only once the pointer has
     moved more than the click slop (3 px) from the press; a press on the X arrow's tip with a hand's 2 px of movement
-    is a click and moves nothing, 6 px drags the tip. Before the fix every move while a grip was held went to it."""
-    ed = start_sketch_on_xy(qtbot, canvas, session)
+    is a click and moves nothing, 6 px drags the tip. Before the fix every move while a grip was held went to it.
+    Zoomed out a step further than the other tests: at their zoom on a 450 px canvas the X arrow's tip, 60 px from the
+    hub, stands 4 px from the rectangle's right side, and the click the press is counted as picks that side."""
+    ed = start_sketch_on_xy(qtbot, canvas, session, zoom=0.4)
     rectangle(ed.sketch, *RECT)
     ed.commit("Test geometry")
     settle(qtbot, canvas, 3)

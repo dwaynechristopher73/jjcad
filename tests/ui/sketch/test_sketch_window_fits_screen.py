@@ -19,9 +19,8 @@ from PySide6.QtWidgets import QApplication, QLabel
 
 from jjcad.plugins.shell.command_line import FIELD_MIN_WIDTH
 from jjcad.ui import theme
-from tests.ui.sketch.conftest import at, click, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import at, click, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk4_command_line import enter_line, grab, lit, turn_on
-from tests.ui.sketch.test_sketch_chunk4_shapes import create_button
 from tests.ui.sketch.test_sketch_chunk4_text import FRAME
 
 
@@ -90,7 +89,7 @@ def test_the_text_dialog_shows_ok_cancel_and_its_first_fields_in_the_command_pan
     assert_on_screen(window, qtbot, "in a sketch")
     command, palette = window.docks["command_dialogs"], window.docks["sketch_palette"]
     before = (command.height(), palette.height())
-    qtbot.mouseClick(create_button(window, "sketch.text"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.text")
     settle(qtbot, canvas)
     for p in FRAME:
         click(qtbot, canvas, at(canvas, session, *p))
@@ -162,13 +161,12 @@ def test_the_side_docks_never_add_up_past_the_screen_with_the_command_line_and_p
     """``p2c4`` step 15 (session 4b): with the command line on, Change
     Parameters grew the window to 737 px tall; the right column's minimums
     (Command, Sketch Palette, Parameters) were added up past the screen."""
-    from tests.ui.sketch.test_sketch_chunk3_parameters import toolbar_button
 
     start_sketch_on_xy(qtbot, canvas, session)
     turn_on(window, qtbot)
     settle(qtbot, canvas)
     assert_on_screen(window, qtbot, "the command line on")
-    qtbot.mouseClick(toolbar_button(window, "sketch", "parameters.change"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
     parameters = window.region("parameters")
     assert window.dialog_visible("parameters") and parameters.isVisible()

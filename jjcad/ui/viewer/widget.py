@@ -430,16 +430,21 @@ class ViewerWidget(QOpenGLWidget):
         if not self._live():
             return None
         px, py = self.to_device(pos)
-        xe, ye, ze, vx, vy, vz = self.scene.view.ConvertWithProj(int(px), int(py))
-        return plane.ray_hit((xe, ye, ze), (vx, vy, vz))
+        eye, direction = self.scene.eye_ray(px, py)  # the place itself: plane_to_screen of the answer is ``pos`` again
+        return plane.ray_hit(eye, direction)
 
     def project_to_screen(self, x: float, y: float, z: float) -> QPointF:
-        """A model point to a logical canvas position."""
+        """A model point to a logical canvas position, not rounded (``Scene.project``)."""
         px, py = self.scene.project(x, y, z)
         return self.from_device(px, py)
 
     def plane_to_screen(self, plane, x: float, y: float) -> QPointF:
-        return self.project_to_screen(*plane.to_3d(x, y))
+        """A sketch point's place on the canvas, on the pixel grid: the nearest pixel corner, which is where OCCT
+        centres the two-pixel stroke it draws through the point (a level line whose place is row 156.995 is drawn on
+        rows 156 and 157). The overlay's strokes, the hit tests and a click's own place all meet there; before chunk
+        6b item N22 it came from ``V3d_View.Convert``, a row and a half above on average (S39, decision 209)."""
+        px, py = self.scene.project(*plane.to_3d(x, y))
+        return self.from_device(round(px), round(py))
 
     # -- coordinates --------------------------------------------------------
     def to_device(self, pos: QPointF) -> tuple[int, int]:
@@ -447,7 +452,7 @@ class ViewerWidget(QOpenGLWidget):
         ratio = self.devicePixelRatioF()
         return (round(pos.x() * ratio), round(pos.y() * ratio))
 
-    def from_device(self, px: int, py: int) -> QPointF:
+    def from_device(self, px: float, py: float) -> QPointF:
         ratio = self.devicePixelRatioF()
         return QPointF(px / ratio, py / ratio)
 

@@ -64,6 +64,13 @@ COMMAND_ALIASES = (
     ("AR", "sketch.pattern.rectangular"), ("ARP", "sketch.pattern.circular"),
 )
 
+# The Constraints panel's order, on the row and in its drop-down: Fusion's Sketch tab (decision 263, Autodesk's
+# picture of it in SKT-3D-SKETCH)
+CONSTRAINT_ROW = (
+    "horizontal_vertical", "coincident", "tangent", "equal", "parallel", "perpendicular",
+    "fix", "midpoint", "concentric", "collinear", "symmetric", "curvature",
+)
+
 SUBTYPES = (
     ("rectangle", "rectangle", "sketch.rectangle", "2-Point Rectangle", "sketch-rectangle", "", None),
     ("rectangle", "rectangle.3point", "sketch.rectangle.3point", "3-Point Rectangle", "sketch-rectangle-3point", "Draw a rectangle from a corner, the next corner (its turn) and its height", ThreePointRectangleTool),
@@ -473,7 +480,8 @@ class SketchPlugin(Plugin):
         # registered through the API like an add-on's (rule 2); the marking menu's
         # context list offers the ones valid for the selection (section 8).
         ctx.register_panel("sketch.constraints", "Constraints", tab="sketch", order=2)
-        for order, spec in enumerate(BUILTIN_SPECS):
+        for spec in BUILTIN_SPECS:
+            order = CONSTRAINT_ROW.index(spec.type)
             command_id = f"sketch.constraint.{spec.type}"
             tool_id = f"constraint.{spec.type}"
             ctx.register_command(command_id, spec.label, _tool_command(tool_id), "Sketch", icon=spec.icon, tooltip=spec.tooltip, enabled=in_sketch)
@@ -490,17 +498,26 @@ class SketchPlugin(Plugin):
         ctx.add_to_panel("solid.create", "sketch.create", 0)
         # The contextual Sketch tab, shown alone while a sketch is open.
         ctx.register_toolbar_tab("sketch", "Sketch", workspace="design", order=0, context="sketch", finish_command="sketch.finish")
+        # Fusion's panels (chunk 6b item N22, decisions 44 and 263): the row carries Fusion's default icons (Create:
+        # Line, 2-Point Rectangle, Center Diameter Circle, Fit Point Spline, Mirror, Sketch Dimension; Modify: Fillet,
+        # Trim, Offset; the twelve constraints) and each panel's name opens the drop-down of all its tools, in the
+        # order of the help's Create pages, a family's variants a submenu (Autodesk's "Create > Rectangle > Center
+        # Rectangle", SKT-CREATE-RECTANGLES; "Create > Arc > Tangent Arc", SKT-CREATE-ARCS)
         ctx.register_panel("sketch.create", "Create", tab="sketch", order=0)
+
+        def variants(group: str) -> tuple[str, ...]:
+            return tuple(command for family, _tool, command, *_ in SUBTYPES if family == group)
+
         ctx.add_to_panel("sketch.create", "sketch.line", 0)
-        ctx.add_to_panel("sketch.create", "sketch.rectangle", 1, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "rectangle"))
-        ctx.add_to_panel("sketch.create", "sketch.circle", 2, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "circle"))
-        ctx.add_to_panel("sketch.create", "sketch.arc", 3, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "arc"))
-        ctx.add_to_panel("sketch.create", "sketch.polygon", 4, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "polygon"))
-        ctx.add_to_panel("sketch.create", "sketch.ellipse", 5)
-        ctx.add_to_panel("sketch.create", "sketch.slot", 6, dropdown=tuple(c for g, _t, c, *_ in SUBTYPES if g == "slot"))
+        ctx.add_to_panel("sketch.create", "sketch.rectangle", 1, dropdown=variants("rectangle"), group_label="Rectangle")
+        ctx.add_to_panel("sketch.create", "sketch.circle", 2, dropdown=variants("circle"), group_label="Circle")
+        ctx.add_to_panel("sketch.create", "sketch.arc", 3, dropdown=variants("arc"), group_label="Arc", on_row=False)
+        ctx.add_to_panel("sketch.create", "sketch.polygon", 4, dropdown=variants("polygon"), group_label="Polygon", on_row=False)
+        ctx.add_to_panel("sketch.create", "sketch.ellipse", 5, on_row=False)
+        ctx.add_to_panel("sketch.create", "sketch.slot", 6, dropdown=variants("slot"), group_label="Slot", on_row=False)
         ctx.add_to_panel("sketch.create", "sketch.spline", 7)
-        ctx.add_to_panel("sketch.create", "sketch.point", 8)
-        ctx.add_to_panel("sketch.create", "sketch.text", 9)
+        ctx.add_to_panel("sketch.create", "sketch.point", 8, on_row=False)
+        ctx.add_to_panel("sketch.create", "sketch.text", 9, on_row=False)
         # Mirror, then the patterns, then Sketch Dimension (reference 7; chunk 5 items 6 and 7): one-shot dialogs
         # in the Command panel (departure 42)
         ctx.register_command("sketch.mirror", "Mirror", _tool_command("mirror"), "Sketch", icon="sketch-mirror",
@@ -508,7 +525,7 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("mirror", "sketch.mirror", mirror_tools.MirrorTool)
         ctx.register_command(mirror_tools.DIALOG, "Mirror", mirror_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
         ctx.register_command_dialog(mirror_tools.DIALOG, mirror_tools.mirror_dialog)
-        ctx.add_to_panel("sketch.create", "sketch.mirror", 10)
+        ctx.add_to_panel("sketch.create", "sketch.mirror", 10, separator_before=True)
         # Rectangular Pattern and Circular Pattern (chunk 5 item 7; reference 7): one-shot dialogs in the Command panel
         # with the copies tied to the seed by a pattern constraint; a double-click on the badge reopens the dialog (U38)
         ctx.register_command("sketch.pattern.rectangular", "Rectangular Pattern", _tool_command("pattern.rectangular"), "Sketch", icon="sketch-pattern-rectangular",
@@ -516,14 +533,14 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("pattern.rectangular", "sketch.pattern.rectangular", pattern_tools.RectangularPatternTool)
         ctx.register_command(pattern_tools.RECT_DIALOG, "Rectangular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
         ctx.register_command_dialog(pattern_tools.RECT_DIALOG, pattern_tools.rectangular_dialog)
-        ctx.add_to_panel("sketch.create", "sketch.pattern.rectangular", 11)
+        ctx.add_to_panel("sketch.create", "sketch.pattern.rectangular", 12, on_row=False)  # after Circular Pattern, as the help lists them
         ctx.register_command("sketch.pattern.circular", "Circular Pattern", _tool_command("pattern.circular"), "Sketch", icon="sketch-pattern-circular",
                              tooltip="Copy objects round a centre point, each copy tied to the original by a pattern constraint")
         ctx.register_sketch_tool("pattern.circular", "sketch.pattern.circular", pattern_tools.CircularPatternTool)
         ctx.register_command(pattern_tools.CIRC_DIALOG, "Circular Pattern", pattern_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
         ctx.register_command_dialog(pattern_tools.CIRC_DIALOG, pattern_tools.circular_dialog)
-        ctx.add_to_panel("sketch.create", "sketch.pattern.circular", 12)
-        ctx.add_to_panel("sketch.create", "sketch.dimension", 13)
+        ctx.add_to_panel("sketch.create", "sketch.pattern.circular", 11, on_row=False)
+        ctx.add_to_panel("sketch.create", "sketch.dimension", 13, separator_before=True)
         # Change Parameters (reference 10.5): the Sketch tab's Modify panel and the Solid tab's
         # Modify panel, since parameters belong to the document; a modeless right-dock region.
         ctx.register_command("parameters.change", "Change Parameters", change_parameters, "Modify", icon="parameters", tooltip="User and model parameters in a table: add, rename, edit expressions and comments", repeatable=False)
@@ -564,14 +581,17 @@ class SketchPlugin(Plugin):
         ctx.register_sketch_tool("move", "sketch.move", move_tools.MoveTool)
         ctx.register_command(move_tools.DIALOG, "Move/Copy", move_tools.open_dialog, "Sketch", hidden=True, repeatable=False)
         ctx.register_command_dialog(move_tools.DIALOG, move_tools.move_dialog)
+        # the row: Fillet, Trim, Offset; the drop-down in the order of the help's "Sketch modification tools" list
+        # (Fillet, Chamfer, Trim, Extend, Break, Sketch Scale, Offset, Blend Curve, Move/Copy, Change Parameters; the
+        # ones built), decision 263
         ctx.add_to_panel("sketch.modify", "sketch.fillet", 0)
-        ctx.add_to_panel("sketch.modify", "sketch.trim", 1)
-        ctx.add_to_panel("sketch.modify", "sketch.extend", 2)
-        ctx.add_to_panel("sketch.modify", "sketch.break", 3)
-        ctx.add_to_panel("sketch.modify", "sketch.offset", 4)
-        ctx.add_to_panel("sketch.modify", "sketch.scale", 5)
-        ctx.add_to_panel("sketch.modify", "sketch.move", 6)
-        ctx.add_to_panel("sketch.modify", "parameters.change", 20)
+        ctx.add_to_panel("sketch.modify", "sketch.trim", 2)
+        ctx.add_to_panel("sketch.modify", "sketch.extend", 3, on_row=False)
+        ctx.add_to_panel("sketch.modify", "sketch.break", 4, on_row=False)
+        ctx.add_to_panel("sketch.modify", "sketch.scale", 5, on_row=False)
+        ctx.add_to_panel("sketch.modify", "sketch.offset", 6)
+        ctx.add_to_panel("sketch.modify", "sketch.move", 8, on_row=False)
+        ctx.add_to_panel("sketch.modify", "parameters.change", 20, on_row=False, separator_before=True)
         ctx.add_to_panel("solid.modify", "parameters.change", 9)
         # Insert DXF (chunk 6 item X4; [A1] to [A5]): the Sketch tab's Insert panel after Constraints, as Fusion's sketch
         # tab has it, and the Solid tab's Insert panel, where no sketch is active and a plane is picked; File > Open
@@ -580,7 +600,7 @@ class SketchPlugin(Plugin):
                              tooltip="Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry")
         ctx.register_command_dialog(insert_tools.COMMAND, insert_tools.insert_dxf_dialog)
         ctx.register_panel("sketch.insert", "Insert", tab="sketch", order=3)
-        ctx.add_to_panel("sketch.insert", insert_tools.COMMAND, 0)
+        ctx.add_to_panel("sketch.insert", insert_tools.COMMAND, 0, on_row=False)  # the row's icon is Canvas (P41), not built
         ctx.add_to_panel("solid.insert", insert_tools.COMMAND, 0)
         ctx.register_file_opener(insert_tools.OPENER, "DXF", ("*.dxf",), insert_tools.open_dxf)
         # Insert SVG (chunk 6 item X7; [A6] [A7]): beside Insert DXF on both Insert panels, the file chosen first, the
@@ -588,7 +608,7 @@ class SketchPlugin(Plugin):
         ctx.register_command(insert_svg_tools.COMMAND, "Insert SVG", insert_svg_tools.insert_svg, "Insert", icon="vector",
                              tooltip="Insert the curves of an SVG file into the active sketch, or a new sketch on a plane, centred on the sketch origin as fixed geometry")
         ctx.register_command_dialog(insert_svg_tools.COMMAND, insert_svg_tools.insert_svg_dialog)
-        ctx.add_to_panel("sketch.insert", insert_svg_tools.COMMAND, 1)
+        ctx.add_to_panel("sketch.insert", insert_svg_tools.COMMAND, 1, on_row=False)
         ctx.add_to_panel("solid.insert", insert_svg_tools.COMMAND, 1)
         ctx.register_file_opener(insert_svg_tools.OPENER, "SVG", ("*.svg",), insert_svg_tools.open_svg)
         # Export DXF (chunk 6 item X5; [A8] [A9]): the Browser's right-click on a sketch, Fusion's route, and File >

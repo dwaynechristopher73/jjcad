@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 from jjcad.api import Unit
 from jjcad.plugins.shell.document_settings import set_unit
 from jjcad.plugins.sketch.insert_tools import COMMAND, MISSING_UNITS
-from tests.ui.sketch.conftest import LEFT, at, click, coverage, editor, grab_canvas, key, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, at, click, coverage, editor, grab_canvas, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
@@ -36,24 +36,6 @@ def is_fixed_green(rgb) -> bool:
     return g >= 140 and g > r + 50 and g > b + 25  # theme.SKETCH_FIXED (90, 200, 120)
 
 
-def row_button(window, tab: str, command_id: str):
-    """``command_id``'s button on ``tab``'s row, scrolled into view by real clicks on the row's scroll bar when the row
-    overflows a small screen (``modify_button``'s way)."""
-    row = window.region("toolbar").panel_row(tab)
-    button = row.button(command_id)
-    assert button is not None, f"{command_id} is not on the {tab} tab"
-    bar = row.scroll.horizontalScrollBar()
-    viewport = row.scroll.viewport()
-    for _ in range(40):
-        left = button.mapTo(viewport, QPoint(0, 0)).x()
-        if 0 <= left and left + button.width() <= viewport.width():
-            break
-        step = QPoint(bar.width() - 3, bar.height() // 2) if left + button.width() > viewport.width() else QPoint(3, bar.height() // 2)
-        QTest.mouseClick(bar, LEFT, Qt.KeyboardModifier.NoModifier, step)
-        QApplication.instance().processEvents()
-    return button
-
-
 def answer_file_dialogs(monkeypatch, path: Path) -> list[tuple]:
     calls: list[tuple] = []
 
@@ -66,7 +48,7 @@ def answer_file_dialogs(monkeypatch, path: Path) -> list[tuple]:
 
 
 def open_dialog(window, canvas, qtbot, tab: str):
-    qtbot.mouseClick(row_button(window, tab, COMMAND), LEFT)
+    toolbar_run(qtbot, window, COMMAND, tab)
     settle(qtbot, canvas, 3)
     dialogs = window.region("command_dialogs")
     assert dialogs.active_command == COMMAND
@@ -145,7 +127,8 @@ def test_insert_dxf_into_the_active_sketch_with_a_layer_left_out_then_ctrl_z_tak
         qtbot.waitUntil(lambda: not whole(), timeout=2000)
     except Exception:  # noqa: BLE001 - pytest-qt's TimeoutError: say what stayed cut off
         raise AssertionError(f"cut off with the file loaded: {whole()}") from None
-    assert lit(grab(window, dialog.layers)) > 30  # the layer names drawn
+    qtbot.waitUntil(lambda: lit(grab(window, dialog.layers)) > 30, timeout=1000)  # the layer names drawn (polled: the rows fit at once
+    # on the taller column of chunk 6b item N22, so the grab can come before the list's first paint)
     untick(qtbot, dialog.layers, "HOLES")
     retype(qtbot, dialog.x, "10")
     retype(qtbot, dialog.y, "5")  # [A3]: "Positive values move geometry above the origin"

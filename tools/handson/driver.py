@@ -875,7 +875,6 @@ class Run:
         self.shots = 0
         self.current: Result | None = None
         self._uia = None  # handson.uia.Uia for the app's window, made at the first control read
-        self.hscroll_sign = 1  # the sign of a horizontal wheel notch that reveals the toolbar row's right side (measured on the first use)
 
     # -- Qt controls by name (chunk 6 item T3: UI Automation, read only) ------
     def uia(self):
@@ -1079,8 +1078,9 @@ class Run:
         return [(x - origin[0], y - origin[1], w, h)]
 
     def toolbar(self) -> dict:
-        """The toolbar as the probe gives it: the current tab, each button's rectangle (``buttons``) and the part of it
-        in view (``visible``, None while the row is scrolled past it), the dropdown arrows, the row's scroll bar."""
+        """The toolbar as the probe gives it: the current tab, the rectangle of each icon the row shows (``buttons``,
+        ``visible``), each panel's name (``panel_menus``, the button that opens its drop-down) and where each
+        command's entry is (``menu_of``: its panel and, for a family's variant, the group's entry)."""
         return self.app.read().get("toolbar") or {}
 
     # -- the hands-on goldens (chunk 6 item T3, D4) ---------------------------
@@ -1229,63 +1229,104 @@ class Run:
 
 
 # ---------------------------------------------------------------------------
-# The toolbar row (moved from p2c5 by T3D: every chunk's script clicks a toolbar
-# button only once it is wholly in view, KB B6)
+# The toolbar row (moved from p2c5 by T3D; chunk 6b item N22: Fusion's panels. The
+# row carries Fusion's default icons alone and never scrolls; every tool of a
+# panel is in the drop-down its name opens, a family's variants in a submenu)
 # ---------------------------------------------------------------------------
 
 
-def hwheel(delta: int) -> None:
-    """A real horizontal wheel tilt (WM_MOUSEHWHEEL) at the pointer, one notch 120: pyautogui's ``hscroll`` sends a
-    vertical wheel on Windows (its ``_hscroll`` calls ``_scroll``, read in .venv), so the tilt goes through ``mouse_event``
-    itself, the same call pyautogui makes for the vertical wheel."""
-    pause_for_dwayne("the horizontal wheel")  # decision 215's idle-input check, as for pyautogui's input
-    check_input("the horizontal wheel", pyautogui.position())  # the input guard: never another program's window
-    ctypes.windll.user32.mouse_event(0x01000, 0, 0, int(delta), 0)  # MOUSEEVENTF_HWHEEL
-    time.sleep(0.05)
-    _sent()
-
-
 def show_button(run: Run, r: Result, command_id: str) -> list[int] | None:
-    """The button's on-screen rectangle, the toolbar's row (the current tab's) scrolled with the horizontal wheel over it
-    when the button is clipped (KB B6: the row scrolls on a small screen; the probe gives the clipped part as None)."""
-    for _attempt in range(40):
-        toolbar = run.toolbar()
-        full = (toolbar.get("buttons") or {}).get(command_id)
-        visible = (toolbar.get("visible") or {}).get(command_id)
-        if full is None:
-            r.check(False, f"{command_id} is not on the {toolbar.get('tab') or 'current'} tab's toolbar row (the probe lists no button)")
-            return None
-        if visible is not None and visible[2] >= full[2] - 2:
-            return visible
-        anchors = [v for v in (toolbar.get("visible") or {}).values() if v and v[2] >= 24]
-        if not anchors:
-            r.check(False, "no toolbar button is in view to put the wheel over")
-            return None
-        anchor = anchors[len(anchors) // 2]
-        ax, ay = anchor[0] + anchor[2] // 2, anchor[1] + anchor[3] // 2
-        want_right = full[0] + full[2] / 2 > ax
-        before = full[0]
-        # the horizontal wheel tilt over the row: 60 px a notch (measured offscreen on the app's PanelRow: a vertical wheel
-        # moves a horizontal-only scroll area not at all, a tilt notch moves it three single steps of 20 px)
-        pyautogui.moveTo(ax, ay, duration=0.15)
-        hwheel(run.hscroll_sign * 120 * (1 if want_right else -1))
-        time.sleep(0.35)
-        after = ((run.toolbar().get("buttons") or {}).get(command_id) or full)[0]
-        if after == before:
-            bar = toolbar.get("scroll_bar")
-            if bar:  # a real click near the bar's end pages the row a viewport's width that way (the UI tests' way, run 152)
-                r.note(f"the horizontal wheel tilt did not move the toolbar row; a click on its scroll bar is tried (bar {bar})")
-                pyautogui.moveTo(bar[0] + bar[2] - 3 if want_right else bar[0] + 3, bar[1] + bar[3] // 2, duration=0.15)
-                pyautogui.click()
-                time.sleep(0.35)
-                after = ((run.toolbar().get("buttons") or {}).get(command_id) or full)[0]
-            if after == before:
-                r.check(False, f"the toolbar row could not be scrolled to show {command_id} (neither the horizontal wheel tilt nor a click on its scroll bar moved it)")
-                return None
-        elif (after > before) == want_right:  # the tilt went the wrong way: the other sign from now on
-            run.hscroll_sign = -run.hscroll_sign
-    r.check(False, f"{command_id} could not be scrolled wholly into view")
+    """The on-screen rectangle of the command's icon on the current tab's row. None, with the step's FAIL line, when the
+    row shows no icon for it: a tool reached from its panel's drop-down has none (``run_from_toolbar`` takes either
+    way), and a window too narrow for the row hides icons, which a 1366 px screen never does."""
+    toolbar = run.toolbar()
+    rect = (toolbar.get("visible") or {}).get(command_id)
+    if rect is None:
+        r.check(False, f"{command_id} has no icon on the {toolbar.get('tab') or 'current'} tab's toolbar row (the probe lists none in view)")
+    return rect
+
+
+def _click_rect(rect: list[int]) -> None:
+    x, y, w, h = rect
+    pyautogui.moveTo(x + w // 2, y + h // 2, duration=0.2)
+    pyautogui.click()
+    time.sleep(0.3)
+
+
+def open_panel_menu(run: Run, r: Result, command_id: str) -> tuple[dict, str] | None:
+    """Open the drop-down that lists ``command_id`` with real clicks: the panel's name on the row, then, for a variant
+    of a family, the family's entry, which opens its submenu (Create > Arc). Returns the open menu as the probe gives
+    it (the submenu for a variant) and its objectName; None, with the step's FAIL line, when a click opens nothing."""
+    toolbar = run.toolbar()
+    where = (toolbar.get("menu_of") or {}).get(command_id)
+    name = (toolbar.get("panel_menus") or {}).get((where or {}).get("panel"))
+    if not where or not name:
+        r.check(False, f"{command_id} is in no panel's drop-down on the {toolbar.get('tab') or 'current'} tab")
+        return None
+    _click_rect(name)
+    menu = run.app.wait_for("popup_menu", True, timeout=3.0)
+    if not menu or menu.get("name") != f"menu:{where['panel']}":
+        r.check(False, f"a click on the {where['panel']} panel's name did not open its drop-down (the probe's popup: {(menu or {}).get('name')})")
+        return None
+    time.sleep(0.35)
+    if not where.get("group"):
+        return menu, menu["name"]
+    group = (menu.get("actions") or {}).get(where["group"])
+    if not group:
+        r.check(False, f"the {where['panel']} drop-down has no {where['group']} entry ({list(menu.get('actions') or {})})")
+        pyautogui.press("esc")
+        return None
+    _click_rect(group["rect"])
+    submenu_name = f"menu:{where['panel']}:{where['group'][len('group:'):]}"
+    deadline = time.monotonic() + 3.0
+    while time.monotonic() < deadline:
+        menu = run.app.read().get("popup_menu")
+        if menu and menu.get("name") == submenu_name:
+            time.sleep(0.35)
+            return run.app.read().get("popup_menu") or menu, submenu_name
+        time.sleep(0.1)
+    r.check(False, f"a click on {group.get('text')} did not open its submenu (the probe's popup: {(menu or {}).get('name')})")
+    pyautogui.press("esc", presses=2, interval=0.15)
     return None
+
+
+def run_from_menu(run: Run, r: Result, command_id: str, label: str = "", shot: str = "") -> bool:
+    """A command run from its panel's drop-down by real clicks (``open_panel_menu``), its entry read through UI
+    Automation and clicked. With ``label`` the entry's reading is checked against it; with ``shot`` the open menu (the
+    submenu for a variant) is grabbed and compared with its hands-on golden (``Run.shot_region``)."""
+    opened = open_panel_menu(run, r, command_id)
+    if opened is None:
+        return False
+    menu, menu_name = opened
+    item = (menu.get("actions") or {}).get(f"action:{command_id}")
+    if not item:
+        r.check(False, f"{label or command_id} is not in the drop-down ({list(menu.get('actions') or {})})")
+        pyautogui.press("esc", presses=2, interval=0.15)
+        return False
+    if shot:
+        _image, _origin, path = run.shot_region(shot, menu["rect"])
+        r.screenshots.append(path)
+    control = run.control(f"action:{command_id}", within=menu_name)
+    if control is not None:
+        if label:
+            r.check(text_matches(control.name, label, 0.7), f"the drop-down lists {label} ('{control.name}')")
+        run.click_control(control)
+    else:
+        r.check(False, f"the drop-down lists {label or command_id}: UI Automation found no {command_id} entry in {menu_name} (the probe's rectangle clicked instead)")
+        _click_rect(item["rect"])
+    run.app.wait_for("popup_menu", False, timeout=3.0)
+    time.sleep(0.35)
+    return True
+
+
+def run_from_toolbar(run: Run, r: Result, command_id: str) -> bool:
+    """A command run from the toolbar the way the user reaches it: a click on its icon where the row shows one, else
+    its panel's name and its entry in the drop-down. False, with the step's FAIL line, when neither is there."""
+    rect = (run.toolbar().get("visible") or {}).get(command_id)
+    if rect is not None:
+        _click_rect(rect)
+        return True
+    return run_from_menu(run, r, command_id)
 
 
 # ---------------------------------------------------------------------------

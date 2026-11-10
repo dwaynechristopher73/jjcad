@@ -19,13 +19,11 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 
 from jjcad.core.sketch.solve import SolveReport
-from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, NONE, RIGHT, at, click, editor, full_status, key, move_to, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk3_value_box import focused_key, open_box, place_dimension, type_text, value_box
 from tests.ui.sketch.test_sketch_chunk4_command_line import lit, strip, turn_on
-from tests.ui.sketch.test_sketch_chunk2_constraints import constraint_button
 from tests.ui.sketch.test_sketch_chunk4_text import start_text
 from tests.ui.sketch.test_sketch_chunk5_move import RECT, choose_move_type, held_line, side_mids
-from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.unit.sketch.conftest import rectangle
 
 CTRL = Qt.KeyboardModifier.ControlModifier
@@ -90,7 +88,7 @@ def test_rotates_message_is_still_on_screen_8_s_after_ok_and_goes_when_l_starts_
 
 def fillet_a_corner(window, canvas, session, qtbot, first, second, radius: str) -> str:
     """The Modify panel's Fillet, two clicks and a typed radius with Enter: the corner rounded, the tool still running."""
-    qtbot.mouseClick(modify_button(window, "sketch.fillet"), LEFT)
+    toolbar_run(qtbot, window, "sketch.fillet")
     QApplication.instance().processEvents()
     click(qtbot, canvas, at(canvas, session, *first))
     click(qtbot, canvas, at(canvas, session, *second))
@@ -197,7 +195,7 @@ def test_what_a_tool_did_stays_after_a_refusal_of_its_own_when_it_ends(window, c
     """N5's review, major 5: the bar drops the tool's words only while they are its last message: a parallel pair refused,
     the fillet made, Esc: "Filleted ..." stays."""
     ed, empty = rectangle_sketch(window, canvas, session, qtbot)
-    qtbot.mouseClick(modify_button(window, "sketch.fillet"), LEFT)
+    toolbar_run(qtbot, window, "sketch.fillet")
     QApplication.instance().processEvents()
     click(qtbot, canvas, at(canvas, session, 15.0, -12.5))
     click(qtbot, canvas, at(canvas, session, 15.0, 17.5))  # the top side, parallel: refused, the first pick kept
@@ -217,7 +215,7 @@ def test_a_refusal_said_as_enter_ends_the_tool_stays_to_be_read(window, canvas, 
     """N5's review, major 2: Enter with nothing to mirror refuses and ends the tool in one moment: the words were wiped
     before they were drawn."""
     ed, empty = rectangle_sketch(window, canvas, session, qtbot)
-    qtbot.mouseClick(modify_button(window, "sketch.mirror"), LEFT)
+    toolbar_run(qtbot, window, "sketch.mirror")
     QApplication.instance().processEvents()
     assert ed.tool_id == "mirror"
     click(qtbot, canvas, at(canvas, session, *EMPTY))
@@ -231,7 +229,7 @@ def test_a_refused_commit_goes_when_the_tool_goes_on_and_then_ends(window, canva
     """N5's review, major 3: the create tools repeat, so a commit's refusal is said while the tool runs and goes with it."""
     ed, empty = rectangle_sketch(window, canvas, session, qtbot)
     monkeypatch.setattr(ed, "commit", lambda _label, **_kw: SolveReport("failed", 0, message="The solution would collapse this line"))
-    qtbot.mouseClick(modify_button(window, "sketch.point"), LEFT)  # Point: one click, one commit
+    toolbar_run(qtbot, window, "sketch.point")  # Point: one click, one commit
     QApplication.instance().processEvents()
     assert ed.tool_id == "point"
     click(qtbot, canvas, at(canvas, session, -60.0, -15.0))
@@ -285,7 +283,7 @@ def test_a_note_on_a_constraint_added_stays_when_the_tool_ends(window, canvas, s
     settle(qtbot, canvas, 3)
     click(qtbot, canvas, at(canvas, session, *EMPTY))
     empty = lit(message_area(window))
-    qtbot.mouseClick(constraint_button(window, "fix"), LEFT)
+    toolbar_run(qtbot, window, "sketch.constraint.fix")
     QApplication.instance().processEvents()
     click(qtbot, canvas, at(canvas, session, -10.0, -10.0))
     message = full_status(window)

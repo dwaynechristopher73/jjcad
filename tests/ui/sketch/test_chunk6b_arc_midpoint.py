@@ -25,10 +25,10 @@ from tests.ui.sketch.conftest import (
     move_to,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
 )
 from tests.ui.sketch.test_chunk6b_line_press_drag import assert_clean_solve, line_through, press_drag
 from tests.ui.sketch.test_sketch_chunk2_badges import is_badge_grey
-from tests.ui.sketch.test_sketch_chunk2_constraints import constraint_button
 from tests.ui.sketch.test_sketch_chunk4_inference import constraints_of, count_in, count_near, painter, tool
 
 CENTRE, RADIUS, A0, A1 = (-20.0, -10.0), 20.0, 0.3, 2.4  # an arc turning left, its middle at 1.35 rad
@@ -88,7 +88,7 @@ def test_the_midpoint_tool_puts_a_point_at_an_arc_s_middle(window, canvas, sessi
     ed.sketch.add_point((25.0, -20.0), "construction")  # P1, away from the arc
     ed.commit("Test geometry")
     settle(qtbot, canvas, 3)
-    qtbot.mouseClick(constraint_button(window, "midpoint"), Qt.MouseButton.LeftButton)
+    toolbar_run(qtbot, window, "sketch.constraint.midpoint")
     settle(qtbot, canvas)
     assert editor(session).tool_id == "constraint.midpoint"
     click(qtbot, canvas, at(canvas, session, 25.0, -20.0))

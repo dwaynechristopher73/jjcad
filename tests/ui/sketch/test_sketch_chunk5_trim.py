@@ -12,24 +12,21 @@ import math
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from jjcad.ui import theme
 from tests.ui.sketch.conftest import (
-    LEFT,
     at,
     click,
     drag,
-    editor,
     grab_canvas,
     has_colour_near,
-    is_background,
     is_sketch_blue,
     key,
     move_to,
     settle,
     start_sketch_on_xy,
+    toolbar_run,
 )
 
 
@@ -42,24 +39,6 @@ def is_trim_red(rgb) -> bool:
 def is_marker_cyan(rgb) -> bool:
     r, g, b = rgb
     return g >= 150 and b >= 160 and r < g - 60
-
-
-def modify_button(window, command_id: str):
-    """The Modify panel's button, scrolled into view first by real clicks on the row's scroll bar when the
-    Sketch tab's row overflows a small screen (as ``constraint_button`` does; run 152)."""
-    row = window.region("toolbar").panel_row("sketch")
-    button = row.button(command_id)
-    assert button is not None, f"{command_id} is not on the Sketch tab"
-    bar = row.scroll.horizontalScrollBar()
-    viewport = row.scroll.viewport()
-    for _ in range(40):
-        left = button.mapTo(viewport, QPoint(0, 0)).x()
-        if 0 <= left and left + button.width() <= viewport.width():
-            break
-        step = QPoint(bar.width() - 3, bar.height() // 2) if left + button.width() > viewport.width() else QPoint(3, bar.height() // 2)
-        QTest.mouseClick(bar, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, step)
-        QApplication.instance().processEvents()
-    return button
 
 
 def add_lines(ed, lines) -> None:
@@ -149,7 +128,7 @@ def test_extend_previews_the_extension_and_a_click_reaches_the_crossing(window, 
     ed = start_sketch_on_xy(qtbot, canvas, session)
     add_lines(ed, [((-40, 2.5), (-10, 2.5)), ((20, -17.5), (20, 22.5))])
     settle(qtbot, canvas, 3)
-    qtbot.mouseClick(modify_button(window, "sketch.extend"), LEFT)
+    toolbar_run(qtbot, window, "sketch.extend")
     QApplication.instance().processEvents()
     assert ed.tool_id == "extend"
     move_to(canvas, at(canvas, session, -14, 2.5))  # near the short line's right-hand end
@@ -201,7 +180,7 @@ def test_break_on_a_crossed_circle_shows_the_split_points_and_gives_two_arcs(win
     ed.sketch.add_line((-27.5, 2.5), (32.5, 2.5))
     ed.commit("Test geometry")
     settle(qtbot, canvas, 3)
-    qtbot.mouseClick(modify_button(window, "sketch.break"), LEFT)
+    toolbar_run(qtbot, window, "sketch.break")
     QApplication.instance().processEvents()
     assert ed.tool_id == "break"
     top = at(canvas, session, 2.5, 17.5)

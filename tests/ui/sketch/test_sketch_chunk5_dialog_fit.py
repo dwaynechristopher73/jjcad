@@ -21,10 +21,9 @@ from PySide6.QtWidgets import QCheckBox, QFileDialog, QFormLayout
 
 from jjcad.ui.main_window import DOCK_TITLE_HEIGHT
 from tests.ui.conftest import OUTPUT_DIR
-from tests.ui.sketch.conftest import LEFT, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import LEFT, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit, turn_on
 from tests.ui.sketch.test_sketch_chunk5_pattern import retype
-from tests.ui.sketch.test_sketch_chunk5_trim import modify_button
 from tests.ui.sketch.test_sketch_window_fits_screen import assert_on_screen, drag_separator_below, shown_whole
 
 MODIFY_DIALOGS = ["sketch.offset", "sketch.mirror", "sketch.pattern.rectangular", "sketch.pattern.circular", "sketch.scale", "sketch.move"]
@@ -71,7 +70,11 @@ def a_circle_in_a_sketch(window, canvas, session, qtbot, strip: bool = False):
 
 
 def open_modify_dialog(window, canvas, qtbot, command_id: str):
-    qtbot.mouseClick(window.region("app_bar").button(command_id) or modify_button(window, command_id), LEFT)  # Export DXF is on the app bar
+    on_app_bar = window.region("app_bar").button(command_id)  # Export DXF is on the app bar
+    if on_app_bar is not None:
+        qtbot.mouseClick(on_app_bar, LEFT)
+    else:
+        toolbar_run(qtbot, window, command_id)  # the row's icon, or the panel's drop-down (chunk 6b item N22)
     settle(qtbot, canvas, 3)
     dialog = window.region("command_dialogs").active_widget
     assert dialog is not None, f"{command_id} opened no dialog"
@@ -152,9 +155,13 @@ def cancel(window, canvas, qtbot, dialog) -> None:
 
 
 def test_a_palette_the_user_minimized_stays_minimized_and_a_panel_with_no_minimize_keeps_its_rows(window, canvas, session, qtbot):
-    """With the command line strip shown (Dwayne's setup), where the Rectangular Pattern needs more room than the
-    column has even with the palette minimized."""
+    """With the command line strip shown (Dwayne's setup) and the window 60 px shorter than his screen gives it, where
+    the Rectangular Pattern needs more room than the column has beside the palette's least height. At the screen's
+    full height it has fitted there since chunk 6b item N22 (the toolbar row and the app bar 27 px lower: the palette
+    is squeezed, not minimized), which is decision 43's rule too and would leave nothing here to minimize."""
     a_circle_in_a_sketch(window, canvas, session, qtbot, strip=True)
+    window.resize(window.width(), window.height() - 60)
+    settle(qtbot, canvas, 3)
     palette = window.docks["sketch_palette"]
     minimize = palette.titleBarWidget().minimize_button
     # a dialog's message line shows while it has a message and takes no room when it has none
