@@ -428,7 +428,7 @@ Build session PL17 (Fable 5.2 at its default effort, decision 264), the seventee
 | N21: each badge near what it ties; three screen goldens | `3c5bb16` | full: 2545 passed in 811.7 s; screen: 2 failed, 648 passed (the item's two new UI tests off the small screen's canvas, refitted in `f446aed`) | 722 (42752710526), attempt 1, green, 1895 passed in 420.81 s, ui skipped |
 | N21 review: inside the line's length, neighbours only, the edge rule on the window | `f446aed` | screen: 651 passed in 584.82 s; full: 2548 passed in 812.21 s | 723 (42756759513), attempt 1, green, 1897 passed in 377.22 s, ui skipped |
 | N21: p2c6b's 10 views promoted; N21 passed | `a798870` | quick: 2052 passed in 744.91 s | 724 (42763972685), attempt 1, green, 1897 passed in 363.33 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `482f99c` | full: 2548 passed in 812.39 s (record `f76fa0a25e67`, the tree but its report copy, S78) | 725 (42766474709), attempt 1, green, 2530 passed (headless 1897 in 316.41 s, ui 633 in 1264.54 s), read by session PL18 with `python tools/run_count.py 42766474709` |
 
 ## Next step
 

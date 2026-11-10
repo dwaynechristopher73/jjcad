@@ -256,6 +256,8 @@ Note (the planner chat, checked on Autodesk's pages 2026-11-06; decision 218): F
 
 **ITEM N21:** P22 and P30: a tangent circle's badges each near their own touch point; Mirror's Symmetry badges near the pairs they tie (decision 80). Research first? yes: Fusion's badge placement. Reworded by decision 212, a Confirm row (SKT-CREATE-MIRROR has no words on badges; the research note's reading of its picture): after a Mirror, each copy keeps a Symmetry badge beside its piece, and the mirror line's badges stay in a column on the line, inside its length, never past its ends or under the navigation bar.
 
+Decision 265: accepted as built (S114, S115); 'never under the navigation bar' is dropped from decision 212's wording.
+
 - Session: 5 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
 
 ### N22. P26: Fusion's toolbar panels

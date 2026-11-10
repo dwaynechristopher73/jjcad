@@ -2,7 +2,13 @@
 
 What this is: the decisions file of chunk 6b, the Phase 2 close (the close-out plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` section 4; its SPEC is `docs/specs/phase-2-chunk-6b.md`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md); those from 199 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (decision 101) of chunk 6b's sessions are below, S1 onward, each with its reason and source; the planner chat audits every one.
 
-Decisions 1 to 264 stand.
+Decisions 1 to 265 stand.
+
+#### Decision 265 (Dwayne, 2026-11-10): Mirror's Symmetry badges accepted as session PL17 built them
+
+Decided by Dwayne through the planner chat on 2026-11-10; the text below is copied verbatim from the planner chat's file for session PL18 (`docs/research/planner-decisions.md`, git-ignored, decision 218).
+
+265. (PL17's open point, S114 and S115; amends decision 212; product-facing; Dwayne, 2026-11-10, as recommended) Mirror's Symmetry badges are accepted as session PL17 built them (item N21): the mirror line's badges stay in one column on the line, inside its length, and each copy keeps its badge beside its piece. Decision 212's words "never past its ends or under the navigation bar" read from here "never past its ends": where the mirror line itself runs under the navigation bar the bar covers its badges as it covers the line, and on a mirror line shorter than its column the badges close up and overlap rather than leave the line. Reason: a badge stays with the line it ties with no further mechanism, a pan or a zoom shows it, and no Autodesk page settles badge placement (SKT-CREATE-MIRROR has no words on badges); the Confirm row stands. Nothing is rebuilt. Edits: `docs/specs/phase-2-chunk-6b.md`'s N21 section gains the line "Decision 265: accepted as built (S114, S115); 'never under the navigation bar' is dropped from decision 212's wording."; `docs/research/fusion-parity-backlog.md`'s P30 status gains "; decision 265 (2026-11-10): built by N21 and accepted, the column inside the mirror line's length".
 
 #### Decisions 263 and 264 (Dwayne, 2026-11-09): the Sketch tab's default row of 25 icons, Fable 5.2 for chunk 6b's build sessions
 
