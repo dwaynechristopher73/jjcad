@@ -13,6 +13,35 @@ from jjcad.ui.handson_probe import HandsOnProbe
 from tests.ui.sketch.conftest import at, click, draw_lines, editor, key, move_to, settle, start_sketch_on_xy
 
 
+def test_probe_gives_no_rectangle_for_a_palette_box_its_dock_cuts(window, canvas, session, qtbot, tmp_path):
+    """A palette check box only partly in view, cut by the palette's scroll area, is listed without a rectangle, as
+    one scrolled out of view is: its whole rectangle reached under the dock below, and a script read its tick off pixels
+    that were not the box's (p2c2 step 9 in chunk 6b item N22's whole run: 'seen unknown'). A box whole in view keeps
+    its rectangle."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    qtbot.waitUntil(lambda: window.dock_visible("sketch_palette"))
+    palette = window.regions["sketch_palette"]
+    window.resizeDocks([window.docks["sketch_palette"]], [190], Qt.Orientation.Vertical)  # short enough to scroll on any screen
+    settle(qtbot, canvas, 3)
+    bar = palette.scroll.verticalScrollBar()
+    assert bar.maximum() > 0, "the shortened palette scrolls"
+
+    def cut() -> list[str]:
+        return [key for key, box in palette.boxes.items() if not box.visibleRegion().isEmpty() and box.visibleRegion().boundingRect() != box.rect()]
+
+    for value in range(0, bar.maximum() + 1, 3):
+        bar.setValue(value)
+        settle(qtbot, canvas)
+        if cut():
+            break
+    partly = cut()
+    assert partly, "a scroll position cuts one of the palette's boxes"
+    boxes = HandsOnProbe(window, tmp_path / "rects.json").snapshot()["palette"]["boxes"]
+    assert all(boxes[key] is None for key in partly), f"a box only partly in view has no rectangle: {[(key, boxes[key]) for key in partly]}"
+    whole = [key for key, box in palette.boxes.items() if box.visibleRegion().boundingRect() == box.rect()]
+    assert whole and all(boxes[key] is not None and len(boxes[key]) == 4 for key in whole), "a box whole in view keeps its rectangle"
+
+
 def test_probe_lists_sketch_rectangles(window, canvas, session, qtbot, tmp_path):
     path = tmp_path / "rects.json"
     probe = HandsOnProbe(window, path)

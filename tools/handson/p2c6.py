@@ -172,7 +172,7 @@ STEPS = [
     ),
     (
         16,
-        "Checklist step 11 (X14). Ctrl+N, a sketch: a circle at (0, 0) of radius 10; a line from (-8, 10) to (8, 10) touching its top; a line from (0, -10) to (30, -10) leaving its bottom; a line from (5, -15) to (5, 15). Break, the circle: 'Broke this circle into 3 pieces', cut where the upright line crosses it twice and at the bottom, not at the top where the short line only touches.",
+        "Checklist step 11 (X14). Ctrl+N, a sketch: a circle at (0, 0) of radius 10; a line from (-8, 10) to (8, 10) touching its top; a line from (0, -10) to (30, -10) leaving its bottom; a line from (5, -15) to (5, 15); a Tangent constraint between each level line and the circle. Break, the circle: 'Broke this circle into 3 pieces', cut where the upright line crosses it twice and at the bottom, not at the top where the short line only touches.",
     ),
     (
         17,
@@ -431,15 +431,21 @@ def _pan_to_middle(run: GateRun, centre, middle) -> None:
         time.sleep(0.2)
 
 
+NAVIGATION_STRIP = 54  # px at the canvas's foot that the navigation bar stands in (driver.part_mask leaves the same out)
+
+
 def frame(run: GateRun, r: Result, centre, span_mm: float) -> None:
-    """Pan ``centre`` to the canvas middle, then zoom there with the wheel, notch by notch, until about ``span_mm`` fills
-    the canvas height: where the script works, nothing judged. The wheel over the middle keeps the point under it, and a
+    """Pan ``centre`` to the middle of the canvas's free part, the part above the navigation bar, then zoom there with
+    the wheel, notch by notch, until about ``span_mm`` fills that part's height: where the script works, nothing judged.
+    The whole canvas was framed until chunk 6b item N22's whole runs: once `frame` reached its aim, a dimension line, a
+    badge and a click's place stood on the navigation bar (p2c6 steps 8 and 15, p2c6b step 23). The wheel over the middle keeps the point under it, and a
     last drag takes up what was left. Each notch waits for the probe to show its scale: read at once, the scale was the
     one before the notch, the wheel was taken to turn the wrong way and every frame fell short of its aim, at a cap of
     16 notches (S43, S55, S83; decision 209 mends it with chunk 6b item N22, where every view moves once)."""
     cx, cy, cw, ch = run.canvas()
-    middle = (cx + cw // 2, cy + ch // 2)
-    target = ch / span_mm
+    free = ch - NAVIGATION_STRIP
+    middle = (cx + cw // 2, cy + free // 2)
+    target = free / span_mm
     _pan_to_middle(run, centre, middle)
     sign = 1
     for _ in range(60):
@@ -455,7 +461,7 @@ def frame(run: GateRun, r: Result, centre, span_mm: float) -> None:
             sign = -sign
     _pan_to_middle(run, centre, middle)
     time.sleep(0.4)
-    r.note(f"framed: {run.px_per_mm():.2f} px a millimetre (aimed at {target:.2f}), the point {centre} mm brought to the canvas middle")
+    r.note(f"framed: {run.px_per_mm():.2f} px a millimetre (aimed at {target:.2f}), the point {centre} mm brought to the middle of the canvas above the navigation bar")
 
 
 def create_sketch_on_xy(run: GateRun, r: Result) -> bool:
@@ -642,9 +648,10 @@ def step_2(run: GateRun) -> None:
     r.check(bottom >= 0.6 and right >= 0.6, f"the bottom reaches {WIDER} and the right side stands there (coverage {bottom:.2f}, {right:.2f})")
     r.check(hole >= 0.75, f"hole 2 moved with the right side, 15 mm from it ({hole:.2f} of its rim drawn there)")
     r.check(old <= 0.25, f"the old right side at 80 is gone ({old:.2f} of it still drawn)")
-    rect = ((run.sketch() or {}).get("dimensions") or {}).get("d1") or rect  # the text moved with the longer side
-    text = ocr_best(crop(shot, origin, rect, pad=4), str(WIDER))
-    r.check(text_matches(text, str(WIDER), 0.6), f"the dimension reads {WIDER} (OCR '{text}')")
+    # the text moved with the longer side; read as every other dimension label is (the OCR where it reads, else the
+    # glyph's pixels and the app's own text for the reader): the selected label stands on its dimension line, and the
+    # OCR alone read '-noo-' for it in chunk 6b item N22's whole run
+    run.reads(r, shot, origin, "d1", str(WIDER), f"the dimension reads {WIDER}")
 
 
 def step_3(run: GateRun) -> None:
@@ -1343,7 +1350,7 @@ def step_9(run: GateRun) -> None:
     run.view(
         r,
         "step_09_dimensioned",
-        "A new 40 mm level line inside the card, low on its left, in the inch design, dimensioned with Enter and nothing typed: its dimension reads 1.575 (inches).",
+        "A new 40 mm level line inside the card, low on its left, in the inch design, dimensioned with Enter and nothing typed: its dimension reads its length in inches, about 1.57 (40 mm as real clicks drew it).",
         settle=0.6,
     )
     r.note(f"the box read '{reading}' before Enter")
@@ -1370,7 +1377,7 @@ def step_9(run: GateRun) -> None:
     run.view(
         r,
         "step_09_back_to_mm",
-        "Change Parameters closed and the design back in millimetres: the row reads 'Units: mm'; the dimension now reads the line's length in millimetres, 40.02 as real clicks drew it (S180).",
+        "Change Parameters closed and the design back in millimetres: the row reads 'Units: mm'; the dimension now reads the line's length in millimetres, about 40 as real clicks drew it (S180).",
         settle=0.5,
     )
     units_are(run, r, "mm", "back in millimetres")
@@ -1809,7 +1816,7 @@ def step_15(run: GateRun) -> None:
 def step_16(run: GateRun) -> None:
     r = run.begin(
         "16",
-        "Ctrl+N; Create Sketch, XY; C a circle at the origin, radius 10; L a line touching its top, a line leaving its bottom, an upright line across it; Break, click the circle",
+        "Ctrl+N; Create Sketch, XY; C a circle at the origin, radius 10; L a line touching its top, a line leaving its bottom, an upright line across it; Tangent on each level line and the circle; Break, click the circle",
         STEP_TEXT[16],
     )
     if not new_document(run, r) or not sketch_on_xy(run, r, (8, 0), 45):
@@ -1818,7 +1825,22 @@ def step_16(run: GateRun) -> None:
     draw_line(run, [(-8, 10), (8, 10)])
     draw_line(run, [(0, -10), (30, -10)])
     draw_line(run, [(5, -15), (5, 15)])
+    # Each level line is made tangent to the circle by its own constraint, as a user makes a line touch a circle. A click
+    # lands within half a pixel of its place, 0.05 mm at this zoom: drawn by clicks alone the top line stood 0.03 mm off
+    # the circle, touching nothing, and the bottom one, held on the circle where it starts, crossed it again 0.06 mm
+    # on, so Break rightly made a fourth piece 0.06 mm long (chunk 6b item N22's whole run; until S118 the clicks'
+    # whole-pixel places happened to agree to a micron).
+    for on_line in ((-4, 10), (20, -10)):  # each picked clear of the upright line at x = 5
+        if not run.click_toolbar_button("sketch.constraint.tangent"):
+            return
+        run.wait_tool("constraint.tangent")
+        run.click_mm(*on_line)
+        run.click_mm(*on_circle((0, 0), 10, 200))
+        press("esc")
+        time.sleep(0.4)
     sketch_state = (run.app.state() or {}).get("sketch") or {}
+    tangents = [c for c in (sketch_state.get("constraints") or {}).values() if c.get("type") == "tangent"]
+    r.check(len(tangents) == 2, f"each level line is tangent to the circle by a constraint ({len(tangents)} Tangent constraints)")
     r.note(
         "drawn (the state dump, mm): "
         + "; ".join(f"{eid} {e.get('type')} {e.get('params')}" for eid, e in (sketch_state.get("entities") or {}).items())
@@ -1836,7 +1858,7 @@ def step_16(run: GateRun) -> None:
     shot, origin = run.view(
         r,
         "step_16_broken",
-        "A radius 10 circle at the origin, a short level line touching its top, a long level line leaving its bottom to the right, an upright line at x = 5 crossing it twice. After Break and a click on its left side: the circle still drawn whole, now three pieces; the status bar reads 'Broke this circle into 3 pieces' (cut at the two crossings and at the bottom, not at the top, where the short line only touches; X14).",
+        "A radius 10 circle at the origin, a short level line touching its top, a long level line leaving its bottom to the right, each with a Tangent badge where it touches the circle, an upright line at x = 5 crossing it twice. After Break and a click on its left side: the circle still drawn whole, now three pieces; the status bar reads 'Broke this circle into 3 pieces' (cut at the two crossings and at the bottom, not at the top, where the short line only touches; X14).",
         settle=0.6,
     )
     status_reads(run, r, "Broke this circle into 3 pieces", "the circle broke into 3 pieces", 0.9)

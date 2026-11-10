@@ -75,7 +75,7 @@ from handson.driver import (
     unguard_input,
     VIEWS,
 )
-from handson.p2c1 import _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
+from handson.p2c1 import RING_PX, _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
 from handson.p2c2 import circle_coverage, is_accent, is_badge_grey, is_hover, lattice_fraction, tick_state
 from handson.p2c3 import answer_over_constrained
 from handson.p2c4 import (
@@ -1607,7 +1607,7 @@ def step_7(run: SketchRun) -> None:
         return
     time.sleep(0.4)
     restore_window(run, r, "step 7, the Rectangular Pattern dialog open")
-    shot0, origin0 = run.view(r, "step_07_dialog", "A circle. The Rectangular Pattern dialog in the Command panel with its defaults (U60): Objects, Direction 1 'X axis', Distance Type 'Extent', Quantity 1 '3', Distance 1 '10', Direction Type 1, Direction 2 'Y axis', Quantity 2 '3', Distance 2 '10', Direction Type 2, OK and Cancel; every row in view with no scroll bar (decision 43; the Sketch Palette shrunk to its title bar while the dialog needs the room, U71).", settle=0.4)
+    shot0, origin0 = run.view(r, "step_07_dialog", "A circle. The Rectangular Pattern dialog in the Command panel with its defaults (U60): Objects, Direction 1 'X axis', Distance Type 'Extent', Quantity 1 '3', Distance 1 '10', Direction Type 1, Direction 2 'Y axis', Quantity 2 '3', Distance 2 '10', Direction Type 2, OK and Cancel; every row in view with no scroll bar (decision 43; the Sketch Palette squeezed to its least height beside the dialog, or shrunk to its title bar where the column cannot hold both, U71).", settle=0.4)
     dialog_in_view(run, r, name, ("objects", "distance_type", "quantity1", "distance1", "quantity2", "distance2"))
     for key, expected in (("quantity1", "3"), ("distance1", "10"), ("quantity2", "3"), ("distance2", "10")):
         reading = widget_text(run, shot0, origin0, name, key, expected)
@@ -2070,7 +2070,7 @@ def step_10(run: SketchRun) -> None:
     before = set(run.entity_ids("line"))
     run.drag(start, (start[0] + 100, start[1]), steps=6)
     time.sleep(0.5)
-    shot9, origin9 = run.view(r, "step_10_arrow_dragged", "Dwayne's unchecked step, Create Copy by dragging the X arrow 100 px right: a preview copy to the right of the rectangle, the X Distance field following (about 36 mm), the original still in place.", settle=0.4)
+    shot9, origin9 = run.view(r, "step_10_arrow_dragged", "Dwayne's unchecked step, Create Copy by dragging the X arrow 100 px right: a preview copy to the right of the rectangle, the X Distance field following (100 px in millimetres at this zoom, about 42), the original still in place.", settle=0.4)
     expected_dx = 100 / run.px_per_mm()
     reading = widget_text(run, shot9, origin9, name, "dx", f"{expected_dx:.0f}")
     number = re.search(r"\d+(?:\.\d+)?", reading.replace("O", "0").replace("o", "0"))
@@ -2105,7 +2105,7 @@ def step_11(run: SketchRun) -> None:
     bottom = lines_between(run, run.at(rect_mm[0], rect_mm[1]), run.at(rect_mm[0] + rect_mm[2], rect_mm[1]), 6.0)
     did = place_dimension(run, r, bottom_mid, (bottom_mid[0], bottom_mid[1] - 15.0), None)
     run.park()
-    shot0, origin0 = run.view(r, "step_11_dimensioned", "A rectangle of about 25 x 15, drawn by clicks, whose bottom side carries a dimension (its length, about 25: 25.259 at this zoom) below it.", settle=0.6)
+    shot0, origin0 = run.view(r, "step_11_dimensioned", "A rectangle of about 25 x 15, drawn by clicks, whose bottom side carries a dimension (its length, about 25) below it.", settle=0.6)
     dim_rect = run.dimensions().get(did) if did else None
     r.check(did is not None and dim_rect is not None and run.text_drawn(shot0, origin0, dim_rect), f"the bottom side carries a dimension ({did}, the app draws '{run.dimension_label(did) if did else ''}')")
     badges = badges_referring(run, bottom) if bottom else []
@@ -3000,8 +3000,8 @@ def step_19(run: SketchRun) -> None:
     copy_cov = coverage(shot, origin, run.at(*shared), run.at(*image_end))
     r.check(copy_cov >= 0.85, f"the copy is drawn at the mirror image ({copy_cov:.2f})")
     p = run.at(*shared)
-    ring = blue_near(shot, origin, (p[0], p[1] - 4), 1)
-    r.check(ring, f"a free-end ring is drawn at the shared start (sketch blue 4 px above it: {ring}; U58)")
+    ring = blue_near(shot, origin, (p[0], p[1] - RING_PX), 1)
+    r.check(ring, f"a free-end ring is drawn at the shared start (sketch blue {RING_PX} px above it: {ring}; U58)")
     dof_after, text_after = run.dof(shot, origin)
     r.check(dof_after is not None and dof_after == dof_before, f"the copy adds no freedom ('{text_before}' then '{text_after}')")
     run.status_check(r, shot, origin, MSG_MIRRORED_ONE.format(what="line"), "the status bar reads the mirror", 0.6)
@@ -3041,8 +3041,8 @@ def step_19(run: SketchRun) -> None:
     status = run.ocr_status(shot, origin)
     r.check(not text_matches(status, MSG_CANNOT_SOLVE, 0.8), f"no 'cannot be solved' in the status bar after the reload ('{status[:90]}')")
     p = run.at(*shared)
-    ring = blue_near(shot, origin, (p[0], p[1] - 4), 1)
-    r.check(ring, f"after the reload the shared start keeps its free-end ring (sketch blue 4 px above it: {ring}; at {p} on screen, the file's own zoom; U58)")
+    ring = blue_near(shot, origin, (p[0], p[1] - RING_PX), 1)
+    r.check(ring, f"after the reload the shared start keeps its free-end ring (sketch blue {RING_PX} px above it: {ring}; at {p} on screen, the file's own zoom; U58)")
     confirm_rows(run.results, 19)
 
 

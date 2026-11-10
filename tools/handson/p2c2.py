@@ -42,7 +42,7 @@ from handson.driver import (
     unguard_input,
     write_report,
 )
-from handson.p2c1 import SketchRun as _SketchRun, _find_dialog, blue_near, coverage, is_sketch_blue, part_fill
+from handson.p2c1 import RING_PX, SketchRun as _SketchRun, _find_dialog, blue_near, coverage, is_sketch_blue, part_fill
 
 OUT_DIR = OUT_ROOT / "p2c2"
 REPO = Path(__file__).resolve().parents[2]
@@ -584,7 +584,7 @@ def step_6(run: SketchRun) -> None:
     r.check(circle_coverage(shot3, origin3, centre, radius, 2) >= 0.7, "Ctrl+Z puts the circle back (kept clear for step 7)")
     # the chain joint B of the two zigzag lines
     joint = b_
-    below = (joint[0], joint[1] + 4)
+    below = (joint[0], joint[1] + RING_PX)
     r.check(not blue_near(shot3, origin3, below, 0), "before: no dot at the joint (the pixel just below it is not sketch blue)")
     run.click_at(joint)
     pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
@@ -608,7 +608,7 @@ def step_6(run: SketchRun) -> None:
     pyautogui.moveTo(*run.canvas_point(0.70, 0.08), duration=0.2)
     shot6, origin6, path6 = run.shot("step_06_split", settle=0.6)
     r.screenshots.append(path6)
-    r.check(blue_near(shot6, origin6, below, 1) or blue_near(shot6, origin6, (joint[0], joint[1] - 4), 1), "after: a hollow dot ring at the joint (sketch blue 4 px above or below it)")
+    r.check(blue_near(shot6, origin6, below, 1) or blue_near(shot6, origin6, (joint[0], joint[1] - RING_PX), 1), f"after: a hollow dot ring at the joint (sketch blue {RING_PX} px above or below it)")
     free = (run.sketch() or {}).get("free_endpoints") or {}
     r.check(any(math.dist(p, joint) <= 8 for p in free.values()), f"the probe lists free endpoints at the joint ({len(free)} free ends; positions only)")
 
@@ -761,7 +761,7 @@ def step_9(run: SketchRun) -> None:
         s, e = run.line_ends(cd)
         loose = [p for p in (s, e) if any(math.dist(p, f) <= 8 for f in free.values())]
         if loose:
-            dot = (loose[0][0] + 4, loose[0][1])  # a vertical line: the ring shows beside its free end
+            dot = (loose[0][0] + RING_PX, loose[0][1])  # a vertical line: the ring shows beside its free end
     empty = run.empty_point(shot, origin)
     bg = lattice_median(shot, origin, [empty[0] - 15, empty[1] - 15, 30, 30])
     if badge:

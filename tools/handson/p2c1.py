@@ -92,6 +92,12 @@ def is_accent(colour) -> bool:
     return b > r + 80 and abs(b - ACCENT[2]) < 50
 
 
+# A free end's hollow ring is a 13 px sprite: its stroke stands 6 px from the end. The overlay's places stood one
+# to two pixels above the curves until chunk 6b item N22 (S118), so a probe 4 px from the end met the stroke; from
+# the end's true place it is 6 (PL19's whole run: p2c4 step 14 and p2c5 step 19 read no ring 4 px up).
+RING_PX = 6
+
+
 def blue_near(shot: Image.Image, origin, point, radius: int = 2, predicate=is_sketch_blue) -> bool:
     ox, oy = origin
     rgb = shot.convert("RGB")
@@ -359,12 +365,12 @@ def step_2(run: SketchRun) -> None:
     free = run.sketch().get("free_endpoints") or {}
     r.check(len(free) == 2, f"two free endpoints ({list(free)})")
     for ref, point in free.items():
-        # perpendicular-ish probe: 4 px above and below the end
-        ring = blue_near(shot, origin, (point[0], point[1] - 4), 1) or blue_near(shot, origin, (point[0], point[1] + 4), 1)
+        # perpendicular-ish probe: RING_PX above and below the end
+        ring = blue_near(shot, origin, (point[0], point[1] - RING_PX), 1) or blue_near(shot, origin, (point[0], point[1] + RING_PX), 1)
         r.check(ring, f"a hollow dot at the free end {ref}")
     joint = pts[1]
     # the zigzag turns at the joint; probe the side opposite both segments
-    away = (joint[0], joint[1] + 5)
+    away = (joint[0], joint[1] + RING_PX)
     r.check(not blue_near(shot, origin, away, 0), f"no dot at the joint {joint} (pixel below it is not sketch blue)")
     run.zigzag = pts
 

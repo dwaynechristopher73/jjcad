@@ -839,7 +839,9 @@ def step_8(run: SketchRun) -> None:
     ppm = run.ppm or 1.0
     before_dims, before_entities = len(run.dimensions()), len(run.entities())
     # Line at 45 degrees
-    start = run.canvas_point(0.30, 0.26)
+    # low on the canvas's right, clear of the navigation bar, where the whole 30 mm line fits with its dimensions: from
+    # (0.30, 0.26) it ran off the canvas's top edge, in the approved pictures too (chunk 6b item N22's reading)
+    start = run.canvas_point(0.78, 0.90)
     press("l")
     time.sleep(0.2)
     run.click_at(start)

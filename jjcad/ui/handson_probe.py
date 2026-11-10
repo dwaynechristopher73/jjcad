@@ -431,7 +431,9 @@ class HandsOnProbe(QObject):
             "linetype": _rect(palette.linetype),
             "linetype_value": str(palette.linetype.currentData()),
             "look_at": _rect(palette.look_at),
-            "boxes": {option_id: (_rect(box) if not box.visibleRegion().isEmpty() else None) for option_id, box in palette.boxes.items()},  # None while scrolled out of view
+            # None unless the box is whole in view: one the palette's scroll area cuts gave its whole rectangle, the part
+            # under the dock below it included, so a script read or clicked what was not drawn (p2c2 step 9, PL19's run)
+            "boxes": {option_id: (_rect(box) if box.visibleRegion().boundingRect() == box.rect() else None) for option_id, box in palette.boxes.items()},
             "checked": {option_id: bool(box.isChecked()) for option_id, box in palette.boxes.items()},
         }
 

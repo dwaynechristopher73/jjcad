@@ -461,7 +461,7 @@ def step_2(run: Run) -> None:
 
 def step_3(run: Run) -> None:
     r = run.begin("3", "Ctrl+N; a sketch: L (-45, 40) to (-25, 40), D a vertical 40; M, the line, Translate, Y 10; OK; the X arrow dragged; Esc", STEP_TEXT[3])
-    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 30), 70):
         return
     draw_line(run, [(-45, 40), (-25, 40)])
     did, _reading = dimension_at(run, [(0, 0), (-45, 40)], (8, 20), "40")
@@ -522,7 +522,7 @@ def step_3(run: Run) -> None:
 
 def step_4(run: Run) -> None:
     r = run.begin("4", "Ctrl+N; a sketch, a line; D; Esc", STEP_TEXT[4])
-    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 30), 70):
         return
     draw_line(run, [(-45, 20), (-25, 20)])
     run.rest()
@@ -655,7 +655,7 @@ def step_7(run: Run) -> None:
         return
     time.sleep(0.5)
     sketching = run.canvas()
-    run.view(r, "step_07_sketch", "A sketch on XY, seen from above: the toolbar row its one height, the Sketch tab's scroll bar along its foot.", settle=0.4)
+    run.view(r, "step_07_sketch", "A sketch on XY, seen from above: the toolbar row its one height, the Sketch tab's icons alone over their panels' names, no scroll bar (N22).", settle=0.4)
     if not p2c5.finish_sketch(run, r):
         return
     time.sleep(0.8)
@@ -669,7 +669,7 @@ READ_WAIT = 8.0  # past the old 6 s
 
 def step_8(run: Run) -> None:
     r = run.begin("8", "Ctrl+N; a sketch, a line; D, the line, a place; -5, Enter; 8 s; 12; Enter; Change Parameters: nothing in d's Expression; 8 s; 45", STEP_TEXT[8])
-    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 30), 70):
         return
     draw_line(run, [(-45, 20), (-25, 20)])
     run.rest()
@@ -732,7 +732,7 @@ def step_8(run: Run) -> None:
 
 def step_9(run: Run) -> None:
     r = run.begin("9", "Ctrl+N; a sketch; a circle; Rectangular Pattern of two, Spacing 50; OK; the copy's centre dragged; its rim dragged; the seed's centre dragged", STEP_TEXT[9])
-    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 30), 70):
         return
     seed, radius, copy = (-40.0, 20.0), 12.0, (10.0, 20.0)  # large enough at any zoom: the frame falls short in a whole run, and the badge picks first
     p2c5.draw_circle(run, seed, radius)
@@ -796,7 +796,7 @@ def refused_by_enter(run: Run, r: Result, name: str, view: str, words: str, fiel
 
 def step_10(run: Run) -> None:
     r = run.begin("10", "Ctrl+N; a sketch, a line; Mirror, Scale, Rectangular Pattern, Offset and Circular Pattern, each with a refused value, Enter; Esc", STEP_TEXT[10])
-    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 30), 70):
         return
     draw_line(run, [(-45, 20), (-5, 20)])
     run.rest()
@@ -1050,7 +1050,7 @@ def step_15(run: Run) -> None:
 
 def step_16(run: Run) -> None:
     r = run.begin("16", "Ctrl+N; a sketch, a line; the line clicked; Shift, its end clicked; Esc; S, Down past 2-Point Rectangle; Esc", STEP_TEXT[16])
-    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):  # framed as step 3 is, the line's clicks on the canvas
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 30), 70):  # framed as step 3 is, the line's clicks on the canvas
         return
     draw_line(run, [(-45, 20), (-25, 20)])
     time.sleep(0.3)
@@ -1101,7 +1101,7 @@ def step_16(run: Run) -> None:
 
 def step_17(run: Run) -> None:
     r = run.begin("17", "Ctrl+N; a sketch, a line; nothing selected; M; a click on empty canvas; Enter", STEP_TEXT[17])
-    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 22), 70):
+    if not new_document(run, r) or not sketch_on_xy(run, r, (-20, 30), 70):
         return
     draw_line(run, [(-45, 20), (-25, 20)])
     run.rest()
@@ -1562,6 +1562,17 @@ def arc_of(sketch: dict, arc_id: str, fraction: float = 0.2) -> tuple[tuple[floa
     return on((a0 + a1) / 2), on(a0 + (a1 - a0) * fraction)
 
 
+def glide(target, step_px: int = 8) -> None:
+    """The pointer taken to ``target`` (screen pixels) in steps of ``step_px`` at most, each reaching the app before the
+    next, as a hand's move does: a running tool's value boxes follow the cursor 26 px to its right, and a move in a few
+    long jumps towards them lands on a box, which then takes the click (step 23)."""
+    x0, y0 = pyautogui.position()
+    steps = max(1, math.ceil(math.dist((x0, y0), target) / step_px))
+    for i in range(1, steps + 1):
+        pyautogui.moveTo(round(x0 + (target[0] - x0) * i / steps), round(y0 + (target[1] - y0) * i / steps))
+        time.sleep(0.03)
+
+
 def step_23(run: Run) -> None:
     r = run.begin("23", "Ctrl+N; a sketch; two lines with press-drag arcs; L, Shift over the lower arc, Shift-click, a click, Esc; Point, a click, Esc; Midpoint, the point, the upper arc",
                   STEP_TEXT[23])
@@ -1598,7 +1609,16 @@ def step_23(run: Run) -> None:
     finally:
         pyautogui.keyUp("shift")
     time.sleep(0.4)
-    run.click_mm(20, -35)
+    # The line's end, right of the navigation bar and above it, reached in steps shorter than the Length and Angle boxes
+    # stand from the cursor. One quick move down to the right (pyautogui takes a 0.2 s move in four jumps) set the pointer
+    # down on the Length box itself, 26 px right of where the cursor last was: the canvas had no more moves, the box
+    # stayed, and the click went to it, so no line was made (chunk 6b item N22's whole runs, at 4.84 px a millimetre,
+    # where `frame` now reaches its aim, S119; a hand's move reaches the app every few pixels and never overtakes a box).
+    glide(run.mm(32, -30))
+    time.sleep(0.4)
+    r.note(f"at the line's end before the click: the tool's boxes {[(b.get('purpose'), b.get('text')) for b in run.value_boxes()]} (a note)")
+    pyautogui.click()
+    time.sleep(0.3)
     press("esc")
     time.sleep(0.4)
     run.park()

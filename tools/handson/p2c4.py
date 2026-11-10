@@ -52,7 +52,7 @@ from handson.driver import (
     unguard_input,
     write_report,
 )
-from handson.p2c1 import _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
+from handson.p2c1 import RING_PX, _find_dialog, blue_near, coverage, is_sketch_blue, part_mask
 from handson.p2c2 import circle_coverage, is_badge_grey, is_green, is_selected_fill, lattice_fraction, lattice_median, tick_state
 from handson.p2c3 import SketchRun as _P3Run, click_lowest_word, soft_invert, text_only
 
@@ -1265,14 +1265,16 @@ def step_6(run: SketchRun) -> None:
     ppm = run.px_per_mm()
     if not run.pick_dropdown(r, "sketch.circle", "sketch.circle.2point", "2-Point Circle", "step_06_dropdown_2point"):
         return
-    a = run.click_mm(-95.0, 10.0)
-    pyautogui.moveTo(*run.at(-70.0, 14.0), duration=0.3)
+    # 85 mm left of the origin, not 95: at 4.21 px a millimetre (the canvas 27 px taller since chunk 6b item N22, and its
+    # height sets the scale) 95 mm lies 9 px past the canvas's left edge, on the Browser, and the click placed nothing
+    a = run.click_mm(-85.0, 10.0)
+    pyautogui.moveTo(*run.at(-60.0, 14.0), duration=0.3)
     box = run.wait_box("tool:diameter")
     shot_box, origin_box, path_box = run.shot("step_06_diameter_box", settle=0.3)
     r.screenshots.append(path_box)
     caption_check(run, r, shot_box, origin_box, box, "Diameter")
     typed("20")
-    run.click_mm(-70.0, 14.0)
+    run.click_mm(-60.0, 14.0)
     press("esc")
     run.park()
     shot0, origin0, path0 = run.shot("step_06_two_point", settle=0.6)
@@ -1455,7 +1457,14 @@ def step_8(run: SketchRun) -> None:
     pyautogui.moveTo(*run.at(-15.0, 6.0), duration=0.3)
     sides_box = run.wait_box("tool:sides")
     shot_sides, origin_sides = run.app.screenshot()
-    first_reading = run.box_text(shot_sides, origin_sides, sides_box, "6") if sides_box else ""
+    first_reading = ""
+    for attempt in range(3):  # as caption_check (S82): the box follows the cursor, so its rectangle and UI Automation's field can be a moment apart
+        if attempt:
+            time.sleep(0.15)
+            sides_box = run.value_box("tool:sides") or sides_box
+        first_reading = run.box_text(shot_sides, origin_sides, sides_box, "6") if sides_box else ""
+        if first_reading:
+            break
     r.check(sides_box is not None and short_match(first_reading, "6"), f"a Sides box starts at 6 (departure 20; '{first_reading}')")
     press("tab")
     typed("6")
@@ -2242,10 +2251,10 @@ def step_14(run: SketchRun) -> None:
     second = coverage(shot3, origin3, run.at(40, 1), run.at(40, 29))
     beyond = [blue_near(shot3, origin3, run.at(x, y), 1) for x, y in ((-8 / ppm, 0), (40 + 8 / ppm, 0), (40, 30 + 8 / ppm))]
     r.check(first >= 0.9 and second >= 0.9 and not any(beyond), f"a 40 mm line from (0, 0) and a vertical 30 mm one from (40, 0) are drawn, nothing past their ends (coverage {first:.2f}, {second:.2f}; past the ends {beyond})")
-    # session 4g fix 6: the start typed at 0,0 joined the sketch origin, so no free-end ring there (4 px beyond
-    # the start, where only a ring is drawn); the vertical line's free end keeps its ring 4 px above it
+    # session 4g fix 6: the start typed at 0,0 joined the sketch origin, so no free-end ring there (RING_PX beyond
+    # the start, where only a ring is drawn); the vertical line's free end keeps its ring RING_PX above it
     o, top = run.at(0, 0), run.at(40, 30)
-    ring_origin, ring_free = blue_near(shot3, origin3, (o[0] - 4, o[1]), 1), blue_near(shot3, origin3, (top[0], top[1] - 4), 1)
+    ring_origin, ring_free = blue_near(shot3, origin3, (o[0] - RING_PX, o[1]), 1), blue_near(shot3, origin3, (top[0], top[1] - RING_PX), 1)
     r.check(not ring_origin and ring_free, f"the line typed from 0,0 joined the sketch origin: no free-end ring at the origin ({ring_origin}), the ring at the free end (40, 30) ({ring_free})")
     r.note(f"new lines {[e for e in run.entity_ids('line') if e not in lines_before]}, dimensions {list(run.dimensions())} (probe, a note: typed points add no dimension)")
     # Enter on the empty strip repeats Line

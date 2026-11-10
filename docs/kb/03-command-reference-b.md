@@ -578,13 +578,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:139`).
 - Reached from: Sketch > Create: an icon on the row and the panel's drop-down; command line alias `MI`.
 - Tooltip: Copy curves mirrored about a straight line, each copy tied to its original by a Symmetry constraint
-- Sketch tool `mirror`: handler `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:145`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `mirror`: handler `MirrorTool` (`jjcad/plugins/sketch/mirror_tools.py:154`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Create > Mirror (§7, §14.13): Objects, a straight Mirror Line (normal or construction; a curve refused), OK; each copy tied to its original by a Symmetry constraint with its badges, a spline by its points and handles, a text with Flip H (U37); deleting a copy removes its own Symmetry (U36); the dialog's layout is plan departure 42
 - Label: **FUSION-REFERENCE §7**
 
 #### Mirror (`sketch.mirror.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/mirror_tools.py:401`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/mirror_tools.py:410`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Mirror dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)

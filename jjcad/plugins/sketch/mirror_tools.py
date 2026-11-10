@@ -34,7 +34,11 @@ ROW_SPACING = 2
 
 class MessageLabel(QLabel):
     """A dialog's message line, beside OK and Cancel (decision 63), hidden while it has no text, so an empty line takes
-    no room from the form."""
+    no room from the form. A line that shows, or whose words change while it shows, makes the dialog taller: the column
+    gives the dialog its room again, the Sketch Palette down to its title bar where the column cannot hold both (decision
+    43), as it does when a dialog opens. Without that the form scrolled under the line wherever the dialog had opened
+    with no room to spare: the Rectangular Pattern's last row, cut, at 1366 x 768 with the command line strip shown
+    (chunk 6b item N22's whole run, p2c5 step 15)."""
 
     def __init__(self, parent=None) -> None:
         super().__init__("", parent)
@@ -42,8 +46,13 @@ class MessageLabel(QLabel):
         self.hide()
 
     def setText(self, text: str) -> None:  # noqa: N802 - Qt override
+        changed = text != self.text()
         super().setText(text)
         self.setVisible(bool(text))
+        if text and changed:
+            refit = getattr(self.window(), "refit_command_dialog", None)
+            if callable(refit):
+                refit()
 
 
 class RefusalLine:

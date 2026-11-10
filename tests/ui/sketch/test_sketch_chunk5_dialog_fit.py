@@ -198,6 +198,37 @@ def test_a_palette_the_user_minimized_stays_minimized_and_a_panel_with_no_minimi
     assert collapsed(window, palette), "the palette the user minimized while the dialog was open came back expanded"
 
 
+def test_the_rectangular_pattern_keeps_every_row_in_view_when_its_message_line_shows(window, canvas, session, qtbot):
+    """Decision 43 with decision 63's message line, with the command line strip shown (Dwayne's setup). Since chunk 6b
+    item N22 the Rectangular Pattern's ten rows fit beside the Sketch Palette's least height with nothing to spare, so
+    when a refusal's line showed the form scrolled and its last row was cut (the item's whole run, p2c5 step 15). The
+    line's showing gives the dialog its room again: every row whole and no scroll bar, the message, OK and Cancel in
+    view; the column comes back when the dialog closes. Real keys in Quantity 1; the verdict from screen grabs."""
+    a_circle_in_a_sketch(window, canvas, session, qtbot, strip=True)
+    palette, command = window.docks["sketch_palette"], window.docks["command_dialogs"]
+    before = (command.height(), palette.height())
+    dialog = open_modify_dialog(window, canvas, qtbot, "sketch.pattern.rectangular")
+    panel = window.region("command_dialogs")
+    retype(qtbot, dialog.quantity[1], "x")
+    settle(qtbot, canvas, 3)
+    assert dialog.message.text() == "Quantity must be a whole number"
+    assert shown_whole(window, dialog.message) and lit(grab(window, dialog.message)) > 20, "the refusal is not in view"
+    for button in (dialog.ok, dialog.cancel_button):
+        assert shown_whole(window, button) and lit(grab(window, button)) > 20, f"{button.text()} is not wholly in view and drawn with the message shown"
+    area = window.available_geometry()
+    if area.height() >= 720:  # Dwayne's 1366 x 768 and the runner's 1024 x 728 (decision 62)
+        cut = [label.text() if label is not None else "(no label)" for label, field in form_rows(dialog) if not shown_whole(window, field)]
+        assert not cut, f"with the message line shown these rows are not wholly in view: {cut}"
+        assert not panel.scroll.verticalScrollBar().isVisible(), "the form scrolls once the message line shows"
+    retype(qtbot, dialog.quantity[1], "3")
+    settle(qtbot, canvas, 3)
+    assert dialog.message.text() == "" and not dialog.message.isVisible()
+    cancel(window, canvas, qtbot, dialog)
+    back = wait_until(qtbot, lambda: abs(command.height() - before[0]) <= 2 and abs(palette.height() - before[1]) <= 2)
+    assert back, f"the column did not come back: {(command.height(), palette.height())} against {before}"
+    assert not window.dock_minimized("sketch_palette"), "the palette collapsed for the message stayed minimized after the dialog"
+
+
 @pytest.mark.parametrize("command_id", ["sketch.pattern.rectangular", "sketch.offset"])
 def test_a_refusal_shown_while_the_form_is_scrolled_is_in_view_beside_ok_and_cancel(window, canvas, session, qtbot, command_id):
     """Decision 63 (Dwayne, 2026-10-27): a modify dialog's message line sits with OK and Cancel, out of the scrolling
