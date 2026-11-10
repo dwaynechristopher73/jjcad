@@ -1677,7 +1677,9 @@ def grid_levels(run: Run, shot, origin, xs, y: float = 12.5) -> list[int]:
 
 
 def adaptive_spacing(ppm: float) -> float:
-    """The adaptive grid's spacing at ``ppm`` pixels a millimetre (reference 2.2: the smallest 1-2-5 step 24 px apart or more)."""
+    """The adaptive grid's spacing at ``ppm`` pixels a millimetre (reference 2.2: the smallest 1-2-5 step 24 px apart or more);
+    the app's own series (``jjcad/core/sketch/grid.py``) written out again, as far as a step framed at a few pixels a
+    millimetre needs it: the hands-on scripts import nothing of the app they drive."""
     return next((s for s in (0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0) if s * ppm >= 24.0), 100.0)
 
 
@@ -1757,7 +1759,8 @@ def step_24(run: Run) -> None:
     time.sleep(0.5)
     shot, origin = run.app.screenshot()
     again = grid_levels(run, shot, origin, (22.5, 25.0, 20.0))
-    r.check(run.modify_dialog() is None and again == [background, minor, major], f"Cancel closed Grid Settings and changed nothing (the grid's levels {again}, before {[background, minor, major]})")
+    same = all(abs(a - b) <= 2 for a, b in zip(again, (background, minor, major), strict=True))  # a renderer's noise of a level is no change
+    r.check(run.modify_dialog() is None and same, f"Cancel closed Grid Settings and changed nothing (the grid's levels {again}, before {[background, minor, major]})")
 
     if not open_grid_settings(run, r) or not click_choice(run, r, "adaptive") or not click_grid_ok(run, r):
         return

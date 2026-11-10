@@ -39,6 +39,7 @@ from __future__ import annotations
 import ctypes
 import io
 import logging
+import math
 import sys
 from collections.abc import Callable
 from typing import Any
@@ -756,11 +757,15 @@ class Scene:
         (layer,) = layers() - before
         return layer
 
-    def show_sketch_grid(self, plane, extent: float = 100.0, spacing: float = 10.0, active: bool = True, minor: float = 0.0) -> None:
+    def show_sketch_grid(
+        self, plane, extent: float = 100.0, spacing: float = 10.0, active: bool = True, minor: float = 0.0, minor_window: tuple[float, float, float, float] | None = None
+    ) -> None:
         """Grid lines every ``spacing`` mm out to ``extent`` on ``plane`` (a
         ``SketchPlane``), the in-plane axes brighter, and with ``minor`` a
         fainter line every ``minor`` mm between them (Grid Settings' Fixed,
-        chunk 6b item N20); on the grid's own layer, so a body under the plane
+        chunk 6b item N20), built over ``minor_window`` (x0, y0, x1, y1 on the
+        plane: the part of it the view shows, ``grid.minor_window``; None: the
+        whole extent); on the grid's own layer, so a body under the plane
         does not hide it and the active sketch's fills are drawn over it
         (``_add_grid_layer``)."""
         self.hide_sketch_grid()
@@ -775,11 +780,13 @@ class Scene:
             target.append(BRepBuilderAPI_MakeEdge(plane.pnt(-extent, v), plane.pnt(extent, v)).Edge())
         if minor > 0:
             per = round(spacing / minor)
-            for i in range(-n * per, n * per + 1):
+            x0, y0, x1, y1 = minor_window if minor_window is not None else (-extent, -extent, extent, extent)
+            for i in range(math.ceil(x0 / minor - 1e-9), math.floor(x1 / minor + 1e-9) + 1):
+                if i % per:  # a major line stands on every ``per``-th
+                    minors.append(BRepBuilderAPI_MakeEdge(plane.pnt(i * minor, y0), plane.pnt(i * minor, y1)).Edge())
+            for i in range(math.ceil(y0 / minor - 1e-9), math.floor(y1 / minor + 1e-9) + 1):
                 if i % per:
-                    v = i * minor
-                    minors.append(BRepBuilderAPI_MakeEdge(plane.pnt(v, -extent), plane.pnt(v, extent)).Edge())
-                    minors.append(BRepBuilderAPI_MakeEdge(plane.pnt(-extent, v), plane.pnt(extent, v)).Edge())
+                    minors.append(BRepBuilderAPI_MakeEdge(plane.pnt(x0, i * minor), plane.pnt(x1, i * minor)).Edge())
         layer = self.grid_layer if active else Graphic3d_ZLayerId_Default  # under the active sketch's layer (N13)
         styles = [(minors, theme.SKETCH_GRID_MINOR, 1.0, "_grid_minor")] if minors else []
         styles += [(lines, theme.SKETCH_GRID, 1.0, "_grid"), (axes, theme.SKETCH_AXES, 1.5, "_grid_axes")]

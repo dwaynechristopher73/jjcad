@@ -398,6 +398,7 @@ class SketchController:
         self.pending_tool = ""
         self.grid_spacing: float = 0.0  # the grid's major step as drawn (0 while hidden)
         self.grid_minor: float = 0.0  # a Fixed grid's minor step as drawn (0: none)
+        self.grid_window: grid.Box | None = None  # the part of the plane the minor lines are built over (``grid.minor_window``)
         self.dimension_box = DimensionValueBox(session)  # the one value box, over a dimension's text (item 8)
         self.tool_boxes = ToolValueBoxHost(session)  # the create tools' boxes beside the cursor (item 9)
         self._double_click_canvas = None  # the canvas whose double_clicked signal is connected
@@ -633,7 +634,7 @@ class SketchController:
         self.session.set_mode("")
         if scene is not None:
             scene.hide_sketch_grid()
-            self.grid_spacing, self.grid_minor = 0.0, 0.0
+            self.grid_spacing, self.grid_minor, self.grid_window = 0.0, 0.0, None
             result = self.session.document.sketches.get(editor.name)
             if result is not None:
                 scene.remove_sketch(editor.name)
@@ -712,12 +713,35 @@ class SketchController:
         if not editor.sketch.options.get("grid", True):
             if canvas.scene.grid_shown:
                 canvas.scene.hide_sketch_grid()
-            self.grid_spacing, self.grid_minor = 0.0, 0.0
+            self.grid_spacing, self.grid_minor, self.grid_window = 0.0, 0.0, None
             return
         spacing, minor = self.grid_lines()
-        if force or spacing != self.grid_spacing or minor != self.grid_minor or not canvas.scene.grid_shown:
-            self.grid_spacing, self.grid_minor = spacing, minor
-            canvas.scene.show_sketch_grid(editor.plane, spacing * GRID_LINES, spacing, active=True, minor=minor)
+        extent = spacing * GRID_LINES
+        window = self.grid_window if minor else None
+        if minor:  # the minor lines stand only round what the view shows, and follow it (N20's review, major 1)
+            visible = self.visible_plane()
+            if visible is None:
+                window = None
+            elif not grid.window_covers(window, visible, extent):
+                window = grid.minor_window(visible, minor, extent)
+            if window is None:
+                minor = 0.0
+        if force or spacing != self.grid_spacing or minor != self.grid_minor or window != self.grid_window or not canvas.scene.grid_shown:
+            self.grid_spacing, self.grid_minor, self.grid_window = spacing, minor, window
+            canvas.scene.show_sketch_grid(editor.plane, extent, spacing, active=True, minor=minor, minor_window=window)
+
+    def visible_plane(self) -> grid.Box | None:
+        """The canvas's four corners on the sketch plane as a box in plane millimetres: what the view shows of it
+        (None where a corner's eye ray never meets the plane)."""
+        editor, canvas = self.editor, self.session.view
+        if editor is None or canvas is None:
+            return None
+        w, h = canvas.width(), canvas.height()
+        corners = [canvas.plane_point_under_cursor(QPointF(x, y), editor.plane) for x, y in ((0, 0), (w, 0), (0, h), (w, h))]
+        if any(p is None for p in corners):
+            return None
+        xs, ys = [p[0] for p in corners], [p[1] for p in corners]
+        return (min(xs), min(ys), max(xs), max(ys))
 
     def _on_frame_painted(self) -> None:
         if self.editor is not None and self.session.mode == "sketch":

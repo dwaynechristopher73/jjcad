@@ -38,27 +38,40 @@ def pixels_per_mm(project: Project, axis: tuple[float, float] = (1.0, 0.0)) -> f
     """Screen pixels per millimetre along the plane's x axis (or ``axis``), read over a span at least 100 px long: the
     projection is in whole pixels, so one millimetre read 0 or 1 below a pixel per millimetre, and the grid fell back to
     its 10 mm default and the snaps' reach shrank (X21)."""
+    return math.hypot(*_axis_per_mm(project, axis))
+
+
+def _axis_per_mm(project: Project, axis: tuple[float, float]) -> tuple[float, float]:
+    """Where a millimetre along ``axis`` of the plane goes on screen, in pixels (x, y), read over a span at least 100 px long."""
     a = project(0.0, 0.0)
     span = 1.0
     while True:
         b = project(axis[0] * span, axis[1] * span)
-        length = math.hypot(b[0] - a[0], b[1] - a[1])
-        if length >= 100.0 or span >= 1e6:
-            return length / span
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        if math.hypot(dx, dy) >= 100.0 or span >= 1e6:
+            return dx / span, dy / span
         span *= 10.0
 
 
-FORESHORTENED = 0.98  # the plane's y axis read this much shorter than its x axis or more: an orbited view
+FORESHORTENED = 0.98  # the grid's lines read this much closer than the plane's x axis or more: an orbited view
 
 
 def grid_pixels_per_mm(project: Project) -> float:
-    """The grid's scale: the plane's y axis where a view foreshortens it (an orbited sketch), else its x axis (S189 note
-    2, chunk 6b item N20: read along x only, an orbited view drew the lines across the foreshortened axis bunched). Square
-    on, the two reads differ only by the projection's whole-pixel rounding, under 1 per cent over the 100 px span, and the
-    x read keeps the grid it had."""
-    along_x = pixels_per_mm(project)
-    along_y = pixels_per_mm(project, (0.0, 1.0))
-    return along_y if along_y < along_x * FORESHORTENED else along_x
+    """The grid's scale: how far apart on screen two grid lines a millimetre apart stand, the closer of the two
+    directions' (S189 note 2, chunk 6b item N20: read along x only, an orbited view drew the lines across the
+    foreshortened axis bunched). A square millimetre of the plane covers ``area`` square pixels, so the lines x = const
+    stand ``area`` over the y axis's length apart and the lines y = const ``area`` over the x axis's: in a view orbited
+    about a screen axis that is the foreshortened axis's read, and in one orbited and turned in its plane, where the two
+    axes no longer stand square on screen, it is less than either (N20's review). Square on, the read differs from the x
+    axis's only by the projection's whole-pixel rounding, under 1 per cent over the 100 px span, and the x read keeps the
+    grid it had."""
+    ex, ey = _axis_per_mm(project, (1.0, 0.0)), _axis_per_mm(project, (0.0, 1.0))
+    along_x, along_y = math.hypot(*ex), math.hypot(*ey)
+    if along_x <= 0.0 or along_y <= 0.0:
+        return along_x
+    area = abs(ex[0] * ey[1] - ex[1] * ey[0])
+    gap = min(area / along_y, area / along_x)
+    return gap if gap < along_x * FORESHORTENED else along_x
 
 
 def _segment_distance(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:

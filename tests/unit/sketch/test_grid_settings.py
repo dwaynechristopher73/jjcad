@@ -4,6 +4,8 @@ along the plane's foreshortened axis in an orbited view (S189 note 2)."""
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from jjcad.core.preferences import Preferences
@@ -40,5 +42,33 @@ def test_the_grid_scale_is_read_along_the_foreshortened_axis_of_an_orbited_view(
     def square_on(x: float, y: float) -> tuple[float, float]:  # whole pixels: the two reads differ by rounding alone
         return (round(500 + 2.9937 * x), round(400 - 2.9937 * y))
 
+    def turned_and_orbited(x: float, y: float) -> tuple[float, float]:  # turned 45 degrees in its plane, then 3 px across and 0.75 up
+        return (500 + 3.0 * (x - y) / math.sqrt(2), 400 - 0.75 * (x + y) / math.sqrt(2))
+
     assert pixels_per_mm(orbited) == pytest.approx(3.0) and grid_pixels_per_mm(orbited) == pytest.approx(1.5)
     assert grid_pixels_per_mm(square_on) == pixels_per_mm(square_on)
+    # both axes read 2.19 px a millimetre there, but neighbouring lines stand 1.03 px apart: the lines' gap is the scale
+    assert pixels_per_mm(turned_and_orbited) == pytest.approx(2.1866, abs=1e-3)
+    assert grid_pixels_per_mm(turned_and_orbited) == pytest.approx(2.25 / 2.1866, abs=1e-3)
+
+def test_a_major_spacing_that_is_not_a_number_takes_the_default():
+    """N20's review: a hand-edited preferences file's nan passed the range's min and max and reached the grid's line count."""
+    prefs = Preferences()
+    prefs.values.update(grid_mode="fixed", grid_major_mm=float("nan"))
+    assert grid.settings(prefs) == (grid.FIXED, 10.0, 5)
+
+
+def test_minor_lines_are_built_only_round_what_the_view_shows():
+    """N20's review, major 1: over the major lines' whole extent, 60 each side, 100 subdivisions made 24 000 edges."""
+    visible = (-10.0, -5.0, 30.0, 15.0)  # 40 x 20 mm of the plane on screen
+    window = grid.minor_window(visible, 0.1, 600.0)
+    assert window == pytest.approx((-30.0, -15.0, 50.0, 25.0))  # half the view's width and height more on each side
+    assert grid.window_covers(window, visible, 600.0) and grid.window_covers(window, (20.0, 0.0, 50.0, 25.0), 600.0)
+    assert not grid.window_covers(window, (20.0, 0.0, 60.0, 20.0), 600.0)  # panned past the window: its lines are built again
+    assert not grid.window_covers(None, visible, 600.0)
+    at_the_edge = (580.0, -5.0, 640.0, 15.0)  # the view past the last major line: the window ends where they do
+    assert grid.minor_window(at_the_edge, 0.1, 600.0) == pytest.approx((550.0, -15.0, 600.0, 25.0))
+    assert grid.window_covers((550.0, -15.0, 600.0, 25.0), at_the_edge, 600.0)
+    assert grid.minor_window((-400.0, -5.0, 400.0, 15.0), 0.1, 600.0) is None  # 12 000 lines across: none drawn
+    off_the_grid = (700.0, 0.0, 800.0, 10.0)
+    assert grid.minor_window(off_the_grid, 0.1, 600.0) is None and grid.window_covers(window, off_the_grid, 600.0)
