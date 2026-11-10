@@ -2680,12 +2680,33 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P26: Fusion's toolbar panels",
    "spec": "docs/specs/phase-2-chunk-6b.md#n22",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
-    "PL18"
+    "PL18",
+    "PL19"
    ],
    "started": "2026-11-10",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "515de4d",
+    "dbb567c",
+    "874b60f",
+    "d69e3f1",
+    "6851b07",
+    "e43b488"
+   ],
+   "gate": {
+    "tree": "be5844ab3d0a69bd54b78cda7df211860ec6409a",
+    "full": {
+     "count": 2556,
+     "seconds": 867.49,
+     "head": "6851b07",
+     "date": "2026-11-10T17:38:56"
+    }
+   },
+   "reviewer": "PASS, round 1 on b0c578b..dbb567c: no blocker or major; seven notes, four taken in 874b60f (Select disarms a navigation mode, the app bar's 39 px tested, step 26's words, a space), three answered (S122)",
+   "explore": "handson_check.py --all on 6851b07 with the 652 promoted goldens (2026-11-10 14:29): 7 of 7 chunks, 110 steps PASS, 54 NEEDS-HUMAN, 1 FAIL (p2c6b step 19's origin squares hover-lit, S116); p2c6b whole at 17:15: 26 of 26 steps PASS, 106 views PASS; every moved view read at full size and promoted by cause (S123, S124)",
+   "passed": "2026-11-10"
   },
   {
    "id": "M-K",
