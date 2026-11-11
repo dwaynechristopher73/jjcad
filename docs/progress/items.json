@@ -2823,7 +2823,7 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P33: Change Active Units as Fusion's whole",
    "spec": "docs/specs/phase-2-chunk-6b.md#n26",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL21",
     "PL22"
@@ -2832,14 +2832,37 @@
    "blocked_by": null,
    "questions": [
     "Q16"
-   ]
+   ],
+   "commits": [
+    "b285054",
+    "46e682d",
+    "16461dd",
+    "9fa0650"
+   ],
+   "gate": {
+    "tree": "c2ffb4300f270d86a3a744d6472003d29899272a",
+    "full": {
+     "count": 2621,
+     "seconds": 930.49,
+     "head": "16461dd",
+     "date": "2026-11-11T08:48:42"
+    }
+   },
+   "reviewer": "Two rounds. Round 1 on 9acf518..46e682d: FINDINGS, 1 blocker and 4 majors, all fixed in 16461dd with a failing test first (the blocker: file schema 10 with migrate_v9_to_v10 and a v9 sample; Set as Default greyed while the unit is the default, U104; the launch's empty design tested by a real launch; the default left alone when the box is unticked; a failed preferences write said on the status bar), 8 notes decided in S137. Round 2 on the blocker's fix alone: PASS, 4 notes, three taken in 9fa0650 and one answered (S138).",
+   "explore": "p2c6b step 29 by real input in two whole --all runs: PASS; its 8 new views read at full size and promoted; 45 views of the seven chunks moved by the profile button read and promoted (S138); the second --all run on the promoted goldens: 114 steps PASS, 674 views PASS, 0 FAIL. gate.py screen: 666 passed.",
+   "passed": "2026-11-11"
   },
   {
    "id": "N27",
    "chunk": "phase-2-chunk-6b",
    "title": "P34: Create Sketch's plane picked in the Browser",
    "spec": "docs/specs/phase-2-chunk-6b.md#n27",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL22"
+   ],
+   "started": "2026-11-11",
+   "blocked_by": null
   },
   {
    "id": "N28",

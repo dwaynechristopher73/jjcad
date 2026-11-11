@@ -1008,3 +1008,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-11 04:55 answer Q16: decision 270, answered 2026-11-11 04:55
 - 2026-11-11 04:55 gate quick: passed, 13 passed in 9.6 s, 0.2 min (run 20261111-045545024501-41948)
 - 2026-11-11 04:56 start N26: started in session PL22
+- 2026-11-11 05:17 gate quick: passed, 1509 passed in 782.29 s, 13.3 min (run 20261111-051701570742-34664)
+- 2026-11-11 05:31 gate quick: passed, 1509 passed in 781.48 s, 13.2 min (run 20261111-053105182162-28956)
+- 2026-11-11 05:46 gate full: passed, 2613 passed in 918.05 s, 15.3 min (run 20261111-054649750979-22592)
+- 2026-11-11 05:58 gate screen: passed, 666 passed in 636.75 s, 10.7 min (run 20261111-055803379928-46476)
+- 2026-11-11 06:20 gate quick: passed, 1528 passed in 796.46 s, 13.5 min (run 20261111-062015414633-15836)
+- 2026-11-11 06:36 gate full: passed, 2621 passed in 922.95 s, 15.4 min (run 20261111-063612095898-43344)
+- 2026-11-11 08:48 gate full: passed, 2621 passed in 930.49 s, 19.9 min (4.4 min of it the idle-input wait) (run 20261111-084842490493-49840)
+- 2026-11-11 08:49 pass N26: b285054, 46e682d, 16461dd, 9fa0650; full 2621 passed in 930.49 s at 16461dd; reviewer: Two rounds. Round 1 on 9acf518..46e682d: FINDINGS, 1 blocker and 4 majors, all fixed in 16461dd with a failing test first (the blocker: file schema 10 with migrate_v9_to_v10 and a v9 sample; Set as Default greyed while the unit is the default, U104; the launch's empty design tested by a real launch; the default left alone when the box is unticked; a failed preferences write said on the status bar), 8 notes decided in S137. Round 2 on the blocker's fix alone: PASS, 4 notes, three taken in 9fa0650 and one answered (S138).
+- 2026-11-11 08:49 start N27: started in session PL22

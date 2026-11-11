@@ -32,7 +32,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
 | `jjcad/__main__.py` | 29 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 645 | JJ CAD public plugin API, version 1.15.0. |
+| `jjcad/api/__init__.py` | 652 | JJ CAD public plugin API, version 1.16.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 175 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
@@ -102,7 +102,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/__init__.py` | 1 | jjcad.plugins |
 | `jjcad/plugins/shell/__init__.py` | 150 | Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar tabs and panels, and the file and edit commands. Registered through the same public API a third-party add-on uses (rule 2). |
 | `jjcad/plugins/shell/app_bar.py` | 70 | Application bar: file and edit buttons on the left, the document title, then the View and Help buttons at the right end (where Fusion keeps its help and profile buttons). |
-| `jjcad/plugins/shell/browser.py` | 235 | Browser tree: the document, its settings, origin, bodies and sketches. |
+| `jjcad/plugins/shell/browser.py` | 271 | Browser tree: the document, its settings, origin, bodies and sketches. |
 | `jjcad/plugins/shell/command_dialogs.py` | 180 | Right-docked command dialog host. |
 | `jjcad/plugins/shell/command_line.py` | 243 | The command line (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box, which stays as it is). |
 | `jjcad/plugins/shell/document_settings.py` | 119 | Document Settings > Units: Change Active Units (Phase 2 chunk 6 item X2, backlog P23). |
@@ -118,7 +118,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/arc_tools.py` | 502 | Chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
 | `jjcad/plugins/sketch/comb_dialog.py` | 155 | Setup Curvature Display (Phase 2 chunk 6b item N17, backlog P3; reference 5.8; Confirm row U99). |
 | `jjcad/plugins/sketch/constraint_tools.py` | 128 | The Constraints panel's tools as one canvas interaction (reference 9.1, 9.2, 14.10, 14.11; API 1.6 sketch tool, API 1.7 constraint spec). |
-| `jjcad/plugins/sketch/controller.py` | 831 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
+| `jjcad/plugins/sketch/controller.py` | 838 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
 | `jjcad/plugins/sketch/dimension_box.py` | 200 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
 | `jjcad/plugins/sketch/dimension_tool.py` | 378 | The Sketch Dimension tool (D), reference 10.1 (Phase 2 chunk 3 item 7). |
 | `jjcad/plugins/sketch/ellipse_tools.py` | 167 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
@@ -171,9 +171,9 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/rubber_band.py` | 50 | The box-selection rectangle drawn over the canvas during a left drag. |
 | `jjcad/ui/viewer/scene.py` | 1337 | Qt-free wrapper over the OCCT viewer (V3d_Viewer, V3d_View, AIS_InteractiveContext). |
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
-| `jjcad/ui/viewer/widget.py` | 656 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
+| `jjcad/ui/viewer/widget.py` | 659 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-142 modules, 44379 lines.
+142 modules, 44432 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -426,7 +426,7 @@ The versions installed on a machine are read with `python tools/kb_gen.py --vers
 <!-- kb:generated end:dependencies -->
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.15.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.16.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 The stack table in the charter (`docs/research/jjcad-charter.md`, section 4; in `CLAUDE.md` until 2026-10-31) names more libraries; of those, Clipper2 arrived in chunk 5 as `pyclipr==0.1.8` (its cp312 Windows wheel installs; spike F measured it, `docs/status/phase-2-chunk-5.md`, chunk 5 spikes, F: the analytic offset stays the result, Clipper2's union decides which pieces of a self-crossing offset survive). OpenCAMLib, Manifold, lib3mf, Gmsh, CalculiX and Velopack are not dependencies yet. Each arrives with the phase that needs it (**PLANNED**, `ROADMAP.md`), and a library that does not work on Windows with Python 3.12 is reported to Dwayne, never swapped silently (`CLAUDE.md`, working rules).

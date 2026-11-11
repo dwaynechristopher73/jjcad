@@ -13,7 +13,7 @@ def test_sample_document_is_the_phase0_box_with_fillet(registry):
 
 
 def test_api_version_is_1_11():
-    assert API_VERSION == "1.15.0"
+    assert API_VERSION == "1.16.0"
 
 
 def test_native_handle_capsule_carries_the_handle():

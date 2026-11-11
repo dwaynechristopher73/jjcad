@@ -378,8 +378,11 @@ class ViewerWidget(QOpenGLWidget):
         input before the selection code. The handler may offer ``press``,
         ``move``, ``release``, ``double_click`` (each taking an
         ``InteractionEvent`` and returning True to consume it), ``plane``
-        (a ``SketchPlane`` for ``InteractionEvent.plane_point``) and
-        ``stop()``, called when it is replaced."""
+        (a ``SketchPlane`` for ``InteractionEvent.plane_point``),
+        ``stop()``, called when it is replaced, and (API 1.16)
+        ``take_plane(plane)``, which a handler that waits for a plane
+        offers: the Browser calls it with ``{"kind": "origin", "name":
+        "XY"}`` when an origin plane's row is clicked."""
         if self.interaction is not None and self.interaction is not handler:
             stop = getattr(self.interaction, "stop", None)
             if callable(stop):

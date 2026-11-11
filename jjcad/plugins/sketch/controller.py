@@ -129,6 +129,13 @@ class PlanePick:
         """A plane or planar face was clicked: Create Sketch makes the sketch on it (Insert DXF's selector takes it)."""
         self.ctl.create_on(plane, self.pending_tool)
 
+    def take_plane(self, plane: dict) -> bool:
+        """A plane picked outside the canvas, an origin plane's row in the Browser (API 1.16; chunk 6b item N27,
+        backlog P34): taken as a click on the plane in the canvas is."""
+        self.press_pos = None
+        self.chosen(plane)
+        return True
+
     def escape(self) -> bool:
         self.ctl.cancel_plane_pick()
         return True

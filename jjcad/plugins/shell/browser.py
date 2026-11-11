@@ -5,17 +5,24 @@ icon when it is fully constrained (an empty sketch counts) and a
 quarter-circle icon when not (reference section 3). Right-click a sketch
 row for Edit Sketch; a double-click edits it too (U2); Export DXF is on the
 same menu (Fusion's route, chunk 6 item X5).
+
+A click on an origin plane's row (XY, XZ, YZ) answers a command that waits
+for a plane, Create Sketch or Insert DXF's and Insert SVG's selector: the
+canvas's interaction takes it through ``take_plane`` (API 1.16; chunk 6b
+item N27, backlog P34, Confirm row U105). With no command waiting the row
+is only highlighted, as before.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from jjcad.api import Session
 from jjcad.api.ui import Region, icon, run_safely
 
 ROLE_ID = Qt.ItemDataRole.UserRole
+ROLE_PLANE = Qt.ItemDataRole.UserRole + 1  # an origin plane row's name (XY, XZ, YZ); not an ID, so the row selects nothing
 SKETCH_PREFIX = "sketch:"
 UNITS_COMMAND = "document.units"
 EXPORT_DXF_COMMAND = "sketch.export_dxf"  # the sketch plugin's, when it is loaded
@@ -70,6 +77,7 @@ class Browser(Region):
         self.tree.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
         self.tree.itemSelectionChanged.connect(self._on_tree_selection)
         self.tree.itemDoubleClicked.connect(self._on_double_click)
+        self.tree.itemClicked.connect(self._on_click)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_context_menu)
         column.addWidget(self.tree)
@@ -97,7 +105,9 @@ class Browser(Region):
         origin = QTreeWidgetItem(["Origin"])
         origin.setIcon(0, icon("circle-dot"))
         for name in ("XY", "XZ", "YZ"):
-            origin.addChild(QTreeWidgetItem([f"{name} plane"]))
+            plane = QTreeWidgetItem([f"{name} plane"])
+            plane.setData(0, ROLE_PLANE, name)
+            origin.addChild(plane)
         root.addChild(origin)
         bodies = QTreeWidgetItem([f"Bodies ({len(doc.bodies)})"])
         bodies.setIcon(0, icon("box"))
@@ -131,6 +141,32 @@ class Browser(Region):
     def _change_units(self) -> None:
         try:
             self.session.invoke(UNITS_COMMAND)
+        except Exception as exc:  # noqa: BLE001 - shown, never a crash
+            bar = getattr(self.window(), "statusBar", None)
+            if callable(bar):
+                bar().showMessage(str(exc), 4000)
+
+    def origin_plane_item(self, name: str) -> QTreeWidgetItem | None:
+        """The Origin folder's row of the plane ``name`` (XY, XZ or YZ)."""
+        origin = self.tree.topLevelItem(0).child(1)
+        return next((origin.child(i) for i in range(origin.childCount()) if origin.child(i).data(0, ROLE_PLANE) == name), None)
+
+    def _on_click(self, item: QTreeWidgetItem, _column: int) -> None:
+        """An origin plane's row clicked while a command waits for a plane (Create Sketch, a tool key outside a
+        sketch, Insert DXF's or Insert SVG's selector): the command takes the plane, as it takes a click on the
+        plane in the canvas (chunk 6b item N27). Handed over once the click has ended: the sketch it makes
+        rebuilds this tree."""
+        name = item.data(0, ROLE_PLANE)
+        take = getattr(getattr(self.session.view, "interaction", None), "take_plane", None)
+        if isinstance(name, str) and callable(take):
+            QTimer.singleShot(0, lambda: self._give_plane(name))
+
+    def _give_plane(self, name: str) -> None:
+        take = getattr(getattr(self.session.view, "interaction", None), "take_plane", None)
+        if not callable(take):
+            return  # the command ended between the click and now
+        try:
+            take({"kind": "origin", "name": name})
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
             bar = getattr(self.window(), "statusBar", None)
             if callable(bar):

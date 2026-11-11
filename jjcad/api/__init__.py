@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.15.0.
+"""JJ CAD public plugin API, version 1.16.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -248,6 +248,13 @@ Version history:
            (``app.preferences``, opened from the profile button's menu
            ``app.profile_menu`` in the new panel ``app.profile``, the last of
            the app bar's right end).
+    1.16.0 Phase 2 chunk 6b item N27 (backlog P34, decision 177): a canvas
+           interaction handler (``view.set_interaction``) that waits for a
+           plane may offer ``take_plane(plane) -> bool``; the Browser calls
+           it with ``{"kind": "origin", "name": "XY"}`` (or XZ, YZ) when
+           that plane's row under Origin is clicked, so Create Sketch, a
+           tool key outside a sketch and the Insert dialogs' plane selector
+           take a plane from the Browser as from the canvas.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -313,7 +320,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.15.0"
+API_VERSION = "1.16.0"
 API_MAJOR = 1
 
 

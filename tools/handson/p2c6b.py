@@ -33,7 +33,8 @@ Step 26 is item N22 (backlog P26, decisions 44 and 263, Confirm row U102): Fusio
 window and every tool in the drop-down its panel's name opens. Step 27 is item N23 (backlog P27, Confirm row U73): Symmetric on a V joined at its apex
 on the line of symmetry is accepted and mirrors the open ends. Step 28 is item N25 (backlog P29, decisions 73 and 127, Confirm row U103): the pattern
 dialogs' Suppress setting, its check boxes off the canvas when unticked. Step 29 is item N26 (backlog P33 and A1, decision 270): Change Active Units'
-five unit types and Set as Default, and Preferences from the profile button at the app bar's right end, its page Default Units > Design.
+five unit types and Set as Default, and Preferences from the profile button at the app bar's right end, its page Default Units > Design. Step 30 is item
+N27 (backlog P34, decision 177, Confirm row U105): Create Sketch's plane picked by a click on its row in the Browser.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -270,6 +271,11 @@ STEPS = [
         "OK and Cancel; Millimeter picked, Apply: the dialog stays; OK: closed. Ctrl+N: the new design's row reads Units: mm (before N26 the list held Millimeter and Inch, "
         "and there was no Set as Default, no profile button and no Preferences).",
     ),
+    (
+        30,
+        "N27 (backlog P34, decision 177, Confirm row U105): Ctrl+N; Create Sketch: the three origin planes on the canvas, the status bar asking for a plane; a click on XZ plane "
+        "under the Browser's Origin: a sketch opens on the XZ plane, Sketch1 in the Browser, the planes gone from the canvas (before N27 the row was highlighted and no sketch made).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -302,6 +308,7 @@ STEP_TITLES = {
     27: "N23: Symmetric on a V joined at its apex on the line of symmetry",
     28: "N25: the pattern dialogs' Suppress setting",
     29: "N26: Fusion's five units, Set as Default, and Preferences from the profile button",
+    30: "N27: Create Sketch's plane picked in the Browser",
 }
 
 
@@ -2204,6 +2211,42 @@ def step_29(run: Run) -> None:
            "tests/ui/sketch/test_preferences.py and test_document_units.py hold it on pixels.")
 
 
+def step_30(run: Run) -> None:
+    r = run.begin("30", "Ctrl+N; Create Sketch; the Browser's XZ plane row clicked", STEP_TEXT[30])
+    if not new_document(run, r) or not run.click_toolbar_button("sketch.create"):
+        return
+    planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
+    time.sleep(1.2)  # the camera turns to show the planes
+    run.park()
+    run.view(r, "step_30_waiting", "Create Sketch waiting: the three origin planes drawn on the canvas, the status bar asking for a plane; the Browser's Origin folder "
+             "lists XY plane, XZ plane and YZ plane, Sketches (0).", settle=0.5)
+    r.check(bool(planes), f"Create Sketch shows the origin planes ({sorted(planes)})")
+    rows = [c for c in run.controls_named("browser_tree", kind="TreeItem") if c.name == "XZ plane"]
+    if not rows:
+        r.check(False, "the Browser lists no XZ plane row under Origin")
+        press("esc")
+        return
+    x, y, w, h = rows[0].rect
+    pyautogui.moveTo(x + min(30, w // 2), y + h // 2, duration=0.25)  # on the row's words
+    pyautogui.click()
+    if run.wait_sketch(True) is None:
+        run.fail(r, "no_sketch", f"the click on the Browser's XZ plane row at ({x + min(30, w // 2)}, {y + h // 2}) started no sketch")
+        press("esc")
+        return
+    time.sleep(0.8)
+    run.park()
+    run.view(r, "step_30_sketch_on_xz", "The XZ plane's row clicked in the Browser: a sketch open on that plane, the canvas showing its grid face on and no origin plane "
+             "squares; the Browser lists Sketches (1) with Sketch1; the status bar no longer asks for a plane.", settle=0.6, mask_status_message=True)
+    state = run.app.state() or {}
+    plane = ((state.get("sketch") or {}).get("plane")) or {}
+    names = [f.get("name") for f in ((state.get("document") or {}).get("features") or [])]
+    r.check(plane == {"kind": "origin", "name": "XZ"} and names == ["Sketch1"], f"the sketch is Sketch1 on the XZ origin plane (the state's plane {plane}, features {names})")
+    r.check(not (run.app.read().get("origin_planes") or {}), "the origin plane squares have left the canvas")
+    r.note("Backlog P34, decision 177, Confirm row U105: Autodesk's 'Edit a sketch' lists origin planes as valid selections for Create Sketch and 'Selection in Fusion' "
+           "says objects are clicked in the canvas, the Browser or the Timeline; no page says in words that the row's click makes the sketch, built to that reading. "
+           "tests/ui/sketch/test_chunk6b_browser_plane.py holds the three planes, a tool key's pending tool and Insert DXF's selector on pixels.")
+
+
 SKETCH_ROW = [
     "sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension",
     "sketch.fillet", "sketch.trim", "sketch.offset",
@@ -2305,7 +2348,7 @@ def step_26(run: Run) -> None:
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29, 30: step_30}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 
