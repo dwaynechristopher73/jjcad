@@ -12842,5 +12842,100 @@
   },
   "sha256": "744820294c28f6683ee11f4f8bc33a6e12a7fadcae6cbeb6618d4268c1f14ef2",
   "state_sha256": "f250be6535e60a0d17667f5039335d3ca8d4883f2ca8d7655914fcd9884ffb78"
+ },
+ "p2c6b.step_31_circle": {
+  "approved": "2026-11-11",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "013552323f0d879dc55e0b95210780196dc6cca80b594889d09025a245906398",
+  "state_sha256": "2b321ef22182e4b9119775f79805975d9292af5f75a42bdb8461ec3e24abe7d6"
+ },
+ "p2c6b.step_31_circle_preview": {
+  "approved": "2026-11-11",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "9a7310ac3d6700d18e510efbfd5d1a67e2bbb9c2f32ddff881560ce4ac625c2f",
+  "state_sha256": "761e56526862c1933fc2f388a395f63682d1cecfeac021ef1a62bb858cafebb2"
+ },
+ "p2c6b.step_31_join_preview": {
+  "approved": "2026-11-11",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "6a17182b993b6e501bc3c8142a6df1ba35cc66987d4843f08cf527051a4eb2d1",
+  "state_sha256": "90622f4a43e8c636e5eb48417a58d10b01dfc3f10cc3ae53556a17d684a49001"
+ },
+ "p2c6b.step_31_one_line": {
+  "approved": "2026-11-11",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "006958bee0e780c02f353eb4a63fb8004917894781f48a481b61be8fe7016488",
+  "state_sha256": "37b50e367d43608c7f5f9a6230104c678c764ce439e286e0452548c265e91e7e"
+ },
+ "p2c6b.step_31_two_lines": {
+  "approved": "2026-11-11",
+  "capture": "region/1",
+  "profile": {
+   "device_pixel_ratio": 1.0,
+   "renderer": "NVIDIA GeForce RTX 3060 Ti/PCIe/SSE2",
+   "screen": [
+    1366,
+    768
+   ]
+  },
+  "settings": {
+   "A": 40,
+   "P": 0.1,
+   "T": 16
+  },
+  "sha256": "f20574b4892b86d00f4f73f04565360bd310091599a7793324ebd9748d5bcb0a",
+  "state_sha256": "64455eeb9fb3afc33a989bc258878c6d09441aecf3fbb8664ebc9b7b37772214"
  }
 }
