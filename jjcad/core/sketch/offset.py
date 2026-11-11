@@ -21,7 +21,11 @@ The method is spike F's (``tools/spikes/sketch_offset.py``; STATUS.md,
   20 x 10 ellipse by 3 mm within 2.2e-4 mm of the true curve at 96
   samples, the S spline within 3.2e-5); its corner with a neighbour is met
   at the crossing of the two offset curves (OCCT), the corner point made
-  an exact fit point;
+  an exact fit point; on the outside of a convex corner, where the two
+  offset curves stand apart, each is carried on until they meet at a sharp
+  corner, the spline's offset straight on along its end tangent (decision
+  213, Confirm row U107; ``_meet_outside``): the copy stays one fit-point
+  spline, its straight tail sampled with the rest;
 - a **self-crossing** result of a closed line-and-arc chain (an inward
   offset larger than half a width) is found by a box-sweep crossing check
   and the reversed-piece test, cut at its crossings, and Clipper2's union
@@ -171,13 +175,17 @@ class _Piece:
         self.u0 = self.u1 = 0.0
         self.rev = False
         self.closed = False
-        self.corner_start = self.corner_end = None  # a curve piece's exact corner points, once met
+        self.corner_start: tuple[float, float] | None = None  # a curve piece's exact corner points, once met
+        self.corner_end: tuple[float, float] | None = None
+        self.tail_start: tuple[float, float] | None = None  # the curve's own end, where a straight tail runs on to that corner (``_meet_outside``)
+        self.tail_end: tuple[float, float] | None = None
         for key, value in fields.items():
             setattr(self, key, value)
 
     def copy(self) -> _Piece:
         return _Piece(self.kind, self.source, self.linetype, a=self.a, b=self.b, c=self.c, r=self.r, t0=self.t0, t1=self.t1, geom=self.geom,
-                      u0=self.u0, u1=self.u1, rev=self.rev, closed=self.closed, corner_start=self.corner_start, corner_end=self.corner_end)
+                      u0=self.u0, u1=self.u1, rev=self.rev, closed=self.closed, corner_start=self.corner_start, corner_end=self.corner_end,
+                      tail_start=self.tail_start, tail_end=self.tail_end)
 
     @property
     def ccw(self) -> bool:
@@ -236,7 +244,10 @@ class _Piece:
         return sum(math.dist(p, q) for p, q in zip(pts, pts[1:]))
 
     def samples(self, n: int) -> list[tuple[float, float]]:
-        """``n + 1`` points along the travel (``n`` for a closed curve piece, the start not repeated)."""
+        """``n + 1`` points along the travel (``n`` for a closed curve piece, the start not repeated); a curve
+        piece's straight tails take their share of the points (``_samples_with_tails``)."""
+        if self.kind == "curve" and (self.tail_start is not None or self.tail_end is not None):
+            return self._samples_with_tails(n)
         count = n if (self.kind == "curve" and self.closed) else n + 1
         pts = [self.point_at(k / n) for k in range(count)]
         if self.kind == "curve":
@@ -244,6 +255,27 @@ class _Piece:
                 pts[0] = self.corner_start
             if self.corner_end is not None and not self.closed:
                 pts[-1] = self.corner_end
+        return pts
+
+    def _samples_with_tails(self, n: int) -> list[tuple[float, float]]:
+        """``n + 1`` points along a curve piece carried on to a corner at one end or both: each tail has its share of
+        the ``n`` steps by its length (one at least, a quarter at most), evenly spaced, so the fitted copy runs straight
+        along it; the curve's own end and the corner are fit points, the corner exactly."""
+        own = [self.point_at(k / 32) for k in range(33)]
+        head = (self.corner_start, self.tail_start) if self.corner_start is not None and self.tail_start is not None else None  # corner to curve
+        tail = (self.tail_end, self.corner_end) if self.tail_end is not None and self.corner_end is not None else None  # curve to corner
+        before, after = (math.dist(*head) if head else 0.0), (math.dist(*tail) if tail else 0.0)
+        total = before + sum(math.dist(p, q) for p, q in zip(own, own[1:])) + after
+        k_before, k_after = (0 if length == 0.0 else min(max(1, round(n * length / total)), n // 4) for length in (before, after))
+        k_own = n - k_before - k_after
+        pts = [_between(*head, k / k_before) for k in range(k_before)] if head else []
+        pts += [self.point_at(k / k_own) for k in range(k_own + 1)]
+        if tail:
+            pts += [_between(*tail, k / k_after) for k in range(1, k_after + 1)]
+        if head is None and self.corner_start is not None:
+            pts[0] = self.corner_start
+        if tail is None and self.corner_end is not None:
+            pts[-1] = self.corner_end
         return pts
 
     def box(self) -> tuple[float, float, float, float]:
@@ -255,6 +287,11 @@ class _Piece:
             return (cx - r, cy - r, cx + r, cy + r)
         pts = self.samples(32)
         return (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+
+
+def _between(a: tuple[float, float], b: tuple[float, float], t: float) -> tuple[float, float]:
+    """The point the fraction ``t`` of the way from ``a`` to ``b`` (``b`` itself at 1)."""
+    return b if t >= 1.0 else (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
 
 
 def _piece_of(sketch: Sketch, entity_id: str, source: int, rev: bool) -> _Piece:
@@ -405,9 +442,48 @@ def _occt_crossings(p: _Piece, q: _Piece) -> list[tuple[tuple[float, float], flo
     return out
 
 
-def _meet(a: _Piece, b: _Piece, joint: tuple[float, float], noun: str) -> None:
+def _meet_outside(a: _Piece, b: _Piece, joint: tuple[float, float]) -> bool:
+    """The outside of a convex corner next to a curve piece (decision 213, Confirm row U107: Autodesk's pages name
+    no rule for a sketch offset's corner): ``a``'s end and ``b``'s start are carried on until they meet at a sharp
+    corner, a curve piece straight on along its end tangent (its tail), a line continued, an arc completed; the
+    crossing nearest the source joint, never behind a curve's end. False, nothing changed, when they do not meet."""
+    tails: list[tuple[tuple[float, float], tuple[float, float]]] = []  # (the curve's own end, the way its tail runs)
+    for piece, at_end in ((a, True), (b, False)):
+        if piece.kind == "curve":
+            ux, uy = piece.direction(1.0 if at_end else 0.0)
+            tails.append((piece.end(), (ux, uy)) if at_end else (piece.start(), (-ux, -uy)))
+    (origin, (ux, uy)), other = tails[0], (b if a.kind == "curve" else a)
+    onward = (origin[0] + ux, origin[1] + uy)
+    if len(tails) == 2:
+        (origin_b, (vx, vy)) = tails[1]
+        found = _line_line_ext(origin, onward, origin_b, (origin_b[0] + vx, origin_b[1] + vy))
+    elif other.kind == "line":
+        found = _line_line_ext(origin, onward, other.a, other.b)
+    else:
+        found = _line_circle_ext(origin, onward, other.c, other.r)
+    found = [xy for xy in found if all((xy[0] - ox) * dx + (xy[1] - oy) * dy >= -MEET_TOLERANCE for (ox, oy), (dx, dy) in tails)]
+    if not found:
+        return False
+    meet = min(found, key=lambda xy: math.dist(xy, joint))
+    for piece, at_end in ((a, True), (b, False)):
+        if piece.kind in ANALYTIC:
+            _set_end(piece, meet, at_end)
+            meet = piece.end() if at_end else piece.start()  # exactly on the analytic piece
+    for piece, at_end in ((a, True), (b, False)):
+        if piece.kind == "curve":
+            own = piece.end() if at_end else piece.start()
+            tail = own if math.dist(own, meet) > MEET_TOLERANCE else None  # no tail when the neighbour comes to the curve's very end
+            if at_end:
+                piece.tail_end, piece.corner_end = tail, meet
+            else:
+                piece.tail_start, piece.corner_start = tail, meet
+    return True
+
+
+def _meet(a: _Piece, b: _Piece, joint: tuple[float, float], noun: str, outside: bool = False) -> None:
     """Met at the crossing of the two offset pieces nearest the source joint: ``a``'s end and ``b``'s start move
-    there (a tangent joint already meets)."""
+    there (a tangent joint already meets). ``outside``: the offset lies on the outside of a convex corner, where
+    the two pieces stand apart and a curve piece is carried on to the corner (``_meet_outside``)."""
     if math.dist(a.end(), b.start()) <= MEET_TOLERANCE:
         return
     if a.kind in ANALYTIC and b.kind in ANALYTIC:
@@ -417,6 +493,8 @@ def _meet(a: _Piece, b: _Piece, joint: tuple[float, float], noun: str) -> None:
         meet = min(found, key=lambda xy: math.dist(xy, joint))
         _set_end(a, meet, True)
         _set_end(b, meet, False)
+        return
+    if outside and _meet_outside(a, b, joint):
         return
     found = _occt_crossings(a, b)
     if not found:
@@ -457,7 +535,9 @@ def raw_offset(sketch: Sketch, chain: Chain, pieces: list[_Piece], d: float) -> 
         if n == 1 and out[0].kind == "curve" and out[0].closed:
             break
         joint = pieces[i].end()
-        _meet(out[i], out[j], joint, _joint_noun(sketch, chain, i, j))
+        (ax, ay), (bx, by) = pieces[i].direction(1.0), pieces[j].direction(0.0)
+        outside = (ax * by - ay * bx) * d > 0  # a turn to the left offset to the right, or a turn to the right offset to the left
+        _meet(out[i], out[j], joint, _joint_noun(sketch, chain, i, j), outside)
     return out
 
 

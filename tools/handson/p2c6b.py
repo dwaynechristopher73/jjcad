@@ -35,7 +35,8 @@ on the line of symmetry is accepted and mirrors the open ends. Step 28 is item N
 dialogs' Suppress setting, its check boxes off the canvas when unticked. Step 29 is item N26 (backlog P33 and A1, decision 270): Change Active Units'
 five unit types and Set as Default, and Preferences from the profile button at the app bar's right end, its page Default Units > Design. Step 30 is item
 N27 (backlog P34, decision 177, Confirm row U105): Create Sketch's plane picked by a click on its row in the Browser. Step 31 is item N28 (backlog P24,
-Confirm row U106): Extend that joins a collinear line makes one line of the two, and an arc extended until it closes becomes a circle.
+Confirm row U106): Extend that joins a collinear line makes one line of the two, and an arc extended until it closes becomes a circle. Step 32 is item
+N29 (backlog P25, decision 213, Confirm row U107): Offset round the outside of a corner between a spline and a line meets at a sharp corner.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -284,6 +285,14 @@ STEPS = [
         "the status bar saying so. A circle and a line across it; Trim, the piece under the line: an arc. Extend, the arc: a red preview round the rest of the circle, and a "
         "click makes it a circle again (before N28 the second Extend ran on through the right part, and the arc was refused: nothing to extend to).",
     ),
+    (
+        32,
+        "N29 (backlog P25, decision 213, Confirm row U107): Ctrl+N, a sketch; a spline through four clicks, Enter; a line from the spline's end to the left: a "
+        "corner where they join. The line clicked, O, the cursor below the line (the outside of the corner), 8 in Offset position: a preview of both curves' "
+        "copies, met at one sharp corner below and to the right of the joint. OK: the two copies, the line's run on past the line's own end and the spline's "
+        "straight on from its end to the same corner, an offset dimension reading 8 and one offset badge (before N29 the dialog refused: the corner at the "
+        "spline and the line does not meet).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -318,6 +327,7 @@ STEP_TITLES = {
     29: "N26: Fusion's five units, Set as Default, and Preferences from the profile button",
     30: "N27: Create Sketch's plane picked in the Browser",
     31: "N28: Extend makes one line of two on a line, and a circle of an arc that closes",
+    32: "N29: Offset round the outside of a spline and line corner meets at a sharp corner",
 }
 
 
@@ -2347,6 +2357,69 @@ def step_31(run: Run) -> None:
            "tests/unit/sketch/test_extend_merge.py and tests/ui/sketch/test_chunk6b_extend_merge.py hold it.")
 
 
+def step_32(run: Run) -> None:
+    r = run.begin("32", "Ctrl+N; a sketch; a spline of four clicks, Enter; a line from the spline's end; the line clicked; O; the cursor below the line; 8 in Offset position; OK", STEP_TEXT[32])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    run.click_toolbar_button("sketch.spline")
+    run.wait_tool("spline")
+    for x, y in ((-10.0, 25.0), (5.0, 20.0), (15.0, 5.0), (10.0, -10.0)):
+        run.click_mm(x, y)
+    press("enter")  # the spline finished, the tool ended
+    time.sleep(0.5)
+    # the line second, from the spline's end: a corner (a spline started on a line's end would leave it tangent, reference 5.8)
+    draw_line(run, [(10.0, -10.0), (-30.0, -10.0)])
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    run.click_mm(-10.0, -10.0)  # the line
+    time.sleep(0.3)
+    run.key_tool("o", "offset")
+    if run.wait_dialog("offset_dialog") is None:
+        run.fail(r, "no_offset_dialog", "the Offset dialog did not open in the Command panel")
+        return
+    time.sleep(0.5)
+    below = run.at(-10.0, -30.0)  # below the line: the outside of the corner
+    pyautogui.moveTo(*below, duration=0.3)
+    time.sleep(0.4)
+    if not type_field(run, r, "offset_dialog", "distance", "8"):
+        return
+    time.sleep(0.4)
+    pyautogui.moveTo(*below, duration=0.3)
+    time.sleep(0.4)
+    reading = run.control_text("offset_curves", within="dock:command_dialogs")
+    r.check(p2c5.selector_matches(reading, "2 curves (an open chain)"), f"the line's chain is the line and the spline ('{reading}')")
+    run.view(r, "step_32_preview", "A spline from the upper left curving down to a corner, a line from that corner to the left, both in the selection colour. The Offset "
+             "dialog: Sketch curves '2 curves (an open chain)', Offset position 8, no refusal under its fields. A preview 8 mm outside both curves: below the line and to "
+             "the right of the spline, the two met at one sharp corner below and to the right of the joint, nothing drawn past it.", settle=0.4, mask_status_message=True)
+    if not p2c5.ok_dialog(run, r, "offset_dialog"):
+        run.fail(r, "ok_did_not_close", "OK did not close the Offset dialog: the corner was refused")
+        return
+    said = run.status_text(None, None)
+    run.park()
+    shot, origin = run.view(r, "step_32_offset", "OK: a second line 8 mm below the first and a second curve 8 mm to the right of the spline (its fit points drawn as grey dots "
+                            "along it), met at one sharp corner; the line's copy runs on past the line's own right-hand end to reach it; an offset dimension reading 8 and "
+                            "one offset badge; the dialog gone; the status bar reads 'Offset this line's chain of 2 curves by 8 mm'.", settle=0.6)
+    entities = ((run.app.state() or {}).get("sketch") or {}).get("entities") or {}
+    lines = [e["params"] for e in entities.values() if e.get("type") == "line"]
+    splines = sorted((e["params"] for e in entities.values() if e.get("type") == "spline"), key=lambda p: len(p["fit"]))
+    copy_line = next((p for p in lines if abs(p["start"][1] + 18.0) < 0.5 and abs(p["end"][1] + 18.0) < 0.5), None)
+    r.check(len(lines) == 2 and len(splines) == 2 and copy_line is not None, f"one copy per curve: {len(lines)} lines and {len(splines)} splines, the line's copy 8 mm below it")
+    if copy_line is None or len(splines) != 2:
+        return
+    corner = max(copy_line["start"], copy_line["end"], key=lambda p: p[0])  # its right-hand end
+    fit = splines[1]["fit"]
+    fit = fit if math.dist(fit[0], corner) <= math.dist(fit[-1], corner) else fit[::-1]
+    bend = abs((fit[1][0] - fit[0][0]) * (fit[2][1] - fit[0][1]) - (fit[1][1] - fit[0][1]) * (fit[2][0] - fit[0][0])) / math.dist(fit[0], fit[2])
+    r.check(corner[0] > 10.5, f"the line's copy runs on past the line's own end (x = 10) to the corner (its end at x = {corner[0]:.2f} mm)")
+    r.check(math.dist(fit[0], corner) < 1e-6, f"the spline's copy ends at that very corner ({math.dist(fit[0], corner):.1e} mm apart)")
+    r.check(bend < 1e-6, f"the copy's first stretch from the corner is straight, the end tangent carried on (its third fit point {bend:.1e} mm off the line of the first two)")
+    r.check(p2c5.blue_near(shot, origin, run.at(*corner), 1), "the sharp corner is drawn: sketch blue at its place")
+    r.check(not p2c5.blue_near(shot, origin, run.at(corner[0] + 3.0, corner[1]), 2), "nothing runs on past the corner along the line's copy")
+    r.check("chain of 2 curves by 8 mm" in said, f"the status bar reads the offset ('{said}')")
+    r.note("Backlog P25, decision 213, Confirm row U107: Autodesk's help SKT-OFFSET and the API's OffsetConstraintInput pages name no rule for a sketch offset's corner (the API's "
+           "OffsetCornerTypes, with its Extended fill, is the wire-body offset's); isTopologyMatched defaults to true, so the copy is one curve per source. "
+           "tests/unit/sketch/test_offset_spline_corner.py and tests/ui/sketch/test_chunk6b_offset_spline_corner.py hold it.")
+
+
 SKETCH_ROW = [
     "sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension",
     "sketch.fillet", "sketch.trim", "sketch.offset",
@@ -2448,7 +2521,7 @@ def step_26(run: Run) -> None:
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29, 30: step_30, 31: step_31}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29, 30: step_30, 31: step_31, 32: step_32}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

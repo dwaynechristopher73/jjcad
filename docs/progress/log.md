@@ -1031,3 +1031,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-11 11:57 gate quick: passed, 127 passed in 98.55 s, 1.8 min (run 20261111-115718614988-35024)
 - 2026-11-11 12:36 gate full: passed, 2659 passed in 932.86 s, 19.6 min (4.0 min of it the idle-input wait) (run 20261111-123642273646-15304)
 - 2026-11-11 13:17 pass N28: 42e3e28, cfb6e35, 2983741, 0304388; full 2659 passed in 932.86 s at 2983741; reviewer: Two rounds. Round 1 on 5e0de21..42e3e28: FINDINGS, 2 blockers and 2 majors, all fixed in cfb6e35 with a failing test first (the far end by its place round the circle; a lone Horizontal kept; every removed constraint named; a dimension on the moved end removed), 7 notes: 4 taken, 3 answered (S142). Round 2 on the blockers' fixes alone: FINDINGS, 1 blocker and 1 major, fixed in 2983741 with failing tests first (a Horizontal between the two lines' points becomes the one line's own; arcs joined at an arc's start tested), 4 notes: 3 taken, 1 answered (S143); not reviewed again (decision 138).
+- 2026-11-11 13:41 gate full: passed, 2659 passed in 935.83 s, 15.6 min (run 20261111-134149112202-2356)
+- 2026-11-11 13:43 gate quick: passed, 13 passed in 12.22 s, 0.3 min (run 20261111-134331686254-37156)
+- 2026-11-11 16:50 gate quick: passed, 13 passed in 9.61 s, 0.3 min (run 20261111-165057157560-18988)
+- 2026-11-11 16:54 gate quick: passed, 13 passed in 9.56 s, 0.2 min (run 20261111-165402719976-13536)
+- 2026-11-11 16:54 start N29: started in session PL23

@@ -2921,7 +2921,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P25: Offset of a convex corner between a spline and a neighbour",
    "spec": "docs/specs/phase-2-chunk-6b.md#n29",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL23"
+   ],
+   "started": "2026-11-11",
+   "blocked_by": null
   },
   {
    "id": "N30",
