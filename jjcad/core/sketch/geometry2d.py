@@ -465,12 +465,13 @@ def join_ahead(sketch: Sketch, entity: Entity, role: str) -> tuple[float, Crossi
     """The curve the end ``role`` would join if extended (chunk 6b item N28; the Fusion API: "If the extend joins a
     curve to another, the two original curves are deleted and a new curve is returned"): the nearest line on the same
     infinite line, or arc on the same circle, lying wholly ahead of the end (it may begin at the end itself, unjoined),
-    as (the place its near end, a "merge" crossing at its far end). Elliptical arcs are not joined (Confirm row U106)."""
+    as (the place its near end, a "merge" crossing at its far end). Elliptical arcs are not joined, nor a curve of the
+    other line type (Confirm row U106)."""
     tol = END_TOLERANCE / _length_scale(entity)
     best: tuple[float, Crossing] | None = None
     for other_id, other in sketch.entities.items():
-        if other_id == entity.id:
-            continue
+        if other_id == entity.id or other.linetype != entity.linetype:
+            continue  # itself, or of the other line type: a construction line and a normal one stay two curves
         if isinstance(entity, Line) and isinstance(other, Line) and entity.length > END_TOLERANCE:
             (x0, y0), (x1, y1) = entity.start, entity.end
             if any(abs((x1 - x0) * (p[1] - y0) - (y1 - y0) * (p[0] - x0)) / entity.length > END_TOLERANCE for p in (other.start, other.end)):

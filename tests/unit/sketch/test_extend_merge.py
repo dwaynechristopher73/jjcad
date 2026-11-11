@@ -240,3 +240,119 @@ def test_the_api_is_1_17_and_reaches_the_merge_through_its_modify_module():
     s = collinear()
     result = api_sketch.modify.apply_extend(s, api_sketch.modify.plan_extend(s, api_sketch.geometry2d.CrossingCache(s), "L1", (9, 0)))
     assert result.joined == "L2" and api_sketch.geometry2d.Crossing(0.0, (0.0, 0.0), "L1", True).kind == ""
+
+
+# -- N28's review (S142): the far end by its place along the way round, a lone Horizontal kept, every removal named ----
+
+
+def test_a_long_arc_ahead_is_joined_to_its_far_end_along_the_way_round_not_its_nearer_end_as_the_crow_flies():
+    """The review's blocker 1: A2's far end (355 degrees) lies nearer the moving end in a straight line than its near
+    end (200 degrees); the merged arc must still run on through A2 to 355 degrees, as the preview shows."""
+    s = Sketch()
+    s.add_arc((0, 0), 10, 0.0, math.pi / 2)  # A1: 0 to 90 degrees
+    s.add_arc((0, 0), 10, math.radians(200), math.radians(355))  # A2
+    far = (10 * math.cos(math.radians(355)), 10 * math.sin(math.radians(355)))
+    target = plan(s, "A1", "end").target
+    assert target.kind == "merge" and target.point == pytest.approx(far)
+    result = modify.apply_extend(s, plan(s, "A1", "end"))
+    arc = s.entities["A1"]
+    assert result.joined == "A2" and list(s.entities) == ["A1"]
+    assert arc.points()["start"] == pytest.approx((10, 0)) and arc.points()["end"] == pytest.approx(far) and arc.sweep == pytest.approx(math.radians(355))
+
+
+def test_a_short_arc_and_a_long_one_that_close_their_circle_become_a_circle():
+    s = Sketch()
+    s.add_arc((0, 0), 10, 0.0, math.radians(30))  # A1
+    s.add_arc((0, 0), 10, math.radians(200), 2 * math.pi)  # A2, ending where A1 starts
+    result = modify.apply_extend(s, plan(s, "A1", "end"))
+    assert result.closed and result.joined == "A2" and [e.type for e in s.entities.values()] == ["circle"]
+
+
+def test_merge_extend_refuses_a_curve_that_does_not_lie_ahead_of_the_end():
+    s = collinear()
+    with pytest.raises(SketchError, match="does not lie ahead of that end"):
+        modify.merge_extend(s, "L1", "start", "L2")  # L2 lies beyond L1's end, not its start
+    with pytest.raises(SketchError, match="does not lie ahead of that end"):
+        modify.merge_extend(s, "L1", "end", "L3")  # L3 crosses the line; it is not on it
+
+
+def test_the_other_lines_lone_horizontal_goes_to_the_merged_line():
+    """The review's blocker 2: only a constraint that named both curves ties the merged curve to itself."""
+    s = collinear()
+    s.add_constraint("horizontal", ["L2"])  # L1 has none
+    s.add_constraint("collinear", ["L1", "L2"])
+    result = modify.apply_extend(s, plan(s, "L1", "end"))
+    assert result.removed == [] and refs_of(s, "horizontal") == [["L1"]] and refs_of(s, "collinear") == []
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.redundant == []
+
+
+def test_every_constraint_and_dimension_the_merge_removes_is_named_and_a_dimension_on_the_moved_end_goes():
+    """The review's majors 3 and 4: an Equal on the line merged away is removed and named, as Break names what a
+    split removes (X14); a dimension to the moved end would pull the one line back to where its end was, so it is
+    removed and named too, and the line ends at the other line's far end."""
+    s = collinear()
+    s.add_line((0, 20), (15, 20))  # L4, Equal to L2
+    s.add_constraint("equal", ["L2", "L4"])
+    s.add_dimension("distance", ["L4.start", "L1.end"], math.hypot(10, 20))  # d1, to the end that moves
+    editor, session = make(s)
+    assert editor.extend("L1", "end")
+    sketch = editor.sketch
+    assert sketch.entities["L1"].end == pytest.approx((30, 0)) and "L2" not in sketch.entities
+    assert refs_of(sketch, "equal") == [] and "d1" not in sketch.dimensions
+    assert editor.message.startswith("Extended this line to join the second line: one line now; removed ")
+    assert "d1 (22.361 mm)" in editor.message and "Equal" in editor.message
+    assert len(session.pushed) == 1
+
+
+def test_a_hold_taken_off_the_end_by_a_merge_or_a_close_is_said_removed_not_replaced():
+    s = Sketch()
+    s.add_arc((0, 0), 10, 0.0, math.pi)  # A1, the upper half: what Trim leaves of a circle cut by a line
+    s.add_line((-20, 0), (20, 0))  # L1 through both its ends
+    s.add_constraint("coincident", ["A1.start", "L1"])
+    s.add_constraint("coincident", ["A1.end", "L1"])
+    editor, _session = make(s)
+    assert editor.extend("A1", "end")
+    assert [e.type for e in editor.sketch.entities.values()] == ["circle", "line"]
+    assert "replaced" not in editor.message and editor.message.startswith(
+        "Extended this arc all the way round: a circle now; removed the Coincident constraint"
+    )
+
+
+def test_a_construction_line_ahead_is_not_joined_to_a_normal_line():
+    s = Sketch()
+    s.add_line((0, 0), (10, 0))  # L1
+    s.add_line((15, 0), (30, 0), linetype="construction")  # L2: of the other line type
+    s.add_line((40, -5), (40, 5))  # L3
+    target = plan(s, "L1", "end").target
+    assert target.kind == "" and target.other == "L3"  # run through to the next crossing, as before N28
+
+
+def test_the_plain_operation_refuses_to_take_an_arcs_end_to_its_own_other_end():
+    """An add-on that follows plan_extend with Sketch.extend_entity (the API before 1.17) gets a plain refusal for a
+    close crossing, not an arc of no sweep."""
+    s = closing_arc()
+    target = plan(s, "A1", "end").target
+    assert target.kind == "close"
+    with pytest.raises(SketchError, match="becomes a circle"):
+        s.extend_entity("A1", "end", target.point)
+    assert s.entities["A1"].sweep == pytest.approx(math.pi / 2)
+
+
+def test_a_merge_that_leaves_an_equivalent_hold_twice_goes_through_and_says_which_is_already_satisfied():
+    """The review's note 6, measured: the other line's Parallel to a horizontal line, beside the extended line's own
+    Horizontal, is redundant on the one line; the edit is kept and the editor says so, as for any redundant edit."""
+    s = Sketch()
+    s.add_line((0, 0), (10, 0))  # L1
+    s.add_line((15, 0), (30, 0))  # L2
+    s.add_line((0, 12), (20, 12))  # L3
+    s.add_constraint("horizontal", ["L1"])
+    s.add_constraint("horizontal", ["L3"])
+    s.add_constraint("parallel", ["L2", "L3"])
+    editor, session = make(s)
+    assert editor.extend("L1", "end") and len(session.pushed) == 1
+    assert sorted(editor.sketch.entities) == ["L1", "L3"] and refs_of(editor.sketch, "parallel") == [["L1", "L3"]]
+    assert editor.message == (
+        "Extended this line to join the second line: one line now. "
+        "The Parallel constraint between the first line and the second line is already satisfied by the other constraints."
+    )

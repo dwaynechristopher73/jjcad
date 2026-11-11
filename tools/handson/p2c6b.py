@@ -2305,14 +2305,15 @@ def step_31(run: Run) -> None:
     press("esc")
     time.sleep(0.3)
 
-    centre, radius = (0.0, -8.0), 9.0
+    # right of the uprights: continued, they would cross the circle, and Extend reaches a line's extension (decision 7)
+    centre, radius = (22.0, -8.0), 9.0
     p2c5.draw_circle(run, centre, radius)
     time.sleep(0.4)
-    draw_line(run, [(-22.0, -11.0), (22.0, -11.0)])  # crossing the circle below its centre
+    draw_line(run, [(8.0, -11.0), (36.0, -11.0)])  # crossing the circle below its centre
     time.sleep(0.4)
     if not p2c5.click_button(run, r, "sketch.trim", "trim"):
         return
-    run.click_mm(0.0, -17.0)  # the circle's lower piece, under the line
+    run.click_mm(centre[0], centre[1] - radius)  # the circle's lower piece, under the line
     time.sleep(0.5)
     press("esc")
     time.sleep(0.3)

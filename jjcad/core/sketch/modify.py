@@ -412,6 +412,8 @@ def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float,
     removed; a fixed curve and a point-to-point join are refused, and each point-on-curve coincident holding the end
     is replaced by the new join and returned as ``replaced`` (decision 11)."""
     entity, removed, held = _free_the_end(sketch, entity_id, role)
+    if isinstance(entity, Arc) and math.dist(point, entity.points()["start" if role == "end" else "end"]) <= g2.END_TOLERANCE:
+        raise SketchError("An arc extended to its own other end becomes a circle: carry the plan out with apply_extend")
     g2.extended_to(entity, role, point)
     _join(sketch, f"{entity_id}.{role}", _curve_through(sketch, point, {entity_id}, line_extensions=True))
     return ModifyResult([entity_id], removed, tuple(held))
@@ -447,7 +449,8 @@ def merge_extend(sketch: Sketch, entity_id: str, role: str, other_id: str) -> Mo
     Vertical, Parallel, Perpendicular, Collinear, Concentric, an arc's Equal, a point held on it and a dimension to
     it as a line or of its radius go to this curve, unless this curve has the same already; a point joined to its
     near end, now inside the curve, is held on the curve; a Tangent or Curvature at its far end stays. Everything
-    else on it is removed and returned for the message. Two arcs that close the circle become a circle."""
+    else on it is removed and returned for the message, with any dimension to the end that moves. Two arcs that
+    close the circle become a circle. The other curve must be the one ``geometry2d.join_ahead`` finds."""
     entity = _check(sketch, entity_id)
     other = _check(sketch, other_id)
     if type(other) is not type(entity) or not isinstance(entity, (Line, Arc)):
@@ -455,10 +458,17 @@ def merge_extend(sketch: Sketch, entity_id: str, role: str, other_id: str) -> Mo
     refusal = merge_refusal(sketch, entity_id, other_id)
     if refusal:
         raise SketchError(refusal)
+    ahead = g2.join_ahead(sketch, entity, role) if role in ("start", "end") else None
+    if ahead is None or ahead[1].other != other_id:
+        raise SketchError(f"The {g2._noun(other)} does not lie ahead of that end of the {g2._noun(entity)}, on its line or circle, so the two cannot be made one")
+    far_xy = ahead[1].point  # its far end by its place along the extension, never by the straight-line distance (N28's review)
+    far_role, near_role = sorted(("start", "end"), key=lambda r: math.dist(other.points()[r], far_xy))
     entity, removed, held = _free_the_end(sketch, entity_id, role)
-    here = entity.points()[role]
-    near_role, far_role = sorted(("start", "end"), key=lambda r: math.dist(other.points()[r], here))
-    far_xy = other.points()[far_role]
+    end = f"{entity_id}.{role}"
+    for did, d in list(sketch.dimensions.items()):  # a dimension to the end that moves would pull the one curve back: removed and named
+        if end in d.refs:
+            del sketch.dimensions[did]
+            removed.append(did)
     shared = _shared_ends(sketch, other)
     closes = isinstance(entity, Arc) and math.dist(far_xy, entity.points()["start" if role == "end" else "end"]) <= g2.END_TOLERANCE
     if not closes:
@@ -497,7 +507,8 @@ def _absorb(sketch: Sketch, entity: Entity, role: str, other: Entity, near_role:
             refs = [moved.get(r, r) for r in c.refs]
         if refs is not None and any(sketch.entity_of(r) == bid for r in refs):
             refs = None  # still naming the curve that goes
-        quiet = refs is not None and (len(set(refs)) < len(refs) or all(sketch.entity_of(r) == aid for r in refs) or _same_exists(sketch, cid, c.type, refs))
+        both = any(sketch.entity_of(r) == aid for r in c.refs)  # it named the two curves that are now one
+        quiet = refs is not None and ((both and all(sketch.entity_of(r) == aid for r in refs)) or _same_exists(sketch, cid, c.type, refs))
         if refs is None or quiet:
             gone = sketch.drop_constraint(cid)
             removed += gone[1:] if quiet else gone

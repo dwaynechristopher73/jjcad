@@ -599,6 +599,11 @@ class SketchEditor:
                 text = f"Extended {what} all the way round: a circle now"
             else:
                 text = f"Extended {what} to {describe_entities(before, [plan.target.other], [entity_id])}"
+            if result.joined or result.closed:
+                # nothing replaces the holds the end had, and every constraint the one curve could not keep is named, as
+                # Break names what a split removes (X14; N28's review)
+                words = self._removed_words(before, [*result.replaced, *result.removed], every=True, picked=[entity_id])
+                return f"{text}; removed {words}" if words else text
             if result.replaced:
                 text += f"; replaced {describe_constraints(before, list(result.replaced), [entity_id], self._length)}"
             words = self._removed_words(before, result.removed)
