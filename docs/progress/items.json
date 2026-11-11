@@ -2740,12 +2740,27 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The start check stops while another session works in the folder",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-l",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL21"
    ],
    "started": "2026-11-10",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "bb51a69",
+    "c8178bd"
+   ],
+   "gate": {
+    "tree": "69545dfa1b17247f5eee4bfc4d3a2d516acdf58c",
+    "full": {
+     "count": 2595,
+     "seconds": 910.78,
+     "head": "c8178bd",
+     "date": "2026-11-10T22:14:12"
+    }
+   },
+   "reviewer": "two rounds: round 1 FINDINGS (1 blocker, 0 majors, 6 notes): the blocker (a task run that stopped left its mark, holding every later tick) fixed in c8178bd, notes 4 to 6 taken there, 1 to 3 answered in S129; round 2 on the fix alone PASS, 0 findings, 4 notes (S130)",
+   "passed": "2026-11-10"
   },
   {
    "id": "N23",
