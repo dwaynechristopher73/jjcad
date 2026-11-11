@@ -288,7 +288,7 @@ def copy_tick_state(shot, origin, rect) -> str:
     the app (decision 127: a light square and tick on a dark edge), the square's sides 2 and 13 px in, so the tick is
     looked for 5 to 11 px in, clear of the sides."""
     x, y, w, h = rect
-    inner = crop(shot, origin, [x + 5, y + 5, 7, 6] if w <= 16 else [x + 5, y + 5, 13, h - 10]).convert("RGB")
+    inner = crop(shot, origin, [x + 5, y + 5, 7, 6] if w <= 18 else [x + 5, y + 5, 13, h - 10]).convert("RGB")  # 16 px, a pixel or two either way
     tick = sum(1 for px in inner.getdata() if max(px[:3]) >= 100 and px[2] <= px[0] + 30)
     if tick >= 3:
         return "ticked"

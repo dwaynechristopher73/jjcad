@@ -247,7 +247,8 @@ class PatternTool(SketchTool):
         self.changed()
 
     def asked(self) -> tuple:
-        return list(self.objects), plain_copy(self.params)
+        """What OK would be asked to make: the Suppress setting included, so a refusal it answers goes (N25's review)."""
+        return list(self.objects), plain_copy(self.effective())
 
     def _on_frame(self) -> None:
         if self.editor.tool is self:

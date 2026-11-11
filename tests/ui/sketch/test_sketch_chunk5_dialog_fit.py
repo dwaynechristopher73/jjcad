@@ -200,7 +200,7 @@ def test_a_palette_the_user_minimized_stays_minimized_and_a_panel_with_no_minimi
 
 def test_the_rectangular_pattern_keeps_every_row_in_view_when_its_message_line_shows(window, canvas, session, qtbot):
     """Decision 43 with decision 63's message line, with the command line strip shown (Dwayne's setup). Since chunk 6b
-    item N22 the Rectangular Pattern's ten rows fit beside the Sketch Palette's least height with nothing to spare, so
+    item N22 the Rectangular Pattern's ten rows (eleven since N25's Suppress) fit beside the Sketch Palette's least height with nothing to spare, so
     when a refusal's line showed the form scrolled and its last row was cut (the item's whole run, p2c5 step 15). The
     line's showing gives the dialog its room again: every row whole and no scroll bar, the message, OK and Cancel in
     view; the column comes back when the dialog closes. Real keys in Quantity 1; the verdict from screen grabs."""

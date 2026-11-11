@@ -647,13 +647,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:139`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `ARP`.
 - Tooltip: Copy objects round a centre point, each copy tied to the original by a pattern constraint
-- Sketch tool `pattern.circular`: handler `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:378`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `pattern.circular`: handler `CircularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:379`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Create > Circular Pattern (§7, §14.13): Objects, Center Point (any point, the sketch origin included), Angular Spacing Full / Angle / Symmetric, Quantity, Total Angle, a check box at each copy (U38), OK; the copies tied to the seed by one pattern constraint with its badge at the centre (U55 to U57, U60, U61, U63); double-click the badge to edit; the dialog's layout is plan departure 42, the cap plan departure 43
 - Label: **FUSION-REFERENCE §7**
 
 #### Circular Pattern (`sketch.pattern.circular.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:632`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:633`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Circular Pattern dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)
@@ -664,13 +664,13 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 - Category Sketch; owner `sketch`; callback `_tool_command.<locals>.run` (`jjcad/plugins/sketch/__init__.py:139`).
 - Reached from: Sketch > Create: the panel's drop-down; command line alias `AR`.
 - Tooltip: Copy objects along one or two directions, each copy tied to the original by a pattern constraint
-- Sketch tool `pattern.rectangular`: handler `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:371`), repeats until Esc or Enter; value boxes: none.
+- Sketch tool `pattern.rectangular`: handler `RectangularPatternTool` (`jjcad/plugins/sketch/pattern_tools.py:372`), repeats until Esc or Enter; value boxes: none.
 - Fusion equivalent: Create > Rectangular Pattern (§7, §14.13): Objects, Direction 1 and 2 (the sketch axes or a picked line, Direction 2 perpendicular to a picked Direction 1), Distance Type Extent or Spacing, per direction Quantity, Distance and One Direction or Symmetric, a check box at each copy (U38), OK; the copies tied to the seed by one pattern constraint with its badge beside the seed (U55 to U57, U60, U62, U63); double-click the badge to edit; the dialog's layout is plan departure 42, the cap plan departure 43
 - Label: **FUSION-REFERENCE §7**
 
 #### Rectangular Pattern (`sketch.pattern.rectangular.dialog`)
 
-- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:632`).
+- Category Sketch; owner `sketch`; callback `open_dialog` (`jjcad/plugins/sketch/pattern_tools.py:633`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
 - Fusion equivalent: The Rectangular Pattern dialog in the Command panel (§7; plan departure 42: the Text dialog's layout, OK and Cancel always in view)

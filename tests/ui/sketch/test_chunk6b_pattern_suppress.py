@@ -130,3 +130,51 @@ def test_a_copy_check_box_over_the_light_part_draws_its_tick_on_a_dark_edge(wind
             assert light >= 4, f"copy {key}'s box over the dark canvas draws no tick ({light} light pixels)"
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas)
+
+
+def test_suppress_unticked_takes_away_a_refusal_it_answers(window, canvas, session, qtbot):
+    """N25's review, major 1: every copy unticked, OK is refused in words; Suppress unticked then makes every copy, so
+    the refusal no longer holds and its words go (the refusal line's rule, decisions 63, 65 and 92); OK makes six."""
+    ed, dialog = a_3_x_2_pattern(window, canvas, session, qtbot)
+    for box in list(ed.tool.checks.widgets.values()):
+        qtbot.mouseClick(box, LEFT)
+    settle(qtbot, canvas, 3)
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert ed.tool is not None and "unticked" in dialog.message.text() and lit(grab(window, dialog.message)) > 10, dialog.message.text()
+    tick(qtbot, dialog.suppress)
+    settle(qtbot, canvas, 3)
+    # an empty message line hides and gives its room back (N22), so its place on screen shows OK and Cancel
+    assert dialog.message.text() == "" and not dialog.message.isVisible(), f"the refusal stays though Suppress is off: '{dialog.message.text()}'"
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    link = the_pattern(ed.sketch)
+    assert ed.tool is None and link is not None and len(members(link)[1]) == 5
+
+
+def test_the_circular_dialog_has_the_suppress_row_too(window, canvas, session, qtbot):
+    """N25's review, major 2: Circular Pattern's Suppress row, ticked at the opening with the copies' boxes on the
+    canvas; unticked, the boxes leave it."""
+    ed = start_sketch_on_xy(qtbot, canvas, session)
+    ed.sketch.add_circle((22.0, 0.0), RADIUS)  # C1
+    ed.commit("Test geometry")
+    settle(qtbot, canvas, 3)
+    ed.set_selection(["C1"])
+    toolbar_run(qtbot, window, "sketch.pattern.circular")
+    QApplication.instance().processEvents()
+    dialog = dialogs(window).active_widget
+    qtbot.mouseClick(dialog.center, LEFT)
+    qtbot.mouseClick(canvas, LEFT, pos=at(canvas, session, 0.0, 0.0))  # the sketch origin
+    move_to(canvas, at(canvas, session, -50.0, 35.0))
+    settle(qtbot, canvas, 3)
+    assert dialog.objectName() == "pattern_circular_dialog" and ed.tool.params["center"] == "origin"
+    assert dialog.suppress.isChecked() and lit(grab(window, dialog.suppress)) >= 5, "Circular's Suppress row does not read ticked at the opening"
+    boxes = {k: box_rect(canvas, b) for k, b in ed.tool.checks.widgets.items()}
+    image, ratio = grab_canvas(window, canvas)
+    assert len(boxes) == 2 and all(counts(image, ratio, rect, inner=True)[0] >= 4 for rect in boxes.values()), "the copies' boxes are not drawn ticked"
+    tick(qtbot, dialog.suppress)
+    settle(qtbot, canvas, 3)
+    image, ratio = grab_canvas(window, canvas)
+    assert not ed.tool.checks.widgets and all(counts(image, ratio, rect, inner=True)[0] == 0 for rect in boxes.values()), "the boxes stay with Suppress unticked"
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas)
