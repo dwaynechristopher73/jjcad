@@ -1941,14 +1941,20 @@ def step_27(run: Run) -> None:
         return
     draw_line(run, [(6.0, -14.0), (6.0, 14.0)])  # the line of symmetry, off the sketch's y axis
     time.sleep(0.3)
-    draw_line(run, [(-10.0, -6.0), (6.0, 6.0), (20.0, -1.0)])  # the apex clicked onto the upright line; the open ends not mirrored
+    draw_line(run, [(-10.0, -6.0), (6.0, 6.0)])  # the apex clicked onto the upright line, which ends the chain (reference 5.1)
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    draw_line(run, [(6.0, 6.0), (20.0, -1.0)])  # from the apex, joined there; the open ends not mirrored
     time.sleep(0.4)
+    run.park()
+    run.view(r, "step_27_drawn", "An upright line, and a V of two lines whose apex is on the upright line, joined there; the V's right end higher than its left end.",
+             settle=0.5, mask_status_message=True)
     sketch = (run.app.state() or {}).get("sketch") or {}
     lines = {eid: e["params"] for eid, e in (sketch.get("entities") or {}).items() if e.get("type") == "line"}
     upright = next((eid for eid, p in lines.items() if abs(p["start"][0] - p["end"][0]) < 0.5 and abs(p["start"][0] - 6.0) < 1.0), None)
     legs = sorted((eid for eid in lines if eid != upright), key=lambda eid: min(lines[eid]["start"][0], lines[eid]["end"][0]))
     if upright is None or len(legs) != 2:
-        r.check(False, f"the upright line and the V's two lines to pick (lines {sorted(lines)})")
+        drawn = {eid: (tuple(round(v, 2) for v in p["start"]), tuple(round(v, 2) for v in p["end"])) for eid, p in lines.items()}
+        r.check(False, f"the upright line and the V's two lines to pick (lines {drawn})")
         return
     run.click_toolbar_button("sketch.constraint.symmetric")
     run.wait_tool("constraint.symmetric")
@@ -1974,9 +1980,17 @@ def step_27(run: Run) -> None:
     apex_r = min((right["start"], right["end"]), key=lambda p: math.dist(p, (6.0, 6.0)))
     open_l = left["end"] if apex_l is left["start"] else left["start"]
     open_r = right["end"] if apex_r is right["start"] else right["start"]
-    mirrored = (12.0 - open_l[0], open_l[1])
+    axis = entities[upright]["params"]  # as solved: the upright line is not fixed, so the Symmetry may move it
+    (ax, ay), (bx, by) = axis["start"], axis["end"]
+    dx, dy = bx - ax, by - ay
+
+    def foot(p):
+        t = ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy)
+        return (ax + t * dx, ay + t * dy)
+
+    mirrored = (2 * foot(open_l)[0] - open_l[0], 2 * foot(open_l)[1] - open_l[1])
     r.check(
-        has_constraint(sketch, "symmetric", [*legs, upright]) and math.dist(open_r, mirrored) < 1e-6 and math.dist(apex_l, apex_r) < 1e-6 and abs(apex_l[0] - 6.0) < 1e-6,
+        has_constraint(sketch, "symmetric", [*legs, upright]) and math.dist(open_r, mirrored) < 1e-6 and math.dist(apex_l, apex_r) < 1e-6 and math.dist(apex_l, foot(apex_l)) < 1e-6,
         f"a Symmetry on {legs[0]}, {legs[1]} about {upright}: the open ends ({open_l[0]:.3f}, {open_l[1]:.3f}) and ({open_r[0]:.3f}, {open_r[1]:.3f}) mirrored, "
         f"the apex at ({apex_l[0]:.3f}, {apex_l[1]:.3f}) joined and on the line",
     )

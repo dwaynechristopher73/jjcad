@@ -260,6 +260,50 @@ def test_symmetric_on_a_v_joined_at_its_apex_on_the_centreline_is_accepted_and_m
     assert again.point("L2.start") == pytest.approx(again.point("L3.start"), abs=1e-9)
 
 
+
+@pytest.mark.parametrize("held_by", ["the axis's end", "the origin the axis starts from", "a Midpoint on the axis"])
+def test_symmetric_on_a_v_whose_apex_is_held_on_the_centreline_another_way_is_accepted(held_by):
+    """N23's review, major 1: the apex already held on the line of symmetry by something other than a point-on-line
+    coincident (the apex at the line's end, both at the sketch origin, a Midpoint on the line, each written by a snap as
+    the V is drawn) needs no equation in the joint's place either; one more would be redundant, and the Symmetry
+    refused or the hidden joint named as already satisfied."""
+    sketch = Sketch()
+    if held_by == "the axis's end":
+        sketch.add_line((0.0, 10.0), (0.0, 30.0), linetype="construction")  # L1, the centreline starting at the apex
+        sketch.add_constraint("fix", ["L1"])
+        apex = (0.0, 10.0)
+    elif held_by == "the origin the axis starts from":
+        sketch.add_line((0.0, 0.0), (0.0, 20.0), linetype="construction")  # L1 from the origin
+        sketch.add_constraint("coincident", [ORIGIN, "L1.start"], badge=False)
+        apex = (0.0, 0.0)
+    else:
+        sketch.add_line((0.0, 0.0), (0.0, 20.0), linetype="construction")  # L1, its middle at the apex
+        sketch.add_constraint("fix", ["L1"])
+        apex = (0.0, 10.0)
+    sketch.add_line(apex, (-10.0, apex[1] - 10.0))  # L2
+    sketch.add_line(apex, (12.0, apex[1] - 7.0))  # L3, its open end not mirrored
+    sketch.add_constraint("coincident", ["L2.start", "L3.start"], badge=False)
+    if held_by == "the axis's end":
+        sketch.add_constraint("coincident", ["L1.start", "L2.start"], badge=False)
+    elif held_by == "the origin the axis starts from":
+        sketch.add_constraint("coincident", [ORIGIN, "L2.start"], badge=False)
+    else:
+        sketch.add_constraint("midpoint", ["L2.start", "L1"])
+    editor, session = make(sketch)
+    before = editor.report.dof
+    assert editor.add_constraint(spec_by_type("symmetric"), ["L2", "L3", "L1"]), editor.message
+    report = editor.report
+    assert editor.message == "" and report.status == "ok" and not report.redundant and not report.partially_redundant, (editor.message, report)
+    assert report.dof == before - 2, (before, report.dof)  # the open ends mirrored; the apex was on the line already
+    axis, left, right = (editor.sketch.entities[i] for i in ("L1", "L2", "L3"))
+    (ax, ay), (bx, by) = axis.start, axis.end
+    dx, dy = bx - ax, by - ay
+    t = ((left.end[0] - ax) * dx + (left.end[1] - ay) * dy) / (dx * dx + dy * dy)
+    foot = (ax + t * dx, ay + t * dy)
+    assert right.end == pytest.approx((2 * foot[0] - left.end[0], 2 * foot[1] - left.end[1]), abs=1e-7)
+    assert left.start == pytest.approx(right.start, abs=1e-7)
+
+
 @pytest.mark.parametrize("fix_first", [False, True], ids=["drawn mirrored", "first fixed"])
 def test_symmetric_on_two_half_turn_arcs_is_accepted_and_mirrors_them(fix_first):
     """Chunk 5 decision 1 (spike J): chunk 2's arc form, both end pairs plus equal radius, met a double root at a

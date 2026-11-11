@@ -1245,17 +1245,37 @@ class PlaneGCSBackend:
         one fact, so the Symmetry was refused as already satisfied. A point joined to its own image lies on the axis,
         so while the Symmetry exists the joint's equations are replaced by that one, which with the pair's mirroring
         holds the two points together; the model keeps the joint (KB A18's rule), so deleting the Symmetry brings it
-        back into force. A point already held on the axis (the apex clicked onto the line as the V was drawn: a
-        point-on-line coincident) needs nothing more: the joint is cleared alone."""
+        back into force. A point already held on the axis needs nothing more: the joint is cleared alone
+        (``_held_on_axis``)."""
         self._clear(cid)
-        if any(
-            type_ == "coincident" and on and len(refs) == 2 and refs[1] == axis and refs[0] in (point, image)
-            for _cid, type_, refs, _value, on in self._constraints
-        ):
+        if self._held_on_axis(point, image, axis):
             return
         tag = self._sketch.point_on_line(self._point_id(point), self._curve(axis, "line")[1], driving=True)
         self._tags[cid] = [tag]
         self._tag_owner[int(tag)] = cid
+
+    def _held_on_axis(self, point: str, image: str, axis: str) -> bool:
+        """Whether the joined pair is held on the axis line already, so the joint's place takes no equation (N23's
+        review, major 1): a point joined to it (by driving point-to-point coincidents, the sketch origin included) is
+        an end of the axis, or lies on it by a point-on-line coincident or a Midpoint. Each is how a snap writes the apex
+        as the V is drawn: on the line, at its end, at the origin the line starts from, at its middle."""
+        pairs = [
+            refs for _cid, type_, refs, _value, on in self._constraints
+            if type_ == "coincident" and on and len(refs) == 2 and all(self._is_point(r) for r in refs)
+        ]
+        joined, grew = {point, image}, True
+        while grew:
+            grew = False
+            for p, q in pairs:
+                if (p in joined) != (q in joined):
+                    joined.update((p, q))
+                    grew = True
+        if {f"{axis}.start", f"{axis}.end"} & joined:
+            return True
+        return any(
+            type_ in ("coincident", "midpoint") and on and len(refs) == 2 and axis in refs and (refs[1] if refs[0] == axis else refs[0]) in joined
+            for _cid, type_, refs, _value, on in self._constraints
+        )
 
     def _symmetric_arcs(self, a: str, b: str, axis: str, driving: bool) -> list[int]:
         """Two arcs mirrored: the centres mirrored, one end pair mirrored and a
