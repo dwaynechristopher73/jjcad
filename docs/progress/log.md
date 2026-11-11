@@ -982,3 +982,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-10 21:58 gate quick: passed, 81 passed in 86.21 s, 1.6 min (run 20261110-215833864234-42832)
 - 2026-11-10 22:14 gate full: passed, 2595 passed in 910.78 s, 15.2 min (run 20261110-221412642717-38792)
 - 2026-11-10 22:14 pass M-L: bb51a69, c8178bd; full 2595 passed in 910.78 s at c8178bd; reviewer: two rounds: round 1 FINDINGS (1 blocker, 0 majors, 6 notes): the blocker (a task run that stopped left its mark, holding every later tick) fixed in c8178bd, notes 4 to 6 taken there, 1 to 3 answered in S129; round 2 on the fix alone PASS, 0 findings, 4 notes (S130)
+- 2026-11-10 22:15 gate quick: passed, 13 passed in 9.63 s, 0.2 min (run 20261110-221504230654-46532)
+- 2026-11-10 22:15 gate quick: passed, 13 passed in 9.54 s, 0.2 min (run 20261110-221522643578-48116)
+- 2026-11-10 22:15 start N23: started in session PL21

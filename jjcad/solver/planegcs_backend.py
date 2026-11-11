@@ -1229,12 +1229,33 @@ class PlaneGCSBackend:
             if type_ != "coincident" or not driving or len(refs) != 2 or not all(self._is_point(r) for r in refs):
                 continue
             a, b = refs
-            if any((a, axis) in partner and (b, axis) in partner and find(partner[(a, axis)]) == find(partner[(b, axis)]) for axis in axes):
+            own_image = next((axis for axis in axes if partner.get((a, axis)) == b and not self._is_point(axis)), None)
+            if own_image is not None:
+                self._hold_joint_on_axis(cid, a, b, own_image)
+            elif any((a, axis) in partner and (b, axis) in partner and find(partner[(a, axis)]) == find(partner[(b, axis)]) for axis in axes):
                 self._clear(cid)
                 continue
             ra, rb = find(a), find(b)
             if ra != rb:
                 parent[ra] = rb
+
+    def _hold_joint_on_axis(self, cid: str, point: str, image: str, axis: str) -> None:
+        """A joint between a point and its own mirror image about a line (a V joined at its apex on its centreline,
+        chunk 6b item N23, backlog P27, Confirm row U73): the pair's mirroring and the joint overlap, two equations for
+        one fact, so the Symmetry was refused as already satisfied. A point joined to its own image lies on the axis,
+        so while the Symmetry exists the joint's equations are replaced by that one, which with the pair's mirroring
+        holds the two points together; the model keeps the joint (KB A18's rule), so deleting the Symmetry brings it
+        back into force. A point already held on the axis (the apex clicked onto the line as the V was drawn: a
+        point-on-line coincident) needs nothing more: the joint is cleared alone."""
+        self._clear(cid)
+        if any(
+            type_ == "coincident" and on and len(refs) == 2 and refs[1] == axis and refs[0] in (point, image)
+            for _cid, type_, refs, _value, on in self._constraints
+        ):
+            return
+        tag = self._sketch.point_on_line(self._point_id(point), self._curve(axis, "line")[1], driving=True)
+        self._tags[cid] = [tag]
+        self._tag_owner[int(tag)] = cid
 
     def _symmetric_arcs(self, a: str, b: str, axis: str, driving: bool) -> list[int]:
         """Two arcs mirrored: the centres mirrored, one end pair mirrored and a

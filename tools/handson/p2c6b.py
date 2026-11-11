@@ -30,7 +30,8 @@ item N19 (backlog P5): an arc's middle is a midpoint snap Shift forces, and the 
 item N20 (backlog P14, Confirm row U101): Grid Settings from the navigation bar's Grids and Snaps menu, Adaptive or Fixed. Step 25 is item
 N21 (backlog P22 and P30, decision 212): a Mirror's Symmetry badges on the mirror line inside its length, a tangent circle's badges where it touches.
 Step 26 is item N22 (backlog P26, decisions 44 and 263, Confirm row U102): Fusion's toolbar panels, the Sketch row of default icons whole in the
-window and every tool in the drop-down its panel's name opens.
+window and every tool in the drop-down its panel's name opens. Step 27 is item N23 (backlog P27, Confirm row U73): Symmetric on a V joined at its apex
+on the line of symmetry is accepted and mirrors the open ends.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -242,6 +243,13 @@ STEPS = [
         "its icon lit and Select's plain; Select's icon clicked: Line ends and Select's icon is lit again (before N22 the row scrolled, 13 of its 34 buttons in "
         "view, each with its name under it).",
     ),
+    (
+        27,
+        "N23 (backlog P27, Confirm row U73, chunk 5 decision 58): Ctrl+N, a sketch; an upright line; a V of two lines whose apex is clicked onto the upright "
+        "line, its open ends at different heights; Symmetric, the V's left line, its right line, the upright line: accepted with no refusal on the status bar, "
+        "the right end moved to mirror the left across the upright line, the apex still joined on it, a Symmetry badge beside each line (before N23 refused "
+        "as already satisfied by the existing constraints).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -271,6 +279,7 @@ STEP_TITLES = {
     24: "N20: Grid Settings, Adaptive or Fixed with major and minor lines",
     25: "N21: a mirror line's badges inside its length, a tangent circle's where it touches",
     26: "N22: Fusion's toolbar panels: the default icons on the row, every tool in its panel's drop-down",
+    27: "N23: Symmetric on a V joined at its apex on the line of symmetry",
 }
 
 
@@ -1926,6 +1935,55 @@ def step_25(run: Run) -> None:
            "Symmetry badge beside its piece, the mirror line's in a column on the line, inside its length. tests/ui/sketch/test_chunk6b_badge_placement.py holds both on pixels.")
 
 
+def step_27(run: Run) -> None:
+    r = run.begin("27", "Ctrl+N; a sketch; an upright line; a V whose apex is clicked onto it; Symmetric, the V's two lines, the upright line", STEP_TEXT[27])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    draw_line(run, [(6.0, -14.0), (6.0, 14.0)])  # the line of symmetry, off the sketch's y axis
+    time.sleep(0.3)
+    draw_line(run, [(-10.0, -6.0), (6.0, 6.0), (20.0, -1.0)])  # the apex clicked onto the upright line; the open ends not mirrored
+    time.sleep(0.4)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    lines = {eid: e["params"] for eid, e in (sketch.get("entities") or {}).items() if e.get("type") == "line"}
+    upright = next((eid for eid, p in lines.items() if abs(p["start"][0] - p["end"][0]) < 0.5 and abs(p["start"][0] - 6.0) < 1.0), None)
+    legs = sorted((eid for eid in lines if eid != upright), key=lambda eid: min(lines[eid]["start"][0], lines[eid]["end"][0]))
+    if upright is None or len(legs) != 2:
+        r.check(False, f"the upright line and the V's two lines to pick (lines {sorted(lines)})")
+        return
+    run.click_toolbar_button("sketch.constraint.symmetric")
+    run.wait_tool("constraint.symmetric")
+    run.click_mm(-2.0, 0.0)  # the left leg, half way along
+    run.click_mm(13.0, 2.5)  # the right leg, half way along
+    run.click_mm(6.0, -10.0)  # the upright line, below the V
+    time.sleep(0.5)
+    said = run.status_text(None, None)
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_27_symmetric", "Symmetric, the V's left line, its right line, the upright line: the V's right end moved to mirror its left end across the upright "
+             "line, both ends at one height; the apex still on the upright line, the two lines still meeting there; a Symmetry badge beside each of the three lines; "
+             "no refusal on the status bar.", settle=0.6, mask_status_message=True)
+    r.check("already satisfied" not in said.lower() and "cannot" not in said.lower(), f"no refusal when the third line is picked (the status bar read '{said}')")
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    entities = sketch.get("entities") or {}
+    if not all(eid in entities for eid in (*legs, upright)):
+        r.check(False, f"the three lines still there ({sorted(entities)})")
+        return
+    left, right = (entities[eid]["params"] for eid in legs)
+    apex_l = min((left["start"], left["end"]), key=lambda p: math.dist(p, (6.0, 6.0)))
+    apex_r = min((right["start"], right["end"]), key=lambda p: math.dist(p, (6.0, 6.0)))
+    open_l = left["end"] if apex_l is left["start"] else left["start"]
+    open_r = right["end"] if apex_r is right["start"] else right["start"]
+    mirrored = (12.0 - open_l[0], open_l[1])
+    r.check(
+        has_constraint(sketch, "symmetric", [*legs, upright]) and math.dist(open_r, mirrored) < 1e-6 and math.dist(apex_l, apex_r) < 1e-6 and abs(apex_l[0] - 6.0) < 1e-6,
+        f"a Symmetry on {legs[0]}, {legs[1]} about {upright}: the open ends ({open_l[0]:.3f}, {open_l[1]:.3f}) and ({open_r[0]:.3f}, {open_r[1]:.3f}) mirrored, "
+        f"the apex at ({apex_l[0]:.3f}, {apex_l[1]:.3f}) joined and on the line",
+    )
+    r.note("Backlog P27, Confirm row U73 (chunk 5 decision 58): Autodesk's SKT-CONSTRAIN-SYMMETRY does not cover two lines joined on the line of symmetry; the "
+           "expectation is that Fusion accepts it. tests/unit/sketch/test_constraints.py holds it headless, the apex clicked onto the line or joined alone.")
+
+
 SKETCH_ROW = [
     "sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension",
     "sketch.fillet", "sketch.trim", "sketch.offset",
@@ -2027,7 +2085,7 @@ def step_26(run: Run) -> None:
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

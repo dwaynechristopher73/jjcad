@@ -2767,7 +2767,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P27: Symmetric on two lines joined on the line of symmetry",
    "spec": "docs/specs/phase-2-chunk-6b.md#n23",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL21"
+   ],
+   "started": "2026-11-10",
+   "blocked_by": null
   },
   {
    "id": "N25",

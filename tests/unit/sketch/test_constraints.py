@@ -206,8 +206,7 @@ def test_symmetric_on_a_v_whose_apex_lies_on_the_centreline_is_accepted():
     """Fault 4's cause (session 7c, decision 51) in chunk 2's tool: two lines drawn as a V about a centreline, their
     ends meeting on it, unjoined; PlaneGCS's pair symmetry is degenerate for the apex pair, which mirrors onto itself,
     so Symmetric was refused as "the sketch cannot be solved with it". Held by the form for a pair on the line, the
-    two lines' four equations take four freedoms. (Joined at the apex, the joint and the Symmetry overlap: refused as
-    already satisfied, an open point of session 7c.)"""
+    two lines' four equations take four freedoms. (Joined at the apex: the next test, chunk 6b item N23.)"""
     sketch = Sketch()
     sketch.add_line((0.0, -20.0), (0.0, 20.0), linetype="construction")  # L1
     sketch.add_line((0.0, 10.0), (-10.0, 0.0))  # L2
@@ -216,6 +215,49 @@ def test_symmetric_on_a_v_whose_apex_lies_on_the_centreline_is_accepted():
     before, pushed = editor.report.dof, len(session.pushed)
     assert editor.add_constraint(spec_by_type("symmetric"), ["L2", "L3", "L1"]), editor.message
     assert editor.report.status == "ok" and editor.report.dof == before - 4 and not editor.report.redundant and len(session.pushed) == pushed + 1
+
+
+
+@pytest.mark.parametrize(
+    ("order", "apex_on_line"),
+    [(("L2", "L3"), False), (("L3", "L2"), False), (("L2", "L3"), True)],
+    ids=["left first", "right first", "apex clicked onto the line"],
+)
+def test_symmetric_on_a_v_joined_at_its_apex_on_the_centreline_is_accepted_and_mirrors_the_open_ends(order, apex_on_line):
+    """Chunk 6b item N23 (backlog P27, Confirm row U73, chunk 5 decision 58): two lines joined at a point on the line
+    of symmetry take Symmetric about it, and the open ends snap to mirror each other. The joint and the apex pair's
+    mirroring overlapped (refused as already satisfied); a point joined to its own mirror image lies on the axis, so
+    while the Symmetry exists the joint is held in the solver by that point on the axis, the rule Mirror uses for a
+    joint the Symmetry implies (KB A18), and the model keeps the joint: deleting the Symmetry leaves the V joined."""
+    sketch = Sketch()
+    sketch.add_line((0.0, -20.0), (0.0, 20.0), linetype="construction")  # L1, the centreline
+    sketch.add_constraint("fix", ["L1"])
+    sketch.add_line((0.0, 10.0), (-10.0, 0.0))  # L2
+    sketch.add_line((0.0, 10.0), (12.0, 3.0))  # L3, joined to L2 at the apex on the centreline; its open end not mirrored
+    sketch.add_constraint("coincident", ["L2.start", "L3.start"], badge=False)
+    if apex_on_line:  # the apex clicked onto the centreline as the V was drawn: a point-on-line coincident holds it there already
+        sketch.add_constraint("coincident", ["L2.start", "L1"])
+    editor, session = make(sketch)
+    before, pushed = editor.report.dof, len(session.pushed)
+    assert editor.add_constraint(spec_by_type("symmetric"), [*order, "L1"]), editor.message
+    assert editor.message == "" and len(session.pushed) == pushed + 1
+    report = editor.report
+    assert report.status == "ok" and not report.redundant and not report.partially_redundant, report
+    taken = 2 if apex_on_line else 3  # the apex onto the axis (1, unless it is held there already) and the open ends mirrored (2)
+    assert report.dof == before - taken, (before, report.dof)
+    left, right = editor.sketch.entities["L2"], editor.sketch.entities["L3"]
+    assert left.start == pytest.approx(right.start, abs=1e-7) and left.start[0] == pytest.approx(0.0, abs=1e-7)
+    assert right.end == pytest.approx((-left.end[0], left.end[1]), abs=1e-7), (left.end, right.end)
+    # solved again from the saved parameters, as on reopening: the same, with nothing named
+    again = Sketch.from_params(editor.sketch.to_params())
+    second = solve_sketch(again)
+    assert second.status == "ok" and not second.redundant and second.dof == report.dof, second
+    # the Symmetry deleted: the joint is in force again, the V stays joined
+    symmetry = next(cid for cid, c in again.constraints.items() if c.type == "symmetric")
+    again.remove_constraint(symmetry)
+    third = solve_sketch(again)
+    assert third.status == "ok" and not third.redundant and third.dof == before, third
+    assert again.point("L2.start") == pytest.approx(again.point("L3.start"), abs=1e-9)
 
 
 @pytest.mark.parametrize("fix_first", [False, True], ids=["drawn mirrored", "first fixed"])
