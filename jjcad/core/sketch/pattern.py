@@ -62,7 +62,7 @@ class EditResult(NamedTuple):
 
 def default_params(kind: str, display_unit: str = "mm") -> dict[str, Any]:
     """What the dialogs open with (decision 28, U60)."""
-    distance = DEFAULT_DISTANCE_IN_MM if display_unit == "in" else DEFAULT_DISTANCE_MM
+    distance = DEFAULT_DISTANCE_IN_MM if display_unit in ("in", "ft") else DEFAULT_DISTANCE_MM  # a foot design takes the inch value (N26)
     if kind == "rectangular":
         direction = {"line": None, "quantity": DEFAULT_QUANTITY, "distance": distance, "symmetric": False}
         return {"kind": kind, "distance_type": "extent", "direction1": dict(direction), "direction2": dict(direction), "suppressed": []}

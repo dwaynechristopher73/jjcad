@@ -35,6 +35,8 @@ DEFAULTS: dict[str, Any] = {
     "grid_mode": "adaptive",
     "grid_major_mm": 10.0,
     "grid_subdivisions": 5,
+    # the unit a new design starts in (chunk 6b item N26, backlog P33): Change Active Units' Set as Default writes it
+    "default_design_unit": "mm",
 }
 
 

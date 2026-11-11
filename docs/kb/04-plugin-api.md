@@ -110,7 +110,7 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 | `shapes` | module | `jjcad.api` |  |
 | `validate` | function | `jjcad.kernel.validate` | Return a valid version of ``shape`` or raise ``InvalidGeometryError``. |
 | `InvalidGeometryError` | class | `jjcad.kernel.validate` | Raised when a shape fails validation even after healing. |
-| `Unit` | class | `jjcad.core.units` |  |
+| `Unit` | class | `jjcad.core.units` | A design's length unit, Fusion's Unit Type list (chunk 6b item N26, backlog P33): Centimeter, Millimeter, Meter, Inch, Foot. Lengths stay stored in millimetres; the unit is what they are shown in and a bare number is read in. |
 | `to_mm` | function | `jjcad.core.units` | Convert a length expressed in ``unit`` to millimetres. |
 | `from_mm` | function | `jjcad.core.units` | Convert a length in millimetres to ``unit``. |
 | `format_length` | function | `jjcad.core.units` | Format a stored length for display, e.g. ``"25.4 mm"`` or ``"1.000 in"``. |

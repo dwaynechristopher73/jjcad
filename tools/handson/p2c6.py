@@ -1103,7 +1103,7 @@ def open_units(run: GateRun, r: Result, route: str = "browser") -> bool:
 
 def choose_unit(run: GateRun, r: Result, label: str) -> bool:
     """The dialog's Unit Type list: a real click opens it, the arrow keys move, Enter picks (KB B17)."""
-    order = ["Millimeter", "Inch"]
+    order = ["Centimeter", "Millimeter", "Meter", "Inch", "Foot"]  # Fusion's Unit Type list since chunk 6b item N26
     current = run.control_text("units_type", within="dock:command_dialogs")
     rect = p2c5.widget_rect(run, r, "units_dialog", "type")
     if rect is None or current not in order:

@@ -80,6 +80,7 @@ def build(argv: list[str]) -> tuple[QApplication, MainWindow, Session]:
     plugin_manager.load_all(logging_setup.user_plugins_dir())
     session = Session(plugin_manager.registry)
     session.preferences = Preferences.load()  # preferences.json beside layout.json; defaults when absent
+    session.document.display_unit = session.default_design_unit()  # the launch's empty design, as a new one (N26)
     if show_sample:
         session.set_document(sample_document(plugin_manager.registry))
     window = MainWindow(session)

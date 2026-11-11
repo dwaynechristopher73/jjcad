@@ -85,7 +85,7 @@ def value_text(value: float, unit: str, display_unit: Unit = Unit.MM) -> str:
     if unit == "deg":
         number = f"{value:.2f}"
     else:
-        precision = 4 if display_unit is Unit.INCH else 3
+        precision = Unit(display_unit).decimals
         number = f"{from_mm(value, display_unit):.{precision}f}"
     if "." in number:
         number = number.rstrip("0").rstrip(".")

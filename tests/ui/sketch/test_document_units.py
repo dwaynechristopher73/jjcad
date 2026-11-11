@@ -13,7 +13,7 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QEnterEvent, QMouseEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from jjcad.core.document import Document
 from jjcad.core.sketch.model import Sketch
@@ -21,6 +21,7 @@ from jjcad.core.units import Unit
 from jjcad.plugins.sketch.feature import SketchFeature
 from tests.ui.sketch.conftest import LEFT, NONE, editor, grab_canvas, key, pixel, settle
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter
+from tests.ui.test_unsaved import _click_in_prompt
 
 
 def inch_line_document() -> Document:
@@ -114,9 +115,11 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
     assert dialogs.active_command == "document.units"
     dialog = dialogs.active_widget
     assert dialog.unit_type.currentText() == "Millimeter"
-    assert [dialog.unit_type.itemText(i) for i in range(dialog.unit_type.count())] == ["Millimeter", "Inch"]
-    qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Down and Enter pick Inch (B17)
-    QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Down)
+    assert [dialog.unit_type.itemText(i) for i in range(dialog.unit_type.count())] == ["Centimeter", "Millimeter", "Meter", "Inch", "Foot"]  # Fusion's list (N26)
+    assert not dialog.set_default.isChecked()  # Set as Default starts unticked: this design only
+    qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Down twice and Enter pick Inch (B17)
+    for _ in range(2):  # Millimeter, Meter, Inch: Fusion's order (N26)
+        QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Down)
     QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Return)
     qtbot.waitUntil(lambda: dialog.unit_type.currentText() == "Inch", timeout=2000)
     qtbot.mouseClick(dialog.ok, LEFT)
@@ -165,8 +168,9 @@ def test_esc_closes_change_active_units_wherever_the_keyboard_is_and_changes_not
     dialogs = window.region("command_dialogs")
     assert dialogs.active_command == "document.units"
     dialog = dialogs.active_widget
-    qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Down and Enter pick Inch (B17)
-    QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Down)
+    qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Down twice and Enter pick Inch (B17)
+    for _ in range(2):  # Millimeter, Meter, Inch: Fusion's order (N26)
+        QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Down)
     QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Return)
     qtbot.waitUntil(lambda: dialog.unit_type.currentText() == "Inch", timeout=2000)
     if where != "dialog":
@@ -178,3 +182,60 @@ def test_esc_closes_change_active_units_wherever_the_keyboard_is_and_changes_not
     assert session.document.display_unit is Unit.MM and session.undo.labels() == ([], [])
     assert browser.units_row.label.text() == "Units: mm" and row_ink_columns(window, browser.units_row) == mm_text  # "Units: mm" still on screen
     assert session.mode == ("sketch" if where == "sketch" else "")
+
+
+def test_centimetres_with_set_as_default_show_lengths_in_cm_and_a_new_design_starts_in_cm(window, canvas, session, qtbot):
+    """Chunk 6b item N26 (backlog P33): Fusion's Unit Type list and its Set as Default box. Centimeter picked with Set as
+    Default ticked: the 25.4 mm line's dimension reads 2.54 on screen, the Browser's row 'Units: cm'; Ctrl+N: the new
+    design starts in centimetres (the preference ``default_design_unit``)."""
+    session.set_document(inch_line_document())
+    session.undo.clear()
+    settle(qtbot, canvas)
+    browser = window.region("browser")
+    rect = browser.tree.visualItemRect(browser.sketch_item("Sketch1"))
+    qtbot.mouseClick(browser.tree.viewport(), LEFT, NONE, rect.center())
+    qtbot.mouseDClick(browser.tree.viewport(), LEFT, NONE, rect.center())
+    settle(qtbot, canvas)
+    box = QRectF(painter(window).dimension_boxes["d1"]).adjusted(-20, 0, 20, 0)
+
+    def ink_pattern() -> tuple[bool, ...]:
+        """Which columns of the label's box hold glyphs: "2.54" has as many characters as "25.4", so its pattern, not its width, tells them apart."""
+        image, ratio = grab_canvas(window, canvas)
+        return tuple(
+            any(is_dimension_grey(pixel(image, ratio, QPoint(x, y))) for y in range(int(box.top()), int(box.bottom())))
+            for x in range(int(box.left()), int(box.right()))
+        )
+
+    before = ink_pattern()
+    assert any(before)
+    try:
+        row = browser.units_row
+        hover(row)
+        qtbot.waitUntil(lambda: row.change.isVisible(), timeout=1000)
+        qtbot.mouseClick(row.change, LEFT)
+        dialog = window.region("command_dialogs").active_widget
+        qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Up and Enter pick Centimeter, first in Fusion's list
+        QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Up)
+        QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Return)
+        qtbot.waitUntil(lambda: dialog.unit_type.currentText() == "Centimeter", timeout=2000)
+        qtbot.mouseClick(dialog.set_default, LEFT, NONE, QPoint(8, dialog.set_default.height() // 2))
+        assert dialog.set_default.isChecked()
+        qtbot.mouseClick(dialog.ok, LEFT)
+        settle(qtbot, canvas)
+        assert session.document.display_unit is Unit.CM and session.preferences.get("default_design_unit") == "cm"
+        assert painter(window).text_for(editor(session).sketch.dimensions["d1"]) == "2.54"
+        qtbot.waitUntil(lambda: browser.units_row.label.text() == "Units: cm", timeout=1000)
+        qtbot.waitUntil(lambda: any(ink_pattern()) and ink_pattern() != before, timeout=1000)  # "2.54" drawn where "25.4" was
+        cm_text = row_ink_columns(window, browser.units_row)
+        assert cm_text > 0
+        key(qtbot, window, Qt.Key.Key_Escape)  # out of the sketch
+        settle(qtbot, canvas)
+        seen: list = []
+        _click_in_prompt(qtbot, QMessageBox.StandardButton.Discard, seen)  # the changed design asks first: Don't Save
+        key(qtbot, window, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)  # a new design
+        settle(qtbot, canvas)
+        assert seen and seen[0][1] == "Don't Save"
+        assert session.document.display_unit is Unit.CM
+        qtbot.waitUntil(lambda: browser.units_row.label.text() == "Units: cm" and row_ink_columns(window, browser.units_row) == cm_text, timeout=1000)
+    finally:
+        session.preferences.set("default_design_unit", "mm")  # the shared window's later tests start in millimetres

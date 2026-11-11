@@ -30,6 +30,7 @@ from jjcad.core.commands import Command, UndoStack
 from jjcad.core.document import Body, Document
 from jjcad.core.preferences import Preferences
 from jjcad.core.selection import still_there
+from jjcad.core.units import Unit
 
 if TYPE_CHECKING:
     from jjcad.core.registry import Registry
@@ -197,8 +198,18 @@ class Session:
 
     # -- documents --------------------------------------------------------
     def new_document(self) -> Document:
-        self._set_document(Document())
+        """A new design in the default unit for new designs (Change Active Units' Set as Default, the preference
+        ``default_design_unit``; chunk 6b item N26, backlog P33)."""
+        document = Document()
+        document.display_unit = self.default_design_unit()
+        self._set_document(document)
         return self.document
+
+    def default_design_unit(self) -> Unit:
+        try:
+            return Unit(self.preferences.get("default_design_unit"))
+        except (KeyError, ValueError):
+            return Unit.MM  # a preference that does not read: millimetres, as before N26
 
     def open(self, path: str | os.PathLike[str]) -> Document:
         self._set_document(fileformat.load(path))

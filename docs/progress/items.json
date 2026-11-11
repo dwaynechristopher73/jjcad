@@ -2795,19 +2795,40 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P29: the pattern dialogs' Suppress setting",
    "spec": "docs/specs/phase-2-chunk-6b.md#n25",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL21"
    ],
    "started": "2026-11-10",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "63cdbe7",
+    "9acf518"
+   ],
+   "gate": {
+    "tree": "52ae6c8717466681f4e006262bc61671155f6b29",
+    "full": {
+     "count": 2605,
+     "seconds": 919.77,
+     "head": "9acf518",
+     "date": "2026-11-11T02:11:38"
+    }
+   },
+   "reviewer": "one round, FINDINGS: 0 blockers, 2 majors, 4 notes: both majors (a refusal Suppress answers stayed; Circular's row untested) fixed in 9acf518, notes 1 and 4 taken there, 2 and 3 answered (S134)",
+   "explore": "p2c6b step 28 by real input (new, four views read at full size and promoted); the whole p2c5 (20 steps) and p2c6b (28 steps) scripts by real input after the 56 changed views were read and promoted: every step PASS, 270 and 113 views PASS",
+   "passed": "2026-11-11"
   },
   {
    "id": "N26",
    "chunk": "phase-2-chunk-6b",
    "title": "P33: Change Active Units as Fusion's whole",
    "spec": "docs/specs/phase-2-chunk-6b.md#n26",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL21"
+   ],
+   "started": "2026-11-11",
+   "blocked_by": null
   },
   {
    "id": "N27",

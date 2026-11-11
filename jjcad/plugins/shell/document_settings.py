@@ -3,20 +3,22 @@
 Fusion's way (Autodesk's support article "How to change units in Fusion" and the Sheet Metal tutorial, read
 2026-10-31): hover Units under the Browser's Document Settings to show the Change Active Units icon, click it, pick
 the Unit Type in the Change Active Units dialog and click OK. The dialog opens in the Command panel; OK pushes one
-undoable ``SetDocumentUnit``, which changes what every length is shown in and leaves the model as it is. Fusion's
-Unit Type also lists Centimeter, Meter and Foot, and its dialog a Set as Default box for new designs: backlog P33
-(departure labelled in the parity backlog); JJ CAD's lengths are millimetres or inches (Dwayne's P23).
+undoable ``SetDocumentUnit``, which changes what every length is shown in and leaves the model as it is. Since chunk
+6b item N26 (backlog P33) the Unit Type is Fusion's whole list, Centimeter, Millimeter, Meter, Inch and Foot (the API
+guide's picture ``UnitsChangeActiveUnits.png``), and the dialog's Set as Default box makes the chosen unit the one new
+designs start in (the preference ``default_design_unit``).
 """
 
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QFormLayout, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from jjcad.api import Session, SetDocumentUnit, Unit
 
 COMMAND = "document.units"
-UNIT_TYPES = (("Millimeter", Unit.MM), ("Inch", Unit.INCH))  # Fusion's names in its Unit Type list
+# Fusion's names and order in its Unit Type list
+UNIT_TYPES = (("Centimeter", Unit.CM), ("Millimeter", Unit.MM), ("Meter", Unit.M), ("Inch", Unit.INCH), ("Foot", Unit.FT))
 
 
 def change_units(session: Session) -> None:
@@ -50,6 +52,10 @@ class UnitsDialog(QWidget):
         self.unit_type.setCurrentIndex(next(i for i, (_label, unit) in enumerate(UNIT_TYPES) if unit is session.document.display_unit))
         self.unit_type.setToolTip("The unit every length in this design is shown in, and a plain number you type is read in")
         form.addRow("Unit Type", self.unit_type)
+        self.set_default = QCheckBox("", self)
+        self.set_default.setObjectName("units_set_default")
+        self.set_default.setToolTip("Also start every new design in this unit")
+        form.addRow("Set as Default", self.set_default)
         column.addLayout(form)
         # OK and Cancel in their own row, under the scrolling part of the Command panel (API 1.9 ``button_row``)
         self.button_row = QWidget(self)
@@ -71,7 +77,10 @@ class UnitsDialog(QWidget):
 
     def accept(self) -> None:
         try:
-            set_unit(self.session, Unit(self.unit_type.currentData()))
+            unit = Unit(self.unit_type.currentData())
+            if self.set_default.isChecked():
+                self.session.preferences.set("default_design_unit", unit.value)  # new designs start in it (Set as Default)
+            set_unit(self.session, unit)
         except Exception as exc:  # noqa: BLE001 - shown, never a crash; the command put everything back (X2's review, note 2)
             bar = getattr(self.window(), "statusBar", None)
             if callable(bar):

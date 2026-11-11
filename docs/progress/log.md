@@ -991,3 +991,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-10 23:41 gate full: passed, 2601 passed in 913.12 s, 20.1 min (4.8 min of it the idle-input wait) (run 20261110-234156976276-47844)
 - 2026-11-10 23:42 pass N23: df6a1e0, c36ebad; full 2601 passed in 913.12 s at c36ebad; reviewer: one round, FINDINGS: 0 blockers, 1 major, 4 notes: the major (an apex held on the axis by the axis's end, the origin or a Midpoint took one equation too many) fixed in c36ebad; notes 1 and 2 taken there, 3 and 4 answered (S132)
 - 2026-11-10 23:42 start N25: started in session PL21
+- 2026-11-11 01:20 gate quick: passed, 1246 passed in 660.07 s, 15.6 min (4.4 min of it the idle-input wait) (run 20261111-012043000667-49948)
+- 2026-11-11 01:36 gate full: passed, 2603 passed in 916.95 s, 15.3 min (run 20261111-013623406329-48392)
+- 2026-11-11 01:47 gate screen: passed, 661 passed in 635.55 s, 10.6 min (run 20261111-014701319392-13708)
+- 2026-11-11 01:55 gate quick: passed, 246 passed in 171.97 s, 3.1 min (run 20261111-015557895062-31380)
+- 2026-11-11 02:11 gate full: passed, 2605 passed in 919.77 s, 15.4 min (run 20261111-021138894886-9360)
+- 2026-11-11 02:11 pass N25: 63cdbe7, 9acf518; full 2605 passed in 919.77 s at 9acf518; reviewer: one round, FINDINGS: 0 blockers, 2 majors, 4 notes: both majors (a refusal Suppress answers stayed; Circular's row untested) fixed in 9acf518, notes 1 and 4 taken there, 2 and 3 answered (S134)
+- 2026-11-11 02:12 start N26: started in session PL21

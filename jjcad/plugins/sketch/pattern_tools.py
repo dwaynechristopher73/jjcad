@@ -162,7 +162,7 @@ class PatternTool(SketchTool):
     def __init__(self, session: Any, editor) -> None:
         super().__init__(session, editor)
         sketch = editor.sketch
-        unit = "in" if getattr(session.document, "display_unit", Unit.MM) is Unit.INCH else "mm"
+        unit = Unit(getattr(session.document, "display_unit", Unit.MM)).value
         self.editing: str | None = next((i for i in editor.selection if i in sketch.constraints and sketch.constraints[i].type == "pattern"
                                          and sketch.constraints[i].params.get("kind") == self.kind), None)
         if self.editing is not None:

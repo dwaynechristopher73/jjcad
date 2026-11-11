@@ -11,15 +11,27 @@ import re
 from enum import Enum
 
 MM_PER_INCH = 25.4
+MM_PER_FOOT = 304.8
 
 
 class Unit(str, Enum):
+    """A design's length unit, Fusion's Unit Type list (chunk 6b item N26, backlog P33): Centimeter, Millimeter, Meter,
+    Inch, Foot. Lengths stay stored in millimetres; the unit is what they are shown in and a bare number is read in."""
+
     MM = "mm"
     INCH = "in"
+    CM = "cm"
+    M = "m"
+    FT = "ft"
 
     @property
     def to_mm_factor(self) -> float:
-        return MM_PER_INCH if self is Unit.INCH else 1.0
+        return {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": MM_PER_INCH, "ft": MM_PER_FOOT}[self.value]
+
+    @property
+    def decimals(self) -> int:
+        """Shown decimals: a micrometre or finer in each unit (mm 3, cm 4, m 6), inch 4 as shop drawings have it, foot 5."""
+        return {"mm": 3, "cm": 4, "m": 6, "in": 4, "ft": 5}[self.value]
 
     @classmethod
     def parse(cls, text: str) -> "Unit":
@@ -34,6 +46,20 @@ class Unit(str, Enum):
             '"': cls.INCH,
             "inch": cls.INCH,
             "inches": cls.INCH,
+            "cm": cls.CM,
+            "centimetre": cls.CM,
+            "centimeter": cls.CM,
+            "centimetres": cls.CM,
+            "centimeters": cls.CM,
+            "m": cls.M,
+            "metre": cls.M,
+            "meter": cls.M,
+            "metres": cls.M,
+            "meters": cls.M,
+            "ft": cls.FT,
+            "'": cls.FT,
+            "foot": cls.FT,
+            "feet": cls.FT,
         }
         try:
             return aliases[key]
@@ -58,7 +84,7 @@ def format_length(value_mm: float, unit: Unit, precision: int | None = None) -> 
     matches common shop drawing practice.
     """
     if precision is None:
-        precision = 4 if unit is Unit.INCH else 3
+        precision = unit.decimals
     number = f"{from_mm(value_mm, unit):.{precision}f}"
     if "." in number:
         number = number.rstrip("0").rstrip(".")
@@ -67,7 +93,7 @@ def format_length(value_mm: float, unit: Unit, precision: int | None = None) -> 
     return f"{number} {unit.value}"
 
 
-_LENGTH_RE = re.compile(r"^\s*([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*([a-zA-Z\"]*)\s*$")
+_LENGTH_RE = re.compile(r"^\s*([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)\s*([a-zA-Z\"']*)\s*$")
 
 
 def parse_length(text: str, default_unit: Unit) -> float:
