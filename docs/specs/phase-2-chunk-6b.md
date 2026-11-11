@@ -278,6 +278,12 @@ Decision 268: the Select panel and its Select command now; Inspect with Measure 
 
 - Session: PL19, right after N22 passes (decision 266). Part: chunk 6b-2 (the plan's section 4.2).
 
+### M-L. The start check stops while another session works in the folder
+
+**ITEM M-L:** Decision 269 (amends decision 266): a session the scheduled task starts and a session Dwayne pastes never work in the folder together. A build session that starts in the folder, by the task or by a paste, leaves a mark that it is at work, by a means the session need not remember (the SessionStart hook is the first place to look), and `python tools/session_start.py` stops, as its eleventh stop, while another session's mark stands that no hand-off commit has followed. The run that asks is never stopped by its own mark; how it knows its own is the item's to settle, and if Claude Code gives a session no way to know it, the item is blocked for the planner chat with what was found. The check still fails closed: a mark it cannot read is a STOP. A mark cannot hold the folder for ever: the item states when a mark stops counting (a hand-off commit that follows it is HEAD, or an age the item sets), and the STOP sentence names the mark's time and how Dwayne clears it. Headless tests on a temporary repository, each seen failing first: another session's mark newer than HEAD's commit stops; the asking run's own mark does not; a mark that HEAD's hand-off follows does not; an unreadable mark stops. No hook is removed or bypassed (invariant 10); the hook's change is read in the item's one review round. `docs/testing/build-task.md` holds the rule of decision 269 (a) (Dwayne sets `jjcad-build` to Paused before he pastes a prompt into a session in the folder, and back to Active after that session's hand-off) and the eleventh stop once M-L passes. Source: decision 269. Research first? no.
+
+- Session: PL21, first (decision 269). Part: chunk 6b-2 (the plan's section 4.2).
+
 ### N23. P27: Symmetric on two lines joined on the line of symmetry
 
 **ITEM N23:** P27: Symmetric on two lines joined at a point on the line of symmetry accepted (Confirm row U73, decision 58). Research first? no.

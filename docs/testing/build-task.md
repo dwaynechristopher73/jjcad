@@ -10,6 +10,7 @@ The Claude Desktop scheduled task that starts a JJ CAD build session by itself (
 - The one-ahead cap: `.gate/planner-ok` (git-ignored; written by the planner chat on the PC, decision 267) holds the full 40-character sha of the last hand-off commit the planner chat has checked. The check passes while it names HEAD or the hand-off commit before HEAD on the branch; a missing file stops every start, so the planner chat writes it once before the task is switched on.
 - A run stalled on a permission prompt is answered in that run's session; after creating the task, "Run now" once, watch for permission prompts and choose "always allow" for each.
 - A session Dwayne starts by pasting a prompt is not held by the start check: the prompt's own SETUP stands.
+- A pasted session and the task never work in the folder together (decision 269 (a)): Dwayne sets `jjcad-build` to Paused before he pastes a prompt into a session in the folder, and back to Active after that session's hand-off. Item M-L adds the guard, the check's eleventh stop (a mark another session left at work in the folder); this page names it once M-L passes.
 - Prompt, verbatim:
 
 ```

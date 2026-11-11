@@ -463,7 +463,7 @@ Build session PL20 (Fable 5.2 at medium effort, set by Dwayne with `/model` befo
 | Step 0: run 735's counts | `4419d94` | quick: 13 passed in 9.48 s | 736 (42926474178), attempt 1, green, 1897 passed in 418.96 s, ui skipped |
 | M-K: the scheduled task's start check | `8313a46` | quick: 173 passed in 92.96 s; full: 2578 passed in 894.57 s | 737 (42927694358), attempt 1, green, 1919 passed in 378.47 s, ui skipped |
 | M-K review: the index untouched, STOP after any list mark, a broken lock stops; M-K passed | `f39e4cd` | full: 2578 passed in 892.12 s | 738 (42933303631), attempt 1, green, 1919 passed in 370.05 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `16f5490` | full: 2578 passed in 893.21 s (record `1cb6910c6a53`, the tree but its report copy, S78) | 739 (42936510075), attempt 1, green, 2560 passed (headless 1919 in 240.34 s, ui 641 in 1624.11 s), read by session PL21 with `python tools/run_count.py 42936510075` |
 
 ## Next step
 

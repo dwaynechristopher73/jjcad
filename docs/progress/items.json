@@ -2736,6 +2736,13 @@
    "passed": "2026-11-10"
   },
   {
+   "id": "M-L",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The start check stops while another session works in the folder",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-l",
+   "status": "todo"
+  },
+  {
    "id": "N23",
    "chunk": "phase-2-chunk-6b",
    "title": "P27: Symmetric on two lines joined on the line of symmetry",
