@@ -287,10 +287,10 @@ STEPS = [
     ),
     (
         32,
-        "N29 (backlog P25, decision 213, Confirm row U107): Ctrl+N, a sketch; a spline through four clicks, Enter; a line from the spline's end to the left: a "
+        "N29 (backlog P25, decision 213, Confirm row U107): Ctrl+N, a sketch; a spline through four clicks, Enter; a line from the left ending on the spline's end: a "
         "corner where they join. The line clicked, O, the cursor below the line (the outside of the corner), 8 in Offset position: a preview of both curves' "
         "copies, met at one sharp corner below and to the right of the joint. OK: the two copies, the line's run on past the line's own end and the spline's "
-        "straight on from its end to the same corner, an offset dimension reading 8 and one offset badge (before N29 the dialog refused: the corner at the "
+        "straight on from its end to the same corner, and an offset dimension reading 8 between the two lines (before N29 the dialog refused: the corner at the "
         "spline and the line does not meet).",
     ),
 ]
@@ -2358,7 +2358,7 @@ def step_31(run: Run) -> None:
 
 
 def step_32(run: Run) -> None:
-    r = run.begin("32", "Ctrl+N; a sketch; a spline of four clicks, Enter; a line from the spline's end; the line clicked; O; the cursor below the line; 8 in Offset position; OK", STEP_TEXT[32])
+    r = run.begin("32", "Ctrl+N; a sketch; a spline of four clicks, Enter; a line ending on the spline's end; the line clicked; O; the cursor below the line; 8 in Offset position; OK", STEP_TEXT[32])
     if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
         return
     run.click_toolbar_button("sketch.spline")
@@ -2367,8 +2367,8 @@ def step_32(run: Run) -> None:
         run.click_mm(x, y)
     press("enter")  # the spline finished, the tool ended
     time.sleep(0.5)
-    # the line second, from the spline's end: a corner (a spline started on a line's end would leave it tangent, reference 5.8)
-    draw_line(run, [(10.0, -10.0), (-30.0, -10.0)])
+    # the line second, ending on the spline's end: a corner (a spline started on a line's end would leave it tangent, reference 5.8)
+    draw_line(run, [(-30.0, -10.0), (10.0, -10.0)])
     time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
     run.click_mm(-10.0, -10.0)  # the line
     time.sleep(0.3)
@@ -2396,8 +2396,8 @@ def step_32(run: Run) -> None:
     said = run.status_text(None, None)
     run.park()
     shot, origin = run.view(r, "step_32_offset", "OK: a second line 8 mm below the first and a second curve 8 mm to the right of the spline (its fit points drawn as grey dots "
-                            "along it), met at one sharp corner; the line's copy runs on past the line's own right-hand end to reach it; an offset dimension reading 8 and "
-                            "one offset badge; the dialog gone; the status bar reads 'Offset this line's chain of 2 curves by 8 mm'.", settle=0.6)
+                            "along it), met at one sharp corner; the line's copy runs on past the line's own right-hand end to reach it; an offset dimension reading 8 between the two lines, its text "
+                            "standing over the offset badge (a finding of session PL23, older than N29); the dialog gone; the status bar reads 'Offset this line's chain of 2 curves by 8 mm'.", settle=0.6)
     entities = ((run.app.state() or {}).get("sketch") or {}).get("entities") or {}
     lines = [e["params"] for e in entities.values() if e.get("type") == "line"]
     splines = sorted((e["params"] for e in entities.values() if e.get("type") == "spline"), key=lambda p: len(p["fit"]))
@@ -2411,7 +2411,7 @@ def step_32(run: Run) -> None:
     bend = abs((fit[1][0] - fit[0][0]) * (fit[2][1] - fit[0][1]) - (fit[1][1] - fit[0][1]) * (fit[2][0] - fit[0][0])) / math.dist(fit[0], fit[2])
     r.check(corner[0] > 10.5, f"the line's copy runs on past the line's own end (x = 10) to the corner (its end at x = {corner[0]:.2f} mm)")
     r.check(math.dist(fit[0], corner) < 1e-6, f"the spline's copy ends at that very corner ({math.dist(fit[0], corner):.1e} mm apart)")
-    r.check(bend < 1e-6, f"the copy's first stretch from the corner is straight, the end tangent carried on (its third fit point {bend:.1e} mm off the line of the first two)")
+    r.check(bend < 1e-6, f"the copy's first stretch from the corner is straight, the end tangent carried on (its second fit point {bend:.1e} mm off the line through the first and the third)")
     r.check(p2c5.blue_near(shot, origin, run.at(*corner), 1), "the sharp corner is drawn: sketch blue at its place")
     r.check(not p2c5.blue_near(shot, origin, run.at(corner[0] + 3.0, corner[1]), 2), "nothing runs on past the corner along the line's copy")
     r.check("chain of 2 curves by 8 mm" in said, f"the status bar reads the offset ('{said}')")

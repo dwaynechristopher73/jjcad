@@ -259,19 +259,21 @@ class _Piece:
 
     def _samples_with_tails(self, n: int) -> list[tuple[float, float]]:
         """``n + 1`` points along a curve piece carried on to a corner at one end or both: each tail has its share of
-        the ``n`` steps by its length (one at least, a quarter at most), evenly spaced, so the fitted copy runs straight
-        along it; the curve's own end and the corner are fit points, the corner exactly."""
+        the ``n`` steps by its length (one at least, a quarter at most), so the fitted copy runs straight along it; the
+        curve's own end and the corner are fit points, the corner exactly. A tail longer than its steps at the curve's
+        own spacing is stepped from that spacing outwards (``_graded``)."""
         own = [self.point_at(k / 32) for k in range(33)]
-        head = (self.corner_start, self.tail_start) if self.corner_start is not None and self.tail_start is not None else None  # corner to curve
+        head = (self.tail_start, self.corner_start) if self.corner_start is not None and self.tail_start is not None else None  # curve to corner, against the travel
         tail = (self.tail_end, self.corner_end) if self.tail_end is not None and self.corner_end is not None else None  # curve to corner
         before, after = (math.dist(*head) if head else 0.0), (math.dist(*tail) if tail else 0.0)
-        total = before + sum(math.dist(p, q) for p, q in zip(own, own[1:])) + after
+        along = sum(math.dist(p, q) for p, q in zip(own, own[1:]))
+        total = before + along + after
         k_before, k_after = (0 if length == 0.0 else min(max(1, round(n * length / total)), n // 4) for length in (before, after))
         k_own = n - k_before - k_after
-        pts = [_between(*head, k / k_before) for k in range(k_before)] if head else []
+        pts = [_between(*head, f) for f in reversed(_graded(k_before, before, along / k_own))] if head else []
         pts += [self.point_at(k / k_own) for k in range(k_own + 1)]
         if tail:
-            pts += [_between(*tail, k / k_after) for k in range(1, k_after + 1)]
+            pts += [_between(*tail, f) for f in _graded(k_after, after, along / k_own)]
         if head is None and self.corner_start is not None:
             pts[0] = self.corner_start
         if tail is None and self.corner_end is not None:
@@ -292,6 +294,31 @@ class _Piece:
 def _between(a: tuple[float, float], b: tuple[float, float], t: float) -> tuple[float, float]:
     """The point the fraction ``t`` of the way from ``a`` to ``b`` (``b`` itself at 1)."""
     return b if t >= 1.0 else (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+
+
+def _graded(k: int, length: float, first: float) -> list[float]:
+    """Where a tail's ``k`` steps end, as fractions of its ``length`` from the curve's end outwards: even steps when
+    they are no longer than ``first``, the curve's own step; else steps that begin at ``first`` and grow by one ratio.
+    A jump in spacing where the curve turns straight lets the fitted copy wander (measured on a 176 degree turn with
+    a 115 mm tail: 9.5e-3 mm with even steps)."""
+    if k <= 1 or k * first >= length:
+        return [i / k for i in range(1, k + 1)]
+    lo, hi = 1.0, 2.0
+    while first * (hi**k - 1.0) / (hi - 1.0) < length:
+        hi *= 2.0
+    for _ in range(60):  # the ratio whose k steps add up to the length, by halving
+        mid = (lo + hi) / 2.0
+        if first * (mid**k - 1.0) / (mid - 1.0) < length:
+            lo = mid
+        else:
+            hi = mid
+    ends, run, step = [], 0.0, first
+    for _ in range(k):
+        run += step
+        ends.append(min(run / length, 1.0))
+        step *= hi
+    ends[-1] = 1.0
+    return ends
 
 
 def _piece_of(sketch: Sketch, entity_id: str, source: int, rev: bool) -> _Piece:

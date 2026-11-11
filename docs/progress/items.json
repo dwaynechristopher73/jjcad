@@ -2942,6 +2942,18 @@
    "date": "2026-11-02",
    "item": "X11",
    "text": "The modify tools misread an arc of negative sweep (an arc turning right drawn with the tangent-arc tools): geometry2d reads its parameter counter-clockwise from its start, so Break finds no crossing, Trim refuses (the arc meets other curves only at its ends), Fillet refuses (does not fit on the arc) and Trim's hover shows the wrong piece; Arc.set_point's bare atan2 can flip an arc crossing 180 degrees to its long way round. Found by X11 (S148); for its own item, Arc.span the reading to build on."
+  },
+  {
+   "chunk": "phase-2-chunk-6b",
+   "date": "2026-11-11",
+   "item": "N29",
+   "text": "A sketch that holds an open spline whose two ends are joined to each other (a coincident between its own first and last points) cannot be rebuilt: every commit in it is refused by the safety net ('... was not done, so nothing changed: the model could not be rebuilt with the result'), the regeneration raising ValueError: Sub-shape already named 'V:Sketch1:S1.p0' at jjcad/core/sketch/profiles.py build_result (the spline's end vertex is its start vertex, named twice). Found by N29's review spike (session PL23, S147 note 5) with a headless sketch; whether the Coincident tool lets a user make that joint was not tried. Not fixed unasked."
+  },
+  {
+   "chunk": "phase-2-chunk-6b",
+   "date": "2026-11-11",
+   "item": "N29",
+   "text": "An offset link's badge is drawn under its offset dimension's text when the chain has two or more curves and only one of them is a line (a line with a spline or an arc, in either order): the dimension runs from the first line's middle to its copy and the badge sits midway between the chains at the first line found from the chain's middle (offset._pair prefers a line pair for both, U54), which is then the same place (measured headless: a spline then a line, offset by 8: badge anchor (-10, -14), the dimension from (-10, -10) to (-10, -18); the same for that corner offset inwards, so it is older than N29). Seen in p2c6b step 32's first real-input view (session PL23): only the dimension's 8 shows. Not fixed unasked."
   }
  ]
 }
