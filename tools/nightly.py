@@ -54,6 +54,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import items  # noqa: E402
+import session_mark  # noqa: E402
 from desktop_lock import DesktopLock, DesktopLockTimeout  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
@@ -209,7 +210,12 @@ def mutation_counts(results: str, junit: str) -> dict:
     survived = results.split("Survived", 1)[1].split("\n\n\n", 1)[0] if "Survived" in results else ""
     ids = [line.strip() for line in _MUTANT_IDS.findall(survived) if line.strip()]
     others = sum(counts.get(k, 0) for k in ("survived", "timeout", "suspicious", "skipped", "untested"))
-    return {"total": total, "killed": max(total - others, 0), **{k: counts.get(k, 0) for k in ("survived", "timeout", "suspicious", "skipped", "untested")}, "ids": ids}
+    return {
+        "total": total,
+        "killed": max(total - others, 0),
+        **{k: counts.get(k, 0) for k in ("survived", "timeout", "suspicious", "skipped", "untested")},
+        "ids": ids,
+    }
 
 
 def mutation_step(
@@ -379,8 +385,21 @@ def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
         )
         return 0
     print(f"nightly {day.isoformat()} started at {started:%H:%M}: {', '.join(only)}", flush=True)
+    try:
+        return run_and_record(repo, started, day, night, args.seeds, only)
+    finally:
+        release_session_mark(repo)
+
+
+def release_session_mark(repo: Path) -> None:
+    """The nightly's session never hands off, so its mark (item M-L, decision 269) is released when the night ends."""
+    if session_mark.release(repo):
+        print(f"this nightly session's mark in {session_mark.MARKS.as_posix()} released (item M-L)", flush=True)
+
+
+def run_and_record(repo: Path, started: datetime, day: date, night: str, seeds: int, only: tuple[str, ...]) -> int:
     if wait_unlocked(repo, LOCK_WAIT_S):
-        steps = run_night(repo, night, day, args.seeds, only, until=started)
+        steps = run_night(repo, night, day, seeds, only, until=started)
     else:
         held = f"not run: a gate run held .gate/run.lock for the {LOCK_WAIT_S} s the night waits"
         steps = [Step(name, "not run", f"{name}: {held}") for name in only]

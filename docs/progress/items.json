@@ -2740,7 +2740,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The start check stops while another session works in the folder",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-l",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL21"
+   ],
+   "started": "2026-11-10",
+   "blocked_by": null
   },
   {
    "id": "N23",

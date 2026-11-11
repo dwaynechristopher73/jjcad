@@ -17,7 +17,10 @@ file written); it uses the standard library, ``git`` and ``gh`` only. It stops, 
 8. three items are blocked;
 9. ``docs/progress/handoff.md`` says STOP: a line of it starts with the word STOP in capitals;
 10. the one-ahead cap fails: ``.gate/planner-ok`` (git-ignored, written by the planner chat on the PC: the full sha of
-    the last hand-off commit it has checked) names neither HEAD nor the hand-off commit before HEAD on the branch.
+    the last hand-off commit it has checked) names neither HEAD nor the hand-off commit before HEAD on the branch;
+11. another session is at work in the folder (decision 269, item M-L): a mark in ``.gate/sessions/`` that
+    ``tools/session_mark.py`` wrote at another session's start, with no hand-off commit after it at HEAD and younger
+    than ``session_mark.MARK_HOURS``; the asking run's own mark (``CLAUDE_CODE_SESSION_ID``) never stops it.
 
 It fails closed: a part that cannot be read (no ``gh``, no prompt, a broken JSON file) is a STOP saying so.
 """
@@ -28,6 +31,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -211,6 +215,39 @@ def planner_has_checked_all_but_the_last(repo: Path, git: Runner, gh: Runner) ->
         )
 
 
+def session_mark_module():
+    sys.path.insert(0, str(TOOLS))
+    import session_mark  # noqa: PLC0415 - standard library only, like this file
+
+    return session_mark
+
+
+def no_other_session_is_at_work(repo: Path, git: Runner, gh: Runner) -> None:
+    marks = session_mark_module()
+    own, now = marks.own_id(), time.time()
+    handed_off = None
+    for path in marks.marks(repo):
+        try:
+            mark = marks.read_mark(path)
+        except marks.MarkError as exc:
+            raise Stop(
+                f"a session's mark {marks.MARKS.as_posix()}/{path.name} cannot be read ({short(str(exc))}), so another session may be at work in the folder;"
+                " Dwayne deletes that file once no other session works there."
+            ) from None
+        if own is not None and mark["session"] == own:
+            continue  # the asking run's own mark
+        if handed_off is None:
+            handed_off = int(git(["log", "-1", "--format=%ct", "HEAD"]))
+        if mark["epoch"] <= handed_off or mark["epoch"] < now - marks.MARK_HOURS * 3600:
+            continue  # a hand-off commit followed it, or it is too old to count
+        ends = marks.stamp(mark["epoch"] + marks.MARK_HOURS * 3600)
+        raise Stop(
+            f"another session is at work in the folder: session {short(mark['session'])} started {marks.stamp(mark['epoch'])} (its mark"
+            f" {marks.MARKS.as_posix()}/{path.name}) and no hand-off commit has followed it; the mark stops counting at {ends}, or once"
+            " Dwayne deletes that file when that session is done."
+        )
+
+
 CHECKS: tuple[Callable[[Path, Runner, Runner], None], ...] = (
     tree_is_clean,
     branch_is_the_chunks,
@@ -222,6 +259,7 @@ CHECKS: tuple[Callable[[Path, Runner, Runner], None], ...] = (
     fewer_than_three_blocked,
     hand_off_note_does_not_say_stop,
     planner_has_checked_all_but_the_last,
+    no_other_session_is_at_work,
 )
 
 

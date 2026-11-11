@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,7 @@ def load(name: str, path: Path):
 
 
 start = load("session_start", TOOLS / "session_start.py")
+import session_mark  # noqa: E402 - the same module object tools/session_start.py imports
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -337,3 +339,73 @@ def test_the_build_tasks_page_holds_the_one_instruction_and_the_effort_setting()
         "the project's settings set Opus 5.5's effort to xhigh without a typed step (decisions 143 and 266)"
     )
     assert "effortLevel" not in settings, "a top-level effortLevel would also move Fable's sessions off their default effort (decision 264)"
+
+
+# ---------------------------------------------------------------------------- the eleventh stop (item M-L, decision 269)
+
+OTHER, OWN = "0f0e0d0c-aaaa-4bbb-8ccc-111111111111", "9a9b9c9d-eeee-4fff-8000-222222222222"
+
+
+def head_time(made: Made) -> int:
+    return int(git(made.repo, "log", "-1", "--format=%ct", "HEAD"))
+
+
+def put_mark(made: Made, session: str, epoch: float) -> Path:
+    path = session_mark.mark_path(made.repo, session)
+    write(path, json.dumps({"session": session, "epoch": epoch, "start": "2026-11-10T21:19:09", "source": "startup"}))
+    return path
+
+
+def test_another_sessions_mark_newer_than_heads_hand_off_stops(made, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OWN)
+    epoch = head_time(made) + 60
+    put_mark(made, OTHER, epoch)
+    ends = session_mark.stamp(epoch + session_mark.MARK_HOURS * 3600)
+    assert made.stop() == (
+        f"STOP: another session is at work in the folder: session {OTHER} started {session_mark.stamp(epoch)} (its mark"
+        f" .gate/sessions/{OTHER}.json) and no hand-off commit has followed it; the mark stops counting at {ends}, or once"
+        " Dwayne deletes that file when that session is done."
+    )
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")  # a run outside any Claude Code session has no mark of its own
+    assert made.stop().startswith("STOP: another session is at work in the folder: ")
+
+
+def test_the_asking_runs_own_mark_does_not_stop(made, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OWN)
+    put_mark(made, OWN, head_time(made) + 60)
+    go, line = made.check()
+    assert go, f"the asking run was stopped by its own mark: {line}"
+
+
+def test_a_mark_that_heads_hand_off_follows_does_not_stop(made, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OWN)
+    put_mark(made, OTHER, head_time(made) - 60)  # that session started, then the hand-off commit at HEAD was made
+    go, line = made.check()
+    assert go, f"a mark the hand-off at HEAD followed still stopped the start: {line}"
+
+
+def test_a_mark_older_than_its_hours_does_not_stop(made, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OWN)
+    # HEAD's hand-off made two days ago, a mark after it but MARK_HOURS and a minute old
+    old = int(git(made.repo, "log", "-1", "--format=%ct", "HEAD")) - 2 * 86400
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--amend", "--no-edit"],
+        cwd=made.repo,
+        check=True,
+        env={**os.environ, "GIT_COMMITTER_DATE": f"@{old} +0000"},
+    )
+    git(made.repo, "push", "-q", "-f", "origin", f"HEAD:refs/heads/{BRANCH}")
+    put_mark(made, OTHER, time.time() - session_mark.MARK_HOURS * 3600 - 60)
+    go, line = made.check()
+    assert go, f"a mark past its {session_mark.MARK_HOURS} hours still stopped the start: {line}"
+    put_mark(made, OTHER, time.time() - session_mark.MARK_HOURS * 3600 + 600)
+    assert made.stop().startswith("STOP: another session is at work in the folder: "), "a mark within its hours counts"
+
+
+@pytest.mark.parametrize("text", ["{not json", json.dumps({"session": OTHER}), json.dumps(["a list"]), ""])
+def test_an_unreadable_mark_stops(made, monkeypatch, text):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OWN)
+    write(made.repo / ".gate" / "sessions" / "broken.json", text)
+    line = made.stop()
+    assert line.startswith("STOP: a session's mark .gate/sessions/broken.json cannot be read ("), line
+    assert line.endswith("so another session may be at work in the folder; Dwayne deletes that file once no other session works there."), line
