@@ -101,3 +101,15 @@ def test_the_hook_is_registered_at_session_start_in_exec_form_and_never_blocks()
     assert hook["args"] == ["${CLAUDE_PROJECT_DIR}/tools/session_mark.py", "--hook"]
     assert hook.get("onFailure") != "block", "the mark must never block a session"
     assert any(h.get("args", [None])[0] == "${CLAUDE_PROJECT_DIR}/tools/session_brief.py" for h in hooks), "the brief's hook stays (invariant 10)"
+
+
+def test_the_release_and_list_commands(tmp_path, monkeypatch, capsys):
+    session_mark.write_mark(tmp_path, {"session_id": SESSION}, env={}, now=1_800_000_000.0)
+    (tmp_path / ".gate" / "sessions" / "broken.json").write_text("{", encoding="utf-8")
+    assert session_mark.main(["list"], repo=tmp_path) == 0
+    out = capsys.readouterr().out
+    assert f"{SESSION}.json: session {SESSION}, started {session_mark.stamp(1_800_000_000.0)} (startup)" in out and "broken.json: cannot be read (" in out
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
+    assert session_mark.main(["release"], repo=tmp_path) == 0 and capsys.readouterr().out == "this session's mark released\n"
+    assert session_mark.main(["release"], repo=tmp_path) == 0 and capsys.readouterr().out == "no mark of this session to release\n"
+    assert session_mark.main(["what"], repo=tmp_path) == 2

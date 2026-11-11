@@ -1,11 +1,14 @@
 """The scheduled task's start check (chunk 6b item M-K, decision 266): may a build session start itself here, now?
 
-    python tools/session_start.py     prints one line, "GO: ..." or "STOP: ..." with its reason, and exits 0 or 1
+    python tools/session_start.py          prints one line, "GO: ..." or "STOP: ..." with its reason, and exits 0 or 1
+    python tools/session_start.py --task   the scheduled task's form: the same, and on STOP the asking run's own
+                                           session mark (item M-L) is taken away, since that run ends
 
 The Desktop scheduled task ``jjcad-build`` (``docs/testing/build-task.md``) runs this before anything else: on STOP it
 prints the sentence and ends; on GO it carries out ``docs/research/next-session-prompt.md``. A session Dwayne starts by
 pasting a prompt is not held by it: that prompt's own SETUP stands. The check reads and changes nothing (no fetch, no
-file written); it uses the standard library, ``git`` and ``gh`` only. It stops, in this order, when:
+file written) but, with ``--task`` on a STOP, the asking run's own git-ignored mark in ``.gate/sessions/``; it uses the
+standard library, ``git`` and ``gh`` only. It stops, in this order, when:
 
 1. the working tree is not clean, or a stash is held;
 2. the branch is not the chunk's (the one the prompt's header names);
@@ -101,7 +104,7 @@ def header(repo: Path) -> re.Match[str]:
     return found
 
 
-# ---------------------------------------------------------------------------- the ten stops, in decision 266's order
+# ---------------------------------------------------------------------------- the eleven stops, in decisions 266 and 269's order
 def tree_is_clean(repo: Path, git: Runner, gh: Runner) -> None:
     changed = [line for line in git(["status", "--porcelain"]).splitlines() if line.strip()]
     if changed:
@@ -292,12 +295,24 @@ def main(argv: list[str] | None = None, repo: Path | None = None, gh: Runner | N
     except Exception:  # noqa: BLE001, S110 - a stream without reconfigure prints as it is
         pass
     args = sys.argv[1:] if argv is None else argv
-    if args:
-        print(f"STOP: tools/session_start.py takes no argument (got {' '.join(args)}).")
+    if args not in ([], ["--task"]):
+        print(f"STOP: tools/session_start.py takes no argument but --task (got {' '.join(args)}).")
         return 1
     go, line = check(repo or REPO, gh)
+    if not go and args == ["--task"]:
+        release_own_mark(repo or REPO)
     print(line)
     return 0 if go else 1
+
+
+def release_own_mark(repo: Path) -> None:
+    """The task's run ends on a STOP, so it is not at work: its own mark (item M-L) goes, or it would hold the next
+    tick, another session, at the eleventh stop (M-L's review, blocker 1). A fault here never turns the STOP into a GO
+    and never hides the sentence."""
+    try:
+        session_mark_module().release(repo)
+    except Exception:  # noqa: BLE001, S110 - the STOP stands whatever happens to the mark
+        pass
 
 
 if __name__ == "__main__":

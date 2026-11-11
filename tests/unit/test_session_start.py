@@ -286,7 +286,7 @@ def test_the_one_ahead_cap_stops_a_second_unchecked_session(made):
 def test_a_missing_record_fails_closed(made, tmp_path, capsys):
     assert start.check(tmp_path / "nowhere", gh=made.gh) == (False, f"STOP: there is no folder {tmp_path / 'nowhere'}.")
     assert start.main(["--force"], repo=made.repo, gh=made.gh) == 1, "an argument is refused: the task never retries with different arguments"
-    assert capsys.readouterr().out == "STOP: tools/session_start.py takes no argument (got --force).\n"
+    assert capsys.readouterr().out == "STOP: tools/session_start.py takes no argument but --task (got --force).\n"
     # each record a stop reads, missing: that stop's own sentence (asked of the one check, the tree being changed here)
     for path, part, words in (
         ("docs/progress/items.json", start.fewer_than_three_blocked, "docs/progress/items.json (the items) is missing or cannot be read."),
@@ -327,7 +327,8 @@ def test_the_real_records_are_read_as_the_tools_write_them():
 def test_the_build_tasks_page_holds_the_one_instruction_and_the_effort_setting():
     page = (REPO / "docs" / "testing" / "build-task.md").read_text(encoding="utf-8")
     for words in (
-        ".venv\\Scripts\\python.exe tools/session_start.py",
+        ".venv\\Scripts\\python.exe tools/session_start.py --task",
+        "run .venv\\Scripts\\python.exe tools/session_mark.py release, print what they are and end",
         "If it prints STOP (exit code 1): print its sentence exactly as printed and end.",
         "If it prints GO (exit code 0): carry out docs/research/next-session-prompt.md",
         '"modelSettings": {"claude-opus-5-5": {"effortLevel": "xhigh"}}',
@@ -409,3 +410,27 @@ def test_an_unreadable_mark_stops(made, monkeypatch, text):
     line = made.stop()
     assert line.startswith("STOP: a session's mark .gate/sessions/broken.json cannot be read ("), line
     assert line.endswith("so another session may be at work in the folder; Dwayne deletes that file once no other session works there."), line
+
+
+def test_a_task_run_that_stops_takes_its_own_mark_so_the_next_tick_is_not_held(made, monkeypatch, capsys):
+    """M-L's review, blocker 1: each scheduled tick is a session of its own and leaves a mark at its start, so a tick
+    that answered STOP and ended left a mark the next tick read as another session at work, and no tick answered GO
+    again. With --task (the task's own command) a STOP takes the asking run's mark away: the run ends, it is not at
+    work. A GO keeps it, and a check run by hand (no --task) still writes nothing."""
+    planner_ok = made.repo / ".gate" / "planner-ok"
+    planner_ok.unlink()  # stop 10 holds: the planner chat has not checked the earlier hand-off
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OTHER)  # tick 1
+    first = session_mark.write_mark(made.repo, {"session_id": OTHER, "source": "startup"}, env={})
+    assert start.main(["--task"], repo=made.repo, gh=made.gh) == 1
+    assert capsys.readouterr().out.startswith("STOP: .gate/planner-ok is missing")
+    assert not first.exists(), "a tick that stopped left its mark, which holds every later tick (stop 11)"
+    write(planner_ok, made.earlier + "\n")  # the planner chat's check-in
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", OWN)  # tick 2
+    second = session_mark.write_mark(made.repo, {"session_id": OWN, "source": "startup"}, env={})
+    assert start.main(["--task"], repo=made.repo, gh=made.gh) == 0, capsys.readouterr().out
+    assert second.exists(), "a tick that answered GO is at work: its mark stays"
+    # a check by hand writes nothing, even on STOP
+    planner_ok.unlink()
+    assert start.main([], repo=made.repo, gh=made.gh) == 1 and second.exists()
+    assert start.main(["--other"], repo=made.repo, gh=made.gh) == 1
+    assert capsys.readouterr().out.endswith("STOP: tools/session_start.py takes no argument but --task (got --other).\n")
