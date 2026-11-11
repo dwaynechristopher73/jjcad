@@ -57,6 +57,11 @@ def screen_pixels(window, widget) -> list[tuple[int, int, int]]:
     return [(c.red(), c.green(), c.blue()) for c in (image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height()))]
 
 
+def darkest(pixels) -> int:
+    """The darkest pixel's lightest channel: how strongly a dark outline is drawn on the dark panel (a greyed one's is fainter)."""
+    return min(max(p) for p in pixels)
+
+
 def icon_pixels(window, button) -> int:
     """Light pixels (the icon's strokes, drawn in the theme's text colour) at the button's place on screen; the row's
     hover shading is dark, so it adds none."""
@@ -117,15 +122,24 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
     assert dialog.unit_type.currentText() == "Millimeter"
     assert [dialog.unit_type.itemText(i) for i in range(dialog.unit_type.count())] == ["Centimeter", "Millimeter", "Meter", "Inch", "Foot"]  # Fusion's list (N26)
     assert not dialog.set_default.isChecked()  # Set as Default starts unticked: this design only
+    # Millimeter is the default already: the box is greyed, as Autodesk's picture has it (Confirm row U104), and a click leaves it empty
+    qtbot.waitUntil(lambda: len(set(screen_pixels(window, dialog.set_default))) > 1, timeout=1000)  # the box is drawn
+    greyed = screen_pixels(window, dialog.set_default)
+    qtbot.mouseClick(dialog.set_default, LEFT, NONE, QPoint(8, dialog.set_default.height() // 2))
+    assert not dialog.set_default.isChecked() and screen_pixels(window, dialog.set_default) == greyed
     qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Down twice and Enter pick Inch (B17)
     for _ in range(2):  # Millimeter, Meter, Inch: Fusion's order (N26)
         QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Down)
     QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Return)
     qtbot.waitUntil(lambda: dialog.unit_type.currentText() == "Inch", timeout=2000)
+    # another unit chosen: the box is live, its outline drawn stronger than the greyed one's (a dark line on the dark panel, S137), and still empty
+    qtbot.waitUntil(lambda: darkest(screen_pixels(window, dialog.set_default)) < darkest(greyed) - 6, timeout=1000)
+    assert not dialog.set_default.isChecked()
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas)
 
     assert dialogs.active_command is None  # OK closed it
+    assert session.preferences.get("default_design_unit") == "mm"  # the box unticked: new designs start as before
     assert session.document.display_unit is Unit.INCH
     row = browser.units_row  # the Browser rebuilt its rows
     assert row.label.text() == "Units: in"
@@ -238,4 +252,4 @@ def test_centimetres_with_set_as_default_show_lengths_in_cm_and_a_new_design_sta
         assert session.document.display_unit is Unit.CM
         qtbot.waitUntil(lambda: browser.units_row.label.text() == "Units: cm" and row_ink_columns(window, browser.units_row) == cm_text, timeout=1000)
     finally:
-        session.preferences.set("default_design_unit", "mm")  # the shared window's later tests start in millimetres
+        session.preferences.set("default_design_unit", "mm")  # as it was

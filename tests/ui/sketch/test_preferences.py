@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication
 
 from jjcad.core.units import Unit
 from tests.ui.sketch.conftest import LEFT, key, settle
-from tests.ui.sketch.test_document_units import icon_pixels, row_ink_columns
+from tests.ui.sketch.test_document_units import icon_pixels, row_ink_columns, screen_pixels
 from tests.ui.test_menu_ticks import _click_entry
 
 
@@ -105,4 +105,27 @@ def test_apply_keeps_the_dialog_and_a_new_design_starts_in_the_unit_cancel_keeps
         qtbot.waitUntil(lambda: dialogs.active_command is None, timeout=2000)
         assert session.preferences.get("default_design_unit") == "mm"
     finally:
+        session.preferences.set("default_design_unit", "mm")
+
+
+def test_a_default_unit_the_file_refuses_is_said_on_the_status_bar_and_ok_keeps_the_dialog(window, canvas, session, qtbot, tmp_path):
+    """The preferences file cannot be written (its path is a folder): Apply and OK say so in plain words on the
+    status bar and the dialog stays, so the choice is not lost without a word at the next launch (N26's review)."""
+    settle(qtbot, canvas)
+    session.preferences.path = tmp_path  # a folder where the file should be: every write fails
+    bar = window.statusBar()
+    quiet = sum(1 for r, g, b in screen_pixels(window, bar) if min(r, g, b) >= 150)
+    try:
+        dialogs, dialog = open_preferences(qtbot, window)
+        pick(qtbot, dialog.default_units, 2, "Inch")
+        qtbot.mouseClick(dialog.ok, LEFT)
+        assert dialogs.active_command == "app.preferences" and dialogs.active_widget is dialog  # OK did not close it
+        assert bar.currentMessage().startswith("The preferences were not saved: ") and "could not be written" in bar.currentMessage(), bar.currentMessage()
+        qtbot.waitUntil(lambda: sum(1 for r, g, b in screen_pixels(window, bar) if min(r, g, b) >= 150) > quiet + 40, timeout=1000)  # the words drawn on the status bar
+        session.preferences.path = tmp_path / "preferences.json"  # a file again: OK writes and closes
+        qtbot.mouseClick(dialog.ok, LEFT)
+        assert dialogs.active_command is None and session.preferences.save_error == ""
+        assert "\"default_design_unit\": \"in\"" in (tmp_path / "preferences.json").read_text(encoding="utf-8")
+    finally:
+        session.preferences.path = None
         session.preferences.set("default_design_unit", "mm")

@@ -8,7 +8,7 @@ The button opens a menu that holds Preferences alone: JJ CAD has no account (sco
 Fusion's account entries, a labelled difference. The dialog opens in the Command panel and holds one page so far,
 Default Units > Design: the unit a new design starts in, the preference ``default_design_unit`` that Change Active
 Units' Set as Default writes too. Apply writes it and leaves the dialog open, OK writes it and closes, Cancel and Esc
-close and leave what was last applied. Other pages join as their items are built (backlog A1); what Autodesk's words
+close and leave what was last applied; a write the file refuses is said on the status bar and keeps the dialog open. Other pages join as their items are built (backlog A1); what Autodesk's words
 do not say about the dialog's look is a Confirm row (S136).
 """
 
@@ -83,18 +83,22 @@ class PreferencesDialog(QWidget):
 
     def apply(self) -> bool:
         """Write the page's settings; False, with the reason on the status bar, when they could not be kept."""
+        problem = ""
         try:
             self.session.preferences.set(PREFERENCE, Unit(self.default_units.currentData()).value)
+            problem = self.session.preferences.save_error  # the file could not be written: kept for this run only
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
+            problem = str(exc)
+        if problem:
             bar = getattr(self.window(), "statusBar", None)
             if callable(bar):
-                bar().showMessage(f"The preferences were not saved: {exc}", 6000)
+                bar().showMessage(f"The preferences were not saved: {problem}", 8000)
             return False
         return True
 
     def accept(self) -> None:
-        self.apply()
-        self._close()
+        if self.apply():  # a write that failed keeps the dialog, its reason on the status bar
+            self._close()
 
     def reject(self) -> None:
         self._close()

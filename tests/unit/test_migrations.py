@@ -57,9 +57,9 @@ def test_migration_chain_opens_older_sample(registry, tmp_path, monkeypatch):
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def test_schema_is_9():
-    assert fileformat.SCHEMA_VERSION == 9
-    assert {1, 2, 3, 4, 5, 6, 7} <= set(fileformat.MIGRATIONS)
+def test_schema_is_10():
+    assert fileformat.SCHEMA_VERSION == 10
+    assert {1, 2, 3, 4, 5, 6, 7, 8, 9} <= set(fileformat.MIGRATIONS)
 
 
 def test_v1_box_sample_opens_and_regenerates_the_same_box(registry):
@@ -96,7 +96,7 @@ def test_v1_to_v2_renumbers_dimension_ids_that_clash_across_sketches():
         ],
     }
     manifest, migrated = fileformat.migrate({"schema_version": 1}, history)
-    assert manifest["schema_version"] == 9  # the chain runs on to schema 9 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params, the offset dimension's reference, the pattern type and a parameter's own unit)
+    assert manifest["schema_version"] == 10  # the chain runs on to schema 10 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params, the offset dimension's reference, the pattern type, a parameter's own unit and a design's unit in cm, m or ft)
     assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}} and migrated["parameter_order"] == ["L"]
     first, second = migrated["features"]
     assert [d["id"] for d in first["params"]["dimensions"]] == ["d1"]
@@ -409,3 +409,54 @@ def test_v8_to_v9_leaves_a_design_in_millimetres_as_it_was():
     history = {"parameters": {"a": {"expr": "25", "value": 25.0, "unit": "mm", "comment": ""}, "b": {"expr": "3", "value": 3.0, "unit": "", "comment": ""}}}
     manifest = {"schema_version": 8, "settings": {"display_unit": "mm"}}
     assert fileformat.migrate_v8_to_v9(manifest, history)[1] == history
+
+
+# -- schema 9 to 10 (chunk 6b item N26: a design's unit may be cm, m or ft) -------------
+
+
+def test_v9_units_sample_opens_through_the_migration_unchanged(registry):
+    """``tests/data/units_v9.jjcad`` was written by the schema 9 code at 46e682d (``make_units_v9.py`` run before the
+    bump, ``jjcad`` imported from the repository): a design in inches. Schema 10 (chunk 6b item N26) only lets a design's
+    unit be cm, m or ft as well, so a version 9 file reads as it was written: its unit, its parameters, its dimension."""
+    _sketch_registry(registry)
+    with zipfile.ZipFile(DATA / "units_v9.jjcad") as zf:
+        manifest = json.loads(zf.read("manifest.json"))
+        assert manifest["schema_version"] == 9 and manifest["settings"]["display_unit"] == "in"
+        written = json.loads(zf.read("history.json"))["parameters"]
+    doc = fileformat.load(DATA / "units_v9.jjcad")
+    assert doc.display_unit.value == "in"
+    assert {name: (r["expr"], r["unit"], r["comment"]) for name, r in doc.parameters.items()} == {name: (r["expr"], r["unit"], r["comment"]) for name, r in written.items()}
+    assert {name: r["value"] for name, r in doc.parameters.items()} == pytest.approx({"width": 50.8, "gap": 10.0})
+    assert not doc.parameter_errors and doc.model_parameters()[0].value == pytest.approx(50.8)
+
+
+@pytest.mark.parametrize("unit", ["cm", "m", "ft"])
+def test_a_design_in_one_of_the_new_units_saves_at_schema_10_and_reopens_in_it(registry, tmp_path, unit):
+    """A schema 9 reader knows ``mm`` and ``in`` alone and would fail on the unit's name, not on the schema number, so
+    a file that may hold ``cm``, ``m`` or ``ft`` says schema 10 (rule 6), which that reader refuses in plain words."""
+    from jjcad.core.document import Document
+    from jjcad.core.units import Unit
+
+    document = Document()
+    document.display_unit = Unit(unit)
+    path = fileformat.save(document, tmp_path / f"{unit}.jjcad")
+    with zipfile.ZipFile(path) as zf:
+        manifest = json.loads(zf.read("manifest.json"))
+    assert manifest["settings"]["display_unit"] == unit and manifest["schema_version"] == 10
+    assert fileformat.load(path).display_unit is Unit(unit)
+    with pytest.raises(fileformat.FileFormatError, match="newer than this build supports"):  # what the schema 9 reader says of it
+        _as_schema_9_reader(manifest)
+
+
+def _as_schema_9_reader(manifest):
+    """The check an older build makes, with its own schema number: ``migrate`` with ``SCHEMA_VERSION`` at 9."""
+    import unittest.mock
+
+    with unittest.mock.patch.object(fileformat, "SCHEMA_VERSION", 9):
+        fileformat.migrate(dict(manifest), {})
+
+
+def test_v9_to_v10_changes_nothing():
+    history = {"parameters": {"a": {"expr": "25", "value": 25.0, "unit": "in", "comment": ""}}, "features": []}
+    manifest = {"schema_version": 9, "settings": {"display_unit": "in"}}
+    assert fileformat.migrate_v9_to_v10(manifest, history) == (manifest, history)

@@ -48,7 +48,7 @@ What they do, with the evidence:
 
 #### Change Active Units (`document.units`)
 
-- Category Document; owner `shell`; callback `change_units` (`jjcad/plugins/shell/document_settings.py:24`).
+- Category Document; owner `shell`; callback `change_units` (`jjcad/plugins/shell/document_settings.py:26`).
 - Reached from: a command dialog in the Command panel (right dock).
 - Not repeated by Repeat Last.
 - Tooltip: The unit every length in this design is shown in (Document Settings > Units)

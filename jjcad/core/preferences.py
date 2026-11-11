@@ -9,7 +9,8 @@ off: the View menu's Command line strip), and from chunk 6b (item N20) Grid Sett
 adding a key needs no schema bump. Writes are atomic (a temporary file
 beside the target, then ``os.replace``), reads tolerate a missing, corrupt
 or foreign-version file by falling back to the defaults (logged), so a bad
-file never stops the app. No Qt here: ``Session.preferences`` is core.
+file never stops the app; a write that fails is logged and its reason kept in
+``save_error`` for the dialog that asked (chunk 6b item N26's review). No Qt here: ``Session.preferences`` is core.
 """
 
 from __future__ import annotations
@@ -67,6 +68,7 @@ class Preferences:
         self.path = Path(path) if path is not None else None
         self.values: dict[str, Any] = dict(DEFAULTS)
         self.problem: str = ""  # why the saved file was not used, if it was not
+        self.save_error: str = ""  # why the last write did not reach the file; "" once one does
         if self.path is not None:
             self._read()
 
@@ -115,7 +117,9 @@ class Preferences:
             write_json_atomic(self.path, {"schema_version": SCHEMA_VERSION, **self.values})
         except OSError as exc:
             log.warning("Could not save preferences to %s: %s", self.path, exc)
+            self.save_error = f"{self.path.name} could not be written ({exc.strerror or exc})"
             return None
+        self.save_error = ""
         return self.path
 
     def to_dict(self) -> dict[str, Any]:

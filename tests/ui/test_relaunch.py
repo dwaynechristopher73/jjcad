@@ -57,3 +57,17 @@ def test_layout_survives_a_real_quit_and_relaunch(tmp_path):
     assert after["command_hidden"] and after["timeline_area"] == BOTTOM
     assert after["frame_inside_screen"]
     assert "could not be read" not in after["status"]
+
+
+def test_the_launchs_empty_design_starts_in_the_default_unit():
+    """Chunk 6b item N26 (backlog P33; its review): the design the app launches with is a new design, so it starts in
+    the unit Set as Default or Preferences wrote (``default_design_unit`` in preferences.json), and the Browser's row
+    shows it on screen; with no preference it launches in millimetres."""
+    data_dir = Path(os.environ["JJCAD_DATA_DIR"])
+    plain = _run("units")["units"]
+    assert plain["document"] == "mm" and plain["row"] == "Units: mm" and any(plain["ink"])
+    data_dir.mkdir(parents=True, exist_ok=True)
+    (data_dir / "preferences.json").write_text(json.dumps({"schema_version": 1, "default_design_unit": "ft"}), encoding="utf-8")
+    feet = _run("units")["units"]
+    assert feet["document"] == "ft" and feet["row"] == "Units: ft"
+    assert any(feet["ink"]) and feet["ink"] != plain["ink"]  # "Units: ft" drawn where "Units: mm" was

@@ -4,7 +4,8 @@
 ``change``: change the layout with real input (drag the Browser to the
 right side by its title bar, click the x on the Command panel, resize the
 window), quit, and print what was set. ``report``: launch, print what came
-back, quit. The test compares the two.
+back, quit. The test compares the two. ``units``: launch, print the empty
+design's unit and the Browser's Units row as the screen shows it, quit.
 
 Not a test module itself (leading underscore)."""
 
@@ -81,6 +82,21 @@ def main(argv: list[str]) -> int:
         app.processEvents()
         QTest.qWait(200)
         result["before_quit"] = state(window)
+    elif mode == "units":
+        # the launch's empty design and its Browser row, as the screen shows it (chunk 6b item N26's review)
+        row = window.region("browser").units_row
+        QTest.qWait(300)
+        app.processEvents()
+        top_left = row.mapTo(window, QPoint(0, 0))
+        image = window.screen().grabWindow(window.winId(), top_left.x(), top_left.y(), row.width(), row.height()).toImage()
+        result["units"] = {
+            "document": session.document.display_unit.value,
+            "row": row.label.text(),
+            "ink": [
+                any(min(c.red(), c.green(), c.blue()) >= 150 for c in (image.pixelColor(x, y) for y in range(image.height())))
+                for x in range(image.width())
+            ],
+        }
     else:
         result["after_launch"] = state(window)
     session.dirty = False

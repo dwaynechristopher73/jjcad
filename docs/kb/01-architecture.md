@@ -32,7 +32,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
 | `jjcad/__main__.py` | 29 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 644 | JJ CAD public plugin API, version 1.15.0. |
+| `jjcad/api/__init__.py` | 645 | JJ CAD public plugin API, version 1.15.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 175 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
@@ -42,13 +42,13 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/commands.py` | 609 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 325 | Document model: an ordered, replayable feature history. |
 | `jjcad/core/expressions.py` | 709 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
-| `jjcad/core/fileformat.py` | 325 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
+| `jjcad/core/fileformat.py` | 336 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/importers.py` | 205 | Importing geometry from outside files, in a subprocess. |
 | `jjcad/core/logging_setup.py` | 116 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 236 | Stable element naming. |
 | `jjcad/core/parameters.py` | 404 | Document parameters, version 2 (Phase 2 chunk 3, reference section 10.4 and 10.5). |
 | `jjcad/core/plugins.py` | 162 | Plugin discovery and lifecycle. |
-| `jjcad/core/preferences.py` | 122 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
+| `jjcad/core/preferences.py` | 126 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
 | `jjcad/core/registry.py` | 795 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
 | `jjcad/core/selection.py` | 113 | Selection helpers shared by core, the viewer and the UI (no Qt). |
@@ -105,11 +105,11 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/shell/browser.py` | 235 | Browser tree: the document, its settings, origin, bodies and sketches. |
 | `jjcad/plugins/shell/command_dialogs.py` | 180 | Right-docked command dialog host. |
 | `jjcad/plugins/shell/command_line.py` | 243 | The command line (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box, which stays as it is). |
-| `jjcad/plugins/shell/document_settings.py` | 106 | Document Settings > Units: Change Active Units (Phase 2 chunk 6 item X2, backlog P23). |
+| `jjcad/plugins/shell/document_settings.py` | 119 | Document Settings > Units: Change Active Units (Phase 2 chunk 6 item X2, backlog P23). |
 | `jjcad/plugins/shell/file_commands.py` | 328 | File and edit commands for the app bar. Each takes the session. |
 | `jjcad/plugins/shell/layout_commands.py` | 58 | The View menu (right end of the app bar, where Fusion keeps File > View): show or hide the Browser, the Command panel and the command line, reset the layout. The commands talk to the window through ``session.ui``. |
 | `jjcad/plugins/shell/panels.py` | 245 | Panel rendering shared by the app bar and the toolbar. |
-| `jjcad/plugins/shell/preferences_dialog.py` | 115 | Preferences, opened from the profile button at the app bar's right end (chunk 6b item N26, decision 270). |
+| `jjcad/plugins/shell/preferences_dialog.py` | 119 | Preferences, opened from the profile button at the app bar's right end (chunk 6b item N26, decision 270). |
 | `jjcad/plugins/shell/shortcut_list.py` | 82 | The keyboard shortcut list: a command dialog in the right dock, opened by the Help button or Ctrl+/. Rows come from the window's shortcut bindings (every command with a shortcut, grouped by category), so a plugin's keys appear here without any extra registration. A filter field narrows the list and doubles as the chunk 4 text-entry test field. |
 | `jjcad/plugins/shell/timeline.py` | 117 | Timeline strip: one marker per feature, in history order. |
 | `jjcad/plugins/shell/toolbar.py` | 141 | Toolbar: tabs for the active workspace, each tab a row of panels. |
@@ -173,7 +173,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 656 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-142 modules, 44345 lines.
+142 modules, 44378 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -316,7 +316,7 @@ Rule 6. A `.jjcad` file is a ZIP (`jjcad/core/fileformat.py:3-8`):
 Saving is deterministic (fixed ZIP times and sorted JSON keys, lines 14-15, 45, 172-180), so an unchanged document saves to the same bytes, and atomic (a `.tmp` file beside the target, then `os.replace`, lines 216-223). A file newer than the build is refused in plain English; an older one is migrated step by step (`migrate`, lines 149-164).
 
 <!-- kb:generated start:schema -->
-`SCHEMA_VERSION` = 9 (`jjcad/core/fileformat.py`).
+`SCHEMA_VERSION` = 10 (`jjcad/core/fileformat.py`).
 
 | Migration | Function | Where | What it does |
 |---|---|---|---|
@@ -328,6 +328,7 @@ Saving is deterministic (fixed ZIP times and sorted JSON keys, lines 14-15, 45, 
 | 6 to 7 | `migrate_v6_to_v7` | `jjcad/core/fileformat.py:164` | Schema 7 (Phase 2 chunk 5 item 5): a sketch dimension may refer to an offset link by its constraint ID (the offset distance is a ``distance`` dimension on the link, reference 6.5), where every reference was an entity, a point, an axis or the origin before. An older reader refuses such a file as a dangling reference, which is why the version moves; a version 6 file has no such dimension, so nothing in it changes. |
 | 7 to 8 | `migrate_v7_to_v8` | `jjcad/core/fileformat.py:177` | Schema 8 (Phase 2 chunk 5 item 7, decision 30 of 2026-10-25): the ``pattern`` constraint type (a rectangular or circular pattern's copies tied to their seed, its settings in the constraint's ``params``, reference 7). An older reader would refuse such a file by an unknown constraint type at its first solve rather than by its schema number, which is why the version moves (rule 6); a version 7 file has no pattern, so nothing in it changes. |
 | 8 to 9 | `migrate_v8_to_v9` | `jjcad/core/fileformat.py:191` | Schema 9 (chunk 6b item N7, backlog row P36, decision 179): a user parameter's ``unit`` is its own unit, any of Fusion's the expressions read, ``text`` or ``""``, where it was ``mm``, ``deg`` or ``""``. An older reader would refuse the new units, which is why the version moves. A version 8 ``mm`` meant only "a length", so in a document not in millimetres each length takes the document's unit, as a new parameter does: 25 in an inch design reads 25 in, not 635 mm (S175). Its expression and its value do not change, a bare number being read in the document's unit either way. |
+| 9 to 10 | `migrate_v9_to_v10` | `jjcad/core/fileformat.py:207` | Schema 10 (chunk 6b item N26, backlog P33): a design's ``display_unit`` may be ``cm``, ``m`` or ``ft``, Fusion's other unit types, where it was ``mm`` or ``in``. An older reader would fail on the unit's name rather than by its schema number, which is why the version moves (rule 6); a version 9 file is in millimetres or inches, so nothing in it changes. |
 <!-- kb:generated end:schema -->
 
 Each schema change has a test that opens an older sample file (`tests/unit/test_migrations.py`); the samples in `tests/data/` (`box_v1.jjcad`, `params_v2.jjcad`, `sketch_v3.jjcad`, `sketch_v4.jjcad`, and chunk 5's `sketch_v5.jjcad`, `sketch_v6.jjcad`, `sketch_v7.jjcad`) are written by the `make_*.py` scripts beside them, each run at the commit whose code had that schema ([05-scripts-and-tools.md](05-scripts-and-tools.md)). Chunk 5 moved the schema from 5 to 8 in three steps, each a no-op migration that records the version because an older reader would refuse the new content by an unknown field or constraint type rather than by its number (rule 6): 6 for `Constraint.params`, 7 for a dimension that refers to an offset link, 8 for the `pattern` constraint type (`docs/status/phase-2-chunk-5.md`, the session 1b, 2c and 3c hand-offs; decision 30). Other files the app keeps have their own schema numbers, separate from the project file's: `preferences.json` (schema 1, `jjcad/core/preferences.py:28-38`) and `layout.json` (schema 1, `jjcad/ui/layout_store.py`).

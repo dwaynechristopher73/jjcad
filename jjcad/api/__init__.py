@@ -240,7 +240,8 @@ Version history:
     1.15.0 Phase 2 chunk 6b item N26 (backlog P33, decision 270): ``Unit``
            gains Fusion's other three unit types, ``CM``, ``M`` and ``FT``
            (``to_mm``, ``from_mm``, ``format_length`` and ``parse_length``
-           take them; ``'`` reads as feet). A new design starts in the
+           take them; ``'`` reads as feet); a design saved in one of them
+           is why the file format is schema 10. A new design starts in the
            preference ``default_design_unit`` (a ``Unit`` value, ``"mm"``
            until changed), read by ``Session.default_design_unit()`` and
            written by Change Active Units' Set as Default and by Preferences

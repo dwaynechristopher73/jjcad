@@ -38,3 +38,16 @@ def test_a_new_design_starts_in_the_default_design_unit(tmp_path):
     assert Preferences(tmp_path / "preferences.json").get("default_design_unit") == "ft"  # kept for the next launch
     session.preferences.set("default_design_unit", "furlong")  # a value that does not read: millimetres
     assert session.new_document().display_unit is Unit.MM
+
+
+def test_a_preferences_write_that_fails_keeps_its_reason_until_one_succeeds(tmp_path):
+    """N26's review: ``Preferences.save`` logged a failed write and said nothing; ``save_error`` holds the reason for
+    the dialog that asked, and clears once a write reaches the file."""
+    from jjcad.core.preferences import Preferences
+
+    preferences = Preferences(tmp_path)  # a folder where the file should be
+    preferences.set("default_design_unit", "ft")
+    assert preferences.get("default_design_unit") == "ft" and preferences.save_error.startswith(f"{tmp_path.name} could not be written")
+    preferences.path = tmp_path / "preferences.json"
+    preferences.set("default_design_unit", "cm")
+    assert preferences.save_error == "" and Preferences(preferences.path).get("default_design_unit") == "cm"

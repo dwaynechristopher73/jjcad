@@ -40,7 +40,7 @@ from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 FILE_EXTENSION = ".jjcad"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -202,6 +202,17 @@ def migrate_v8_to_v9(manifest: dict[str, Any], history: dict[str, Any]) -> tuple
 
 
 MIGRATIONS[8] = migrate_v8_to_v9
+
+
+def migrate_v9_to_v10(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 10 (chunk 6b item N26, backlog P33): a design's ``display_unit`` may be ``cm``, ``m`` or ``ft``,
+    Fusion's other unit types, where it was ``mm`` or ``in``. An older reader would fail on the unit's name rather
+    than by its schema number, which is why the version moves (rule 6); a version 9 file is in millimetres or inches,
+    so nothing in it changes."""
+    return manifest, history
+
+
+MIGRATIONS[9] = migrate_v9_to_v10
 
 
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

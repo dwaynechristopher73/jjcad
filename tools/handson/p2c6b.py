@@ -2108,6 +2108,8 @@ def step_29(run: Run) -> None:
     r = run.begin("29", "Ctrl+N; Units row, the ruler button; Foot, Centimeter, Set as Default, OK; Ctrl+N; the profile button, Preferences; Millimeter, Apply, OK; Ctrl+N", STEP_TEXT[29])
     if not new_document(run, r) or not open_units(run, r, "browser"):
         return
+    greyed = (run.widget("units_dialog", "set_default") or {}).get("enabled")
+    r.check(greyed is False, f"Set as Default is greyed while Unit Type reads Millimeter, the default already (Confirm row U104; the probe reads enabled {greyed})")
     seen = []
     for label in ("Foot", "Meter", "Inch", "Millimeter", "Centimeter"):  # each of the five reached by the arrow keys, Centimeter last
         if not choose_unit_type(run, r, label):
@@ -2115,12 +2117,14 @@ def step_29(run: Run) -> None:
         seen.append(label)
         if label == "Foot":
             run.park()
-            run.view(r, "step_29_foot", "Change Active Units in the Command panel: Unit Type reads Foot; under it the row Set as Default with an empty check box; OK and Cancel "
+            run.view(r, "step_29_foot", "Change Active Units in the Command panel: Unit Type reads Foot; under it the row Set as Default with an empty check box (a dark outline); OK and Cancel "
                      "in view; the Browser's row still reads Units: mm (nothing changes before OK).", settle=0.5, mask_status_message=True)
     r.check(sorted(seen) == sorted(UNIT_TYPES), f"the Unit Type list holds Fusion's five, each picked in turn ({seen})")
     box = p2c5.widget_rect(run, r, "units_dialog", "set_default", "the Set as Default row")
     if box is None:
         return
+    live = (run.widget("units_dialog", "set_default") or {}).get("enabled")
+    r.check(live is True, f"Set as Default is live once another unit is chosen (the probe reads enabled {live})")
     pyautogui.moveTo(box[0] + 8, box[1] + box[3] // 2, duration=0.2)
     pyautogui.click()
     time.sleep(0.4)

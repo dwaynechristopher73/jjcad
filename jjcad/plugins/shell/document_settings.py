@@ -6,7 +6,9 @@ the Unit Type in the Change Active Units dialog and click OK. The dialog opens i
 undoable ``SetDocumentUnit``, which changes what every length is shown in and leaves the model as it is. Since chunk
 6b item N26 (backlog P33) the Unit Type is Fusion's whole list, Centimeter, Millimeter, Meter, Inch and Foot (the API
 guide's picture ``UnitsChangeActiveUnits.png``), and the dialog's Set as Default box makes the chosen unit the one new
-designs start in (the preference ``default_design_unit``).
+designs start in (the preference ``default_design_unit``). That picture shows the box greyed in a millimetre design:
+the box is disabled while the chosen Unit Type is the default already, and enabled once another is chosen (Confirm
+row U104: Autodesk's words do not say when it is greyed).
 """
 
 from __future__ import annotations
@@ -56,6 +58,8 @@ class UnitsDialog(QWidget):
         self.set_default.setObjectName("units_set_default")
         self.set_default.setToolTip("Also start every new design in this unit")
         form.addRow("Set as Default", self.set_default)
+        self.unit_type.currentIndexChanged.connect(self._sync_set_default)
+        self._sync_set_default()
         column.addLayout(form)
         # OK and Cancel in their own row, under the scrolling part of the Command panel (API 1.9 ``button_row``)
         self.button_row = QWidget(self)
@@ -75,14 +79,23 @@ class UnitsDialog(QWidget):
         column.addWidget(self.button_row)
         column.addStretch(1)
 
+    def _sync_set_default(self) -> None:
+        """Set as Default is greyed, and unticked, while the chosen unit is the one new designs start in already."""
+        is_default = Unit(self.unit_type.currentData()) is self.session.default_design_unit()
+        if is_default:
+            self.set_default.setChecked(False)
+        self.set_default.setEnabled(not is_default)
+
     def accept(self) -> None:
+        bar = getattr(self.window(), "statusBar", None)
         try:
             unit = Unit(self.unit_type.currentData())
-            if self.set_default.isChecked():
-                self.session.preferences.set("default_design_unit", unit.value)  # new designs start in it (Set as Default)
             set_unit(self.session, unit)
+            if self.set_default.isChecked():  # only when asked; after the unit change, so a refused change leaves the default
+                self.session.preferences.set("default_design_unit", unit.value)  # new designs start in it (Set as Default)
+                if self.session.preferences.save_error and callable(bar):
+                    bar().showMessage(f"The default unit was not saved: {self.session.preferences.save_error}", 8000)
         except Exception as exc:  # noqa: BLE001 - shown, never a crash; the command put everything back (X2's review, note 2)
-            bar = getattr(self.window(), "statusBar", None)
             if callable(bar):
                 bar().showMessage(f"The units were not changed: {exc}", 6000)
         self._close()
