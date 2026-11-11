@@ -2238,7 +2238,7 @@ def save_as(run: SketchRun, r: Result, target: Path, tag: str) -> bool:
         try:
             with zipfile.ZipFile(target) as archive:
                 manifest = json.loads(archive.read("manifest.json"))
-            r.note(f"the file's manifest says schema_version {manifest.get('schema_version')} (a note; 8 expected)")
+            r.note(f"the file's manifest says schema_version {manifest.get('schema_version')} (a note; the current file schema)")
         except Exception as exc:  # noqa: BLE001 - a note, never a verdict
             r.note(f"the manifest could not be read: {exc!r}")
     return target.exists()

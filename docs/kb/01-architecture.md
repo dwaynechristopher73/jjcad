@@ -42,7 +42,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/commands.py` | 609 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 325 | Document model: an ordered, replayable feature history. |
 | `jjcad/core/expressions.py` | 709 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
-| `jjcad/core/fileformat.py` | 336 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
+| `jjcad/core/fileformat.py` | 337 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
 | `jjcad/core/importers.py` | 205 | Importing geometry from outside files, in a subprocess. |
 | `jjcad/core/logging_setup.py` | 116 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 236 | Stable element naming. |
@@ -173,7 +173,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 656 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-142 modules, 44378 lines.
+142 modules, 44379 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -328,7 +328,7 @@ Saving is deterministic (fixed ZIP times and sorted JSON keys, lines 14-15, 45, 
 | 6 to 7 | `migrate_v6_to_v7` | `jjcad/core/fileformat.py:164` | Schema 7 (Phase 2 chunk 5 item 5): a sketch dimension may refer to an offset link by its constraint ID (the offset distance is a ``distance`` dimension on the link, reference 6.5), where every reference was an entity, a point, an axis or the origin before. An older reader refuses such a file as a dangling reference, which is why the version moves; a version 6 file has no such dimension, so nothing in it changes. |
 | 7 to 8 | `migrate_v7_to_v8` | `jjcad/core/fileformat.py:177` | Schema 8 (Phase 2 chunk 5 item 7, decision 30 of 2026-10-25): the ``pattern`` constraint type (a rectangular or circular pattern's copies tied to their seed, its settings in the constraint's ``params``, reference 7). An older reader would refuse such a file by an unknown constraint type at its first solve rather than by its schema number, which is why the version moves (rule 6); a version 7 file has no pattern, so nothing in it changes. |
 | 8 to 9 | `migrate_v8_to_v9` | `jjcad/core/fileformat.py:191` | Schema 9 (chunk 6b item N7, backlog row P36, decision 179): a user parameter's ``unit`` is its own unit, any of Fusion's the expressions read, ``text`` or ``""``, where it was ``mm``, ``deg`` or ``""``. An older reader would refuse the new units, which is why the version moves. A version 8 ``mm`` meant only "a length", so in a document not in millimetres each length takes the document's unit, as a new parameter does: 25 in an inch design reads 25 in, not 635 mm (S175). Its expression and its value do not change, a bare number being read in the document's unit either way. |
-| 9 to 10 | `migrate_v9_to_v10` | `jjcad/core/fileformat.py:207` | Schema 10 (chunk 6b item N26, backlog P33): a design's ``display_unit`` may be ``cm``, ``m`` or ``ft``, Fusion's other unit types, where it was ``mm`` or ``in``. An older reader would fail on the unit's name rather than by its schema number, which is why the version moves (rule 6); a version 9 file is in millimetres or inches, so nothing in it changes. |
+| 9 to 10 | `migrate_v9_to_v10` | `jjcad/core/fileformat.py:207` | Schema 10 (chunk 6b item N26, backlog P33): a design's ``display_unit`` may be ``cm``, ``m`` or ``ft``, Fusion's other unit types, where it was ``mm`` or ``in``. An older reader would fail on the unit's name rather than by its schema number, which is why the version moves (rule 6); a version 9 file is in millimetres or inches (or, saved by this branch's build between b285054 and the bump, already in one of the three, which reads the same), so nothing in it changes. |
 <!-- kb:generated end:schema -->
 
 Each schema change has a test that opens an older sample file (`tests/unit/test_migrations.py`); the samples in `tests/data/` (`box_v1.jjcad`, `params_v2.jjcad`, `sketch_v3.jjcad`, `sketch_v4.jjcad`, and chunk 5's `sketch_v5.jjcad`, `sketch_v6.jjcad`, `sketch_v7.jjcad`) are written by the `make_*.py` scripts beside them, each run at the commit whose code had that schema ([05-scripts-and-tools.md](05-scripts-and-tools.md)). Chunk 5 moved the schema from 5 to 8 in three steps, each a no-op migration that records the version because an older reader would refuse the new content by an unknown field or constraint type rather than by its number (rule 6): 6 for `Constraint.params`, 7 for a dimension that refers to an offset link, 8 for the `pattern` constraint type (`docs/status/phase-2-chunk-5.md`, the session 1b, 2c and 3c hand-offs; decision 30). Other files the app keeps have their own schema numbers, separate from the project file's: `preferences.json` (schema 1, `jjcad/core/preferences.py:28-38`) and `layout.json` (schema 1, `jjcad/ui/layout_store.py`).

@@ -207,8 +207,9 @@ MIGRATIONS[8] = migrate_v8_to_v9
 def migrate_v9_to_v10(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     """Schema 10 (chunk 6b item N26, backlog P33): a design's ``display_unit`` may be ``cm``, ``m`` or ``ft``,
     Fusion's other unit types, where it was ``mm`` or ``in``. An older reader would fail on the unit's name rather
-    than by its schema number, which is why the version moves (rule 6); a version 9 file is in millimetres or inches,
-    so nothing in it changes."""
+    than by its schema number, which is why the version moves (rule 6); a version 9 file is in millimetres or inches
+    (or, saved by this branch's build between b285054 and the bump, already in one of the three, which reads the
+    same), so nothing in it changes."""
     return manifest, history
 
 

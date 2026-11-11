@@ -94,7 +94,7 @@ def test_a_parameters_value_is_stored_by_what_it_measures_and_read_by_others_so(
         put(doc, "z", "1", unit="parsec")
 
 
-def test_every_unit_of_the_list_comes_back_from_a_file_at_schema_9(tmp_path):
+def test_every_unit_of_the_list_comes_back_from_a_file_at_the_current_schema(tmp_path):
     doc = document()
     for number, unit in enumerate(OWN_UNITS):
         expr = "'hello'" if unit == TEXT else "1 rad" if unit_kind(unit) == "deg" else "3" if not unit else "4 mm"
