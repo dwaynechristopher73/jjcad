@@ -159,7 +159,7 @@ class Browser(Region):
         name = item.data(0, ROLE_PLANE)
         take = getattr(getattr(self.session.view, "interaction", None), "take_plane", None)
         if isinstance(name, str) and callable(take):
-            QTimer.singleShot(0, lambda: self._give_plane(name))
+            QTimer.singleShot(0, self, lambda: self._give_plane(name))  # tied to the Browser: never run once it is gone
 
     def _give_plane(self, name: str) -> None:
         take = getattr(getattr(self.session.view, "interaction", None), "take_plane", None)

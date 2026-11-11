@@ -17,6 +17,8 @@ from jjcad.plugins.sketch.controller import PLANE_PROMPT
 from tests.ui.sketch.conftest import LEFT, NONE, editor, grab_canvas, key, settle
 from tests.ui.sketch.test_document_units import screen_pixels
 from tests.ui.sketch.test_insert_dxf import open_dialog
+from tests.ui.sketch.test_insert_svg import CENTRED, FLAG, answer_file_dialogs, is_preview_blue, share
+from tests.ui.sketch.test_insert_svg import open_dialog as open_svg_dialog
 
 
 def click_plane_row(qtbot, canvas, browser, name: str) -> None:
@@ -29,6 +31,11 @@ def click_plane_row(qtbot, canvas, browser, name: str) -> None:
 def accent_pixels(window, widget) -> int:
     """Pixels near the theme's accent blue at the widget's place on a screen grab of the window."""
     return sum(1 for r, g, b in screen_pixels(window, widget) if b > 170 and b - r > 90 and g > 90)
+
+
+def light_pixels(window, widget) -> int:
+    """Light pixels (text) at the widget's place on a screen grab of the window."""
+    return sum(1 for r, g, b in screen_pixels(window, widget) if min(r, g, b) >= 150)
 
 
 def canvas_bytes(window, canvas) -> bytes:
@@ -90,9 +97,13 @@ def test_a_tool_key_outside_a_sketch_takes_its_plane_from_the_browser_and_starts
     key(qtbot, window, Qt.Key.Key_L)
     settle(qtbot, canvas)
     assert canvas.scene.origin_planes_shown
+    asking = light_pixels(window, window.statusBar())  # "Select a plane for the sketch..." on the status bar
     click_plane_row(qtbot, canvas, window.region("browser"), "XZ")
     assert session.mode == "sketch" and editor(session).sketch.plane == {"kind": "origin", "name": "XZ"}
     assert editor(session).tool is not None and editor(session).tool.tool_id == "line"
+    bar = window.statusBar()
+    assert bar.currentMessage() != PLANE_PROMPT
+    qtbot.waitUntil(lambda: light_pixels(window, bar) < asking, timeout=2000)  # the plane prompt's words gone from the status bar
 
 
 def test_insert_dxfs_plane_selector_takes_a_plane_row_and_makes_no_sketch_before_ok(window, canvas, session, qtbot):
@@ -103,8 +114,29 @@ def test_insert_dxfs_plane_selector_takes_a_plane_row_and_makes_no_sketch_before
     settle(qtbot, canvas)
     dialog = open_dialog(window, canvas, qtbot, "solid")
     assert canvas.scene.origin_planes_shown and dialog.target.text() == "Select"
+    select = screen_pixels(window, dialog.target)
     click_plane_row(qtbot, canvas, window.region("browser"), "YZ")
     assert dialog.target.text() == "YZ plane"
+    qtbot.waitUntil(lambda: screen_pixels(window, dialog.target) != select, timeout=2000)  # the selector redrawn with the plane's name
     assert session.mode == "" and not session.document.features
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas)
+
+
+def test_insert_svgs_plane_selector_takes_a_plane_row_and_previews_on_that_plane(window, canvas, session, qtbot, monkeypatch):
+    """Insert SVG makes its sketch as soon as the plane is picked (chunk 6 item X7), which rebuilds the Browser's tree:
+    the row's click is handed over once it has ended. The drawing is then previewed on the picked plane, and OK keeps it.
+    On the sample, as test_insert_svg.py's canvas pick is, so the preview is drawn at the same scale."""
+    settle(qtbot, canvas)
+    answer_file_dialogs(monkeypatch, FLAG)
+    dialog = open_svg_dialog(window, canvas, qtbot, "solid")
+    assert canvas.scene.origin_planes_shown and dialog.target.text() == "Select"
+    click_plane_row(qtbot, canvas, window.region("browser"), "XZ")
+    assert session.mode == "sketch" and dialog.target.text() == "XZ plane" and not dialog.target.isEnabled()
+    assert editor(session).sketch.plane == {"kind": "origin", "name": "XZ"}
+    qtbot.waitUntil(lambda: share(window, canvas, session, CENTRED, is_preview_blue) >= 0.7, timeout=2000)  # the preview drawn on the canvas
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    (sketch,) = [f for f in session.document.features if f.type_name == "Sketch"]
+    assert sketch.params["plane"] == {"kind": "origin", "name": "XZ"} and len(sketch.params["entities"]) == 5
+    assert session.undo.labels()[0][-1] == "Insert SVG"
