@@ -498,7 +498,7 @@ Build session PL22 (Fable 5.2, `claude-fable-5-2`, decision 264; the session too
 | N28 review: the far end by its place round the circle, a lone Horizontal kept, every removal named | `cfb6e35` | quick: 297 passed in 177.17 s; full: 2653 passed in 933.38 s | 757 (43060233299), attempt 1, green, 1976 passed in 289.28 s, ui skipped |
 | N28 review, round 2: a Horizontal between the two lines' points stays | `2983741` | quick: 127 passed in 98.55 s | 758 (43063446101), attempt 1, green, 1982 passed in 270.17 s, ui skipped |
 | N28: step 31's five goldens promoted | `0304388` | full: 2659 passed in 932.86 s | 759 (43076410824), attempt 1, green, 1982 passed in 360.55 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `ad3adc5` | full on its tree (the report): 2659 passed in 935.83 s | 760 (43080510267), attempt 1, green, 2641 passed (headless 1982 in 470.28 s, ui 659 in 1401.02 s, 18 deselected) |
 
 ## Next step
 
