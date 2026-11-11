@@ -1024,3 +1024,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-11 10:32 gate screen: passed, 675 passed in 648.46 s, 10.8 min (run 20261111-103259347347-42672)
 - 2026-11-11 10:33 pass N27: ee25402, 5e0de21; full 2630 passed in 928.86 s at ee25402; reviewer: One round on 9fa0650..ee25402: PASS, 0 blockers, 0 majors, 5 notes: three taken in 5e0de21 (pixel lines in the tool-key and Insert DXF tests, a test of Insert SVG's selector, the timer tied to the Browser), two answered (S140).
 - 2026-11-11 10:33 start N28: started in session PL22
+- 2026-11-11 11:03 gate quick: passed, 2127 passed in 827.12 s, 14.0 min (run 20261111-110345791472-23816)
+- 2026-11-11 11:19 gate full: passed, 2644 passed in 932.76 s, 15.6 min (run 20261111-111947618436-43140)
+- 2026-11-11 11:37 gate quick: passed, 297 passed in 177.17 s, 3.1 min (run 20261111-113728609495-40328)
+- 2026-11-11 11:53 gate full: passed, 2653 passed in 933.38 s, 15.6 min (run 20261111-115328922290-45812)
+- 2026-11-11 11:57 gate quick: passed, 127 passed in 98.55 s, 1.8 min (run 20261111-115718614988-35024)
+- 2026-11-11 12:36 gate full: passed, 2659 passed in 932.86 s, 19.6 min (4.0 min of it the idle-input wait) (run 20261111-123642273646-15304)
+- 2026-11-11 13:17 pass N28: 42e3e28, cfb6e35, 2983741, 0304388; full 2659 passed in 932.86 s at 2983741; reviewer: Two rounds. Round 1 on 5e0de21..42e3e28: FINDINGS, 2 blockers and 2 majors, all fixed in cfb6e35 with a failing test first (the far end by its place round the circle; a lone Horizontal kept; every removed constraint named; a dimension on the moved end removed), 7 notes: 4 taken, 3 answered (S142). Round 2 on the blockers' fixes alone: FINDINGS, 1 blocker and 1 major, fixed in 2983741 with failing tests first (a Horizontal between the two lines' points becomes the one line's own; arcs joined at an arc's start tested), 4 notes: 3 taken, 1 answered (S143); not reviewed again (decision 138).

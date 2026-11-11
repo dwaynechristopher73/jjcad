@@ -2891,12 +2891,30 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P24: Extend that meets a collinear curve merges the two",
    "spec": "docs/specs/phase-2-chunk-6b.md#n28",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL22"
    ],
    "started": "2026-11-11",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "42e3e28",
+    "cfb6e35",
+    "2983741",
+    "0304388"
+   ],
+   "gate": {
+    "tree": "d167952a7a694059ee8eabf1768ec45003b46c90",
+    "full": {
+     "count": 2659,
+     "seconds": 932.86,
+     "head": "2983741",
+     "date": "2026-11-11T12:36:42"
+    }
+   },
+   "reviewer": "Two rounds. Round 1 on 5e0de21..42e3e28: FINDINGS, 2 blockers and 2 majors, all fixed in cfb6e35 with a failing test first (the far end by its place round the circle; a lone Horizontal kept; every removed constraint named; a dimension on the moved end removed), 7 notes: 4 taken, 3 answered (S142). Round 2 on the blockers' fixes alone: FINDINGS, 1 blocker and 1 major, fixed in 2983741 with failing tests first (a Horizontal between the two lines' points becomes the one line's own; arcs joined at an arc's start tested), 4 notes: 3 taken, 1 answered (S143); not reviewed again (decision 138).",
+   "explore": "p2c6b step 31 by real input: alone on 42e3e28 its line half PASS and its arc half FAIL on the script's own geometry (S142); after the fixes the whole script: 31 steps PASS, 112 views PASS, step 31's 5 new views read at full size and promoted (S144). No UI layout change: gate.py screen not needed; the quick gates ran the item's UI tests at 1024x728.",
+   "passed": "2026-11-11"
   },
   {
    "id": "N29",
