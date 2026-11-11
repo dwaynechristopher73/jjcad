@@ -458,7 +458,9 @@ def merge_extend(sketch: Sketch, entity_id: str, role: str, other_id: str) -> Mo
     refusal = merge_refusal(sketch, entity_id, other_id)
     if refusal:
         raise SketchError(refusal)
-    ahead = g2.join_ahead(sketch, entity, role) if role in ("start", "end") else None
+    if role not in ("start", "end"):
+        raise SketchError(f"{entity_id} has no end called {role!r}")
+    ahead = g2.join_ahead(sketch, entity, role)
     if ahead is None or ahead[1].other != other_id:
         raise SketchError(f"The {g2._noun(other)} does not lie ahead of that end of the {g2._noun(entity)}, on its line or circle, so the two cannot be made one")
     far_xy = ahead[1].point  # its far end by its place along the extension, never by the straight-line distance (N28's review)
@@ -507,8 +509,17 @@ def _absorb(sketch: Sketch, entity: Entity, role: str, other: Entity, near_role:
             refs = [moved.get(r, r) for r in c.refs]
         if refs is not None and any(sketch.entity_of(r) == bid for r in refs):
             refs = None  # still naming the curve that goes
+        along = (c.type in ("horizontal", "vertical") and isinstance(entity, Line) and len(c.refs) == 2 and len(set(c.refs)) == 2
+                 and all(r not in (aid, bid) and sketch.entity_of(r) in (aid, bid) for r in c.refs))
+        if along:
+            refs = [aid]  # between two points of the one line: the line itself is horizontal or vertical (the review's round 2)
         both = any(sketch.entity_of(r) == aid for r in c.refs)  # it named the two curves that are now one
-        quiet = refs is not None and ((both and all(sketch.entity_of(r) == aid for r in refs)) or _same_exists(sketch, cid, c.type, refs))
+        # a tie of the curve to itself: it named both curves and now names the one curve whole (Collinear, Parallel, a
+        # point of the curve held on the curve); a constraint between two of its points is not one
+        tie = refs is not None and not along and both and aid in refs and all(sketch.entity_of(r) == aid for r in refs)
+        quiet = refs is not None and (tie or _same_exists(sketch, cid, c.type, refs))
+        if refs is not None and not quiet and len(set(refs)) < len(refs):
+            refs = None  # one point named twice (a Symmetry of the two centres): it means nothing now, removed and named
         if refs is None or quiet:
             gone = sketch.drop_constraint(cid)
             removed += gone[1:] if quiet else gone

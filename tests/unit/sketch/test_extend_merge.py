@@ -356,3 +356,70 @@ def test_a_merge_that_leaves_an_equivalent_hold_twice_goes_through_and_says_whic
         "Extended this line to join the second line: one line now. "
         "The Parallel constraint between the first line and the second line is already satisfied by the other constraints."
     )
+
+
+# -- N28's review, round 2 (S143) ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("points", [["L1.start", "L2.end"], ["L1.end", "L2.end"]])
+def test_a_horizontal_between_a_point_of_each_line_becomes_the_merged_lines_horizontal(points):
+    """Round 2's blocker: being one line does not satisfy a Horizontal between that line's two ends; it makes the line
+    horizontal, so it stays, as the line's own Horizontal."""
+    s = collinear()
+    s.add_constraint("horizontal", points)
+    result = modify.apply_extend(s, plan(s, "L1", "end"))
+    assert result.removed == [] and result.joined == "L2"
+    assert refs_of(s, "horizontal") == [["L1"]]
+    report = solve_sketch(s)
+    assert report.status == "ok" and report.redundant == []
+
+
+def test_a_constraint_left_naming_one_point_twice_is_removed_and_named():
+    s = two_arcs()
+    s.add_line((-20, -20), (20, -20))  # L1
+    s.add_constraint("symmetric", ["A2.center", "A1.center", "L1"])  # the two centres become one point
+    result = modify.apply_extend(s, plan(s, "A1", "end"))
+    assert refs_of(s, "symmetric") == [] and len(result.removed) == 1
+
+
+def test_an_arc_extended_at_its_start_joins_the_arc_behind_it_to_that_arcs_far_end():
+    """Round 2's major: from A1's start the way round runs backwards; A2's 200 degree end is met first and its 100
+    degree end is the far one, though it lies nearer A1's start as the crow flies."""
+    s = Sketch()
+    s.add_arc((0, 0), 10, 0.0, math.pi / 2)  # A1: 0 to 90 degrees
+    s.add_arc((0, 0), 10, math.radians(100), math.radians(200))  # A2
+    far = (10 * math.cos(math.radians(100)), 10 * math.sin(math.radians(100)))
+    target = plan(s, "A1", "start").target
+    assert target.kind == "merge" and target.point == pytest.approx(far)
+    piece = modify.extension_piece(s.entities["A1"], plan(s, "A1", "start"))  # the preview: from the far end round to A1's start
+    assert piece.points()["start"] == pytest.approx(far) and piece.points()["end"] == pytest.approx((10, 0))
+    result = modify.apply_extend(s, plan(s, "A1", "start"))
+    arc = s.entities["A1"]
+    assert result.joined == "A2" and list(s.entities) == ["A1"]
+    assert arc.points()["start"] == pytest.approx(far) and arc.points()["end"] == pytest.approx((0, 10)) and arc.sweep == pytest.approx(math.radians(350))
+
+
+def test_an_arc_turning_right_extended_at_its_start_joins_the_arc_behind_it():
+    s = Sketch()
+    s.add_arc((0, 0), 10, math.pi / 2, 0.0)  # A1: from (0, 10) clockwise to (10, 0)
+    s.add_arc((0, 0), 10, math.radians(100), math.radians(200))  # A2, behind A1's start the way A1 turns
+    far = (10 * math.cos(math.radians(200)), 10 * math.sin(math.radians(200)))
+    assert plan(s, "A1", "start").target.point == pytest.approx(far)
+    modify.apply_extend(s, plan(s, "A1", "start"))
+    arc = s.entities["A1"]
+    assert list(s.entities) == ["A1"] and arc.points()["start"] == pytest.approx(far) and arc.points()["end"] == pytest.approx((10, 0))
+    assert arc.sweep == pytest.approx(-math.radians(200))  # still turning right
+
+
+def test_two_arcs_close_their_circle_from_an_arcs_start_too_and_an_arc_off_the_circle_is_refused():
+    s = Sketch()
+    s.add_arc((0, 0), 10, 0.0, math.radians(30))  # A1
+    s.add_arc((0, 0), 10, math.radians(30), math.radians(300))  # A2, beginning where A1 ends
+    result = modify.apply_extend(s, plan(s, "A1", "start"))
+    assert result.closed and result.joined == "A2" and [e.type for e in s.entities.values()] == ["circle"]
+    s = two_arcs()
+    s.add_arc((0, 0), 12, 2.0, 3.0)  # A3, on another circle
+    with pytest.raises(SketchError, match="does not lie ahead of that end"):
+        modify.merge_extend(s, "A1", "end", "A3")
+    with pytest.raises(SketchError, match="has no end called 'middle'"):
+        modify.merge_extend(s, "A1", "middle", "A2")
