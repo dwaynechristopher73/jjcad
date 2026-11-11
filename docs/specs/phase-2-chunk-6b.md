@@ -309,6 +309,7 @@ Decision 268: the Select panel and its Select command now; Inspect with Measure 
 **ITEM N26:** P33: Change Active Units as Fusion's whole (Centimeter, Meter, Foot; Set as Default; Preferences > Default Units). Research first? no.
 
 - Session: 6 (decision 199). Part: chunk 6b-2 (the plan's section 4.2).
+- Decision 270: Preferences from a button at the app bar's right end, its first page Default Units > Design.
 
 ### N27. P34: Create Sketch's plane picked in the Browser
 

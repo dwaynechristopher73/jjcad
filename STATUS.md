@@ -480,7 +480,7 @@ Build session PL21 (Opus 5.5, `claude-opus-5-5`; the session tool reads its effo
 | N25: the pattern dialogs' Suppress setting; 56 hands-on views and `pattern_rectangular` promoted | `63cdbe7` | quick: 1246 passed in 660.07 s; full: 2603 passed in 916.95 s; screen: 661 passed in 635.55 s | 746 (42971791726), attempt 1, green, 1942 passed in 368.53 s, ui skipped |
 | N25 review: a refusal Suppress answers goes, Circular's row tested | `9acf518` | quick: 246 passed in 171.97 s; full: 2605 passed in 919.77 s | 747 (42975883792), attempt 1, green, 1942 passed in 355.97 s, ui skipped |
 | N26 (part): Centimeter, Meter and Foot, Set as Default; blocked on Q16 | `b285054` | quick: 2218 passed in 804.55 s (a first quick run failed on the preferences file's key list, fixed before the commit) | 748 (42982134900), attempt 1, green, 1945 passed in 476.71 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `996f9fb` | full on its tree (the report) | 749 (42985793211), attempt 1, green, 2591 passed (headless 1945 in 450.45 s, ui 646 in 1561.42 s, 18 deselected) |
 
 ## Next step
 

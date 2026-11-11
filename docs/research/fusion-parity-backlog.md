@@ -74,7 +74,7 @@ Status: **open** (not built), **research** (Fusion's behaviour to be settled fir
 
 | # | Fusion behaviour | Source | Status |
 |---|---|---|---|
-| A1 | A Preferences dialog (Auto look at sketch, Edit dimension when created live in the palette today) | §13, plan answer 15 | open |
+| A1 | A Preferences dialog (Auto look at sketch, Edit dimension when created live in the palette today; the dialog, its place and its Default Units > Design page built by chunk 6b item N26 (decision 270), the other preferences as placed) | §13, plan answer 15 | open |
 | A2 | Toolbar customization: Pin to Toolbar from the three dots beside a dropdown entry (a pinned tool gets its own icon, highlighted while it runs), drag to reorder, Reset All Toolbar Customization | §4 (as added in session 4g, fix 7) | open |
 
 ## Later phases

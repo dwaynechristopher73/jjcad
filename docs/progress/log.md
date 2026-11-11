@@ -1001,3 +1001,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-11 02:33 gate quick: failed, 2217 passed in 802.64 s, 1 failed, 2212 passed in 798.93s (0:13:18), 13.5 min (run 20261111-023309973341-43816)
 - 2026-11-11 02:47 gate quick: passed, 2218 passed in 804.55 s, 13.7 min (run 20261111-024740066465-50096)
 - 2026-11-11 02:48 block N26: Q16, N26 (P33) asks for Preferences > Default Units > Design. Fusion opens Preferences from the profile menu at the window's top right (the user's name); JJ CAD has no profile menu and no Preferences dialog (its preferences are menu toggles and Grid Settings). Built and pushed meanwhile (b285054): Centimeter, Meter and Foot, and Change Active Units' Set as Default, which already sets the unit new designs start in. Where does Preferences go?
+- 2026-11-11 03:14 gate full: passed, 2609 passed in 924.9 s, 15.5 min (run 20261111-031433772984-46172)
+- 2026-11-11 03:15 gate quick: passed, 13 passed in 11.57 s, 0.3 min (run 20261111-031557210445-41940)
+- 2026-11-11 03:16 gate quick: passed, 13 passed in 9.56 s, 0.2 min (run 20261111-031643849130-49788)
+- 2026-11-11 04:54 gate quick: passed, 13 passed in 9.53 s, 0.2 min (run 20261111-045449553353-2780)
+- 2026-11-11 04:55 answer Q16: decision 270, answered 2026-11-11 04:55
