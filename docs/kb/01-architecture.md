@@ -32,7 +32,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
 | `jjcad/__main__.py` | 29 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 634 | JJ CAD public plugin API, version 1.14.0. |
+| `jjcad/api/__init__.py` | 644 | JJ CAD public plugin API, version 1.15.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 175 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
@@ -100,7 +100,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/kernel/topo.py` | 112 | Topology helpers over OCP: sub-shape enumeration, adjacency, identity. |
 | `jjcad/kernel/validate.py` | 53 | Shape validation and healing. |
 | `jjcad/plugins/__init__.py` | 1 | jjcad.plugins |
-| `jjcad/plugins/shell/__init__.py` | 137 | Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar tabs and panels, and the file and edit commands. Registered through the same public API a third-party add-on uses (rule 2). |
+| `jjcad/plugins/shell/__init__.py` | 150 | Built-in shell plugin: the Fusion-style layout regions, workspaces, toolbar tabs and panels, and the file and edit commands. Registered through the same public API a third-party add-on uses (rule 2). |
 | `jjcad/plugins/shell/app_bar.py` | 70 | Application bar: file and edit buttons on the left, the document title, then the View and Help buttons at the right end (where Fusion keeps its help and profile buttons). |
 | `jjcad/plugins/shell/browser.py` | 235 | Browser tree: the document, its settings, origin, bodies and sketches. |
 | `jjcad/plugins/shell/command_dialogs.py` | 180 | Right-docked command dialog host. |
@@ -109,6 +109,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/shell/file_commands.py` | 328 | File and edit commands for the app bar. Each takes the session. |
 | `jjcad/plugins/shell/layout_commands.py` | 58 | The View menu (right end of the app bar, where Fusion keeps File > View): show or hide the Browser, the Command panel and the command line, reset the layout. The commands talk to the window through ``session.ui``. |
 | `jjcad/plugins/shell/panels.py` | 245 | Panel rendering shared by the app bar and the toolbar. |
+| `jjcad/plugins/shell/preferences_dialog.py` | 115 | Preferences, opened from the profile button at the app bar's right end (chunk 6b item N26, decision 270). |
 | `jjcad/plugins/shell/shortcut_list.py` | 82 | The keyboard shortcut list: a command dialog in the right dock, opened by the Help button or Ctrl+/. Rows come from the window's shortcut bindings (every command with a shortcut, grouped by category), so a plugin's keys appear here without any extra registration. A filter field narrows the list and doubles as the chunk 4 text-entry test field. |
 | `jjcad/plugins/shell/timeline.py` | 117 | Timeline strip: one marker per feature, in history order. |
 | `jjcad/plugins/shell/toolbar.py` | 141 | Toolbar: tabs for the active workspace, each tab a row of panels. |
@@ -172,7 +173,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 656 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-141 modules, 44207 lines.
+142 modules, 44345 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -424,7 +425,7 @@ The versions installed on a machine are read with `python tools/kb_gen.py --vers
 <!-- kb:generated end:dependencies -->
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.14.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.15.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 The stack table in the charter (`docs/research/jjcad-charter.md`, section 4; in `CLAUDE.md` until 2026-10-31) names more libraries; of those, Clipper2 arrived in chunk 5 as `pyclipr==0.1.8` (its cp312 Windows wheel installs; spike F measured it, `docs/status/phase-2-chunk-5.md`, chunk 5 spikes, F: the analytic offset stays the result, Clipper2's union decides which pieces of a self-crossing offset survive). OpenCAMLib, Manifold, lib3mf, Gmsh, CalculiX and Velopack are not dependencies yet. Each arrives with the phase that needs it (**PLANNED**, `ROADMAP.md`), and a library that does not work on Windows with Python 3.12 is reported to Dwayne, never swapped silently (`CLAUDE.md`, working rules).

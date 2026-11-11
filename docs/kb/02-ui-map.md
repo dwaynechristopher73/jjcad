@@ -92,6 +92,12 @@ The strip across the top (`AppBar`, `jjcad/plugins/shell/app_bar.py:23`): the br
 | Button | Command | Kind | Key | Menu entries | Tooltip |
 |---|---|---|---|---|---|
 | Keyboard shortcuts | `help.shortcuts` | button | Ctrl+/ |  | List every keyboard shortcut |
+
+**Profile** panel (`app.profile`, App bar (right)):
+
+| Button | Command | Kind | Key | Menu entries | Tooltip |
+|---|---|---|---|---|---|
+| Profile | `app.profile_menu` | menu button (opens its menu only) |  | Preferences | Preferences |
 <!-- kb:generated end:app-bar -->
 
 ### 1.1 File: New, Open, Save (with Save As under the arrow), Export DXF, Export SVG
@@ -414,6 +420,7 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 <!-- kb:generated start:command-dialogs -->
 | Dialog | Command | Owner | Factory |
 |---|---|---|---|
+| Preferences | `app.preferences` | shell | `preferences_dialog` (`jjcad/plugins/shell/preferences_dialog.py:114`) |
 | Change Active Units | `document.units` | shell | `units_dialog` (`jjcad/plugins/shell/document_settings.py:105`) |
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
 | Export DXF | `sketch.export_dxf` | sketch | `export_dxf_dialog` (`jjcad/plugins/sketch/export_tools.py:235`) |

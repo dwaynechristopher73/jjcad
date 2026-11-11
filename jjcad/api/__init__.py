@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.14.0.
+"""JJ CAD public plugin API, version 1.15.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -237,6 +237,16 @@ Version history:
            ``lit(session)`` is true: the Sketch tab's Select panel (decision
            268), whose commands ``select.select`` and ``select.window`` end
            the running tool as Esc does and leave the selection as it is.
+    1.15.0 Phase 2 chunk 6b item N26 (backlog P33, decision 270): ``Unit``
+           gains Fusion's other three unit types, ``CM``, ``M`` and ``FT``
+           (``to_mm``, ``from_mm``, ``format_length`` and ``parse_length``
+           take them; ``'`` reads as feet). A new design starts in the
+           preference ``default_design_unit`` (a ``Unit`` value, ``"mm"``
+           until changed), read by ``Session.default_design_unit()`` and
+           written by Change Active Units' Set as Default and by Preferences
+           (``app.preferences``, opened from the profile button's menu
+           ``app.profile_menu`` in the new panel ``app.profile``, the last of
+           the app bar's right end).
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -302,7 +312,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.14.0"
+API_VERSION = "1.15.0"
 API_MAJOR = 1
 
 

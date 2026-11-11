@@ -28,6 +28,24 @@ What they do, with the evidence:
 - **Export DXF and Export SVG** sit on the File panel and **Insert DXF and Insert SVG** on the Insert panels, but they are the sketch plugin's commands: [03-command-reference-b.md](03-command-reference-b.md) section 14.
 
 <!-- kb:generated start:commands/shell -->
+#### Preferences (`app.preferences`)
+
+- Category Profile; owner `shell`; callback `preferences` (`jjcad/plugins/shell/preferences_dialog.py:32`).
+- Reached from: App bar (right) > Profile: the Profile button's menu; a command dialog in the Command panel (right dock).
+- Not repeated by Repeat Last.
+- Tooltip: The unit new designs start in (Default Units > Design)
+- Fusion equivalent: Preferences from the profile's drop-down: Default Units > Design, 'Default units for a new design', Apply, OK (Autodesk support, 'How to change units in Autodesk Fusion'; outside the sketcher reference; chunk 6b N26, decision 270, S136); Fusion's other pages are backlog A1
+- Label: **UNCONFIRMED**
+
+#### Profile (`app.profile_menu`)
+
+- Category Profile; owner `shell`; callback `profile_menu` (`jjcad/plugins/shell/preferences_dialog.py:28`).
+- Reached from: App bar (right) > Profile: the menu button (opens its menu only).
+- Hidden from the command search (lends its label to a menu entry); not repeated by Repeat Last.
+- Tooltip: Preferences
+- Fusion equivalent: the profile at the upper right corner, whose drop-down holds Preferences (Autodesk support, 'How to change units in Autodesk Fusion'; outside the sketcher reference; chunk 6b N26, decision 270); JJ CAD's menu has no account entries (scope S3)
+- Label: **UNCONFIRMED**
+
 #### Change Active Units (`document.units`)
 
 - Category Document; owner `shell`; callback `change_units` (`jjcad/plugins/shell/document_settings.py:24`).

@@ -11,7 +11,7 @@ and navigation bar.
 from __future__ import annotations
 
 from jjcad.api import Plugin, PluginContext
-from jjcad.plugins.shell import document_settings, file_commands, layout_commands
+from jjcad.plugins.shell import document_settings, file_commands, layout_commands, preferences_dialog
 from jjcad.plugins.shell.app_bar import APP_BAR_RIGHT_TAB, APP_BAR_TAB, AppBar
 from jjcad.plugins.shell.browser import Browser
 from jjcad.plugins.shell.command_line import CommandLine
@@ -127,6 +127,19 @@ class ShellPlugin(Plugin):
             icon="ruler-measure", tooltip="The unit every length in this design is shown in (Document Settings > Units)", repeatable=False,
         )
         ctx.register_command_dialog(document_settings.COMMAND, document_settings.units_dialog)
+        # The profile button at the bar's very right end, Fusion's place for Preferences (chunk 6b item N26, decision
+        # 270): its menu holds Preferences alone, JJ CAD having no account
+        ctx.register_panel("app.profile", "Profile", tab=APP_BAR_RIGHT_TAB, order=10)
+        ctx.register_command(
+            preferences_dialog.MENU_COMMAND, "Profile", preferences_dialog.profile_menu, "Profile",
+            icon="user-circle", tooltip="Preferences", hidden=True, repeatable=False,
+        )
+        ctx.register_command(
+            preferences_dialog.COMMAND, "Preferences", preferences_dialog.preferences, "Profile",
+            icon="settings", tooltip="The unit new designs start in (Default Units > Design)", repeatable=False,
+        )
+        ctx.register_command_dialog(preferences_dialog.COMMAND, preferences_dialog.preferences_dialog)
+        ctx.add_to_panel("app.profile", preferences_dialog.MENU_COMMAND, 0, dropdown=(preferences_dialog.COMMAND,), menu_only=True)
 
         ctx.register_region("app_bar", "app_bar", AppBar, "Application bar", order=0)
         ctx.register_region("workspace_selector", "workspace_selector", WorkspaceSelector, "Workspace", order=0)

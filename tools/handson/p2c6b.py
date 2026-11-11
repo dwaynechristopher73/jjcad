@@ -32,7 +32,8 @@ N21 (backlog P22 and P30, decision 212): a Mirror's Symmetry badges on the mirro
 Step 26 is item N22 (backlog P26, decisions 44 and 263, Confirm row U102): Fusion's toolbar panels, the Sketch row of default icons whole in the
 window and every tool in the drop-down its panel's name opens. Step 27 is item N23 (backlog P27, Confirm row U73): Symmetric on a V joined at its apex
 on the line of symmetry is accepted and mirrors the open ends. Step 28 is item N25 (backlog P29, decisions 73 and 127, Confirm row U103): the pattern
-dialogs' Suppress setting, its check boxes off the canvas when unticked.
+dialogs' Suppress setting, its check boxes off the canvas when unticked. Step 29 is item N26 (backlog P33 and A1, decision 270): Change Active Units'
+five unit types and Set as Default, and Preferences from the profile button at the app bar's right end, its page Default Units > Design.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -76,6 +77,7 @@ from handson.p2c6 import (
     GateRun,
     add_parameter,
     change_units,
+    choose_unit as choose_unit_type,
     clear_steps,
     close_parameters,
     create_sketch_on_xy,
@@ -85,9 +87,11 @@ from handson.p2c6 import (
     merged,
     new_document,
     open_parameters,
+    open_units,
     press_drag_arc,
     row_texts,
     sketch_on_xy,
+    units_are,
 )
 
 OUT_DIR = OUT_ROOT / "p2c6b"
@@ -258,6 +262,14 @@ STEPS = [
         "unticked: that copy not drawn; Suppress unticked: the boxes gone from the canvas, all five copies drawn; ticked again: the boxes back, the far one "
         "empty; unticked, OK: six circles (before N25 the dialogs had no Suppress row).",
     ),
+    (
+        29,
+        "N26 (backlog P33 and A1, decision 270): Ctrl+N; rest on the Browser's Units row, the ruler button: Change Active Units, its Unit Type list Centimeter, Millimeter, Meter, "
+        "Inch, Foot; Foot picked, then Centimeter; Set as Default ticked; OK: the row reads Units: cm. Ctrl+N: the new design's row reads Units: cm. The profile button, the "
+        "last of the app bar's right end: its menu holds Preferences alone; Preferences: Default Units: Design, Default units for a new design reading Centimeter, with Apply, "
+        "OK and Cancel; Millimeter picked, Apply: the dialog stays; OK: closed. Ctrl+N: the new design's row reads Units: mm (before N26 the list held Millimeter and Inch, "
+        "and there was no Set as Default, no profile button and no Preferences).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -289,6 +301,7 @@ STEP_TITLES = {
     26: "N22: Fusion's toolbar panels: the default icons on the row, every tool in its panel's drop-down",
     27: "N23: Symmetric on a V joined at its apex on the line of symmetry",
     28: "N25: the pattern dialogs' Suppress setting",
+    29: "N26: Fusion's five units, Set as Default, and Preferences from the profile button",
 }
 
 
@@ -2068,6 +2081,125 @@ def step_28(run: Run) -> None:
            "showed the boxes before. tests/ui/sketch/test_chunk6b_pattern_suppress.py holds it on pixels, with decision 127's tick over the light part.")
 
 
+def pick_unit_type(run: Run, r: Result, dialog: str, key: str, order: list[str], label: str) -> bool:
+    """A dialog's unit list: a real click opens it, the arrow keys move from the entry it shows, Enter picks (KB B17)."""
+    name = f"{dialog[: -len('_dialog')]}_{key}"
+    current = run.control_text(name, within="dock:command_dialogs")
+    rect = p2c5.widget_rect(run, r, dialog, key)
+    if rect is None or current not in order:
+        r.check(False, f"the {key.replace('_', ' ')} list is not in view or reads '{current}'")
+        return False
+    run.click_rect(rect)
+    time.sleep(0.4)
+    delta = order.index(label) - order.index(current)
+    if delta:
+        press("down" if delta > 0 else "up", abs(delta))
+    press("enter")
+    time.sleep(0.4)
+    now = run.control_text(name, within="dock:command_dialogs")
+    r.check(now == label, f"the {key.replace('_', ' ')} list reads {label} (UI Automation '{now}')")
+    return now == label
+
+
+UNIT_TYPES = ["Centimeter", "Millimeter", "Meter", "Inch", "Foot"]  # Fusion's Unit Type list, in its order
+
+
+def step_29(run: Run) -> None:
+    r = run.begin("29", "Ctrl+N; Units row, the ruler button; Foot, Centimeter, Set as Default, OK; Ctrl+N; the profile button, Preferences; Millimeter, Apply, OK; Ctrl+N", STEP_TEXT[29])
+    if not new_document(run, r) or not open_units(run, r, "browser"):
+        return
+    seen = []
+    for label in ("Foot", "Meter", "Inch", "Millimeter", "Centimeter"):  # each of the five reached by the arrow keys, Centimeter last
+        if not choose_unit_type(run, r, label):
+            return
+        seen.append(label)
+        if label == "Foot":
+            run.park()
+            run.view(r, "step_29_foot", "Change Active Units in the Command panel: Unit Type reads Foot; under it the row Set as Default with an empty check box; OK and Cancel "
+                     "in view; the Browser's row still reads Units: mm (nothing changes before OK).", settle=0.5, mask_status_message=True)
+    r.check(sorted(seen) == sorted(UNIT_TYPES), f"the Unit Type list holds Fusion's five, each picked in turn ({seen})")
+    box = p2c5.widget_rect(run, r, "units_dialog", "set_default", "the Set as Default row")
+    if box is None:
+        return
+    pyautogui.moveTo(box[0] + 8, box[1] + box[3] // 2, duration=0.2)
+    pyautogui.click()
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_29_set_default", "Unit Type reads Centimeter and Set as Default is ticked; OK and Cancel in view.", settle=0.5, mask_status_message=True)
+    ticked = (run.widget("units_dialog", "set_default") or {}).get("checked")
+    r.check(ticked is True, f"Set as Default is ticked after a click on its box (the probe reads {ticked})")
+    if not p2c5.ok_dialog(run, r, "units_dialog"):
+        run.fail(r, "units_ok", "OK did not close the Change Active Units dialog")
+        return
+    run.park()
+    run.view(r, "step_29_cm", "OK: the dialog gone; the Browser's row under Document Settings reads Units: cm.", settle=0.5, mask_status_message=True)
+    units_are(run, r, "cm", "Centimeter with Set as Default, OK")
+    if not new_document(run, r):
+        return
+    time.sleep(0.6)
+    run.park()
+    run.view(r, "step_29_new_design_cm", "Ctrl+N, Don't Save: a new, empty design whose Browser row reads Units: cm, the default Set as Default wrote.", settle=0.5, mask_status_message=True)
+    units_are(run, r, "cm", "a new design starts in the default unit")
+
+    bar = run.app.read().get("app_bar") or {}
+    profile = bar.get("app.profile_menu")
+    if not profile:
+        r.check(False, "no profile button on the app bar")
+        return
+    others = [rect[0] + rect[2] for cid, rect in bar.items() if cid != "app.profile_menu" and rect]
+    shot, origin = run.app.screenshot()
+    window_right = origin[0] + shot.width
+    r.check(profile[0] >= max(others, default=0) and window_right - 24 <= profile[0] + profile[2] <= window_right,
+            f"the profile button is the last of the app bar, at the window's right edge (the button {profile}, the other buttons end at {max(others, default=0)}, the window's right edge {window_right})")
+    r.check(np.count_nonzero(np.asarray(crop(shot, origin, profile).convert("L")) > 150) >= 12, "the profile button's icon is drawn")
+    run.click_rect(profile)
+    menu = run.app.wait_for("popup_menu", True, timeout=3.0)
+    time.sleep(0.4)
+    entries = [entry["text"] for entry in ((menu or {}).get("actions") or {}).values()]
+    if not menu or "action:app.preferences" not in (menu.get("actions") or {}):
+        r.check(False, f"the profile menu has no Preferences entry ({entries})")
+        press("esc")
+        return
+    _image, _origin, path = run.shot_region("step_29_profile_menu", menu["rect"])
+    r.screenshots.append(path)
+    r.check(entries == ["Preferences"], f"the profile menu holds Preferences alone, JJ CAD having no account ({entries})")
+    run.click_rect(menu["actions"]["action:app.preferences"]["rect"])
+    if run.wait_dialog("preferences_dialog") is None:
+        run.fail(r, "no_preferences", "Preferences did not open in the Command panel")
+        return
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_29_preferences", "Preferences, opened from the profile button (a person in a circle), the last button at the app bar's right end: in the Command panel "
+             "the heading Default Units: Design, under it Default units for a new design and a list reading Centimeter; Apply, OK and Cancel in view.",
+             settle=0.5, mask_status_message=True)
+    p2c5.dialog_in_view(run, r, "preferences_dialog", ("page", "default_units", "apply", "cancel"))
+    shown = run.control_text("preferences_default_units", within="dock:command_dialogs")
+    r.check(shown == "Centimeter", f"Preferences reads the unit Set as Default wrote (UI Automation '{shown}')")
+    if not pick_unit_type(run, r, "preferences_dialog", "default_units", UNIT_TYPES, "Millimeter"):
+        return
+    if not p2c5.click_widget(run, r, "preferences_dialog", "apply"):
+        return
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_29_applied", "Millimeter picked and Apply clicked: Preferences still open, its list reading Millimeter; this design's row still reads Units: cm.",
+             settle=0.5, mask_status_message=True)
+    r.check(run.widget("preferences_dialog", "ok") is not None, "Apply leaves Preferences open")
+    units_are(run, r, "cm", "Apply leaves the open design's unit as it was")
+    if not p2c5.ok_dialog(run, r, "preferences_dialog"):
+        run.fail(r, "preferences_ok", "OK did not close Preferences")
+        return
+    if not new_document(run, r):
+        return
+    time.sleep(0.6)
+    run.park()
+    run.view(r, "step_29_new_design_mm", "Preferences closed by OK; Ctrl+N: a new, empty design whose Browser row reads Units: mm again.", settle=0.5, mask_status_message=True)
+    units_are(run, r, "mm", "a new design starts in the unit Preferences applied")
+    r.note("Autodesk's support article 'How to change units in Autodesk Fusion': 'Click the profile in the upper right corner of Fusion. Select Preferences from the drop-down "
+           "menu. Click Design under Default Units. Change the Default units for a new design to the desired unit. Choose Apply. Click OK.' Decision 270: JJ CAD has no "
+           "account, so the menu holds Preferences alone, a labelled difference; the dialog's look beyond those words is a Confirm row (S136). "
+           "tests/ui/sketch/test_preferences.py and test_document_units.py hold it on pixels.")
+
+
 SKETCH_ROW = [
     "sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension",
     "sketch.fillet", "sketch.trim", "sketch.offset",
@@ -2169,7 +2301,7 @@ def step_26(run: Run) -> None:
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 
