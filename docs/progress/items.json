@@ -2713,12 +2713,27 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The scheduled task's start check",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-k",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL20"
    ],
    "started": "2026-11-10",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "8313a46",
+    "f39e4cd"
+   ],
+   "gate": {
+    "tree": "145e990ff1b3080994135c18078338b2bd6205a2",
+    "full": {
+     "count": 2578,
+     "seconds": 892.12,
+     "head": "8313a46",
+     "date": "2026-11-10T19:40:46"
+    }
+   },
+   "reviewer": "one round, PASS: 0 blockers, 0 majors, 6 notes; notes 1 to 4 taken in f39e4cd, notes 5 and 6 answered in S126",
+   "passed": "2026-11-10"
   },
   {
    "id": "N23",
