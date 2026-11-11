@@ -21,7 +21,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit
 
 from jjcad.core.expressions import number_text
@@ -46,6 +47,40 @@ CURVES = tuple(t for t in PATTERNABLE if t != "point")
 
 def _key(index) -> tuple:
     return tuple(index) if isinstance(index, (list, tuple)) else (index,)
+
+
+class CopyCheckBox(QCheckBox):
+    """A copy's check box over the canvas: its square and its tick drawn light on a dark edge, so the tick reads over
+    the light shaded part as over the dark canvas (decision 127: the style's light tick vanished on a copy drawn over
+    the part), and nothing else filled, so a copy under the box still shows (decision 73)."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__("", parent)
+        self.setFixedSize(16, 16)
+
+    def sizeHint(self) -> QSize:
+        return QSize(16, 16)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box = QRectF(2.5, 2.5, 11.0, 11.0)
+        for colour, width in ((QColor(20, 20, 20, 230), 4.0), (QColor(225, 225, 225), 1.2)):
+            painter.setPen(QPen(colour, width))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(box)
+        if self.isChecked():
+            tick = [QPointF(4.8, 8.2), QPointF(7.0, 10.6), QPointF(11.4, 5.2)]
+            for colour, width in ((QColor(20, 20, 20, 230), 4.2), (QColor(245, 245, 245), 1.8)):
+                pen = QPen(colour, width)
+                pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                painter.setPen(pen)
+                painter.drawPolyline(tick)
+        painter.end()
+
+    def hitButton(self, pos: QPoint) -> bool:
+        return self.rect().contains(pos)
 
 
 class CopyCheckBoxes:
@@ -83,14 +118,14 @@ class CopyCheckBoxes:
             return
         suppressed = {_key(i) for i in self.tool.params.get("suppressed", [])}
         wanted = {}
-        for index, (x, y) in self.anchors():
+        for index, (x, y) in self.anchors() if self.tool.suppress else []:  # Suppress unticked: no check box on the canvas (P29)
             key = _key(index)
             sx, sy = self.tool.project(x, y)
             wanted[key] = (index, canvas.mapTo(host, QPoint(round(sx) + CHECK_OFFSET[0], round(sy) + CHECK_OFFSET[1])))
         for key, (index, at) in wanted.items():
             box = self.widgets.get(key)
             if box is None:
-                box = QCheckBox("", host)
+                box = CopyCheckBox(host)
                 box.setProperty(SEE_THROUGH_PROPERTY, True)  # a copy under the box still shows (decision 73)
                 box.setObjectName("pattern_copy_check")
                 box.setToolTip("Untick to leave this copy out of the pattern")
@@ -140,6 +175,12 @@ class PatternTool(SketchTool):
         else:
             self.params = default_params(self.kind, unit)
             self.objects = objects_of(sketch, editor.selection, self.params)
+        # The dialog's Suppress setting (backlog P29): on when the dialog opens, a check box at each copy; unticked, the
+        # check boxes leave the canvas and no copy is suppressed ("Uncheck the Suppress setting to turn off suppression
+        # for the pattern. The check boxes are removed from the canvas.", SKT-CREATE-RECTANGULAR-PATTERN, Tips). Its
+        # default is Confirm row U103. The copies unticked before stay listed, so ticking it again brings their boxes
+        # back unticked; OK with it off makes every copy.
+        self.suppress = True
         self.selector = "objects"  # the selector a click answers
         self.preview: list = []
         self.dialog: PatternDialog | None = None
@@ -183,12 +224,20 @@ class PatternTool(SketchTool):
         self.params["suppressed"] = kept
         self._update()
 
+    def set_suppress(self, on: bool) -> None:
+        self.suppress = bool(on)
+        self._update()
+
+    def effective(self) -> dict[str, Any]:
+        """The parameters the preview and OK use: with Suppress off, no copy is suppressed."""
+        return self.params if self.suppress else dict(self.params, suppressed=[])
+
     def refusal(self, ignore_suppressed: bool = False) -> str:
-        params = dict(self.params, suppressed=[]) if ignore_suppressed else self.params
+        params = dict(self.params, suppressed=[]) if ignore_suppressed else self.effective()
         return self.editor.pattern_refusal(self.kind, self.objects, params)
 
     def _update(self) -> None:
-        self.preview = self.editor.pattern_preview(self.kind, self.objects, self.params) if self.objects else []
+        self.preview = self.editor.pattern_preview(self.kind, self.objects, self.effective()) if self.objects else []
         extras = [e for e in extras_of(dict(self.params, kind=self.kind)) if self.editor.is_selectable(e)]
         self.editor.set_selection([*self.objects, *extras] + ([self.editing] if self.editing else []))
         if self.dialog is not None:
@@ -235,7 +284,8 @@ class PatternTool(SketchTool):
         if why:
             self.say(why)
             return False
-        made = self.editor.edit_pattern(self.editing, self.params) if self.editing else self.editor.pattern(self.kind, self.objects, self.params)
+        params = self.effective()
+        made = self.editor.edit_pattern(self.editing, params) if self.editing else self.editor.pattern(self.kind, self.objects, params)
         if not made:
             return False
         self._close()
@@ -426,6 +476,26 @@ class PatternDialog(SelectionDialog):
         self.reads("")
         return math.radians(float(value))
 
+    def add_suppress(self) -> None:
+        """The last row: Suppress, a check box (backlog P29; the help's Tips: unticked, the copies' check boxes leave
+        the canvas and the pattern suppresses none)."""
+        self.suppress = QCheckBox("", self)
+        self.suppress.setObjectName(f"{self.name}_suppress")
+        self.suppress.setToolTip("Show a check box at each copy on the canvas to leave copies out; untick to turn suppression off and make every copy")
+        self.suppress.toggled.connect(lambda on: self._tool_call(lambda t: t.set_suppress(on)))
+        self.form.addRow("Suppress", self.suppress)
+
+    def _tool_call(self, call) -> None:
+        tool = self._tool()
+        if tool is not None:
+            call(tool)
+
+    def sync_suppress(self, tool: PatternTool) -> None:
+        if self.suppress.isChecked() != tool.suppress:
+            self.suppress.blockSignals(True)
+            self.suppress.setChecked(tool.suppress)
+            self.suppress.blockSignals(False)
+
     def sync_objects(self, tool: PatternTool) -> None:
         n = len(tool.objects)
         self.objects.setText(f"{n} selected" if n else "Select")
@@ -460,11 +530,7 @@ class RectangularPatternDialog(PatternDialog):
             self.direction_type[which] = self.choice(f"direction_type{which}", DIRECTION_TYPES, "One Direction from the original, or Symmetric about it",
                                                      lambda key, w=which: self._tool_call(lambda t: t.set_direction(w, symmetric=key == "symmetric")))
             self.form.addRow(f"Direction Type {which}", self.direction_type[which])
-
-    def _tool_call(self, call) -> None:
-        tool = self._tool()
-        if tool is not None:
-            call(tool)
+        self.add_suppress()
 
     def unread(self, tool: PatternTool) -> str:
         for which in (1, 2):
@@ -485,6 +551,7 @@ class RectangularPatternDialog(PatternDialog):
 
     def sync(self, tool: PatternTool) -> None:
         self.sync_objects(tool)
+        self.sync_suppress(tool)
         unit = self.session.document.display_unit
         self.select(self.distance_type, tool.params.get("distance_type", "extent"))
         for which in (1, 2):
@@ -517,11 +584,7 @@ class CircularPatternDialog(PatternDialog):
         self.angle_label = self.form.labelForField(self.angle) if False else None
         self.form.addRow("Total Angle", self.angle)
         self.angle_label = self.form.labelForField(self.angle)
-
-    def _tool_call(self, call) -> None:
-        tool = self._tool()
-        if tool is not None:
-            call(tool)
+        self.add_suppress()
 
     def unread(self, tool: PatternTool) -> str:
         why = self.read_count(self.quantity.text())[1]
@@ -541,6 +604,7 @@ class CircularPatternDialog(PatternDialog):
         import math
 
         self.sync_objects(tool)
+        self.sync_suppress(tool)
         centre = tool.params.get("center")
         sketch = tool.editor.sketch
         if centre and sketch.is_point_ref(centre):

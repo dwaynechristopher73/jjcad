@@ -2767,19 +2767,40 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P27: Symmetric on two lines joined on the line of symmetry",
    "spec": "docs/specs/phase-2-chunk-6b.md#n23",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL21"
    ],
    "started": "2026-11-10",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "df6a1e0",
+    "c36ebad"
+   ],
+   "gate": {
+    "tree": "e2b2749f8efcdbab39e17f68e15b47b0e851d941",
+    "full": {
+     "count": 2601,
+     "seconds": 913.12,
+     "head": "c36ebad",
+     "date": "2026-11-10T23:41:56"
+    }
+   },
+   "reviewer": "one round, FINDINGS: 0 blockers, 1 major, 4 notes: the major (an apex held on the axis by the axis's end, the origin or a Midpoint took one equation too many) fixed in c36ebad; notes 1 and 2 taken there, 3 and 4 answered (S132)",
+   "explore": "p2c6b step 27 by real input (--steps 27, three runs; the first two drew no V's second line, a click onto existing geometry ends the chain, reference 5.1, the script fixed): PASS, both views read at full size and promoted as new views, the third run PASS against them",
+   "passed": "2026-11-10"
   },
   {
    "id": "N25",
    "chunk": "phase-2-chunk-6b",
    "title": "P29: the pattern dialogs' Suppress setting",
    "spec": "docs/specs/phase-2-chunk-6b.md#n25",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL21"
+   ],
+   "started": "2026-11-10",
+   "blocked_by": null
   },
   {
    "id": "N26",

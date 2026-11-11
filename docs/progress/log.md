@@ -985,3 +985,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-10 22:15 gate quick: passed, 13 passed in 9.63 s, 0.2 min (run 20261110-221504230654-46532)
 - 2026-11-10 22:15 gate quick: passed, 13 passed in 9.54 s, 0.2 min (run 20261110-221522643578-48116)
 - 2026-11-10 22:15 start N23: started in session PL21
+- 2026-11-10 22:35 gate quick: passed, 1685 passed in 713.55 s, 12.1 min (run 20261110-223558553102-32004)
+- 2026-11-10 22:51 gate full: passed, 2598 passed in 912.14 s, 15.2 min (run 20261110-225133035343-46848)
+- 2026-11-10 23:20 gate quick: passed, 1702 passed in 717.24 s, 15.7 min (3.6 min of it the idle-input wait) (run 20261110-232044681600-24052)
+- 2026-11-10 23:41 gate full: passed, 2601 passed in 913.12 s, 20.1 min (4.8 min of it the idle-input wait) (run 20261110-234156976276-47844)
+- 2026-11-10 23:42 pass N23: df6a1e0, c36ebad; full 2601 passed in 913.12 s at c36ebad; reviewer: one round, FINDINGS: 0 blockers, 1 major, 4 notes: the major (an apex held on the axis by the axis's end, the origin or a Midpoint took one equation too many) fixed in c36ebad; notes 1 and 2 taken there, 3 and 4 answered (S132)
+- 2026-11-10 23:42 start N25: started in session PL21

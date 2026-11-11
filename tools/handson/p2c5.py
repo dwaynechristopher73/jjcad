@@ -284,9 +284,11 @@ def copy_tick_state(shot, origin, rect) -> str:
     only (5 px in from the box's corner, clear of its outline and of a neighbour's tick 14 px away) and only in pixels
     brighter than 100 whose blue does not lead their red by more than 30 (the glyph's grey and ClearType fringes,
     measured on session 8c's step 7, 15 and 16 views; a blue curve and its anti-aliasing always lead by more); the
-    empty box is its dark outline, as for ``tick_state``."""
+    empty box is its dark outline, as for ``tick_state``. Since chunk 6b item N25 the box is a 16 px square drawn by
+    the app (decision 127: a light square and tick on a dark edge), the square's sides 2 and 13 px in, so the tick is
+    looked for 5 to 11 px in, clear of the sides."""
     x, y, w, h = rect
-    inner = crop(shot, origin, [x + 5, y + 5, 13, h - 10]).convert("RGB")
+    inner = crop(shot, origin, [x + 5, y + 5, 7, 6] if w <= 16 else [x + 5, y + 5, 13, h - 10]).convert("RGB")
     tick = sum(1 for px in inner.getdata() if max(px[:3]) >= 100 and px[2] <= px[0] + 30)
     if tick >= 3:
         return "ticked"

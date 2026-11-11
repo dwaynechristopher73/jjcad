@@ -31,7 +31,8 @@ item N20 (backlog P14, Confirm row U101): Grid Settings from the navigation bar'
 N21 (backlog P22 and P30, decision 212): a Mirror's Symmetry badges on the mirror line inside its length, a tangent circle's badges where it touches.
 Step 26 is item N22 (backlog P26, decisions 44 and 263, Confirm row U102): Fusion's toolbar panels, the Sketch row of default icons whole in the
 window and every tool in the drop-down its panel's name opens. Step 27 is item N23 (backlog P27, Confirm row U73): Symmetric on a V joined at its apex
-on the line of symmetry is accepted and mirrors the open ends.
+on the line of symmetry is accepted and mirrors the open ends. Step 28 is item N25 (backlog P29, decisions 73 and 127, Confirm row U103): the pattern
+dialogs' Suppress setting, its check boxes off the canvas when unticked.
 
 Run with ``python tools/handson_check.py --chunk p2c6b`` (``--steps 1`` re-runs some steps, keeping the other steps' views
 and verdicts from the last run's ``views.json``; the idle-input wait first, decision 215), then ``python tools/handson_check.py --chunk p2c6b
@@ -250,6 +251,13 @@ STEPS = [
         "the right end moved to mirror the left across the upright line, the apex still joined on it, a Symmetry badge beside each line (before N23 refused "
         "as already satisfied by the existing constraints).",
     ),
+    (
+        28,
+        "N25 (backlog P29, decisions 73 and 127, Confirm row U103): Ctrl+N, a sketch; a circle; Rectangular Pattern, the circle, Spacing, Distance 1 20, "
+        "Quantity 2 2, Distance 2 15: a check box beside each of the five copies, the dialog's last row Suppress ticked, every row in view; the far copy's box "
+        "unticked: that copy not drawn; Suppress unticked: the boxes gone from the canvas, all five copies drawn; ticked again: the boxes back, the far one "
+        "empty; unticked, OK: six circles (before N25 the dialogs had no Suppress row).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -280,6 +288,7 @@ STEP_TITLES = {
     25: "N21: a mirror line's badges inside its length, a tangent circle's where it touches",
     26: "N22: Fusion's toolbar panels: the default icons on the row, every tool in its panel's drop-down",
     27: "N23: Symmetric on a V joined at its apex on the line of symmetry",
+    28: "N25: the pattern dialogs' Suppress setting",
 }
 
 
@@ -1998,6 +2007,67 @@ def step_27(run: Run) -> None:
            "expectation is that Fusion accepts it. tests/unit/sketch/test_constraints.py holds it headless, the apex clicked onto the line or joined alone.")
 
 
+def step_28(run: Run) -> None:
+    r = run.begin("28", "Ctrl+N; a sketch; a circle; Rectangular Pattern 3 x 2, Spacing; the far copy's box unticked; Suppress unticked; ticked; unticked; OK", STEP_TEXT[28])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    seed, radius = (-30.0, -10.0), 5.0
+    p2c5.draw_circle(run, seed, radius)
+    name = "pattern_rectangular_dialog"
+    if not p2c5.click_button(run, r, "sketch.pattern.rectangular", "pattern.rectangular"):
+        return
+    if run.wait_dialog(name) is None:
+        run.fail(r, "no_pattern_dialog", "the Rectangular Pattern dialog did not open")
+        return
+    time.sleep(0.4)
+    run.click_mm(seed[0] + radius, seed[1])
+    time.sleep(0.3)
+    if not p2c5.pick_combo(run, r, name, "distance_type", 1, "Spacing", "step_28_spacing", "The circle selected (Objects '1 selected'); Distance Type reads Spacing; a preview of the copies, each with a check box."):
+        return
+    for key, text in (("distance1", "20"), ("quantity2", "2"), ("distance2", "15")):
+        p2c5.type_field(run, r, name, key, text)
+    time.sleep(0.5)
+    suppress = p2c5.widget_rect(run, r, name, "suppress", "the Suppress row")  # out of view in the Command panel: a FAIL (decisions 43 and 62)
+    if suppress is None:
+        return
+    far = (seed[0] + 40.0, seed[1] + 15.0)
+    x, y = run.mm(*far)
+    pyautogui.moveTo(x + 10, y - 10, duration=0.2)  # the far copy's check box, 10 px right of and above its centre (CHECK_OFFSET)
+    pyautogui.click()
+    time.sleep(0.5)
+    run.park()
+    run.view(r, "step_28_suppress_on", "Suppress ticked, the far copy's box unticked: a check box beside each of the five copies, four ticked, the far one (right, upper row) "
+             "empty and its copy not drawn; the dialog's last row reads Suppress with a tick.", settle=0.5, mask_status_message=True)
+    pyautogui.moveTo(suppress[0] + 8, suppress[1] + suppress[3] // 2, duration=0.2)  # the Suppress box
+    pyautogui.click()
+    time.sleep(0.5)
+    run.park()
+    run.view(r, "step_28_suppress_off", "Suppress unticked: no check box on the canvas; all five copies previewed, the far one back; the dialog's Suppress row with no tick.",
+             settle=0.5, mask_status_message=True)
+    pyautogui.moveTo(suppress[0] + 8, suppress[1] + suppress[3] // 2, duration=0.2)
+    pyautogui.click()
+    time.sleep(0.5)
+    run.park()
+    run.view(r, "step_28_suppress_again", "Suppress ticked again: the five check boxes back as they were, the far one empty and its copy not drawn.", settle=0.5, mask_status_message=True)
+    pyautogui.moveTo(suppress[0] + 8, suppress[1] + suppress[3] // 2, duration=0.2)
+    pyautogui.click()
+    time.sleep(0.4)
+    if not p2c5.ok_dialog(run, r, name):
+        run.fail(r, "pattern_not_made", "OK did not close the dialog")
+        return
+    run.park()
+    run.view(r, "step_28_made", "OK with Suppress unticked: six circles, three in each row, the far one made; one pattern badge.", settle=0.5, mask_status_message=True)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    circles = [e["params"] for e in (sketch.get("entities") or {}).values() if e.get("type") == "circle"]
+    centres = sorted((round(c["center"][0], 3), round(c["center"][1], 3)) for c in circles)
+    drawn = min(centres, default=seed)  # the seed as drawn: the lowest, leftmost centre (a click lands within a pixel of its aim)
+    made_far = (drawn[0] + 40.0, drawn[1] + 15.0)
+    r.check(len(circles) == 6 and any(math.dist(c, made_far) < 1e-3 for c in centres), f"six circles made, the far copy 40 mm right of and 15 mm above the seed among them (centres {centres})")
+    r.note("Backlog P29 (decision 73): Autodesk's Tips, SKT-CREATE-RECTANGULAR-PATTERN: 'Uncheck the Suppress setting to turn off suppression for the pattern. "
+           "The check boxes are removed from the canvas.' Confirm row U103: no Autodesk page says whether Suppress starts ticked; built ticked, as JJ CAD "
+           "showed the boxes before. tests/ui/sketch/test_chunk6b_pattern_suppress.py holds it on pixels, with decision 127's tick over the light part.")
+
+
 SKETCH_ROW = [
     "sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension",
     "sketch.fillet", "sketch.trim", "sketch.offset",
@@ -2099,7 +2169,7 @@ def step_26(run: Run) -> None:
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 
