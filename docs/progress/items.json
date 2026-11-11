@@ -2823,12 +2823,17 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P33: Change Active Units as Fusion's whole",
    "spec": "docs/specs/phase-2-chunk-6b.md#n26",
-   "status": "in-progress",
+   "status": "blocked",
    "sessions": [
     "PL21"
    ],
    "started": "2026-11-11",
-   "blocked_by": null
+   "blocked_by": [
+    "Q16"
+   ],
+   "questions": [
+    "Q16"
+   ]
   },
   {
    "id": "N27",
