@@ -48,8 +48,9 @@ HEADER = re.compile(
     r"^\[From: tools/make_prompt\.py, .*? \| Step: (?P<chunk>[^,\s]+), session (?P<session>[A-Za-z0-9]+): .*? \| "
     r"main @ [0-9a-f]+, (?P<branch>\S+) @ (?P<sha>[0-9a-f]{7,40}) \("
 )
-# The hand-off note says STOP with a line that starts with the word, after any list, heading, quote or emphasis mark.
-STOP_LINE = re.compile(r"^[\s>#*_-]*STOP\b")
+# The hand-off note says STOP with a line that starts with the word, after any list (-, *, +, 1., 2)), heading, quote or
+# emphasis mark.
+STOP_LINE = re.compile(r"^[\s>#*_+-]*(?:\d+[.)]\s+)?[\s*_]*STOP(?![A-Za-z0-9])")
 
 Runner = Callable[[list[str]], str]
 
@@ -166,9 +167,11 @@ def no_gate_run_is_going(repo: Path, git: Runner, gh: Runner, alive: Callable[[i
     try:
         lock = json.loads(path.read_text(encoding="utf-8"))
         pid = lock.get("pid")
-    except (OSError, ValueError, AttributeError):
+        if not isinstance(pid, int) or isinstance(pid, bool):
+            raise TypeError(pid)
+    except (OSError, ValueError, AttributeError, TypeError):
         raise Stop(f"{RUN_LOCK.as_posix()} is there and cannot be read, so a gate run may be going.") from None
-    if isinstance(pid, int) and alive(pid):
+    if alive(pid):
         raise Stop(f"a gate run holds {RUN_LOCK.as_posix()} (level {lock.get('level', '?')}, pid {pid}, started {lock.get('start', '?')}).")
 
 
@@ -201,9 +204,9 @@ def planner_has_checked_all_but_the_last(repo: Path, git: Runner, gh: Runner) ->
     except OSError:
         raise Stop(f"{PLANNER_OK.as_posix()} is missing: the planner chat has not recorded the last hand-off it checked (the one-ahead cap).") from None
     if checked not in {head, before}:
-        allowed = f"HEAD {head[:7]}" + (f" nor the hand-off before it, {before[:7]}" if before else "")
+        allowed = f"neither HEAD {head[:7]} nor the hand-off before it, {before[:7]}" if before else f"not HEAD {head[:7]}, the only hand-off on the branch"
         raise Stop(
-            f'the one-ahead cap: {PLANNER_OK.as_posix()} names "{short(checked) or "nothing"}", neither {allowed}; '
+            f'the one-ahead cap: {PLANNER_OK.as_posix()} names "{short(checked) or "nothing"}", {allowed}; '
             "the planner chat checks the earlier hand-off before another session starts."
         )
 
@@ -227,7 +230,7 @@ def check(repo: Path, gh: Runner | None = None) -> tuple[bool, str]:
     cannot be read."""
 
     def git(args: list[str]) -> str:
-        return run_command(["git", *args], repo)
+        return run_command(["git", "--no-optional-locks", *args], repo)  # `git status` never refreshes .git/index
 
     def real_gh(args: list[str]) -> str:
         return run_command(["gh", *args], repo)

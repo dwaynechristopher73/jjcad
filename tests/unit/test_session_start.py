@@ -126,7 +126,11 @@ def test_a_checked_hand_off_with_a_green_run_is_go(made, capsys):
 
 def test_the_check_changes_nothing(made):
     before = (git(made.repo, "status", "--porcelain", "--ignored"), git(made.repo, "rev-parse", "HEAD"), git(made.repo, "for-each-ref"))
-    made.check()
+    note = made.repo / "docs" / "progress" / "handoff.md"
+    os.utime(note, (note.stat().st_atime, note.stat().st_mtime + 5))  # same content, a newer time: a plain `git status` would refresh the index
+    index = (made.repo / ".git" / "index").read_bytes()
+    assert made.check()[0]
+    assert (made.repo / ".git" / "index").read_bytes() == index, "the start check rewrote .git/index (git runs with --no-optional-locks)"
     after = (git(made.repo, "status", "--porcelain", "--ignored"), git(made.repo, "rev-parse", "HEAD"), git(made.repo, "for-each-ref"))
     assert after == before, "the start check wrote a file or moved a ref"
 
@@ -224,6 +228,8 @@ def test_a_live_gate_run_stops_and_a_stale_lock_does_not(made):
     assert made.check()[0], "a lock left by a process that has ended holds nothing"
     write(lock, "{half a record")
     assert ".gate/run.lock is there and cannot be read" in made.stop()
+    write(lock, json.dumps({"pid": str(os.getpid()), "level": "full"}))
+    assert ".gate/run.lock is there and cannot be read" in made.stop(), "a record whose pid is not a number is a broken record, not a free lock"
 
 
 def test_three_blocked_items_stop_and_two_do_not(made):
@@ -265,6 +271,14 @@ def test_the_one_ahead_cap_stops_a_second_unchecked_session(made):
     assert '.gate/planner-ok names "nothing"' in made.stop()
     note.unlink()
     assert ".gate/planner-ok is missing: the planner chat has not recorded the last hand-off it checked" in made.stop()
+    # a branch whose only hand-off is HEAD: the sentence names HEAD alone
+    write(note, made.item)
+    answers = {"rev-parse": made.head, "log": f"{made.head}\0P9: chunk 1 session A2 hand-off: x\n{made.item}\0P9: chunk 1 A2 the item"}
+    with pytest.raises(start.Stop) as stopped:
+        start.planner_has_checked_all_but_the_last(made.repo, lambda args: answers[args[0]], made.gh)
+    assert str(stopped.value).startswith(
+        f'the one-ahead cap: .gate/planner-ok names "{made.item}", not HEAD {made.head[:7]}, the only hand-off on the branch; '
+    )
 
 
 def test_a_missing_record_fails_closed(made, tmp_path, capsys):
@@ -302,6 +316,10 @@ def test_the_real_records_are_read_as_the_tools_write_them():
     assert found, f"the committed prompt's header is not read: {first[:200]}"
     assert found["chunk"].startswith("phase-") and found["session"] and len(found["sha"]) >= 7
     assert not any(start.STOP_LINE.match(line) for line in prompt_text("abcdef1").splitlines()), "a sentence that ends with STOP is not a note saying STOP"
+    for line in ("STOP", "- STOP: why", "* **STOP** why", "+ STOP why", "1. STOP: why", "  2) __STOP__: why", "## STOP", "> STOP"):
+        assert start.STOP_LINE.match(line), f"a note's line starting with STOP after a list, heading, quote or emphasis mark says STOP: {line!r}"
+    for line in ("- Stop: why", "- STOPPED by the guard", "- the run ended with STOP", "1.5 STOP"):
+        assert not start.STOP_LINE.match(line), f"not a note saying STOP: {line!r}"
 
 
 def test_the_build_tasks_page_holds_the_one_instruction_and_the_effort_setting():
