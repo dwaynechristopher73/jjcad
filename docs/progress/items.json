@@ -2857,19 +2857,46 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P34: Create Sketch's plane picked in the Browser",
    "spec": "docs/specs/phase-2-chunk-6b.md#n27",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL22"
    ],
    "started": "2026-11-11",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "ee25402",
+    "5e0de21"
+   ],
+   "gate": {
+    "tree": "2da53629ecb438936cca64f264a537fba04b60c3",
+    "full": {
+     "count": 2630,
+     "seconds": 928.86,
+     "head": "ee25402",
+     "date": "2026-11-11T10:21:43"
+    },
+    "screen": {
+     "count": 675,
+     "seconds": 648.46,
+     "head": "5e0de21",
+     "date": "2026-11-11T10:32:59"
+    }
+   },
+   "reviewer": "One round on 9fa0650..ee25402: PASS, 0 blockers, 0 majors, 5 notes: three taken in 5e0de21 (pixel lines in the tool-key and Insert DXF tests, a test of Insert SVG's selector, the timer tied to the Browser), two answered (S140).",
+   "explore": "p2c6b step 30 by real input, alone and in a whole run of the script (30 steps PASS, 110 views PASS): PASS; its 2 new views read at full size and promoted from the whole run (S140). gate.py screen: 675 passed.",
+   "passed": "2026-11-11"
   },
   {
    "id": "N28",
    "chunk": "phase-2-chunk-6b",
    "title": "P24: Extend that meets a collinear curve merges the two",
    "spec": "docs/specs/phase-2-chunk-6b.md#n28",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL22"
+   ],
+   "started": "2026-11-11",
+   "blocked_by": null
   },
   {
    "id": "N29",

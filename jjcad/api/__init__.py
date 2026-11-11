@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.16.0.
+"""JJ CAD public plugin API, version 1.17.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -255,6 +255,20 @@ Version history:
            that plane's row under Origin is clicked, so Create Sketch, a
            tool key outside a sketch and the Insert dialogs' plane selector
            take a plane from the Browser as from the canvas.
+    1.17.0 Phase 2 chunk 6b item N28 (backlog P24; the Fusion API's
+           ``SketchCurve.extend``): Extend that joins a curve to another
+           merges the two, and an arc extended until it closes becomes a
+           circle. ``geometry2d.Crossing`` gains ``kind`` ("", "merge":
+           the far end of the collinear line or same-circle arc ahead;
+           "close": the arc's own other end), which
+           ``CrossingCache.extension`` and so ``modify.plan_extend`` may
+           now return (``geometry2d.join_ahead``, ``closing``);
+           ``modify.apply_extend(sketch, plan)`` carries a plan out
+           (``merge_extend``, ``close_arc``, or ``extend_entity`` as
+           before), and ``ModifyResult`` gains ``joined`` (the curve
+           merged away) and ``closed`` (the arc became the circle
+           ``pieces[0]``). ``Sketch.extend_entity`` is unchanged: it
+           moves the end and merges nothing.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -320,7 +334,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.16.0"
+API_VERSION = "1.17.0"
 API_MAJOR = 1
 
 

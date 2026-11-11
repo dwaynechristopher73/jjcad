@@ -578,6 +578,8 @@ class SketchEditor:
     def extend(self, entity_id: str, role: str) -> bool:
         """Extend (reference 6.3): the end ``role`` goes on to the nearest crossing with another curve as drawn or a
         line's extension (decision 7) and is joined there (decision 6); a second Extend goes on to the next (U20).
+        An end that reaches a collinear line or an arc of its own circle first is merged with it into one curve, and
+        an arc that comes round to a curve at its own other end becomes a circle (chunk 6b item N28, the Fusion API).
         The point-on-curve coincidents the end had are replaced, and the message names them (decision 11)."""
         from jjcad.core.sketch import modify
         from jjcad.core.sketch.geometry2d import CrossingCache
@@ -588,8 +590,15 @@ class SketchEditor:
             plan = modify.plan_extend(sketch, CrossingCache(sketch), entity_id, entity.points().get(role, (0.0, 0.0)))
             if plan.refusal:
                 raise SketchError(plan.refusal)
-            result = modify.extend_entity(sketch, entity_id, role, plan.target.point)
-            text = f"Extended {describe_entities(before, [entity_id], [entity_id])} to {describe_entities(before, [plan.target.other], [entity_id])}"
+            result = modify.apply_extend(sketch, plan)
+            what = describe_entities(before, [entity_id], [entity_id])
+            if result.joined:  # merged with the collinear line, or the arc of the same circle, it reached (N28)
+                noun = "a circle" if result.closed else f"one {before.entities[entity_id].type}"
+                text = f"Extended {what} to join {describe_entities(before, [result.joined], [entity_id])}: {noun} now"
+            elif result.closed:
+                text = f"Extended {what} all the way round: a circle now"
+            else:
+                text = f"Extended {what} to {describe_entities(before, [plan.target.other], [entity_id])}"
             if result.replaced:
                 text += f"; replaced {describe_constraints(before, list(result.replaced), [entity_id], self._length)}"
             words = self._removed_words(before, result.removed)

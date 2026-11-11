@@ -69,6 +69,9 @@ class Crossing(NamedTuple):
     other: str  # the other curve's entity ID
     on_other: bool  # the crossing lies on the other curve as drawn, not only on its extension
     touch: bool = False  # the curves only touch here, within END_TOLERANCE of each other either side: no crossing (X14)
+    # Extend alone (chunk 6b item N28): "merge": ``other`` is a collinear line or an arc of the same circle ahead of the
+    # end, and this is its far end, where the merged curve ends; "close": the arc's own other end, where it becomes a circle
+    kind: str = ""
 
 
 class Fillet(NamedTuple):
@@ -458,6 +461,67 @@ def extension(entity: Entity, found: list[Crossing], role: str) -> Crossing | No
     return None
 
 
+def join_ahead(sketch: Sketch, entity: Entity, role: str) -> tuple[float, Crossing] | None:
+    """The curve the end ``role`` would join if extended (chunk 6b item N28; the Fusion API: "If the extend joins a
+    curve to another, the two original curves are deleted and a new curve is returned"): the nearest line on the same
+    infinite line, or arc on the same circle, lying wholly ahead of the end (it may begin at the end itself, unjoined),
+    as (the place its near end, a "merge" crossing at its far end). Elliptical arcs are not joined (Confirm row U106)."""
+    tol = END_TOLERANCE / _length_scale(entity)
+    best: tuple[float, Crossing] | None = None
+    for other_id, other in sketch.entities.items():
+        if other_id == entity.id:
+            continue
+        if isinstance(entity, Line) and isinstance(other, Line) and entity.length > END_TOLERANCE:
+            (x0, y0), (x1, y1) = entity.start, entity.end
+            if any(abs((x1 - x0) * (p[1] - y0) - (y1 - y0) * (p[0] - x0)) / entity.length > END_TOLERANCE for p in (other.start, other.end)):
+                continue  # not on this line continued
+            ends = sorted((parameter_on(entity, p), p) for p in (other.start, other.end))
+            if role == "end" and ends[0][0] >= 1 - tol:
+                (near, _p), (far, far_xy) = ends
+            elif role == "start" and ends[1][0] <= tol:
+                (far, far_xy), (near, _p) = ends
+            else:
+                continue  # behind the end, or overlapping the line
+        elif isinstance(entity, Arc) and isinstance(other, Arc):
+            if math.dist(entity.center, other.center) > END_TOLERANCE or abs(entity.radius - other.radius) > END_TOLERANCE:
+                continue  # not on this arc's circle
+            _lo, sweep = drawn_range(entity)
+            _lo, theirs = drawn_range(other)
+            middle = parameter_on(entity, point_at(other, theirs / 2))
+            if not sweep + tol < middle < TAU - tol:
+                continue  # it runs over this arc, not through the gap
+            ends = []
+            for p in end_points(other):
+                u = parameter_on(entity, p)
+                ends.append((TAU if u <= tol else u, p))  # an end at this arc's start is the far side of the gap
+            ends.sort()
+            if ends[0][0] < sweep - tol:
+                continue  # one of its ends lies on this arc: they overlap
+            if role == "end":
+                (near, _p), (far, far_xy) = ends
+            else:
+                (far, far_xy), (near, _p) = ends
+        else:
+            continue
+        if best is None or (near < best[0] if role == "end" else near > best[0]):
+            best = (near, Crossing(far, far_xy, other_id, True, False, "merge"))
+    return best
+
+
+def closing(entity: Arc, found: list[Crossing], role: str) -> Crossing | None:
+    """An arc whose way round meets no crossing before its own other end, where another curve is (as drawn, or a line
+    continued): the "close" crossing there, the arc becoming a circle (the Fusion API: "If an arc is extended so as to
+    become a circle, the original arc is deleted and a new circle is returned"); None with no curve there (Autodesk's
+    help: "If no intersection exists, you cannot extend the sketch geometry")."""
+    _lo, sweep = drawn_range(entity)
+    tol = END_TOLERANCE / _length_scale(entity)
+    at = 0.0 if role == "end" else sweep  # the other end's place (a crossing there is snapped to it)
+    there = next((c for c in found if abs(c.u - at) <= tol), None)
+    if there is None:
+        return None
+    return Crossing(TAU if role == "end" else sweep, entity.points()["start" if role == "end" else "end"], there.other, there.on_other, there.touch, "close")
+
+
 class CrossingCache:
     """Each curve's crossings, made on its first hover after a commit and kept until the next (spike G: never every
     curve's list per commit, which took 1,078 ms at 400 entities). The owner makes a new cache when the sketch changes;
@@ -494,10 +558,22 @@ class CrossingCache:
         return (u, *nearest_crossings(entity, self.cuts(entity_id), u))
 
     def extension(self, entity_id: str, role: str) -> Crossing | None:
-        """The nearest crossing Extend reaches beyond the end ``role``: another curve as drawn, or a line continued."""
+        """The nearest crossing Extend reaches beyond the end ``role``: another curve as drawn, or a line continued.
+        Since chunk 6b item N28 (the Fusion API's ``SketchCurve.extend``): a collinear line, or an arc of the same
+        circle, that lies ahead of the end with nothing crossing before it is joined (``kind`` "merge", the place its
+        far end); an arc whose way round meets nothing before a curve at its own other end closes there ("close")."""
         entity = self.sketch.entities[entity_id]
         reach = [c for c in self.crossings(entity_id) if c.on_other or isinstance(self.sketch.entities[c.other], Line)]
-        return extension(entity, reach, role)
+        target = extension(entity, reach, role)
+        joined = join_ahead(self.sketch, entity, role)
+        tol = END_TOLERANCE / _length_scale(entity)
+        if joined is not None:
+            near, crossing = joined
+            if target is None or (near < target.u - tol if role == "end" else near > target.u + tol):
+                return crossing  # a crossing at the very place the other curve begins is reached first, as before
+        if target is None and isinstance(entity, Arc):
+            return closing(entity, reach, role)
+        return target
 
 
 # -- pieces ------------------------------------------------------------------------------------------------

@@ -52,6 +52,14 @@ replaced by one to the new curve (U20's chaining, U45), returned for the
 message. Which crossings count (decision 7: Trim and Break at curves as
 drawn, Extend also at a line's infinite extension) is the callers' choice,
 ``geometry2d.CrossingCache``'s.
+
+Chunk 6b item N28 (backlog P24; the Fusion API's ``SketchCurve.extend``: "If the extend joins a curve to another, the
+two original curves are deleted and a new curve is returned", "If an arc is extended so as to become a circle, the
+original arc is deleted and a new circle is returned"): an end whose extension reaches a collinear line, or an arc of
+the same circle, before any crossing is merged with it into one curve, which keeps the extended curve's ID and takes
+what can survive of the other's constraints and dimensions (``merge_extend``); an arc that comes round to a curve at
+its own other end becomes a circle, a new entity (``close_arc``). What survives is not in Autodesk's words: Confirm
+row U106.
 """
 
 from __future__ import annotations
@@ -73,6 +81,8 @@ class ModifyResult(NamedTuple):
     pieces: list[str]  # the curves that stand for the original, in its order; empty when it was deleted
     removed: list[str]  # the constraints and dimensions removed (for the message)
     replaced: tuple[str, ...] = ()  # Extend: the point-on-curve coincidents at the end, replaced by one to the new curve (decision 11)
+    joined: str = ""  # Extend: the collinear line or same-circle arc the curve was merged with, now gone (chunk 6b item N28)
+    closed: bool = False  # Extend: the arc became a circle, ``pieces[0]`` (N28)
 
 
 def _ends(entity: Entity) -> tuple[str, str]:
@@ -373,11 +383,10 @@ def extend_refusal(sketch: Sketch, entity_id: str, role: str) -> str:
     return ""
 
 
-def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float, float]) -> ModifyResult:
-    """Move the end ``role`` of a line, an arc or an elliptical arc to ``point`` along the curve as extended (Extend,
-    reference 6.3) and join it to the curve it reaches there (decision 6). A dimension of its length or sweep is
-    removed; a fixed curve and a point-to-point join are refused, and each point-on-curve coincident holding the end
-    is replaced by the new join and returned as ``replaced`` (decision 11)."""
+def _free_the_end(sketch: Sketch, entity_id: str, role: str) -> tuple[Entity, list[str], list[str]]:
+    """What every Extend does first: the curve and its end checked and refused in plain words (decision 11), its own
+    length or sweep dimension removed (it would pull the end back) and each point-on-curve coincident holding the end
+    taken off. Returns the curve, the dimensions removed and the holds taken off."""
     entity = _check(sketch, entity_id)
     if not isinstance(entity, (Line, Arc, EllipseArc)):
         raise SketchError(f"Only a line, an arc or an elliptical arc can be extended, not a {g2._noun(entity)}")
@@ -394,9 +403,185 @@ def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float,
         del sketch.dimensions[did]
     for cid in held:  # each point-on-curve hold, the user's, Trim's or Extend's: replaced by one to the new curve
         del sketch.constraints[cid]
+    return entity, removed, held
+
+
+def extend_entity(sketch: Sketch, entity_id: str, role: str, point: tuple[float, float]) -> ModifyResult:
+    """Move the end ``role`` of a line, an arc or an elliptical arc to ``point`` along the curve as extended (Extend,
+    reference 6.3) and join it to the curve it reaches there (decision 6). A dimension of its length or sweep is
+    removed; a fixed curve and a point-to-point join are refused, and each point-on-curve coincident holding the end
+    is replaced by the new join and returned as ``replaced`` (decision 11)."""
+    entity, removed, held = _free_the_end(sketch, entity_id, role)
     g2.extended_to(entity, role, point)
-    _join(sketch, ref, _curve_through(sketch, point, {entity_id}, line_extensions=True))
+    _join(sketch, f"{entity_id}.{role}", _curve_through(sketch, point, {entity_id}, line_extensions=True))
     return ModifyResult([entity_id], removed, tuple(held))
+
+
+MERGE_TYPES = ("horizontal", "vertical", "parallel", "perpendicular", "collinear", "concentric")  # held by the carrier both curves share
+CIRCLE_TYPES = ("coincident", "tangent", "concentric", "equal")  # what an arc's constraint on the whole curve means on a circle too
+
+
+def _is_fixed(sketch: Sketch, entity_id: str) -> bool:
+    return any(c.type == "fix" and any(sketch.entity_of(r) == entity_id for r in c.refs) for c in sketch.constraints.values())
+
+
+def _same_exists(sketch: Sketch, own_id: str, kind: str, refs: list[str], dimension: bool = False) -> bool:
+    """Whether another constraint (or dimension) of the same type on the same references is in the sketch already."""
+    items = sketch.dimensions if dimension else sketch.constraints
+    return any(i != own_id and item.type == kind and sorted(item.refs) == sorted(refs) for i, item in items.items())
+
+
+def merge_refusal(sketch: Sketch, entity_id: str, other_id: str) -> str:
+    """Why the curve cannot be merged with the one its extension reaches, in plain English, or "": a fixed curve is
+    not deleted by an Extend (decisions 11 and 14's rule for a fixed curve)."""
+    if _is_fixed(sketch, other_id):
+        noun = g2._noun(sketch.entities[other_id])
+        return f"The {noun} it would join is fixed, so the two cannot be made one {noun}"
+    return ""
+
+
+def merge_extend(sketch: Sketch, entity_id: str, role: str, other_id: str) -> ModifyResult:
+    """Extend the end ``role`` to join ``other_id``, a collinear line or an arc of the same circle ahead of it: one
+    curve from this curve's other end to the other's far end, under this curve's ID; the other is deleted (chunk 6b
+    item N28). Of what the other carried: a reference to its far end goes to this curve's moved end; Horizontal,
+    Vertical, Parallel, Perpendicular, Collinear, Concentric, an arc's Equal, a point held on it and a dimension to
+    it as a line or of its radius go to this curve, unless this curve has the same already; a point joined to its
+    near end, now inside the curve, is held on the curve; a Tangent or Curvature at its far end stays. Everything
+    else on it is removed and returned for the message. Two arcs that close the circle become a circle."""
+    entity = _check(sketch, entity_id)
+    other = _check(sketch, other_id)
+    if type(other) is not type(entity) or not isinstance(entity, (Line, Arc)):
+        raise SketchError(f"A {g2._noun(entity)} cannot be merged with a {g2._noun(other)}")
+    refusal = merge_refusal(sketch, entity_id, other_id)
+    if refusal:
+        raise SketchError(refusal)
+    entity, removed, held = _free_the_end(sketch, entity_id, role)
+    here = entity.points()[role]
+    near_role, far_role = sorted(("start", "end"), key=lambda r: math.dist(other.points()[r], here))
+    far_xy = other.points()[far_role]
+    shared = _shared_ends(sketch, other)
+    closes = isinstance(entity, Arc) and math.dist(far_xy, entity.points()["start" if role == "end" else "end"]) <= g2.END_TOLERANCE
+    if not closes:
+        g2.extended_to(entity, role, far_xy)
+    removed += _absorb(sketch, entity, role, other, near_role, far_role, shared)
+    removed += [r for r in sketch.remove_entity(other_id) if r != other_id]
+    if closes and isinstance(entity, Arc):
+        circle_id, gone = _to_circle(sketch, entity)
+        return ModifyResult([circle_id], removed + gone, tuple(held), other_id, True)
+    return ModifyResult([entity_id], removed, tuple(held), other_id)
+
+
+def _absorb(sketch: Sketch, entity: Entity, role: str, other: Entity, near_role: str, far_role: str, shared: dict[str, set[str]]) -> list[str]:
+    """Move to ``entity`` what survives of the constraints and dimensions on ``other`` (``merge_extend`` says what);
+    returns the IDs removed for the message. A constraint this curve has already, or one that would tie the curve to
+    itself (Collinear between the two lines), goes without a word: the merged curve satisfies it by being one curve."""
+    aid, bid = entity.id, other.id
+    near, far, end = f"{bid}.{near_role}", f"{bid}.{far_role}", f"{aid}.{role}"
+    moved = {far: end, f"{bid}.center": f"{aid}.center"}
+    removed: list[str] = []
+    for cid, c in list(sketch.constraints.items()):
+        if cid not in sketch.constraints or not any(sketch.entity_of(r) == bid for r in c.refs):
+            continue
+        refs: list[str] | None = None
+        if near in c.refs:
+            others = [r for r in c.refs if r != near]
+            if c.type == "coincident" and len(others) == 1 and sketch.is_point_ref(others[0]) and sketch.entity_of(others[0]) not in (aid, bid):
+                refs = [others[0], aid]  # the point that met the near end stays on the merged curve
+        elif bid in c.refs:
+            partner = next((sketch.entity_of(r) for r in c.refs if r != bid), "")
+            keeps = (c.type == "coincident" or c.type in MERGE_TYPES or (c.type == "equal" and isinstance(other, Arc))
+                     or (c.type in FOLLOW_THE_JOINT and partner in shared.get(far, set())))
+            if keeps:
+                refs = [aid if r == bid else moved.get(r, r) for r in c.refs]
+        else:
+            refs = [moved.get(r, r) for r in c.refs]
+        if refs is not None and any(sketch.entity_of(r) == bid for r in refs):
+            refs = None  # still naming the curve that goes
+        quiet = refs is not None and (len(set(refs)) < len(refs) or all(sketch.entity_of(r) == aid for r in refs) or _same_exists(sketch, cid, c.type, refs))
+        if refs is None or quiet:
+            gone = sketch.drop_constraint(cid)
+            removed += gone[1:] if quiet else gone
+        else:
+            c.refs = refs
+    for did, d in list(sketch.dimensions.items()):
+        if did not in sketch.dimensions or not any(sketch.entity_of(r) == bid for r in d.refs):
+            continue
+        refs = [aid if r == bid else moved.get(r, r) for r in d.refs]
+        own = sorted(d.refs) == sorted([near, far]) or d.type == "sweep"
+        whole = bid in d.refs and d.type not in FIRST_PIECE_DIMENSIONS
+        if own or whole or near in d.refs or len(set(refs)) < len(refs) or _same_exists(sketch, did, d.type, refs, dimension=True):
+            del sketch.dimensions[did]
+            removed.append(did)
+        else:
+            d.refs = refs
+    return removed
+
+
+def close_arc(sketch: Sketch, entity_id: str, role: str) -> ModifyResult:
+    """Extend the end ``role`` of an arc all the way round to its own other end: the arc is deleted and a circle
+    takes its place (chunk 6b item N28; the Fusion API's words). ``_to_circle`` says what the circle keeps."""
+    entity, removed, held = _free_the_end(sketch, entity_id, role)
+    if not isinstance(entity, Arc):
+        raise SketchError(f"Only an arc becomes a circle, not a {g2._noun(entity)}")
+    circle_id, gone = _to_circle(sketch, entity)
+    return ModifyResult([circle_id], removed + gone, tuple(held), "", True)
+
+
+def _to_circle(sketch: Sketch, arc: Arc) -> tuple[str, list[str]]:
+    """Put a circle (a new ID: the type changes, as a split circle's arcs get new IDs) where the arc was. It keeps
+    the arc's centre and what named the whole arc where that means the same on a circle: a point held on it,
+    Tangent, Concentric, Equal, its radius or diameter and a distance to it; a point that was joined to one of the
+    arc's ends is held on the circle. The rest (the sweep, anything else at the ends, a composite) is removed and
+    returned."""
+    aid = arc.id
+    circle = Circle(sketch.new_id("circle"), arc.linetype, center=arc.center, radius=arc.radius)
+    _replace(sketch, aid, [circle])
+    moved = {aid: circle.id, f"{aid}.center": f"{circle.id}.center"}
+    removed: list[str] = []
+    for cid, c in list(sketch.constraints.items()):
+        if cid not in sketch.constraints or not any(sketch.entity_of(r) == aid for r in c.refs):
+            continue
+        ends = [r for r in c.refs if sketch.entity_of(r) == aid and r not in moved]
+        refs: list[str] | None = None
+        if ends:
+            others = [r for r in c.refs if r not in ends]
+            if c.type == "coincident" and len(ends) == 1 and len(others) == 1 and sketch.entity_of(others[0]) != aid and others[0] != circle.id and _is_point(sketch, others[0], aid):
+                refs = [others[0], circle.id]
+        elif aid not in c.refs or c.type in CIRCLE_TYPES:
+            refs = [moved.get(r, r) for r in c.refs]
+        if refs is None:
+            removed += sketch.drop_constraint(cid)
+        elif len(set(refs)) < len(refs) or _same_exists(sketch, cid, c.type, refs):
+            removed += sketch.drop_constraint(cid)[1:]
+        else:
+            c.refs = refs
+    for did, d in list(sketch.dimensions.items()):
+        if did not in sketch.dimensions or not any(sketch.entity_of(r) == aid for r in d.refs):
+            continue
+        ends = [r for r in d.refs if sketch.entity_of(r) == aid and r not in moved]
+        if ends or d.type == "sweep" or (aid in d.refs and d.type not in FIRST_PIECE_DIMENSIONS):
+            del sketch.dimensions[did]
+            removed.append(did)
+        else:
+            d.refs = [moved.get(r, r) for r in d.refs]
+    return circle.id, removed
+
+
+def _is_point(sketch: Sketch, ref: str, gone_id: str) -> bool:
+    """``Sketch.is_point_ref`` for a reference to an entity other than the arc just taken out of the sketch."""
+    return sketch.entity_of(ref) != gone_id and sketch.is_point_ref(ref)
+
+
+def apply_extend(sketch: Sketch, plan: "ExtendPlan") -> ModifyResult:
+    """Carry out a plan made on this sketch (``plan_extend``): the end moved to the crossing and joined there, the
+    curve merged with the one it joins, or the arc made a circle (chunk 6b item N28)."""
+    if plan.refusal or plan.target is None:
+        raise SketchError(plan.refusal or "Nothing to extend to")
+    if plan.target.kind == "merge":
+        return merge_extend(sketch, plan.entity_id, plan.role, plan.target.other)
+    if plan.target.kind == "close":
+        return close_arc(sketch, plan.entity_id, plan.role)
+    return extend_entity(sketch, plan.entity_id, plan.role, plan.target.point)
 
 
 # -- what the tools would do at the cursor (chunk 5 item 3): the hover preview and the click share these ----------
@@ -469,6 +654,10 @@ def plan_extend(sketch: Sketch, cache: g2.CrossingCache, entity_id: str, point: 
     target = cache.extension(entity_id, role)
     if target is None:
         return ExtendPlan(entity_id, role, None, f"The {noun}'s extension meets no other curve, so there is nothing to extend to")
+    if target.kind == "merge":
+        refusal = merge_refusal(sketch, entity_id, target.other)
+        if refusal:
+            return ExtendPlan(entity_id, role, None, refusal)
     return ExtendPlan(entity_id, role, target, "")
 
 

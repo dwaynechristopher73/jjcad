@@ -1017,3 +1017,10 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-11 08:48 gate full: passed, 2621 passed in 930.49 s, 19.9 min (4.4 min of it the idle-input wait) (run 20261111-084842490493-49840)
 - 2026-11-11 08:49 pass N26: b285054, 46e682d, 16461dd, 9fa0650; full 2621 passed in 930.49 s at 16461dd; reviewer: Two rounds. Round 1 on 9acf518..46e682d: FINDINGS, 1 blocker and 4 majors, all fixed in 16461dd with a failing test first (the blocker: file schema 10 with migrate_v9_to_v10 and a v9 sample; Set as Default greyed while the unit is the default, U104; the launch's empty design tested by a real launch; the default left alone when the box is unticked; a failed preferences write said on the status bar), 8 notes decided in S137. Round 2 on the blocker's fix alone: PASS, 4 notes, three taken in 9fa0650 and one answered (S138).
 - 2026-11-11 08:49 start N27: started in session PL22
+- 2026-11-11 09:07 gate quick: failed, 1542 passed in 795.28 s, a check failed, 13.5 min (run 20261111-090716360052-33364)
+- 2026-11-11 09:21 gate quick: passed, 1542 passed in 795.08 s, 13.5 min (run 20261111-092113352806-30432)
+- 2026-11-11 09:37 gate full: passed, 2629 passed in 929.03 s, 15.5 min (run 20261111-093707536679-30020)
+- 2026-11-11 10:21 gate full: passed, 2630 passed in 928.86 s, 19.9 min (4.3 min of it the idle-input wait) (run 20261111-102143877244-30032)
+- 2026-11-11 10:32 gate screen: passed, 675 passed in 648.46 s, 10.8 min (run 20261111-103259347347-42672)
+- 2026-11-11 10:33 pass N27: ee25402, 5e0de21; full 2630 passed in 928.86 s at ee25402; reviewer: One round on 9fa0650..ee25402: PASS, 0 blockers, 0 majors, 5 notes: three taken in 5e0de21 (pixel lines in the tool-key and Insert DXF tests, a test of Insert SVG's selector, the timer tied to the Browser), two answered (S140).
+- 2026-11-11 10:33 start N28: started in session PL22
