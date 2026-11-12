@@ -2258,7 +2258,7 @@ def step_30(run: Run) -> None:
     if not new_document(run, r) or not run.click_toolbar_button("sketch.create"):
         return
     planes = run.app.wait_for("origin_planes", True, timeout=4.0) or {}
-    time.sleep(1.2)  # the camera turns to show the planes
+    time.sleep(1.2)  # the squares on the screen (the camera does not move for them)
     run.park()
     run.view(r, "step_30_waiting", "Create Sketch waiting: the three origin planes drawn on the canvas, the status bar asking for a plane; the Browser's Origin folder "
              "lists XY plane, XZ plane and YZ plane, Sketches (0).", settle=0.5)

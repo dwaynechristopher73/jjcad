@@ -239,13 +239,43 @@ def test_the_probe_reading_the_origin_planes_leaves_no_origin_plane_lit(window, 
     session.invoke("sketch.create")
     settle(qtbot, canvas, 4)
     assert canvas.scene.origin_planes_shown
-    qtbot.wait(1200)  # the camera turns to show the planes
+    lit = _lit_after_the_probe(window, canvas, qtbot, tmp_path)
+    assert lit <= 4, f"{lit} pixels of the canvas changed after the probe read the origin planes: a square is drawn lit with the pointer in the corner"
+
+
+def test_the_probe_reading_the_origin_planes_lights_none_when_the_pointer_has_no_place_on_the_canvas(window, canvas, session, qtbot, tmp_path):
+    """F23's review, major 1: a sketch entered and finished leaves the scene with no pointer place (``clear_hover``), and
+    Create Sketch run with no move on the canvas keeps it so: the probe's reading then leaves nothing detected, where
+    before the fix a square stayed lit with the pointer on the toolbar."""
+    session.new_document()
+    settle(qtbot, canvas, 3)
+    start_sketch_on_xy(qtbot, canvas, session, zoom=1.0)
+    session.invoke("sketch.finish")
+    settle(qtbot, canvas, 3)
+    assert canvas.scene._last_pointer is None, "a finished sketch leaves the scene no pointer place"
+    session.invoke("sketch.create")
+    settle(qtbot, canvas, 4)
+    assert canvas.scene.origin_planes_shown and canvas.scene._last_pointer is None
+    lit = _lit_after_the_probe(window, canvas, qtbot, tmp_path)
+    assert lit <= 4, f"{lit} pixels of the canvas changed after the probe read the origin planes: a square is drawn lit with no pointer on the canvas"
+    assert canvas.scene._last_pointer is None and not canvas.scene.context.HasDetected()
+
+
+def _lit_after_the_probe(window, canvas, qtbot, tmp_path) -> int:
+    """The canvas's pixels on screen that change once the probe has read the origin planes and a later frame is drawn (a
+    status bar's change, a timer, another window moved over the canvas): the first changed grab of five over half a
+    second, since the screen shows a frame a little after it is painted."""
     settle(qtbot, canvas, 3)
     before, _ratio = grab_canvas(window, canvas)
     planes = HandsOnProbe(window, tmp_path / "rects.json").snapshot()["origin_planes"]
     assert planes and sorted(planes) == ["XY", "XZ", "YZ"]
-    canvas.scene.redraw()  # any later frame: a status bar's change, a timer, another window moved over the canvas
-    settle(qtbot, canvas, 3)
-    after, _ratio = grab_canvas(window, canvas)
-    lit = _differing(before, after)
-    assert lit <= 4, f"{lit} pixels of the canvas changed after the probe read the origin planes: a square is drawn lit with the pointer in the corner"
+    canvas.scene.redraw()
+    lit = 0
+    for _ in range(5):
+        settle(qtbot, canvas, 2)
+        after, _ratio = grab_canvas(window, canvas)
+        lit = _differing(before, after)
+        if lit > 4:
+            break
+        qtbot.wait(100)
+    return lit
