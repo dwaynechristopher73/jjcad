@@ -2983,6 +2983,48 @@
    "reviewer": "One round on 26908e2: FINDINGS, 0 blockers, 3 majors, 7 notes (S151). Majors fixed in dc43339, each test seen failing first: Enter on the canvas (2 cases), a second file replaces the display (1 case), the camera's turn recorded in U108. Notes c, d, e taken in dc43339; a and b logged as a finding; f and g answered in S151.",
    "explore": "By real input: p2c6b whole, 33 steps PASS, 135 views PASS, step 33's five new views read and promoted; p2c6 whole, 20 steps PASS, 60 views PASS after its changed views were read and promoted with their causes; every other script's views PASS. One p2c6 run slipped at step 4 (one inferred constraint missing, not seen again in the rerun).",
    "passed": "2026-11-12"
+  },
+  {
+   "id": "F17",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A spline's two ends joined to each other",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f17",
+   "status": "todo"
+  },
+  {
+   "id": "F19",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Insert DXF's and Insert SVG's display leaves nothing behind",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f19",
+   "status": "todo"
+  },
+  {
+   "id": "F16",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The Parameters dialog's Value column is in the design's unit",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f16",
+   "status": "todo"
+  },
+  {
+   "id": "M-M",
+   "chunk": "phase-2-chunk-6b",
+   "title": "p2c3's four OCR steps become state or UI Automation checks",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-m",
+   "status": "todo"
+  },
+  {
+   "id": "F15",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Check boxes follow the dark theme",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f15",
+   "status": "todo"
+  },
+  {
+   "id": "F20",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The right column gives a closed dialog's room back",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f20",
+   "status": "todo"
   }
  ],
  "findings": [

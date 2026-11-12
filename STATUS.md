@@ -520,7 +520,7 @@ Build session PL24 (Fable 5.2: the session tool read `claude-fable-5-2`, effort 
 | Step 0: run 764's counts | `ab9391a` | quick: 13 passed in 9.83 s | 765 (43130463993), attempt 1, green, 1993 passed in 441.66 s, ui skipped |
 | N30: Insert DXF shows the drawing on the canvas before OK; step 33 | `26908e2` | quick: 1312 passed in 691.45 s; full: 2686 passed in 946.36 s | 766 (43134140902), attempt 1, green, 1993 passed in 463.7 s, ui skipped |
 | N30 review: Enter on the canvas and a second file tested, the status bar's refit, 34 hands-on goldens promoted | `dc43339` | full: 2690 passed in 949.78 s; screen: 697 passed in 665.78 s | 767 (43161760664), attempt 1, green, 1993 passed in 466.15 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session |
+| Hand-off | `f7e20dd` | full on its tree (the report) | 768 (43164834713), attempt 1, green, 2672 passed (headless 1993 in 471.33 s, ui 679 in 1786.54 s, 18 deselected), read by session PL25 with `python tools/run_count.py 43164834713` |
 
 ## Next step
 

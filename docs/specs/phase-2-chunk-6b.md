@@ -342,3 +342,51 @@ Decision 268: the Select panel and its Select command now; Inspect with Measure 
 **ITEM F1:** a dimension placed by a tool writes its expression with `repr(float)` (`Sketch.add_dimension`, and decision 176's `_resolve_removed` and `value_expression`), so Change Parameters reads `40.0` where it read `40`: N1's reading of p2c4's step 15, exposed by X16 (`e372cad`), since when Enter on an untouched value box no longer writes the box's `40`. Every number the app writes as an expression back to the shortest text that reads as the same number (`number_text`), a failing test first through Enter on an untouched box, p2c4's five views re-taken with `--steps` and promoted.
 
 - Session: 1 (PL1). Source: N1, S7.
+
+### F17. A spline's two ends joined to each other
+
+**ITEM F17:** an open spline whose two ends are joined to each other (a Coincident between its own ends, or an end dragged onto the other) is accepted and the sketch rebuilds as a closed chain of one curve. Research first? yes.
+
+Decision 217 rule 1, from PL23's finding (S147 note 5; the 2026-11-11 entry of `items.json`'s findings): with such a spline in a sketch every commit is refused ("... was not done, so nothing changed: the model could not be rebuilt with the result"), the regeneration raising "Sub-shape already named 'V:Sketch1:S1.p0'" in `jjcad/core/sketch/profiles.py` `build_result` (the spline's end vertex is its start vertex, named twice; `jjcad/core/naming.py`). Root cause first. Try by real input which ways reach it (the Coincident tool on the two ends, a drag of one end onto the other, Insert DXF or Insert SVG of a closed spline) and say which in your report. Fusion's behaviour for that joint is quoted from Autodesk's own words, the whole page read; where no page settles it, a Confirm row built to the least new mechanism: the joint accepted as any Coincident between two points is, the profile closed, and Offset, Trim and the stable names working on it. A refusal as a way round the naming fault is not allowed (the Fusion-first rule). Tests seen failing first: a headless one on the rebuild and the names, a real-input one on the window; a hands-on step in p2c6b.
+
+- Session: PL25 (decision 217 rule 1; placed by the planner chat, 2026-11-12). Source: S147 note 5.
+
+### F19. Insert DXF's and Insert SVG's display leaves nothing behind
+
+**ITEM F19:** Insert DXF's and Insert SVG's display in a sketch of its own leaves nothing behind: Cancel keeps the redo list, and a document saved while the dialog is open holds no display sketch. Research first? no.
+
+Decision 217 rule 1, from PL24's finding (S151 notes a and b): with no sketch active the display is held in a sketch made on the picked plane; that step clears the redo list, so Cancel loses a pending Ctrl+Y, and a save while the dialog is open writes an empty Sketch1 that stays on disk if the dialog is then cancelled. Both dialogs share the lines. Root cause first. Outcome: after Cancel (Esc, the panel's close, another dialog) the undo and redo lists, the changed flag and a file saved in between are as if the dialog had never opened; OK stays one step (DX23). What Fusion does with Save while a command's dialog is open is not looked for: a saved file never holds a display's sketch. Tests seen failing first at the level the user meets them (Ctrl+Y after Cancel; save, cancel, reopen).
+
+- Session: PL25 (decision 217 rule 1). Source: S151.
+
+### F16. The Parameters dialog's Value column is in the design's unit
+
+**ITEM F16:** decision 278: the Parameters dialog's Value column shows a length row's value in the design's unit (an angle row in degrees), not in the row's own unit. Research first? no.
+
+After Change Active Units from inch to millimetre a 1 in row reads 25.40. Source: Autodesk's API guide "Understanding Units in Fusion" (help.autodesk.com/cloudhelp/ENU/Fusion-360-API/files/Units_UM.htm), on the Value column: the internal value "shown in the current document default unit" with the decimals set in preferences (read by the planner chat, 2026-11-11). N7 built the column in the row's Unit. The Expression column and decision 273 (a bare number shows with its row's unit) do not change. What the guide does not settle for today's dialog is a Confirm row. A real-input test on rendered pixels seen failing first; the dialog's views that show the column re-run with `--steps`, read and promoted once with the cause named.
+
+- Session: PL25 (decision 278).
+
+### M-M. p2c3's four OCR steps become state or UI Automation checks
+
+**ITEM M-M:** decision 217 rule 3: p2c3's steps 2, 3, 6 and 8 check their dimension text through the state or UI Automation in place of the OCR, so each reports PASS or FAIL. Research first? no.
+
+The four steps read 12 px dimension text the OCR cannot read and have reported NEEDS-HUMAN in every run (`handson_out\p2c3\REPORT.md`; the `--all` run of 2026-11-11: p2c3 7 PASS, 14 NEEDS-HUMAN). Rule 3's second half was never built and no item held it. Each step's words stay; its check reads the dimension's text from the state dump or the widget, the view still compared with its golden. Proof: each new check seen failing with the value changed under it; p2c3 run by real input, every view read.
+
+- Session: PL25 (decision 217 rule 3).
+
+### F15. Check boxes follow the dark theme
+
+**ITEM F15:** decision 272: every check box of the app reads clearly on the dark theme, unticked, ticked and disabled, in the style of the radio button beside it. Research first? yes.
+
+S137's finding: `jjcad/ui/theme.py` holds no `QCheckBox` rule, so an unticked box is a near-black outline (RGB 24 on 43). A `TEXT_DIM` border, the accent when ticked with a tick that reads on it, a dimmer border when disabled. Anything Autodesk's pages show of Fusion's own check box is read first; where no page shows it the radio button's rule is the model, and a colour needs no Confirm row. A check box the canvas draws itself keeps its look. A test on rendered pixels seen failing first: an unticked box's outline stands off its panel, a ticked box shows the accent and its tick, a disabled box is dimmer than a live one. The views that hold a check box are measured first, re-run, read and promoted once with the cause named (decision 183).
+
+- Session: after PL25's four items (decision 272).
+
+### F20. The right column gives a closed dialog's room back
+
+**ITEM F20:** after a command dialog closes, the Command panel and the Sketch Palette stand at the heights they had before it opened (P19: "given back on close"); today the idle Command panel stays 28 to 136 px taller. Research first? no.
+
+Decision 217 rule 1, from PL24's findings (S152; two entries): after a dialog that shared the right column with the Sketch Palette (Insert DXF, Insert SVG; older than N30) the Command panel with no command stays taller (`_give_dialog_room`). Root cause first. A real-input test on the panel's measured height seen failing; the p2c6 views PL24 promoted at the taller height (steps 3, 4, 7, 8, 9, 19 and 20) re-run, read and promoted once more with the cause named.
+
+- Session: with F15 (decision 217 rule 1). Source: S152.
