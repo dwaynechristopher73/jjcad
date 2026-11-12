@@ -2921,12 +2921,34 @@
    "chunk": "phase-2-chunk-6b",
    "title": "P25: Offset of a convex corner between a spline and a neighbour",
    "spec": "docs/specs/phase-2-chunk-6b.md#n29",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL23"
    ],
    "started": "2026-11-11",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "7dd8828",
+    "f3d651c"
+   ],
+   "gate": {
+    "tree": "779528560913a65f40ac067e216c90641718b9a2",
+    "full": {
+     "count": 2671,
+     "seconds": 927.94,
+     "head": "7dd8828",
+     "date": "2026-11-11T18:45:05"
+    },
+    "screen": {
+     "count": 678,
+     "seconds": 646.85,
+     "head": "f3d651c",
+     "date": "2026-11-11T18:56:20"
+    }
+   },
+   "reviewer": "one round on 7dd8828: FINDINGS, 0 blockers, 1 major, 6 notes. The major (no test made the arc branch of _meet_outside succeed) fixed in f3d651c with four spline-and-arc cases, each seen failing against a stub; not reviewed again (decision 138). Notes: 1 (the fallback untested), 2 (no reversed piece or closed loop), 4 (a hairpin's long tail strayed 9.5e-3 mm: stepped from the curve's spacing now, 6.0e-4 mm) and 6 (step 32's words) taken in f3d651c; 3 (some results change, none refused) and 5 (a spline joined to itself: unreachable, logged as a finding) answered in S147",
+   "explore": "p2c6b step 32 by real input: PASS on every check; the whole p2c6b script after it: 32 steps PASS, 117 views PASS, step 32's two NEW-VIEW read at full size and promoted on purpose (S148); a finding logged: the offset badge lies under the offset dimension's text, older than N29",
+   "passed": "2026-11-11"
   },
   {
    "id": "N30",
