@@ -1090,3 +1090,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-12 13:04 gate full: passed, 2728 passed in 972.64 s, 16.2 min (run 20261112-130449876802-47412)
 - 2026-11-12 13:05 pass M-N: a748d2a; full 2728 passed in 972.64 s at a748d2a; reviewer: No round: docs only (decision 138; the item's SPEC says no review round). Full gate on its tree: 2728 passed in 972.64 s.
 - 2026-11-12 13:05 start F16: started in session PL26
+- 2026-11-12 13:25 gate quick: passed, 1397 passed in 763.38 s, 12.9 min (run 20261112-132500384172-12240)
+- 2026-11-12 14:40 gate full: passed, 2729 passed in 976.01 s, 18.6 min (2.3 min of it the idle-input wait) (run 20261112-144046350849-5704)
+- 2026-11-12 14:53 gate screen: passed, 722 passed in 693.95 s, 11.6 min (run 20261112-145309786879-49620)
+- 2026-11-12 16:09 gate full: passed, 2729 passed in 985.14 s, 21.0 min (4.6 min of it the idle-input wait) (run 20261112-160956881622-39180)
+- 2026-11-12 16:10 pass F16: 46322d4, 72a9d1a, f9d14e6; full 2729 passed in 985.14 s at 72a9d1a; reviewer: One round on 46322d4 and 72a9d1a: PASS, 0 blockers, 0 majors, 11 notes; nine taken in f9d14e6, two answered (S163).
+- 2026-11-12 16:10 start M-M: started in session PL26

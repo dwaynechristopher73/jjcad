@@ -374,3 +374,15 @@ def promote(
         shutil.rmtree(pending / name)
     save_manifest(entries, manifest)
     return chosen
+
+
+def label_verdict(label: str, expected: str, drawn: bool, what: str) -> tuple[bool, str]:
+    """The verdict on a dimension's text painted on the canvas (chunk 6b item M-M, decision 217 rule 3): 12 px digits
+    defeat the OCR, so the check is the app's own text for the dimension (the probe's ``dimension_texts``, what the
+    painter draws), which must be ``expected`` exactly, and glyph pixels drawn in its text rectangle; the view is still
+    compared with its golden. Returns the verdict and its words for the report."""
+    if label != expected:
+        return False, f"{what}: the app draws '{label}' there, not '{expected}'"
+    if not drawn:
+        return False, f"{what}: the app's text is '{label}' but no glyphs are drawn in its text rectangle"
+    return True, f"{what} (the app's text '{label}', its glyphs drawn in the text rectangle)"

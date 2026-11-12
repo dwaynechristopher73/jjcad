@@ -235,3 +235,17 @@ def test_a_hands_on_view_is_new_view_then_passes_once_promoted_then_fails_with_i
     (store / "p2c5" / "step_00_sketch.png").unlink()  # the git-ignored folder lost: found by the manifest
     lost = views.check_view("p2c5", "step_00_sketch", _image(), profile, **kw)
     assert lost.state == "NEW-VIEW" and "missing" in lost.reason, lost
+
+
+def test_a_dimension_labels_verdict_is_the_states_text_and_its_glyphs_never_a_human_reading():
+    """M-M (decision 217 rule 3): p2c3's steps judge a 12 px dimension text by the app's own text for it, which must be
+    the expected one exactly, and by glyphs drawn in its rectangle; a value changed under the check fails it."""
+    ok, words = views.label_verdict("60", "60", True, "the dimension text reads 60")
+    assert ok and "60" in words
+    ok, words = views.label_verdict("61", "60", True, "the dimension text reads 60")
+    assert not ok and "'61'" in words and "'60'" in words
+    assert not views.label_verdict("60 mm", "60", True, "d1")[0]  # exact, never a loose match
+    assert not views.label_verdict("(60)", "60", True, "d1")[0] and views.label_verdict("(60)", "(60)", True, "d2")[0]
+    ok, words = views.label_verdict("fx: 25.4", "fx: 25.4", False, "the text reads fx: 25.4")
+    assert not ok and "no glyphs" in words
+    assert not views.label_verdict("", "60", True, "d1")[0]

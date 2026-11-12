@@ -2,7 +2,9 @@
 (p2c3)", as amended by the chunk's decisions: step 2's duplicate dimension
 is created driven after the dialog's Create driven and opens no box; step 6's Radius is
 chosen by right-click after the circle is picked), performed with real
-mouse and keyboard input and judged from screenshot pixels and OCR; the
+mouse and keyboard input and judged from screenshot pixels, a dimension's
+text from the app's own text for it with its glyphs on the screenshot
+(chunk 6b item M-M, decision 217 rule 3) and OCR for a menu's words; the
 Confirm (section 15) rows are reported as NEEDS-HUMAN with "confirm
 against Fusion if available, else accept the stated expectation". The
 probe (``JJCAD_HANDSON_RECTS``) only says where things are; every verdict
@@ -34,7 +36,6 @@ from handson.driver import (
     crop,
     fraction_near,
     fresh_out_dir,
-    ocr,
     ocr_best,
     OUT_ROOT,
     OutsideApp,
@@ -47,6 +48,7 @@ from handson.driver import (
 )
 from handson.p2c1 import SketchRun as _SketchRun, _click_word, _find_dialog, blue_bbox, blue_near, coverage, is_sketch_blue, part_fill
 from handson.p2c2 import circle_coverage, is_badge_grey
+from handson.views import label_verdict
 
 OUT_DIR = OUT_ROOT / "p2c3"
 REPO = Path(__file__).resolve().parents[2]
@@ -54,7 +56,7 @@ REPO = Path(__file__).resolve().parents[2]
 STEPS = [
     (0, "Setup (the script draws the geometry): Create Sketch on XY (the sample document), zoom out three notches, press-drag a rectangle with R, two clicks for a circle with C, Esc."),
     (1, "Press D, click the top rectangle side, move the cursor straight up and click: a dimension appears with its text, and a text box opens over it with the value selected."),
-    (2, "Type 60 and press Enter: the rectangle widens on screen, the text reads 60 (OCR of the dimension text). Press D, click the same side, move the cursor up and to the right at a slant and click: a horizontal extent would duplicate the length, so the over-constraint dialog asks; Create driven makes the new dimension in parentheses (driven), with no value box. Press Esc: the Dimension tool is gone."),
+    (2, "Type 60 and press Enter: the rectangle widens on screen, the text reads 60 (the app's text for the dimension, its glyphs drawn). Press D, click the same side, move the cursor up and to the right at a slant and click: a horizontal extent would duplicate the length, so the over-constraint dialog asks; Create driven makes the new dimension in parentheses (driven), with no value box. Press Esc: the Dimension tool is gone."),
     (3, "Double-click the 60 dimension text, type s, l, d, x then Backspace four times: the letters appear in the box and vanish, no tool or search opened (toolbar unchanged, no search box). Press Esc: the box closes and the text still reads 60."),
     (4, "Click Change Parameters, click Add, type width, Tab, type 2 in, Enter: the row's Value shows 50.8, the design's millimetres (chunk 6b item F16). OK closes the Parameters dialog (it holds the window while open, chunk 6b item F10). Double-click the 60 dimension, type width / 2, Enter: the side is 25.4 mm (dimension text reads fx: 25.4); Change Parameters again: the Model Parameters row for d1 shows the expression."),
     (5, "Change width to 3 in in the table: its Value reads 76.2, the design's millimetres (chunk 6b item F16), and the driven d2 row reads (38.1) with it (chunk 6b item F13); OK: the rectangle has grown on screen without touching the sketch (the dimension reads fx: 38.1)."),
@@ -128,7 +130,7 @@ class SketchRun(_SketchRun):
         return (self.sketch() or {}).get("dimensions") or {}
 
     def dimension_label(self, did: str) -> str:
-        """What the app says it draws for a dimension (a note beside the pixel verdict, never the verdict)."""
+        """What the app says it draws for a dimension: the painter's own text, which ``reads`` judges (item M-M)."""
         return ((self.sketch() or {}).get("dimension_texts") or {}).get(did, "")
 
     def entities(self) -> dict:
@@ -184,35 +186,18 @@ class SketchRun(_SketchRun):
         return (tuple(c), int(round(math.dist(c, e))))
 
     # -- readings -----------------------------------------------------------------------------------
-    def dimension_text(self, shot: Image.Image, origin, rect, expected: str) -> str:
-        """OCR of a 12 px dimension label: the plain crop and a soft-inverted one, several scales; the first match wins."""
-        image = crop(shot, origin, rect, pad=10)
-        readings: list[str] = []
-        for candidate in (image, soft_invert(image)):
-            for scale in (3, 4, 6, 8):
-                text = ocr(candidate, scale)
-                if expected and text_matches(text, expected, 0.6):
-                    return text
-                readings.append(text)
-        return max(readings, key=len) if readings else ""
-
     def reads(self, r: Result, shot: Image.Image, origin, did: str, expected: str, what: str = "") -> bool:
-        """The verdict on a label's text: OCR when it reads; else the glyph pixels are
-        checked and the reading is left to the human (12 px digits defeat the OCR), with the
-        app's own text as a note."""
+        """The verdict on a dimension's text (chunk 6b item M-M, decision 217 rule 3; the OCR could not read the 12 px
+        label, so these checks were left to a human in every run): the app's own text for it is ``expected`` exactly
+        and its glyphs are drawn in its text rectangle on the screenshot (``views.label_verdict``)."""
         rect = self.dimensions().get(did)
         what = what or f"{did} reads {expected}"
         if rect is None:
             r.check(False, f"{what}: no text rectangle for {did}")
             return False
-        reading = self.dimension_text(shot, origin, rect, expected)
-        if text_matches(reading, expected, 0.6) or (expected.startswith("Ø") and any(text_matches(reading, p + expected[1:], 0.6) for p in ("O", "0"))):
-            r.check(True, f"{what} (OCR '{reading}')")
-            return True
-        drawn = self.text_drawn(shot, origin, rect)
-        r.check(drawn, f"{what}: glyphs are drawn in its text rectangle")
-        r.human(f"{what}: the OCR could not read the 12 px label (got '{reading}'); the app draws '{self.dimension_label(did)}' there, see the screenshot")
-        return drawn
+        ok, words = label_verdict(self.dimension_label(did), expected, self.text_drawn(shot, origin, rect), what)
+        r.check(ok, words)
+        return ok
 
     def text_drawn(self, shot: Image.Image, origin, rect) -> bool:
         """Glyph pixels inside a dimension's text rectangle: light grey, or the
@@ -351,14 +336,6 @@ def press(key: str, times: int = 1) -> None:
     for _ in range(times):
         pyautogui.press(key)
         time.sleep(0.2)
-
-
-def dimension_rect_by_text(run: SketchRun, shot, origin, expected: str) -> tuple[str, list[int]] | None:
-    """The dimension whose drawn text OCR-matches ``expected`` (positions from the probe, the reading from pixels)."""
-    for did, rect in run.dimensions().items():
-        if text_matches(run.dimension_text(shot, origin, rect, expected), expected, 0.6):
-            return did, rect
-    return None
 
 
 # ---------------------------------------------------------------------------
@@ -878,7 +855,7 @@ def step_8(run: SketchRun) -> None:
     if len(dims) == before_dims + 2:
         new_ids = list(dims)[-2:]
         run.reads(r, shot1, origin1, new_ids[0], "30", "the length text reads 30")
-        run.reads(r, shot1, origin1, new_ids[1], "45", "the angle text reads 45")
+        run.reads(r, shot1, origin1, new_ids[1], "45°", "the angle text reads 45° (an angle's label carries the degree sign)")
     r.check((run.sketch() or {}).get("tool") in (None, "") and run.value_box() is None, "Esc exited the tool; the dimensions stay")
     # Rectangle 40 x 25
     known_entities = set(run.entities())

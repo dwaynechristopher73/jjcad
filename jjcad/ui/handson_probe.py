@@ -569,7 +569,7 @@ class HandsOnProbe(QObject):
                 boxes = overlay.painter("sketch").badge_boxes
                 badges = {cid: [_global_rect(canvas, r.toRect()) for r in rects] for cid, rects in boxes.items()}
                 dimensions = {did: _global_rect(canvas, r.toRect()) for did, r in overlay.painter("sketch").dimension_boxes.items()}  # chunk 3: the text boxes
-                dimension_texts = {did: overlay.painter("sketch").text_for(d) for did, d in editor.sketch.dimensions.items()}  # what the painter draws (a note for the script, never a verdict)
+                dimension_texts = {did: overlay.painter("sketch").text_for(d) for did, d in editor.sketch.dimensions.items()}  # what the painter draws: p2c3's label checks read it (item M-M)
             except Exception:  # noqa: BLE001
                 badges = {}
         glyph = marker = origin_cross = manipulator = None

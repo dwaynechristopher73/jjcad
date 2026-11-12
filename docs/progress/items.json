@@ -3083,19 +3083,41 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The Parameters dialog's Value column is in the design's unit",
    "spec": "docs/specs/phase-2-chunk-6b.md#f16",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL26"
    ],
    "started": "2026-11-12",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "46322d4",
+    "72a9d1a",
+    "f9d14e6"
+   ],
+   "gate": {
+    "tree": "98311626fb24e3f10a301f2316ae3ac51531b784",
+    "full": {
+     "count": 2729,
+     "seconds": 985.14,
+     "head": "72a9d1a",
+     "date": "2026-11-12T16:09:56"
+    }
+   },
+   "reviewer": "One round on 46322d4 and 72a9d1a: PASS, 0 blockers, 0 majors, 11 notes; nine taken in f9d14e6, two answered (S163).",
+   "explore": "Whole scripts by real input: p2c3 (42 views), p2c4 (106), p2c6 (60) and p2c6b (139) every view PASS after 30 changed views were read at full size and promoted on purpose (the Value cells; 72a9d1a); steps p2c3 4-5, p2c4 4, p2c6 20, p2c6b 1-2 PASS.",
+   "passed": "2026-11-12"
   },
   {
    "id": "M-M",
    "chunk": "phase-2-chunk-6b",
    "title": "p2c3's four OCR steps become state or UI Automation checks",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-m",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL26"
+   ],
+   "started": "2026-11-12",
+   "blocked_by": null
   },
   {
    "id": "F23",
