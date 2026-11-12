@@ -12,7 +12,7 @@ Parameters**: an Add row (the draft becomes a parameter once it has a name
 and an expression), rename by editing the Name cell (every expression that
 uses the name follows), Unit from a drop-down of the parameter's own unit
 (a length or angle unit, Text, No unit; a new one starts in the document's
-unit, and its Value reads in that unit), Expression and Comments editable
+unit), Expression and Comments editable
 (a bare number typed in a numeric row's Expression takes the row's own unit,
 the table writing it after the number, decision 201), Delete refused in plain
 English while anything uses the parameter.
@@ -32,6 +32,9 @@ in italics for the next time. A refused edit
 shows its message under the table and in the status bar, no timer clearing it
 (decision 60), and the cell goes back to what it was; the message goes with
 the next edit taken or the next command, and when the dialog closes (decision 92).
+**Value** is computed, never typed: a length in the design's unit and an angle in
+degrees, the number alone as a dimension's label writes it, whatever the row's
+own Unit (chunk 6b item F16, decision 278; Confirm row U110).
 Every edit is an undoable document command, so the unsaved-changes prompt
 applies.
 """
@@ -62,8 +65,10 @@ from PySide6.QtWidgets import (
 
 from jjcad.api import DeleteParameter, RenameParameter, Session, SetModelParameterExpression, SetParameterExpression
 from jjcad.api.ui import Region
-from jjcad.core.expressions import LENGTH, PLAIN, TEXT, UNITS, ExpressionError, format_number, parse, unit_kind
+from jjcad.core.expressions import ANGLE, LENGTH, PLAIN, TEXT, ExpressionError, format_number, parse, unit_kind
 from jjcad.core.parameters import OWN_UNITS, as_measured, typed_number, typed_text, unit_changed
+from jjcad.core.sketch.dimension_display import value_text
+from jjcad.core.units import Unit
 from jjcad.ui import theme
 
 log = logging.getLogger(__name__)
@@ -78,23 +83,23 @@ ROLE_KIND = Qt.ItemDataRole.UserRole
 ROLE_NAME = Qt.ItemDataRole.UserRole + 1
 UNIT_LABELS = {unit: {TEXT: "Text", PLAIN: "No unit"}.get(unit, unit) for unit in OWN_UNITS}  # reference 10.5
 UNIT_KEYS = {label: key for key, label in UNIT_LABELS.items()}
-VALUE_DECIMALS = {"mm": 3, "deg": 2}  # as a dimension's value reads; any other unit, 4
 SELECT_TO_DELETE = "Select a user parameter row to delete it"
 NEEDS_NAME = "Type a name for the new parameter"
 NEEDS_EXPRESSION = "Type an expression for the new parameter"
 
 
-def value_label(value: Any, unit: str, driven: bool = False) -> str:
-    """The value in its row's Unit (X17; Autodesk's Parameters dialog: Unit "Displays the unit type", Value
-    "Displays the calculated value based on the expression"), whatever the document's unit: ``50.8 mm``, ``2 in``,
-    ``45 deg``, ``3`` (no unit), a Text parameter's text; parentheses when driven."""
+def value_label(value: Any, unit: str, display_unit: Unit = Unit.MM, driven: bool = False) -> str:
+    """The Value cell (F16, decision 278; Autodesk's API guide, "Understanding Units in Fusion": the value "shown in
+    the current document default unit"): a length in the design's unit and an angle in degrees, whatever the row's own
+    Unit, the number alone as a dimension's label writes it (Confirm row U110): ``50.8``, ``2`` in an inch design,
+    ``45``; a number with no unit as it is, a Text parameter's text; parentheses when driven."""
     kind = unit_kind(unit)
     if kind == TEXT:
         return str(value)
     if kind == PLAIN:
         text = format_number(float(value))
     else:
-        text = f"{format_number(float(value) / UNITS[unit][1], VALUE_DECIMALS.get(unit, 4))} {unit}"
+        text = value_text(float(value), "deg" if kind == ANGLE else "mm", display_unit)
     return f"({text})" if driven else text
 
 
@@ -422,7 +427,7 @@ class ParametersPanel(Region):
         item.setText(NAME, self._pending_text("user", name, NAME, name, item))
         item.setText(UNIT, self._pending_text("user", name, UNIT, UNIT_LABELS.get(record.get("unit", "mm"), "mm"), item))
         item.setText(EXPR, self._pending_text("user", name, EXPR, str(record.get("expr", "")), item))
-        item.setText(VALUE, value_label(record.get("value", 0.0), record.get("unit", LENGTH)))
+        item.setText(VALUE, value_label(record.get("value", 0.0), record.get("unit", LENGTH), self.session.document.display_unit))
         item.setText(COMMENT, self._pending_text("user", name, COMMENT, str(record.get("comment", "")), item))
         if error:
             item.setToolTip(VALUE, error)
@@ -450,7 +455,7 @@ class ParametersPanel(Region):
         item.setText(NAME, m.name)
         item.setText(UNIT, UNIT_LABELS.get(m.unit, m.unit))
         item.setText(EXPR, "" if m.driven else self._pending_text("model", m.name, EXPR, m.expr, item))
-        item.setText(VALUE, value_label(m.value, m.unit, driven=m.driven))
+        item.setText(VALUE, value_label(m.value, m.unit, self.session.document.display_unit, driven=m.driven))
         item.setText(COMMENT, self._pending_text("model", m.name, COMMENT, m.comment, item))
         if m.driven:
             dim = QColor(theme.TEXT_DIM)

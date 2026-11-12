@@ -42,7 +42,7 @@ Every dock is a `QDockWidget` titled with its region's label (`main_window.py:54
 | `bottom_dock` | Timeline | `timeline` | shell | `Timeline` (`jjcad/plugins/shell/timeline.py:19`) |
 | `right_dock` | Command | `command_dialogs` | shell | `CommandDialogs` (`jjcad/plugins/shell/command_dialogs.py:44`) |
 | `right_dock` | Sketch Palette | `sketch_palette` | sketch | `SketchPalette` (`jjcad/plugins/sketch/palette.py:37`) |
-| `dialog` | Parameters | `parameters` | sketch | `ParametersPanel` (`jjcad/plugins/sketch/parameters_panel.py:220`) |
+| `dialog` | Parameters | `parameters` | sketch | `ParametersPanel` (`jjcad/plugins/sketch/parameters_panel.py:225`) |
 
 View decorations (drawn inside the 3D view):
 

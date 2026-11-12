@@ -174,7 +174,7 @@ def test_a_driven_row_reads_the_design_as_it_now_stands_after_each_automatic_upd
     replace_cell(qtbot, window, "user", "width", EXPR, "3 in")
     settle(qtbot, canvas, 3)
     assert dialog.isVisible() and editor(session).sketch.entities["L1"].length == pytest.approx(38.1, abs=1e-6)
-    assert cell_text(window, "model", "d1", VALUE) == "38.1 mm"
+    assert cell_text(window, "model", "d1", VALUE) == "38.1"
     try:
         qtbot.waitUntil(lambda: differing(grab_cell(window, "model", "d2", VALUE, qtbot)[0], reference) <= 2, timeout=1000)
     except QtTimeoutError:

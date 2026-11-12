@@ -132,7 +132,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/offset_tools.py` | 489 | Offset (O) (Phase 2 chunk 5 item 5b; reference 6.5, 11, 14.2, 14.13; U21, U36, U41; departures 40 and 42). |
 | `jjcad/plugins/sketch/painter.py` | 784 | The sketch plugin's canvas overlay painter (API 1.6): the rubber preview of the entity being drawn, the snap marker, the green check mark at a line chain's current endpoint, the constraint badges (chunk 2) and the dimensions (chunk 3), painted with QPainter in logical pixels over the canvas. Everything that is geometry lives in the OCCT view; this is screen-space only (plan 2.3). |
 | `jjcad/plugins/sketch/palette.py` | 242 | The Sketch Palette (reference 2.1, plan 1.1 palette row, answer 9): a right-docked region shown while a sketch is open. |
-| `jjcad/plugins/sketch/parameters_panel.py` | 664 | Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): Fusion's Parameters dialog, a window of its own over the canvas (the main window's ``dialog`` slot, chunk 6b item F10, decision 230; until then a modeless right-dock region). It is modal: nothing else reaches the window until it closes (OK, Esc or its close button), as Fusion's "cannot be up at the same time" as other design work; the design updates behind it as the parameters are edited. On the Sketch tab's Modify panel and the Solid tab's Modify panel (parameters belong to the document). |
+| `jjcad/plugins/sketch/parameters_panel.py` | 669 | Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): Fusion's Parameters dialog, a window of its own over the canvas (the main window's ``dialog`` slot, chunk 6b item F10, decision 230; until then a modeless right-dock region). It is modal: nothing else reaches the window until it closes (OK, Esc or its close button), as Fusion's "cannot be up at the same time" as other design work; the design updates behind it as the parameters are edited. On the Sketch tab's Modify panel and the Solid tab's Modify panel (parameters belong to the document). |
 | `jjcad/plugins/sketch/pattern_tools.py` | 638 | Rectangular Pattern and Circular Pattern (Phase 2 chunk 5 item 7; reference 7, 14.2, 14.13; U36, U38, U55 to U57, U60 to U63; decisions 18 to 21 and 26 to 31; departures 40, 42 and 43). |
 | `jjcad/plugins/sketch/polygon_tools.py` | 240 | Chunk 4 item 10: Polygon in its three modes (reference 5.5; U14; spike C; departures 7 and 20). |
 | `jjcad/plugins/sketch/scale_tools.py` | 286 | Scale (Phase 2 chunk 5 item 8; reference 6.6, 14.2; U21, U39; P20; departures 40 and 42). |
@@ -173,7 +173,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 659 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-142 modules, 45206 lines.
+142 modules, 45211 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

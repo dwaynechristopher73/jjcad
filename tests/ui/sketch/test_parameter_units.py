@@ -1,6 +1,6 @@
 """Chunk 6b item N7 (backlog row P36, decision 179; reference 10.5): a user parameter's own unit in Change Parameters, by
 real input on the real window, the cells judged on their drawn pixels: a new row starts in the document's unit, its Value
-reads in its own unit, the Unit cell's drop-down lists Fusion's units with Text and No unit, a Text row keeps what was typed
+reads in the design's unit (item F16, decision 278; in its own unit until then), the Unit cell's drop-down lists Fusion's units with Text and No unit, a Text row keeps what was typed
 as quoted text, and "No unit" fits its column. Chunk 6b item F2 (decision 201): a bare number typed in a numeric row's
 Expression takes the row's own unit, the table writing it after the number."""
 
@@ -132,12 +132,45 @@ def test_a_new_row_starts_in_the_documents_unit_and_its_value_reads_there(window
     settle(qtbot, canvas)
     add_row(qtbot, window, "w", "25")
     draws(window, "w", UNIT, "in", qtbot)
-    draws(window, "w", VALUE, "25 in", qtbot)
+    draws(window, "w", VALUE, "25", qtbot)
     assert session.document.parameters["w"]["value"] == pytest.approx(635.0)
 
 
+def test_the_value_column_reads_in_the_designs_unit_whatever_the_rows_own_unit(window, canvas, session, qtbot):
+    """F16 (decision 278): Autodesk's API guide has the Value column "shown in the current document default unit". A
+    length row reads in the design's unit and an angle row in degrees, the number alone as a dimension's label is
+    (Confirm row U110); after the design's unit goes from inch to millimetre a 1 in row reads 25.4."""
+    open_table(qtbot, window, canvas, session)
+    set_unit(session, Unit.INCH)
+    settle(qtbot, canvas)
+    add_row(qtbot, window, "w", "1")
+    draws(window, "w", EXPR, "1 in", qtbot)
+    draws(window, "w", VALUE, "1", qtbot)
+    new_row_in(qtbot, window, "c", "cm", "25")
+    draws(window, "c", EXPR, "25 cm", qtbot)
+    draws(window, "c", VALUE, "9.8425", qtbot)  # 250 mm in inches, not "25 cm"
+    add_row(qtbot, window, "a", "45")
+    choose_unit(qtbot, window, "a", "deg")
+    choose_unit(qtbot, window, "a", "rad")  # U83: the expression stays 45 deg
+    draws(window, "a", UNIT, "rad", qtbot)
+    draws(window, "a", VALUE, "45", qtbot)  # degrees, not 0.7854 rad
+    assert cell_text(window, "model", "d1", VALUE) == "1.5748"  # the 40 mm dimension
+    qtbot.mouseClick(panel(window).ok_button, LEFT)
+    settle(qtbot, canvas)
+    assert not window.dialog_visible("parameters")
+    set_unit(session, Unit.MM)
+    settle(qtbot, canvas)
+    toolbar_run(qtbot, window, "parameters.change", "sketch")
+    settle(qtbot, canvas)
+    draws(window, "w", EXPR, "1 in", qtbot)
+    draws(window, "w", VALUE, "25.4", qtbot)
+    draws(window, "c", VALUE, "250", qtbot)
+    draws(window, "a", VALUE, "45", qtbot)
+    assert cell_text(window, "model", "d1", VALUE) == "40"
+
+
 def test_a_bare_number_typed_in_a_rows_expression_takes_the_rows_own_unit(window, canvas, session, qtbot):
-    """Decision 201's example, 25 in a cm row of an inch design: "25 cm", Value 25 cm (Autodesk's ``UserParameters.add``;
+    """Decision 201's example, 25 in a cm row of an inch design: "25 cm", Value 9.8425, the 25 cm in inches (F16; Autodesk's ``UserParameters.add``;
     an existing row is Confirm row U84). An expression of anything else stays as typed, its bare numbers in the document's
     unit."""
     open_table(qtbot, window, canvas, session)
@@ -145,22 +178,22 @@ def test_a_bare_number_typed_in_a_rows_expression_takes_the_rows_own_unit(window
     settle(qtbot, canvas)
     add_row(qtbot, window, "w", "25")
     draws(window, "w", EXPR, "25 in", qtbot)
-    draws(window, "w", VALUE, "25 in", qtbot)
+    draws(window, "w", VALUE, "25", qtbot)
     choose_unit(qtbot, window, "w", "cm")
     draws(window, "w", EXPR, "25 in", qtbot)  # U83: a Unit changed keeps the expression
-    draws(window, "w", VALUE, "63.5 cm", qtbot)
+    draws(window, "w", VALUE, "25", qtbot)
     replace_cell(qtbot, window, "user", "w", EXPR, "25")
     draws(window, "w", EXPR, "25 cm", qtbot)
-    draws(window, "w", VALUE, "25 cm", qtbot)
+    draws(window, "w", VALUE, "9.8425", qtbot)
     assert session.document.parameters["w"]["value"] == pytest.approx(250.0)
     replace_cell(qtbot, window, "user", "w", EXPR, "-2.5")
     draws(window, "w", EXPR, "-2.5 cm", qtbot)
     replace_cell(qtbot, window, "user", "w", EXPR, "2 * 3")
     draws(window, "w", EXPR, "2 * 3", qtbot)
-    draws(window, "w", VALUE, "15.24 cm", qtbot)
+    draws(window, "w", VALUE, "6", qtbot)
     new_row_in(qtbot, window, "c", "cm", "4")
     draws(window, "c", EXPR, "4 cm", qtbot)
-    draws(window, "c", VALUE, "4 cm", qtbot)
+    draws(window, "c", VALUE, "1.5748", qtbot)
 
 
 def test_a_number_waiting_for_apply_takes_the_unit_the_row_shows_whichever_cell_was_typed_first(window, canvas, session, qtbot):
@@ -179,7 +212,7 @@ def test_a_number_waiting_for_apply_takes_the_unit_the_row_shows_whichever_cell_
     qtbot.mouseClick(p.apply_button, LEFT)
     settle(qtbot, canvas)
     draws(window, "w", EXPR, "25 cm", qtbot)
-    draws(window, "w", VALUE, "25 cm", qtbot)
+    draws(window, "w", VALUE, "9.8425", qtbot)
     choose_unit(qtbot, window, "w", "in")
     replace_cell(qtbot, window, "user", "w", EXPR, "4")
     qtbot.mouseClick(p.apply_button, LEFT)
@@ -206,13 +239,15 @@ def test_a_rows_bare_expression_from_the_api_stays_as_it_is_when_its_unit_change
     draws(window, "w", EXPR, "25", qtbot)
     choose_unit(qtbot, window, "w", "cm")
     draws(window, "w", EXPR, "25", qtbot)
-    draws(window, "w", VALUE, "63.5 cm", qtbot)
+    draws(window, "w", VALUE, "25", qtbot)
 
 
-def test_the_unit_list_holds_fusions_units_and_the_value_follows_the_rows_unit(window, canvas, session, qtbot):
+def test_the_unit_list_holds_fusions_units_and_the_value_stays_in_the_designs_unit(window, canvas, session, qtbot):
+    """F16 (decision 278): a row's Unit changes what its expression is written in, never the Value, which is the
+    design's millimetres here."""
     open_table(qtbot, window, canvas, session)
     add_row(qtbot, window, "w", "2 in")
-    draws(window, "w", VALUE, "50.8 mm", qtbot)
+    draws(window, "w", VALUE, "50.8", qtbot)
     box = open_unit_list(qtbot, window, "w")
     assert [box.itemText(i) for i in range(box.count())] == UNITS
     focused_key(qtbot, Qt.Key.Key_Escape)
@@ -223,9 +258,9 @@ def test_the_unit_list_holds_fusions_units_and_the_value_follows_the_rows_unit(w
     assert window.dialog_visible("parameters"), "Esc closed the Parameters dialog"
     choose_unit(qtbot, window, "w", "cm")
     draws(window, "w", UNIT, "cm", qtbot)
-    draws(window, "w", VALUE, "5.08 cm", qtbot)
+    draws(window, "w", VALUE, "50.8", qtbot)
     choose_unit(qtbot, window, "w", "in")
-    draws(window, "w", VALUE, "2 in", qtbot)
+    draws(window, "w", VALUE, "50.8", qtbot)
     assert session.document.parameters["w"]["value"] == pytest.approx(50.8)  # what the screen shows changed, never the model
 
 
@@ -239,13 +274,13 @@ def test_a_text_row_keeps_what_was_typed_as_quoted_text_and_a_number_cannot_take
     draws(window, "t", VALUE, "3 mm", qtbot)
     choose_unit(qtbot, window, "t", "mm")  # text that reads as a number comes back as one
     assert cell_text(window, "user", "t", EXPR) == "3 mm"
-    draws(window, "t", VALUE, "3 mm", qtbot)
+    draws(window, "t", VALUE, "3", qtbot)
     choose_unit(qtbot, window, "t", "Text")
     replace_cell(qtbot, window, "user", "t", EXPR, "4")
     assert cell_text(window, "user", "t", EXPR) == "'4'"
     choose_unit(qtbot, window, "t", "cm")  # text that is a bare number takes the row's unit, as if typed there
     draws(window, "t", EXPR, "4 cm", qtbot)
-    draws(window, "t", VALUE, "4 cm", qtbot)
+    draws(window, "t", VALUE, "40", qtbot)
     choose_unit(qtbot, window, "t", "Text")
     replace_cell(qtbot, window, "user", "t", EXPR, "Hello there")
     draws(window, "t", EXPR, "'Hello there'", qtbot)
@@ -284,11 +319,11 @@ def test_no_unit_fits_its_column_and_a_row_added_with_a_number_changes_kind_by_i
     draws(window, "n", VALUE, "3", qtbot)
     choose_unit(qtbot, window, "n", "cm")
     draws(window, "n", EXPR, "3 cm", qtbot)
-    draws(window, "n", VALUE, "3 cm", qtbot)
+    draws(window, "n", VALUE, "30", qtbot)
     add_row(qtbot, window, "a", "45")
     choose_unit(qtbot, window, "a", "deg")
     draws(window, "a", EXPR, "45 deg", qtbot)
-    draws(window, "a", VALUE, "45 deg", qtbot)
+    draws(window, "a", VALUE, "45", qtbot)
     new_row_in(qtbot, window, "c", "No unit", "7")
     draws(window, "c", EXPR, "7", qtbot)  # no unit to write
     add_row(qtbot, window, "k", "2 * 3 mm")

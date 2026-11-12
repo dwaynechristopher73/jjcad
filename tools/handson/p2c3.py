@@ -57,7 +57,7 @@ STEPS = [
     (2, "Type 60 and press Enter: the rectangle widens on screen, the text reads 60 (OCR of the dimension text). Press D, click the same side, move the cursor up and to the right at a slant and click: a horizontal extent would duplicate the length, so the over-constraint dialog asks; Create driven makes the new dimension in parentheses (driven), with no value box. Press Esc: the Dimension tool is gone."),
     (3, "Double-click the 60 dimension text, type s, l, d, x then Backspace four times: the letters appear in the box and vanish, no tool or search opened (toolbar unchanged, no search box). Press Esc: the box closes and the text still reads 60."),
     (4, "Click Change Parameters, click Add, type width, Tab, type 2 in, Enter: the row shows 50.8 mm. OK closes the Parameters dialog (it holds the window while open, chunk 6b item F10). Double-click the 60 dimension, type width / 2, Enter: the side is 25.4 mm (dimension text reads fx: 25.4); Change Parameters again: the Model Parameters row for d1 shows the expression."),
-    (5, "Change width to 3 in in the table: its Value reads 76.2 mm and the driven d2 row reads (38.1 mm) with it (chunk 6b item F13); OK: the rectangle has grown on screen without touching the sketch (the dimension reads fx: 38.1)."),
+    (5, "Change width to 3 in in the table: its Value reads 76.2, the design's millimetres (chunk 6b item F16), and the driven d2 row reads (38.1) with it (chunk 6b item F13); OK: the rectangle has grown on screen without touching the sketch (the dimension reads fx: 38.1)."),
     (6, "Press D, click the circle, click to place: a diameter dimension; type 8, Enter. Press D, click the circle again, right-click, choose Radius, click to place: the over-constraint dialog asks (already sized); Create driven shows it in parentheses as a radius."),
     (7, "Press L, click a start point, type 30 (the digits appear in the length box with no click), press Tab (a padlock appears beside 30), move the cursor around (the length stays 30, the angle follows), click: a 30 mm line with a driving dimension. Press L again, click two points without typing: a line with no dimension. Esc."),
     (8, "Every chunk 1 drawing tool again with typed values: Line with 30, Tab, 45, Tab (length and angle both locked, a 30 mm line at 45 degrees with two dimensions); 2-Point Rectangle with 40, Tab, 25 (width and height dimensions, 40 x 25 by projected corners); Center Diameter Circle with 12 (a diameter dimension reading 12); the press-drag tangent arc from a line end with 10 typed during the drag (a radius dimension reading 10). After each, Esc exits the tool and the typed dimensions stay."),
@@ -569,7 +569,7 @@ def step_4(run: SketchRun) -> None:
         r.check(False, f"no width row wholly on screen in the table ({list(((run.parameters() or {}).get('rows') or {}))})")
     else:
         reading = run.cell_text(row["value"])
-        r.check(text_matches(reading, "50.8", 0.6), f"the Value cell reads 50.8 mm ('{reading}')")
+        r.check(text_matches(reading, "50.8", 0.6), f"the Value cell reads 50.8, the design's millimetres ('{reading}', F16)")
         expr = run.cell_text(row["expression"])
         r.note(f"expression cell '{expr}'")
     r.check(ok_parameters(run), "OK closed the Parameters dialog (it holds the window while open, F10)")
@@ -629,14 +629,14 @@ def step_5(run: SketchRun) -> None:
     r.screenshots.append(path_row)
     if row and row.get("value"):
         reading = run.cell_text(row["value"])
-        r.check(text_matches(reading, "76.2", 0.6), f"the width row's Value reads 76.2 mm ('{reading}')")
+        r.check(text_matches(reading, "76.2", 0.6), f"the width row's Value reads 76.2 ('{reading}')")
     else:
         r.check(False, "the width row could not be scrolled onto the screen")
     did = getattr(run, "driven_id", "d2")  # step 2's driven duplicate of the same side, refreshed with the update (F13)
     driven = run.show_row(f"model:{did}")
     if driven and driven.get("value"):
         reading = run.cell_text(driven["value"])
-        r.check(text_matches(reading, "(38.1 mm)", 0.6), f"the driven {did} row's Value reads (38.1 mm) with it ('{reading}', F13)")
+        r.check(text_matches(reading, "(38.1)", 0.6), f"the driven {did} row's Value reads (38.1) with it ('{reading}', F13)")
     else:
         r.check(False, f"the driven {did} row could not be scrolled onto the screen")
     r.check(ok_parameters(run), "OK closed the Parameters dialog, the design behind it updated (F10)")

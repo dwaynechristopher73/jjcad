@@ -147,7 +147,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     row_image = p.window().screen().grabWindow(p.window().winId(), top_left.x(), top_left.y(), p.tree.viewport().width(), row_rect.height()).toImage()
     light_xs = [x for y in range(row_image.height()) for x in range(row_image.width()) if max(row_image.pixelColor(x, y).red(), row_image.pixelColor(x, y).green(), row_image.pixelColor(x, y).blue()) >= 150]
     assert light_xs and max(light_xs) > p.tree.columnWidth(NAME) + 4, (max(light_xs) if light_xs else None, p.tree.columnWidth(NAME))
-    assert cell_text(window, "model", "d1", EXPR) == "40" and cell_text(window, "model", "d1", VALUE) == "40 mm"
+    assert cell_text(window, "model", "d1", EXPR) == "40" and cell_text(window, "model", "d1", VALUE) == "40"
     image, _ratio = grab_cell(window, "model", "d1", VALUE, qtbot)
     assert len(light_pixels(image)) >= 20  # the value is on screen
     # Add: a name, Tab, an expression, Enter (the hands-on step 4)
@@ -164,7 +164,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     QApplication.instance().processEvents()
     assert "width" in session.document.parameters and session.document.parameters.value("width") == pytest.approx(50.8)
     assert session.document.parameters["width"]["expr"] == "2 in"
-    assert cell_text(window, "user", "width", VALUE) == "50.8 mm" and p.draft is None
+    assert cell_text(window, "user", "width", VALUE) == "50.8" and p.draft is None
     image, _ratio = grab_cell(window, "user", "width", VALUE, qtbot)
     assert len(light_pixels(image)) >= 20
     assert session.undo.labels()[0][-1] == "Set width"
@@ -173,7 +173,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     settle(qtbot, canvas)
     ed = editor(session)
     assert ed.sketch.dimensions["d1"].expr == "width / 2" and ed.sketch.entities["L1"].length == pytest.approx(25.4, abs=1e-6)
-    assert cell_text(window, "model", "d1", VALUE) == "25.4 mm" and painter(window).text_for(ed.sketch.dimensions["d1"]) == "fx: 25.4"
+    assert cell_text(window, "model", "d1", VALUE) == "25.4" and painter(window).text_for(ed.sketch.dimensions["d1"]) == "fx: 25.4"
     line = ed.sketch.entities["L1"]
     assert projected_length(canvas, session, line.start, line.end) == pytest.approx(25.4 * pixels_per_mm(canvas, session), abs=1.5)
     # width to 3 in: the sketch follows on screen, the sketch untouched by hand
@@ -183,7 +183,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     line = ed.sketch.entities["L1"]
     assert line.length == pytest.approx(38.1, abs=1e-6) and session.mode == "sketch"
     assert projected_length(canvas, session, line.start, line.end) == pytest.approx(38.1 * pixels_per_mm(canvas, session), abs=1.5)
-    assert cell_text(window, "user", "width", VALUE) == "76.2 mm" and cell_text(window, "model", "d1", VALUE) == "38.1 mm"
+    assert cell_text(window, "user", "width", VALUE) == "76.2" and cell_text(window, "model", "d1", VALUE) == "38.1"
     # a comment
     replace_cell(qtbot, window, "user", "width", COMMENT, "the overall width")
     assert session.document.parameters["width"]["comment"] == "the overall width"
@@ -228,7 +228,7 @@ def test_the_table_opens_from_the_sketch_tab_add_row_by_typing_expressions_renam
     settle(qtbot, canvas)
     assert window.dialog_visible("parameters")
     assert ed.sketch.dimensions["d2"].driven
-    assert cell_text(window, "model", "d2", VALUE).startswith("(") and cell_text(window, "model", "d2", VALUE).endswith(" mm)")
+    assert cell_text(window, "model", "d2", VALUE).startswith("(") and cell_text(window, "model", "d2", VALUE).endswith(")")
     image, _ratio = grab_cell(window, "model", "d2", VALUE, qtbot)
     assert dim_pixels(image) >= 10 and len(light_pixels(image, 200)) == 0  # grey, never bright
     replace_cell(qtbot, window, "model", "d2", EXPR, "12")
@@ -280,7 +280,7 @@ def test_the_solid_tab_has_the_button_and_the_table_works_with_no_sketch_open(wi
     settle(qtbot, canvas)
     assert window.dialog_visible("parameters") and session.mode == ""
     p = panel(window)
-    assert p.row("group", "Sketch1") is not None and cell_text(window, "model", "d1", VALUE) == "40 mm"
+    assert p.row("group", "Sketch1") is not None and cell_text(window, "model", "d1", VALUE) == "40"
     replace_cell(qtbot, window, "model", "d1", EXPR, "55")
     settle(qtbot, canvas)
     feature = next(f for f in session.document.features if f.name == "Sketch1")
@@ -331,10 +331,11 @@ def test_unsaved_changes_prompt_after_a_table_edit(window, canvas, session, qtbo
     assert math.isfinite(1.0)
 
 
-def test_each_value_reads_in_its_row_s_unit_after_change_active_units_to_inch(window, canvas, session, qtbot):
-    """X17 (the explore pass's finding 13; Autodesk's Parameters dialog: Unit "Displays the unit type", Value
-    "Displays the calculated value based on the expression"): w typed 25 in a millimetre design, and d1, keep the
-    Unit mm and read their Value in millimetres once the design is in inches, the Value cell's text on screen as it was."""
+def test_each_row_keeps_its_unit_and_its_value_reads_in_inches_after_change_active_units_to_inch(window, canvas, session, qtbot):
+    """F16 (decision 278, which replaces X17's reading; Autodesk's API guide: the Value "shown in the current document
+    default unit"): w typed 25 in a millimetre design, and d1, keep the Unit mm and their expression once the design is
+    in inches, and their Value reads in inches, the cell's text on screen changed with it; a number with no unit is
+    never converted."""
     from jjcad.api import SetParameterExpression
     from jjcad.core.units import Unit
     from jjcad.plugins.shell.document_settings import set_unit
@@ -352,7 +353,7 @@ def test_each_value_reads_in_its_row_s_unit_after_change_active_units_to_inch(wi
     type_text(qtbot, "25")
     focused_key(qtbot, Qt.Key.Key_Return)
     QApplication.instance().processEvents()
-    assert (cell_text(window, "user", "w", UNIT), cell_text(window, "user", "w", VALUE)) == ("mm", "25 mm")
+    assert (cell_text(window, "user", "w", UNIT), cell_text(window, "user", "w", VALUE)) == ("mm", "25")
     session.push(SetParameterExpression(session.document, "n", "3", unit=""))  # a count, no unit
     p.refresh()
     image, _ratio = grab_cell(window, "user", "w", VALUE, qtbot)
@@ -360,11 +361,11 @@ def test_each_value_reads_in_its_row_s_unit_after_change_active_units_to_inch(wi
     set_unit(session, Unit.INCH)  # Change Active Units (its dialog on the window: test_document_units.py)
     settle(qtbot, canvas)
     assert session.document.display_unit is Unit.INCH and session.document.parameters["w"]["expr"] == "25 mm"
-    assert (cell_text(window, "user", "w", UNIT), cell_text(window, "user", "w", VALUE)) == ("mm", "25 mm")
-    assert (cell_text(window, "model", "d1", UNIT), cell_text(window, "model", "d1", VALUE)) == ("mm", "40 mm")
+    assert (cell_text(window, "user", "w", UNIT), cell_text(window, "user", "w", VALUE)) == ("mm", "0.9843")
+    assert (cell_text(window, "model", "d1", UNIT), cell_text(window, "model", "d1", VALUE)) == ("mm", "1.5748")
     assert (cell_text(window, "user", "n", UNIT), cell_text(window, "user", "n", VALUE)) == ("No unit", "3")  # never read as millimetres
     image, _ratio = grab_cell(window, "user", "w", VALUE, qtbot)
-    assert abs(len(light_pixels(image)) - in_mm) <= max(4, in_mm // 10), (len(light_pixels(image)), in_mm)  # "25 mm" still drawn, not "0.9843 in"
+    assert len(light_pixels(image)) > in_mm + max(4, in_mm // 2), (len(light_pixels(image)), in_mm)  # "0.9843" drawn where "25" was
 
 
 def test_enter_on_an_untouched_dimension_of_a_whole_length_draws_the_shortest_number_in_the_expression_cell(window, canvas, session, qtbot):

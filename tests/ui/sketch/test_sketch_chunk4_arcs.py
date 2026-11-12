@@ -240,7 +240,7 @@ def test_the_parameters_table_takes_a_sweep_as_an_angle(window, canvas, session,
     click(qtbot, canvas, at(canvas, session, 60, 40))  # the canvas, away from the arc
     toolbar_run(qtbot, window, "parameters.change", "sketch")
     settle(qtbot, canvas)
-    assert cell_text(window, "model", name, UNIT) == "deg" and cell_text(window, "model", name, VALUE) == "90 deg"
+    assert cell_text(window, "model", name, UNIT) == "deg" and cell_text(window, "model", name, VALUE) == "90"
     image, _ratio = grab_cell(window, "model", name, VALUE, qtbot)
     assert len(light_pixels(image)) >= 20  # the value is on screen
     replace_cell(qtbot, window, "model", name, EXPR, "60 deg")
@@ -249,7 +249,7 @@ def test_the_parameters_table_takes_a_sweep_as_an_angle(window, canvas, session,
     (arc,) = arcs_of(session)
     dimension = editor(session).sketch.dimensions[dimension.id]
     assert abs(math.degrees(arc.sweep) - 60.0) < 1e-6 and dimension.expr == "60 deg" and dimension.value == 60.0
-    assert cell_text(window, "model", name, VALUE) == "60 deg"
+    assert cell_text(window, "model", name, VALUE) == "60"
     move_to(canvas, at(canvas, session, 60, 40))
     settle(qtbot, canvas, 3)
     image, ratio = grab_canvas(window, canvas)

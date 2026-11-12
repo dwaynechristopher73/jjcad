@@ -1122,7 +1122,7 @@ def step_4(run: SketchRun) -> None:
     unit = run.cell_text(row["unit"])
     value = run.cell_text(row["value"])
     r.check(text_matches(unit, "deg", 0.6), f"the sweep's row reads deg in its Unit cell ('{unit}')")
-    r.check(text_matches(value, "90 deg", 0.6), f"its Value reads 90 deg ('{value}')")
+    r.check(text_matches(value, "90", 0.6), f"its Value reads 90, an angle in degrees ('{value}', F16)")
     cell = row["expression"]
     pyautogui.moveTo(cell[0] + cell[2] // 2, cell[1] + cell[3] // 2, duration=0.25)
     pyautogui.click(clicks=2, interval=0.12)
@@ -1136,7 +1136,7 @@ def step_4(run: SketchRun) -> None:
     r.screenshots.append(path8)
     if row:
         value = run.cell_text(row["value"])
-        r.check(text_matches(value, "60 deg", 0.6), f"the row's Value reads 60 deg ('{value}')")
+        r.check(text_matches(value, "60", 0.6), f"the row's Value reads 60 ('{value}')")
     close = (run.app.read().get("parameters") or {}).get("ok")  # OK closes the Parameters dialog, which stands over the arc (F10)
     if close:
         run.click_rect(close)

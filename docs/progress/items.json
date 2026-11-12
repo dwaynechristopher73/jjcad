@@ -3057,19 +3057,38 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The app's summarising point, and the hand-off line set from it",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-n",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL26"
    ],
    "started": "2026-11-12",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "a748d2a"
+   ],
+   "gate": {
+    "tree": "22889838ac47bb35213c6865cb96c78d17d356a5",
+    "full": {
+     "count": 2728,
+     "seconds": 972.64,
+     "head": "a748d2a",
+     "date": "2026-11-12T13:04:49"
+    }
+   },
+   "reviewer": "No round: docs only (decision 138; the item's SPEC says no review round). Full gate on its tree: 2728 passed in 972.64 s.",
+   "passed": "2026-11-12"
   },
   {
    "id": "F16",
    "chunk": "phase-2-chunk-6b",
    "title": "The Parameters dialog's Value column is in the design's unit",
    "spec": "docs/specs/phase-2-chunk-6b.md#f16",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL26"
+   ],
+   "started": "2026-11-12",
+   "blocked_by": null
   },
   {
    "id": "M-M",

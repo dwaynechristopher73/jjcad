@@ -188,7 +188,7 @@ STEPS = [
     ),
     (
         20,
-        "Checklist step 15 (X17). S, units, Enter; Inch; Esc; again with a click on the canvas; again inside a sketch; Export DXF on the app bar, a click inside its dialog, Esc; Export SVG, Esc: each dialog closes on the first Esc and nothing changes (Units: mm, no file asked for). With no sketch open: Insert SVG, insert_flag.svg, XY; Ctrl+Z: the dialog closes and the sketch is gone; Ctrl+Y: nothing comes back. Change Parameters, Add, w, Tab, 25, Enter: Unit mm, Value 25 mm; Change Active Units to Inch: still 25 mm; a new parameter v typed 25 reads Unit in, Value 25 in (N7, decision 179).",
+        "Checklist step 15 (X17). S, units, Enter; Inch; Esc; again with a click on the canvas; again inside a sketch; Export DXF on the app bar, a click inside its dialog, Esc; Export SVG, Esc: each dialog closes on the first Esc and nothing changes (Units: mm, no file asked for). With no sketch open: Insert SVG, insert_flag.svg, XY; Ctrl+Z: the dialog closes and the sketch is gone; Ctrl+Y: nothing comes back. Change Parameters, Add, w, Tab, 25, Enter: Unit mm, Value 25; Change Active Units to Inch: Unit mm still and Value 0.9843, the design's inches (F16, decision 278); a new parameter v typed 25 reads Unit in, Value 25 (N7, decision 179).",
     ),
 ]
 STEP_TEXT = dict(STEPS)
@@ -2265,8 +2265,8 @@ def step_20(run: GateRun) -> None:
         return
     row = add_parameter(run, r, "w", "25")
     cells = row_texts(run, row)
-    run.view(r, "step_20_parameter_w", "Change Parameters, Add, w, Tab, 25, Enter: a user parameter w, its Unit mm, the table writing the unit after the number: Expression 25 mm, Value 25 mm (F2, decision 201).", settle=0.4)
-    r.check(cells.get("unit") == "mm" and text_matches(cells.get("value", ""), "25 mm", 0.9), f"w reads Unit mm, Value 25 mm ({cells})")
+    run.view(r, "step_20_parameter_w", "Change Parameters, Add, w, Tab, 25, Enter: a user parameter w, its Unit mm, the table writing the unit after the number: Expression 25 mm, Value 25, the number alone in the design's unit (F2, decision 201; F16, decision 278).", settle=0.4)
+    r.check(cells.get("unit") == "mm" and cells.get("value") == "25", f"w reads Unit mm, Value 25 ({cells})")
     close_parameters(run)  # the dialog holds the window while it is open (F10): Change Active Units with it closed
     if not change_units(run, r, "Inch", "search"):
         return
@@ -2274,17 +2274,17 @@ def step_20(run: GateRun) -> None:
         return
     row = run.show_row("user:w")
     cells = row_texts(run, row)
-    run.view(r, "step_20_parameter_w_inch", "Change Active Units to Inch: w's row still reads Unit mm, Value 25 mm (before X17: 0.9843 in).", settle=0.4)
-    r.check(cells.get("unit") == "mm" and text_matches(cells.get("value", ""), "25 mm", 0.9), f"w still reads 25 mm in the inch design ({cells})")
+    run.view(r, "step_20_parameter_w_inch", "Change Active Units to Inch: w's row still reads Unit mm and Expression 25 mm; its Value reads 0.9843, the same length in the design's inches (F16, decision 278; before it: 25 mm).", settle=0.4)
+    r.check(cells.get("unit") == "mm" and cells.get("expression") == "25 mm" and cells.get("value") == "0.9843", f"w keeps Unit mm and 25 mm, its Value 0.9843 in the inch design ({cells})")
     row = add_parameter(run, r, "v", "25")
     cells = row_texts(run, row)
     run.view(
         r,
         "step_20_parameter_v_inch",
-        "A new parameter v typed 25 in the inch design: 25 inches, a new one starting in the document's unit: its row reads Unit in, Expression 25 in, Value 25 in (N7, decision 179; F2, decision 201).",
+        "A new parameter v typed 25 in the inch design: 25 inches, a new one starting in the document's unit: its row reads Unit in, Expression 25 in, Value 25 (N7, decision 179; F2, decision 201).",
         settle=0.4,
     )
-    r.check(cells.get("unit") == "in" and text_matches(cells.get("value", ""), "25 in", 0.9), f"v reads Unit in, Value 25 in ({cells})")
+    r.check(cells.get("unit") == "in" and cells.get("value") == "25", f"v reads Unit in, Value 25 ({cells})")
     close_parameters(run)
 
 
