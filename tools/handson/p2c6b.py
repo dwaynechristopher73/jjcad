@@ -306,6 +306,14 @@ STEPS = [
         "moves 20 mm to the right. The HOLES layer unticked: its two circles leave the display. Esc: the dialog closes and nothing is inserted. Insert DXF again, the "
         "file, X Distance 20, OK: the bracket arrives in the Fix green, moved 20 mm, every layer in it (before N30 nothing was drawn until OK).",
     ),
+    (
+        34,
+        "F17 (Autodesk's API, SketchFittedSpline.isClosed; Confirm row U109): Ctrl+N, a sketch; a spline through five clicks round a loop, Enter: an open curve, "
+        "nothing shaded. Coincident from the Constraints panel, the spline's first point, then its last: the two ends come together, the curve is a closed loop with "
+        "a corner at the joint and its inside is shaded as any closed profile is; a click inside selects the profile. A line drawn next is kept (before F17 the "
+        "Coincident tool refused the two points, and a sketch that held such a spline refused every later change). The joint dragged: both ends move together and "
+        "the loop stays closed.",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -342,6 +350,7 @@ STEP_TITLES = {
     31: "N28: Extend makes one line of two on a line, and a circle of an arc that closes",
     32: "N29: Offset round the outside of a spline and line corner meets at a sharp corner",
     33: "N30: Insert DXF shows the drawing on the canvas before OK",
+    34: "F17: Coincident on a spline's own two ends closes its profile",
 }
 
 
@@ -2535,6 +2544,86 @@ MODIFY_ENTRIES = ["Fillet", "Trim", "Extend", "Break", "Scale", "Offset", "Move/
 SLOT_ENTRIES = ["Center to Center Slot", "Overall Slot", "Center Point Slot", "3-Point Arc Slot", "Center Point Arc Slot"]
 
 
+def step_34(run: Run) -> None:
+    r = run.begin("34", "Ctrl+N; a sketch; a spline of five clicks round a loop, Enter; Coincident, the spline's first point, its last point; Esc; a click inside; Esc; a line; the joint dragged", STEP_TEXT[34])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    run.click_toolbar_button("sketch.spline")
+    run.wait_tool("spline")
+    for x, y in ((-25.0, -5.0), (-12.0, 12.0), (6.0, 5.0), (2.0, -14.0), (-18.0, -16.0)):
+        run.click_mm(x, y)
+    press("enter")  # the spline finished, the tool ended
+    time.sleep(0.5)
+    splines = run.entity_ids("spline")
+    if len(splines) != 1:
+        r.check(False, f"one spline was to be drawn ({splines})")
+        return
+    sid = splines[0]
+
+    def spline() -> dict:
+        """The spline's saved values in sketch millimetres, by the state dump."""
+        entities = ((run.app.state() or {}).get("sketch") or {}).get("entities") or {}
+        return (entities.get(sid) or {}).get("params") or {}
+
+    fit = [tuple(p) for p in spline().get("fit") or []]
+    last = f"{sid}.p{len(fit) - 1}"
+    run.park()
+    run.view(r, "step_34_open", "A spline through five points round a loop, its two ends about 13 mm apart at the lower left: an open curve, nothing shaded inside it.",
+             settle=0.5, mask_status_message=True)
+    r.check(len(fit) == 5 and not spline().get("closed") and math.dist(fit[0], fit[-1]) > 5.0, f"an open spline of five fit points, its ends {math.dist(fit[0], fit[-1]):.1f} mm apart")
+    run.click_toolbar_button("sketch.constraint.coincident")
+    run.wait_tool("constraint.coincident")
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    run.click_mm(*fit[0])
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    run.click_mm(*fit[-1])
+    time.sleep(0.5)
+    said = run.status_text(None, None)
+    press("esc")
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_34_joined", "Coincident on the spline's first and last points: the two ends at one place, the curve a closed loop with a corner at that joint, its inside "
+             "shaded as a closed profile; no refusal in the status bar.", settle=0.6, mask_status_message=True)
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    fit = [tuple(p) for p in spline().get("fit") or []]
+    r.check("does not apply" not in said and "cannot be added" not in said, f"the Coincident tool took the two points (the status bar: '{said}')")
+    r.check(has_constraint(sketch, "coincident", [f"{sid}.p0", last]), f"a Coincident joins {sid}.p0 and {last}")
+    if len(fit) != 5 or math.dist(fit[0], fit[-1]) > 1e-6:
+        r.check(False, f"the spline's two ends are one place ({fit[:1]}, {fit[-1:]})")
+        return
+    r.check(not spline().get("closed"), "it is still an open spline (a corner at the joint, not Close Spline's smooth curve)")
+    centre = (sum(p[0] for p in fit[:4]) / 4, sum(p[1] for p in fit[:4]) / 4)
+    run.click_mm(*centre)
+    time.sleep(0.4)
+    run.park()
+    run.view(r, "step_34_profile", "A click inside the loop: its profile selected in the sketch blue, right up to the corner at the joint.", settle=0.5, mask_status_message=True)
+    picked = run.selection()
+    r.check(len(picked) == 1 and picked[0].startswith("profile:"), f"the loop is a closed profile, selected by the click inside it ({picked})")
+    press("esc")
+    time.sleep(0.3)
+    lines_before = set(run.entity_ids("line"))
+    draw_line(run, [(12.0, 14.0), (26.0, 18.0)])
+    time.sleep(0.4)
+    said = run.status_text(None, None)
+    r.check(len(set(run.entity_ids("line")) - lines_before) == 1 and "was not done" not in said, f"a line drawn next is kept: the sketch goes on taking changes (the status bar: '{said}')")
+    joint = fit[0]
+    target = (joint[0] - 6.0, joint[1] - 5.0)
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    run.drag(run.at(*joint), run.at(*target), steps=8)
+    time.sleep(0.5)
+    run.park()
+    run.view(r, "step_34_dragged", "The joint dragged 6 mm left and 5 mm down: both ends moved together, the loop still closed and shaded, its other three fit points where they "
+             "were; the line drawn after the joint at the upper right.", settle=0.6, mask_status_message=True)
+    moved = [tuple(p) for p in spline().get("fit") or []]
+    r.check(len(moved) == 5 and math.dist(moved[0], moved[-1]) < 1e-6 and math.dist(moved[0], target) < 1.0,
+            f"the joint followed the drag with both ends together (now at {moved[0][0]:.2f}, {moved[0][1]:.2f}; dragged to {target[0]:.2f}, {target[1]:.2f})")
+    r.check(all(math.dist(a, b) < 1e-6 for a, b in zip(moved[1:4], fit[1:4])), "the three fit points between stayed where they were")
+    r.note("Autodesk's API, SketchFittedSpline.isClosed: the property can be false while the spline is physically closed, when the start and end points of an open curve "
+           "are merged; the curve is then not periodic and can have a discontinuity at the joint. Confirm row U109: that the Coincident tool is the way to it, and the "
+           "refusal of a spline of two fit points. tests/unit/sketch/test_spline_joined_ends.py and tests/ui/sketch/test_chunk6b_spline_joined_ends.py hold it, Trim and "
+           "Offset on the joined spline too.")
+
+
 def pick_entry(run: Run, r: Result, command_id: str, label: str, shot_name: str, entries: list[str], what: str) -> bool:
     """Open the drop-down that lists ``command_id`` by real clicks (its panel's name, then its family's entry for a
     variant), compare the open menu's grab with its hands-on golden, check its entries read ``entries`` in order, and
@@ -2625,7 +2714,7 @@ def step_26(run: Run) -> None:
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29, 30: step_30, 31: step_31, 32: step_32, 33: step_33}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29, 30: step_30, 31: step_31, 32: step_32, 33: step_33, 34: step_34}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

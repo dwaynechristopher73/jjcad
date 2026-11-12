@@ -22,7 +22,8 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
+from jjcad.core.sketch.entity_types import spec_of
+from jjcad.core.sketch.model import Arc, BSpline, Circle, Line, Point, Sketch, SketchError, Spline
 
 CURVE = ("line", "circle", "arc")
 ROUND = ("circle", "arc")
@@ -122,6 +123,24 @@ def validate_horizontal_vertical(sketch: Sketch, items: list[str]) -> list[str] 
     return None
 
 
+def _own_ends_can_join(sketch: Sketch, a: str, b: str) -> bool:
+    """Whether ``a`` and ``b`` are the two ends of one spline that can meet without the curve collapsing (chunk 6b
+    item F17): a fit-point spline of three fit points or more, or a control-point curve of three poles or more.
+    Autodesk's API, ``SketchFittedSpline.isClosed``: "the start and end points of an open curve are merged" leaves it
+    "physically closed but ... not periodic". A line, an arc or an elliptical arc would have no length left."""
+    if kind_of(sketch, a) != "point" or kind_of(sketch, b) != "point" or a == b:
+        return False
+    entity = sketch.entities[_entity_of_pick(sketch, a)]
+    if isinstance(entity, Spline):
+        enough = len(entity.fit) >= 3
+    elif isinstance(entity, BSpline):
+        enough = len(entity.poles) >= 3
+    else:
+        return False
+    ends = {f"{entity.id}.{role}" for role in spec_of(entity).end_roles_of(entity)}
+    return enough and {a, b} == ends
+
+
 def validate_coincident(sketch: Sketch, items: list[str]) -> list[str] | None:
     a, b = items
     ka, kb = kind_of(sketch, a), kind_of(sketch, b)
@@ -129,7 +148,7 @@ def validate_coincident(sketch: Sketch, items: list[str]) -> list[str] | None:
         return None
     if ka != "point":
         a, b = b, a
-    if _same_entity(sketch, a, b):
+    if _same_entity(sketch, a, b) and not _own_ends_can_join(sketch, a, b):
         return None  # a line's end onto its own line, or two points of one entity
     if sketch.is_origin(b):
         a, b = b, a  # the other point goes onto the sketch origin, which does not move (P20)

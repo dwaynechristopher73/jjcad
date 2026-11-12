@@ -69,7 +69,11 @@ class DragSession:
             if owner is not None and owner.type == "spline":
                 # the solver shares a fit point's move between the poles and the other fit points
                 # (they moved up to 1.8 mm, chunk 4 spike B); held, they stay where they are
-                self.held = [ref for ref in (f"{owner.id}.{role}" for role in owner.points()) if ref != item]
+                # (a fit point joined to the dragged one goes with it: the spline's other end when its two ends are
+                # joined to each other, F17; held, it kept the joint where it was)
+                groups = sketch.joined_points()
+                with_it = {ref for ref, group in groups.items() if item in groups and group == groups[item]}
+                self.held = [ref for ref in (f"{owner.id}.{role}" for role in owner.points()) if ref != item and ref not in with_it]
         else:
             spec = spec_of(entity)
             # a spec without a drag rule moves every point of the entity together

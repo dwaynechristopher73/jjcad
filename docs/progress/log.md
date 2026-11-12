@@ -1057,3 +1057,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-12 00:06 gate full: passed, 2690 passed in 949.78 s, 20.7 min (4.8 min of it the idle-input wait) (run 20261112-000628366362-35552)
 - 2026-11-12 00:17 gate screen: passed, 697 passed in 665.78 s, 11.1 min (run 20261112-001736585648-42824)
 - 2026-11-12 00:30 pass N30: 26908e2, dc43339; full 2690 passed in 949.78 s at 26908e2; reviewer: One round on 26908e2: FINDINGS, 0 blockers, 3 majors, 7 notes (S151). Majors fixed in dc43339, each test seen failing first: Enter on the canvas (2 cases), a second file replaces the display (1 case), the camera's turn recorded in U108. Notes c, d, e taken in dc43339; a and b logged as a finding; f and g answered in S151.
+- 2026-11-12 00:56 gate full: passed, 2690 passed in 949.57 s, 15.9 min (run 20261112-005614782125-33000)
+- 2026-11-12 00:57 gate quick: passed, 13 passed in 11.8 s, 0.3 min (run 20261112-005719818622-8624)
+- 2026-11-12 04:10 gate quick: passed, 13 passed in 9.76 s, 0.2 min (run 20261112-041052415296-28360)
+- 2026-11-12 04:13 gate quick: passed, 13 passed in 9.71 s, 0.2 min (run 20261112-041328561467-29316)
+- 2026-11-12 04:13 start F17: started in session PL25
+- 2026-11-12 04:33 finding phase-2-chunk-6b F17: A drag that drops a point on another point joins nothing: no drag in JJ CAD snaps to or joins what it is released on (SelectTool's drag ends in editor.end_drag, one commit, no Coincident), so an end dragged onto another end, a spline's own other end included, stays a free end unless it lands within 1e-6 mm. Reference 6.9 (Direct drag) does not say what Fusion does on such a drop and no Autodesk page was read for it. Found by F17's root-cause spikes (session PL25, S154). Not built unasked.

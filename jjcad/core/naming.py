@@ -80,6 +80,19 @@ class NameMap:
         self._ids.append(element_id)
         self._by_id[element_id] = idx
 
+    def alias(self, sub: TopoDS_Shape, element_id: str) -> None:
+        """A second ID for a sub-shape that is named already: both resolve
+        to it through ``shape_of`` and ``in``, while ``id_of`` and ``ids``
+        keep giving the first. For a curve whose two ends are one vertex (a
+        spline whose ends are joined to each other, chunk 6b item F17), so a
+        reference to either end's name still resolves."""
+        if element_id in self._by_id:
+            raise ValueError(f"Duplicate element id {element_id!r}")
+        idx = self._index.index_of(sub)
+        if not idx or idx > len(self._ids):
+            raise ValueError(f"Cannot give {element_id!r} to a sub-shape that has no name yet")
+        self._by_id[element_id] = idx
+
     # -- lookup -----------------------------------------------------------
     def id_of(self, sub: TopoDS_Shape) -> str | None:
         idx = self._index.index_of(sub)

@@ -2989,7 +2989,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A spline's two ends joined to each other",
    "spec": "docs/specs/phase-2-chunk-6b.md#f17",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL25"
+   ],
+   "started": "2026-11-12",
+   "blocked_by": null
   },
   {
    "id": "F19",
@@ -3069,6 +3074,12 @@
    "date": "2026-11-11",
    "item": "N30",
    "text": "The idle Command panel's extra height after Insert DXF's or Insert SVG's display on a picked plane is 28 to 136 px, not a flat 28 (p2c6 steps 3 to 9, 19 and 20 of the --all run of 2026-11-12): the Sketch Palette hides squeezed beside the dialog and comes back at that height in the next sketch, cut part way down its rows (step 20: it ends at Show Constraints where it reached Show Construction Geometries). Cause in S152."
+  },
+  {
+   "chunk": "phase-2-chunk-6b",
+   "date": "2026-11-12",
+   "item": "F17",
+   "text": "A drag that drops a point on another point joins nothing: no drag in JJ CAD snaps to or joins what it is released on (SelectTool's drag ends in editor.end_drag, one commit, no Coincident), so an end dragged onto another end, a spline's own other end included, stays a free end unless it lands within 1e-6 mm. Reference 6.9 (Direct drag) does not say what Fusion does on such a drop and no Autodesk page was read for it. Found by F17's root-cause spikes (session PL25, S154). Not built unasked."
   }
  ]
 }

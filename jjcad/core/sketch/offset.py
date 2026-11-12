@@ -456,16 +456,35 @@ def _adaptor(p: _Piece):
     return Geom2dAdaptor_Curve(p.geom, p.u0, p.u1)
 
 
-def _occt_crossings(p: _Piece, q: _Piece) -> list[tuple[tuple[float, float], float, float]]:
-    """(point, parameter on p, parameter on q) where the two pieces cross, by OCCT."""
+def _intersections(*adaptors):
+    """OCCT's intersection of two curves, or of one curve with itself."""
     from OCP.Geom2dInt import Geom2dInt_GInter
 
-    found = Geom2dInt_GInter(_adaptor(p), _adaptor(q), INTERSECTION_TOLERANCE, INTERSECTION_TOLERANCE)
+    return Geom2dInt_GInter(*adaptors, INTERSECTION_TOLERANCE, INTERSECTION_TOLERANCE)
+
+
+def _occt_crossings(p: _Piece, q: _Piece) -> list[tuple[tuple[float, float], float, float]]:
+    """(point, parameter on p, parameter on q) where the two pieces cross, by OCCT."""
+    found = _intersections(_adaptor(p), _adaptor(q))
     out = []
     if found.IsDone():
         for k in range(1, found.NbPoints() + 1):
             point = found.Point(k)
             out.append(((point.Value().X(), point.Value().Y()), point.ParamOnFirst(), point.ParamOnSecond()))
+    return out
+
+
+def _self_crossings(p: _Piece) -> list[tuple[tuple[float, float], float, float]]:
+    """(point, the parameter where the piece's travel ends, the parameter where it starts) where a curve piece
+    crosses itself, by OCCT: the inside of the corner where one curve's two ends meet (a spline whose ends are joined
+    to each other, chunk 6b item F17), whose offset runs past itself there."""
+    found = _intersections(_adaptor(p))
+    out = []
+    if found.IsDone():
+        for k in range(1, found.NbPoints() + 1):
+            point = found.Point(k)
+            lo, hi = sorted((point.ParamOnFirst(), point.ParamOnSecond()))
+            out.append(((point.Value().X(), point.Value().Y()), *((lo, hi) if p.rev else (hi, lo))))
     return out
 
 
@@ -523,7 +542,7 @@ def _meet(a: _Piece, b: _Piece, joint: tuple[float, float], noun: str, outside: 
         return
     if outside and _meet_outside(a, b, joint):
         return
-    found = _occt_crossings(a, b)
+    found = _self_crossings(a) if a is b else _occt_crossings(a, b)
     if not found:
         raise SketchError(f"The chain cannot be offset that way: the corner at {noun} does not meet (offset the curve on its own)")
     point, ua, ub = min(found, key=lambda f: math.dist(f[0], joint))
@@ -570,6 +589,8 @@ def raw_offset(sketch: Sketch, chain: Chain, pieces: list[_Piece], d: float) -> 
 
 def _joint_noun(sketch: Sketch, chain: Chain, i: int, j: int) -> str:
     a, b = sketch.entities[chain.ids[i]], sketch.entities[chain.ids[j]]
+    if i == j:
+        return f"the {spec_of(a).noun}'s two ends"
     return f"the {spec_of(a).noun} and the {spec_of(b).noun}"
 
 

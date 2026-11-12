@@ -242,6 +242,9 @@ def find_loops(sketch: Sketch) -> tuple[list[list[str]], list[list[str]]]:
         if not roles:
             continue  # a curve with no ends that is not closed joins no chain
         a, b = groups[f"{entity.id}.{roles[0]}"], groups[f"{entity.id}.{roles[-1]}"]
+        if a == b:
+            loops.append([entity.id])  # its two ends are one node (a spline's ends joined to each other, F17): a loop of one
+            continue
         ends[entity.id] = (a, b)
         at_node.setdefault(a, []).append(entity.id)
         at_node.setdefault(b, []).append(entity.id)
@@ -373,7 +376,12 @@ class _PieceEdges:
             lo, hi = min(edge.u0, edge.u1), max(edge.u0, edge.u1)
             curve = GeomAPI.To3d_s(Geom2d_TrimmedCurve(edge.curve, lo, hi), plane.gp_plane())
             if edge.is_loop:
-                return BRepBuilderAPI_MakeEdge(curve, v0, v0).Edge()
+                maker = BRepBuilderAPI_MakeEdge(curve, v0, v0)
+                if not maker.IsDone():
+                    # An open curve whose ends meet (F17): with no period OCCT finds both ends at the first parameter
+                    # and refuses ("line through identic points", measured 2026-11-12), so the ends are given.
+                    maker = BRepBuilderAPI_MakeEdge(curve, v0, v0, curve.FirstParameter(), curve.LastParameter())
+                return maker.Edge()
             first, last = (v0, v1) if edge.u0 <= edge.u1 else (v1, v0)  # the vertex at the lower parameter first
             return BRepBuilderAPI_MakeEdge(curve, first, last).Edge()
         cx, cy = edge.center
@@ -452,6 +460,12 @@ def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveRep
         if ends and not spec.closed_of(entity):
             start_role, end_role = ends[0], ends[-1]
             first, last = TopoDS.Vertex_s(_first_vertex(shape)), TopoDS.Vertex_s(_last_vertex(shape))
+            if first.IsSame(last):
+                # The curve's two ends are one place (a spline whose ends are joined to each other, F17): OCCT gives
+                # the closed edge one vertex for both, so it is named once and the end's name resolves to it too.
+                result.names.assign(first, f"V:{name}:{entity.id}.{start_role}")
+                result.names.alias(first, f"V:{name}:{entity.id}.{end_role}")
+                continue
             start_pnt = plane.pnt(*entity.points()[start_role])
             # orient the names by geometry, not by OCCT's edge parameter direction
             if BRep_Tool.Pnt_s(first).Distance(start_pnt) <= BRep_Tool.Pnt_s(last).Distance(start_pnt):

@@ -248,6 +248,10 @@ def _point_map(entity: Entity, pieces: list[Entity], closed: bool) -> dict[str, 
             out[ref] = f"{first.id}.{_ends(first)[0]}"
         elif role == "end" and not closed:
             out[ref] = f"{last.id}.{_ends(last)[1]}"
+        elif isinstance(entity, Spline) and not closed and role == _ends(entity)[1]:
+            # an open spline's last end by its place along it, never by position: joined to the first end it is
+            # the same place, and the search below gave it the first piece's start (F17)
+            out[ref] = f"{last.id}.{_ends(last)[1]}"
         elif isinstance(entity, Spline):
             for p in pieces:  # a fit point: the piece it lies in, at its place there
                 j = next((j for j, q in enumerate(p.fit) if math.dist(q, xy) <= g2.END_TOLERANCE), None)
