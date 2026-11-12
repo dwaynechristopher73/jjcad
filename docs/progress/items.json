@@ -3023,12 +3023,34 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Insert DXF's and Insert SVG's display leaves nothing behind",
    "spec": "docs/specs/phase-2-chunk-6b.md#f19",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL25"
    ],
    "started": "2026-11-12",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "3ca9a07",
+    "b3de709"
+   ],
+   "gate": {
+    "tree": "79e0ae0f047eaf3681dd4f776804330e3d1f329e",
+    "full": {
+     "count": 2728,
+     "seconds": 975.58,
+     "head": "3ca9a07",
+     "date": "2026-11-12T09:45:19"
+    },
+    "screen": {
+     "count": 721,
+     "seconds": 689.43,
+     "head": "3ca9a07",
+     "date": "2026-11-12T09:56:51"
+    }
+   },
+   "reviewer": "Two rounds (S157): round 1 on 3ca9a07 one blocker (a provisional mark left on a step a later step keeps in the history: later saves dropped the sketch) and one major (the changed flag cleared after Cancel over a later change), both fixed in b3de709 with tests seen failing first; round 2 on the blocker's fix one major (Ctrl+Z after a save left a clean design marked changed), fixed in b3de709; five minors taken as notes in the commit",
+   "explore": "No hands-on step of its own (S156: the redo list and a saved file's contents are not views; tested on the real window by QTest in tests/ui/sketch/test_chunk6b_insert_display_leaves_nothing.py); p2c6 whole (20 steps, 62 views PASS, 1 not compared by S48) and p2c6b whole (34 steps, 128 views PASS) by real input on b3de709's tree, 2026-11-12 08:58 and 09:24; full gate 2728 passed in 975.58 s, screen gate 721 passed, record 79e0ae0f047e",
+   "passed": "2026-11-12"
   },
   {
    "id": "F16",
