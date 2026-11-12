@@ -2515,7 +2515,8 @@ def step_33(run: Run) -> None:
     r.check(len(entities) == 11 and base is not None and sorted((round(base["start"][0], 6), round(base["end"][0], 6))) == [20.0, 80.0],
             f"what was shown is what arrived: 11 curves, the base from x = 20 to x = 80 ({len(entities)} curves; the base {base})")
     green = [near(shot, origin, run.at(x + 20.0, y), is_fix_green) for x, y in outline + holes]
-    r.check(all(green) and canvas_count(run, shot, origin, is_preview_blue) == 0, f"the curves are drawn in the Fix green where they were shown, no preview left ({green})")
+    blue = [near(shot, origin, run.at(x + 20.0, y), is_preview_blue) for x, y in outline + holes]  # the curves, not their end points' blue marks
+    r.check(all(green) and not any(blue), f"the curves are drawn in the Fix green where they were shown, no preview left on them (green {green}; blue {blue})")
     r.check("Inserted 11 entities from r12_bracket.dxf" in said, f"the status bar names the insert ('{said[:120]}')")
     r.note("KG23, Confirm row U108: Autodesk's 'Insert a DXF file' (SLD-INS-DXF.htm, read whole 2026-11-11, S149), step 3: 'The DXF displays in the canvas and the DXF "
            "origin is placed at the sketch origin.'; step 5: 'Click OK to insert.' The page does not say that the display follows the distances, the units or the layers, "

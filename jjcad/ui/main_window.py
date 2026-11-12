@@ -167,11 +167,31 @@ class StatusBar(QStatusBar):
             self._until_command = ""
             self.showMessage("", 0)
 
-    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
-        super().resizeEvent(event)
+    def _refit(self, only_if_changed: bool = False) -> None:
+        """The room changed: shorten (or lengthen) the message to fit again."""
         full = getattr(self, "_full", "")
         if full and self.currentMessage() and (self.currentMessage() == full or full.startswith(self.currentMessage().rstrip(ELLIPSIS).rstrip())):
-            self.showMessage(full, getattr(self, "_timeout", 0))  # the room changed: shorten (or lengthen) the message to fit again
+            if only_if_changed and self.shortened(full) == self.currentMessage():
+                return
+            self.showMessage(full, getattr(self, "_timeout", 0))
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt override
+        super().resizeEvent(event)
+        self._refit()
+
+    def event(self, event) -> bool:
+        """A permanent label shown, hidden or reworded moves the others, and with them the message's room, with no
+        resize: a message spoken while a sketch's label was still on the bar stayed cut to its first sentence beside
+        the room the label left (Insert DXF's OK on a picked plane, chunk 6b item N30, p2c6 step 10). The bar lays its
+        labels out on a layout request; the message is fitted again after it."""
+        handled = super().event(event)
+        if event.type() == QEvent.Type.LayoutRequest and self.isVisible() and not getattr(self, "_refitting", False):
+            self._refitting = True
+            try:
+                self._refit(only_if_changed=True)
+            finally:
+                self._refitting = False
+        return handled
 
 
 class DockTitleBar(QWidget):

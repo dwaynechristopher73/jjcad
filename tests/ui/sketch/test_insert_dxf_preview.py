@@ -24,9 +24,9 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 from jjcad.core.commands import SetParameter
-from jjcad.plugins.sketch.insert_tools import COMMAND
+from jjcad.plugins.sketch.insert_tools import COMMAND, MISSING_UNITS
 from tests.ui.sketch.conftest import LEFT, at, click, coverage, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
-from tests.ui.sketch.test_insert_dxf import BRACKET, OUTLINE, answer_file_dialogs, green_pixels, green_share, open_dialog, pick_mode, retype, untick
+from tests.ui.sketch.test_insert_dxf import BRACKET, NO_UNITS, OUTLINE, answer_file_dialogs, green_pixels, green_share, open_dialog, pick_mode, retype, untick
 from tests.ui.sketch.test_insert_svg import blue_pixels, is_preview_blue
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows
@@ -168,6 +168,13 @@ def test_with_no_sketch_active_the_plane_and_the_file_make_a_sketch_for_the_prev
     assert session.undo.labels() == (["Insert DXF"], [])  # one step: the sketch and its curves
     qtbot.waitUntil(lambda: green_pixels(window, canvas) > 150, timeout=2000)
     assert blue_pixels(window, canvas) < 20
+    # the status bar's words are shown as whole as the bar's room allows once the display's sketch is closed: its label
+    # ("Sketch1: Fully constrained") was still on the bar when OK spoke, and the words stayed cut to their first
+    # sentence beside the room it left (p2c6 step 10's whole run, 2026-11-12)
+    bar = window.statusBar()
+    whole = bar.toolTip() or bar.currentMessage()
+    assert whole.startswith("Inserted 11 entities from r12_bracket.dxf.") and MISSING_UNITS in whole
+    assert bar.currentMessage() == bar.shortened(whole), f"the bar shows '{bar.currentMessage()}' where '{bar.shortened(whole)}' fits"
     key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     settle(qtbot, canvas, 3)
     assert not sketches(session)
@@ -184,7 +191,7 @@ def preview_on_xy(window, canvas, session, qtbot):
     return dialog
 
 
-@pytest.mark.parametrize("how", ["cancel", "escape", "panel_close", "another_dialog", "ctrl_z", "finish_sketch"])
+@pytest.mark.parametrize("how", ["cancel", "escape", "panel_close", "another_dialog", "ctrl_z", "finish_sketch", "line_tool"])
 def test_cancel_esc_the_panel_s_close_another_dialog_or_ctrl_z_after_the_preview_leave_no_sketch_and_no_step(window, canvas, session, qtbot, monkeypatch, how):
     """DX23 (decision 169) holds with the preview: nothing added, no new sketch, no new timeline step."""
     settle(qtbot, canvas)
@@ -201,7 +208,9 @@ def test_cancel_esc_the_panel_s_close_another_dialog_or_ctrl_z_after_the_preview
     elif how == "ctrl_z":
         key(qtbot, window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     elif how == "finish_sketch":
-        session.invoke("sketch.finish")
+        qtbot.mouseClick(window.region("toolbar").finish_button, LEFT)  # Finish Sketch on the Sketch tab
+    elif how == "line_tool":
+        key(qtbot, window, Qt.Key.Key_L)  # another sketch tool ends the display, and its sketch goes under it (S150 (6))
     else:
         monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *_args, **_kwargs: ("", "")))
         toolbar_run(qtbot, window, "sketch.insert_svg", "sketch")  # Insert SVG takes the panel
@@ -278,6 +287,54 @@ def test_esc_on_the_canvas_in_the_active_sketch_ends_the_preview_and_inserts_not
     qtbot.waitUntil(lambda: window.region("command_dialogs").active_command != COMMAND, timeout=2000)
     assert session.mode == "sketch" and not editor(session).sketch.entities and session.undo.labels() == labels  # the sketch stays open, unchanged
     assert editor(session).tool is None and blue_pixels(window, canvas) < 20
+
+
+@pytest.mark.parametrize("where", ["sketch", "plane"])
+def test_enter_on_the_canvas_is_ok_and_inserts_what_is_shown(window, canvas, session, qtbot, monkeypatch, where):
+    """S150 (6), Confirm row U108: with the drawing shown, Enter with the keyboard on the canvas is the dialog's OK
+    (the review's finding 1: without the tool's own Enter the editor would end the tool and the dialog would cancel)."""
+    answer_file_dialogs(monkeypatch, BRACKET)
+    if where == "sketch":
+        start_sketch_on_xy(qtbot, canvas, session)
+        dialog = open_dialog(window, canvas, qtbot, "sketch")
+        qtbot.mouseClick(dialog.file, LEFT)
+    else:
+        settle(qtbot, canvas)
+        dialog = preview_on_xy(window, canvas, session, qtbot)
+    qtbot.waitUntil(lambda: blue_pixels(window, canvas) > 20, timeout=2000)
+    canvas.setFocus()
+    key(qtbot, window, Qt.Key.Key_Return)
+    settle(qtbot, canvas, 3)
+    qtbot.waitUntil(lambda: window.region("command_dialogs").active_command != COMMAND, timeout=2000)
+    if where == "sketch":
+        assert len(editor(session).sketch.entities) == 11 and session.undo.undo_label() == "Insert DXF (Sketch1)"
+    else:
+        assert session.mode == "" and [(f.name, len(f.params["entities"])) for f in sketches(session)] == [("Sketch1", 11)]
+        assert session.undo.labels() == (["Insert DXF"], [])
+    qtbot.waitUntil(lambda: green_pixels(window, canvas) > 150, timeout=2000)  # arrived in the Fix green
+    assert blue_pixels(window, canvas) < 20
+
+
+def test_a_second_file_chosen_replaces_the_drawing_shown_and_ok_inserts_the_second(window, canvas, session, qtbot, monkeypatch):
+    """The review's finding 2: both files read in millimetres and the layer list is filled without its signal, so only
+    the load's own rebuild takes the first file off the canvas."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    zoom_out(qtbot, canvas)
+    answers = iter([(str(BRACKET), ""), (str(NO_UNITS), "")])
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *_args, **_kwargs: next(answers)))
+    dialog = open_dialog(window, canvas, qtbot, "sketch")
+    qtbot.mouseClick(dialog.file, LEFT)
+    qtbot.waitUntil(lambda: blue_share(window, canvas, session, OUTLINE) >= 0.7, timeout=2000)
+    qtbot.mouseClick(dialog.file, LEFT)
+    assert dialog.file.text() == "no_units.dxf" and dialog.units.currentText() == "mm"
+    settle(qtbot, canvas, 2)
+    second = [((20, 0), (20, 10))]  # no_units.dxf's one upright line
+    qtbot.waitUntil(lambda: blue_share(window, canvas, session, second) >= 0.7, timeout=2000)
+    assert blue_share(window, canvas, session, [((22, 0), (30, 0)), ((60, 2.5), (60, 8)), ((0, 5), (0, 35))]) == 0.0  # the bracket's lines gone
+    qtbot.mouseClick(dialog.ok, LEFT)
+    settle(qtbot, canvas, 3)
+    assert len(editor(session).sketch.entities) == 6  # the second file's curves, not the bracket's 11
+    assert (window.statusBar().currentMessage() or "").startswith("Inserted 6 entities from no_units.dxf.")
 
 
 def test_a_drawing_of_two_thousand_curves_is_shown_and_follows_a_typed_distance_without_a_stall(window, canvas, session, qtbot, monkeypatch, tmp_path):
