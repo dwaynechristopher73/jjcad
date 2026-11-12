@@ -64,7 +64,7 @@ STEPS = [
     (1, "Draw a line, then pick Tangent Arc from the Arc dropdown: a first click in empty canvas gives a plain message; a click on the line's end and a second point make an arc that continues the line (its first pixels continue the line's direction) with a tangent badge."),
     (2, "Line: hovering the arc's end shows the endpoint marker (none with Ctrl held); a line started on it, moved along the arc's direction, shows the tangent glyph and gets a tangent badge (U25). Shift over a line's middle: the midpoint marker and, on the click, a midpoint badge. Near two crossing lines: the intersection marker; none with Ctrl."),
     (3, "Line: rest the cursor on a line's endpoint (the 400 ms dwell), start a line elsewhere and move level with that endpoint: a dashed tracking line and the horizontal glyph; the click gives a horizontal badge. Rest on a line's body, start a line and move near-parallel to it: the parallel glyph and the click gives a parallel badge."),
-    (4, "3-Point Arc: the bulge follows the cursor to both sides of the chord. Center Point Arc: the sweep follows the cursor both ways; started on a line's end and swept quickly to 210 degrees, the preview still shows 210 degrees after a 600 ms pause with the pointer still (session 4e); typed 90 gives a 90 degree arc with its dimension. Change Parameters: that sweep's row reads deg (90 deg); 60 deg typed in its Expression makes the arc 60 degrees on screen."),
+    (4, "3-Point Arc: the bulge follows the cursor to both sides of the chord. Center Point Arc: the sweep follows the cursor both ways; started on a line's end and swept quickly to 210 degrees, the preview still shows 210 degrees after a 600 ms pause with the pointer still (session 4e); typed 90 gives a 90 degree arc with its dimension. Change Parameters: that sweep's row reads Unit deg, Value 90; 60 deg typed in its Expression makes the arc 60 degrees on screen."),
     (5, "Center Rectangle from the Rectangle dropdown: dashed diagonals in the rubber band, and placed, construction diagonals with a centre point. 3-Point Rectangle: perpendicular and parallel badges only."),
     (6, "2-Point Circle with 20 typed: its dimension reads 20 with the diameter sign. 3-Point Circle through three clicks. 2-Tangent Circle on two lines with radius 8 typed: two tangent badges. 3-Tangent Circle picked inside a triangle: the incircle."),
     (7, "Slot (Center to Center): the slot is drawn and the status label's degrees of freedom rise by 5; D on an end arc, 5, Enter: both arcs take radius 5."),
@@ -1122,7 +1122,7 @@ def step_4(run: SketchRun) -> None:
     unit = run.cell_text(row["unit"])
     value = run.cell_text(row["value"])
     r.check(text_matches(unit, "deg", 0.6), f"the sweep's row reads deg in its Unit cell ('{unit}')")
-    r.check(text_matches(value, "90", 0.6), f"its Value reads 90, an angle in degrees ('{value}', F16)")
+    r.check(value == "90", f"its Value reads 90, an angle in degrees ('{value}', F16)")
     cell = row["expression"]
     pyautogui.moveTo(cell[0] + cell[2] // 2, cell[1] + cell[3] // 2, duration=0.25)
     pyautogui.click(clicks=2, interval=0.12)
@@ -1136,7 +1136,7 @@ def step_4(run: SketchRun) -> None:
     r.screenshots.append(path8)
     if row:
         value = run.cell_text(row["value"])
-        r.check(text_matches(value, "60", 0.6), f"the row's Value reads 60 ('{value}')")
+        r.check(value == "60", f"the row's Value reads 60 ('{value}')")
     close = (run.app.read().get("parameters") or {}).get("ok")  # OK closes the Parameters dialog, which stands over the arc (F10)
     if close:
         run.click_rect(close)

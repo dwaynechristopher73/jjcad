@@ -3,7 +3,7 @@
 Real QTest input, judged on pixels and the model: the Sketch tab's Modify
 panel button opens the Parameters dialog over the canvas (the table's
 text on screen; a window of its own since chunk 6b item F10); Add then real typing with Tab between cells makes a user
-parameter whose Value cell reads 50.8 mm; a dimension set to ``width / 2``
+parameter whose Value cell reads 50.8 (the design's millimetres, F16); a dimension set to ``width / 2``
 from the Model Parameters row measures 25.4 mm on screen; changing
 ``width`` in the table grows the line on screen without touching the
 sketch; rename updates the dimension's expression; Delete is refused in

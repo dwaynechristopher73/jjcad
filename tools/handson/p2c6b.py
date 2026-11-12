@@ -484,7 +484,7 @@ def step_1(run: Run) -> None:
     r.check(cells.get("unit") == "Text" and cells.get("expression") == "'Hi'" and cells.get("value") == "Hi", f"s reads Text, 'Hi', Hi ({cells})")
     close_parameters(run)
     r.note(
-        "Confirm rows U82 (text typed with no quotes) and U83 (a row's Unit changed with its expression kept): no Autodesk source says what the dialog does; built to the least mechanism."
+        "Confirm rows U82 (text typed with no quotes), U83 (a row's Unit changed with its expression kept) and U110 (the Value cell's number, written as a dimension's label is): no Autodesk source says what the dialog does; built to the least mechanism."
     )
 
 

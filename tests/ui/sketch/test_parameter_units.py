@@ -84,22 +84,22 @@ def choose_unit(qtbot, window, name: str, label: str, kind: str = "user") -> Non
     QApplication.instance().processEvents()
 
 
-def drawn_width(window, name: str, column: int, qtbot) -> float:
+def drawn_width(window, name: str, column: int, qtbot, kind: str = "user") -> float:
     """How wide the text drawn in the cell is, in pixels of the screen, with no row selected (a selected row's fill is
     light too)."""
     tree = panel(window).tree
     tree.clearSelection()
     tree.setCurrentItem(None)
-    image, ratio = grab_cell(window, "user", name, column, qtbot)
+    image, ratio = grab_cell(window, kind, name, column, qtbot)
     drawn = [x for x in range(image.width()) if any(image.pixelColor(x, y).lightness() >= 150 for y in range(image.height()))]
     return (drawn[-1] - drawn[0]) / ratio if drawn else 0.0
 
 
-def draws(window, name: str, column: int, text: str, qtbot) -> None:
+def draws(window, name: str, column: int, text: str, qtbot, kind: str = "user") -> None:
     """The cell holds ``text`` and the pixels drawn are as wide as it."""
-    assert cell_text(window, "user", name, column) == text
+    assert cell_text(window, kind, name, column) == text
     width = panel(window).tree.fontMetrics().horizontalAdvance(text)
-    assert abs(drawn_width(window, name, column, qtbot) - width) <= 4, (text, width)
+    assert abs(drawn_width(window, name, column, qtbot, kind) - width) <= 4, (text, width)
 
 
 def test_a_parameter_a_feature_reads_is_refused_in_the_table_and_the_body_stays(window, canvas, session, qtbot):
@@ -154,7 +154,7 @@ def test_the_value_column_reads_in_the_designs_unit_whatever_the_rows_own_unit(w
     choose_unit(qtbot, window, "a", "rad")  # U83: the expression stays 45 deg
     draws(window, "a", UNIT, "rad", qtbot)
     draws(window, "a", VALUE, "45", qtbot)  # degrees, not 0.7854 rad
-    assert cell_text(window, "model", "d1", VALUE) == "1.5748"  # the 40 mm dimension
+    draws(window, "d1", VALUE, "1.5748", qtbot, kind="model")  # the 40 mm dimension
     qtbot.mouseClick(panel(window).ok_button, LEFT)
     settle(qtbot, canvas)
     assert not window.dialog_visible("parameters")
@@ -166,7 +166,7 @@ def test_the_value_column_reads_in_the_designs_unit_whatever_the_rows_own_unit(w
     draws(window, "w", VALUE, "25.4", qtbot)
     draws(window, "c", VALUE, "250", qtbot)
     draws(window, "a", VALUE, "45", qtbot)
-    assert cell_text(window, "model", "d1", VALUE) == "40"
+    draws(window, "d1", VALUE, "40", qtbot, kind="model")
 
 
 def test_a_bare_number_typed_in_a_rows_expression_takes_the_rows_own_unit(window, canvas, session, qtbot):

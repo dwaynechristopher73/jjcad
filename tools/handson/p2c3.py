@@ -569,7 +569,7 @@ def step_4(run: SketchRun) -> None:
         r.check(False, f"no width row wholly on screen in the table ({list(((run.parameters() or {}).get('rows') or {}))})")
     else:
         reading = run.cell_text(row["value"])
-        r.check(text_matches(reading, "50.8", 0.6), f"the Value cell reads 50.8, the design's millimetres ('{reading}', F16)")
+        r.check(reading == "50.8", f"the Value cell reads 50.8, the design's millimetres ('{reading}', F16)")
         expr = run.cell_text(row["expression"])
         r.note(f"expression cell '{expr}'")
     r.check(ok_parameters(run), "OK closed the Parameters dialog (it holds the window while open, F10)")
@@ -629,14 +629,14 @@ def step_5(run: SketchRun) -> None:
     r.screenshots.append(path_row)
     if row and row.get("value"):
         reading = run.cell_text(row["value"])
-        r.check(text_matches(reading, "76.2", 0.6), f"the width row's Value reads 76.2 ('{reading}')")
+        r.check(reading == "76.2", f"the width row's Value reads 76.2 ('{reading}')")
     else:
         r.check(False, "the width row could not be scrolled onto the screen")
     did = getattr(run, "driven_id", "d2")  # step 2's driven duplicate of the same side, refreshed with the update (F13)
     driven = run.show_row(f"model:{did}")
     if driven and driven.get("value"):
         reading = run.cell_text(driven["value"])
-        r.check(text_matches(reading, "(38.1)", 0.6), f"the driven {did} row's Value reads (38.1) with it ('{reading}', F13)")
+        r.check(reading == "(38.1)", f"the driven {did} row's Value reads (38.1) with it ('{reading}', F13)")
     else:
         r.check(False, f"the driven {did} row could not be scrolled onto the screen")
     r.check(ok_parameters(run), "OK closed the Parameters dialog, the design behind it updated (F10)")
