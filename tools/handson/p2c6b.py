@@ -2618,6 +2618,11 @@ def step_34(run: Run) -> None:
     r.check(len(moved) == 5 and math.dist(moved[0], moved[-1]) < 1e-6 and math.dist(moved[0], target) < 1.0,
             f"the joint followed the drag with both ends together (now at {moved[0][0]:.2f}, {moved[0][1]:.2f}; dragged to {target[0]:.2f}, {target[1]:.2f})")
     r.check(all(math.dist(a, b) < 1e-6 for a, b in zip(moved[1:4], fit[1:4])), "the three fit points between stayed where they were")
+    run.click_mm(*centre)  # after the view: the loop is still a closed profile
+    time.sleep(0.4)
+    picked = run.selection()
+    r.check(len(picked) == 1 and picked[0].startswith("profile:"), f"after the drag the loop is still a closed profile, selected by a click inside it ({picked})")
+    press("esc")
     r.note("Autodesk's API, SketchFittedSpline.isClosed: the property can be false while the spline is physically closed, when the start and end points of an open curve "
            "are merged; the curve is then not periodic and can have a discontinuity at the joint. Confirm row U109: that the Coincident tool is the way to it, and the "
            "refusal of a spline of two fit points. tests/unit/sketch/test_spline_joined_ends.py and tests/ui/sketch/test_chunk6b_spline_joined_ends.py hold it, Trim and "

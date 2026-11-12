@@ -544,7 +544,8 @@ def _meet(a: _Piece, b: _Piece, joint: tuple[float, float], noun: str, outside: 
         return
     found = _self_crossings(a) if a is b else _occt_crossings(a, b)
     if not found:
-        raise SketchError(f"The chain cannot be offset that way: the corner at {noun} does not meet (offset the curve on its own)")
+        advice = "" if a is b else " (offset the curve on its own)"  # one curve whose ends meet is on its own already (F17)
+        raise SketchError(f"The chain cannot be offset that way: the corner at {noun} does not meet{advice}")
     point, ua, ub = min(found, key=lambda f: math.dist(f[0], joint))
     if a.kind in ANALYTIC:
         _set_end(a, point, True)
@@ -794,11 +795,11 @@ def _end_points(entity: Entity) -> dict[str, tuple[float, float]]:
 
 def _join_copies(sketch: Sketch, copies: list[str]) -> None:
     """Badge-less coincidents between copy ends that meet (the chain's joints, cyclic for a loop; the crossings of
-    a cleaned result)."""
+    a cleaned result; one copy's own two ends, the copy of a spline whose ends are joined to each other, F17)."""
     ends = [(ref, xy) for cid in copies for ref, xy in _end_points(sketch.entities[cid]).items()]
     for i, (ref_a, a) in enumerate(ends):
         for ref_b, b in ends[i + 1:]:
-            if ref_a.partition(".")[0] != ref_b.partition(".")[0] and math.dist(a, b) <= MEET_TOLERANCE:
+            if math.dist(a, b) <= MEET_TOLERANCE:
                 sketch.add_constraint("coincident", [ref_a, ref_b], badge=False)
 
 

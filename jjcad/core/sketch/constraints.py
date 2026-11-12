@@ -125,18 +125,17 @@ def validate_horizontal_vertical(sketch: Sketch, items: list[str]) -> list[str] 
 
 def _own_ends_can_join(sketch: Sketch, a: str, b: str) -> bool:
     """Whether ``a`` and ``b`` are the two ends of one spline that can meet without the curve collapsing (chunk 6b
-    item F17): a fit-point spline of three fit points or more, or a control-point curve of three poles or more.
+    item F17): a fit-point spline or a control-point curve of four poles or more.
     Autodesk's API, ``SketchFittedSpline.isClosed``: "the start and end points of an open curve are merged" leaves it
     "physically closed but ... not periodic". A line, an arc or an elliptical arc would have no length left."""
     if kind_of(sketch, a) != "point" or kind_of(sketch, b) != "point" or a == b:
         return False
     entity = sketch.entities[_entity_of_pick(sketch, a)]
-    if isinstance(entity, Spline):
-        enough = len(entity.fit) >= 3
-    elif isinstance(entity, BSpline):
-        enough = len(entity.poles) >= 3
-    else:
+    if not isinstance(entity, (Spline, BSpline)):
         return False
+    # Three poles joined end to end are a line run out and back, which bounds nothing (measured 2026-11-12: no
+    # region); a spline of three clicks is one such span, of two it is a line. Four poles or more keep a loop.
+    enough = len(entity.poles) >= 4
     ends = {f"{entity.id}.{role}" for role in spec_of(entity).end_roles_of(entity)}
     return enough and {a, b} == ends
 

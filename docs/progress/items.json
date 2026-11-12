@@ -3080,6 +3080,12 @@
    "date": "2026-11-12",
    "item": "F17",
    "text": "A drag that drops a point on another point joins nothing: no drag in JJ CAD snaps to or joins what it is released on (SelectTool's drag ends in editor.end_drag, one commit, no Coincident), so an end dragged onto another end, a spline's own other end included, stays a free end unless it lands within 1e-6 mm. Reference 6.9 (Direct drag) does not say what Fusion does on such a drop and no Autodesk page was read for it. Found by F17's root-cause spikes (session PL25, S154). Not built unasked."
+  },
+  {
+   "chunk": "phase-2-chunk-6b",
+   "date": "2026-11-12",
+   "item": "F17",
+   "text": "On a spline whose two ends are joined to each other (F17): (a) right-click Close Spline is refused with 'Two fit points of a spline are on top of each other', which does not name the joint (the periodic curve cannot pass twice through one place; Autodesk's pages do not say what Close does with merged ends); (b) a line or a spline started on the joint by the last end's name leaves along the first end's tangent, since end_direction finds the end by position and the first parameter wins the tie. Found by F17's review (session PL25, S155). Not built unasked."
   }
  ]
 }

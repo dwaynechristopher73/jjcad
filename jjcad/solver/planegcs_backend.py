@@ -615,7 +615,8 @@ class PlaneGCSBackend:
                 continue
             a, b = jrefs
             ea, eb = a.split(".", 1)[0], b.split(".", 1)[0]
-            if ea != eb and ea in source_of and eb in source_of:
+            # one copy's own two ends joined: a constant copy of a spline whose ends are joined to each other (F17)
+            if (ea != eb or self._curves[ea][0] == "spline") and ea in source_of and eb in source_of:
                 joints.append((jcid, a, b, ea, eb))
         constant = {copy for copy in copies if self._curves[copy][0] == "spline"}
         held = {copy: sum(1 for _j, _a, _b, ea, eb in joints if (ea == copy and eb in constant) or (eb == copy and ea in constant)) for copy in copies}
