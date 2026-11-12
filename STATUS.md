@@ -509,7 +509,7 @@ Build session PL23 (Fable 5.2, `claude-fable-5-2`, decision 264, by Dwayne's pas
 | Step 0: run 760's counts, backlog P65, S145 | `4dbc3e5` | quick: 13 passed in 9.56 s | 761 (43107130728), attempt 1, green, 1982 passed in 473.8 s, ui skipped |
 | N29: Offset round the outside of a corner next to a spline meets at a sharp corner; step 32 | `7dd8828` | quick: every test passed (2115 passed in 811.12 s), the static checks failed (pyright 8 new), fixed before the commit; full: 2664 passed in 928.49 s | 762 (43113768518), attempt 1, green, 1986 passed in 473.32 s, ui skipped |
 | N29 review: a spline beside an arc tested, a long tail stepped from the curve's spacing, step 32's two goldens promoted | `f3d651c` | full: 2671 passed in 927.94 s; screen: 678 passed in 646.85 s | 763 (43122250066), attempt 1, green, 1993 passed in 467.82 s, ui skipped |
-| Hand-off | this closing commit | full on its tree (the report) | read by the next session (the report) |
+| Hand-off | `b5c753e` | full: 2671 passed in 927.93 s (record `a937004e0c42`, the tree but its report copy, S78) | 764 (43125975775), attempt 1, green, 2653 passed (headless 1993 in 439.74 s, ui 660 in 1243.51 s, 18 deselected), read by session PL24 with `python tools/run_count.py 43125975775` |
 
 ## Next step
 
