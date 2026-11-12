@@ -26,3 +26,17 @@ JJ CAD build session (decisions 215 and 266). One fixed instruction.
 ```
 
 Set-up, for the planner chat's steps to Dwayne (once M-K has passed): (1) the planner chat writes `.gate/planner-ok`; (2) in the app's Scheduled section, a new local task named `jjcad-build` on the folder above, Worktree off, hourly, the prompt above pasted whole, and in the instructions box's toolbar Accept edits and Opus 5.5; (3) "Run now" once with Dwayne watching: each permission prompt answered "always allow" (the start check's PowerShell command is the first), the report's first lines read for `claude-opus-5-5` and `xhigh`; once a tick has answered STOP, `python tools/session_mark.py list` shows no mark of that tick (item M-L: the session id reaches a scheduled run); (4) BM1 to BM4 of `build-method-review-2026-11.md` checked on the first runs (decision 266).
+
+## When the app summarises a session's context (item M-N, decision 284; S160)
+
+Decision 155 allows no summary, so a session, the task's included, needs to know when the app makes one. There are two points, read from Claude Code's pages on 2026-11-12 and measured on this PC's transcripts (S160 has the quotes and the three measured cases).
+
+| Point | Figure | Source | In `get_usage`'s units |
+|---|---|---|---|
+| The window | "about 967K tokens by default" for a model with a native 1M window ("the Fable models ... and Opus 4.7 and later": `claude-fable-5-2`; `claude-opus-5-5` by "and later", not by name) | code.claude.com/docs/en/model-config, "Default auto-compact thresholds" | `autoCompactsAtPercent: 97` of `contextWindow: 1000000` |
+| Idle | a context of 200,000 tokens or more and "about an hour ... since the last request"; measured here: the summary is written 55 minutes after the last request and put in at the next message | code.claude.com/docs/en/settings-reference, `idleCompaction` (default `true`) | `tokensUsed` 200000, `percentUsed` 20, and the clock |
+
+- What moves them: the window by `/autocompact <size>`, `autoCompactWindow` (top level or under `modelSettings`), `--autocompact` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, "from 100K to 1M tokens"; idle by `"idleCompaction": false` in a settings file, its threshold by `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`. None is set on this PC as of 2026-11-12.
+- Every summary so far on this PC was the idle one (an Opus 5.5 session on 2026-10-24, PL24, PL25: at 574, 483 and 593 thousand tokens, each 55 minutes after the session ended its turn on a background wait). None was the window's.
+- Proposed, Dwayne's to decide (S160, part 4): `"idleCompaction": false` in `C:\Users\dwayn\.claude\settings.json`; the hand-off line at 80 percent of the window point, 774,000 tokens or 77 percent; and until the setting is in and seen to hold, no turn ended on a wait longer than 40 minutes once a session is over 20 percent. The rule in force until he decides is decision 284's (40 and 50 percent).
+- For the scheduled task: an hourly tick does not wake a session that is waiting, so an unattended session over 20 percent that waits an hour on a run is summarised unless the setting is off.

@@ -1081,3 +1081,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-12 11:17 gate full for quick: failed, 2727 passed in 977.63 s, 1 failed, 2727 passed in 977.63s (0:16:17), 16.4 min (run 20261112-111739988325-46640)
 - 2026-11-12 11:34 gate full for quick: passed, 2728 passed in 977.48 s, 16.4 min (run 20261112-113435144428-41360)
 - 2026-11-12 11:34 method M4 (session PL25, ea9895e): Before: the hosted ui job's step 'Run the UI tests' had timeout-minutes 30 (.github/workflows/tests.yml), set when the UI tests took about 13 minutes. After: 50
+- 2026-11-12 12:07 gate quick: passed, 13 passed in 12.29 s, 0.3 min (run 20261112-120741346786-25676)
+- 2026-11-12 12:08 gate quick: passed, 13 passed in 9.79 s, 0.2 min (run 20261112-120807525271-49580)
+- 2026-11-12 12:35 gate quick: passed, 13 passed in 9.99 s, 0.3 min (run 20261112-123501374848-22500)
+- 2026-11-12 12:38 gate quick: passed, 13 passed in 9.81 s, 0.2 min (run 20261112-123809528192-39180)
+- 2026-11-12 12:38 start M-N: started in session PL26
