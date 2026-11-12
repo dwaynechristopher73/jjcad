@@ -78,3 +78,51 @@ def test_a_save_leaves_a_provisional_steps_feature_out_and_a_withdraw_after_it_l
     step.provisional = False
     session.save(path)
     assert [f.name for f in fileformat.load(path).features] == [step.feature.name]
+
+
+def test_a_provisional_step_that_stays_in_the_history_is_the_designs_own_and_saved(tmp_path, sketch_registry):
+    """The review's blocker: a step came after it, so the withdraw is refused and the step stays; from then on its
+    feature is saved like any other."""
+    session = Session()
+    path = tmp_path / "design.jjcad"
+    step = sketch_step(session.document, True)
+    session.push(step)
+    session.push(SetParameter(session.document, "a", 1.0))
+    assert not session.withdraw(step, dirty=True) and step.provisional is False
+    session.save(path)
+    assert [f.name for f in fileformat.load(path).features] == [step.feature.name]
+    assert session.undo.provisional_steps() == []
+
+
+def test_a_change_after_the_save_keeps_the_design_marked_changed_when_the_step_is_withdrawn(tmp_path, sketch_registry):
+    """The review's major: the file is the design only when nothing changed since the save made while the step stood."""
+    session = Session()
+    path = tmp_path / "design.jjcad"
+    session.save(path)
+    step = sketch_step(session.document, True)
+    session.push(step)
+    extra = SetParameter(session.document, "x", 1.0)
+    session.push(extra)
+    session.save(path)  # the file holds x, not the sketch
+    session.do_undo()  # x undone: the step is the last again
+    assert session.withdraw(step, dirty=False) and session.dirty  # the file holds x, the design does not
+    # a change outside the undo list after the save
+    session.save(path)
+    step = sketch_step(session.document, True)
+    session.push(step)
+    session.save(path)
+    session.mark_dirty()
+    assert session.withdraw(step, dirty=False) and session.dirty
+    # nothing after the save: the design is as its file holds it
+    session.save(path)
+    step = sketch_step(session.document, True)
+    session.push(step)
+    session.save(path)
+    assert session.withdraw(step, dirty=True) and not session.dirty
+    # the step itself undone after the save (Ctrl+Z with the dialog open) and then withdrawn from the redo list: the
+    # file never held it, so the design is as its file holds it
+    step = sketch_step(session.document, True)
+    session.push(step)
+    session.save(path)
+    assert session.do_undo() is step and session.dirty
+    assert session.withdraw(step, dirty=True) and not session.dirty

@@ -68,7 +68,7 @@ def display_on_xy(kind: str, window, canvas, session, qtbot, monkeypatch):
 
 
 @pytest.mark.parametrize("kind", ["dxf", "svg"])
-@pytest.mark.parametrize("how", ["cancel", "escape", "panel_close", "another_dialog"])
+@pytest.mark.parametrize("how", ["cancel", "escape", "panel_close", "another_dialog", "ctrl_z"])
 def test_cancel_keeps_the_redo_list_so_ctrl_y_still_brings_back_what_was_undone(window, canvas, session, qtbot, monkeypatch, kind, how):
     start_sketch_on_xy(qtbot, canvas, session)
     draw_lines(qtbot, canvas, session, list(LINE), window=window)
@@ -92,6 +92,8 @@ def test_cancel_keeps_the_redo_list_so_ctrl_y_still_brings_back_what_was_undone(
         key(qtbot, window, Qt.Key.Key_Escape)  # on the canvas: the tool's Esc ends the command
     elif how == "panel_close":
         qtbot.mouseClick(window.docks["command_dialogs"].titleBarWidget().close_button, LEFT)  # the dock title's x
+    elif how == "ctrl_z":
+        key(qtbot, window, Qt.Key.Key_Z, CTRL)  # undoes the display's sketch, and the dialog closes (X17)
     else:
         monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *_args, **_kwargs: ("", "")))
         toolbar_run(qtbot, window, "sketch.insert_svg" if kind == "dxf" else "sketch.insert_dxf", "sketch")  # the other dialog takes the panel
@@ -127,12 +129,15 @@ def test_ok_after_the_display_is_one_step_and_clears_the_redo_list_as_any_step_d
 
 
 @pytest.mark.parametrize("kind", ["dxf", "svg"])
-@pytest.mark.parametrize("then", ["cancel", "ok"])
+@pytest.mark.parametrize("then", ["cancel", "ctrl_z", "ok"])
 def test_a_save_while_the_dialog_is_open_writes_no_display_sketch(window, canvas, session, qtbot, monkeypatch, tmp_path, kind, then):
     settle(qtbot, canvas)
     path = tmp_path / "design.jjcad"
     session.save(path)  # the design has its file: Ctrl+S saves with no question
     assert not session.dirty and "*" not in window.windowTitle()
+    session.push(SetParameter(session.document, "width", 12.0))  # a change the file does not hold yet
+    settle(qtbot, canvas, 2)
+    assert session.dirty and "*" in window.windowTitle()
     dialog = display_on_xy(kind, window, canvas, session, qtbot, monkeypatch)
     assert session.dirty and len(sketches(session)) == 1  # the display's sketch is in the design while the dialog is open
     key(qtbot, window, Qt.Key.Key_S, CTRL)
@@ -141,10 +146,13 @@ def test_a_save_while_the_dialog_is_open_writes_no_display_sketch(window, canvas
     saved = fileformat.load(path)
     assert not [f for f in saved.features if f.type_name == "Sketch"], "the file saved while the dialog was open holds the display's sketch"
     assert len(sketches(session)) == 1 and svg.blue_pixels(window, canvas) > 20  # the dialog and its display go on
-    if then == "cancel":
-        qtbot.mouseClick(dialog.cancel_button, LEFT)
+    if then in ("cancel", "ctrl_z"):
+        if then == "cancel":
+            qtbot.mouseClick(dialog.cancel_button, LEFT)
+        else:
+            key(qtbot, window, Qt.Key.Key_Z, CTRL)  # undoes the display's sketch, which the file never held, and the dialog closes
         settle(qtbot, canvas, 3)
-        assert not sketches(session) and session.undo.labels() == ([], [])
+        assert not sketches(session) and session.undo.labels() == (["Set width"], [])
         assert not session.dirty and "*" not in window.windowTitle(), "after Cancel the design is not as it was saved"
         session.open(path)  # reopened: no sketch
         settle(qtbot, canvas, 3)
@@ -152,7 +160,7 @@ def test_a_save_while_the_dialog_is_open_writes_no_display_sketch(window, canvas
     else:
         qtbot.mouseClick(dialog.ok, LEFT)
         settle(qtbot, canvas, 3)
-        assert len(sketches(session)) == 1 and session.undo.labels() == ([KINDS[kind][2]], [])
+        assert len(sketches(session)) == 1 and session.undo.labels() == (["Set width", KINDS[kind][2]], [])
         assert session.dirty and "*" in window.windowTitle()  # the inserted sketch is a change the file does not hold
         key(qtbot, window, Qt.Key.Key_S, CTRL)
         settle(qtbot, canvas, 2)
@@ -176,3 +184,46 @@ def test_a_display_sketch_that_ok_keeps_after_a_later_step_is_saved_as_the_desig
     settle(qtbot, canvas, 2)
     kept = [f for f in fileformat.load(path).features if f.type_name == "Sketch"]
     assert len(kept) == 1 and kept[0].params.get("entities"), "the sketch OK kept is not in the saved file"
+
+
+@pytest.mark.parametrize("kind", ["dxf", "svg"])
+def test_a_display_sketch_cancelled_after_a_later_step_and_brought_back_by_undo_is_saved(window, canvas, session, qtbot, monkeypatch, tmp_path, kind):
+    """The review's blocker: a parameter added while the dialog is open comes after the display's sketch, so Cancel
+    removes the sketch as a step of its own (X7's review, finding 1) and its first step stays in the history. Ctrl+Z
+    then brings the sketch back as the design's own: a save holds it."""
+    settle(qtbot, canvas)
+    path = tmp_path / "design.jjcad"
+    session.save(path)
+    dialog = display_on_xy(kind, window, canvas, session, qtbot, monkeypatch)
+    session.push(SetParameter(session.document, "grow", 2.0))
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas, 3)
+    assert not sketches(session) and session.undo.labels() == (["Add Sketch1", "Set grow", "Remove Sketch1"], [])
+    key(qtbot, window, Qt.Key.Key_Z, CTRL)  # Remove Sketch1 undone: the sketch is back
+    settle(qtbot, canvas, 3)
+    assert [f.name for f in sketches(session)] == ["Sketch1"]
+    key(qtbot, window, Qt.Key.Key_S, CTRL)
+    settle(qtbot, canvas, 2)
+    assert not session.dirty
+    assert [f.name for f in fileformat.load(path).features if f.type_name == "Sketch"] == ["Sketch1"], "the file lacks a sketch the design holds"
+
+
+def test_a_change_made_after_a_save_while_the_dialog_is_open_leaves_the_design_marked_changed_after_cancel(
+    window, canvas, session, qtbot, monkeypatch, tmp_path
+):
+    """The review's major: the display open, Ctrl+S, then a change the undo list does not hold (as a sketch's display
+    option is, made here by the session's own call): Cancel leaves a design its file does not match, and the title
+    keeps its star. ``tests/unit/sketch/test_provisional_step.py`` holds the order with a parameter saved and undone."""
+    settle(qtbot, canvas)
+    path = tmp_path / "design.jjcad"
+    session.save(path)
+    dialog = display_on_xy("dxf", window, canvas, session, qtbot, monkeypatch)
+    key(qtbot, window, Qt.Key.Key_S, CTRL)
+    settle(qtbot, canvas, 2)
+    assert not session.dirty
+    session.mark_dirty()  # a change made outside the undo list (a sketch's display option), after the save
+    settle(qtbot, canvas, 2)
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas, 3)
+    assert not sketches(session)
+    assert session.dirty and "*" in window.windowTitle(), "Cancel cleared the changed flag over a change made after the save"
