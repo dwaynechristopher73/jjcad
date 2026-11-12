@@ -16,7 +16,9 @@ Before OK the drawing is shown on the canvas (chunk 6b item N30, KG23; [A3] step
 in the canvas and the DXF origin is placed at the sketch origin."; step 5: "Click OK to insert."). Built to Insert
 SVG's pattern: a sketch tool holds the preview in the active sketch; with no sketch active the picked plane gets a
 sketch for it once the file is chosen, which OK replaces with the inserted sketches as one step and Cancel, Esc or the
-panel's close take away again with no step left (``Session.withdraw``, DX23). What Autodesk's page does not say is
+panel's close take away again with no step left (``Session.withdraw``, DX23). That sketch is a provisional step
+(``Command.provisional``, chunk 6b item F19): taking it away gives back the redo list its making cleared, and a
+design saved while the dialog is open holds no such sketch. What Autodesk's page does not say is
 Confirm row U108: the shown drawing follows Units, X Distance, Y Distance and the ticked layers as they change (it is
 what OK would insert), and it has no manipulator ([A3] names none; no rotation, DX8).
 
@@ -480,6 +482,7 @@ class InsertDxfDialog(QWidget):
             document = self.session.document
             feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(dict(self.plane)).to_params())
             self.created = AddFeature(document, feature)
+            self.created.provisional = True  # not the design's until OK: Cancel gives the redo list back and a save leaves it out (F19)
             self.was_dirty = self.session.dirty  # what the changed flag goes back to if the sketch is taken back
             self.session.push(self.created)
             editor = controller.enter(feature)
@@ -549,6 +552,7 @@ class InsertDxfDialog(QWidget):
                 return
             count = len(made)
             if created is not None:
+                created.provisional = False  # kept: the design's own sketch from here on
                 self.created = None
                 self._end_tool()
                 ctl.controller(self.session).finish()  # the new sketch left closed (DX23)

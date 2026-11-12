@@ -54,6 +54,8 @@ class Session:
         self.undo = UndoStack()
         self.selection: list[str] = []
         self.dirty = False
+        self._saves = 0  # how many times the design was saved
+        self._provisional: dict[int, int] = {}  # a provisional step pushed (by its id) -> the saves before it
         self.workspace: str = ""
         self.view: Any = None  # the canvas region once a viewer exists; see jjcad.ui.viewer
         self.ui: Any = None  # set by the main window; offers open_command_dialog(command_id) and command_starting(command_id)
@@ -104,6 +106,8 @@ class Session:
 
     def push(self, command: Command) -> None:
         """Execute an undoable command and tell the UI the history changed."""
+        if command.provisional:
+            self._provisional[id(command)] = self._saves  # the saves so far: one more by its withdraw means the file is current
         self.undo.push(command)
         self._mark_dirty()
         self._history_changed()
@@ -111,9 +115,14 @@ class Session:
     def withdraw(self, command: Command, dirty: bool = True) -> bool:
         """Undo the last step and forget it (``UndoStack.withdraw``): True when ``command`` was the last step, or was
         undone already and was the next redo, which goes (X17). The document's changed flag goes back to ``dirty``,
-        what it was before the step (X7's review, note 1)."""
+        what it was before the step (X7's review, note 1); a provisional step's feature is left out of a save, so
+        when the design was saved while the step stood, the design is as its file holds it and the flag is cleared
+        (chunk 6b item F19)."""
+        saves = self._provisional.pop(id(command), None)
         if not self.undo.withdraw(command):
             return False
+        if saves is not None and saves != self._saves:
+            dirty = False
         if dirty:
             self._mark_dirty()
         elif self.dirty:
@@ -244,7 +253,16 @@ class Session:
         target = path or self.document.path
         if target is None:
             raise ValueError("No path to save to")
-        saved = fileformat.save(self.document, target, thumbnail)
+        # A provisional step's feature is not the design's yet (the sketch that holds Insert DXF's or Insert SVG's
+        # display while the dialog is open, F19): the file is written without it.
+        features = self.document.features
+        held = {id(getattr(command, "feature", None)) for command in self.undo.provisional_steps()}
+        self.document.features = [feature for feature in features if id(feature) not in held]
+        try:
+            saved = fileformat.save(self.document, target, thumbnail)
+        finally:
+            self.document.features = features
+        self._saves += 1
         logging_setup.current_document_path = str(saved)
         self.dirty = False
         # Only "dirty": the title and path listeners refresh on it, and the

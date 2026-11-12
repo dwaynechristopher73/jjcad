@@ -541,7 +541,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Insert DXF (`sketch.insert_dxf`)
 
-- Category Insert; owner `sketch`; callback `insert_dxf` (`jjcad/plugins/sketch/insert_tools.py:78`).
+- Category Insert; owner `sketch`; callback `insert_dxf` (`jjcad/plugins/sketch/insert_tools.py:80`).
 - Reached from: Sketch > Insert: the panel's drop-down; Solid > Insert: an icon on the row and the panel's drop-down; a command dialog in the Command panel (right dock).
 - Tooltip: Insert the curves of a DXF file into the active sketch, or a new sketch on a plane, as fixed geometry
 - Fusion equivalent: Insert > Insert DXF: Plane/Sketch, the file, Insert Mode, Units with the missing-units warning, X and Y Distance, the layers (Autodesk help [A2] [A3] [A5] in docs/research/chunk-6-dxf-svg-spec.md; outside the sketcher reference; chunk 6 X4, S123; Confirm rows DX1, DX8)

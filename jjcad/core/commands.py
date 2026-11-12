@@ -26,6 +26,7 @@ class Command(ABC):
     way back and a redo tried again rely on (decision 203)."""
 
     label: str = "Edit"
+    provisional: bool = False  # set on a step a command has set up to work in and not kept yet: a save leaves its feature out (F19)
 
     @abstractmethod
     def do(self) -> None: ...
@@ -38,12 +39,14 @@ class UndoStack:
     def __init__(self, limit: int = 200) -> None:
         self._undo: list[Command] = []
         self._redo: list[Command] = []
+        self._cleared: tuple[Command, list[Command]] | None = None  # the last step pushed and the redo list its push cleared
         self.limit = limit
 
     def push(self, command: Command) -> None:
         command.do()
         self._undo.append(command)
         del self._undo[: -self.limit]
+        self._cleared = (command, list(self._redo))
         self._redo.clear()
 
     def _take_back(self, command: Command, keep: bool) -> None:
@@ -84,14 +87,22 @@ class UndoStack:
         """Undo ``command`` and forget it, with no redo, when it is the last step done: a step a command set up to
         work in and then did not keep (Insert SVG's sketch on a picked plane, chunk 6 item X7); when it was undone
         already and is the next redo (Ctrl+Z while that command's dialog was open, X17, DX23), the redo goes. False
-        otherwise."""
+        otherwise. A step withdrawn was never made: the redo list its push cleared comes back with it (Insert DXF's
+        and Insert SVG's display sketch, cancelled: a pending Ctrl+Y is still there, chunk 6b item F19)."""
         if self._redo and self._redo[-1] is command:
             self._redo.pop()
-            return True
-        if not self._undo or self._undo[-1] is not command:
+        elif not self._undo or self._undo[-1] is not command:
             return False
-        self._take_back(command, keep=False)
+        else:
+            self._take_back(command, keep=False)
+        if self._cleared is not None and self._cleared[0] is command and not self._redo:
+            self._redo = self._cleared[1]
+        self._cleared = None
         return True
+
+    def provisional_steps(self) -> list[Command]:
+        """The steps done that a command has set up to work in and not kept yet (``Command.provisional``)."""
+        return [command for command in self._undo if command.provisional]
 
     def redo(self) -> Command | None:
         if not self._redo:
@@ -123,6 +134,7 @@ class UndoStack:
     def clear(self) -> None:
         self._undo.clear()
         self._redo.clear()
+        self._cleared = None
 
 
 # ---------------------------------------------------------------------------

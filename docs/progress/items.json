@@ -2989,19 +2989,46 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A spline's two ends joined to each other",
    "spec": "docs/specs/phase-2-chunk-6b.md#f17",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL25"
    ],
    "started": "2026-11-12",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "c50c56b",
+    "f9d0777"
+   ],
+   "gate": {
+    "tree": "1b7614977617b3fd9a39501fa1f76925237a8352",
+    "full": {
+     "count": 2701,
+     "seconds": 955.29,
+     "head": "c50c56b",
+     "date": "2026-11-12T06:28:52"
+    },
+    "screen": {
+     "count": 698,
+     "seconds": 668.62,
+     "head": "c50c56b",
+     "date": "2026-11-12T06:40:03"
+    }
+   },
+   "reviewer": "One round on c50c56b: FINDINGS, 0 blockers, 2 majors, 8 notes (S155). Majors fixed in f9d0777, each test seen failing first: four poles or more to join a curve's own ends; Offset's copy joined at its own corner and the joint met by construction in the solver. Notes: four taken in f9d0777 (two tests, the Offset refusal's words, step 34's check after the drag), two logged as a finding, two answered in S155.",
+   "explore": "By real input: p2c6b whole twice (2026-11-12), 34 steps PASS; step 34's four new views read at full size and promoted, then the whole script again on the final tree: 34 steps PASS, 128 views PASS, no stop line.",
+   "passed": "2026-11-12"
   },
   {
    "id": "F19",
    "chunk": "phase-2-chunk-6b",
    "title": "Insert DXF's and Insert SVG's display leaves nothing behind",
    "spec": "docs/specs/phase-2-chunk-6b.md#f19",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL25"
+   ],
+   "started": "2026-11-12",
+   "blocked_by": null
   },
   {
    "id": "F16",
@@ -3086,6 +3113,12 @@
    "date": "2026-11-12",
    "item": "F17",
    "text": "On a spline whose two ends are joined to each other (F17): (a) right-click Close Spline is refused with 'Two fit points of a spline are on top of each other', which does not name the joint (the periodic curve cannot pass twice through one place; Autodesk's pages do not say what Close does with merged ends); (b) a line or a spline started on the joint by the last end's name leaves along the first end's tangent, since end_direction finds the end by position and the first parameter wins the tie. Found by F17's review (session PL25, S155). Not built unasked."
+  },
+  {
+   "chunk": "phase-2-chunk-6b",
+   "date": "2026-11-12",
+   "item": "F19",
+   "text": "Insert DXF's and Insert SVG's display before OK is drawn coarser than the curves OK inserts: the display is each curve's sampled polyline (spec_of(image).sample, the hit-test's sampling, ARC_STEP of pi/16: a circle is 32 straight sides whatever its size on screen), while a sketch's own curves are OCCT edges the viewer meshes, so a shown circle looks many-sided at a close zoom (the planner chat's look point on p2c6b.step_33_shown). Answered by session PL25 (S156). Not built unasked."
   }
  ]
 }

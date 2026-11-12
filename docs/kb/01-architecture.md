@@ -32,14 +32,14 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
 | `jjcad/__main__.py` | 29 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 666 | JJ CAD public plugin API, version 1.17.0. |
+| `jjcad/api/__init__.py` | 673 | JJ CAD public plugin API, version 1.17.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 175 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
 | `jjcad/core/__init__.py` | 1 | jjcad.core |
 | `jjcad/core/command_line.py` | 106 | The command line's input (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box). |
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
-| `jjcad/core/commands.py` | 609 | Undoable document edits (command pattern, rule 8). |
+| `jjcad/core/commands.py` | 621 | Undoable document edits (command pattern, rule 8). |
 | `jjcad/core/document.py` | 325 | Document model: an ordered, replayable feature history. |
 | `jjcad/core/expressions.py` | 709 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
 | `jjcad/core/fileformat.py` | 337 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
@@ -52,7 +52,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/registry.py` | 795 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
 | `jjcad/core/selection.py` | 113 | Selection helpers shared by core, the viewer and the UI (no Qt). |
-| `jjcad/core/session.py` | 288 | The editing session: one open document, its undo stack, and the selection. |
+| `jjcad/core/session.py` | 306 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 459 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
 | `jjcad/core/sketch/constraints.py` | 374 | The constraint tools' rules (reference 9.1, 9.2, 14.10, 14.11; no Qt). |
@@ -124,8 +124,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/ellipse_tools.py` | 167 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
 | `jjcad/plugins/sketch/export_tools.py` | 350 | Export DXF (Phase 2 chunk 6 item X5; the SPEC's X5; Confirm row DX10). |
 | `jjcad/plugins/sketch/feature.py` | 99 | ``SketchFeature``: the one history feature that holds a whole sketch in its params (plan 2.1), registered through the public API like every other feature. |
-| `jjcad/plugins/sketch/insert_svg_tools.py` | 620 | Insert SVG (Phase 2 chunk 6 item X7; the SPEC's X7; [A6] [A7]; Confirm rows DX15, DX19, DX21 and DX22). |
-| `jjcad/plugins/sketch/insert_tools.py` | 619 | Insert DXF (Phase 2 chunk 6 item X4; the SPEC's X4; Confirm rows DX1 and DX8). |
+| `jjcad/plugins/sketch/insert_svg_tools.py` | 622 | Insert SVG (Phase 2 chunk 6 item X7; the SPEC's X7; [A6] [A7]; Confirm rows DX15, DX19, DX21 and DX22). |
+| `jjcad/plugins/sketch/insert_tools.py` | 623 | Insert DXF (Phase 2 chunk 6 item X4; the SPEC's X4; Confirm rows DX1 and DX8). |
 | `jjcad/plugins/sketch/mirror_tools.py` | 414 | Mirror (Phase 2 chunk 5 item 6; reference 7, 9.2, 14.2, 14.13; U36, U37; departures 40 and 42). |
 | `jjcad/plugins/sketch/modify_tools.py` | 449 | The Modify panel's Fillet (chunk 5 item 4; reference 6.1, 14.2; U19, U35), Trim (T), Extend and Break (Phase 2 chunk 5 item 3; reference 6.2 to 6.4, 14.15; API 1.6 sketch tools). |
 | `jjcad/plugins/sketch/move_tools.py` | 492 | Move/Copy (Phase 2 chunk 5 item 9; reference 6.7, 14.2, 14.14; U40, U64; P20; decision 39; departures 40 to 42). |
@@ -173,7 +173,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 659 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-142 modules, 45143 lines.
+142 modules, 45186 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -295,7 +295,7 @@ The plain-English messages that name the culprits ("the Coincident constraint jo
 
 Rule 8: every change to a document is an undoable command (`jjcad/core/commands.py:1-6`).
 
-- `Command` has `do` and `undo` and a `label` (`commands.py:20-27`). `UndoStack` keeps at most 200 (lines 30-34); `push` runs the command and clears the redo list (lines 36-40). Since chunk 6 (API 1.11) `last` gives the last step done and `withdraw(command)` undoes the last step and forgets it with no redo, refusing any other step (lines 50-62): Insert SVG's sketch on a picked plane, taken back by Cancel (item X7).
+- `Command` has `do` and `undo` and a `label` (`commands.py:20-27`). `UndoStack` keeps at most 200 (lines 30-34); `push` runs the command and clears the redo list (lines 36-40). Since chunk 6 (API 1.11) `last` gives the last step done and `withdraw(command)` undoes the last step and forgets it with no redo, refusing any other step (lines 50-62): Insert SVG's sketch on a picked plane, taken back by Cancel (item X7). Since chunk 6b item F19 a withdrawn step gives back the redo list its push cleared, and a step marked `Command.provisional` (the sketch that holds Insert DXF's or Insert SVG's display while the dialog is open) has its feature left out of `Session.save`; **BUILT**, `tests/unit/sketch/test_provisional_step.py` and `tests/ui/sketch/test_chunk6b_insert_display_leaves_nothing.py`.
 - Each document command regenerates after it applies or reverts: `AddFeature` (and removes the feature again if the regeneration fails, lines 107-114), `AddFeatures` (several features as one step, all removed again if the regeneration fails: Insert DXF's One Sketch per Layer, chunk 6 item X4, lines 121-145), `RemoveFeature`, `SetParameter`, `SetParameterExpression`, `SetModelParameterExpression`, `RenameParameter`, `DeleteParameter`, `SetFeatureParams`, `SetDocumentUnit` (Change Active Units, chunk 6 item X2, lines 434-492; section 4) and `SetSuppressed` (lines 100-509). The parameter commands refuse a bad change before anything moves, in plain English, and also refuse a value that leaves a sketch unsolvable (lines 256-271).
 - Plugins and the UI never call `UndoStack.push` directly: `Session.push` does, then marks the document dirty and sends the `history` event (`jjcad/core/session.py:103-107`); `do_undo` and `do_redo` likewise (lines 122-134), and `withdraw` for `UndoStack.withdraw` (API 1.11, lines 109-120), which also puts the changed flag back to what it was before the step.
 - Inside a sketch every completed action (a line chain's segment, a drag's release, a constraint) becomes one `EditSketch` holding the old and new `params`, so Ctrl+Z undoes one action (`jjcad/core/sketch/editor.py:1-15`; Fusion's behaviour, U11).

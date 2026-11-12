@@ -268,7 +268,14 @@ Version history:
            before), and ``ModifyResult`` gains ``joined`` (the curve
            merged away) and ``closed`` (the arc became the circle
            ``pieces[0]``). ``Sketch.extend_entity`` is unchanged: it
-           moves the end and merges nothing.
+           moves the end and merges nothing. Item F19: a step a command
+           sets up to work in and has not kept yet carries
+           ``Command.provisional = True`` (the sketch that holds Insert
+           DXF's or Insert SVG's display): ``Session.save`` leaves its
+           feature out of the file, and ``Session.withdraw`` of any step
+           gives back the redo list its push cleared; a design saved
+           while a provisional step stood is unchanged once the step is
+           withdrawn. A step kept is set back to ``False``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.

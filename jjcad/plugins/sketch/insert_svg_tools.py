@@ -491,6 +491,7 @@ class InsertSvgDialog(QWidget):
             document = self.session.document
             feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(dict(self.plane)).to_params())
             self.created = AddFeature(document, feature)
+            self.created.provisional = True  # not the design's until OK: Cancel gives the redo list back and a save leaves it out (F19)
             self.was_dirty = self.session.dirty  # what the changed flag goes back to if the sketch is taken back
             self.session.push(self.created)
             editor = controller.enter(feature)
@@ -560,6 +561,7 @@ class InsertSvgDialog(QWidget):
                 return
             count = len(made)
             if created is not None:
+                created.provisional = False  # kept: the design's own sketch from here on
                 self.created = None
                 self._end_tool()
                 ctl.controller(self.session).finish()  # left, as Insert DXF leaves its new sketches (S123)
