@@ -1043,3 +1043,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-11 18:45 gate full: passed, 2671 passed in 927.94 s, 17.8 min (2.3 min of it the idle-input wait) (run 20261111-184505626223-22908)
 - 2026-11-11 18:56 gate screen: passed, 678 passed in 646.85 s, 10.8 min (run 20261111-185620571066-37900)
 - 2026-11-11 18:56 pass N29: 7dd8828, f3d651c; full 2671 passed in 927.94 s at 7dd8828; reviewer: one round on 7dd8828: FINDINGS, 0 blockers, 1 major, 6 notes. The major (no test made the arc branch of _meet_outside succeed) fixed in f3d651c with four spline-and-arc cases, each seen failing against a stub; not reviewed again (decision 138). Notes: 1 (the fallback untested), 2 (no reversed piece or closed loop), 4 (a hairpin's long tail strayed 9.5e-3 mm: stepped from the curve's spacing now, 6.0e-4 mm) and 6 (step 32's words) taken in f3d651c; 3 (some results change, none refused) and 5 (a spline joined to itself: unreachable, logged as a finding) answered in S147
+- 2026-11-11 19:14 gate full: passed, 2671 passed in 927.93 s, 15.5 min (run 20261111-191412405897-22752)
+- 2026-11-11 19:15 gate quick: passed, 13 passed in 11.47 s, 0.3 min (run 20261111-191519715683-15464)
+- 2026-11-11 19:49 gate quick: passed, 13 passed in 9.9 s, 0.2 min (run 20261111-194953027376-7736)
+- 2026-11-11 19:52 gate quick: passed, 13 passed in 9.83 s, 0.2 min (run 20261111-195210384856-40368)
+- 2026-11-11 19:52 start N30: started in session PL24

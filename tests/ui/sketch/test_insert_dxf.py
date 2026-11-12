@@ -82,10 +82,12 @@ def lit_between(window, dialog, upper, lower) -> int:
 
 
 def pick_mode(qtbot, dialog, text: str) -> None:
-    """Open Insert Mode's list with a click; Down and Enter pick the next mode (B17)."""
+    """A click on Insert Mode, then Down picks the next mode (B17); Enter only where the click opened the list: on the
+    closed box Enter is the dialog's OK once the preview's tool is on the canvas (chunk 6b item N30)."""
     qtbot.mouseClick(dialog.mode, LEFT)
     QTest.keyClick(QApplication.focusWidget() or dialog.mode, Qt.Key.Key_Down)
-    QTest.keyClick(QApplication.focusWidget() or dialog.mode, Qt.Key.Key_Return)
+    if dialog.mode.currentText() != text:
+        QTest.keyClick(QApplication.focusWidget() or dialog.mode, Qt.Key.Key_Return)
     qtbot.waitUntil(lambda: dialog.mode.currentText() == text, timeout=2000)
 
 

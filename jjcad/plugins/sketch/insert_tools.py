@@ -12,6 +12,14 @@ No rotation (DX8). Single Sketch is the default mode (DX1). On OK the geometry a
 the count inserted go to the status bar (a JJ CAD addition). With a sketch active, One Sketch per Layer finishes it
 and puts the new sketches on its plane (no Autodesk page says; a hands-on confirm step, S123).
 
+Before OK the drawing is shown on the canvas (chunk 6b item N30, KG23; [A3] step 3, the file chosen: "The DXF displays
+in the canvas and the DXF origin is placed at the sketch origin."; step 5: "Click OK to insert."). Built to Insert
+SVG's pattern: a sketch tool holds the preview in the active sketch; with no sketch active the picked plane gets a
+sketch for it once the file is chosen, which OK replaces with the inserted sketches as one step and Cancel, Esc or the
+panel's close take away again with no step left (``Session.withdraw``, DX23). What Autodesk's page does not say is
+Confirm row U108: the shown drawing follows Units, X Distance, Y Distance and the ticked layers as they change (it is
+what OK would insert), and it has no manipulator ([A3] names none; no rotation, DX8).
+
 File > Open takes a ``.dxf`` too (``register_file_opener``, API 1.11): a new document with one sketch on XY holding
 every layer, in the file's unit or else the new document's (DX1's second half).
 """
@@ -21,7 +29,9 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from typing import Any
+
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -37,17 +47,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from jjcad.core.commands import AddFeatures
+from jjcad.core.commands import AddFeature, AddFeatures, RemoveFeature
 from jjcad.core.document import Document
 from jjcad.core.expressions import Quantity, evaluate
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.dxf import read_dxf
+from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, ImportFileError, place
 from jjcad.core.sketch.model import Sketch, SketchError
-from jjcad.core.sketch.transform import Similarity
+from jjcad.core.sketch.transform import Similarity, transformed
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
+from jjcad.plugins.sketch.tools import SketchTool
 from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
 
 log = logging.getLogger(__name__)
@@ -94,17 +106,24 @@ def unique_name(name: str, taken: set[str]) -> str:
     return f"{name} ({n})"
 
 
-def sketch_features(document: Document, drawing: ImportedDrawing, sim: Similarity, layers: list[str], plane: dict, per_layer: bool) -> list[SketchFeature]:
+def sketch_features(
+    document: Document, drawing: ImportedDrawing, sim: Similarity, layers: list[str], plane: dict, per_layer: bool, replacing: SketchFeature | None = None
+) -> list[SketchFeature]:
     """The new sketches on ``plane``: one holding every ticked layer, or one per ticked layer named after it; a layer
-    with nothing on it makes no sketch. Refused in words when nothing would be inserted."""
-    taken = {f.name for f in document.features}
+    with nothing on it makes no sketch. Refused in words when nothing would be inserted. ``replacing`` is the sketch
+    that held the preview, which the caller takes away before these are added (N30): its name is free again, and
+    Single Sketch's one sketch takes its name and its settings, as Insert SVG's does."""
+    taken = {f.name for f in document.features if f is not replacing}
     groups = [[layer] for layer in layers] if per_layer else [layers]
     out: list[SketchFeature] = []
     for group in groups:
-        sketch = Sketch(plane)
+        sketch = Sketch.from_params(replacing.params) if replacing is not None and not per_layer else Sketch(plane)
         if not place(sketch, drawing, sim, group):
             continue
-        name = unique_name(group[0], taken) if per_layer else document.next_feature_name("Sketch")
+        if per_layer:
+            name = unique_name(group[0], taken)
+        else:
+            name = replacing.name if replacing is not None else document.next_feature_name("Sketch")
         taken.add(name)
         out.append(SketchFeature(name, sketch.to_params()))
     if not out:
@@ -164,6 +183,71 @@ class PlaneSelect(ctl.PlanePick):
         return True
 
 
+class InsertDxfTool(SketchTool):
+    """The drawing shown on the canvas while the dialog is open (N30; [A3] step 3): what OK would insert, in the
+    preview colour. No grips: Autodesk's page names no manipulator for Insert DXF (Confirm row U108)."""
+
+    tool_id = "insert_dxf"
+    label = "Insert DXF"
+    repeats = False
+
+    def __init__(self, session: Any, editor, dialog: InsertDxfDialog) -> None:
+        super().__init__(session, editor)
+        self.dialog = dialog
+        self.items: list[tuple] = []
+        self.finishing = False  # OK or Cancel is ending the tool: its stop is not a cancel to report back
+        self.refresh()
+
+    def prompt(self) -> str:
+        return "Insert DXF: set the units, the distances and the layers; OK"
+
+    def refresh(self) -> None:
+        """The preview again from the dialog's values: each ticked layer's curves as points along them, sampled here
+        once and not on every frame."""
+        drawing, sim = self.dialog.drawing, self.dialog.placement()
+        layers = set(self.dialog.ticked_layers())
+        items: list[tuple] = []
+        for entity, layer in zip(drawing.entities, drawing.layers) if drawing is not None else ():
+            if layer not in layers:
+                continue
+            try:
+                image = transformed(entity, sim)
+                items.append(("point", image.at) if image.type == "point" else ("polyline", spec_of(image).sample(image)))
+            except (SketchError, KeyError, ValueError):  # a curve the sketch cannot hold or draw: OK's refusal names it
+                continue
+        self.items = items
+        self.changed()
+
+    def preview_items(self) -> list[tuple]:
+        return list(self.items)
+
+    # -- canvas callbacks ---------------------------------------------------------------------------------------------
+    def release(self, event) -> bool:
+        super().release(event)
+        self.let_go()
+        self.press_pos = None
+        return True
+
+    def double_click(self, event) -> bool:
+        self.press_pos = None
+        return True
+
+    def consume_enter(self) -> bool:
+        """Enter from the canvas: OK."""
+        self.dialog.accept()
+        return True
+
+    def cancel(self) -> None:
+        if not self.finishing:
+            self.dialog.tool_ended()
+        super().cancel()
+
+    def stop(self) -> None:
+        if not self.finishing:
+            self.dialog.tool_ended()
+        super().stop()
+
+
 class InsertDxfDialog(QWidget):
     """Insert DXF in the Command panel: Plane/Sketch, the file, Insert Mode, Units, X and Y Distance, the layers."""
 
@@ -176,6 +260,10 @@ class InsertDxfDialog(QWidget):
         self.drawing: ImportedDrawing | None = None
         self.plane: dict | None = None
         self.pick: PlaneSelect | None = None
+        self.tool: InsertDxfTool | None = None
+        self.created: AddFeature | None = None  # the sketch made on the picked plane for the preview, until OK or Cancel
+        self.was_dirty = True
+        self.current: tuple[float, float] = (0.0, 0.0)  # X and Y Distance in millimetres as they last read
         self._done = False
         column = QVBoxLayout(self)
         column.setContentsMargins(8, 8, 8, 8)
@@ -204,6 +292,7 @@ class InsertDxfDialog(QWidget):
         self.units.setToolTip("The unit the DXF's numbers are read in, which scales the geometry")
         for unit in UNITS:
             self.units.addItem(unit, unit)
+        self.units.currentIndexChanged.connect(lambda _index: self._edited())
         form.addRow("Units", self.units)
         self.units_warning = QLabel(MISSING_UNITS, self)
         self.units_warning.setObjectName(f"{NAME}_units_warning")
@@ -218,6 +307,7 @@ class InsertDxfDialog(QWidget):
         self.layers = QListWidget(self)
         self.layers.setObjectName(f"{NAME}_layers")
         self.layers.setToolTip("The DXF's layers that hold geometry: untick a layer to leave it out")
+        self.layers.itemChanged.connect(lambda _item: self._edited())
         form.addRow("Layers", self.layers)
         # the message line, OK and Cancel under the scrolling part of the Command panel (API 1.9 ``button_row``, decision 63)
         self.button_row = QWidget(self)
@@ -253,6 +343,7 @@ class InsertDxfDialog(QWidget):
         edit = QLineEdit(text, self)
         edit.setObjectName(f"{NAME}_{name}")
         edit.setToolTip(tooltip)
+        edit.textEdited.connect(lambda _text: self._edited())
         edit.returnPressed.connect(self.accept)
         return edit
 
@@ -262,6 +353,10 @@ class InsertDxfDialog(QWidget):
 
     def _show_target(self) -> None:
         editor = self._editor()
+        if self.created is not None:  # the sketch that holds the preview is on the picked plane: the plane is settled
+            self.target.setText(f"{self.plane['name']} plane" if self.plane and self.plane.get("kind") == "origin" else "Planar face")
+            self.target.setEnabled(False)
+            return
         if editor is not None:
             name = editor.feature.name
             self.target.setText(name if self.mode.currentData() == SINGLE else f"{name}'s plane")
@@ -279,7 +374,7 @@ class InsertDxfDialog(QWidget):
 
     def _start_pick(self) -> None:
         canvas = self.session.view
-        if self._editor() is not None or canvas is None or getattr(canvas, "scene", None) is None:
+        if self._done or self._editor() is not None or canvas is None or getattr(canvas, "scene", None) is None:
             return
         self.pick = PlaneSelect(self.session, self)
         canvas.scene.show_origin_planes()
@@ -297,6 +392,7 @@ class InsertDxfDialog(QWidget):
         self.plane = dict(plane)
         self.message.setText("")
         self._show_target()
+        self._start_tool()
 
     # -- the file -------------------------------------------------------------------------------------------------
     def choose_file(self) -> None:
@@ -318,14 +414,19 @@ class InsertDxfDialog(QWidget):
             self.units.addItem(UNIT_NAMES.get(unit, unit), unit)
         self.units.setCurrentIndex(self.units.findData(unit))
         self.units_warning.setVisible(drawing.unit is None)
-        self.message.setText(drawing.skipped_message() if not drawing.entities else "")
         self._show_layers()
+        self.message.setText(drawing.skipped_message() if not drawing.entities else "")
         self.updateGeometry()
         refit = getattr(self.window(), "refit_command_dialog", None)
         if callable(refit):  # the layers and the warning made the dialog taller: the column gives it room again
             refit()
+        if self.tool is not None:
+            self.tool.refresh()  # another file chosen: the preview is the new one's
+        else:
+            self._start_tool()
 
     def _show_layers(self) -> None:
+        self.layers.blockSignals(True)  # the list filled, not a layer ticked by the user: one preview after it, not one per row
         self.layers.clear()
         names = self.drawing.layer_names() if self.drawing is not None else []
         for name in names:
@@ -333,6 +434,7 @@ class InsertDxfDialog(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, name)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked)
+        self.layers.blockSignals(False)
         rows = max(1, min(LAYER_ROWS, len(names)))
         self.layers.setFixedHeight(self.layers.sizeHintForRow(0) * rows + 2 * self.layers.frameWidth() if names else 24)
         self.form.setRowVisible(self.layers, bool(names))  # the row shows once a file gives it layers
@@ -342,14 +444,83 @@ class InsertDxfDialog(QWidget):
             self.layers.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.layers.count()) if self.layers.item(i).checkState() == Qt.CheckState.Checked
         ]
 
-    # -- OK and Cancel --------------------------------------------------------------------------------------------
+    # -- the values and the preview (N30) -------------------------------------------------------------------------
     def _length(self, edit: QLineEdit) -> float:
         editor = self._editor()
         if editor is not None:
             return editor.evaluate_text(edit.text(), "mm")
         return document_quantity(self.session, edit.text()).length_mm(self.session.document.display_unit)
 
+    def _edited(self) -> None:
+        """A distance typed, a unit chosen or a layer ticked: the preview follows; a distance that does not read keeps
+        its last value, its reason on the message line."""
+        try:
+            self.current = (self._length(self.x), self._length(self.y))
+            self.message.setText("")
+        except (SketchError, ValueError) as exc:  # ValueError: the expression's own error, half-typed
+            self.message.setText(str(exc))
+        if self.tool is not None:
+            self.tool.refresh()
+
+    def placement(self) -> Similarity:
+        """The DXF's numbers into sketch millimetres: the chosen unit's scale, then X and Y Distance."""
+        return Similarity(UNIT_MM[self.units.currentData()], 0.0, False, self.current)
+
+    def _start_tool(self) -> None:
+        """With a file that holds geometry and the sketch known: the preview in the sketch, a new one on the picked
+        plane when no sketch is active (Insert SVG's pattern)."""
+        if self._done or self.tool is not None or self.drawing is None or not self.drawing.entities:
+            return
+        controller = ctl.controller(self.session)
+        editor = self._editor()
+        if editor is None:
+            if self.plane is None:
+                return
+            self._stop_pick()
+            document = self.session.document
+            feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(dict(self.plane)).to_params())
+            self.created = AddFeature(document, feature)
+            self.was_dirty = self.session.dirty  # what the changed flag goes back to if the sketch is taken back
+            self.session.push(self.created)
+            editor = controller.enter(feature)
+            self._show_target()
+        tool = InsertDxfTool(self.session, editor, self)
+        tool.ctl = controller
+        self.tool = tool
+        editor.set_tool(tool, tool.tool_id)
+        self.session.view.set_interaction(tool)
+
+    def _end_tool(self) -> None:
+        tool, self.tool = self.tool, None
+        if tool is None:
+            return
+        tool.finishing = True
+        if tool.editor.tool is tool:
+            tool.editor.set_tool(None)  # stops the tool; the controller gives the canvas back to selection
+
+    def _withdraw_sketch(self) -> None:
+        """The sketch made on the picked plane for the preview, left and taken away with no step left."""
+        created, self.created = self.created, None
+        if created is None:
+            return
+        controller = ctl.controller(self.session)
+        if controller.editor is not None and controller.editor.feature is created.feature:
+            controller.finish()
+        if not self.session.withdraw(created, self.was_dirty) and created.feature in self.session.document.features:
+            # a step came after it (a parameter added while the dialog was open): the sketch is removed as a step of
+            # its own, the later step kept (Insert SVG's rule, X7's review, finding 1)
+            self.session.push(RemoveFeature(self.session.document, created.feature))
+
+    def tool_ended(self) -> None:
+        """Esc on the canvas, Finish Sketch or another tool ended the preview: the dialog cancels, after the editor is
+        done with the tool."""
+        self.tool = None
+        QTimer.singleShot(0, self.reject)
+
+    # -- OK and Cancel --------------------------------------------------------------------------------------------
     def accept(self) -> None:
+        if self._done:
+            return
         if self.drawing is None:
             self.message.setText("Select a DXF file to insert")
             return
@@ -358,31 +529,44 @@ class InsertDxfDialog(QWidget):
             self.message.setText("Tick at least one layer")
             return
         try:
-            dx, dy = self._length(self.x), self._length(self.y)
+            self.current = (self._length(self.x), self._length(self.y))
         except (SketchError, ValueError) as exc:
             self.message.setText(str(exc))
             return
-        sim = Similarity(UNIT_MM[self.units.currentData()], 0.0, False, (dx, dy))
-        editor = self._editor()
+        sim = self.placement()
+        editor, created, tool = self._editor(), self.created, self.tool
         per_layer = self.mode.currentData() == PER_LAYER
-        if editor is not None and not per_layer:
+        if editor is not None and not per_layer and (created is None or self.session.undo.last is not created):
+            # into the active sketch; or into the preview's sketch when a step came after it (a parameter added while
+            # the dialog was open), which keeps it and adds the curves as a step of their own, as Insert SVG does
+            if tool is not None:
+                tool.finishing = True
             made = editor.insert_drawing(self.drawing, sim, layers, "Insert DXF")
             if made is None:
+                if tool is not None:
+                    tool.finishing = False
                 self.message.setText(editor.message)
                 return
             count = len(made)
+            if created is not None:
+                self.created = None
+                self._end_tool()
+                ctl.controller(self.session).finish()  # the new sketch left closed (DX23)
         else:
-            plane = self.plane if editor is None else dict(editor.sketch.plane)
+            plane = self.plane if editor is None or created is not None else dict(editor.sketch.plane)
             if plane is None:
                 self.message.setText("Click an origin plane or a planar face for the new sketch")
                 return
             document = self.session.document
             try:
-                features = sketch_features(document, self.drawing, sim, layers, plane, per_layer)
+                features = sketch_features(document, self.drawing, sim, layers, plane, per_layer, created.feature if created is not None else None)
             except SketchError as exc:
                 self.message.setText(str(exc))
                 return
-            if editor is not None:
+            self._end_tool()
+            if created is not None:
+                self._withdraw_sketch()  # the preview's sketch goes; the inserted sketches are the one step
+            elif editor is not None:
                 ctl.controller(self.session).finish()
             self.session.push(AddFeatures(document, features, "Insert DXF"))
             count = sum(len(f.params.get("entities", [])) for f in features)
@@ -392,26 +576,34 @@ class InsertDxfDialog(QWidget):
         _status(self.session, summary(drawing, count, None if unit == self.session.document.display_unit.value else unit))
 
     def reject(self) -> None:
+        if self._done:
+            return
+        editor = self._editor() if self.created is None else None  # the user's own sketch, which stays open
         self.close_quietly()
-        editor = self._editor()
         if editor is not None:
-            editor.notify("dialog_closed")  # no tool behind this dialog: its refusal goes with it (U88)
+            editor.notify("dialog_closed")  # the dialog's refusal goes with it (U88)
 
     def _closed_by_panel(self) -> None:
         if not self._done:
             self._done = True
             self._stop_pick()
+            self._end_tool()
+            self._withdraw_sketch()
 
     def _panel_changed(self, _title: str) -> None:
-        if getattr(self.region, "active_widget", None) is not self:
+        if getattr(self.region, "active_widget", None) is not self and not self._done:
             self._done = True
             self._stop_pick()
+            self._end_tool()
+            self._withdraw_sketch()
 
     def close_quietly(self) -> None:
         if self._done:
             return
         self._done = True
         self._stop_pick()
+        self._end_tool()
+        self._withdraw_sketch()
         close = getattr(self.region, "close_command", None)
         if callable(close) and getattr(self.region, "active_widget", None) is self:
             close()

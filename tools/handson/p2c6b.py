@@ -77,8 +77,10 @@ from handson.p2c1 import _find_dialog
 from handson.p2c4 import body_point, choose_from_list, press, typed
 from handson.p2c5 import type_field, widget_rect
 from handson.p2c6 import (
+    DATA,
     GateRun,
     add_parameter,
+    canvas_count,
     change_units,
     choose_unit as choose_unit_type,
     clear_steps,
@@ -87,7 +89,11 @@ from handson.p2c6 import (
     dimension_at,
     draw_line,
     earlier_run,
+    insert_file,
+    is_fix_green,
+    is_preview_blue,
     merged,
+    near,
     new_document,
     open_parameters,
     open_units,
@@ -293,6 +299,13 @@ STEPS = [
         "straight on from its end to the same corner, and an offset dimension reading 8 between the two lines (before N29 the dialog refused: the corner at the "
         "spline and the line does not meet).",
     ),
+    (
+        33,
+        "N30 (KG23, Confirm row U108): Ctrl+N, a sketch on XY; Insert DXF from the Sketch tab's Insert panel, Select DXF File..., tests\\data\\r12_bracket.dxf: the "
+        "bracket is shown on the canvas in the preview blue before OK, its corner on the sketch origin, nothing in the sketch yet. X Distance 20: the shown bracket "
+        "moves 20 mm to the right. The HOLES layer unticked: its two circles leave the display. Esc: the dialog closes and nothing is inserted. Insert DXF again, the "
+        "file, X Distance 20, OK: the bracket arrives in the Fix green, moved 20 mm, every layer in it (before N30 nothing was drawn until OK).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -328,6 +341,7 @@ STEP_TITLES = {
     30: "N27: Create Sketch's plane picked in the Browser",
     31: "N28: Extend makes one line of two on a line, and a circle of an arc that closes",
     32: "N29: Offset round the outside of a spline and line corner meets at a sharp corner",
+    33: "N30: Insert DXF shows the drawing on the canvas before OK",
 }
 
 
@@ -2420,6 +2434,95 @@ def step_32(run: Run) -> None:
            "tests/unit/sketch/test_offset_spline_corner.py and tests/ui/sketch/test_chunk6b_offset_spline_corner.py hold it.")
 
 
+def open_insert_dxf(run: Run, r: Result, path: Path) -> bool:
+    """Insert DXF from the toolbar with a sketch open, the file chosen in the native selection."""
+    if not run.click_toolbar_button("sketch.insert_dxf") or run.wait_dialog("insert_dxf_dialog") is None:
+        run.fail(r, "no_insert_dxf_dialog", "the Insert DXF dialog did not open in the Command panel")
+        return False
+    choose = run.control("insert_dxf_file")
+    if choose is None:
+        run.fail(r, "no_file_button", "the Insert DXF dialog has no Select DXF File button")
+        return False
+    run.click_control(choose)
+    if not insert_file(run, r, "Select DXF File", path):
+        return False
+    time.sleep(0.6)
+    return True
+
+
+def step_33(run: Run) -> None:
+    r = run.begin("33", "Ctrl+N; a sketch; Insert DXF, r12_bracket.dxf; X Distance 20; HOLES unticked; Esc; Insert DXF, the file, X Distance 20, OK", STEP_TEXT[33])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (40, 20), 90):
+        return
+    if not open_insert_dxf(run, r, DATA / "r12_bracket.dxf"):
+        return
+    run.park()
+    shot, origin = run.view(r, "step_33_shown", "The Insert DXF dialog with r12_bracket.dxf chosen, Plane/Sketch reading Sketch1, the missing-units note, X and Y Distance 0 "
+                            "and the layers OUTLINE (7), HOLES (2) and DETAIL (2) ticked. On the canvas the bracket in the preview blue before OK: an L of 60 by 40 with its "
+                            "corner on the sketch origin, a rounded inside corner, two small circles and a half circle; nothing in the Fix green.", settle=0.5, mask_status_message=True)
+    outline = [(30.0, 0.0), (60.0, 5.0), (40.0, 10.0), (10.0, 28.0), (5.0, 40.0), (0.0, 20.0)]  # a place on each of the outline's six lines
+    holes = [(40.0, 7.5), (5.0, 32.5)]  # the top of each of the HOLES layer's circles
+    on = [near(shot, origin, run.at(x, y), is_preview_blue) for x, y in outline + holes]
+    entities = ((run.app.state() or {}).get("sketch") or {}).get("entities") or {}
+    r.check(all(on), f"the bracket is shown in the preview blue where the file has it, the DXF origin on the sketch origin (the outline's six lines and the two circles: {on})")
+    r.check(not entities and canvas_count(run, shot, origin, is_fix_green) == 0, f"nothing is inserted before OK ({len(entities)} curves in the sketch, no Fix green on the canvas)")
+    if not type_field(run, r, "insert_dxf_dialog", "x", "20"):
+        return
+    time.sleep(0.5)
+    run.park()
+    shot, origin = run.view(r, "step_33_moved", "X Distance 20 typed: the shown bracket stands 20 mm to the right of where it was, its corner at x = 20 on the sketch's X "
+                            "axis; still in the preview blue, the dialog open.", settle=0.5, mask_status_message=True)
+    moved = [near(shot, origin, run.at(x + 20.0, y), is_preview_blue) for x, y in outline + holes]
+    left = [near(shot, origin, run.at(x, y), is_preview_blue) for x, y in ((0.0, 20.0), (5.0, 40.0), (5.0, 32.5))]  # where its left side, top and upper circle stood
+    r.check(all(moved) and not any(left), f"the shown bracket followed X Distance 20 (at the moved places {moved}; left behind at the old ones {left})")
+    rows = [c for c in run.controls_named("insert_dxf_layers") if (c.name or "").startswith("HOLES")]
+    if not rows:
+        run.fail(r, "no_holes_row", "the Layers list shows no HOLES row to untick")
+        return
+    x, y, _w, h = rows[0].rect
+    pyautogui.moveTo(x + 10, y + h // 2, duration=0.25)  # the row's check box, at its left end
+    pyautogui.click()
+    time.sleep(0.5)
+    run.park()
+    shot, origin = run.view(r, "step_33_layer_out", "The HOLES layer unticked in the dialog's list: the two small circles are gone from the shown bracket; the outline and the "
+                            "half circle stay, in the preview blue.", settle=0.5, mask_status_message=True)
+    kept = [near(shot, origin, run.at(x + 20.0, y), is_preview_blue) for x, y in outline]
+    gone = [near(shot, origin, run.at(x + 20.0, y), is_preview_blue) for x, y in holes]
+    r.check(all(kept) and not any(gone), f"the unticked layer left the display and the rest stayed (the outline {kept}; the circles {gone})")
+    press("esc")
+    gone_dialog = run.wait_dialog_gone()
+    time.sleep(0.5)
+    run.park()
+    shot, origin = run.view(r, "step_33_cancelled", "Esc: the Insert DXF dialog closed; the sketch still open and empty, nothing shown and nothing inserted.", settle=0.5,
+                            mask_status_message=True)
+    entities = ((run.app.state() or {}).get("sketch") or {}).get("entities") or {}
+    r.check(gone_dialog and run.sketch() is not None and not entities, f"Esc closed the dialog and inserted nothing (the sketch still open, {len(entities)} curves in it)")
+    r.check(canvas_count(run, shot, origin, is_preview_blue) == 0 and canvas_count(run, shot, origin, is_fix_green) == 0, "nothing of the bracket is left on the canvas")
+    if not open_insert_dxf(run, r, DATA / "r12_bracket.dxf") or not type_field(run, r, "insert_dxf_dialog", "x", "20"):
+        return
+    time.sleep(0.4)
+    if not p2c5.ok_dialog(run, r, "insert_dxf_dialog"):
+        run.fail(r, "ok_did_not_close", "OK did not close the Insert DXF dialog")
+        return
+    time.sleep(1.2)  # the view fits the inserted curves
+    said = run.status_text(None, None)
+    run.park()
+    shot, origin = run.view(r, "step_33_inserted", "OK: the bracket in the Fix green, every layer in it (the two circles too), the view fitted to it; no preview blue left; the "
+                            "dialog gone; the status bar says 11 entities were inserted from r12_bracket.dxf.", settle=0.6)
+    entities = ((run.app.state() or {}).get("sketch") or {}).get("entities") or {}
+    lines = [e["params"] for e in entities.values() if e.get("type") == "line"]
+    base = next((p for p in lines if abs(p["start"][1]) < 1e-6 and abs(p["end"][1]) < 1e-6), None)
+    r.check(len(entities) == 11 and base is not None and sorted((round(base["start"][0], 6), round(base["end"][0], 6))) == [20.0, 80.0],
+            f"what was shown is what arrived: 11 curves, the base from x = 20 to x = 80 ({len(entities)} curves; the base {base})")
+    green = [near(shot, origin, run.at(x + 20.0, y), is_fix_green) for x, y in outline + holes]
+    r.check(all(green) and canvas_count(run, shot, origin, is_preview_blue) == 0, f"the curves are drawn in the Fix green where they were shown, no preview left ({green})")
+    r.check("Inserted 11 entities from r12_bracket.dxf" in said, f"the status bar names the insert ('{said[:120]}')")
+    r.note("KG23, Confirm row U108: Autodesk's 'Insert a DXF file' (SLD-INS-DXF.htm, read whole 2026-11-11, S149), step 3: 'The DXF displays in the canvas and the DXF "
+           "origin is placed at the sketch origin.'; step 5: 'Click OK to insert.' The page does not say that the display follows the distances, the units or the layers, "
+           "names no manipulator and does not say whether the view moves: built to Insert SVG's pattern. tests/ui/sketch/test_insert_dxf_preview.py holds it on pixels; "
+           "p2c6's steps 3, 10 and 19 show it with no sketch active.")
+
+
 SKETCH_ROW = [
     "sketch.line", "sketch.rectangle", "sketch.circle", "sketch.spline", "sketch.mirror", "sketch.dimension",
     "sketch.fillet", "sketch.trim", "sketch.offset",
@@ -2521,7 +2624,7 @@ def step_26(run: Run) -> None:
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29, 30: step_30, 31: step_31, 32: step_32}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29, 30: step_30, 31: step_31, 32: step_32, 33: step_33}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

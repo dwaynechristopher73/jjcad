@@ -719,12 +719,19 @@ def step_3(run: GateRun) -> None:
     pyautogui.press("enter")
     time.sleep(1.0)
     run.app.activate()
-    run.view(
+    if run.app.wait_for("sketch", True, timeout=4.0) is None:
+        r.check(False, "the file chosen on the picked plane made no sketch for the preview (chunk 6b item N30)")
+        return
+    time.sleep(1.2)  # the camera turns to look at the new sketch
+    run.park()
+    shot0c, origin0c = run.view(
         r,
         "step_03_insert_dialog",
-        "A new document (the bracket gone); the Insert DXF dialog in the Command panel with the exported file chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); nothing drawn on the canvas yet: Insert DXF places the curves on OK (X4), as decision 170 approved this view.",
+        "A new document (the bracket gone); the Insert DXF dialog in the Command panel with the exported file chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); the exported bracket shown on XY in the preview blue before OK, in a new sketch that holds it (chunk 6b item N30, Confirm row U108): as much of it as the view holds, since the view is fitted on OK.",
         settle=0.4,
     )
+    shown = canvas_count(run, shot0c, origin0c, is_preview_blue)
+    r.check(shown >= 40, f"the chosen drawing is shown on the canvas before OK ({shown} preview-blue pixels sampled on the canvas; N30)")
     mode = run.control_text("insert_dxf_mode")
     r.check(text_matches(mode, "Single Sketch", 0.8), f"Insert Mode reads Single Sketch ('{mode}')")
     insert = run.control("insert_dxf_ok")
@@ -1229,6 +1236,12 @@ def is_fix_green(c) -> bool:
     return g >= 120 and g > r_ + 40 and g > b + 20
 
 
+def is_preview_blue(c) -> bool:
+    """A tool's preview colour (theme.SKETCH_UNDER, 120 170 230): Insert DXF's drawing shown before OK (chunk 6b item N30)."""
+    r_, g, b = c[:3]
+    return b >= 170 and b > r_ + 60 and b > g + 20
+
+
 def canvas_count(run: GateRun, shot, origin, predicate, step: int = 2) -> int:
     canvas = run.canvas_crop(shot, origin).convert("RGB")
     return sum(1 for x in range(0, canvas.width, step) for y in range(0, canvas.height, step) if predicate(canvas.getpixel((x, y))))
@@ -1399,12 +1412,19 @@ def step_10(run: GateRun) -> None:
     run.click_control(choose)
     if not insert_file(run, r, "Select DXF File", DATA / "r12_bracket.dxf"):
         return
-    run.view(
+    if run.app.wait_for("sketch", True, timeout=4.0) is None:
+        run.fail(r, "no_preview", "the file chosen on the picked plane made no sketch for the preview (chunk 6b item N30)")
+        return
+    time.sleep(1.2)  # the camera turns to look at the new sketch
+    run.park()
+    shot0, origin0 = run.view(
         r,
         "step_10_dialog",
-        "Insert DXF with no sketch open: the dialog in the Command panel, r12_bracket.dxf chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); the planes shown, no curves yet: Insert DXF places them on OK (X4).",
+        "Insert DXF with no sketch open: the dialog in the Command panel, r12_bracket.dxf chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); the bracket shown on XY in the preview blue before OK, in a new sketch that holds it, the planes hidden (chunk 6b item N30, Confirm row U108).",
         settle=0.5,
     )
+    shown = canvas_count(run, shot0, origin0, is_preview_blue)
+    r.check(shown >= 40, f"the chosen drawing is shown on the canvas before OK ({shown} preview-blue pixels sampled on the canvas; N30)")
     mode = run.control_text("insert_dxf_mode")
     r.check(text_matches(mode, "Single Sketch", 0.8), f"Insert Mode reads Single Sketch (DX1; '{mode}')")
     ok = run.control("insert_dxf_ok")
@@ -2061,7 +2081,7 @@ def step_19(run: GateRun) -> None:
         downs,
         "in",
         "step_19_units_in",
-        "The Insert DXF dialog with no_units.dxf chosen and Units set to in, the missing-units note under it; no curves yet: Insert DXF places them on OK (X4).",
+        "The Insert DXF dialog with no_units.dxf chosen and Units set to in, the missing-units note under it; the drawing shown on XY in the preview blue before OK at its size in inches, as much of it as the view holds (chunk 6b item N30, Confirm row U108).",
     ):
         return
     ok = run.control("insert_dxf_ok")

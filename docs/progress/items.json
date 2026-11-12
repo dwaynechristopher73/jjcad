@@ -2955,7 +2955,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "KG23, conditional: Insert DXF's preview on the canvas before OK",
    "spec": "docs/specs/phase-2-chunk-6b.md#n30",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL24"
+   ],
+   "started": "2026-11-11",
+   "blocked_by": null
   }
  ],
  "findings": [
