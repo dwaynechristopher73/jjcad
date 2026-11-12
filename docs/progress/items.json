@@ -3053,6 +3053,13 @@
    "passed": "2026-11-12"
   },
   {
+   "id": "M-N",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The app's summarising point, and the hand-off line set from it",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-n",
+   "status": "todo"
+  },
+  {
    "id": "F16",
    "chunk": "phase-2-chunk-6b",
    "title": "The Parameters dialog's Value column is in the design's unit",
@@ -3067,6 +3074,13 @@
    "status": "todo"
   },
   {
+   "id": "F23",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The origin planes drawn lit in a hands-on view: the cause",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f23",
+   "status": "todo"
+  },
+  {
    "id": "F15",
    "chunk": "phase-2-chunk-6b",
    "title": "Check boxes follow the dark theme",
@@ -3078,6 +3092,20 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The right column gives a closed dialog's room back",
    "spec": "docs/specs/phase-2-chunk-6b.md#f20",
+   "status": "todo"
+  },
+  {
+   "id": "F21",
+   "chunk": "phase-2-chunk-6b",
+   "title": "An offset's badge stands clear of its dimension's text",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f21",
+   "status": "todo"
+  },
+  {
+   "id": "F22",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Insert DXF's and Insert SVG's display is fitted to the view and drawn as fine as what OK inserts",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f22",
    "status": "todo"
   }
  ],

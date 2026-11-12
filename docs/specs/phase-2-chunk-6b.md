@@ -390,3 +390,35 @@ S137's finding: `jjcad/ui/theme.py` holds no `QCheckBox` rule, so an unticked bo
 Decision 217 rule 1, from PL24's findings (S152; two entries): after a dialog that shared the right column with the Sketch Palette (Insert DXF, Insert SVG; older than N30) the Command panel with no command stays taller (`_give_dialog_room`). Root cause first. A real-input test on the panel's measured height seen failing; the p2c6 views PL24 promoted at the taller height (steps 3, 4, 7, 8, 9, 19 and 20) re-run, read and promoted once more with the cause named.
 
 - Session: with F15 (decision 217 rule 1). Source: S152.
+
+### M-N. The app's summarising point, and the hand-off line set from it
+
+**ITEM M-N:** decision 284: the point at which the app summarises a session's context is found for the model in use and recorded with its source, and a hand-off line is proposed as a share of it. Research first? yes.
+
+The app summarised PL24's context after a 44 per cent reading and PL25's after a 54 per cent reading of `get_usage`'s 1M window, so the 70 per cent line of decisions 141 and 155 did not hold. Read Claude Code's model-config page whole (code.claude.com/docs/en/model-config: "Default auto-compact thresholds", "Set the auto-compact window") and what this session itself reports (`/autocompact`, the settings, `get_usage`'s fields): which window the summary is measured against for `claude-fable-5-2` and for `claude-opus-5-5`, the default point, and whether a setting moves it. Record the figures with the page's words quoted in an S-entry and in `docs/testing/build-task.md`. Propose, as an open point for Dwayne and the planner chat, the hand-off line as about 80 per cent of that point, in `get_usage`'s own units; change no setting and no rule beyond decision 284's edits. No code; no review round (docs only).
+
+- Session: PL26 (decision 284).
+
+### F23. The origin planes drawn lit in a hands-on view: the cause
+
+**ITEM F23:** the origin planes drawn lit in one p2c6b view in about one run of three (step 19 or step 30; S116, S158) have their cause found and removed, so three whole p2c6b runs in a row read every view PASS. Research first? no.
+
+Decision 217 rule 1 (a defect a check finds). S158 measured it: the three origin planes at the launch view's centre drawn lit where the golden has them dim, 20 pixels over the tolerance in a box of 10 by 16 pixels at (386, 646) of `step_30_waiting`; S116 saw the same in `step_19_new_design`. Root cause first, by measurement, not by a rerun: where the pointer rests when the view is taken, what lights a plane (a hover that outlives the pointer's move, a late repaint, the script's parking place over the planes), and whether a user would see it (a plane left lit with the pointer elsewhere is an app fault and is fixed in the app with a real-input test seen failing; a pointer parked over the planes is the script's and is fixed there). The close-out needs every step PASS, so a rerun is not the fix. Evidence: the cause in an S-entry, the failing test or the script change, three whole p2c6b runs by real input with every view PASS.
+
+- Session: PL26 (decision 217 rule 1). Source: S116, S158.
+
+### F21. An offset's badge stands clear of its dimension's text
+
+**ITEM F21:** decision 282: the Offset badge of a chain with two or more curves and only one line is drawn clear of its offset dimension's text, so both read. Research first? yes.
+
+S148's finding: `offset._pair` prefers a line pair for the dimension and for the badge, so a chain of a line with a spline or an arc gives both the same place (measured: badge anchor (-10, -14), the dimension from (-10, -10) to (-10, -18)); only the dimension's value shows. Anything Autodesk's pages show of where Fusion draws the Offset badge beside its dimension is read first (reference U54); where no page shows it, the badge keeps its curve and moves along it to the nearest place clear of the dimension's text, a Confirm row. A real-input test on rendered pixels seen failing first; p2c6b step 32's view and any other view the badge moves in re-run, read and promoted once with the cause named.
+
+- Session: after PL26, with F15, F20 and F22 (decision 282). Source: S148.
+
+### F22. Insert DXF's and Insert SVG's display is fitted to the view and drawn as fine as what OK inserts
+
+**ITEM F22:** decision 283: when a file is chosen in Insert DXF or Insert SVG the view is fitted to the drawing shown, and the display's curves are drawn as fine as the curves OK inserts. Research first? no.
+
+PL24's finding (S150's call 3; p2c6 steps 10 and 19): in a new design's launch view a 60 mm drawing shows as a speck and a large one in part. Autodesk's page (SLD-INS-DXF) is silent on the view: U108 is amended, a Confirm row. The view is fitted once, when the drawing first shows, and again only when another file is chosen; Cancel puts the view back where it was; OK fits as it does today. PL25's finding (2026-11-12): the display is each curve's sampled polyline (`ARC_STEP` of pi/16, a circle of 32 sides whatever its size on screen), so a shown circle looks many-sided; it is drawn by the screen's scale or as the sketch's own curves are. Real-input tests on rendered pixels seen failing first (the drawing's box fills the view's middle; a shown circle's edge is round at a close zoom); the p2c6 and p2c6b views that show a display re-run, read and promoted once with the cause named.
+
+- Session: after PL26, with F15, F20 and F21 (decision 283). Source: S150, U108; PL25's finding.

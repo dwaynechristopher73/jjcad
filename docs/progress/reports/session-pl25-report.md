@@ -63,7 +63,7 @@ Hands-on, 4, on purpose, all new, none replaced: p2c6b step 34's `step_34_open`,
 
 ## Method changes
 
-- None this session.
+- M4: the hosted ui step's limit raised from 30 to 50 minutes (run 774's fix); its five parts are in the addendum below and in `docs/status/phase-2-chunk-6b-decisions.md`. (This line replaced "None this session." on 2026-11-12, session PL26's step 0, as the planner chat's file asked: the report's own check failed on it, "43 claims checked, 1 FAIL".)
 
 ## Open points
 

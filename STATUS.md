@@ -536,7 +536,7 @@ Build session PL25 (Fable 5.2: the session tool read `claude-fable-5-2`, effort 
 | F19 review: the provisional mark ends with the withdraw, the changed flag | `b3de709` | full: 2728 passed in 975.58 s; screen: 721 passed in 689.43 s | 773 (43242663125), attempt 1, green, 2007 passed in 485.64 s, ui skipped |
 | Hand-off | `eac2e86` | full: 2728 passed in 976.57 s on its tree but the report copy; quick: 13 passed in 11.64 s | 774 (43247781572), attempt 1, red: headless 2007 passed in 433.3 s, the ui step cut off by its 30-minute limit at 91 percent |
 | The fix of run 774: the ui step's limit 30 to 50 minutes (M4) | `ea9895e` | full: 2728 passed in 977.48 s | 775 (43260246814), attempt 1, green, 2710 passed (headless 2007 in 477.68 s, ui 703 in 1773.21 s, 18 deselected); the ui step took 29 min 45 s |
-| M4 and run 775's counts recorded (docs only) | the commit after `ea9895e` | quick (its record) | read by the next session |
+| M4 and run 775's counts recorded (docs only) | `6e67a27` | quick: 13 passed in 9.79 s | 776 (43266227935), attempt 1, green, 2007 passed in 471.76 s, ui skipped, read by session PL26 with `python tools/run_count.py 43266227935` |
 
 ## Next step
 
