@@ -3112,19 +3112,39 @@
    "chunk": "phase-2-chunk-6b",
    "title": "p2c3's four OCR steps become state or UI Automation checks",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-m",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL26"
    ],
    "started": "2026-11-12",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "b0fb16a"
+   ],
+   "gate": {
+    "tree": "7962e6ffe76e87cc6f353bd5083cd2f84b166920",
+    "full": {
+     "count": 2730,
+     "seconds": 977.38,
+     "head": "f9d14e6",
+     "date": "2026-11-12T16:44:58"
+    }
+   },
+   "reviewer": "No round: a test-only change (a hands-on script's checks, their unit test, one comment), decision 138; S164.",
+   "explore": "p2c3 whole by real input twice; the second: 11 steps PASS, 0 FAIL, 10 Confirm rows NEEDS-HUMAN by design, 42 views PASS; steps 2, 3, 6 and 8 report PASS.",
+   "passed": "2026-11-12"
   },
   {
    "id": "F23",
    "chunk": "phase-2-chunk-6b",
    "title": "The origin planes drawn lit in a hands-on view: the cause",
    "spec": "docs/specs/phase-2-chunk-6b.md#f23",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL26"
+   ],
+   "started": "2026-11-12",
+   "blocked_by": null
   },
   {
    "id": "F15",
@@ -3215,6 +3235,24 @@
    "date": "2026-11-12",
    "item": "F19",
    "text": "Insert DXF's and Insert SVG's display before OK is drawn coarser than the curves OK inserts: the display is each curve's sampled polyline (spec_of(image).sample, the hit-test's sampling, ARC_STEP of pi/16: a circle is 32 straight sides whatever its size on screen), while a sketch's own curves are OCCT edges the viewer meshes, so a shown circle looks many-sided at a close zoom (the planner chat's look point on p2c6b.step_33_shown). Answered by session PL25 (S156). Not built unasked."
+  },
+  {
+   "chunk": "phase-2-chunk-6b",
+   "date": "2026-11-12",
+   "item": "F23",
+   "text": "A hover's highlight outlives the pointer's leaving the canvas: with the pointer on an origin plane square (or a body's face), a Leave event leaves it in its hover colour until the pointer comes back (measured: 108 pixels on an empty design's launch view; ViewerWidget.leaveEvent clears its own hovered and not the scene's detection). A user meets it when the last move the canvas saw was over the element (a fast move to the toolbar). What Fusion does is not quoted from an Autodesk page; clearing it would move every hands-on view taken with the pointer parked off the canvas after it crossed a body. Found by F23's measurement (session PL26, S165). Not built unasked."
+  },
+  {
+   "chunk": "phase-2-chunk-6b",
+   "date": "2026-11-12",
+   "item": "M-M",
+   "text": "p2c4's own reads() (its run class overrides p2c3's) still judges a dimension's text by OCR and leaves it to a human when the OCR fails; p2c5's steps use it too. The same change as M-M (views.label_verdict) there is a method item to place. Found by M-M (session PL26, S164). Not built unasked."
+  },
+  {
+   "chunk": "phase-2-chunk-6b",
+   "date": "2026-11-12",
+   "item": "F16",
+   "text": "JJ CAD has no preference for a number's shown decimals or trailing zeros (Fusion: Preferences > Unit and Value Display, general precision and hide trailing zeros; reference 10.4), and the backlog has no row for it. Decision 278's example reads 25.40 where the Parameters dialog's Value cell, like every dimension label, reads 25.4 (Confirm row U110). Found by F16's review (session PL26, S163). Not built unasked."
   }
  ]
 }

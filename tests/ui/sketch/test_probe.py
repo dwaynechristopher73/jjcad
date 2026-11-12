@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 
 from jjcad.ui.handson_probe import HandsOnProbe
-from tests.ui.sketch.conftest import at, click, draw_lines, editor, key, move_to, settle, start_sketch_on_xy
+from tests.ui.sketch.conftest import at, click, draw_lines, editor, grab_canvas, key, move_to, settle, start_sketch_on_xy
 
 
 def test_probe_gives_no_rectangle_for_a_palette_box_its_dock_cuts(window, canvas, session, qtbot, tmp_path):
@@ -213,3 +213,39 @@ def test_probe_lists_the_chunk_5_dialog_grips_manipulator_highlights_check_boxes
     key(qtbot, window, Qt.Key.Key_Escape)
     settle(qtbot, canvas, 3)
     assert probe.snapshot()["sketch"]["pattern_checks"] == {}
+
+
+def _differing(a, b) -> int:
+    """Pixels of two same-size grabs whose colours differ by more than a renderer's noise."""
+    assert a.size() == b.size()
+    count = 0
+    for y in range(a.height()):
+        for x in range(a.width()):
+            p, q = a.pixelColor(x, y), b.pixelColor(x, y)
+            if abs(p.red() - q.red()) + abs(p.green() - q.green()) + abs(p.blue() - q.blue()) > 24:
+                count += 1
+    return count
+
+
+def test_the_probe_reading_the_origin_planes_leaves_no_origin_plane_lit(window, canvas, session, qtbot, tmp_path):
+    """F23 (S116, S158: the origin planes drawn lit in a hands-on view, one whole run in three). The probe asks the scene
+    for a pixel on each origin plane every 100 ms; the question moved the scene's pick point onto the squares, so the next
+    frame drew one in its hover colour with the pointer resting on the canvas's empty corner. With the pointer there,
+    the canvas reads the same on screen before and after the probe's reading. An empty design's launch view, as steps 19
+    and 30 of p2c6b have it (measured there: 108 pixels lit; the sample's view shows none)."""
+    session.new_document()
+    settle(qtbot, canvas, 3)
+    move_to(canvas, QPoint(12, canvas.height() - 12))  # where a hands-on script rests the pointer: nothing drawn there
+    session.invoke("sketch.create")
+    settle(qtbot, canvas, 4)
+    assert canvas.scene.origin_planes_shown
+    qtbot.wait(1200)  # the camera turns to show the planes
+    settle(qtbot, canvas, 3)
+    before, _ratio = grab_canvas(window, canvas)
+    planes = HandsOnProbe(window, tmp_path / "rects.json").snapshot()["origin_planes"]
+    assert planes and sorted(planes) == ["XY", "XZ", "YZ"]
+    canvas.scene.redraw()  # any later frame: a status bar's change, a timer, another window moved over the canvas
+    settle(qtbot, canvas, 3)
+    after, _ratio = grab_canvas(window, canvas)
+    lit = _differing(before, after)
+    assert lit <= 4, f"{lit} pixels of the canvas changed after the probe read the origin planes: a square is drawn lit with the pointer in the corner"

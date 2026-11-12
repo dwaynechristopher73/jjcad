@@ -862,16 +862,36 @@ class Scene:
     def origin_plane_pixel(self, name: str, size: float = 40.0) -> tuple[int, int]:
         """A pixel on the given origin plane square where that square is the
         one in front (the three squares overlap in an oblique view): the
-        first quadrant centre whose pick answers ``name``, else the first."""
+        first quadrant centre whose pick answers ``name``, else the first.
+
+        A question, not a pointer move: the pick point goes back where the
+        pointer left it, so no square is left in its hover colour (chunk 6b
+        item F23: the hands-on probe asks every 100 ms, and the next frame
+        drew a square lit with the pointer resting elsewhere)."""
         from jjcad.core.sketch.profiles import origin_plane
 
         plane = origin_plane(name)
         q = size / 4
         candidates = [self.project(*plane.to_3d(sx * q, sy * q)) for sx in (1, -1) for sy in (-1, 1)]
-        for px, py in candidates:
-            if self.pick_origin_plane(px, py) == name:
-                return (px, py)
-        return candidates[0]
+        pointer = self._last_pointer
+        try:
+            for px, py in candidates:
+                if self.pick_origin_plane(px, py) == name:
+                    return (px, py)
+            return candidates[0]
+        finally:
+            self._restore_pick_point(pointer)
+
+    def _restore_pick_point(self, pointer: tuple[int, int] | None) -> None:
+        """Put OCCT's pick point back at ``pointer`` (the last place the real pointer was detected at), or drop the
+        detection when there was none; nothing is redrawn, since nothing on screen is meant to change."""
+        if self.window is None:
+            return
+        if pointer is None:
+            self.context.ClearDetected()
+        else:
+            self.context.MoveTo(pointer[0], pointer[1], self.view, False)
+        self._last_pointer = pointer
 
     # -- camera memory ---------------------------------------------------------------
     def save_camera(self) -> Graphic3d_Camera:
