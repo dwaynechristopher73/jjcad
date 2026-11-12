@@ -1076,3 +1076,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-12 09:45 gate full: passed, 2728 passed in 975.58 s, 21.1 min (4.8 min of it the idle-input wait) (run 20261112-094519845841-27884)
 - 2026-11-12 09:56 gate screen: passed, 721 passed in 689.43 s, 11.5 min (run 20261112-095651765460-46852)
 - 2026-11-12 09:58 pass F19: 3ca9a07, b3de709; full 2728 passed in 975.58 s at 3ca9a07; reviewer: Two rounds (S157): round 1 on 3ca9a07 one blocker (a provisional mark left on a step a later step keeps in the history: later saves dropped the sketch) and one major (the changed flag cleared after Cancel over a later change), both fixed in b3de709 with tests seen failing first; round 2 on the blocker's fix one major (Ctrl+Z after a save left a clean design marked changed), fixed in b3de709; five minors taken as notes in the commit
+- 2026-11-12 10:24 gate full: passed, 2728 passed in 976.57 s, 16.3 min (run 20261112-102443986417-45964)
+- 2026-11-12 10:25 gate quick: passed, 13 passed in 11.64 s, 0.3 min (run 20261112-102557743056-35844)
+- 2026-11-12 11:17 gate full for quick: failed, 2727 passed in 977.63 s, 1 failed, 2727 passed in 977.63s (0:16:17), 16.4 min (run 20261112-111739988325-46640)
+- 2026-11-12 11:34 gate full for quick: passed, 2728 passed in 977.48 s, 16.4 min (run 20261112-113435144428-41360)
+- 2026-11-12 11:34 method M4 (session PL25, ea9895e): Before: the hosted ui job's step 'Run the UI tests' had timeout-minutes 30 (.github/workflows/tests.yml), set when the UI tests took about 13 minutes. After: 50

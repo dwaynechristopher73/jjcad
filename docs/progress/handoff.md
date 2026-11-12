@@ -4,13 +4,13 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 
 ## State
 
-- Branch `phase-2-chunk-6b`; decisions 1 to 281, S1 to S158 and M1 to M3 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
+- Branch `phase-2-chunk-6b`; decisions 1 to 281, S1 to S158 and M1 to M4 of `docs/status/phase-2-chunk-6b-decisions.md` in force. No merge: the chunk's close-out session merges.
 - The session ran on Fable 5.2 (decision 264): the session tool read `claude-fable-5-2`, effort `medium`.
 - Step 0: decisions 271 to 281 recorded with their edits; six items placed (F17, F19, F16, M-M, F15, F20).
 - F17 passed (S154, S155, Confirm row U109): a spline whose two ends are joined to each other rebuilds as a closed profile of one curve; Coincident, drag, Trim and Offset work on it; p2c6b step 34.
 - F19 passed (S156, S157): Insert DXF's and Insert SVG's display sketch is a provisional step: Cancel gives the redo list back, a save leaves the sketch out, the changed flag follows what changed since the save. No hands-on step (S156).
 - Hands-on: p2c6b whole five times and p2c6 whole three times by real input; every view PASS in the last run of each; 4 new views promoted on purpose (step 34's). S116's lit origin squares seen in two runs (S158), not promoted.
-- One red run, 774, the closing commit `eac2e86`'s: the hosted ui step outgrew its 30-minute limit (721 UI tests); fixed in its own commit on top (the limit is 50 minutes, M4). HEAD is that fix commit.
+- One red run, 774, the closing commit `eac2e86`'s: the hosted ui step outgrew its 30-minute limit (721 UI tests); fixed in `ea9895e` (the limit is 50 minutes, M4), its run 775 green with the ui job (703 passed, the step 29 min 45 s). HEAD is a docs-only commit on top that records M4 and run 775.
 
 ## Items left
 
