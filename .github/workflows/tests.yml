@@ -139,8 +139,10 @@ jobs:
 
       # No QT_QPA_PLATFORM override: tests/conftest.py picks the native
       # "windows" platform on win32, which the runner's desktop session supports.
-      # The UI tests take about 13 minutes; a hang (run 117 waited 33 minutes on a
-      # modal dialog) is stopped here instead of by hand. The UI tests' own
+      # The UI tests took about 13 minutes when the limit was set at 30; by run
+      # 768 they took 29 min 58 s (679 tests) and run 774 (721 tests) was cut
+      # off at 91 percent, so the limit is 50 minutes. A hang (run 117 waited 33
+      # minutes on a modal dialog) is stopped here instead of by hand. The UI tests' own
       # watchdog (tests/ui/watchdog.py) closes a modal box after 10 s first.
       # A crashing process leaves a full dump in test-output/dumps (uploaded
       # below): Windows Error Reporting's LocalDumps, a per-machine setting
@@ -165,7 +167,7 @@ jobs:
       # among them).
       - name: Run the UI tests
         shell: pwsh
-        timeout-minutes: 30
+        timeout-minutes: 50
         env:
           GALLIUM_DRIVER: llvmpipe
         run: |

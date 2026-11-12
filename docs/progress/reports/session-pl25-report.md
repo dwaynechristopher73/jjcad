@@ -79,3 +79,13 @@ Hands-on, 4, on purpose, all new, none replaced: p2c6b step 34's `step_34_open`,
 `python tools/gate.py full` on the closing commit's tree but its report copy (record `3a4d6ca28dcc`, S78): "full: 2728 passed in 976.57 s", goldens 18 compared, "full: no trace written", "full: started once 5 minutes passed with no mouse or keyboard input (decision 215; waited 0.0 min)", "full: the real pointer at (683, 20) before and (683, 20) after". The report copy is then added under a quick gate (S78). The closing commit's own run is read by the next session.
 
 `python tools/verify_report.py .gate\session-pl25-report.md --branch phase-2-chunk-6b` on this report before its commit: "34 claims checked, 0 FAIL".
+
+## After the closing commit: run 774, red, and its fix
+
+Written after the lines above, which were committed in `eac2e86` saying "No red run": that held until the closing commit's own run.
+
+- Run 774 (43247781572), attempt 1, red, on `eac2e86`: headless 2007 passed in 433.3 s; the ui job's step was cut off: "The action 'Run the UI tests' has timed out after 30 minutes." (`gh run view 43247781572 --log-failed`), at 91 percent of the suite. The five ERROR lines in `tests/ui/test_selection.py` are the cut itself (15:57:51 to 15:57:57, the step having begun at 15:27:50); no test failed before it.
+- Root cause: the suite outgrew the step's limit; it did not hang. Run 768's ui step took 29 min 58 s for 679 tests (05:59:29 to 06:29:27, from `gh run view 43164834713 --json jobs`), two seconds inside the limit, and F17 and F19 added 42 UI tests (the screen gate's 721 against 679). The limit's own comment still said the UI tests take about 13 minutes.
+- Fix, its own commit on top of `eac2e86`, naming the run: `.github/workflows/tests.yml`, the step's `timeout-minutes` from 30 to 50, the comment brought up to date. Method change M4: before, 30 minutes; after, 50; evidence, the two runs above; risk, a real hang now costs 50 minutes of a runner in place of 30; the guard that still covers it, the limit itself and the UI tests' watchdog, which closes a modal box after 10 s.
+- STATUS.md records the run under Runs and in PL25's table; `docs/progress/handoff.md` names it. The next session's prompt was made before the run went red and is unchanged: HEAD is the fix commit, whose run (headless and ui, by its subject) the next session's setup reads.
+- An open point for the planner chat: the hosted ui job now runs close to half an hour and grows with every UI item; a split of the job or a faster runner is a method item of its own.

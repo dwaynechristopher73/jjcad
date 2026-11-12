@@ -105,7 +105,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ 3294edf` (2026-11-02
 | `tests/ui/_caret_app.py` | 45 | Helper run by ``test_handson_caret.py`` in a subprocess: the real launch path (``jjcad.ui.app.build``), a field with the keyboard, and how many different pictures of it a blink gives. Not a test module itself (leading underscore). |
 | `tests/ui/_pick_at_scale.py` | 112 | Helper run by ``test_picking_scale.py`` in a subprocess with ``QT_SCALE_FACTOR`` set. It builds the real host window with the built-in plugins, hovers and clicks known positions in logical coordinates, and prints the picked and selected element IDs as JSON on the last line. |
 | `tests/ui/_relaunch_app.py` | 111 | Helper run by ``test_relaunch.py`` in a subprocess: the real launch path (``jjcad.ui.app.build``) with the layout file in ``JJCAD_DATA_DIR``. |
-| `.github/workflows/tests.yml` | 198 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
+| `.github/workflows/tests.yml` | 200 | GitHub Actions: the Windows test run (see 09-testing-and-verification.md) |
 <!-- kb:generated end:scripts -->
 
 ## 2. The hands-on check

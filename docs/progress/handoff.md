@@ -9,7 +9,8 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 - Step 0: decisions 271 to 281 recorded with their edits; six items placed (F17, F19, F16, M-M, F15, F20).
 - F17 passed (S154, S155, Confirm row U109): a spline whose two ends are joined to each other rebuilds as a closed profile of one curve; Coincident, drag, Trim and Offset work on it; p2c6b step 34.
 - F19 passed (S156, S157): Insert DXF's and Insert SVG's display sketch is a provisional step: Cancel gives the redo list back, a save leaves the sketch out, the changed flag follows what changed since the save. No hands-on step (S156).
-- Hands-on: p2c6b whole five times and p2c6 whole three times by real input; every view PASS in the last run of each; 4 new views promoted on purpose (step 34's). S116's lit origin squares seen in two runs (S158), not promoted. No red run.
+- Hands-on: p2c6b whole five times and p2c6 whole three times by real input; every view PASS in the last run of each; 4 new views promoted on purpose (step 34's). S116's lit origin squares seen in two runs (S158), not promoted.
+- One red run, 774, the closing commit `eac2e86`'s: the hosted ui step outgrew its 30-minute limit (721 UI tests); fixed in its own commit on top (the limit is 50 minutes, M4). HEAD is that fix commit.
 
 ## Items left
 
@@ -33,4 +34,4 @@ The last session's state in ten lines or fewer, written at its hand-off and read
 
 ## Method changes
 
-- None this session.
+- M4: the hosted ui step's limit raised from 30 to 50 minutes (run 774's fix).
