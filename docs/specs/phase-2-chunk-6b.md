@@ -385,7 +385,7 @@ S137's finding: `jjcad/ui/theme.py` holds no `QCheckBox` rule, so an unticked bo
 
 ### F20. The right column gives a closed dialog's room back
 
-**ITEM F20:** after a command dialog closes, the Command panel and the Sketch Palette stand at the heights they had before it opened (P19: "given back on close"); today the idle Command panel stays 28 to 136 px taller. Research first? no.
+**ITEM F20:** after a command dialog closes, the Command panel and the Sketch Palette stand at the heights they had before it opened (P19: "given back on close"); today the Command panel with no command running stays 28 to 136 px taller. Research first? no.
 
 Decision 217 rule 1, from PL24's findings (S152; two entries): after a dialog that shared the right column with the Sketch Palette (Insert DXF, Insert SVG; older than N30) the Command panel with no command stays taller (`_give_dialog_room`). Root cause first. A real-input test on the panel's measured height seen failing; the p2c6 views PL24 promoted at the taller height (steps 3, 4, 7, 8, 9, 19 and 20) re-run, read and promoted once more with the cause named.
 

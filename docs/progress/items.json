@@ -3139,12 +3139,28 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The origin planes drawn lit in a hands-on view: the cause",
    "spec": "docs/specs/phase-2-chunk-6b.md#f23",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL26"
    ],
    "started": "2026-11-12",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "309391e",
+    "b69c1e0"
+   ],
+   "gate": {
+    "tree": "52926c13568fbe209c36c775c18b056ce45c6bbd",
+    "full": {
+     "count": 2732,
+     "seconds": 981.23,
+     "head": "309391e",
+     "date": "2026-11-12T18:42:38"
+    }
+   },
+   "reviewer": "One round on 309391e: 0 blockers, 2 majors, 9 notes; both majors fixed in b69c1e0 (a second test seen failing against a STUB; the 1024x728 run), two notes taken, the rest answered (S166).",
+   "explore": "p2c6b whole by real input three times in a row (17:09, 17:32, 17:55 on 2026-11-12): each 34 steps PASS, 139 views PASS, 0 FAIL; steps 19 and 30 PASS in all three.",
+   "passed": "2026-11-12"
   },
   {
    "id": "F15",
