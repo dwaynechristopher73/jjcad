@@ -1119,3 +1119,13 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-13 00:27 gate full: passed, 2737 passed in 986.35 s, 20.9 min (4.5 min of it the idle-input wait) (run 20261113-002721059387-47436)
 - 2026-11-13 00:27 pass F15: 885ee38, b49a3a5, 53431a1; full 2737 passed in 986.35 s at 53431a1; reviewer: one round (S168): 0 blockers, 1 major, 6 notes; major 1 (the hands-on scripts read a check box by its old look) fixed in b49a3a5 with a unit test seen failing; notes: four taken in b49a3a5, one answered (a disabled radio button's words), one stub run added
 - 2026-11-13 00:27 start F20: started in session PL27
+- 2026-11-13 00:47 gate full: passed, 2738 passed in 983.72 s, 16.4 min (run 20261113-004755024215-37580)
+- 2026-11-13 01:14 gate full: passed, 2738 passed in 986.26 s, 16.5 min (run 20261113-011411269299-39496)
+- 2026-11-13 01:26 gate screen: passed, 727 passed in 701.71 s, 11.7 min (run 20261113-012627574187-44868)
+- 2026-11-13 01:46 gate full: passed, 2739 passed in 986.35 s, 16.5 min (run 20261113-014621176532-49972)
+- 2026-11-13 01:58 gate screen: passed, 728 passed in 703.17 s, 11.8 min (run 20261113-015834914382-38384)
+- 2026-11-13 03:27 gate full: passed, 2739 passed in 988.3 s, 21.3 min (4.8 min of it the idle-input wait) (run 20261113-032713166032-35380)
+- 2026-11-13 03:27 pass F20: 1683a68, 8c40167, 54ecc1c, e656be9; full 2739 passed in 988.3 s at 54ecc1c; reviewer: two rounds (S170, S171): round one 1 blocker (a hidden dock's height read from its widget), fixed in 8c40167 with the test extended and seen failing; round two on the fix 1 blocker (a dock hidden with no record) and 1 major (Reset layout kept stale records), both fixed in 54ecc1c with a new test seen failing on each; notes taken or answered; no third round (decision 138)
+- 2026-11-13 03:27 finding phase-2-chunk-6b F15: A whole-screen hands-on view masks the taskbar's clock but not its weather widget: p2c4.step_12_dialog_full_screen failed its golden in F15's first --all run on the weather (43F to 54F) and the clock's date beside the app's own change, and passed in the confirming run with the weather unchanged. A view outside the app's window can fail on the desktop alone; the taskbar strip under the window (y 720 to 768 on this screen) wants the clock's mask whole. Found by PL27's reading (S168's run); not built.
+- 2026-11-13 03:40 gate quick: passed, 190 passed in 57.66 s, 1.1 min (run 20261113-034019511576-49772)
+- 2026-11-13 03:40 method M5 (session PL27, 64d7bf7): Before: tools/lint_prompt.py's 'no idle session' row refused a sentence holding the word 'idle' anywhere in a next-session prompt, its header included. After: t
