@@ -31,11 +31,12 @@ class Display:
         self.shown: list[tuple[Entity, list[Point]]] = []  # each curve with its own polyline
         self.points: list[Point] = []  # the sketch points among them
         self._fine: dict[tuple[int, int], list[Point]] = {}
+        self._last: tuple[tuple, list[tuple]] | None = None  # the items of the view last asked for
 
     def set(self, entities: list[Entity]) -> None:
         """The curves to show, each sampled once here; a curve the sketch cannot hold or draw is left out (OK's
         refusal names it)."""
-        self.shown, self.points, self._fine = [], [], {}
+        self.shown, self.points, self._fine, self._last = [], [], {}, None
         for entity in entities:
             if entity.type == "point":
                 self.points.append(entity.at)  # type: ignore[attr-defined]
@@ -53,10 +54,17 @@ class Display:
         xs, ys = [p[0] for p in points], [p[1] for p in points]
         return (min(xs), min(ys), max(xs), max(ys))
 
-    def items(self, project: Any, pixels_per_mm: float, size: tuple[float, float]) -> list[tuple]:
+    def items(self, project: Any, size: tuple[float, float]) -> list[tuple]:
         """The painter's preview items: a ``smooth`` polyline per curve, a ``polyline`` per line (on the pixel grid,
         as every sketch line is) and a ``point`` per sketch point. ``project`` maps sketch millimetres to canvas
-        pixels, ``size`` is the canvas's width and height."""
+        pixels, ``size`` is the canvas's width and height. The scale is the larger of the plane's two axes' on the
+        canvas: in an orbited view one axis is foreshortened, and a curve counted by it alone would be drawn in too
+        few pieces."""
+        origin, along, up = project(0.0, 0.0), project(100.0, 0.0), project(0.0, 100.0)
+        view = (origin, along, up, size)
+        if self._last is not None and self._last[0] == view:
+            return self._last[1]  # the same view as last asked: the painter asks two or three times a frame
+        pixels_per_mm = max(math.dist(origin, along), math.dist(origin, up)) / 100.0
         out: list[tuple] = [("point", at) for at in self.points]
         for index, (entity, coarse) in enumerate(self.shown):
             steps = fine_steps(entity, pixels_per_mm, coarse)
@@ -71,6 +79,7 @@ class Display:
             if fine is None:
                 fine = self._fine[(index, steps)] = fine_polyline(entity, steps)
             out.append(("smooth", fine))
+        self._last = (view, out)
         return out
 
     @staticmethod
@@ -87,6 +96,8 @@ class ViewFit:
     def __init__(self, session: Any) -> None:
         self.session = session
         self.before: Any = None  # the view as it was before the first fit
+        self.design: Any = None  # the design that view was of: the view is never put back over another one
+        self.fitted = False  # a fit was made: without one there is nothing to put back
         self.pending = False  # a file was chosen and its drawing has not been fitted yet
 
     def _scene(self) -> Any:
@@ -99,6 +110,7 @@ class ViewFit:
         scene = self._scene()
         if self.before is None and scene is not None:
             self.before = scene.save_camera()
+            self.design = getattr(self.session, "document", None)
 
     def file_chosen(self) -> None:
         self.pending = True
@@ -109,18 +121,21 @@ class ViewFit:
         if not self.pending or box is None:
             return
         self.remember()
+        self.pending = False  # tried once for this file: a drawing that frames nothing (one point) is not fitted later either
         x0, y0, x1, y1 = box
         fit = getattr(self.session.view, "fit_points", None)
         if callable(fit) and fit([plane.to_3d(x, y) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]):
-            self.pending = False
+            self.fitted = True
 
     def put_back(self) -> None:
-        """Cancel: the view back where it was before the drawing showed."""
-        scene, before = self._scene(), self.before
-        self.before, self.pending = None, False
-        if scene is not None and before is not None:
+        """Cancel: the view back where it was before the drawing showed. Only a view this dialog fitted is put
+        back (with no fit made, a zoom of the user's own stays), and only over the design it was taken on: after File
+        > New or Open with the dialog still up, the new design keeps the view it was given (F22's review)."""
+        scene, before, fitted, design = self._scene(), self.before, self.fitted, self.design
+        self.before, self.design, self.fitted, self.pending = None, None, False, False
+        if scene is not None and before is not None and fitted and getattr(self.session, "document", None) is design:
             scene.restore_camera(before)
 
     def keep(self) -> None:
         """OK: the view is not put back; the design is fitted as it always was."""
-        self.before, self.pending = None, False
+        self.before, self.design, self.fitted, self.pending = None, None, False, False

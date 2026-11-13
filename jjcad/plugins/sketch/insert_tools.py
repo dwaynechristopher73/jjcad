@@ -223,7 +223,7 @@ class InsertDxfTool(SketchTool):
 
     def preview_items(self) -> list[tuple]:
         view = self.session.view
-        return self.display.items(self.project, 1.0 / self.mm_per_pixel(), (float(view.width()), float(view.height())))
+        return self.display.items(self.project, (float(view.width()), float(view.height())))
 
     # -- canvas callbacks ---------------------------------------------------------------------------------------------
     def release(self, event) -> bool:
@@ -528,8 +528,10 @@ class InsertDxfDialog(QWidget):
         QTimer.singleShot(0, self._tool_gone)
 
     def _tool_gone(self) -> None:
-        if self.created is None and self._editor() is None:
-            self.view_fit.keep()  # the user left their own sketch (Finish Sketch): the view is theirs, not put back (F22)
+        if self.created is None and self._editor() is None and self.session.preferences.get("auto_look_at_sketch"):
+            # the user left their own sketch (Finish Sketch), which gave the view it was entered from back: not put back
+            # over it (F22); with Auto look at sketch off nothing gave a view back, and the fitted view is put back
+            self.view_fit.keep()
         self.reject()
 
     # -- OK and Cancel --------------------------------------------------------------------------------------------

@@ -15,14 +15,18 @@ from __future__ import annotations
 import math
 
 import pytest
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from tests.ui.sketch.conftest import LEFT, at, editor, grab_canvas, has_colour_near, settle, start_sketch_on_xy
+from jjcad.plugins.sketch.insert_tools import COMMAND as DXF_COMMAND
+
+from tests.ui.sketch.conftest import LEFT, at, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_insert_dxf import BRACKET, INCH_PLATE, OUTLINE, answer_file_dialogs, retype
 from tests.ui.sketch.test_insert_dxf import open_dialog as open_dxf
 from tests.ui.sketch.test_insert_dxf_preview import blue_share, click_xy
 from tests.ui.sketch.test_insert_svg import CENTRED, FLAG, DATA, is_preview_blue, share
 from tests.ui.sketch.test_insert_svg import open_dialog as open_svg
+from tests.ui.test_unsaved import _click_in_prompt
 
 FAR = 0.3  # pixels a millimetre: a new design's launch view, where a 60 mm drawing is a speck (PL24's finding)
 CLOSE = 1250.0  # pixels a millimetre: a 2.5 mm circle's 32-sided polyline stands 15 px inside the circle
@@ -123,6 +127,65 @@ def test_choosing_an_svg_file_fits_the_view_to_the_drawing_and_cancel_puts_the_v
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas, 3)
     assert same_view(view_of(canvas), before), "Cancel did not put the view back where it was"
+
+
+@pytest.mark.parametrize("how", ["escape", "panel_close", "another_dialog", "line_tool", "finish_sketch"])
+def test_every_other_way_the_dialog_closes_in_the_user_s_own_sketch_leaves_the_right_view(window, canvas, session, qtbot, monkeypatch, how):
+    """F22's review: in the user's own sketch nothing but the dialog puts the fitted view back. Esc on the canvas, the
+    panel's x, another dialog taking the panel and another sketch tool are Cancel: the view as it was before the file
+    was chosen. Finish Sketch is not: it gives back the view the sketch was entered from, which stays."""
+    settle(qtbot, canvas)
+    outside = view_of(canvas)
+    start_sketch_on_xy(qtbot, canvas, session)
+    far_view(qtbot, canvas, session)
+    before = view_of(canvas)
+    answer_file_dialogs(monkeypatch, BRACKET)
+    dialog = open_dxf(window, canvas, qtbot, "sketch")
+    qtbot.mouseClick(dialog.file, LEFT)
+    settle(qtbot, canvas, 3)
+    assert not same_view(view_of(canvas), before)  # fitted
+    if how == "escape":
+        key(qtbot, window, Qt.Key.Key_Escape)  # on the canvas: the tool's Esc ends the command
+    elif how == "panel_close":
+        qtbot.mouseClick(window.docks["command_dialogs"].titleBarWidget().close_button, LEFT)  # the dock title's x
+    elif how == "line_tool":
+        key(qtbot, window, Qt.Key.Key_L)  # another sketch tool ends the display
+    elif how == "finish_sketch":
+        qtbot.mouseClick(window.region("toolbar").finish_button, LEFT)
+    else:
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *_args, **_kwargs: ("", "")))
+        toolbar_run(qtbot, window, "sketch.insert_svg", "sketch")  # Insert SVG takes the panel
+    settle(qtbot, canvas, 3)
+    qtbot.waitUntil(lambda: window.region("command_dialogs").active_command != DXF_COMMAND, timeout=2000)
+    settle(qtbot, canvas, 3)
+    if how == "finish_sketch":
+        assert session.mode == "" and same_view(view_of(canvas), outside), "Finish Sketch's own view was overwritten when the dialog closed"
+    else:
+        assert session.mode == "sketch" and same_view(view_of(canvas), before), f"{how} did not put the view back where it was"
+
+
+def test_a_new_design_under_an_open_dialog_keeps_the_view_it_is_given(window, canvas, session, qtbot, monkeypatch):
+    """F22's review: File > New with the display's own sketch up closes the dialog a moment later; the old design's
+    view must not be put back over the new design's."""
+    session.new_document()  # the fixture opens on its own view: a new design's is the one Ctrl+N gives
+    settle(qtbot, canvas, 3)
+    fresh = view_of(canvas)  # an empty design's own view (the default home, N24)
+    canvas.scene.zoom(2.0)  # the user's view of the old design: not an empty design's
+    settle(qtbot, canvas, 3)
+    answer_file_dialogs(monkeypatch, BRACKET)
+    dialog = open_dxf(window, canvas, qtbot, "solid")
+    click_xy(qtbot, canvas)
+    qtbot.mouseClick(dialog.file, LEFT)
+    settle(qtbot, canvas, 3)
+    assert session.mode == "sketch"
+    seen: list = []
+    _click_in_prompt(qtbot, QMessageBox.StandardButton.Discard, seen)  # the display's sketch counts as a change: Don't Save
+    key(qtbot, window, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    assert seen, "Ctrl+N did not ask about the unsaved changes"
+    settle(qtbot, canvas, 3)
+    qtbot.waitUntil(lambda: window.region("command_dialogs").active_command != DXF_COMMAND, timeout=2000)
+    settle(qtbot, canvas, 3)
+    assert session.mode == "" and same_view(view_of(canvas), fresh), "the old design's view was put back over the new design"
 
 
 @pytest.mark.parametrize("kind", ["dxf", "svg"])

@@ -9,7 +9,7 @@ import math
 from jjcad.core.sketch import Sketch
 from jjcad.core.sketch.curve_types import FINE_CAP, FINE_TOLERANCE, fine_polyline, fine_steps, make_spline
 from jjcad.core.sketch.entity_types import spec_of
-from jjcad.plugins.sketch.insert_display import Display
+from jjcad.plugins.sketch.insert_display import Display, ViewFit
 
 
 def worst_gap(points, centre, radius) -> float:
@@ -24,7 +24,8 @@ def test_a_circle_is_counted_and_sampled_so_no_side_stands_a_quarter_pixel_off_i
     for scale in (0.3, 10.0, 1250.0):  # pixels a millimetre: a far view, a working view, a close zoom
         steps = fine_steps(circle, scale)
         points = fine_polyline(circle, steps)
-        assert len(points) == steps + 1 and points[0] == points[-1] or math.dist(points[0], points[-1]) < 1e-9
+        assert len(points) == steps + 1
+        assert math.dist(points[0], points[-1]) < 1e-9  # closed: the last point on the first
         assert all(abs(math.dist(p, circle.center) - 2.5) < 1e-9 for p in points)
         assert worst_gap(points, circle.center, 2.5) * scale <= FINE_TOLERANCE + 1e-9, f"at {scale} px/mm a side stands off the circle"
     assert fine_steps(circle, 0.3) < len(own) - 1 < fine_steps(circle, 1250.0)  # the circle's own polyline does for a far view, not for a close one
@@ -62,13 +63,75 @@ def test_the_display_draws_a_large_curve_fine_keeps_a_far_or_an_off_canvas_one_a
     def project_at(scale, origin=(400.0, 300.0)):
         return lambda x, y: (origin[0] + x * scale, origin[1] - y * scale)
 
-    far = display.items(project_at(0.3), 0.3, (800.0, 600.0))
+    far = display.items(project_at(0.3), (800.0, 600.0))
     # a far view: every curve's own polyline; the circle a smooth item (off the pixel grid), the line on it as every sketch line is
     assert far == [("point", (1.0, 1.0)), ("smooth", own), ("polyline", [(0.0, 0.0), (5.0, 0.0)])]
-    close = display.items(project_at(200.0), 200.0, (800.0, 600.0))
+    close = display.items(project_at(200.0), (800.0, 600.0))
     fine = close[1][1]
     assert len(fine) - 1 >= fine_steps(circle, 200.0) > len(own) - 1 and worst_gap(fine, circle.center, 2.5) * 200.0 <= FINE_TOLERANCE
-    assert display.items(project_at(200.0), 200.0, (800.0, 600.0))[1][1] is fine  # sampled once for that size, not on every frame
-    assert display.items(project_at(210.0), 210.0, (800.0, 600.0))[1][1] is fine  # nor at each step of a zoom: once per doubling
-    away = display.items(project_at(200.0, origin=(-5000.0, 300.0)), 200.0, (800.0, 600.0))
+    again = display.items(project_at(200.0), (800.0, 600.0))
+    assert again is close and again[1][1] is fine  # the same view asked again in a frame: the same list, nothing counted or sampled
+    assert display.items(project_at(200.0, origin=(410.0, 300.0)), (800.0, 600.0))[1][1] is fine  # panned: sampled once for that size
+    assert display.items(project_at(210.0), (800.0, 600.0))[1][1] is fine  # nor at each step of a zoom: once per doubling
+    away = display.items(project_at(200.0, origin=(-5000.0, 300.0)), (800.0, 600.0))
     assert away[1][1] == own  # the circle far off the canvas: not sampled finer
+
+    def orbited(x, y):  # the plane's x axis foreshortened to a tenth, as in an orbited view: y still 200 px a millimetre
+        return (400.0 + x * 20.0, 300.0 - y * 200.0)
+
+    turned = display.items(orbited, (800.0, 600.0))[1][1]
+    assert len(turned) - 1 >= fine_steps(circle, 200.0), "the scale was read along the foreshortened axis alone"
+
+
+class _Scene:
+    def __init__(self) -> None:
+        self.restored: list = []
+
+    def save_camera(self):
+        return "the view before"
+
+    def restore_camera(self, saved) -> None:
+        self.restored.append(saved)
+
+
+class _View:
+    def __init__(self, frames: bool) -> None:
+        self.scene, self.frames, self.fits = _Scene(), frames, 0
+
+    def fit_points(self, points) -> bool:
+        self.fits += 1
+        return self.frames
+
+
+class _Session:
+    def __init__(self, frames: bool) -> None:
+        self.view, self.document = _View(frames), object()
+
+
+class _Plane:
+    def to_3d(self, x, y):
+        return (x, y, 0.0)
+
+
+def test_the_view_is_put_back_only_after_a_fit_was_made_and_the_fit_is_tried_once_a_file():
+    """F22's review: a file whose drawing frames nothing (one point) is not fitted, so Cancel has no view to put
+    back and a zoom the user made meanwhile stays; nor is the fit tried again at the next distance typed."""
+    session = _Session(frames=False)
+    fit = ViewFit(session)
+    fit.file_chosen()
+    fit.shown(_Plane(), (1.0, 1.0, 1.0, 1.0))
+    fit.shown(_Plane(), (11.0, 1.0, 11.0, 1.0))  # X Distance typed: not tried again
+    assert session.view.fits == 1
+    fit.put_back()
+    assert session.view.scene.restored == [], "a view was put back though no fit was made"
+
+    session = _Session(frames=True)
+    fit = ViewFit(session)
+    fit.file_chosen()
+    fit.shown(_Plane(), (0.0, 0.0, 60.0, 40.0))
+    fit.shown(_Plane(), (10.0, 0.0, 70.0, 40.0))  # a distance typed: the view left alone
+    assert session.view.fits == 1
+    fit.put_back()
+    assert session.view.scene.restored == ["the view before"]
+    fit.put_back()  # once
+    assert session.view.scene.restored == ["the view before"]
