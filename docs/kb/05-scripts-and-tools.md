@@ -45,7 +45,7 @@ Every script below exists in the repo at `phase-2-chunk-6 @ 3294edf` (2026-11-02
 | `tools/idle_input.py` | 159 | Decision 215's idle-input check (chunk 6b item M-H): real input starts only once 5 minutes pass with no mouse or keyboard input, and ``.gate/dwayne-here`` pauses it. |
 | `tools/items.py` | 614 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
 | `tools/kb_gen.py` | 1158 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
-| `tools/lint_prompt.py` | 256 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
+| `tools/lint_prompt.py` | 258 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
 | `tools/make_prompt.py` | 345 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
 | `tools/nightly.py` | 417 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
 | `tools/run_count.py` | 86 | The count of an Actions run split in two jobs (chunk 6 item B3): each job's pytest summary line from the run's log, their sum and the run's artifacts, so a run line reads "N passed (headless A in X s, ui B in Y s)". |

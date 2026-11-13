@@ -114,6 +114,16 @@ def test_decision_215s_idle_input_check_is_not_an_idle_session():
     assert [r.ok for r in lint_prompt.lint(session, runner=recorded) if r.claim == "no idle session"] == [False]
 
 
+def test_a_commit_subject_the_header_quotes_is_not_an_idle_session():
+    """M5 (session PL27): ``make_prompt`` quotes HEAD's commit subject in the header word for word, and PL27's read
+    "the idle Command panel's room given back"; the header is the prompt's provenance, not an instruction, so the
+    check reads the body below it. The word stays refused in the body."""
+    quoted = PROMPT.replace("| Step: harness build session B", '| Step: harness build session B ("P2: the idle Command panel\'s room given back")')
+    assert [r.ok for r in lint_prompt.lint(quoted, runner=recorded) if r.claim == "no idle session"] == [True]
+    in_body = quoted.replace("stop on anything", "start an idle session, stop on anything")
+    assert [r.ok for r in lint_prompt.lint(in_body, runner=recorded) if r.claim == "no idle session"] == [False]
+
+
 def test_a_digest_run_named_in_the_header_fails_its_row():
     """Decision 235 (item M-I): the header's run must be the tests workflow's; a digest run on the same sha is not."""
 

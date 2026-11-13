@@ -199,7 +199,9 @@ def lint(text: str, runner=run_command, repo: Path | None = None) -> list[Row]:
         )
     )
     # decision 215's idle-input check (the 30-second warning's successor) is not an idle session
-    idle = re.findall(r"[^.\n]*\bidle\b(?![- ]input)[^.\n]*", text, re.IGNORECASE)
+    # read below the header: the header quotes commit subjects word for word, provenance and no instruction (M5)
+    body = "\n".join(lines[1:])
+    idle = re.findall(r"[^.\n]*\bidle\b(?![- ]input)[^.\n]*", body, re.IGNORECASE)
     rows.append(Row("no idle session", not idle, idle[0].strip()[:80] if idle else "the word never appears"))
     rules = parts.get("STANDING RULES", "")
     named = sorted(decisions_named(rules) & {100, 101})
