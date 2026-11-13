@@ -219,6 +219,24 @@ class SketchPainter:
         height = metrics.height() + 2
         return QRectF(centre[0] - width / 2, centre[1] - height / 2, width, height)
 
+    def offset_texts(self, editor) -> dict[str, tuple[float, float, float, float]]:
+        """The text rectangles ``(x0, y0, x1, y1)`` of the offset dimensions as this frame draws them, by dimension
+        ID: what an offset's badge moves clear of (chunk 6b item F21). Empty with Show Dimensions off: nothing is
+        drawn over the badge then. The badges are painted before the dimensions, so this lays the texts out itself."""
+        out: dict[str, tuple[float, float, float, float]] = {}
+        if not self.dimensions_shown():
+            return out
+        sketch = editor.sketch
+        for dimension in sketch.dimensions.values():
+            if dimension.type != "distance" or len(dimension.refs) != 1 or dimension.refs[0] not in sketch.constraints:
+                continue
+            layout = self.layout_for(sketch, dimension)
+            if layout is None:
+                continue
+            rect = self.text_rect(self.text_for(dimension), layout.text)
+            out[dimension.id] = (rect.left(), rect.top(), rect.right(), rect.bottom())
+        return out
+
     def _paint_dimensions(self, painter, editor) -> None:
         started = time.perf_counter()
         self.dimension_boxes = {}
@@ -635,7 +653,7 @@ class SketchPainter:
         selected = set(editor.selection)
         hover = editor.hover
         bounds = (0.0, 0.0, float(self.canvas.width()), float(self.canvas.height()))  # a badge keeps to the canvas (N21, decision 127)
-        for anchor, (x0, y0, x1, y1) in badge_rects(editor.sketch, self._project, bounds):
+        for anchor, (x0, y0, x1, y1) in badge_rects(editor.sketch, self._project, bounds, self.offset_texts(editor)):
             box = QRectF(x0, y0, x1 - x0, y1 - y0)
             self.badge_boxes.setdefault(anchor.constraint_id, []).append(box)
             if anchor.constraint_id in selected:

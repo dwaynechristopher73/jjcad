@@ -3226,7 +3226,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "An offset's badge stands clear of its dimension's text",
    "spec": "docs/specs/phase-2-chunk-6b.md#f21",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL28"
+   ],
+   "started": "2026-11-13",
+   "blocked_by": null
   },
   {
    "id": "F22",

@@ -965,6 +965,27 @@ def badge_anchor(sketch: Sketch, link: Constraint) -> tuple[tuple[float, float],
     return ((at[0] + foot[0]) / 2, (at[1] + foot[1]) / 2), direction
 
 
+def badge_span(sketch: Sketch, link: Constraint) -> tuple[tuple[float, float], tuple[float, float]] | None:
+    """The stretch the offset badge may move along to stand clear of its dimension's text (chunk 6b item F21,
+    decision 282): its source line's two ends, carried midway between the chains as the badge is; None for a
+    badge on a curved source, which no line bounds."""
+    pair = _pair(sketch, link, "middle")
+    if pair is None:
+        return None
+    source, copy = pair
+    if not isinstance(source, Line):
+        return None
+    at, _direction = _source_point(source, 0.5)
+    foot = _foot(source, copy, at)
+    dx, dy = (foot[0] - at[0]) / 2, (foot[1] - at[1]) / 2
+    return (source.start[0] + dx, source.start[1] + dy), (source.end[0] + dx, source.end[1] + dy)
+
+
+def dimensions_of(sketch: Sketch, link_id: str) -> tuple[str, ...]:
+    """The IDs of the offset dimensions of a link (none once its dimension is deleted, 6.5)."""
+    return tuple(d.id for d in sketch.dimensions.values() if d.type == "distance" and list(d.refs) == [link_id])
+
+
 def constant_copies(sketch: Sketch, link: Constraint) -> list[tuple[str, str]]:
     """(copy, source) for the copies the solver holds as constants and ``refit`` recomputes: the fit-point spline
     copies of an ellipse, an elliptical arc, a spline or a B-spline."""

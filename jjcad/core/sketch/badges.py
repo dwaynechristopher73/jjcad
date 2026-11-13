@@ -32,6 +32,13 @@ different places that would cover each other stand side by side; and a
 badge that would cross the canvas's edge goes to the curve's other side
 (a slot's Equal badge, decision 127).
 
+Chunk 6b item F21 (decision 282, Confirm row U54): an offset's badge and
+its dimension can take the same pair of curves (a chain with one line), so
+the badge would lie under the dimension's text. Given the text rectangles
+(``texts``), the offset badge keeps its curve and moves along it to the
+nearest place clear of its own dimension's text, never past its line's
+ends.
+
 Lines, circles and arcs are placed exactly as in chunk 2; every other
 entity type is looked up in the registry (API 1.9, chunk 4 item 7) and its
 badge sits half way along the spec's polyline, turned with the polyline
@@ -53,6 +60,9 @@ BADGE_OFFSET = 14.0  # from the curve to the badge centre, pixels
 BADGE_STEP = 16.0  # between stacked badges on one entity, pixels
 BADGE_GAP = 4.0  # between the badges in a row at one point, pixels (chunk 6b item N13)
 CELL = 32.0  # the side of the cells the placed badges are sorted into, pixels
+STEPS = (0, 1, -1, 2, -2, 3, -3, 4, -4)  # the places tried along the curve, in badge boxes, nearest first (N21)
+# clear of a dimension's text the places are a quarter of a box apart, so the badge stands as near as it can (F21)
+TEXT_STEPS = (0.0, *(sign * quarter / 4 for quarter in range(1, 33) for sign in (1.0, -1.0)))
 GIVES_WAY = frozenset({"tangent", "curvature", "coincident"})  # the badges at a point: placed after the ones at a curve's middle (N21)
 
 # the badge name per constraint type ("" for none)
@@ -102,6 +112,8 @@ class BadgeAnchor:
     count: int = 1  # how many badges are stacked at this place on the entity (N21)
     ends: tuple[tuple[float, float], tuple[float, float]] | None = None  # a line's two ends, for a stack at its middle (N21)
     place: str = ""  # the entity or point the badge is stacked on: with ``at``, its stack (N21)
+    clear_of: tuple[str, ...] = ()  # the dimensions whose text the badge moves clear of: an offset's own (F21)
+    span: tuple[tuple[float, float], tuple[float, float]] | None = None  # the stretch it may move along for that, sketch coordinates (F21)
 
 
 def _unit(dx: float, dy: float) -> tuple[float, float]:
@@ -243,11 +255,11 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
     places: list[tuple[str, float, float]] = []
     slots: dict[tuple[str, float, float], int] = {}  # (entity or point ref, where on it) -> badges placed there so far
 
-    def place(cid: str, badge: str, key: str, at, direction, rotate: bool = False) -> None:
+    def place(cid: str, badge: str, key: str, at, direction, rotate: bool = False, clear_of: tuple[str, ...] = (), span=None) -> None:
         where = (key, round(at[0], 6), round(at[1], 6))  # a line's Tangent badge at its end is not one of its middle's stack (N21)
         slot = slots.get(where, 0)
         slots[where] = slot + 1
-        out.append(BadgeAnchor(cid, badge, at, direction, slot, rotate, place=key))
+        out.append(BadgeAnchor(cid, badge, at, direction, slot, rotate, place=key, clear_of=clear_of, span=span))
         keys.append(key)
         places.append(where)
 
@@ -275,13 +287,14 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
             at, direction = _point_anchor(sketch, refs[0])
             place(constraint.id, badge, refs[0], at, direction)
         elif kind == "offset":  # one badge for the offset link, midway between the chains (6.5)
-            from jjcad.core.sketch.offset import badge_anchor
+            from jjcad.core.sketch.offset import badge_anchor, badge_span, dimensions_of
 
             try:
                 at, direction = badge_anchor(sketch, constraint)
             except SketchError:
                 continue  # a link with no copy left shows nothing
-            place(constraint.id, badge, constraint.id, at, direction)
+            # the badge and the dimension can take the same pair of curves: it moves clear of the text (F21)
+            place(constraint.id, badge, constraint.id, at, direction, clear_of=dimensions_of(sketch, constraint.id), span=badge_span(sketch, constraint))
         elif kind == "pattern":  # one badge beside the seed (rectangular) or at the centre point (circular): decision 31, U63
             from jjcad.core.sketch.pattern import badge_anchor as pattern_anchor
 
@@ -383,7 +396,10 @@ def _covers(a: tuple[float, float, float, float], b: tuple[float, float, float, 
     return min(a[2], b[2]) - max(a[0], b[0]) > 1.0 and min(a[3], b[3]) - max(a[1], b[1]) > 1.0
 
 
-def badge_rects(sketch: Sketch, project, bounds: tuple[float, float, float, float] | None = None) -> list[tuple[BadgeAnchor, tuple[float, float, float, float]]]:
+Rect = tuple[float, float, float, float]
+
+
+def badge_rects(sketch: Sketch, project, bounds: Rect | None = None, texts: dict[str, Rect] | None = None) -> list[tuple[BadgeAnchor, Rect]]:
     """Every badge with its hit rectangle ``(x0, y0, x1, y1)`` in pixels,
     from the anchors projected with ``project(x, y) -> (px, py)``. Shared by
     the overlay painter (which draws the pictogram centred in it) and the
@@ -395,7 +411,11 @@ def badge_rects(sketch: Sketch, project, bounds: tuple[float, float, float, floa
     theirs, the ones at a point (Tangent, Curvature, Coincident) give way.
     With ``bounds`` (the canvas, in the same pixels) a badge of a place on
     the canvas that would cross its edge goes to the curve's other side
-    when it fits there (N21)."""
+    when it fits there (N21). With ``texts`` (the dimensions' text
+    rectangles as drawn, by dimension ID, in the same pixels) an offset's
+    badge takes the nearest place along its curve that is also clear of its
+    own dimension's text, inside its line's length; with no such place it
+    keeps its own (F21)."""
     anchors = badge_anchors(sketch)
     rects: dict[int, tuple[float, float, float, float]] = {}
     stacks: dict[int, tuple[str, tuple[float, float]]] = {}  # each placed badge's stack: what it is stacked on, and where
@@ -422,16 +442,22 @@ def badge_rects(sketch: Sketch, project, bounds: tuple[float, float, float, floa
         dx, dy = _unit(*direction)
         clear = BADGE_HIT_PIXELS / max(abs(dx), abs(dy))  # along a slanted curve two boxes stand clear only this far apart (16 px along it leaves them overlapping)
         rect = None
+        avoid = [texts[d] for d in anchor.clear_of if d in texts] if texts else []  # its own dimension's text, as drawn (F21)
+        reach = None
+        if avoid and anchor.span is not None:  # how far along the curve its line's two ends are from its place
+            reach = sorted((p[0] - at[0]) * dx + (p[1] - at[1]) * dy for p in (project(*anchor.span[0]), project(*anchor.span[1])))
         for side in (1.0, -1.0):
             bx, by = badge_pixel_centre(anchor, at, direction, half_length, side)
             along = (bx - at[0]) * dx + (by - at[1]) * dy  # how far along the curve from its place the badge stands
             candidate = (bx - half, by - half, bx + half, by + half)
-            for k in (0, 1, -1, 2, -2, 3, -3, 4, -4):  # the nearest place along its curve clear of the badges of other places
+            for k in TEXT_STEPS if avoid else STEPS:  # the nearest place along its curve clear of the badges of other places
                 if k and half_length is not None and abs(along + clear * k) > half_length - half:
                     continue  # never past its line's end (decision 212): it rather covers a badge than leaves the line
+                if k and reach is not None and not reach[0] + half <= along + clear * k <= reach[1] - half:
+                    continue  # nor past the ends of the line an offset's badge lies along (F21)
                 cx, cy = bx + dx * clear * k, by + dy * clear * k
                 moved = (cx - half, cy - half, cx + half, cy + half)
-                if not covered(moved, stack):
+                if not covered(moved, stack) and not any(_covers(moved, text) for text in avoid):
                     candidate = moved
                     break
             if rect is None:
@@ -448,10 +474,11 @@ def badge_rects(sketch: Sketch, project, bounds: tuple[float, float, float, floa
     return [(anchor, rects[index]) for index, anchor in enumerate(anchors)]
 
 
-def pick_badge(sketch: Sketch, screen: tuple[float, float], project, bounds: tuple[float, float, float, float] | None = None) -> str | None:
-    """The constraint whose badge is under a screen point, nearest centre first."""
+def pick_badge(sketch: Sketch, screen: tuple[float, float], project, bounds: Rect | None = None, texts: dict[str, Rect] | None = None) -> str | None:
+    """The constraint whose badge is under a screen point, nearest centre first; ``bounds`` and ``texts`` as the
+    painter gave them to ``badge_rects``, so the badge is picked where it is drawn."""
     best: tuple[float, str] | None = None
-    for anchor, (x0, y0, x1, y1) in badge_rects(sketch, project, bounds):
+    for anchor, (x0, y0, x1, y1) in badge_rects(sketch, project, bounds, texts):
         if x0 <= screen[0] <= x1 and y0 <= screen[1] <= y1:
             d = math.dist(screen, ((x0 + x1) / 2, (y0 + y1) / 2))
             if best is None or d < best[0]:

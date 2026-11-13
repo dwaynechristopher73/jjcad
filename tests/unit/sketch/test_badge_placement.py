@@ -226,3 +226,54 @@ def test_placing_five_hundred_badges_takes_a_few_milliseconds():
         f"\nbadge placement: 500 badges in {min(samples) * 1000:.1f} ms, the faster of 2 (slowest single sample {max(samples) * 1000:.1f} ms); limit {limit * 1000:.0f} ms"
     )
     assert min(samples) <= limit, f"placing 500 badges took {min(samples) * 1000:.1f} ms"
+
+
+# -- chunk 6b item F21 (decision 282, Confirm row U54): an offset's badge stands clear of its dimension's text -----------
+
+
+def offset_of_a_line_and_an_arc(length: float = 40.0):
+    """A line from the origin along x joined to a quarter arc, offset by 8 mm: a chain with two curves and only one
+    line, so the offset dimension and the offset badge both take the line and its copy (S148). Returns the sketch,
+    the link's ID and the dimension's text rectangle as the painter would draw "8.00" (30 x 16 px on its middle)."""
+    from jjcad.core.sketch.dimension_display import anchor_linear, text_position
+    from jjcad.core.sketch.offset import offset_entities
+
+    sketch = Sketch()
+    line = sketch.add_line((0.0, 0.0), (length, 0.0))
+    arc = sketch.add_arc((length, 10.0), 10.0, -math.pi / 2, 0.0)
+    sketch.add_constraint("coincident", [f"{line.id}.end", f"{arc.id}.start"], badge=False)
+    result = offset_entities(sketch, line.id, 8.0, 1)
+    dimension = sketch.dimensions[result.dimension_id]
+    tx, ty = project(*text_position(sketch, dimension, anchor_linear))
+    return sketch, result.constraint_id, {dimension.id: (tx - 15.0, ty - 8.0, tx + 15.0, ty + 8.0)}
+
+
+def offset_badge(sketch, link, texts=None):
+    ((_anchor, rect),) = [(a, r) for a, r in badge_rects(sketch, project, None, texts) if a.constraint_id == link]
+    return rect
+
+
+def test_an_offset_badge_under_its_dimensions_text_moves_along_its_line_to_the_nearest_clear_place():
+    sketch, link, texts = offset_of_a_line_and_an_arc()
+    (text,) = texts.values()
+    before = offset_badge(sketch, link)
+    assert min(overlap(before, text)) > 1.0, (before, text)  # S148's finding: with no texts given the badge lies under the text
+    after = offset_badge(sketch, link, texts)
+    assert min(overlap(after, text)) <= 1.0, f"the offset badge {after} still lies under its dimension's text {text}"
+    assert centre(after)[1] == pytest.approx(centre(before)[1]), "the badge left its line's direction"  # along the line (x on screen) only
+    shift = abs(centre(after)[0] - centre(before)[0])
+    assert 21.0 <= shift <= 26.0, f"the badge moved {shift} px: the nearest clear place is 22 px along (15 px of text and 8 of badge, a pixel of overlap allowed)"
+    assert project(0.0, 0.0)[0] <= after[0] and after[2] <= project(40.0, 0.0)[0], f"the badge {after} left its line's length"
+    x, y = centre(after)
+    assert pick_badge(sketch, (x, y), project, None, texts) == link, "the badge is not picked where it is drawn"
+    assert pick_badge(sketch, (centre(before)[0], centre(before)[1]), project, None, texts) is None, "the badge is still picked under the text"
+
+
+def test_an_offset_badge_keeps_its_place_with_no_clear_place_on_its_line_and_with_its_dimension_gone():
+    short, link, texts = offset_of_a_line_and_an_arc(length=6.0)  # 24 px of line: no place on it clear of 30 px of text
+    assert offset_badge(short, link, texts) == offset_badge(short, link), "the badge left its line to clear the text"
+    sketch, link, texts = offset_of_a_line_and_an_arc()
+    before = offset_badge(sketch, link)
+    assert offset_badge(sketch, link, {}) == before  # Show Dimensions off: no text is drawn, nothing to clear
+    sketch.dimensions.clear()  # the dimension deleted (6.5): the badge is back at its own place whatever rectangles are passed
+    assert offset_badge(sketch, link, texts) == before

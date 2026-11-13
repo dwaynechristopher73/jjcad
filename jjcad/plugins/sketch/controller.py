@@ -211,7 +211,9 @@ class SketchSelect:
             return handle
         if sketch.options.get("show_constraints", True):
             view = self.session.view
-            badge = pick_badge(sketch, event.xy, self._project, (0.0, 0.0, float(view.width()), float(view.height())))  # where the painter drew it
+            painter = self._painter()
+            texts = painter.offset_texts(self.editor) if painter is not None else None  # an offset's badge stands clear of its dimension's text (F21)
+            badge = pick_badge(sketch, event.xy, self._project, (0.0, 0.0, float(view.width()), float(view.height())), texts)  # where the painter drew it
             if badge is not None:
                 return badge
         dimension = self._dimension_at(event.xy)  # dimension text next: drawn over the geometry

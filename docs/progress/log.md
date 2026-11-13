@@ -1129,3 +1129,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-13 03:27 finding phase-2-chunk-6b F15: A whole-screen hands-on view masks the taskbar's clock but not its weather widget: p2c4.step_12_dialog_full_screen failed its golden in F15's first --all run on the weather (43F to 54F) and the clock's date beside the app's own change, and passed in the confirming run with the weather unchanged. A view outside the app's window can fail on the desktop alone; the taskbar strip under the window (y 720 to 768 on this screen) wants the clock's mask whole. Found by PL27's reading (S168's run); not built.
 - 2026-11-13 03:40 gate quick: passed, 190 passed in 57.66 s, 1.1 min (run 20261113-034019511576-49772)
 - 2026-11-13 03:40 method M5 (session PL27, 64d7bf7): Before: tools/lint_prompt.py's 'no idle session' row refused a sentence holding the word 'idle' anywhere in a next-session prompt, its header included. After: t
+- 2026-11-13 04:07 gate full: passed, 2740 passed in 996.56 s, 16.6 min (run 20261113-040727807587-36372)
+- 2026-11-13 04:09 gate quick: passed, 13 passed in 12.03 s, 0.3 min (run 20261113-040911703580-35268)
+- 2026-11-13 05:31 gate quick: passed, 13 passed in 9.92 s, 0.3 min (run 20261113-053149855742-3868)
+- 2026-11-13 05:32 gate quick: passed, 13 passed in 9.72 s, 0.2 min (run 20261113-053225324895-17332)
+- 2026-11-13 05:32 start F21: started in session PL28
