@@ -277,3 +277,26 @@ def test_an_offset_badge_keeps_its_place_with_no_clear_place_on_its_line_and_wit
     assert offset_badge(sketch, link, {}) == before  # Show Dimensions off: no text is drawn, nothing to clear
     sketch.dimensions.clear()  # the dimension deleted (6.5): the badge is back at its own place whatever rectangles are passed
     assert offset_badge(sketch, link, texts) == before
+
+
+def test_an_offset_badge_on_an_arc_moves_no_further_than_the_arc_reaches():
+    """F21's review: a curved source bounds the move too. A lone quarter arc of 4 mm radius is 25 px long at this
+    scale and its badge sits a quarter along it: a text dragged onto the badge leaves no clear place within the
+    arc's reach, so the badge keeps its own place and is not sent 30 px away along the tangent."""
+    from jjcad.core.sketch.offset import offset_entities
+
+    sketch = Sketch()
+    arc = sketch.add_arc((0.0, 0.0), 4.0, 0.0, math.pi / 2)
+    result = offset_entities(sketch, arc.id, 8.0, 1)
+    before = offset_badge(sketch, result.constraint_id)
+    x, y = centre(before)
+    texts = {result.dimension_id: (x - 15.0, y - 8.0, x + 15.0, y + 8.0)}  # the text dragged onto the badge
+    assert offset_badge(sketch, result.constraint_id, texts) == before, "the badge left its arc to clear the text"
+    long = Sketch()  # a 40 mm arc reaches far enough: the badge moves clear along it
+    arc = long.add_arc((0.0, 0.0), 40.0, 0.0, math.pi / 2)
+    result = offset_entities(long, arc.id, 8.0, 1)
+    before = offset_badge(long, result.constraint_id)
+    x, y = centre(before)
+    text = (x - 15.0, y - 8.0, x + 15.0, y + 8.0)
+    after = offset_badge(long, result.constraint_id, {result.dimension_id: text})
+    assert min(overlap(after, text)) <= 1.0 and math.dist(centre(after), centre(before)) <= 40.0, (before, after)

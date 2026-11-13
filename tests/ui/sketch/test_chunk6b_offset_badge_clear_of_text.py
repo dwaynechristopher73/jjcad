@@ -13,6 +13,7 @@ from PySide6.QtCore import QPoint, QRectF, Qt
 from PySide6.QtWidgets import QApplication
 
 from tests.ui.sketch.conftest import LEFT, at, click, grab_canvas, key, move_to, pixel, settle, start_sketch_on_xy
+from tests.ui.sketch.test_sketch_chunk2_palette import tick
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter, text_pixels
 from tests.ui.sketch.test_sketch_chunk3_value_box import type_text
 from tests.ui.sketch.test_sketch_chunk5_offset import dialogs, offset_dialog
@@ -70,3 +71,14 @@ def test_the_offset_badge_of_a_line_and_an_arc_is_drawn_and_picked_clear_of_its_
 
     click(qtbot, canvas, badge.center().toPoint())  # a click on the badge where it is drawn picks the offset link
     assert ed.selection == [link.id], ed.selection
+
+    key(qtbot, window, Qt.Key.Key_Escape)  # nothing selected
+    tick(qtbot, window, canvas, "show_dimensions")  # Show Dimensions off in the Sketch Palette: no text is drawn, so the badge is back at its own place
+    settle(qtbot, canvas, 3)
+    assert not ed.sketch.options["show_dimensions"] and not painter(window).dimension_boxes
+    (back,) = painter(window).badge_boxes[link.id]
+    assert abs(back.center().x() - text.center().x()) <= 1.0, (
+        f"with no text drawn the badge at {back} is not back on the dimension's line (x {text.center().x()})"
+    )
+    image, ratio = grab_canvas(window, canvas)
+    assert grey_pixels(image, ratio, back.adjusted(1, 1, -1, -1)) >= 12, "the offset badge is not drawn at its own place with Show Dimensions off"

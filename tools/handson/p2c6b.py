@@ -2419,8 +2419,8 @@ def step_32(run: Run) -> None:
     said = run.status_text(None, None)
     run.park()
     shot, origin = run.view(r, "step_32_offset", "OK: a second line 8 mm below the first and a second curve 8 mm to the right of the spline (its fit points drawn as grey dots "
-                            "along it), met at one sharp corner; the line's copy runs on past the line's own right-hand end to reach it; an offset dimension reading 8 between the two lines, its text "
-                            "standing over the offset badge (a finding of session PL23, older than N29); the dialog gone; the status bar reads 'Offset this line's chain of 2 curves by 8 mm'.", settle=0.6)
+                            "along it), met at one sharp corner; the line's copy runs on past the line's own right-hand end to reach it; an offset dimension reading 8 between the two lines, the offset badge "
+                            "(two short strokes with a tie) beside its text, between the two lines and inside the line's length, both read (F21); the dialog gone; the status bar reads 'Offset this line's chain of 2 curves by 8 mm'.", settle=0.6)
     entities = ((run.app.state() or {}).get("sketch") or {}).get("entities") or {}
     lines = [e["params"] for e in entities.values() if e.get("type") == "line"]
     splines = sorted((e["params"] for e in entities.values() if e.get("type") == "spline"), key=lambda p: len(p["fit"]))
@@ -2438,6 +2438,18 @@ def step_32(run: Run) -> None:
     r.check(p2c5.blue_near(shot, origin, run.at(*corner), 1), "the sharp corner is drawn: sketch blue at its place")
     r.check(not p2c5.blue_near(shot, origin, run.at(corner[0] + 3.0, corner[1]), 2), "nothing runs on past the corner along the line's copy")
     r.check("chain of 2 curves by 8 mm" in said, f"the status bar reads the offset ('{said}')")
+    # F21 (decision 282, Confirm row U54): the badge stands clear of its dimension's text, the two boxes as the app drew them
+    sketch = run.sketch() or {}
+    badge = next((rects[0] for cid, rects in (sketch.get("badges") or {}).items() if (sketch.get("constraint_types") or {}).get(cid) == "offset" and rects), None)
+    text = next(iter((sketch.get("dimensions") or {}).values()), None)
+    if badge is None or text is None:
+        r.check(False, f"the offset badge and the offset dimension's text are both drawn (badge {badge}, text {text})")
+    else:
+        across = min(badge[0] + badge[2], text[0] + text[2]) - max(badge[0], text[0])
+        down = min(badge[1] + badge[3], text[1] + text[3]) - max(badge[1], text[1])
+        r.check(min(across, down) <= 1, f"the offset badge at {badge} stands clear of its dimension's text at {text} (they share {across} px across and {down} px down)")
+        a, b = run.at(-30.0, -14.0), run.at(10.0, -14.0)
+        r.check(min(a[0], b[0]) <= badge[0] and badge[0] + badge[2] <= max(a[0], b[0]), f"the badge at {badge} lies inside the line's length (x {a[0]} to {b[0]})")
     r.note("Backlog P25, decision 213, Confirm row U107: Autodesk's help SKT-OFFSET and the API's OffsetConstraintInput pages name no rule for a sketch offset's corner (the API's "
            "OffsetCornerTypes, with its Extended fill, is the wire-body offset's); isTopologyMatched defaults to true, so the copy is one curve per source. "
            "tests/unit/sketch/test_offset_spline_corner.py and tests/ui/sketch/test_chunk6b_offset_spline_corner.py hold it.")

@@ -36,8 +36,8 @@ Chunk 6b item F21 (decision 282, Confirm row U54): an offset's badge and
 its dimension can take the same pair of curves (a chain with one line), so
 the badge would lie under the dimension's text. Given the text rectangles
 (``texts``), the offset badge keeps its curve and moves along it to the
-nearest place clear of its own dimension's text, never past its line's
-ends.
+nearest place clear of its own dimension's text, never further than its
+curve's own length reaches either way.
 
 Lines, circles and arcs are placed exactly as in chunk 2; every other
 entity type is looked up in the registry (API 1.9, chunk 4 item 7) and its
@@ -113,7 +113,7 @@ class BadgeAnchor:
     ends: tuple[tuple[float, float], tuple[float, float]] | None = None  # a line's two ends, for a stack at its middle (N21)
     place: str = ""  # the entity or point the badge is stacked on: with ``at``, its stack (N21)
     clear_of: tuple[str, ...] = ()  # the dimensions whose text the badge moves clear of: an offset's own (F21)
-    span: tuple[tuple[float, float], tuple[float, float]] | None = None  # the stretch it may move along for that, sketch coordinates (F21)
+    reach: tuple[float, float] | None = None  # how far it may move for that: its curve's length behind and ahead of it, millimetres (F21)
 
 
 def _unit(dx: float, dy: float) -> tuple[float, float]:
@@ -255,11 +255,11 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
     places: list[tuple[str, float, float]] = []
     slots: dict[tuple[str, float, float], int] = {}  # (entity or point ref, where on it) -> badges placed there so far
 
-    def place(cid: str, badge: str, key: str, at, direction, rotate: bool = False, clear_of: tuple[str, ...] = (), span=None) -> None:
+    def place(cid: str, badge: str, key: str, at, direction, rotate: bool = False, clear_of: tuple[str, ...] = (), reach=None) -> None:
         where = (key, round(at[0], 6), round(at[1], 6))  # a line's Tangent badge at its end is not one of its middle's stack (N21)
         slot = slots.get(where, 0)
         slots[where] = slot + 1
-        out.append(BadgeAnchor(cid, badge, at, direction, slot, rotate, place=key, clear_of=clear_of, span=span))
+        out.append(BadgeAnchor(cid, badge, at, direction, slot, rotate, place=key, clear_of=clear_of, reach=reach))
         keys.append(key)
         places.append(where)
 
@@ -287,14 +287,14 @@ def badge_anchors(sketch: Sketch) -> list[BadgeAnchor]:
             at, direction = _point_anchor(sketch, refs[0])
             place(constraint.id, badge, refs[0], at, direction)
         elif kind == "offset":  # one badge for the offset link, midway between the chains (6.5)
-            from jjcad.core.sketch.offset import badge_anchor, badge_span, dimensions_of
+            from jjcad.core.sketch.offset import badge_anchor, badge_reach, dimensions_of
 
             try:
                 at, direction = badge_anchor(sketch, constraint)
             except SketchError:
                 continue  # a link with no copy left shows nothing
             # the badge and the dimension can take the same pair of curves: it moves clear of the text (F21)
-            place(constraint.id, badge, constraint.id, at, direction, clear_of=dimensions_of(sketch, constraint.id), span=badge_span(sketch, constraint))
+            place(constraint.id, badge, constraint.id, at, direction, clear_of=dimensions_of(sketch, constraint.id), reach=badge_reach(sketch, constraint))
         elif kind == "pattern":  # one badge beside the seed (rectangular) or at the centre point (circular): decision 31, U63
             from jjcad.core.sketch.pattern import badge_anchor as pattern_anchor
 
@@ -414,7 +414,7 @@ def badge_rects(sketch: Sketch, project, bounds: Rect | None = None, texts: dict
     when it fits there (N21). With ``texts`` (the dimensions' text
     rectangles as drawn, by dimension ID, in the same pixels) an offset's
     badge takes the nearest place along its curve that is also clear of its
-    own dimension's text, inside its line's length; with no such place it
+    own dimension's text, inside its curve's length; with no such place it
     keeps its own (F21)."""
     anchors = badge_anchors(sketch)
     rects: dict[int, tuple[float, float, float, float]] = {}
@@ -444,8 +444,9 @@ def badge_rects(sketch: Sketch, project, bounds: Rect | None = None, texts: dict
         rect = None
         avoid = [texts[d] for d in anchor.clear_of if d in texts] if texts else []  # its own dimension's text, as drawn (F21)
         reach = None
-        if avoid and anchor.span is not None:  # how far along the curve its line's two ends are from its place
-            reach = sorted((p[0] - at[0]) * dx + (p[1] - at[1]) * dy for p in (project(*anchor.span[0]), project(*anchor.span[1])))
+        if avoid and anchor.reach is not None:  # how far its curve reaches behind and ahead of its place, in pixels
+            scale = math.dist(at, project(anchor.at[0] + anchor.direction[0] * 100.0, anchor.at[1] + anchor.direction[1] * 100.0)) / 100.0
+            reach = (-anchor.reach[0] * scale, anchor.reach[1] * scale)
         for side in (1.0, -1.0):
             bx, by = badge_pixel_centre(anchor, at, direction, half_length, side)
             along = (bx - at[0]) * dx + (by - at[1]) * dy  # how far along the curve from its place the badge stands
@@ -454,7 +455,7 @@ def badge_rects(sketch: Sketch, project, bounds: Rect | None = None, texts: dict
                 if k and half_length is not None and abs(along + clear * k) > half_length - half:
                     continue  # never past its line's end (decision 212): it rather covers a badge than leaves the line
                 if k and reach is not None and not reach[0] + half <= along + clear * k <= reach[1] - half:
-                    continue  # nor past the ends of the line an offset's badge lies along (F21)
+                    continue  # nor further than the curve an offset's badge lies along reaches (F21)
                 cx, cy = bx + dx * clear * k, by + dy * clear * k
                 moved = (cx - half, cy - half, cx + half, cy + half)
                 if not covered(moved, stack) and not any(_covers(moved, text) for text in avoid):

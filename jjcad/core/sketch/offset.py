@@ -925,8 +925,13 @@ def _foot(source: Entity, copy: Entity, at: tuple[float, float]) -> tuple[float,
 
 def _source_point(source: Entity, u: float) -> tuple[tuple[float, float], tuple[float, float]]:
     """A point at the fraction ``u`` along a source curve and the travel direction there."""
-    p = _piece_of(_holder(source), source.id, 0, False)
+    p = _source_piece(source)
     return p.point_at(u), p.direction(u)
+
+
+def _source_piece(source: Entity) -> _Piece:
+    """A source curve on its own as a piece, in its own direction."""
+    return _piece_of(_holder(source), source.id, 0, False)
 
 
 class _holder:
@@ -959,26 +964,27 @@ def badge_anchor(sketch: Sketch, link: Constraint) -> tuple[tuple[float, float],
     if pair is None:
         raise SketchError("The offset has no copy left")
     source, copy = pair
-    sources, _copies, _of = members(link)
-    at, direction = _source_point(source, 0.5 if len(sources) > 1 else 0.25)
+    at, direction = _source_point(source, _badge_fraction(link))
     foot = _foot(source, copy, at)
     return ((at[0] + foot[0]) / 2, (at[1] + foot[1]) / 2), direction
 
 
-def badge_span(sketch: Sketch, link: Constraint) -> tuple[tuple[float, float], tuple[float, float]] | None:
-    """The stretch the offset badge may move along to stand clear of its dimension's text (chunk 6b item F21,
-    decision 282): its source line's two ends, carried midway between the chains as the badge is; None for a
-    badge on a curved source, which no line bounds."""
+def _badge_fraction(link: Constraint) -> float:
+    """How far along its source the offset badge sits: the middle, a quarter along a lone curve (U54)."""
+    return 0.5 if len(members(link)[0]) > 1 else 0.25
+
+
+def badge_reach(sketch: Sketch, link: Constraint) -> tuple[float, float] | None:
+    """How far the offset badge may move along its source to stand clear of its dimension's text (chunk 6b item
+    F21, decision 282): the source's length behind its place and ahead of it, in millimetres, so the badge stays
+    beside its own curve (a line's length, an arc's, a spline's)."""
     pair = _pair(sketch, link, "middle")
     if pair is None:
         return None
-    source, copy = pair
-    if not isinstance(source, Line):
-        return None
-    at, _direction = _source_point(source, 0.5)
-    foot = _foot(source, copy, at)
-    dx, dy = (foot[0] - at[0]) / 2, (foot[1] - at[1]) / 2
-    return (source.start[0] + dx, source.start[1] + dy), (source.end[0] + dx, source.end[1] + dy)
+    source = pair[0]
+    length = _source_piece(source).length()
+    u = _badge_fraction(link)
+    return (u * length, (1.0 - u) * length)
 
 
 def dimensions_of(sketch: Sketch, link_id: str) -> tuple[str, ...]:

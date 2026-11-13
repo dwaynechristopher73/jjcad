@@ -93,9 +93,9 @@ def test_offset_a_rectangle_by_o_one_side_cursor_outside_type_5_ok_draws_the_loo
     settle(qtbot, canvas, 3)
     image, ratio = grab_canvas(window, canvas)
     assert all(corner_pixels(image, ratio, canvas, session, 5.0)), "the copy's corners are not drawn 5 mm out"
-    anchor, rect = next((a, r) for a, r in badge_rects(s, painter(window)._project) if a.constraint_id == link.id)
-    centre = QPoint(round((rect[0] + rect[2]) / 2), round((rect[1] + rect[3]) / 2))
-    assert anchor.badge == "offset" and has_colour_near(image, ratio, centre, is_dimension_grey, 6), "no offset badge pixels"
+    (box,) = painter(window).badge_boxes[link.id]  # where the painter drew it (clear of the dimension's text, chunk 6b item F21)
+    anchor = next(a for a, _r in badge_rects(s, painter(window)._project) if a.constraint_id == link.id)
+    assert anchor.badge == "offset" and has_colour_near(image, ratio, box.center().toPoint(), is_dimension_grey, 6), "no offset badge pixels"
     assert painter(window).text_for(dimension) == "5" and text_pixels(image, ratio, painter(window).dimension_boxes[dimension.id]) >= 8
     undo_before = len(session.document.undo_stack) if hasattr(session.document, "undo_stack") else None
     key(qtbot, window, Qt.Key.Key_Z, CTRL)  # Ctrl+Z: the copies, the link and the dimension go in one step
