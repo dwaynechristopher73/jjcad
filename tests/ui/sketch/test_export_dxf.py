@@ -25,7 +25,7 @@ from jjcad.plugins.sketch.feature import SketchFeature
 from tests.golden.sketch.offset_shapes import bracket, card_holder
 from tests.ui.sketch.conftest import LEFT, settle
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
-from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows
+from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows, words_drawn
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
 
 
@@ -83,7 +83,7 @@ def cut_off(window, dialog) -> list[str]:
     cut = []
     for label, field in form_rows(dialog):
         widgets = [w for w in (label, field) if w is not None]
-        if not all(shown_whole(window, w) for w in widgets) or not all(lit(grab(window, w)) > 10 for w in widgets):
+        if not all(shown_whole(window, w) for w in widgets) or not all(words_drawn(window, w) for w in widgets):
             cut.append(label.text() if label else field.objectName())
     return cut + [b.text() for b in (dialog.ok, dialog.cancel_button) if not (shown_whole(window, b) and lit(grab(window, b)) > 10)]
 

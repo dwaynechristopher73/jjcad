@@ -1,0 +1,4 @@
+<!-- The tick drawn on a ticked check box (chunk 6b item F15): Tabler's "check" path (MIT, see LICENSE-tabler-icons.txt), in theme.BG_PANEL, 12 px: Fusion's dark theme draws a dark tick on a white box (S167) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#333333" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 12l5 5l10 -10" />
+</svg>

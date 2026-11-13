@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 BG_BASE = "#2b2b2b"  # window and canvas placeholder
 BG_PANEL = "#333333"  # docks, toolbar body
 BG_RAISED = "#3c3c3c"  # buttons, inputs
@@ -29,6 +31,13 @@ SEE_THROUGH_PROPERTY = "see_through"
 # A toolbar panel's name, the button that opens the panel's drop-down, sets this property True: drawn as a quiet label
 # in the small font that lights under the pointer (chunk 6b item N22)
 PANEL_MENU_PROPERTY = "panel_menu"
+# The dark tick a ticked check box draws on its white square (chunk 6b item F15, decision 272; S167: Fusion's dark
+# theme, as Autodesk's own screenshot of its Preferences shows it): a style sheet's indicator draws no tick of its own,
+# so it takes an image by its file's path
+TICK_IMAGE = (Path(__file__).parent / "assets" / "check-tick.svg").as_posix()
+# The 14 px square stands where the Windows style's 16 px one stood, 5 px in, and the words start where they started,
+# so a row with a check box keeps its 24 px height and its words their place: only the box's look changes (F15)
+CHECK_MARGIN = 5
 
 DARK_STYLESHEET = f"""
 QMainWindow, QWidget {{ background-color: {BG_BASE}; color: {TEXT}; font-size: {FONT_PT}pt; }}
@@ -57,6 +66,13 @@ QPushButton:checked {{ background-color: {ACCENT}; color: white; }}
 QRadioButton::indicator {{ width: 12px; height: 12px; border-radius: 7px; border: 1px solid {TEXT_DIM}; background-color: {BG_RAISED}; }}
 QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {ACCENT}; background-color: white; }}
 QRadioButton::indicator:disabled {{ border-color: {BG_HOVER}; }}
+QCheckBox::indicator, QAbstractItemView::indicator {{ width: 12px; height: 12px; border-radius: 2px; border: 1px solid {TEXT_DIM}; background-color: {BG_RAISED}; }}
+QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{ border-color: white; background-color: white; image: url("{TICK_IMAGE}"); }}
+QCheckBox::indicator:disabled, QAbstractItemView::indicator:disabled {{ border-color: {BG_HOVER}; }}
+QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disabled {{ border-color: {TEXT_DIM}; background-color: {TEXT_DIM}; }}
+QCheckBox:disabled {{ color: {TEXT_DIM}; }}
+QCheckBox {{ spacing: 8px; padding-right: 5px; }}
+QCheckBox::indicator {{ margin: {CHECK_MARGIN}px 0px {CHECK_MARGIN}px {CHECK_MARGIN}px; }}
 
 QTabBar::tab {{ background-color: {BG_PANEL}; color: {TEXT_DIM}; padding: 5px 14px; border: none; }}
 QTabBar::tab:selected {{ color: {TEXT}; border-bottom: 2px solid {ACCENT}; }}

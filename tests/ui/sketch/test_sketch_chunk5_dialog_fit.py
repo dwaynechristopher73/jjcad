@@ -45,6 +45,15 @@ def form_rows(dialog):
     return rows
 
 
+def words_drawn(window, widget) -> bool:
+    """A control's words are drawn on the screen: light ones, or for a control that is switched off the theme's dim
+    ones (a disabled check box's words since F15, as a disabled field's)."""
+    image = grab(window, widget)
+    if widget.isEnabled():
+        return lit(image) > 10
+    return sum(1 for x in range(image.width()) for y in range(image.height()) if image.pixelColor(x, y).lightness() > 100) > 10
+
+
 def collapsed(window, dock) -> bool:
     """A dock drawn as its title bar alone: its body has no height on screen and the title is drawn."""
     return dock.height() <= DOCK_TITLE_HEIGHT + 1 and dock.widget().height() == 0 and lit(grab(window, dock.titleBarWidget())) > 10
@@ -109,7 +118,7 @@ def test_a_modify_dialog_shows_its_rows_ok_and_cancel_and_scrolls_only_when_the_
     shown = whole.index(False) if False in whole else len(rows)
     assert not any(whole[shown:]), f"a row below one cut off is in view: {whole}"
     for label, field in rows[:shown]:
-        texts = [lit(grab(window, w)) > 10 for w in (label, field) if w is not None and (w is label or not isinstance(w, QCheckBox) or w.text())]
+        texts = [words_drawn(window, w) for w in (label, field) if w is not None and (w is label or not isinstance(w, QCheckBox) or w.text())]
         assert texts and all(texts), f"the row {label.text() if label else ''} is in view but not drawn"  # a check box with no text: its label
     tops = [(field.mapTo(dialog, field.rect().topLeft()).y(), field.height()) for _label, field in rows]
     gaps = [below - (top + height) for (top, height), (below, _h) in zip(tops, tops[1:])]

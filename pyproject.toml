@@ -96,7 +96,7 @@ handson = [
 include = ["jjcad*"]
 
 [tool.setuptools.package-data]
-"jjcad.ui" = ["assets/*.txt", "assets/tabler/*.svg"]
+"jjcad.ui" = ["assets/*.txt", "assets/*.svg", "assets/tabler/*.svg"]
 
 # The static checks (chunk 6 item B9): tools/static_checks.py runs all three for gate.py quick, the headless CI job
 # and the PostToolUse hook; findings already in tools/static_baseline.json do not block, new ones do.

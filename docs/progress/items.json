@@ -3167,7 +3167,12 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Check boxes follow the dark theme",
    "spec": "docs/specs/phase-2-chunk-6b.md#f15",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL27"
+   ],
+   "started": "2026-11-12",
+   "blocked_by": null
   },
   {
    "id": "F20",

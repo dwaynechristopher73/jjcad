@@ -57,9 +57,10 @@ def screen_pixels(window, widget) -> list[tuple[int, int, int]]:
     return [(c.red(), c.green(), c.blue()) for c in (image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height()))]
 
 
-def darkest(pixels) -> int:
-    """The darkest pixel's lightest channel: how strongly a dark outline is drawn on the dark panel (a greyed one's is fainter)."""
-    return min(max(p) for p in pixels)
+def lightest(pixels) -> int:
+    """The lightest pixel's lightest channel: how strongly an empty box's outline is drawn on the dark panel (since
+    F15 a live one's is light, a greyed one's fainter)."""
+    return max(max(p) for p in pixels)
 
 
 def icon_pixels(window, button) -> int:
@@ -132,8 +133,8 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
         QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Down)
     QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Return)
     qtbot.waitUntil(lambda: dialog.unit_type.currentText() == "Inch", timeout=2000)
-    # another unit chosen: the box is live, its outline drawn stronger than the greyed one's (a dark line on the dark panel, S137), and still empty
-    qtbot.waitUntil(lambda: darkest(screen_pixels(window, dialog.set_default)) < darkest(greyed) - 6, timeout=1000)
+    # another unit chosen: the box is live, its outline drawn stronger than the greyed one's (a light line on the dark panel since F15), and still empty
+    qtbot.waitUntil(lambda: lightest(screen_pixels(window, dialog.set_default)) > lightest(greyed) + 30, timeout=1000)
     assert not dialog.set_default.isChecked()
     qtbot.mouseClick(dialog.ok, LEFT)
     settle(qtbot, canvas)
