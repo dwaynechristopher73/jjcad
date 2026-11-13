@@ -175,6 +175,8 @@ class SketchPainter:
         tool = getattr(editor, "tool", None)
         if tool is not None and (tool.preview_items() or self.grips(tool)):
             return True
+        if self.drop_items(editor):
+            return True
         if self.dimensions_shown() and editor.sketch.dimensions:
             return True
         if self.fit_points(editor):
@@ -352,6 +354,34 @@ class SketchPainter:
                 return QRectF(p.x() - CHECK_RADIUS, p.y() - CHECK_RADIUS, 2 * CHECK_RADIUS, 2 * CHECK_RADIUS)
         return None
 
+    @staticmethod
+    def drop_items(editor) -> list[tuple]:
+        """With no tool running: the marker on the point a dragged point would be joined to if let go now, and the
+        coincident glyph beside the pointer, as a drawing tool's pick on that point shows them (chunk 6b item F24).
+        None while letting go there would be refused (a line's end on its own other end)."""
+        drop = getattr(editor, "drop", None)
+        if drop is None or getattr(editor, "drop_refusal", ""):
+            return []
+        items: list[tuple] = [("snap_marker", drop.kind, drop.point)]
+        if drop.glyph and editor.drop_pointer is not None:
+            items.append(("glyph", drop.glyph, False, editor.drop_pointer))
+        return items
+
+    def _paint_snap_items(self, painter, plane, items: list[tuple], inference: QColor) -> None:
+        """The snap marker, the dashed tracking lines and the glyph beside the pointer (U25), over everything else."""
+        for item in items:
+            if item[0] == "tracking":  # dashed alignment lines (reference 2.3)
+                pen = QPen(inference, 1.5)
+                pen.setStyle(Qt.PenStyle.DashLine)
+                painter.setPen(pen)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawLine(self.to_screen(plane, *item[1]), self.to_screen(plane, *item[2]))
+        for item in items:
+            if item[0] == "snap_marker":
+                self.marker_rect = self._draw_snap_marker(painter, item[1], self.to_screen(plane, *item[2]), inference)
+            elif item[0] == "glyph":
+                self.glyph_rect = self.draw_glyph(painter, item[1], item[3], inference, rotate=bool(item[2]))
+
     def paint(self, painter) -> None:
         editor = self._editor
         if not self.canvas.scene or not self.canvas.scene.is_attached:
@@ -374,11 +404,12 @@ class SketchPainter:
         self.grip_rects = {}
         self.highlight_rects = []
         self.manipulator = None
+        inference = QColor(*theme.SKETCH_INFERENCE)
         if tool is None:
+            self._paint_snap_items(painter, editor.plane, self.drop_items(editor), inference)
             return
         plane = tool.plane
         colour = QColor(*theme.SKETCH_UNDER)
-        inference = QColor(*theme.SKETCH_INFERENCE)
         painter.setPen(QPen(colour, 1.5))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         overlay_items = []  # markers, tracking lines and glyphs go over the rubber band
@@ -428,18 +459,7 @@ class SketchPainter:
                 overlay_items.append(item)
             elif kind == "check":
                 self._draw_check(painter, self.to_screen(plane, *item[1]))
-        for item in overlay_items:
-            if item[0] == "tracking":  # dashed alignment lines (reference 2.3)
-                pen = QPen(inference, 1.5)
-                pen.setStyle(Qt.PenStyle.DashLine)
-                painter.setPen(pen)
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawLine(self.to_screen(plane, *item[1]), self.to_screen(plane, *item[2]))
-        for item in overlay_items:
-            if item[0] == "snap_marker":
-                self.marker_rect = self._draw_snap_marker(painter, item[1], self.to_screen(plane, *item[2]), inference)
-            elif item[0] == "glyph":
-                self.glyph_rect = self.draw_glyph(painter, item[1], item[3], inference, rotate=bool(item[2]))
+        self._paint_snap_items(painter, plane, overlay_items, inference)
         for name, point in self.grips(tool):  # the tool's grips (API 1.10), over everything: a filled dot with a dark rim
             p = self.to_screen(plane, *point)
             painter.setPen(QPen(QColor(theme.BG_BASE), 1.0))

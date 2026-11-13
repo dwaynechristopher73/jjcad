@@ -53,7 +53,7 @@ from jjcad.core.sketch.drag import DragSession
 from jjcad.core.sketch.entity_types import entity_spec
 from jjcad.core.sketch.model import Dimension, DEFAULT_OPTIONS, LINETYPES, Sketch, SketchError, plain_copy
 from jjcad.core.sketch.profiles import SketchPlane, plane_from_params
-from jjcad.core.sketch.snaps import SnapContext
+from jjcad.core.sketch.snaps import Snap, SnapContext, find_drop_point
 from jjcad.core.sketch.snaps import build_context as build_snap_context
 from jjcad.core.sketch.solve import SolveReport, solve_sketch, word_report
 from jjcad.core.units import format_length
@@ -126,6 +126,9 @@ class SketchEditor:
         self.hover: str | None = None  # the item under the cursor with no tool running
         self.drag: DragSession | None = None  # the direct drag in progress (reference 6.9)
         self._drag_raised = False  # the drag raised a fit point's knot in the working copy (departure 31)
+        self.drop: Snap | None = None  # the point the dragged point would be joined to if let go now (F24): its marker and glyph are drawn
+        self.drop_refusal: str = ""  # why letting go on ``drop`` joins nothing (a line's end on its own other end): no marker then
+        self.drop_pointer: Any = None  # where the pointer was when ``drop`` was found, in the caller's own units (the glyph is drawn beside it)
         self.saved_camera: Any = None  # restored on Finish when Auto look at sketch is on
         self.message: str = ""  # the last plain-English message for the status bar
         self.tool_words: str = ""  # the running tool's last prompt or refusal: gone from the status bar when the tool ends (P38, U88)
@@ -1503,29 +1506,104 @@ class SketchEditor:
         self.drag = DragSession(self.sketch, item, point)
         return self.drag
 
-    def drag_to(self, point: tuple[float, float]) -> bool:
+    def drag_to(self, point: tuple[float, float], mm_per_px: float | None = None, ctrl: bool = False, pointer: Any = None) -> bool:
         """Move the drag to ``point``; the geometry on screen follows (one
-        solve, no diagnosis, no probe). Returns True when something moved."""
+        solve, no diagnosis, no probe). Returns True when something moved.
+
+        With ``mm_per_px`` (the scale at the pointer) a dragged point also looks for the point it would be joined to
+        if let go here (``drop``, chunk 6b item F24); Ctrl held finds none, as it turns a drawing tool's snaps off
+        (reference 2.3)."""
         if self.drag is None:
             return False
         changed = self.drag.move_to(point)
+        before = (self.drop, self.drop_refusal)
+        self.drop, self.drop_refusal = self._drop_at(point, mm_per_px, ctrl)
+        self.drop_pointer = pointer
         if changed:
             self.notify("sketch")  # the display follows; the report (dof, colours) waits for the release
+        elif (self.drop, self.drop_refusal) != before:
+            self.notify("preview")  # the marker came or went though nothing moved (a point held where it is)
         return changed
 
-    def end_drag(self) -> SolveReport | None:
+    def _drop_at(self, point: tuple[float, float], mm_per_px: float | None, ctrl: bool) -> tuple[Snap | None, str]:
+        """The point a release at ``point`` would join the dragged point to, and why it would not ("" when it would).
+        Only a point drag joins (a curve's end, a centre, a fit point, a sketch point), never a curve dragged by its
+        body or a spline's handle; a point already joined to the dragged one is no target (nothing to write)."""
+        drag = self.drag
+        if drag is None or mm_per_px is None or ctrl or "#" in drag.item or not self.sketch.is_point_ref(drag.item):
+            return None, ""
+        from jjcad.core.sketch.constraints import validate_coincident
+
+        sketch = self.sketch
+        groups = sketch.joined_points()
+        joined = {ref for ref, group in groups.items() if drag.item in groups and group == groups[drag.item]}
+        drop = find_drop_point(sketch, point, mm_per_px, frozenset({drag.item, *joined}))
+        if drop is None or drop.ref is None:
+            return None, ""
+        if validate_coincident(sketch, [drag.item, drop.ref]) is None:
+            # two points of one curve: a line or an arc would have no length left (a spline's own two ends may meet, F17)
+            mine = describe_ref(sketch, drag.item, [drag.item]).capitalize()
+            return drop, f"{mine} was not joined and went back: two points of the same curve cannot be joined to each other"
+        return drop, ""
+
+    def _clear_drop(self) -> None:
+        self.drop, self.drop_refusal, self.drop_pointer = None, "", None
+
+    def end_drag(self, join: bool = True) -> SolveReport | None:
         """Release: one undoable commit with the full solve, or nothing when
-        the geometry did not move."""
+        the geometry did not move. A dragged point let go on another point (``drop``) is joined to it in the same
+        step, unless ``join`` is False (Ctrl held at the release, F24)."""
         drag, self.drag = self.drag, None
+        drop, refusal = (self.drop, self.drop_refusal) if join else (None, "")
+        self._clear_drop()
+        if drag is not None and drop is not None and drop.ref is not None:
+            return self._join_drop(drag, drop.ref, refusal)
         if drag is None or not drag.moved:
             if drag is not None and self._drag_raised:
                 self.revert()  # a fit point's handle pressed but not moved: its raised knot goes too
+            elif drag is not None:
+                self.notify("preview")  # a marker shown over a point that did not move goes
             return None
+        return self.commit("Drag")
+
+    def _join_drop(self, drag: DragSession, target: str, refusal: str) -> SolveReport:
+        """Chunk 6b item F24 (decision 287): the dragged point lands on the point ``target`` and is joined to it by the join a
+        drawn chain's ends have, a point-to-point coincident with no badge (reference 14.9), the drag and the join one
+        undo step. Autodesk's API, ``SketchPoint.merge``: "This is the equivalent of dragging a sketch point on top
+        of another sketch point in the user interface." The target keeps its place where the dragged point can reach
+        it: the point is moved onto it first, as a drag there would, and then the join is written. A drop the sketch
+        refuses goes back to where the drag began, nothing written, its reason said (Confirm rows U111 to U115)."""
+        from jjcad.core.sketch.constraints import validate_coincident
+
+        sketch = self.sketch
+        refs = None if refusal else validate_coincident(sketch, [drag.item, target])
+        if refs is None:
+            return self._refuse(SolveReport("failed", self.report.dof), refusal or "The point was not joined and went back: these two points cannot be joined", said=True)
+        for _ in range(3):  # the target can move with the dragged point (two ends of one chain): walk onto it
+            goal, now, pressed = sketch.point(target), sketch.point(drag.item), drag.points[drag.item]
+            if abs(goal[0] - now[0]) < 1e-9 and abs(goal[1] - now[1]) < 1e-9:
+                break
+            drag.move_to((drag.start[0] + goal[0] - pressed[0], drag.start[1] + goal[1] - pressed[1]))
+        if not sketch.is_origin(refs[0]):
+            refs = [target, drag.item]  # as a drawing tool writes it: the point picked, then the point that came to it
+        constraint = sketch.add_constraint("coincident", list(refs), badge=False)
+        report = solve_sketch(sketch)
+        if report.status in ("failed", "degenerate"):
+            mine = describe_ref(sketch, drag.item, [drag.item]).capitalize()
+            others = [c for c in report.conflicting if c != constraint.id]
+            if others:
+                why = f"the join conflicts with {self.words_for(others, [drag.item, target])}"
+            elif report.degenerate:
+                why = f"the join would collapse {describe_entities(sketch, report.degenerate, [drag.item, target])} to nothing"
+            else:
+                why = "the sketch cannot be solved with the two points joined"
+            return self._refuse(report, f"{mine} was not joined and went back: {why}", said=True)
         return self.commit("Drag")
 
     def cancel_drag(self) -> None:
         if self.drag is not None:
             self.drag = None
+            self._clear_drop()
             self.revert()
 
     # -- leaving ------------------------------------------------------------------------------

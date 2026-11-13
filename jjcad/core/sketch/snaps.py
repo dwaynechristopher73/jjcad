@@ -158,22 +158,45 @@ def _snappable_curves(sketch: Sketch) -> list:
     return out
 
 
+def snap_points(sketch: Sketch) -> list[tuple[str, str, Point2]]:
+    """The points the point snap lands on, as (ref, kind, position): the sketch origin first, a point of every sketch
+    (session 4g fix 6: a click or a typed point on it joins it), then every point of the geometry but a text's."""
+    out: list[tuple[str, str, Point2]] = [(ORIGIN, "endpoint", (0.0, 0.0))]
+    for ref in sketch.point_refs():
+        entity = sketch.entities[sketch.entity_of(ref)]
+        if entity.type == "text":
+            continue
+        out.append((ref, "center" if ref.partition(".")[2] == "center" else "endpoint", sketch.point(ref)))
+    return out
+
+
+def find_drop_point(sketch: Sketch, point: Point2, mm_per_px: float, exclude: frozenset[str] = frozenset()) -> Snap | None:
+    """The point a dragged point let go at ``point`` lands on (chunk 6b item F24): the point a drawing tool's pick
+    there would snap to (``find_points``: the same points, the same reach, the origin yielding a tie), read from the
+    sketch itself. A drag moves the geometry on every move, so the per-commit tables would be built again each time
+    (23 ms at 400 entities, spike D); this walk is one distance per point. ``exclude`` holds the dragged point and
+    the points already joined to it, which lie under it all the way."""
+    tol = POINT_PIXELS * mm_per_px
+    best = None
+    for ref, kind, xy in snap_points(sketch):
+        if ref in exclude:
+            continue
+        d = math.dist(xy, point) + (ORIGIN_YIELD_MM if ref == ORIGIN else 0.0)
+        if d <= tol and (best is None or d < best[2]):
+            best = (ref, kind, d, xy)
+    if best is None:
+        return None
+    ref, kind, d, xy = best
+    return Snap(kind, xy, ref, pixels=d / mm_per_px if mm_per_px > 0 else 0.0, glyph="coincident")
+
+
 def build_context(sketch: Sketch) -> SnapContext:
     """The per-commit tables: points, midpoints, polylines and the intersection cache (spike D: 23 ms at 400 entities)."""
     from jjcad.core.sketch.entity_types import spec_of
     from jjcad.core.sketch.regions import _Curve, _cut_pairs, _piece_curve
 
     context = SnapContext(sketch)
-    # the sketch origin, a point of every sketch (session 4g fix 6): a click or a typed point on it joins it
-    context.points.append((ORIGIN, "endpoint", (0.0, 0.0)))
-    context.point_grid.add(0, 0.0, 0.0, 0.0, 0.0)
-    for ref in sketch.point_refs():
-        entity = sketch.entities[sketch.entity_of(ref)]
-        if entity.type == "text":
-            continue
-        role = ref.partition(".")[2]
-        kind = "center" if role == "center" else "endpoint"
-        xy = sketch.point(ref)
+    for ref, kind, xy in snap_points(sketch):
         context.points.append((ref, kind, xy))
         context.point_grid.add(len(context.points) - 1, xy[0], xy[1], xy[0], xy[1])
     curves = _snappable_curves(sketch)

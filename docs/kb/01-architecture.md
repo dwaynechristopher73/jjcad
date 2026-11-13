@@ -64,7 +64,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/drag.py` | 146 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
 | `jjcad/core/sketch/dxf.py` | 348 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 271 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
-| `jjcad/core/sketch/editor.py` | 1544 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
+| `jjcad/core/sketch/editor.py` | 1622 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 281 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 754 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/grid.py` | 105 | The sketch grid's spacing and its snap step (reference 2.2; chunk 6b item N20, backlog P14; no Qt). |
@@ -80,7 +80,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/regions.py` | 802 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
 | `jjcad/core/sketch/relocate.py` | 234 | Relocating selected geometry rewritten in place (Phase 2 chunk 5 items 8 and 9: Scale, Move/Copy; reference 6.6, 6.7, 14.14; U39, U40; departure 41; no Qt). |
 | `jjcad/core/sketch/scale.py` | 153 | The sketch Scale: the model operation (Phase 2 chunk 5 item 8; reference 6.6; U21, U39; P20; departure 41; no Qt). |
-| `jjcad/core/sketch/snaps.py` | 549 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
+| `jjcad/core/sketch/snaps.py` | 572 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
 | `jjcad/core/sketch/solve.py` | 302 | Build the solver system from a ``Sketch``, run it and write the result back. |
 | `jjcad/core/sketch/splines.py` | 273 | B-spline helpers for the sketch's fit-point and control-point splines (Phase 2 chunk 4; no Qt). |
 | `jjcad/core/sketch/svg.py` | 655 | SVG reading, our own parser (Phase 2 chunk 6 item X6; decisions 161 and 162; no Qt). |
@@ -118,7 +118,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/arc_tools.py` | 502 | Chunk 4 item 9: the arcs (reference 5.4; U12, U15; spike C). |
 | `jjcad/plugins/sketch/comb_dialog.py` | 155 | Setup Curvature Display (Phase 2 chunk 6b item N17, backlog P3; reference 5.8; Confirm row U99). |
 | `jjcad/plugins/sketch/constraint_tools.py` | 128 | The Constraints panel's tools as one canvas interaction (reference 9.1, 9.2, 14.10, 14.11; API 1.6 sketch tool, API 1.7 constraint spec). |
-| `jjcad/plugins/sketch/controller.py` | 840 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
+| `jjcad/plugins/sketch/controller.py` | 845 | Sketch mode in the window: Create Sketch's plane pick, entering and leaving the mode, the active sketch's display on the topmost layer, the tools on the canvas, the DOF label and the status messages. |
 | `jjcad/plugins/sketch/dimension_box.py` | 200 | The dimension value box (Phase 2 chunk 3 item 8, reference 10.1, 10.2, 10.4): the one ``ValueBox`` opened over a dimension's text. |
 | `jjcad/plugins/sketch/dimension_tool.py` | 378 | The Sketch Dimension tool (D), reference 10.1 (Phase 2 chunk 3 item 7). |
 | `jjcad/plugins/sketch/ellipse_tools.py` | 167 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
@@ -131,7 +131,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/modify_tools.py` | 449 | The Modify panel's Fillet (chunk 5 item 4; reference 6.1, 14.2; U19, U35), Trim (T), Extend and Break (Phase 2 chunk 5 item 3; reference 6.2 to 6.4, 14.15; API 1.6 sketch tools). |
 | `jjcad/plugins/sketch/move_tools.py` | 492 | Move/Copy (Phase 2 chunk 5 item 9; reference 6.7, 14.2, 14.14; U40, U64; P20; decision 39; departures 40 to 42). |
 | `jjcad/plugins/sketch/offset_tools.py` | 489 | Offset (O) (Phase 2 chunk 5 item 5b; reference 6.5, 11, 14.2, 14.13; U21, U36, U41; departures 40 and 42). |
-| `jjcad/plugins/sketch/painter.py` | 815 | The sketch plugin's canvas overlay painter (API 1.6): the rubber preview of the entity being drawn, the snap marker, the green check mark at a line chain's current endpoint, the constraint badges (chunk 2) and the dimensions (chunk 3), painted with QPainter in logical pixels over the canvas. Everything that is geometry lives in the OCCT view; this is screen-space only (plan 2.3). |
+| `jjcad/plugins/sketch/painter.py` | 835 | The sketch plugin's canvas overlay painter (API 1.6): the rubber preview of the entity being drawn, the snap marker, the green check mark at a line chain's current endpoint, the constraint badges (chunk 2) and the dimensions (chunk 3), painted with QPainter in logical pixels over the canvas. Everything that is geometry lives in the OCCT view; this is screen-space only (plan 2.3). |
 | `jjcad/plugins/sketch/palette.py` | 242 | The Sketch Palette (reference 2.1, plan 1.1 palette row, answer 9): a right-docked region shown while a sketch is open. |
 | `jjcad/plugins/sketch/parameters_panel.py` | 669 | Change Parameters (Phase 2 chunk 3 item 10, reference 10.5): Fusion's Parameters dialog, a window of its own over the canvas (the main window's ``dialog`` slot, chunk 6b item F10, decision 230; until then a modeless right-dock region). It is modal: nothing else reaches the window until it closes (OK, Esc or its close button), as Fusion's "cannot be up at the same time" as other design work; the design updates behind it as the parameters are edited. On the Sketch tab's Modify panel and the Solid tab's Modify panel (parameters belong to the document). |
 | `jjcad/plugins/sketch/pattern_tools.py` | 638 | Rectangular Pattern and Circular Pattern (Phase 2 chunk 5 item 7; reference 7, 14.2, 14.13; U36, U38, U55 to U57, U60 to U63; decisions 18 to 21 and 26 to 31; departures 40, 42 and 43). |
@@ -174,7 +174,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 664 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-143 modules, 45640 lines.
+143 modules, 45766 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

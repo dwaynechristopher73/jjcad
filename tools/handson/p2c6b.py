@@ -315,6 +315,15 @@ STEPS = [
         "Coincident tool refused the two points, and a sketch that held such a spline refused every later change). The joint dragged: both ends move together and "
         "the loop stays closed.",
     ),
+    (
+        35,
+        "F24 (decision 287; Autodesk's API, SketchPoint.merge; Confirm rows U111 to U115): Ctrl+N, a sketch; two lines apart, a free-end ring at each of their four "
+        "ends. The first line's end dragged over the second line's start, the button still down: the endpoint marker on the second line's start and the coincident "
+        "glyph beside the pointer, as a drawing tool's pick shows them. Released: the two ends are one corner with no ring, the second line where it was. Ctrl+Z "
+        "takes the join and the drag back in one step, Ctrl+Y brings both again; the corner dragged moves both lines. A third line: its start dragged onto the first "
+        "line's start with Ctrl held through the release joins nothing; its end dragged onto its own start goes back, the status bar saying why (before F24 a "
+        "drag joined nothing on its release).",
+    ),
 ]
 STEP_TEXT = dict(STEPS)
 STEP_TITLES = {
@@ -352,6 +361,7 @@ STEP_TITLES = {
     32: "N29: Offset round the outside of a spline and line corner meets at a sharp corner",
     33: "N30: Insert DXF shows the drawing on the canvas before OK",
     34: "F17: Coincident on a spline's own two ends closes its profile",
+    35: "F24: a point dragged and let go on another point is joined to it",
 }
 
 
@@ -2651,6 +2661,128 @@ def step_34(run: Run) -> None:
            "Offset on the joined spline too.")
 
 
+def step_35(run: Run) -> None:
+    r = run.begin("35", "Ctrl+N; a sketch; two lines; the first line's end dragged onto the second line's start; Ctrl+Z; Ctrl+Y; the corner dragged; a third line; Ctrl held; its own start", STEP_TEXT[35])
+    if not new_document(run, r) or not sketch_on_xy(run, r, (0, 0), 90):
+        return
+    draw_line(run, [(-30.0, -10.0), (-8.0, -5.0)])
+    time.sleep(0.3)
+    draw_line(run, [(0.0, -8.0), (5.0, 14.0)])
+    time.sleep(0.4)
+
+    def sketch() -> dict:
+        return (run.app.state() or {}).get("sketch") or {}
+
+    def point(ref: str) -> tuple[float, float]:
+        """A line's end in sketch millimetres, by the state dump."""
+        eid, role = ref.split(".")
+        value = (((sketch().get("entities") or {}).get(eid) or {}).get("points") or {}).get(role) or (math.nan, math.nan)
+        return (float(value[0]), float(value[1]))
+
+    def coincidents() -> list[list[str]]:
+        return [list(c.get("refs") or []) for c in (sketch().get("constraints") or {}).values() if c.get("type") == "coincident"]
+
+    def free() -> set[str]:
+        return set((run.sketch() or {}).get("free_endpoints") or {})
+
+    def hold_drag(start, end, steps: int = 8) -> None:
+        """Press at ``start`` and move to ``end``, the button left down."""
+        pyautogui.moveTo(*start, duration=0.2)
+        pyautogui.mouseDown(button="left")
+        for i in range(1, steps + 1):
+            pyautogui.moveTo(round(start[0] + (end[0] - start[0]) * i / steps), round(start[1] + (end[1] - start[1]) * i / steps), duration=0.04)
+        time.sleep(0.35)
+
+    lines = run.entity_ids("line")
+    if len(lines) != 2:
+        r.check(False, f"two lines were to be drawn ({lines})")
+        return
+    l1, l2 = lines
+    a0, a1, b0, b1 = point(f"{l1}.start"), point(f"{l1}.end"), point(f"{l2}.start"), point(f"{l2}.end")
+    run.park()
+    run.view(r, "step_35_two_lines", "Two lines apart: one rising gently to the right at the left, one rising steeply at the right, about 8 mm between the first line's end and the "
+             "second line's start; a small ring at each of the four free ends.", settle=0.5, mask_status_message=True)
+    r.check(not sketch().get("constraints") and free() == {f"{l1}.start", f"{l1}.end", f"{l2}.start", f"{l2}.end"}, f"two lines with no constraint, four free ends ({sorted(free())})")
+
+    # over the target, the button still down
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    over = (run.at(*b0)[0] + 3, run.at(*b0)[1] - 2)
+    hold_drag(run.at(*a1), over)
+    probe = run.sketch() or {}
+    run.view(r, "step_35_over", "The first line's end dragged to the second line's start, the button still down: the first line drawn to the pointer, a small square marker on "
+             "the second line's start and the coincident glyph beside the pointer, above and to its right, both in the light blue of the inference marks.",
+             settle=0.4, mask_status_message=True)
+    r.check(bool(probe.get("marker")) and bool(probe.get("glyph")), f"the endpoint marker and the coincident glyph are drawn while the point is over the target (marker {probe.get('marker')}, glyph {probe.get('glyph')})")
+    r.check(coincidents() == [], f"nothing is joined before the release ({coincidents()})")
+    pyautogui.mouseUp(button="left")
+    time.sleep(0.5)
+    run.park()
+    run.view(r, "step_35_joined", "Released: the first line now runs to the second line's start, the two a corner with no ring at it; the second line where it was; rings only at "
+             "the two outer ends; no marker and no glyph left.", settle=0.6, mask_status_message=True)
+    probe = run.sketch() or {}
+    r.check(coincidents() == [[f"{l2}.start", f"{l1}.end"]], f"one Coincident joins the two ends, written as a drawn chain's joint is ({coincidents()})")
+    r.check(math.dist(point(f"{l1}.end"), b0) < 1e-6 and math.dist(point(f"{l2}.start"), b0) < 1e-6 and math.dist(point(f"{l2}.end"), b1) < 1e-6,
+            f"the dragged end is on the target, which kept its place ({point(f'{l1}.end')}, {point(f'{l2}.start')}; it was {b0})")
+    r.check(free() == {f"{l1}.start", f"{l2}.end"}, f"the corner's two ends are no longer free ends ({sorted(free())})")
+    r.check(not probe.get("marker") and not probe.get("glyph"), "the marker and the glyph went with the release")
+
+    # one undo step
+    pyautogui.hotkey("ctrl", "z")
+    time.sleep(0.5)
+    r.check(coincidents() == [] and math.dist(point(f"{l1}.end"), a1) < 1e-6, f"one Ctrl+Z takes the join and the drag back together (the end at {point(f'{l1}.end')}, drawn at {a1})")
+    pyautogui.hotkey("ctrl", "y")
+    time.sleep(0.5)
+    r.check(len(coincidents()) == 1 and math.dist(point(f"{l1}.end"), b0) < 1e-6, "Ctrl+Y brings the join and the drag again")
+
+    # the corner moves as one
+    corner = (b0[0] - 5.0, b0[1] - 6.0)
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    run.drag(run.at(*b0), run.at(*corner), steps=8)
+    time.sleep(0.5)
+    run.park()
+    run.view(r, "step_35_corner_dragged", "The corner dragged 5 mm left and 6 mm down: both lines came with it, still one corner with no ring; their outer ends where they were.",
+             settle=0.6, mask_status_message=True)
+    r.check(math.dist(point(f"{l1}.end"), point(f"{l2}.start")) < 1e-6 and math.dist(point(f"{l1}.end"), corner) < 1.0 and math.dist(point(f"{l1}.start"), a0) < 1e-6
+            and math.dist(point(f"{l2}.end"), b1) < 1e-6, f"the corner followed the drag as one point (now {point(f'{l1}.end')}; dragged to {corner})")
+
+    # Ctrl through the release joins nothing
+    draw_line(run, [(-34.0, 12.0), (-20.0, 16.0)])
+    time.sleep(0.4)
+    third = [lid for lid in run.entity_ids("line") if lid not in (l1, l2)]
+    if len(third) != 1:
+        r.check(False, f"a third line was to be drawn ({third})")
+        return
+    l3 = third[0]
+    c0, c1 = point(f"{l3}.start"), point(f"{l3}.end")
+    joined = len(coincidents())
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    run.drag(run.at(*c0), (run.at(*a0)[0] + 3, run.at(*a0)[1] - 2), steps=8, hold=("ctrl",))
+    time.sleep(0.5)
+    run.park()
+    run.view(r, "step_35_ctrl", "A third line, its start dragged onto the first line's start with Ctrl held through the release: its start lies beside the first line's start, each "
+             "still with its own ring: nothing joined.", settle=0.6, mask_status_message=True)
+    r.check(len(coincidents()) == joined and {f"{l3}.start", f"{l1}.start"} <= free(), f"with Ctrl held the drop joined nothing ({coincidents()}; free ends {sorted(free())})")
+    r.check(math.dist(point(f"{l3}.start"), a0) < 2.0, f"the drag itself was kept (the third line's start at {point(f'{l3}.start')}, the first line's start at {a0})")
+
+    # a line's end on its own start: refused, back where it was, the reason said
+    c0, c1 = point(f"{l3}.start"), point(f"{l3}.end")
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    run.drag(run.at(*c1), (run.at(*c0)[0] + 3, run.at(*c0)[1] - 2), steps=8)
+    time.sleep(0.5)
+    said = run.status_text(None, None)
+    run.park()
+    run.view(r, "step_35_own_start", "The third line's end dragged onto its own start and released: the line is back as it was before the drag, its end where it was, a ring at "
+             "each of its ends.", settle=0.6)
+    r.check("was not joined and went back" in said and "two points of the same curve cannot be joined" in said, f"the status bar says why the drop was refused ('{said}')")
+    r.check(math.dist(point(f"{l3}.end"), c1) < 1e-6 and math.dist(point(f"{l3}.start"), c0) < 1e-6 and len(coincidents()) == joined,
+            f"the line went back to where the drag began and nothing was written (its end at {point(f'{l3}.end')}, it was {c1})")
+    r.note("Autodesk's API, SketchPoint.merge: 'Merges the input sketch point into this sketch point.' and 'This is the equivalent of dragging a sketch point on top of "
+           "another sketch point in the user interface.' JJ CAD's form of the merged point is the badge-less point-to-point Coincident a drawn chain's joints have "
+           "(reference 14.9). Confirm rows U111 to U115: which point keeps its place, the distance, a refused drop, what is drawn at the joint, a curve's end on its own "
+           "other end. tests/unit/sketch/test_drop_join.py and tests/ui/sketch/test_chunk6b_drop_join.py hold it, a drop the solver refuses and a spline's end on its own "
+           "other end too.")
+
+
 def pick_entry(run: Run, r: Result, command_id: str, label: str, shot_name: str, entries: list[str], what: str) -> bool:
     """Open the drop-down that lists ``command_id`` by real clicks (its panel's name, then its family's entry for a
     variant), compare the open menu's grab with its hands-on golden, check its entries read ``entries`` in order, and
@@ -2741,7 +2873,7 @@ def step_26(run: Run) -> None:
 
 
 SAMPLE_STEPS = {1: step_1, 2: step_2, 3: step_3, 4: step_4, 5: step_5, 6: step_6, 7: step_7, 8: step_8, 9: step_9, 10: step_10, 11: step_11, 12: step_12, 13: step_13, 14: step_14, 15: step_15, 16: step_16, 17: step_17, 18: step_18, 19: step_19,
-                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29, 30: step_30, 31: step_31, 32: step_32, 33: step_33, 34: step_34}
+                20: step_20, 21: step_21, 22: step_22, 23: step_23, 24: step_24, 25: step_25, 26: step_26, 27: step_27, 28: step_28, 29: step_29, 30: step_30, 31: step_31, 32: step_32, 33: step_33, 34: step_34, 35: step_35}
 ON_THE_SAMPLE = {5, 7}  # the app opened again with --sample: no tool draws the Box these steps need
 
 

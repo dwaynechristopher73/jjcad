@@ -184,6 +184,10 @@ class SketchSelect:
         except KeyError:
             return None
 
+    def _mm_per_pixel(self) -> float:
+        pixels = pixels_per_mm(self._project)  # read over a span, as the drawing tools read it (X21)
+        return 1.0 / pixels if pixels > 1e-9 else 1.0
+
     def _dimension_at(self, xy: tuple[float, float]) -> str | None:
         """The dimension whose text box is under the cursor (the painter's last frame), with Show Dimensions on."""
         if not self.editor.sketch.options.get("show_dimensions", True):
@@ -275,7 +279,8 @@ class SketchSelect:
                 self.dragging = True
                 self.editor.begin_drag(self.hit, self.press_event.plane_point)
             if self.dragging:
-                self.editor.drag_to(event.plane_point)
+                # a dragged point looks for the point it would be joined to, at a drawing tool's snap distance (F24)
+                self.editor.drag_to(event.plane_point, self._mm_per_pixel(), bool(event.ctrl), event.xy)
         return True
 
     def release(self, event) -> bool:
@@ -291,7 +296,7 @@ class SketchSelect:
             return True
         if self.dragging:
             self.dragging = False
-            report = self.editor.end_drag()
+            report = self.editor.end_drag(join=not event.ctrl)  # Ctrl through the release joins nothing (F24)
             if report is not None and report.message:
                 _status(self.session, report.message)
             return True
@@ -391,7 +396,7 @@ class SketchSelect:
             self.session.view.hide_band()
         if self.dragging:
             self.dragging = False
-            self.editor.end_drag()
+            self.editor.end_drag(join=False)  # a drag cut short joins nothing
         if self.text_dragging:
             self.text_dragging = False
             self.editor.revert()  # an unfinished text drag goes back
