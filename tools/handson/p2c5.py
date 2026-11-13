@@ -91,7 +91,6 @@ from handson.p2c4 import (
     is_handle_amber,
     lines_between,
     mid,
-    ocr_short,
     press,
     prompt_text,
     restore_window,
@@ -1715,7 +1714,8 @@ def step_7(run: SketchRun) -> None:
     old = [run.circle_at(shot8, origin8, c, radius, 1) for c in copies]
     r.check(all(c >= 0.85 for c in grown) and all(c <= 0.25 for c in old), f"the seed's diameter typed 12: every copy follows to radius 6 ({[round(c, 2) for c in grown]} round the new rims; {[round(c, 2) for c in old]} round the old)")
     if did:
-        run.reads(r, shot8, origin8, did, "12", "the seed's dimension reads 12")
+        # a circle's diameter is drawn with its sign: "12" was the expectation while the OCR matched loosely (M-O)
+        run.reads(r, shot8, origin8, did, "Ø12", "the seed's dimension reads Ø12")
     # D on a copy: created driven after the warning (U55)
     copy = copies[0]
     dims0 = set(run.dimensions())
@@ -1744,13 +1744,11 @@ def step_7(run: SketchRun) -> None:
     if new:
         label = run.dimension_label(new[0])
         rect = run.dimensions()[new[0]]
-        reading = ocr_short(crop(shot9, origin9, rect, pad=2), label.strip("()"))
-        r.note(f"the app draws '{label}' for the copy's dimension (a note); OCR '{reading}'")
-        if "(" in reading or ")" in reading:
-            r.check(True, f"the copy's dimension is drawn in parentheses, driven (U55; OCR '{reading}')")
-        else:
-            r.check(run.text_drawn(shot9, origin9, rect), "the copy's dimension's glyphs are drawn")
-            r.human(f"the copy's dimension should read in parentheses (driven, U55): the OCR could not make out the brackets of the 12 px label (got '{reading}'); the app draws '{label}', see the screenshot")
+        # the app's own text for it, in parentheses, and its glyphs drawn (M-O, decision 217 rule 3): the OCR could not
+        # make out the brackets of the 12 px label, and the reading was left to a human
+        bracketed = len(label) > 2 and label.startswith("(") and label.endswith(")")
+        drawn = run.text_drawn(shot9, origin9, rect)
+        r.check(bracketed and drawn, f"the copy's dimension is drawn in parentheses, driven (U55): the app's text for it is '{label}', its glyphs drawn in the text rectangle: {drawn}")
         r.check(answered, "the general over-constraint warning appeared for the copy and was answered Create driven (U55; decision 74: as Fusion's, it does not name the pattern)")
         r.note(f"status bar '{run.ocr_status(shot9, origin9)[:110]}' (a note: decision 74 keeps the general warning, so no reason naming the pattern is expected here)")
     else:

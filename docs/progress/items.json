@@ -3254,19 +3254,40 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Insert DXF's and Insert SVG's display is fitted to the view and drawn as fine as what OK inserts",
    "spec": "docs/specs/phase-2-chunk-6b.md#f22",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL28"
    ],
    "started": "2026-11-13",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "a3ece64",
+    "ee031db"
+   ],
+   "gate": {
+    "tree": "fc68ef2f2b26668dd58d0a20bc1fee0367e93bfe",
+    "full": {
+     "count": 2760,
+     "seconds": 990.62,
+     "head": "a3ece64",
+     "date": "2026-11-13T09:39:36"
+    }
+   },
+   "reviewer": "One round on a3ece64: FINDINGS, 0 blockers, 2 majors, 7 notes. Major 1 (the view put back over another design) and major 2 (every closing path tested) fixed in ee031db; notes 2, 3, 4 (the kept items), 5 and 7 taken in ee031db; notes 1, 4 (a long spline drawn whole) and 6 answered in S175",
+   "explore": "p2c6 (2026-11-13 08:14) and p2c6b (08:40) whole by real input: every script check ok, p2c6b step 33's fit check reading the bracket's box 559 x 372 px on a 782 x 450 canvas; 14 views FAIL on their goldens alone, each read at full size and promoted on purpose with its cause (F22); the confirming run is the session's --all after M-O",
+   "passed": "2026-11-13"
   },
   {
    "id": "M-O",
    "chunk": "phase-2-chunk-6b",
    "title": "p2c4's and p2c5's dimension texts are checked by the app's own text",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-o",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL28"
+   ],
+   "started": "2026-11-13",
+   "blocked_by": null
   },
   {
    "id": "F24",

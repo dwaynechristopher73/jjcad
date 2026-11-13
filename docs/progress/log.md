@@ -1140,3 +1140,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-13 07:04 pass F21: 38a161f, a3c2cdf; full 2744 passed in 980.11 s at 38a161f; reviewer: One round on 38a161f: FINDINGS, 0 blockers, 2 majors, 5 notes. Major 1 (step 32's words and checks) and major 2 (Show Dimensions off tested at the painter) fixed in a3c2cdf; notes 1 and 4 taken in a3c2cdf, notes 2, 3 and 5 answered in S173
 - 2026-11-13 07:04 start F22: started in session PL28
 - 2026-11-13 08:41 finding phase-2-chunk-6b F22: Insert DXF: the view is fitted when the file is chosen and, by decision 283's words, not again; choosing Units in for no_units.dxf afterwards makes the drawing 25.4 times as large and it runs off the canvas (p2c6 step 19's view shows a stretch of one curve). Should a Units change fit the view again? Built as decided; an open point for Dwayne.
+- 2026-11-13 09:01 gate full: passed, 2753 passed in 984.48 s, 20.0 min (3.6 min of it the idle-input wait) (run 20261113-090124708836-5180)
+- 2026-11-13 09:14 gate screen: passed, 735 passed in 704.65 s, 11.8 min (run 20261113-091404037061-28440)
+- 2026-11-13 09:39 gate full: passed, 2760 passed in 990.62 s, 16.5 min (run 20261113-093936968462-23920)
+- 2026-11-13 09:40 pass F22: a3ece64, ee031db; full 2760 passed in 990.62 s at a3ece64; reviewer: One round on a3ece64: FINDINGS, 0 blockers, 2 majors, 7 notes. Major 1 (the view put back over another design) and major 2 (every closing path tested) fixed in ee031db; notes 2, 3, 4 (the kept items), 5 and 7 taken in ee031db; notes 1, 4 (a long spline drawn whole) and 6 answered in S175
+- 2026-11-13 09:40 start M-O: started in session PL28

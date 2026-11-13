@@ -1333,7 +1333,10 @@ def step_8(run: GateRun) -> None:
     # the side is clicked, not typed: at F12's launch-view scale it came out 89.84 mm, 3.5369 in (S96)
     r.check(inches is not None and abs(inches - 90 / 25.4) <= 0.02, f"the dimension's box read about 3.54 inches, the 90 mm side to half a millimetre (UI Automation '{reading}')")
     if did:
-        run.reads(r, shot, origin, did, "3.54")
+        # the side is clicked, so its value is not one text: the canvas text must be the box's own value (M-O: "3.54"
+        # was the expectation while the OCR matched loosely; the app drew 3.5474 for the 90.1 mm this run drew)
+        shown = reading.strip().split()[0] if reading.strip() else ""
+        run.reads(r, shot, origin, did, shown, f"the dimension's text on the canvas is its box's value, {shown}")
     else:
         r.check(False, "no dimension was made")
     run.canvas_keyboard()

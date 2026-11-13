@@ -249,3 +249,37 @@ def test_a_dimension_labels_verdict_is_the_states_text_and_its_glyphs_never_a_hu
     ok, words = views.label_verdict("fx: 25.4", "fx: 25.4", False, "the text reads fx: 25.4")
     assert not ok and "no glyphs" in words
     assert not views.label_verdict("", "60", True, "d1")[0]
+
+
+def test_p2c4_and_p2c5_judge_a_dimensions_text_by_the_apps_own_text_and_leave_none_to_a_human():
+    """M-O (decision 217 rule 3, S164): p2c4's run class overrode p2c3's ``reads`` and still judged a 12 px dimension
+    text by OCR, leaving it to a human when the OCR could not read it, and p2c5's steps use that class too. Read from
+    the scripts' source, since importing them needs pyautogui, which the hosted headless job has not: neither run
+    class defines its own ``reads`` (p2c3's, through ``views.label_verdict``, is the one they inherit), and no step of
+    either script hands a text the OCR could not read to a human."""
+    import ast
+
+    handson = Path(__file__).resolve().parents[2] / "tools" / "handson"
+    trees = {name: ast.parse((handson / f"{name}.py").read_text(encoding="utf-8")) for name in ("p2c3", "p2c4", "p2c5")}
+
+    def run_class(name: str) -> ast.ClassDef:
+        return next(node for node in trees[name].body if isinstance(node, ast.ClassDef) and node.name == "SketchRun")
+
+    def methods(name: str) -> dict[str, ast.FunctionDef]:
+        return {node.name: node for node in run_class(name).body if isinstance(node, ast.FunctionDef)}
+
+    reads = methods("p2c3")["reads"]
+    called = {node.func.id for node in ast.walk(reads) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+    assert "label_verdict" in called, "p2c3's reads no longer judges through views.label_verdict"
+    assert not [n for n in ast.walk(reads) if isinstance(n, ast.Attribute) and n.attr == "human"], "p2c3's reads leaves a reading to a human"
+    assert [base.id for base in run_class("p2c4").bases if isinstance(base, ast.Name)] == ["_P3Run"]  # p2c3's class
+    assert [base.id for base in run_class("p2c5").bases if isinstance(base, ast.Name)] == ["_P4Run"]  # p2c4's class
+    for name in ("p2c4", "p2c5"):
+        assert "reads" not in methods(name), f"{name}'s run class has its own reads again: a dimension's text is judged by p2c3's, the app's own text"
+        source = (handson / f"{name}.py").read_text(encoding="utf-8")
+        left = [
+            ast.get_source_segment(source, node)
+            for node in ast.walk(trees[name])
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "human" and "OCR could not" in (ast.get_source_segment(source, node) or "")
+        ]
+        assert not left, f"{name} leaves a text the OCR could not read to a human: {left}"

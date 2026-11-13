@@ -491,22 +491,10 @@ class SketchRun(_P3Run):
         field = self.control_at("value_box", box["rect"], kind="Edit")
         return field.text if field is not None else ""
 
-    def reads(self, r: Result, shot: Image.Image, origin, did: str, expected: str, what: str = "") -> bool:
-        """A dimension label's verdict: OCR when it reads (``short_match``); else its glyph pixels are
-        checked and the reading is left to the human, with the app's own text as a note."""
-        rect = self.dimensions().get(did)
-        what = what or f"{did} reads {expected}"
-        if rect is None:
-            r.check(False, f"{what}: no text rectangle for {did}")
-            return False
-        reading = self.dimension_text(shot, origin, rect, expected)
-        if short_match(reading, expected):
-            r.check(True, f"{what} (OCR '{reading}')")
-            return True
-        drawn = self.text_drawn(shot, origin, rect)
-        r.check(drawn, f"{what}: glyphs are drawn in its text rectangle")
-        r.human(f"{what}: the OCR could not read the 12 px label (got '{reading}'); the app draws '{self.dimension_label(did)}' there, see the screenshot")
-        return drawn
+    # a dimension's text is judged by p2c3's ``reads``, inherited: the app's own text for it exactly and its glyphs
+    # drawn in its rectangle (``views.label_verdict``). This class had its own, by OCR, which left the reading to a
+    # human whenever the OCR could not read the 12 px label; p2c5's steps use this class too (chunk 6b item M-O,
+    # decision 217 rule 3, S164).
 
     def window_on_screen(self) -> tuple[bool, list[int]]:
         x, y, w, h = self.app.read()["window_frame"]
@@ -1101,7 +1089,8 @@ def step_4(run: SketchRun) -> None:
     dims = run.dimensions()
     sweep_dim = next(iter(d for d in dims), None)
     if sweep_dim:
-        run.reads(r, shot5, origin5, sweep_dim, "90", "its dimension reads 90")
+        # an arc's angle is drawn with its degree sign: "90" was the expectation while the OCR matched loosely (M-O)
+        run.reads(r, shot5, origin5, sweep_dim, "90°", "its dimension reads 90°")
     else:
         r.check(False, "no dimension came with the typed 90")
         return
@@ -1151,7 +1140,7 @@ def step_4(run: SketchRun) -> None:
     new_samples = [tuple(p) for p in run.entity(arc).get("samples") or []]
     gone = [p for p in old_samples if min((math.dist(p, q) for q in new_samples), default=99) > 4]
     r.check(samples_blue(shot7, origin7, new_samples) >= 0.85 and gone and samples_blue(shot7, origin7, gone, radius=1) <= 0.15, f"the 60 degree arc is drawn and the part of the 90 degree arc beyond it is gone ({len(gone)} points checked)")
-    run.reads(r, shot7, origin7, sweep_dim, "60", "the dimension reads 60")
+    run.reads(r, shot7, origin7, sweep_dim, "60°", "the dimension reads 60°")  # with its degree sign, as above (M-O)
     confirm_rows(run.results, 4)
 
 
@@ -1583,21 +1572,17 @@ def step_9(run: SketchRun) -> None:
         r.check(ok, f"the {kind} point-on-curve badge is drawn (departure 22; {counts})")
     dims = run.dimensions()
     r.note(f"dimensions (probe, where to look): {list(dims)}")
-    found = {}
-    for did, rect in dims.items():
-        for expected in ("30", "15"):
-            reading = run.dimension_text(shot1, origin1, rect, expected)
-            if short_match(reading, expected):
-                found[did] = (expected, reading)
-                break
-    angle = next((did for did in dims if "°" in run.dimension_label(did)), None)  # which label is the angle (a lookup)
-    lengths = [found[d][0] for d in dims if d != angle and d in found]
-    r.check(sorted(lengths) == ["15", "30"], f"the half-axis dimensions read 30 and 15 (OCR {[found[d][1] for d in dims if d != angle and d in found]})")
-    if angle in found:
-        r.check(found[angle][0] == "30", f"the angle dimension reads 30 (OCR '{found[angle][1]}')")
-    elif angle is not None:
-        r.check(run.text_drawn(shot1, origin1, dims[angle]), "the angle dimension's glyphs are drawn")
-        r.note(f"the angle label is crossed by its own dimension line at this zoom and the OCR could not read it; the app draws '{run.dimension_label(angle)}' there (the 30 degree axis itself is checked on pixels above)")
+    # the three texts by the app's own text for each and their glyphs (M-O, decision 217 rule 3): the OCR could not
+    # read the angle's label, crossed by its own dimension line at this zoom
+    labels = {did: run.dimension_label(did) for did in dims}
+    angle = next((did for did, label in labels.items() if "°" in label), None)  # which label is the angle
+    lengths = sorted(labels[d] for d in dims if d != angle)
+    drawn = all(run.text_drawn(shot1, origin1, dims[d]) for d in dims if d != angle)
+    r.check(lengths == ["15", "30"] and drawn, f"the half-axis dimensions read 30 and 15 (the app's texts {lengths}, their glyphs drawn in their text rectangles: {drawn})")
+    if angle is None:
+        r.check(False, f"no angle dimension among the ellipse's three (the app's texts {sorted(labels.values())})")
+    else:
+        run.reads(r, shot1, origin1, angle, "30°", "the angle dimension reads 30°")
     r.note(f"the dimension texts the app draws (a note): {[run.dimension_label(d) for d in dims]}")
     confirm_rows(run.results, 9)
 
