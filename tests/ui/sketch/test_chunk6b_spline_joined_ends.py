@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 
+import pytest
 from PySide6.QtCore import Qt
 
 from tests.ui.sketch.conftest import (
@@ -26,6 +27,7 @@ from tests.ui.sketch.conftest import (
     grab_canvas,
     has_colour_near,
     is_sketch_blue,
+    CTRL,
     key,
     move_to,
     settle,
@@ -33,7 +35,7 @@ from tests.ui.sketch.conftest import (
     toolbar_run,
 )
 from tests.ui.sketch.test_sketch_chunk2_profiles import fill_median
-from tests.ui.sketch.test_sketch_chunk4_spline import draw_spline
+from tests.ui.sketch.test_sketch_chunk4_spline import choose, draw_spline, right_click_list, select
 
 FIT = [(-40.0, -10.0), (-20.0, 15.0), (5.0, 5.0), (0.0, -20.0), (-30.0, -22.0)]  # round a loop; its ends 16 mm apart
 INSIDE = (-18.0, -6.0, -8.0, 2.0)  # x0, x1, y0, y1 of a lattice well inside the loop
@@ -95,3 +97,61 @@ def test_coincident_on_a_splines_own_ends_closes_its_profile_and_the_sketch_goes
     assert has_colour_near(image, ratio, at(canvas, session, *spline.fit[0]), drawn, 2), "the joint is not drawn where it was dragged to"
     assert not has_colour_near(image, ratio, at(canvas, session, *joint), is_sketch_blue, 2), "the curve is still drawn at the joint's old place"
     assert fill_median(image, ratio, canvas, session, *INSIDE) >= empty + 10, "the fill went with the drag"
+
+
+def test_close_spline_on_the_joined_spline_closes_it_smooth_in_one_undo_step(window, canvas, session, qtbot):
+    """Chunk 6b item F25 (decision 287, backlog P71): before it the right-click Close Spline on this spline was refused,
+    "Two fit points of a spline are on top of each other". Autodesk's API, ``SketchFittedSpline.isClosed``, gives no
+    exception for merged ends."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    empty = inside_brightness(window, canvas, session)
+    draw_spline(window, canvas, session, qtbot, FIT)
+    toolbar_run(qtbot, window, "sketch.constraint.coincident")
+    settle(qtbot, canvas)
+    spline = editor(session).sketch.entities["S1"]
+    click(qtbot, canvas, at(canvas, session, *spline.fit[0]))
+    click(qtbot, canvas, at(canvas, session, *spline.fit[-1]))
+    key(qtbot, window, Qt.Key.Key_Escape)
+    settle(qtbot, canvas, 3)
+    ed = editor(session)
+    spline = ed.sketch.entities["S1"]
+    assert math.dist(spline.fit[0], spline.fit[-1]) < 1e-9 and not spline.closed
+    joined_fit, history = list(spline.fit), session.undo.labels()[0]
+
+    pos = select(qtbot, canvas, session, spline)
+    menu = right_click_list(qtbot, canvas, window, pos)
+    assert next(i for i in menu.list_items if i.spec.id == "sketch.spline.open_close").label == "Close Spline"
+    choose(qtbot, canvas, menu, "sketch.spline.open_close")
+    key(qtbot, window, Qt.Key.Key_Escape)  # the selection off, so the curve is drawn in its own colour
+    move_to(canvas, at(canvas, session, *AWAY))
+    settle(qtbot, canvas, 3)
+    ed = editor(session)
+    spline = ed.sketch.entities["S1"]
+    assert "on top of each other" not in full_status(window) and "was not done" not in full_status(window), full_status(window)
+    assert spline.closed and len(spline.fit) == 4, "the joined spline was not closed through its four fit points"
+    assert spline.fit == [pytest.approx(q, abs=1e-9) for q in joined_fit[:4]]
+    assert not any(c.type == "coincident" for c in ed.sketch.constraints.values()), "the joint between the two ends stayed"
+    assert session.undo.labels()[0] == [*history, "Close Spline (Sketch1)"], "Close Spline is not one undo step"
+    image, ratio = grab_canvas(window, canvas)
+    assert fill_median(image, ratio, canvas, session, *INSIDE) >= empty + 10, "the closed spline's inside is not shaded"
+    drawn = lambda rgb: is_sketch_blue(rgb) or min(rgb) >= 120  # the curve's blue, or the grey dot of a fit point over it  # noqa: E731
+    assert has_colour_near(image, ratio, at(canvas, session, *spline.fit[0]), drawn, 2), "nothing is drawn at the first fit point"
+    # the corner is gone: 2.5 mm before and after the first fit point the curve runs one way (within 25 degrees)
+    from jjcad.core.sketch import splines
+
+    curve = splines.curve2d(spline.poles, spline.knots, spline.mults, spline.degree, spline.closed)
+    span = curve.LastParameter() - curve.FirstParameter()
+    into, out = (curve.Value(curve.LastParameter() - span * 0.01), curve.Value(curve.FirstParameter() + span * 0.01))
+    first = spline.fit[0]
+    a = math.atan2(first[1] - into.Y(), first[0] - into.X())
+    b = math.atan2(out.Y() - first[1], out.X() - first[0])
+    assert abs(math.remainder(a - b, 2 * math.pi)) < math.radians(25), "the curve still turns a corner at its first fit point"
+    for point in (into, out):  # and it is drawn there
+        assert has_colour_near(image, ratio, at(canvas, session, point.X(), point.Y()), is_sketch_blue, 2), "the closed curve is not drawn beside its first fit point"
+
+    key(qtbot, window, Qt.Key.Key_Z, CTRL)
+    settle(qtbot, canvas, 3)
+    ed = editor(session)
+    spline = ed.sketch.entities["S1"]
+    assert not spline.closed and spline.fit == [pytest.approx(q, abs=1e-9) for q in joined_fit], "Ctrl+Z did not give the joined, open spline back"
+    assert any(c.type == "coincident" for c in ed.sketch.constraints.values()) and session.undo.labels()[0] == history

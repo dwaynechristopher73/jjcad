@@ -3309,19 +3309,46 @@
    "chunk": "phase-2-chunk-6b",
    "title": "A point dropped on a point joins it",
    "spec": "docs/specs/phase-2-chunk-6b.md#f24",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL29"
    ],
    "started": "2026-11-13",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "7a27118",
+    "6c3f7a6"
+   ],
+   "gate": {
+    "tree": "a02c8138545770922fa77560d91d3e17fd235d54",
+    "full": {
+     "count": 2780,
+     "seconds": 1002.33,
+     "head": "7a27118",
+     "date": "2026-11-13T14:59:03"
+    },
+    "screen": {
+     "count": 746,
+     "seconds": 717.2,
+     "head": "6c3f7a6",
+     "date": "2026-11-13T15:11:43"
+    }
+   },
+   "reviewer": "one round on 7a27118: PASS, 0 blockers, 0 majors, 9 notes; seven taken in 6c3f7a6, two answered (S179)",
+   "explore": "p2c6b step 35 by real input: PASS, its six new views read at full size; the whole script 134 views, 128 matching their goldens, the six promoted",
+   "passed": "2026-11-13"
   },
   {
    "id": "F25",
    "chunk": "phase-2-chunk-6b",
    "title": "Close Spline closes a spline whose two ends are joined",
    "spec": "docs/specs/phase-2-chunk-6b.md#f25",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL29"
+   ],
+   "started": "2026-11-13",
+   "blocked_by": null
   },
   {
    "id": "F26",

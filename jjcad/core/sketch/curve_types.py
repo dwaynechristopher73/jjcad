@@ -184,10 +184,55 @@ def set_spline_closed(sketch, spline_id: str, closed: bool) -> None:
     through the same fit points; opening drops the span from the last fit
     point back to the first. Constraints on the fit points stay."""
     e = sketch.entities[spline_id]
+    if closed and not e.closed and len(e.fit) >= 2 and math.dist(e.fit[0], e.fit[-1]) < JOINED_ENDS_MM:
+        _close_joined(sketch, e)
+        return
     if closed and len(e.fit) < 3:
         raise SketchError("A closed spline needs at least three fit points")
     if e.closed != closed:
         _rebuild(e, list(e.fit), closed, keep_tangents=False)
+
+
+JOINED_ENDS_MM = 1e-6  # an open spline's two ends this near are one place (joined by a Coincident, or drawn or inserted so)
+
+
+def _close_joined(sketch, e: Spline) -> None:
+    """Close Spline on an open spline whose two ends are one place (chunk 6b item F25, decision 287): its last fit
+    point repeats its first, so the closed curve goes through the fit points before it. Autodesk's API,
+    ``SketchFittedSpline.isClosed``, gives no exception for merged ends: setting it makes the spline periodic. The
+    joint between the two ends goes; every constraint and dimension that named the last fit point names the first
+    (one that then says nothing, or says what another already says, is dropped); the curve is interpolated closed,
+    its end handles gone. Three fit points must remain. A dimension between the two ends refuses the Close, since
+    it would measure a point from itself (Confirm row U109)."""
+    from jjcad.core.sketch.describe import describe_dimension
+
+    first, last = f"{e.id}.p0", f"{e.id}.p{len(e.fit) - 1}"
+    left = len(e.fit) - 1
+    if left < 3:
+        raise SketchError(
+            f"A closed spline needs at least three fit points: with its two ends joined this one would have {left}. Insert a fit point first"
+        )
+    between = [d for d in sketch.dimensions.values() if first in d.refs and last in d.refs]
+    if between:
+        raise SketchError(
+            f"Close Spline was not done: {describe_dimension(between[0])} measures between the spline's two ends, which would become one point. Delete it first"
+        )
+    seen: set[tuple[str, tuple[str, ...]]] = set()
+    for cid, constraint in list(sketch.constraints.items()):
+        if cid not in sketch.constraints:
+            continue
+        moved = [first if ref == last else ref for ref in constraint.refs]
+        key = (constraint.type, tuple(sorted(moved)))
+        named = last in constraint.refs or first in constraint.refs
+        if named and (moved.count(first) > 1 or key in seen):
+            sketch.drop_constraint(cid)  # the joint itself, a constraint between the two ends, or a second saying of one thing
+            continue
+        constraint.refs = moved
+        if named:
+            seen.add(key)
+    for dimension in sketch.dimensions.values():
+        dimension.refs = [first if ref == last else ref for ref in dimension.refs]
+    _rebuild(e, list(e.fit[:-1]), True, keep_tangents=False)
 
 
 def _renumber(sketch, spline_id: str, inserted: int) -> None:

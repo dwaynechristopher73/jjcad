@@ -313,7 +313,8 @@ STEPS = [
         "nothing shaded. Coincident from the Constraints panel, the spline's first point, then its last: the two ends come together, the curve is a closed loop with "
         "a corner at the joint and its inside is shaded as any closed profile is; a click inside selects the profile. A line drawn next is kept (before F17 the "
         "Coincident tool refused the two points, and a sketch that held such a spline refused every later change). The joint dragged: both ends move together and "
-        "the loop stays closed.",
+        "the loop stays closed. F25 (decision 287): the spline clicked, right-click, Close Spline: the corner at the joint is gone, the curve runs smooth through "
+        "its first fit point, four fit points left and the inside still shaded (before F25 Close Spline was refused: two fit points on top of each other).",
     ),
     (
         35,
@@ -360,7 +361,7 @@ STEP_TITLES = {
     31: "N28: Extend makes one line of two on a line, and a circle of an arc that closes",
     32: "N29: Offset round the outside of a spline and line corner meets at a sharp corner",
     33: "N30: Insert DXF shows the drawing on the canvas before OK",
-    34: "F17: Coincident on a spline's own two ends closes its profile",
+    34: "F17 and F25: Coincident on a spline's own two ends closes its profile; Close Spline then closes it smooth",
     35: "F24: a point dragged and let go on another point is joined to it",
 }
 
@@ -2655,6 +2656,33 @@ def step_34(run: Run) -> None:
     picked = run.selection()
     r.check(len(picked) == 1 and picked[0].startswith("profile:"), f"after the drag the loop is still a closed profile, selected by a click inside it ({picked})")
     press("esc")
+    time.sleep(0.3)
+    # F25 (decision 287): Close Spline on the joined spline
+    on = body_point(run.entity(sid))
+    time.sleep(ctypes.windll.user32.GetDoubleClickTime() / 1000 + 0.2)
+    run.click_at(on)
+    time.sleep(0.4)
+    if not choose_from_list(run, r, on, "sketch.spline.open_close", "Close Spline", "step_34_list"):
+        return
+    time.sleep(0.4)
+    said = run.status_text(None, None)
+    press("esc")
+    run.park()
+    run.view(r, "step_34_closed", "Close Spline chosen from the right-click list: the loop's corner at the joint is gone, the curve runs smooth through that point and "
+             "round, four grey fit points on it, its inside still shaded; the line drawn earlier at the upper right.", settle=0.6, mask_status_message=True)
+    closed = spline()
+    sketch = (run.app.state() or {}).get("sketch") or {}
+    r.check("on top of each other" not in said and "was not done" not in said, f"Close Spline was taken (the status bar: '{said}')")
+    r.check(bool(closed.get("closed")) and len(closed.get("fit") or []) == 4, f"the spline is closed through four fit points ({len(closed.get('fit') or [])} fit points, closed {closed.get('closed')})")
+    r.check(not any(c.get("type") == "coincident" and all(str(ref).startswith(f"{sid}.") for ref in c.get("refs") or []) for c in (sketch.get("constraints") or {}).values()),
+            "the joint between the spline's own two ends is gone")
+    run.click_mm(*centre)
+    time.sleep(0.4)
+    picked = run.selection()
+    r.check(len(picked) == 1 and picked[0].startswith("profile:"), f"the closed spline is a profile, selected by a click inside it ({picked})")
+    press("esc")
+    r.note("F25: Autodesk's SketchFittedSpline.isClosed gives no exception for merged ends: setting it makes the spline periodic. The joint goes, the repeated last "
+           "fit point goes with its references moved to the first; one undo step. tests/unit/sketch/test_close_joined_spline.py holds the rest (Confirm row U109).")
     r.note("Autodesk's API, SketchFittedSpline.isClosed: the property can be false while the spline is physically closed, when the start and end points of an open curve "
            "are merged; the curve is then not periodic and can have a discontinuity at the joint. Confirm row U109: that the Coincident tool is the way to it, and the "
            "refusal of a spline of two fit points. tests/unit/sketch/test_spline_joined_ends.py and tests/ui/sketch/test_chunk6b_spline_joined_ends.py hold it, Trim and "
