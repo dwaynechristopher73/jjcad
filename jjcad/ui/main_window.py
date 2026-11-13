@@ -393,6 +393,10 @@ class MainWindow(QMainWindow):
         self._open_heights: dict[str, dict[QDockWidget, int]] = {}  # a minimized dock's column as it was open, given back on expanding
         self._dialog_column: dict[QDockWidget, int] | None = None  # the Command panel's column before a dialog took its room, given back on close
         self._dialog_hidden: dict[QDockWidget, int] | None = None  # that column's hidden docks' heights then, given back too (F20)
+        # Each dock the window hid: its height when it hid, which Qt keeps for its next show; set again when a dialog's
+        # close gives it back, dropped when it shows. A hidden dock's own height() is its widget's last geometry, which a
+        # give-back while hidden does not change, so it is not read (F20's review, S170)
+        self._hidden_at: dict[QDockWidget, int] = {}
         self._minimized_for_dialog: set[str] = set()  # minimized while a dialog needs their room (decision 43), expanded again when it closes
         # the keyboard (decision 53, Dwayne's finding F2): where the command being started came from ("strip" while the
         # command line runs one, else the canvas), and where the keyboard goes back to when the open dialog closes
@@ -584,6 +588,7 @@ class MainWindow(QMainWindow):
         self._open_heights.clear()
         self._dialog_column = None
         self._dialog_hidden = None
+        self._hidden_at.clear()
         self._slots = {}
         for row in (self._app_bar_row, self._toolbar_row):
             layout = row.layout()
@@ -851,6 +856,7 @@ class MainWindow(QMainWindow):
         for other, height in (hidden or {}).items():
             if shiboken6.isValid(other) and other.isHidden() and not other.isFloating():
                 self.resizeDocks([other], [height], Qt.Orientation.Vertical)
+                self._hidden_at[other] = height
         dock = self.docks.get(region_id)
         if dock is None or not shiboken6.isValid(dock):
             return
@@ -997,6 +1003,7 @@ class MainWindow(QMainWindow):
         if visible == (not dock.isHidden()):
             return  # already so: a repeated show must not resize the column again (the Sketch Palette asks on every mode event)
         if visible:
+            self._hidden_at.pop(dock, None)
             dock.show()
             dock.raise_()
             # A dock shown on demand (the Sketch Palette) asks for its rows' height, so it does
@@ -1011,6 +1018,8 @@ class MainWindow(QMainWindow):
                 QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
                 self.refit_command_dialog()
         else:
+            if not dock.isFloating():
+                self._hidden_at[dock] = dock.height()  # laid out and shown until now: the height Qt keeps for its next show
             dock.hide()
             if announce:
                 hint = getattr(self.regions.get(region_id), "dock_hidden_hint", "Show it again from the View menu.")
@@ -1057,12 +1066,13 @@ class MainWindow(QMainWindow):
         return {d: d.height() for d in self.docks.values() if shiboken6.isValid(d) and d.isVisible() and not d.isFloating() and self.dockWidgetArea(d) == area}
 
     def _hidden_heights(self, dock: QDockWidget) -> dict[QDockWidget, int]:
-        """The heights of the docked, hidden docks in ``dock``'s area but ``dock``: the heights they had when last shown."""
+        """The docked, hidden docks in ``dock``'s area but ``dock`` that the window hid, each with the height Qt keeps
+        for its next show (``_hidden_at``); a dock hidden some other way (from the launch on) is left alone."""
         area = self.dockWidgetArea(dock)
         return {
-            d: d.height()
+            d: self._hidden_at[d]
             for d in self.docks.values()
-            if d is not dock and shiboken6.isValid(d) and d.isHidden() and not d.isFloating() and self.dockWidgetArea(d) == area
+            if d is not dock and d in self._hidden_at and shiboken6.isValid(d) and d.isHidden() and not d.isFloating() and self.dockWidgetArea(d) == area
         }
 
     def dock_minimized(self, region_id: str) -> bool:

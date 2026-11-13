@@ -82,6 +82,14 @@ def test_after_insert_dxf_with_no_sketch_the_next_sketch_shows_the_column_as_it_
     qtbot.waitUntil(lambda: bool(gone), timeout=2000)  # the dialog deleted by the event loop, as the app's own loop does
     settle(qtbot, canvas, 3)
     assert window.docks["sketch_palette"].isHidden()
+    # Insert DXF again and Cancel with no plane picked (p2c6 step 10's "Insert DXF again, Esc"): a second dialog
+    # opened while the palette is hidden must not take the squeezed height for the one it had (F20's review, S170)
+    again = open_dialog(window, canvas, qtbot, "solid")
+    gone.clear()
+    again.destroyed.connect(lambda *_args: gone.append(True))
+    qtbot.mouseClick(again.cancel_button, LEFT)
+    qtbot.waitUntil(lambda: bool(gone), timeout=2000)
+    settle(qtbot, canvas, 3)
 
     after = next_sketch(qtbot, canvas, session, window)
     assert after == reference, (
