@@ -35,7 +35,7 @@ from tests.ui.sketch.conftest import (
     toolbar_run,
 )
 from tests.ui.sketch.test_sketch_chunk2_profiles import fill_median
-from tests.ui.sketch.test_sketch_chunk4_spline import choose, draw_spline, right_click_list, select
+from tests.ui.sketch.test_sketch_chunk4_spline import choose, curve_points, draw_spline, right_click_list, select
 
 FIT = [(-40.0, -10.0), (-20.0, 15.0), (5.0, 5.0), (0.0, -20.0), (-30.0, -22.0)]  # round a loop; its ends 16 mm apart
 INSIDE = (-18.0, -6.0, -8.0, 2.0)  # x0, x1, y0, y1 of a lattice well inside the loop
@@ -117,6 +117,7 @@ def test_close_spline_on_the_joined_spline_closes_it_smooth_in_one_undo_step(win
     spline = ed.sketch.entities["S1"]
     assert math.dist(spline.fit[0], spline.fit[-1]) < 1e-9 and not spline.closed
     joined_fit, history = list(spline.fit), session.undo.labels()[0]
+    cornered = curve_points(spline, 400)  # the joined, open curve: a corner at the joint
 
     pos = select(qtbot, canvas, session, spline)
     menu = right_click_list(qtbot, canvas, window, pos)
@@ -146,8 +147,14 @@ def test_close_spline_on_the_joined_spline_closes_it_smooth_in_one_undo_step(win
     a = math.atan2(first[1] - into.Y(), first[0] - into.X())
     b = math.atan2(out.Y() - first[1], out.X() - first[0])
     assert abs(math.remainder(a - b, 2 * math.pi)) < math.radians(25), "the curve still turns a corner at its first fit point"
-    for point in (into, out):  # and it is drawn there
-        assert has_colour_near(image, ratio, at(canvas, session, point.X(), point.Y()), is_sketch_blue, 2), "the closed curve is not drawn beside its first fit point"
+    # judged on the screen where the two curves part most: the smooth curve is drawn there, the cornered one no longer
+    smooth = curve_points(spline, 400)
+    here = max(smooth, key=lambda q: min(math.dist(q, c) for c in cornered))
+    gone = max(cornered, key=lambda c: min(math.dist(c, q) for q in smooth))
+    apart = min(math.dist(here, c) for c in cornered), min(math.dist(gone, q) for q in smooth)
+    assert min(apart) * abs(at(canvas, session, 10.0, 0.0).x() - at(canvas, session, 0.0, 0.0).x()) / 10.0 >= 5, f"the two curves never part by 5 px ({apart} mm)"
+    assert has_colour_near(image, ratio, at(canvas, session, *here), is_sketch_blue, 1), "the smooth closed curve is not drawn where it leaves the cornered one"
+    assert not has_colour_near(image, ratio, at(canvas, session, *gone), is_sketch_blue, 1), "the cornered curve is still drawn"
 
     key(qtbot, window, Qt.Key.Key_Z, CTRL)
     settle(qtbot, canvas, 3)
@@ -155,3 +162,7 @@ def test_close_spline_on_the_joined_spline_closes_it_smooth_in_one_undo_step(win
     spline = ed.sketch.entities["S1"]
     assert not spline.closed and spline.fit == [pytest.approx(q, abs=1e-9) for q in joined_fit], "Ctrl+Z did not give the joined, open spline back"
     assert any(c.type == "coincident" for c in ed.sketch.constraints.values()) and session.undo.labels()[0] == history
+    key(qtbot, window, Qt.Key.Key_Y, CTRL)
+    settle(qtbot, canvas, 3)
+    spline = editor(session).sketch.entities["S1"]
+    assert spline.closed and len(spline.fit) == 4 and not any(c.type == "coincident" for c in editor(session).sketch.constraints.values()), "Ctrl+Y did not close it again"

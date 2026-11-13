@@ -140,3 +140,77 @@ def test_a_dimension_between_the_two_ends_refuses_the_close_and_is_named():
     assert not editor.set_spline_closed("S1", True)
     assert dimension.id in editor.message and "between the spline's two ends" in editor.message, editor.message
     assert editor.feature.params == before and not editor.sketch.entities["S1"].closed
+
+
+# -- F25's review (S181) --------------------------------------------------------------------------
+
+
+def test_a_circular_pattern_centred_on_the_old_last_point_is_centred_on_the_first():
+    from tests.unit.sketch.test_pattern import circ
+
+    sketch = joined()
+    sketch.add_circle((60.0, 20.0), 3.0)
+    assert solve_sketch(sketch).status == "ok"
+    session, editor = open_editor(sketch)
+    assert editor.pattern("circular", ["C1"], circ(3, center="S1.p4")), editor.message
+    assert editor.set_spline_closed("S1", True), editor.message
+    link = next(c for c in editor.sketch.constraints.values() if c.type == "pattern")
+    assert link.params["center"] == "S1.p0" and "S1.p4" not in link.refs, (link.params, link.refs)
+    assert editor.report.ok and editor.sketch.entities["S1"].closed
+    assert solve_sketch(Sketch.from_params(editor.feature.params)).status == "ok"
+
+
+@pytest.mark.parametrize("side", [1, -1])
+def test_an_offset_copy_of_the_joined_spline_is_closed_with_it(side):
+    session, editor = open_editor(joined())
+    assert editor.offset("S1", 3.0, side), editor.message
+    copy = next(e for e in editor.sketch.entities.values() if e.type == "spline" and e.id != "S1")
+    assert [c for c in coincidents(editor.sketch) if all(r.startswith(f"{copy.id}.") for r in c)], "the copy has no joint of its own to start with"
+    assert editor.set_spline_closed("S1", True), editor.message
+    sketch = editor.sketch
+    copy = sketch.entities[copy.id]
+    assert sketch.entities["S1"].closed and copy.closed and editor.report.ok
+    assert coincidents(sketch) == [], "a joint between a closed curve's own ends was left"
+    again = Sketch.from_params(editor.feature.params)  # raises on a reference to a point that is gone
+    assert solve_sketch(again).status == "ok"
+    session.do_undo()
+    assert not editor.sketch.entities["S1"].closed and len(coincidents(editor.sketch)) == 2
+
+
+def test_two_dimensions_that_come_to_say_one_thing_leave_one():
+    sketch = Sketch()
+    make_spline(sketch, [*FIT[:4], FIT[0]])  # ends at one place, no joint: two points until the Close
+    sketch.add_line((-30.0, 0.0), (-10.0, 0.0))
+    first = sketch.add_dimension("distance", ["L1.end", "S1.p0"], 10.0)
+    second = sketch.add_dimension("distance", ["L1.end", "S1.p4"], 10.0)
+    assert solve_sketch(sketch).status == "ok"
+    session, editor = open_editor(sketch)
+    assert editor.set_spline_closed("S1", True), editor.message
+    assert list(editor.sketch.dimensions) == [first.id], f"{second.id} stayed beside {first.id}, saying the same thing"
+    assert editor.report.ok and not editor.report.redundant and "already satisfied" not in editor.message, editor.message
+
+
+def test_a_symmetric_between_the_two_ends_leaves_the_point_on_its_axis():
+    from jjcad.core.sketch.curve_types import set_spline_closed
+
+    sketch = Sketch()
+    make_spline(sketch, [*FIT[:4], FIT[0]])
+    sketch.add_line((0.0, -30.0), (0.0, 30.0))  # through the two ends' place
+    sketch.add_constraint("symmetric", ["S1.p0", "S1.p4", "L1"])
+    set_spline_closed(sketch, "S1", True)
+    assert [(c.type, c.refs) for c in sketch.constraints.values()] == [("coincident", ["S1.p0", "L1"])]
+    assert solve_sketch(sketch).status == "ok"
+
+
+def test_a_close_the_solver_cannot_take_is_refused_in_plain_words_and_nothing_changes(monkeypatch):
+    session, editor = open_editor(joined())
+    before, steps = editor.feature.params, list(session.undo.labels()[0])
+
+    def broken(label="", structural=True):
+        raise RuntimeError("S1.p4 is not a point of this sketch")
+
+    monkeypatch.setattr(editor, "commit", broken)
+    assert editor.set_spline_closed("S1", True) is False
+    assert "Close Spline was not done, so nothing changed" in editor.message, editor.message
+    assert editor.feature.params == before and list(session.undo.labels()[0]) == steps
+    assert not editor.sketch.entities["S1"].closed and coincidents(editor.sketch) == [["S1.p0", "S1.p4"]]

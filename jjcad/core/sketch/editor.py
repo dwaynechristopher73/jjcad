@@ -1324,7 +1324,13 @@ class SketchEditor:
             self.revert()
             self._refused(str(exc))
             return False
-        report = self.commit(label)
+        try:
+            report = self.commit(label)
+        except Exception:  # noqa: BLE001 - whatever the solve raised on the edited copy, the edit is refused whole (decision 52)
+            log.exception("%s could not be solved", label)
+            self.revert()
+            self._refused(f"{label} was not done, so nothing changed: the sketch could not be solved with the result")
+            return False
         if report.status in ("failed", "degenerate"):
             self._refused(self.message)
             return False

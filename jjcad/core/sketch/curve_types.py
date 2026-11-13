@@ -204,35 +204,83 @@ def _close_joined(sketch, e: Spline) -> None:
     (one that then says nothing, or says what another already says, is dropped); the curve is interpolated closed,
     its end handles gone. Three fit points must remain. A dimension between the two ends refuses the Close, since
     it would measure a point from itself (Confirm row U109)."""
-    from jjcad.core.sketch.describe import describe_dimension
-
-    first, last = f"{e.id}.p0", f"{e.id}.p{len(e.fit) - 1}"
     left = len(e.fit) - 1
     if left < 3:
         raise SketchError(
-            f"A closed spline needs at least three fit points: with its two ends joined this one would have {left}. Insert a fit point first"
+            f"A closed spline needs at least three fit points: with its two ends at one place this one would have {left}. Insert a fit point first"
         )
+    from jjcad.core.sketch.offset import constant_copies
+
+    merged = [e]
+    for link in sketch.constraints.values():
+        if link.type == "offset":
+            # an Offset copy of this spline is fitted again from it after the solve, closed as it now is (``offset.refit``):
+            # a copy whose own two ends meet loses its last fit point there, so its joint and what named that point move too
+            for copy_id, source_id in constant_copies(sketch, link):
+                copy = sketch.entities[copy_id]
+                if source_id == e.id and not copy.closed and len(copy.fit) >= 2 and math.dist(copy.fit[0], copy.fit[-1]) < MEET_MM and copy not in merged:
+                    merged.append(copy)
+    for spline in merged:
+        _check_no_dimension_between_ends(sketch, spline)
+    for spline in merged:
+        _merge_last_into_first(sketch, spline)
+    _rebuild(e, list(e.fit[:-1]), True, keep_tangents=False)
+
+
+MEET_MM = 1e-4  # an Offset copy's two ends this near were joined by the Offset (its own tolerance for ends that meet)
+
+
+def _check_no_dimension_between_ends(sketch, e: Spline) -> None:
+    from jjcad.core.sketch.describe import describe_dimension
+
+    first, last = f"{e.id}.p0", f"{e.id}.p{len(e.fit) - 1}"
     between = [d for d in sketch.dimensions.values() if first in d.refs and last in d.refs]
     if between:
         raise SketchError(
             f"Close Spline was not done: {describe_dimension(between[0])} measures between the spline's two ends, which would become one point. Delete it first"
         )
+
+
+def _merge_last_into_first(sketch, e: Spline) -> None:
+    """Every constraint and dimension that named ``e``'s last fit point names its first, in its references and in
+    its saved values (a circular pattern keeps its centre in both). What then names the first twice is dropped (the
+    joint itself, a Horizontal between the two ends), a Symmetric of the two ends about an axis becoming the point on
+    that axis; what says the same as another of its type on the same references is dropped, of two dimensions the
+    driving one kept."""
+    first, last = f"{e.id}.p0", f"{e.id}.p{len(e.fit) - 1}"
     seen: set[tuple[str, tuple[str, ...]]] = set()
     for cid, constraint in list(sketch.constraints.items()):
         if cid not in sketch.constraints:
             continue
-        moved = [first if ref == last else ref for ref in constraint.refs]
-        key = (constraint.type, tuple(sorted(moved)))
         named = last in constraint.refs or first in constraint.refs
+        moved = [first if ref == last else ref for ref in constraint.refs]
+        for key_name, value in list(constraint.params.items()):
+            if value == last:
+                constraint.params[key_name] = first
+        if named and constraint.type == "symmetric" and len(moved) == 3 and moved[:2] == [first, first]:
+            constraint.type, moved = "coincident", [first, moved[2]]  # the one point lies on what the two were mirrored about
+        key = (constraint.type, tuple(sorted(moved)))
         if named and (moved.count(first) > 1 or key in seen):
-            sketch.drop_constraint(cid)  # the joint itself, a constraint between the two ends, or a second saying of one thing
+            sketch.drop_constraint(cid)
             continue
         constraint.refs = moved
         if named:
             seen.add(key)
-    for dimension in sketch.dimensions.values():
+    kept: dict[tuple[str, tuple[str, ...]], str] = {}
+    for did, dimension in list(sketch.dimensions.items()):
+        named = last in dimension.refs or first in dimension.refs
         dimension.refs = [first if ref == last else ref for ref in dimension.refs]
-    _rebuild(e, list(e.fit[:-1]), True, keep_tangents=False)
+        if not named:
+            continue
+        key = (dimension.type, tuple(sorted(dimension.refs)))
+        other = kept.get(key)
+        if other is None:
+            kept[key] = did
+        elif sketch.dimensions[other].driven and not dimension.driven:
+            del sketch.dimensions[other]  # the driving one is kept
+            kept[key] = did
+        else:
+            del sketch.dimensions[did]
 
 
 def _renumber(sketch, spline_id: str, inserted: int) -> None:
