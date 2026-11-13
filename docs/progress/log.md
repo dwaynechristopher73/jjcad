@@ -1110,3 +1110,12 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-12 20:09 gate quick: passed, 13 passed in 10.0 s, 0.2 min (run 20261112-200922480085-39480)
 - 2026-11-12 20:10 gate quick: passed, 13 passed in 9.85 s, 0.2 min (run 20261112-201058505702-25620)
 - 2026-11-12 20:12 start F15: started in session PL27
+- 2026-11-12 20:47 gate full: failed, 2725 passed in 977.68 s, 9 failed, 2725 passed in 977.68s (0:16:17), 16.3 min (run 20261112-204703187219-36996)
+- 2026-11-12 21:09 gate full: passed, 2734 passed in 980.48 s, 16.4 min (run 20261112-210913685238-44812)
+- 2026-11-12 21:21 gate screen: passed, 726 passed in 694.35 s, 11.6 min (run 20261112-212133760145-596)
+- 2026-11-12 21:40 gate full: passed, 2737 passed in 978.89 s, 16.4 min (run 20261112-214052973757-16608)
+- 2026-11-12 21:52 gate screen: passed, 726 passed in 693.37 s, 11.6 min (run 20261112-215255507592-47008)
+- 2026-11-12 23:08 gate quick: passed, 1535 passed in 823.76 s, 14.3 min (0.4 min of it the idle-input wait) (run 20261112-230835280146-40120)
+- 2026-11-13 00:27 gate full: passed, 2737 passed in 986.35 s, 20.9 min (4.5 min of it the idle-input wait) (run 20261113-002721059387-47436)
+- 2026-11-13 00:27 pass F15: 885ee38, b49a3a5, 53431a1; full 2737 passed in 986.35 s at 53431a1; reviewer: one round (S168): 0 blockers, 1 major, 6 notes; major 1 (the hands-on scripts read a check box by its old look) fixed in b49a3a5 with a unit test seen failing; notes: four taken in b49a3a5, one answered (a disabled radio button's words), one stub run added
+- 2026-11-13 00:27 start F20: started in session PL27

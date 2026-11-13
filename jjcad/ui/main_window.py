@@ -392,6 +392,7 @@ class MainWindow(QMainWindow):
         self._minimized: set[str] = set()  # docks minimized to their title bar (the Sketch Palette; departure 36 as changed)
         self._open_heights: dict[str, dict[QDockWidget, int]] = {}  # a minimized dock's column as it was open, given back on expanding
         self._dialog_column: dict[QDockWidget, int] | None = None  # the Command panel's column before a dialog took its room, given back on close
+        self._dialog_hidden: dict[QDockWidget, int] | None = None  # that column's hidden docks' heights then, given back too (F20)
         self._minimized_for_dialog: set[str] = set()  # minimized while a dialog needs their room (decision 43), expanded again when it closes
         # the keyboard (decision 53, Dwayne's finding F2): where the command being started came from ("strip" while the
         # command line runs one, else the canvas), and where the keyboard goes back to when the open dialog closes
@@ -582,6 +583,7 @@ class MainWindow(QMainWindow):
         self._minimized.clear()
         self._open_heights.clear()
         self._dialog_column = None
+        self._dialog_hidden = None
         self._slots = {}
         for row in (self._app_bar_row, self._toolbar_row):
             layout = row.layout()
@@ -773,6 +775,7 @@ class MainWindow(QMainWindow):
                 dock = self.docks[region_id]
                 if getattr(widget, "active_widget", None) is None:  # a dialog replacing another keeps the column the first one found
                     self._dialog_column = self._column_heights(dock) if not dock.isHidden() else None
+                    self._dialog_hidden = self._hidden_heights(dock)
                     self._dialog_home = "strip" if self._command_from == "strip" else "canvas"  # and the keyboard's way back
                 dock.show()
                 dock.raise_()
@@ -834,12 +837,20 @@ class MainWindow(QMainWindow):
             return
         widget = self.regions.get(region_id)
         heights, self._dialog_column = self._dialog_column, None
+        hidden, self._dialog_hidden = self._dialog_hidden, None
         if widget is None or getattr(widget, "active_widget", None) is not None:
-            self._dialog_column = heights
+            self._dialog_column, self._dialog_hidden = heights, hidden
             return
         for rid in list(self._minimized_for_dialog):  # the docks it minimized come back expanded (decision 43)
             if rid in self.docks and shiboken6.isValid(self.docks[rid]):
                 self.set_dock_minimized(rid, False)
+        # A dock hidden when the dialog opened, shown beside it and hidden again (the Sketch Palette of Insert DXF's or
+        # Insert SVG's display sketch, squeezed for the dialog's room) gets the height it had back while hidden, so the
+        # next sketch shows the column as if no dialog had been there (F20; S152): Qt keeps a hidden dock's size and a
+        # shown dock's fit starts from it
+        for other, height in (hidden or {}).items():
+            if shiboken6.isValid(other) and other.isHidden() and not other.isFloating():
+                self.resizeDocks([other], [height], Qt.Orientation.Vertical)
         dock = self.docks.get(region_id)
         if dock is None or not shiboken6.isValid(dock):
             return
@@ -1044,6 +1055,15 @@ class MainWindow(QMainWindow):
         """The heights of the docked, shown docks in ``dock``'s area (its column)."""
         area = self.dockWidgetArea(dock)
         return {d: d.height() for d in self.docks.values() if shiboken6.isValid(d) and d.isVisible() and not d.isFloating() and self.dockWidgetArea(d) == area}
+
+    def _hidden_heights(self, dock: QDockWidget) -> dict[QDockWidget, int]:
+        """The heights of the docked, hidden docks in ``dock``'s area but ``dock``: the heights they had when last shown."""
+        area = self.dockWidgetArea(dock)
+        return {
+            d: d.height()
+            for d in self.docks.values()
+            if d is not dock and shiboken6.isValid(d) and d.isHidden() and not d.isFloating() and self.dockWidgetArea(d) == area
+        }
 
     def dock_minimized(self, region_id: str) -> bool:
         return region_id in self._minimized

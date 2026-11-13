@@ -3167,19 +3167,41 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Check boxes follow the dark theme",
    "spec": "docs/specs/phase-2-chunk-6b.md#f15",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL27"
    ],
    "started": "2026-11-12",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "885ee38",
+    "b49a3a5",
+    "53431a1"
+   ],
+   "gate": {
+    "tree": "2b0ff75f64ca47d79b0d147f9fd0e9ff944a6bfa",
+    "full": {
+     "count": 2737,
+     "seconds": 986.35,
+     "head": "53431a1",
+     "date": "2026-11-13T00:27:21"
+    }
+   },
+   "reviewer": "one round (S168): 0 blockers, 1 major, 6 notes; major 1 (the hands-on scripts read a check box by its old look) fixed in b49a3a5 with a unit test seen failing; notes: four taken in b49a3a5, one answered (a disabled radio button's words), one stub run added",
+   "explore": "handson_check.py --all on b49a3a5 (2026-11-12): Views 512 PASS, 180 FAIL, 0 NEW-VIEW, no functional check failed; the 180 read at full size (179 PASS, 1 DOUBT read PASS: the taskbar), promoted in 53431a1; confirming --all on 53431a1 (2026-11-13 00:06): 123 steps PASS, 0 FAIL, 50 NEEDS-HUMAN (Confirm rows), Views 692 PASS, 0 FAIL, 0 NEW-VIEW",
+   "passed": "2026-11-13"
   },
   {
    "id": "F20",
    "chunk": "phase-2-chunk-6b",
    "title": "The right column gives a closed dialog's room back",
    "spec": "docs/specs/phase-2-chunk-6b.md#f20",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL27"
+   ],
+   "started": "2026-11-13",
+   "blocked_by": null
   },
   {
    "id": "F21",
