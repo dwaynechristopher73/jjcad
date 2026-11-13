@@ -552,7 +552,7 @@ Build session PL26 (Fable 5.2: the session tool read `claude-fable-5-2`), the tw
 | M-M: p2c3's dimension texts checked by the app's own text and its glyphs | `b0fb16a` | full: 2730 passed in 977.38 s | 782 (43313374787), attempt 1, green, 2008 passed in 386.9 s, ui skipped |
 | F23: the probe's question no longer leaves an origin plane lit | `309391e` | full: 2731 passed in 977.17 s | 783 (43317244178), attempt 1, green, 2008 passed in 513.39 s, ui skipped |
 | F23 review: a test for the scene with no pointer place | `b69c1e0` | full: 2732 passed in 981.23 s | 784 (43331197410), attempt 1, green, 2008 passed in 287.28 s, ui skipped |
-| Hand-off | the closing commit | full on its tree (the report) | read by the next session |
+| Hand-off | `aace8a1` | full: 2732 passed in 981.66 s on its tree but the report copy; quick: 13 passed in 12.14 s | 785 (43334844618), attempt 1, green, 2714 passed (headless 2008 in 307.77 s, ui 706 in 1468.37 s, 18 deselected), read by session PL27 with `python tools/run_count.py 43334844618` |
 
 ## Next step
 

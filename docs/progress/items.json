@@ -3189,6 +3189,27 @@
    "title": "Insert DXF's and Insert SVG's display is fitted to the view and drawn as fine as what OK inserts",
    "spec": "docs/specs/phase-2-chunk-6b.md#f22",
    "status": "todo"
+  },
+  {
+   "id": "M-O",
+   "chunk": "phase-2-chunk-6b",
+   "title": "p2c4's and p2c5's dimension texts are checked by the app's own text",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-o",
+   "status": "todo"
+  },
+  {
+   "id": "F24",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A point dropped on a point joins it",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f24",
+   "status": "todo"
+  },
+  {
+   "id": "F25",
+   "chunk": "phase-2-chunk-6b",
+   "title": "Close Spline closes a spline whose two ends are joined",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f25",
+   "status": "todo"
   }
  ],
  "findings": [
