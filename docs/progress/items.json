@@ -3319,6 +3319,13 @@
    "status": "todo"
   },
   {
+   "id": "F26",
+   "chunk": "phase-2-chunk-6b",
+   "title": "The Insert display is fitted again when its size changes",
+   "spec": "docs/specs/phase-2-chunk-6b.md#f26",
+   "status": "todo"
+  },
+  {
    "id": "M-P",
    "chunk": "phase-2-chunk-6b",
    "title": "A whole-screen hands-on view masks the taskbar",

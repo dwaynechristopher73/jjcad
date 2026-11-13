@@ -448,6 +448,14 @@ Today `set_spline_closed` rebuilds through every fit point and is refused with "
 
 - Session: after PL27, after F24. Source: decision 287; P71; U109; the same notes.
 
+### F26. The Insert display is fitted again when its size changes
+
+**ITEM F26:** decision 292: when Insert DXF's Units, or another setting that changes the shown drawing's size, changes, the view is fitted to the shown drawing again, so the whole drawing stays in sight; a typed distance or a layer's tick fits nothing. Research first? no.
+
+Decision 283 fitted the view once, when the file is chosen; choosing Units in afterwards makes `no_units.dxf` 25.4 times as large and it runs off the canvas (PL28's finding; p2c6 step 19's view `step_19_units_in`). The fit is F22's own (`Scene.fit_box`, the navigation bar kept clear), run again when the shown drawing's size changes: Insert DXF's Units, and Insert SVG's scale where its dialog has one; never for X Distance, Y Distance or a layer's tick (S174's call 5 stands for those). Cancel, Esc, the panel's close and another dialog still put back the view from before the first fit. Confirm row U108 is amended: "... and again when another file is chosen or when Units (or a scale) changes the shown drawing's size (decision 292) ...". Tests seen failing first: a window test that chooses `no_units.dxf`, sets Units to in and finds the whole drawing inside the canvas, clear of the navigation bar; a typed distance still fits nothing. p2c6 step 19's view re-run by real input, read at full size and promoted once, its words corrected.
+
+- Session: PL29, after F25. Source: decision 292; PL28's finding of 2026-11-13.
+
 ### M-P. A whole-screen hands-on view masks the taskbar
 
 **ITEM M-P:** a hands-on view that reaches outside the app's window masks the whole taskbar strip, not its clock alone, so the desktop's weather or date cannot fail a view. Research first? no.
