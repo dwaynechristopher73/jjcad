@@ -3255,6 +3255,13 @@
    "title": "Close Spline closes a spline whose two ends are joined",
    "spec": "docs/specs/phase-2-chunk-6b.md#f25",
    "status": "todo"
+  },
+  {
+   "id": "M-P",
+   "chunk": "phase-2-chunk-6b",
+   "title": "A whole-screen hands-on view masks the taskbar",
+   "spec": "docs/specs/phase-2-chunk-6b.md#m-p",
+   "status": "todo"
   }
  ],
  "findings": [

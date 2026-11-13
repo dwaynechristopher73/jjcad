@@ -569,7 +569,7 @@ Build session PL27 (Opus 5.5: `claude-opus-5-5`, Dwayne's choice for it), the tw
 | F20 review round two: a dock with no record, Reset layout | `54ecc1c` | full: 2739 passed in 986.35 s; screen: 728 passed in 703.17 s | 792 (43381060692), attempt 1, green, 2011 passed in 453.11 s, ui skipped |
 | F20: 29 p2c6 goldens promoted on purpose | `e656be9` | full: 2739 passed in 988.3 s | 793 (43393389117), attempt 1, green, 2011 passed in 477.71 s, ui skipped |
 | M5: the prompt lint's idle check reads below the header | `64d7bf7` | quick: 190 passed in 57.66 s | 794 (43395074638), attempt 1, green, 2012 passed in 472.75 s, ui skipped |
-| Hand-off | the closing commit | full on its tree (the report) | read by the next session |
+| Hand-off | `f764559` | full: 2740 passed in 996.56 s on its tree but the report copy; quick: 13 passed in 12.03 s | 795 (43398930603), attempt 1, green, 2722 passed (headless 2012 in 458.72 s, ui 710 in 1802.76 s, 18 deselected), read by session PL28 with `python tools/run_count.py 43398930603` |
 
 ## Next step
 
