@@ -1145,3 +1145,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-13 09:39 gate full: passed, 2760 passed in 990.62 s, 16.5 min (run 20261113-093936968462-23920)
 - 2026-11-13 09:40 pass F22: a3ece64, ee031db; full 2760 passed in 990.62 s at a3ece64; reviewer: One round on a3ece64: FINDINGS, 0 blockers, 2 majors, 7 notes. Major 1 (the view put back over another design) and major 2 (every closing path tested) fixed in ee031db; notes 2, 3, 4 (the kept items), 5 and 7 taken in ee031db; notes 1, 4 (a long spline drawn whole) and 6 answered in S175
 - 2026-11-13 09:40 start M-O: started in session PL28
+- 2026-11-13 11:40 gate quick: passed, 300 passed in 162.12 s, 7.3 min (4.4 min of it the idle-input wait) (run 20261113-114015093755-14616)
+- 2026-11-13 11:57 gate full: passed, 2761 passed in 991.6 s, 16.6 min (run 20261113-115730074414-21048)
+- 2026-11-13 11:57 pass M-O: d5562a9; full 2761 passed in 991.6 s at d5562a9; reviewer: No round: a test-only change (decision 138)

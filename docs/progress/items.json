@@ -3282,12 +3282,27 @@
    "chunk": "phase-2-chunk-6b",
    "title": "p2c4's and p2c5's dimension texts are checked by the app's own text",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-o",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL28"
    ],
    "started": "2026-11-13",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "d5562a9"
+   ],
+   "gate": {
+    "tree": "5d43a43f0bbaec020646c5ac93a38f763567d04c",
+    "full": {
+     "count": 2761,
+     "seconds": 991.6,
+     "head": "d5562a9",
+     "date": "2026-11-13T11:57:30"
+    }
+   },
+   "reviewer": "No round: a test-only change (decision 138)",
+   "explore": "Whole scripts by real input, 2026-11-13: p2c4 (10:17) 17 steps PASS, 0 FAIL, 22 Confirm rows NEEDS-HUMAN by design, 106 views PASS; p2c5 (10:35) 20 PASS, 0 NEEDS-HUMAN, 270 views PASS; p2c6 (11:32) 20 PASS; p2c6b (11:17) 34 PASS; no view moved; four expectations the exact check proved wrong corrected (S176)",
+   "passed": "2026-11-13"
   },
   {
    "id": "F24",
