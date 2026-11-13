@@ -633,6 +633,11 @@ class ViewerWidget(QOpenGLWidget):
         if self._live():
             self.scene.fit(self._reserve_px())
 
+    def fit_points(self, points) -> bool:
+        """Frame the box that holds ``points`` (model coordinates), clear of the navigation bar: a drawing shown over
+        the canvas before it is inserted (F22). False when the view is down or the points frame nothing."""
+        return bool(self._live() and self.scene.fit_box(list(points), self._reserve_px()))
+
     def home(self) -> None:
         if self._live():
             self.scene.home(self._reserve_px())

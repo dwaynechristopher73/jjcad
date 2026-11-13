@@ -89,6 +89,7 @@ from handson.p2c6 import (
     dimension_at,
     draw_line,
     earlier_run,
+    frame,
     insert_file,
     is_fix_green,
     is_preview_blue,
@@ -2480,13 +2481,22 @@ def step_33(run: Run) -> None:
     run.park()
     shot, origin = run.view(r, "step_33_shown", "The Insert DXF dialog with r12_bracket.dxf chosen, Plane/Sketch reading Sketch1, the missing-units note, X and Y Distance 0 "
                             "and the layers OUTLINE (7), HOLES (2) and DETAIL (2) ticked. On the canvas the bracket in the preview blue before OK: an L of 60 by 40 with its "
-                            "corner on the sketch origin, a rounded inside corner, two small circles and a half circle; nothing in the Fix green.", settle=0.5, mask_status_message=True)
+                            "corner on the sketch origin, a rounded inside corner, two small circles and a half circle, the view fitted to it so it fills the canvas's middle (F22); nothing in the "
+                            "Fix green.", settle=0.5, mask_status_message=True)
     outline = [(30.0, 0.0), (60.0, 5.0), (40.0, 10.0), (10.0, 28.0), (5.0, 40.0), (0.0, 20.0)]  # a place on each of the outline's six lines
     holes = [(40.0, 7.5), (5.0, 32.5)]  # the top of each of the HOLES layer's circles
     on = [near(shot, origin, run.at(x, y), is_preview_blue) for x, y in outline + holes]
     entities = ((run.app.state() or {}).get("sketch") or {}).get("entities") or {}
     r.check(all(on), f"the bracket is shown in the preview blue where the file has it, the DXF origin on the sketch origin (the outline's six lines and the two circles: {on})")
     r.check(not entities and canvas_count(run, shot, origin, is_fix_green) == 0, f"nothing is inserted before OK ({len(entities)} curves in the sketch, no Fix green on the canvas)")
+    # F22 (decision 283, Confirm row U108): the view was fitted to the bracket when its file was chosen; its box on the canvas
+    canvas_rect = run.canvas()
+    corners = [run.at(0.0, 0.0), run.at(60.0, 40.0)]
+    wide, high = abs(corners[1][0] - corners[0][0]), abs(corners[1][1] - corners[0][1])
+    inside = all(canvas_rect[0] <= x <= canvas_rect[0] + canvas_rect[2] and canvas_rect[1] <= y <= canvas_rect[1] + canvas_rect[3] for x, y in corners)
+    r.check(inside and max(wide / canvas_rect[2], high / canvas_rect[3]) >= 0.6,
+            f"the view is fitted to the shown bracket: its 60 x 40 mm box is {wide} x {high} px on a canvas of {canvas_rect[2]} x {canvas_rect[3]} px, wholly on it: {inside}")
+    frame(run, r, (40, 20), 90)  # room for the bracket to move 20 mm: the view is fitted when a file is chosen, not when a distance is typed
     if not type_field(run, r, "insert_dxf_dialog", "x", "20"):
         return
     time.sleep(0.5)

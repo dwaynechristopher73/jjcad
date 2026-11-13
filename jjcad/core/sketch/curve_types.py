@@ -523,3 +523,68 @@ TEXT = EntitySpec(
 )
 
 CURVE_SPECS: dict[str, EntitySpec] = {s.type: s for s in (ELLIPSE, ELLIPSE_ARC, SPLINE, BSPLINE, TEXT)}
+
+
+# ---------------------------------------------------------------------------- a curve drawn fine at the screen's scale (chunk 6b item F22)
+
+FINE_TOLERANCE = 0.25  # how far a drawn chord may stand off its curve, pixels
+FINE_PIXELS = 3.0  # the length of a spline's drawn pieces, pixels
+FINE_CAP = 2048  # the most pieces one curve is drawn in
+
+
+def _round_steps(radius_pixels: float, sweep: float) -> int:
+    """The chords that keep within ``FINE_TOLERANCE`` of a round curve of this radius on screen over ``sweep``."""
+    if radius_pixels <= FINE_TOLERANCE:
+        return 1
+    return math.ceil(abs(sweep) / (2.0 * math.acos(1.0 - FINE_TOLERANCE / radius_pixels)))
+
+
+def fine_steps(entity: Entity, pixels_per_mm: float, coarse: list[tuple[float, float]] | None = None) -> int:
+    """How many straight pieces draw ``entity`` as a smooth curve at this scale, at most ``FINE_CAP``; 0 for what
+    has no curve to refine (a line, a point, text). A fixed polyline (a circle of 32 sides whatever its size on
+    screen) looks many-sided at a close zoom (PL25's finding, decision 283). ``coarse`` is the curve's own polyline,
+    for a spline's length."""
+    from jjcad.core.sketch.model import Arc, Circle
+
+    if isinstance(entity, Circle):
+        steps = _round_steps(entity.radius * pixels_per_mm, 2.0 * math.pi)
+    elif isinstance(entity, Arc):
+        steps = _round_steps(entity.radius * pixels_per_mm, entity.end_angle - entity.start_angle)
+    elif isinstance(entity, Ellipse):
+        steps = _round_steps(entity.major * pixels_per_mm, 2.0 * math.pi)
+    elif isinstance(entity, EllipseArc):
+        steps = _round_steps(entity.major * pixels_per_mm, entity.sweep)
+    elif isinstance(entity, (Spline, BSpline)):
+        points = coarse if coarse is not None else splines.sample(_spline_curve(entity) if isinstance(entity, Spline) else _bspline_curve(entity), len(entity.knots))
+        length = sum(math.dist(p, q) for p, q in zip(points, points[1:]))
+        steps = math.ceil(length * pixels_per_mm / FINE_PIXELS)
+    else:
+        return 0
+    return min(steps, FINE_CAP)
+
+
+def fine_polyline(entity: Entity, steps: int) -> list[tuple[float, float]]:
+    """``entity`` as a polyline of about ``steps`` pieces (a spline's count is rounded up to its sampler's), for the
+    types ``fine_steps`` counts."""
+    from jjcad.core.sketch.model import Arc, Circle
+
+    steps = max(1, steps)
+    if isinstance(entity, (Circle, Arc)):
+        a0, a1 = (0.0, 2.0 * math.pi) if isinstance(entity, Circle) else (entity.start_angle, entity.end_angle)
+        cx, cy = entity.center
+        return [(cx + entity.radius * math.cos(a0 + (a1 - a0) * i / steps), cy + entity.radius * math.sin(a0 + (a1 - a0) * i / steps)) for i in range(steps + 1)]
+    if isinstance(entity, Ellipse):
+        ux, uy = math.cos(entity.angle), math.sin(entity.angle)
+        out = []
+        for i in range(steps + 1):
+            t = 2.0 * math.pi * i / steps
+            a, b = entity.major * math.cos(t), entity.minor * math.sin(t)
+            out.append((entity.center[0] + a * ux - b * uy, entity.center[1] + a * uy + b * ux))
+        return out
+    if isinstance(entity, EllipseArc):
+        return [entity.at(entity.start_param + entity.sweep * i / steps) for i in range(steps + 1)]
+    if isinstance(entity, Spline):
+        return splines.sample(_spline_curve(entity), math.ceil(steps / splines.SAMPLES_PER_SPAN))
+    if isinstance(entity, BSpline):
+        return splines.sample(_bspline_curve(entity), math.ceil(steps / splines.SAMPLES_PER_SPAN))
+    raise SketchError(f"A {entity.type} has no finer polyline")

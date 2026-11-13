@@ -84,7 +84,7 @@ def preview_pixels(tool: Any, clip: tuple[float, float, float, float] | None = N
             a0, a1 = (0.0, 2 * math.pi) if kind == "circle" else (item[3], item[4])
             n = max(8, int(abs(a1 - a0) / (2 * math.pi) * 96))
             curves.append([(cx + r * math.cos(a0 + (a1 - a0) * k / n), cy + r * math.sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)])
-        elif kind == "polyline":
+        elif kind in ("polyline", "smooth"):
             curves.append(list(item[1]))
         elif kind == "entity":
             curves.append(list(spec_of(item[1]).sample(item[1])))

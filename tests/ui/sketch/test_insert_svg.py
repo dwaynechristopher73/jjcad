@@ -80,6 +80,8 @@ def test_insert_svg_into_the_active_sketch_opens_the_file_first_and_places_it_wi
     assert not cut and shown_whole(window, dialog.ok) and shown_whole(window, dialog.cancel_button), cut
     # the preview: centred on the sketch origin ("the image geometry is centered on the sketch origin"), the manipulator on it
     qtbot.waitUntil(lambda: share(window, canvas, session, CENTRED, is_preview_blue) >= 0.7, timeout=2000)
+    canvas.scene.zoom(0.5)  # the view was fitted to the drawing when its file was chosen (F22): room to move it about
+    settle(qtbot, canvas, 3)
     painter = window.canvas_overlay.painter("sketch")
     origin = at(canvas, session, 0.0, 0.0)
     assert painter.manipulator is not None and math.dist(painter.manipulator["hub"], (origin.x(), origin.y())) <= 1.5
@@ -148,6 +150,8 @@ def test_the_manipulator_s_drags_write_the_fields_and_the_same_values_typed_give
     start_sketch_on_xy(qtbot, canvas, session)
     answer_file_dialogs(monkeypatch, FLAG)
     dialog = open_dialog(window, canvas, qtbot, "sketch")
+    canvas.scene.zoom(0.5)  # the view was fitted to the drawing when its file was chosen (F22): room to move it about
+    settle(qtbot, canvas, 3)
     corner, hub = _grip(session, "scale"), editor(session).tool.hub()
     through = (hub[0] - 0.5 * (corner[0] - hub[0]), hub[1] - 0.5 * (corner[1] - hub[1]))
     drag(qtbot, canvas, at(canvas, session, *corner), at(canvas, session, *through), steps=6)  # the corner grip through the centre

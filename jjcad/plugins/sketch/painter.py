@@ -406,6 +406,8 @@ class SketchPainter:
                 self._draw_polyline(painter, plane, spec_of(item[1]).sample(item[1]))
             elif kind == "polyline":
                 self._draw_polyline(painter, plane, item[1])
+            elif kind == "smooth":  # a curve shown before it is inserted, through its points' own places (chunk 6b item F22)
+                self._draw_smooth(painter, plane, item[1])
             elif kind == "highlight":  # a curve piece Trim would remove or Extend would add (chunk 5 item 3; departure 39)
                 painter.setPen(QPen(QColor(*theme.SKETCH_TRIM_HIGHLIGHT), theme.SKETCH_HOVER_WIDTH))
                 points = spec_of(item[1]).sample(item[1])
@@ -643,6 +645,17 @@ class SketchPainter:
         path = QPainterPath(self.to_screen(plane, *points[0]))
         for p in points[1:]:
             path.lineTo(self.to_screen(plane, *p))
+        painter.drawPath(path)
+
+    def _draw_smooth(self, painter, plane, points) -> None:
+        """A curve's polyline through its points' own places on the canvas, not rounded to the pixel grid as
+        ``to_screen`` rounds a sketch point: rounded, a small circle's sides show (F22, PL25's finding)."""
+        if len(points) < 2:
+            return
+        project = self.canvas.project_to_screen
+        path = QPainterPath(project(*plane.to_3d(*points[0])))
+        for p in points[1:]:
+            path.lineTo(project(*plane.to_3d(*p)))
         painter.drawPath(path)
 
     # -- badges ------------------------------------------------------------------------------

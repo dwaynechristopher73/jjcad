@@ -3226,19 +3226,40 @@
    "chunk": "phase-2-chunk-6b",
    "title": "An offset's badge stands clear of its dimension's text",
    "spec": "docs/specs/phase-2-chunk-6b.md#f21",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL28"
    ],
    "started": "2026-11-13",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "38a161f",
+    "a3c2cdf"
+   ],
+   "gate": {
+    "tree": "7fee9b903ba02f67f9cd327238fb74ac55b675f9",
+    "full": {
+     "count": 2744,
+     "seconds": 980.11,
+     "head": "38a161f",
+     "date": "2026-11-13T07:04:03"
+    }
+   },
+   "reviewer": "One round on 38a161f: FINDINGS, 0 blockers, 2 majors, 5 notes. Major 1 (step 32's words and checks) and major 2 (Show Dimensions off tested at the painter) fixed in a3c2cdf; notes 1 and 4 taken in a3c2cdf, notes 2, 3 and 5 answered in S173",
+   "explore": "p2c6b whole by real input (2026-11-13 06:23): 33 steps PASS; step 32's nine script checks ok (the badge box clear of the text box, inside the line), its view step_32_offset FAIL on its golden alone (118 px at the badge), read at full size and at 6 times and promoted on purpose, cause F21; the confirming whole run is F22's",
+   "passed": "2026-11-13"
   },
   {
    "id": "F22",
    "chunk": "phase-2-chunk-6b",
    "title": "Insert DXF's and Insert SVG's display is fitted to the view and drawn as fine as what OK inserts",
    "spec": "docs/specs/phase-2-chunk-6b.md#f22",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL28"
+   ],
+   "started": "2026-11-13",
+   "blocked_by": null
   },
   {
    "id": "M-O",
@@ -3353,6 +3374,12 @@
    "date": "2026-11-13",
    "item": "F15",
    "text": "A whole-screen hands-on view masks the taskbar's clock but not its weather widget: p2c4.step_12_dialog_full_screen failed its golden in F15's first --all run on the weather (43F to 54F) and the clock's date beside the app's own change, and passed in the confirming run with the weather unchanged. A view outside the app's window can fail on the desktop alone; the taskbar strip under the window (y 720 to 768 on this screen) wants the clock's mask whole. Found by PL27's reading (S168's run); not built."
+  },
+  {
+   "chunk": "phase-2-chunk-6b",
+   "date": "2026-11-13",
+   "item": "F22",
+   "text": "Insert DXF: the view is fitted when the file is chosen and, by decision 283's words, not again; choosing Units in for no_units.dxf afterwards makes the drawing 25.4 times as large and it runs off the canvas (p2c6 step 19's view shows a stretch of one curve). Should a Units change fit the view again? Built as decided; an open point for Dwayne."
   }
  ]
 }

@@ -65,6 +65,7 @@ from OCP.Aspect import (
     Aspect_TOM_O_POINT,
     Aspect_TOM_PLUS,
 )
+from OCP.Bnd import Bnd_Box
 from OCP.BRep import BRep_Builder
 from OCP.BRepAdaptor import BRepAdaptor_Curve
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakeVertex
@@ -1165,6 +1166,22 @@ class Scene:
         self.view.ZFitAll()
         self.redraw()
         return framed
+
+    def fit_box(self, corners: list[tuple[float, float, float]], reserve_bottom: int = 0) -> bool:
+        """Frame the box that holds ``corners`` (model coordinates), kept clear of ``reserve_bottom`` as ``fit``
+        does: for a drawing shown over the canvas that is no geometry of the scene yet, Insert DXF's and Insert
+        SVG's display (chunk 6b item F22, decision 283). False, the view left as it is, for fewer than two
+        distinct points."""
+        box = Bnd_Box()
+        for corner in corners:
+            box.Add(gp_Pnt(*corner))
+        if box.IsVoid() or box.CornerMin().IsEqual(box.CornerMax(), 1e-9):
+            return False
+        self.view.FitAll(box, FIT_MARGIN, False)
+        self._keep_clear(reserve_bottom)
+        self.view.ZFitAll()
+        self.redraw()
+        return True
 
     def _keep_clear(self, reserve_bottom: int) -> None:
         """Zoom out so the view's height fits above ``reserve_bottom`` physical pixels and centre it there."""

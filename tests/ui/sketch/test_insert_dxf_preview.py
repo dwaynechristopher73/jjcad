@@ -65,7 +65,8 @@ def pick_units(qtbot, dialog, text: str) -> None:
 
 
 def zoom_out(qtbot, canvas) -> None:
-    """The whole bracket, moved, on the canvas at 1024 x 728 too: the preview does not fit the view (Confirm row U108)."""
+    """The whole bracket, moved, on the canvas at 1024 x 728 too: the view is fitted when the file is chosen and not
+    again when the drawing is moved or scaled (Confirm row U108, as F22 amended it)."""
     a, b = canvas.project_to_screen(0.0, 0.0, 0.0), canvas.project_to_screen(100.0, 0.0, 0.0)
     canvas.scene.zoom(PIXELS_PER_MM / (math.hypot(b.x() - a.x(), b.y() - a.y()) / 100.0))  # from whatever scale the sketch opened at
     settle(qtbot, canvas, 3)
@@ -90,6 +91,7 @@ def test_the_chosen_file_shows_on_the_canvas_before_ok_and_follows_the_layers_th
     qtbot.mouseClick(dialog.file, LEFT)
     # [A3] step 3: "The DXF displays in the canvas and the DXF origin is placed at the sketch origin."
     qtbot.waitUntil(lambda: blue_share(window, canvas, session, OUTLINE) >= 0.7, timeout=2000)
+    zoom_out(qtbot, canvas)  # the view was fitted to the drawing when its file was chosen (F22): room to move and scale it
     assert blue_at(window, canvas, session, HOLE_TOP) and blue_at(window, canvas, session, DETAIL_TOP)  # every layer, ticked by default
     assert not editor(session).sketch.entities and session.undo.labels()[0][-1:] != ["Insert DXF (Sketch1)"]  # nothing inserted before OK
     assert green_pixels(window, canvas) == 0

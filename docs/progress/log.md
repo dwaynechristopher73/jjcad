@@ -1134,3 +1134,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-13 05:31 gate quick: passed, 13 passed in 9.92 s, 0.3 min (run 20261113-053149855742-3868)
 - 2026-11-13 05:32 gate quick: passed, 13 passed in 9.72 s, 0.2 min (run 20261113-053225324895-17332)
 - 2026-11-13 05:32 start F21: started in session PL28
+- 2026-11-13 05:57 gate full: passed, 2743 passed in 988.7 s, 17.8 min (1.3 min of it the idle-input wait) (run 20261113-055701169994-29388)
+- 2026-11-13 06:13 gate screen: passed, 729 passed in 693.43 s, 15.9 min (4.3 min of it the idle-input wait) (run 20261113-061339389331-23372)
+- 2026-11-13 07:04 gate full: passed, 2744 passed in 980.11 s, 20.1 min (3.8 min of it the idle-input wait) (run 20261113-070403792021-29488)
+- 2026-11-13 07:04 pass F21: 38a161f, a3c2cdf; full 2744 passed in 980.11 s at 38a161f; reviewer: One round on 38a161f: FINDINGS, 0 blockers, 2 majors, 5 notes. Major 1 (step 32's words and checks) and major 2 (Show Dimensions off tested at the painter) fixed in a3c2cdf; notes 1 and 4 taken in a3c2cdf, notes 2, 3 and 5 answered in S173
+- 2026-11-13 07:04 start F22: started in session PL28
+- 2026-11-13 08:41 finding phase-2-chunk-6b F22: Insert DXF: the view is fitted when the file is chosen and, by decision 283's words, not again; choosing Units in for no_units.dxf afterwards makes the drawing 25.4 times as large and it runs off the canvas (p2c6 step 19's view shows a stretch of one curve). Should a Units change fit the view again? Built as decided; an open point for Dwayne.

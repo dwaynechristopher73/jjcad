@@ -727,7 +727,7 @@ def step_3(run: GateRun) -> None:
     shot0c, origin0c = run.view(
         r,
         "step_03_insert_dialog",
-        "A new document (the bracket gone); the Insert DXF dialog in the Command panel with the exported file chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); the exported bracket shown on XY in the preview blue before OK, in a new sketch that holds it, the camera turned square onto XY as for any sketch entered (chunk 6b item N30, Confirm row U108): as much of it as the view holds, since the view is fitted on OK.",
+        "A new document (the bracket gone); the Insert DXF dialog in the Command panel with the exported file chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); the exported bracket shown on XY in the preview blue before OK, in a new sketch that holds it, the camera turned square onto XY as for any sketch entered (chunk 6b item N30, Confirm row U108), the view fitted to it so the whole bracket fills the canvas's middle (F22).",
         settle=0.4,
     )
     shown = canvas_count(run, shot0c, origin0c, is_preview_blue)
@@ -1420,7 +1420,7 @@ def step_10(run: GateRun) -> None:
     shot0, origin0 = run.view(
         r,
         "step_10_dialog",
-        "Insert DXF with no sketch open: the dialog in the Command panel, r12_bracket.dxf chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); the bracket shown on XY in the preview blue before OK, in a new sketch that holds it, the camera turned square onto XY as for any sketch entered, the planes hidden (chunk 6b item N30, Confirm row U108).",
+        "Insert DXF with no sketch open: the dialog in the Command panel, r12_bracket.dxf chosen and the XY plane picked, Insert Mode reading Single Sketch (DX1); the bracket shown on XY in the preview blue before OK, in a new sketch that holds it, the camera turned square onto XY as for any sketch entered, the planes hidden (chunk 6b item N30, Confirm row U108), the view fitted to it so the whole bracket fills the canvas's middle (F22).",
         settle=0.5,
     )
     shown = canvas_count(run, shot0, origin0, is_preview_blue)
@@ -2085,7 +2085,7 @@ def step_19(run: GateRun) -> None:
         downs,
         "in",
         "step_19_units_in",
-        "The Insert DXF dialog with no_units.dxf chosen and Units set to in, the missing-units note under it; the drawing shown on XY in the preview blue before OK at its size in inches, as much of it as the view holds, in a new sketch with the camera square onto XY (chunk 6b item N30, Confirm row U108).",
+        "The Insert DXF dialog with no_units.dxf chosen and Units set to in, the missing-units note under it; the drawing shown on XY in the preview blue before OK at its size in inches: the view was fitted to it when the file was chosen, in millimetres, and is not fitted again when Units changes (decision 283), so the drawing, 25.4 times as large, runs off the canvas and only a stretch of one curve shows by the origin; in a new sketch with the camera square onto XY (chunk 6b item N30, Confirm row U108).",
     ):
         return
     ok = run.control("insert_dxf_ok")
@@ -2248,7 +2248,7 @@ def step_20(run: GateRun) -> None:
     run.view(
         r,
         "step_20_svg_preview",
-        "No sketch was open: Insert SVG, insert_flag.svg, XY: a new sketch in the Browser, the manipulator on the flag at the origin, the dialog open; the 40 mm flag itself a few pixels across under the manipulator's hub, the new design on the default home view (N24), the grid at its adaptive step (X21).",
+        "No sketch was open: Insert SVG, insert_flag.svg, XY: a new sketch in the Browser, the manipulator on the flag at the origin, the dialog open; the view fitted to the 40 mm flag, which fills the canvas's middle with the manipulator's hub at its centre (F22), the grid at its adaptive step (X21).",
         settle=0.4,
     )
     pyautogui.hotkey("ctrl", "z")

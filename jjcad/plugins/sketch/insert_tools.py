@@ -54,12 +54,12 @@ from jjcad.core.document import Document
 from jjcad.core.expressions import Quantity, evaluate
 from jjcad.core.sketch.dimension_display import value_text
 from jjcad.core.sketch.dxf import read_dxf
-from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.imported import UNIT_MM, UNIT_NAMES, ImportedDrawing, ImportFileError, place
 from jjcad.core.sketch.model import Sketch, SketchError
 from jjcad.core.sketch.transform import Similarity, transformed
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
+from jjcad.plugins.sketch.insert_display import Display, ViewFit
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.tools import SketchTool
 from jjcad.ui.theme import COMPACT_ROWS_PROPERTY
@@ -196,7 +196,7 @@ class InsertDxfTool(SketchTool):
     def __init__(self, session: Any, editor, dialog: InsertDxfDialog) -> None:
         super().__init__(session, editor)
         self.dialog = dialog
-        self.items: list[tuple] = []
+        self.display = Display()
         self.finishing = False  # OK or Cancel is ending the tool: its stop is not a cancel to report back
         self.refresh()
 
@@ -204,24 +204,26 @@ class InsertDxfTool(SketchTool):
         return "Insert DXF: set the units, the distances and the layers; OK"
 
     def refresh(self) -> None:
-        """The preview again from the dialog's values: each ticked layer's curves as points along them, sampled here
-        once and not on every frame."""
+        """The preview again from the dialog's values: each ticked layer's curves, sampled here once and not on
+        every frame, drawn as fine as the screen's scale asks (``Display``, F22); the view fitted to them when their
+        file was just chosen."""
         drawing, sim = self.dialog.drawing, self.dialog.placement()
         layers = set(self.dialog.ticked_layers())
-        items: list[tuple] = []
+        images = []
         for entity, layer in zip(drawing.entities, drawing.layers) if drawing is not None else ():
             if layer not in layers:
                 continue
             try:
-                image = transformed(entity, sim)
-                items.append(("point", image.at) if image.type == "point" else ("polyline", spec_of(image).sample(image)))
+                images.append(transformed(entity, sim))
             except (SketchError, KeyError, ValueError):  # a curve the sketch cannot hold or draw: OK's refusal names it
                 continue
-        self.items = items
+        self.display.set(images)
+        self.dialog.view_fit.shown(self.editor.plane, self.display.box())
         self.changed()
 
     def preview_items(self) -> list[tuple]:
-        return list(self.items)
+        view = self.session.view
+        return self.display.items(self.project, 1.0 / self.mm_per_pixel(), (float(view.width()), float(view.height())))
 
     # -- canvas callbacks ---------------------------------------------------------------------------------------------
     def release(self, event) -> bool:
@@ -263,6 +265,7 @@ class InsertDxfDialog(QWidget):
         self.plane: dict | None = None
         self.pick: PlaneSelect | None = None
         self.tool: InsertDxfTool | None = None
+        self.view_fit = ViewFit(session)  # the view fitted to the drawing shown, put back on Cancel (F22)
         self.created: AddFeature | None = None  # the sketch made on the picked plane for the preview, until OK or Cancel
         self.was_dirty = True
         self.current: tuple[float, float] = (0.0, 0.0)  # X and Y Distance in millimetres as they last read
@@ -422,6 +425,9 @@ class InsertDxfDialog(QWidget):
         refit = getattr(self.window(), "refit_command_dialog", None)
         if callable(refit):  # the layers and the warning made the dialog taller: the column gives it room again
             refit()
+        # the view is fitted to this file's drawing when it shows (F22): marked here, once the units and the layers are
+        # the new file's, since setting them above redraws the display half changed
+        self.view_fit.file_chosen()
         if self.tool is not None:
             self.tool.refresh()  # another file chosen: the preview is the new one's
         else:
@@ -478,6 +484,7 @@ class InsertDxfDialog(QWidget):
         if editor is None:
             if self.plane is None:
                 return
+            self.view_fit.remember()  # the view before the sketch is entered: Cancel puts it back (F22)
             self._stop_pick()
             document = self.session.document
             feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(dict(self.plane)).to_params())
@@ -518,7 +525,12 @@ class InsertDxfDialog(QWidget):
         """Esc on the canvas, Finish Sketch or another tool ended the preview: the dialog cancels, after the editor is
         done with the tool."""
         self.tool = None
-        QTimer.singleShot(0, self.reject)
+        QTimer.singleShot(0, self._tool_gone)
+
+    def _tool_gone(self) -> None:
+        if self.created is None and self._editor() is None:
+            self.view_fit.keep()  # the user left their own sketch (Finish Sketch): the view is theirs, not put back (F22)
+        self.reject()
 
     # -- OK and Cancel --------------------------------------------------------------------------------------------
     def accept(self) -> None:
@@ -575,6 +587,7 @@ class InsertDxfDialog(QWidget):
             self.session.push(AddFeatures(document, features, "Insert DXF"))
             count = sum(len(f.params.get("entities", [])) for f in features)
         drawing, unit = self.drawing, self.units.currentData()
+        self.view_fit.keep()  # OK: the view is not put back, the design is fitted below as it always was
         self.close_quietly()
         self.session.run("view.fit")
         _status(self.session, summary(drawing, count, None if unit == self.session.document.display_unit.value else unit))
@@ -593,6 +606,7 @@ class InsertDxfDialog(QWidget):
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
+            self.view_fit.put_back()
 
     def _panel_changed(self, _title: str) -> None:
         if getattr(self.region, "active_widget", None) is not self and not self._done:
@@ -600,6 +614,7 @@ class InsertDxfDialog(QWidget):
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
+            self.view_fit.put_back()
 
     def close_quietly(self) -> None:
         if self._done:
@@ -608,6 +623,7 @@ class InsertDxfDialog(QWidget):
         self._stop_pick()
         self._end_tool()
         self._withdraw_sketch()
+        self.view_fit.put_back()  # Cancel: the view back where it was before the drawing showed (F22); OK has kept it
         close = getattr(self.region, "close_command", None)
         if callable(close) and getattr(self.region, "active_widget", None) is self:
             close()

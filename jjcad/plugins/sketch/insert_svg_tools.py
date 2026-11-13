@@ -40,6 +40,7 @@ from jjcad.core.sketch.svg import read_svg
 from jjcad.core.sketch.transform import Similarity, transformed
 from jjcad.plugins.sketch import controller as ctl
 from jjcad.plugins.sketch.feature import SketchFeature
+from jjcad.plugins.sketch.insert_display import Display, ViewFit
 from jjcad.plugins.sketch.insert_tools import XY, PlaneSelect, document_quantity
 from jjcad.plugins.sketch.mirror_tools import ROW_SPACING, MessageLabel
 from jjcad.plugins.sketch.move_tools import ARROW_PIXELS, RING_GRIP_ANGLE, RING_PIXELS
@@ -124,6 +125,7 @@ class InsertSvgTool(SketchTool):
         super().__init__(session, editor)
         self.dialog = dialog
         self.preview: list = []
+        self.display = Display()
         self.sim: Similarity | None = None
         self.finishing = False  # OK or Cancel is ending the tool: its stop is not a cancel to report back
         self.grab_point: tuple[float, float] | None = None
@@ -141,6 +143,8 @@ class InsertSvgTool(SketchTool):
         self.sim = self.dialog.placement()
         drawing = self.dialog.drawing
         self.preview = [transformed(e, self.sim) for e in drawing.entities] if self.sim is not None and drawing is not None else []
+        self.display.set(self.preview)  # sampled once here, drawn as fine as the screen's scale asks (F22)
+        self.dialog.view_fit.shown(self.editor.plane, self.display.box())  # fitted when its file was just chosen
         self.changed()
 
     # -- the manipulator (API 1.10 grips) -----------------------------------------------------------------------------
@@ -216,7 +220,8 @@ class InsertSvgTool(SketchTool):
                 self.dialog.dragged("scale", start.scale * along / self.grab_along)
 
     def preview_items(self) -> list[tuple]:
-        items: list[tuple] = [("entity", e) for e in self.preview]
+        view = self.session.view
+        items = self.display.items(self.project, 1.0 / self.mm_per_pixel(), (float(view.width()), float(view.height())))
         hub = self.hub()
         if hub is not None:
             tips = [point for name, point in self.handles() if name in ("x", "y")]
@@ -267,6 +272,7 @@ class InsertSvgDialog(QWidget):
         self.plane: dict | None = None
         self.pick: PlaneSelect | None = None
         self.tool: InsertSvgTool | None = None
+        self.view_fit = ViewFit(session)  # the view fitted to the drawing shown, put back on Cancel (F22)
         self.created: AddFeature | None = None  # the sketch made on the picked plane, until OK keeps it
         self.was_dirty = True
         self.current = Placement()
@@ -421,6 +427,7 @@ class InsertSvgDialog(QWidget):
             self.message.setText(f"{drawing.name} has no geometry a sketch can hold. {drawing.skipped_message()}".strip())
             return
         self.drawing, self.box = drawing, box
+        self.view_fit.file_chosen()  # the view is fitted to this file's drawing when it shows (F22)
         self.file.setText(Path(path).name)
         self.file.setToolTip(str(path))
         self.message.setText("")
@@ -488,6 +495,7 @@ class InsertSvgDialog(QWidget):
         if editor is None:
             if self.plane is None:
                 return
+            self.view_fit.remember()  # the view before the sketch is entered: Cancel puts it back (F22)
             document = self.session.document
             feature = SketchFeature(document.next_feature_name("Sketch"), Sketch(dict(self.plane)).to_params())
             self.created = AddFeature(document, feature)
@@ -527,7 +535,12 @@ class InsertSvgDialog(QWidget):
         """Esc on the canvas, Finish Sketch or another tool ended the preview: the dialog cancels, after the editor is
         done with the tool."""
         self.tool = None
-        QTimer.singleShot(0, self.reject)
+        QTimer.singleShot(0, self._tool_gone)
+
+    def _tool_gone(self) -> None:
+        if self.created is None and self._editor() is None:
+            self.view_fit.keep()  # the user left their own sketch (Finish Sketch): the view is theirs, not put back (F22)
+        self.reject()
 
     # -- OK and Cancel --------------------------------------------------------------------------------------------
     def accept(self) -> None:
@@ -577,6 +590,7 @@ class InsertSvgDialog(QWidget):
             document = self.session.document
             self.session.push(AddFeatures(document, [SketchFeature(created.feature.name, sketch.to_params())], "Insert SVG"))
             count = len(made)
+        self.view_fit.keep()  # OK: the view is not put back, the design is fitted below as it always was
         self.close_quietly()
         self.session.run("view.fit")
         _status(self.session, summary(drawing, count))
@@ -592,6 +606,7 @@ class InsertSvgDialog(QWidget):
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
+            self.view_fit.put_back()
 
     def _panel_changed(self, _title: str) -> None:
         if getattr(self.region, "active_widget", None) is not self and not self._done:
@@ -599,6 +614,7 @@ class InsertSvgDialog(QWidget):
             self._stop_pick()
             self._end_tool()
             self._withdraw_sketch()
+            self.view_fit.put_back()
 
     def close_quietly(self) -> None:
         if self._done:
@@ -607,6 +623,7 @@ class InsertSvgDialog(QWidget):
         self._stop_pick()
         self._end_tool()
         self._withdraw_sketch()
+        self.view_fit.put_back()  # Cancel: the view back where it was before the drawing showed (F22); OK has kept it
         close = getattr(self.region, "close_command", None)
         if callable(close) and getattr(self.region, "active_widget", None) is self:
             close()
