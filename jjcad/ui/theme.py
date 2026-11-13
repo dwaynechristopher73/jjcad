@@ -66,7 +66,7 @@ QPushButton:checked {{ background-color: {ACCENT}; color: white; }}
 QRadioButton::indicator {{ width: 12px; height: 12px; border-radius: 7px; border: 1px solid {TEXT_DIM}; background-color: {BG_RAISED}; }}
 QRadioButton::indicator:checked {{ width: 6px; height: 6px; border: 4px solid {ACCENT}; background-color: white; }}
 QRadioButton::indicator:disabled {{ border-color: {BG_HOVER}; }}
-QCheckBox::indicator, QAbstractItemView::indicator {{ width: 12px; height: 12px; border-radius: 2px; border: 1px solid {TEXT_DIM}; background-color: {BG_RAISED}; }}
+QCheckBox::indicator, QAbstractItemView::indicator {{ width: 12px; height: 12px; border-radius: 0px; border: 1px solid {TEXT_DIM}; background-color: {BG_RAISED}; }}
 QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{ border-color: white; background-color: white; image: url("{TICK_IMAGE}"); }}
 QCheckBox::indicator:disabled, QAbstractItemView::indicator:disabled {{ border-color: {BG_HOVER}; }}
 QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disabled {{ border-color: {TEXT_DIM}; background-color: {TEXT_DIM}; }}

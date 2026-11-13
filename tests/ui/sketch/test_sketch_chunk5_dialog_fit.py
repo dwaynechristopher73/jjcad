@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 import shiboken6
-from PySide6.QtWidgets import QCheckBox, QFileDialog, QFormLayout
+from PySide6.QtWidgets import QCheckBox, QFileDialog, QFormLayout, QStyle, QStyleOptionButton
 
 from jjcad.ui.main_window import DOCK_TITLE_HEIGHT
 from tests.ui.conftest import OUTPUT_DIR
@@ -47,8 +47,14 @@ def form_rows(dialog):
 
 def words_drawn(window, widget) -> bool:
     """A control's words are drawn on the screen: light ones, or for a control that is switched off the theme's dim
-    ones (a disabled check box's words since F15, as a disabled field's)."""
+    ones (a disabled check box's words since F15, as a disabled field's). A check box's words alone, the style's
+    rectangle for its text: its white square would pass for words (F15's review)."""
     image = grab(window, widget)
+    if isinstance(widget, QCheckBox):
+        option = QStyleOptionButton()
+        widget.initStyleOption(option)
+        words = widget.style().subElementRect(QStyle.SubElement.SE_CheckBoxContents, option, widget)
+        image = image.copy(words)
     if widget.isEnabled():
         return lit(image) > 10
     return sum(1 for x in range(image.width()) for y in range(image.height()) if image.pixelColor(x, y).lightness() > 100) > 10

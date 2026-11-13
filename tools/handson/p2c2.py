@@ -42,6 +42,7 @@ from handson.driver import (
     unguard_input,
     write_report,
 )
+from handson.marks import tick_state  # a check box's state from its pixels: F15's look (p2c4 and p2c5 import it from here)
 from handson.p2c1 import RING_PX, SketchRun as _SketchRun, _find_dialog, blue_near, coverage, is_sketch_blue, part_fill
 
 OUT_DIR = OUT_ROOT / "p2c2"
@@ -86,23 +87,6 @@ def is_accent(c) -> bool:
     """The selection colour (0, 170, 255) and not the sketch blue (120, 170, 230): the red channel tells them apart."""
     r, g, b = c[:3]
     return r < 90 and b > 170 and b > r + 100
-
-
-def tick_state(shot: Image.Image, origin, rect) -> str:
-    """A palette check box's indicator (the left 20 px of its rectangle):
-    ``ticked`` when the light tick glyph is drawn, ``clear`` when only the
-    dark outline of the empty box is (measured on the first p2c2 run)."""
-    rgb = crop(shot, origin, [rect[0], rect[1], 20, rect[3]]).convert("RGB")
-    bright = dark = 0
-    for px in rgb.getdata():
-        m = max(px[:3])
-        if m >= 100:
-            bright += 1
-        elif m <= 35:
-            dark += 1
-    if bright >= 3:
-        return "ticked"
-    return "clear" if dark >= 20 else "unknown"
 
 
 def is_green(c) -> bool:

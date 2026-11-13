@@ -2166,7 +2166,7 @@ def step_29(run: Run) -> None:
         seen.append(label)
         if label == "Foot":
             run.park()
-            run.view(r, "step_29_foot", "Change Active Units in the Command panel: Unit Type reads Foot; under it the row Set as Default with an empty check box (a dark outline); OK and Cancel "
+            run.view(r, "step_29_foot", "Change Active Units in the Command panel: Unit Type reads Foot; under it the row Set as Default with an empty check box (a light grey outline, F15); OK and Cancel "
                      "in view; the Browser's row still reads Units: mm (nothing changes before OK).", settle=0.5, mask_status_message=True)
     r.check(sorted(seen) == sorted(UNIT_TYPES), f"the Unit Type list holds Fusion's five, each picked in turn ({seen})")
     box = p2c5.widget_rect(run, r, "units_dialog", "set_default", "the Set as Default row")

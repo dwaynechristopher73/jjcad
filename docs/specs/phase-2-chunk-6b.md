@@ -382,6 +382,7 @@ The four steps read 12 px dimension text the OCR cannot read and have reported N
 S137's finding: `jjcad/ui/theme.py` holds no `QCheckBox` rule, so an unticked box is a near-black outline (RGB 24 on 43). A `TEXT_DIM` border, the accent when ticked with a tick that reads on it, a dimmer border when disabled. Anything Autodesk's pages show of Fusion's own check box is read first; where no page shows it the radio button's rule is the model, and a colour needs no Confirm row. A check box the canvas draws itself keeps its look. A test on rendered pixels seen failing first: an unticked box's outline stands off its panel, a ticked box shows the accent and its tick, a disabled box is dimmer than a live one. The views that hold a check box are measured first, re-run, read and promoted once with the cause named (decision 183).
 
 - Session: after PL25's four items (decision 272).
+- Built (PL27, S167): Autodesk's own screenshot of Fusion's dark Preferences shows a ticked box as a white square with a dark tick, so a ticked box is drawn so and the tests read it so in place of "the accent"; unticked and disabled follow the radio button, as above.
 
 ### F20. The right column gives a closed dialog's room back
 
