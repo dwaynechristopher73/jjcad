@@ -1537,7 +1537,7 @@ class SketchEditor:
         sketch = self.sketch
         groups = sketch.joined_points()
         joined = {ref for ref, group in groups.items() if drag.item in groups and group == groups[drag.item]}
-        drop = find_drop_point(sketch, point, mm_per_px, frozenset({drag.item, *joined}))
+        drop = find_drop_point(sketch, point, mm_per_px, frozenset({drag.item, *joined, *self._no_drop_targets(drag.item)}))
         if drop is None or drop.ref is None:
             return None, ""
         if validate_coincident(sketch, [drag.item, drop.ref]) is None:
@@ -1545,6 +1545,28 @@ class SketchEditor:
             mine = describe_ref(sketch, drag.item, [drag.item]).capitalize()
             return drop, f"{mine} was not joined and went back: two points of the same curve cannot be joined to each other"
         return drop, ""
+
+    def _no_drop_targets(self, item: str) -> set[str]:
+        """Points the dragged point ``item`` is never let go on (F24's review, notes 1 and 5): a point of hidden
+        construction geometry (Show Construction Geometries off: Select picks none of it), and a point of the
+        dragged point's own curve it cannot be joined to, which would only stand in the way of a point behind it (a
+        spline's neighbouring fit point, an arc's centre). A curve's end on its own other end stays a target, to be
+        refused with its reason (the SPEC's line and arc)."""
+        from jjcad.core.sketch.constraints import validate_coincident
+        from jjcad.core.sketch.entity_types import spec_of
+
+        sketch = self.sketch
+        own = sketch.entities.get(sketch.entity_of(item))
+        ends = {own.id if not role else f"{own.id}.{role}" for role in spec_of(own).end_roles_of(own)} if own is not None else set()
+        hidden = not sketch.options.get("show_construction", True)
+        out: set[str] = set()
+        for ref in sketch.point_refs():
+            owner = sketch.entities[sketch.entity_of(ref)]
+            if hidden and owner.linetype == "construction":
+                out.add(ref)
+            elif owner is own and ref != item and not (item in ends and ref in ends) and validate_coincident(sketch, [item, ref]) is None:
+                out.add(ref)
+        return out
 
     def _clear_drop(self) -> None:
         self.drop, self.drop_refusal, self.drop_pointer = None, "", None
@@ -1556,6 +1578,8 @@ class SketchEditor:
         drag, self.drag = self.drag, None
         drop, refusal = (self.drop, self.drop_refusal) if join else (None, "")
         self._clear_drop()
+        if drag is not None and drag.sketch is not self.sketch:
+            drop = None  # the working copy was replaced under the drag (Ctrl+Z with the button down): the target was the old copy's
         if drag is not None and drop is not None and drop.ref is not None:
             return self._join_drop(drag, drop.ref, refusal)
         if drag is None or not drag.moved:
@@ -1586,6 +1610,15 @@ class SketchEditor:
             drag.move_to((drag.start[0] + goal[0] - pressed[0], drag.start[1] + goal[1] - pressed[1]))
         if not sketch.is_origin(refs[0]):
             refs = [target, drag.item]  # as a drawing tool writes it: the point picked, then the point that came to it
+        for cid, held in list(sketch.constraints.items()):
+            # a point held on a curve and now joined to a point of that curve: the on-curve Coincident says nothing more
+            # (SketchPoint.merge leaves one point where there were two; F24's review, note 2)
+            if held.type == "coincident" and len(held.refs) == 2:
+                for mine, other in ((drag.item, target), (target, drag.item)):
+                    if mine in held.refs and not sketch.is_origin(other):
+                        curve = held.refs[1] if held.refs[0] == mine else held.refs[0]
+                        if curve in sketch.entities and not sketch.is_point_ref(curve) and curve == sketch.entity_of(other) and cid in sketch.constraints:
+                            sketch.drop_constraint(cid)
         constraint = sketch.add_constraint("coincident", list(refs), badge=False)
         report = solve_sketch(sketch)
         if report.status in ("failed", "degenerate"):

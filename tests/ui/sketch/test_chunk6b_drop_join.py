@@ -136,7 +136,7 @@ def test_a_line_end_dropped_on_another_lines_end_joins_them_as_one_corner_in_one
     assert joints(session) == [] and ed.sketch.point("L1.end") == pytest.approx(a1, abs=1e-9) and session.undo.labels()[0] == history
     assert rings(window, canvas, session) == (True, True)
     key(qtbot, window, Qt.Key.Key_Y, CTRL)
-    key(qtbot, window, Qt.Key.Key_Y, CTRL)  # the corner's own drag stays undone: nothing more to redo is no fault
+    key(qtbot, window, Qt.Key.Key_Y, CTRL)  # the join's step again, then the corner's own drag: both were on the redo list
     settle(qtbot, canvas, 3)
     assert len(joints(session)) == 1
 
@@ -214,3 +214,24 @@ def test_a_lines_end_dropped_on_its_own_start_is_refused_with_a_message(window, 
     assert ed.sketch.point("L1.end") == pytest.approx(a1, abs=1e-9) and ed.sketch.point("L1.start") == pytest.approx(a0, abs=1e-9)
     image, ratio = grab_canvas(window, canvas)
     assert coverage(image, ratio, at(canvas, session, *a0), at(canvas, session, *a1), is_sketch_blue) >= 0.8, "the line is not drawn where it was"
+
+
+def test_a_drop_on_a_fully_held_point_joins_and_the_held_line_stays_where_it_is_drawn(window, canvas, session, qtbot):
+    a0, a1, b0, b1 = two_lines(qtbot, window, canvas, session)
+    ed = editor(session)
+    ed.sketch.add_constraint("fix", ["L2"])
+    assert ed.commit("Hold L2").ok
+    settle(qtbot, canvas)
+    target = at(canvas, session, *b0)
+    drag_and_hold(qtbot, canvas, at(canvas, session, *a1), target + NEAR)
+    let_go(qtbot, canvas, session, target + NEAR)
+    ed = editor(session)
+    assert [c.refs for c in joints(session)] == [["L2.start", "L1.end"]]
+    assert (
+        ed.sketch.point("L1.end") == pytest.approx(b0, abs=1e-9)
+        and ed.sketch.point("L2.start") == pytest.approx(b0, abs=1e-9)
+        and ed.sketch.point("L2.end") == pytest.approx(b1, abs=1e-9)
+    )
+    image, ratio = grab_canvas(window, canvas)
+    assert coverage(image, ratio, at(canvas, session, *a0), target) >= 0.8, "L1 is not drawn to the held point"
+    assert coverage(image, ratio, target, at(canvas, session, *b1), lambda rgb: max(rgb) - min(rgb) >= 40) >= 0.8, "the held line is not drawn where it was"

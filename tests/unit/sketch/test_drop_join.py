@@ -222,3 +222,79 @@ def rectangle_and_line() -> Sketch:
     sketch.add_constraint("fix", [extra.id])
     assert solve_sketch(sketch).status == "ok"
     return sketch
+
+
+# -- F24's review (S179) --------------------------------------------------------------------------
+
+
+def test_a_centre_a_middle_fit_point_and_a_sketch_point_are_joined_by_a_drop_too():
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (40.0, 0.0))
+    sketch.add_circle((20.0, 20.0), 5.0)
+    make_spline(sketch, [(60.0, 0.0), (70.0, 10.0), (80.0, 0.0), (90.0, 10.0)])
+    dot = sketch.add_point((10.0, 30.0))
+    assert solve_sketch(sketch).status == "ok"
+    session, editor = open_editor(sketch)
+    for item, target, near in (("C1.center", "L1.start", (0.5, 0.5)), ("S1.p1", "L1.end", (40.5, 0.4)), (dot.id, "S1.p0", (60.4, 0.6))):
+        place = editor.sketch.point(target)
+        drag_onto(editor, item, near)
+        assert editor.drop is not None and editor.drop.ref == target, (item, editor.drop)
+        assert editor.end_drag().ok, item
+        assert editor.sketch.point(item) == pytest.approx(place, abs=1e-9) and editor.sketch.point(target) == pytest.approx(place, abs=1e-9), item
+        assert [target, item] in [c.refs for c in joints(editor.sketch)], item
+    assert len(undo_steps(session)) == 3
+
+
+def test_a_point_of_hidden_construction_geometry_is_no_target():
+    sketch = two_lines()
+    sketch.entities["L2"].linetype = "construction"
+    sketch.options["show_construction"] = False
+    session, editor = open_editor(sketch)
+    drag_onto(editor, "L1.end", (41.0, 9.0))
+    assert editor.drop is None, "a point the user cannot see is a target"
+    assert editor.end_drag().ok and joints(editor.sketch) == []
+
+
+def test_an_own_point_that_cannot_be_joined_does_not_stand_in_the_way_of_a_point_behind_it():
+    sketch = Sketch()
+    sketch.add_arc((10.0, 10.0), 3.0, 0.0, math.pi / 2)  # its end (10, 13), its centre (10, 10)
+    sketch.add_line((11.0, 11.0), (30.0, 20.0))
+    make_spline(sketch, [(50.0, 0.0), (51.0, 0.5), (52.0, 0.0), (60.0, 5.0)])
+    assert solve_sketch(sketch).status == "ok"
+    session, editor = open_editor(sketch)
+    editor.begin_drag("A1.end", (10.0, 13.0))
+    editor.drag_to((10.4, 10.4), SCALE)  # the arc's own centre 0.6 mm away, the line's start 0.8 mm
+    assert editor.drop is not None and editor.drop.ref == "L1.start" and not editor.drop_refusal, (editor.drop, editor.drop_refusal)
+    editor.cancel_drag()
+    editor.begin_drag("S1.p1", (51.0, 0.5))
+    editor.drag_to((50.4, 0.2), SCALE)  # the spline's own first fit point 0.4 mm away: not its other end
+    assert editor.drop is None and not editor.drop_refusal, "a neighbouring fit point throws the drag away"
+    editor.cancel_drag()
+
+
+def test_a_join_takes_away_the_on_curve_coincident_it_makes_idle():
+    sketch = Sketch()
+    sketch.add_line((0.0, 0.0), (60.0, 0.0))
+    sketch.add_line((60.0, -20.0), (60.0, 30.0))
+    sketch.add_constraint("fix", ["L2"])
+    sketch.add_constraint("coincident", ["L1.end", "L2"])  # L1's end held on L2
+    assert solve_sketch(sketch).status == "ok"
+    session, editor = open_editor(sketch)
+    drag_onto(editor, "L1.end", (60.5, -19.2))  # along L2 to its start
+    assert editor.drop is not None and editor.drop.ref == "L2.start"
+    report = editor.end_drag()
+    assert report.ok and "already satisfied" not in report.message, report.message
+    assert [c.refs for c in joints(editor.sketch)] == [["L2.start", "L1.end"]], "the on-curve Coincident stayed, saying nothing more"
+    assert editor.report.dof == 2 and not editor.report.redundant
+
+
+def test_a_target_found_before_the_working_copy_was_replaced_is_dropped():
+    session, editor = open_editor(two_lines())
+    editor.begin_drag("L2.end", (60.0, 30.0))
+    editor.drag_to((62.0, 33.0), SCALE)
+    editor.end_drag()
+    drag_onto(editor, "L1.end", (41.0, 9.0))
+    assert editor.drop is not None
+    session.do_undo()  # Ctrl+Z with the button still down: the working copy is read again
+    assert editor.end_drag() is not None  # no error; the release writes nothing
+    assert joints(editor.sketch) == [] and editor.sketch.point("L1.end") == pytest.approx((40.0, 0.0), abs=1e-9) and undo_steps(session) == []
