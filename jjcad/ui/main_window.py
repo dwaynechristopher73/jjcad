@@ -1006,6 +1006,12 @@ class MainWindow(QMainWindow):
             self._hidden_at.pop(dock, None)
             dock.show()
             dock.raise_()
+            if self._dialog_hidden is not None and dock not in self._dialog_hidden and self.command_dialog_open() and not dock.isFloating():
+                # Hidden with no recorded height when the open dialog opened (from the launch on, after a Reset layout):
+                # the height Qt kept for it is the one its show lays it out at, read before the fit below, and given
+                # back when the dialog closes (F20's review round two, S171)
+                QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+                self._dialog_hidden[dock] = dock.height()
             # A dock shown on demand (the Sketch Palette) asks for its rows' height, so it does
             # not get half the column by default and hide most of them behind a scroll bar.
             if region_id not in self._minimized:  # a minimized dock comes back minimized (its title bar only)
@@ -1019,6 +1025,7 @@ class MainWindow(QMainWindow):
                 self.refit_command_dialog()
         else:
             if not dock.isFloating():
+                QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)  # a resize asked for this turn laid out first
                 self._hidden_at[dock] = dock.height()  # laid out and shown until now: the height Qt keeps for its next show
             dock.hide()
             if announce:
@@ -1067,7 +1074,8 @@ class MainWindow(QMainWindow):
 
     def _hidden_heights(self, dock: QDockWidget) -> dict[QDockWidget, int]:
         """The docked, hidden docks in ``dock``'s area but ``dock`` that the window hid, each with the height Qt keeps
-        for its next show (``_hidden_at``); a dock hidden some other way (from the launch on) is left alone."""
+        for its next show (``_hidden_at``). A dock hidden some other way (from the launch on, by a Reset layout) has
+        its kept height read when the open dialog first shows it (``set_dock_visible``); one it never shows keeps it."""
         area = self.dockWidgetArea(dock)
         return {
             d: self._hidden_at[d]
@@ -1192,6 +1200,7 @@ class MainWindow(QMainWindow):
             if data["maximized"]:
                 self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
             state = data["dock_state"]
+            self._hidden_at.clear()  # the saved state's sizes are Qt's now, not the ones recorded (S171)
             if state and not self.restoreState(QByteArray(state)):
                 log.warning("Saved dock state was rejected; default dock layout used")
                 notes.append(FALLBACK_MESSAGE)
@@ -1260,6 +1269,7 @@ class MainWindow(QMainWindow):
         try:
             if self.isMaximized():
                 self.showNormal()
+            self._hidden_at.clear()  # the default state's sizes are Qt's now, not the ones recorded (S171)
             for rid in list(self._minimized):
                 self.set_dock_minimized(rid, False)
             for dock in self.docks.values():

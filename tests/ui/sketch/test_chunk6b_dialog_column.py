@@ -96,3 +96,41 @@ def test_after_insert_dxf_with_no_sketch_the_next_sketch_shows_the_column_as_it_
         f"after Insert DXF the next sketch's title bars stand at {after[0]} and the Command panel and the palette are "
         f"{after[1]} px tall, where with no dialog between they stand at {reference[0]}, {reference[1]} px"
     )
+
+
+def insert_dxf_cancelled(qtbot, canvas, window, monkeypatch) -> None:
+    """Insert DXF with no sketch: the XY plane, the file (its display sketch shows the palette), Cancel; the dialog
+    deleted by the event loop, as the app's own loop does."""
+    answer_file_dialogs(monkeypatch, BRACKET)
+    dialog = open_dialog(window, canvas, qtbot, "solid")
+    px, py = canvas.scene.origin_plane_pixel("XY")
+    click(qtbot, canvas, canvas.from_device(px, py).toPoint())
+    qtbot.mouseClick(dialog.file, LEFT)
+    settle(qtbot, canvas, 3)
+    assert window.docks["sketch_palette"].isVisible(), "the display sketch shows the palette beside the dialog"
+    gone: list[bool] = []
+    dialog.destroyed.connect(lambda *_args: gone.append(True))
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    qtbot.waitUntil(lambda: bool(gone), timeout=2000)
+    settle(qtbot, canvas, 3)
+
+
+def test_the_first_insert_dxf_after_a_reset_gives_the_palette_its_kept_height_back(window, canvas, session, qtbot, monkeypatch):
+    """The palette hidden since the launch or a Reset layout has no height the window recorded: the one Qt keeps for it
+    is read when the dialog's display sketch shows it, and given back (F20's review round two, S171). After a sketch
+    first, so a reset that kept the last sketch's record would give that back instead."""
+    settle(qtbot, canvas)
+    next_sketch(qtbot, canvas, session, window)
+    window.reset_layout()
+    settle(qtbot, canvas, 3)
+    assert window.docks["sketch_palette"].isHidden()
+    reference = next_sketch(qtbot, canvas, session, window)  # from the reset, no dialog between
+
+    window.reset_layout()
+    settle(qtbot, canvas, 3)
+    insert_dxf_cancelled(qtbot, canvas, window, monkeypatch)
+    after = next_sketch(qtbot, canvas, session, window)
+    assert after == reference, (
+        f"after Insert DXF the next sketch's title bars stand at {after[0]} and the Command panel and the palette are "
+        f"{after[1]} px tall, where with no dialog between they stand at {reference[0]}, {reference[1]} px"
+    )
