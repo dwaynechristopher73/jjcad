@@ -2,7 +2,20 @@
 
 What this is: the decisions file of Phase 2.5, "Engine foundations" (ROADMAP.md; its SPEC is `docs/specs/phase-2-5.md`, its branch `phase-2-5`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md), 199 to 293 in [phase-2-chunk-6b-decisions.md](phase-2-chunk-6b-decisions.md); those from 294 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (S1, S2, ..., decision 101) and the method changes (M1, M2, ..., decision 137) of Phase 2.5 start here at S1 and M1; chunk 6b's S1 to S188 and M1 to M6 stay in its own file.
 
-Decisions 1 to 298 stand.
+Decisions 1 to 299 stand.
+
+#### Decision 299 (Dwayne, 2026-11-14): the yardstick for world class is Fusion, SolidWorks and the other established platforms; SolidCraft is a reference only
+
+Decided by Dwayne on 2026-11-14 and sent through the planner chat at 09:59 ET as an addition to session PP1's prompt, pasted into the session; the decision and the five points under it are copied verbatim from that addition. Session PP1 made its two edits (the charter's section 2 last bullet, CLAUDE.md's Fusion-first rule) in the commit that records it, and amended item PLAN's part (b) in `docs/specs/phase-2-5.md`.
+
+299. (Dwayne, 2026-11-14, his own rule; amends the charter's section 2 research ranking, CLAUDE.md's Fusion-first rule and your item PLAN part (b)) The yardstick for "world class" and for "known to be better" (decision 290) is Autodesk Fusion and SolidWorks, and beside them the other established professional platforms that work with or compete against them. SolidCraft is not a yardstick: it is new and unproven. It stays what the decision of 2026-10-25 made it, an open-source reference for layout and code, ranked below every established platform; it settles nothing and is never the evidence for a "better" claim.
+
+What changes for you:
+1. Finish the step you are in first. Then record decision 299 verbatim in docs/status/phase-2-5-decisions.md, and add to the charter's section 2 last bullet and to CLAUDE.md's Fusion-first rule: "(amended by decision 299: the comparison for world class and for a better-than-Fusion claim is Fusion, SolidWorks and the other established platforms, each in its vendor's own words; SolidCraft is a code and layout reference only, below them all)". Its own commit, the message naming decision 299, gated and pushed alone by its sha.
+2. Item PLAN part (b), the world-class check: compare the planned registry, transactions, permissions, error objects, query API, MCP add-on and help layer with Fusion's command model and with SolidWorks' API, and with whichever of these bear on the part: Autodesk Inventor and AutoCAD, Onshape, Siemens NX and Solid Edge, CATIA, PTC Creo, Rhino, and FreeCAD (open code you can read). Sources as for Fusion: the vendor's own help or API reference, quoted with its link; a source you did not open is marked "not read". SolidCraft is no longer one of the two comparisons.
+3. Fusion-first is unchanged (invariant 2): where Autodesk documents a Fusion behaviour, Fusion's is built. Another platform is the evidence for a "better than Fusion (decision 290)" point, or the proven leader where Fusion documents nothing.
+4. ROADMAP's designs that came from SolidCraft (E3's batch rule, E8's MCP shape, E9, E10) are not dropped: check each against the platforms above, keep it where an established platform does the same or nothing better is shown, and say which in the plan. The label "SolidCraft B1" and its like reads as where the idea came from, not as its proof.
+5. docs/research/phase-2-5-plan.md gains one short table for Dwayne: each part of the command layer, what Fusion does, what SolidWorks does, what JJ CAD will do, and why.
 
 #### Decisions 294 to 298 (2026-11-14): Fable 5.2 for every session, the rule that answers a question for Dwayne, unrecovered recovery copies, the fit point spline's continuity, the unit of an opened file
 
