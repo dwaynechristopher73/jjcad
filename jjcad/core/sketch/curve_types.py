@@ -212,14 +212,19 @@ def _close_joined(sketch, e: Spline) -> None:
     from jjcad.core.sketch.offset import constant_copies
 
     merged = [e]
-    for link in sketch.constraints.values():
-        if link.type == "offset":
+    grew = True
+    while grew:  # a copy of a copy follows too: each is fitted again from its own source
+        grew = False
+        for link in sketch.constraints.values():
+            if link.type != "offset":
+                continue
             # an Offset copy of this spline is fitted again from it after the solve, closed as it now is (``offset.refit``):
             # a copy whose own two ends meet loses its last fit point there, so its joint and what named that point move too
             for copy_id, source_id in constant_copies(sketch, link):
                 copy = sketch.entities[copy_id]
-                if source_id == e.id and not copy.closed and len(copy.fit) >= 2 and math.dist(copy.fit[0], copy.fit[-1]) < MEET_MM and copy not in merged:
+                if any(source_id == m.id for m in merged) and not copy.closed and len(copy.fit) >= 2 and math.dist(copy.fit[0], copy.fit[-1]) < MEET_MM and copy not in merged:
                     merged.append(copy)
+                    grew = True
     for spline in merged:
         _check_no_dimension_between_ends(sketch, spline)
     for spline in merged:
@@ -227,7 +232,7 @@ def _close_joined(sketch, e: Spline) -> None:
     _rebuild(e, list(e.fit[:-1]), True, keep_tangents=False)
 
 
-MEET_MM = 1e-4  # an Offset copy's two ends this near were joined by the Offset (its own tolerance for ends that meet)
+MEET_MM = 1e-4  # an Offset copy's two ends this near are one place: the Offset made them one point and joined them (F17)
 
 
 def _check_no_dimension_between_ends(sketch, e: Spline) -> None:

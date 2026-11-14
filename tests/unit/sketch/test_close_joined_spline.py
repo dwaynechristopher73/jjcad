@@ -214,3 +214,33 @@ def test_a_close_the_solver_cannot_take_is_refused_in_plain_words_and_nothing_ch
     assert "Close Spline was not done, so nothing changed" in editor.message, editor.message
     assert editor.feature.params == before and list(session.undo.labels()[0]) == steps
     assert not editor.sketch.entities["S1"].closed and coincidents(editor.sketch) == [["S1.p0", "S1.p4"]]
+
+
+# -- F25's review, round two (S182) ---------------------------------------------------------------
+
+
+def test_an_offset_of_the_offset_copy_is_closed_with_them():
+    session, editor = open_editor(joined())
+    assert editor.offset("S1", 3.0, 1), editor.message
+    copy = next(e.id for e in editor.sketch.entities.values() if e.type == "spline" and e.id != "S1")
+    assert editor.offset(copy, 3.0, 1), editor.message
+    assert len(coincidents(editor.sketch)) == 3  # the spline's joint and each copy's own
+    assert editor.set_spline_closed("S1", True), editor.message
+    splines_now = [e for e in editor.sketch.entities.values() if e.type == "spline"]
+    assert len(splines_now) == 3 and all(e.closed for e in splines_now) and coincidents(editor.sketch) == []
+    assert solve_sketch(Sketch.from_params(editor.feature.params)).status == "ok"
+
+
+@pytest.mark.parametrize("driven_first", [True, False])
+def test_of_a_driven_and_a_driving_dimension_that_come_to_say_one_thing_the_driving_one_stays(driven_first):
+    sketch = Sketch()
+    make_spline(sketch, [*FIT[:4], FIT[0]])
+    sketch.add_line((-30.0, 0.0), (-10.0, 0.0))
+    a = sketch.add_dimension("distance", ["L1.end", "S1.p0"], 10.0, driven=driven_first)
+    b = sketch.add_dimension("distance", ["L1.end", "S1.p4"], 10.0, driven=not driven_first)
+    assert solve_sketch(sketch).status == "ok"
+    session, editor = open_editor(sketch)
+    assert editor.set_spline_closed("S1", True), editor.message
+    driving = b.id if driven_first else a.id
+    assert list(editor.sketch.dimensions) == [driving] and not editor.sketch.dimensions[driving].driven
+    assert editor.report.ok and not editor.report.redundant
