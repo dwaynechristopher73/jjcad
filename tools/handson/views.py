@@ -120,6 +120,20 @@ def outside_window_masks(size: tuple[int, int], frame) -> list[tuple[int, int, i
     return [band for band in bands if band[2] > 0 and band[3] > 0] + [(x + ex, y + ey, ew, eh) for ex, ey, ew, eh in window_edge_masks((w, h))]
 
 
+def off_work_area_masks(size: tuple[int, int], origin: tuple[int, int], work: tuple[int, int, int, int] | None) -> list[tuple[int, int, int, int]]:
+    """The parts of a shot of ``size`` taken at the screen point ``origin`` that lie outside the screen's work area
+    ``work`` (left, top, right, bottom): the taskbar's band, the whole of it, in the shot's own pixels. The desktop
+    draws there, not the app (the clock and its date, the weather, the running programs' buttons), so no view may
+    fail on it (chunk 6b item M-P); a whole-screen shot has the band along one edge, a region shot only where it
+    reaches into it. ``work`` None (not read): nothing."""
+    if work is None:
+        return []
+    width, height = size
+    left, top, right, bottom = (work[0] - origin[0], work[1] - origin[1], work[2] - origin[0], work[3] - origin[1])
+    bands = [(0, 0, width, min(top, height)), (0, max(bottom, 0), width, height - max(bottom, 0)), (0, 0, min(left, width), height), (max(right, 0), 0, width - max(right, 0), height)]
+    return [band for band in bands if band[2] > 0 and band[3] > 0]
+
+
 def compare(before: Image.Image, after: Image.Image, masks=(), threshold: int = T, percent: float = P, cluster: int = A) -> dict:
     """The figures of ``after`` against ``before``: differing pixels, their per cent, the largest cluster, ``ok``; the
     ``masks`` (x, y, width, height) are left out."""

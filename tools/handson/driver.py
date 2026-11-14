@@ -189,6 +189,17 @@ def kill_pid(pid: int) -> None:
     subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
 
 
+def work_area() -> tuple[int, int, int, int] | None:
+    """The primary screen's work area (left, top, right, bottom): the screen without the taskbar's band, read from
+    Windows and never typed as a figure; None where it cannot be read."""
+    if sys.platform != "win32":
+        return None
+    rect = wintypes.RECT()
+    if not ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(rect), 0):  # SPI_GETWORKAREA
+        return None
+    return (rect.left, rect.top, rect.right, rect.bottom)
+
+
 def save_path(chunk: str, tag: str = "", parent: Path | None = None) -> Path:
     """Where a script saves its document: the same file name on every run (``<chunk>[_<tag>].jjcad``) in a fresh
     folder, since the name shows in the title bar, the Browser, the status bar and the unsaved-changes prompt, all in
@@ -935,8 +946,9 @@ class Run:
         self, name: str, region=None, settle: float = 0.0, not_compared: str = "", mask_status_message: bool = False
     ) -> tuple[Image.Image, tuple[int, int], str]:
         """A screenshot of a screen region [x, y, w, h] (a dialog, a dropdown menu) or of the whole screen (None), saved
-        as ``name``.png and compared with its hands-on golden like a window shot (T3's first review, finding 12); in a
-        whole-screen shot the taskbar's band, outside the work area, is masked (its clock and buttons change). A view no
+        as ``name``.png and compared with its hands-on golden like a window shot (T3's first review, finding 12); the
+        taskbar's band, outside the work area, is masked whole wherever the shot reaches it (its clock and date, its
+        weather and its buttons change; ``views.off_work_area_masks``, item M-P). A view no
         golden can hold (a native file dialog: its path holds a new folder each run, its list that folder's files) gives the reason in
         ``not_compared`` and is listed as such in the report's Views section instead of being compared;
         ``mask_status_message`` masks the status bar's message area (``status_message_mask``). What shows behind the app
@@ -944,21 +956,16 @@ class Run:
         from handson import views
 
         time.sleep(settle)
-        masks = []
         if region is None:
             image, origin = pyautogui.screenshot(), (0, 0)
-            work = wintypes.RECT()
-            if ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(work), 0):  # SPI_GETWORKAREA
-                w, h = image.size
-                masks = [(0, 0, w, work.top), (0, work.bottom, w, h - work.bottom), (0, 0, work.left, h), (work.right, 0, w - work.right, h)]
-                masks = [m for m in masks if m[2] > 0 and m[3] > 0]
+            masks = views.off_work_area_masks(image.size, origin, work_area())  # the taskbar's band, whole (M-P)
             frame = self.app.read().get("window_frame")
             if frame:
                 masks += views.outside_window_masks(image.size, frame)
         else:
             x, y, w, h = region
             image, origin = pyautogui.screenshot(region=(int(x), int(y), int(w), int(h))), (int(x), int(y))
-            masks = views.window_edge_masks(image.size)
+            masks = views.window_edge_masks(image.size) + views.off_work_area_masks(image.size, origin, work_area())  # and where it reaches into the taskbar
         if mask_status_message:
             masks += self.status_message_mask(origin)
         self.out_dir.mkdir(parents=True, exist_ok=True)

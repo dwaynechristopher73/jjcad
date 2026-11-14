@@ -1162,6 +1162,42 @@ def test_a_region_shot_and_a_whole_screen_shot_leave_out_what_shows_behind_the_a
     assert (1358, 10, 8, 704) in compared["the_screen"] and (0, 0, 1366, 10) in compared["the_screen"], compared
 
 
+def test_a_view_that_reaches_the_taskbar_leaves_the_whole_strip_out_and_a_change_above_it_still_fails(scripts, tmp_path, monkeypatch):
+    """Chunk 6b item M-P (PL27's finding: the taskbar's weather and the clock's date differed between a view and its
+    golden): two pictures that differ only inside the taskbar's strip compare equal, whole-screen and in a region that
+    reaches into the strip, with the window itself reaching under the taskbar so that only the work area's mask covers
+    it; a difference above the strip still fails."""
+    from PIL import Image, ImageDraw
+
+    p2c5 = scripts.modules["p2c5"]
+    views = sys.modules["handson.views"]
+    pyautogui = sys.modules["pyautogui"]
+    monkeypatch.setattr(scripts.driver, "work_area", lambda: (0, 0, 1366, 720))  # the screen's own: the taskbar is y 720 to 768
+    golden = Image.new("RGB", (1366, 768), (40, 40, 40))
+    monkeypatch.setattr(pyautogui, "screenshot", lambda region=None: golden.crop((region[0], region[1], region[0] + region[2], region[1] + region[3])) if region else golden.copy(), raising=False)
+    app = types.SimpleNamespace(read=lambda: {"window_frame": [0, 8, 1366, 760]})  # the window off the work area, under the taskbar
+    run = p2c5.SketchRun(app, [])
+    run.out_dir = tmp_path
+    monkeypatch.setattr(scripts.driver, "REPO", tmp_path)
+    compared = {}
+    monkeypatch.setattr(run, "compare_view", lambda name, image, origin, extra_masks=(): compared.setdefault(name, list(extra_masks)))
+    run.shot_region("the_screen")
+    run.shot_region("a_dialog", (1000, 700, 200, 60))  # its lower 40 px over the taskbar
+
+    weather = golden.copy()
+    ImageDraw.Draw(weather).rectangle((0, 720, 1365, 767), fill=(250, 250, 250))  # the whole strip another colour: 54F for 43F, the date
+    figures = views.compare(golden, weather, compared["the_screen"])
+    assert figures["ok"] and figures["differing"] == 0, f"a whole-screen view failed on the taskbar's strip alone: {views.reason(figures)}"
+    region = (1000, 700, 1200, 760)
+    figures = views.compare(golden.crop(region), weather.crop(region), compared["a_dialog"])
+    assert figures["ok"] and figures["differing"] == 0, f"a region view that reaches into the taskbar failed on the strip alone: {views.reason(figures)}"
+
+    above = golden.copy()
+    ImageDraw.Draw(above).rectangle((600, 670, 640, 710), fill=(250, 250, 250))  # 41 x 41 px of the window, just above the strip
+    assert not views.compare(golden, above, compared["the_screen"])["ok"], "a change above the taskbar's strip no longer fails the view"
+    assert views.off_work_area_masks((1366, 768), (0, 0), None) == []  # the work area not read: nothing masked for it
+
+
 # ---------------------------------------------------------------------------- p2c5's finalized report (finding 6)
 def test_p2c5_s_finalized_report_shows_an_unread_view_that_matches_its_golden_as_pass_in_its_row(scripts):
     p2c5 = scripts.modules["p2c5"]

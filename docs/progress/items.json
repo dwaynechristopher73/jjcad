@@ -3379,19 +3379,46 @@
    "chunk": "phase-2-chunk-6b",
    "title": "The Insert display is fitted again when its size changes",
    "spec": "docs/specs/phase-2-chunk-6b.md#f26",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL30"
    ],
    "started": "2026-11-13",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "8b4d3bb",
+    "452c94b"
+   ],
+   "gate": {
+    "tree": "6564b3f69de320029d364109e751082e7ba53897",
+    "full": {
+     "count": 2804,
+     "seconds": 1009.83,
+     "head": "8b4d3bb",
+     "date": "2026-11-13T23:16:03"
+    },
+    "screen": {
+     "count": 753,
+     "seconds": 727.26,
+     "head": "8b4d3bb",
+     "date": "2026-11-13T23:28:13"
+    }
+   },
+   "reviewer": "One round on 8b4d3bb (decision 138): 0 blockers, 2 majors, 10 notes. Major 1 (only the fitting side of the corner grip's release was tested) and major 2 (the fits judged by the box's projection, not the screen) fixed in 452c94b, not reviewed again. Notes: five taken in 452c94b (the stale comments, above_the_bar after the grip is let go, the headless scene's two views, the KB line, and the path with no fit, as a product change with its own failing test), five answered in S185. Full gate on the final tree: 2804 passed in 1009.83 s; screen 753 passed in 727.26 s.",
+   "explore": "PASS: p2c6 whole by real input, twice. First run: 20 steps, step 19 FAIL on its golden alone (step_19_units_in, 2.736 percent, the change on purpose), every functional check ok; the view read at full size (the whole drawing in sight with Units in, above the navigation bar) and promoted. Second run after the promote: 20 of 20 steps PASS, 60 golden comparisons PASS, no failed check. The review's fix is in Insert SVG's grip release and comments, which no step of p2c6 or p2c6b reaches differently.",
+   "passed": "2026-11-13"
   },
   {
    "id": "M-P",
    "chunk": "phase-2-chunk-6b",
    "title": "A whole-screen hands-on view masks the taskbar",
    "spec": "docs/specs/phase-2-chunk-6b.md#m-p",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL30"
+   ],
+   "started": "2026-11-13",
+   "blocked_by": null
   }
  ],
  "findings": [
