@@ -1,6 +1,6 @@
 # Phase 2.5, Engine foundations: the SPEC
 
-What this is: the SPEC of Phase 2.5 (ROADMAP.md, "Phase 2.5: Engine foundations"; one chunk, branch `phase-2-5`), the item file `docs/progress/items.json` and `tools/make_prompt.py` point to. Its decisions file is `docs/status/phase-2-5-decisions.md`. Planning session PP1 (2026-11-14) writes it: item PLAN below is that session's own item; the build items' sections follow once PLAN's audit and world-class check are done.
+What this is: the SPEC of Phase 2.5 (ROADMAP.md, "Phase 2.5: Engine foundations"; one chunk, branch `phase-2-5`), the item file `docs/progress/items.json` and `tools/make_prompt.py` point to. Its decisions file is `docs/status/phase-2-5-decisions.md`. Planning session PP1 (2026-11-14) writes it: item PLAN below is that session's own item; the design, the order, the Confirm rows and the 27 build items' sections follow it, then `p25c1.py`'s step list, ROADMAP's text before and after, and the checks. The audit and the world-class check are `docs/research/phase-2-5-audit.md`; Dwayne's plan is `docs/research/phase-2-5-plan.md`. URL prefixes in the Source lines (`FA/`, `SW/`, `SU/`, `IV/`, `AC/`, `ON/`, `RH/`, `MCP/`) are the audit's.
 
 ### PLAN. Phase 2.5's plan
 
@@ -16,3 +16,724 @@ The planner chat's prompt for session PP1 (2026-11-14) sets it out in six parts.
 - (f) `docs/research/phase-2-5-plan.md`, for Dwayne: plain words and tables, two pages at most; with one short table (decision 299): each part of the command layer, what Fusion does, what SolidWorks does, what JJ CAD will do, and why.
 
 Its checks before it passes, shown in the session's report: every ROADMAP feature, test and pass criterion of Phase 2.5 has its item; every item names a failing-first test; every Fusion statement carries its quoted source. No reviewer round: docs only (decision 138). Nothing under `jjcad/`, `tests/` or `tools/` changes.
+
+## The design the items build, in one page
+
+Written once so that every item's section can be short. The evidence for each choice is `docs/research/phase-2-5-audit.md`, part (b), cited here as b.1 to b.9; the measured state of the code is its part (a), cited as a.1 to a.6.
+
+- **A command is one record** in the registry: its id, version, label, a typed parameter schema, a permission class, flags, what it needs (a design, an open sketch, a view, the window), and one function `execute(ctx, params)` that does the work. A record with no work of its own (a panel's switch, a dialog's shell) is of kind `ui` and says so. Today's record is a button's callback (a.1).
+- **A canvas tool or a dialog is a collector**: it gathers the parameters from clicks, snaps and typed values, shows its own cheap per-frame preview as today, and ends by calling the same `execute` through the registry. Nothing else changes the design. This is the phase's one departure in kind from Fusion's two-surface model, labelled "better than Fusion (decision 290)" (b.1).
+- **Two ways in, one way through.** `Session.invoke(id)` is what a button, a key, a menu, the marking menu, the S search and an alias do: it checks availability and starts the command's collector, or executes at once when nothing needs collecting. `Session.execute(id, params, preview=False, source="user")` is the typed way: it checks the parameters against the schema, the availability, what the command needs and its permission class, runs the work in a transaction and returns a `Result` (ok, value, the ids changed, or an error object). The window, a script, the tests and the MCP server all end in `execute`.
+- **A transaction** groups several executes as one undo step and fails whole; a **preview** is a transaction that is always taken back and returns what would change (b.2).
+- **The record of commands** (the journal) is a JSON-lines file in JJ CAD's own folder: one line per committed step with its command, version, values, who asked and the ids it changed. It replays (b.2).
+- **A handle** is a typed, saved reference to an entity; its lookup answers exact, several, suppressed, gone or not-a-handle (b.3).
+- **An error object** is a code, the plain sentence, the parameter and ids at fault, and the commands that would fix it (b.5).
+- **A value** is a number in database units (millimetres, degrees: architecture rule 9) or an expression string that may carry its unit, as Fusion's `ValueInput` takes a real or a string (b.1).
+
+## The items in build order
+
+Ids: ROADMAP's E1 to E16 are kept; where one is cut into steps it takes a letter (E1a, E1b). The three features ROADMAP left unnumbered are E17 (the help records), E18 (the kernel boundary) and E19 (the STEP model saved as a design); the ui job's shards are method item M-Q (chunk 6b's last was M-P). The order departs from ROADMAP's where a later item would otherwise be built twice (S4).
+
+| # | Id | Title | UI item | Depends on |
+|---|---|---|---|---|
+| 1 | M-Q | The hosted ui job in 3 shards | no | none |
+| 2 | E18 | The kernel boundary | no | none |
+| 3 | E1a | The typed command record and its export | no | none |
+| 4 | E6a | Error objects: the type, the catalogue, no OCCT text | messages | E1a |
+| 5 | E2 | Stable ids as handles | no | E6a |
+| 6 | E7 | The query API | no | E1a, E2, E6a |
+| 7 | E3a | Transactions: execute, preview, commit, batches | one step | E1a, E2, E6a, E7 |
+| 8 | E3b | The record of commands, history.list and history.diff | one step | E3a |
+| 9 | E4 | Permission classes | yes | E3a |
+| 10 | E1b | One way in, and the list of edits made outside execute | no | E3a, E3b |
+| 11 | E5a | Operations: design, file and parameters | scripts rerun | E1b |
+| 12 | E5b | Operations: the sketch's create tools | scripts rerun | E5a |
+| 13 | E5c | Operations: constraints and dimensions | scripts rerun | E5b |
+| 14 | E5d | Operations: the modify tools | scripts rerun | E5b |
+| 15 | E5e | Operations: drags, grips, value boxes, the palette | scripts rerun | E5c, E5d |
+| 16 | E5f | Operations: Insert and Export, the view; every command with no window | scripts rerun | E5e |
+| 17 | E6b | Every refusal coded, its fix offered | yes | E6a, E5d |
+| 18 | E8 | The MCP add-on over stdio | one step | E4, E5f, E7 |
+| 19 | E17 | The help records and the two-stage tooltip | yes | E5f |
+| 20 | E9 | Redundant and conflicting constraints | yes | E6a |
+| 21 | E10 | A dimension edit never flips the sketch | yes | E6a |
+| 22 | E11 | The Job class, the STEP import on it | yes | E5a, E6a |
+| 23 | E12 | The add-on manifest | no | E1a, E4, E6a |
+| 24 | E13 | Autosave and recovery | yes | E4, E6a |
+| 25 | E19 | An opened STEP model saved as a design; the opened file's unit | yes | E2, E5a, E11 |
+| 26 | E14 | The sketch's two costs | one step | E6a |
+| 27 | E15 | Import hardening | one step | E6a |
+| 28 | E16 | The licensing rule's test | no | E8, E12 |
+
+## The order and the sessions (part (d))
+
+Sessions of five items at most (decisions 141 and 155), each a planned hand-off. The groups below are the plan; a session hands off earlier when its context line says so, and `tools/make_prompt.py` takes the next items in this order. At the measured pace (2.0 items a session in chunk 6, 2.3 in chunk 6b: `docs/progress/items.json`) the 27 build items are 12 to 14 sessions, not ROADMAP's four; the close-out is one more.
+
+| Group | Items | What it leaves |
+|---|---|---|
+| 1 | M-Q, E18, E1a, E6a, E2 | the shards, the OCP boundary, the typed record with its export, error objects, ids that never move |
+| 2 | E7, E3a, E3b, E4, E1b | the query commands, transactions and previews, the record of commands, permission classes, one way in with the counted list |
+| 3 | E5a, E5b, E5c, E5d, E5e | every edit of a design and a sketch as a typed operation |
+| 4 | E5f, E6b, E8, E17, E9 | every command with no window, fixes offered, the MCP server, the help layer, the constraint refusals |
+| 5 | E10, E11, E12, E13, E19 | no flips, the Job class, the manifest, autosave, the STEP model as a design |
+| 6 | E14, E15 | the sketch's costs, import hardening |
+| Close-out | E16; the whole `p25c1.py` by real input; `handson_check.py --all`; the wheel-audit table and ABI line (group T13); the KB's close-out pass (`docs/kb/UPDATE.md`); the merge (decision 182) | Phase 3's planning starts |
+
+**What every session leaves green.** Every Phase 2 test (`python tools/gate.py full`: 2,805 today) at each item's end, and all 700 hands-on views: each item that touches what a script drives reruns that chunk's script whole (create tools p2c1 and p2c4, constraints p2c2, dimensions p2c3, the modify tools p2c5, DXF and SVG p2c6, the polish p2c6b), and each session's last act before its hand-off is `python tools/handson_check.py --all` (59.7 minutes at PL31), every FAIL read. A view that moves is read and its cause named before any golden is promoted (decision 183).
+
+**The riskiest change, cut into steps with its guard.** The change is "every edit goes through `execute`": 48 tool commands, 17 dialogs and the edits that start from no command (a.1). It is cut into seven steps, E1b then E5a to E5f, one family each, and three guards run from E1b on:
+
+1. **The counted list** (`tests/unit/test_one_way_through.py`, written by E1b): an `ast` walk over `jjcad/` counts every call that pushes an undo step, commits a sketch or marks the design changed from outside a registered operation; the count per file is recorded in the test and may only fall. E1b records today's (20 `session.push`, 2 direct `UndoStack.push`, 2 `mark_dirty`, 82 commit-like calls, as E1b measures them); each E5 step lowers it and asserts its new figure; E5f asserts zero. A new call outside an operation fails the gate.
+2. **Replay parity over the whole UI suite** (a fixture of `tests/ui`, written by E3b): at the end of every UI test the session's record of commands is replayed on a new design with no window and the two state dumps are compared (view, selection and message keys left out). A test whose record holds an untyped step is counted, not compared; the count of compared tests is printed each run and may only rise; E5f asserts every test is compared. This turns the 753 existing UI tests into 753 parity tests at no cost in new tests.
+3. **Behaviour held still**: an operation wraps the function the tool calls today (`SketchEditor`'s own methods, a.2), one commit for one execute as now, so no undo step, message or pixel moves; the family's hands-on script proves it at the step's end.
+
+A step that cannot keep a guard stops there: its family stays on the list with its count, and the session reports it; no family is half moved at a hand-off.
+
+**The other risky changes and their guards.** E2 changes saved ids (schema 11): its migration test opens a sample written before the bump, and no hands-on golden holds a profile or body id today (`tools/handson/goldens.json`: no `profile:<n>`, no `Body<n>`, measured by PP1). E17's card must not appear in a view no tooltip showed in: the item ends on `--all`. E13's restore prompt must never meet a script or a test: both already run on a data folder of their own (`JJCAD_DATA_DIR`, `tools/handson/driver.py:608` and seven places under `tests/`), which the item checks first. E9 changes one approved sentence by adding names to it: five places in the hands-on scripts read "Already satisfied" and are reread.
+
+## Confirm rows, departures and additions
+
+Confirm rows number on from U116 in the project's one register, `docs/research/fusion-sketcher-reference.md` section 15 (S7). Each is built to the reading that needs the least new mechanism (charter, section 2).
+
+| Row | For | What Autodesk's words leave open | Built to |
+|---|---|---|---|
+| U116 | E17 | the tooltip's stages and delays: Autodesk gives no stage count and no delay | decision 239's two stages at about 500 ms and 1.5 s, the second measured from the first's showing (AutoCAD's documented model) |
+| U117 | E17 | the switch's label and place: `areTooltipsShown` is "Gets and sets if tooltips are shown."; its dialog label rests on users' and Support posts | "Show Tooltips" on Preferences > General |
+| U118 | E9 | what declining "Create a Driven dimension instead?" does | no dimension is placed (today's Cancel) |
+| U119 | E9 | the message for a geometric constraint that would over-constrain, and what Fusion does with a redundant one: Autodesk's article gives the cause, not the constraint's own message | refused, the constraints involved named; a redundant one refused as "Already satisfied ..." with its names |
+| U120 | E10 | what Fusion does on a dimension edit that would mirror the sketch: no help page | the side is held; the edit is refused where only the mirror solves |
+| U121 | E13 | the recovery setting's label and whether it can be switched off: Autodesk's words give the default only | a preference in minutes, 5 by default, not switchable off |
+| U122 | E13 | what the next launch shows after a crash: not found in Autodesk's words | the recovery list is offered at launch |
+| U123 | E19 | a STEP file with several bodies: Autodesk's guide is silent | one base group holding every imported body |
+| U124 | E19 | a DXF's or an SVG's own unit as the design's (decision 298 settles STEP) | the file's unit when it states one, else the default unit |
+| U125 | E11 | where Fusion shows an import's progress: not read | a readout and a Cancel in the status bar |
+| U126 | E4 | which commands ask first in Fusion's window: not surveyed | only what cannot be undone asks: today's unsaved-changes question and a recovery copy's delete |
+
+| Departure or addition | Kind | Item |
+|---|---|---|
+| One typed command behind the window and the script | better than Fusion (decision 290), b.1 | E1a, E3a, E5a to E5f |
+| A script's group of commands as one undo step that fails whole; a record of commands that replays | better than Fusion (decision 290), b.2 | E3a, E3b |
+| Permission classes enforced by JJ CAD itself | better than Fusion (decision 290), b.4 | E4 |
+| An error object with its code, what is at fault and the fix | better than Fusion (decision 290), b.5; the runnable fix is a JJ CAD addition (the blueprint's 4.1) | E6a, E6b |
+| A conflict's and a redundancy's constraints named | better than Fusion (decision 290), b.9 | E9 |
+| An add-on manifest that declares its API range, licence and permissions | better than Fusion (decision 290): Fusion's manifest id "is not used and can be left empty" and declares no API version (`FA/WritingDebugging_UM.htm`); FreeCAD's `package.xml` declares an SPDX licence and a version range (its `Package_Metadata` page) | E12 |
+| The help record's `synonyms` | a JJ CAD addition Dwayne asked for (decision 238) | E17 |
+| Unrecovered recovery copies kept across a normal close | decision 296; a Confirm row there (its PH1) | E13 |
+| Raw scripting through MCP is off | a feature placed later: backlog row P76 | E8 |
+| Fusion's add-in command events for third-party commands (`commandCreated` to `destroy`, a preview kept as the result) | a feature placed later: backlog row P78 | E12 |
+| The Learning Panel from a showing tooltip (Ctrl+/) | a feature placed later: backlog row P77; JJ CAD's route is the card's Learn-more link | E17 |
+| Onshape's immutable history of every change | not built (ROADMAP's D3); not a Fusion behaviour | E3b |
+
+### M-Q. The hosted ui job in 3 shards
+
+**ITEM M-Q:** A hand-off's hosted UI tests run as three parallel jobs, each its third of `tests/ui` by recorded duration; the run is green only when all three are; `run_count.py` and `verify_report.py` add the shards up and want each one's line.
+
+**Behaviour.** In `.github/workflows/tests.yml` the `ui` job becomes a matrix of three (`fail-fast: false`), each leg running `pytest tests/ui --splits 3 --group <n> --splitting-algorithm least_duration --durations-path tests/ui/.test_durations`, at decision 153's triggers, unchanged. `pytest-split` 0.11.0 (MIT; the latest, released 2026-02-03, `https://pypi.org/pypi/pytest-split/json`) is pinned exactly in the `dev` extra, with its row in `docs/kb/licences.md` and in `tools/upstream_watch.toml`. The durations file is made by one manual run on the runner with `--store-durations` (the runner's Mesa timings, not this PC's) and committed. A test missing from the file is given the stored average (pytest-split's `algorithms.py`), so a new test needs no edit; a unit test prints how many are missing. One job `ui-gate` (`needs: ui`, `if: always()`) fails unless every leg's result is success, because GitHub counts a skipped job as passing (`https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks`: "Successful check statuses are `success`, `skipped`, and `neutral`."). Artifacts are named per shard (`screenshots-windows-<n>`, `crash-dumps-windows-<n>`). `tools/run_count.py` prints the jobs in one fixed order whatever the log's (a.3: today the order follows the log, and `verify_report.py:60` cannot match "ui ..., headless ..."), the ui total and each shard's count; `tools/verify_report.py` accepts a sharded run only with every shard's line, and a one-job run of before this item in its old form. A test that fails only once split is a real fault (order dependence), root cause first, never a move back to one job (decision 289). The local gates are unchanged: `gate.py screen` and `full` run the whole suite on this PC.
+
+**Source.** Decisions 288 and 289. pytest-split's README: "generally `least_duration` should give more balanced groups." GitHub's workflow syntax: fail-fast "defaults to `true`". Not a Fusion behaviour.
+
+**Tests, each with what it is first seen failing on.**
+- `tests/unit/test_ci_ui_rule.py`: the workflow's ui job is a three-leg matrix with `fail-fast: false`, each leg its own group, and a gate job that needs them all. Fails first on today's single job.
+- `tests/unit/test_run_count.py`: a log of a headless job and three ui shards gives the total, the ui sum and each shard's line in the fixed order, whichever job the log lists first. Fails first on run 819's log order (the fault of a.3).
+- `tests/unit/test_verify_report.py`: a report's count line for a sharded run passes with every shard's count and fails with one missing or one red. Fails first on today's two-job pattern.
+- A unit test that the durations file exists and names at least nine tenths of the collected UI tests, printing the missing count. Fails first with no file.
+
+**Its evidence at the end.** A manual run (`gh workflow run tests.yml --ref phase-2-5`): three shards green, their sum the collected count less the runner's deselected goldens (735 and 18 today), each shard's wall time read from `gh run view --json jobs` beside today's 27 to 33 minutes for the one job. An M-entry (decision 137) records the rule before and after.
+
+**Depends on.** Nothing. Not a UI item.
+
+### E18. The kernel boundary
+
+**ITEM E18:** An import-linter contract and a test hold "OCP is imported only under `jjcad/kernel`", with today's 18 files and 135 import statements recorded as an exception list that may only shrink; Phase 4's first item clears it (decisions 234 and 190).
+
+**Behaviour.** A second import-linter contract (`forbidden`, external packages included) forbids `OCP` to every `jjcad` package but `jjcad.kernel`, the 18 files of a.3 ignored by name. import-linter cannot count statements, so `tests/unit/test_kernel_boundary.py` walks the tree with `ast` and holds each listed file's count (a.3's table: 135 in all): a new file outside the kernel that imports OCP, or a listed file with one statement more than recorded, fails; the list's length and total are printed each run. ROADMAP's "a listed file gaining a second OCP import site" reads as "one more than recorded", since the files hold up to 26 today. Forbidden from here on outside `jjcad/kernel`, each held by the contract or by a test named below: OCP types in the command layer (the modules E1a to E5f add import no OCP: the contract); kernel face indices or hash codes in saved history; a `.brep` as a feature's only truth (base bodies, which no feature makes, are E19's stated exception, as Fusion's base feature's "contents are not parametric", `FA/CustomFeatures_UM.htm`); viewer selection keyed on an OCCT sub-shape's identity.
+
+**Source.** Decision 234; `docs/kb/01-architecture.md`'s Kernel interface. Not a Fusion behaviour.
+
+**Tests.**
+- The contract fails on a planted `from OCP.gp import gp_Pnt` in a new file outside the kernel (planted in a copy, as `tests/unit/test_static_checks.py` plants its cases). Fails first: no such contract.
+- The `ast` test fails on one more import statement in a listed file, and asserts and prints 18 files and 135 statements. Fails first on a planted statement.
+- A saved design with its `bodies/` members removed opens to the same state dump (the recipe is the truth). Seen failing with `Session.open` stubbed to read the cache.
+- `history.json` of the sample design holds no OCCT hash or index key (a test over its keys). Seen failing on a planted key.
+
+**Depends on.** Nothing. Not a UI item.
+
+### E1a. The typed command record and its export
+
+**ITEM E1a:** Every registered command carries a typed record (a parameter schema, a version, a permission class, flags and what it needs), checked by the registry's own validator; `python -m jjcad --export-registry` writes the registry as JSON that matches a golden.
+
+**Behaviour.**
+- `CommandSpec` gains `params` (a schema; none means an object with no properties), `result`, `version` (a whole number from 1, raised when the parameters change; a removed parameter is deprecated for one major first, architecture rule 7), `permission` (read, edit, destructive, external or machine: every one of the 126 commands is given its class here; E4 enforces them), the flags `read_only`, `destructive` and `idempotent` (from the class unless stated), `needs` (any of design, sketch, view, window), `kind` (`operation` or `ui`) and `execute` (set by E3a and E5).
+- The schema is JSON Schema's subset decision 188 names: `type` (object, string, number, integer, boolean, array), `properties`, `required`, `enum`, `minimum`, `maximum`, `items`, `description`, `default`, with `additionalProperties` false on every object, and JJ CAD's own `format` names for a value's meaning: `length` and `angle` (a number in millimetres or degrees, or an expression string), `point` (two numbers in sketch millimetres), `handle` (with the kinds it takes) and `path`. `jjcad.core.schema.validate` is own code; `jjcad` imports no `jsonschema`. Every parameter's description states its unit and range, because a tool host may drop range keywords (b.1).
+- `Registry.to_json()` gives `{"schema": "jjcad.registry/1", "api": ..., "commands": [...], "errors": [...]}`, sorted and stable; `python -m jjcad --export-registry [file]` writes it with no window (the app's first argument parser) and exits 0; the golden is `tests/golden/registry.json`, changed only on purpose.
+- A named-engine slot: `register_engine(kind, name, factory)` and `engine(kind)`, the solver registered first as `sketch_solver` / `planegcs`.
+- The registry gains public listings of its dialogs, marking-menu entries and panel items, so `tools/kb_gen.py` stops reading private fields (a.1). API 1.18.0.
+
+**Source.** Fusion: "A command definition contains the information that defines the user-interface." (`FA/core_CommandDefinition.htm`); its `execute`'s input "is ignored and exists for possible future use" (`FA/core_CommandDefinition_execute.htm`). Labelled departure: better than Fusion (decision 290), b.1. Values: equal to Fusion's `ValueInput` (b.1).
+
+**Tests.**
+- Every command's schema uses only the subset (a test over the registry). Fails first on a planted command whose schema holds `pattern`.
+- The validator's table of cases (types, required, enums, ranges, each format). Fails first with the validator stubbed to accept everything.
+- `Registry.to_json()` equals the golden and passes the registry's own schema check. Fails first: no such method.
+- `python -m jjcad --export-registry` in a subprocess writes that JSON and exits within ten seconds with no window. Fails first: the flag is unknown today.
+- Every command carries a version, a kind, a class and what it needs (a test over the registry). Fails first on a planted command without a class.
+- No module of `jjcad` imports `jsonschema`. Seen failing on a planted import.
+
+**Depends on.** Nothing. Not a UI item; `python tools/kb_gen.py` before the commit.
+
+### E6a. Error objects: the type, the catalogue, no OCCT text
+
+**ITEM E6a:** A refusal is one object: a code, its plain sentence, the parameter and ids at fault, and the commands that would fix it. Every error class has a code in a catalogue, and OCCT's own text never reaches the screen.
+
+**Behaviour.** `jjcad.core.errors`: `CommandError` (code, message, params, ids, fixes, detail), `Fix` (command, params, label), a catalogue of dotted codes (`sketch.constraint.conflict`) each with one line saying what it means, exported with the registry. Each of the 18 exception classes (a.2) carries a code; a raise site may give a finer one. `error_of(exc)` turns any exception into the object: an unknown or OCCT exception becomes `internal.kernel` with a plain sentence ("Fillet1 could not be rebuilt: the geometry kernel could not make its shape."), OCCT's text going to `detail` and the log only. `RegenError` stops copying its cause's text into its message; Export DXF's and SVG's "OCCT could not write the curve as a spline: ..." becomes a plain sentence; the two places that match on an error's text (`core/commands.py:274`, `plugins/sketch/dimension_box.py:184`) match on the code. Every existing refusal keeps its sentence word for word (invariant 4; the hands-on views show them). The number of raise sites that carry only their class's general code is printed each run and recorded: it may only fall (E6b lowers it).
+
+**Source.** Fusion: `getLastError` "Returns the number of the specific error." with "A description of the last error in English." (`FA/core_Application_getLastError.htm`); Onshape: "Throwing a regenError with faultyParameters will highlight them in red inside the feature dialog." (`ON/library.html`). Labelled departure: better than Fusion (decision 290), b.5.
+
+**Tests.**
+- Every error class has a code in the catalogue (a test over the classes). Fails first: no class has one.
+- A feature whose `execute` raises an OCCT failure carrying a marker word shows a plain sentence with no marker in the Parameters status bar and in the command's result. Fails first on today's `RegenError`, which copies it.
+- An Export DXF of a curve OCCT cannot write shows a sentence with neither "OCCT" nor the exception's text. Fails first on today's label.
+- `error_of` gives the four parts and survives `to_dict` and back. Fails first: no such function.
+
+**Hands-on.** No new step; the screen gate at its end (the sentences are unchanged).
+
+**Depends on.** E1a.
+
+### E2. Stable ids as handles
+
+**ITEM E2:** An id is never reused in a design's life, an undo included; body ids stay with their feature; a typed handle's lookup answers exact, suppressed, gone or not-a-handle as an error object, its answer's type ready for Phase 4's "several".
+
+**Behaviour.**
+1. Sketch ids: the counters never go back. Today an undo puts the sketch's saved counters back with its params, so the next line takes the undone line's id (a.2). A high-water mark for each sketch and prefix is kept in the design, outside the params an undo restores, and saved; a redo gives the redone entity its old id.
+2. Body ids (S49): a feature that makes a body is given its ids once and they are saved with the feature (`"bodies": ["Body1"]`), the counter saved in the design; a regeneration uses them. Removing or suppressing Box1 leaves Box2's body `Body2`.
+3. Feature names: the per-type counters are saved, so a deleted name does not come back after a reload.
+4. Profiles: a profile's id is made from its boundary (the sorted ids of its loops' curves) in place of its place in a list; the selection uses it.
+5. Schema 11 with `migrate_v10_to_v11` (bodies numbered as today's regeneration numbers them, counters from the names in use); the sample `tests/data/ids_v10.jjcad` is written before the bump.
+6. `jjcad.api.Handle` (a kind and an id, with a text form equal to today's id strings, so the state dump is unchanged) and `resolve(design, handle)`, which answers a status (`exact`, `several`, `suppressed`, `gone`, `invalid`) and the entities; every status but `exact` comes with its error object. `several` is typed now and first returned in Phase 4. `selection.still_there` uses it.
+
+**Source.** SolidWorks: a persistent reference is "consistent across rebuilds and SOLIDWORKS releases" and its lookup returns a status, Ok, Invalid, Suppressed or Deleted (`SW/IModelDocExtension~GetPersistReference3.html`, `swPersistReferencedObjectStates_e`); Inventor: "Returns a specific object, if there is a unique solution." (`IV/ReferenceKeyManager_BindKeyToObject.htm`); Fusion: `findEntityByToken` returns "an empty array in the case where there are no matches" (`FA/fusion_Design_findEntityByToken.htm`). Equal to SolidWorks and Inventor (b.3); the rest of the naming ladder waits for Phase 4's bodies, as ROADMAP has it.
+
+**Tests** (one per claim).
+- A fully constrained bracket's entity, constraint and dimension ids are unchanged after save and reload; after a dimension change and regeneration; after an undo and redo. Three tests; each passes on today's code for the bracket, so each is seen failing with the id counters stubbed to start again.
+- Draw L2, undo, draw again: the new line is L3. Fails first today (it is L2).
+- Remove Box1: Box2's body is still `Body2` and a selection of it is kept. Fails first today (it becomes `Body1`).
+- A Fillet on Box2's body still regenerates with Box1 suppressed. Fails first today ("No body 'Body2' exists").
+- Delete Box3, save, reopen: the next box is Box4. Fails first today (Box3).
+- A profile's id is unchanged when an unrelated circle is drawn that changes the list's order. Fails first today (the index moves).
+- A handle to a deleted entity answers `gone` with its code; to a suppressed feature's entity `suppressed`; a malformed one `invalid`. Fail first: no such lookup.
+- The migration test opens `ids_v10.jjcad`.
+
+**Depends on.** E6a. Not a UI item; the screen gate at its end.
+
+### E7. The query API
+
+**ITEM E7:** Four read-only commands answer with no window: a summary of the design, a measure (volume, area, bounding box, centre of mass), a snapshot that is the state dump, and a diff of two snapshots that lists only what changed.
+
+**Behaviour.** `query.summary` (the unit, the features, bodies and sketches with each sketch's solve status and degrees of freedom, the parameters' count), `query.measure` (handles in; volume, area, a bounding box and the centre of mass out, in millimetres, with the accuracy it was computed to; the box from OCCT's exact method, through `jjcad/kernel` only), `query.snapshot` (the state dump, `jjcad.state/1`, byte for byte as today; a `model` part with the bodies is added only when asked for, so no hands-on state check moves), `query.diff` (two snapshots in; the keys added, removed and changed out, by stable id; a pure function, `jjcad.core.state.diff`). All four are class `read`.
+
+**Source.** Fusion's `PhysicalProperties` ("The default value of 'LowCalculationAccuracy' returns results within a +/- 1% error margin.", `FA/fusion_BRepBody_getPhysicalProperties.htm`), SolidWorks' `IMassProperty2`, Onshape's `evVolume` and `evBox3d`: equal to them (b.6).
+
+**Tests.**
+- The measure of the Phase 0 box equals its analytic volume, area and centre within 1e-6. Fails first: no such command.
+- The snapshot equals the state dump. Seen failing with the command stubbed to drop a key.
+- The diff of two snapshots lists the changed keys only. Fails first: no diff in `jjcad/`.
+
+**Depends on.** E1a, E2, E6a. Not a UI item.
+
+### E3a. Transactions: execute, preview, commit, batches
+
+**ITEM E3a:** Every mutating command runs through one `execute` as a preview or a commit; a transaction groups several commands into one undo step that fails whole; a preview leaves the design untouched and says what would change.
+
+**Behaviour.** `Session.execute` as "The design" above sets it out. `Session.transaction(label)` marks a checkpoint on the undo stack; inner transactions fold into the outer one; on a failure every step since the checkpoint is undone in reverse and dropped, and the failure goes on as an error object; on success the steps become one step with the label. A preview is a transaction that is always taken back; its `Result` carries the ids added, removed and changed (E7's diff), and the redo list is left as it was (as `Session.withdraw` leaves it today). A command of class destructive or external inside a transaction is refused with `transaction.not_allowed`: a written file cannot be taken back. Each `Command.do` stays all or nothing (decision 203; this item takes over chunk 6b item F3's rollback at the group's level). The per-frame previews of drags and dialogs stay as they are (the sketch rule: never recompute profiles per drag frame); `preview=True` is the exact result. The first commands given an `execute` here, to carry the tests: `solid.box`, `solid.fillet` and `parameters.set`, which also mends `solid.box` and `solid.fillet` from the S search (a.1).
+
+**Source.** Fusion: "any creation or edits that are done within the execute event handler are automatically grouped into a single transaction."; "The next time the executePreview event is fired, Fusion automatically aborts the previous transaction" (`FA/Commands_UM.htm`): equal for one command. A script's grouping: Inventor, AutoCAD, SolidWorks (b.2); labelled departure: better than Fusion (decision 290). Not built and placed on the backlog (P78): a preview kept as the result (Fusion's `isValidResult`).
+
+**Tests.**
+- A batch of three commands whose third fails leaves the design unchanged and adds no undo step. Fails first: no transaction.
+- A committed batch is one undo step. Fails first.
+- A preview leaves the state dump byte-equal, keeps the redo list, and names the same changed ids as the commit that follows. Fails first.
+- A nested transaction is one step; a file command inside a batch is refused with its code. Fail first.
+- Box picked in the S search by real input makes a box and marks the design changed, on rendered pixels. Fails first today (by reading, a "Command failed" box).
+
+**Hands-on.** `p25c1` step 15.
+
+**Depends on.** E1a, E2, E6a, E7.
+
+### E3b. The record of commands, history.list and history.diff
+
+**ITEM E3b:** Each committed step is one JSON line in JJ CAD's own folder: its command, version, values, who asked and the ids it changed. `history.list` and `history.diff` read it, and replaying it on a new design gives the same state.
+
+**Behaviour.** One file for each design opened in an app session, `<data folder>\journal\<stamp>-<n>.jsonl`, appended and flushed at each commit, the oldest files removed past a count the session sets; never beside or inside a design file (decision 197's rule for recovery copies). A line: `seq`, `at`, `source` (`user`, `script`, `mcp:<client>`, `assistant`), `command`, `version`, `params`, `ok`, `changed` (`added`, `removed`, `modified`), `undo_depth`, `error` (a code or null). Undo and redo are lines too. Until E5f, a step made outside `execute` is written with `"untyped": true` and its undo label, so the record is honest about what it cannot replay. `history.list` (class read) gives the steps between two points; `history.diff` gives the ids changed between two points, net of what was added and then removed. `jjcad.core.journal.replay` runs a record on a session. This item also writes the replay-parity fixture of `tests/ui` (guard 2 of the order).
+
+**Source.** Inventor's processor writes its arguments "for eventual replay, such as a transcript replay" (`IV/ChangeProcessor.htm`); NX: "records, edits and replays interactive NX sessions" (Siemens' fact sheet); Onshape: "Each individual change to the document creates a new document microversion." Labelled departure: better than Fusion (decision 290), b.2. Not built (ROADMAP's D3): an immutable saved history of every change.
+
+**Tests.**
+- The record lists every committed command with its id, values and the changed ids. Fails first: no record.
+- `history.diff` between two points names exactly the changed entities. Fails first.
+- A replay of a recorded three-command session gives an equal state dump. Fails first.
+- A step made outside `execute` is marked untyped. Seen failing with the mark stubbed out.
+- A save into an empty folder leaves only the design file there. Seen failing with the record's folder stubbed to the design's.
+
+**Hands-on.** `p25c1` step 1.
+
+**Depends on.** E3a.
+
+### E4. Permission classes
+
+**ITEM E4:** Every command carries one of five classes (read, edit, destructive, external, machine). A destructive command asks in JJ CAD's own window; a machine command is refused with its code on any path with no person at the window.
+
+**Behaviour.** The classes: `read` changes neither the design nor a file; `edit` changes the design and Undo brings it back; `destructive` does what Undo cannot bring back (closing or replacing a design with unsaved changes, writing over another existing file, deleting a recovery copy); `external` writes outside the design or reaches outside JJ CAD (Save, Export, Send to JJ Control, decision 255); `machine` moves a machine (none in JJ CAD; JJ Control's registry uses it). `Session.execute` enforces them by who asks: from the window a destructive command asks first in JJ CAD's own box (today's unsaved-changes question is that box for New, Open and the window's close); from a script, the MCP server or the assistant a destructive command asks the person at the window, naming who asks, and with no window is refused with `permission.needs_person` unless the person who started that path allowed it (E8's start option); a machine command is refused off the window, always, with `permission.machine_refused`. A command cannot be registered without a class.
+
+**Source.** Autodesk's Fusion MCP page: "Local-only. Runs on the same machine as Fusion — no remote connections or authentication required."; Onshape's scopes separate delete from write; the MCP specification: "clients MUST consider tool annotations to be untrusted unless they come from trusted servers". Labelled departure: better than Fusion (decision 290), b.4. Confirm row U126.
+
+**Tests.**
+- A command with no class cannot be registered, and every registered one carries one of the five. Fails first on a planted command.
+- A machine command executed with no window, and through the MCP path, is refused with its code (a stub command in the test's own registry). Fails first: nothing refuses it.
+- A destructive command with no window is refused unless allowed at the start. Fails first.
+- New with unsaved changes asks first, by real input on the real box, on rendered pixels. Passes today for the existing box, so it is seen failing with the class's check stubbed out.
+
+**Hands-on.** `p25c1` step 3.
+
+**Depends on.** E3a.
+
+### E1b. One way in, and the list of edits made outside execute
+
+**ITEM E1b:** Every button, menu entry, key, marking-menu wedge, search row, alias, Browser and timeline action reaches a command through one checked path, and every edit still made outside `execute` is on a counted list that may only shrink.
+
+**Behaviour.** `Session.invoke` takes parameters; the six callers of `Session.run` and the six tools that open their dialogs directly (a.1) go through it, so a disabled command is refused on every path; `Session.run` stays as a deprecated name through API major 1 (architecture rule 7) and checks availability. A command says what it needs, so a tool command with no view is refused with `needs.view` and its sentence in place of raising. `tests/unit/test_one_way_through.py` (guard 1 of the order) is written here with today's counts.
+
+**Source.** ROADMAP's E1 test. Not a Fusion behaviour (Fusion's own controls all start command definitions: `FA/core_CommandDefinition.htm`, "This event is fired when the associated control is manipulated by the user.").
+
+**Tests.**
+- A walk over every toolbar button, menu action, marking-menu wedge, S-search row and command-line alias: each maps to a registry record. Seen failing on a planted button with no command.
+- Edit Sketch from the Browser on a sketch that cannot be edited is refused with the reason. Fails first today (`Session.run` skips the check).
+- The counted list fails on a planted `session.push` outside an operation and prints its counts. Fails first on the plant.
+- A tool command executed with no view answers `needs.view`. Fails first today (it raises).
+
+**Depends on.** E3a, E3b. Not a UI item; the screen gate at its end.
+
+### E5a. Operations: design, file and parameters
+
+**ITEM E5a:** New, Open, Save, the units, the user and model parameters, a feature's removal and suppression, Undo, Redo, and a sketch's create, edit and finish are typed operations that run with no window and give the window's result.
+
+**Behaviour.** The operations and their parameters (a path, a unit, a name with an expression or a number, a feature's name, a plane's handle); a file dialog, the Units dialog and the Parameters dialog's cells become collectors. Show Dimensions, which changes a saved value outside undo today (a.1), becomes an operation with its own way back, so a transaction can take it back; what Ctrl+Z does in the window is unchanged. P66 (decision 274): a number given to `parameters.set` leaves the equivalent expression in the row's own unit (50.8 on an inch row reads `2 in`, not `50.8 mm`).
+
+**Source.** P66: Fusion's `Parameter.value`: "Setting this property will set/reset the expression value for this parameter." (`FA/fusion_Parameter_value.htm`); whether the text carries the unit is Confirm row U85. The rest: b.1.
+
+**Tests.**
+- Each operation run with no window gives the state the window's own UI test gives: the replay-parity fixture compares this family's UI tests. First seen failing as the fixture's "untyped" count for a named test of the family (`tests/ui/sketch/test_parameter_units.py`).
+- `parameters.set` with 50.8 on an inch row leaves `2 in`. Fails first today (`50.8 mm`).
+- A transaction that sets Show Dimensions and then fails puts it back. Fails first.
+- The counted list falls to the figure the item records.
+
+**Hands-on.** p2c1, p2c3 and p2c6b whole at its end.
+
+**Depends on.** E1b.
+
+### E5b. Operations: the sketch's create tools
+
+**ITEM E5b:** Line, the rectangles, circles, arcs, ellipse, polygons, slots, spline, point and text are typed operations; each canvas tool collects its points, snaps and typed values and calls the operation, one execute for each entity as today.
+
+**Behaviour.** A point parameter is two numbers, or a handle to a point it joins, or a curve's handle with the place on it: the tool does the snapping and inference and passes what it found, so the operation snaps to nothing and the same parameters give the same sketch anywhere. Inferred constraints and the typed values that become driving dimensions are parameters. A typed point on the command line feeds the collector, as now.
+
+**Source.** b.1; the tools' behaviour is unchanged, each as `docs/research/fusion-sketcher-reference.md` sections 4 and 5 record it.
+
+**Tests.**
+- A Line and a Dimension run with no window give a state dump equal to the window's for the same inputs (ROADMAP's E5 test). Fails first: no such operation.
+- One test per operation with keyword parameters asserts the entities, joints and constraints it makes. Each fails first: no such operation.
+- The replay-parity fixture compares the create tools' UI tests; the counted list falls.
+
+**Hands-on.** p2c1 and p2c4 whole at its end.
+
+**Depends on.** E5a.
+
+### E5c. Operations: constraints and dimensions
+
+**ITEM E5c:** The twelve constraints, the dimension tool's kinds, a dimension's value, driven state and text place are typed operations, and one command applies a proposed set of constraints as a single undo step (the AutoConstrain seam, P39).
+
+**Behaviour.** `sketch.constraint.<type>` with the references; `sketch.dimension` with its type, references, value and text place; `sketch.dimension.set` (the value box), `sketch.toggle_driven`, `sketch.dimension.move`. `sketch.constraints.apply` takes a list of constraints, applies them in one transaction and answers which it took and which it refused, with each refusal's error object; the AI add-on after Phase 4 calls it.
+
+**Source.** P39: Autodesk's blog "AutoConstrain for Fusion is here" (the backlog's row; not read by PP1). The rest: b.1; behaviour unchanged (the reference's sections 7 and 8).
+
+**Tests.**
+- `sketch.constraints.apply` with three constraints, the third conflicting, with `all_or_nothing` leaves the sketch unchanged; without it applies two as one undo step and reports the third's code. Fails first: no such command.
+- One test per operation; the replay-parity fixture compares this family's UI tests; the counted list falls.
+
+**Hands-on.** p2c2 and p2c3 whole at its end.
+
+**Depends on.** E5b.
+
+### E5d. Operations: the modify tools
+
+**ITEM E5d:** Trim, Extend, Break, Fillet, Offset, Mirror, the two patterns, Scale, Move/Copy, Delete, the construction toggle, the spline's edits and the text's edit and explode are typed operations; their tools and dialogs only collect.
+
+**Behaviour.** These are `SketchEditor` methods with plain parameters already (a.2), so each operation is thin; a dialog's OK executes, its live preview stays the editor's cheap one.
+
+**Source.** b.1; behaviour unchanged (the reference's section 9; chunk 5's SPEC).
+
+**Tests.** One test per operation with no window; the replay-parity fixture compares the modify tools' UI tests; the counted list falls.
+
+**Hands-on.** p2c5 whole at its end.
+
+**Depends on.** E5b.
+
+### E5e. Operations: drags, grips, value boxes, the palette
+
+**ITEM E5e:** A drag's release, a grip's drag, a dimension's value box, the palette's Linetype and option boxes and a preference change are typed operations, so no edit of a design starts from outside a command.
+
+**Behaviour.** `sketch.drag` takes the item, where it was let go and the path's sampled points, so a replay follows the same solves; the per-frame drag stays the editor's. The palette's saved options, changed outside undo today, become operations with their own way back, as Show Dimensions did in E5a.
+
+**Source.** b.1; behaviour unchanged (the reference's section 6.9).
+
+**Tests.**
+- A drag recorded from the window and replayed with no window gives the same state. Fails first: untyped today.
+- An option set inside a transaction that fails is put back. Fails first.
+- The counted list falls.
+
+**Hands-on.** p2c2 and p2c6b whole at its end.
+
+**Depends on.** E5c, E5d.
+
+### E5f. Operations: Insert and Export, the view; every command with no window
+
+**ITEM E5f:** Insert and Export DXF and SVG and the view commands are typed operations; every registered command then runs with no window to a result or a plain refusal, never an exception, and the counted list is empty.
+
+**Behaviour.** The Insert dialogs hold a preview transaction open while they show (the provisional step of chunk 6b item F19 becomes it); Export is class `external`. A view command needs a view and says so. Each record carries an example of valid parameters with the starting state it needs, which the every-command test runs. From here an edit outside `execute` raises in the tests.
+
+**Source.** b.1. AutoCAD's engine with no window: "you will need to use the equavilent command-line version of that command" (the Core Console page): JJ CAD's every command is that version.
+
+**Tests.**
+- One parametrized test runs every registered command with no window from its example and asserts a result or a refusal with a code, never an exception (ROADMAP's E5 test). Fails first on the commands with no example.
+- The counted list is zero and the replay-parity fixture compares every UI test. Fail first on the families not yet moved.
+
+**Hands-on.** p2c6 whole, then `--all`.
+
+**Depends on.** E5e.
+
+### E6b. Every refusal coded, its fix offered
+
+**ITEM E6b:** Each refusal a user can meet carries its own code and, where one exists, the command that would fix it; the status bar shows the sentence, unchanged, with the fix beside it as an offer one click runs.
+
+**Behaviour.** Codes for the editor's refusals and the 18 refusal functions (a.2); fixes where a command mends the cause (a conflict: delete the named constraint or make the dimension driven; a Fillet whose lines do not meet: extend them; an over-constraining dimension: create it driven). In the window the offer is a small button after the sentence ("Fix: ..."); a click runs the fix as one undo step. The recorded count of general codes falls to the figure the item states. A view that shows a refusal with a fix gains the offer: each is listed, read and promoted on purpose.
+
+**Source.** Creo offers the remedy with the conflict: "Dim > Ref—Converts a conflicting dimension to a reference dimension." (its Sketcher constraints page); SolidWorks' SketchXpert "Generates a list of solutions." Labelled: a JJ CAD addition on a better-than-Fusion point (b.5).
+
+**Tests.**
+- A refused Fillet's error object names the fix command, and the status bar shows the sentence and the offer, by real input on rendered pixels (ROADMAP's E6 test). Fails first: no fix.
+- A click on the offer runs it as one undo step. Fails first.
+- Every refusal function returns a coded error (a test over them). Fails first.
+
+**Hands-on.** `p25c1` step 4.
+
+**Depends on.** E6a, E5d.
+
+### E8. The MCP add-on over stdio
+
+**ITEM E8:** A bundled add-on serves JJ CAD over MCP's stdio transport on a design with no window: fifteen tools, each with all four hints set from its commands' classes, a file allow-list, raw scripting off, on the official SDK pinned exactly.
+
+**Behaviour.** The fifteen tools: `list_commands`, `describe_command`, `execute`, `batch`, `inspect_design`, `measure`, `body_topology`, `set_parameter`, `screenshot`, `export`, `new_design`, `open`, `save`, `crash_reports`, `running`. `execute` runs a command by id through `Session.execute` with `source` naming the client; `batch` is a transaction. The SDK's low-level `Server` (it never applies a tool's schema to its arguments, b.7), so E1a's validator checks every call; a refusal goes back as a result with `isError` true carrying the error object, as structured content and as text. Every tool sets `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint` (an unset hint reads as the unsafe value); the read tools are read-only; a tool that can run a destructive command carries the host's always-ask mark as well; JJ CAD still enforces the classes (E4). With no window a destructive command is refused unless the person started the server with the option that allows it; `machine` commands are never listed and never run (decision 198). `open`, `save` and `export` take paths only inside the folders named at the start, links resolved. `screenshot` draws the design off screen through the viewer's own scene. Only MCP messages go to stdout, logging to stderr; the server ends when stdin closes. The protocol is the specification of 2026-07-28 and, through the SDK, the session form older clients use. `mcp==2.3.0` and `mcp-types==2.3.0` go in a new `mcp` extra with their tree pinned exactly and listed in `docs/kb/licences.md`; the tree holds `jsonschema`, which decision 188 excludes: the plan's question 1 for Dwayne, and this item waits for its answer.
+
+**Source.** Autodesk's own servers: `invoke_fusion` "is the tool that carries out modeling, CAM, document, and export operations" (the Fusion Compute MCP tools page); AutoCAD's "Call this first, before querying, checking, or updating objects". The MCP specification: errors "SHOULD be reported inside the result object, with `isError` set to true"; "The server MUST NOT write anything to its `stdout` that is not a valid MCP message." (`MCP/basic/transports/stdio`). The shape came from SolidCraft's B1 and is kept on Autodesk's evidence (b.7). Placed later: raw scripting (P76); the live-app transport (Phase 3, decision 198).
+
+**Tests.**
+- The server started as a subprocess with the SDK's client lists the fifteen tools with their hints, runs `new_design`, `execute sketch.line` and `inspect_design` (ROADMAP's E8 test). Fails first: no server.
+- A `batch` with a failing member leaves the design as it was. Fails first.
+- A path outside the allow-list is refused with its code; a `machine` stub is not listed and is refused when called by name; a destructive command is refused without the start option. Fail first.
+- A log call made during a tool leaves stdout holding only MCP messages. Seen failing with the log sent to stdout.
+
+**Hands-on.** `p25c1` step 6.
+
+**Depends on.** E4, E5f, E7.
+
+### E17. The help records and the two-stage tooltip
+
+**ITEM E17:** Every command carries a help record; hovering a control shows a card in two stages (the one-liner and shortcut, then when to use it with a picture and a Learn-more link); one Preferences switch turns tooltips off.
+
+**Behaviour.** The record (decision 238): `one_liner`, `when_to_use` (two or three sentences), `shortcut`, `media`, `kb_link`, `fusion_equivalent`, `synonyms`; in the registry's export; `tools/kb_gen.py` writes the Learn-more pages from it and the gate fails a command without one. The card (decision 239): a frameless frame in the dark theme, 300 pixels wide as Fusion's is, its picture 304 x 188 where there is one; stage one after about 500 ms, stage two about 1.5 s after stage one shows (Confirm row U116); hidden on leave, click, key and focus change; never over the field being edited; menu entries show it too (they show none today, a.1); the one-liner also in the status bar and in the control's accessible description. The switch: the preference `show_tooltips`, labelled "Show Tooltips" on Preferences > General (Confirm row U117). Nothing essential lives only in a tooltip. It is built after E5f so that the records are written once, for the commands as they then stand.
+
+**Source.** Fusion: "Gets or sets the tooltip string. This is always shown for commands."; "the tooltip will progressively display more information as the user hovers the mouse over the control."; "The width of all tooltips is limited to 300 pixels." (`FA/core_CommandDefinition_tooltip.htm`); "Gets and sets if tooltips are shown." (`FA/core_GeneralPreferences.htm`). Inventor's second level "is displayed after a delay" (`IV/ProgressiveToolTip.htm`); SolidWorks' status-bar hint (`SW/ICommandGroup~AddCommandItem2.html`). Equal to Fusion; `synonyms` a JJ CAD addition (decision 238); the Learning Panel on Ctrl+/ placed later (P77).
+
+**Tests.**
+- A command without a help record fails the gate. Fails first on a planted command.
+- The record is in the registry's export. Fails first.
+- The card on rendered pixels with real input: stage one, then stage two, each timed; gone on leave, click, key and focus change; never over the field being edited. Fails first: no card.
+- A menu entry shows the card. Fails first today.
+- With the switch off no card shows. Fails first.
+
+**Hands-on.** `p25c1` step 10; `--all` at its end, every view that caught a card read.
+
+**Depends on.** E5f.
+
+### E9. Redundant and conflicting constraints
+
+**ITEM E9:** A redundant constraint, a conflicting one and an over-constraining dimension each leave the degrees of freedom as they were and name the constraints involved; the Perpendicular case that slips through today is refused in its own words.
+
+**Behaviour.** (1) The defect of a.4: `add_constraint` reads its commit's answer, returns False and says "Perpendicular cannot be added: ..." when the commit refuses. (2) The redundant refusal keeps its approved words and gains the names: "Already satisfied by the existing constraints (<the constraints that already set it>), so nothing was added", from the solver's redundant set. (3) The over-constraining dimension's question takes Fusion's words. (4) SolidCraft's B12 is recorded as held by the gate, the import contract and the hooks (`tests/unit/test_static_checks.py`), no new tool.
+
+**Source.** Fusion's dialog: title "Over-constrained sketch", "This dimension would over-constrain the sketch. Create a Driven dimension instead?"; its cause: "Adding another dimension or constraint, violates or contradicts existing constraints or dimensions." (Autodesk support, "Over-constrained sketch warning in Fusion", `https://help.autodesk.com/view/fusion360/ENU/?caas=caas%2Fsfdcarticles%2Fsfdcarticles%2FOver-constrained-sketch-warning-in-Fusion-360.html`); driven dimensions "Are automatically added when the dimension you are adding will over-constrain the sketch." (`https://help.autodesk.com/cloudhelp/ENU/Fusion-Sketch/files/SKT-SKETCH-CREATE-DIMENSIONS.htm`). Confirm rows U118 and U119. Naming the constraints: better than Fusion (decision 290), b.9.
+
+**Tests.**
+- The degrees of freedom before and after a redundant and a conflicting constraint on chunk 2's cases are equal, with the wording. New; seen failing with the refusal stubbed to accept.
+- Perpendicular on a free rectangle's two horizontal sides returns False, pushes nothing and says "Perpendicular cannot be added". Fails first today (it returns True with the collapse sentence).
+- The redundant refusal names the constraints. Fails first today.
+- The dimension question's title and text are Fusion's, on rendered pixels with the real box (`@pytest.mark.real_dialog`). Fails first on today's text.
+
+**Hands-on.** `p25c1` step 11; p2c2 reread where "Already satisfied" shows.
+
+**Depends on.** E6a.
+
+### E10. A dimension edit never flips the sketch
+
+**ITEM E10:** A dimension edit never turns a sketch into its mirror solution: the solve keeps each corner's side, steps from the old value where the direct solve would flip, and refuses in plain words where only the mirror solves.
+
+**Behaviour.** A signature is read before and after a dimension's value changes: the turn at each joint, each arc's turn and its centre's side of its chord, a point's or a line's side of the line it is dimensioned from, a tangent circle's side, each point's side of a symmetry axis, a loop's signed area. If a non-zero sign changed, the edit is solved again in steps from the old value to the new, each step seeded from the last; if the stepped solve keeps the signs, it is the result; if it cannot, the edit is refused: "d1 cannot be 2: the new value would flip the sketch over" (the wording the session's, decision 101 c), nothing changed. The same guard runs when a parameter's change drives a dimension. The cost is one pass over the sketch for each dimension edit.
+
+**What today's code does (a.6).** Of 1,386 dimension edits through `SketchEditor.set_dimension_expression`, seven accepted edits flipped although the same edit in 16 steps kept every sign, and seven there-and-back edits did not restore the start; stepping removed all seven forward flips and four of the seven on the way back. Five recipes reproduce it: a triangle taken from 14.88 to 72.70 and back comes back mirrored with no message; a tangent line whose circle's radius goes from 40 to 2; a parallel line whose length goes from 61 to 610; a symmetric pair with one length taken from 20 to 800; a six-line chain with one length cut to a seventh. No flip was found in fillets, two-sides-and-angle triangles or zig-zags near 180 degrees.
+
+**Source.** No Autodesk help page; Autodesk logs each sketch flip as a bug and names "no flipping" as the goal, and where no solution is found Fusion says "Failed to solve. Please try revising dimensions or constraints." (the planner chat's fact table, from an Autodesk University handout its research read; not read by PP1). Confirm row U120. The design came from SolidCraft's B3 and is kept as JJ CAD's own, shown by the measurements above, since no established platform publishes one (b.9).
+
+**Tests.**
+- The five recipes as solver cases: each keeps every sign or is refused with the sentence. Each fails first on today's solve (the flips above).
+- The triangle there and back restores its start. Fails first today.
+- An edit whose only solution is the mirror is refused, the sketch unchanged. Seen failing with the guard stubbed out.
+- A timing test: the signature on the 8,000-segment import adds less than its tier's bound to a dimension edit (the faster of two timings).
+- ROADMAP's case E is kept as it runs today (zero and negative values refused before the solve), not as a failing-first test.
+
+**Hands-on.** `p25c1` step 13.
+
+**Depends on.** E6a.
+
+### E11. The Job class, the STEP import on it
+
+**ITEM E11:** Heavy work runs as a Job in a worker process with one JSON message contract (start, progress, cancel, done); the STEP import is its first user, with a progress readout and a working Cancel while the window keeps answering.
+
+**Behaviour.** `jjcad.core.jobs.Job`: an id, a kind, a state, a progress figure with its message (or none where the work gives none), a result or an error object. The worker is a subprocess (`python -m jjcad --job <kind> ...`) that writes JSON lines (`progress`, `done`, `error`); a cancel ends it within a second and leaves the design unchanged; a worker that dies gives `job.worker_crashed`. Commands `jobs.list` and `jobs.cancel`. The STEP read reports OCCT's own transfer progress, and says so plainly where a stage gives none. The status bar shows the readout and Cancel (Confirm row U125). Architecture rule 12 binds once this passes.
+
+**Source.** CLAUDE.md's rule 12 and decision 189's group. Fusion's own display of an import's progress was not read (U125). Not a parity claim.
+
+**Tests.**
+- A STEP import on the Job class reports progress, cancels within a second and leaves the design unchanged. Fails first: no progress today.
+- The window answers a ViewCube click within one second while an import runs, by real input (ROADMAP's pass criterion). Seen failing with the read stubbed onto the UI thread.
+- A worker killed part way gives a clean error object. Fails first.
+- The message contract, against a stand-in worker. Fails first.
+
+**Hands-on.** `p25c1` step 5.
+
+**Depends on.** E5a, E6a.
+
+### E12. The add-on manifest
+
+**ITEM E12:** An add-on's manifest is checked at load (API range, licence against run mode, permissions with reasons, commands); a third-party add-on may import only `jjcad.api`; a saved feature records its owner, and a file whose add-on is missing opens with a placeholder.
+
+**Behaviour.** `addon.json`: id, version, API version range, type, entry point, declared permissions each with its reason, bundled wheels, `license` (an SPDX expression), `run_mode` (`in_process` only for permissive or LGPL code, `external` for GPL and AGPL tools: decisions 237 and 196), `commands` (each with its help record). At load: a range outside the running API, a run mode that contradicts the licence, a command whose class is not declared, or an import of `jjcad` other than `jjcad.api` (decision 122; the add-on's source is read before it is imported) refuses the add-on with its sentence. Every saved feature records its owner add-on and version (schema 12, `migrate_v11_to_v12`, the sample written before the bump); a feature whose type is unknown opens as a placeholder that names the add-on it needs, is skipped by regeneration and is saved back unchanged, where today the whole open fails (a.3). The built-in plug-ins' direct imports (a.3: 135 from `jjcad.core` in the sketch plug-in) are moved to the API where cheap and the rest listed in `docs/kb/04-plugin-api.md` (rule 2).
+
+**Source.** Fusion's manifest: id "is not used and can be left empty"; version "can be any string" (`FA/WritingDebugging_UM.htm`); FreeCAD's `package.xml`: license "SPDX short identifier of the license(s) for this package", `freecadmin` "The minimum version of FreeCAD required". Labelled: better than Fusion (decision 290).
+
+**Tests.**
+- A manifest whose API range excludes the running major is refused with its sentence; one whose `run_mode` contradicts its `license` is refused. Fail first: no manifest is read.
+- A third-party add-on that imports `jjcad.ui` is refused at load. Fails first today.
+- A file saved with an unknown feature type opens with a placeholder and saves it back unchanged; the migration test opens the older sample. Fails first today (the open fails).
+
+**Depends on.** E1a, E4, E6a. Not a UI item beyond the placeholder's row (the screen gate).
+
+### E13. Autosave and recovery
+
+**ITEM E13:** Recovery copies are written on a timer and the previous file's copy on each save, all in JJ CAD's own folder; after a crash the next launch offers them, and an unrecovered copy stays until opened and saved, or deleted (decisions 197 and 296).
+
+**Behaviour.** A timer of 5 minutes by default, a preference (Confirm row U121), that runs only while a design has unsaved changes and waits while a command's dialog is open; a recovery copy is the design without its body cache, written to a temporary name and then renamed, in `<data folder>\recovery`; nothing is written beside a design file. On each save the file's previous version is kept in `<data folder>\backup`, a few for each design. Recover Documents on the File menu lists the copies with Open and Delete; a copy opened and saved becomes the design; after a crash the next launch offers the list (Confirm row U122). Don't Save removes that design's copy, as the user chose; a copy left by a crash is kept across later normal closes (decision 296). The crash report names the recovery file, and a native crash now writes one (`faulthandler`; a.3). The hands-on driver and the tests run on data folders of their own, so no prompt meets them: checked first.
+
+**Source.** Autodesk: "Backups will happen every 5 minutes by default (although this interval can be changed in Autodesk Fusion preferences)."; "an autosave will not commence when there is an Extrude command dialog box open." (support, "How to find recovery files in Fusion"); "In the Application bar, click File > Recover Documents."; Open: "The recovered design opens in a document tab."; Delete: "The recovery file is removed from the cache." (`https://help.autodesk.com/cloudhelp/ENU/Fusion-Designs/files/ASM-RECOVER-DESIGN.htm`); "Hitting "Don't save" by default removes any auto-saved file backups." (support, "Unable to find a recovery or backup file ..."); the February 2026 notes: "Improved reliability of crash recovery files, resolving an issue where some recovered designs could fail to open after a crash." **For the planner chat (S13):** Autodesk's support article "Autosave or Recovery File is not being created in Fusion" says "Closing the application without saving a design will automatically remove any existing recovery file.", which bears on decision 296's evidence; the item is specified to decision 296 as it stands.
+
+**Tests.**
+- An app killed after an edit is followed, at the next launch, by the recovery list, and Open gives the edit back, by real input. Fails first: no recovery.
+- A save keeps the previous file's copy in JJ CAD's folder and leaves nothing new beside the design. Fails first.
+- A crash's copy survives a later normal close. Fails first.
+- A worker killed while a copy is written leaves the earlier copy readable. Seen failing with the rename stubbed to a direct write.
+- The timer writes nothing while the design is unchanged. Seen failing with the check stubbed out.
+
+**Hands-on.** `p25c1` step 9.
+
+**Depends on.** E4, E6a.
+
+### E19. An opened STEP model saved as a design; the opened file's unit
+
+**ITEM E19:** An opened STEP model saves as a `.jjcad` design with what is made on it, its bodies kept as the design's base bodies; a design made by opening a STEP, DXF or SVG file takes the file's own unit when the file states one.
+
+**Behaviour.** Base bodies are saved as members of their own (`base/<id>.brep`) with a record in the history (their ids from E2, their source, their labels); they are the truth for bodies no feature makes, read back on open, apart from the per-body cache, which File > Open never reads (a.3). Schema 13 with its migration and an older sample. Save on an opened STEP asks for a name and saves a design in place of refusing; the title drops "(view only)". A STEP file with several bodies gives one base group holding them all (Confirm row U123). The unit (decision 298): the STEP worker reports the file's own unit, where today it reports the unit it converted to; a DXF's `$INSUNITS` and an SVG's stated unit do the same (Confirm row U124); a file that states none, or a unit JJ CAD does not offer, takes the default unit for new designs; the geometry keeps its true size either way.
+
+**Source.** P61: "Autodesk Fusion will automatically convert your .stp or .step file into a native Fusion format." and "After importing, the converted file behaves like a regular Fusion file." (Autodesk's blog on importing STEP files, the backlog's row; not read by PP1); "A base feature has a place in the timeline like other features, but a base feature's contents are not parametric." (`FA/CustomFeatures_UM.htm`). P63: decision 298 (an Autodesk employee, forum m-p/5873177, read by the research chat as an excerpt). SolidWorks offers both units by name: "File specified unit. Uses the unit of the imported file." (`SU/t_reading_step_iges_acis_sw.htm`).
+
+**Tests.**
+- A STEP file opened, a sketch made on its face, saved, reopened with the STEP file gone: the model and the sketch are both back (ROADMAP's test). Fails first today (Save is refused).
+- An inch STEP file opens as an inch design at true size; an inch DXF likewise; a DXF with no unit takes the default unit. Fail first today (millimetres).
+- An older file opens through the migration.
+- A face's name on a base body is the same after save and reload. Seen failing with the members' order stubbed.
+
+**Hands-on.** `p25c1` step 12.
+
+**Depends on.** E2, E5a, E11.
+
+### E14. The sketch's two costs
+
+**ITEM E14:** A 10 x 10 pattern of a rectangle solves and diagnoses within its tier's budget with its copies coloured truly, and a large free outline's diagnosis is bounded: above a measured size it is deferred with a plain message and run on demand.
+
+**Behaviour.** The audit's answer to ROADMAP's question is that the per-piece split does not lift departure 43's cap: a pattern is one piece (a.4). The item's spike measures the path that can: the seed solved and diagnosed alone and the copies placed from it, since a copy has no freedom of its own, so the copies cost no equations and take the seed's colour; if it holds on every pattern case, departure 43's cap is lifted and the departure list says so, else the cap stands with the figure. The probe's 50 ms budget is checked inside a diagnosis, not only between them (it runs 475 to 485 ms today). The large free piece: the spike finds the equation count above which a diagnosis passes its bound; above it the diagnosis is deferred, the status bar says so in one sentence and offers to count the degrees of freedom on demand (decision 189: planegcs 0.9.6 kept, no private wheel).
+
+**Source.** Decisions 38, 104 and 189; S115. Not a Fusion behaviour (a cost).
+
+**Tests.**
+- The 10 x 10 pattern of a four-line rectangle solves and diagnoses within its tier's budget (the faster of two timings, the figure printed). Fails first today (2.06 s against the circle's 250 ms tier).
+- On a constrained seed no copy is coloured free. Fails first today (all 396).
+- A 2,000-segment free outline's diagnosis ends within the bound or is deferred with its message. Fails first today (47 s in S115; not re-measured by PP1).
+
+**Hands-on.** `p25c1` step 7.
+
+**Depends on.** E6a.
+
+### E15. Import hardening
+
+**ITEM E15:** A crafted SVG or DXF cannot stall or exhaust the app: a multiplying `use` fan-out and an entity expansion are refused in one sentence within a second, and the Insert SVG preview drags at 14 frames a second or better on 2,000 Beziers.
+
+**Behaviour.** A cap on the drawn elements a file expands to, with the count in the refusal's sentence, set from what the import handles within its time test; ROADMAP's "thousand-fold fan-out" is superseded, because a thousand copies of one path is a legitimate drawing and is read in 6 to 10 ms today (S6); the crafted case is a multiplying one (16 levels of two make 65,536 copies from 1,173 bytes, read in 0.57 s today). The same cap for a DXF's nested blocks. An own guard on expansion below expat's 8 MiB threshold (a 404-byte file gives 800,000 lines today), which leaves an Illustrator file's plain entities read; no `defusedxml` (decision 188). The preview's drag re-transforms cached polylines. The imported arc's centre is held to a stated bound where a later step leans on it (S141).
+
+**Source.** S134, S135, S138 and S141 of chunk 6. Not a Fusion behaviour.
+
+**Tests.**
+- A crafted SVG whose nested `use` passes the cap is refused in one sentence within a second; a thousand copies of one path are still read. The first fails today (it is read); the second is seen failing with the cap stubbed to a hundred.
+- A crafted file growing a hundredfold under expat is refused below 8 MiB. Fails first today.
+- The Insert SVG preview of 2,000 Beziers drags at or above 14 frames a second (a timing test, the faster of two). Fails first: 71 ms a move in S138.
+- A tiny arc of a large radius re-reads with its centre inside the bound. Fails first on S141's figure.
+
+**Hands-on.** `p25c1` step 8.
+
+**Depends on.** E6a.
+
+### E16. The licensing rule's test
+
+**ITEM E16:** A test proves that no GPL or AGPL distribution is imported into the JJ CAD process, every installed distribution is pinned and listed with its licence, and the hands-on driver's two GPL helpers are recorded as test tooling outside the app.
+
+**Behaviour.** The test imports every module of `jjcad`, maps the loaded modules to their distributions through `importlib.metadata` and asserts that none is GPL or AGPL, against an allowed list named in the test (LGPL allowed: PySide6 by its LGPL arm, planegcs). The 33 installed distributions that are neither pinned nor listed (a.3) are pinned exactly and given their rows in `docs/kb/licences.md`. MouseInfo and PyMsgBox (GPLv3+, required by PyAutoGUI) are imported by the hands-on driver's process, never by `jjcad`: recorded so, and held by a test that `jjcad` imports no `pyautogui` (the plan's question 2 for Dwayne). The close-out session's item, as ROADMAP has it.
+
+**Source.** Decision 196; CLAUDE.md's licensing firewall. Not a Fusion behaviour.
+
+**Tests.**
+- The import test, seen failing first with a GPL stub distribution on the path.
+- Every installed distribution is pinned or listed. Fails first today (33 are not).
+- `jjcad` imports no `pyautogui`. Seen failing on a planted import.
+
+**Depends on.** E8, E12.
+
+## The step list of `tools/handson/p25c1.py` (part (e))
+
+Each UI item writes its steps into the script as it is built and runs them with `--steps` at its end (decision 186); the close-out session runs the whole script. Every step names its views and its state checks; a step that reads a file reads it from the script's own data folder.
+
+| Step | What is done by real input | What is read | Item |
+|---|---|---|---|
+| 1 | The bracket is drawn and dimensioned | the record of commands, line by line against the clicks; its replay with no window gives the same state dump | E3b, E5b, E5c |
+| 2 | Insert DXF with One Sketch per Layer, then one Undo | every layer's sketch gone in one step | E3a, E5f |
+| 3 | New with unsaved changes; a machine-class stub command from a test add-on, by its alias | the question shows and Cancel keeps the design; the stub is refused with its code in the status bar | E4, E12 |
+| 4 | Fillet on two lines that do not meet; a click on the offer | the sentence and the fix beside it; the fix done as one undo step | E6b |
+| 5 | Open a large STEP file; a ViewCube click while it reads; Cancel | the readout and Cancel in the status bar; the view turns within a second; the design unchanged after Cancel | E11 |
+| 6 | The MCP server over stdio: the tools listed, `new_design`, `execute sketch.line`, `inspect_design`, `screenshot` | fifteen tools; the screenshot against the window's view of the same design | E8 |
+| 7 | A 10 x 10 pattern of a rectangle on a constrained seed | the solve within its budget (the time printed); no copy coloured free | E14 |
+| 8 | Insert SVG of a crafted file with a multiplying `use` | refused in one sentence; the sketch unchanged | E15 |
+| 9 | The app killed during an edit; the next launch; Open in the recovery list | the list offered; the edit back; nothing beside the design file | E13 |
+| 10 | The pointer rested on Line; Preferences, Show Tooltips off; rested again | stage one, then stage two with its link; no card when off | E17 |
+| 11 | Horizontal on a line already horizontal; Perpendicular on a rectangle's two horizontal sides | each sentence names the constraints; the degrees of freedom unchanged | E9 |
+| 12 | Open an inch STEP file; a sketch on a face; Save; close; reopen | the Units row reads inches; the model and the sketch both back | E19 |
+| 13 | The triangle's dimension edited from 14.88 to 72.70 and back; the tangent line's radius from 40 to 2 | the triangle on its own side at each value; the line on its own side, or the refusal's sentence | E10 |
+| 14 | A line drawn, undone and drawn again; Box1 removed with Box2's body selected | the new line's id is new (the state check); the body still selected | E2 |
+| 15 | Box picked in the S search | a box in the view; the title marked changed | E3a |
+
+## ROADMAP.md: the text before and after (part (d))
+
+Not applied by this session: the text is for Dwayne's approval, and the session after it applies it, additions only, each replaced line kept and marked "Superseded 2026-11-14" (as session AP1 applied the close-out plan's changes, S9).
+
+| # | Where in "Phase 2.5: Engine foundations" | Before | After (added; the old line kept and marked) |
+|---|---|---|---|
+| R1 | the opening paragraph | "One chunk, branch `phase-2-5`, four build sessions of five items at most and a close-out session" | "One chunk, branch `phase-2-5`, 27 build items in six groups of five at most and a close-out session, 12 to 14 sessions at the measured pace (planning session PP1, 2026-11-14; SPEC `docs/specs/phase-2-5.md`, audit `docs/research/phase-2-5-audit.md`)" |
+| R2 | Features, E1 | "every operation one typed, versioned command in `jjcad.api` with a params schema ..." | added: "Built as one record with one `execute` that the window's tools and dialogs call (items E1a, E1b and E5a to E5f): better than Fusion (decision 290), the audit's b.1." |
+| R3 | Features, the help records | "extending the `tooltip` field 63 of the 93 registered commands carry" | "... 96 of the 126 registered commands carry (measured 2026-11-14); item E17, built after E5f" |
+| R4 | Features, the kernel boundary | "with the 18 files outside it on `main @ 38729a1`" | added: "the same 18 files on `main @ b1910ec`, 135 import statements; a listed file gaining one statement more than its recorded count fails; item E18" |
+| R5 | Features, E2 | "the sketch and element ids Phase 2 already keeps, held by one test per claim" | added: "and the three faults the audit found fixed first: a sketch id reused after an undo, body ids renumbered at each regeneration (S49), a feature name that returns after a reload; a profile named by its boundary; the lookup's answer typed for exact, several, suppressed, gone and not-a-handle" |
+| R6 | Features, E3 | "(SolidCraft B1's batch rule; one AI message, one undo step)" | added: "kept on the evidence of Inventor's, AutoCAD's, SolidWorks' and FreeCAD's transactions (decision 299; the audit's b.2); items E3a and E3b" |
+| R7 | Features, E5 | "the 14 dialog commands and the 48 canvas-tool commands included" | "the 17 dialog commands and the 48 canvas-tool commands included (measured 2026-11-14), and the edits that start from no command today (drags, value boxes, the palette): items E5a to E5f" |
+| R8 | Features, E8 | "with the fifteen tools ... on the official MCP Python SDK `mcp` (MIT), pinned exactly (decision 188)" | added: "`mcp` 2.3.0 with `mcp-types` 2.3.0, the specification of 2026-07-28; the SDK requires `jsonschema` (MIT), which decision 188 excludes: Dwayne's answer first. The shape is kept on the evidence of Autodesk's own servers (decision 299; the audit's b.7)" |
+| R9 | Features, E9 and E10 | "E9. SolidCraft B12 and B2 recorded ..."; "E10. SolidCraft B3: ..." | added to each: "kept under decision 299 (the audit's b.9)"; to E9: "and the Perpendicular defect the audit found"; to E10: "the audit's hunt found seven flips in 1,386 edits on today's solve" |
+| R10 | Tests, E10 | "the chunk 3 spike's case E (a dimension 40 to -40, 0, 0.001, 80 ...) ... seen failing first on today's solve" | "Superseded 2026-11-14: zero and negative values are refused before the solve today, so case E does not fail. The five recipes of the audit's hunt (a triangle there and back, a tangent line, a parallel line, a symmetric pair, a six-line chain) keep every sign or are refused; each seen failing first on today's solve." |
+| R11 | Tests, E15 | "a crafted SVG with a thousand-fold `use` fan-out is refused in one sentence within a second" | "Superseded 2026-11-14: a thousand copies of one path is a legitimate drawing. A crafted SVG whose nested `use` passes the cap on drawn elements is refused in one sentence within a second; a thousand copies are still read." |
+| R12 | Tests, E14 | "on the per-piece path" | "Superseded 2026-11-14: a pattern is one piece, so the per-piece split does not help it; on the path E14's spike chooses (the seed solved alone, the copies placed from it)" |
+| R13 | Pass criteria, the last line | "(`pytest` locally: 2127 at `1cbc166`; the hosted run 540 counts 2109 ...) and every hands-on script of chunks 1 to 6 reads PASS" | "(`python tools/gate.py full` locally: 2805 at `b1910ec`; the hosted run 820 counts 2787, 18 ui tests deselected on the runner) and every hands-on script of chunks 1 to 6 and 6b reads PASS, 700 views" |
+| R14 | Hands-on script steps | steps 1 to 9 | steps 1 to 15 as this SPEC's step list |
+| R15 | Sessions | the table of sessions 1 to 4 and the close-out | "Superseded 2026-11-14" above it, then this SPEC's table of groups 1 to 6 and the close-out |
+| R16 | the order paragraph | "E1 to E6 are blueprint 4.6's six gating items ..." | added: "Built in the SPEC's order: error objects (E6a) and ids (E2) before transactions, because the record of commands needs both; the query commands (E7) before transactions, whose previews answer with a diff; the help records (E17) after the operations, so they are written once." |
+
+## The checks before PLAN passes
+
+**Every ROADMAP feature has its item.**
+
+| ROADMAP feature | Item |
+|---|---|
+| E1 (the registry; the engine slot; the AutoConstrain seam) | E1a, E1b; the seam in E5c |
+| The help records | E17 |
+| The kernel boundary | E18 |
+| E2 | E2 |
+| E3 | E3a, E3b |
+| E4 | E4 |
+| E5 | E5a to E5f |
+| E6 | E6a, E6b |
+| E7 | E7 |
+| E8 | E8 |
+| E9 | E9 |
+| E10 | E10 |
+| E11 | E11 |
+| E12 | E12 |
+| E13 | E13 |
+| E14 | E14 |
+| E15 | E15 |
+| An opened STEP model saved as a design | E19 |
+| E16 | E16 |
+| The hosted ui job in 3 shards | M-Q |
+| Backlog rows P39, P57, P61, P63, P66 | E5c, E17, E19, E19, E5a |
+
+**Every ROADMAP test has its item.**
+
+| ROADMAP test | Item's test |
+|---|---|
+| E1: the walk over every control; the schema subset; the golden export; `Session.run`'s six callers | E1b (the walk, the callers); E1a (the subset, the golden) |
+| The help records: the gate, the export, the card on pixels | E17 |
+| The kernel boundary: the planted import, the second site, the list's length | E18 |
+| E2: one test per claim; a deleted entity's handle | E2 |
+| E3: the failing batch; one undo step; the log; `history.diff` | E3a (the first two); E3b (the last two) |
+| E4: a class on every command; `machine` refused; the confirm box | E4 |
+| E5: every command with no window; a Line and a Dimension's dump | E5f; E5b |
+| E6: a code for every class; no OCCT text; the refused Fillet | E6a (the first two); E6b |
+| E7: the box's measure; the snapshot; the diff | E7 |
+| E8: fifteen tools; three calls; the failing batch; the allow-list | E8 |
+| E9: the DOF before and after; B12's record | E9 |
+| E10: case E | E10 (superseded by the five recipes, R10) |
+| E16: the import test with a GPL stub | E16 |
+| E11: progress, cancel, the click during the import, the crashed worker | E11 |
+| E12: the API range; the run mode; the import of `jjcad.ui`; the placeholder | E12 |
+| E13: the restore after a crash; the previous file's copy | E13 |
+| E14: the 10 x 10 pattern; the 2,000-segment outline | E14 |
+| E15: the fan-out; the growth under expat; the preview's frames | E15 (the fan-out as R11) |
+| The STEP model saved as a design | E19 |
+
+**Every ROADMAP pass criterion has its item.**
+
+| Pass criterion | Item |
+|---|---|
+| Every command registered with a schema, a version, a class and the flags; `--export-registry` matches its golden | E1a, E4 |
+| Every registered command runs headless and gives the window's state | E5a to E5f |
+| Every mutating command runs as preview or commit; a batch is one undo step | E3a |
+| No `machine` command from the headless or MCP paths | E4, E8 |
+| Every refusal an error object with a code and a plain sentence; none shows OCCT's text | E6a, E6b |
+| The stdio MCP server passes its fifteen-tool test | E8 |
+| The STEP import on the Job class; the ViewCube click within one second | E11 |
+| A manifest read and checked; a saved feature's owner; an older sample opens | E12 |
+| Autosave restores an unsaved edit after a forced close | E13 |
+| No GPL or AGPL distribution in the JJ CAD process | E16 |
+| Every Phase 2 test still passes and every hands-on script reads PASS | every item's full gate; each session's `--all`; the close-out |
+
+**Every item names a test first seen failing**: each section's Tests list says, for each test, what it fails on first (today's code, or the feature stubbed out where today's code already passes). **Every Fusion statement carries its quoted source**: each section's Source line; a source PP1 did not open is marked "not read by PP1" (three: the AutoConstrain blog, the STEP import blog, the Autodesk University handout on flips) and one rests on the research chat's excerpt (forum m-p/5873177, decision 298).

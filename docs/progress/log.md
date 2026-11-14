@@ -1185,3 +1185,15 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-13 23:28 start M-P: started in session PL30
 - 2026-11-14 00:00 gate full: passed, 2805 passed in 1010.43 s, 20.5 min (3.6 min of it the idle-input wait) (run 20261114-000032710243-10040)
 - 2026-11-14 00:00 pass M-P: 4513f97; full 2805 passed in 1010.43 s at 452c94b; reviewer: No round (decision 138): a test tool's comparison (tools/handson/views.py, driver.py's shot_region) and a unit test; not the hands-on input guard, start or close. Full gate on its tree: 2805 passed in 1010.43 s. S186: the mask was already whole for a whole-screen view; this item makes it one function, adds a region shot's part and a test seen failing with the mask stubbed out.
+- 2026-11-14 00:53 gate full: passed, 2805 passed in 1013.29 s, 16.9 min (run 20261114-005321988716-28196)
+- 2026-11-14 00:54 gate quick: passed, 13 passed in 12.31 s, 0.3 min (run 20261114-005454233543-33604)
+- 2026-11-14 04:26 gate quick: passed, 13 passed in 9.89 s, 0.2 min (run 20261114-042645771993-1312)
+- 2026-11-14 06:27 gate quick: passed, 13 passed in 10.26 s, 0.2 min (run 20261114-062748505997-636)
+- 2026-11-14 06:59 gate full: passed, 2805 passed in 1000.31 s, 16.7 min (run 20261114-065951708002-25564)
+- 2026-11-14 07:01 gate quick: passed, 13 passed in 12.83 s, 0.3 min (run 20261114-070116146534-25136)
+- 2026-11-14 07:46 gate full: passed, 2805 passed in 1000.51 s, 16.7 min (run 20261114-074630688661-10216)
+- 2026-11-14 09:48 gate quick: passed, 13 passed in 12.03 s, 0.3 min (run 20261114-094842688135-29344)
+- 2026-11-14 09:54 gate quick: passed, 13 passed in 10.81 s, 0.3 min (run 20261114-095431439157-10700)
+- 2026-11-14 10:03 gate quick: passed, 13 passed in 10.73 s, 0.3 min (run 20261114-100347400261-6224)
+- 2026-11-14 10:05 gate quick: passed, 13 passed in 10.12 s, 0.2 min (run 20261114-100510262449-12648)
+- 2026-11-14 10:06 start PLAN: started in session PP1
