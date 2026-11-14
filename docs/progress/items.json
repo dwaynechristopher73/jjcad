@@ -3522,12 +3522,27 @@
    "chunk": "phase-2-5",
    "title": "The typed command record and its export",
    "spec": "docs/specs/phase-2-5.md#e1a",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PP2"
    ],
    "started": "2026-11-14",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "073e7f7",
+    "44c8c84"
+   ],
+   "gate": {
+    "tree": "62615fbbe8e553f8c77a0b5fe2fe123ce47098e8",
+    "full": {
+     "count": 2899,
+     "seconds": 1016.05,
+     "head": "073e7f7",
+     "date": "2026-11-14T17:00:32"
+    }
+   },
+   "reviewer": "One round: no blocker, 5 majors, notes. All five fixed test-first in 44c8c84 (two commands that save were classed read; three ways round the subset check; the validator's table lacked a plain number and bool-as-integer rows; the ten-second test judged one sample). Eleven notes taken in 44c8c84, three answered and two carried to E4 in S21. The golden remade on purpose. Full gate on the final tree 62615fb: 2899 passed in 1016.05 s; its pointer line reads a one-pixel move during the run.",
+   "passed": "2026-11-14"
   },
   {
    "id": "E6a",
