@@ -58,7 +58,12 @@ LISTED = {
 
 def ocp_imports(package: Path) -> dict[str, int]:
     """The OCP import statements of every file of a package outside its ``kernel`` folder: file (as
-    ``jjcad/core/x.py``) to count, files with none left out."""
+    ``jjcad/core/x.py``) to count, files with none left out. An import made by a call counts as one too
+    (``importlib.import_module("OCP.gp")``, ``__import__("OCP")``), which import-linter does not see."""
+
+    def is_ocp(name: object) -> bool:
+        return isinstance(name, str) and (name == "OCP" or name.startswith("OCP."))
+
     counts: dict[str, int] = {}
     for path in sorted(package.rglob("*.py")):
         name = path.relative_to(package.parent).as_posix()
@@ -67,9 +72,12 @@ def ocp_imports(package: Path) -> dict[str, int]:
         found = 0
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Import):
-                found += any(alias.name == "OCP" or alias.name.startswith("OCP.") for alias in node.names)
+                found += any(is_ocp(alias.name) for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0:
-                found += node.module == "OCP" or (node.module or "").startswith("OCP.")
+                found += is_ocp(node.module)
+            elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+                called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+                found += called in ("import_module", "__import__") and is_ocp(node.args[0].value)
         if found:
             counts[name] = found
     return counts
@@ -100,8 +108,21 @@ def test_no_file_outside_the_kernel_imports_ocp_beyond_the_exception_list():
         f"the kernel boundary's exception list: {len(counts)} files, {sum(counts.values())} OCP import statements (at most {MOST_FILES} and {MOST_STATEMENTS})"
     )
     assert not problems(counts, LISTED), "\n".join(problems(counts, LISTED))
-    assert len(LISTED) <= MOST_FILES and sum(LISTED.values()) <= MOST_STATEMENTS, "the exception list grew"
+    assert (len(LISTED), sum(LISTED.values())) == (MOST_FILES, MOST_STATEMENTS), "the two ceilings are lowered in the edit that shrinks the list, never raised"
+    assert MOST_FILES <= 18 and MOST_STATEMENTS <= 135, "the exception list grew past what main @ b1910ec held"
     assert (len(counts), sum(counts.values())) == (len(LISTED), sum(LISTED.values()))
+
+
+def test_the_quick_gate_runs_the_count_and_the_lists_on_every_code_change():
+    """One more OCP import in a listed file reaches no test of its own (to the quick gate's reach cut a new import is
+    no change, and this file runs no sketch or viewer function), so the count and the contract's list are in its
+    smoke set; a new file is the contract's, which the quick gate's static checks run."""
+    smoke = [line.strip() for line in (REPO / "tools" / "gate_smoke.txt").read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")]
+    for test in (
+        test_no_file_outside_the_kernel_imports_ocp_beyond_the_exception_list,
+        test_the_contract_forbids_ocp_to_all_of_jjcad_and_ignores_the_kernel_and_the_listed_files_alone,
+    ):
+        assert f"tests/unit/test_kernel_boundary.py::{test.__name__}" in smoke, f"{test.__name__} is not in tools/gate_smoke.txt"
 
 
 def test_a_new_file_outside_the_kernel_and_one_more_statement_in_a_listed_file_each_fail(tmp_path):
@@ -115,11 +136,17 @@ def test_a_new_file_outside_the_kernel_and_one_more_statement_in_a_listed_file_e
     )
     (package / "ui" / "new_panel.py").write_text("from OCP.gp import gp_Pnt\n", encoding="utf-8")
     (package / "kernel" / "shapes.py").write_text("import OCP\nfrom OCP.gp import gp_Pnt\n", encoding="utf-8")
+    # an import made by a call counts as a statement too; a logger named "OCP" is not one
+    (package / "ui" / "loader.py").write_text(
+        'import importlib\nimport logging\n\ngp = importlib.import_module("OCP.gp")\nwhole = __import__("OCP")\nlog = logging.getLogger("OCP")\n',
+        encoding="utf-8",
+    )
     counts = ocp_imports(package)
-    assert counts == {"jjcad/core/document.py": 2, "jjcad/ui/new_panel.py": 1}
+    assert counts == {"jjcad/core/document.py": 2, "jjcad/ui/loader.py": 2, "jjcad/ui/new_panel.py": 1}
     found = problems(counts, {"jjcad/core/document.py": 1})
     assert found == [
         "jjcad/core/document.py holds 2 OCP import statements, 1 recorded: a listed file may not gain one",
+        "jjcad/ui/loader.py imports OCP (2 statement(s)) and is not on the exception list: OCP is imported only under jjcad/kernel (decision 234)",
         "jjcad/ui/new_panel.py imports OCP (1 statement(s)) and is not on the exception list: OCP is imported only under jjcad/kernel (decision 234)",
     ]
     assert problems({"jjcad/core/document.py": 1}, {"jjcad/core/document.py": 1, "jjcad/core/naming.py": 6}) == [
@@ -180,7 +207,7 @@ def test_a_design_saved_without_its_body_cache_opens_to_the_same_state(session, 
 # A saved reference names what it means (``E:Box1:front|Box1:top``): never the kernel's own identity for a sub-shape,
 # which changes at every regeneration.
 KERNEL_KEY = re.compile(r"hash|tshape|shape_id|(^|_)index(_|$)|(^|_)indices(_|$)|occt|ocp", re.IGNORECASE)
-KERNEL_REFERENCE = re.compile(r"^[FEV]:(#?\d+)$|#\d+$")
+KERNEL_REFERENCE = re.compile(r"^[FEV]:#?\d+$")  # a bare number where a name belongs; "F:Box1:top#2" is a name (naming.py)
 
 
 def kernel_identities(node, where: str = "history") -> list[str]:
@@ -205,6 +232,9 @@ def test_the_sample_designs_saved_history_holds_no_kernel_index_or_hash(session,
         history = json.loads(zf.read("history.json"))
     assert history["features"][1]["params"]["edges"] == ["E:Box1:front|Box1:top"], "the sample's fillet names its edge by the faces it lies between"
     assert kernel_identities(history) == []
+    assert kernel_identities({"faces": ["F:Box1:top#2", "E:Box1:front|Box1:top#3"]}) == [], (
+        "a split face's or a twin edge's #n suffix is part of its name (naming.py)"
+    )
     planted = json.loads(json.dumps(history))
     planted["features"][1]["params"]["edge_hash"] = 1234567
     planted["features"][1]["params"]["edges"] = ["E:7"]

@@ -14,6 +14,11 @@ tests/unit/test_kb_gen.py::test_every_committed_block_is_fresh
 # a newly registered command needs its Fusion row in tools/kb_gen.py, and nothing a change imports reaches this test
 # (session M3's X2: quick passed, the full gate failed on it; M3)
 tests/unit/test_kb_gen.py::test_fusion_table_matches_the_registered_commands
+# the kernel boundary (Phase 2.5 item E18): one more OCP import in a file on the exception list reaches no test of its
+# own (to the reach cut a new import is no change, and these tests run no sketch or viewer function), so the count
+# and the contract's list run on every quick gate; a new file is the contract's, in the static checks
+tests/unit/test_kernel_boundary.py::test_no_file_outside_the_kernel_imports_ocp_beyond_the_exception_list
+tests/unit/test_kernel_boundary.py::test_the_contract_forbids_ocp_to_all_of_jjcad_and_ignores_the_kernel_and_the_listed_files_alone
 tests/ui/test_save.py::test_dropdown_save_entry_saves_in_place
 tests/ui/sketch/test_sketch_chunk1.py::test_create_sketch_plane_pick_camera_and_sketch_tab
 tests/ui/sketch/test_sketch_chunk1.py::test_three_lines_then_escape_leaves_the_lines_and_ends_the_tool

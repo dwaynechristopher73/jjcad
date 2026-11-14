@@ -245,7 +245,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/unit/test_items.py` | 17 | The item list, the progress log and the decision queue (chunk 6 item B8): ``tools/items.py``. |
 | `tests/unit/test_kb_gen.py` | 13 | ``tools/kb_gen.py``: the generated blocks of ``docs/kb`` stay fresh and read the same on every machine. |
 | `tests/unit/test_kernel.py` | 8 | (no docstring) |
-| `tests/unit/test_kernel_boundary.py` | 5 | The kernel boundary (Phase 2.5 item E18, decision 234): OCP is imported only under ``jjcad/kernel``. |
+| `tests/unit/test_kernel_boundary.py` | 6 | The kernel boundary (Phase 2.5 item E18, decision 234): OCP is imported only under ``jjcad/kernel``. |
 | `tests/unit/test_kernel_text.py` | 8 | Text outlines through OCCT (``jjcad.kernel.text``, Phase 2 chunk 4 item 4). |
 | `tests/unit/test_layout_store.py` | 6 | The layout file: atomic writes, validation, screen choice, fitting. |
 | `tests/unit/test_lint_prompt.py` | 5 | ``tools/lint_prompt.py`` (chunk 6 items B6 and M-C), headless: a next-session prompt checked against recorded ``git`` and ``gh`` outputs. A sound prompt passes; a stale main sha, a missing guard command, a lost END line, a sixth item, an idle session, a placeholder, standing rules without decision 101, a prompt over 1,200 words, standing rules without the idle-input check (M-F's 30-second warning, its successor since M-H) and six open-point lines (M-F, decision 218) each fail. |
@@ -285,7 +285,7 @@ From `CLAUDE.md`'s "Working rules" and `.claude/rules/ui-and-tests.md` (until 20
 | `tests/unit/test_upstream_digest.py` | 14 | ``tools/upstream_digest.py`` and ``.github/workflows/upstream-digest.yml`` (chunk 6b item M-I; decisions 235, 236, 241 and 245), headless: the weekly digest built against a fake network (PyPI, OSV and GitHub answered from a table), the one issue kept current, the workflow's triggers and permissions, and the watch list's groups and lessons sources. |
 | `tests/unit/test_verify_report.py` | 15 | ``tools/verify_report.py`` (chunk 6 items B6 and M-B), headless: a report's claims checked against recorded ``git`` and ``gh`` outputs through an injectable runner. A true report passes every row; a wrong run id, a placeholder, an unpushed commit, a count the log does not hold and an unnamed crash line each fail. The invariants guard (M-B): a session commit that changes CLAUDE.md's INVARIANTS block, the charter's section 8 or removes a hook fails unless its message names a decision; every M-entry the session added must be named under "Method changes" with its five parts; the session's base is the last hand-off commit before HEAD. |
 
-1846 test functions in 253 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
+1847 test functions in 253 modules (parametrised cases multiply them; the run's count is the one `pytest` prints).
 
 Modules that need a real OpenGL view and must never skip on Windows (`tests/conftest.py`, `GL_TEST_MODULES`): `test_viewer`, `test_shortcuts`, `test_unsaved`, `test_layout`, `test_relaunch`, `test_menu_ticks`, `test_picking`, `test_picking_scale`, `test_screenshot`, `test_e2e_window`, `test_selection`, `test_thumbnail`, `test_step_open`, `test_benchmark`, `test_status_bar`, `test_save`, `test_marking_menu`, `test_command_search`, `test_box_selection`, `test_sketch_chunk1`, `test_sketch_timing`, `test_unsaved_sketch`.
 <!-- kb:generated end:test-inventory -->
