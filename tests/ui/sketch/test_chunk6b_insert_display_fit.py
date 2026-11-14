@@ -1,9 +1,10 @@
 """Chunk 6b item F22 on the real window (decision 283; PL24's and PL25's findings; Confirm row U108): Insert DXF's
 and Insert SVG's display is fitted to the view when its file is chosen, and drawn as fine as the curves OK inserts.
 
-The view is fitted once, when the drawing first shows, and again only when another file is chosen; a distance typed
-afterwards leaves the view alone; Cancel puts the view back where it was. A shown circle's edge is round at a close
-zoom, where its own 32-sided polyline stood well inside the true circle.
+The view is fitted when the drawing first shows, again when another file is chosen, and again when a setting makes
+the shown drawing another size (Insert DXF's Units, Insert SVG's Scale: item F26, decision 292); a distance typed or
+a layer's tick leaves the view alone; Cancel puts the view back where it was before the first fit. A shown circle's
+edge is round at a close zoom, where its own 32-sided polyline stood well inside the true circle.
 
 QTest clicks and keys on the toolbar's Insert panels, the dialog's controls and the canvas (the XY origin plane),
 never the real pointer; the file selection answered by a stub, as the other Insert tests answer it. Verdicts from
@@ -20,11 +21,11 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from jjcad.plugins.sketch.insert_tools import COMMAND as DXF_COMMAND
 
-from tests.ui.sketch.conftest import LEFT, at, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
-from tests.ui.sketch.test_insert_dxf import BRACKET, INCH_PLATE, OUTLINE, answer_file_dialogs, retype
+from tests.ui.sketch.conftest import LEFT, at, drag, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.test_insert_dxf import BRACKET, INCH_PLATE, NO_UNITS, OUTLINE, answer_file_dialogs, retype, untick
 from tests.ui.sketch.test_insert_dxf import open_dialog as open_dxf
-from tests.ui.sketch.test_insert_dxf_preview import blue_share, click_xy
-from tests.ui.sketch.test_insert_svg import CENTRED, FLAG, DATA, is_preview_blue, share
+from tests.ui.sketch.test_insert_dxf_preview import blue_share, click_xy, pick_units
+from tests.ui.sketch.test_insert_svg import CENTRED, FLAG, DATA, blue_pixels, is_preview_blue, share
 from tests.ui.sketch.test_insert_svg import open_dialog as open_svg
 from tests.ui.test_unsaved import _click_in_prompt
 
@@ -250,3 +251,91 @@ def test_a_small_shown_circle_has_no_flat_sides(window, canvas, session, qtbot, 
         worst = max(worst, abs(total / weights))
     print(f"the shown circle of {radius:.1f} px radius: its stroke stands at most {worst:.2f} px off the true circle")
     assert worst <= 0.55, f"the shown circle's stroke stands {worst:.2f} px off the true circle somewhere: a flat side"
+
+
+# -- F26 (decision 292): the view fitted again when a setting makes the shown drawing another size --------------------
+
+
+def above_the_bar(canvas, session, box) -> bool:
+    """Whether the box lies above the strip the navigation bar takes along the canvas's bottom edge."""
+    x0, y0, x1, y1 = box
+    lowest = max(canvas.project_to_screen(*editor(session).plane.to_3d(x, y)).y() for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)))
+    return lowest <= canvas.height() - canvas.reserved_bottom + 1
+
+
+def test_choosing_units_fits_the_view_to_the_dxf_again_and_a_typed_distance_or_a_layers_tick_fits_nothing(window, canvas, session, qtbot, monkeypatch):
+    """PL28's finding (p2c6 step 19): ``no_units.dxf`` read in inches is 25.4 times as large and ran off the canvas, a
+    stretch of one curve left in sight, which hid what OK would insert."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    before = view_of(canvas)
+    answer_file_dialogs(monkeypatch, NO_UNITS)
+    dialog = open_dxf(window, canvas, qtbot, "sketch")
+    qtbot.mouseClick(dialog.file, LEFT)
+    settle(qtbot, canvas, 3)
+    assert dialog.units.currentText() == "mm"  # no unit in the file: the design's
+    small = editor(session).tool.display.box()
+    fitted = view_of(canvas)
+
+    pick_units(qtbot, dialog, "in")
+    settle(qtbot, canvas, 3)
+    large = editor(session).tool.display.box()
+    assert large[2] - large[0] == pytest.approx(25.4 * (small[2] - small[0]))  # the same numbers read in inches
+    share_of, on_canvas = filled(canvas, session, large)
+    assert on_canvas and above_the_bar(canvas, session, large), (
+        "Units set to in: the drawing runs off the canvas or under the navigation bar: the view was not fitted to it again"
+    )
+    assert share_of >= 0.6 and not same_view(view_of(canvas), fitted), f"the drawing takes {share_of:.2f} of the canvas"
+    qtbot.waitUntil(lambda: blue_pixels(window, canvas) > 60, timeout=2000)  # and is drawn there (108 of every third pixel at 782 x 450)
+    refitted = view_of(canvas)
+
+    retype(qtbot, dialog.x, "10")  # a distance typed: the drawing moves, the view stays (decision 283, S174's call 5)
+    settle(qtbot, canvas, 3)
+    assert same_view(view_of(canvas), refitted), "the view moved when X Distance was typed"
+    untick(qtbot, dialog.layers, "CURVES")  # a layer left out: the view stays
+    settle(qtbot, canvas, 3)
+    assert same_view(view_of(canvas), refitted), "the view moved when a layer was unticked"
+
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas, 3)
+    assert same_view(view_of(canvas), before), "Cancel did not put the view back where it was before the first fit"
+
+
+def test_a_typed_scale_fits_the_view_to_the_svg_again_and_a_dragged_corner_grip_fits_it_when_let_go(window, canvas, session, qtbot, monkeypatch):
+    start_sketch_on_xy(qtbot, canvas, session)
+    before = view_of(canvas)
+    answer_file_dialogs(monkeypatch, FLAG)
+    dialog = open_svg(window, canvas, qtbot, "sketch")  # the file selection opens first
+    settle(qtbot, canvas, 3)
+    fitted = view_of(canvas)
+
+    retype(qtbot, dialog.fields["scale"], "5")  # the 40 x 20 mm flag is 200 x 100 mm
+    settle(qtbot, canvas, 3)
+    large = editor(session).tool.display.box()
+    assert large[2] - large[0] == pytest.approx(200.0)
+    share_of, on_canvas = filled(canvas, session, large)
+    assert on_canvas and above_the_bar(canvas, session, large), (
+        "Scale typed: the drawing runs off the canvas or under the navigation bar: the view was not fitted to it again"
+    )
+    assert share_of >= 0.6 and not same_view(view_of(canvas), fitted), f"the drawing takes {share_of:.2f} of the canvas"
+    refitted = view_of(canvas)
+    retype(qtbot, dialog.fields["x"], "10")  # a distance typed: the view stays
+    settle(qtbot, canvas, 3)
+    assert same_view(view_of(canvas), refitted), "the view moved when X Distance was typed"
+
+    tool = editor(session).tool
+    grips, hub = dict(tool.handles()), tool.hub()
+    corner = grips["scale"]
+    half = (hub[0] + 0.5 * (corner[0] - hub[0]), hub[1] + 0.5 * (corner[1] - hub[1]))
+    held: list[bool] = []
+    drag(qtbot, canvas, at(canvas, session, *corner), at(canvas, session, *half), steps=6, mid=lambda _point: held.append(same_view(view_of(canvas), refitted)))
+    assert held and all(held), "the view moved under the pointer while the corner grip was held"
+    assert 2.3 < float(dialog.fields["scale"].text()) < 2.7  # half of 5
+    settle(qtbot, canvas, 3)
+    share_of, on_canvas = filled(canvas, session, editor(session).tool.display.box())
+    assert on_canvas and share_of >= 0.6 and not same_view(view_of(canvas), refitted), (
+        f"the corner grip let go: the drawing takes {share_of:.2f} of the canvas: the view was not fitted to its new size"
+    )
+
+    qtbot.mouseClick(dialog.cancel_button, LEFT)
+    settle(qtbot, canvas, 3)
+    assert same_view(view_of(canvas), before), "Cancel did not put the view back where it was before the first fit"

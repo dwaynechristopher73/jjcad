@@ -62,7 +62,7 @@ def pick_units(qtbot, dialog, text: str) -> None:
 
 def zoom_out(qtbot, canvas) -> None:
     """The whole bracket, moved, on the canvas at 1024 x 728 too: the view is fitted when the file is chosen and not
-    again when the drawing is moved or scaled (Confirm row U108, as F22 amended it)."""
+    again when the drawing is moved (Confirm row U108, as F22 and F26 amended it)."""
     a, b = canvas.project_to_screen(0.0, 0.0, 0.0), canvas.project_to_screen(100.0, 0.0, 0.0)
     canvas.scene.zoom(PIXELS_PER_MM / (math.hypot(b.x() - a.x(), b.y() - a.y()) / 100.0))  # from whatever scale the sketch opened at
     settle(qtbot, canvas, 3)
@@ -109,11 +109,9 @@ def test_the_chosen_file_shows_on_the_canvas_before_ok_and_follows_the_layers_th
 
     pick_units(qtbot, dialog, "cm")  # the file's numbers read in centimetres: ten times the size about the DXF origin
     settle(qtbot, canvas, 2)
-    near = [((0, 0), (6, 0)), ((0, 4), (0, 0))]  # the first tenth of the 600 mm base and of the 400 mm side: the part on the canvas
-    corner = at(canvas, session, 60.0 + 10.0, 40.0 + 5.0)
-    assert 0 <= corner.x() < canvas.width() and 0 <= corner.y() < canvas.height()  # the part judged is on the canvas
-    qtbot.waitUntil(lambda: blue_share(window, canvas, session, near, (10.0, 5.0), 10.0) >= 0.7, timeout=2000)
-    assert blue_share(window, canvas, session, [((60, 2.5), (60, 8))], (10.0, 5.0)) == 0.0  # the 10 mm end is 100 mm now, out at x = 610
+    far = at(canvas, session, 600.0 + 10.0, 400.0 + 5.0)  # the 600 x 400 mm outline's far corner: the view is fitted to it again (F26)
+    assert 0 <= far.x() < canvas.width() and 0 <= far.y() < canvas.height()
+    qtbot.waitUntil(lambda: blue_share(window, canvas, session, OUTLINE, (10.0, 5.0), 10.0) >= 0.7, timeout=2000)  # the whole outline, ten times the size
     pick_units(qtbot, dialog, "m")
     QTest.keyClick(dialog.units, Qt.Key.Key_Up)
     QTest.keyClick(dialog.units, Qt.Key.Key_Up)  # back to mm by the arrow keys

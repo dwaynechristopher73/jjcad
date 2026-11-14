@@ -425,8 +425,8 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
 | Export DXF | `sketch.export_dxf` | sketch | `export_dxf_dialog` (`jjcad/plugins/sketch/export_tools.py:235`) |
 | Export SVG | `sketch.export_svg` | sketch | `export_svg_dialog` (`jjcad/plugins/sketch/export_tools.py:349`) |
-| Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:640`) |
-| Insert SVG | `sketch.insert_svg` | sketch | `insert_svg_dialog` (`jjcad/plugins/sketch/insert_svg_tools.py:640`) |
+| Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:652`) |
+| Insert SVG | `sketch.insert_svg` | sketch | `insert_svg_dialog` (`jjcad/plugins/sketch/insert_svg_tools.py:655`) |
 | Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:406`) |
 | Move/Copy | `sketch.move.dialog` | sketch | `move_dialog` (`jjcad/plugins/sketch/move_tools.py:484`) |
 | Offset | `sketch.offset.dialog` | sketch | `offset_dialog` (`jjcad/plugins/sketch/offset_tools.py:455`) |

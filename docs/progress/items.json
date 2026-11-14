@@ -3343,19 +3343,48 @@
    "chunk": "phase-2-chunk-6b",
    "title": "Close Spline closes a spline whose two ends are joined",
    "spec": "docs/specs/phase-2-chunk-6b.md#f25",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PL29"
    ],
    "started": "2026-11-13",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "6b674ea",
+    "63eb491",
+    "3b98d5d",
+    "6dfed46"
+   ],
+   "gate": {
+    "tree": "3c6b58f9d63e5622de3d9b89b1bc550c257705a4",
+    "full": {
+     "count": 2800,
+     "seconds": 1002.05,
+     "head": "aba41d6",
+     "date": "2026-11-13T21:32:48"
+    },
+    "screen": {
+     "count": 750,
+     "seconds": 716.68,
+     "head": "6dfed46",
+     "date": "2026-11-13T21:46:13"
+    }
+   },
+   "reviewer": "Two rounds by session PL29 (decision 138). Round one on 6b674ea: 2 blockers, 1 major, 6 notes; fixed in 63eb491 (S181). Round two on the blockers' fix alone: both blockers closed, 2 majors, 8 notes; the majors fixed in 3b98d5d, not reviewed again (S182); every note taken or answered in S181 and S182. No round for 6dfed46: a test-only change and a trace tool's record, the open fault's fix (S183), under which gate.py full is green on the final tree: 2800 passed in 1002.05 s; screen 750 passed in 716.68 s.",
+   "explore": "PASS, by session PL29 by real input: p2c6b whole after the first review round, every step PASS, 135 views, 134 matched their goldens, 1 new (step_34_closed) read at full size and promoted on purpose (S182); no product code changed since.",
+   "passed": "2026-11-13"
   },
   {
    "id": "F26",
    "chunk": "phase-2-chunk-6b",
    "title": "The Insert display is fitted again when its size changes",
    "spec": "docs/specs/phase-2-chunk-6b.md#f26",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PL30"
+   ],
+   "started": "2026-11-13",
+   "blocked_by": null
   },
   {
    "id": "M-P",

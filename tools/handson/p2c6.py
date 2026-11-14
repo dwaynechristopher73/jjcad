@@ -2088,7 +2088,7 @@ def step_19(run: GateRun) -> None:
         downs,
         "in",
         "step_19_units_in",
-        "The Insert DXF dialog with no_units.dxf chosen and Units set to in, the missing-units note under it; the drawing shown on XY in the preview blue before OK at its size in inches: the view was fitted to it when the file was chosen, in millimetres, and is not fitted again when Units changes (decision 283), so the drawing, 25.4 times as large, runs off the canvas and only a stretch of one curve shows by the origin; in a new sketch with the camera square onto XY (chunk 6b item N30, Confirm row U108).",
+        "The Insert DXF dialog with no_units.dxf chosen and Units set to in, the missing-units note under it; the drawing shown on XY in the preview blue before OK at its size in inches: the view is fitted to it again when Units makes it 25.4 times as large (decision 292, chunk 6b item F26), so the whole drawing is in sight above the navigation bar, as it was in millimetres: a line along the top, a wave under it, a short arc to the left, a U shape at the origin and a shallow arc to its right; in a new sketch with the camera square onto XY (chunk 6b item N30, Confirm row U108).",
     ):
         return
     ok = run.control("insert_dxf_ok")

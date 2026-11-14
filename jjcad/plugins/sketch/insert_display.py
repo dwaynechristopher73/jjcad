@@ -115,13 +115,20 @@ class ViewFit:
     def file_chosen(self) -> None:
         self.pending = True
 
+    def size_changed(self) -> None:
+        """A setting made the shown drawing another size (Insert DXF's Units, Insert SVG's Scale): the view is fitted
+        to the drawing again when it next shows, so the whole of it stays in sight (decision 292, F26). The view Cancel
+        puts back is still the one from before the first fit."""
+        self.pending = True
+
     def shown(self, plane: Any, box: tuple[float, float, float, float] | None) -> None:
-        """The drawing shows on ``plane`` with this box: fit the view to it if its file was just chosen. A change of
-        the units, a distance, a layer or the scale afterwards leaves the view alone."""
+        """The drawing shows on ``plane`` with this box: fit the view to it if its file was just chosen or a setting
+        just made it another size (``size_changed``). A distance, a layer's tick, an angle or a flip afterwards leaves
+        the view alone."""
         if not self.pending or box is None:
             return
         self.remember()
-        self.pending = False  # tried once for this file: a drawing that frames nothing (one point) is not fitted later either
+        self.pending = False  # tried once for this file or size: a drawing that frames nothing (one point) is not fitted at the next distance either
         x0, y0, x1, y1 = box
         fit = getattr(self.session.view, "fit_points", None)
         if callable(fit) and fit([plane.to_3d(x, y) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]):

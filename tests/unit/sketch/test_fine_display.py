@@ -135,3 +135,19 @@ def test_the_view_is_put_back_only_after_a_fit_was_made_and_the_fit_is_tried_onc
     assert session.view.scene.restored == ["the view before"]
     fit.put_back()  # once
     assert session.view.scene.restored == ["the view before"]
+
+
+def test_a_size_change_fits_the_view_once_more_and_cancel_puts_back_the_one_view():
+    """F26 (decision 292): Units or Scale makes the shown drawing another size: one more fit when it next shows, none
+    at the distance typed after it; Cancel still puts a view back once."""
+    session = _Session(frames=True)
+    fit = ViewFit(session)
+    fit.file_chosen()
+    fit.shown(_Plane(), (0.0, 0.0, 60.0, 40.0))
+    fit.size_changed()  # Units from mm to in
+    fit.shown(_Plane(), (0.0, 0.0, 1524.0, 1016.0))
+    assert session.view.fits == 2, "the view was not fitted again when the drawing's size changed"
+    fit.shown(_Plane(), (10.0, 0.0, 1534.0, 1016.0))  # a distance typed: the view left alone
+    assert session.view.fits == 2
+    fit.put_back()
+    assert session.view.scene.restored == ["the view before"]

@@ -1159,3 +1159,21 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-13 15:11 gate screen: passed, 746 passed in 717.2 s, 12.0 min (run 20261113-151143266190-27792)
 - 2026-11-13 15:11 pass F24: 7a27118, 6c3f7a6; full 2780 passed in 1002.33 s at 7a27118; reviewer: one round on 7a27118: PASS, 0 blockers, 0 majors, 9 notes; seven taken in 6c3f7a6, two answered (S179)
 - 2026-11-13 15:11 start F25: started in session PL29
+- 2026-11-13 15:38 gate full: passed, 2788 passed in 1003.32 s, 21.3 min (4.6 min of it the idle-input wait) (run 20261113-153828520561-30788)
+- 2026-11-13 16:08 gate quick: passed, 2241 passed in 890.69 s, 15.1 min (run 20261113-160855712627-12320)
+- 2026-11-13 16:53 gate full: failed, 2796 passed in 1013.97 s, 1 failed, 2796 passed in 1013.97s (0:16:53), 20.2 min (3.2 min of it the idle-input wait) (run 20261113-165301822614-3380)
+- 2026-11-13 17:12 gate full: failed, 2796 passed in 1001.63 s, 1 failed, 2796 passed in 1001.63s (0:16:41), 16.7 min (run 20261113-171231886744-15348)
+- 2026-11-13 17:48 gate full: failed, 655 passed in 669.91 s, 1 failed, 655 passed in 669.91s (0:11:09), 11.2 min (run 20261113-174814342092-20604)
+- 2026-11-13 18:05 gate full: failed, 2793 passed in 994.59 s, 4 failed, 2793 passed in 994.59s (0:16:34), 16.6 min (run 20261113-180527939182-20588)
+- 2026-11-13 18:22 gate full: failed, 2796 passed in 1005.01 s, 1 failed, 2796 passed in 1005.01s (0:16:45), 16.8 min (run 20261113-182253983772-8236)
+- 2026-11-13 19:21 gate full: failed, 2793 passed in 993.56 s, 4 failed, 2793 passed in 993.56s (0:16:33), 16.6 min (run 20261113-192136655940-14820)
+- 2026-11-13 19:40 gate quick: passed, 2258 passed in 880.41 s, 18.3 min (3.5 min of it the idle-input wait) (run 20261113-194049719990-26428)
+- 2026-11-13 19:51 gate quick: passed, 13 passed in 10.62 s, 0.3 min (run 20261113-195120668276-26388)
+- 2026-11-13 20:41 gate quick: passed, 13 passed in 10.09 s, 0.2 min (run 20261113-204137665292-3588)
+- 2026-11-13 20:46 gate quick: passed, 13 passed in 10.05 s, 0.2 min (run 20261113-204619373732-21136)
+- 2026-11-13 21:04 gate full: failed, 2796 passed in 998.82 s, 1 failed, 2796 passed in 998.82s (0:16:38), 17.1 min (0.4 min of it the idle-input wait) (run 20261113-210436802212-32312)
+- 2026-11-13 21:32 gate full: passed, 2800 passed in 1002.05 s, 16.7 min (run 20261113-213248064435-14808)
+- 2026-11-13 21:46 gate screen: passed, 750 passed in 716.68 s, 12.0 min (run 20261113-214613497302-23580)
+- 2026-11-13 21:46 pass F25: 6b674ea, 63eb491, 3b98d5d, 6dfed46; full 2800 passed in 1002.05 s at aba41d6; reviewer: Two rounds by session PL29 (decision 138). Round one on 6b674ea: 2 blockers, 1 major, 6 notes; fixed in 63eb491 (S181). Round two on the blockers' fix alone: both blockers closed, 2 majors, 8 notes; the majors fixed in 3b98d5d, not reviewed again (S182); every note taken or answered in S181 and S182. No round for 6dfed46: a test-only change and a trace tool's record, the open fault's fix (S183), under which gate.py full is green on the final tree: 2800 passed in 1002.05 s; screen 750 passed in 716.68 s.
+- 2026-11-13 21:46 method M6 (session PL30, 6dfed46): Before: the trace plugin (tools/spikes/canvas_grab/trace_diag.py, loaded by every gate.py full) wrote the canvas's trace for a failed test and nothing about the
+- 2026-11-13 21:47 start F26: started in session PL30

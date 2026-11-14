@@ -266,6 +266,7 @@ class InsertDxfDialog(QWidget):
         self.pick: PlaneSelect | None = None
         self.tool: InsertDxfTool | None = None
         self.view_fit = ViewFit(session)  # the view fitted to the drawing shown, put back on Cancel (F22)
+        self.loading = False  # a file is being read in: the unit set from it is not the user's choice of Units (F26)
         self.created: AddFeature | None = None  # the sketch made on the picked plane for the preview, until OK or Cancel
         self.was_dirty = True
         self.current: tuple[float, float] = (0.0, 0.0)  # X and Y Distance in millimetres as they last read
@@ -297,7 +298,7 @@ class InsertDxfDialog(QWidget):
         self.units.setToolTip("The unit the DXF's numbers are read in, which scales the geometry")
         for unit in UNITS:
             self.units.addItem(unit, unit)
-        self.units.currentIndexChanged.connect(lambda _index: self._edited())
+        self.units.currentIndexChanged.connect(lambda _index: self._units_chosen())
         form.addRow("Units", self.units)
         self.units_warning = QLabel(MISSING_UNITS, self)
         self.units_warning.setObjectName(f"{NAME}_units_warning")
@@ -415,9 +416,13 @@ class InsertDxfDialog(QWidget):
         self.file.setText(Path(path).name)
         self.file.setToolTip(str(path))
         unit = drawing.unit or self.session.document.display_unit.value
-        if self.units.findData(unit) < 0:  # a unit the five choices lack (yards, microns...): offered as the file names it
-            self.units.addItem(UNIT_NAMES.get(unit, unit), unit)
-        self.units.setCurrentIndex(self.units.findData(unit))
+        self.loading = True  # the file's own unit, set here, is not a unit the user chose: the file's one fit follows below
+        try:
+            if self.units.findData(unit) < 0:  # a unit the five choices lack (yards, microns...): offered as the file names it
+                self.units.addItem(UNIT_NAMES.get(unit, unit), unit)
+            self.units.setCurrentIndex(self.units.findData(unit))
+        finally:
+            self.loading = False
         self.units_warning.setVisible(drawing.unit is None)
         self._show_layers()
         self.message.setText(drawing.skipped_message() if not drawing.entities else "")
@@ -458,6 +463,13 @@ class InsertDxfDialog(QWidget):
         if editor is not None:
             return editor.evaluate_text(edit.text(), "mm")
         return document_quantity(self.session, edit.text()).length_mm(self.session.document.display_unit)
+
+    def _units_chosen(self) -> None:
+        """Units chosen: the drawing is another size (25.4 times as large from mm to in), so the view is fitted to it
+        again when it shows and the whole of it stays in sight (decision 292, F26; Confirm row U108)."""
+        if not self.loading:
+            self.view_fit.size_changed()
+        self._edited()
 
     def _edited(self) -> None:
         """A distance typed, a unit chosen or a layer ticked: the preview follows; a distance that does not read keeps
