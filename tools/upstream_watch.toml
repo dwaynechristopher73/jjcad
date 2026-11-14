@@ -170,7 +170,8 @@ licence = "MIT"
 python = ">=3.8"
 tag = "1.2.161"
 
-# base: numpy, Pillow, pyautogui and the dev tools are pins, read from pyproject.toml.
+# base: numpy, Pillow, pyautogui and the dev tools are pins, read from pyproject.toml (pytest-split among them since
+# Phase 2.5 item M-Q: its pin there is its row here, since the groups above are decision 235's and hold no dev tool).
 
 [[project]]
 name = "SolidCraft"

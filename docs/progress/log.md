@@ -1200,3 +1200,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-14 10:49 gate quick: passed, 13 passed in 9.94 s, 0.2 min (run 20261114-104909915213-4396)
 - 2026-11-14 11:06 gate full: passed, 2805 passed in 1000.47 s, 16.7 min (run 20261114-110628172098-9884)
 - 2026-11-14 11:06 pass PLAN: 047572e; full 2805 passed in 1000.47 s at 047572e; reviewer: No round (decision 138): docs only; nothing under jjcad, tests or tools changed. Full gate on its tree: 2805 passed in 1000.47 s. The prompt's three checks are in the SPEC's last section: every ROADMAP feature, test and pass criterion of Phase 2.5 has its item; every item names a test first seen failing; every Fusion statement carries its quoted source, three marked not read by PP1.
+- 2026-11-14 11:23 gate full: passed, 2805 passed in 1004.02 s, 16.8 min (run 20261114-112355116531-2340)
+- 2026-11-14 11:25 gate quick: passed, 13 passed in 11.46 s, 0.3 min (run 20261114-112555046802-21460)
+- 2026-11-14 13:07 gate quick: passed, 13 passed in 10.05 s, 0.3 min (run 20261114-130711073700-20528)
+- 2026-11-14 13:10 gate quick: passed, 13 passed in 9.92 s, 0.2 min (run 20261114-131044629742-21620)
+- 2026-11-14 13:11 gate quick: passed, 13 passed in 9.97 s, 0.2 min (run 20261114-131125267235-4956)
+- 2026-11-14 13:11 start M-Q: started in session PP2

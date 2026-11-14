@@ -3466,7 +3466,12 @@
    "chunk": "phase-2-5",
    "title": "The hosted ui job in 3 shards",
    "spec": "docs/specs/phase-2-5.md#m-q",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PP2"
+   ],
+   "started": "2026-11-14",
+   "blocked_by": null
   },
   {
    "id": "E18",

@@ -388,6 +388,7 @@ All Qt work and all solving run on the main thread. The exceptions:
 | fonttools | fonttools==4.67.0 | `dependencies` |
 | pytest | pytest==9.2.0 | extra `dev` |
 | pytest-qt | pytest-qt==4.5.0 | extra `dev` |
+| pytest-split | pytest-split==0.11.0 | extra `dev` |
 | ruff | ruff==0.17.3 | extra `dev` |
 | import-linter | import-linter==2.15 | extra `dev` |
 | pyright[nodejs] | pyright[nodejs]==1.1.414 | extra `dev` |

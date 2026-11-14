@@ -30,6 +30,10 @@ dependencies = [
 dev = [
     "pytest==9.2.0",
     "pytest-qt==4.5.0",
+    # The hosted ui job's three shards (Phase 2.5 item M-Q, decisions 288 and 289): pytest-split (MIT) deals
+    # tests/ui out by the durations recorded in tests/ui/.test_durations; a test-only tool, used on the runner
+    # (the local gates run the whole suite). It requires pytest alone.
+    "pytest-split==0.11.0",
     # The static checks (chunk 6 item B9, tools/static_checks.py), each pinned exactly (decision 109);
     # pyright's nodejs extra brings Node.js as a wheel (nodejs-wheel-binaries), not through nodeenv.
     "ruff==0.17.3",

@@ -45,6 +45,7 @@ Back to [INDEX.md](INDEX.md). Written by chunk 6b item M-I on 2026-11-09 from Py
 |---|---|---|---|---|
 | pytest | 9.2.0 | MIT | not read (a dev or test tool, never shipped) |  |
 | pytest-qt | 4.5.0 | MIT | not read (a dev or test tool, never shipped) |  |
+| pytest-split | 0.11.0 | MIT (`License: MIT` and the classifier `License :: OSI Approved :: MIT License` in the wheel's METADATA) | MIT (the wheel's `licenses/LICENSE`: the MIT text, "Copyright (c) 2024 Jerry Pussinen") | Added by Phase 2.5 item M-Q on 2026-11-14 (decisions 288 and 289): it deals the hosted ui job's tests out to three shards; a test tool, never shipped, used on the runner only. A pure-Python wheel (`py3-none-any`); it requires `pytest (>=5,<10)` and nothing else. |
 | ruff | 0.17.3 | MIT | not read (a dev or test tool, never shipped) |  |
 | import-linter | 2.15 | BSD 2-Clause License | not read (a dev or test tool, never shipped) |  |
 | pyright | 1.1.414 | MIT | not read (a dev or test tool, never shipped) |  |

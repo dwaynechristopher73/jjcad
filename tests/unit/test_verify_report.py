@@ -290,3 +290,62 @@ def test_a_digest_run_cited_as_a_commits_run_fails_its_row():
     rows = verify_report.verify(GOOD, runner=Recorded({RUN_KEY: json.dumps(RUN | {"workflowName": "upstream-digest"})}), branch="phase-2-chunk-6")
     bad = [r for r in failed(rows) if r.claim == "run 363 (40862017565) is a tests run"]
     assert bad and "upstream-digest workflow" in bad[0].detail, verify_report.table(rows)
+
+
+# Item M-Q (Phase 2.5): a run whose ui job is three shards.
+SHARD_JOBS = [{"name": "headless", "conclusion": "success"}, {"name": "ui (1)", "conclusion": "success"}, {"name": "ui (2)", "conclusion": "success"}, {"name": "ui (3)", "conclusion": "success"}, {"name": "ui-gate", "conclusion": "success"}]
+SHARD_LOG = (
+    "ui (2)\tRun the UI tests\t2026-11-14T12:12:40Z ===== 245 passed, 6 deselected in 590.20s (0:09:50) =====\n"
+    "headless\tRun the headless tests\t2026-11-14T12:01:10Z ===== 2052 passed in 380.86s (0:06:20) =====\n"
+    "ui (3)\tRun the UI tests\t2026-11-14T12:12:50Z ===== 240 passed, 6 deselected in 600.50s (0:10:00) =====\n"
+    "ui (1)\tRun the UI tests\t2026-11-14T12:12:30Z ===== 250 passed, 6 deselected in 610.25s (0:10:10) =====\n"
+)
+SHARD_CLAIM = "2787 passed (headless 2052 in 380.86 s, ui 735: shard 1 250 in 610.25 s, shard 2 245 in 590.2 s, shard 3 240 in 600.5 s)"
+SHARD_REPORT = f"| `{SHA}` (the closing commit) | run 363 (40862017565), attempt 1, green, {SHARD_CLAIM} |\n"
+
+
+def sharded(jobs=None, log=SHARD_LOG, conclusion="success"):
+    run = dict(RUN, jobs=SHARD_JOBS if jobs is None else jobs, conclusion=conclusion, displayTitle="P2.5: session PP2 hand-off: M-Q built")
+    return Recorded({RUN_KEY: json.dumps(run), ("gh", "run", "view", "40862017565", "--log"): log})
+
+
+def test_a_sharded_runs_count_passes_with_every_shards_line():
+    rows = verify_report.verify(SHARD_REPORT, runner=sharded())
+    assert not failed(rows), verify_report.table(rows)
+    assert any(r.claim == f"run 363: {SHARD_CLAIM}" for r in rows), verify_report.table(rows)
+
+
+@pytest.mark.parametrize(
+    "report, runner, why",
+    [
+        (SHARD_REPORT.replace(", shard 3 240 in 600.5 s", "").replace("ui 735:", "ui 495:").replace("2787 passed", "2547 passed"), sharded(), "shard 3 has no count in the report"),
+        (SHARD_REPORT, sharded(log="".join(line + "\n" for line in SHARD_LOG.splitlines() if not line.startswith("ui (3)"))), "shard 3 has no summary line in the run's log"),
+        (SHARD_REPORT.replace(", green", ""), sharded(jobs=[dict(j, conclusion="failure") if j["name"] == "ui (2)" else j for j in SHARD_JOBS], conclusion="failure"), "shard 2 is failure"),
+        (SHARD_REPORT.replace("shard 1 250", "shard 1 251").replace("ui 735:", "ui 736:").replace("2787 passed", "2788 passed"), sharded(), "shard 1's count is not its log line's"),
+        (SHARD_REPORT.replace("ui 735:", "ui 734:"), sharded(), "the ui count is not its shards' sum"),
+        (SHARD_REPORT.replace(SHARD_CLAIM, "2787 passed (headless 2052 in 380.86 s, ui 735 in 610.25 s)"), sharded(), "a sharded run's count names every shard"),
+    ],
+    ids=["a shard left out", "a shard with no line in the log", "a red shard", "a wrong shard count", "a wrong ui sum", "the two-job form on a sharded run"],
+)
+def test_a_sharded_runs_count_fails_with_a_shard_missing_red_or_wrong(report, runner, why):
+    rows = verify_report.verify(report, runner=runner)
+    bad = [r for r in failed(rows) if r.claim.startswith("run 363: ")]
+    assert len(bad) == 1 and why in bad[0].detail, verify_report.table(rows)
+
+
+def test_a_one_job_ui_run_of_before_the_shards_still_passes_in_its_old_form():
+    rows = verify_report.verify(GOOD, runner=Recorded())
+    assert not failed(rows), verify_report.table(rows)
+
+
+def test_a_push_that_skips_the_shards_and_their_gate_is_accepted_as_decision_153s_skip():
+    """With the ui job skipped its gate is skipped too; GitHub lists the skipped matrix job under the job's own name."""
+    jobs = [{"name": "headless", "conclusion": "success"}, {"name": "ui", "conclusion": "skipped"}, {"name": "ui-gate", "conclusion": "skipped"}]
+    run = dict(RUN, jobs=jobs)
+    report = f"| `{SHA}` | run 363 (40862017565), attempt 1, green, 1142 passed in 131.25 s, ui skipped |\n"
+    rows = verify_report.verify(report, runner=Recorded({RUN_KEY: json.dumps(run)}))
+    assert not failed(rows), verify_report.table(rows)
+    assert any("ui, ui-gate skipped" in r.claim and r.ok for r in rows), verify_report.table(rows)
+    lone_gate = dict(RUN, jobs=[{"name": "headless", "conclusion": "success"}, {"name": "ui (1)", "conclusion": "success"}, {"name": "ui-gate", "conclusion": "skipped"}])
+    rows = verify_report.verify(report, runner=Recorded({RUN_KEY: json.dumps(lone_gate)}))
+    assert any("ui-gate skipped" in r.claim and not r.ok for r in rows), "a gate skipped while a shard ran is no decision 153 skip"

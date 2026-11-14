@@ -2,12 +2,22 @@ name: tests
 
 # Two jobs side by side (chunk 6 item B3, docs/research/test-harness-plan.md section 2): the headless tier
 # (tests/unit, tests/golden, tests/regen; no display, no Mesa) reports in a few minutes, the UI tier (tests/ui)
-# keeps the Mesa setup and the crash capture. A run's count is the sum of the two jobs' "passed in" lines
+# keeps the Mesa setup and the crash capture. Since Phase 2.5 item M-Q (decisions 288 and 289) the UI tier is three
+# parallel shards, each its third of tests/ui by recorded duration (pytest-split, tests/ui/.test_durations), and the
+# ui-gate job fails unless every shard passed. A run's count is the sum of the jobs' "passed in" lines
 # (tools/run_count.py). Push and manual runs only, so a sha gets exactly one run; no concurrency group, so no
-# run is ever cancelled. The ui job runs only where decision 153 says (its if: below).
+# run is ever cancelled. The ui shards run only where decision 153 says (the job's if: below).
 on:
   push:
   workflow_dispatch:
+    inputs:
+      # The timings file is made on the runner (its Mesa timings, not the RTX PC's): a manual run with this box
+      # ticked records each shard's durations and uploads them; `python tools/ui_durations.py <run id>` fetches and
+      # merges them into tests/ui/.test_durations, which is then committed.
+      store_durations:
+        description: "Record each UI test's duration on the runner (pytest-split --store-durations) and upload the files"
+        type: boolean
+        default: false
 
 env:
   # Mesa (llvmpipe) gives the GPU-less runner a real OpenGL 4.5 for the
@@ -101,8 +111,15 @@ jobs:
   # it is skipped and the run's count is the headless line alone (tests/unit/test_ci_ui_rule.py evaluates this line).
   # contains() ignores case and reads the whole message (an expression cannot take the subject alone), so a body
   # naming a hand-off runs it too: the rule errs towards running.
+  # Three shards (item M-Q): fail-fast is off, so one shard's failure never cancels the others and every shard
+  # leaves its count; a test that fails only once split is a real fault (order dependence), root cause first, never
+  # a move back to one job (decision 289).
   ui:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'hand-off') || contains(github.event.head_commit.message, 'fix run ') || contains(github.event.head_commit.message, 'fix for run ')
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -141,7 +158,9 @@ jobs:
       # "windows" platform on win32, which the runner's desktop session supports.
       # The UI tests took about 13 minutes when the limit was set at 30; by run
       # 768 they took 29 min 58 s (679 tests) and run 774 (721 tests) was cut
-      # off at 91 percent, so the limit is 50 minutes. A hang (run 117 waited 33
+      # off at 91 percent, so the limit was 50 minutes for the one job (run 825:
+      # 735 tests in 31 min 2 s). A shard is a third of that, and its limit is 30
+      # minutes. A hang (run 117 waited 33
       # minutes on a modal dialog) is stopped here instead of by hand. The UI tests' own
       # watchdog (tests/ui/watchdog.py) closes a modal box after 10 s first.
       # A crashing process leaves a full dump in test-output/dumps (uploaded
@@ -165,18 +184,34 @@ jobs:
       # inherits its parent's error mode: cleared here, python inherits 0 and
       # the dump is written (run 273's trials g and h, the real pytest path
       # among them).
+      # This shard's third of tests/ui: pytest-split deals the tests out by their recorded durations, longest
+      # first, each to the group with the least time so far, and keeps each group in the suite's own order; a test
+      # the file does not name counts as the average. The same three flags on every shard, the group its own.
       - name: Run the UI tests
         shell: pwsh
-        timeout-minutes: 50
+        timeout-minutes: 30
         env:
           GALLIUM_DRIVER: llvmpipe
+          STORE_DURATIONS: ${{ inputs.store_durations }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
           Add-Type -Namespace Diag -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           $previous = [Diag.Native]::SetErrorMode(0)
           Write-Host ("process error mode cleared for the tests: was 0x{0:X}" -f $previous)
-          python -m pytest tests/ui -v
+          $store = @()
+          if ($env:STORE_DURATIONS -eq "true") { $store = @("--store-durations") }
+          python -m pytest tests/ui -v --splits 3 --group ${{ matrix.shard }} --splitting-algorithm least_duration --durations-path tests/ui/.test_durations @store
           exit $LASTEXITCODE
+
+      # A manual run with store_durations ticked: this shard's durations, merged by tools/ui_durations.py.
+      - name: Upload the recorded durations
+        if: always() && inputs.store_durations
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-durations-${{ matrix.shard }}
+          path: tests/ui/.test_durations
+          include-hidden-files: true
+          if-no-files-found: error
 
       # Always: the end-to-end test writes a screenshot of the real window
       # (test-output/e2e_window.png); failures add actual and diff images.
@@ -184,7 +219,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots-windows
+          name: screenshots-windows-${{ matrix.shard }}
           path: |
             test-output/
             !test-output/dumps/
@@ -194,7 +229,26 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: crash-dumps-windows
+          name: crash-dumps-windows-${{ matrix.shard }}
           path: test-output/dumps/
           if-no-files-found: ignore
           retention-days: 14
+
+  # Green only when every shard is (item M-Q): GitHub counts a skipped job as passing, so this job reads the
+  # shards' joint result and fails on anything but success. Its if: is the ui job's own, behind always() so that it
+  # still runs when a shard failed; on a push that skips the ui job (decision 153) it is skipped with it.
+  ui-gate:
+    needs: ui
+    if: always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'hand-off') || contains(github.event.head_commit.message, 'fix run ') || contains(github.event.head_commit.message, 'fix for run '))
+    runs-on: windows-latest
+    steps:
+      - name: Every ui shard passed
+        shell: pwsh
+        env:
+          UI_RESULT: ${{ needs.ui.result }}
+        run: |
+          Write-Host "the ui shards' joint result: $env:UI_RESULT"
+          if ($env:UI_RESULT -ne "success") {
+            Write-Host "::error::a ui shard did not pass ($env:UI_RESULT): the run is not green"
+            exit 1
+          }

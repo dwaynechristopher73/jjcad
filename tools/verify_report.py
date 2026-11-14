@@ -12,8 +12,14 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
 - a run called green on its line is completed and successful, at the attempt the line names; one called red is not;
 - every ``N passed in X s`` after a run pair on its line is one of that run's log lines, and
   ``N passed (headless A in X s, ui B in Y s)`` matches both jobs' lines and their sum (``tools/run_count.py``);
+- a run whose ui job is three shards (Phase 2.5 item M-Q) is counted as
+  ``N passed (headless A in X s, ui B: shard 1 B1 in Y1 s, shard 2 B2 in Y2 s, shard 3 B3 in Y3 s)``: every shard
+  the run has must be in the claim with its own log line's count and time, the ui figure their sum, and no shard
+  red unless the line calls the run red; the two-job form is refused for such a run and still read for a run of
+  before the shards;
 - a named run whose ui job was skipped (decision 153) is a push whose commit subject names neither a hand-off nor a
-  red run's fix: such a run is accepted with its headless line as its count, a hand-off's or a fix's is a FAIL;
+  red run's fix: such a run is accepted with its headless line as its count, a hand-off's or a fix's is a FAIL (the
+  ui job's gate, ``ui-gate``, is skipped with it);
 - with ``--branch``, the branch is not ahead of ``origin``;
 - no placeholder marker in the report, in the messages of the commits it names or, with ``--base``, of every commit
   in ``base..HEAD``;
@@ -49,7 +55,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from run_count import count_lines  # noqa: E402
+from run_count import count_lines, shard_of  # noqa: E402
 
 # The placeholder markers a finished report, prompt or commit message never holds (build-method.md, B6).
 PLACEHOLDERS = ("HANDOFF_", "FULL_COUNT", "[MAIN_SHA]", "<sha>")
@@ -58,6 +64,10 @@ _SHA = re.compile(r"`(?!(?<=\b[Rr]ecord `)[0-9a-f]{12}`)([0-9a-f]{7,40})`|@ ([0-
 _RUN = re.compile(r"\b(?:run )?(\d{1,5}) \((\d{9,12})\b")
 _COUNT = re.compile(r"\b(\d+) passed in ([\d.]+) ?s\b")
 _SPLIT_COUNT = re.compile(r"\b(\d+) passed \(headless (\d+) in ([\d.]+) ?s, ui (\d+) in ([\d.]+) ?s\)")
+# A sharded run's count (item M-Q), as tools/run_count.py prints it, and one shard of it.
+_SHARD_COUNT = re.compile(r"\b(\d+) passed \(headless (\d+) in ([\d.]+) ?s, ui (\d+): ((?:shard \d+ \d+ in [\d.]+ ?s(?:, )?)+)\)")
+_SHARD_PART = re.compile(r"shard (\d+) (\d+) in ([\d.]+) ?s")
+_SKIPPED_WITH_UI = re.compile(r"^ui(?: \(\d+\))?$|^ui-gate$")  # what decision 153's skip takes with it: the ui job and its gate
 _CRASH = re.compile(r"fatal exception|access violation", re.IGNORECASE)
 _KNOWN = re.compile(r"access violation|fatal exception|Redraw fault|known issue", re.IGNORECASE)
 _RUNS_UI = re.compile(r"hand-off|fix (?:for )?run \d", re.IGNORECASE)  # decision 153: the subjects whose run keeps its ui job
@@ -365,21 +375,51 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
             if skipped and run_id not in skips:
                 skips.add(run_id)
                 title = info.get("displayTitle") or ""
-                allowed = skipped == ["ui"] and info.get("event") == "push" and not _RUNS_UI.search(title)
+                ran = [j.get("name") for j in info.get("jobs") or [] if j.get("conclusion") != "skipped" and _SKIPPED_WITH_UI.match(str(j.get("name")))]
+                allowed = "ui" in skipped and all(_SKIPPED_WITH_UI.match(str(name)) for name in skipped) and not ran and info.get("event") == "push" and not _RUNS_UI.search(title)
                 why = "decision 153: a push that is not a hand-off or a red run's fix" if allowed else f"decision 153 keeps the ui job on this run ({info.get('event')}: {title})"
                 rows.append(Row(f"run {number} ({run_id}): {', '.join(map(str, skipped))} skipped", allowed, why))
             claims = list(_SPLIT_COUNT.finditer(segment))
-            plain = [m for m in _COUNT.finditer(segment) if not any(c.start() <= m.start() < c.end() for c in claims)]
-            if claims or plain or run_id not in logs:
+            shard_claims = list(_SHARD_COUNT.finditer(segment))
+            plain = [m for m in _COUNT.finditer(segment) if not any(c.start() <= m.start() < c.end() for c in claims + shard_claims)]
+            if claims or shard_claims or plain or run_id not in logs:
                 if run_id not in logs:
                     logs[run_id] = ask(["gh", "run", "view", run_id, "--log"])
             log = logs.get(run_id) or ""
             lines = count_lines(log)
+            by_job = {c.job: c for c in lines}
+            shard_jobs = {shard_of(str(j.get("name"))): j for j in info.get("jobs") or [] if shard_of(str(j.get("name"))) is not None and j.get("conclusion") != "skipped"}
             for claim in claims:
                 total, a, x, b, y = claim.groups()
-                by_job = {c.job: c for c in lines}
                 good = int(total) == int(a) + int(b) and "headless" in by_job and "ui" in by_job and (by_job["headless"].passed, by_job["headless"].seconds) == (int(a), float(x)) and (by_job["ui"].passed, by_job["ui"].seconds) == (int(b), float(y))
-                rows.append(Row(f"run {number}: {claim.group(0)}", good, "; ".join(c.line for c in lines) or "no count line in its log"))
+                detail = "; ".join(c.line for c in lines) or "no count line in its log"
+                if shard_jobs:
+                    good, detail = False, f"a sharded run's count names every shard (shard {', '.join(str(n) for n in sorted(shard_jobs))}), as tools/run_count.py prints it; the log: {detail}"
+                rows.append(Row(f"run {number}: {claim.group(0)}", good, detail))
+            for claim in shard_claims:
+                total, a, x, b, parts = claim.groups()
+                named = {int(n): (int(passed), float(seconds)) for n, passed, seconds in _SHARD_PART.findall(parts)}
+                wrong = []
+                if int(total) != int(a) + int(b):
+                    wrong.append("the total is not the headless count plus the ui count")
+                if int(b) != sum(passed for passed, _ in named.values()):
+                    wrong.append("the ui count is not its shards' sum")
+                if "headless" not in by_job or (by_job["headless"].passed, by_job["headless"].seconds) != (int(a), float(x)):
+                    wrong.append("the headless count is not its log line's")
+                if not shard_jobs:
+                    wrong.append("the run has no ui shards")
+                for n in sorted(set(shard_jobs) | set(named)):
+                    line = by_job.get(f"ui ({n})")
+                    if n not in named:
+                        wrong.append(f"shard {n} has no count in the report")
+                    elif line is None:
+                        wrong.append(f"shard {n} has no summary line in the run's log")
+                    elif (line.passed, line.seconds) != named[n]:
+                        wrong.append(f"shard {n}'s count is not its log line's")
+                    state = (shard_jobs.get(n) or {}).get("conclusion")
+                    if n in shard_jobs and state != "success" and not re.search(r"\bred\b", segment):
+                        wrong.append(f"shard {n} is {state or 'not finished'}")
+                rows.append(Row(f"run {number}: {claim.group(0)}", not wrong, "; ".join(wrong) or "; ".join(c.line for c in lines)))
             for claim in plain:
                 good = any((c.passed, round(c.seconds, 2)) == (int(claim.group(1)), round(float(claim.group(2)), 2)) for c in lines)
                 rows.append(Row(f"run {number}: {claim.group(0)}", good, "; ".join(c.line for c in lines) or "no count line in its log"))
