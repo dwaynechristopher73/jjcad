@@ -23,7 +23,7 @@ from jjcad.plugins.shell.document_settings import set_unit
 from jjcad.plugins.sketch.export_tools import COMMAND, NO_SKETCH, SVG_COMMAND
 from jjcad.plugins.sketch.feature import SketchFeature
 from tests.golden.sketch.offset_shapes import bracket, card_holder
-from tests.ui.sketch.conftest import LEFT, settle
+from tests.ui.sketch.conftest import LEFT, choose_in_list, settle
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows, words_drawn
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
@@ -57,11 +57,9 @@ def answer_save(monkeypatch, path) -> list[tuple]:
 
 
 def pick_next(qtbot, combo, text: str) -> None:
-    """Open the list with a click; Down and Enter pick the next entry (B17)."""
-    qtbot.mouseClick(combo, LEFT)
-    QTest.keyClick(QApplication.focusWidget() or combo, Qt.Key.Key_Down)
-    QTest.keyClick(QApplication.focusWidget() or combo, Qt.Key.Key_Return)
-    qtbot.waitUntil(lambda: combo.currentText() == text, timeout=2000)
+    """The next entry picked from the open list (B17, ``choose_in_list``)."""
+    assert combo.itemText(combo.currentIndex() + 1) == text
+    choose_in_list(qtbot, combo, text)
 
 
 def tick(qtbot, box) -> None:

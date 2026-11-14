@@ -1,7 +1,9 @@
-"""pytest plugin (session 4c diagnosis, not committed): a per-test trace of
+"""pytest plugin (session 4c diagnosis; loaded by every ``gate.py full``): a per-test trace of
 the canvas: resizes, painted frames, the projection (where the origin and
 a 100 mm X point land) at every ``at()`` call, mouse event and grab, and the
-view-size staleness. The trace is written only for a test that fails."""
+view-size staleness; and, at a failure, who held the keyboard (an open pop-up,
+the focus, the active window, Windows' foreground window: ``_keyboard_state``).
+The trace is written only for a test that fails."""
 
 from __future__ import annotations
 
@@ -105,11 +107,54 @@ def pytest_runtest_call(item):
         _note(canvas, "test body starts")
 
 
+def _widget(widget) -> str:
+    return "none" if widget is None else f"{type(widget).__name__} {widget.objectName()!r}"
+
+
+def _keyboard_state(item) -> str:
+    """Who held the keyboard when the test failed: an open pop-up (it takes the window's keys), the focus, the active
+    window, whether the test's own window is the active one, and the operating system's foreground window. Read only
+    once a test has failed (chunk 6b, S183: the full gate's fault of 2026-11-13 was a combo box's list left open)."""
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is None:
+        return "at the failure: no QApplication"
+    popup = app.activePopupWidget()
+    owner = popup.parentWidget() if popup is not None else None
+    window = item.funcargs.get("window") if hasattr(item, "funcargs") else None
+    parts = [
+        f"pop-up {_widget(popup)}" + (f" of {_widget(owner)}" if owner is not None else ""),
+        f"focus {_widget(app.focusWidget())}",
+        f"active window {_widget(app.activeWindow())}",
+        "the test's window " + ("not a fixture of this test" if window is None else "active" if window.isActiveWindow() else "NOT active"),
+    ]
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32")
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        hwnd = user32.GetForegroundWindow()
+        title = ctypes.create_unicode_buffer(200)
+        user32.GetWindowTextW(hwnd, title, 200)
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        parts.append(f"Windows' foreground window {title.value!r} of " + ("this test run" if pid.value == os.getpid() else f"another process (pid {pid.value})"))
+    return "at the failure: " + "; ".join(parts)
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
     if report.when == "call" and report.failed:
+        try:  # first, before the half-second regrab below lets anything change
+            _trace.append(_keyboard_state(item))
+        except Exception as exc:  # noqa: BLE001
+            _trace.append(f"at the failure: the keyboard's state could not be read: {exc}")
         if _last_grab:
             from PySide6.QtWidgets import QApplication
 

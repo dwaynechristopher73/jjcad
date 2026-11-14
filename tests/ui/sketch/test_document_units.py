@@ -19,7 +19,7 @@ from jjcad.core.document import Document
 from jjcad.core.sketch.model import Sketch
 from jjcad.core.units import Unit
 from jjcad.plugins.sketch.feature import SketchFeature
-from tests.ui.sketch.conftest import LEFT, NONE, editor, grab_canvas, key, pixel, settle
+from tests.ui.sketch.conftest import LEFT, NONE, choose_in_list, editor, grab_canvas, key, pixel, settle
 from tests.ui.sketch.test_sketch_chunk3_dimensions import is_dimension_grey, painter
 from tests.ui.test_unsaved import _click_in_prompt
 
@@ -128,11 +128,8 @@ def test_change_active_units_from_the_browser_shows_lengths_in_inches_and_ctrl_z
     greyed = screen_pixels(window, dialog.set_default)
     qtbot.mouseClick(dialog.set_default, LEFT, NONE, QPoint(8, dialog.set_default.height() // 2))
     assert not dialog.set_default.isChecked() and screen_pixels(window, dialog.set_default) == greyed
-    qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Down twice and Enter pick Inch (B17)
-    for _ in range(2):  # Millimeter, Meter, Inch: Fusion's order (N26)
-        QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Down)
-    QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Return)
-    qtbot.waitUntil(lambda: dialog.unit_type.currentText() == "Inch", timeout=2000)
+    assert [dialog.unit_type.itemText(i) for i in range(dialog.unit_type.currentIndex(), dialog.unit_type.currentIndex() + 3)] == ["Millimeter", "Meter", "Inch"]  # Fusion's order (N26)
+    choose_in_list(qtbot, dialog.unit_type, "Inch")  # the list opens; Down twice and Enter pick Inch (B17)
     # another unit chosen: the box is live, its outline drawn stronger than the greyed one's (a light line on the dark panel since F15), and still empty
     qtbot.waitUntil(lambda: lightest(screen_pixels(window, dialog.set_default)) > lightest(greyed) + 30, timeout=1000)
     assert not dialog.set_default.isChecked()
@@ -183,11 +180,8 @@ def test_esc_closes_change_active_units_wherever_the_keyboard_is_and_changes_not
     dialogs = window.region("command_dialogs")
     assert dialogs.active_command == "document.units"
     dialog = dialogs.active_widget
-    qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Down twice and Enter pick Inch (B17)
-    for _ in range(2):  # Millimeter, Meter, Inch: Fusion's order (N26)
-        QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Down)
-    QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Return)
-    qtbot.waitUntil(lambda: dialog.unit_type.currentText() == "Inch", timeout=2000)
+    assert [dialog.unit_type.itemText(i) for i in range(dialog.unit_type.currentIndex(), dialog.unit_type.currentIndex() + 3)] == ["Millimeter", "Meter", "Inch"]  # Fusion's order (N26)
+    choose_in_list(qtbot, dialog.unit_type, "Inch")  # the list opens; Down twice and Enter pick Inch (B17)
     if where != "dialog":
         qtbot.mouseClick(canvas, LEFT, NONE, QPoint(30, 30))  # the canvas takes the keyboard, away from the geometry
         settle(qtbot, canvas)
@@ -229,10 +223,8 @@ def test_centimetres_with_set_as_default_show_lengths_in_cm_and_a_new_design_sta
         qtbot.waitUntil(lambda: row.change.isVisible(), timeout=1000)
         qtbot.mouseClick(row.change, LEFT)
         dialog = window.region("command_dialogs").active_widget
-        qtbot.mouseClick(dialog.unit_type, LEFT)  # the list opens; Up and Enter pick Centimeter, first in Fusion's list
-        QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Up)
-        QTest.keyClick(QApplication.focusWidget() or dialog.unit_type, Qt.Key.Key_Return)
-        qtbot.waitUntil(lambda: dialog.unit_type.currentText() == "Centimeter", timeout=2000)
+        assert dialog.unit_type.itemText(0) == "Centimeter" and dialog.unit_type.currentIndex() == 1  # first in Fusion's list, one above
+        choose_in_list(qtbot, dialog.unit_type, "Centimeter")  # the list opens; Up and Enter pick Centimeter
         qtbot.mouseClick(dialog.set_default, LEFT, NONE, QPoint(8, dialog.set_default.height() // 2))
         assert dialog.set_default.isChecked()
         qtbot.mouseClick(dialog.ok, LEFT)

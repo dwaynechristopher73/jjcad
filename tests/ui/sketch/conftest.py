@@ -148,10 +148,37 @@ def drag(qtbot, canvas, start: QPoint, end: QPoint, steps: int = 4, button=LEFT,
 
 
 def key(qtbot, window, k, modifiers=NONE) -> None:
-    from PySide6.QtTest import QTest
-
+    """A key press on the window. An open pop-up (a combo box's list, a menu) takes the window's keys, so a shortcut
+    sent then does nothing and the test fails later on something else: the pop-up is named here instead (S183)."""
+    popup = QApplication.activePopupWidget()
+    if popup is not None:
+        owner = popup.parentWidget()
+        whose = f" of {type(owner).__name__} {owner.objectName()!r}" if owner is not None else ""
+        raise AssertionError(
+            f"A pop-up is open ({type(popup).__name__}{whose}): it takes the window's keys, so the key {Qt.Key(k).name} would do nothing. "
+            "Close it first; pick from a combo box's list with choose_in_list()."
+        )
     QTest.keyClick(window, k, modifiers)
     QApplication.instance().processEvents()
+
+
+def choose_in_list(qtbot, combo, text: str) -> None:
+    """Pick ``text`` from a combo box's list as KB entry B17 proves it: a press opens the list, the list is waited for,
+    the arrow keys and Enter go to the list, and the list is waited for again until it has closed.
+
+    The first wait is what matters. Where Windows slides a list open ("Slide open combo boxes"; Qt's roll effect, 150
+    ms) the list is not open until the slide ends: a key sent at once lands on the closed box and changes its text,
+    and the list then opens behind the test and stays open, taking every window shortcut sent after it (S183)."""
+    target = combo.findText(text)
+    assert target >= 0, f"{text!r} is not in the list: {[combo.itemText(i) for i in range(combo.count())]}"
+    view = combo.view()
+    qtbot.mousePress(combo, LEFT)  # the press opens the list (a click's release would close it again)
+    qtbot.waitUntil(lambda: view.isVisible() and QApplication.activePopupWidget() is not None, timeout=3000)
+    for _ in range(abs(target - combo.currentIndex())):
+        QTest.keyClick(view, Qt.Key.Key_Down if target > combo.currentIndex() else Qt.Key.Key_Up)
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    qtbot.waitUntil(lambda: not view.isVisible() and QApplication.activePopupWidget() is None, timeout=3000)
+    assert combo.currentText() == text
 
 
 # -- sketch helpers ------------------------------------------------------------------------

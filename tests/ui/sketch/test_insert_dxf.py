@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 from jjcad.api import Unit
 from jjcad.plugins.shell.document_settings import set_unit
 from jjcad.plugins.sketch.insert_tools import COMMAND, MISSING_UNITS
-from tests.ui.sketch.conftest import LEFT, at, click, coverage, editor, grab_canvas, key, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import LEFT, at, choose_in_list, click, coverage, editor, grab_canvas, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
 from tests.ui.sketch.test_sketch_chunk5_dialog_fit import form_rows
 from tests.ui.sketch.test_sketch_window_fits_screen import shown_whole
@@ -82,13 +82,9 @@ def lit_between(window, dialog, upper, lower) -> int:
 
 
 def pick_mode(qtbot, dialog, text: str) -> None:
-    """A click on Insert Mode, then Down picks the next mode (B17); Enter only where the click opened the list: on the
-    closed box Enter is the dialog's OK once the preview's tool is on the canvas (chunk 6b item N30)."""
-    qtbot.mouseClick(dialog.mode, LEFT)
-    QTest.keyClick(QApplication.focusWidget() or dialog.mode, Qt.Key.Key_Down)
-    if dialog.mode.currentText() != text:
-        QTest.keyClick(QApplication.focusWidget() or dialog.mode, Qt.Key.Key_Return)
-    qtbot.waitUntil(lambda: dialog.mode.currentText() == text, timeout=2000)
+    """Insert Mode picked from its open list (B17, ``choose_in_list``): Enter goes to the list, never to the closed box,
+    where it is the dialog's OK once the preview's tool is on the canvas (chunk 6b item N30)."""
+    choose_in_list(qtbot, dialog.mode, text)
 
 
 def green_pixels(window, canvas) -> int:

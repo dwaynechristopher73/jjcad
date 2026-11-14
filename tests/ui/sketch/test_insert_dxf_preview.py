@@ -21,11 +21,11 @@ import time
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtWidgets import QFileDialog
 
 from jjcad.core.commands import SetParameter
 from jjcad.plugins.sketch.insert_tools import COMMAND, MISSING_UNITS
-from tests.ui.sketch.conftest import LEFT, at, click, coverage, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import LEFT, at, choose_in_list, click, coverage, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_insert_dxf import BRACKET, NO_UNITS, OUTLINE, answer_file_dialogs, green_pixels, green_share, open_dialog, pick_mode, retype, untick
 from tests.ui.sketch.test_insert_svg import blue_pixels, is_preview_blue
 from tests.ui.sketch.test_sketch_chunk4_command_line import grab, lit
@@ -55,13 +55,9 @@ def blue_at(window, canvas, session, point, shift=(0.0, 0.0)) -> bool:
 
 
 def pick_units(qtbot, dialog, text: str) -> None:
-    """A click on Units, then Down picks the next unit (B17); Enter only where the click opened the list, since Enter
-    on the closed box is the dialog's OK, as on any of its fields."""
-    qtbot.mouseClick(dialog.units, LEFT)
-    QTest.keyClick(QApplication.focusWidget() or dialog.units, Qt.Key.Key_Down)
-    if dialog.units.currentText() != text:
-        QTest.keyClick(QApplication.focusWidget() or dialog.units, Qt.Key.Key_Return)
-    qtbot.waitUntil(lambda: dialog.units.currentText() == text, timeout=2000)
+    """Units picked from its open list (B17, ``choose_in_list``): Enter goes to the list, never to the closed box, where
+    it is the dialog's OK, as on any of its fields."""
+    choose_in_list(qtbot, dialog.units, text)
 
 
 def zoom_out(qtbot, canvas) -> None:

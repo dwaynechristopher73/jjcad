@@ -15,18 +15,15 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from jjcad.core.units import Unit
-from tests.ui.sketch.conftest import LEFT, key, settle
+from tests.ui.sketch.conftest import LEFT, choose_in_list, key, settle
 from tests.ui.sketch.test_document_units import icon_pixels, row_ink_columns, screen_pixels
 from tests.ui.test_menu_ticks import _click_entry
 
 
 def pick(qtbot, combo, steps: int, expected: str) -> None:
-    """Open the list by a press and move ``steps`` entries down (up when negative), Enter."""
-    qtbot.mouseClick(combo, LEFT)
-    for _ in range(abs(steps)):
-        QTest.keyClick(QApplication.focusWidget() or combo, Qt.Key.Key_Down if steps > 0 else Qt.Key.Key_Up)
-    QTest.keyClick(QApplication.focusWidget() or combo, Qt.Key.Key_Return)
-    qtbot.waitUntil(lambda: combo.currentText() == expected, timeout=2000)
+    """Open the list by a press and move ``steps`` entries down (up when negative), Enter (B17, ``choose_in_list``)."""
+    assert combo.itemText(combo.currentIndex() + steps) == expected
+    choose_in_list(qtbot, combo, expected)
 
 
 def open_preferences(qtbot, window):
