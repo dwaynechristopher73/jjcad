@@ -42,9 +42,10 @@ def write(durations: dict[str, float], path: Path = DURATIONS) -> None:
 
 
 def collected(repo: Path = REPO) -> list[str]:
-    """The ids of every UI test pytest collects (``tests/ui/x.py::test_y[case]``), read from a collect-only run."""
+    """The ids of every UI test pytest collects (``tests/ui/x.py::test_y[case]``), read from a collect-only run. The
+    project's ``addopts`` (its ``--basetemp``) is left out, so a run inside another pytest run shares no folder."""
     proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "tests/ui", "--collect-only", "-q", "-p", "no:cacheprovider"],
+        [sys.executable, "-m", "pytest", "tests/ui", "--collect-only", "-q", "-p", "no:cacheprovider", "-o", "addopts="],
         cwd=repo,
         capture_output=True,
         text=True,

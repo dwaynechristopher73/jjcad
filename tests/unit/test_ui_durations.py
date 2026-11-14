@@ -1,5 +1,6 @@
 """``tools/ui_durations.py`` (Phase 2.5 item M-Q): the timings file the hosted ui job's three shards are dealt out by.
-The shards' recorded files merge into one table written as pytest-split writes it."""
+The shards' recorded files merge into one table written as pytest-split writes it, and the committed file names at
+least nine tenths of the UI tests pytest collects (a test it does not name is dealt out at the average duration)."""
 
 from __future__ import annotations
 
@@ -34,3 +35,18 @@ def test_the_coverage_counts_the_collected_tests_the_file_names():
         ids, {"tests/ui/test_a.py::test_one": 1.0, "tests/ui/test_b.py::test_two": 2.0, "tests/ui/test_gone.py::test_old": 3.0}
     )
     assert (named, missing) == (2, ["tests/ui/test_a.py::test_new"])
+
+
+def test_the_committed_file_names_at_least_nine_tenths_of_the_collected_ui_tests():
+    """Recorded on the runner by a manual run (``tools/ui_durations.py``'s first lines). The runner deselects the
+    goldens its renderer profile does not match, so those are among the missing; the count is printed every run."""
+    path = ui_durations.DURATIONS
+    assert path.exists(), "tests/ui/.test_durations is missing: the hosted ui job's shards would be dealt out by count, not by time"
+    durations = json.loads(path.read_text(encoding="utf-8"))
+    assert durations and all(isinstance(seconds, (int, float)) and seconds >= 0 for seconds in durations.values()), "a duration is not a number of seconds"
+    ids = ui_durations.collected()
+    named, missing = ui_durations.coverage(ids, durations)
+    print(f"the durations file names {named} of {len(ids)} collected UI tests; {len(missing)} missing (dealt out at the average)")
+    assert named >= ui_durations.NEEDED * len(ids), (
+        f"the durations file names only {named} of {len(ids)} collected UI tests: record it again (tools/ui_durations.py)"
+    )
