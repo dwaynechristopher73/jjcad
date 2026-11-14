@@ -30,7 +30,7 @@ Phase 2 is closed: chunks 1 to 6, the Phase 2 close-out's plan and chunk 6b (the
 
 ## Phase 2.5: Engine foundations (building; branch `phase-2-5`)
 
-Planning session PP1 (2026-11-14) wrote the plan: decisions in [phase-2-5-decisions.md](docs/status/phase-2-5-decisions.md) (decisions 1 to 299 stand; S1 to S14), the audit `docs/research/phase-2-5-audit.md`, the SPEC `docs/specs/phase-2-5.md` (28 items), Dwayne's plan `docs/research/phase-2-5-plan.md`. No build item starts before Dwayne's go. Dwayne's go came on 2026-11-14 at 13:02 ET (decision 305, with decisions 300 to 304 answering the plan's open questions; decisions 1 to 305 stand); build session PP2 records them, applies ROADMAP's rows R1 to R16 and starts the items in the SPEC's order, M-Q first. Session PP2 (2026-11-14) passed M-Q (the hosted ui job in three shards), E18 (the kernel boundary) and E1a (the typed command record and its export, API 1.18.0); 25 items are left, E6a first (its hand-off section below).
+Planning session PP1 (2026-11-14) wrote the plan: decisions in [phase-2-5-decisions.md](docs/status/phase-2-5-decisions.md) (decisions 1 to 299 stand; S1 to S14), the audit `docs/research/phase-2-5-audit.md`, the SPEC `docs/specs/phase-2-5.md` (28 items), Dwayne's plan `docs/research/phase-2-5-plan.md`. No build item starts before Dwayne's go. Dwayne's go came on 2026-11-14 at 13:02 ET (decision 305, with decisions 300 to 304 answering the plan's open questions; decisions 1 to 305 stand); build session PP2 records them, applies ROADMAP's rows R1 to R16 and starts the items in the SPEC's order, M-Q first. Session PP2 (2026-11-14) passed M-Q (the hosted ui job in three shards), E18 (the kernel boundary) and E1a (the typed command record and its export, API 1.18.0); 25 items are left, E6a first (its hand-off section below). Session PP3 (2026-11-14) recorded decisions 306 and 307 with their listed edits (decisions 1 to 307 stand; S22).
 
 ## Rules in force recorded here (with their origin)
 
@@ -125,7 +125,7 @@ Build session PP2 (Fable 5.2: `claude-fable-5-2`, at its default effort, decisio
 | E18: the review's major | `aeb22ee` | full: 2831 passed in 1016.17 s | 835 (43640390283), attempt 1, green, 2078 passed in 503.92 s, ui skipped |
 | E1a: the typed record and its export | `073e7f7` | full: 2878 passed in 1018.31 s (the pointer moved during the run: the PC was in use) | 836 (43643097513), attempt 1, green, 2125 passed in 458.66 s, ui skipped |
 | E1a: the review's five majors | `44c8c84` | full: 2899 passed in 1016.05 s (the pointer line reads one pixel's move) | 837 (43645819585), attempt 1, green, 2146 passed in 377.11 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`, tree `f8ff054`): 2899 passed in 1037.16 s; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`, tree `f8ff054`): 2899 passed in 1037.16 s; quick on the closing tree | 838 (43653000917), attempt 1, green, 2881 passed (headless 2146 in 472.41 s, ui 735: shard 1 244 in 558.11 s, shard 2 249 in 653.1 s, shard 3 242 in 464.87 s), read by session PP3 with `python tools/run_count.py 43653000917` |
 
 ## Next step
 

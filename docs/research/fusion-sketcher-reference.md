@@ -627,6 +627,7 @@ Verify these against a live Fusion install during the Phase 2 hands-on checks; u
 | U125 | Where an import's progress shows (added 2026-11-14, item E11; no Autodesk page read) | a readout and a Cancel in the status bar; performed by p25c1 step 5 |
 | U126 | Which commands ask before they act (added 2026-11-14, item E4; not surveyed in Autodesk's words) | only what Undo cannot bring back asks: the unsaved-changes question and a recovery copy's delete; performed by p25c1 step 3 |
 | U127 | Whether Fusion's desktop MCP server can be started read-only (added 2026-11-14, Phase 2.5 item E8, decision 301; Autodesk's page is silent; Autodesk's Revit server ships a Read add-on, "Read does not modify the model.", and AutoCAD's is "Read-only, with write tools in Civil 3D", the planner chat's reading) | built: a start option under which only the read tools are listed and any other command is refused with its code; held by item E8's read-only test |
+| U128 | What Fusion's Save As and exports show when the path names a file that already exists (added 2026-11-14, Phase 2.5 item E4, decision 307; Fusion's export was not read) | the file dialog's own "replace it?" question (Windows' own save dialog) is the confirmation in the window; with no person at the window the write is refused with `permission.needs_person` unless destructive commands were allowed at the start; held by item E4's overwrite test |
 
 ---
 
