@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.17.0.
+"""JJ CAD public plugin API, version 1.18.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -278,6 +278,40 @@ Version history:
            and not changed since, is unchanged once the step is
            withdrawn. ``Session.withdraw`` ends the mark whatever it
            returns; a step kept is set back to ``False``.
+    1.18.0 Phase 2.5 item E1a (decisions 187 and 188): the typed command
+           record. ``CommandSpec`` gains ``params`` and ``result``
+           (schemas of the subset ``check_schema`` checks: ``type``,
+           ``properties``, ``required``, ``enum``, ``minimum``,
+           ``maximum``, ``items``, ``description``, ``default``,
+           ``additionalProperties`` false on every object, and JJ CAD's
+           own ``format`` names ``length``, ``angle``, ``point``,
+           ``handle``, ``path``; None means an object with no
+           properties), ``version`` (a whole number from 1, raised when
+           the parameters change), ``permission`` (one of
+           ``PERMISSIONS``: read, edit, destructive, external, machine),
+           ``kind`` (``operation`` or ``ui``), ``needs`` (any of design,
+           sketch, view, window), the flags ``read_only``,
+           ``destructive`` and ``idempotent`` (from the class unless
+           stated; ``CommandSpec.flags()``) and ``execute`` (set by
+           later items). ``PluginContext.register_command`` takes them
+           as keywords, and ``PluginContext.describe_commands(table)``
+           gives a plugin's commands their records from one table
+           ``{command id: {field: value}}``. ``Registry.validate()``
+           lists what is missing or wrong in any record;
+           ``registry_json(registry)`` is the registry as data
+           (``{"schema": "jjcad.registry/1", "api", "commands",
+           "errors"}``, sorted), ``Registry.check_export`` checks it
+           against ``REGISTRY_SCHEMA`` and ``python -m jjcad
+           --export-registry [file]`` writes it with no window.
+           ``validate_params(value, schema)`` and
+           ``check_schema(schema)`` are the validator (plain sentences,
+           no ``jsonschema`` package). A named-engine slot:
+           ``PluginContext.register_engine(kind, name, factory)``,
+           ``Registry.engine(kind)`` and ``Registry.engines(kind)``; the
+           sketch solver is ``sketch_solver`` / ``planegcs``. Public
+           listings: ``Registry.command_dialogs()``,
+           ``marking_menu_entries()``, ``all_panel_items()`` and
+           ``tool_subtype_groups()``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -310,8 +344,12 @@ from jjcad.core.parameters import OWN_UNITS, ModelParameter, ParameterTable
 from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
 from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
+    KINDS,
     MARKING_MENU_DIRECTIONS,
     MARKING_MENU_LIST,
+    NEEDS,
+    PERMISSIONS,
+    REGISTRY_SCHEMA,
     SLOTS,
     CanvasOverlaySpec,
     CloseCheckSpec,
@@ -335,6 +373,8 @@ from jjcad.core.registry import (
     ViewDecorationSpec,
     WorkspaceSpec,
 )
+from jjcad.core.schema import check_schema
+from jjcad.core.schema import validate as validate_params
 from jjcad.core.session import Session
 from jjcad.core.state import STATE_SCHEMA
 from jjcad.core.state import state_dump as _core_state_dump
@@ -343,8 +383,22 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.17.0"
+API_VERSION = "1.18.0"
 API_MAJOR = 1
+
+
+def registry_json(registry: Registry) -> dict[str, Any]:
+    """The registry as one JSON-ready dict (API 1.18): every command's typed record, sorted by id, and the catalogue
+    of error codes; ``api`` is this API's version. ``Registry.dumps`` turns it into the text ``python -m jjcad
+    --export-registry`` writes."""
+    return registry.to_json(API_VERSION)
+
+
+def command_record(kind: str, permission: str, *needs: str, **more: Any) -> dict[str, Any]:
+    """One row of a ``describe_commands`` table (API 1.18): ``command_record("operation", "edit", "design", "sketch")``
+    is ``{"kind": "operation", "permission": "edit", "needs": ("design", "sketch")}``; any other field of the record
+    (``params``, ``result``, ``version``, a flag) goes in by keyword."""
+    return {"kind": kind, "permission": permission, "needs": needs, **more}
 
 
 def state_dump(session: Session) -> dict[str, Any]:
@@ -358,6 +412,14 @@ __all__ = [
     "API_MAJOR",
     "state_dump",
     "STATE_SCHEMA",
+    "registry_json",
+    "command_record",
+    "REGISTRY_SCHEMA",
+    "PERMISSIONS",
+    "KINDS",
+    "NEEDS",
+    "check_schema",
+    "validate_params",
     "Plugin",
     "PluginContext",
     "Feature",
@@ -448,6 +510,7 @@ class PluginContext:
         repeatable: bool = True,
         dynamic_label: Callable[..., str] | None = None,
         within_command: bool = False,
+        **record: Any,
     ) -> None:
         """``shortcut`` is Qt key sequence text ("Ctrl+S", "F6"); the host
         binds it window-wide. ``checked(session) -> bool`` marks a toggle
@@ -464,7 +527,13 @@ class PluginContext:
 
         API 1.10: ``within_command=True`` marks a command that acts inside
         the running command rather than starting one (the sketch's Enter):
-        a message shown until the next command starts stays through it."""
+        a message shown until the next command starts stays through it.
+
+        API 1.18: the typed record as keywords, any of ``params``,
+        ``result``, ``version``, ``permission``, ``kind``, ``needs``,
+        ``read_only``, ``destructive``, ``idempotent`` and ``execute``
+        (``CommandSpec``); or one table for the whole plugin through
+        ``describe_commands``."""
         self._registry.register_command(
             CommandSpec(
                 command_id, label, callback, category, owner=self.plugin_name,
@@ -473,6 +542,21 @@ class PluginContext:
                 within_command=within_command,
             )
         )
+        if record:
+            self._registry.describe_command(command_id, self.plugin_name, **record)
+
+    def describe_commands(self, table: dict[str, dict[str, Any]]) -> None:
+        """Give this plugin's registered commands their typed records from one table (API 1.18):
+        ``{command id: {"permission": "edit", "kind": "operation", "needs": ("design", "sketch"), ...}}``. A row
+        for a command this plugin has not registered is an error, so a table never outlives its command."""
+        for command_id, record in table.items():
+            self._registry.describe_command(command_id, self.plugin_name, **record)
+
+    def register_engine(self, kind: str, name: str, factory: Callable[[], Any]) -> None:
+        """A named engine of a kind (API 1.18): ``factory()`` makes one; ``Registry.engine(kind)`` gives the first
+        registered of the kind, ``Registry.engine(kind, name)`` a named one. The sketch solver is
+        ``sketch_solver`` / ``planegcs``."""
+        self._registry.register_engine(kind, name, factory, owner=self.plugin_name)
 
     # -- UI contributions (API 1.1) ----------------------------------------
     def register_workspace(self, workspace_id: str, label: str, enabled: bool = True, order: int = 0) -> None:

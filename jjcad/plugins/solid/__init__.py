@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from jjcad.api import AddFeature, Document, Plugin, PluginContext, UndoStack
 from jjcad.plugins.solid.features import BoxFeature, FilletFeature
+from jjcad.plugins.solid.records import RECORDS
 
 
 def add_box(document: Document, undo: UndoStack, length: float, width: float, height: float) -> BoxFeature:
@@ -29,3 +30,4 @@ class SolidPlugin(Plugin):
         ctx.register_feature(FilletFeature)
         ctx.register_command("solid.box", "Box", add_box, category="Create")
         ctx.register_command("solid.fillet", "Fillet", add_fillet, category="Modify")
+        ctx.describe_commands(RECORDS)  # every command's typed record (API 1.18)

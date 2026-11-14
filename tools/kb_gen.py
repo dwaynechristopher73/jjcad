@@ -285,8 +285,8 @@ class Context:
             add(cid, f"command line alias `{alias}`")
         for cid, key in self.bound_keys.items():
             add(cid, f"key {key}")
-        for cid in reg._dialogs:
-            add(cid, "a command dialog in the Command panel (right dock)")
+        for dialog in reg.command_dialogs():
+            add(dialog.command_id, "a command dialog in the Command panel (right dock)")
         return {cid: sorted(set(places)) for cid, places in out.items()}
 
     @cached_property
@@ -598,8 +598,8 @@ def render_regions(ctx: Context, param: str = "") -> str:
 
 def render_command_dialogs(ctx: Context, param: str = "") -> str:
     rows = []
-    for cid in sorted(ctx.registry._dialogs):
-        spec = ctx.registry.command_dialog(cid)
+    for spec in ctx.registry.command_dialogs():
+        cid = spec.command_id
         rows.append([ctx.labels.get(cid, cid), f"`{cid}`", spec.owner, f"`{qualname(spec.factory)}` (`{ctx.where(spec.factory)}`)"])
     return table(["Dialog", "Command", "Owner", "Factory"], rows)
 
@@ -651,7 +651,7 @@ def render_palette_options(ctx: Context, param: str = "") -> str:
 def render_feature_options(ctx: Context, param: str = "") -> str:
     """The sub-type groups (the palette's Feature Options and the Create panel's dropdowns)."""
     reg = ctx.registry
-    groups = sorted({s.group for s in reg._tool_subtypes.values()})
+    groups = reg.tool_subtype_groups()
     parts = []
     for group in groups:
         rows = [[s.order, s.label, f"`{s.tool_id}`", f"`{reg.sketch_tool(s.tool_id).command_id}`"] for s in reg.tool_subtypes(group)]

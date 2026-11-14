@@ -1,5 +1,9 @@
 """Entry point: ``python -m jjcad [--sample | --benchmark] [file]``.
 
+``--export-registry [file]`` writes the command registry as JSON (every
+command's typed record; Phase 2.5 item E1a) to ``file``, or to standard
+output, and exits: no window is made and no event loop runs.
+
 ``--step-worker <file> <out_dir>`` runs the STEP import worker instead of
 the app (see ``jjcad.kernel.step_worker``). It is dispatched here, before
 any Qt import, so the same entry point serves a frozen executable, where
@@ -9,6 +13,26 @@ any Qt import, so the same entry point serves a frozen executable, where
 import sys
 
 STEP_WORKER_FLAG = "--step-worker"
+EXPORT_REGISTRY_FLAG = "--export-registry"
+
+
+def export_registry(args: list[str]) -> int:
+    """Load the built-in plugins and the user's, as a launch does, and write the registry's export."""
+    from jjcad import api
+    from jjcad.core import logging_setup
+    from jjcad.core.plugins import PluginManager
+    from jjcad.core.registry import Registry
+
+    registry = Registry()
+    PluginManager(registry).load_all(logging_setup.user_plugins_dir())
+    text = Registry.dumps(api.registry_json(registry))
+    if args and not args[0].startswith("-"):
+        with open(args[0], "w", encoding="utf-8", newline="\n") as target:
+            target.write(text)
+    else:
+        sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+        sys.stdout.write(text)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -17,6 +41,8 @@ def main(argv: list[str] | None = None) -> int:
         from jjcad.kernel.step_worker import main as worker_main
 
         return worker_main(argv[argv.index(STEP_WORKER_FLAG) + 1 :])
+    if EXPORT_REGISTRY_FLAG in argv:
+        return export_registry(argv[argv.index(EXPORT_REGISTRY_FLAG) + 1 :])
     from jjcad.core import logging_setup
 
     logging_setup.setup_logging()

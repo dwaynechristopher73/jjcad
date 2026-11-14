@@ -12,12 +12,81 @@ Region and dialog factories are opaque callables that the UI invokes.
 
 from __future__ import annotations
 
+import dataclasses
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from jjcad.core import schema
+
 if TYPE_CHECKING:
     from jjcad.core.document import Feature
+
+# The typed command record (Phase 2.5 item E1a, API 1.18). A command's permission class says what running it can
+# touch (E4 enforces the classes): ``read`` changes nothing but the view, the selection and the window's own layout;
+# ``edit`` changes the open design, or JJ CAD's own preferences, in a way Undo or the same dialog takes back;
+# ``destructive`` does what Undo cannot bring back (closing or replacing a design that has unsaved changes);
+# ``external`` writes a file outside JJ CAD's own folder (Save, Export); ``machine`` moves a machine and is never run
+# headless or through MCP (decision 198).
+PERMISSIONS = ("read", "edit", "destructive", "external", "machine")
+# ``operation``: the command does work of its own through one ``execute`` (set by items E3a and E5); ``ui``: it has
+# none (a panel's switch, a dialog's shell, a key that acts inside a running tool).
+KINDS = ("operation", "ui")
+# What a command needs before it can run: an open design, a sketch being edited, a 3D view, the window.
+NEEDS = ("design", "sketch", "view", "window")
+RECORD_FIELDS = ("params", "result", "version", "permission", "kind", "needs", "read_only", "destructive", "idempotent", "execute")
+REGISTRY_SCHEMA_NAME = "jjcad.registry/1"
+
+_TEXT = {"type": "string"}
+_FLAG = {"type": "boolean"}
+# The export's own schema, in the subset the registry's validator checks (``jjcad.core.schema``).
+REGISTRY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "schema": {"type": "string", "enum": [REGISTRY_SCHEMA_NAME], "description": "The export's own version."},
+        "api": {"type": "string", "description": "The plugin API's version."},
+        "commands": {
+            "type": "array",
+            "description": "Every registered command, sorted by id.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {**_TEXT, "description": "The command's id, as a button, a key or a script names it."},
+                    "label": {**_TEXT, "description": "Its name on screen."},
+                    "category": {**_TEXT, "description": "Its menu or panel group."},
+                    "owner": {**_TEXT, "description": "The plugin that registered it."},
+                    "version": {"type": "integer", "minimum": 1, "description": "Raised when the parameters change."},
+                    "kind": {"type": "string", "enum": list(KINDS), "description": "operation: work of its own; ui: a switch, a dialog's shell."},
+                    "permission": {"type": "string", "enum": list(PERMISSIONS), "description": "What running it can touch."},
+                    "read_only": {**_FLAG, "description": "It changes nothing."},
+                    "destructive": {**_FLAG, "description": "Undo cannot bring back what it does."},
+                    "idempotent": {**_FLAG, "description": "Running it twice leaves what running it once leaves."},
+                    "needs": {"type": "array", "items": {"type": "string", "enum": list(NEEDS)}, "description": "What must be there before it runs."},
+                    "params": {"type": "object", "format": "schema", "description": "Its parameters."},
+                    "result": {"type": "object", "format": "schema", "description": "What it answers with; an object with no properties when it answers nothing."},
+                    "shortcut": {**_TEXT, "description": "Its key, empty when it has none."},
+                    "hidden": {**_FLAG, "description": "Left out of the command search."},
+                    "repeatable": {**_FLAG, "description": "Repeat Last can run it again."},
+                },
+                "required": ["id", "label", "category", "owner", "version", "kind", "permission", "read_only", "destructive", "idempotent", "needs", "params", "result", "shortcut", "hidden", "repeatable"],
+                "additionalProperties": False,
+            },
+        },
+        "errors": {
+            "type": "array",
+            "description": "The catalogue of error codes (item E6a), sorted by code.",
+            "items": {
+                "type": "object",
+                "properties": {"code": {**_TEXT, "description": "The dotted code."}, "meaning": {**_TEXT, "description": "One line saying what it means."}},
+                "required": ["code", "meaning"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["schema", "api", "commands", "errors"],
+    "additionalProperties": False,
+}
 
 
 @dataclass(frozen=True)
@@ -51,6 +120,80 @@ class CommandSpec:
     # one (the sketch's Enter): a message shown until the next command
     # starts outlives it (decision 57, decision 77(c); API 1.10).
     within_command: bool = False
+    # The typed record (Phase 2.5 item E1a; API 1.18). ``params`` and ``result`` are schemas of the subset
+    # ``jjcad.core.schema`` checks (None: an object with no properties); ``version`` is a whole number from 1, raised
+    # when the parameters change; ``permission`` is one of PERMISSIONS, ``kind`` one of KINDS, ``needs`` any of
+    # NEEDS. A flag left None follows the class (``flags``). ``execute(ctx, params)`` is the one function that does
+    # the command's work, set by items E3a and E5.
+    params: dict[str, Any] | None = None
+    result: dict[str, Any] | None = None
+    version: int = 1
+    permission: str = ""
+    kind: str = ""
+    needs: tuple[str, ...] = ()
+    read_only: bool | None = None
+    destructive: bool | None = None
+    idempotent: bool | None = None
+    execute: Callable[..., Any] | None = None
+
+    def flags(self) -> dict[str, bool]:
+        """The three flags as a tool host reads them: each as stated, else from the class (a ``read`` command is
+        read-only and idempotent, a ``destructive`` or ``machine`` one destructive)."""
+        return {
+            "read_only": self.permission == "read" if self.read_only is None else self.read_only,
+            "destructive": self.permission in ("destructive", "machine") if self.destructive is None else self.destructive,
+            "idempotent": self.permission == "read" if self.idempotent is None else self.idempotent,
+        }
+
+    def record(self) -> dict[str, Any]:
+        """The command as the registry's export holds it."""
+        return {
+            "id": self.id,
+            "label": self.label,
+            "category": self.category,
+            "owner": self.owner,
+            "version": self.version,
+            "kind": self.kind,
+            "permission": self.permission,
+            **self.flags(),
+            "needs": [need for need in NEEDS if need in self.needs],
+            "params": self.params if self.params is not None else schema.empty(),
+            "result": self.result if self.result is not None else schema.empty(),
+            "shortcut": self.shortcut,
+            "hidden": self.hidden,
+            "repeatable": self.repeatable,
+        }
+
+    def record_problems(self) -> list[str]:
+        """What is wrong with the typed record, in plain words; empty when it is whole."""
+        found = []
+        if isinstance(self.version, bool) or not isinstance(self.version, int) or self.version < 1:
+            found.append(f"{self.id}: its version is {self.version!r}, not a whole number from 1")
+        if self.kind not in KINDS:
+            found.append(f"{self.id}: it has no kind ({' or '.join(KINDS)})" if not self.kind else f"{self.id}: its kind is {self.kind!r}, not {' or '.join(KINDS)}")
+        if self.permission not in PERMISSIONS:
+            found.append(f"{self.id}: it has no permission class ({', '.join(PERMISSIONS)})" if not self.permission else f"{self.id}: its permission class is {self.permission!r}, not one of {', '.join(PERMISSIONS)}")
+        found += [f"{self.id}: it needs {need!r}, which is not one of {', '.join(NEEDS)}" for need in self.needs if need not in NEEDS]
+        if self.read_only and self.permission != "read":
+            found.append(f"{self.id}: it is marked read-only but its class is {self.permission or 'not set'}")
+        if self.destructive is False and self.permission in ("destructive", "machine"):
+            found.append(f"{self.id}: it is marked not destructive but its class is {self.permission}")
+        for name, value in (("params", self.params), ("result", self.result)):
+            if value is None:
+                continue
+            found += [f"{self.id}: {problem}" for problem in schema.check_schema(value, name)]
+            if name == "params" and isinstance(value, dict) and value.get("type") != "object":
+                found.append(f"{self.id}: its params are not an object of named values")
+            if name == "params" and isinstance(value, dict) and isinstance(value.get("properties"), dict):
+                for key, child in value["properties"].items():
+                    text = child.get("description", "") if isinstance(child, dict) else ""
+                    if not text:
+                        found.append(f"{self.id}: its parameter {key} has no description (a tool host may drop the range keywords, so the words carry the unit and range)")
+                    elif isinstance(child, dict) and child.get("format") == "length" and "mm" not in text and "millimetre" not in text:
+                        found.append(f"{self.id}: its parameter {key} is a length whose description does not name its unit (mm)")
+                    elif isinstance(child, dict) and child.get("format") == "angle" and "degree" not in text:
+                        found.append(f"{self.id}: its parameter {key} is an angle whose description does not name its unit (degrees)")
+        return found
 
     def label_for(self, session: Any) -> str:
         """The label to show now: ``dynamic_label(session)`` if given, else ``label``."""
@@ -382,6 +525,7 @@ class Registry:
         self._palette_options: dict[str, PaletteOptionSpec] = {}
         self._overlays: dict[str, CanvasOverlaySpec] = {}
         self._file_openers: dict[str, FileOpenerSpec] = {}
+        self._engines: dict[str, dict[str, tuple[Callable[[], Any], str]]] = {}  # kind -> name -> (factory, owner)
         self._listeners: list[Callable[[], None]] = []
 
     # -- change notification ---------------------------------------------
@@ -450,6 +594,61 @@ class Registry:
 
     def run_command(self, command_id: str, *args: Any, **kwargs: Any) -> Any:
         return self.command(command_id).callback(*args, **kwargs)
+
+    # -- the typed record, its check and its export (Phase 2.5 item E1a; API 1.18) --
+    def describe_command(self, command_id: str, owner: str, **record: Any) -> None:
+        """Give a registered command its typed record (any of RECORD_FIELDS); only its owner may. No listener is
+        told: the record changes nothing a toolbar or a menu shows."""
+        spec = self.command(command_id)
+        if spec.owner != owner:
+            raise ValueError(f"Command {command_id!r} is registered by {spec.owner!r}, not {owner!r}")
+        unknown = [name for name in record if name not in RECORD_FIELDS]
+        if unknown:
+            raise ValueError(f"Command {command_id!r}: {', '.join(unknown)} is not part of a command's record ({', '.join(RECORD_FIELDS)})")
+        if "needs" in record:
+            record["needs"] = tuple(record["needs"])
+        self._commands[command_id] = dataclasses.replace(spec, **record)
+
+    def validate(self) -> list[str]:
+        """The registry's own check of every command's typed record: what is missing or wrong, in plain words, sorted
+        by command; empty when every record is whole."""
+        return [problem for spec in self.commands() for problem in spec.record_problems()]
+
+    def to_json(self, api_version: str = "") -> dict[str, Any]:
+        """The registry as data a script, a test or an MCP client reads: every command's record, sorted by id, and
+        the catalogue of error codes (empty until item E6a). ``jjcad.api.registry_json`` passes the API's version."""
+        return {"schema": REGISTRY_SCHEMA_NAME, "api": api_version, "commands": [spec.record() for spec in self.commands()], "errors": []}
+
+    @staticmethod
+    def check_export(data: Any) -> list[str]:
+        """The export against its own schema (REGISTRY_SCHEMA), each command's parameters included."""
+        return schema.validate(data, REGISTRY_SCHEMA)
+
+    @staticmethod
+    def dumps(data: dict[str, Any]) -> str:
+        """The export as text: keys sorted and one item a line, so the same registry gives the same bytes and a
+        change shows as a plain diff."""
+        return json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+
+    # -- named engines (Phase 2.5 item E1a; API 1.18) ------------------------
+    def register_engine(self, kind: str, name: str, factory: Callable[[], Any], owner: str = "") -> None:
+        """A named engine of a kind (``sketch_solver`` / ``planegcs`` first); ``factory()`` makes one. The first
+        registered of a kind is the one ``engine(kind)`` gives."""
+        existing = self._engines.get(kind, {}).get(name)
+        if existing is not None and existing[1] != owner:
+            raise ValueError(f"Engine {kind}/{name} already registered by {existing[1]!r}")
+        self._engines.setdefault(kind, {})[name] = (factory, owner)
+
+    def engine(self, kind: str, name: str | None = None) -> Any:
+        """A new engine of ``kind``: the named one, or the first registered."""
+        engines = self._engines.get(kind) or {}
+        if not engines or (name is not None and name not in engines):
+            raise RegistryError(f"No {kind} engine{f' named {name!r}' if name else ''} is registered; is the plugin that provides it loaded?")
+        return engines[name if name is not None else next(iter(engines))][0]()
+
+    def engines(self, kind: str) -> list[str]:
+        """The names registered for ``kind``, in the order they were registered."""
+        return list(self._engines.get(kind, {}))
 
     # -- workspaces, toolbar tabs, panels ----------------------------------
     def register_workspace(self, spec: WorkspaceSpec) -> None:
@@ -524,6 +723,10 @@ class Registry:
         self._dialogs[spec.command_id] = spec
         self._notify()
 
+    def command_dialogs(self) -> list[CommandDialogSpec]:
+        """Every registered command dialog, sorted by its command's id (API 1.18)."""
+        return [self._dialogs[command_id] for command_id in sorted(self._dialogs)]
+
     def command_dialog(self, command_id: str) -> CommandDialogSpec | None:
         return self._dialogs.get(command_id)
 
@@ -556,6 +759,14 @@ class Registry:
             key = (spec.context, spec.direction)
         self._marking_menu[key] = spec
         self._notify()
+
+    def marking_menu_entries(self) -> list[MarkingMenuItemSpec]:
+        """Every registered marking-menu entry of every context, in registration order (API 1.18)."""
+        return list(self._marking_menu.values())
+
+    def all_panel_items(self) -> list[PanelItemSpec]:
+        """Every panel item of every panel, in registration order (API 1.18)."""
+        return list(self._panel_items)
 
     def marking_menu_items(self, contexts: tuple[str, ...] | list[str] = ()) -> list[MarkingMenuItemSpec]:
         """The wedges in clockwise order from the top for the active
@@ -668,6 +879,10 @@ class Registry:
         """The tools of one group in their order."""
         return sorted((s for s in self._tool_subtypes.values() if s.group == group), key=lambda s: (s.order, s.tool_id))
 
+    def tool_subtype_groups(self) -> list[str]:
+        """Every group that holds a tool subtype, sorted (API 1.18)."""
+        return sorted({spec.group for spec in self._tool_subtypes.values()})
+
     def subtype_group(self, tool_id: str) -> str | None:
         spec = self._tool_subtypes.get(tool_id)
         return spec.group if spec is not None else None
@@ -750,6 +965,7 @@ class Registry:
         self._panel_items = [i for i in self._panel_items if i.owner != owner]
         self._close_checks = [c for c in self._close_checks if c.owner != owner]
         self._file_openers = {k: v for k, v in self._file_openers.items() if v.owner != owner}
+        self._engines = {kind: kept for kind, engines in self._engines.items() if (kept := {n: e for n, e in engines.items() if e[1] != owner})}
         for snap_id, builtin in list(self._snaps_beneath.items()):
             if builtin.owner == owner:
                 del self._snaps_beneath[snap_id]
@@ -764,6 +980,7 @@ class Registry:
         owners |= {i.owner for i in self._panel_items}
         owners |= {c.owner for c in self._close_checks}
         owners |= {o.owner for o in self._file_openers.values()}
+        owners |= {engine[1] for engines in self._engines.values() for engine in engines.values()}
         return owners
 
     def _owned_tables(self) -> tuple[dict[str, Any], ...]:
@@ -779,6 +996,7 @@ class Registry:
         self._panel_items.clear()
         self._close_checks.clear()
         self._file_openers.clear()
+        self._engines.clear()
         for table in self._owned_tables():
             table.clear()
         self._snaps_beneath.clear()

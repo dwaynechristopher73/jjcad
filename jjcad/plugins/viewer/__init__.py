@@ -26,6 +26,7 @@ from jjcad.plugins.viewer import grid_settings
 from jjcad.plugins.viewer.navbar import NavBar
 from jjcad.plugins.viewer.viewcube import ViewCube
 from jjcad.ui.viewer import ViewerWidget
+from jjcad.plugins.viewer.records import RECORDS
 
 # Standard views with SolidWorks' keys (Fusion's default preset has none):
 # Ctrl+1 front, Ctrl+2 back, Ctrl+3 left, Ctrl+4 right, Ctrl+5 top,
@@ -240,3 +241,4 @@ class ViewerPlugin(Plugin):
         ctx.register_region("canvas", "center", ViewerWidget, "Canvas", order=0)
         ctx.register_region("navbar", "overlay_bottom", NavBar, "Navigation bar", order=0)
         ctx.register_view_decoration("viewcube", ViewCube, order=0)
+        ctx.describe_commands(RECORDS)  # every command's typed record (API 1.18)

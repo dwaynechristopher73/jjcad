@@ -1,0 +1,3608 @@
+{
+ "api": "1.18.0",
+ "commands": [
+  {
+   "category": "Profile",
+   "destructive": false,
+   "hidden": false,
+   "id": "app.preferences",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Preferences",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Profile",
+   "destructive": false,
+   "hidden": true,
+   "id": "app.profile_menu",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Profile",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Document",
+   "destructive": false,
+   "hidden": false,
+   "id": "document.units",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Change Active Units",
+   "needs": [
+    "design"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Edit",
+   "destructive": false,
+   "hidden": false,
+   "id": "edit.delete",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Delete",
+   "needs": [
+    "design"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Del",
+   "version": 1
+  },
+  {
+   "category": "Edit",
+   "destructive": false,
+   "hidden": false,
+   "id": "edit.redo",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Redo",
+   "needs": [
+    "design"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+Y",
+   "version": 1
+  },
+  {
+   "category": "Edit",
+   "destructive": false,
+   "hidden": false,
+   "id": "edit.repeat",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Repeat Last",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Edit",
+   "destructive": false,
+   "hidden": false,
+   "id": "edit.undo",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Undo",
+   "needs": [
+    "design"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+Z",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": true,
+   "hidden": false,
+   "id": "file.new",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "New",
+   "needs": [],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "destructive",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+N",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": true,
+   "hidden": false,
+   "id": "file.open",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Open",
+   "needs": [],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "destructive",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+O",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": false,
+   "hidden": false,
+   "id": "file.save",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Save",
+   "needs": [
+    "design"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "external",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+S",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": false,
+   "hidden": false,
+   "id": "file.save_as",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Save As",
+   "needs": [
+    "design"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "external",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+Shift+S",
+   "version": 1
+  },
+  {
+   "category": "Help",
+   "destructive": false,
+   "hidden": false,
+   "id": "help.search",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Command search",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "S",
+   "version": 1
+  },
+  {
+   "category": "Help",
+   "destructive": false,
+   "hidden": false,
+   "id": "help.shortcuts",
+   "idempotent": true,
+   "kind": "ui",
+   "label": "Keyboard shortcuts",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+/",
+   "version": 1
+  },
+  {
+   "category": "Modify",
+   "destructive": false,
+   "hidden": false,
+   "id": "parameters.change",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Change Parameters",
+   "needs": [
+    "design",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Select",
+   "destructive": false,
+   "hidden": false,
+   "id": "select.clear",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Clear selection",
+   "needs": [],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Esc",
+   "version": 1
+  },
+  {
+   "category": "Select",
+   "destructive": false,
+   "hidden": false,
+   "id": "select.select",
+   "idempotent": true,
+   "kind": "ui",
+   "label": "Select",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Select",
+   "destructive": false,
+   "hidden": false,
+   "id": "select.window",
+   "idempotent": true,
+   "kind": "ui",
+   "label": "Window Selection",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.accept",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Accept",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Return",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.arc",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "3-Point Arc",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.arc.center",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Center Point Arc",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.arc.tangent",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Tangent Arc",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.break",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Break",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.cancel_tool",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Cancel",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.circle",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Center Diameter Circle",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "C",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.circle.2point",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "2-Point Circle",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.circle.2tangent",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "2-Tangent Circle",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.circle.3point",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "3-Point Circle",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.circle.3tangent",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "3-Tangent Circle",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.coincident",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Coincident",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.collinear",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Collinear",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.concentric",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Concentric",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.curvature",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Curvature",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.equal",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Equal",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.fix",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Fix/UnFix",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.horizontal_vertical",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Horizontal/Vertical",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.midpoint",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Midpoint",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.parallel",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Parallel",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.perpendicular",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Perpendicular",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.symmetric",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Symmetry",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.constraint.tangent",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Tangent",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.create",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Create Sketch",
+   "needs": [
+    "design"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.delete_coincident",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Delete Coincident",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.dimension",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Sketch Dimension",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "D",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.dimension.center_tangent",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Pick Circle/Arc Center/Tangent",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.dimension.diametral",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Diameter to centreline",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.dimension.driven",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Driven/Driving",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.dimension.lock_aligned",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Aligned",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.dimension.lock_horizontal",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Horizontal",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.dimension.lock_vertical",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Vertical",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.dimension.radius_diameter",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Radius/Diameter",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.edit",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Edit Sketch",
+   "needs": [
+    "design"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.ellipse",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Ellipse",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.export_dxf",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Export DXF",
+   "needs": [
+    "design"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "external",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "File",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.export_svg",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Export SVG",
+   "needs": [
+    "design"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "external",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.extend",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Extend",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.fillet",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Fillet",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.finish",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Finish Sketch",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Insert",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.insert_dxf",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Insert DXF",
+   "needs": [
+    "design"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Insert",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.insert_svg",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Insert SVG",
+   "needs": [
+    "design"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.line",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Line",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "L",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.look_at",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Look At",
+   "needs": [
+    "sketch",
+    "view"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.mirror",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Mirror",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.mirror.dialog",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Mirror",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.move",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Move/Copy",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "M",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.move.dialog",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Move/Copy",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.offset",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Offset",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "O",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.offset.add_dimension",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Add Offset Dimension",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.offset.dialog",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Offset",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.ok_tool",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "OK",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.pattern.circular",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Circular Pattern",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.pattern.circular.dialog",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Circular Pattern",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.pattern.rectangular",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Rectangular Pattern",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.pattern.rectangular.dialog",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Rectangular Pattern",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.point",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Point",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.polygon",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Circumscribed Polygon",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.polygon.edge",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Edge Polygon",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.polygon.inscribed",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Inscribed Polygon",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.rectangle",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "2-Point Rectangle",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "R",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.rectangle.3point",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "3-Point Rectangle",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.rectangle.center",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Center Rectangle",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.scale",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Scale",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.scale.dialog",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Scale",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.show_dimensions",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Show Dimensions",
+   "needs": [
+    "design",
+    "view"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.slot",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Center to Center Slot",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.slot.3point_arc",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "3-Point Arc Slot",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.slot.center_point",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Center Point Slot",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.slot.center_point_arc",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Center Point Arc Slot",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.slot.overall",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Overall Slot",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.spline",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Fit Point Spline",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.spline.comb",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Toggle Curvature Display",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.spline.comb_setup",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Setup Curvature Display",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.spline.curvature_handle",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Activate Curvature Handle",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.spline.insert_fit_point",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Insert Fit Point",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.spline.open_close",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Close Spline",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.text",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Text",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.text.dialog",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Text",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.text.edit",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Edit Text",
+   "needs": [
+    "sketch",
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": true,
+   "id": "sketch.text.explode",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Explode Text",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.toggle_construction",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Normal / Construction",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "X",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.toggle_driven",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Toggle Driven",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Sketch",
+   "destructive": false,
+   "hidden": false,
+   "id": "sketch.trim",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Trim",
+   "needs": [
+    "design",
+    "sketch"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "T",
+   "version": 1
+  },
+  {
+   "category": "Create",
+   "destructive": false,
+   "hidden": false,
+   "id": "solid.box",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Box",
+   "needs": [
+    "design"
+   ],
+   "owner": "solid",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Modify",
+   "destructive": false,
+   "hidden": false,
+   "id": "solid.fillet",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Fillet",
+   "needs": [
+    "design"
+   ],
+   "owner": "solid",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.back",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Back",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+2",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.benchmark",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Benchmark",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.bottom",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Bottom",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+6",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.command_line",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Command line",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.fit",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Fit",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "F6",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.fps",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Frame rate",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.front",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Front",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+1",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.grid_settings",
+   "idempotent": true,
+   "kind": "ui",
+   "label": "Grid Settings",
+   "needs": [
+    "window"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.home",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Home",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.iso",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Isometric",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+7",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.isolate",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Isolate",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": true,
+   "id": "view.layout_menu",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "View",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.left",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Left",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+3",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.look_at",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Look At",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.orbit",
+   "idempotent": true,
+   "kind": "ui",
+   "label": "Orbit",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "F4",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.pan",
+   "idempotent": true,
+   "kind": "ui",
+   "label": "Pan",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "F2",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.reset_layout",
+   "idempotent": true,
+   "kind": "ui",
+   "label": "Reset layout",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.right",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Right",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+4",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.show_browser",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Browser",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.show_command_panel",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Command panel",
+   "needs": [
+    "window"
+   ],
+   "owner": "shell",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.sketch_palette",
+   "idempotent": false,
+   "kind": "ui",
+   "label": "Sketch Palette",
+   "needs": [
+    "window"
+   ],
+   "owner": "sketch",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.top",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Top",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "Ctrl+5",
+   "version": 1
+  },
+  {
+   "category": "View",
+   "destructive": false,
+   "hidden": false,
+   "id": "view.zoom",
+   "idempotent": true,
+   "kind": "ui",
+   "label": "Zoom",
+   "needs": [
+    "view"
+   ],
+   "owner": "viewer",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "shortcut": "F3",
+   "version": 1
+  }
+ ],
+ "errors": [],
+ "schema": "jjcad.registry/1"
+}

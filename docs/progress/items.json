@@ -3495,19 +3495,39 @@
    "chunk": "phase-2-5",
    "title": "The kernel boundary",
    "spec": "docs/specs/phase-2-5.md#e18",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PP2"
    ],
    "started": "2026-11-14",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "46f4430",
+    "aeb22ee"
+   ],
+   "gate": {
+    "tree": "fe4bcb59f6d374bb1237be37ef6a9cb24bef9d4d",
+    "full": {
+     "count": 2831,
+     "seconds": 1016.17,
+     "head": "46f4430",
+     "date": "2026-11-14T15:59:09"
+    }
+   },
+   "reviewer": "One round: no blocker, 1 major, notes. The major (one more OCP import in a listed file passed gate.py quick) fixed test-first in aeb22ee: the count test and the contract-equals-list test are in tools/gate_smoke.txt. Three notes taken in aeb22ee (an import made by a call is counted; the ceilings equal the list's figures; a #n name suffix is no kernel number); four answered in S19 (jjcad.kernel itself, the layers test's name, the sample's scope, a corrected fail-first message). Full gate on the final tree fe4bcb5: 2831 passed in 1016.17 s.",
+   "passed": "2026-11-14"
   },
   {
    "id": "E1a",
    "chunk": "phase-2-5",
    "title": "The typed command record and its export",
    "spec": "docs/specs/phase-2-5.md#e1a",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PP2"
+   ],
+   "started": "2026-11-14",
+   "blocked_by": null
   },
   {
    "id": "E6a",

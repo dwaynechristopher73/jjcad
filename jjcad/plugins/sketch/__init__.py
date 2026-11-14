@@ -45,6 +45,8 @@ from jjcad.plugins.sketch.shape_tools import (
     TwoTangentCircleTool,
 )
 from jjcad.plugins.sketch.tools import CircleTool, LineTool, RectangleTool
+from jjcad.plugins.sketch.records import RECORDS
+from jjcad.solver.backend import create_backend
 
 NOT_IN_SKETCH = "Create or edit a sketch first"
 
@@ -665,3 +667,5 @@ class SketchPlugin(Plugin):
         for order, (key, label, tooltip) in enumerate(PALETTE_OPTIONS, start=1):
             getter, setter = _sketch_option(key)
             ctx.register_palette_option(key, label, getter, setter, order=order, tooltip=tooltip)
+        ctx.register_engine("sketch_solver", "planegcs", create_backend)  # the first named engine (API 1.18)
+        ctx.describe_commands(RECORDS)  # every command's typed record (API 1.18)

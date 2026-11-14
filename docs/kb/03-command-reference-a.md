@@ -193,7 +193,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 <!-- kb:generated start:commands/viewer -->
 #### Clear selection (`select.clear`)
 
-- Category Select; owner `viewer`; callback `clear_selection` (`jjcad/plugins/viewer/__init__.py:59`).
+- Category Select; owner `viewer`; callback `clear_selection` (`jjcad/plugins/viewer/__init__.py:60`).
 - Reached from: key Esc.
 - Not repeated by Repeat Last.
 - Tooltip: Deselect everything (a navigation mode, then an open command's dialog, is cleared first)
@@ -202,7 +202,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Select (`select.select`)
 
-- Category Select; owner `viewer`; callback `select` (`jjcad/plugins/viewer/__init__.py:84`).
+- Category Select; owner `viewer`; callback `select` (`jjcad/plugins/viewer/__init__.py:85`).
 - Reached from: Sketch > Select: an icon on the row and the panel's drop-down.
 - Not repeated by Repeat Last.
 - Tooltip: Selection is always on: click an object, Ctrl-click or Shift-click for more, drag a box for several. Clicked while a tool runs, ends that tool
@@ -211,7 +211,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Window Selection (`select.window`)
 
-- Category Select; owner `viewer`; callback `select` (`jjcad/plugins/viewer/__init__.py:84`).
+- Category Select; owner `viewer`; callback `select` (`jjcad/plugins/viewer/__init__.py:85`).
 - Reached from: Sketch > Select: the panel's drop-down.
 - Not repeated by Repeat Last.
 - Tooltip: Drag a box on the canvas: left to right selects what lies whole inside it, right to left what it touches
@@ -220,7 +220,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Back (`view.back`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:190`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:191`).
 - Reached from: key Ctrl+2.
 - Tooltip: Back view
 - Fusion equivalent: Back view; Ctrl+2 as above
@@ -228,7 +228,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Benchmark (`view.benchmark`)
 
-- Category View; owner `viewer`; callback `benchmark` (`jjcad/plugins/viewer/__init__.py:169`).
+- Category View; owner `viewer`; callback `benchmark` (`jjcad/plugins/viewer/__init__.py:170`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Tooltip: Load the one-million-triangle benchmark mesh and show the frame rate
 - Fusion equivalent: none: a JJ CAD development aid (the one-million-triangle benchmark, ROADMAP Phase 1)
@@ -236,7 +236,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Bottom (`view.bottom`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:190`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:191`).
 - Reached from: key Ctrl+6.
 - Tooltip: Bottom view
 - Fusion equivalent: Bottom view; Ctrl+6 as above
@@ -244,7 +244,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Fit (`view.fit`)
 
-- Category View; owner `viewer`; callback `fit` (`jjcad/plugins/viewer/__init__.py:51`).
+- Category View; owner `viewer`; callback `fit` (`jjcad/plugins/viewer/__init__.py:52`).
 - Reached from: key F6; marking menu NE wedge, a sketch open, no tool running; marking menu NE wedge, a sketch tool running; marking menu NE wedge, outside a sketch.
 - Tooltip: Fit the model in the view
 - Fusion equivalent: Fit on the navigation bar; the NE wedge is a JJ CAD placement (§12 lists no Fit wedge; U33)
@@ -252,7 +252,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Frame rate (`view.fps`)
 
-- Category View; owner `viewer`; callback `toggle_fps` (`jjcad/plugins/viewer/__init__.py:173`).
+- Category View; owner `viewer`; callback `toggle_fps` (`jjcad/plugins/viewer/__init__.py:174`).
 - Reached from: App bar (right) > View: the View button's menu.
 - A toggle; its tick reads `fps_visible`.
 - Tooltip: Show or hide the frame-rate readout
@@ -261,7 +261,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Front (`view.front`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:190`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:191`).
 - Reached from: key Ctrl+1.
 - Tooltip: Front view
 - Fusion equivalent: Front view; Ctrl+1 is SolidWorks' key, Fusion's default preset has none (`jjcad/plugins/viewer/__init__.py`, STANDARD_VIEWS)
@@ -278,7 +278,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Home (`view.home`)
 
-- Category View; owner `viewer`; callback `home` (`jjcad/plugins/viewer/__init__.py:55`).
+- Category View; owner `viewer`; callback `home` (`jjcad/plugins/viewer/__init__.py:56`).
 - Reached from: marking menu NW wedge, a sketch open, no tool running; marking menu NW wedge, a sketch tool running; marking menu NW wedge, outside a sketch.
 - Tooltip: Home view (isometric)
 - Fusion equivalent: the ViewCube's Home (outside the reference); the NW wedge is a JJ CAD placement (U33)
@@ -286,7 +286,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Isometric (`view.iso`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:190`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:191`).
 - Reached from: key Ctrl+7.
 - Tooltip: Isometric view
 - Fusion equivalent: Isometric (Home) view; Ctrl+7 as above
@@ -294,7 +294,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Isolate (`view.isolate`)
 
-- Category View; owner `viewer`; callback `isolate` (`jjcad/plugins/viewer/__init__.py:155`).
+- Category View; owner `viewer`; callback `isolate` (`jjcad/plugins/viewer/__init__.py:156`).
 - Reached from: marking menu SW wedge, a sketch open, no tool running; marking menu SW wedge, a sketch tool running; marking menu SW wedge, outside a sketch.
 - Not repeated by Repeat Last; available when `isolate_enabled` says so; label changes with the state (`isolate_label`).
 - Tooltip: Hide every body except the selected ones (again: show them all)
@@ -303,7 +303,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Left (`view.left`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:190`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:191`).
 - Reached from: key Ctrl+3.
 - Tooltip: Left view
 - Fusion equivalent: Left view; Ctrl+3 as above
@@ -311,7 +311,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Look At (`view.look_at`)
 
-- Category View; owner `viewer`; callback `look_at` (`jjcad/plugins/viewer/__init__.py:127`).
+- Category View; owner `viewer`; callback `look_at` (`jjcad/plugins/viewer/__init__.py:128`).
 - Reached from: marking menu SE wedge, a sketch open, no tool running; marking menu SE wedge, a sketch tool running; marking menu SE wedge, outside a sketch.
 - Available when `look_at_enabled` says so.
 - Tooltip: Look straight at the selected flat face
@@ -320,7 +320,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Orbit (`view.orbit`)
 
-- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:182`).
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:183`).
 - Reached from: key F4.
 - Tooltip: Orbit with the left button (Shift + middle drag always orbits)
 - Fusion equivalent: Orbit; F4 is Fusion's Inventor key preset (`jjcad/plugins/viewer/__init__.py`, the navigation comment)
@@ -328,7 +328,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Pan (`view.pan`)
 
-- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:182`).
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:183`).
 - Reached from: key F2.
 - Tooltip: Pan with the left button (middle drag always pans)
 - Fusion equivalent: Pan; F2 is Fusion's Inventor key preset (same comment)
@@ -336,7 +336,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Right (`view.right`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:190`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:191`).
 - Reached from: key Ctrl+4.
 - Tooltip: Right view
 - Fusion equivalent: Right view; Ctrl+4 as above
@@ -344,7 +344,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Top (`view.top`)
 
-- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:190`).
+- Category View; owner `viewer`; callback `_view_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:191`).
 - Reached from: key Ctrl+5.
 - Tooltip: Top view
 - Fusion equivalent: Top view; Ctrl+5 as above
@@ -352,7 +352,7 @@ What they do, with the evidence (`jjcad/plugins/viewer/__init__.py`):
 
 #### Zoom (`view.zoom`)
 
-- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:182`).
+- Category View; owner `viewer`; callback `_mode_command.<locals>.command` (`jjcad/plugins/viewer/__init__.py:183`).
 - Reached from: key F3.
 - Tooltip: Zoom with the left button (wheel always zooms)
 - Fusion equivalent: Zoom; F3 is Fusion's Inventor key preset (same comment)
@@ -368,14 +368,14 @@ The Solid tab's Insert panel holds Insert DXF and Insert SVG since chunk 6; they
 <!-- kb:generated start:commands/solid -->
 #### Box (`solid.box`)
 
-- Category Create; owner `solid`; callback `add_box` (`jjcad/plugins/solid/__init__.py:11`).
+- Category Create; owner `solid`; callback `add_box` (`jjcad/plugins/solid/__init__.py:12`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Fusion equivalent: Create > Box (Phase 4); today a registered command with no button, used by the sample document and the tests
 - Label: **PLANNED: Phase 4**
 
 #### Fillet (`solid.fillet`)
 
-- Category Modify; owner `solid`; callback `add_fillet` (`jjcad/plugins/solid/__init__.py:17`).
+- Category Modify; owner `solid`; callback `add_fillet` (`jjcad/plugins/solid/__init__.py:18`).
 - Reached from: no on-screen control (see the Fusion equivalent).
 - Fusion equivalent: Modify > Fillet (Phase 4); today a registered command with no button, used by the sample document and the tests
 - Label: **PLANNED: Phase 4**
