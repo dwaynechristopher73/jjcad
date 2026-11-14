@@ -95,3 +95,6 @@ def test_a_shard_with_no_summary_line_is_named(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "ui (2): no pytest summary line in its log (failure)" in out
     assert "ui-gate" not in out, "the gate job runs no tests and has no line to miss"
+    assert "headless: 2052 passed" in out and "ui (1): 250 passed" in out and "ui (3): 240 passed" in out, "the jobs that have a line keep it"
+    assert "passed (" not in out and "ui: " not in out, f"a sum was printed with a shard missing from it: {out}"
+    assert "run 42: no sum: ui (2) left no summary line" in out

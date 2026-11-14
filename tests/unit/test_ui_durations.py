@@ -9,6 +9,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("ui_durations", REPO / "tools" / "ui_durations.py")
 ui_durations = importlib.util.module_from_spec(spec)
@@ -50,3 +52,17 @@ def test_the_committed_file_names_at_least_nine_tenths_of_the_collected_ui_tests
     assert named >= ui_durations.NEEDED * len(ids), (
         f"the durations file names only {named} of {len(ids)} collected UI tests: record it again (tools/ui_durations.py)"
     )
+
+
+def test_a_run_with_a_shards_file_missing_is_refused(monkeypatch, tmp_path):
+    """A shard whose upload failed would leave a third of the suite at the average: the merge wants all three files."""
+
+    def download(args, check):
+        assert args[:3] == ["gh", "run", "download"] and check
+        for shard in (1, 3):
+            (tmp_path / f"ui-durations-{shard}").mkdir()
+            (tmp_path / f"ui-durations-{shard}" / ".test_durations").write_text('{"tests/ui/test_a.py::test_one": 1.0}', encoding="utf-8")
+
+    monkeypatch.setattr(ui_durations.subprocess, "run", download)
+    with pytest.raises(RuntimeError, match="2 of the 3 shards' files"):
+        ui_durations.fetch("42", tmp_path)

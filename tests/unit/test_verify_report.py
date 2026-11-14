@@ -324,8 +324,9 @@ def test_a_sharded_runs_count_passes_with_every_shards_line():
         (SHARD_REPORT.replace("shard 1 250", "shard 1 251").replace("ui 735:", "ui 736:").replace("2787 passed", "2788 passed"), sharded(), "shard 1's count is not its log line's"),
         (SHARD_REPORT.replace("ui 735:", "ui 734:"), sharded(), "the ui count is not its shards' sum"),
         (SHARD_REPORT.replace(SHARD_CLAIM, "2787 passed (headless 2052 in 380.86 s, ui 735 in 610.25 s)"), sharded(), "a sharded run's count names every shard"),
+        (SHARD_REPORT.replace(SHARD_CLAIM, "2052 passed in 380.86 s"), sharded(), "a sharded run's count names every shard"),
     ],
-    ids=["a shard left out", "a shard with no line in the log", "a red shard", "a wrong shard count", "a wrong ui sum", "the two-job form on a sharded run"],
+    ids=["a shard left out", "a shard with no line in the log", "a red shard", "a wrong shard count", "a wrong ui sum", "the two-job form on a sharded run", "one job's line alone on a sharded run"],
 )
 def test_a_sharded_runs_count_fails_with_a_shard_missing_red_or_wrong(report, runner, why):
     rows = verify_report.verify(report, runner=runner)
@@ -333,9 +334,18 @@ def test_a_sharded_runs_count_fails_with_a_shard_missing_red_or_wrong(report, ru
     assert len(bad) == 1 and why in bad[0].detail, verify_report.table(rows)
 
 
-def test_a_one_job_ui_run_of_before_the_shards_still_passes_in_its_old_form():
-    rows = verify_report.verify(GOOD, runner=Recorded())
+def test_a_red_sharded_run_keeps_its_counts_in_the_report():
+    """STATUS.md records a red run with its counts: a line that calls the run red may give the sharded count with a
+    shard red, or the jobs' lines one by one when a shard was cut off before its summary."""
+    red_jobs = [dict(j, conclusion="failure") if j["name"] in ("ui (2)", "ui-gate") else j for j in SHARD_JOBS]
+    rows = verify_report.verify(SHARD_REPORT.replace(", green", ", red"), runner=sharded(jobs=red_jobs, conclusion="failure"))
     assert not failed(rows), verify_report.table(rows)
+    assert any(r.claim == "run 363 red" and r.ok for r in rows) and any(r.claim == f"run 363: {SHARD_CLAIM}" and r.ok for r in rows), verify_report.table(rows)
+    cut_log = "".join(line + "\n" for line in SHARD_LOG.splitlines() if not line.startswith("ui (2)"))
+    by_job = f"| `{SHA}` | run 363 (40862017565), attempt 1, red: shard 2 was cut off; headless 2052 passed in 380.86 s, shard 1 250 passed in 610.25 s, shard 3 240 passed in 600.5 s |\n"
+    rows = verify_report.verify(by_job, runner=sharded(jobs=red_jobs, log=cut_log, conclusion="failure"))
+    assert not failed(rows), verify_report.table(rows)
+    assert sum(r.claim.startswith("run 363: ") and "passed in" in r.claim for r in rows) == 3, verify_report.table(rows)
 
 
 def test_a_push_that_skips_the_shards_and_their_gate_is_accepted_as_decision_153s_skip():

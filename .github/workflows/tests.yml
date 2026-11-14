@@ -198,8 +198,10 @@ jobs:
           Add-Type -Namespace Diag -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
           $previous = [Diag.Native]::SetErrorMode(0)
           Write-Host ("process error mode cleared for the tests: was 0x{0:X}" -f $previous)
+          # A recording run writes this shard's own tests alone (--clean-durations): without it pytest-split copies
+          # the committed file's entries into every shard's file, and a re-recording could never lower a time.
           $store = @()
-          if ($env:STORE_DURATIONS -eq "true") { $store = @("--store-durations") }
+          if ($env:STORE_DURATIONS -eq "true") { $store = @("--store-durations", "--clean-durations") }
           python -m pytest tests/ui -v --splits 3 --group ${{ matrix.shard }} --splitting-algorithm least_duration --durations-path tests/ui/.test_durations @store
           exit $LASTEXITCODE
 

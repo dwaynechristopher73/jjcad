@@ -169,6 +169,7 @@ def test_the_ui_job_is_three_shards_that_never_cancel_each_other():
     assert len(runs) == 1, runs
     for flag in (f"--splits {SHARDS}", "--group ${{ matrix.shard }}", "--splitting-algorithm least_duration", "--durations-path tests/ui/.test_durations"):
         assert flag in runs[0], f"the shards' pytest line lacks {flag}: {runs[0]}"
+    assert any('$store = @("--store-durations", "--clean-durations")' in line for line in lines), "a recording run must write each shard's own tests alone, or a re-recording can never lower a time"
     names = [line.split(":", 1)[1].strip() for line in lines if line.startswith("name: ") and "windows" in line]
     assert names and all(name.endswith("-${{ matrix.shard }}") for name in names), f"an artifact is not named per shard: {names}"
 

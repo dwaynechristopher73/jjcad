@@ -16,7 +16,9 @@ One row per claim it can check, PASS or FAIL, and exit 1 on any FAIL:
   ``N passed (headless A in X s, ui B: shard 1 B1 in Y1 s, shard 2 B2 in Y2 s, shard 3 B3 in Y3 s)``: every shard
   the run has must be in the claim with its own log line's count and time, the ui figure their sum, and no shard
   red unless the line calls the run red; the two-job form is refused for such a run and still read for a run of
-  before the shards;
+  before the shards, and so is one job's ``N passed in X s`` given without the sharded count (the headless line
+  would pass as the run's count), unless the line calls the run red: a red run whose shard was cut off before its
+  summary has no sum and is given job by job;
 - a named run whose ui job was skipped (decision 153) is a push whose commit subject names neither a hand-off nor a
   red run's fix: such a run is accepted with its headless line as its count, a hand-off's or a fix's is a FAIL (the
   ui job's gate, ``ui-gate``, is skipped with it);
@@ -389,12 +391,14 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
             lines = count_lines(log)
             by_job = {c.job: c for c in lines}
             shard_jobs = {shard_of(str(j.get("name"))): j for j in info.get("jobs") or [] if shard_of(str(j.get("name"))) is not None and j.get("conclusion") != "skipped"}
+            called_red = bool(re.search(r"\bred\b", segment))
+            every_shard = f"a sharded run's count names every shard (shard {', '.join(str(n) for n in sorted(shard_jobs))}), as tools/run_count.py prints it"
             for claim in claims:
                 total, a, x, b, y = claim.groups()
                 good = int(total) == int(a) + int(b) and "headless" in by_job and "ui" in by_job and (by_job["headless"].passed, by_job["headless"].seconds) == (int(a), float(x)) and (by_job["ui"].passed, by_job["ui"].seconds) == (int(b), float(y))
                 detail = "; ".join(c.line for c in lines) or "no count line in its log"
                 if shard_jobs:
-                    good, detail = False, f"a sharded run's count names every shard (shard {', '.join(str(n) for n in sorted(shard_jobs))}), as tools/run_count.py prints it; the log: {detail}"
+                    good, detail = False, f"{every_shard}; the log: {detail}"
                 rows.append(Row(f"run {number}: {claim.group(0)}", good, detail))
             for claim in shard_claims:
                 total, a, x, b, parts = claim.groups()
@@ -417,12 +421,15 @@ def verify(text: str, runner: Runner = run_command, branch: str | None = None, b
                     elif (line.passed, line.seconds) != named[n]:
                         wrong.append(f"shard {n}'s count is not its log line's")
                     state = (shard_jobs.get(n) or {}).get("conclusion")
-                    if n in shard_jobs and state != "success" and not re.search(r"\bred\b", segment):
+                    if n in shard_jobs and state != "success" and not called_red:
                         wrong.append(f"shard {n} is {state or 'not finished'}")
                 rows.append(Row(f"run {number}: {claim.group(0)}", not wrong, "; ".join(wrong) or "; ".join(c.line for c in lines)))
             for claim in plain:
                 good = any((c.passed, round(c.seconds, 2)) == (int(claim.group(1)), round(float(claim.group(2)), 2)) for c in lines)
-                rows.append(Row(f"run {number}: {claim.group(0)}", good, "; ".join(c.line for c in lines) or "no count line in its log"))
+                detail = "; ".join(c.line for c in lines) or "no count line in its log"
+                if shard_jobs and not shard_claims and not called_red:  # one job's line would pass as the run's count
+                    good, detail = False, f"{every_shard}; the log: {detail}"
+                rows.append(Row(f"run {number}: {claim.group(0)}", good, detail))
     for run_id, log in logs.items():
         if log and _CRASH.search(log):
             number = str((runs.get(run_id) or {}).get("number", "?"))

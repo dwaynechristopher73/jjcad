@@ -7,8 +7,9 @@
 tests out to the shards by it (``.github/workflows/tests.yml``). The figures are the runner's (Mesa on a hosted
 Windows machine), never this PC's, so the file is made there: a manual run with ``store_durations`` ticked
 (``gh workflow run tests.yml --ref <branch> -f store_durations=true``) records each shard's durations and uploads
-them as ``ui-durations-1`` to ``-3``; this tool downloads the three through ``gh``, merges them (a test two files
-name keeps the longer time) and writes the file, which is then committed. A test the file does not name is dealt out
+them as ``ui-durations-1`` to ``-3``, each holding that shard's own tests alone (``--clean-durations``); this tool
+downloads the three through ``gh`` (fewer than three is refused), merges them (a test two files name keeps the longer
+time) and writes the file, which is then committed. A test the file does not name is dealt out
 at the average duration, so a new test needs no edit; ``tests/unit/test_ui_durations.py`` fails once the file names
 fewer than nine tenths of the collected tests, which is the time to record it again.
 """
@@ -24,6 +25,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 DURATIONS = REPO / "tests" / "ui" / ".test_durations"
 ARTIFACT = "ui-durations-"
+SHARDS = 3  # the ui job's matrix in .github/workflows/tests.yml
 NEEDED = 0.9  # the share of the collected UI tests the file must name
 
 
@@ -70,6 +72,10 @@ def fetch(run_id: str, into: Path) -> list[dict[str, float]]:
     files = sorted(into.glob(f"{ARTIFACT}*/.test_durations"))
     if not files:
         raise RuntimeError(f"run {run_id} has no {ARTIFACT}<n> artifact: was it started with store_durations ticked?")
+    if len(files) != SHARDS:
+        raise RuntimeError(
+            f"run {run_id} has {len(files)} of the {SHARDS} shards' files ({', '.join(f.parent.name for f in files)}): a shard's upload failed, record again"
+        )
     return [json.loads(f.read_text(encoding="utf-8")) for f in files]
 
 

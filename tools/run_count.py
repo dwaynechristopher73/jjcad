@@ -8,7 +8,8 @@ before M-Q reads "N passed (headless A in X s, ui B in Y s)".
 It reads ``gh run view <id> --log``, the run's jobs and its artifacts through ``gh``. The jobs are printed in one
 fixed order whatever the log's (the headless job, then the ui job or its shards by number, then any other), since
 the log lists them in the order they finished and ``tools/verify_report.py`` reads "headless ..., ui ...". A shard
-that ran and left no summary line (cut off, crashed) is named and the tool exits 1, never a short sum. A run of the
+that ran and left no summary line (cut off, crashed) is named and the tool exits 1 with the other jobs' lines and no
+sum, since a sum would be short. A run of the
 one-job workflow (before B3) has one line, named ``test``; it is counted the same way, and so is a push whose ui job
 was skipped by decision 153 (the job named on a line of its own). ``tools/verify_report.py`` uses ``count_lines``
 and ``shard_of``.
@@ -124,9 +125,12 @@ def main(argv: list[str] | None = None) -> int:
     if not counts:
         print(f"run {run_id}: no pytest summary line in its log")
         return 1
-    if ui_total(counts):
-        print(ui_total(counts))
-    print(describe(counts) + ("" if not any(c.failed for c in counts) else f"; {sum(c.failed for c in counts)} failed"))
+    if cut:
+        print(f"run {run_id}: no sum: {', '.join(str(job.get('name')) for job in cut)} left no summary line, so a sum would be short")
+    else:
+        if ui_total(counts):
+            print(ui_total(counts))
+        print(describe(counts) + ("" if not any(c.failed for c in counts) else f"; {sum(c.failed for c in counts)} failed"))
     print("artifacts: " + (", ".join(artifacts) or "none"))
     return 1 if cut else 0
 
