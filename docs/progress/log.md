@@ -1209,3 +1209,8 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-14 13:36 gate full for quick: passed, 2821 passed in 1010.97 s, 17.0 min (run 20261114-133642827535-9992)
 - 2026-11-14 14:07 gate full for quick: passed, 2822 passed in 1013.33 s, 17.0 min (run 20261114-140719464936-20644)
 - 2026-11-14 14:21 method M1 (session PP2, 7c46648): Before: a closing commit's hosted UI tests ran as one job, ui, 27 to 33 minutes on the runner (run 825: 735 passed in 1862.64 s) under a 50-minute step limit; t
+- 2026-11-14 14:22 gate quick: passed, 13 passed in 12.08 s, 0.3 min (run 20261114-142222327628-33192)
+- 2026-11-14 14:39 gate full: passed, 2822 passed in 1012.23 s, 16.9 min (run 20261114-143933453873-17900)
+- 2026-11-14 15:07 gate full: passed, 2824 passed in 1020.03 s, 17.0 min (run 20261114-150756536604-24856)
+- 2026-11-14 15:08 pass M-Q: 7c46648, 4bc956b, d02ebee, c975c95; full 2824 passed in 1020.03 s at d02ebee; reviewer: One round: no blocker, 2 majors, 5 notes. Major 1 (one job's plain count passed for a sharded run) and major 2 (the red-run exemption untested) fixed test-first in c975c95; four notes taken in c975c95 (no short sum on a cut shard, --clean-durations when recording, three shard files required, a duplicate test dropped); the fifth answered in S17 (decision 289's question: the default is duration_based_chunks, least_duration is built as the SPEC says, both keep the usual order inside a shard). Full gate on the final tree 4b87958: 2824 passed in 1020.03 s.
+- 2026-11-14 15:08 start E18: started in session PP2

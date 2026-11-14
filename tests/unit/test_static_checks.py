@@ -100,14 +100,18 @@ def _own_sections() -> str:
 
     tables = re.split(r"(?m)^(?=\[)", (REPO / "pyproject.toml").read_text(encoding="utf-8"))
     own = [t for t in tables if re.match(r"\[{1,2}tool\.(importlinter|pyright)[\].]", t)]
-    assert len(own) == 3, f"[tool.importlinter], its contract and [tool.pyright] not found: {[t.splitlines()[0] for t in own]}"
+    assert len(own) == 4, f"[tool.importlinter], its two contracts and [tool.pyright] not found: {[t.splitlines()[0] for t in own]}"
     return "".join(own).replace("jjcad", "throwaway")
 
 
 def _throwaway(root: Path, include: str | None = None) -> Path:
     """A throwaway project checked by the repository's own contract and pyright settings (``_own_sections``), with a
     violation of each: its core and its kernel each import its ui (the layers contract) and its core assigns a string
-    to an int (pyright); ``include`` replaces ``[tool.pyright]``'s folder."""
+    to an int (pyright); ``include`` replaces ``[tool.pyright]``'s folder. For the kernel boundary (Phase 2.5 item
+    E18) its kernel imports OCP, every module the contract's exception list names exists and imports OCP (import-linter
+    fails on a listed import that matches nothing), and a new panel outside the kernel imports OCP: the violation."""
+    import re
+
     for package in ("throwaway", "throwaway/core", "throwaway/kernel", "throwaway/solver", "throwaway/ui"):
         (root / package).mkdir(parents=True, exist_ok=True)
         (root / package / "__init__.py").write_text("", encoding="utf-8")
@@ -115,6 +119,21 @@ def _throwaway(root: Path, include: str | None = None) -> Path:
     (root / "throwaway" / "core" / "model.py").write_text('from throwaway.ui import widgets\n\nCOUNT: int = "one"\n', encoding="utf-8")
     (root / "throwaway" / "kernel" / "shape.py").write_text("from throwaway.ui import widgets\n", encoding="utf-8")
     sections = _own_sections()
+    (root / "throwaway" / "kernel" / "solids.py").write_text("import OCP\n", encoding="utf-8")
+    listed = re.findall(r'"(throwaway\.[\w.]+) -> OCP"', sections)
+    assert len(listed) >= 1, "the kernel boundary's contract lists no file: its exception list is read from ignore_imports"
+    for module in listed:
+        parts = module.split(".")
+        is_package = any(other.startswith(module + ".") for other in listed)
+        folder = root.joinpath(*parts) if is_package else root.joinpath(*parts[:-1])
+        folder.mkdir(parents=True, exist_ok=True)
+        for depth in range(1, len(parts) + (1 if is_package else 0)):
+            init = root.joinpath(*parts[:depth]) / "__init__.py"
+            if not init.exists():
+                init.write_text("", encoding="utf-8")
+        target = folder / "__init__.py" if is_package else folder / f"{parts[-1]}.py"
+        target.write_text(target.read_text(encoding="utf-8") + "import OCP\n" if target.exists() else "import OCP\n", encoding="utf-8")
+    (root / "throwaway" / "ui" / "new_panel.py").write_text("from OCP.gp import gp_Pnt\n", encoding="utf-8")
     if include is not None:
         sections = sections.replace('include = ["throwaway/core"]', f'include = ["{include}"]')
     (root / "pyproject.toml").write_text(sections, encoding="utf-8")
@@ -131,6 +150,21 @@ def test_the_real_import_linter_and_pyright_each_catch_one_violation_in_a_throwa
     assert "throwaway.core.model -> throwaway.ui.widgets" in report and "throwaway.kernel.shape -> throwaway.ui.widgets" in report, report
     found = static.pyright_findings(project)
     assert list(found) == ["throwaway/core/model.py|reportAssignmentType|Type \"Literal['one']\" is not assignable to declared type \"int\""], found
+
+
+def test_the_real_import_linter_catches_an_ocp_import_in_a_new_file_outside_the_kernel(tmp_path):
+    """Phase 2.5 item E18 (decision 234): the repository's own second contract, run by the real import-linter on the
+    throwaway project, names the new panel's OCP import and none of the kernel's or the listed files'; with the three
+    planted violations removed the project is kept, so the exception list and the kernel's line are what let it pass."""
+    project = _throwaway(tmp_path / "project")
+    kept, report = static.contract(project)
+    assert not kept, report
+    assert "throwaway.ui.new_panel -> OCP" in report, report
+    assert "throwaway.kernel.solids -> OCP" not in report and "throwaway.core.document -> OCP" not in report, report
+    for planted in ("ui/new_panel.py", "core/model.py", "kernel/shape.py"):
+        (project / "throwaway" / planted).unlink()
+    kept, report = static.contract(project)
+    assert kept, report
 
 
 def test_pyright_refuses_a_run_that_analysed_no_file(tmp_path):

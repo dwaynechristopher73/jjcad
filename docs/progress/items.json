@@ -3466,19 +3466,41 @@
    "chunk": "phase-2-5",
    "title": "The hosted ui job in 3 shards",
    "spec": "docs/specs/phase-2-5.md#m-q",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PP2"
    ],
    "started": "2026-11-14",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "7c46648",
+    "4bc956b",
+    "d02ebee",
+    "c975c95"
+   ],
+   "gate": {
+    "tree": "4b87958b2d50b44d3e70e228d361eb6a6986e963",
+    "full": {
+     "count": 2824,
+     "seconds": 1020.03,
+     "head": "d02ebee",
+     "date": "2026-11-14T15:07:56"
+    }
+   },
+   "reviewer": "One round: no blocker, 2 majors, 5 notes. Major 1 (one job's plain count passed for a sharded run) and major 2 (the red-run exemption untested) fixed test-first in c975c95; four notes taken in c975c95 (no short sum on a cut shard, --clean-durations when recording, three shard files required, a duplicate test dropped); the fifth answered in S17 (decision 289's question: the default is duration_based_chunks, least_duration is built as the SPEC says, both keep the usual order inside a shard). Full gate on the final tree 4b87958: 2824 passed in 1020.03 s.",
+   "passed": "2026-11-14"
   },
   {
    "id": "E18",
    "chunk": "phase-2-5",
    "title": "The kernel boundary",
    "spec": "docs/specs/phase-2-5.md#e18",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PP2"
+   ],
+   "started": "2026-11-14",
+   "blocked_by": null
   },
   {
    "id": "E1a",

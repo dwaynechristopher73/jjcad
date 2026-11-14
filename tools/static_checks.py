@@ -1,5 +1,8 @@
 """The static checks (chunk 6 item B9, ``docs/specs/phase-2-chunk-6.md``): ruff, import-linter's layers contract and
-pyright on ``jjcad/core``, with a baseline so the findings the code already has do not block and new ones do.
+pyright on ``jjcad/core``, with a baseline so the findings the code already has do not block and new ones do. Since
+Phase 2.5 item E18 import-linter holds a second contract, the kernel boundary (OCP is imported only under
+``jjcad/kernel``, decision 234); "the contract" below is both, and ``tests/unit/test_kernel_boundary.py`` counts what
+import-linter cannot.
 
     python tools/static_checks.py check [--base REV]   all three, for ``tools/gate.py quick``: ruff's lint on jjcad,
                                                       tools and tests and its format check on the Python files

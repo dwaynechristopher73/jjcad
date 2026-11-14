@@ -117,6 +117,8 @@ select = ["E4", "E7", "E9", "F"]
 
 [tool.importlinter]
 root_packages = ["jjcad"]
+# OCP is an external package: the kernel boundary's contract below sees it only with this set (Phase 2.5 item E18).
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Architecture rule 1: jjcad.core, jjcad.kernel and jjcad.solver never import jjcad.ui"
@@ -124,6 +126,39 @@ type = "layers"
 layers = [
     "jjcad.ui",
     "jjcad.core : jjcad.kernel : jjcad.solver",
+]
+
+# The kernel boundary (Phase 2.5 item E18, decision 234): OCP is imported only under jjcad/kernel. The ignored imports
+# are the kernel itself and the 18 files that imported OCP outside it on main @ b1910ec, an exception list that may
+# only shrink (import-linter fails on a line that matches nothing; Phase 4's first item clears it, decision 190).
+# import-linter cannot count statements: tests/unit/test_kernel_boundary.py holds each listed file's count and fails
+# when this list and its own differ.
+[[tool.importlinter.contracts]]
+name = "The kernel boundary: OCP is imported only under jjcad.kernel"
+type = "forbidden"
+source_modules = ["jjcad"]
+forbidden_modules = ["OCP"]
+allow_indirect_imports = true
+ignore_imports = [
+    "jjcad.kernel.** -> OCP",
+    "jjcad.core.document -> OCP",
+    "jjcad.core.fileformat -> OCP",
+    "jjcad.core.naming -> OCP",
+    "jjcad.core.sketch.curve_types -> OCP",
+    "jjcad.core.sketch.entity_types -> OCP",
+    "jjcad.core.sketch.geometry2d -> OCP",
+    "jjcad.core.sketch.modify -> OCP",
+    "jjcad.core.sketch.offset -> OCP",
+    "jjcad.core.sketch.profiles -> OCP",
+    "jjcad.core.sketch.regions -> OCP",
+    "jjcad.core.sketch.snaps -> OCP",
+    "jjcad.core.sketch.splines -> OCP",
+    "jjcad.plugins.sketch.controller -> OCP",
+    "jjcad.plugins.viewer -> OCP",
+    "jjcad.plugins.viewer.viewcube -> OCP",
+    "jjcad.solver.planegcs_backend -> OCP",
+    "jjcad.ui.handson_probe -> OCP",
+    "jjcad.ui.viewer.scene -> OCP",
 ]
 
 # Imports resolve through the interpreter that runs the check (tools/static_checks.py passes --pythonpath), the .venv
