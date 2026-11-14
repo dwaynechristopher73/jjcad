@@ -18,3 +18,10 @@ Where it came from: `STATUS.md` at `phase-2-chunk-5 @ 2dae282`, "Open known issu
   - Built-in plugins import `core` and `ui` directly in 88 places across 24 files, while `CLAUDE.md` rule 2 says modules use the public API: rule 2 is reworded in chunk 5.
   - The rewording: built-ins register through the API and may use `core` and `ui` directly; third-party plugins use the API only; the refactor is revisited in Phase 2.5 with the command registry. **Done** (chunk 5 item 0, 2026-10-24): `CLAUDE.md` rule 2 reads so.
   - Rule 3's signature text is to read `execute(ctx)` as the code has it, and the stale "schema version 1" docstring in `fileformat.py` is fixed, both in chunk 5. **Done** (chunk 5 item 0, 2026-10-24), with `CLAUDE.md`'s NVIDIA line pointing at `docs/status/phase-1.md`.
+
+## Moved at Phase 2.5's planning (2026-11-14, session PP1, decision 297's step 0)
+
+From `STATUS.md` at `main @ b1910ec`, "Open known issues", line 75, under a copy of its entry's title (line 74; the entry's two cosmetic sub-bullets (d) stay open there). Nothing below is edited.
+
+- **Review findings with no check, undecided** (chunk 4 session 4g, 2026-10-22, "Chunk 4 decisions (session 4g)"; the close-out of 2026-10-23 left them for chunk 5's planning):
+  - **Fixed by chunk 6b item N12** (`4d41b25`, `839df25`; `tests/unit/sketch/test_closed_spline.py`; marked 2026-11-13, session PL29's step 0): (b) the right column widens about 60 px when Change Parameters opens and keeps that width, the canvas narrower (N12's commit: "the right column given back when Change Parameters closes"); (c) a closed spline through four points turns sharply at its last fit point and crosses itself (N12's commit: "a closed spline smooth all the way round").

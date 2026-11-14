@@ -3434,6 +3434,13 @@
    "reviewer": "No round (decision 138): a test tool's comparison (tools/handson/views.py, driver.py's shot_region) and a unit test; not the hands-on input guard, start or close. Full gate on its tree: 2805 passed in 1010.43 s. S186: the mask was already whole for a whole-screen view; this item makes it one function, adds a region shot's part and a test seen failing with the mask stubbed out.",
    "explore": "PASS: p2c4 whole by real input: 17 steps PASS, Views: 106 PASS, 0 FAIL, 0 NEW-VIEW; step_12_dialog_full_screen, the one compared whole-screen view of every chunk's script, read at full size and its taskbar strip set beside its golden's: weather, time and date differ (271 pixels inside the strip, none above it) and the view matched. No golden moved.",
    "passed": "2026-11-14"
+  },
+  {
+   "id": "PLAN",
+   "chunk": "phase-2-5",
+   "title": "Phase 2.5's plan: the audit, the world-class check, the SPEC, the order, p25c1's steps, Dwayne's plan",
+   "spec": "docs/specs/phase-2-5.md#plan",
+   "status": "todo"
   }
  ],
  "findings": [
