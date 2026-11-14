@@ -612,7 +612,7 @@ Build session PL30 (Fable 5.2: `claude-fable-5-2`, decision 293), the thirtieth 
 | F26: the Insert display fitted again when its size changes, 2 goldens | `8b4d3bb` | full: 2803 passed in 1007.52 s; screen: 752 passed in 724.3 s | 812 (43553105270), attempt 1, green, 2051 passed in 488.83 s, ui skipped |
 | F26 review: the grips' releases, the fits judged on the screen, a Scale in force under a drag | `452c94b` | full: 2804 passed in 1009.83 s; screen: 753 passed in 727.26 s | 813 (43556836544), attempt 1, green, 2051 passed in 470.13 s, ui skipped |
 | M-P: a view that reaches the taskbar leaves the whole strip out | `4513f97` | full: 2805 passed in 1010.43 s | 814 (43559427503), attempt 1, green, 2052 passed in 302.66 s, ui skipped |
-| Hand-off | the closing commit | full on its tree (the report); quick on the report's copy | read by the next session |
+| Hand-off | `8d31765` | full on its tree before the report's copy (`.gate/records`, tree `83da689`): 2805 tests in 1013.29 s; quick on the closing tree `998dcc6`: 13 tests in 12.31 s | 816 (43563809524), attempt 1, green, 2787 passed (ui 735 in 1885.53 s, headless 2052 in 294.69 s) |
 
 ## Next step
 
