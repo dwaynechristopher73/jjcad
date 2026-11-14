@@ -206,7 +206,7 @@ class InsertDxfTool(SketchTool):
     def refresh(self) -> None:
         """The preview again from the dialog's values: each ticked layer's curves, sampled here once and not on
         every frame, drawn as fine as the screen's scale asks (``Display``, F22); the view fitted to them when their
-        file was just chosen."""
+        file was just chosen or Units just made them another size (F26)."""
         drawing, sim = self.dialog.drawing, self.dialog.placement()
         layers = set(self.dialog.ticked_layers())
         images = []

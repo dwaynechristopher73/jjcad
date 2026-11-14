@@ -144,7 +144,7 @@ class InsertSvgTool(SketchTool):
         drawing = self.dialog.drawing
         self.preview = [transformed(e, self.sim) for e in drawing.entities] if self.sim is not None and drawing is not None else []
         self.display.set(self.preview)  # sampled once here, drawn as fine as the screen's scale asks (F22)
-        self.dialog.view_fit.shown(self.editor.plane, self.display.box())  # fitted when its file was just chosen
+        self.dialog.view_fit.shown(self.editor.plane, self.display.box())  # fitted when its file was just chosen or its size just changed (F22, F26)
         self.changed()
 
     # -- the manipulator (API 1.10 grips) -----------------------------------------------------------------------------
@@ -230,12 +230,12 @@ class InsertSvgTool(SketchTool):
 
     # -- canvas callbacks ---------------------------------------------------------------------------------------------
     def release(self, event) -> bool:
-        scaled = self.grabbed == "scale" and self.dialog.current.scale != self.drag_from.scale
+        held = self.grabbed is not None
         super().release(event)
         self.let_go()
         self.press_pos = None
-        if scaled:
-            self.dialog.scale_let_go()  # the drawing is another size: the view is fitted to it now the grip is let go (F26)
+        if held:
+            self.dialog.grip_let_go()  # fitted to the drawing now the grip is let go, if the drag made it another size (F26)
         return True
 
     def double_click(self, event) -> bool:
@@ -276,6 +276,7 @@ class InsertSvgDialog(QWidget):
         self.pick: PlaneSelect | None = None
         self.tool: InsertSvgTool | None = None
         self.view_fit = ViewFit(session)  # the view fitted to the drawing shown, put back on Cancel (F22)
+        self.fitted_scale = 1.0  # the Scale in force when the view was last fitted or marked for a fit (F26)
         self.created: AddFeature | None = None  # the sketch made on the picked plane, until OK keeps it
         self.was_dirty = True
         self.current = Placement()
@@ -466,17 +467,24 @@ class InsertSvgDialog(QWidget):
     def _edited(self, fit: bool = True) -> None:
         """A field typed or a flip ticked: the preview follows; a field that does not read keeps its last value. A
         Scale that reads another value makes the drawing another size: the view is fitted to it again (decision 292,
-        F26), at once when it is typed and when the corner grip is let go when it is dragged (``scale_let_go``)."""
-        scale = self.current.scale
+        F26), at once when it is typed and when the grip is let go when it is dragged (``grip_let_go``)."""
         try:
             self.current = self.read_values()
             self.message.setText("")
         except (SketchError, ValueError) as exc:  # ValueError: the expression's own error, half-typed
             self.message.setText(str(exc))
-        if fit and self.current.scale != scale:
-            self.view_fit.size_changed()
+        if fit:
+            self._fit_if_resized()
         if self.tool is not None:
             self.tool.refresh()
+
+    def _fit_if_resized(self) -> bool:
+        """Mark the view for a fit when the Scale in force is not the one the view was last fitted for; whether it was."""
+        if self.current.scale == self.fitted_scale:
+            return False
+        self.fitted_scale = self.current.scale
+        self.view_fit.size_changed()
+        return True
 
     def dragged(self, name: str, value: float) -> None:
         """A manipulator drag: the field shows the value and the placement is what the field reads (DX15). The view
@@ -487,10 +495,11 @@ class InsertSvgDialog(QWidget):
         self.fields[name].setText(text)
         self._edited(fit=False)
 
-    def scale_let_go(self) -> None:
-        """The corner grip let go after a drag that changed Scale: the view is fitted to the drawing at its new size."""
-        self.view_fit.size_changed()
-        if self.tool is not None:
+    def grip_let_go(self) -> None:
+        """A grip let go: the view is fitted to the drawing if the Scale in force changed while it was held (the corner
+        grip dragged; or an arrow or the ring dragged while a typed Scale waited on a field that did not read, which
+        the drag mended). A drag that leaves the Scale as it was, and a click on a grip, fit nothing."""
+        if self._fit_if_resized() and self.tool is not None:
             self.tool.refresh()
 
     def placement(self) -> Similarity | None:

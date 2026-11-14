@@ -86,9 +86,11 @@ def test_the_display_draws_a_large_curve_fine_keeps_a_far_or_an_off_canvas_one_a
 class _Scene:
     def __init__(self) -> None:
         self.restored: list = []
+        self.saves = 0
 
     def save_camera(self):
-        return "the view before"
+        self.saves += 1  # only the first save is the view from before the first fit
+        return "the view before" if self.saves == 1 else f"a view saved later ({self.saves})"
 
     def restore_camera(self, saved) -> None:
         self.restored.append(saved)

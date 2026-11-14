@@ -21,11 +21,11 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from jjcad.plugins.sketch.insert_tools import COMMAND as DXF_COMMAND
 
-from tests.ui.sketch.conftest import LEFT, at, drag, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
+from tests.ui.sketch.conftest import LEFT, at, click, drag, editor, grab_canvas, has_colour_near, key, settle, start_sketch_on_xy, toolbar_run
 from tests.ui.sketch.test_insert_dxf import BRACKET, INCH_PLATE, NO_UNITS, OUTLINE, answer_file_dialogs, retype, untick
 from tests.ui.sketch.test_insert_dxf import open_dialog as open_dxf
 from tests.ui.sketch.test_insert_dxf_preview import blue_share, click_xy, pick_units
-from tests.ui.sketch.test_insert_svg import CENTRED, FLAG, DATA, blue_pixels, is_preview_blue, share
+from tests.ui.sketch.test_insert_svg import CENTRED, FLAG, DATA, is_preview_blue, share
 from tests.ui.sketch.test_insert_svg import open_dialog as open_svg
 from tests.ui.test_unsaved import _click_in_prompt
 
@@ -285,7 +285,9 @@ def test_choosing_units_fits_the_view_to_the_dxf_again_and_a_typed_distance_or_a
         "Units set to in: the drawing runs off the canvas or under the navigation bar: the view was not fitted to it again"
     )
     assert share_of >= 0.6 and not same_view(view_of(canvas), fitted), f"the drawing takes {share_of:.2f} of the canvas"
-    qtbot.waitUntil(lambda: blue_pixels(window, canvas) > 60, timeout=2000)  # and is drawn there (108 of every third pixel at 782 x 450)
+    lines = [(e.start, e.end) for e, _polyline in editor(session).tool.display.shown if e.type == "line"]
+    assert len(lines) >= 2, lines  # the line along the top and the U's upright, at their size in inches
+    qtbot.waitUntil(lambda: blue_share(window, canvas, session, lines) >= 0.7, timeout=2000)  # drawn on the screen where they lie, the far one too
     refitted = view_of(canvas)
 
     retype(qtbot, dialog.x, "10")  # a distance typed: the drawing moves, the view stays (decision 283, S174's call 5)
@@ -317,10 +319,24 @@ def test_a_typed_scale_fits_the_view_to_the_svg_again_and_a_dragged_corner_grip_
         "Scale typed: the drawing runs off the canvas or under the navigation bar: the view was not fitted to it again"
     )
     assert share_of >= 0.6 and not same_view(view_of(canvas), fitted), f"the drawing takes {share_of:.2f} of the canvas"
+
+    def drawn() -> float:
+        """The flag's top side and its mark in the preview blue on the screen, where the placement in force puts them."""
+        sim = editor(session).tool.sim
+        return share(window, canvas, session, [(sim.point(a), sim.point(b)) for a, b in (((0.0, 0.0), (40.0, 0.0)), ((0.0, 0.0), (10.0, -10.0)))], is_preview_blue)
+
+    qtbot.waitUntil(lambda: drawn() >= 0.7, timeout=2000)  # and is drawn there at five times the size
     refitted = view_of(canvas)
     retype(qtbot, dialog.fields["x"], "10")  # a distance typed: the view stays
     settle(qtbot, canvas, 3)
     assert same_view(view_of(canvas), refitted), "the view moved when X Distance was typed"
+    tip = at(canvas, session, *dict(editor(session).tool.handles())["x"])
+    drag(qtbot, canvas, tip, tip + QPoint(40, 0), steps=4)  # a distance dragged: the view stays when the arrow is let go
+    settle(qtbot, canvas, 3)
+    assert float(dialog.fields["x"].text()) > 10 and same_view(view_of(canvas), refitted), "the view moved when the X arrow was dragged and let go"
+    click(qtbot, canvas, at(canvas, session, *dict(editor(session).tool.handles())["scale"]))  # a press and a release on the corner grip, no drag
+    settle(qtbot, canvas, 3)
+    assert dialog.fields["scale"].text() == "5" and same_view(view_of(canvas), refitted), "the view moved at a click on the corner grip"
 
     tool = editor(session).tool
     grips, hub = dict(tool.handles()), tool.hub()
@@ -331,11 +347,36 @@ def test_a_typed_scale_fits_the_view_to_the_svg_again_and_a_dragged_corner_grip_
     assert held and all(held), "the view moved under the pointer while the corner grip was held"
     assert 2.3 < float(dialog.fields["scale"].text()) < 2.7  # half of 5
     settle(qtbot, canvas, 3)
-    share_of, on_canvas = filled(canvas, session, editor(session).tool.display.box())
-    assert on_canvas and share_of >= 0.6 and not same_view(view_of(canvas), refitted), (
+    small = editor(session).tool.display.box()
+    share_of, on_canvas = filled(canvas, session, small)
+    assert on_canvas and above_the_bar(canvas, session, small) and share_of >= 0.6 and not same_view(view_of(canvas), refitted), (
         f"the corner grip let go: the drawing takes {share_of:.2f} of the canvas: the view was not fitted to its new size"
     )
+    qtbot.waitUntil(lambda: drawn() >= 0.7, timeout=2000)  # and is drawn there at its new size
 
     qtbot.mouseClick(dialog.cancel_button, LEFT)
     settle(qtbot, canvas, 3)
     assert same_view(view_of(canvas), before), "Cancel did not put the view back where it was before the first fit"
+
+
+def test_a_scale_in_force_only_once_an_arrows_drag_mends_another_field_is_fitted_when_the_arrow_is_let_go(window, canvas, session, qtbot, monkeypatch):
+    """F26's review: Scale 4 typed while X Distance does not read is not in force yet. The X arrow's drag writes X
+    Distance, the scale comes into force with it, and the view is fitted to the drawing when the arrow is let go."""
+    start_sketch_on_xy(qtbot, canvas, session)
+    answer_file_dialogs(monkeypatch, FLAG)
+    dialog = open_svg(window, canvas, qtbot, "sketch")
+    settle(qtbot, canvas, 3)
+    fitted = view_of(canvas)
+    retype(qtbot, dialog.fields["x"], "5 +")  # half typed: it does not read
+    retype(qtbot, dialog.fields["scale"], "4")
+    settle(qtbot, canvas, 3)
+    assert dialog.message.text() != "" and same_view(view_of(canvas), fitted)  # nothing new in force, nothing fitted
+    tip = at(canvas, session, *dict(editor(session).tool.handles())["x"])
+    drag(qtbot, canvas, tip, tip + QPoint(30, 0), steps=4)
+    settle(qtbot, canvas, 3)
+    large = editor(session).tool.display.box()
+    assert dialog.message.text() == "" and large[2] - large[0] == pytest.approx(160.0)  # the flag at four times its 40 mm
+    share_of, on_canvas = filled(canvas, session, large)
+    assert on_canvas and above_the_bar(canvas, session, large) and share_of >= 0.6 and not same_view(view_of(canvas), fitted), (
+        f"the arrow let go with Scale 4 in force: the drawing takes {share_of:.2f} of the canvas (on it: {on_canvas}): the view was not fitted to it"
+    )

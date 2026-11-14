@@ -5,9 +5,9 @@ fine as the curves OK inserts: each curve's own polyline (a circle of 32 sides) 
 large on the canvas is drawn in as many pieces as the screen's scale asks for (``core.sketch.curve_types.fine_steps``),
 sampled once per size and kept, never on every frame; a curve off the canvas keeps its own polyline. A curve is a
 ``smooth`` item, drawn through its points' own places and not the pixel grid's: rounded to whole pixels, a circle 50
-pixels across showed some sixteen sides. ``ViewFit`` fits the view to the drawing shown, once when it first shows and
-again only when another file is chosen, and puts the view back where it was when the dialog is cancelled; OK fits the
-design as it always did. Autodesk's page is silent on the
+pixels across showed some sixteen sides. ``ViewFit`` fits the view to the drawing shown: when it first shows, again when
+another file is chosen and again when a setting makes it another size (Units, Scale: item F26, decision 292); it puts
+the view back where it was before the first fit when the dialog is cancelled; OK fits the design as it always did. Autodesk's page is silent on the
 view ("The DXF displays in the canvas", SLD-INS-DXF), so both are U108's.
 """
 
@@ -98,7 +98,7 @@ class ViewFit:
         self.before: Any = None  # the view as it was before the first fit
         self.design: Any = None  # the design that view was of: the view is never put back over another one
         self.fitted = False  # a fit was made: without one there is nothing to put back
-        self.pending = False  # a file was chosen and its drawing has not been fitted yet
+        self.pending = False  # a file was chosen, or a setting made the drawing another size, and it has not been fitted yet
 
     def _scene(self) -> Any:
         view = getattr(self.session, "view", None)
