@@ -1206,3 +1206,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-14 13:10 gate quick: passed, 13 passed in 9.92 s, 0.2 min (run 20261114-131044629742-21620)
 - 2026-11-14 13:11 gate quick: passed, 13 passed in 9.97 s, 0.2 min (run 20261114-131125267235-4956)
 - 2026-11-14 13:11 start M-Q: started in session PP2
+- 2026-11-14 13:36 gate full for quick: passed, 2821 passed in 1010.97 s, 17.0 min (run 20261114-133642827535-9992)
+- 2026-11-14 14:07 gate full for quick: passed, 2822 passed in 1013.33 s, 17.0 min (run 20261114-140719464936-20644)
+- 2026-11-14 14:21 method M1 (session PP2, 7c46648): Before: a closing commit's hosted UI tests ran as one job, ui, 27 to 33 minutes on the runner (run 825: 735 passed in 1862.64 s) under a 50-minute step limit; t
