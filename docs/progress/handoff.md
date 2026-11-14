@@ -1,40 +1,39 @@
-# Hand-off note: close-out session PL31 (chunk 6b's close-out: the whole hands-on scripts, the KB pass, the merge), 2026-11-14
+# Hand-off note: planning session PP1 (Phase 2.5's plan), 2026-11-14
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-chunk-6b`; decisions 1 to 293, S1 to S188 and M1 to M6 of `docs/status/phase-2-chunk-6b-decisions.md` in force.
-- The session ran on Fable 5.2 (`claude-fable-5-2`). No summary of the context; the reading at the hand-off was 58 percent.
-- It built nothing and started no item: `docs/progress/items.json` has 111 passed, none todo, none blocked.
-- Step 0: run 816's counts in PL30's table; the planner chat's notes number no decision above 293.
-- The whole hands-on scripts by real input (`handson_check.py --all`, 59.7 min, no stop): steps 124 PASS, 0 FAIL, 50 NEEDS-HUMAN by design; views 700 PASS, 0 FAIL, 0 NEW-VIEW; every view read (S187).
-- No golden promoted; no test golden changed; no code changed.
-- The KB's close-out pass (`docs/kb/UPDATE.md`, S188): the prose brought up to chunk 6b, every citation read against today's code, twelve library entries (A25 to A27, B35 to B43, the B entries in a third page).
-- No red run (817 and 818 green before the closing commit).
-- Decision 182's condition is met; the fast-forward into `main` follows the closing commit once its run is green (the session's report holds both runs).
+- Branch `phase-2-5` from `main` @ `b1910ec`; decisions 1 to 299 and S1 to S14 of `docs/status/phase-2-5-decisions.md` in force; no M-entry.
+- The session ran on Fable 5.2 (`claude-fable-5-2`); its read-only subagents on Opus 5.5 (S2). No summary of the context; the reading at the hand-off was 63 percent.
+- Planning only: nothing under `jjcad/`, `tests/` or `tools/` changed; no golden promoted.
+- Step 0: decisions 294 to 299 recorded with their edits; STATUS.md trimmed to 24 KB (the chunk 6b build archive made); the upstream digest read (issue 3).
+- Item PLAN passed: the audit (`docs/research/phase-2-5-audit.md`), the SPEC of 28 items (`docs/specs/phase-2-5.md`), Dwayne's plan (`docs/research/phase-2-5-plan.md`).
+- `docs/progress/items.json`: PLAN passed, 28 items todo in build order, M-Q first.
+- Confirm rows U116 to U126 and backlog rows P76 to P78 added.
+- No red run (821 to 823 and the plan commit's run green before the closing commit).
 
 ## Items left
 
-- None. No prompt was made at this hand-off: the next prompt is the planner chat's (decision 182).
+- All 28 build items, in the SPEC's order: M-Q, E18, E1a, E6a, E2; E7, E3a, E3b, E4, E1b; E5a to E5e; E5f, E6b, E8, E17, E9; E10, E11, E12, E13, E19; E14, E15; E16 in the close-out.
+- None starts before Dwayne's go; the prompt made at this hand-off is not released until the planner chat says so.
 
 ## Open points for Dwayne
 
-- Chunk 6b is closed out and merged by decision 182; nothing waits on Dwayne.
-- The KB was behind for the chunk's later items; S188 says what was corrected and how.
-- Decision 285 (c): each wait was cut to about 25 minutes; none over an hour.
-- For the planner chat: S187, S188; no golden promoted; the jobs after the merge are its own.
-- After the merge into `main`: `gh workflow run upstream-digest.yml` once; the tag `pin/pillow-12.3.0` is on this PC only (S103).
-- Session marks of parked sessions make `tools/session_start.py` print STOP: Dwayne's to delete.
-- Open by timing: S66, S68, S153; none seen in this session's runs.
-- Left as found in the KB (S188): `04-plugin-api.md` section 3.4's list of `jjcad.api.ui`; B1's and B9's `tests/ui/test_e2e_window.py:114`; B6's title.
+- The plan waits for Dwayne's go: `docs/research/phase-2-5-plan.md`, two open questions.
+- Question 1: `mcp` 2.3.0 requires `jsonschema`, which decision 188 excludes; E8 waits for the answer.
+- Question 2: PyAutoGUI's two GPL helpers in the hands-on tooling (E16).
+- For the planner chat: S13 (decision 296's evidence), S9 (ROADMAP rows R1 to R16 not applied), S8 (P76 to P78 to place).
+- Session marks in `.gate/sessions` are Dwayne's to delete; the tag `pin/pillow-12.3.0` is on this PC only (S103).
+- Open by timing, unchanged: S66, S68, S153 of chunk 6b.
 
 ## Minors decided
 
 - No reviewer round: a docs-only session (decision 138).
-- The KB pass's two judgment calls taken from a verifier: `solve.py:1-25` and `backend.py:1-68` as the docstrings' extents; two test counts in `03-command-reference-b.md` kept as the tests before the lone-copy ones, which the same sentences cite apart.
-- Carried from PL30's note, unchanged: F26's notes, F24's and F25's notes, F21's and F22's notes, F15's and F20's notes, F16's and F23's notes, F17's and F19's minors, N30's, N29's, N26's, N27's and N28's minors, S49, S50, S51, S40, S46, S35, S36, the later script pass (a step for Insert SVG's Scale fit among them, S185), the later method items, the next Pillow move, S115, S117, S120, S124's two promoted views, N23's and N25's minors.
+- The plan is 1,293 words; "two pages at most" was judged by the count, not by a printed page.
+- A quote in the audit is a fetch tool's reading of its page, not a byte check, except SolidWorks' pages (a script compared them); CATIA's and NX Open's documentation were not read (behind a login) and are marked so.
+- Carried from PL31's note, unchanged: the minors of chunk 6b's items listed there, and its KB notes (S188).
 
 ## Method changes
 
-- None. One note for the next close-out's KB pass (S188): read the citations against today's code first; a diff from the last verification carries on a citation that was already wrong there.
+- None.

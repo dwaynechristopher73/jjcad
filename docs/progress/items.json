@@ -3440,12 +3440,26 @@
    "chunk": "phase-2-5",
    "title": "Phase 2.5's plan: the audit, the world-class check, the SPEC, the order, p25c1's steps, Dwayne's plan",
    "spec": "docs/specs/phase-2-5.md#plan",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PP1"
    ],
    "started": "2026-11-14",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "047572e"
+   ],
+   "gate": {
+    "tree": "eadf466a780eb0989372882e20443e4eb6de00fe",
+    "full": {
+     "count": 2805,
+     "seconds": 1000.47,
+     "head": "047572e",
+     "date": "2026-11-14T11:06:28"
+    }
+   },
+   "reviewer": "No round (decision 138): docs only; nothing under jjcad, tests or tools changed. Full gate on its tree: 2805 passed in 1000.47 s. The prompt's three checks are in the SPEC's last section: every ROADMAP feature, test and pass criterion of Phase 2.5 has its item; every item names a test first seen failing; every Fusion statement carries its quoted source, three marked not read by PP1.",
+   "passed": "2026-11-14"
   },
   {
    "id": "M-Q",
