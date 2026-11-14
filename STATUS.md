@@ -28,9 +28,9 @@ Archived on 2026-10-24 (Dwayne's decision of 2026-10-23): this file had grown to
 
 Phase 2 is closed: chunks 1 to 6, the Phase 2 close-out's plan and chunk 6b (the Phase 2 polish) are merged to `main` (the table above: dates, branches, final runs, archives). At the close every step of the seven hands-on scripts (p2c1 to p2c6 and p2c6b) read PASS by real input: steps 124 PASS, 0 FAIL, 50 NEEDS-HUMAN by design (the Confirm rows of p2c1 to p2c4); views 700 PASS, 0 FAIL, 0 NEW-VIEW (session PL31, S187 of chunk 6b). The full local gate counts 2805 tests; the hosted run 2787 (headless 2052, ui 735, 18 ui tests deselected on the runner). Plan `docs/PHASE2-PLAN.md`, target behaviour `docs/research/fusion-sketcher-reference.md`. The heading and paragraph this replaces, chunk 6's close-out section and every hand-off section from BC1 to PL31 are in [the chunk 6b build archive](docs/status/phase-2-chunk-6b.md), word for word.
 
-## Phase 2.5: Engine foundations (planning; branch `phase-2-5`)
+## Phase 2.5: Engine foundations (building; branch `phase-2-5`)
 
-Planning session PP1 (2026-11-14) wrote the plan: decisions in [phase-2-5-decisions.md](docs/status/phase-2-5-decisions.md) (decisions 1 to 299 stand; S1 to S14), the audit `docs/research/phase-2-5-audit.md`, the SPEC `docs/specs/phase-2-5.md` (28 items), Dwayne's plan `docs/research/phase-2-5-plan.md`. No build item starts before Dwayne's go.
+Planning session PP1 (2026-11-14) wrote the plan: decisions in [phase-2-5-decisions.md](docs/status/phase-2-5-decisions.md) (decisions 1 to 299 stand; S1 to S14), the audit `docs/research/phase-2-5-audit.md`, the SPEC `docs/specs/phase-2-5.md` (28 items), Dwayne's plan `docs/research/phase-2-5-plan.md`. No build item starts before Dwayne's go. Dwayne's go came on 2026-11-14 at 13:02 ET (decision 305, with decisions 300 to 304 answering the plan's open questions; decisions 1 to 305 stand); build session PP2 records them, applies ROADMAP's rows R1 to R16 and starts the items in the SPEC's order, M-Q first.
 
 ## Rules in force recorded here (with their origin)
 
@@ -105,7 +105,7 @@ Planning session PP1 (Fable 5.2: `claude-fable-5-2`, at its default effort, deci
 | Step 0: STATUS.md trimmed from 143,975 to 23,621 bytes; the chunk 6b build archive made | `47c7790` | quick: 13 passed in 10.73 s | 822 (43608152896), attempt 1, green, 2052 passed in 274.43 s, ui skipped |
 | Decision 299 recorded with its two edits | `90b150b` | quick: 13 passed in 10.12 s | 823 (43608275396), attempt 1, green, 2052 passed in 435.74 s, ui skipped |
 | Item PLAN: the audit, the SPEC of 28 items, Dwayne's plan; S2 to S14 | `047572e` | quick: 13 passed in 9.94 s; full on its tree: 2805 passed in 1000.47 s | 824 (43612250075), attempt 1, green, 2052 passed in 479.14 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`, tree `d65f57d`): 2805 passed in 1004.02 s; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | `65a509f` | full on its tree before the report's copy (`.gate/records`, tree `d65f57d`): 2805 passed in 1004.02 s; quick on the closing tree | 825 (43615598876), attempt 1, green, 2787 passed (headless 2052 in 380.86 s, ui 735 in 1862.64 s; 18 ui tests deselected on the runner), read by session PP2 with `python tools/run_count.py 43615598876` |
 
 ## Next step
 
