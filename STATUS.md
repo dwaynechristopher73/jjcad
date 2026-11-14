@@ -599,7 +599,7 @@ Build session PL29 (Fable 5.2: `claude-fable-5-2`, decision 264), the twenty-nin
 | F25: Close Spline on a spline whose ends are joined | `6b674ea` | full: 2788 passed in 1003.32 s | 806 (43503492227), attempt 1, green, 2041 passed in 369.79 s, ui skipped |
 | F25 review round one: a pattern's centre, an Offset copy's joint, duplicate dimensions | `63eb491` | quick: 2241 passed in 890.69 s | 807 (43508127642), attempt 1, green, 2047 passed in 359.41 s, ui skipped |
 | F25 review round two: an Offset of the copy, the driving dimension, 1 golden | `3b98d5d` | quick: 2258 passed in 880.41 s; full: not green (the fault below) | 808 (43535866483), attempt 1, green, 2050 passed in 440.41 s, ui skipped |
-| Hand-off | the closing commit | quick on its tree; full: not green (the fault below) | read by the next session |
+| Hand-off | `42de4c5` | quick: 13 passed in 10.62 s; full: not green (the open fault) | 809 (43536950750), attempt 1, green, 2779 passed (ui 729 in 1834.89 s, headless 2050 in 362.24 s) |
 
 ## Next step
 

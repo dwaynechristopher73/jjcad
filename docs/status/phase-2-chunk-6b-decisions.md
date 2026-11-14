@@ -2,7 +2,13 @@
 
 What this is: the decisions file of chunk 6b, the Phase 2 close (the close-out plan `docs/research/phase-2-closeout/ARCHITECTURE-UPDATE-PLAN.md` section 4; its SPEC is `docs/specs/phase-2-chunk-6b.md`). Dwayne's numbered decisions up to 186 are in [phase-2-chunk-6-decisions.md](phase-2-chunk-6-decisions.md), 187 to 198 in [phase-2-closeout-decisions.md](phase-2-closeout-decisions.md); those from 199 on are recorded here, verbatim and numbered, by the session that receives them (`tools/make_prompt.py` reads a chunk's numbered decisions from its own decisions file). The session-settled entries (decision 101) of chunk 6b's sessions are below, S1 onward, each with its reason and source; the planner chat audits every one.
 
-Decisions 1 to 292 stand.
+Decisions 1 to 293 stand.
+
+#### Decision 293 (Dwayne, 2026-11-13): the root-cause session on the full gate's open fault
+
+Decided by Dwayne through the planner chat on 2026-11-13; the text below is copied verbatim from the planner chat's file for session PL30 (`docs/research/planner-decisions.md`, git-ignored, decision 218). Session PL30's first docs commit made the edits it lists (this entry, and backlog row P75's placement by the planner chat under decision 217).
+
+293. (PL29's stop on the open fault; Dwayne, 2026-11-13, each as recommended) The root-cause session on the full gate's open fault (the one-sketch-per-layer test of `tests/ui/sketch/test_insert_dxf.py` failing at its Ctrl+Z in the plain `gate.py full` on this PC) runs on Fable 5.2 (decisions 143 and 264). Once the cause is proved and fixed and `gate.py full` is green on the tree, the same session records F25 as passed and goes on to F26 and M-P as its context line allows; the chunk's close-out with the merge into `main` is the session after. The alternatives offered: Opus 5.5 at xhigh; F25's pass only; the fault only.
 
 #### Decisions 288 to 292 (Dwayne, 2026-11-13): the hosted ui job in three shards, pytest-split, equal to Fusion or known to be better, the degree 5 fit point spline, the Insert view fitted again
 
