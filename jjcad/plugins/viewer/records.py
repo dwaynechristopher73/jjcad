@@ -24,7 +24,7 @@ RECORDS: dict[str, dict[str, Any]] = {
     "view.isolate": record("operation", "read", "view", idempotent=False),  # Isolate, then Unisolate
     "view.benchmark": record("operation", "read", "view", idempotent=False),
     "view.fps": record("ui", "read", "view", idempotent=False),
-    "view.grid_settings": record("ui", "read", "window"),
+    "view.grid_settings": record("ui", "edit", "window"),  # its OK saves three preferences that Snap to grid reads
     "view.orbit": record("ui", "read", "view"),  # a drag mode of the canvas
     "view.pan": record("ui", "read", "view"),
     "view.zoom": record("ui", "read", "view"),

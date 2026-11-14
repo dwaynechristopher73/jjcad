@@ -63,7 +63,7 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 | `PERMISSIONS` | tuple | `jjcad.core.registry` |  |
 | `KINDS` | tuple | `jjcad.core.registry` |  |
 | `NEEDS` | tuple | `jjcad.core.registry` |  |
-| `check_schema` | function | `jjcad.core.schema` | What in ``schema`` is outside the subset, each with its place (``params.radius``). |
+| `check_schema` | function | `jjcad.core.schema` | What in ``schema`` is outside the subset, each with its place (``params.radius``). ``own`` allows the format ``schema``, which only the registry's own export schema uses. |
 | `validate_params` | function | `jjcad.core.schema` | What in ``value`` does not fit ``schema``: every problem, each a plain sentence that starts with the parameter's name (``radius must be at least 0.001, not 0``). |
 | `Plugin` | class | `jjcad.api` | Base class for plugins. Override ``activate``; ``deactivate`` is optional. |
 | `PluginContext` | class | `jjcad.api` | Handed to ``Plugin.activate``; records ownership of every registration. |

@@ -31,8 +31,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | Module | Lines | What it is (first docstring line) |
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
-| `jjcad/__main__.py` | 55 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 759 | JJ CAD public plugin API, version 1.18.0. |
+| `jjcad/__main__.py` | 57 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
+| `jjcad/api/__init__.py` | 763 | JJ CAD public plugin API, version 1.18.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 175 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
@@ -49,9 +49,9 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/parameters.py` | 404 | Document parameters, version 2 (Phase 2 chunk 3, reference section 10.4 and 10.5). |
 | `jjcad/core/plugins.py` | 162 | Plugin discovery and lifecycle. |
 | `jjcad/core/preferences.py` | 126 | User preferences: ``<app data>/preferences.json`` beside ``layout.json``. |
-| `jjcad/core/registry.py` | 1013 | Registry of feature types, commands and UI contributions. |
+| `jjcad/core/registry.py` | 1018 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
-| `jjcad/core/schema.py` | 140 | JJ CAD's own validator of a command's parameters (Phase 2.5 item E1a, decision 188). |
+| `jjcad/core/schema.py` | 161 | JJ CAD's own validator of a command's parameters (Phase 2.5 item E1a, decision 188). |
 | `jjcad/core/selection.py` | 113 | Selection helpers shared by core, the viewer and the UI (no Qt). |
 | `jjcad/core/session.py` | 324 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
@@ -179,7 +179,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 664 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-148 modules, 46594 lines.
+148 modules, 46626 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence

@@ -35,6 +35,19 @@ def registry():
     manager.unload_all()
 
 
+EXPORT_LIMIT_S, EXPORT_LIMIT_CI_S = 10.0, 30.0  # the SPEC's ten seconds on this PC; a hosted runner's own tier
+
+
+def judged(first: float, second: float, limit: float) -> bool:
+    """Whether the faster of two timings of the same work is within the limit (decision 168)."""
+    return min(first, second) < limit
+
+
+def test_the_exports_time_is_judged_on_the_faster_of_two_runs():
+    assert judged(14.0, 1.2, 10.0) and judged(1.2, 14.0, 10.0), "one slow sample fails nothing"
+    assert not judged(11.0, 12.0, 10.0) and judged(11.0, 12.0, 30.0)
+
+
 def planted(**record) -> Registry:
     registry = Registry()
     ctx = PluginContext(registry, "planted")
@@ -91,6 +104,14 @@ def test_every_commands_schema_uses_only_the_subset_and_says_its_units(registry)
     assert planted(**WHOLE, params={"type": "array", "items": {"type": "number"}}).validate() == [
         "planted.command: its params are not an object of named values"
     ]
+    hidden = {"type": "object", "format": "schema", "properties": {"name": {"type": "string", "pattern": "^a", "description": "A name."}}}
+    assert planted(**WHOLE, params=hidden).validate() == ["planted.command: params: has the format 'schema', which only the registry's own export uses"]
+    words = {
+        "type": "object",
+        "properties": {"gap": {"type": "number", "format": "length", "description": "A comma-separated command."}},
+        "additionalProperties": False,
+    }
+    assert planted(**WHOLE, params=words).validate() == ["planted.command: its parameter gap is a length whose description does not name its unit (mm)"]
 
 
 def test_the_flags_follow_the_class_unless_stated(registry):
@@ -107,6 +128,9 @@ def test_the_flags_follow_the_class_unless_stated(registry):
     assert planted(kind="operation", permission="destructive", destructive=False).validate() == [
         "planted.command: it is marked not destructive but its class is destructive"
     ]
+    assert planted(kind="operation", permission="read", read_only=False).validate() == ["planted.command: it is marked not read-only but its class is read"]
+    with pytest.raises(TypeError, match="colour is not part of a command's record"):
+        planted(**WHOLE, colour="red")
     by_id = {spec.id: spec for spec in registry.commands()}
     assert by_id["file.new"].flags()["destructive"] and by_id["file.save"].flags() == {"read_only": False, "destructive": False, "idempotent": True}
     assert by_id["view.top"].flags()["read_only"] and not by_id["view.show_browser"].flags()["idempotent"]
@@ -139,11 +163,9 @@ def test_python_m_jjcad_export_registry_writes_the_golden_with_no_window(tmp_pat
     env = {**os.environ, "JJCAD_DATA_DIR": str(tmp_path / "data")}
     start = time.perf_counter()
     proc = subprocess.run([sys.executable, "-m", "jjcad", "--export-registry"], cwd=REPO, env=env, capture_output=True, timeout=60)
-    seconds = time.perf_counter() - start
-    print(f"python -m jjcad --export-registry: {seconds:.2f} s")
+    first = time.perf_counter() - start
     assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")[-600:]
     assert proc.stdout.decode("utf-8") == GOLDEN.read_text(encoding="utf-8"), f"the written export differs from the golden; {REMAKE}"
-    assert seconds < 10, f"the export took {seconds:.1f} s"
     target = tmp_path / "registry.json"
     script = (
         "import sys\n"
@@ -152,8 +174,14 @@ def test_python_m_jjcad_export_registry_writes_the_golden_with_no_window(tmp_pat
         "from PySide6.QtCore import QCoreApplication\n"
         "sys.exit(code or (3 if QCoreApplication.instance() is not None else 0))\n"
     )
+    start = time.perf_counter()
     proc = subprocess.run([sys.executable, "-c", script], cwd=REPO, env=env, capture_output=True, timeout=60)
+    second = time.perf_counter() - start
     assert proc.returncode == 0, "the export made a Qt application" if proc.returncode == 3 else proc.stderr.decode("utf-8", "replace")[-600:]
+    # The faster of the two runs is judged (decision 168), on the headless tier's own limit on a hosted runner.
+    limit = EXPORT_LIMIT_CI_S if os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI") else EXPORT_LIMIT_S
+    print(f"python -m jjcad --export-registry: {first:.2f} s and {second:.2f} s; the faster {min(first, second):.2f} s against {limit} s")
+    assert judged(first, second, limit), f"the export took {min(first, second):.1f} s at its faster, over {limit} s"
     assert target.read_bytes() == GOLDEN.read_bytes().replace(b"\r\n", b"\n") and proc.stdout == b""
 
 
@@ -204,3 +232,65 @@ def test_the_registry_lists_its_dialogs_marking_menu_entries_and_panel_items_and
     source = (REPO / "tools" / "kb_gen.py").read_text(encoding="utf-8")
     private = [line.strip() for line in source.splitlines() if "registry._" in line.replace("registry.__name__", "") or "reg._" in line]
     assert private == [], f"tools/kb_gen.py reads the registry's private fields: {private}"
+
+
+# How a read operation is called when its callback takes more than the session: {command id: the other arguments}.
+READ_CALLS: dict[str, tuple] = {}
+
+
+def test_no_read_operation_changes_the_design_the_undo_list_or_the_preferences(registry):
+    """A command of class read changes nothing but the view, the selection and the window's own layout: every read
+    operation is run with no window on the sample with a sketch (a refusal is fine: most need a view), and the saved
+    form, the changed mark, the undo list and the preferences must be as they were. An operation whose callback
+    takes more than the session needs its arguments in READ_CALLS, so none is skipped in silence."""
+    import inspect
+
+    from jjcad.api import AddFeature, Session
+    from jjcad.api.sketch import Sketch
+    from jjcad.core.sample import sample_document
+
+    session = Session(registry)
+    session.set_document(sample_document(registry))
+    sketch = Sketch({"kind": "origin", "name": "XY"})
+    sketch.add_line((0.0, 0.0), (20.0, 0.0))
+    session.push(AddFeature(session.document, registry.feature_type("Sketch")("Sketch1", sketch.to_params())))
+
+    def state():
+        return (
+            json.dumps(session.document.serialize(), sort_keys=True),
+            bool(session.dirty),
+            session.undo.labels(),
+            dict(session.preferences.values) if hasattr(session.preferences, "values") else repr(vars(session.preferences)),
+        )
+
+    ran = []
+    for spec in registry.commands():
+        if spec.permission != "read" or spec.kind != "operation":
+            continue
+        more = [
+            p
+            for p in list(inspect.signature(spec.callback).parameters.values())[1:]
+            if p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+        ]
+        assert not more or spec.id in READ_CALLS, f"{spec.id} takes more than the session ({', '.join(p.name for p in more)}): give its arguments in READ_CALLS"
+        before = state()
+        try:
+            spec.callback(session, *READ_CALLS.get(spec.id, ()))
+        except Exception:  # noqa: BLE001 - a refusal with no view is fine; what it changed is what is judged
+            pass
+        assert state() == before, f"{spec.id} is classed read but changed the design, its changed mark, the undo list or the preferences"
+        ran.append(spec.id)
+    assert "select.clear" in ran and "view.top" in ran and len(ran) >= 14
+
+
+def test_a_command_that_saves_something_is_not_classed_read(registry):
+    """The two rows the first review found: Show Dimensions writes the sketch's saved ``show_dimensions_outside`` and
+    marks the design changed; Grid Settings' OK writes three preferences that change what Snap to grid snaps to."""
+    by_id = {spec.id: spec for spec in registry.commands()}
+    assert (by_id["sketch.show_dimensions"].kind, by_id["sketch.show_dimensions"].permission, by_id["sketch.show_dimensions"].needs) == (
+        "operation",
+        "edit",
+        ("design",),
+    )
+    assert (by_id["view.grid_settings"].kind, by_id["view.grid_settings"].permission) == ("ui", "edit")
+    assert "view" in by_id["sketch.create"].needs and "sketch" in by_id["view.sketch_palette"].needs

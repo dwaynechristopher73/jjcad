@@ -20,6 +20,7 @@ LINE = {
         "angle": {"type": "number", "format": "angle", "minimum": -360, "maximum": 360, "description": "Its angle in degrees, -360 to 360, or an expression."},
         "style": {"type": "string", "enum": ["normal", "construction"], "default": "normal", "description": "The line's kind."},
         "copies": {"type": "integer", "minimum": 1, "maximum": 100, "description": "How many, 1 to 100."},
+        "weight": {"type": "number", "minimum": 0, "maximum": 10, "description": "A plain number, 0 to 10."},
         "chain": {"type": "boolean", "description": "Keep drawing from the end."},
         "onto": {"type": "string", "format": "handle", "kinds": ["point", "curve"], "description": "What the end lands on."},
         "file": {"type": "string", "format": "path", "description": "A file to read."},
@@ -60,6 +61,19 @@ def test_a_schema_of_the_subset_passes_and_the_empty_schema_is_an_object_with_no
             {"type": "object", "properties": {"deep": {"type": "array", "items": {"type": "number", "multipleOf": 2}}}, "additionalProperties": False},
             "deep[]: uses 'multipleOf'",
         ),
+        # the ways round the subset the first review found: a keyword hidden where the check did not look
+        (
+            {"type": "object", "format": "schema", "properties": {"name": {"type": "string", "pattern": "^a"}}},
+            "has the format 'schema', which only the registry's own export uses",
+        ),
+        ({"type": "string", "properties": {"name": {"type": "string", "pattern": "^a"}}}, "has properties but is not an object"),
+        ({"type": "number", "items": {"type": "string", "pattern": "^a"}}, "has items but is not an array"),
+        ({"type": "array", "format": "point", "items": {"type": "number", "multipleOf": 2}}, "is a point, which is two numbers and takes no items"),
+        ({"type": "string", "required": ["a"]}, "has required but is not an object"),
+        ({"type": "object", "properties": {}, "required": 5, "additionalProperties": False}, "has a required that is not a list of names"),
+        ({"type": "number", "format": ["length"]}, "has the unknown format ['length']"),
+        ({"type": "integer", "minimum": 1, "default": 0}, "has a default that does not fit it: the default must be at least 1, not 0"),
+        ({"type": "number", "default": float("nan")}, "has a default that does not fit it: the default must be a number, not nan"),
     ],
 )
 def test_a_schema_outside_the_subset_is_named_with_its_place(broken, why):
@@ -85,6 +99,15 @@ def test_a_schema_outside_the_subset_is_named_with_its_place(broken, why):
         ({**GOOD, "style": "dashed"}, "style must be one of 'normal', 'construction', not 'dashed'"),
         ({**GOOD, "copies": 2.5}, "copies must be a whole number, not 2.5"),
         ({**GOOD, "copies": 0}, "copies must be at least 1, not 0"),
+        ({**GOOD, "copies": True}, "copies must be a whole number, not True"),
+        ({**GOOD, "weight": 2.5}, None),
+        ({**GOOD, "weight": True}, "weight must be a number, not True"),
+        ({**GOOD, "weight": "2.5"}, "weight must be a number, not '2.5'"),
+        ({**GOOD, "weight": float("inf")}, "weight must be a number, not inf"),
+        ({**GOOD, "weight": float("-inf")}, "weight must be a number, not -inf"),
+        ({**GOOD, "weight": float("nan")}, "weight must be a number, not nan"),
+        ({**GOOD, "weight": 11}, "weight must be at most 10, not 11"),
+        ({**GOOD, "length": float("inf")}, "length must be a number or an expression, not inf"),
         ({**GOOD, "chain": 1}, "chain must be true or false, not 1"),
         ({**GOOD, "onto": ""}, "onto must be a handle, not ''"),
         ({**GOOD, "file": 7}, "file must be a path, not 7"),
@@ -108,8 +131,13 @@ def test_a_nested_schema_is_a_value_of_the_format_schema():
         "properties": {"params": {"type": "object", "format": "schema", "description": "A command's parameters."}},
         "additionalProperties": False,
     }
-    assert schema.check_schema(holder) == []
+    assert schema.check_schema(holder, own=True) == [], "the registry's own export schema may hold the format"
+    assert len(schema.check_schema(holder)) == 1, "a command's parameters may not"
     assert schema.validate({"params": LINE}, holder) == []
+    nested = {"type": "object", "properties": {"deep": {"type": "string", "pattern": "x"}}, "additionalProperties": False}
+    assert schema.validate({"params": nested}, holder) == ["params.deep: uses 'pattern', which is outside the subset JJ CAD checks (decision 188)"], (
+        "a nested problem keeps its place"
+    )
     assert schema.validate({"params": {"type": "string", "pattern": "x"}}, holder) == [
         "params: uses 'pattern', which is outside the subset JJ CAD checks (decision 188)"
     ]
@@ -132,6 +160,9 @@ def importers_of(package: str, folder: Path) -> list[str]:
                 if isinstance(node, ast.ImportFrom) and node.level == 0
                 else []
             )
+            if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+                names = [node.args[0].value] if called in ("import_module", "__import__") else names
             if any(name == package or name.startswith(package + ".") for name in names):
                 found.append(path.relative_to(folder.parent).as_posix())
     return found
@@ -141,4 +172,5 @@ def test_a_planted_jsonschema_import_is_found(tmp_path):
     (tmp_path / "jjcad" / "core").mkdir(parents=True)
     (tmp_path / "jjcad" / "core" / "checks.py").write_text("def f():\n    from jsonschema import validate\n", encoding="utf-8")
     (tmp_path / "jjcad" / "core" / "other.py").write_text("import json\nimport jsonschema_like\n", encoding="utf-8")
-    assert importers_of("jsonschema", tmp_path / "jjcad") == ["jjcad/core/checks.py"]
+    (tmp_path / "jjcad" / "core" / "late.py").write_text('import importlib\n\nchecker = importlib.import_module("jsonschema.validators")\n', encoding="utf-8")
+    assert importers_of("jsonschema", tmp_path / "jjcad") == ["jjcad/core/checks.py", "jjcad/core/late.py"]

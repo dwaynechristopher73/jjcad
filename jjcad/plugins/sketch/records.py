@@ -68,7 +68,7 @@ RECORDS: dict[str, dict[str, Any]] = {
     **{f"sketch.{name}": record("operation", "edit", "design", "sketch") for name in _EDITS},
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _DIALOGS},
     **{f"sketch.{name}": record("ui", "edit", "sketch", "window") for name in _WITHIN},
-    "sketch.create": record("operation", "edit", "design"),
+    "sketch.create": record("operation", "edit", "design", "view"),  # its plane is picked in the view
     "sketch.edit": record("operation", "edit", "design"),
     "sketch.finish": record("operation", "edit", "design", "sketch"),
     "sketch.insert_dxf": record("operation", "edit", "design"),  # reads a file, changes the design
@@ -76,7 +76,7 @@ RECORDS: dict[str, dict[str, Any]] = {
     "sketch.export_dxf": record("operation", "external", "design"),
     "sketch.export_svg": record("operation", "external", "design"),
     "sketch.look_at": record("operation", "read", "sketch", "view"),
-    "sketch.show_dimensions": record("operation", "read", "design", "view"),  # what the view shows of a sketch, not the sketch
+    "sketch.show_dimensions": record("operation", "edit", "design"),  # saved with the sketch (show_dimensions_outside), and marks the design changed
     "parameters.change": record("ui", "edit", "design", "window"),  # the Parameters dialog: its rows do the edits
-    "view.sketch_palette": record("ui", "read", "window", idempotent=False),
+    "view.sketch_palette": record("ui", "read", "sketch", "window", idempotent=False),
 }

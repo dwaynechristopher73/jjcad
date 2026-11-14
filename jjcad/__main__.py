@@ -29,6 +29,8 @@ def export_registry(args: list[str]) -> int:
     if args and not args[0].startswith("-"):
         with open(args[0], "w", encoding="utf-8", newline="\n") as target:
             target.write(text)
+    elif sys.stdout is None:  # a windowed build has no standard output: the export needs its file named
+        return 2
     else:
         sys.stdout.reconfigure(encoding="utf-8", newline="\n")
         sys.stdout.write(text)

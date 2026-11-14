@@ -9,8 +9,11 @@ false on every object. A value's meaning is named by JJ CAD's own ``format``:
   string that may carry its unit, as Fusion's ``ValueInput`` takes a real or a string;
 - ``point`` (type array): two numbers, in sketch millimetres;
 - ``handle`` (type string), with ``kinds``, the kinds of entity it may name;
-- ``path`` (type string): a file's path;
-- ``schema`` (type object): a schema of this subset itself (the registry's export holds each command's).
+- ``path`` (type string): a file's path.
+
+One more format, ``schema`` (type object: a value that is itself a schema of this subset), is the registry's own, for
+its export (``REGISTRY_SCHEMA``); a command's parameters may not use it, since it would hide what is inside from the
+check (``check_schema(..., own=True)`` allows it).
 
 ``check_schema`` says what in a schema is outside the subset; ``validate`` says what in a value does not fit a
 schema. Both return every problem as a plain sentence, an empty list when there is none; neither raises.
@@ -43,19 +46,23 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
-def check_schema(schema: Any, where: str = "the schema") -> list[str]:
-    """What in ``schema`` is outside the subset, each with its place (``params.radius``)."""
+def check_schema(schema: Any, where: str = "the schema", own: bool = False) -> list[str]:
+    """What in ``schema`` is outside the subset, each with its place (``params.radius``). ``own`` allows the format
+    ``schema``, which only the registry's own export schema uses."""
     if not isinstance(schema, dict):
         return [f"{where}: is not a schema (an object of keywords), but {schema!r}"]
     found = [f"{where}: uses {key!r}, which is outside the subset JJ CAD checks (decision 188)" for key in schema if key not in KEYWORDS]
     kind = schema.get("type")
     if kind is None:
         return found + [f"{where}: has no type"]
-    if kind not in TYPES:
+    if not isinstance(kind, str) or kind not in TYPES:
         return found + [f"{where}: has the unknown type {kind!r}"]
     fmt = schema.get("format")
-    if fmt is not None and fmt not in FORMATS:
+    if fmt is not None and (not isinstance(fmt, str) or fmt not in FORMATS):
         found.append(f"{where}: has the unknown format {fmt!r}")
+        fmt = None
+    elif fmt == "schema" and not own:
+        return found + [f"{where}: has the format 'schema', which only the registry's own export uses"]
     elif fmt is not None and FORMATS[fmt] != kind:
         found.append(f"{where}: has the format {fmt!r}, which goes with the type {FORMATS[fmt]}")
     if fmt == "handle" and not (isinstance(schema.get("kinds"), list) and schema["kinds"] and all(isinstance(k, str) for k in schema["kinds"])):
@@ -70,22 +77,36 @@ def check_schema(schema: Any, where: str = "the schema") -> list[str]:
         found.append(f"{where}: has an empty enum")
     if "description" in schema and not isinstance(schema["description"], str):
         found.append(f"{where}: has a description that is not text")
+    for key in ("properties", "required", "additionalProperties"):
+        if key in schema and kind != "object":
+            found.append(f"{where}: has {key} but is not an object")
+    if "items" in schema and kind != "array":
+        found.append(f"{where}: has items but is not an array")
     if kind == "object" and fmt != "schema":
         properties = schema.get("properties", {})
+        required = schema.get("required", [])
         if schema.get("additionalProperties") is not False:
             found.append(f"{where}: is an object without additionalProperties false")
         if not isinstance(properties, dict):
             return found + [f"{where}: has properties that are not an object"]
-        for name in schema.get("required", []):
+        if not (isinstance(required, list) and all(isinstance(name, str) for name in required)):
+            found.append(f"{where}: has a required that is not a list of names")
+            required = []
+        for name in required:
             if name not in properties:
                 found.append(f"{where}: requires {name!r}, which is not one of its properties")
         for name, child in properties.items():
-            found += check_schema(child, f"{where}.{name}" if where != "the schema" else name)
-    if kind == "array" and fmt != "point":
+            found += check_schema(child, f"{where}.{name}" if where != "the schema" else name, own)
+    if kind == "array" and fmt == "point" and "items" in schema:
+        found.append(f"{where}: is a point, which is two numbers and takes no items")
+    elif kind == "array" and fmt != "point":
         if "items" not in schema:
             found.append(f"{where}: is an array without items")
         else:
-            found += check_schema(schema["items"], f"{where}[]")
+            found += check_schema(schema["items"], f"{where}[]", own)
+    if "default" in schema and not found:
+        misfit = validate(schema["default"], {key: value for key, value in schema.items() if key != "default"}, "the default")
+        found += [f"{where}: has a default that does not fit it: {problem}" for problem in misfit]
     return found
 
 
@@ -108,7 +129,7 @@ def validate(value: Any, schema: dict[str, Any], where: str = "") -> list[str]:
     elif fmt in ("handle", "path"):
         return [] if isinstance(value, str) and value.strip() else [f"{name} must be a {fmt}, not {value!r}"]
     elif fmt == "schema":
-        return [problem.replace("the schema: ", f"{where}: " if where else "") for problem in check_schema(value)]
+        return check_schema(value, where or "the schema")
     elif kind == "object":
         if not isinstance(value, dict):
             return [f"{name} must be {_WORDS['object']}, not {value!r}"]

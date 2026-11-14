@@ -349,6 +349,7 @@ from jjcad.core.registry import (
     MARKING_MENU_LIST,
     NEEDS,
     PERMISSIONS,
+    RECORD_FIELDS,
     REGISTRY_SCHEMA,
     SLOTS,
     CanvasOverlaySpec,
@@ -534,6 +535,9 @@ class PluginContext:
         ``read_only``, ``destructive``, ``idempotent`` and ``execute``
         (``CommandSpec``); or one table for the whole plugin through
         ``describe_commands``."""
+        unknown = [name for name in record if name not in RECORD_FIELDS]
+        if unknown:  # before anything is registered, as a wrong keyword was refused before API 1.18
+            raise TypeError(f"register_command({command_id!r}): {', '.join(unknown)} is not part of a command's record ({', '.join(RECORD_FIELDS)})")
         self._registry.register_command(
             CommandSpec(
                 command_id, label, callback, category, owner=self.plugin_name,

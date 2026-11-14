@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -176,6 +177,10 @@ class CommandSpec:
         found += [f"{self.id}: it needs {need!r}, which is not one of {', '.join(NEEDS)}" for need in self.needs if need not in NEEDS]
         if self.read_only and self.permission != "read":
             found.append(f"{self.id}: it is marked read-only but its class is {self.permission or 'not set'}")
+        if self.read_only is False and self.permission == "read":
+            found.append(f"{self.id}: it is marked not read-only but its class is read")
+        if self.read_only and self.destructive:
+            found.append(f"{self.id}: it is marked both read-only and destructive")
         if self.destructive is False and self.permission in ("destructive", "machine"):
             found.append(f"{self.id}: it is marked not destructive but its class is {self.permission}")
         for name, value in (("params", self.params), ("result", self.result)):
@@ -189,9 +194,9 @@ class CommandSpec:
                     text = child.get("description", "") if isinstance(child, dict) else ""
                     if not text:
                         found.append(f"{self.id}: its parameter {key} has no description (a tool host may drop the range keywords, so the words carry the unit and range)")
-                    elif isinstance(child, dict) and child.get("format") == "length" and "mm" not in text and "millimetre" not in text:
+                    elif isinstance(child, dict) and child.get("format") == "length" and not re.search(r"\bmm\b|millimetre", text):
                         found.append(f"{self.id}: its parameter {key} is a length whose description does not name its unit (mm)")
-                    elif isinstance(child, dict) and child.get("format") == "angle" and "degree" not in text:
+                    elif isinstance(child, dict) and child.get("format") == "angle" and not re.search(r"\bdegrees?\b", text):
                         found.append(f"{self.id}: its parameter {key} is an angle whose description does not name its unit (degrees)")
         return found
 
@@ -622,7 +627,7 @@ class Registry:
     @staticmethod
     def check_export(data: Any) -> list[str]:
         """The export against its own schema (REGISTRY_SCHEMA), each command's parameters included."""
-        return schema.validate(data, REGISTRY_SCHEMA)
+        return schema.validate(data, REGISTRY_SCHEMA)  # a command's params and result are checked as schemas of the subset
 
     @staticmethod
     def dumps(data: dict[str, Any]) -> str:

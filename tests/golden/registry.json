@@ -1148,7 +1148,8 @@
    "kind": "operation",
    "label": "Create Sketch",
    "needs": [
-    "design"
+    "design",
+    "view"
    ],
    "owner": "sketch",
    "params": {
@@ -2356,12 +2357,11 @@
    "destructive": false,
    "hidden": true,
    "id": "sketch.show_dimensions",
-   "idempotent": true,
+   "idempotent": false,
    "kind": "operation",
    "label": "Show Dimensions",
    "needs": [
-    "design",
-    "view"
+    "design"
    ],
    "owner": "sketch",
    "params": {
@@ -2369,8 +2369,8 @@
     "properties": {},
     "type": "object"
    },
-   "permission": "read",
-   "read_only": true,
+   "permission": "edit",
+   "read_only": false,
    "repeatable": false,
    "result": {
     "additionalProperties": false,
@@ -3159,7 +3159,7 @@
    "destructive": false,
    "hidden": false,
    "id": "view.grid_settings",
-   "idempotent": true,
+   "idempotent": false,
    "kind": "ui",
    "label": "Grid Settings",
    "needs": [
@@ -3171,8 +3171,8 @@
     "properties": {},
     "type": "object"
    },
-   "permission": "read",
-   "read_only": true,
+   "permission": "edit",
+   "read_only": false,
    "repeatable": false,
    "result": {
     "additionalProperties": false,
@@ -3527,6 +3527,7 @@
    "kind": "ui",
    "label": "Sketch Palette",
    "needs": [
+    "sketch",
     "window"
    ],
    "owner": "sketch",
