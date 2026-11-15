@@ -174,10 +174,11 @@ def state_dump(session: Any, api_version: str = "", model: bool = False) -> dict
 def entity_keys(document: Any) -> dict[str, str]:
     """Every id the design holds, each with a text that changes when what it names does (item E3a): a feature
     (``feature:Box1``) by its saved form, a user parameter (``parameter:L``) by its record, a body (``Body1``) by the
-    feature that made it, its counts of faces, edges and vertices and its measure, and what a sketch holds by the
-    sketch's name and its own id (``Sketch1/L1``, ``Sketch1/K2``, ``Sketch1/d3``) by its saved form. ``changed_ids``
-    compares two of these."""
-    from jjcad.kernel import measure, topo
+    feature that made it and its shape's fingerprint (its counts of faces, edges and vertices, its box and where its
+    corners are: ``jjcad.kernel.measure.fingerprint``, which integrates nothing, since this runs twice for every edit
+    command), and what a sketch holds by the sketch's name and its own id (``Sketch1/L1``, ``Sketch1/K2``,
+    ``Sketch1/d3``) by its saved form. ``changed_ids`` compares two of these."""
+    from jjcad.kernel import measure
 
     keys: dict[str, str] = {}
     for feature in document.features:
@@ -191,9 +192,7 @@ def entity_keys(document: Any) -> dict[str, str]:
     for name, record in document.parameters.items():
         keys[f"parameter:{name}"] = json.dumps(_plain(dict(record)), sort_keys=True)
     for body in document.bodies.values():
-        m = measure.measure(body.shape)
-        counts = [len(topo.sub_shapes(body.shape, kind)) for kind in ("face", "edge", "vertex")]
-        keys[body.id] = json.dumps(_plain([body.created_by, counts, m.volume, m.area, m.centre, m.box_min, m.box_max]))
+        keys[body.id] = json.dumps(_plain([body.created_by, measure.fingerprint(body.shape)]))
     return keys
 
 

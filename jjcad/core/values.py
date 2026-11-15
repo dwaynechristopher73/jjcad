@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from jjcad.core.errors import code_of, coded
-from jjcad.core.expressions import TEXT, ExpressionError, Quantity, evaluate, unit_kind
+from jjcad.core.expressions import LENGTH, TEXT, ExpressionError, Quantity, evaluate, unit_kind
 
 
 def names(document: Any) -> dict[str, Quantity]:
@@ -55,10 +55,15 @@ def angle_deg(document: Any, value: Any, name: str) -> float:
 
 
 def linked_length(document: Any, value: Any, name: str) -> float | str:
-    """A feature's length: the name of a user parameter stays the name, so the feature follows the parameter (as a
-    feature's params have held one since Phase 0); anything else is its value in millimetres."""
+    """A feature's length: the bare name of a user parameter that is a length stays the name, so the feature
+    follows the parameter (as a feature's params have held one since Phase 0); anything else is its value in
+    millimetres. A parameter of another kind is never a link, since a feature reads a linked value as millimetres:
+    an angle's name is refused as it is inside an expression, and a plain number's is the number in the design's
+    unit, as it is inside one."""
     if isinstance(value, str) and value.strip() in document.parameters:
-        if unit_kind(document.parameters[value.strip()].get("unit", "mm")) == TEXT:
+        kind = unit_kind(document.parameters[value.strip()].get("unit", "mm"))
+        if kind == TEXT:
             raise coded(ExpressionError(f"{name}: {value.strip()} is a Text parameter, not a length"), "expression.kind.mismatch", params=(name,))
-        return value.strip()
+        if kind == LENGTH:
+            return value.strip()
     return length_mm(document, value, name)

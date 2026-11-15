@@ -42,11 +42,12 @@ class UndoStack:
         self._redo: list[Command] = []
         self._cleared: tuple[Command, list[Command]] | None = None  # the last step pushed and the redo list its push cleared
         self.limit = limit
+        self._holds = 0  # open transactions: while one holds the list, no step is dropped for the limit
 
     def push(self, command: Command) -> None:
         command.do()
         self._undo.append(command)
-        del self._undo[: -self.limit]
+        self._trim()
         self._cleared = (command, list(self._redo))
         self._redo.clear()
 
@@ -102,6 +103,21 @@ class UndoStack:
         return True
 
     # -- transactions (Phase 2.5 item E3a) -----------------------------------
+    def _trim(self) -> None:
+        """Drop the oldest steps past the limit, unless a transaction holds the list: a mark is a place in it, and a
+        step dropped from under an open mark would move every place after it (a preview's change would stay)."""
+        if not self._holds:
+            del self._undo[: -self.limit]
+
+    def hold(self) -> None:
+        """A transaction opens: nothing is dropped for the limit until every ``hold`` has its ``release``."""
+        self._holds += 1
+
+    def release(self) -> None:
+        """A transaction closes; when the last one has, the list is cut to its limit."""
+        self._holds = max(0, self._holds - 1)
+        self._trim()
+
     def mark(self) -> tuple[int, list[Command], tuple[Command, list[Command]] | None]:
         """A checkpoint: how many steps are done, the redo list and what the last push cleared, for ``rollback``
         and ``fold``."""

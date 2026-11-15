@@ -416,7 +416,9 @@ Version history:
            (``transaction.not_allowed``), and a command after a failed
            one in the same transaction with ``transaction.failed``.
            ``UndoStack.mark()``, ``since(mark)``, ``rollback(mark)`` and
-           ``fold(mark, label)``; ``Document.counters()`` and
+           ``fold(mark, label)``, with ``hold()`` and ``release()``
+           round an open transaction, so that no step is dropped for the
+           undo limit from under a mark; ``Document.counters()`` and
            ``restore_counters()``. The first commands with an
            ``execute``: ``solid.box`` (``length``, ``width``, ``height``,
            defaults 40, 20 and 10 mm), ``solid.fillet`` (``body``,

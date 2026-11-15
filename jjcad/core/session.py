@@ -67,6 +67,11 @@ class Transaction:
         self.parent: Transaction | None = None
         self._held: dict[str, Any] = {}
 
+    @property
+    def previewing(self) -> bool:
+        """Whether what runs inside is taken back whatever comes of it: this is a preview, or is inside one."""
+        return self.preview or (self.parent is not None and self.parent.previewing)
+
     def fail(self, error: CommandError) -> None:
         """Mark this transaction, and every one it is inside, failed with ``error``: nothing more runs in it and all
         of it is taken back when it closes."""
@@ -79,6 +84,7 @@ class Transaction:
     def __enter__(self) -> Transaction:
         session = self.session
         self.parent = session.active_transaction
+        session.undo.hold()  # no step is dropped for the undo limit while this is open: the mark is a place in the list
         self._held = {
             "mark": session.undo.mark(),
             "dirty": session.dirty,
@@ -99,24 +105,32 @@ class Transaction:
         events: list[str] = []
         if self.parent is None:
             events, session._held_events = session._held_events or [], None
+            if "history" in events and "selection" in events:  # as a step outside a transaction sends them: the view is
+                events.remove("selection")  # rebuilt before the selection is drawn on it (decision 205)
+                events.append("selection")
         try:
-            if isinstance(exc, Exception):
+            if exc is not None:  # an interrupt too: nothing half done is kept
                 self.fail(error_of(exc))
-            added, removed, modified = state.changed_ids(held["keys"], state.entity_keys(session.document))
-            self.changed = Changed(tuple(added), tuple(removed), tuple(modified))
+            if self.ok:
+                try:
+                    added, removed, modified = state.changed_ids(held["keys"], state.entity_keys(session.document))
+                    self.changed = Changed(tuple(added), tuple(removed), tuple(modified))
+                except Exception as fault:  # noqa: BLE001 - what changed cannot be read: the transaction fails and is taken back
+                    log.exception("What %s changed could not be read", self.label or "the transaction")
+                    self.fail(error_of(fault))
             if self.ok and not self.preview:
                 if self.parent is None:
                     session.undo.fold(held["mark"], "" if self.implicit and len(session.undo.since(held["mark"])) == 1 else self.label)
                     for event in events:
                         session.notify(event)
                 return False
-            if not self.ok:
-                self.changed = Changed()
             session.undo.rollback(held["mark"])
         except Exception:
             for event in events or ["history"]:  # the design may stand part way: whoever shows it reads it again
                 session.notify(event)
             raise
+        finally:
+            session.undo.release()
         session.document.restore_counters(held["counters"])
         session.dirty, session._changes, session._provisional, session.selection = held["dirty"], held["changes"], held["provisional"], held["selection"]
         return False

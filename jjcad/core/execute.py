@@ -179,7 +179,8 @@ def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: 
     available, reason = spec.availability(session)
     if not available:
         return _refused(command_id, "command.unavailable", reason)
-    ctx, values = ExecuteContext(session, source, preview), with_defaults(given, params_schema)
+    # a command inside a previewed transaction is told so: what it does is taken back with the rest
+    ctx, values = ExecuteContext(session, source, preview or (outer is not None and outer.previewing)), with_defaults(given, params_schema)
     if spec.permission == "read":  # nothing to take back and nothing changed
         try:
             return Result(command_id, True, spec.execute(ctx, values))
@@ -199,4 +200,6 @@ def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: 
             value = spec.execute(ctx, values)
     except Exception as exc:  # noqa: BLE001 - the transaction has taken back what the command did
         return Result(command_id, False, error=_fault(command_id, exc))
+    if step.error is not None:  # what it changed could not be read: it was taken back
+        return Result(command_id, False, error=step.error)
     return Result(command_id, True, value, step.changed)

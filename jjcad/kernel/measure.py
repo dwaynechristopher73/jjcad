@@ -21,12 +21,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from OCP.Bnd import Bnd_Box
+from OCP.BRep import BRep_Tool
 from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepGProp import BRepGProp
 from OCP.GProp import GProp_GProps
 from OCP.TopAbs import TopAbs_SOLID
 from OCP.TopExp import TopExp_Explorer
-from OCP.TopoDS import TopoDS_Shape
+from OCP.TopoDS import TopoDS, TopoDS_Shape
+
+from jjcad.kernel import topo
 
 EPS = 1e-6  # the relative accuracy asked of the volume and the area
 BOX_TOLERANCE = 1e-7  # millimetres: the box is exact for planes, cylinders, cones and spheres, and within this otherwise
@@ -69,3 +72,22 @@ def measure(shape: TopoDS_Shape) -> Measure:
     BRepBndLib.AddOptimal_s(shape, box, False, False)
     x0, y0, z0, x1, y1, z1 = (0.0,) * 6 if box.IsVoid() else box.Get()  # a shape that holds nothing has no box
     return Measure(volume, float(surface.Mass()), (at.X(), at.Y(), at.Z()), (x0, y0, z0), (x1, y1, z1), volume_error, area_error)
+
+
+def fingerprint(shape: TopoDS_Shape) -> list[float]:
+    """A cheap key that moves when the shape does, for telling whether a command changed a body (item E3a): how
+    many faces, edges and vertices it has, its box as OCCT's quick method gives it, and the sums of its corners'
+    coordinates and of their squares. Nothing is integrated and nothing is meshed, so it costs a walk over the
+    shape's corners where ``measure`` costs an adaptive integration of every face. It is no measure: two shapes
+    with one fingerprint are only very likely the same."""
+    corners = topo.sub_shapes(shape, "vertex")
+    sums = [0.0] * 6
+    for corner in corners:
+        at = BRep_Tool.Pnt_s(TopoDS.Vertex_s(corner))
+        for i, value in enumerate((at.X(), at.Y(), at.Z())):
+            sums[i] += value
+            sums[i + 3] += value * value
+    box = Bnd_Box()
+    BRepBndLib.Add_s(shape, box, False)
+    extent = [0.0] * 6 if box.IsVoid() else list(box.Get())
+    return [float(len(topo.sub_shapes(shape, "face"))), float(len(topo.sub_shapes(shape, "edge"))), float(len(corners)), *extent, *sums]

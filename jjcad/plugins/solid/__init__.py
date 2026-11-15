@@ -29,7 +29,15 @@ def add_fillet(document: Document, undo: UndoStack, body: str, edges: list[str],
     return feature
 
 
+def _outside_a_sketch(ctx: ExecuteContext, label: str) -> None:
+    """Refuse a solid command while a sketch is being edited: it would add a feature in the middle of the edit
+    (before item E3a the command search could not run Box or Fillet at all)."""
+    if ctx.session.mode == "sketch":
+        raise coded(ValueError(f"{label} is not available while a sketch is being edited. Finish the sketch first."), "command.unavailable")
+
+
 def box(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
+    _outside_a_sketch(ctx, "Box")
     document = ctx.document
     sizes = {name: linked_length(document, params[name], name) for name in ("length", "width", "height")}
     feature = BoxFeature(document.next_feature_name("Box"), sizes)
@@ -38,6 +46,7 @@ def box(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def fillet(ctx: ExecuteContext, params: dict[str, Any]) -> dict[str, Any]:
+    _outside_a_sketch(ctx, "Fillet")
     document = ctx.document
     for name, handles in (("body", [params["body"]]), ("edges", params["edges"])):
         for handle in handles:

@@ -10,7 +10,12 @@ import pytest
 
 from jjcad import api
 from jjcad.api import Command, CommandRefused, Group, PluginContext, UndoStack
+import os
+import time
+
+from jjcad.api import Feature, Unit
 from jjcad.core import schema, state
+from jjcad.kernel import measure
 from jjcad.core.plugins import PluginManager
 from jjcad.core.registry import registry as global_registry
 from jjcad.core.session import Session
@@ -209,6 +214,158 @@ def test_invoke_executes_a_command_that_has_no_dialog_at_once_and_raises_a_refus
     assert [f.name for f in session.document.features] == ["Box1", "Box2"]
 
 
+def test_a_transaction_that_crosses_the_undo_lists_limit_is_still_taken_back_or_kept_whole(session):
+    """The review's blocker: a checkpoint was a count, and a push onto a full undo list (200 steps) drops the oldest,
+    so a preview's change stayed in the design and its counters went back all the same."""
+    session.undo.limit = 2
+    ok(session.execute("solid.box", BOX))
+    ok(session.execute("solid.box", {"length": 5}))
+    before, labels = saved(session), session.undo.labels()
+    assert labels == (["Add Box1", "Add Box2"], []), "the undo list is full"
+    preview = ok(session.execute("solid.box", {"length": 6}, preview=True))
+    assert preview.value == {"feature": "Box3", "bodies": ["Body3"]} and saved(session) == before and session.undo.labels() == labels, (
+        "a preview on a full list is taken back whole"
+    )
+    failed = session.batch("Bracket", [("solid.box", {"length": 7}), ("solid.box", {"length": 8}), ("solid.box", {"length": 0})])
+    assert not failed.ok and saved(session) == before and session.undo.labels() == labels, "a failed batch on a full list is taken back whole"
+    ok(session.batch("Bracket", [("solid.box", {"length": 7}), ("solid.box", {"length": 8})]))
+    assert session.undo.labels() == (["Add Box2", "Bracket"], []), "a kept batch is one step, and the list is cut to its limit once the batch closes"
+    assert [b for f in session.document.features for b in f.body_ids] == ["Body1", "Body2", "Body3", "Body4"], "no body id was given twice"
+    session.do_undo()
+    assert [f.name for f in session.document.features] == ["Box1", "Box2"]
+
+    log, undo = [], UndoStack(limit=2)
+    undo.push(Step(log, "a"))
+    undo.push(Step(log, "b"))
+    undo.hold()
+    mark = undo.mark()
+    undo.push(Step(log, "c"))
+    undo.push(Step(log, "d"))
+    assert undo.labels()[0] == ["a", "b", "c", "d"], "nothing is cut while a transaction holds the list"
+    undo.rollback(mark)
+    undo.release()
+    assert log == ["a", "b"] and undo.labels() == (["a", "b"], [])
+
+
+def test_a_parameter_that_is_not_a_length_is_never_taken_as_one_by_its_bare_name(session):
+    """The review's second finding: an angle parameter's bare name passed as the link and its degrees were read as
+    millimetres, while the same name in an expression was refused."""
+    ok(session.execute("parameters.set", {"name": "A", "expression": "30", "unit": "deg"}))
+    ok(session.execute("parameters.set", {"name": "P", "expression": "2", "unit": ""}))
+    angle = session.execute("solid.box", {"length": "A"})
+    assert (angle.error.code, angle.error.message, angle.error.params) == (
+        "expression.kind.mismatch",
+        "length: This needs a length, but the expression gives an angle",
+        ("length",),
+    )
+    assert session.execute("solid.box", {"length": "A*1"}).error == angle.error, "the bare name and the expression answer alike"
+    session.document.display_unit = Unit.INCH
+    ok(session.execute("solid.box", {"length": "P", "width": "P*1"}))
+    assert session.document.features[-1].params == {"length": pytest.approx(50.8), "width": pytest.approx(50.8), "height": 10.0}, (
+        "a plain number's name is a number in the design's unit, as it is in an expression, and is not kept as a link"
+    )
+
+
+class Spheres(Feature):
+    """A body of many curved faces: a row of spheres as one shape (a stand-in for an opened model)."""
+
+    type_name = "Spheres"
+
+    def execute(self, ctx):
+        from OCP.BRep import BRep_Builder
+        from OCP.BRepPrimAPI import BRepPrimAPI_MakeSphere
+        from OCP.gp import gp_Pnt
+        from OCP.TopoDS import TopoDS_Compound
+
+        from jjcad.kernel.shapes import OpResult
+
+        compound, builder = TopoDS_Compound(), BRep_Builder()
+        builder.MakeCompound(compound)
+        for i in range(int(self.params["count"])):
+            builder.Add(compound, BRepPrimAPI_MakeSphere(gp_Pnt(25.0 * i, 0.0, 0.0), 10.0).Shape())
+        ctx.new_body(self, OpResult(compound))
+
+
+def faster_of_two(work) -> float:
+    times = []
+    for _ in range(2):
+        start = time.perf_counter()
+        work()
+        times.append(time.perf_counter() - start)
+    return min(times)
+
+
+def test_reading_what_changed_measures_no_body(session):
+    """The review's third finding: every edit command measured every body twice on the calling thread (adaptive
+    integration at 1e-6). The keys now read a body's corners and box only, judged against the measure of the same
+    bodies in the same run (the faster of two timings of each, decision 168), and still see a rounded edge move."""
+    session.registry.register_feature(Spheres, owner="planted")
+    session.push(api.AddFeature(session.document, Spheres("Spheres1", {"count": 150})))
+    document = session.document
+    measured = faster_of_two(lambda: [measure.measure(body.shape) for body in document.bodies.values()])
+    keyed = faster_of_two(lambda: state.entity_keys(document))
+    limit = 1.0 if os.environ.get("GITHUB_ACTIONS") or os.environ.get("CI") else 0.5
+    print(f"\nentity_keys on 150 spheres: {keyed * 1000:.1f} ms at its faster; measuring them: {measured * 1000:.1f} ms; limit {limit} of the measure")
+    assert keyed < limit * measured, (
+        f"reading the keys took {keyed * 1000:.1f} ms, not under {limit} of the {measured * 1000:.1f} ms a measure of the same bodies takes"
+    )
+    session.set_document(api.Document())
+    ok(session.execute("parameters.set", {"name": "R", "expression": "2"}))
+    ok(session.execute("solid.box", BOX))
+    ok(session.execute("solid.fillet", {"body": "Body1", "edges": [EDGE], "radius": "R"}))
+    wider = ok(session.execute("parameters.set", {"name": "R", "expression": "3"}))
+    assert wider.changed.to_dict() == {"added": [], "removed": [], "modified": ["Body1", "parameter:R"]}, "a rounded edge that moved is a body changed"
+
+
+def test_what_leaves_a_transaction_any_other_way_also_takes_it_back(session, monkeypatch):
+    before = saved(session)
+    with pytest.raises(KeyboardInterrupt):
+        with session.transaction("Bracket") as step:
+            ok(session.execute("solid.box", BOX))
+            raise KeyboardInterrupt
+    assert not step.ok and saved(session) == before, "an interrupt leaves no half-done transaction behind"
+    real, calls = state.entity_keys, []
+
+    def keys(document):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("the keys could not be read")
+        return real(document)
+
+    monkeypatch.setattr(state, "entity_keys", keys)
+    preview = session.execute("solid.box", BOX, preview=True)
+    assert not preview.ok and preview.error.code == "internal.error" and saved(session) == before, "a preview whose changes cannot be read is still taken back"
+
+
+def test_inside_a_transaction_the_window_hears_of_the_history_before_the_selection_and_a_previewed_batch_tells_its_commands(session):
+    seen = []
+    PluginContext(session.registry, "planted").register_command(
+        "planted.edit", "Edit", lambda session: None, kind="operation", permission="edit", execute=lambda ctx, params: seen.append(ctx.preview)
+    )
+    ok(session.execute("solid.box", BOX))
+    session.events.clear()
+    with session.transaction("Pick and add"):
+        session.set_selection(["F:Box1:top"])
+        ok(session.execute("solid.box", {"length": 5}))
+    assert session.events == ["history", "selection"], "as outside a transaction: the view is rebuilt before the selection is drawn on it (decision 205)"
+    ok(session.batch("Look", [("planted.edit", None)], preview=True))
+    ok(session.execute("planted.edit"))
+    assert seen == [True, False], "a command inside a previewed batch is told it is a preview"
+
+
+def test_box_and_fillet_are_refused_while_a_sketch_is_being_edited(session):
+    ok(session.execute("solid.box", BOX))
+    session.set_mode("sketch", object())
+    for command, params, label in (("solid.box", BOX, "Box"), ("solid.fillet", {"body": "Body1", "edges": [EDGE], "radius": 1}, "Fillet")):
+        refused = session.execute(command, params)
+        assert (refused.error.code, refused.error.message) == (
+            "command.unavailable",
+            f"{label} is not available while a sketch is being edited. Finish the sketch first.",
+        )
+    assert len(session.document.features) == 1
+    session.mode, session.active_sketch = "", None
+
+
 class Step(Command):
     def __init__(self, log, name, fail_do=False, fail_undo=False):
         self.log, self.label, self.fail_do, self.fail_undo = log, name, fail_do, fail_undo
@@ -239,6 +396,10 @@ def test_a_group_is_all_or_nothing_and_a_rollback_puts_the_redo_list_back():
     undo.push(Step(log, "c"))
     group = undo.fold(mark, "Both")
     assert isinstance(group, Group) and undo.labels() == (["a", "Both"], []) and undo.fold(undo.mark(), "Nothing") is None
+    assert undo.withdraw(group) and undo.labels() == (["a"], ["z"]), "a group withdrawn was never made: the redo list its steps cleared comes back"
+    undo.push(Step(log, "b"))
+    undo.push(Step(log, "c"))
+    group = undo.fold(mark, "Both")
     undo.undo()
     assert log == ["a"] and undo.labels() == (["a"], ["Both"])
     group.steps[1].fail_do = True
