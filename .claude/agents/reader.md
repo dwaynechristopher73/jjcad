@@ -1,6 +1,6 @@
 ---
 name: reader
-description: JJ CAD's read-only finder (decision 142). Use it to find and quote what bears on one question: files and lines, KB entries, lines of a gate log or a run log. It returns at most 15 lines, each with its file and line. It never edits, runs or judges.
+description: JJ CAD's read-only finder (decision 142). Use it to find and quote what bears on one question (files and lines, KB entries, lines of a gate log or a run log). It returns at most 15 lines, each with its file and line. It never edits, runs or judges.
 tools: Read, Grep, Glob
 model: haiku
 effort: low

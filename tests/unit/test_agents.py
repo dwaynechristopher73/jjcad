@@ -34,8 +34,16 @@ def frontmatter(path: Path) -> dict[str, str]:
     return out
 
 
+def frontmatter_text(path: Path) -> str:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return "\n".join(lines[1 : lines.index("---", 1)])
+
+
 def tools_of(head: dict[str, str]) -> tuple[str, ...]:
     return tuple(tool.strip() for tool in head.get("tools", "").split(",") if tool.strip())
+
+
+MODEL_NAMES = {"haiku": "Haiku 5.5", "opus": "Opus 5.5"}  # what CLAUDE.md's rule calls each alias
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED))
@@ -48,6 +56,10 @@ def test_an_agent_file_names_its_model_its_effort_and_its_tools(name):
     assert head.get("model") == model, f"{path.name} runs on {head.get('model')!r}, where item M-R3 gives it {model}"
     assert head.get("effort") == effort, f"{path.name} runs at effort {head.get('effort')!r}, where item M-R3 gives it {effort}"
     assert tools_of(head) == tools, f"{path.name} holds the tools {tools_of(head)}, where item M-R3 gives it {tools}"
+    for key, value in head.items():
+        assert ": " not in value or value[:1] in "\"'", (
+            f"{path.name}'s {key} holds a colon and a space unquoted, which a strict YAML reader refuses: reword it or quote the value"
+        )
 
 
 def test_no_agent_but_the_reviewer_holds_a_tool_that_edits_or_runs():
@@ -59,7 +71,7 @@ def test_no_agent_but_the_reviewer_holds_a_tool_that_edits_or_runs():
         beyond = set(tools_of(head)) - READ_ONLY
         if path.stem == "reviewer":
             assert beyond == {"PowerShell"}, f"the reviewer holds {sorted(beyond)} beyond the reading tools, where its one shell is PowerShell"
-            assert "reviewer_guard.py" in path.read_text(encoding="utf-8"), "the reviewer's shell is held to git's read commands by its guard hook"
+            assert "reviewer_guard.py" in frontmatter_text(path), "the reviewer's shell is held to git's read commands by the guard hook of its frontmatter"
         else:
             assert not beyond, f"{path.name} holds {sorted(beyond)}: a subagent reads, and the session edits, commits and pushes (decision 142)"
 
@@ -69,3 +81,6 @@ def test_claude_mds_subagents_rule_names_each_agent():
     assert len(rules) == 1, "CLAUDE.md has one Subagents rule"
     for name in ("`reader`", "`view-reader`", "`researcher`", "reviewer"):
         assert name in rules[0], f"CLAUDE.md's Subagents rule does not name {name}, so a session cannot tell which work goes to it"
+    for name, (model, effort, _) in EXPECTED.items():
+        words = f"{'the reviewer' if name == 'reviewer' else f'`{name}`'} ({MODEL_NAMES[model]} at {effort})"
+        assert words in rules[0], f"CLAUDE.md's Subagents rule does not say {words!r}, the model and effort of .claude/agents/{name}.md"

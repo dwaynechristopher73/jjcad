@@ -1263,3 +1263,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 09:01 gate quick: passed, 13 passed in 10.38 s, 0.2 min (run 20261115-090110202578-20972)
 - 2026-11-15 09:06 gate quick: passed, 13 passed in 11.41 s, 0.3 min (run 20261115-090636855677-26484)
 - 2026-11-15 09:07 start M-R3: started in session PP5
+- 2026-11-15 09:12 gate quick: passed, 214 passed in 110.57 s, 2.0 min (run 20261115-091256957132-33408)
+- 2026-11-15 09:30 gate full: passed, 2977 passed in 1030.64 s, 17.2 min (run 20261115-093054420235-7960)
+- 2026-11-15 09:39 method M3 (session PP5, 9ef26f8): Before: a session's subagents were of one kind, parallel read-only subagents for screenshot and view readings, document reading and research (decision 142), eac

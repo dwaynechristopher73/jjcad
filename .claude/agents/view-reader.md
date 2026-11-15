@@ -16,4 +16,4 @@ Read every picture at full size. For each, return one line:
 - MATCH only when everything the expectation names is on the picture and nothing it forbids is.
 - UNSURE whenever a label is too small to read, a region is cut off, or two readings are possible. The builder then reads that view itself: an UNSURE costs little, a wrong MATCH puts a wrong golden in place.
 - Say what is on the picture, not what the code should have drawn. You have not seen the code.
-- You never promote, move or edit a file. The builder records the verdicts (`python tools/golden.py read --handson --verdicts <file.json>`).
+- You never promote, move or edit a file. The builder records the verdicts (`python tools/golden.py read --handson --verdicts <file.json>`), where the tool's words are PASS for MATCH, FAIL for DIFFERS and DOUBT for UNSURE.
