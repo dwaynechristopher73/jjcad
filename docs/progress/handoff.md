@@ -1,42 +1,41 @@
-# Hand-off note: build session PP2 (Phase 2.5, group 1), 2026-11-14
+# Hand-off note: build session PP3 (Phase 2.5, group 1 and the start of group 2), 2026-11-15
 
 The last session's state in ten lines or fewer, written at its hand-off and read by `tools/make_prompt.py` for the next prompt's open points (chunk 6 item M-C). Earlier hand-offs are in STATUS.md's hand-off tables and the chunk archives.
 
 ## State
 
-- Branch `phase-2-5`; decisions 1 to 305 and S1 to S21 of `docs/status/phase-2-5-decisions.md` in force; M1 (the ui job's three shards).
-- The session ran on Fable 5.2 (`claude-fable-5-2`). No summary of the context; the reading at the hand-off was 61 percent.
-- Step 0: decisions 300 to 305 recorded with their edits (305 is Dwayne's go); ROADMAP's rows R1 to R16 applied.
-- M-Q passed: the hosted ui job is three shards and a gate job; `run_count.py` and `verify_report.py` read the shards.
-- E18 passed: OCP only under `jjcad/kernel`, by a contract and a counted list (18 files, 135 statements).
-- E1a passed: the typed command record on all 126 commands, `jjcad/core/schema.py`, the registry's export and golden, API 1.18.0.
-- Each item: its full gate and one reviewer round, no blocker; every major fixed test first.
-- `handson_check.py --all` before the hand-off: steps 124 PASS, 0 FAIL; views 700 PASS, 0 FAIL, 0 NEW-VIEW.
-- No red run (826 to 837 green; 829 and 830 the manual sharded runs).
-- A hand-off's hosted run now has three ui shards: its count goes in the report in the sharded form.
+- Branch `phase-2-5`; decisions 1 to 307 and S1 to S27 of `docs/status/phase-2-5-decisions.md` in force; M1 and M2.
+- The session ran on Fable 5.2 (`claude-fable-5-2`). No summary of the context; the reading at the hand-off was 71 percent.
+- Step 0: decisions 306 and 307 recorded with their edits (the SPEC's M-Q and E4, Confirm row U128).
+- E6a passed: `jjcad/core/errors.py` (`CommandError`, `Fix`, a catalogue of 30 codes, `error_of`, `coded`, `carry`, `plain_words`); every error class coded; no kernel text on screen; API 1.19.0.
+- E2 passed: ids never used twice (`Document.id_marks`), `Feature.body_ids`, saved counters, `profile:<boundary>`, `jjcad/core/handles.py`; file schema 11; API 1.20.0.
+- E6a: two reviewer rounds (2 blockers, 4 majors, then a pass); E2: one round (5 majors, four fixed, one answered). Every fix test first.
+- E2 moved 332 hands-on states (ids renumbered after the scripts' undos, 0 differing pixels); promoted under M2 (S27).
+- After the promotion `handson_check.py --all` (2026-11-15 00:54, 57.5 min): views 700 PASS, 0 FAIL; steps 123 PASS, 1 FAIL (p2c5 step 6 named its mirror line `L1`; the script fixed, p2c5 whole: 20 steps and 270 views PASS).
+- No red run (839 to 845 green). Two local full gates failed once each and were mended before any push.
 
 ## Items left
 
-- 25 build items, in the SPEC's order: E6a, E2; E7, E3a, E3b, E4, E1b; E5a to E5e; E5f, E6b, E8, E17, E9; E10, E11, E12, E13, E19; E14, E15; E16 in the close-out.
+- 23 build items, in the SPEC's order: E7, E3a, E3b, E4, E1b; E5a to E5e; E5f, E6b, E8, E17, E9; E10, E11, E12, E13, E19; E14, E15; E16 in the close-out.
 
 ## Open points for Dwayne
 
-- Nothing waits on Dwayne: decisions 303 and 304 answered the plan's two questions.
-- For the planner chat: S17 (`least_duration` built as the SPEC says; decision 289 named `duration_based_chunks`).
-- For E4's builder: S21 (Repeat Last and the search start any command; Save As and exports can overwrite).
-- E1a's two full gates' pointer lines: moved while the PC was in use, then by one pixel.
-- A bare `pip install` of pytest-split was refused by the session's permission check; it went in by the documented install.
+- One for Dwayne (S26): a sketch named after its DXF or SVG layer can get that name again after an undo; left so.
+- For the planner chat: E2 moved 332 hands-on states, promoted under M2 (S27); its check of the kept goldens.
+- For E3a's builder: a script that undoes now sees new ids afterwards, so hands-on states may move again (S27).
+- For E6b's builder: 382 general-code raise sites and 98 uncoded built-in raises, held by `tests/unit/test_errors.py`.
+- For E4's builder: decision 307's two cases and their tests are in the SPEC's E4 (Confirm row U128); S21 stands.
+- The planner chat's notes on E3a's and E3b's sources (open the page before leaning on a quote) and on E1a's flags were not reached.
+- E6a's small-screen gate's pointer line read a move of one and two pixels; every other gate put the pointer back.
 - Session marks in `.gate/sessions` are Dwayne's to delete; the tag `pin/pillow-12.3.0` is on this PC only (S103).
 - Open by timing, unchanged: S66, S68, S153 of chunk 6b.
 
 ## Minors decided
 
-- M-Q's reviewer notes: four taken (no short sum on a cut shard, `--clean-durations`, three shard files required, a duplicate test dropped), one answered (S17).
-- E18's: three taken (an import made by a call counted, the ceilings equal the list, a `#n` name suffix is no kernel number), four answered (S19).
-- E1a's: eleven taken, three answered, two carried to E4 (S21).
-- The planner chat's note on E1a's flags: Fusion's `Command` and `CommandDefinition` member lists were not read; the flags stay a candidate (S20).
-- The planner chat's note on errors' severity is E6a's to weigh.
+- E6a's round one notes: eight taken (S24). Round two's: two taken in E2's first commit (a Fix's hash; the figure's split), three answered.
+- E2's notes: four taken, six answered (S26).
+- The planner chat's note on errors' severity: taken, `CommandError.severity` (S23 h).
 
 ## Method changes
 
-- M1: the hosted ui job runs as three shards with a gate job; `run_count.py` and `verify_report.py` want each shard's line.
+- M2: a hands-on view whose picture is its golden's (0 differing pixels) and whose state alone differs is read by its state, by script (`docs/progress/reports/session-pp3-state-renaming.py`); a view with a differing pixel is still opened at full size.
