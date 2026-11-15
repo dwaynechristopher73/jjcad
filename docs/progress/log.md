@@ -1266,3 +1266,6 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 09:12 gate quick: passed, 214 passed in 110.57 s, 2.0 min (run 20261115-091256957132-33408)
 - 2026-11-15 09:30 gate full: passed, 2977 passed in 1030.64 s, 17.2 min (run 20261115-093054420235-7960)
 - 2026-11-15 09:39 method M3 (session PP5, 9ef26f8): Before: a session's subagents were of one kind, parallel read-only subagents for screenshot and view readings, document reading and research (decision 142), eac
+- 2026-11-15 09:57 gate full: passed, 2977 passed in 1028.19 s, 17.2 min (run 20261115-095715206630-34512)
+- 2026-11-15 09:57 pass M-R3: 9ef26f8, e55344a; full 2977 passed in 1028.19 s at 9ef26f8; reviewer: One round: PASS, no blocker, no major, nine notes. Six taken in e55344a (reader's description with no unquoted colon; the test's read-only line, its no-tools-line check, the reviewer's guard in its frontmatter and CLAUDE.md's models and efforts each seen red on a plant; view-reader's verdict words; build-task.md's sentence on the per-model key); three answered in S36 (the model aliases; reader's KB look-up paragraph is M-R4's; the M-entry, M3, logged before the pass). Full gate on the final tree 5af61a4: 2977 passed in 1028.19 s.
+- 2026-11-15 09:57 start M-R7: started in session PP5
