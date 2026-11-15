@@ -1252,3 +1252,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 05:14 gate full: passed, 2947 passed in 1025.18 s, 17.1 min (run 20261115-051446300107-568)
 - 2026-11-15 05:15 pass E7: 48196ba, ad87ec3; full 2947 passed in 1025.18 s at 48196ba; reviewer: One round: FINDINGS, 0 blockers, 3 majors, each fixed test first in ad87ec3 (a body with no solid measured as a solid; a command's fault not logged; a record that is not whole made execute raise). Notes: seven taken in ad87ec3, four answered (S30).
 - 2026-11-15 05:15 start E3a: started in session PP4
+- 2026-11-15 05:55 gate quick: passed, 2530 passed in 931.27 s, 20.6 min (4.9 min of it the idle-input wait) (run 20261115-055555143455-35080)
+- 2026-11-15 06:13 gate full: passed, 2964 passed in 1029.43 s, 17.2 min (run 20261115-061329910228-24412)
+- 2026-11-15 06:26 gate screen: passed, 759 passed in 721.94 s, 12.1 min (run 20261115-062601836802-33228)
+- 2026-11-15 06:46 gate full: passed, 2970 passed in 1026.96 s, 17.2 min (run 20261115-064628317396-10500)
+- 2026-11-15 07:14 gate full: passed, 2971 passed in 1034.55 s, 19.9 min (2.7 min of it the idle-input wait) (run 20261115-071456728726-31636)
+- 2026-11-15 07:15 pass E3a: 1fde62e, 2bfb3fe, a9dc227; full 2971 passed in 1034.55 s at 2bfb3fe; reviewer: Two rounds. Round one: FINDINGS, 1 blocker, 2 majors, each fixed test first in 2bfb3fe (a transaction crossing the undo limit; an angle parameter's bare name taken as a length; every edit measuring every body twice); notes: six taken in 2bfb3fe, six answered (S32). Round two, on the blocker's fix alone: the blocker fixed, 1 major (the undo list's hold leaked when a transaction could not open), fixed test first in a9dc227; two notes answered (S33).

@@ -3632,12 +3632,29 @@
    "chunk": "phase-2-5",
    "title": "Transactions: execute, preview, commit, batches",
    "spec": "docs/specs/phase-2-5.md#e3a",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PP4"
    ],
    "started": "2026-11-15",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "1fde62e",
+    "2bfb3fe",
+    "a9dc227"
+   ],
+   "gate": {
+    "tree": "b7a32e781478aaf6741ec7dbefdcdf646e0f34f6",
+    "full": {
+     "count": 2971,
+     "seconds": 1034.55,
+     "head": "2bfb3fe",
+     "date": "2026-11-15T07:14:56"
+    }
+   },
+   "reviewer": "Two rounds. Round one: FINDINGS, 1 blocker, 2 majors, each fixed test first in 2bfb3fe (a transaction crossing the undo limit; an angle parameter's bare name taken as a length; every edit measuring every body twice); notes: six taken in 2bfb3fe, six answered (S32). Round two, on the blocker's fix alone: the blocker fixed, 1 major (the undo list's hold leaked when a transaction could not open), fixed test first in a9dc227; two notes answered (S33).",
+   "explore": "p25c1 step 15 by real input (2026-11-15 06:52): PASS on its first pass; its four views NEW-VIEW, each read at full size PASS and promoted (a9dc227). The first run's two script checks failed on the ViewCube's own grey-blue pixels and were corrected; its views read right.",
+   "passed": "2026-11-15"
   },
   {
    "id": "E3b",
