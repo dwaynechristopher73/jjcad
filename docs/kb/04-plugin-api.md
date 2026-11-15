@@ -12,7 +12,7 @@ A *plugin* (Fusion and the roadmap also say *add-on*) is a Python package that a
 ## 1. The version
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.20.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.21.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 **Versioning and deprecation** (`CLAUDE.md`, rule 7; `jjcad/api/__init__.py:282-283`): semantic versioning; anything removed is first deprecated for one major version. Every change so far added something, so every release from 1.0 to 1.17 is a minor version and nothing has been deprecated or removed (a search of `jjcad/` for "deprecat" finds only that docstring line). The loader checks the *major* version only: a plugin whose `api_major` differs from `API_MAJOR` is refused with the reason (`jjcad/core/plugins.py:74-77`; `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused`). There is no minor-version check: a plugin written for 1.10 that loads into a 1.9 build fails when it calls a method that build lacks (read from the code: `load_module`, `plugins.py:69-87`, has no other version test).
@@ -55,7 +55,8 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 |---|---|---|---|
 | `API_VERSION` | str | `jjcad.api` |  |
 | `API_MAJOR` | int | `jjcad.api` |  |
-| `state_dump` | function | `jjcad.api` | The session's state as one versioned JSON-ready dict (API 1.11; the schema is ``STATE_SCHEMA``, its table ``jjcad/core/state.py``'s docstring); ``app.api`` is this API's version. |
+| `state_dump` | function | `jjcad.api` | The session's state as one versioned JSON-ready dict (API 1.11; the schema is ``STATE_SCHEMA``, its table ``jjcad/core/state.py``'s docstring); ``app.api`` is this API's version. With ``model`` (API 1.21) it also holds the ``model`` part: the built bodies by id with their measures. |
+| `state_diff` | function | `jjcad.core.state` | What changed between two state dumps, and nothing else: the places ``added``, ``removed`` and ``changed``, each sorted. A place is the keys down to it joined by ``/`` (``sketch/entities/L1/points/end``, ``document/features/Box1/suppressed``): a list of records (the features, the parameters) is read by each record's ``id`` or ``name``, so a place is named by stable id and never by an index. What was added or removed is named once, at its top; what changed is named at the value that differs. A pure function (item E7). |
 | `STATE_SCHEMA` | str | `jjcad.api` |  |
 | `registry_json` | function | `jjcad.api` | The registry as one JSON-ready dict (API 1.18): every command's typed record, sorted by id, and the catalogue of error codes; ``api`` is this API's version. ``Registry.dumps`` turns it into the text ``python -m jjcad --export-registry`` writes. |
 | `command_record` | function | `jjcad.api` | One row of a ``describe_commands`` table (API 1.18): ``command_record("operation", "edit", "design", "sketch")`` is ``{"kind": "operation", "permission": "edit", "needs": ("design", "sketch")}``; any other field of the record (``params``, ``result``, ``version``, a flag) goes in by keyword. |
@@ -71,6 +72,10 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 | `RegenContext` | class | `jjcad.core.document` | What a feature sees while executing. |
 | `RegenError` | class | `jjcad.core.document` | A feature could not be rebuilt. The sentence names the feature and gives its cause's own words when the cause carries a code (``jjcad.core.errors``); a cause that carries none, the geometry kernel's above all, is said in a plain sentence and its text goes to ``detail`` and the log only (item E6a). The error's code, and what is at fault, are the cause's, with the feature first among the ids. |
 | `CommandError` | class | `jjcad.core.errors` | One refusal: see the module. ``params`` are the names of a command's parameters at fault, ``ids`` the stable ids of the entities at fault; ``detail`` is never shown on screen. |
+| `CommandRefused` | class | `jjcad.core.execute` | A command run the typed way was refused or failed, raised by ``Result.unwrap`` for a caller that wants the value or an exception; ``error`` is the result's error object, whose code and sentence this carries. |
+| `Result` | class | `jjcad.core.execute` | What ``Session.execute`` answers: ``ok`` with the command's ``value`` and the ids it ``changed``, or not ok with the ``error`` object. |
+| `Changed` | class | `jjcad.core.execute` | The ids a command changed: added, removed and modified (empty for a read command). |
+| `ExecuteContext` | class | `jjcad.core.execute` | What a command's ``execute`` is handed first: the session it runs on, who asked (``user``, ``script``, ``assistant`` or ``mcp:<client>``) and whether this run is a preview. |
 | `Fix` | class | `jjcad.core.errors` | A command that would mend a fault: its id, the values to run it with and the words for a button. |
 | `ERROR_CODES` | mappingproxy | `jjcad.api` |  |
 | `error_of` | function | `jjcad.core.errors` | Any exception as an error object (the module's three cases). |

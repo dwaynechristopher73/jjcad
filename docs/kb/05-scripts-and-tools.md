@@ -44,7 +44,7 @@ Every script below exists in the repo at `phase-2-chunk-6b @ a6bc382` (2026-11-1
 | `tools/hooks/stream_guard.py` | 81 | PreToolUse hook (``Edit\|Write\|MultiEdit\|NotebookEdit``): a side stream edits only its owned paths (chunk 6 item B11, ``docs/streams.md``; exec form beside the edit guard in ``.claude/settings.json``). |
 | `tools/idle_input.py` | 159 | Decision 215's idle-input check (chunk 6b item M-H): real input starts only once 5 minutes pass with no mouse or keyboard input, and ``.gate/dwayne-here`` pauses it. |
 | `tools/items.py` | 614 | The item list, the progress log and the decision queue (chunk 6 item B8, ``docs/research/build-method.md``, section 5). |
-| `tools/kb_gen.py` | 1158 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
+| `tools/kb_gen.py` | 1163 | Knowledge-base generator: writes the generated blocks of docs/kb from the app itself. |
 | `tools/lint_prompt.py` | 258 | Checks a next session's prompt before it is handed on (chunk 6 item B6, ``docs/research/build-method.md`` section 5; it replaces the planner chat's per-prompt GO or HOLD, decision 110). |
 | `tools/make_prompt.py` | 345 | Writes the next session's prompt from the template and the repository's own records (chunk 6 item M-C, decision 137's "describe the outcome": the planner chat no longer drafts a prompt by hand). |
 | `tools/nightly.py` | 417 | The nightly runs (chunk 6 item B10, ``docs/specs/phase-2-chunk-6.md``): what is too slow for the suite, once a night. |
@@ -206,7 +206,7 @@ Because the old-schema makers refuse to run at today's schema, an older sample c
 
 ## 6. The KB generator
 
-`tools/kb_gen.py` writes the generated blocks of `docs/kb/*.md` from the app loaded headless (the four built-in plugins in a fresh registry, no window) plus `pyproject.toml`, `jjcad.api`, the expression evaluator, the file format and the test and tool folders (`tools/kb_gen.py:1-36`). Its usage, copied from lines 23-35 (`main`, line 1120 onwards):
+`tools/kb_gen.py` writes the generated blocks of `docs/kb/*.md` from the app loaded headless (the five built-in plugins in a fresh registry, no window) plus `pyproject.toml`, `jjcad.api`, the expression evaluator, the file format and the test and tool folders (`tools/kb_gen.py:1-36`). Its usage, copied from lines 23-35 (`main`, line 1120 onwards):
 
 ```text
 python tools/kb_gen.py              rewrite every block of docs/kb/*.md

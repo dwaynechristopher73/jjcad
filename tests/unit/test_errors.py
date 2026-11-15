@@ -125,12 +125,12 @@ def test_the_catalogue_is_dotted_codes_each_with_one_line_and_none_is_unused():
     for code, meaning in CATALOGUE.items():
         assert re.fullmatch(r"[a-z_]+(\.[a-z_]+)+", code), f"{code!r} is not a dotted code"
         assert meaning.endswith(".") and "\n" not in meaning and len(meaning) > 20, f"{code}: {meaning!r} is not one plain line"
-    # a code is used when a class carries it, a raise site gives it, or the handles' module names it (its four are
-    # built into an error object where a lookup answers, never raised)
+    # a code is used when a class carries it, a raise site gives it, or the handles' module or the typed run's names
+    # it (each builds its codes into an error object where it answers, never raised: a lookup's four, a refused run's)
     named = {
         node.value
         for file, tree in trees()
-        if file == "jjcad/core/handles.py"
+        if file in ("jjcad/core/handles.py", "jjcad/core/execute.py")
         for node in ast.walk(tree)
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in CATALOGUE
     }

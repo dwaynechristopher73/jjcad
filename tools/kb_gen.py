@@ -10,7 +10,7 @@ Everything outside the markers is left alone. NAME is one of ``BLOCKS``
 (``--list``), optionally with a parameter after a slash (``commands/sketch``:
 the commands the sketch plugin owns).
 
-The facts come from the app loaded headless: the four built-in plugins go
+The facts come from the app loaded headless: the five built-in plugins go
 into a fresh ``Registry`` (no QApplication; the UI factories are stored,
 never called), plus ``pyproject.toml``, ``jjcad.api``, the expression
 evaluator, the file format and the test and tool folders. Nothing
@@ -121,6 +121,11 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     # solid (Phase 0 features, no on-screen control until Phase 4)
     "solid.box": ("Create > Box (Phase 4); today a registered command with no button, used by the sample document and the tests", "PLANNED: Phase 4"),
     "solid.fillet": ("Modify > Fillet (Phase 4); today a registered command with no button, used by the sample document and the tests", "PLANNED: Phase 4"),
+    # query (Phase 2.5 item E7): answered through Session.execute, no on-screen control
+    "query.summary": ("none: a typed command for scripts, tests and the MCP add-on (Phase 2.5 item E7); it answers with data and has no window", "BUILT (JJ CAD addition)"),
+    "query.measure": ("the Fusion API's BRepBody.getPhysicalProperties and bounding box, as the SPEC's E7 cites them (docs/specs/phase-2-5.md); a typed command with no window, its accuracy stated", "BUILT (JJ CAD addition)"),
+    "query.snapshot": ("none: the state dump as a typed command (Phase 2.5 item E7)", "BUILT (JJ CAD addition)"),
+    "query.diff": ("none: what changed between two snapshots (Phase 2.5 item E7)", "BUILT (JJ CAD addition)"),
     # sketch: entering and leaving
     "sketch.create": ("Create Sketch: Solid tab, first Create button; Fusion also has it on the S wedge outside a sketch, where JJ CAD keeps Delete (§1, §12; plan 1.2)", "FUSION-REFERENCE §1"),
     "sketch.finish": ("Finish Sketch at the right end of the Sketch tab in the accent colour; the S wedge while a sketch is open (§1, §12; plan 1.2)", "FUSION-REFERENCE §1"),

@@ -31,6 +31,12 @@ The schema, ``jjcad.state/1`` (``tests/unit/test_state_dump.py`` keeps this tabl
 | ``sketch.message`` | the sketch's last plain-English message |
 | ``sketch.profiles`` | how many profiles (closed regions) the sketch has, shown or not (Show Profile off) |
 
+Only when asked for (``state_dump(session, model=True)``, the command ``query.snapshot`` with ``model``; item E7) the
+dump also holds ``model``: ``bodies`` by id, each with ``created_by``, ``volume``, ``area``, ``centre_of_mass``, ``box``
+(``min``, ``max``) and its counts of ``faces``, ``edges`` and ``vertices``. The dump the writer keeps never has it.
+
+``diff(before, after)`` names the places two dumps differ at (item E7).
+
 ``revision(session)`` is the cheap key the writer compares every 100 ms: values only (never ``id()`` of objects,
 which Python may reuse once an object is freed), and it changes whenever the dump would between two reads, save three
 cases: an undo followed by a command of the same label (a Drag after a Drag) leaves the label lists as they were; a
@@ -130,8 +136,26 @@ def revision(session: Any) -> tuple:
             len(document.parameters), tuple(labels), tuple(redo_labels), session.mode, tuple(session.selection), sketch)
 
 
-def state_dump(session: Any, api_version: str = "") -> dict[str, Any]:
-    """The session's state as the schema above describes it (``jjcad.api.state_dump`` passes the API version)."""
+def _model(session: Any) -> dict[str, Any]:
+    """The built bodies by id, each with the feature that made it, its measure and how many faces, edges and
+    vertices it has (the ``model`` part, item E7)."""
+    from jjcad.kernel import measure, topo
+
+    bodies = {}
+    for body in session.document.bodies.values():
+        m = measure.measure(body.shape)
+        bodies[body.id] = {
+            "created_by": body.created_by, "volume": m.volume, "area": m.area, "centre_of_mass": m.centre, "box": {"min": m.box_min, "max": m.box_max},
+            "faces": len(topo.sub_shapes(body.shape, "face")), "edges": len(topo.sub_shapes(body.shape, "edge")),
+            "vertices": len(topo.sub_shapes(body.shape, "vertex")),
+        }
+    return {"bodies": bodies}
+
+
+def state_dump(session: Any, api_version: str = "", model: bool = False) -> dict[str, Any]:
+    """The session's state as the schema above describes it (``jjcad.api.state_dump`` passes the API version). With
+    ``model`` the dump also holds the ``model`` part; without it the dump is, byte for byte, what it was before the
+    part existed, so no saved state moves."""
     editor = session.active_sketch if session.mode == "sketch" else None
     state = {
         "schema": STATE_SCHEMA,
@@ -142,7 +166,58 @@ def state_dump(session: Any, api_version: str = "") -> dict[str, Any]:
         "undo": _undo(session),
         "sketch": _sketch(editor) if editor is not None else None,
     }
+    if model:
+        state["model"] = _model(session)
     return _plain(state)
+
+
+def _pointer(path: tuple[str, ...]) -> str:
+    """A place in a dump as one string: its keys joined by ``/``, a ``~`` or ``/`` inside a key written ``~0`` or
+    ``~1`` (RFC 6901), since an id may hold either."""
+    return "/".join(key.replace("~", "~0").replace("/", "~1") for key in path)
+
+
+def _by_id(items: Any) -> dict[str, Any] | None:
+    """A list of records as a map by each record's ``id``, or its ``name`` where it has no id; None when ``items``
+    is not such a list (a list of plain values, or two records under one key)."""
+    if not isinstance(items, list) or not items or not all(isinstance(item, dict) for item in items):
+        return None
+    for key in ("id", "name"):
+        if all(isinstance(item.get(key), str) for item in items):
+            keyed = {item[key]: item for item in items}
+            return keyed if len(keyed) == len(items) else None
+    return None
+
+
+def _walk(before: Any, after: Any, path: tuple[str, ...], out: dict[str, list[str]]) -> None:
+    if before == after:
+        return
+    old, new = _by_id(before), _by_id(after)
+    if (old is not None or before == []) and (new is not None or after == []) and (old or new):
+        old, new = old or {}, new or {}
+        if [key for key in old if key in new] != [key for key in new if key in old]:
+            out["changed"].append(_pointer(path))  # the same records in another order: the list itself changed
+    elif isinstance(before, dict) and isinstance(after, dict):
+        old, new = before, after
+    else:
+        out["changed"].append(_pointer(path))
+        return
+    out["removed"] += [_pointer((*path, str(key))) for key in old if key not in new]
+    out["added"] += [_pointer((*path, str(key))) for key in new if key not in old]
+    for key in old:
+        if key in new:
+            _walk(old[key], new[key], (*path, str(key)), out)
+
+
+def diff(before: dict[str, Any], after: dict[str, Any]) -> dict[str, list[str]]:
+    """What changed between two state dumps, and nothing else: the places ``added``, ``removed`` and ``changed``,
+    each sorted. A place is the keys down to it joined by ``/`` (``sketch/entities/L1/points/end``,
+    ``document/features/Box1/suppressed``): a list of records (the features, the parameters) is read by each
+    record's ``id`` or ``name``, so a place is named by stable id and never by an index. What was added or removed
+    is named once, at its top; what changed is named at the value that differs. A pure function (item E7)."""
+    out: dict[str, list[str]] = {"added": [], "removed": [], "changed": []}
+    _walk(before, after, (), out)
+    return {key: sorted(places) for key, places in out.items()}
 
 
 def dumps(state: dict[str, Any]) -> str:

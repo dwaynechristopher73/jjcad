@@ -9,7 +9,9 @@ false on every object. A value's meaning is named by JJ CAD's own ``format``:
   string that may carry its unit, as Fusion's ``ValueInput`` takes a real or a string;
 - ``point`` (type array): two numbers, in sketch millimetres;
 - ``handle`` (type string), with ``kinds``, the kinds of entity it may name;
-- ``path`` (type string): a file's path.
+- ``path`` (type string): a file's path;
+- ``data`` (type object; item E7): a JSON object whose keys are not fixed here, because they are ids (the state dump
+  holds a sketch's entities by id); its ``description`` names the document that says what it holds.
 
 One more format, ``schema`` (type object: a value that is itself a schema of this subset), is the registry's own, for
 its export (``REGISTRY_SCHEMA``); a command's parameters may not use it, since it would hide what is inside from the
@@ -26,7 +28,7 @@ from typing import Any
 
 TYPES = ("object", "string", "number", "integer", "boolean", "array")
 KEYWORDS = ("type", "properties", "required", "enum", "minimum", "maximum", "items", "description", "default", "additionalProperties", "format", "kinds")
-FORMATS = {"length": "number", "angle": "number", "point": "array", "handle": "string", "path": "string", "schema": "object"}
+FORMATS = {"length": "number", "angle": "number", "point": "array", "handle": "string", "path": "string", "schema": "object", "data": "object"}
 _WORDS = {
     "string": "text",
     "number": "a number",
@@ -82,7 +84,11 @@ def check_schema(schema: Any, where: str = "the schema", own: bool = False) -> l
             found.append(f"{where}: has {key} but is not an object")
     if "items" in schema and kind != "array":
         found.append(f"{where}: has items but is not an array")
-    if kind == "object" and fmt != "schema":
+    if fmt == "data" and any(key in schema for key in ("properties", "required", "additionalProperties")):
+        found.append(f"{where}: is data, whose keys are not fixed, and takes no properties")
+    elif fmt == "data" and not schema.get("description"):
+        found.append(f"{where}: is data with no description naming what it holds")
+    if kind == "object" and fmt not in ("schema", "data"):
         properties = schema.get("properties", {})
         required = schema.get("required", [])
         if schema.get("additionalProperties") is not False:
@@ -130,6 +136,8 @@ def validate(value: Any, schema: dict[str, Any], where: str = "") -> list[str]:
         return [] if isinstance(value, str) and value.strip() else [f"{name} must be a {fmt}, not {value!r}"]
     elif fmt == "schema":
         return check_schema(value, where or "the schema")
+    elif fmt == "data":
+        return [] if isinstance(value, dict) else [f"{name} must be {_WORDS['object']}, not {value!r}"]
     elif kind == "object":
         if not isinstance(value, dict):
             return [f"{name} must be {_WORDS['object']}, not {value!r}"]

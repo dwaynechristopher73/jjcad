@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.20.0.
+"""JJ CAD public plugin API, version 1.21.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -355,6 +355,42 @@ Version history:
            ``status`` (``exact``, ``several``, ``suppressed``, ``gone``,
            ``invalid``), ``entities`` and, for every status but
            ``exact``, the ``error`` coded ``handle.<status>``.
+    1.21.0 Phase 2.5 item E7: the typed way through a command, and the
+           query commands. ``Session.execute(command_id, params=None,
+           preview=False, source="user")`` checks ``params`` against the
+           command's schema (each stated default filled in), that the
+           command applies and that what it ``needs`` is there, runs its
+           ``execute(ctx, params)`` and answers a ``Result`` (``command``,
+           ``ok``, ``value``, ``changed``: a ``Changed`` of ``added``,
+           ``removed``, ``modified``; ``error``: the ``CommandError``, or
+           None; ``to_dict()``; ``unwrap()`` gives the value or raises
+           ``CommandRefused``, which carries the error). Nothing is
+           raised by ``execute`` itself: a refusal is coded
+           ``registry.unknown``, ``command.not_executable`` (no
+           ``execute`` yet), ``command.params.invalid``,
+           ``command.unavailable`` or ``needs.design``, ``needs.sketch``,
+           ``needs.view``, ``needs.window``, and an exception inside the
+           command comes back through ``error_of``. ``ctx`` is an
+           ``ExecuteContext`` (``session``, ``document``, ``registry``,
+           ``source``, ``preview``). Four commands of class ``read``, in
+           the built-in plugin ``query``, each run with no window:
+           ``query.summary`` (the unit, the features, the bodies, each
+           sketch's solve status and degrees of freedom, the parameters'
+           counts), ``query.measure`` (``handles``: bodies and faces,
+           every body when none is given; each one's ``volume`` (a
+           body's), ``area``, ``box``, ``centre_of_mass`` in millimetres
+           and the ``accuracy`` each was computed to), ``query.snapshot``
+           (the state dump, ``jjcad.state/1``; with ``model`` true also
+           its ``model`` part, the bodies by id with their measures) and
+           ``query.diff`` (``before`` and ``after``, two snapshots; the
+           places ``added``, ``removed`` and ``changed``).
+           ``state_diff(before, after)`` is that pure function, and
+           ``state_dump(session, model=False)`` takes the same switch. A
+           place is the keys down to it joined by ``/`` with a record of
+           a list named by its ``id`` or ``name``
+           (``sketch/entities/L1/points/end``). The schema subset gains
+           the format ``data`` (type object): a JSON object whose keys
+           are ids, described in words.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -388,6 +424,7 @@ from jjcad.core.parameters import OWN_UNITS, ModelParameter, ParameterTable
 from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
 from jjcad.core.errors import CATALOGUE as _CATALOGUE
 from jjcad.core.errors import CommandError, Fix, carry, coded, error_of, plain_words
+from jjcad.core.execute import Changed, CommandRefused, ExecuteContext, Result
 from jjcad.core.handles import Handle, Resolution, resolve
 from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
@@ -425,13 +462,14 @@ from jjcad.core.schema import check_schema
 from jjcad.core.schema import validate as validate_params
 from jjcad.core.session import Session
 from jjcad.core.state import STATE_SCHEMA
+from jjcad.core.state import diff as state_diff
 from jjcad.core.state import state_dump as _core_state_dump
 from jjcad.core.units import Unit, format_length, from_mm, parse_length, to_mm
 from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.20.0"
+API_VERSION = "1.21.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
@@ -450,16 +488,18 @@ def command_record(kind: str, permission: str, *needs: str, **more: Any) -> dict
     return {"kind": kind, "permission": permission, "needs": needs, **more}
 
 
-def state_dump(session: Session) -> dict[str, Any]:
+def state_dump(session: Session, model: bool = False) -> dict[str, Any]:
     """The session's state as one versioned JSON-ready dict (API 1.11; the schema is ``STATE_SCHEMA``, its table
-    ``jjcad/core/state.py``'s docstring); ``app.api`` is this API's version."""
-    return _core_state_dump(session, API_VERSION)
+    ``jjcad/core/state.py``'s docstring); ``app.api`` is this API's version. With ``model`` (API 1.21) it also holds
+    the ``model`` part: the built bodies by id with their measures."""
+    return _core_state_dump(session, API_VERSION, model)
 
 
 __all__ = [
     "API_VERSION",
     "API_MAJOR",
     "state_dump",
+    "state_diff",
     "STATE_SCHEMA",
     "registry_json",
     "command_record",
@@ -475,6 +515,10 @@ __all__ = [
     "RegenContext",
     "RegenError",
     "CommandError",
+    "CommandRefused",
+    "Result",
+    "Changed",
+    "ExecuteContext",
     "Fix",
     "ERROR_CODES",
     "error_of",

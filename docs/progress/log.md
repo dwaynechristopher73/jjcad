@@ -1238,3 +1238,11 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-14 23:27 method M2 (session PP3, 7e88a05): Before: a hands-on view that fails its golden is read by opening its picture at full size, each one, and the reading recorded (golden.py read --handson) before 
 - 2026-11-14 23:41 gate screen: passed, 758 passed in 730.11 s, 12.8 min (0.6 min of it the idle-input wait) (run 20261114-234104772253-32196)
 - 2026-11-14 23:41 pass E2: 2d83796, 7e88a05; full 2930 passed in 1032.59 s at 2d83796; reviewer: One round: FINDINGS, no blocker, 5 majors. Four fixed test first in 7e88a05 (Handle.parse took a kind from an id's spelling: the origin, the axes and add-on prefixes; a profile renamed when a line met its edge from outside; the saved marks' read untested; the Fix test no longer reached its clause). One answered in S26 and put to Dwayne as an open point (a layer-named sketch from Insert DXF or SVG can be given its name again after an undo: the name shown stays the layer's, an id apart from the name is Phase 4's naming ladder). Notes: four taken, six answered (S26).
+- 2026-11-14 23:56 gate quick: passed, 1756 passed in 879.74 s, 14.9 min (run 20261114-235632153575-34352)
+- 2026-11-15 01:33 gate quick: passed, 1756 passed in 879.28 s, 19.3 min (4.4 min of it the idle-input wait) (run 20261115-013305347257-32556)
+- 2026-11-15 02:02 gate full: passed, 2930 passed in 1030.56 s, 17.2 min (run 20261115-020217011018-7360)
+- 2026-11-15 02:03 gate quick: passed, 13 passed in 12.25 s, 0.3 min (run 20261115-020344066577-4260)
+- 2026-11-15 02:04 gate quick: passed, 13 passed in 10.24 s, 0.2 min (run 20261115-020419606819-27516)
+- 2026-11-15 03:52 gate quick: passed, 13 passed in 10.46 s, 0.3 min (run 20261115-035214765553-24284)
+- 2026-11-15 03:53 gate quick: passed, 13 passed in 10.36 s, 0.2 min (run 20261115-035329009369-6388)
+- 2026-11-15 03:53 start E7: started in session PP4

@@ -1,0 +1,62 @@
+"""What a shape measures (Phase 2.5 item E7): volume, area, the centre of mass and the bounding box, in millimetres.
+
+OCCT's own behaviour, measured before the tests were written (the item's spike, 2026-11-15, cadquery-ocp 7.8.1):
+
+* ``BRepGProp.VolumeProperties_s(shape, props, eps, ...)`` and ``SurfaceProperties_s(shape, props, eps, ...)``
+  integrate adaptively and return the relative error they reached. At ``eps`` 1e-6 a box, a filleted box, a sphere
+  and a cylinder each came back within 2e-12 of the analytic value in under a millisecond, the returned estimate
+  between 0 and 7e-16; at 1e-3 the call returns ``eps`` itself. ``EPS`` is therefore 1e-6 and the estimate is
+  reported beside it.
+* ``BRepBndLib.AddOptimal_s(shape, box, useTriangulation=False, useShapeTolerance=False)`` is OCCT's exact method:
+  the box of the surfaces themselves, with no mesh and no tolerance added (a 40 x 20 x 10 box reads 0 to 40, 0 to 20,
+  0 to 10 exactly, where ``Add_s`` reads -1e-7 to 40.0000001). For a free-form surface OCCT finds the extremes
+  numerically, so the box is stated to ``BOX_TOLERANCE``, OCCT's own confusion distance.
+
+Fusion's ``PhysicalProperties`` and SolidWorks' body box are each documented as approximate; this module states what
+it was computed to instead (the audit's b.6).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from OCP.Bnd import Bnd_Box
+from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepGProp import BRepGProp
+from OCP.GProp import GProp_GProps
+from OCP.TopoDS import TopoDS_Shape
+
+EPS = 1e-6  # the relative accuracy asked of the volume and the area
+BOX_TOLERANCE = 1e-7  # millimetres: the box is exact for planes, cylinders, cones and spheres, and within this otherwise
+
+Point = tuple[float, float, float]
+
+
+@dataclass(frozen=True)
+class Measure:
+    """A shape's measure. ``volume`` is None for what encloses nothing (a face); ``centre`` is the centre of mass of
+    the volume, or of the surface when there is no volume. The two ``*_error`` figures are OCCT's own estimates of
+    the relative error it reached, never above ``EPS``."""
+
+    volume: float | None
+    area: float
+    centre: Point
+    box_min: Point
+    box_max: Point
+    volume_error: float
+    area_error: float
+
+
+def measure(shape: TopoDS_Shape, solid: bool = True) -> Measure:
+    """Measure ``shape``: as a solid (volume, area, the volume's centre) or, with ``solid`` False, as a surface."""
+    surface = GProp_GProps()
+    area_error = float(BRepGProp.SurfaceProperties_s(shape, surface, EPS, False))
+    volume, volume_error, at = None, 0.0, surface.CentreOfMass()
+    if solid:
+        props = GProp_GProps()
+        volume_error = float(BRepGProp.VolumeProperties_s(shape, props, EPS, False, False))
+        volume, at = float(props.Mass()), props.CentreOfMass()
+    box = Bnd_Box()
+    BRepBndLib.AddOptimal_s(shape, box, False, False)
+    x0, y0, z0, x1, y1, z1 = (0.0,) * 6 if box.IsVoid() else box.Get()  # a shape that holds nothing has no box
+    return Measure(volume, float(surface.Mass()), (at.X(), at.Y(), at.Z()), (x0, y0, z0), (x1, y1, z1), volume_error, area_error)

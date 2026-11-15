@@ -46,6 +46,10 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Command search | `help.search` | key S | S: the command search, Fusion's shortcuts toolbox (§11) | FUSION-REFERENCE §11 |
 | Keyboard shortcuts | `help.shortcuts` | App bar (right) > Help: a button; a command dialog in the Command panel (right dock); key Ctrl+/ | Unknown: check docs/research/fusion-sketcher-reference.md (Fusion lists keys under Preferences; no list dialog in it) | UNCONFIRMED |
 | Change Parameters | `parameters.change` | Sketch > Modify: the panel's drop-down; Solid > Modify: an icon on the row and the panel's drop-down | Modify > Change Parameters (§10.5); Favorites, search, sort and CSV are backlog P12 | FUSION-REFERENCE §10.5 |
+| Compare Snapshots | `query.diff` | no on-screen control | none: what changed between two snapshots (Phase 2.5 item E7) | BUILT (JJ CAD addition) |
+| Measure | `query.measure` | no on-screen control | the Fusion API's BRepBody.getPhysicalProperties and bounding box, as the SPEC's E7 cites them (docs/specs/phase-2-5.md); a typed command with no window, its accuracy stated | BUILT (JJ CAD addition) |
+| State Snapshot | `query.snapshot` | no on-screen control | none: the state dump as a typed command (Phase 2.5 item E7) | BUILT (JJ CAD addition) |
+| Design Summary | `query.summary` | no on-screen control | none: a typed command for scripts, tests and the MCP add-on (Phase 2.5 item E7); it answers with data and has no window | BUILT (JJ CAD addition) |
 | Clear selection | `select.clear` | key Esc | Esc: exits the tool, clears the selection, never leaves the sketch (§11, §14.1) | FUSION-REFERENCE §11 |
 | Select | `select.select` | Sketch > Select: an icon on the row and the panel's drop-down | the SELECT panel's Select, its icon lit while no tool runs (Autodesk's "Selection in Fusion": "Selection is always active"; decision 268); a click while a tool runs ends the tool as Esc does (Confirm row U102) | UNCONFIRMED (U102) |
 | Window Selection | `select.window` | Sketch > Select: the panel's drop-down | Select > Window Selection, the default selection mode (Autodesk's "Selection in Fusion"; decision 268); Freeform and Paint selection are backlog P10 | UNCONFIRMED (U102) |
@@ -159,7 +163,7 @@ A *departure* is a JJ CAD behaviour that differs from Fusion on purpose, numbere
 | Top | `view.top` | key Ctrl+5 | Top view; Ctrl+5 as above | UNCONFIRMED |
 | Zoom | `view.zoom` | key F3 | Zoom; F3 is Fusion's Inventor key preset (same comment) | UNCONFIRMED |
 
-126 commands: 5 BUILT, 88 FUSION-REFERENCE, 2 PLANNED, 31 UNCONFIRMED.
+130 commands: 9 BUILT, 88 FUSION-REFERENCE, 2 PLANNED, 31 UNCONFIRMED.
 <!-- kb:generated end:parity-table -->
 
 ## What the table does not cover

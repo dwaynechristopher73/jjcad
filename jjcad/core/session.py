@@ -25,8 +25,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from jjcad.core import fileformat, importers, logging_setup
+from jjcad.core import execute, fileformat, importers, logging_setup
 from jjcad.core.commands import Command, UndoStack
+from jjcad.core.execute import Result
 from jjcad.core.document import Body, Document
 from jjcad.core.preferences import Preferences
 from jjcad.core.selection import still_there
@@ -106,6 +107,13 @@ class Session:
         if self.registry.command_dialog(command_id) is not None and self.ui is not None:
             return self.ui.open_command_dialog(command_id)
         return spec.callback(self)
+
+    def execute(self, command_id: str, params: dict[str, Any] | None = None, *, preview: bool = False, source: str = "user") -> Result:
+        """Run a command the typed way (Phase 2.5; ``jjcad.core.execute``): ``params`` are checked against the
+        command's schema, then that it applies and that what it needs is there, and its ``execute`` runs. The answer
+        is a ``Result``: ok with the value, or the error object; nothing is raised. ``source`` says who asks
+        (``user``, ``script``, ``assistant``, ``mcp:<client>``). It needs no window."""
+        return execute.run(self, command_id, params, preview=preview, source=source)
 
     def push(self, command: Command) -> None:
         """Execute an undoable command and tell the UI the history changed."""

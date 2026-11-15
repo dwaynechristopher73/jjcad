@@ -1,5 +1,5 @@
 {
- "api": "1.20.0",
+ "api": "1.21.0",
  "commands": [
   {
    "category": "Profile",
@@ -385,6 +385,423 @@
    "result": {
     "additionalProperties": false,
     "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Inspect",
+   "destructive": false,
+   "hidden": true,
+   "id": "query.diff",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Compare Snapshots",
+   "needs": [],
+   "owner": "query",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "description": "The later snapshot (jjcad.state/1).",
+      "format": "data",
+      "type": "object"
+     },
+     "before": {
+      "description": "The earlier snapshot (jjcad.state/1).",
+      "format": "data",
+      "type": "object"
+     }
+    },
+    "required": [
+     "before",
+     "after"
+    ],
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "added": {
+      "description": "The places only the later snapshot holds, each named once at its top (sketch/entities/L5).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "changed": {
+      "description": "The values that differ, each by its keys joined with / (sketch/entities/L1/points/end).",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "removed": {
+      "description": "The places only the earlier snapshot holds.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "added",
+     "removed",
+     "changed"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Inspect",
+   "destructive": false,
+   "hidden": true,
+   "id": "query.measure",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Measure",
+   "needs": [
+    "design"
+   ],
+   "owner": "query",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "handles": {
+      "description": "The bodies and faces to measure, by id (Body1, F:Box1:top); every body of the design when left out.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "body",
+        "face"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "accuracy": {
+      "additionalProperties": false,
+      "description": "What the measures were computed to.",
+      "properties": {
+       "box": {
+        "description": "The box's tolerance in mm: exact for planes, cylinders, cones and spheres, within this for a free-form surface.",
+        "type": "number"
+       },
+       "relative": {
+        "description": "The relative accuracy asked of every volume and area.",
+        "type": "number"
+       }
+      },
+      "required": [
+       "relative",
+       "box"
+      ],
+      "type": "object"
+     },
+     "items": {
+      "description": "One measure for each handle, in the order given.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "accuracy": {
+         "additionalProperties": false,
+         "description": "The relative error the kernel estimates it reached for this one.",
+         "properties": {
+          "area": {
+           "type": "number"
+          },
+          "volume": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "volume",
+          "area"
+         ],
+         "type": "object"
+        },
+        "area": {
+         "description": "Square mm.",
+         "type": "number"
+        },
+        "box": {
+         "additionalProperties": false,
+         "description": "The bounding box along the design's axes, from the surfaces themselves.",
+         "properties": {
+          "max": {
+           "description": "x, y and z in mm.",
+           "items": {
+            "type": "number"
+           },
+           "type": "array"
+          },
+          "min": {
+           "description": "x, y and z in mm.",
+           "items": {
+            "type": "number"
+           },
+           "type": "array"
+          }
+         },
+         "required": [
+          "min",
+          "max"
+         ],
+         "type": "object"
+        },
+        "centre_of_mass": {
+         "description": "The centre of the volume, or of the surface for a face; x, y and z in mm.",
+         "items": {
+          "type": "number"
+         },
+         "type": "array"
+        },
+        "handle": {
+         "type": "string"
+        },
+        "kind": {
+         "enum": [
+          "body",
+          "face"
+         ],
+         "type": "string"
+        },
+        "volume": {
+         "description": "Cubic mm; a body's only.",
+         "type": "number"
+        }
+       },
+       "required": [
+        "handle",
+        "kind",
+        "area",
+        "box",
+        "centre_of_mass",
+        "accuracy"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "items",
+     "accuracy"
+    ],
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Inspect",
+   "destructive": false,
+   "hidden": true,
+   "id": "query.snapshot",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "State Snapshot",
+   "needs": [
+    "design"
+   ],
+   "owner": "query",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "model": {
+      "default": false,
+      "description": "Also give the model part: the built bodies by id with their measures.",
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "description": "A state dump, jjcad.state/1 (its table is jjcad/core/state.py's docstring).",
+    "format": "data",
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Inspect",
+   "destructive": false,
+   "hidden": true,
+   "id": "query.summary",
+   "idempotent": true,
+   "kind": "operation",
+   "label": "Design Summary",
+   "needs": [
+    "design"
+   ],
+   "owner": "query",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   },
+   "permission": "read",
+   "read_only": true,
+   "repeatable": false,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "bodies": {
+      "description": "The built bodies, each with the feature that made it.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "created_by": {
+         "type": "string"
+        },
+        "id": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "created_by"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "features": {
+      "description": "The history, oldest first.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "suppressed": {
+         "type": "boolean"
+        },
+        "type": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "name",
+        "type",
+        "suppressed"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "modified": {
+      "description": "The design has changes its file does not hold.",
+      "type": "boolean"
+     },
+     "parameters": {
+      "additionalProperties": false,
+      "description": "How many user parameters and model parameters (sketch dimensions) the design holds.",
+      "properties": {
+       "model": {
+        "minimum": 0,
+        "type": "integer"
+       },
+       "user": {
+        "minimum": 0,
+        "type": "integer"
+       }
+      },
+      "required": [
+       "user",
+       "model"
+      ],
+      "type": "object"
+     },
+     "path": {
+      "description": "The design's file, empty when it has not been saved.",
+      "type": "string"
+     },
+     "sketches": {
+      "description": "The sketches in history order.",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "constraints": {
+         "minimum": 0,
+         "type": "integer"
+        },
+        "dimensions": {
+         "minimum": 0,
+         "type": "integer"
+        },
+        "dof": {
+         "description": "Degrees of freedom left.",
+         "minimum": 0,
+         "type": "integer"
+        },
+        "entities": {
+         "minimum": 0,
+         "type": "integer"
+        },
+        "fully_constrained": {
+         "type": "boolean"
+        },
+        "name": {
+         "type": "string"
+        },
+        "profiles": {
+         "minimum": 0,
+         "type": "integer"
+        },
+        "status": {
+         "description": "The solve's status: ok, failed, degenerate or empty; suppressed or not built when the sketch has no result.",
+         "type": "string"
+        }
+       },
+       "required": [
+        "name",
+        "status"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "unit": {
+      "description": "The unit the design shows lengths in (mm, in, cm, m or ft); every answer of a query is in mm.",
+      "type": "string"
+     },
+     "view_only": {
+      "description": "An imported model open for viewing.",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "unit",
+     "path",
+     "modified",
+     "view_only",
+     "features",
+     "bodies",
+     "sketches",
+     "parameters"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3606,6 +4023,18 @@
  ],
  "errors": [
   {
+   "code": "command.not_executable",
+   "meaning": "The command has no typed form yet: it runs from the window only."
+  },
+  {
+   "code": "command.params.invalid",
+   "meaning": "The values given to a command do not fit its parameters; its sentence names each."
+  },
+  {
+   "code": "command.refused",
+   "meaning": "A command run the typed way was refused; the error carries the refusal's own code when it has one."
+  },
+  {
    "code": "command.unavailable",
    "meaning": "The command does not apply right now; its sentence says why."
   },
@@ -3692,6 +4121,22 @@
   {
    "code": "internal.kernel",
    "meaning": "The geometry kernel could not do the work; its own words are in the detail and the log, never on screen."
+  },
+  {
+   "code": "needs.design",
+   "meaning": "The command needs an open design."
+  },
+  {
+   "code": "needs.sketch",
+   "meaning": "The command needs a sketch being edited."
+  },
+  {
+   "code": "needs.view",
+   "meaning": "The command needs the 3D view, and there is none (JJ CAD is running with no window)."
+  },
+  {
+   "code": "needs.window",
+   "meaning": "The command needs JJ CAD's window, and there is none."
   },
   {
    "code": "plugin.load",
