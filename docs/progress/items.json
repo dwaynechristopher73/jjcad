@@ -3605,19 +3605,39 @@
    "chunk": "phase-2-5",
    "title": "The query API",
    "spec": "docs/specs/phase-2-5.md#e7",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PP4"
    ],
    "started": "2026-11-15",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "48196ba",
+    "ad87ec3"
+   ],
+   "gate": {
+    "tree": "d0632edaebd2638597e8c7f38f0d3e3b5f5388ab",
+    "full": {
+     "count": 2947,
+     "seconds": 1025.18,
+     "head": "48196ba",
+     "date": "2026-11-15T05:14:46"
+    }
+   },
+   "reviewer": "One round: FINDINGS, 0 blockers, 3 majors, each fixed test first in ad87ec3 (a body with no solid measured as a solid; a command's fault not logged; a record that is not whole made execute raise). Notes: seven taken in ad87ec3, four answered (S30).",
+   "passed": "2026-11-15"
   },
   {
    "id": "E3a",
    "chunk": "phase-2-5",
    "title": "Transactions: execute, preview, commit, batches",
    "spec": "docs/specs/phase-2-5.md#e3a",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PP4"
+   ],
+   "started": "2026-11-15",
+   "blocked_by": null
   },
   {
    "id": "E3b",

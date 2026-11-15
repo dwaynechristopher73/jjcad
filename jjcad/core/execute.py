@@ -2,12 +2,18 @@
 transaction a mutating one runs in).
 
 ``run(session, command_id, params)`` is what ``Session.execute`` calls. In order it checks that the command is
-registered, that it has an ``execute``, that its own record is whole (an add-on's record is not checked when it is
+registered, that no earlier command of an open transaction failed, that it has an ``execute``, that its own record is whole (an add-on's record is not checked when it is
 registered), that the values fit its parameter schema (``jjcad.core.schema``), that what it needs is there (a
 design, a sketch being edited, the 3D view, the window) and that it applies right now (``enabled``); then it calls
 ``spec.execute(ctx, params)`` and answers a ``Result``. Nothing is raised: a refusal, and an exception inside the
 command, come back as the result's error object (``jjcad.core.errors``); an exception is written to the log with
 its traceback, since its sentence sends the reader there.
+
+A command of class ``read`` is simply called. One of class ``edit`` runs in a transaction of its own
+(``Session.transaction``; item E3a): what it pushed is one undo step, its ``Result`` carries the ids it added,
+removed and modified, a failure part way leaves the design as it was, and with ``preview`` it is always taken back,
+the result saying what it would have changed. A command of any other class writes a file or does what Undo cannot
+bring back: it runs as it is, and inside a transaction or as a preview it is refused (``transaction.not_allowed``).
 
 A command's ``execute`` takes an ``ExecuteContext`` (the session, who asked, whether this is a preview) and the
 checked values, with each default of the schema filled in, and returns the command's value: JSON-ready data that
@@ -119,9 +125,36 @@ def with_defaults(params: dict[str, Any], params_schema: dict[str, Any]) -> dict
     return out
 
 
+_WHY_NOT = {
+    "destructive": "Undo cannot bring back what it does",
+    "external": "it writes outside the design, and a written file cannot be taken back",
+    "machine": "it moves a machine, which cannot be taken back",
+}
+
+
+def _fault(command_id: str, exc: Exception) -> CommandError:
+    """What a command raised, as its error object; a fault (not a refusal) is written to the log with its
+    traceback, since its sentence says the log has the detail."""
+    fault = error_of(exc)
+    if fault.code in (INTERNAL, KERNEL):
+        log.exception("The command %s failed", command_id)
+    return fault
+
+
 def run(session: Any, command_id: str, params: dict[str, Any] | None = None, *, preview: bool = False, source: str = "user") -> Result:
-    """Run a command the typed way (the module's order of checks) and answer its ``Result``."""
+    """Run a command the typed way (the module's order of checks) and answer its ``Result``. A command refused or
+    failed inside an open transaction fails that transaction (``Session.transaction``)."""
+    outer = session.active_transaction
+    result = _run(session, command_id, params, preview, source, outer)
+    if outer is not None and result.error is not None:
+        outer.fail(result.error)
+    return result
+
+
+def _run(session: Any, command_id: str, params: dict[str, Any] | None, preview: bool, source: str, outer: Any) -> Result:
     registry = session.registry
+    if outer is not None and not outer.ok:
+        return _refused(str(command_id), "transaction.failed", f"An earlier command of {outer.label or 'this transaction'} failed, so nothing more runs in it.")
     if not isinstance(command_id, str) or not registry.has_command(command_id):
         return _refused(str(command_id), "registry.unknown", f"There is no command {command_id!r}.")
     spec = registry.command(command_id)
@@ -146,11 +179,24 @@ def run(session: Any, command_id: str, params: dict[str, Any] | None = None, *, 
     available, reason = spec.availability(session)
     if not available:
         return _refused(command_id, "command.unavailable", reason)
+    ctx, values = ExecuteContext(session, source, preview), with_defaults(given, params_schema)
+    if spec.permission == "read":  # nothing to take back and nothing changed
+        try:
+            return Result(command_id, True, spec.execute(ctx, values))
+        except Exception as exc:  # noqa: BLE001 - whatever a command raises goes back as its error object
+            return Result(command_id, False, error=_fault(command_id, exc))
+    if spec.permission != "edit":  # a written file cannot be taken back
+        if preview or outer is not None:
+            return _refused(command_id, "transaction.not_allowed", f"{spec.label} cannot run {'as a preview' if preview else 'inside a transaction'}: {_WHY_NOT[spec.permission]}.")
+        try:
+            return Result(command_id, True, spec.execute(ctx, values))
+        except Exception as exc:  # noqa: BLE001
+            return Result(command_id, False, error=_fault(command_id, exc))
+    step = session.transaction(spec.label, preview=preview)
+    step.implicit = True
     try:
-        value = spec.execute(ExecuteContext(session, source, preview), with_defaults(given, params_schema))
-    except Exception as exc:  # noqa: BLE001 - whatever a command raises goes back as its error object
-        fault = error_of(exc)
-        if fault.code in (INTERNAL, KERNEL):  # a fault, not a refusal: its sentence says the log has the detail
-            log.exception("The command %s failed", command_id)
-        return Result(command_id, False, error=fault)
-    return Result(command_id, True, value)
+        with step:
+            value = spec.execute(ctx, values)
+    except Exception as exc:  # noqa: BLE001 - the transaction has taken back what the command did
+        return Result(command_id, False, error=_fault(command_id, exc))
+    return Result(command_id, True, value, step.changed)

@@ -15,7 +15,10 @@ from PySide6.QtGui import QAction, QCursor, QIcon
 from PySide6.QtWidgets import QMenu, QMessageBox, QStyle, QStyleOptionToolButton, QToolButton, QWidget
 
 from jjcad.core.registry import CommandSpec
+from jjcad.core.errors import INTERNAL as INTERNAL_ERROR
+from jjcad.core.errors import KERNEL as KERNEL_ERROR
 from jjcad.core.errors import plain_words
+from jjcad.core.execute import CommandRefused
 from jjcad.core.session import CommandDisabled, Session
 from jjcad.ui import theme
 from jjcad.ui.icons import icon, pixmap
@@ -53,6 +56,15 @@ def run_safely(session: Session, command_id: str, parent: QWidget | None = None)
         status_bar = getattr(window, "statusBar", None)
         if callable(status_bar):
             status_bar().showMessage(str(exc), 4000)
+    except CommandRefused as exc:
+        if exc.error.code in (INTERNAL_ERROR, KERNEL_ERROR):  # a fault, already in the log with its traceback
+            QMessageBox.warning(parent, "Command failed", f"{command_id}: {exc.error.message}")
+            return
+        log.info("Command %s was refused: %s (%s)", command_id, exc, exc.error.code)  # a refusal is not a failure: its sentence, as a disabled command's
+        window = parent.window() if parent is not None else None
+        status_bar = getattr(window, "statusBar", None)
+        if callable(status_bar):
+            status_bar().showMessage(str(exc), 6000)
     except Exception as exc:  # noqa: BLE001 - every failure must reach the user
         log.exception("Command %s failed", command_id)
         QMessageBox.warning(parent, "Command failed", f"{command_id}: {plain_words(exc)}")

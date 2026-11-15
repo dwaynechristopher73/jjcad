@@ -12,7 +12,7 @@ A *plugin* (Fusion and the roadmap also say *add-on*) is a Python package that a
 ## 1. The version
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.21.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.22.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 **Versioning and deprecation** (`CLAUDE.md`, rule 7; `jjcad/api/__init__.py:282-283`): semantic versioning; anything removed is first deprecated for one major version. Every change so far added something, so every release from 1.0 to 1.17 is a minor version and nothing has been deprecated or removed (a search of `jjcad/` for "deprecat" finds only that docstring line). The loader checks the *major* version only: a plugin whose `api_major` differs from `API_MAJOR` is refused with the reason (`jjcad/core/plugins.py:74-77`; `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused`). There is no minor-version check: a plugin written for 1.10 that loads into a 1.9 build fails when it calls a method that build lacks (read from the code: `load_module`, `plugins.py:69-87`, has no other version test).
@@ -76,6 +76,11 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 | `Result` | class | `jjcad.core.execute` | What ``Session.execute`` answers: ``ok`` with the command's ``value`` and the ids it ``changed``, or not ok with the ``error`` object. |
 | `Changed` | class | `jjcad.core.execute` | The ids a command changed: added, removed and modified (empty for a read command). |
 | `ExecuteContext` | class | `jjcad.core.execute` | What a command's ``execute`` is handed first: the session it runs on, who asked (``user``, ``script``, ``assistant`` or ``mcp:<client>``) and whether this run is a preview. |
+| `Transaction` | class | `jjcad.core.session` | Several steps as one (Phase 2.5 item E3a), made by ``Session.transaction``. While it is open every step pushed is its own; when it closes they become one undo step named ``label``, or, when a command in it failed, an exception left it or it is a ``preview``, every step since it opened is undone in reverse and dropped, the redo list, the changed mark, the selection and the id counters put back as they were. Afterwards ``ok`` and ``error`` say how it went and ``changed`` holds the ids it added, removed and modified (a preview's: what it would have). One opened inside another is part of it: kept, its steps are the outer one's; failed, it takes the outer one with it. |
+| `Group` | class | `jjcad.core.commands` | Several steps as one (a transaction's, item E3a): undone last first, done again first first. All or nothing as every step is (decision 203). A ``do`` that fails part way undoes the steps already done, in reverse, and the failure goes on. An ``undo`` that fails part way does again the step whose undo failed (as the undo stack does for a lone step: a failed undo may have taken half of it back) and then the steps undone before it, so the group stands whole; the stack's own ``do`` after a failed undo then finds nothing left to do. |
+| `length_mm` | function | `jjcad.core.values` | ``value`` as a length in millimetres: a number as it is, a string evaluated in ``document``. ``name`` is the parameter's, for the refusal's sentence. |
+| `angle_deg` | function | `jjcad.core.values` | ``value`` as an angle in degrees: a number as it is, a string evaluated in ``document``. |
+| `linked_length` | function | `jjcad.core.values` | A feature's length: the name of a user parameter stays the name, so the feature follows the parameter (as a feature's params have held one since Phase 0); anything else is its value in millimetres. |
 | `Fix` | class | `jjcad.core.errors` | A command that would mend a fault: its id, the values to run it with and the words for a button. |
 | `ERROR_CODES` | mappingproxy | `jjcad.api` |  |
 | `error_of` | function | `jjcad.core.errors` | Any exception as an error object (the module's three cases). |

@@ -101,6 +101,38 @@ class UndoStack:
         self._cleared = None
         return True
 
+    # -- transactions (Phase 2.5 item E3a) -----------------------------------
+    def mark(self) -> tuple[int, list[Command], tuple[Command, list[Command]] | None]:
+        """A checkpoint: how many steps are done, the redo list and what the last push cleared, for ``rollback``
+        and ``fold``."""
+        return len(self._undo), list(self._redo), self._cleared
+
+    def since(self, mark: tuple[int, list[Command], Any]) -> list[Command]:
+        """The steps done since ``mark``, oldest first."""
+        return self._undo[mark[0] :]
+
+    def rollback(self, mark: tuple[int, list[Command], Any]) -> None:
+        """Undo every step done since ``mark``, the last first, and drop each; the redo list and what the last push
+        cleared are as they were at the mark, so nothing shows the steps were ever made. A step whose undo fails
+        stays, with every step under it (``_take_back``), and the failure goes on to the caller."""
+        while len(self._undo) > mark[0]:
+            self._take_back(self._undo[-1], keep=False)
+        self._redo = list(mark[1])
+        self._cleared = mark[2]
+
+    def fold(self, mark: tuple[int, list[Command], Any], label: str) -> Command | None:
+        """The steps done since ``mark`` become one step named ``label`` (a ``Group``), so one Undo takes them all
+        back; one step alone stays itself under the label a group would have had only when ``label`` is given and
+        differs. None when nothing was done since the mark."""
+        steps = self._undo[mark[0] :]
+        if not steps:
+            return None
+        step: Command = steps[0] if len(steps) == 1 and (not label or steps[0].label == label) else Group(steps, label or steps[-1].label)
+        del self._undo[mark[0] :]
+        self._undo.append(step)
+        self._cleared = (step, list(mark[1]))
+        return step
+
     def provisional_steps(self) -> list[Command]:
         """The steps done that a command has set up to work in and not kept yet (``Command.provisional``)."""
         return [command for command in self._undo if command.provisional]
@@ -136,6 +168,53 @@ class UndoStack:
         self._undo.clear()
         self._redo.clear()
         self._cleared = None
+
+
+class Group(Command):
+    """Several steps as one (a transaction's, item E3a): undone last first, done again first first. All or nothing
+    as every step is (decision 203). A ``do`` that fails part way undoes the steps already done, in reverse, and the
+    failure goes on. An ``undo`` that fails part way does again the step whose undo failed (as the undo stack does
+    for a lone step: a failed undo may have taken half of it back) and then the steps undone before it, so the group
+    stands whole; the stack's own ``do`` after a failed undo then finds nothing left to do."""
+
+    def __init__(self, steps: list[Command], label: str) -> None:
+        self.steps = list(steps)
+        self.label = label
+        self._stands = False  # done again by its own failed undo: the stack's next ``do`` is already carried out
+
+    def do(self) -> None:
+        if self._stands:
+            self._stands = False
+            return
+        done: list[Command] = []
+        try:
+            for step in self.steps:
+                step.do()
+                done.append(step)
+        except Exception:
+            self._put_back(reversed(done), forward=False)
+            raise
+
+    def undo(self) -> None:
+        undone: list[Command] = []
+        try:
+            for step in reversed(self.steps):
+                step.undo()
+                undone.append(step)
+        except Exception:
+            failed = self.steps[len(self.steps) - len(undone) - 1]
+            self._stands = self._put_back([failed, *reversed(undone)], forward=True)
+            raise
+
+    def _put_back(self, steps: Any, forward: bool) -> bool:
+        """Do (or undo) ``steps`` to mend a run that failed part way; False when one of them fails too."""
+        for step in steps:
+            try:
+                step.do() if forward else step.undo()
+            except Exception:  # noqa: BLE001 - the caller hears of the failure that started this
+                log.exception("%s could not be put back after %s failed part way", step.label, self.label)
+                return False
+        return True
 
 
 # ---------------------------------------------------------------------------

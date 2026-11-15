@@ -45,7 +45,7 @@ REPO = Path(__file__).resolve().parents[2]  # tools/handson/driver.py -> the rep
 OUT_ROOT = REPO / "handson_out"
 VIEWS: dict[str, dict[str, dict]] = {}  # chunk -> view -> its comparison with its hands-on golden (Run.compare_view)
 NOT_COMPARED: dict[str, dict[str, str]] = {}  # chunk -> view -> why no golden can hold it (a native file dialog), listed in the report
-ALL_CHUNKS = ("p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6", "p2c6b")
+ALL_CHUNKS = ("p2c1", "p2c2", "p2c3", "p2c4", "p2c5", "p2c6", "p2c6b", "p25c1")
 TWO_BOXES = REPO / "tests" / "data" / "two_boxes.step"
 DEFAULT_BIG = Path(r"C:\Users\dwayn\Downloads\M100.step")
 PYTHON = sys.executable
@@ -1497,6 +1497,10 @@ def main() -> int:
         from handson import p2c6b
 
         return p2c6b.main(rest)
+    if args.chunk == "p25c1":
+        from handson import p25c1
+
+        return p25c1.main(rest)
     if args.chunk == "p2c6":
         from handson import p2c6
 

@@ -8,6 +8,7 @@ Usage (from the repo root, inside .venv, with ``pip install -e .[handson]``)::
 
     python tools/handson_check.py                    # Phase 2 chunk 5 (p2c5)
     python tools/handson_check.py --chunk p2c6b      # Phase 2 chunk 6b, the steps its items add
+    python tools/handson_check.py --chunk p25c1      # Phase 2.5, the steps its UI items add
     python tools/handson_check.py --chunk p2c6       # Phase 2 chunk 6, the Phase 2 gate
     python tools/handson_check.py --chunk p2c4       # Phase 2 chunk 4
     python tools/handson_check.py --chunk p2c3       # Phase 2 chunk 3

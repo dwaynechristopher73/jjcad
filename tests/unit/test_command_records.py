@@ -27,10 +27,10 @@ REMAKE = "if the change is meant, remake it with an empty data folder: set JJCAD
 
 @pytest.fixture(scope="module")
 def registry():
-    """The five built-in plugins on a registry of their own, as a launch loads them (no user plugin)."""
+    """The six built-in plugins on a registry of their own, as a launch loads them (no user plugin)."""
     registry = Registry()
     manager = PluginManager(registry)
-    assert sorted(p.plugin.name for p in manager.discover_builtin()) == ["query", "shell", "sketch", "solid", "viewer"]
+    assert sorted(p.plugin.name for p in manager.discover_builtin()) == ["design", "query", "shell", "sketch", "solid", "viewer"]
     yield registry
     manager.unload_all()
 

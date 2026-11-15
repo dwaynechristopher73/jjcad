@@ -1,5 +1,5 @@
 {
- "api": "1.21.0",
+ "api": "1.22.0",
  "commands": [
   {
    "category": "Profile",
@@ -385,6 +385,79 @@
    "result": {
     "additionalProperties": false,
     "properties": {},
+    "type": "object"
+   },
+   "shortcut": "",
+   "version": 1
+  },
+  {
+   "category": "Modify",
+   "destructive": false,
+   "hidden": true,
+   "id": "parameters.set",
+   "idempotent": false,
+   "kind": "operation",
+   "label": "Set Parameter",
+   "needs": [
+    "design"
+   ],
+   "owner": "design",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "comment": {
+      "description": "The comment shown in Change Parameters; kept as it is when left out.",
+      "type": "string"
+     },
+     "expression": {
+      "description": "A value or an expression over other parameters and dimensions: \"40\", \"40 mm\", \"L/2 + 3 mm\"; a Text parameter's is quoted text.",
+      "type": "string"
+     },
+     "name": {
+      "description": "The user parameter's name (letters, digits and _, not starting with a digit); created when the design has none by it.",
+      "type": "string"
+     },
+     "unit": {
+      "description": "The parameter's own unit (mm, cm, m, in, ft, yd, mil, micron, deg, rad, grad, text, or empty for a plain number); the design's unit for a new one when left out.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "expression"
+    ],
+    "type": "object"
+   },
+   "permission": "edit",
+   "read_only": false,
+   "repeatable": true,
+   "result": {
+    "additionalProperties": false,
+    "properties": {
+     "expression": {
+      "description": "The expression as the design holds it.",
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "text": {
+      "description": "A Text parameter's text.",
+      "type": "string"
+     },
+     "unit": {
+      "type": "string"
+     },
+     "value": {
+      "description": "Its value in mm, degrees or as a plain number, by what the parameter measures; left out for a Text parameter.",
+      "type": "number"
+     }
+    },
+    "required": [
+     "name",
+     "expression",
+     "unit"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3332,7 +3405,26 @@
    "owner": "solid",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "height": {
+      "default": 10.0,
+      "description": "The size along Z, in mm or an expression (40, \"40 mm\", \"L/2\"); more than 0.",
+      "format": "length",
+      "type": "number"
+     },
+     "length": {
+      "default": 40.0,
+      "description": "The size along X, in mm or an expression (40, \"40 mm\", \"L/2\"); more than 0.",
+      "format": "length",
+      "type": "number"
+     },
+     "width": {
+      "default": 20.0,
+      "description": "The size along Y, in mm or an expression (40, \"40 mm\", \"L/2\"); more than 0.",
+      "format": "length",
+      "type": "number"
+     }
+    },
     "type": "object"
    },
    "permission": "edit",
@@ -3340,7 +3432,23 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "bodies": {
+      "description": "The ids of the bodies the feature made.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "feature": {
+      "description": "The name of the feature added to the history.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "feature",
+     "bodies"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -3360,7 +3468,37 @@
    "owner": "solid",
    "params": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "body": {
+      "description": "The body whose edges are rounded, by id (Body1).",
+      "format": "handle",
+      "kinds": [
+       "body"
+      ],
+      "type": "string"
+     },
+     "edges": {
+      "description": "The edges to round, by id (E:Box1:front|Box1:top); at least one.",
+      "items": {
+       "format": "handle",
+       "kinds": [
+        "edge"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "radius": {
+      "description": "The fillet's radius, in mm or an expression (40, \"40 mm\", \"L/2\"); more than 0.",
+      "format": "length",
+      "type": "number"
+     }
+    },
+    "required": [
+     "body",
+     "edges",
+     "radius"
+    ],
     "type": "object"
    },
    "permission": "edit",
@@ -3368,7 +3506,23 @@
    "repeatable": true,
    "result": {
     "additionalProperties": false,
-    "properties": {},
+    "properties": {
+     "bodies": {
+      "description": "The ids of the bodies the feature changed.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "feature": {
+      "description": "The name of the feature added to the history.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "feature",
+     "bodies"
+    ],
     "type": "object"
    },
    "shortcut": "",
@@ -4054,6 +4208,10 @@
    "meaning": "An expression, or a parameter's edit, was refused."
   },
   {
+   "code": "expression.kind.mismatch",
+   "meaning": "A value is of the wrong kind: an angle where a length is needed, a length where an angle is, or text where a number is."
+  },
+  {
    "code": "expression.name.unknown",
    "meaning": "An expression names a parameter or dimension the design does not hold."
   },
@@ -4164,6 +4322,14 @@
   {
    "code": "sketch.text.invalid",
    "meaning": "A sketch text cannot be built with its font, height or letters."
+  },
+  {
+   "code": "transaction.failed",
+   "meaning": "An earlier command of the same transaction failed, so nothing more runs in it and all of it is taken back."
+  },
+  {
+   "code": "transaction.not_allowed",
+   "meaning": "The command writes a file or does what Undo cannot bring back, so it cannot run inside a transaction or as a preview."
   },
   {
    "code": "ui.layout.invalid",

@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.21.0.
+"""JJ CAD public plugin API, version 1.22.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -393,6 +393,41 @@ Version history:
            (``sketch/entities/L1/points/end``). The schema subset gains
            the format ``data`` (type object): a JSON object whose keys
            are ids, described in words.
+    1.22.0 Phase 2.5 item E3a: transactions and previews. A command of
+           class ``edit`` run through ``Session.execute`` runs in a
+           transaction of its own: what it pushed is one undo step, its
+           ``Result.changed`` holds the ids it added, removed and
+           modified (``feature:Box1``, ``Body1``, ``parameter:L``,
+           ``Sketch1/L1``), and a failure part way leaves the design as
+           it was. ``preview=True`` runs it and takes it back: the
+           design, the undo and redo lists, the changed mark, the
+           selection and the id counters are as before, and the result
+           says what it would have changed, with the ids the commit that
+           follows will give. ``with session.transaction(label) as
+           step:`` groups what is done inside into one undo step named
+           ``label`` (a ``Group``); a command inside that is refused or
+           fails, or an exception leaving the block, takes every step
+           back (``step.ok``, ``step.error``, ``step.changed``); nested
+           ones fold into the outer one; the session's events are kept
+           back until it closes and sent once. ``Session.batch(label,
+           [(command id, params), ...])`` is that for a list and answers
+           one ``Result``. A command of class destructive, external or
+           machine is refused inside a transaction or as a preview
+           (``transaction.not_allowed``), and a command after a failed
+           one in the same transaction with ``transaction.failed``.
+           ``UndoStack.mark()``, ``since(mark)``, ``rollback(mark)`` and
+           ``fold(mark, label)``; ``Document.counters()`` and
+           ``restore_counters()``. The first commands with an
+           ``execute``: ``solid.box`` (``length``, ``width``, ``height``,
+           defaults 40, 20 and 10 mm), ``solid.fillet`` (``body``,
+           ``edges``, ``radius``) and ``parameters.set`` (``name``,
+           ``expression``, ``unit``, ``comment``; the built-in plugin
+           ``design``). A length or angle is a number in millimetres or
+           degrees, or an expression string (``length_mm``,
+           ``angle_deg``, ``linked_length``). ``Session.invoke`` executes
+           a command that has an ``execute`` and no dialog or sketch
+           tool at once, on its defaults, raising ``CommandRefused`` for
+           a refusal, which the window shows in the status bar.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -409,6 +444,7 @@ from jjcad.core.commands import (
     AddFeatures,
     Command,
     DeleteParameter,
+    Group,
     RemoveFeature,
     RenameParameter,
     SetFeatureParams,
@@ -462,7 +498,8 @@ from jjcad.core.registry import (
 )
 from jjcad.core.schema import check_schema
 from jjcad.core.schema import validate as validate_params
-from jjcad.core.session import Session
+from jjcad.core.session import Session, Transaction
+from jjcad.core.values import angle_deg, length_mm, linked_length
 from jjcad.core.state import STATE_SCHEMA
 from jjcad.core.state import diff as state_diff
 from jjcad.core.state import state_dump as _core_state_dump
@@ -471,7 +508,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.21.0"
+API_VERSION = "1.22.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
@@ -521,6 +558,11 @@ __all__ = [
     "Result",
     "Changed",
     "ExecuteContext",
+    "Transaction",
+    "Group",
+    "length_mm",
+    "angle_deg",
+    "linked_length",
     "Fix",
     "ERROR_CODES",
     "error_of",

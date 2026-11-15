@@ -222,6 +222,25 @@ class Document:
                 for prefix, number in counters.items():
                     marks[prefix] = max(marks.get(prefix, 0), int(number))
 
+    def counters(self) -> dict[str, Any]:
+        """The counters ids and names are given from, as a copy: for a preview or a failed transaction to put back
+        (``restore_counters``), so what was never kept leaves no mark and the commit that follows a preview names
+        what the preview named (item E3a)."""
+        return {
+            "feature": dict(self._feature_counter),
+            "body": self.body_counter,
+            "dimension": self.dimension_counter,
+            "marks": {name: dict(marks) for name, marks in self.id_marks.items()},
+        }
+
+    def restore_counters(self, held: dict[str, Any]) -> None:
+        """The counters as ``counters()`` held them. Only for steps that were taken back whole and never shown:
+        an id a kept step has given is never given again (item E2)."""
+        self._feature_counter = dict(held["feature"])
+        self.body_counter = int(held["body"])
+        self.dimension_counter = int(held["dimension"])
+        self.id_marks = {name: dict(marks) for name, marks in held["marks"].items()}
+
     def add_feature(self, feature: Feature, index: int | None = None) -> None:
         self.note_feature_name(feature)
         if index is None:

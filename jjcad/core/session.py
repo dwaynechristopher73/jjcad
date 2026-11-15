@@ -25,9 +25,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from jjcad.core import execute, fileformat, importers, logging_setup
+from jjcad.core import execute, fileformat, importers, logging_setup, state
 from jjcad.core.commands import Command, UndoStack
-from jjcad.core.execute import Result
+from jjcad.core.errors import CommandError, error_of
+from jjcad.core.execute import Changed, Result
 from jjcad.core.document import Body, Document
 from jjcad.core.preferences import Preferences
 from jjcad.core.selection import still_there
@@ -44,6 +45,81 @@ class CommandDisabled(RuntimeError):
     apply; the message is the plain-English reason for the user."""
 
     code = "command.unavailable"
+
+
+class Transaction:
+    """Several steps as one (Phase 2.5 item E3a), made by ``Session.transaction``. While it is open every step pushed
+    is its own; when it closes they become one undo step named ``label``, or, when a command in it failed, an
+    exception left it or it is a ``preview``, every step since it opened is undone in reverse and dropped, the redo
+    list, the changed mark, the selection and the id counters put back as they were. Afterwards ``ok`` and ``error``
+    say how it went and ``changed`` holds the ids it added, removed and modified (a preview's: what it would have).
+    One opened inside another is part of it: kept, its steps are the outer one's; failed, it takes the outer one
+    with it."""
+
+    def __init__(self, session: Session, label: str, preview: bool = False, implicit: bool = False) -> None:
+        self.session = session
+        self.label = label
+        self.preview = preview
+        self.implicit = implicit  # one command's own: a single step keeps its own name
+        self.ok = True
+        self.error: CommandError | None = None
+        self.changed = Changed()
+        self.parent: Transaction | None = None
+        self._held: dict[str, Any] = {}
+
+    def fail(self, error: CommandError) -> None:
+        """Mark this transaction, and every one it is inside, failed with ``error``: nothing more runs in it and all
+        of it is taken back when it closes."""
+        level: Transaction | None = self
+        while level is not None:
+            if level.ok:
+                level.ok, level.error = False, error
+            level = level.parent
+
+    def __enter__(self) -> Transaction:
+        session = self.session
+        self.parent = session.active_transaction
+        self._held = {
+            "mark": session.undo.mark(),
+            "dirty": session.dirty,
+            "changes": session._changes,
+            "provisional": dict(session._provisional),
+            "selection": list(session.selection),
+            "counters": session.document.counters(),
+            "keys": state.entity_keys(session.document),
+        }
+        if self.parent is None:
+            session._held_events = []
+        session.active_transaction = self
+        return self
+
+    def __exit__(self, exc_type: Any, exc: BaseException | None, traceback: Any) -> bool:
+        session, held = self.session, self._held
+        session.active_transaction = self.parent
+        events: list[str] = []
+        if self.parent is None:
+            events, session._held_events = session._held_events or [], None
+        try:
+            if isinstance(exc, Exception):
+                self.fail(error_of(exc))
+            added, removed, modified = state.changed_ids(held["keys"], state.entity_keys(session.document))
+            self.changed = Changed(tuple(added), tuple(removed), tuple(modified))
+            if self.ok and not self.preview:
+                if self.parent is None:
+                    session.undo.fold(held["mark"], "" if self.implicit and len(session.undo.since(held["mark"])) == 1 else self.label)
+                    for event in events:
+                        session.notify(event)
+                return False
+            if not self.ok:
+                self.changed = Changed()
+            session.undo.rollback(held["mark"])
+        except Exception:
+            for event in events or ["history"]:  # the design may stand part way: whoever shows it reads it again
+                session.notify(event)
+            raise
+        session.document.restore_counters(held["counters"])
+        session.dirty, session._changes, session._provisional, session.selection = held["dirty"], held["changes"], held["provisional"], held["selection"]
+        return False
 
 
 class Session:
@@ -70,6 +146,8 @@ class Session:
         self.active_sketch: Any = None
         self.preferences: Preferences = Preferences()  # defaults until the app loads the file
         self._listeners: list[Callable[[str], None]] = []
+        self.active_transaction: Transaction | None = None  # the innermost open one (item E3a)
+        self._held_events: list[str] | None = None  # the events kept back while a transaction is open
 
     # -- events -----------------------------------------------------------
     def subscribe(self, callback: Callable[[str], None]) -> None:
@@ -81,6 +159,12 @@ class Session:
         self._listeners = [c for c in self._listeners if c != callback]
 
     def notify(self, event: str) -> None:
+        """Tell every subscriber. While a transaction is open the event is kept back, once, and sent when the
+        transaction is kept; one that is taken back sends nothing, since nothing it did stands (item E3a)."""
+        if self._held_events is not None:
+            if event not in self._held_events:
+                self._held_events.append(event)
+            return
         for callback in list(self._listeners):
             callback(event)
 
@@ -91,8 +175,9 @@ class Session:
 
     def invoke(self, command_id: str) -> Any:
         """What a toolbar button, a key, the search box or the marking menu
-        does: open the command's dialog if it has one, otherwise run the
-        callback with this session. A command whose ``enabled`` check fails
+        does: open the command's dialog if it has one; execute it the typed
+        way when it has an ``execute`` and nothing collects its values
+        (``Session.execute``); otherwise run the callback with this session. A command whose ``enabled`` check fails
         raises ``CommandDisabled`` with the reason instead of running.
         Repeatable commands are remembered for Repeat Last."""
         spec = self.registry.command(command_id)
@@ -106,6 +191,10 @@ class Session:
             starting(command_id)  # the window clears a message shown until the next command (decision 57)
         if self.registry.command_dialog(command_id) is not None and self.ui is not None:
             return self.ui.open_command_dialog(command_id)
+        if spec.execute is not None and self.registry.sketch_tool_for_command(command_id) is None:
+            # nothing collects its values: it executes at once, on its defaults (item E3a); a refusal is raised as
+            # ``CommandRefused`` with the error object
+            return self.execute(command_id, {}).unwrap()
         return spec.callback(self)
 
     def execute(self, command_id: str, params: dict[str, Any] | None = None, *, preview: bool = False, source: str = "user") -> Result:
@@ -114,6 +203,26 @@ class Session:
         is a ``Result``: ok with the value, or the error object; nothing is raised. ``source`` says who asks
         (``user``, ``script``, ``assistant``, ``mcp:<client>``). It needs no window."""
         return execute.run(self, command_id, params, preview=preview, source=source)
+
+    def transaction(self, label: str, *, preview: bool = False) -> Transaction:
+        """``with session.transaction("Bracket") as step:`` groups what is done inside into one undo step named
+        ``label`` that fails whole (``Transaction``; item E3a): a command run inside that is refused or fails, or an
+        exception leaving the block, takes every step since it opened back. With ``preview`` it is always taken
+        back, and ``step.changed`` says what it would have changed."""
+        return Transaction(self, label, preview)
+
+    def batch(self, label: str, steps: list[tuple[str, dict[str, Any] | None]], *, preview: bool = False, source: str = "user") -> Result:
+        """Run ``steps`` (each a command id and its values) as one transaction named ``label``: one undo step when
+        every one succeeds; when one fails, none is run after it, the design is as it was and no undo step is added.
+        The ``Result``'s value holds each step's own result as data, in order; its ``changed`` is the whole batch's;
+        its ``error`` is the failed step's."""
+        results: list[Result] = []
+        with self.transaction(label, preview=preview) as step:
+            for command_id, params in steps:
+                results.append(self.execute(command_id, params, source=source))
+                if not results[-1].ok:
+                    break
+        return Result(label, step.ok, [result.to_dict() for result in results], step.changed, step.error)
 
     def push(self, command: Command) -> None:
         """Execute an undoable command and tell the UI the history changed."""

@@ -16,7 +16,7 @@ from PySide6.QtTest import QTest
 
 from jjcad.plugins.shell.file_commands import DELETE_LATER
 from jjcad.ui.command_search import NO_MATCH
-from tests.ui.conftest import add_box
+from tests.ui.conftest import add_box, png_to_image
 
 L, W, H = 40, 20, 10
 
@@ -123,6 +123,42 @@ def test_a_grey_row_shows_the_reason_instead_of_running(box, session, window, qt
     QTest.keyClick(search.field, Qt.Key.Key_Return)
     assert window.command_search is None
     assert window.statusBar().currentMessage() == DELETE_LATER
+
+
+def foreground(canvas) -> float:
+    """The share of the view's pixels that are not the background (the decorations left out)."""
+    image = png_to_image(canvas.scene.dump(160, 120, decorations=False))
+    first = image.pixelColor(0, 0)
+    differs = sum(
+        max(abs(c.red() - first.red()), abs(c.green() - first.green()), abs(c.blue() - first.blue())) > 24
+        for c in (image.pixelColor(x, y) for y in range(image.height()) for x in range(image.width()))
+    )
+    return differs / (image.width() * image.height())
+
+
+def test_box_picked_in_the_search_makes_a_box_and_marks_the_design_changed(canvas, session, window, qtbot):
+    """Phase 2.5 item E3a: Box has no dialog until Phase 4, and picked in the search it ran its Phase 0 callback
+    with the session alone ("Command failed"). It now executes at once on its defaults, as one undo step."""
+    assert foreground(canvas) == 0.0 and "*" not in window.windowTitle(), "an empty, unchanged design to start from"
+    ready = window.statusBar().currentMessage()
+    search = open_search(window, qtbot, canvas)
+    QTest.keyClicks(search.field, "box")
+    assert search.current_command() == "solid.box"
+    QTest.keyClick(search.field, Qt.Key.Key_Return)
+    assert window.command_search is None
+    qtbot.waitUntil(lambda: foreground(canvas) > 0.02, timeout=1000)  # a box is drawn in the view
+    assert canvas.scene.body_count() == 1 and [f.name for f in session.document.features] == ["Box1"]
+    assert window.windowTitle().startswith("Untitled*"), "the title marks the design changed"
+    assert window.statusBar().currentMessage() == ready and session.undo.labels() == (["Add Box1"], []), "no refusal was shown"
+    # Fillet has values the search cannot give: its refusal is a sentence in the status bar, not a "Command failed" box
+    search = open_search(window, qtbot, canvas)
+    QTest.keyClicks(search.field, "fillet")
+    assert search.current_command() == "solid.fillet"
+    QTest.keyClick(search.field, Qt.Key.Key_Return)
+    assert window.statusBar().currentMessage() == "Fillet: body is missing; edges is missing; radius is missing."
+    assert canvas.scene.body_count() == 1 and session.undo.labels() == (["Add Box1"], [])
+    QTest.keyClick(canvas, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+    qtbot.waitUntil(lambda: foreground(canvas) == 0.0, timeout=1000)  # one Undo takes the box away
 
 
 def test_the_focus_leaving_the_field_closes_the_box(box, session, window, qtbot):

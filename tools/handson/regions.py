@@ -56,6 +56,7 @@ SENTINELS = {
     "p2c5": ("step_00_new_document", "step_13_distance_d", "step_19_reopened"),
     "p2c6": ("step_01_constrained", "step_13_opened", "step_20_units_sketch_esc"),
     "p2c6b": ("step_01_new_row_inch", "step_08_box_8_s", "step_13_table_open"),
+    "p25c1": ("step_15_empty", "step_15_box", "step_15_undone"),
 }
 
 # What words add a part a step rarely touches (case is ignored). A view's words are its own expected text (p2c5 on) or

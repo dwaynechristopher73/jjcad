@@ -5,7 +5,7 @@
 
 Back to [INDEX.md](INDEX.md). Related: [03-command-reference-a.md](03-command-reference-a.md) and [03-command-reference-b.md](03-command-reference-b.md) (what each command does), [08-fusion-parity.md](08-fusion-parity.md) (the Fusion side of every command).
 
-The tables between the `kb:generated` markers come from the app itself (`tools/kb_gen.py` loads the five built-in plugins into a registry with no window). Everything else is read from the code, with the file and line it comes from. Labels: **BUILT** is the default for everything on this page (it is on screen today; the tests and hands-on steps are in 03); the Fusion side carries **FUSION-REFERENCE §n** when `docs/research/fusion-sketcher-reference.md` documents it and **UNCONFIRMED** when it does not.
+The tables between the `kb:generated` markers come from the app itself (`tools/kb_gen.py` loads the six built-in plugins into a registry with no window). Everything else is read from the code, with the file and line it comes from. Labels: **BUILT** is the default for everything on this page (it is on screen today; the tests and hands-on steps are in 03); the Fusion side carries **FUSION-REFERENCE §n** when `docs/research/fusion-sketcher-reference.md` documents it and **UNCONFIRMED** when it does not.
 
 ## 0. The window at a glance
 

@@ -40,6 +40,7 @@ CATALOGUE: dict[str, str] = {
     "command_line.invalid": "What was typed on the command line cannot be used.",
     "export.curve.unwritable": "A curve could not be written in the file's format.",
     "expression.invalid": "An expression, or a parameter's edit, was refused.",
+    "expression.kind.mismatch": "A value is of the wrong kind: an angle where a length is needed, a length where an angle is, or text where a number is.",
     "expression.name.unknown": "An expression names a parameter or dimension the design does not hold.",
     "feature.body.missing": "A feature names a body that does not exist at its point in the history.",
     "feature.element.missing": "A feature names a face, an edge or a vertex that no longer exists.",
@@ -68,6 +69,8 @@ CATALOGUE: dict[str, str] = {
     "sketch.refused": "The sketch refused an edit; its sentence says why.",
     "sketch.solver.failed": "The sketch solver could not build a constraint or a reference.",
     "sketch.text.invalid": "A sketch text cannot be built with its font, height or letters.",
+    "transaction.failed": "An earlier command of the same transaction failed, so nothing more runs in it and all of it is taken back.",
+    "transaction.not_allowed": "The command writes a file or does what Undo cannot bring back, so it cannot run inside a transaction or as a preview.",
     "ui.layout.invalid": "A saved window layout is malformed or of another version.",
     "viewer.scene": "The 3D view could not be created, or its picture could not be made.",
 }

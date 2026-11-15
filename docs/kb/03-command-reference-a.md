@@ -7,7 +7,7 @@ Back to [INDEX.md](INDEX.md). Related: [03-command-reference-b.md](03-command-re
 
 ## How to read an entry
 
-A *command* is anything the user can run: a button, a menu entry, a key, a marking-menu wedge, a command-line alias or the S search all run a command registered by one of the five built-in plugins (`jjcad/plugins/shell`, `viewer`, `solid`, `sketch`) through the public API (`register_command`, `jjcad/api/__init__.py`). The generated entries below come from that registry (`tools/kb_gen.py`): each gives the command's category and owner, its callback with file and line, every place it is reached from, its flags (hidden from the search, not repeated by Repeat Last, when it is available, whether it is a toggle, whether its label changes), its tooltip, the sketch tool bound to it with its value boxes, its Fusion equivalent and the label. The hand-written notes before each block say what the command does and name the test or hands-on step that shows it; a hands-on report lives in `handson_out/<chunk>/REPORT.md` on Dwayne's PC only (not in git), cited by its run date.
+A *command* is anything the user can run: a button, a menu entry, a key, a marking-menu wedge, a command-line alias or the S search all run a command registered by one of the six built-in plugins (`jjcad/plugins/shell`, `viewer`, `solid`, `sketch`) through the public API (`register_command`, `jjcad/api/__init__.py`). The generated entries below come from that registry (`tools/kb_gen.py`): each gives the command's category and owner, its callback with file and line, every place it is reached from, its flags (hidden from the search, not repeated by Repeat Last, when it is available, whether it is a toggle, whether its label changes), its tooltip, the sketch tool bound to it with its value boxes, its Fusion equivalent and the label. The hand-written notes before each block say what the command does and name the test or hands-on step that shows it; a hands-on report lives in `handson_out/<chunk>/REPORT.md` on Dwayne's PC only (not in git), cited by its run date.
 
 Terms used here: a **value box** is the small text box beside the cursor that takes a typed length, angle or count while a tool runs; a **snap** is the marker that pulls a click onto an existing point, curve or alignment and writes the matching constraint; a **constraint** is a rule the solver keeps (two points joined, a line horizontal…), shown by a **badge** (a small pictogram beside the geometry); **degrees of freedom** (DOF) count the ways the geometry can still move; a **driving dimension** sets a size, a **driven** one (in parentheses) only reports it; `fx:` before a dimension's text means it comes from an expression or a parameter; the **padlock** marks a fully constrained sketch in the Browser and a locked typed value beside a value box.
 
@@ -368,16 +368,16 @@ The Solid tab's Insert panel holds Insert DXF and Insert SVG since chunk 6; they
 <!-- kb:generated start:commands/solid -->
 #### Box (`solid.box`)
 
-- Category Create; owner `solid`; callback `add_box` (`jjcad/plugins/solid/__init__.py:12`).
+- Category Create; owner `solid`; callback `add_box` (`jjcad/plugins/solid/__init__.py:20`).
 - Reached from: no on-screen control (see the Fusion equivalent).
-- Fusion equivalent: Create > Box (Phase 4); today a registered command with no button, used by the sample document and the tests
+- Fusion equivalent: Create > Box (Phase 4); today a command with no button: from the command search it makes a 40 x 20 x 10 mm box at once (Phase 2.5 item E3a), and a script gives it its sizes
 - Label: **PLANNED: Phase 4**
 
 #### Fillet (`solid.fillet`)
 
-- Category Modify; owner `solid`; callback `add_fillet` (`jjcad/plugins/solid/__init__.py:18`).
+- Category Modify; owner `solid`; callback `add_fillet` (`jjcad/plugins/solid/__init__.py:26`).
 - Reached from: no on-screen control (see the Fusion equivalent).
-- Fusion equivalent: Modify > Fillet (Phase 4); today a registered command with no button, used by the sample document and the tests
+- Fusion equivalent: Modify > Fillet (Phase 4); today a command with no button, run with its values by a script; from the command search it is refused in a sentence, having nothing picked
 - Label: **PLANNED: Phase 4**
 <!-- kb:generated end:commands/solid -->
 

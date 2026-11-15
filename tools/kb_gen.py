@@ -10,7 +10,7 @@ Everything outside the markers is left alone. NAME is one of ``BLOCKS``
 (``--list``), optionally with a parameter after a slash (``commands/sketch``:
 the commands the sketch plugin owns).
 
-The facts come from the app loaded headless: the five built-in plugins go
+The facts come from the app loaded headless: the six built-in plugins go
 into a fresh ``Registry`` (no QApplication; the UI factories are stored,
 never called), plus ``pyproject.toml``, ``jjcad.api``, the expression
 evaluator, the file format and the test and tool folders. Nothing
@@ -119,8 +119,9 @@ FUSION_EQUIVALENTS: dict[str, tuple[str, str]] = {
     "view.isolate": ("Isolate in the context list (§12); the SW wedge is a JJ CAD placement (U33)", "UNCONFIRMED (U33)"),
     "view.grid_settings": ("Grid Settings in the navigation bar's Grids and Snaps menu (§2.2; Autodesk's grid spacing article); the rest of that menu backlog P62", "FUSION-REFERENCE §2.2 (the dialog's details: U101)"),
     # solid (Phase 0 features, no on-screen control until Phase 4)
-    "solid.box": ("Create > Box (Phase 4); today a registered command with no button, used by the sample document and the tests", "PLANNED: Phase 4"),
-    "solid.fillet": ("Modify > Fillet (Phase 4); today a registered command with no button, used by the sample document and the tests", "PLANNED: Phase 4"),
+    "solid.box": ("Create > Box (Phase 4); today a command with no button: from the command search it makes a 40 x 20 x 10 mm box at once (Phase 2.5 item E3a), and a script gives it its sizes", "PLANNED: Phase 4"),
+    "solid.fillet": ("Modify > Fillet (Phase 4); today a command with no button, run with its values by a script; from the command search it is refused in a sentence, having nothing picked", "PLANNED: Phase 4"),
+    "parameters.set": ("a row of Change Parameters (reference 10.4) as a typed command for scripts and the MCP add-on (Phase 2.5 item E3a); no on-screen control of its own", "BUILT (JJ CAD addition)"),
     # query (Phase 2.5 item E7): answered through Session.execute, no on-screen control
     "query.summary": ("none: a typed command for scripts, tests and the MCP add-on (Phase 2.5 item E7); it answers with data and has no window", "BUILT (JJ CAD addition)"),
     "query.measure": ("the Fusion API's BRepBody.getPhysicalProperties and bounding box, as the SPEC's E7 cites them (docs/specs/phase-2-5.md); a typed command with no window, its accuracy stated", "BUILT (JJ CAD addition)"),

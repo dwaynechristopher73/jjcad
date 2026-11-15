@@ -1246,3 +1246,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-15 03:52 gate quick: passed, 13 passed in 10.46 s, 0.3 min (run 20261115-035214765553-24284)
 - 2026-11-15 03:53 gate quick: passed, 13 passed in 10.36 s, 0.2 min (run 20261115-035329009369-6388)
 - 2026-11-15 03:53 start E7: started in session PP4
+- 2026-11-15 04:24 gate quick: passed, 2439 passed in 892.07 s, 15.1 min (run 20261115-042439233780-24936)
+- 2026-11-15 04:42 gate full: passed, 2944 passed in 1025.18 s, 17.1 min (run 20261115-044207232494-21804)
+- 2026-11-15 04:54 gate screen: passed, 758 passed in 725.09 s, 12.1 min (run 20261115-045451528480-12600)
+- 2026-11-15 05:14 gate full: passed, 2947 passed in 1025.18 s, 17.1 min (run 20261115-051446300107-568)
+- 2026-11-15 05:15 pass E7: 48196ba, ad87ec3; full 2947 passed in 1025.18 s at 48196ba; reviewer: One round: FINDINGS, 0 blockers, 3 majors, each fixed test first in ad87ec3 (a body with no solid measured as a solid; a command's fault not logged; a record that is not whole made execute raise). Notes: seven taken in ad87ec3, four answered (S30).
+- 2026-11-15 05:15 start E3a: started in session PP4

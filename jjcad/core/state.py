@@ -171,6 +171,41 @@ def state_dump(session: Any, api_version: str = "", model: bool = False) -> dict
     return _plain(state)
 
 
+def entity_keys(document: Any) -> dict[str, str]:
+    """Every id the design holds, each with a text that changes when what it names does (item E3a): a feature
+    (``feature:Box1``) by its saved form, a user parameter (``parameter:L``) by its record, a body (``Body1``) by the
+    feature that made it, its counts of faces, edges and vertices and its measure, and what a sketch holds by the
+    sketch's name and its own id (``Sketch1/L1``, ``Sketch1/K2``, ``Sketch1/d3``) by its saved form. ``changed_ids``
+    compares two of these."""
+    from jjcad.kernel import measure, topo
+
+    keys: dict[str, str] = {}
+    for feature in document.features:
+        saved = feature.serialize()
+        keys[f"feature:{feature.name}"] = json.dumps(_plain(saved), sort_keys=True)
+        params = saved.get("params", {})
+        for table in ("entities", "constraints", "dimensions"):
+            for member in params.get(table, []) if isinstance(params, dict) and isinstance(params.get(table), list) else []:
+                if isinstance(member, dict) and isinstance(member.get("id"), str):
+                    keys[f"{feature.name}/{member['id']}"] = json.dumps(_plain(member), sort_keys=True)
+    for name, record in document.parameters.items():
+        keys[f"parameter:{name}"] = json.dumps(_plain(dict(record)), sort_keys=True)
+    for body in document.bodies.values():
+        m = measure.measure(body.shape)
+        counts = [len(topo.sub_shapes(body.shape, kind)) for kind in ("face", "edge", "vertex")]
+        keys[body.id] = json.dumps(_plain([body.created_by, counts, m.volume, m.area, m.centre, m.box_min, m.box_max]))
+    return keys
+
+
+def changed_ids(before: dict[str, str], after: dict[str, str]) -> tuple[list[str], list[str], list[str]]:
+    """The ids added, removed and modified between two ``entity_keys``, each sorted."""
+    return (
+        sorted(key for key in after if key not in before),
+        sorted(key for key in before if key not in after),
+        sorted(key for key in after if key in before and after[key] != before[key]),
+    )
+
+
 def _pointer(path: tuple[str, ...]) -> str:
     """A place in a dump as one string: its keys joined by ``/``, a ``~`` or ``/`` inside a key written ``~0`` or
     ``~1`` (RFC 6901), since an id may hold either."""
