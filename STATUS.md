@@ -170,7 +170,7 @@ Build session PP5 (Fable 5.2: `claude-fable-5-2`, at effort xhigh, both read fro
 | M-R5: `tools/usage_report.py`, the report's usage line | `1eb4c4f` | full: 2997 passed in 1029.15 s (the pointer line a move, S39 (f)) | 859 (43736213158), attempt 1, green, 2238 passed in 510.39 s, ui skipped |
 | M-R5: the review's major and notes; M5, S39 | `0f42913` | full: 2998 passed in 1029.39 s | 860 (43739155570), attempt 1, green, 2239 passed in 276.99 s, ui skipped |
 | Decision 308's method fix (the digest's sources, the tag read); M6 | `a0d71f3` | quick: 162 passed in 85.71 s | 861 (43739500025), attempt 1, green, 2242 passed in 493.40 s, ui skipped |
-| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`): 3001 passed in 1030.13 s, the pointer where it was; quick on the closing tree | read after the push, in the session's reply |
+| Hand-off | the closing commit | full on its tree before the report's copy (`.gate/records`): 3001 passed in 1030.13 s, the pointer where it was; quick on the closing tree | `d007070`: 862 (43742354261), attempt 1, green, 2983 passed (headless 2242 in 498.88 s; ui 741 in 3 shards: 246 in 687.32 s, 251 in 643.24 s, 244 in 609.56 s); read by session PP6's setup |
 
 ## Next step
 
