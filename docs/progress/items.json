@@ -3577,12 +3577,28 @@
    "chunk": "phase-2-5",
    "title": "Stable ids as handles",
    "spec": "docs/specs/phase-2-5.md#e2",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PP3"
    ],
    "started": "2026-11-14",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "2d83796",
+    "7e88a05"
+   ],
+   "gate": {
+    "tree": "f34b3028e2e14c45bc200a29b7d20d15db6d9f54",
+    "full": {
+     "count": 2930,
+     "seconds": 1032.59,
+     "head": "2d83796",
+     "date": "2026-11-14T22:25:46"
+    }
+   },
+   "reviewer": "One round: FINDINGS, no blocker, 5 majors. Four fixed test first in 7e88a05 (Handle.parse took a kind from an id's spelling: the origin, the axes and add-on prefixes; a profile renamed when a line met its edge from outside; the saved marks' read untested; the Fix test no longer reached its clause). One answered in S26 and put to Dwayne as an open point (a layer-named sketch from Insert DXF or SVG can be given its name again after an undo: the name shown stays the layer's, an id apart from the name is Phase 4's naming ladder). Notes: four taken, six answered (S26).",
+   "explore": "Not a UI item. The small-screen gate at its end: 758 passed in 730.11 s (record 9d5112adf3da). handson_check.py --all after the review's fix: 332 of 700 views failed on their state alone, 0 differing pixels in each, every one the approved state with the sketch's ids renumbered or a profile named by its boundary (E2's own rule after the scripts' undos); checked by script and promoted under M2 (S27).",
+   "passed": "2026-11-14"
   },
   {
    "id": "E7",
