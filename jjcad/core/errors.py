@@ -17,8 +17,12 @@ exception is known by the package its class comes from.
 
 from __future__ import annotations
 
+import json
+import logging
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
+
+log = logging.getLogger(__name__)
 
 SEVERITIES = ("error", "warning", "info")  # every refusal is an error today; a warning that leaves a feature built is Phase 4's
 KERNEL = "internal.kernel"
@@ -39,7 +43,7 @@ CATALOGUE: dict[str, str] = {
     "feature.parameter.unknown": "A feature names a parameter the design does not hold.",
     "feature.refused": "A feature could not be built from its values.",
     "file.format": "A design file could not be read or written.",
-    "geometry.invalid": "A shape failed the geometry check and could not be healed.",
+    "geometry.invalid": "A shape failed the geometry check and could not be healed, or an operation could not build it.",
     "import.file.invalid": "A file could not be read as the drawing it was opened or inserted as.",
     "import.step.cancelled": "A STEP file's read was cancelled.",
     "import.step.failed": "A STEP file could not be imported.",
@@ -47,14 +51,14 @@ CATALOGUE: dict[str, str] = {
     "import.svg.path": "An SVG path's data could not be read.",
     INTERNAL: "JJ CAD met a fault of its own; the detail and the log say what.",
     KERNEL: "The geometry kernel could not do the work; its own words are in the detail and the log, never on screen.",
-    "plugin.load": "A plugin could not be loaded.",
-    "regen.failed": "A feature could not be rebuilt.",
+    "plugin.load": "A plugin could not be loaded, or is not loaded.",
+    "regen.failed": "A feature could not be rebuilt; the error carries its cause's own code when the cause has one.",
     "registry.unknown": "Something was asked of the registry under a name nothing registered.",
     "sketch.refused": "The sketch refused an edit; its sentence says why.",
     "sketch.solver.failed": "The sketch solver could not build a constraint or a reference.",
     "sketch.text.invalid": "A sketch text cannot be built with its font, height or letters.",
     "ui.layout.invalid": "A saved window layout is malformed or of another version.",
-    "viewer.scene": "The 3D view could not be created.",
+    "viewer.scene": "The 3D view could not be created, or its picture could not be made.",
 }
 
 E = TypeVar("E", bound=BaseException)
@@ -70,6 +74,9 @@ class Fix:
 
     def to_dict(self) -> dict[str, Any]:
         return {"command": self.command, "params": dict(self.params), "label": self.label}
+
+    def __hash__(self) -> int:  # the values are a dict, which the dataclass's own hash cannot take
+        return hash((self.command, json.dumps(self.params, sort_keys=True, default=str), self.label))
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Fix:
@@ -136,8 +143,9 @@ def coded(exc: E, code: str, *, params: Any = (), ids: Any = (), fixes: Any = ()
     return exc
 
 
-def carry(exc: E, source: BaseException) -> E:
-    """``exc``, raised in place of ``source`` with other words, keeps ``source``'s code and what was at fault."""
+def carry(exc: E, source: object) -> E:
+    """``exc``, raised in place of ``source`` with other words, keeps ``source``'s code and what was at fault;
+    ``source`` is an exception or a refusal kept as text (``worded``)."""
     code = code_of(source)
     if code is None:
         return exc
@@ -151,7 +159,7 @@ def carry(exc: E, source: BaseException) -> E:
     )
 
 
-def code_of(exc: BaseException) -> str | None:
+def code_of(exc: object) -> str | None:
     """The catalogue code ``exc`` carries, its own or its class's; None for an exception that carries none."""
     code = getattr(exc, "code", None)  # other libraries' exceptions have a ``code`` too (an exit status, an HTTP status)
     return code if isinstance(code, str) and code in CATALOGUE else None
@@ -189,11 +197,39 @@ def error_of(exc: BaseException) -> CommandError:
     return CommandError(INTERNAL, INTERNAL_SENTENCE, detail=words)
 
 
-def shown(exc: BaseException) -> str:
-    """What a window shows for an exception it caught whole (``except Exception``): the exception's own words, or
-    the plain sentence when the geometry kernel raised it, so the kernel's text never reaches the screen. An exception
-    that carries no code still shows its own text here, as before item E6a, until item E6b codes every refusal."""
-    return error_of(exc).message if is_kernel_failure(exc) else text_of(exc)
+class Worded(str):
+    """A refusal kept as its sentence (a table of errors by name) that still knows its code and what was at fault:
+    ``carry(ExpressionError(text), text)`` gives them to the exception raised from it. It is the sentence itself
+    wherever text is wanted."""
+
+
+def worded(exc: BaseException) -> Worded:
+    """``exc`` as its own sentence, the code it carries kept with the text."""
+    text = Worded(str(exc))
+    code = code_of(exc)
+    if code is not None:
+        text.code = code  # type: ignore[attr-defined]
+        text.error_params = tuple(getattr(exc, "error_params", ()))  # type: ignore[attr-defined]
+        text.error_ids = tuple(getattr(exc, "error_ids", ()))  # type: ignore[attr-defined]
+        text.error_fixes = tuple(getattr(exc, "error_fixes", ()))  # type: ignore[attr-defined]
+        text.detail = str(getattr(exc, "detail", "") or "")  # type: ignore[attr-defined]
+    return text
+
+
+def plain_words(exc: BaseException) -> str:
+    """What a window shows for an exception it caught: the exception's own words as ``str`` gives them, or the plain
+    sentence when the geometry kernel raised it, so the kernel's text never reaches the screen. A detail kept off
+    the screen (the kernel's words, a coded refusal's ``detail``) is written to the log here, since the window that
+    shows the sentence is the last to see the exception. An exception that carries no code still shows its own
+    text, as before item E6a, until item E6b codes every refusal."""
+    kernel = is_kernel_failure(exc)
+    if kernel or code_of(exc) is not None:
+        fault = error_of(exc)
+        if fault.detail:
+            log.warning("%s (%s: %s)", fault.message if kernel else str(exc), fault.code, fault.detail)
+        if kernel:
+            return fault.message
+    return str(exc)
 
 
 def catalogue() -> list[dict[str, str]]:

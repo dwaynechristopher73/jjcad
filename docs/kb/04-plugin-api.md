@@ -72,11 +72,11 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 | `RegenError` | class | `jjcad.core.document` | A feature could not be rebuilt. The sentence names the feature and gives its cause's own words when the cause carries a code (``jjcad.core.errors``); a cause that carries none, the geometry kernel's above all, is said in a plain sentence and its text goes to ``detail`` and the log only (item E6a). The error's code, and what is at fault, are the cause's, with the feature first among the ids. |
 | `CommandError` | class | `jjcad.core.errors` | One refusal: see the module. ``params`` are the names of a command's parameters at fault, ``ids`` the stable ids of the entities at fault; ``detail`` is never shown on screen. |
 | `Fix` | class | `jjcad.core.errors` | A command that would mend a fault: its id, the values to run it with and the words for a button. |
-| `ERROR_CODES` | dict | `jjcad.api` |  |
+| `ERROR_CODES` | mappingproxy | `jjcad.api` |  |
 | `error_of` | function | `jjcad.core.errors` | Any exception as an error object (the module's three cases). |
 | `coded` | function | `jjcad.core.errors` | ``exc`` given a finer code than its class's, with what is at fault: ``raise coded(KeyError("..."), "feature.body.missing", ids=[body_id])``. The exception is returned, so its type and its sentence stay. |
-| `carry` | function | `jjcad.core.errors` | ``exc``, raised in place of ``source`` with other words, keeps ``source``'s code and what was at fault. |
-| `shown` | function | `jjcad.core.errors` | What a window shows for an exception it caught whole (``except Exception``): the exception's own words, or the plain sentence when the geometry kernel raised it, so the kernel's text never reaches the screen. An exception that carries no code still shows its own text here, as before item E6a, until item E6b codes every refusal. |
+| `carry` | function | `jjcad.core.errors` | ``exc``, raised in place of ``source`` with other words, keeps ``source``'s code and what was at fault; ``source`` is an exception or a refusal kept as text (``worded``). |
+| `plain_words` | function | `jjcad.core.errors` | What a window shows for an exception it caught: the exception's own words as ``str`` gives them, or the plain sentence when the geometry kernel raised it, so the kernel's text never reaches the screen. A detail kept off the screen (the kernel's words, a coded refusal's ``detail``) is written to the log here, since the window that shows the sentence is the last to see the exception. An exception that carries no code still shows its own text, as before item E6a, until item E6b codes every refusal. |
 | `Document` | class | `jjcad.core.document` |  |
 | `Body` | class | `jjcad.core.document` |  |
 | `Command` | class | `jjcad.core.commands` | One undoable step. ``do`` is all or nothing: one that raises leaves the document as it was, as the undo stack's way back and a redo tried again rely on (decision 203). |

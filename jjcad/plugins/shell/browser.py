@@ -18,7 +18,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
-from jjcad.api import Session, shown
+from jjcad.api import Session, plain_words
 from jjcad.api.ui import Region, icon, run_safely
 
 ROLE_ID = Qt.ItemDataRole.UserRole
@@ -144,7 +144,7 @@ class Browser(Region):
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
             bar = getattr(self.window(), "statusBar", None)
             if callable(bar):
-                bar().showMessage(shown(exc), 4000)
+                bar().showMessage(plain_words(exc), 4000)
 
     def origin_plane_item(self, name: str) -> QTreeWidgetItem | None:
         """The Origin folder's row of the plane ``name`` (XY, XZ or YZ)."""
@@ -170,7 +170,7 @@ class Browser(Region):
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
             bar = getattr(self.window(), "statusBar", None)
             if callable(bar):
-                bar().showMessage(shown(exc), 4000)
+                bar().showMessage(plain_words(exc), 4000)
 
     def body_items(self) -> list[QTreeWidgetItem]:
         root = self.tree.topLevelItem(0)
@@ -199,7 +199,7 @@ class Browser(Region):
             except Exception as exc:  # noqa: BLE001 - shown, never a crash
                 bar = getattr(self.window(), "statusBar", None)
                 if callable(bar):
-                    bar().showMessage(shown(exc), 4000)
+                    bar().showMessage(plain_words(exc), 4000)
 
     def _on_double_click(self, item: QTreeWidgetItem, _column: int) -> None:
         name = self._sketch_name(item)
@@ -241,7 +241,7 @@ class Browser(Region):
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
             bar = getattr(self.window(), "statusBar", None)
             if callable(bar):
-                bar().showMessage(shown(exc), 4000)
+                bar().showMessage(plain_words(exc), 4000)
             return
         select = getattr(dialog, "select_sketch", None)
         if callable(select):
@@ -253,7 +253,7 @@ class Browser(Region):
         except Exception as exc:  # noqa: BLE001 - shown, never a crash
             bar = getattr(self.window(), "statusBar", None)
             if callable(bar):
-                bar().showMessage(shown(exc), 4000)
+                bar().showMessage(plain_words(exc), 4000)
 
     def _on_tree_selection(self) -> None:
         if self._updating:

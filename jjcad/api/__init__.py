@@ -333,8 +333,9 @@ Version history:
            "<name> could not be rebuilt: ..." in plain words, its text
            in ``detail`` and the log: an add-on's feature gives its own
            sentence with ``coded(ValueError("..."), "feature.refused")``.
-           ``shown(exc)`` is what a window shows for an exception it
-           caught whole.
+           ``plain_words(exc)`` is what a window shows for an exception
+           it caught: its own words, or the plain sentence for a kernel
+           exception, the detail written to the log.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -343,6 +344,7 @@ deprecated for one major version.
 from __future__ import annotations
 
 from collections.abc import Callable
+from types import MappingProxyType
 from typing import Any
 
 from jjcad.core.commands import (
@@ -365,8 +367,8 @@ from jjcad.core.expressions import ExpressionError, Quantity, unit_kind
 from jjcad.core.expressions import evaluate as evaluate_expression
 from jjcad.core.parameters import OWN_UNITS, ModelParameter, ParameterTable
 from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
-from jjcad.core.errors import CATALOGUE as ERROR_CODES
-from jjcad.core.errors import CommandError, Fix, carry, coded, error_of, shown
+from jjcad.core.errors import CATALOGUE as _CATALOGUE
+from jjcad.core.errors import CommandError, Fix, carry, coded, error_of, plain_words
 from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
     KINDS,
@@ -410,6 +412,7 @@ from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
 API_VERSION = "1.19.0"
+ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
 
@@ -457,7 +460,7 @@ __all__ = [
     "error_of",
     "coded",
     "carry",
-    "shown",
+    "plain_words",
     "Document",
     "Body",
     "Command",

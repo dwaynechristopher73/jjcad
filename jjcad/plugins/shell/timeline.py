@@ -9,7 +9,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QScrollArea, QToolButton, QWidget
 
-from jjcad.api import Session, shown
+from jjcad.api import Session, plain_words
 from jjcad.api.ui import Region, icon
 
 FEATURE_ICONS = {"Box": "cube", "Fillet": "vector", "Sketch": "sketch"}
@@ -99,7 +99,7 @@ class Timeline(Region):
             except Exception as exc:  # noqa: BLE001
                 bar = getattr(self.window(), "statusBar", None)
                 if callable(bar):
-                    bar().showMessage(shown(exc), 4000)
+                    bar().showMessage(plain_words(exc), 4000)
 
     def _marker_menu(self, marker: QToolButton, pos: QPoint) -> None:
         menu = QMenu(marker)

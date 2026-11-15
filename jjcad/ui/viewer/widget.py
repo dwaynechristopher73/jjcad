@@ -75,6 +75,7 @@ from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QLabel, QMainWindow, QVBoxLayout, QWidget
 
 from jjcad.core import selection
+from jjcad.core.errors import plain_words
 from jjcad.core.session import Session
 from jjcad.core.thumbnail import THUMBNAIL_SIZE
 from jjcad.kernel.meshes import benchmark_terrain
@@ -134,7 +135,7 @@ class ViewerWidget(QOpenGLWidget):
         try:
             self.scene = Scene()
         except SceneError as exc:
-            self._fail(str(exc))
+            self._fail(plain_words(exc))  # the kernel's own words go to the log, never the label (item E6a)
         else:
             self.scene.request_redraw = self._request_redraw
             self.scene.make_current = self._make_current
@@ -151,7 +152,7 @@ class ViewerWidget(QOpenGLWidget):
             self.scene.attach_external(int(self.window().winId()), round(self.width() * ratio), round(self.height() * ratio))
         except SceneError as exc:
             self.scene = None
-            self._fail(str(exc))
+            self._fail(plain_words(exc))  # the kernel's own words go to the log, never the label (item E6a)
             return
         self.scene.set_pick_tolerance(round(PICK_TOLERANCE * ratio))
         for spec in self.session.registry.view_decorations():

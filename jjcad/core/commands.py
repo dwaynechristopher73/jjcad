@@ -331,7 +331,7 @@ class SetParameterExpression(Command):
         trial[self.name] = record
         error = _new_errors(doc, trial, self.name)
         if error:
-            raise ExpressionError(error)
+            raise carry(ExpressionError(error), error)
         before = sketch_failures(doc)
         table = doc.parameters.copy()
         doc.parameters[self.name] = record
@@ -400,10 +400,10 @@ class SetModelParameterExpression(Command):
             trial = [ModelParameter(m.name, self.expr if m.name == self.name else m.expr, m.value, m.unit, m.driven, m.feature, m.comment) for m in doc.model_parameters()]
             _values, errors = evaluate_parameters(doc.parameters, trial, doc.display_unit)
             if self.name in errors:
-                raise ExpressionError(errors[self.name])
+                raise carry(ExpressionError(errors[self.name]), errors[self.name])
             for other, message in errors.items():
                 if other not in doc.parameter_errors:
-                    raise ExpressionError(message)
+                    raise carry(ExpressionError(message), message)
             new_value = _values[self.name]
             try:
                 check_value(current_type(feature, self.name), new_value)

@@ -24,7 +24,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from jjcad.api import Session, shown
+from jjcad.api import Session, plain_words
 from jjcad.api.ui import Region, run_safely
 from jjcad.core.sketch.model import LINETYPES
 
@@ -232,7 +232,7 @@ class SketchPalette(Region):
         except Exception as exc:  # noqa: BLE001 - say what went wrong, keep the palette alive
             bar = getattr(self.session.ui, "statusBar", None)
             if callable(bar):
-                bar().showMessage(f"{spec.label}: {shown(exc)}", 4000)
+                bar().showMessage(f"{spec.label}: {plain_words(exc)}", 4000)
             self.refresh()
 
     def box(self, option_id: str) -> QCheckBox:

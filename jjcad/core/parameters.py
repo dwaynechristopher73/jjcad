@@ -56,6 +56,7 @@ from jjcad.core.expressions import (
     text_value,
     unit_kind,
 )
+from jjcad.core.errors import worded
 from jjcad.core.units import Unit, format_length
 
 # A parameter's own unit: Fusion's list as far as expressions read it (reference 10.5; the rest, backlog row P45)
@@ -290,7 +291,7 @@ def evaluate_parameters(
         try:
             trees[name] = parse(expr)
         except ExpressionError as exc:
-            errors[name] = str(exc)
+            errors[name] = worded(exc)  # the sentence, its code kept with it (item E6a)
             continue
         deps[name] = {n for n in names_in(trees[name]) if n in exprs}
     # Kahn's algorithm; whatever is left sits on a cycle
@@ -328,7 +329,7 @@ def evaluate_parameters(
             q = evaluate(trees[name], lookup, display_unit)
             values[name] = _convert(name, q, units[name], display_unit)
         except ExpressionError as exc:
-            errors[name] = str(exc)
+            errors[name] = worded(exc)  # the sentence, its code kept with it (item E6a)
     return values, errors
 
 

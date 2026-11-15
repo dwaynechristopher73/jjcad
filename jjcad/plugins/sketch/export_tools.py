@@ -25,6 +25,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from jjcad.core.sketch.dxf_export import UNITS, VERSIONS, DxfExportOptions, dxf_drawing, save_dxf
+from jjcad.core.errors import plain_words
 from jjcad.core.sketch.imported import UNIT_NAMES
 from jjcad.core.sketch.model import SketchError
 from jjcad.core.sketch.svg_export import SvgExportOptions, save_svg, svg_text
@@ -193,7 +194,7 @@ class ExportDxfDialog(QWidget):
         try:  # nothing to write, or a letter that cannot be built, is said before a file is asked for
             doc, count = dxf_drawing(sketch_to_write(self.session, name), options, name)
         except SketchError as exc:
-            self.message.setText(str(exc))
+            self.message.setText(plain_words(exc))  # a curve the kernel refused: its own words go to the log
             return
         document_path = getattr(self.session.document, "path", None)
         folder = Path(document_path).parent if document_path else Path.home()
@@ -307,7 +308,7 @@ class ExportSvgDialog(QWidget):
         try:  # nothing to write, or a letter that cannot be built, is said before a file is asked for
             text, count = svg_text(sketch_to_write(self.session, name), options, name)
         except SketchError as exc:
-            self.message.setText(str(exc))
+            self.message.setText(plain_words(exc))  # a curve the kernel refused: its own words go to the log
             return
         document_path = getattr(self.session.document, "path", None)
         folder = Path(document_path).parent if document_path else Path.home()

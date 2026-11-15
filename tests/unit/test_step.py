@@ -10,6 +10,7 @@ a hang and a slow read are exercised for real.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -122,6 +123,9 @@ def test_worker_crash_is_reported_not_propagated(box_step, monkeypatch):
     with pytest.raises(StepImportError, match="reader crashed") as info:
         read_step_validated(box_step)
     assert "application was not affected" in str(info.value)
+    # the sentence ends at the exit's description: the reader's last line of output, which can be the kernel's own
+    # text, is in the detail and the log only (item E6a's review)
+    assert re.search(r"the reader crashed \([^():]*\)\. The file is probably malformed", str(info.value)), str(info.value)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the process error mode is a Windows setting")

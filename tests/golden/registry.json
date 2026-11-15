@@ -3647,7 +3647,7 @@
   },
   {
    "code": "geometry.invalid",
-   "meaning": "A shape failed the geometry check and could not be healed."
+   "meaning": "A shape failed the geometry check and could not be healed, or an operation could not build it."
   },
   {
    "code": "import.file.invalid",
@@ -3679,11 +3679,11 @@
   },
   {
    "code": "plugin.load",
-   "meaning": "A plugin could not be loaded."
+   "meaning": "A plugin could not be loaded, or is not loaded."
   },
   {
    "code": "regen.failed",
-   "meaning": "A feature could not be rebuilt."
+   "meaning": "A feature could not be rebuilt; the error carries its cause's own code when the cause has one."
   },
   {
    "code": "registry.unknown",
@@ -3707,7 +3707,7 @@
   },
   {
    "code": "viewer.scene",
-   "meaning": "The 3D view could not be created."
+   "meaning": "The 3D view could not be created, or its picture could not be made."
   }
  ],
  "schema": "jjcad.registry/1"

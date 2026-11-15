@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from jjcad.core.document import Body
+from jjcad.core.errors import coded
 from jjcad.core.fileformat import brep_to_shape
 from jjcad.core.naming import name_imported_body
 from jjcad.kernel.step_worker import BODIES_DIR, REPORT
@@ -136,10 +137,15 @@ def read_step_validated(
             # OCCT's reader or checker, or a kill). A clean failure always
             # leaves a report.
             detail = stderr.strip().splitlines()[-1:] if stderr else []
-            raise StepImportError(
-                f"The import of {path.name} failed: the reader crashed ({_describe_exit(proc.returncode)}"
-                + (f": {detail[0]}" if detail else "")
-                + "). The file is probably malformed; the application was not affected."
+            # the reader's last line of output can be the kernel's own text: it goes to the log and the detail (item E6a)
+            log.warning("STEP import of %s: the reader crashed (%s): %s", path.name, _describe_exit(proc.returncode), detail[0] if detail else "no output")
+            raise coded(
+                StepImportError(
+                    f"The import of {path.name} failed: the reader crashed ({_describe_exit(proc.returncode)}). "
+                    "The file is probably malformed; the application was not affected."
+                ),
+                "import.step.failed",
+                detail=detail[0] if detail else "",
             )
         report = json.loads(report_path.read_text())
         if not report.get("ok"):

@@ -35,7 +35,7 @@ Every dock is a `QDockWidget` titled with its region's label (`main_window.py:62
 | `workspace_selector` | Workspace | `workspace_selector` | shell | `WorkspaceSelector` (`jjcad/plugins/shell/workspace_selector.py:17`) |
 | `toolbar` | Toolbar | `toolbar` | shell | `Toolbar` (`jjcad/plugins/shell/toolbar.py:24`) |
 | `left_dock` | Browser | `browser` | shell | `Browser` (`jjcad/plugins/shell/browser.py:66`) |
-| `center` | Canvas | `canvas` | viewer | `ViewerWidget` (`jjcad/ui/viewer/widget.py:100`) |
+| `center` | Canvas | `canvas` | viewer | `ViewerWidget` (`jjcad/ui/viewer/widget.py:101`) |
 | `overlay_top_right` | (empty) |  |  |  |
 | `overlay_bottom` | Navigation bar | `navbar` | viewer | `NavBar` (`jjcad/plugins/viewer/navbar.py:26`) |
 | `bottom_dock` | Command line | `command_line` | shell | `CommandLine` (`jjcad/plugins/shell/command_line.py:70`) |
@@ -429,8 +429,8 @@ The host for command dialogs (`CommandDialogs`, `jjcad/plugins/shell/command_dia
 | Preferences | `app.preferences` | shell | `preferences_dialog` (`jjcad/plugins/shell/preferences_dialog.py:118`) |
 | Change Active Units | `document.units` | shell | `units_dialog` (`jjcad/plugins/shell/document_settings.py:118`) |
 | Keyboard shortcuts | `help.shortcuts` | shell | `ShortcutList` (`jjcad/plugins/shell/shortcut_list.py:19`) |
-| Export DXF | `sketch.export_dxf` | sketch | `export_dxf_dialog` (`jjcad/plugins/sketch/export_tools.py:235`) |
-| Export SVG | `sketch.export_svg` | sketch | `export_svg_dialog` (`jjcad/plugins/sketch/export_tools.py:349`) |
+| Export DXF | `sketch.export_dxf` | sketch | `export_dxf_dialog` (`jjcad/plugins/sketch/export_tools.py:236`) |
+| Export SVG | `sketch.export_svg` | sketch | `export_svg_dialog` (`jjcad/plugins/sketch/export_tools.py:350`) |
 | Insert DXF | `sketch.insert_dxf` | sketch | `insert_dxf_dialog` (`jjcad/plugins/sketch/insert_tools.py:652`) |
 | Insert SVG | `sketch.insert_svg` | sketch | `insert_svg_dialog` (`jjcad/plugins/sketch/insert_svg_tools.py:664`) |
 | Mirror | `sketch.mirror.dialog` | sketch | `mirror_dialog` (`jjcad/plugins/sketch/mirror_tools.py:406`) |

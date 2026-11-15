@@ -497,7 +497,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Export DXF (`sketch.export_dxf`)
 
-- Category File; owner `sketch`; callback `export_dxf` (`jjcad/plugins/sketch/export_tools.py:40`).
+- Category File; owner `sketch`; callback `export_dxf` (`jjcad/plugins/sketch/export_tools.py:41`).
 - Reached from: App bar > File: a button; a command dialog in the Command panel (right dock).
 - Not repeated by Repeat Last; available when `can_export` says so.
 - Tooltip: Export a sketch's curves as a DXF file
@@ -506,7 +506,7 @@ The four commands came with Phase 2 chunk 6, items X4, X5, X7 and X8 (`docs/spec
 
 #### Export SVG (`sketch.export_svg`)
 
-- Category File; owner `sketch`; callback `export_svg` (`jjcad/plugins/sketch/export_tools.py:243`).
+- Category File; owner `sketch`; callback `export_svg` (`jjcad/plugins/sketch/export_tools.py:244`).
 - Reached from: App bar > File: a button; a command dialog in the Command panel (right dock).
 - Not repeated by Repeat Last; available when `can_export` says so.
 - Tooltip: Export a sketch's curves as an SVG file in millimetres, at its true size

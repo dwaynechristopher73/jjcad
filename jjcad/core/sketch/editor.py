@@ -41,6 +41,7 @@ from typing import Any
 
 from jjcad.core.commands import Command
 from jjcad.core.document import Document, Feature
+from jjcad.core.errors import carry
 from jjcad.core.expressions import PLAIN, Quantity, evaluate, names_in, number_text
 from jjcad.core.parameters import ModelParameter, Resolved, evaluate_parameters, gone_names_in, resolved_words
 from jjcad.core.selection import SKETCH_TYPE_NAMES, selection_words, sketch_type_name
@@ -1240,7 +1241,7 @@ class SketchEditor:
             trial.append(ModelParameter(other.parameter_name, text if other.id == dimension_id else other.expr, other.value, other.unit, other.driven, self.name, other.comment, id=other.id))
         _values, errors = evaluate_parameters(document.parameters, trial, document.display_unit)
         if name in errors:
-            raise SketchError(errors[name])
+            raise carry(SketchError(errors[name]), errors[name])
         snapshot = self.sketch.to_params()
         dimension.expr, dimension.value = text, value
         report = self._word(solve_sketch(self.sketch, previous=self.report), dimension.refs)

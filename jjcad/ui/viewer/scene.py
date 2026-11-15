@@ -104,6 +104,7 @@ from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Shape
 from OCP.V3d import V3d_ImageDumpOptions, V3d_TypeOfOrientation, V3d_View, V3d_Viewer
 
 from jjcad.core.document import Body, Document
+from jjcad.core.errors import coded
 from jjcad.core.selection import DEFAULT_FILTER, check_filter
 from jjcad.core.sketch.display import base_style, shown_fixed_points, style_groups
 from jjcad.ui import theme
@@ -297,7 +298,7 @@ class Scene:
             self.display = Aspect_DisplayConnection()
             self.driver = OpenGl_GraphicDriver(self.display, False)
         except Exception as exc:  # OCCT raises Standard_Failure subclasses
-            raise SceneError(f"Cannot start the OpenGL driver: {exc}") from exc
+            raise coded(SceneError("Cannot start the OpenGL driver"), "viewer.scene", detail=f"{type(exc).__name__}: {exc}") from exc
         # The host owns the GL context and the framebuffer: OCCT must not
         # swap buffers or draw to the system buffer.
         caps = self.driver.ChangeOptions()
@@ -360,7 +361,7 @@ class Scene:
             raise
         except Exception as exc:
             self.window = None
-            raise SceneError(f"Cannot attach the OpenGL view to the host context: {exc}") from exc
+            raise coded(SceneError("Cannot attach the OpenGL view to the host context"), "viewer.scene", detail=f"{type(exc).__name__}: {exc}") from exc
         self.renderer = self._read_renderer()
         log.info(
             "OpenGL vendor=%s renderer=%s version=%s",

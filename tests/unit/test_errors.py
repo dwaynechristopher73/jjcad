@@ -15,17 +15,20 @@ import re
 from pathlib import Path
 
 import pytest
+from OCP.Geom2dConvert import Geom2dConvert
 from OCP.gp import gp_Dir
 from OCP.Standard import Standard_Failure
 
 from jjcad import api
 from jjcad.core import errors
-from jjcad.core.commands import SetParameter, UndoStack
+from jjcad.core.commands import SetParameter, SetParameterExpression, UndoStack
 from jjcad.core.document import Document, Feature, RegenError
-from jjcad.core.errors import CATALOGUE, CommandError, Fix, carry, coded, error_of, shown
+from jjcad.core.errors import CATALOGUE, CommandError, Fix, Worded, carry, coded, error_of, plain_words, worded
 from jjcad.core.expressions import ExpressionError
 from jjcad.core.registry import Registry
-from jjcad.core.sketch.model import SketchError
+from jjcad.core.sketch.curve_types import make_spline
+from jjcad.core.sketch.model import Sketch, SketchError
+from jjcad.core.sketch.svg_export import svg_text
 
 REPO = Path(__file__).resolve().parents[2]
 PACKAGE = REPO / "jjcad"
@@ -35,7 +38,7 @@ BUILTIN_ERRORS = {name for name, value in vars(builtins).items() if isinstance(v
 # The raise sites of JJ CAD's own error classes that carry only their class's general code, and the raise sites of a
 # built-in exception with no code (``raise ValueError("...")``), on phase-2-5 at item E6a. Neither may rise; a figure
 # that falls is lowered here in the same commit.
-GENERAL_SITES = 377
+GENERAL_SITES = 382  # 377 plain raises and five that carry their source's code, counted as general since E6a's review
 UNCODED_SITES = 98
 
 
@@ -72,9 +75,11 @@ def error_classes() -> dict[str, tuple[str, str | None]]:
 
 
 def raise_sites() -> dict[str, list[str]]:
-    """Every ``raise`` of a call, sorted into ``general`` (one of JJ CAD's classes with no finer code), ``finer``
-    (``coded`` with a code that is not the class's own, or ``carry``) and ``uncoded`` (a built-in exception with no
-    code); each as ``file:line``."""
+    """Every ``raise`` of a call, sorted into ``general`` (one of JJ CAD's classes with no finer code named at the
+    site: a plain raise, ``coded`` with the class's own code, or ``carry``, whose code is its source's and may be a
+    general one), ``finer`` (``coded`` with a code that is not the class's own) and ``uncoded`` (a built-in
+    exception with no code, ``carry`` round one included); each as ``file:line``. What it cannot see: a raise of a
+    name (``raise exc``), a raise made inside a helper, a class imported under another name."""
     codes = {name: code for name, (_file, code) in error_classes().items()}
     out: dict[str, list[str]] = {"general": [], "finer": [], "uncoded": []}
     for file, tree in trees():
@@ -83,10 +88,11 @@ def raise_sites() -> dict[str, list[str]]:
                 continue
             where, name = f"{file}:{node.lineno}", called(node.exc)
             if name == "carry":
-                out["finer"].append(where)
+                inner = called(node.exc.args[0]) if node.exc.args else ""
+                out["general" if inner in codes else "uncoded" if inner in BUILTIN_ERRORS else "finer"].append(where)
             elif name == "coded":
-                inner = called(node.exc.args[0])
-                code = node.exc.args[1].value if isinstance(node.exc.args[1], ast.Constant) else None
+                inner = called(node.exc.args[0]) if node.exc.args else ""
+                code = node.exc.args[1].value if len(node.exc.args) > 1 and isinstance(node.exc.args[1], ast.Constant) else None
                 out["general" if inner in codes and code == codes[inner] else "finer"].append(where)
             elif name in codes:
                 out["general"].append(where)
@@ -182,11 +188,12 @@ def test_a_kernel_exception_and_an_unknown_one_become_plain_sentences_with_their
     kernel = error_of(raised.value)
     assert kernel.code == "internal.kernel" and kernel.message == "The geometry kernel could not make the shape."
     assert "zero norm" in str(raised.value) and "zero norm" in kernel.detail and "Standard_ConstructionError" in kernel.detail
-    assert shown(raised.value) == kernel.message  # what a window that caught it whole shows
+    assert plain_words(raised.value) == kernel.message  # what a window that caught it shows
     unknown = error_of(IndexError(f"list index {MARKER}"))
     assert unknown.code == "internal.error" and MARKER not in unknown.message and MARKER in unknown.detail
     assert unknown.message == "JJ CAD met a fault of its own and could not finish. The log has the detail."
-    assert shown(SketchError("L1 is fixed")) == "L1 is fixed"
+    assert plain_words(SketchError("L1 is fixed")) == "L1 is fixed"
+    assert plain_words(KeyError("No element named 'F:9'")) == str(KeyError("No element named 'F:9'"))  # as str gave it before E6a
     # an exception of another library with a ``code`` of its own is not taken for a coded one
     assert error_of(SystemExit(2)).code == "internal.error"
 
@@ -250,8 +257,65 @@ def test_a_coded_cause_keeps_its_own_words_and_its_code_through_a_regeneration()
     assert (error.code, error.params, error.ids) == ("feature.parameter.unknown", ("L",), ("Breaks1",))
 
 
+def test_export_svg_of_a_curve_the_kernel_cannot_write_says_so_by_the_curves_id_in_plain_words(monkeypatch):
+    sketch = Sketch()
+    spline = make_spline(sketch, [(0, 0), (10, 5), (20, -3), (30, 4)])
+
+    def refuse(_curve):
+        raise Standard_Failure(f"Geom2dConvert: {MARKER} conversion not done")
+
+    monkeypatch.setattr(Geom2dConvert, "CurveToBSplineCurve_s", staticmethod(refuse))
+    with pytest.raises(SketchError) as raised:
+        svg_text(sketch)
+    assert str(raised.value) == f"{spline.id} cannot be written: its curve could not be turned into Bezier curves"
+    error = error_of(raised.value)
+    assert error.code == "export.curve.unwritable" and MARKER in error.detail and "Standard_Failure" in error.detail
+
+
+def test_a_window_showing_a_caught_exception_writes_the_detail_it_keeps_off_the_screen_to_the_log(caplog):
+    """E6a's review, major 3: the kernel's own words, once on screen, went nowhere at the windows that never logged."""
+    caplog.set_level("WARNING")
+    assert plain_words(Standard_Failure(f"BRep_API: {MARKER} command not done")) == "The geometry kernel could not make the shape."
+    assert f"internal.kernel: Standard_Failure: BRep_API: {MARKER} command not done" in caplog.text
+    caplog.clear()
+    refusal = coded(
+        SketchError("S1 cannot be written: its curve could not be turned into a spline"), "export.curve.unwritable", detail=f"Standard_Failure: {MARKER}"
+    )
+    assert plain_words(refusal) == "S1 cannot be written: its curve could not be turned into a spline" and MARKER in caplog.text
+    caplog.clear()
+    assert plain_words(SketchError("L1 is fixed")) == "L1 is fixed" and caplog.text == ""  # nothing kept back, nothing logged
+
+
+def test_a_refusal_kept_as_text_in_a_table_of_errors_keeps_its_code_for_the_exception_raised_from_it():
+    """E6a's review, blocker 2: ``evaluate_parameters`` gives its errors as text by name, and the code was lost there."""
+    text = worded(coded(ExpressionError("foo is not a parameter or dimension name"), "expression.name.unknown", params=["foo"]))
+    assert (
+        isinstance(text, Worded)
+        and text == "foo is not a parameter or dimension name"
+        and json.dumps({"d1": text}) == '{"d1": "foo is not a parameter or dimension name"}'
+    )
+    again = error_of(carry(SketchError(text), text))
+    assert (again.code, again.params, again.message) == ("expression.name.unknown", ("foo",), "foo is not a parameter or dimension name")
+    plain = worded(ValueError("no code"))
+    assert error_of(carry(SketchError(plain), plain)).code == "sketch.refused"  # nothing to carry: the class's own
+    # the real path: a parameter set to an unknown name, through the table of errors
+    document = Document()
+    with pytest.raises(ExpressionError) as raised:
+        UndoStack().push(SetParameterExpression(document, "W", "foo"))
+    assert str(raised.value) == "foo is not a parameter or dimension name"
+    assert (error_of(raised.value).code, error_of(raised.value).params) == ("expression.name.unknown", ("foo",))
+
+
+def test_a_fix_and_an_error_that_holds_one_can_be_hashed():
+    fix = Fix("sketch.toggle_driven", {"dimension": "d2"}, "Make d2 driven")
+    assert hash(fix) == hash(Fix("sketch.toggle_driven", {"dimension": "d2"}, "Make d2 driven"))
+    assert len({CommandError("sketch.refused", "no", fixes=(fix,)), CommandError("sketch.refused", "no", fixes=(fix,))}) == 1
+
+
 def test_the_registrys_export_holds_the_catalogue_sorted_by_code():
     data = api.registry_json(Registry())
     assert data["errors"] == errors.catalogue() and [row["code"] for row in data["errors"]] == sorted(CATALOGUE)
     assert Registry.check_export(data) == []
-    assert api.ERROR_CODES is CATALOGUE and api.error_of is error_of and api.coded is coded
+    assert dict(api.ERROR_CODES) == CATALOGUE and api.error_of is error_of and api.coded is coded
+    with pytest.raises(TypeError):  # an add-on reads the catalogue and cannot add to it
+        api.ERROR_CODES["addon.code"] = "An add-on's own code."  # type: ignore[index]
