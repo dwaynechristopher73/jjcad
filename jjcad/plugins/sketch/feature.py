@@ -66,6 +66,10 @@ class SketchFeature(Feature):
         self._solve_cache = (key, report) if report.status == "ok" else None
         ctx.sketches[self.name] = build_result(self.name, sketch, plane, report)
 
+    def id_counters(self) -> dict[str, int]:
+        """The sketch's own counters (``next_ids``): the design keeps each as a mark an undo does not lower."""
+        return {str(prefix): int(number) for prefix, number in self.params.get("next_ids", {}).items()}
+
     # -- model parameters (reference 10.5) --------------------------------------------------
     def model_parameters(self) -> list[ModelParameter]:
         """The dimensions by name (the d-number, or the name a rename gave it, chunk 4 item 14), each with its ID."""

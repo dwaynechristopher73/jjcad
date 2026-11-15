@@ -1,5 +1,5 @@
 {
- "api": "1.19.0",
+ "api": "1.20.0",
  "commands": [
   {
    "category": "Profile",
@@ -3648,6 +3648,22 @@
   {
    "code": "geometry.invalid",
    "meaning": "A shape failed the geometry check and could not be healed, or an operation could not build it."
+  },
+  {
+   "code": "handle.gone",
+   "meaning": "A handle names something the design no longer holds."
+  },
+  {
+   "code": "handle.invalid",
+   "meaning": "A handle does not read: its kind is unknown or its id is malformed."
+  },
+  {
+   "code": "handle.several",
+   "meaning": "A handle now names several things (first answered in Phase 4)."
+  },
+  {
+   "code": "handle.suppressed",
+   "meaning": "A handle names something whose feature is suppressed."
   },
   {
    "code": "import.file.invalid",

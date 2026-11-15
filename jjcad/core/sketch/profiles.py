@@ -52,7 +52,7 @@ from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Edge, TopoDS_Face, TopoDS
 from jjcad.core.naming import NameMap
 from jjcad.core.sketch.entity_types import spec_of
 from jjcad.core.sketch.model import Arc, Circle, Line, Point, Sketch, SketchError
-from jjcad.core.sketch.regions import Region, SubEdge, regions
+from jjcad.core.sketch.regions import Region, SubEdge, profile_keys, regions
 from jjcad.core.sketch.solve import SolveReport
 
 log = logging.getLogger(__name__)
@@ -184,6 +184,7 @@ class SketchResult:
     profiles: list[TopoDS_Shape] = field(default_factory=list)  # one face per region of the split (holes included), smallest first
     profile_loops: list[list[str]] = field(default_factory=list)  # entity IDs round each profile's outer boundary
     regions: list[Region] = field(default_factory=list)  # the regions the faces were built from, in the same order
+    profile_ids: list[str] = field(default_factory=list)  # each profile's id, made from its boundary (``regions.profile_keys``, item E2)
     profile_names: NameMap = field(default_factory=NameMap)  # the faces' edges: E:<sketch>:<entity> when whole, E:<sketch>:<entity>#k per piece
     open_wires: list[TopoDS_Shape] = field(default_factory=list)
     names: NameMap = field(default_factory=NameMap)
@@ -420,7 +421,7 @@ def _region_faces(result: SketchResult, found: list[Region]) -> None:
     """One face per region, holes included; a region whose face OCCT rejects
     is left out with a log line rather than refusing the whole sketch."""
     pieces = _PieceEdges(result, found)
-    for region in found:
+    for region, key in zip(found, profile_keys(found)):
         try:
             face_maker = BRepBuilderAPI_MakeFace(result.plane.gp_plane(), pieces.wire(region.boundary), True)
             for hole in region.holes:
@@ -439,6 +440,7 @@ def _region_faces(result: SketchResult, found: list[Region]) -> None:
         result.profiles.append(face)
         result.profile_loops.append(list(region.entity_ids))
         result.regions.append(region)
+        result.profile_ids.append(key)
 
 
 def build_result(name: str, sketch: Sketch, plane: SketchPlane, report: SolveReport) -> SketchResult:

@@ -208,7 +208,7 @@ class SketchSelect:
     def _pick(self, event, regions: bool = True) -> str | None:
         """A badge first (drawn on top, generous hit box, 6.8), then a point,
         then a curve, then (``regions``) the smallest shaded profile under the
-        cursor as ``profile:<index>`` (section 8), unless Show Profile is off."""
+        cursor as ``profile:<its boundary's id>`` (section 8), unless Show Profile is off."""
         sketch = self.editor.sketch
         handle = self._handle_at(event.xy)  # a selected spline's handle ends lie on top of everything
         if handle is not None:
@@ -227,7 +227,7 @@ class SketchSelect:
         if hit is None and regions and event.plane_point is not None and self.editor.regions:
             index = pick_region(self.editor.regions, event.plane_point)
             if index is not None:
-                return f"profile:{index}"
+                return self.editor.profile_item(index)
         return hit
 
     def _handle_at(self, xy) -> str | None:

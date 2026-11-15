@@ -17,7 +17,6 @@ exception is known by the package its class comes from.
 
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any, TypeVar
@@ -43,6 +42,10 @@ CATALOGUE: dict[str, str] = {
     "feature.parameter.unknown": "A feature names a parameter the design does not hold.",
     "feature.refused": "A feature could not be built from its values.",
     "file.format": "A design file could not be read or written.",
+    "handle.gone": "A handle names something the design no longer holds.",
+    "handle.invalid": "A handle does not read: its kind is unknown or its id is malformed.",
+    "handle.several": "A handle now names several things (first answered in Phase 4).",
+    "handle.suppressed": "A handle names something whose feature is suppressed.",
     "geometry.invalid": "A shape failed the geometry check and could not be healed, or an operation could not build it.",
     "import.file.invalid": "A file could not be read as the drawing it was opened or inserted as.",
     "import.step.cancelled": "A STEP file's read was cancelled.",
@@ -75,8 +78,8 @@ class Fix:
     def to_dict(self) -> dict[str, Any]:
         return {"command": self.command, "params": dict(self.params), "label": self.label}
 
-    def __hash__(self) -> int:  # the values are a dict, which the dataclass's own hash cannot take
-        return hash((self.command, json.dumps(self.params, sort_keys=True, default=str), self.label))
+    def __hash__(self) -> int:  # the values are a dict, which the dataclass's own hash cannot take; equal fixes hash alike
+        return hash((self.command, self.label))
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Fix:

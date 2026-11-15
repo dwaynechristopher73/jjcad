@@ -195,7 +195,8 @@ def test_a_centerline_splits_the_fill_and_a_click_selects_the_smallest_profile(w
     draw_rectangle(qtbot, window, canvas, session, (-25, -10), (-10, 10))
     click(qtbot, canvas, at(canvas, session, -15, 5))
     ed = editor(session)
-    index = int(ed.selection[0].split(":")[1])
+    index = ed.selected_profiles()[0]  # its place in the list; the selection names it by its boundary (item E2)
+    assert ed.selection == [ed.profile_item(index)] == ["profile:L6+L7+L8+L9"]
     assert abs(ed.regions[index].area - 300) < 60 and len(ed.regions) == 3 and index == 0  # the smallest region
     image, ratio = grab_canvas(window, canvas)
     assert is_selected_fill(pixel(image, ratio, at(canvas, session, -17.5, 7.5)))
@@ -226,7 +227,7 @@ def test_show_profile_off_removes_the_fill_and_the_pick(window, canvas, session,
     image, ratio = grab_canvas(window, canvas)
     assert median_inside(image, ratio, canvas, session, INSIDE) >= empty + 10
     click(qtbot, canvas, at(canvas, session, -25, 5))
-    assert editor(session).selection == ["profile:0"]
+    assert editor(session).selection == ["profile:L1+L2+L3+L4"]  # the profile by its boundary, not its place in a list (item E2)
     # the option is saved with the sketch
     assert ed.feature.params["options"]["show_profile"] is True
 

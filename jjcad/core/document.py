@@ -68,10 +68,10 @@ class RegenContext:
         # The replay starts from the bodies no feature makes (an opened STEP model, F9), so a step keeps them and a
         # sketch finds its face on them; a body a feature makes is numbered after theirs.
         self.bodies: dict[str, Body] = dict(document.base_bodies)
+        self._made: dict[str, int] = {}  # feature name -> the bodies it has made in this regeneration
         # Sketch results by feature name (``core.sketch.SketchResult``); sketches
         # are not bodies (Phase 2).
         self.sketches: dict[str, Any] = {}
-        self._body_counter = max((int(m.group(1)) for body_id in self.bodies if (m := _BODY_NUMBER.match(body_id))), default=0)
 
     def resolve(self, value: Any) -> float:
         """A feature parameter is a number or the name of a document parameter (its value in millimetres)."""
@@ -85,8 +85,14 @@ class RegenContext:
         raise coded(TypeError(f"Cannot resolve {value!r} to a length"), "feature.refused")
 
     def new_body(self, feature: Feature, result: OpResult) -> Body:
-        self._body_counter += 1
-        body = Body(f"Body{self._body_counter}", result.shape, name_new_body(feature.name, result), feature.name)
+        """A body ``feature`` makes. Its id is the feature's own: given once, the first time the feature makes the
+        body, saved with the feature and used again at every regeneration, so removing or suppressing an earlier
+        feature leaves it as it was (item E2; the bodies were numbered again each time before, S49)."""
+        made = self._made.get(feature.name, 0)
+        self._made[feature.name] = made + 1
+        if made == len(feature.body_ids):
+            feature.body_ids.append(self.document.allocate_body_id())
+        body = Body(feature.body_ids[made], result.shape, name_new_body(feature.name, result), feature.name)
         self.bodies[body.id] = body
         return body
 
@@ -113,6 +119,7 @@ class Feature(ABC):
         self.name = name
         self.params: dict[str, Any] = dict(params or {})
         self.suppressed = False
+        self.body_ids: list[str] = []  # the ids of the bodies it makes, given once and saved with it (item E2)
 
     @abstractmethod
     def execute(self, ctx: RegenContext) -> None:
@@ -122,6 +129,12 @@ class Feature(ABC):
         """The parameters this feature owns (a sketch's dimensions, reference 10.5); none by default."""
         return []
 
+    def id_counters(self) -> dict[str, int]:
+        """The highest number this feature has given to an id of its own, by prefix (a sketch's ``L``, ``K``...);
+        none by default. The design keeps each as a mark that never goes back, an undo included
+        (``Document.id_marks``, item E2)."""
+        return {}
+
     def set_model_parameter(self, name: str, *, value: float | None = None, expr: str | None = None, comment: str | None = None,
                             new_name: str | None = None) -> None:
         """Write an evaluated value, a new expression, a comment or a new
@@ -130,17 +143,21 @@ class Feature(ABC):
         raise KeyError(name)
 
     def serialize(self) -> dict[str, Any]:
-        return {
+        data = {
             "type": self.type_name,
             "name": self.name,
             "suppressed": self.suppressed,
             "params": dict(self.params),
         }
+        if self.body_ids:
+            data["bodies"] = list(self.body_ids)
+        return data
 
     @classmethod
     def deserialize(cls, data: dict[str, Any]) -> Feature:
         feature = cls(data["name"], data.get("params", {}))
         feature.suppressed = bool(data.get("suppressed", False))
+        feature.body_ids = [str(body_id) for body_id in data.get("bodies", [])]
         return feature
 
     def __repr__(self) -> str:
@@ -158,7 +175,11 @@ class Document:
         self.path: str | None = None
         self.bodies: dict[str, Body] = {}
         self.sketches: dict[str, Any] = {}  # feature name -> SketchResult after regeneration
-        self._feature_counter: dict[str, int] = {}
+        self._feature_counter: dict[str, int] = {}  # the highest number given to a name of each type: saved, never lowered (item E2)
+        self.body_counter: int = 0  # the highest number given to a body: saved, never lowered
+        # The highest number each sketch has given to an id, by prefix (``{"Sketch1": {"L": 4}}``): kept here, outside the
+        # params an undo puts back, and saved, so an id is never used twice in a design's life (item E2).
+        self.id_marks: dict[str, dict[str, int]] = {}
         # A view-only document shows imported bodies that are not in the
         # history (a STEP opened for viewing). It cannot be saved: its
         # bodies would not survive a reload, which regenerates the history.
@@ -180,7 +201,29 @@ class Document:
                 self._feature_counter[type_name] = n
                 return name
 
+    def note_feature_name(self, feature: Feature) -> None:
+        """Keep the name counter ahead of a name given elsewhere (a feature added under a name of its own, a file)."""
+        match = re.fullmatch(re.escape(feature.type_name) + r"(\d+)", feature.name)
+        if match:
+            self._feature_counter[feature.type_name] = max(self._feature_counter.get(feature.type_name, 0), int(match.group(1)))
+
+    def allocate_body_id(self) -> str:
+        """The next body id, never one given before: after every body no feature makes (an opened STEP model's)."""
+        taken = [int(m.group(1)) for body_id in self.base_bodies if (m := _BODY_NUMBER.match(body_id))]
+        self.body_counter = max([self.body_counter, *taken]) + 1
+        return f"Body{self.body_counter}"
+
+    def note_ids(self) -> None:
+        """Raise each sketch's marks to the counters its params hold now; a mark never goes back."""
+        for feature in self.features:
+            counters = feature.id_counters()
+            if counters:
+                marks = self.id_marks.setdefault(feature.name, {})
+                for prefix, number in counters.items():
+                    marks[prefix] = max(marks.get(prefix, 0), int(number))
+
     def add_feature(self, feature: Feature, index: int | None = None) -> None:
+        self.note_feature_name(feature)
         if index is None:
             self.features.append(feature)
         else:
@@ -291,6 +334,7 @@ class Document:
     # -- regeneration -----------------------------------------------------
     def regenerate(self) -> None:
         self.note_dimension_ids()
+        self.note_ids()
         self.evaluate_parameters()
         ctx = RegenContext(self)
         for feature in self.features:
@@ -308,11 +352,18 @@ class Document:
 
     # -- serialization ----------------------------------------------------
     def serialize(self) -> dict[str, Any]:
+        for feature in self.features:  # a feature put in the list by hand: the counters are read as a load reads them,
+            self.note_feature_name(feature)  # so a save of the loaded design is byte for byte the first save
+        self.note_ids()
         return {
             "parameters": {name: dict(record) for name, record in self.parameters.items()},
             "parameter_order": list(self.parameters),  # the file is written with sorted keys (schema 3)
             "dimension_counter": self.dimension_counter,
             "features": [f.serialize() for f in self.features],
+            # the counters that never go back (schema 11, item E2)
+            "feature_counter": dict(self._feature_counter),
+            "body_counter": self.body_counter,
+            "id_marks": {name: dict(marks) for name, marks in self.id_marks.items()},
         }
 
     def settings(self) -> dict[str, Any]:
@@ -328,9 +379,17 @@ class Document:
         for name in order + [name for name in records if name not in order]:  # creation order, then anything the order list misses
             doc.parameters[name] = records[name]
         doc.dimension_counter = int(history.get("dimension_counter", 0))
+        doc._feature_counter = {str(k): int(v) for k, v in history.get("feature_counter", {}).items()}
+        doc.body_counter = int(history.get("body_counter", 0))
+        doc.id_marks = {str(name): {str(k): int(v) for k, v in marks.items()} for name, marks in history.get("id_marks", {}).items()}
         for data in history.get("features", []):
             feature_cls = registry.feature_type(data["type"])
             doc.features.append(feature_cls.deserialize(data))
+            doc.note_feature_name(doc.features[-1])
+            for body_id in doc.features[-1].body_ids:  # a file whose counter is behind its bodies' ids
+                if match := _BODY_NUMBER.match(body_id):
+                    doc.body_counter = max(doc.body_counter, int(match.group(1)))
+        doc.note_ids()
         doc.note_dimension_ids()
         settings = settings or {}
         if "display_unit" in settings:

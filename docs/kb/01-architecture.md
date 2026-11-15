@@ -32,7 +32,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 |---|---|---|
 | `jjcad/__init__.py` | 3 | JJ CAD: a desktop CAD/CAM application for Jack James LLC. |
 | `jjcad/__main__.py` | 57 | Entry point: ``python -m jjcad [--sample \| --benchmark] [file]``. |
-| `jjcad/api/__init__.py` | 798 | JJ CAD public plugin API, version 1.19.0. |
+| `jjcad/api/__init__.py` | 821 | JJ CAD public plugin API, version 1.20.0. |
 | `jjcad/api/sketch.py` | 59 | Sketch half of the public API (API 1.6 to 1.10): the sketch model, entity specs, constraint specs, dimension specs and their layout, picking, solver report, plane and result types, the ``SketchEditor`` and the create tools' value boxes (``ToolValueBoxes``), the snap finders' types (``Snap``, ``SnapQuery``, ``SnapContext``) and, since 1.10 (Phase 2 chunk 5), the modify operations' modules (``geometry2d``, ``modify``, ``offset``, ``mirror``, ``pattern``, ``scale``, ``relocate``, ``move``) with ``MoveSpec``, ``MoveResult`` and ``MOVE_TYPES``, so a plugin's sketch tool works on the same objects the built-in tools do. No Qt. |
 | `jjcad/api/ui.py` | 176 | Qt-facing half of the public plugin API (import only from UI plugins). |
 | `jjcad/companions/__init__.py` | 1 | jjcad.companions |
@@ -40,10 +40,11 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/command_line.py` | 108 | The command line's input (Phase 2 chunk 4 item 13; plan departures 1 to 3 and 33 to 35; reference section 16: an AutoCAD-style addition, Fusion has only the S search box). |
 | `jjcad/core/command_search.py` | 47 | Ranking for the S-key command search (no Qt, so it is unit-tested headless). |
 | `jjcad/core/commands.py` | 623 | Undoable document edits (command pattern, rule 8). |
-| `jjcad/core/document.py` | 340 | Document model: an ordered, replayable feature history. |
-| `jjcad/core/errors.py` | 237 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
+| `jjcad/core/document.py` | 399 | Document model: an ordered, replayable feature history. |
+| `jjcad/core/errors.py` | 240 | Error objects (Phase 2.5 item E6a): a refusal is one object. |
 | `jjcad/core/expressions.py` | 712 | Expressions for dimensions and parameters (Phase 2 chunk 3, reference section 10.4). |
-| `jjcad/core/fileformat.py` | 339 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
+| `jjcad/core/fileformat.py` | 366 | The ``.jjcad`` project file at schema ``SCHEMA_VERSION``; older files migrate through ``MIGRATIONS``. |
+| `jjcad/core/handles.py` | 171 | Handles (Phase 2.5 item E2): a typed, saved reference to something in a design, and its lookup. |
 | `jjcad/core/importers.py` | 215 | Importing geometry from outside files, in a subprocess. |
 | `jjcad/core/logging_setup.py` | 116 | Logging and crash reports. |
 | `jjcad/core/naming.py` | 249 | Stable element naming. |
@@ -53,7 +54,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/registry.py` | 1021 | Registry of feature types, commands and UI contributions. |
 | `jjcad/core/sample.py` | 24 | The sample part: the Phase 0 box with one filleted edge. |
 | `jjcad/core/schema.py` | 161 | JJ CAD's own validator of a command's parameters (Phase 2.5 item E1a, decision 188). |
-| `jjcad/core/selection.py` | 113 | Selection helpers shared by core, the viewer and the UI (no Qt). |
+| `jjcad/core/selection.py` | 118 | Selection helpers shared by core, the viewer and the UI (no Qt). |
 | `jjcad/core/session.py` | 326 | The editing session: one open document, its undo stack, and the selection. |
 | `jjcad/core/sketch/__init__.py` | 37 | The sketch document model (no Qt): entities, constraints and dimensions in sketch-plane millimetres, the solver bridge and the OCCT geometry built from a solved sketch. See docs/PHASE2-PLAN.md, section 2.1. |
 | `jjcad/core/sketch/badges.py` | 487 | Where constraint badges sit (reference 9.2, 6.8, 14.9; no Qt). |
@@ -66,7 +67,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/drag.py` | 146 | Direct drag of sketch geometry with the live solver (reference 6.9, no Qt). |
 | `jjcad/core/sketch/dxf.py` | 348 | DXF reading through ezdxf (Phase 2 chunk 6 item X3; decision 159; no Qt). |
 | `jjcad/core/sketch/dxf_export.py` | 274 | DXF writing through ezdxf (Phase 2 chunk 6 item X5; decision 159; no Qt). |
-| `jjcad/core/sketch/editor.py` | 1665 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
+| `jjcad/core/sketch/editor.py` | 1676 | ``SketchEditor``: the sketch being edited, and ``EditSketch``, the one undoable command every sketch action becomes (plan 2.4). |
 | `jjcad/core/sketch/entity_types.py` | 281 | Sketch entity types (API 1.9 ``register_sketch_entity``; Phase 2 chunk 4 item 2; no Qt). |
 | `jjcad/core/sketch/geometry2d.py` | 754 | Curve geometry for the modify tools (Phase 2 chunk 5 item 2; no Qt). |
 | `jjcad/core/sketch/grid.py` | 105 | The sketch grid's spacing and its snap step (reference 2.2; chunk 6b item N20, backlog P14; no Qt). |
@@ -78,8 +79,8 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/core/sketch/move.py` | 328 | The sketch Move/Copy: the model operation (Phase 2 chunk 5 item 9; reference 6.7, 14.14; U40, U64, U65; P20; departure 41; decisions 39 and 40; no Qt). |
 | `jjcad/core/sketch/offset.py` | 1179 | The sketch Offset: the geometry and the model operation (Phase 2 chunk 5 item 5; reference 6.5, 14.13; U21, U36, U41; no Qt). |
 | `jjcad/core/sketch/pattern.py` | 420 | The sketch patterns: the model operation (Phase 2 chunk 5 item 7; reference 7, 14.13; U36, U38, U55 to U57, U60 to U63; decisions 2, 3, 18 to 21 and 26 to 31; departure 43; no Qt). |
-| `jjcad/core/sketch/profiles.py` | 532 | The 3D side of a sketch: its plane, its OCCT edges, closed profiles and stable element names. |
-| `jjcad/core/sketch/regions.py` | 802 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
+| `jjcad/core/sketch/profiles.py` | 534 | The 3D side of a sketch: its plane, its OCCT edges, closed profiles and stable element names. |
+| `jjcad/core/sketch/regions.py` | 822 | Closed regions of a sketch: the full planar region split (reference 2.1, 8; no Qt). |
 | `jjcad/core/sketch/relocate.py` | 234 | Relocating selected geometry rewritten in place (Phase 2 chunk 5 items 8 and 9: Scale, Move/Copy; reference 6.6, 6.7, 14.14; U39, U40; departure 41; no Qt). |
 | `jjcad/core/sketch/scale.py` | 153 | The sketch Scale: the model operation (Phase 2 chunk 5 item 8; reference 6.6; U21, U39; P20; departure 41; no Qt). |
 | `jjcad/core/sketch/snaps.py` | 572 | Object snaps, tracking and the grid snap (Phase 2 chunk 4 item 5; reference 2.3, 9.3, 14.7; no Qt). |
@@ -126,7 +127,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/plugins/sketch/dimension_tool.py` | 378 | The Sketch Dimension tool (D), reference 10.1 (Phase 2 chunk 3 item 7). |
 | `jjcad/plugins/sketch/ellipse_tools.py` | 167 | Chunk 4 item 10: Ellipse (reference 5.6; spike C; departure 6). |
 | `jjcad/plugins/sketch/export_tools.py` | 351 | Export DXF (Phase 2 chunk 6 item X5; the SPEC's X5; Confirm row DX10). |
-| `jjcad/plugins/sketch/feature.py` | 99 | ``SketchFeature``: the one history feature that holds a whole sketch in its params (plan 2.1), registered through the public API like every other feature. |
+| `jjcad/plugins/sketch/feature.py` | 103 | ``SketchFeature``: the one history feature that holds a whole sketch in its params (plan 2.1), registered through the public API like every other feature. |
 | `jjcad/plugins/sketch/insert_display.py` | 148 | What Insert DXF and Insert SVG show on the canvas before OK (chunk 6b item F22, decision 283, Confirm row U108). |
 | `jjcad/plugins/sketch/insert_svg_tools.py` | 665 | Insert SVG (Phase 2 chunk 6 item X7; the SPEC's X7; [A6] [A7]; Confirm rows DX15, DX19, DX21 and DX22). |
 | `jjcad/plugins/sketch/insert_tools.py` | 653 | Insert DXF (Phase 2 chunk 6 item X4; the SPEC's X4; Confirm rows DX1 and DX8). |
@@ -180,7 +181,7 @@ How rule 1 is held: the layers contract in `pyproject.toml` (`[tool.importlinter
 | `jjcad/ui/viewer/sketch_overlay.py` | 88 | ``CanvasOverlay``: the one transparent widget over the canvas that hosts every registered canvas overlay painter (API 1.6). |
 | `jjcad/ui/viewer/widget.py` | 665 | ``ViewerWidget``: the canvas region, a ``QOpenGLWidget`` that OCCT renders into. |
 
-149 modules, 46972 lines.
+150 modules, 47297 lines.
 <!-- kb:generated end:module-map -->
 
 ## 3. The startup sequence
@@ -324,19 +325,20 @@ Rule 6. A `.jjcad` file is a ZIP (`jjcad/core/fileformat.py:3-8`):
 Saving is deterministic (fixed ZIP times and sorted JSON keys, lines 14-15, 45, 242-250), so an unchanged document saves to the same bytes, and atomic (a `.tmp` file beside the target, then `os.replace`, lines 286-293). A file newer than the build is refused in plain English; an older one is migrated step by step (`migrate`, lines 219-234).
 
 <!-- kb:generated start:schema -->
-`SCHEMA_VERSION` = 10 (`jjcad/core/fileformat.py`).
+`SCHEMA_VERSION` = 11 (`jjcad/core/fileformat.py`).
 
 | Migration | Function | Where | What it does |
 |---|---|---|---|
-| 1 to 2 | `migrate_v1_to_v2` | `jjcad/core/fileformat.py:58` | Schema 2 (Phase 2 chunk 3): parameters become expression records ``{"expr", "value", "unit", "comment"}`` (a version 1 float was a millimetre value); sketch dimensions gain a comment and their d-numbers become unique across the document (a clash is renumbered, in history order; version 1 had no expressions, so nothing referred to them); the document records its dimension counter. |
-| 2 to 3 | `migrate_v2_to_v3` | `jjcad/core/fileformat.py:109` | Schema 3 (Phase 2 chunk 3, Dwayne's finding 5): ``history.json`` is written with sorted keys, so the ``parameters`` object came back in alphabetical order and the table lost the creation order. Schema 3 adds ``parameter_order``, the names in creation order, which the reader follows. A version 2 file holds only the sorted order, so that is what the migration records. |
-| 3 to 4 | `migrate_v3_to_v4` | `jjcad/core/fileformat.py:124` | Schema 4 (Phase 2 chunk 4 item 3): sketches may hold ellipses, fit-point splines, control-point B-splines and text; composite constraints (``polygon``, ``slot_arc``) and the internal ellipse axis constraints; the ``sweep`` dimension; and a dimension's ``name`` when it has been renamed. All are additions an older reader would refuse, which is why the version moves; a version 3 file holds none of them, so nothing in it changes. |
-| 4 to 5 | `migrate_v4_to_v5` | `jjcad/core/fileformat.py:138` | Schema 5 (Phase 2 chunk 4 session 4g, fix 6): a sketch's constraints and dimensions may refer to the sketch origin (``origin``), the fixed point a click or a typed point on it joins. An older reader would refuse the reference, which is why the version moves; a version 4 file has none, and its points that lie on the origin stay joined to nothing new, so nothing in it changes. |
-| 5 to 6 | `migrate_v5_to_v6` | `jjcad/core/fileformat.py:151` | Schema 6 (Phase 2 chunk 5 item 2): a sketch constraint may carry ``params``, a dict of settings for the chunk 5 composites (a pattern's counts and spacing, an offset's side), written only when not empty; and a sketch may hold elliptical arcs (``ellipse_arc``, what Trim and Break leave of an ellipse). An older reader would drop the one and refuse the other, which is why the version moves; a version 5 file has neither, and every constraint in it reads with empty ``params``, so nothing in it changes. |
-| 6 to 7 | `migrate_v6_to_v7` | `jjcad/core/fileformat.py:166` | Schema 7 (Phase 2 chunk 5 item 5): a sketch dimension may refer to an offset link by its constraint ID (the offset distance is a ``distance`` dimension on the link, reference 6.5), where every reference was an entity, a point, an axis or the origin before. An older reader refuses such a file as a dangling reference, which is why the version moves; a version 6 file has no such dimension, so nothing in it changes. |
-| 7 to 8 | `migrate_v7_to_v8` | `jjcad/core/fileformat.py:179` | Schema 8 (Phase 2 chunk 5 item 7, decision 30 of 2026-10-25): the ``pattern`` constraint type (a rectangular or circular pattern's copies tied to their seed, its settings in the constraint's ``params``, reference 7). An older reader would refuse such a file by an unknown constraint type at its first solve rather than by its schema number, which is why the version moves (rule 6); a version 7 file has no pattern, so nothing in it changes. |
-| 8 to 9 | `migrate_v8_to_v9` | `jjcad/core/fileformat.py:193` | Schema 9 (chunk 6b item N7, backlog row P36, decision 179): a user parameter's ``unit`` is its own unit, any of Fusion's the expressions read, ``text`` or ``""``, where it was ``mm``, ``deg`` or ``""``. An older reader would refuse the new units, which is why the version moves. A version 8 ``mm`` meant only "a length", so in a document not in millimetres each length takes the document's unit, as a new parameter does: 25 in an inch design reads 25 in, not 635 mm (S175). Its expression and its value do not change, a bare number being read in the document's unit either way. |
-| 9 to 10 | `migrate_v9_to_v10` | `jjcad/core/fileformat.py:209` | Schema 10 (chunk 6b item N26, backlog P33): a design's ``display_unit`` may be ``cm``, ``m`` or ``ft``, Fusion's other unit types, where it was ``mm`` or ``in``. An older reader would fail on the unit's name rather than by its schema number, which is why the version moves (rule 6); a version 9 file is in millimetres or inches (or, saved by this branch's build between b285054 and the bump, already in one of the three, which reads the same), so nothing in it changes. |
+| 1 to 2 | `migrate_v1_to_v2` | `jjcad/core/fileformat.py:59` | Schema 2 (Phase 2 chunk 3): parameters become expression records ``{"expr", "value", "unit", "comment"}`` (a version 1 float was a millimetre value); sketch dimensions gain a comment and their d-numbers become unique across the document (a clash is renumbered, in history order; version 1 had no expressions, so nothing referred to them); the document records its dimension counter. |
+| 2 to 3 | `migrate_v2_to_v3` | `jjcad/core/fileformat.py:110` | Schema 3 (Phase 2 chunk 3, Dwayne's finding 5): ``history.json`` is written with sorted keys, so the ``parameters`` object came back in alphabetical order and the table lost the creation order. Schema 3 adds ``parameter_order``, the names in creation order, which the reader follows. A version 2 file holds only the sorted order, so that is what the migration records. |
+| 3 to 4 | `migrate_v3_to_v4` | `jjcad/core/fileformat.py:125` | Schema 4 (Phase 2 chunk 4 item 3): sketches may hold ellipses, fit-point splines, control-point B-splines and text; composite constraints (``polygon``, ``slot_arc``) and the internal ellipse axis constraints; the ``sweep`` dimension; and a dimension's ``name`` when it has been renamed. All are additions an older reader would refuse, which is why the version moves; a version 3 file holds none of them, so nothing in it changes. |
+| 4 to 5 | `migrate_v4_to_v5` | `jjcad/core/fileformat.py:139` | Schema 5 (Phase 2 chunk 4 session 4g, fix 6): a sketch's constraints and dimensions may refer to the sketch origin (``origin``), the fixed point a click or a typed point on it joins. An older reader would refuse the reference, which is why the version moves; a version 4 file has none, and its points that lie on the origin stay joined to nothing new, so nothing in it changes. |
+| 5 to 6 | `migrate_v5_to_v6` | `jjcad/core/fileformat.py:152` | Schema 6 (Phase 2 chunk 5 item 2): a sketch constraint may carry ``params``, a dict of settings for the chunk 5 composites (a pattern's counts and spacing, an offset's side), written only when not empty; and a sketch may hold elliptical arcs (``ellipse_arc``, what Trim and Break leave of an ellipse). An older reader would drop the one and refuse the other, which is why the version moves; a version 5 file has neither, and every constraint in it reads with empty ``params``, so nothing in it changes. |
+| 6 to 7 | `migrate_v6_to_v7` | `jjcad/core/fileformat.py:167` | Schema 7 (Phase 2 chunk 5 item 5): a sketch dimension may refer to an offset link by its constraint ID (the offset distance is a ``distance`` dimension on the link, reference 6.5), where every reference was an entity, a point, an axis or the origin before. An older reader refuses such a file as a dangling reference, which is why the version moves; a version 6 file has no such dimension, so nothing in it changes. |
+| 7 to 8 | `migrate_v7_to_v8` | `jjcad/core/fileformat.py:180` | Schema 8 (Phase 2 chunk 5 item 7, decision 30 of 2026-10-25): the ``pattern`` constraint type (a rectangular or circular pattern's copies tied to their seed, its settings in the constraint's ``params``, reference 7). An older reader would refuse such a file by an unknown constraint type at its first solve rather than by its schema number, which is why the version moves (rule 6); a version 7 file has no pattern, so nothing in it changes. |
+| 8 to 9 | `migrate_v8_to_v9` | `jjcad/core/fileformat.py:194` | Schema 9 (chunk 6b item N7, backlog row P36, decision 179): a user parameter's ``unit`` is its own unit, any of Fusion's the expressions read, ``text`` or ``""``, where it was ``mm``, ``deg`` or ``""``. An older reader would refuse the new units, which is why the version moves. A version 8 ``mm`` meant only "a length", so in a document not in millimetres each length takes the document's unit, as a new parameter does: 25 in an inch design reads 25 in, not 635 mm (S175). Its expression and its value do not change, a bare number being read in the document's unit either way. |
+| 9 to 10 | `migrate_v9_to_v10` | `jjcad/core/fileformat.py:210` | Schema 10 (chunk 6b item N26, backlog P33): a design's ``display_unit`` may be ``cm``, ``m`` or ``ft``, Fusion's other unit types, where it was ``mm`` or ``in``. An older reader would fail on the unit's name rather than by its schema number, which is why the version moves (rule 6); a version 9 file is in millimetres or inches (or, saved by this branch's build between b285054 and the bump, already in one of the three, which reads the same), so nothing in it changes. |
+| 10 to 11 | `migrate_v10_to_v11` | `jjcad/core/fileformat.py:222` | Schema 11 (Phase 2.5 item E2): an id is never used twice in a design's life. The history gains ``feature_counter`` (the highest number given to a name of each type), ``body_counter`` and ``id_marks`` (each sketch's highest number by prefix), and a feature gains ``bodies``, the ids of the bodies it makes. A version 10 file holds none of them: the name counters are read from the names in use and each sketch's marks from its own ``next_ids``; no feature is given a body id here, so the first regeneration gives them in the features' order from 1, which is how version 10 numbered them at every regeneration, and from then on they stay. |
 <!-- kb:generated end:schema -->
 
 Each schema change has a test that opens an older sample file (`tests/unit/test_migrations.py`); the samples in `tests/data/` (`box_v1.jjcad`, `params_v2.jjcad`, `sketch_v3.jjcad`, `sketch_v4.jjcad`, chunk 5's `sketch_v5.jjcad`, `sketch_v6.jjcad`, `sketch_v7.jjcad`, and chunk 6b's `params_v8.jjcad` and `units_v9.jjcad`) are written by the `make_*.py` scripts beside them, each run at the commit whose code had that schema ([05-scripts-and-tools.md](05-scripts-and-tools.md)). Chunk 5 moved the schema from 5 to 8 in three steps, each a no-op migration that records the version because an older reader would refuse the new content by an unknown field or constraint type rather than by its number (rule 6): 6 for `Constraint.params`, 7 for a dimension that refers to an offset link, 8 for the `pattern` constraint type (`docs/status/phase-2-chunk-5.md`, the session 1b, 2c and 3c hand-offs; decision 30). Other files the app keeps have their own schema numbers, separate from the project file's: `preferences.json` (schema 1, `jjcad/core/preferences.py:29-41`) and `layout.json` (schema 1, `jjcad/ui/layout_store.py`).
@@ -437,7 +439,7 @@ The versions installed on a machine are read with `python tools/kb_gen.py --vers
 <!-- kb:generated end:dependencies -->
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.19.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.20.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 The stack table in the charter (`docs/research/jjcad-charter.md`, section 4; in `CLAUDE.md` until 2026-10-31) names more libraries; of those, Clipper2 arrived in chunk 5 as `pyclipr==0.1.8` (its cp312 Windows wheel installs; spike F measured it, `docs/status/phase-2-chunk-5.md`, chunk 5 spikes, F: the analytic offset stays the result, Clipper2's union decides which pieces of a self-crossing offset survive). OpenCAMLib, Manifold, lib3mf, Gmsh, CalculiX and Velopack are not dependencies yet. Each arrives with the phase that needs it (**PLANNED**, `ROADMAP.md`), and a library that does not work on Windows with Python 3.12 is reported to Dwayne, never swapped silently (`CLAUDE.md`, working rules).

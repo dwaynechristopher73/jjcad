@@ -12,7 +12,7 @@ A *plugin* (Fusion and the roadmap also say *add-on*) is a Python package that a
 ## 1. The version
 
 <!-- kb:generated start:api-version -->
-`jjcad.api.API_VERSION` = `1.19.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
+`jjcad.api.API_VERSION` = `1.20.0`, `API_MAJOR` = `1` (`jjcad/api/__init__.py`).
 <!-- kb:generated end:api-version -->
 
 **Versioning and deprecation** (`CLAUDE.md`, rule 7; `jjcad/api/__init__.py:282-283`): semantic versioning; anything removed is first deprecated for one major version. Every change so far added something, so every release from 1.0 to 1.17 is a minor version and nothing has been deprecated or removed (a search of `jjcad/` for "deprecat" finds only that docstring line). The loader checks the *major* version only: a plugin whose `api_major` differs from `API_MAJOR` is refused with the reason (`jjcad/core/plugins.py:74-77`; `tests/unit/test_plugins.py::test_api_version_mismatch_is_refused`). There is no minor-version check: a plugin written for 1.10 that loads into a 1.9 build fails when it calls a method that build lacks (read from the code: `load_module`, `plugins.py:69-87`, has no other version test).
@@ -77,6 +77,9 @@ Fault session R1 (2026-11-01) added no name but made one contract explicit: a vi
 | `coded` | function | `jjcad.core.errors` | ``exc`` given a finer code than its class's, with what is at fault: ``raise coded(KeyError("..."), "feature.body.missing", ids=[body_id])``. The exception is returned, so its type and its sentence stay. |
 | `carry` | function | `jjcad.core.errors` | ``exc``, raised in place of ``source`` with other words, keeps ``source``'s code and what was at fault; ``source`` is an exception or a refusal kept as text (``worded``). |
 | `plain_words` | function | `jjcad.core.errors` | What a window shows for an exception it caught: the exception's own words as ``str`` gives them, or the plain sentence when the geometry kernel raised it, so the kernel's text never reaches the screen. A detail kept off the screen (the kernel's words, a coded refusal's ``detail``) is written to the log here, since the window that shows the sentence is the last to see the exception. An exception that carries no code still shows its own text, as before item E6a, until item E6b codes every refusal. |
+| `Handle` | class | `jjcad.core.handles` |  |
+| `Resolution` | class | `jjcad.core.handles` | What a handle's lookup found: ``entities`` holds one thing when ``status`` is ``exact`` (a body, an OCCT sub-shape, a feature, a sketch entity, a constraint, a dimension, a point's place, a profile's face), several in Phase 4, none otherwise; ``error`` is None only when the status is ``exact``. |
+| `resolve` | function | `jjcad.core.handles` | Look ``handle`` up in ``document`` (the module's five answers). Text is parsed first, as something inside ``sketch`` when one is named. |
 | `Document` | class | `jjcad.core.document` |  |
 | `Body` | class | `jjcad.core.document` |  |
 | `Command` | class | `jjcad.core.commands` | One undoable step. ``do`` is all or nothing: one that raises leaves the document as it was, as the undo stack's way back and a redo tried again rely on (decision 203). |

@@ -3549,19 +3549,40 @@
    "chunk": "phase-2-5",
    "title": "Error objects: the type, the catalogue, no OCCT text",
    "spec": "docs/specs/phase-2-5.md#e6a",
-   "status": "in-progress",
+   "status": "passed",
    "sessions": [
     "PP3"
    ],
    "started": "2026-11-14",
-   "blocked_by": null
+   "blocked_by": null,
+   "commits": [
+    "2dfdd98",
+    "11c6e6c"
+   ],
+   "gate": {
+    "tree": "cc28006b8929ba06c2cbf9f3fc20223f30b87d48",
+    "full": {
+     "count": 2917,
+     "seconds": 1023.3,
+     "head": "2dfdd98",
+     "date": "2026-11-14T20:32:41"
+    }
+   },
+   "reviewer": "Two rounds. Round one: FINDINGS, 2 blockers and 4 majors, each fixed test first in 11c6e6c (the Browser's hidden shown(); the dimension box's advice lost for Name=foo; the detail not logged; Export SVG untested; the failed command's box judged from a stand-in; OCCT's text in the 3D view's label); its notes taken there (S24). Round two, on the fix alone: PASS, no blocker or major. Round two's notes: the 382's split is 373 plain raises and 9 carry sites, and Fix's hash is made to agree with equality, both corrected in the session's next commit; the three carry calls nothing reads yet keep the code for E3a's Result; the double log line is harmless; the Wide=foo lines read the status bar's text as the lines above them do.",
+   "explore": "No new hands-on step (the SPEC's E6a); the small-screen gate at its end: 758 passed in 723.37 s, no trace written (record 58fc8abbcb2a).",
+   "passed": "2026-11-14"
   },
   {
    "id": "E2",
    "chunk": "phase-2-5",
    "title": "Stable ids as handles",
    "spec": "docs/specs/phase-2-5.md#e2",
-   "status": "todo"
+   "status": "in-progress",
+   "sessions": [
+    "PP3"
+   ],
+   "started": "2026-11-14",
+   "blocked_by": null
   },
   {
    "id": "E7",

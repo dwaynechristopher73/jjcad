@@ -3,7 +3,8 @@
 A ``.jjcad`` file is a ZIP archive:
 
     manifest.json      schema_version, app version, settings
-    history.json       parameters and the feature list
+    history.json       parameters, the feature list (each feature with the ids of the bodies it makes) and the
+                       counters that never go back: feature names, body ids, each sketch's id marks
     bodies/<id>.brep   BREP cache of each body (for fast open and preview)
     thumbnail.png
 
@@ -40,7 +41,7 @@ from jjcad.core.thumbnail import placeholder_png
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 FILE_EXTENSION = ".jjcad"
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
@@ -216,6 +217,32 @@ def migrate_v9_to_v10(manifest: dict[str, Any], history: dict[str, Any]) -> tupl
 
 
 MIGRATIONS[9] = migrate_v9_to_v10
+
+
+def migrate_v10_to_v11(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Schema 11 (Phase 2.5 item E2): an id is never used twice in a design's life. The history gains
+    ``feature_counter`` (the highest number given to a name of each type), ``body_counter`` and ``id_marks`` (each
+    sketch's highest number by prefix), and a feature gains ``bodies``, the ids of the bodies it makes. A version 10
+    file holds none of them: the name counters are read from the names in use and each sketch's marks from its own
+    ``next_ids``; no feature is given a body id here, so the first regeneration gives them in the features' order
+    from 1, which is how version 10 numbered them at every regeneration, and from then on they stay."""
+    counters: dict[str, int] = {}
+    marks: dict[str, dict[str, int]] = {}
+    for feature in history.get("features", []):
+        name, type_name = str(feature.get("name", "")), str(feature.get("type", ""))
+        match = re.fullmatch(re.escape(type_name) + r"(\d+)", name)
+        if match:
+            counters[type_name] = max(counters.get(type_name, 0), int(match.group(1)))
+        next_ids = (feature.get("params") or {}).get("next_ids")
+        if isinstance(next_ids, dict) and next_ids:
+            marks[name] = {str(prefix): int(number) for prefix, number in next_ids.items()}
+    history.setdefault("feature_counter", counters)
+    history.setdefault("body_counter", 0)
+    history.setdefault("id_marks", marks)
+    return manifest, history
+
+
+MIGRATIONS[10] = migrate_v10_to_v11
 
 
 def migrate(manifest: dict[str, Any], history: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

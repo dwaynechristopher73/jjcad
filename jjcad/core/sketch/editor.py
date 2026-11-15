@@ -17,7 +17,7 @@ and the camera to go back to on Finish Sketch. It knows nothing about Qt.
 The sketch selection (chunk 2, API 1.7 ``Session.sketch_selection``) is a
 list of items kept apart from the 3D element selection: entity IDs
 (``L1``), point references (``L1.end``, ``C1.center``), constraint IDs
-(``K3``, a badge) and profiles (``profile:0``, the index into ``regions``).
+(``K3``, a badge) and profiles (``profile:L1+L2+L3+L4``, the id made from the profile's boundary, item E2).
 ``describe_selection`` gives the status bar text in Fusion's words ("2 Sketch
 Lines selected", "3 objects selected"; chunk 6b item F7). Entering a sketch clears the 3D selection and leaving it
 clears the sketch selection (plan 1.2 departure and the chunk 2 Confirm
@@ -112,6 +112,11 @@ class SketchEditor:
     def sketch(self, sketch: Sketch) -> None:
         unit = getattr(getattr(self.session, "document", None), "display_unit", None)
         sketch.length_unit = getattr(unit, "value", "mm")
+        # An id is never used twice in a design's life: a working copy made from params an undo put back starts past
+        # every number the sketch has given (the design's marks, item E2), so the line drawn after an undo is L3.
+        marks = getattr(getattr(self.session, "document", None), "id_marks", {}).get(getattr(self, "name", ""), {})
+        for prefix, number in marks.items():
+            sketch.next_ids[prefix] = max(sketch.next_ids.get(prefix, 0), number)
         self._sketch = sketch
 
     def __init__(self, session: Any, feature: Feature) -> None:
@@ -136,6 +141,7 @@ class SketchEditor:
         self.linetype: str = "normal"  # for new geometry (the palette's Linetype, 2.1)
         self.regions: list[Any] = []  # core.sketch.regions.Region, smallest first (the profiles)
         self.region_faces: list[Any] = []  # the OCCT face of each region, same order
+        self.region_ids: list[str] = []  # each region's id, made from its boundary (``profile:<id>`` in the selection), same order
         self._listeners: list[Callable[[str], None]] = []
         self._snap_context: SnapContext | None = None
         self.snap_context_builds = 0  # how often the snap tables were built (once per commit; the tests read it)
@@ -294,9 +300,9 @@ class SketchEditor:
         Profile is off. A selected profile that no longer exists is dropped."""
         result = self.session.document.sketches.get(self.name)
         if result is None or not self.sketch.options.get("show_profile", True):
-            self.regions, self.region_faces = [], []
+            self.regions, self.region_faces, self.region_ids = [], [], []
         else:
-            self.regions, self.region_faces = list(result.regions), list(result.profiles)
+            self.regions, self.region_faces, self.region_ids = list(result.regions), list(result.profiles), list(result.profile_ids)
         kept = [i for i in self.selection if not i.startswith("profile:") or self.is_selectable(i)]
         if kept != self.selection:
             self.selection = kept
@@ -340,8 +346,14 @@ class SketchEditor:
             self.commit("Linetype")
         self.notify("options")
 
+    def profile_item(self, index: int) -> str:
+        """The selection's name for the profile at ``index`` of ``regions``: ``profile:`` and its boundary's id."""
+        return f"profile:{self.region_ids[index]}"
+
     def selected_profiles(self) -> list[int]:
-        return [int(i.split(":", 1)[1]) for i in self.selection if i.startswith("profile:")]
+        """The selected profiles as places in ``regions`` (the painter fills them by place)."""
+        keys = [i.split(":", 1)[1] for i in self.selection if i.startswith("profile:")]
+        return [self.region_ids.index(key) for key in keys if key in self.region_ids]
 
     def toggle_construction(self) -> list[str]:
         """X (reference 2.4): the selected entities go from normal to
@@ -408,8 +420,7 @@ class SketchEditor:
         if item in sketch.entities or item in sketch.constraints or item in sketch.dimensions:
             return True
         if item.startswith("profile:"):
-            index = item.split(":", 1)[1]
-            return index.isdigit() and int(index) < len(self.regions)
+            return item.split(":", 1)[1] in self.region_ids
         if sketch.is_origin(item):
             return True  # the sketch origin: picked and selected like a point, never deleted or dragged (P20)
         return "." in item and item.split(".", 1)[0] in sketch.entities and sketch.is_point_ref(item)

@@ -38,7 +38,7 @@ BUILTIN_ERRORS = {name for name, value in vars(builtins).items() if isinstance(v
 # The raise sites of JJ CAD's own error classes that carry only their class's general code, and the raise sites of a
 # built-in exception with no code (``raise ValueError("...")``), on phase-2-5 at item E6a. Neither may rise; a figure
 # that falls is lowered here in the same commit.
-GENERAL_SITES = 382  # 377 plain raises and five that carry their source's code, counted as general since E6a's review
+GENERAL_SITES = 382  # 373 plain raises and nine that carry their source's code, counted as general since E6a's review
 UNCODED_SITES = 98
 
 
@@ -125,7 +125,16 @@ def test_the_catalogue_is_dotted_codes_each_with_one_line_and_none_is_unused():
     for code, meaning in CATALOGUE.items():
         assert re.fullmatch(r"[a-z_]+(\.[a-z_]+)+", code), f"{code!r} is not a dotted code"
         assert meaning.endswith(".") and "\n" not in meaning and len(meaning) > 20, f"{code}: {meaning!r} is not one plain line"
-    used = {code for _file, code in error_classes().values()} | codes_given() | {errors.KERNEL, errors.INTERNAL}
+    # a code is used when a class carries it, a raise site gives it, or the package names it as text outside the
+    # catalogue itself (the handles' four, built into an error object where a lookup answers)
+    named = {
+        node.value
+        for file, tree in trees()
+        if file != "jjcad/core/errors.py"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in CATALOGUE
+    }
+    used = {code for _file, code in error_classes().values()} | codes_given() | named | {errors.KERNEL, errors.INTERNAL}
     assert codes_given() <= set(CATALOGUE), f"given at a raise site and not in the catalogue: {sorted(codes_given() - set(CATALOGUE))}"
     assert set(CATALOGUE) == used, f"in the catalogue and given nowhere: {sorted(set(CATALOGUE) - used)}"
     assert errors.catalogue() == [{"code": code, "meaning": CATALOGUE[code]} for code in sorted(CATALOGUE)]

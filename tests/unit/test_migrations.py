@@ -58,7 +58,7 @@ DATA = Path(__file__).resolve().parents[1] / "data"
 
 
 def test_schema_is_10():
-    assert fileformat.SCHEMA_VERSION == 10
+    assert fileformat.SCHEMA_VERSION == 11
     assert {1, 2, 3, 4, 5, 6, 7, 8, 9} <= set(fileformat.MIGRATIONS)
 
 
@@ -96,7 +96,7 @@ def test_v1_to_v2_renumbers_dimension_ids_that_clash_across_sketches():
         ],
     }
     manifest, migrated = fileformat.migrate({"schema_version": 1}, history)
-    assert manifest["schema_version"] == 10  # the chain runs on to schema 10 (chunk 4's sketch types, the sketch origin, chunk 5's constraint params, the offset dimension's reference, the pattern type, a parameter's own unit and a design's unit in cm, m or ft)
+    assert manifest["schema_version"] == 11  # the chain runs on to schema 11 (the ids of Phase 2.5 item E2; before it: chunk 4's sketch types, the sketch origin, chunk 5's constraint params, the offset dimension's reference, the pattern type, a parameter's own unit and a design's unit in cm, m or ft)
     assert migrated["parameters"] == {"L": {"expr": "40", "value": 40.0, "unit": "mm", "comment": ""}} and migrated["parameter_order"] == ["L"]
     first, second = migrated["features"]
     assert [d["id"] for d in first["params"]["dimensions"]] == ["d1"]
@@ -431,7 +431,7 @@ def test_v9_units_sample_opens_through_the_migration_unchanged(registry):
 
 
 @pytest.mark.parametrize("unit", ["cm", "m", "ft"])
-def test_a_design_in_one_of_the_new_units_saves_at_schema_10_and_reopens_in_it(registry, tmp_path, unit):
+def test_a_design_in_one_of_the_new_units_saves_past_schema_9_and_reopens_in_it(registry, tmp_path, unit):
     """A schema 9 reader knows ``mm`` and ``in`` alone and would fail on the unit's name, not on the schema number, so
     a file that may hold ``cm``, ``m`` or ``ft`` says schema 10 (rule 6), which that reader refuses in plain words."""
     from jjcad.core.document import Document
@@ -442,7 +442,7 @@ def test_a_design_in_one_of_the_new_units_saves_at_schema_10_and_reopens_in_it(r
     path = fileformat.save(document, tmp_path / f"{unit}.jjcad")
     with zipfile.ZipFile(path) as zf:
         manifest = json.loads(zf.read("manifest.json"))
-    assert manifest["settings"]["display_unit"] == unit and manifest["schema_version"] == 10
+    assert manifest["settings"]["display_unit"] == unit and manifest["schema_version"] >= 10
     assert fileformat.load(path).display_unit is Unit(unit)
     with pytest.raises(fileformat.FileFormatError, match="newer than this build supports"):  # what the schema 9 reader says of it
         _as_schema_9_reader(manifest)

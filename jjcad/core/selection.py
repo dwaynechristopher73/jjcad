@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from jjcad.core.handles import EXACT, SUPPRESSED, Handle, resolve
 from jjcad.core.naming import EDGE, FACE, VERTEX
 
 SELECTION_KINDS = ("face", "edge", "vertex", "body")
@@ -90,14 +91,18 @@ def describe(ids: Iterable[str]) -> str:
 
 
 def _in_document(document: Any, element_id: str) -> bool:
-    prefix, sep, rest = element_id.partition(":")
-    if not sep:
-        return element_id in document.bodies
-    if prefix in _PREFIX_KIND:
-        return any(element_id in body.names for body in document.bodies.values())
-    if prefix == "sketch":  # the Browser's row of a sketch
-        return any(feature.name == rest for feature in document.features)
-    return True  # a kind this module cannot read is its owner's to answer for
+    """Whether the 3D selection keeps ``element_id``, by the handle's lookup (``core.handles.resolve``, item E2): a
+    body or a body's face, edge or vertex that resolves to one thing; the Browser's row of a sketch while its
+    feature is in the design, suppressed or not (the row is still there)."""
+    handle = Handle.parse(element_id)
+    if handle is None:
+        return ":" in element_id  # a kind this module cannot read is its owner's to answer for; a bare id is a body's
+    status = resolve(document, handle).status
+    if handle.kind == "sketch":
+        return status in (EXACT, SUPPRESSED)
+    if handle.kind == "body":
+        return status == EXACT
+    return status == EXACT and any(element_id in body.names for body in document.bodies.values())  # a body's, not a sketch's own edge
 
 
 def still_there(document: Any, ids: Iterable[str]) -> list[str]:

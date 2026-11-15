@@ -1,4 +1,4 @@
-"""JJ CAD public plugin API, version 1.19.0.
+"""JJ CAD public plugin API, version 1.20.0.
 
 This is the only module plugins import. Built-in modules use it too, which
 keeps the API honest: if a built-in tool needs something this module lacks,
@@ -336,6 +336,25 @@ Version history:
            ``plain_words(exc)`` is what a window shows for an exception
            it caught: its own words, or the plain sentence for a kernel
            exception, the detail written to the log.
+    1.20.0 Phase 2.5 item E2: ids that are never reused, and handles.
+           ``Feature.body_ids`` holds the ids of the bodies a feature
+           makes, given once by ``RegenContext.new_body`` and saved with
+           the feature (``"bodies"`` in its ``serialize``), so removing
+           or suppressing an earlier feature leaves a later body's id as
+           it was. ``Feature.id_counters()`` (none by default; a sketch's
+           ``next_ids``) feeds ``Document.id_marks``, the highest number
+           each sketch has given by prefix, which an undo does not
+           lower; ``Document.body_counter`` and the feature name
+           counters are saved too (file schema 11). A profile's place in
+           the sketch selection is ``profile:<id>``, the id made from
+           its boundary's pieces (``SketchResult.profile_ids``), where
+           it was ``profile:<index>``. ``Handle(kind, id, sketch="")``
+           is a typed reference whose text is the id as before;
+           ``Handle.parse(text, sketch="")`` reads one, and
+           ``resolve(document, handle)`` answers a ``Resolution``:
+           ``status`` (``exact``, ``several``, ``suppressed``, ``gone``,
+           ``invalid``), ``entities`` and, for every status but
+           ``exact``, the ``error`` coded ``handle.<status>``.
 
 Semantic versioning applies to ``API_VERSION``. Anything removed is first
 deprecated for one major version.
@@ -369,6 +388,7 @@ from jjcad.core.parameters import OWN_UNITS, ModelParameter, ParameterTable
 from jjcad.core.document import Body, Document, Feature, RegenContext, RegenError
 from jjcad.core.errors import CATALOGUE as _CATALOGUE
 from jjcad.core.errors import CommandError, Fix, carry, coded, error_of, plain_words
+from jjcad.core.handles import Handle, Resolution, resolve
 from jjcad.core.preferences import Preferences
 from jjcad.core.registry import (
     KINDS,
@@ -411,7 +431,7 @@ from jjcad.kernel import shapes
 from jjcad.kernel.shapes import OpResult
 from jjcad.kernel.validate import InvalidGeometryError, validate
 
-API_VERSION = "1.19.0"
+API_VERSION = "1.20.0"
 ERROR_CODES = MappingProxyType(_CATALOGUE)  # read-only: an add-on reads the catalogue and cannot add to it
 API_MAJOR = 1
 
@@ -461,6 +481,9 @@ __all__ = [
     "coded",
     "carry",
     "plain_words",
+    "Handle",
+    "Resolution",
+    "resolve",
     "Document",
     "Body",
     "Command",

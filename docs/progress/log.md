@@ -1226,3 +1226,9 @@ from `.gate/runs.jsonl` at the next event. `python tools/items.py metrics` reads
 - 2026-11-14 18:53 gate quick: passed, 13 passed in 10.18 s, 0.2 min (run 20261114-185310354318-13936)
 - 2026-11-14 18:54 gate quick: passed, 13 passed in 10.12 s, 0.2 min (run 20261114-185431703718-33888)
 - 2026-11-14 18:54 start E6a: started in session PP3
+- 2026-11-14 19:33 gate full: failed, 2910 passed in 1021.83 s, 1 failed, 2910 passed in 1021.83s (0:17:01), 17.1 min (run 20261114-193350799935-7740)
+- 2026-11-14 19:51 gate full: passed, 2911 passed in 1021.34 s, 17.1 min (run 20261114-195148363286-32804)
+- 2026-11-14 20:32 gate full: passed, 2917 passed in 1023.3 s, 17.1 min (run 20261114-203241511357-34368)
+- 2026-11-14 20:53 gate screen: passed, 758 passed in 723.37 s, 12.1 min (run 20261114-205321424672-32628)
+- 2026-11-14 20:53 pass E6a: 2dfdd98, 11c6e6c; full 2917 passed in 1023.3 s at 2dfdd98; reviewer: Two rounds. Round one: FINDINGS, 2 blockers and 4 majors, each fixed test first in 11c6e6c (the Browser's hidden shown(); the dimension box's advice lost for Name=foo; the detail not logged; Export SVG untested; the failed command's box judged from a stand-in; OCCT's text in the 3D view's label); its notes taken there (S24). Round two, on the fix alone: PASS, no blocker or major. Round two's notes: the 382's split is 373 plain raises and 9 carry sites, and Fix's hash is made to agree with equality, both corrected in the session's next commit; the three carry calls nothing reads yet keep the code for E3a's Result; the double log line is harmless; the Wide=foo lines read the status bar's text as the lines above them do.
+- 2026-11-14 20:54 start E2: started in session PP3
